@@ -1,4 +1,4 @@
-import type { MergedTicket, Part, PartPlace, RowRead, ScopeLine, TicketRow, TicketsOfLineInput, TicketsOfLineOutput, TicketsOutsideScopeOutput, WidenedFor } from "../../../src/shared/contract/tickets";
+import type { LineWork, MergedTicket, Part, PartPlace, RowRead, ScopeLine, TicketRow, TicketsOfLineInput, TicketsOfLineOutput, TicketsOutsideScopeOutput, WidenedFor } from "../../../src/shared/contract/tickets";
 
 /** Answers of where work left its scope in the sample shop, one for each state of the tab. */
 
@@ -7,7 +7,7 @@ export const folder = (path: string): PartPlace => ({ kind: "folder", folder: pa
 export type Told = Extract<TicketsOutsideScopeOutput, { kind: "told" }>;
 
 const keyOf = (place: PartPlace) => (place.kind === "concept" ? place.concept : `${place.folder}/`);
-const line = (from: PartPlace, to: PartPlace, changed: number, of: number): ScopeLine => ({ from, to, changed, of });
+const line = (from: PartPlace, to: PartPlace, changed: number, of: number, work: LineWork = { kind: "none" }): ScopeLine => ({ from, to, changed, of, work });
 
 const DAY_MS = 86_400_000;
 const daysAgo = (nowMs: number, days: number) => new Date(nowMs - days * DAY_MS).toISOString();
@@ -42,7 +42,7 @@ export function partsOf(lines: readonly ScopeLine[], more: Record<string, number
 }
 
 export const told = (nowMs: number, standing: Told["standing"], patch: Partial<Omit<Told, "basis">> & { basis?: Partial<Told["basis"]> } = {}): Told => ({
-  kind: "told", standing, parts: [], map: "read", fewestTickets: 8, isKept: true, isMapHistoryKnown: true, ...patch,
+  kind: "told", standing, calmer: [], parts: [], map: "read", fewestTickets: 8, isKept: true, isMapHistoryKnown: true, ...patch,
   basis: { days: 90, merged: 466, compared: 432, withoutScope: 22, needsMap: 0, notReadable: 12, openTickets: 9, lastMergedAt: daysAgo(nowMs, 0.1), ...patch.basis },
 });
 
@@ -54,6 +54,17 @@ const inside = (place: PartPlace, files = 1) => ({ place, isOutside: false, file
 
 const none = { merged: 0, compared: 0, withoutScope: 0, notReadable: 0 };
 
+/** Of `of` tickets begun since T-19 landed, `changed` went that way again; from 8 on another ticket may be written. */
+const since = (changed: number, of: number): LineWork => ({ kind: "since", ticket: "T-19", changed, of, untold: 0, barred: of < 8 ? "too-few-since" : changed * 3 < of ? "calmer" : null });
+
+/** The lines with what a person had done about them: one is worked on, one has tickets since, one none yet, one is as often as before, and two are calmer. */
+export const settledLines = (nowMs: number, row: TicketRow): Told => {
+  const [first, second, third, fourth, fifth] = structuredClone(LINES) as [ScopeLine, ScopeLine, ScopeLine, ScopeLine, ScopeLine];
+  const lines = [first, { ...second, work: { kind: "on-it", row } as const }, { ...third, work: since(1, 5) }, { ...fourth, work: since(0, 0) }, { ...fifth, work: since(3, 9) }];
+  const calmer = [line(concept("refund"), folder("src/integrations/payment-providers/settlement-documents"), 20, 54, since(1, 20)), line(concept("faq"), concept("customer-messaging"), 6, 19, since(2, 9))];
+  return told(nowMs, { kind: "lines", lines, weaker: [], beyond: 0 }, { calmer, parts: partsOf(lines, MORE) });
+};
+
 /** Every answer by its name. */
 export function outsideAnswers(nowMs: number) {
   const few = told(nowMs, { kind: "few", tickets: [
@@ -63,7 +74,8 @@ export function outsideAnswers(nowMs: number) {
     merged(nowMs, 17, "Pay with the card that is kept", 2, [folder("src/integrations/payment-providers/settlement-documents"), folder("src/integrations/identity/session-store"), folder("src/orders")], null),
     merged(nowMs, 16, "Tidy the names in the export", 3, [], [inside(folder("scripts/exports"), 4), inside(folder("src/orders"), 2)], 0),
   ] }, { parts: partsOf([], { "order-cancel": 4, cart: 2, "points-redemption": 1 }), basis: { merged: 5, compared: 3, withoutScope: 1, notReadable: 1 } });
-  return {
+  // A spec changes what it plants, and the lines are the same objects for the next one.
+  return structuredClone({
     lines: told(nowMs, { kind: "lines", lines: [...LINES], weaker: [...WEAKER], beyond: 0 }, { parts: partsOf([...LINES, ...WEAKER], MORE) }),
     few,
     "no-line": told(nowMs, { kind: "no-line" }, { parts: partsOf([], { cart: 62, checkout: 8, "coupon-redeem": 24, ...MORE }) }),
@@ -76,7 +88,7 @@ export function outsideAnswers(nowMs: number) {
     "no-map": told(nowMs, { kind: "lines", lines: [line(folder("src/orders/cancel/server"), folder("src/integrations/payment-providers/settlement"), 8, 11)], weaker: [], beyond: 0 }, {
       parts: partsOf([line(folder("src/orders/cancel/server"), folder("src/integrations/payment-providers/settlement"), 8, 11)], { "src/checkout/": 9, "src/stock/": 7 }), map: "not-asked", isKept: false, basis: { merged: 58, compared: 39, withoutScope: 4, needsMap: 12, notReadable: 3 },
     }),
-  } satisfies Record<string, TicketsOutsideScopeOutput>;
+  } satisfies Record<string, TicketsOutsideScopeOutput>);
 }
 
 export type OutsideName = keyof ReturnType<typeof outsideAnswers>;
@@ -89,8 +101,8 @@ const FIFTY = 50;
 export function answerOfLine(nowMs: number, answer: TicketsOutsideScopeOutput | undefined, { from, to, skip }: TicketsOfLineInput): TicketsOfLineOutput {
   if (answer?.kind !== "told") return { kind: "unread", why: "unreadable" };
   const isSame = (place: PartPlace, asked: { kind: string }) => JSON.stringify(place) === JSON.stringify(asked);
-  const { standing } = answer;
-  const found = standing.kind === "lines" ? [...standing.lines, ...standing.weaker].find((each) => isSame(each.from, from) && to && isSame(each.to, to)) : undefined;
+  const { standing, calmer } = answer;
+  const found = [...(standing.kind === "lines" ? [...standing.lines, ...standing.weaker] : []), ...calmer].find((each) => isSame(each.from, from) && to && isSame(each.to, to));
   const of = found?.of ?? answer.parts.find(({ place }) => isSame(place, from))?.tickets ?? 0;
   const changed = to ? (found?.changed ?? 0) : of;
   const widened = to && found && changed % 2 === 1 ? Math.min(REASONS.length, changed) : 0;

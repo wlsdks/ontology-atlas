@@ -357,6 +357,10 @@ impl NamesNow {
         }
     }
 
+    pub(super) fn uid_of(&self, slug: &str) -> Option<&str> {
+        self.0.as_ref()?.uid_of(slug)
+    }
+
     /// Only a ticket that names a concept by a name it had is made anew.
     pub(super) fn follow(&self, ticket: &mut Arc<Ticket>) {
         let Some(names) = &self.0 else {

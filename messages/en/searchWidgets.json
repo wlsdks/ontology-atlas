@@ -111,6 +111,7 @@
         "tickets": "tasks|scope|left out|not checked",
         "conflicts": "merge conflict|worktrees|overlap",
         "unverified": "uncertain|not checked",
+        "outside": "scope|spillover|changed together",
         "workarounds": "hacks|temporary code|technical debt",
         "thisComputer": "build cache|auto-clear|disk space|free space|storage|CPU|memory|ports|disk|programs"
       }

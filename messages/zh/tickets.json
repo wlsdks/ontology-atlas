@@ -19,7 +19,6 @@
     "relations": "关系"
   },
   "relations": {
-    "title": "工单经常超出的范围",
     "titleFew": "范围外改动的位置",
     "counts": "范围是工单开始时定下要改动的地方。测试、文档和翻译的改动不计入。工单开始时概念拥有的文件，算作该概念的文件。",
     "historyUnknown": "无法从 Git 得知每个概念以前拥有哪些文件。因此，没有改动概念现有任何文件的工单，不计为超出范围。",
@@ -37,10 +36,11 @@
     "from": "工单的范围",
     "to": "同时改动的位置",
     "said": "范围是 <from>{a}</from> 的 {n, number} 张工单中，有 {k, number} 张也改动了 <to>{b}</to>",
-    "weaker": "再显示 {n, number} 个改动较少的位置",
+    "weakHead": "较少超出的范围",
+    "weaker": "再显示 {n, number} 个较少超出的范围",
     "weakerMost": "只显示前 {n, number} 个。",
-    "widened": "其中 {n, number} 张把范围扩大到了这里",
-    "widenedNone": "其中没有工单把范围扩大到这里",
+    "widened": "{k, number} 张中有 {n, number} 张把范围扩大到了这里",
+    "widenedNone": "{k, number} 张中没有工单把范围扩大到这里",
     "allParts": "各范围的工单数",
     "find": "按名称查找",
     "noPart": "没有包含这些字的范围",
@@ -66,7 +66,33 @@
     "last": "最后一张工单合并于 {day}",
     "toList": "显示列表",
     "readingGit": "正在用 Git 确认每张工单改动了什么",
-    "close": "关闭"
+    "close": "关闭",
+    "onIt": "{ticket} · {state}",
+    "since": "<press>{ticket}</press> 之后，{n, number} 张中 {k, number} 张",
+    "sinceSaid": "为此创建的工单 <press>{ticket}</press> 合并后开始的 {n, number} 张此范围工单中，有 {k, number} 张也改动了 {b}",
+    "sinceNone": "为此创建的工单 <press>{ticket}</press> 合并后开始的此范围工单，还没有一张合并",
+    "sinceNoneHere": "{ticket} 之后还没有合并的工单",
+    "sinceUntold": "为此创建的工单 <press>{ticket}</press> 合并后开始的 {n, number} 张此范围工单是否也改动了 {b}，无法得知，因为文件后来移动或消失了",
+    "sinceUntoldMore": "另有 {n, number} 张无法得知，因为文件后来移动或消失了",
+    "sinceUntoldHere": "{ticket} 之后有 {n, number} 张无法得知",
+    "calmer": "如今较少超出的范围",
+    "calmerSays": "工单合并后，同时改动那里的工单不到三分之一。",
+    "itsTicket": "为此创建的工单",
+    "asTicket": "用工单交办",
+    "putOnMap": "添加到地图",
+    "link": "在地图上连接",
+    "takeApart": "拆分代码",
+    "putOnMapAsked": "范围是 {a} 的工单经常也改动 {b}，而地图上没有对应的概念。请阅读那里的代码，添加概念，并把两者连接起来。",
+    "linkAsked": "范围是 {a} 的工单经常也改动 {b}。请查明原因，并在地图上写明两者如何相互依赖。",
+    "takeApartAsked": "范围是 {a} 的工单经常也改动 {b}。请查明原因，并拆分代码，让改动其中一处时不必再改另一处。",
+    "holds": "工单还会写下这两个位置，以及同时改动它们的最新 {n, number} 张工单的编号。",
+    "lineGone": "列表中已没有这一项，所以没有创建工单。你写的话还在。",
+    "lineTaken": "这里已经有工单了。你写的话还在。",
+    "barred": {
+      "too-few-since": "这样的工单满 8 张后仍然如此时，可以再创建一张。",
+      "not-nameable": "这里的文件夹或概念名称无法写进工单，因此不能创建工单。",
+      "needs-map": "可能已有范围是概念的工单在处理此事，只有地图能说明。打开地图后即可创建工单。"
+    }
   },
   "row": {
     "outside": "范围外文件 {count}",
@@ -242,7 +268,7 @@
     "title": "要做什么？",
     "hint": "一句话就够了。其余部分由接手的智能体在开始时写下。",
     "over": "最多 {most} 个字，超出 {over} 个。",
-    "failed": "没能写下工单。你写的话还在。",
+    "failed": "没能创建工单。你写的话还在。",
     "cancel": "取消",
     "later": "智能体接手后，\n它做的事会汇集在这里",
     "of": "这是分支 <branch></branch> 上工作的工单。",
@@ -431,5 +457,11 @@
     "none": "没有工单涉及这个概念。",
     "failed": "没能读取这些工单，稍后会再试。",
     "map": "在地图上查看"
+  },
+  "settles": {
+    "title": "这张工单要解决的事",
+    "said": "范围是 {a} 的工单经常也改动了 {b}。",
+    "show": "在关系中查看",
+    "seenIn": "同时改动两处的最新工单"
   }
 }

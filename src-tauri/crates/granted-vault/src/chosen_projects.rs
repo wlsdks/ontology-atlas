@@ -90,6 +90,7 @@ mod tests {
 
     use super::*;
     use crate::grants::{find_repositories_with, is_source_granted, is_vault_granted};
+    use crate::taking_off::{clear_all, forget_beside_steps};
     use crate::test_folder::{TestFolder, TestIndexRoot};
     use crate::{
         EnforcedScope, GrantedVault, allow_as_one, allow_chosen_projects, may_open_project,
@@ -270,6 +271,45 @@ mod tests {
         assert!(refused.get());
         drop(scope);
         assert_eq!(granted(&folder), ["work/tool"]);
+    }
+
+    #[test]
+    fn what_tickets_changed_goes_with_a_folder_though_the_agents_steps_cannot() {
+        let folder = TestFolder::plain("chosen-projects-steps");
+        let scope = grants_of(&folder);
+        let desk = opened(&folder);
+        let ties_went = std::cell::Cell::new(false);
+        let refused = forget(&desk, &said(&folder.join("dev")), &[], |_| {
+            let steps = || Err(io::ErrorKind::Other.into());
+            forget_beside_steps(|| ties_went.set(true), steps)
+        });
+        assert!(refused.unwrap_err().contains("folder-traces-not-deleted"));
+        assert!(ties_went.get());
+        drop(scope);
+        assert_eq!(granted(&folder), ["dev/shop", "dev/blog", "work/tool"]);
+    }
+
+    #[test]
+    fn clearing_all_takes_what_tickets_changed_and_the_agents_steps_each_by_itself() {
+        let folder = TestFolder::plain("chosen-projects-clear");
+        let scope = grants_of(&folder);
+        let desk = opened(&folder);
+        let ties_went = std::cell::Cell::new(false);
+        let steps = || Err(io::ErrorKind::Other.into());
+        let refused = clear_all(&desk, || ties_went.set(true), steps).unwrap_err();
+        assert!(refused.contains("folder-traces-not-deleted"), "{refused}");
+        assert!(ties_went.take(), "the steps that stay do not keep them");
+        assert_eq!(desk.reopen(&folder.join("dev")), Ok(()), "still listed");
+
+        let steps_went = std::cell::Cell::new(false);
+        let steps = || {
+            steps_went.set(true);
+            Ok(())
+        };
+        assert_eq!(clear_all(&desk, || ties_went.set(true), steps), Ok(()));
+        assert!(ties_went.get() && steps_went.get());
+        drop(scope);
+        assert!(granted(&folder).is_empty());
     }
 
     #[test]

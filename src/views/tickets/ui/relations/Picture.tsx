@@ -3,14 +3,15 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
+import type { ListedLine } from '@/shared/lib/tickets/relations/listed-lines';
+import { keyOf } from '@/shared/lib/tickets/relations/place-key';
+import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
+import { LineTag } from '@/shared/ui/marks/line-tag';
+import { PlaceName } from '@/shared/ui/marks/place-name';
 
-import type { ListedLine } from '../../model/relations/opened-relation';
 import { GUTTER, PICTURE, placePicture, type PlacedBox } from '../../model/relations/picture-places';
-import { keyOf } from '../../model/relations/place-key';
 import { trackPieces } from '../../model/relations/track-pieces';
-import { LineTag, PlaceName } from './marks';
 import { Wires, type WireLook } from './Wires';
-import type { RelationWords } from './use-relation-words';
 
 const HEAD = 'absolute left-3 top-4 whitespace-nowrap text-body leading-body text-[color:var(--color-text-tertiary)]';
 const BOX = 'absolute inset-x-0 cursor-pointer rounded-[var(--radius-card)] bg-[color:var(--color-raised)] transition-opacity';

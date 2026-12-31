@@ -8,7 +8,7 @@ import { useLinkedTickets } from '@/shared/lib/tickets/use-linked-tickets';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
 import { linkedRows, type LinkedRow } from '../../model/linked-rows';
-import { standingOf } from '../../model/ticket-standing';
+import { standingOf } from '@/shared/lib/tickets/ticket-standing';
 import { useFollowTicket } from '../../model/use-follow-ticket';
 import { Standing } from '../Standing';
 import { Authored, LINES_AT_FIRST, Part, Rest, RULE, TERTIARY } from './TicketPart';

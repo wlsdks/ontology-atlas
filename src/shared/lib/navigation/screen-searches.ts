@@ -36,14 +36,15 @@ export const HOME_QUERY_KEYS = {
   view: "view",
   lens: "lens",
   lensPlace: "lensPlace",
+  line: "line",
 } as const;
 
 export const HOME_IMPACT_MODES = ["none", "upstream", "downstream", "network"] as const;
 export const HOME_PULSE_MODES = ["all", "7d", "30d"] as const;
 export const HOME_ANALYSIS_MODES = ["overview", "focus", "path", "health"] as const;
 export const HOME_MAP_VIEWS = ["hex", "neural"] as const;
-/** A lens drawn over the flat map; the workarounds lens is the app's alone. */
-export const HOME_LENSES = ["workarounds"] as const;
+/** A lens drawn over the flat map, the app's alone: where workarounds stand, and which scopes tickets often went beyond. */
+export const HOME_LENSES = ["workarounds", "outside"] as const;
 /** A place the workarounds lens counts: a concept, or a folder no concept covers. */
 const lensPlace = (text: string) => (/^(concept|folder):./.test(text) ? (text as PlaceId) : undefined);
 /**
@@ -77,6 +78,7 @@ const homeFields = {
   [HOME_QUERY_KEYS.view]: oneOf([...HOME_MAP_VIEWS, "3d", "strata", "coupling", "territories", "structure"]),
   [HOME_QUERY_KEYS.lens]: oneOf(HOME_LENSES),
   [HOME_QUERY_KEYS.lensPlace]: lensPlace,
+  [HOME_QUERY_KEYS.line]: anyText,
 };
 
 export type HomeSearch = ScreenSearch<typeof homeFields>;
@@ -310,7 +312,7 @@ export const computerSearch = screenSearch(computerFields);
 const gitAt = (text: string) => (/^(branch|remote|tag|stash|left|worktree):./.test(text) ? text : undefined);
 
 const gitFields = {
-  tab: oneOf(["changes", "history", "github", "ontology"]),
+  tab: oneOf(["changes", "history", "agents", "github", "ontology"]),
   at: gitAt,
   document: anyText,
   commit: commitHash,

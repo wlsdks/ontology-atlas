@@ -412,7 +412,7 @@ fn two_repositories_and_two_worktrees_of_one() {
         },
     );
     assert_eq!(others.unwrap().tickets.len(), 2);
-    let kept = std::fs::read_dir(one.cache().join("ticket-ties/2")).unwrap();
+    let kept = std::fs::read_dir(one.cache().join("ticket-ties/3")).unwrap();
     assert_eq!(kept.count(), 2);
 }
 
@@ -452,6 +452,32 @@ fn which_concept_a_place_meant_is_kept_with_it() {
 }
 
 #[test]
+fn the_line_a_ticket_settles_is_kept_with_what_its_ends_meant() {
+    let shop = Shop::new();
+    let settles = |number: u32, ends: &str| {
+        shop.ticket(number, &["src/"], Commits::default());
+        let keys =
+            format!("mends:\n{ends}concept_uids:\n  - capabilities/pay {CARD} mends\n---\n# Work");
+        let text = std::fs::read_to_string(shop.file_of(number)).unwrap();
+        std::fs::write(shop.file_of(number), text.replacen("---\n# Work", &keys, 1)).unwrap();
+    };
+    settles(1, "  - capabilities/pay\n  - api/\n");
+    settles(2, "  - ./C:/x\n  - api/\n");
+    settles(3, "  - api/\n");
+    for reads in [3, 0] {
+        let (ties, read) = shop.ties_and_reads();
+        let [from, to] = ties.tickets[0].mends.as_ref().unwrap();
+        assert_eq!(
+            (from.scope.text(), from.uid.as_deref()),
+            ("capabilities/pay", Some(CARD))
+        );
+        assert_eq!((to.scope.text(), to.uid.as_deref()), ("api/", None));
+        assert!(ties.tickets[1..].iter().all(|tie| tie.mends.is_none()));
+        assert_eq!(read, reads);
+    }
+}
+
+#[test]
 fn what_every_build_kept_of_a_repository_goes_and_of_another_one_stays() {
     let (shop, other) = (Shop::new(), Shop::new());
     shop.ticket(1, &["src/"], Commits::default());
@@ -469,18 +495,18 @@ fn what_every_build_kept_of_a_repository_goes_and_of_another_one_stays() {
         folder.join(format!("{}.json", &name[..32]))
     };
     std::fs::create_dir(shop.cache().join("ticket-ties/1")).unwrap();
-    std::fs::copy(file("2"), file("1")).unwrap();
+    std::fs::copy(file("3"), file("1")).unwrap();
     // No build made this one.
     std::fs::write(shop.cache().join("ticket-ties/.DS_Store"), "").unwrap();
     ticket_ties::forget(&shop.cache(), &shared).unwrap();
-    assert!(!file("1").exists() && !file("2").exists());
+    assert!(!file("1").exists() && !file("3").exists());
     std::fs::write(file("1"), "").unwrap();
-    std::fs::write(file("2"), "").unwrap();
+    std::fs::write(file("3"), "").unwrap();
     // One in the place of a kept file cannot go.
     std::fs::create_dir_all(file("0")).unwrap();
     assert!(ticket_ties::forget(&shop.cache(), &shared).is_err());
-    assert!(!file("1").exists() && !file("2").exists());
-    let left = std::fs::read_dir(shop.cache().join("ticket-ties/2")).unwrap();
+    assert!(!file("1").exists() && !file("3").exists());
+    let left = std::fs::read_dir(shop.cache().join("ticket-ties/3")).unwrap();
     assert_eq!(left.count(), 1);
     ticket_ties::forget(&shop.root.path().join("no cache"), &shared).unwrap();
     ticket_ties::forget_all(&shop.cache()).unwrap();
@@ -493,7 +519,7 @@ fn a_newer_ticket_ties_file_is_kept_as_it_is() {
     let shop = Shop::new();
     shop.ticket(1, &["src/"], Commits::default());
     shop.ties();
-    let newer = "{\"format\":3,\"what\":\"only a newer Atlas knows\"}";
+    let newer = "{\"format\":4,\"what\":\"only a newer Atlas knows\"}";
     std::fs::write(shop.kept_file(), newer).unwrap();
     let ties = shop.watched(&|| false, &|_| {}).unwrap();
     assert_eq!(ties.tickets.len(), 1);

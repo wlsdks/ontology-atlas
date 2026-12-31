@@ -3,15 +3,20 @@ import { ArrowRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import type { ListedLine } from '@/shared/lib/tickets/relations/listed-lines';
+import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
+import { standingOf } from '@/shared/lib/tickets/ticket-standing';
 import { RowList } from '@/shared/ui/controls/row-list';
 import { TextPress } from '@/shared/ui/controls/text-press';
+import { LineTag } from '@/shared/ui/marks/line-tag';
+import { PlaceName } from '@/shared/ui/marks/place-name';
 import { areaRowClass } from '@/shared/ui/surfaces/area';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import type { ListedLine } from '../../model/relations/opened-relation';
+import { GroupHead, LIST_SAYS } from '../list/TicketList';
+import { StandingMark } from '../Standing';
 import { Fold } from './Fold';
-import { FOCUS, LineTag, PlaceName, SECONDARY, TERTIARY } from './marks';
-import type { RelationWords } from './use-relation-words';
+import { FOCUS, SECONDARY, TERTIARY } from './marks';
 
 const WEAKER_AT_ONCE = 20;
 
@@ -24,8 +29,8 @@ interface LineRowsProps {
   onPoint: (key: string | null) => void;
 }
 
-/** The numbered lines, and the weaker ones behind one press. */
-export function LineRows({ numbered, weaker, beyond, label, opened, pointed, ...rows }: LineRowsProps & { numbered: readonly ListedLine[]; weaker: readonly ListedLine[]; beyond: number; label: string }) {
+/** The numbered lines, those with a ticket, and the other weaker ones behind one press. */
+export function LineRows({ numbered, settling, weaker, beyond, label, opened, pointed, ...rows }: LineRowsProps & { numbered: readonly ListedLine[]; settling: readonly ListedLine[]; weaker: readonly ListedLine[]; beyond: number; label: string }) {
   const t = useTranslations('tickets');
   const at = weaker.findIndex(({ key }) => key === opened);
   const reached = at < 0 ? WEAKER_AT_ONCE : Math.ceil((at + 1) / WEAKER_AT_ONCE) * WEAKER_AT_ONCE;
@@ -48,7 +53,7 @@ export function LineRows({ numbered, weaker, beyond, label, opened, pointed, ...
   return (
     <>
       <RowList label={label} testId="tickets-relations-lines" className="gap-1 pl-2">
-        {numbered.map(rowOf)}
+        {[...numbered, ...settling].map(rowOf)}
       </RowList>
       {weaker.length > 0 ? (
         <div className="pb-1.5 pt-1">
@@ -64,6 +69,20 @@ export function LineRows({ numbered, weaker, beyond, label, opened, pointed, ...
   );
 }
 
+/** The lines that a ticket settled and that seldom come up since. */
+export function CalmerRows({ lines, opened, pointed, ...rows }: LineRowsProps & { lines: readonly ListedLine[] }) {
+  const t = useTranslations('tickets.relations');
+  return (
+    <>
+      <GroupHead name={t('calmer')} />
+      <p className={cn(LIST_SAYS, 'pb-2.5')}>{t('calmerSays')}</p>
+      <RowList label={t('calmer')} testId="tickets-relations-calmer" className="gap-1 pl-2">
+        {lines.map((line) => <LineRow key={line.key} line={line} isOpened={line.key === opened} isPointed={line.key === pointed} {...rows} />)}
+      </RowList>
+    </>
+  );
+}
+
 interface LineRowProps extends Pick<LineRowsProps, 'names' | 'onPress' | 'onPoint'> {
   line: ListedLine;
   isOpened: boolean;
@@ -72,7 +91,8 @@ interface LineRowProps extends Pick<LineRowsProps, 'names' | 'onPress' | 'onPoin
 
 const LineRow = memo(function LineRow({ line, isOpened, isPointed, names, onPress, onPoint }: LineRowProps) {
   const t = useTranslations('tickets.relations');
-  const { key, number, from, to, changed, of } = line;
+  const { key, number, from, to, changed, of, work } = line;
+  const came = names.workSaid(line);
   return (
     <li>
       <button
@@ -101,6 +121,12 @@ const LineRow = memo(function LineRow({ line, isOpened, isPointed, names, onPres
           <ArrowRight aria-hidden size={ICON_SIZE.sm} className="flex-none" />
           <PlaceName name={names.shortOf(to)} pathClassName="text-code leading-body" />
         </span>
+        {came === null ? null : (
+          <span data-line-work={work.kind} className={cn('col-start-2 flex h-5 min-w-0 items-center gap-1.75 text-body leading-body tabular-nums', SECONDARY)}>
+            {work.kind === 'on-it' ? <StandingMark standing={standingOf(work.row)} /> : null}
+            <span className="truncate" title={came}>{came}</span>
+          </span>
+        )}
       </button>
     </li>
   );

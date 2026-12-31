@@ -38,6 +38,6 @@ pub use store::{
     Begun, MOST_LINES_SETTLED, NEWEST, NotSettled, NotWritten, Removed, TicketStore, WhyNotSettled,
 };
 pub use ticket::{
-    AskedIs, Check, DoneWhen, Finding, Landed, Left, LeftLine, LineId, Met, Said, Settled,
-    SettledAs, SettledBy, Ticket, TicketNumber, WentOn, Widened, WrittenBy,
+    AskedIs, Check, DoneWhen, Finding, Landed, Left, LeftLine, LineId, MOST_SEEN_IN, Mends, Met,
+    Said, Settled, SettledAs, SettledBy, Ticket, TicketNumber, WentOn, Widened, WrittenBy,
 };

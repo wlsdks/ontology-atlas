@@ -6,7 +6,7 @@ import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 
 import { doingNow } from '../../model/doing-now';
 import type { StepOfTicket } from '../../model/steps-of-ticket';
-import { standingOf } from '../../model/ticket-standing';
+import { standingOf } from '@/shared/lib/tickets/ticket-standing';
 import { StandingMark, standingTime } from '../Standing';
 import { WorksArc } from '../TicketMarks';
 import { useSince } from '../use-since';

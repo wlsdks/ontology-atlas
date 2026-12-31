@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 
+import { standingOf } from '@/shared/lib/tickets/ticket-standing';
+
 import { rowOf } from './ticket.fixture';
-import { standingOf } from './ticket-standing';
 
 const closed = { kind: 'closed', closedAt: '2026-12-28T06:00:00.000Z', left: 0 } as const;
 

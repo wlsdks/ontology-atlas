@@ -82,12 +82,13 @@ pub(super) fn hooks(line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map
         } else {
             TELLS_FOR
         };
-        let is_judged = judged == IsJudged::Yes && name == "PreToolUse";
-        let entry = if is_judged {
+        let waits = judged != IsJudged::No && name == "PreToolUse";
+        let entry = if waits {
             let mut entry = entry(HookWay::Judges, JUDGES_FOR);
-            if let Some(hook) = entry
-                .pointer_mut("/0/hooks/0")
-                .and_then(Value::as_object_mut)
+            if judged == IsJudged::Yes
+                && let Some(hook) = entry
+                    .pointer_mut("/0/hooks/0")
+                    .and_then(Value::as_object_mut)
             {
                 hook.insert("onFailure".into(), "block".into());
             }

@@ -33,12 +33,12 @@ export function createPointerReleaseHandlers(
     navigationSpeedRef, worldRef, cameraRef, cameraTargetRef, dampingRef, cameraAngularFreqRef,
     pointerMachineRef, dragHistoryRef, canvasRef, focusedSlugRef, reducedMotionRef, simRef, heatRef,
     nodeDragRef, dragStartPosRef, overviewScaleRef, activeTouchesRef, pinchRef, selectedEdgeRef,
-    clusterChipsRef, lastTapRef, tierRevealRef, onSelect, onFlyToNode, onSelectEdge, onPaneClick,
+    clusterChipsRef, lastTapRef, tierRevealRef, onSelect, onFlyToNode, onSelectEdge, onLensLinePress, onPaneClick,
     onToggleCluster, onExpandEgoNeighbors, onExpandClusterBatch, noteUserCameraGesture,
     domeInteractive, clearEdgeHover, clearClusterHover,
   } = ctx;
 
-  const { hitTestClusterChip, buildEdgeCandidates, hitsFocusLine } = hits;
+  const { hitTestClusterChip, buildEdgeCandidates, hitsFocusLine, hitLensNumber, hitLensLine, pointAtLensLine } = hits;
 
   const handlePointerUp = (e?: ReactPointerEvent<HTMLCanvasElement>) => {
     // Touch pinch zoom: touch release bookkeeping. A pinch up (or the leftover
@@ -181,6 +181,12 @@ export function createPointerReleaseHandlers(
         return;
       }
     }
+    const lensNumber = commitClick && clickPoint ? hitLensNumber(clickPoint.x, clickPoint.y) : null;
+    if (lensNumber) {
+      if (lastTapRef) lastTapRef.current = null;
+      onLensLinePress?.(lensNumber.line);
+      return;
+    }
     // A double-click on a node opens its children and keeps it selected. A second
     // quick tap on a leaf keeps the selection too: a repeated click is never an undo.
     if (commitClick !== null && lastTapRef) {
@@ -223,6 +229,11 @@ export function createPointerReleaseHandlers(
     const action = resolveClickAction(commitClick, focusedSlugRef.current);
     if (action.type === "select") {
       onSelect?.(action.nodeId, "canvas-click");
+      return;
+    }
+    const lensLine = commitClick?.nodeId === null && clickPoint ? hitLensLine(clickPoint.x, clickPoint.y) : null;
+    if (lensLine) {
+      onLensLinePress?.(lensLine.line);
       return;
     }
     // Density gate — an empty-space click (node miss) over a cluster chip toggles
@@ -285,6 +296,7 @@ export function createPointerReleaseHandlers(
   const handlePointerLeave = () => {
     clearEdgeHover();
     clearClusterHover();
+    pointAtLensLine(null);
   };
 
   const handlePointerCancel = (e?: ReactPointerEvent<HTMLCanvasElement>) => {

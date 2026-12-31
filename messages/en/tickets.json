@@ -19,7 +19,6 @@
     "relations": "Relations"
   },
   "relations": {
-    "title": "Scopes tickets often went beyond",
     "titleFew": "Changed outside the scope",
     "counts": "A scope is the place a ticket was meant to change when it began. Changes to tests, documents and translations are not counted. Files a concept had when the ticket began count as its own.",
     "historyUnknown": "Git could not tell what each concept had before. A ticket that changed none of the files its concept has now is not counted as going beyond it.",
@@ -37,10 +36,11 @@
     "from": "Scope of the ticket",
     "to": "Also changed",
     "said": "{k, number} of the {n, number} tickets with <from>{a}</from> as their scope also changed <to>{b}</to>",
+    "weakHead": "Less often",
     "weaker": "{n, number} more, less often",
     "weakerMost": "The first {n, number} are shown.",
-    "widened": "{n, plural, one {# of them widened its scope to include it} other {# of them widened their scopes to include it}}",
-    "widenedNone": "None of them widened its scope to include it",
+    "widened": "{n, number} of the {k, number} {n, plural, one {widened its scope} other {widened their scopes}} to include it",
+    "widenedNone": "None of the {k, number} widened its scope to include it",
     "allParts": "Tickets by scope",
     "find": "Find by name",
     "noPart": "No scope with these words",
@@ -66,7 +66,33 @@
     "last": "The last one was merged on {day}",
     "toList": "Show the list",
     "readingGit": "Asking Git what each ticket changed",
-    "close": "Close"
+    "close": "Close",
+    "onIt": "{ticket} · {state}",
+    "since": "Since <press>{ticket}</press>, {k, number} of {n, number}",
+    "sinceSaid": "Of the {n, plural, one {one ticket} other {# tickets}} with this scope begun after its ticket <press>{ticket}</press> was merged, {k, number} changed {b} too",
+    "sinceNone": "No ticket with this scope begun after its ticket <press>{ticket}</press> was merged has been merged yet",
+    "sinceNoneHere": "None merged since {ticket} yet",
+    "sinceUntold": "Atlas cannot tell whether {n, plural, one {the one ticket} other {the # tickets}} with this scope begun after its ticket <press>{ticket}</press> was merged changed {b}, as files have moved or gone since",
+    "sinceUntoldMore": "It cannot be told of {n, number} more, as files have moved or gone since",
+    "sinceUntoldHere": "Since {ticket}, cannot tell of {n, number}",
+    "calmer": "Calmer now",
+    "calmerSays": "Fewer than one in three did this since their ticket was merged.",
+    "itsTicket": "Ticket for this",
+    "asTicket": "Make a ticket to",
+    "putOnMap": "Put on the map",
+    "link": "Link on the map",
+    "takeApart": "Take the code apart",
+    "putOnMapAsked": "Tickets for {a} often change {b} too, and no concept on the map covers it. Read the code there, add a concept for it, and link the two.",
+    "linkAsked": "Tickets for {a} often change {b} too. Find out why, and write on the map how the two depend on each other.",
+    "takeApartAsked": "Tickets for {a} often change {b} too. Find out why, and change the code so that work on one no longer has to touch the other.",
+    "holds": "{n, plural, one {The ticket also names both places and the ticket that changed them.} other {The ticket also names both places and the # newest tickets that changed them.}}",
+    "lineGone": "This is no longer on the list, so no ticket was written. Your words are still here.",
+    "lineTaken": "There is a ticket for this already. Your words are still here.",
+    "barred": {
+      "too-few-since": "Another ticket can be made once 8 of these tickets show that it still happens.",
+      "not-nameable": "No ticket can be made for this: the name of a folder or concept here is one a ticket cannot hold.",
+      "needs-map": "A ticket for a concept may cover this already, and only the map can tell. Open the map to make a ticket."
+    }
   },
   "row": {
     "outside": "{count, plural, one {# file outside} other {# files outside}}",
@@ -242,7 +268,7 @@
     "title": "What needs doing?",
     "hint": "One sentence is enough. The agent that takes it writes the rest as it starts.",
     "over": "Up to {most} characters. {over} over.",
-    "failed": "The ticket was not written. Your words are still here.",
+    "failed": "The ticket could not be made. Your words are still here.",
     "cancel": "Cancel",
     "later": "Once an agent takes it,\nits work gathers here",
     "of": "The ticket of the work on <branch></branch>.",
@@ -431,5 +457,11 @@
     "none": "No ticket is about this concept.",
     "failed": "These tickets could not be read. Atlas will try again shortly.",
     "map": "Show on the map"
+  },
+  "settles": {
+    "title": "What this ticket is to settle",
+    "said": "Tickets for {a} often changed {b} too.",
+    "show": "Show in Relations",
+    "seenIn": "Newest tickets that changed both"
   }
 }

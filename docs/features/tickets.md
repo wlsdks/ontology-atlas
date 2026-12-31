@@ -160,6 +160,8 @@ A press on a line, in the list or the picture, opens the sentence in full, the r
 tickets gave when they widened their scope to include that place, and the tickets, 50 at a
 time. A press on a part opens the lines from it and to it, and its tickets. The same press
 again, the cross or Escape closes it. A ticket opens in List, and Back leads to the same line.
+**Show on the map**, under the sentence of a line whose scope is a concept, opens the map's
+[lens](map/README.md#scopes-tickets-often-went-beyond) on that line, and Back leads here.
 The address names a line by its two places, not by its number, which can change; one that is
 no line any more opens the tab without it.
 
@@ -171,6 +173,24 @@ not tell what a concept had (the map is in no repository, or its history is cut 
 that changed nothing the concept has today has nothing outside, and the page says so. A figure
 can be too low for that. A ticket
 with more than 40 places, or with one Atlas cannot read, counts as one without a scope.
+
+**An opened line leads to one ticket.** Under its sentence stands what can be done: *Put on the map*, where
+the place that changed too has no concept, or *Link on the map*, where it has one, and *Take the code apart*;
+without a readable map the last one alone. A press shows the ticket that would be written, in
+words that can be changed, and says what it will name besides: both places and the newest tickets that changed
+them, 20 at most. Nothing is written until **Make a ticket**, and two quick presses write one. The person stays
+on the line. If it could not be written, if the line is gone, if a ticket was made elsewhere meanwhile, or if a
+ticket cannot hold a name there, that is said and the words stay. A line whose name no ticket can hold offers no act and says so.
+Without a readable map no line offers an act while an unmerged ticket names a concept as one of its two places: it may be the same line.
+
+**The line then tells what came of it.** It names its ticket with the ticket's state, and offers nothing more. If the ticket
+is deleted or its branch is gone, the acts come back. Once main has the ticket, the line says *Since T-812, 1 of 9*: the
+same count over the tickets begun after that. A ticket whose files moved or went since is in neither figure, and the line says how many those are. It stays for 90 days whatever the limits say of it. From 8 tickets
+on, fewer than a third moves it to a list of its own, **Calmer now**; a third or more brings the acts back.
+A ticket that nobody merged keeps its line for 90 days from the day it was written.
+Until then it says that another ticket can come after 8, and it stands in sight, not among the lines behind *more, less often*.
+If main took the ticket's change back, the acts return.
+The ticket says under *What this ticket is to settle* which two places it is about and which tickets had changed both, and leads back to the line.
 
 Under the heading stands how many tickets this rests on, and how many could not be compared
 and why. Where there are too few to tell, the tab shows the merged tickets one by one, each
@@ -215,7 +235,8 @@ the title bar.
 ## Where it is
 
 `src/views/tickets/` is the page, `src/shared/lib/tickets/` its reads and writes,
-`src/shared/ui/paper-ticket/` the paper. Tickets are files in the repository's Git
+`src/shared/ui/paper-ticket/` the paper. What the lens on the map says of a line too, its words, number and
+places, is in `src/shared/lib/tickets/relations/` and `src/shared/ui/marks/`. Tickets are files in the repository's Git
 folder; Rust reads, writes and judges them (`src/shared/contract/tickets.ts` is what
 it tells the page), and the page keeps only what was open on each tab, the
 last answer of Relations and the half-written sentence, in memory.

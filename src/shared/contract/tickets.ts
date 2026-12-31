@@ -4,7 +4,7 @@
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** Opens the file of a ticket as text, or shows it in its folder, also one that is damaged. */
-    ticket_file_show: { kind: 'cue'; input: TicketFileShowInput; output: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_file_show: { kind: 'cue'; input: TicketFileShowInput; output: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-needs-map' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
     /** The tickets one ticket is linked with, by the lines one left and another took up. */
     ticket_links: { kind: 'fetch'; input: TicketLinksInput; output: TicketLinksOutput; code: never };
     /** One ticket whole: what was set at its start beside the files that changed, and what was left. */
@@ -26,11 +26,11 @@ declare module '@/shared/lib/atlas-client/call' {
   }
   interface Acts {
     /** Takes a ticket's file away, or puts back one that was removed since Atlas opened. */
-    ticket_remove: { kind: 'act'; input: TicketRemoveInput; shown: null; did: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_remove: { kind: 'act'; input: TicketRemoveInput; shown: null; did: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-needs-map' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
     /** Marks lines that tickets left as not needed, or opens them again. */
-    ticket_settle: { kind: 'act'; input: TicketSettleInput; shown: null; did: TicketSettled; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_settle: { kind: 'act'; input: TicketSettleInput; shown: null; did: TicketSettled; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-needs-map' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
     /** Writes a ticket in the person's own words, for an agent to take, and settles by it what others left. */
-    ticket_write: { kind: 'act'; input: TicketWriteInput; shown: null; did: TicketWritten; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_write: { kind: 'act'; input: TicketWriteInput; shown: null; did: TicketWritten; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-needs-map' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
     /** Adds the rule that asks agents to write tickets at the end of each instruction file of the repository that agents read. */
     tickets_rule_add: { kind: 'act'; input: TicketsRuleAddInput; shown: null; did: null; code: 'tickets-rule-already-there' | 'tickets-rule-file-changed' | 'tickets-rule-file-unread' | 'tickets-rule-no-repository' | 'tickets-rule-not-granted' | 'tickets-rule-not-saved' };
   }
@@ -205,6 +205,35 @@ alsoLeftBy: Count, };
 
 export type LeftLine = { ticket: string, line: string, text: string, };
 
+export type LineEnds = { from: PartPlace, to: PartPlace,
+/**
+ * The newest tickets that changed both, at the time it was written.
+ */
+seenIn: Array<TicketNamed>, };
+
+export type LineToSettle = { from: AskedPlace, to: AskedPlace,
+/**
+ * As for the lines.
+ */
+map?: AskedMap | null, };
+
+/**
+ * What a person had done about a line.
+ */
+export type LineWork = { "kind": "none" } | { "kind": "barred", why: WhyNoTicket, } | { "kind": "on-it", row: TicketRow, } | { "kind": "since",
+/**
+ * `T-214`.
+ */
+ticket: string, changed: Count, of: Count,
+/**
+ * Of so many more nobody can tell, as files or concepts moved since. Neither figure has them.
+ */
+untold: Count,
+/**
+ * Why another ticket cannot be written; `null` where it can, as it is as often as before.
+ */
+barred: WhyNoTicket | null, };
+
 export type LinesChanged = { added: Count, removed: Count, };
 
 /**
@@ -278,6 +307,15 @@ export type OpenedTicket = { row: TicketRow, writtenBy: WrittenBy, asked: string
  * The left lines of other tickets that it was written from.
  */
 from: Array<WrittenFrom>,
+/**
+ * The line between two parts of the code it was written to settle, as Relations tells it now; `null` too
+ * where the map does not have one of them any more.
+ */
+settles: LineEnds | null,
+/**
+ * `settles` cannot be told yet, as the tickets are still read or the map moved: ask again soon.
+ */
+isLineAwaited: boolean,
 /**
  * The worktree it is done in; `null` until it is taken.
  */
@@ -383,9 +421,12 @@ by: string | null, text: string, };
 /**
  * Of `of` tickets whose first scope names `from`, `changed` also changed `to`, which lies outside it. A folder
  * is told as deep as the limits still hold, for the files below it that belong to no concept: no other line
- * from the same part leads to one above or below it.
+ * from the same part leads to one above or below it, unless a ticket settles one of the two.
+ *
+ * A line stays while a ticket of the last 90 days is to settle it, and for 90 days after main took that one,
+ * also where the limits do not hold any more.
  */
-export type ScopeLine = { from: PartPlace, to: PartPlace, changed: Count, of: Count, };
+export type ScopeLine = { from: PartPlace, to: PartPlace, changed: Count, of: Count, work: LineWork, };
 
 export type ScopesStand = { "kind": "none-merged" } | { "kind": "none-lately" } | { "kind": "too-many-without-scope" } | { "kind": "few",
 /**
@@ -515,6 +556,16 @@ notLinked: Array<string>,
  */
 goesOn: boolean, } | { "kind": "unread", why: TicketsUnread, };
 
+export type TicketNamed = {
+/**
+ * `T-214`.
+ */
+number: string,
+/**
+ * `false` once it is deleted.
+ */
+isThere: boolean, };
+
 export type TicketOpenInput = {
 /**
  * Any folder of the repository the person opened.
@@ -638,6 +689,12 @@ asked: string,
  */
 from: Array<AskedLine>,
 /**
+ * The line it is to settle, by the two places it was told with, and no `from` or `worktree` beside it. The
+ * ticket names both, and the newest tickets behind the line. Refused where there is no such line any
+ * more, and where a ticket is on it already.
+ */
+line?: LineToSettle | null,
+/**
  * The worktree whose branch it is for, where work goes on without one; else it waits for an agent.
  */
 worktree?: string | null, };
@@ -734,6 +791,11 @@ repositoryPath: string,
 map?: AskedMap | null, };
 
 export type TicketsOutsideScopeOutput = { "kind": "reading", progress: TicketsReadSoFar, } | { "kind": "told", basis: Basis, standing: ScopesStand,
+/**
+ * The lines a ticket settled that fewer than a third of the 8 or more tickets begun since went again,
+ * for 90 days. No other list has them.
+ */
+calmer: Array<ScopeLine>,
 /**
  * Every part a compared ticket was meant for and each end of a line. The one with the most tickets first.
  * Tests, documents and translations are none.
@@ -878,6 +940,8 @@ files: Count, };
  * Who can settle it, by the agent's word.
  */
 export type WhoSettles = "agent" | "person" | "another-computer";
+
+export type WhyNoTicket = "too-few-since" | "calmer" | "not-nameable" | "needs-map";
 
 export type WhyNotSettled = "gone" | "already-settled" | "newer" | "damaged" | "not-saved";
 

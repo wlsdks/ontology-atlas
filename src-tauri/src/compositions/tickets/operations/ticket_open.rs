@@ -8,13 +8,16 @@ use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Moment, Operation, Sub
 use confined_files::is_same_folder;
 use folder_answers::evidence::Belonging;
 use task_changes::{Limits, Lines, PlaceOf, Request, Worktree, read};
-use work_tickets::{Left, LeftLine, Scope, SettledAs, Ticket, TicketNumber};
+use work_tickets::{Left, Scope, SettledAs, Ticket, TicketNumber};
 
+use super::tickets_outside_scope::PartPlace;
 use crate::compositions::tickets::agents::TalkNow;
 use crate::compositions::tickets::belongs::{asks_the_map, count_outside, grouped, kept, place_of};
 use crate::compositions::tickets::git_reads::{Changed, committed_at};
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::keeps_left::also_left_by;
+use crate::compositions::tickets::outside_scope::compared::{Compared, MapGone};
+use crate::compositions::tickets::outside_scope::ties_read::NotYet;
 use crate::compositions::tickets::reads::{Asked, Reads, Tops, now_ms};
 use crate::compositions::tickets::repository::{Present, Stands, base_at, base_of, locked};
 use crate::compositions::tickets::row::{
@@ -60,6 +63,24 @@ pub(crate) enum TicketOpenOutput {
     },
 }
 
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LineEnds {
+    pub(crate) from: PartPlace,
+    pub(crate) to: PartPlace,
+    /// The newest tickets that changed both, at the time it was written.
+    pub(crate) seen_in: Vec<TicketNamed>,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TicketNamed {
+    /// `T-214`.
+    pub(crate) number: String,
+    /// `false` once it is deleted.
+    pub(crate) is_there: bool,
+}
+
 /// How Work's session list is asked for the agents of a ticket. The list tells no worktree of a repository
 /// it is asked for by another folder than its top, such as the one that has the map.
 #[wire(output)]
@@ -79,6 +100,11 @@ pub(crate) struct OpenedTicket {
     pub(crate) asked_is: AskedIs,
     /// The left lines of other tickets that it was written from.
     pub(crate) from: Vec<WrittenFrom>,
+    /// The line between two parts of the code it was written to settle, as Relations tells it now; `null` too
+    /// where the map does not have one of them any more.
+    pub(crate) settles: Option<LineEnds>,
+    /// `settles` cannot be told yet, as the tickets are still read or the map moved: ask again soon.
+    pub(crate) is_line_awaited: bool,
     /// The worktree it is done in; `null` until it is taken.
     pub(crate) folder: Option<String>,
     /// Where the sessions of its agent are told; `null` where Git lists its worktree no more.
@@ -409,7 +435,10 @@ impl Fetches<TicketOpen> for Reads {
                 for ticket in std::iter::once(&mut ticket).chain(others) {
                     names.follow(ticket);
                 }
-                let opened = draft.told(self, map, &ticket, markdown, path);
+                let settles = ticket.mends.as_ref();
+                let settles =
+                    settles.map(|mends| self.line_of(number, &mends.seen_in, folder, map, budget));
+                let opened = draft.told(self, map, &ticket, settles, markdown, path);
                 TicketOpenOutput::Open {
                     ticket: Box::new(opened),
                 }
@@ -432,6 +461,9 @@ fn text_of(path: &Path, most: u64) -> Option<(String, bool)> {
     Some((String::from_utf8_lossy(&bytes).into_owned(), is_cut))
 }
 
+/// The tickets are still read, or the map moved on.
+struct LineAwaited;
+
 /// An opened ticket before the map was asked.
 struct Draft {
     session_place: Option<SessionPlace>,
@@ -446,6 +478,37 @@ struct Draft {
 }
 
 impl Reads {
+    /// The line that the ticket is to settle, as Relations tells it.
+    fn line_of(
+        &self,
+        number: TicketNumber,
+        seen_in: &[TicketNumber],
+        folder: &str,
+        map: Option<&AskedMap>,
+        budget: &Budget,
+    ) -> Result<Option<LineEnds>, LineAwaited> {
+        let ground = match self.ground(folder, budget).map_err(|_late| LineAwaited)? {
+            Ok(ground) => ground,
+            Err(NotYet::Reading(_)) => return Err(LineAwaited),
+            Err(NotYet::Unread(_)) => return Ok(None),
+        };
+        let (ties, files_now) = (&ground.ties, &ground.files_now);
+        let compared = Compared::of(ties, self, map, &ground.tops, files_now, now_ms());
+        let compared = compared.map_err(|MapGone| LineAwaited)?;
+        let Some((from, to)) = compared.settled_by(number) else {
+            return Ok(None);
+        };
+        let seen_in = seen_in.iter().map(|number| TicketNamed {
+            number: number.to_string(),
+            is_there: ground.store.file_of(*number).exists(),
+        });
+        Ok(Some(LineEnds {
+            from,
+            to,
+            seen_in: seen_in.collect(),
+        }))
+    }
+
     fn draft_of(
         &self,
         asked: &Asked,
@@ -497,7 +560,7 @@ impl Reads {
             tops: present.tops(&asked.store),
             others,
             also_left_by: ticket.left().map(also).collect(),
-            from: written_from(asked, present, &ticket.from),
+            from: written_from(asked, present, ticket),
             commits,
             stands,
         }
@@ -617,6 +680,7 @@ impl Draft {
         reads: &Reads,
         map: Option<&AskedMap>,
         ticket: &Ticket,
+        settles: Option<Result<Option<LineEnds>, LineAwaited>>,
         markdown: String,
         path: String,
     ) -> OpenedTicket {
@@ -690,6 +754,8 @@ impl Draft {
             asked: ticket.asked.clone(),
             asked_is: ticket.asked_is.into(),
             from: self.from,
+            is_line_awaited: matches!(settles, Some(Err(LineAwaited))),
+            settles: settles.and_then(Result::ok).flatten(),
             session_place: self.session_place,
             folder: ticket
                 .folder
@@ -725,16 +791,20 @@ fn session_place(top: &Path, folder: &Path) -> Option<SessionPlace> {
     })
 }
 
-fn written_from(asked: &Asked, present: &Present, from: &[LeftLine]) -> Vec<WrittenFrom> {
-    let words_of = |from: &LeftLine| {
-        let read = present.read_of(&asked.store, from.ticket)?;
-        let mut left = read.ticket()?.left();
-        Some(left.find(|left| left.line == from.line)?.text.clone())
-    };
-    let told = from.iter().map(|from| WrittenFrom {
-        ticket: from.ticket.to_string(),
-        line: from.line.to_string(),
-        text: words_of(from),
+/// Without the lines that the tickets which left them took back since.
+fn written_from(asked: &Asked, present: &Present, ticket: &Ticket) -> Vec<WrittenFrom> {
+    let told = ticket.from.iter().filter_map(|from| {
+        let read = present.read_of(&asked.store, from.ticket);
+        let earlier = read.as_ref().and_then(Read::ticket);
+        if earlier.is_some_and(|earlier| !earlier.lets(from.line, ticket.number)) {
+            return None;
+        }
+        let left = earlier.and_then(|earlier| earlier.left().find(|left| left.line == from.line));
+        Some(WrittenFrom {
+            ticket: from.ticket.to_string(),
+            line: from.line.to_string(),
+            text: left.map(|left| left.text.clone()),
+        })
     });
     told.collect()
 }

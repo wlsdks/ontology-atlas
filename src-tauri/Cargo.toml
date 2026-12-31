@@ -18,6 +18,7 @@ members = [
   "crates/agent-accounts",
   "crates/vault-index",
   "crates/agent-undo",
+  "crates/agent-steps",
   "crates/analysis-archive-format",
   "crates/answer-format",
   "crates/confined-files",
@@ -341,6 +342,8 @@ machine-calls = { path = "crates/machine-calls" }
 turn-engine = { path = "crates/turn-engine" }
 agent-programs = { path = "crates/agent-programs" }
 agent-talk = { path = "crates/agent-talk" }
+# What the agents of tasks changed, and taking it back (`src/compositions/agent_changes`).
+agent-steps = { path = "crates/agent-steps" }
 # What a call of a panel's agent may do (`src/compositions/task_asks/panel_judge.rs`).
 turn-judge = { path = "crates/turn-judge" }
 # The one owner of which processes run, for everything that shows them.

@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import type { AskedMap, TicketsOutsideScopeOutput, TicketsReadSoFar, TicketsUnread } from '@/shared/contract/tickets';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 import { createLastInTurn } from './last-in-turn';
 import { readOutsideScope } from './tauri-tickets';
@@ -42,24 +43,35 @@ const nameOf = (map: AskedMap | null) => (map ? `${map.openId} ${map.revision} $
 
 /**
  * Where merged work often left its scope. Asked again when `stamp`, that of the repository's list, or the map is
- * another; `map` is `undefined` while the window still opens one, and then nothing is asked.
+ * another; `map` is `undefined` while the window still opens one, and `stamp` `null` while none is known, and then
+ * nothing is asked. An answer by the concepts of another map is none of this one's.
  */
-export function useTicketsOutsideScope(repositoryPath: string, map: AskedMap | null | undefined, stamp: string): OutsideScope {
+export function useTicketsOutsideScope(repositoryPath: string, map: AskedMap | null | undefined, stamp: string | null): OutsideScope {
   const steadyMap = useSteadyMap(map ?? null);
-  const isWaiting = map === undefined;
-  const [last, setLast] = useArrivalMemory<ToldBy | null>(`tickets:outside-scope:${repositoryPath}`, null);
+  const isWaiting = map === undefined || stamp === null;
+  const [lastTold, setLast] = useArrivalMemory<ToldBy | null>(`tickets:outside-scope:${repositoryPath}`, null);
+  const isOfAnotherMap = map !== null && lastTold !== null && lastTold.map !== null && lastTold.map.openId !== map?.openId;
+  const last = isOfAnotherMap ? null : lastTold;
   const [now, setNow] = useState(NOTHING);
   const [unreadMap, setUnreadMap] = useState<string | null>(null);
   const refused = useRef<{ map: string | null; times: number }>({ map: null, times: 0 });
   const [presses, setPresses] = useState(0);
   const [inTurn] = useState(createLastInTurn);
+  const shownPath = useLatestRef(repositoryPath);
+  const [askedOf, setAskedOf] = useState(repositoryPath);
+  if (askedOf !== repositoryPath) {
+    setAskedOf(repositoryPath);
+    setNow(NOTHING);
+    setUnreadMap(null);
+  }
 
   const name = nameOf(steadyMap);
   const isMapUnread = name !== null && name === unreadMap;
   const ask = useCallback(async (): Promise<number | null> => {
     const askedMap = isMapUnread ? null : steadyMap;
     const reply = await inTurn(() => readOutsideScope(repositoryPath, askedMap)).catch(() => 'overtaken' as const);
-    if (reply === 'overtaken') return null;
+    // What is said of another repository is not told as this one's.
+    if (reply === 'overtaken' || shownPath.current !== repositoryPath) return null;
     if (reply.kind === 'ok') {
       const { value } = reply;
       if (value.kind === 'told') {
@@ -85,9 +97,14 @@ export function useTicketsOutsideScope(repositoryPath: string, map: AskedMap | n
     }
     setNow({ ...NOTHING, unread: 'unreadable', isStale: true });
     return AFTER_A_FAILURE_MS;
-  }, [repositoryPath, steadyMap, name, isMapUnread, inTurn, setLast]);
+  }, [repositoryPath, steadyMap, name, isMapUnread, inTurn, shownPath, setLast]);
   useAskedWhileShown(isWaiting ? null : ask, `${stamp} ${presses}`);
 
-  const askAgain = useCallback(() => setPresses((times) => times + 1), []);
+  const askAgain = useCallback(() => {
+    // A map that was refused is asked for once more, or a press would only read the folders again.
+    refused.current = { map: null, times: 0 };
+    setUnreadMap(null);
+    setPresses((times) => times + 1);
+  }, []);
   return last ? { ...NOTHING, last, isStale: now.isStale, askAgain } : { ...now, last, askAgain };
 }

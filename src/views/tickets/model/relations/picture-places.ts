@@ -1,6 +1,5 @@
 import type { PartPlace, ScopeLine } from '@/shared/contract/tickets';
-
-import { keyOf } from './place-key';
+import { keyOf } from '@/shared/lib/tickets/relations/place-key';
 
 /** What the picture is measured in, all in px. */
 export const PICTURE = {

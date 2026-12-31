@@ -6,7 +6,7 @@ import { GUTTER, PICTURE, placePicture, wireOf, type PlacedBox, type PlacedPictu
 
 const concept = (slug: string): PartPlace => ({ kind: 'concept', concept: slug });
 const folder = (path: string): PartPlace => ({ kind: 'folder', folder: path });
-const line = (from: PartPlace, to: PartPlace): ScopeLine => ({ from, to, changed: 7, of: 8 });
+const line = (from: PartPlace, to: PartPlace): ScopeLine => ({ from, to, changed: 7, of: 8, work: { kind: 'none' } });
 
 const boxesOf = ({ scopes, changed, weaker }: PlacedPicture): PlacedBox[][] => [[...scopes, ...(weaker?.scope ? [weaker.scope] : [])], [...changed, ...(weaker?.changed ? [weaker.changed] : [])]];
 /** Which boxes of one column lie over another or past the picture's end. */

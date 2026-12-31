@@ -37,7 +37,7 @@ export function createPointerMoveHandler(
     clearClusterHover, releaseCameraForZoom,
   } = ctx;
 
-  const { hitDialAction, hitTestClusterChip, hitVisibleNode, buildEdgeCandidates } = hits;
+  const { hitDialAction, hitTestClusterChip, hitVisibleNode, buildEdgeCandidates, hitLensNumber, hitLensLine, pointAtLensLine } = hits;
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const tokens = readOntologyMapTokensOrNull();
@@ -228,12 +228,16 @@ export function createPointerMoveHandler(
       hoveredNodeIdRef.current = null;
       clearEdgeHover();
       clearClusterHover();
+      pointAtLensLine(null);
       return;
     }
-    const hitNodeId = hitVisibleNode(world, cameraRef.current, tokens, point.x, point.y);
+    const lensNumber = hitLensNumber(point.x, point.y);
+    const hitNodeId = lensNumber ? null : hitVisibleNode(world, cameraRef.current, tokens, point.x, point.y);
+    const lensLine = lensNumber ?? (hitNodeId === null ? hitLensLine(point.x, point.y) : null);
+    pointAtLensLine(lensLine);
     // Edge proximity at a node-miss point is a hover card, firing only when the edge identity changes;
     // a node hit clears it. Computed outside the hover block because the cursor decision also uses it.
-    const edgeHit = hitNodeId === null && hoveredEdgeRef && onHoverEdge
+    const edgeHit = hitNodeId === null && lensLine === null && hoveredEdgeRef && onHoverEdge
       ? hitTestEdges(buildEdgeCandidates(), point.x, point.y, 6)
       : null;
     if (hoveredEdgeRef && onHoverEdge) {
@@ -265,7 +269,7 @@ export function createPointerMoveHandler(
     // Cursor follows each surface's primary action: node, edge, chip use `pointer`; background `grab`.
     // Assigned outside the hover block so a consumer without edge-hover wiring still gets a cursor.
     e.currentTarget.style.cursor =
-      hitNodeId !== null || edgeHit !== null ? "pointer" : "grab";
+      hitNodeId !== null || lensLine !== null || edgeHit !== null ? "pointer" : "grab";
     // Density gate — cluster chip hover: cursor pointer plus a border emphasis mirror
     // (node-miss points only; the node wins). The node-click = ego-focus contract is
     // unchanged, and a chip stands in the empty space its children left, so they only

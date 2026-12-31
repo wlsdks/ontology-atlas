@@ -5,15 +5,17 @@ import { useFormatter, useTranslations } from 'use-intl';
 import type { Part } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import type { ListedLine } from '@/shared/lib/tickets/relations/listed-lines';
+import { keyOf } from '@/shared/lib/tickets/relations/place-key';
+import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import { RowList } from '@/shared/ui/controls/row-list';
 import { Input } from '@/shared/ui/fields/input';
+import { LineTag } from '@/shared/ui/marks/line-tag';
+import { PlaceName } from '@/shared/ui/marks/place-name';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_TITLE } from '@/shared/ui/tokens/page-frame';
 
-import type { ListedLine } from '../../model/relations/opened-relation';
-import { keyOf } from '../../model/relations/place-key';
-import { FOCUS, LineTag, PlaceName, SECONDARY, TERTIARY } from './marks';
-import type { RelationWords } from './use-relation-words';
+import { FOCUS, SECONDARY, TERTIARY } from './marks';
 
 /** With more of them a search is worth its place, and it alone shows those no ticket had as its scope. */
 const MOST_WITHOUT_SEARCH = 14;

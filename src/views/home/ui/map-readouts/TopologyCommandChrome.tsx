@@ -53,6 +53,7 @@ import { TopologyTrailChip } from "./TopologyTrailChip";
 import { TopologyWorkaroundsChip, useKeptWorkaroundsChip } from "./TopologyWorkaroundsChip";
 import { SET_CHIP_FOLD_CLASS, useToolbarFold } from "./use-toolbar-fold";
 import type { WorkaroundsLensWiring } from "../../model/workarounds/use-workarounds-lens";
+import type { OutsideLensDoor } from "../../model/outside/use-outside-lens-door";
 
 const MoruTile = lazy(() => import("./MoruWhileOff").then((module) => ({ default: module.MoruTile })));
 
@@ -132,6 +133,8 @@ interface TopologyCommandChromeProps {
   topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "topologyBlockingOverlayState" | "createNodePending" | "topologyBlockingOverlayActive">;
   /** The workarounds lens's chip and View menu row. */
   workaroundsLens: Pick<WorkaroundsLensWiring, "open" | "toggle" | "chip" | "offered">;
+  /** The View menu row of the lens of scopes, which has no chip. */
+  outsideLens: Pick<OutsideLensDoor, "isOpen" | "toggle" | "isOffered">;
   agentChanges: Pick<AgentChangesWiring, "feed" | "isOffered" | "isOpen" | "toggle" | "close" | "toldElsewhere" | "keptAtWork">;
 }
 
@@ -143,7 +146,7 @@ export function TopologyCommandChrome({
   topologyPreferences, topologyInspectorState, topologyAuthoring, topologyCanvasFocus,
   topologyVaultReadModel, topologyGraphProjection, topologyAgentOrchestration, topologySceneControls,
   topologyRouteControls, topologyNavigationActions, topologyAgentActivity, moru,
-  topologyCreateIntent, topologyExplorationLenses, workaroundsLens, agentChanges
+  topologyCreateIntent, topologyExplorationLenses, workaroundsLens, outsideLens, agentChanges
 }: TopologyCommandChromeProps) {
   const { topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive } = topologyCreateIntent;
   const { constellationCandidates, routedConstellation, setActiveConstellation, setConstellationFitToken } = topologyExplorationLenses;
@@ -205,7 +208,7 @@ export function TopologyCommandChrome({
   const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null);
   useToolbarFold(toolbarElement);
   const hasVisits = visitCount > 1;
-  const isListOpen = workaroundsLens.open || agentChanges.isOpen || visits.isOpen;
+  const isListOpen = workaroundsLens.open || outsideLens.isOpen || agentChanges.isOpen || visits.isOpen;
   const workaroundsChip = useKeptWorkaroundsChip((vault.handle && getTauriVaultRootPath(vault.handle)) ?? null, workaroundsLens.chip);
 
   return (<SwitcherHeaderFactContext.Provider value={mapAnalysis && coverageHidden && hasCoverageFact(mapAnalysis) ? <MapCoverageFactLine model={mapAnalysis} /> : null}>
@@ -293,6 +296,7 @@ export function TopologyCommandChrome({
                 count: visitCount,
                 onOpen: visits.toggle,
               } : undefined,
+              outside: outsideLens.isOffered ? { pressed: outsideLens.isOpen, onToggle: outsideLens.toggle } : undefined,
               workarounds: workaroundsLens.offered ? { pressed: workaroundsLens.open, onToggle: workaroundsLens.toggle } : undefined,
               onOpenDocuments: () => void navigate(selectedDocumentAddress ?? docsVaultAddress({
                 via: canvasSelectedSlug ? buildTopologyReturnMarker(canvasSelectedSlug) : null,

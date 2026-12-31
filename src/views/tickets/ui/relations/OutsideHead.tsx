@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import type { OutsideScope } from '@/shared/lib/tickets/use-tickets-outside-scope';
 import { textPressClass } from '@/shared/ui/controls/text-press';
 import { Link } from '@/shared/ui/routing/link';
 
 import { GroupHead, LIST_SAYS } from '../list/TicketList';
 import { Fold } from './Fold';
-import type { RelationWords } from './use-relation-words';
 
 const SAYS = cn(LIST_SAYS, 'pb-2.5');
 const ANSWER = 'px-5.25 pt-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]';
@@ -22,6 +22,7 @@ type Told = NonNullable<OutsideScope['last']>;
 export function OutsideHead({ last: { told, map, isMapUnread }, isStale, names }: { last: Told; isStale: boolean; names: RelationWords }) {
   const all = useTranslations('tickets');
   const t = useTranslations('tickets.relations');
+  const linesTitle = useTranslations('topology.outside')('title');
   const { basis, standing, parts, fewestTickets } = told;
   const { merged, compared, withoutScope } = basis;
   const isFew = standing.kind === 'few';
@@ -29,7 +30,7 @@ export function OutsideHead({ last: { told, map, isMapUnread }, isStale, names }
   const [nearest] = parts;
   return (
     <>
-      <GroupHead name={t(isFew ? 'titleFew' : 'title')} />
+      <GroupHead name={isFew ? t('titleFew') : linesTitle} />
       {isStale ? <p role="status" className={SAYS}>{all('stale')}</p> : null}
       {isFew ? (
         <>

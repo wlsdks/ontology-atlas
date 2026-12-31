@@ -20,6 +20,7 @@ use work_tickets::{MOST_PLACES, Scope, TicketNumber};
 use super::files_now::FilesNow;
 use super::given_up::GivenUp;
 use super::often::{Counted, Figures, Folders, Merged, PartId, Parts, is_lately};
+use super::settled::{Mending, mending_untold};
 use super::together::{first_of, together};
 use crate::compositions::tickets::belongs::{is_in, stands_in};
 use crate::compositions::tickets::git_reads;
@@ -113,11 +114,15 @@ pub(crate) struct Compared<'a> {
     names: NamesNow,
     /// The ticket merged last first.
     pub(crate) lately: Vec<Lately<'a>>,
-    places: Vec<PartPlace>,
+    pub(super) places: Vec<PartPlace>,
     /// Of each place the folder it lies in, where it is one itself.
     above: Vec<Option<PartId>>,
     /// By the index of each file; `None` of one that does not count.
     files: Vec<Option<PlacedFile>>,
+    /// The lines that tickets were written to settle, the newest ticket first.
+    pub(super) mending: Vec<Mending>,
+    /// The unmerged tickets that settle a line of a concept, which without a map is none here.
+    pub(super) mending_untold: Vec<TicketNumber>,
     pub(crate) last_merged_at: Option<Moment>,
     is_any_merged: bool,
     pub(crate) map: MapRead,
@@ -134,14 +139,14 @@ struct PlacedFile {
     was_in: Vec<(ScopeId, i64)>,
 }
 
-type ScopeId = usize;
+pub(super) type ScopeId = usize;
 
 /// A place some ticket was meant for, on the map of today.
-struct ScopeNow {
-    scope: Scope,
+pub(super) struct ScopeNow {
+    pub(super) scope: Scope,
     is_lost: bool,
     /// `None` where it is lost, and of tests, documents and translations, which are no part.
-    part: Option<PartId>,
+    pub(super) part: Option<PartId>,
 }
 
 /// The places the tickets were first meant for, each once, and those of each ticket.
@@ -149,24 +154,35 @@ struct ScopeNow {
 struct Scopes<'a> {
     each: Vec<&'a Meant>,
     of: Vec<Vec<ScopeId>>,
+    mended: Vec<(&'a Tie, [ScopeId; 2])>,
 }
 
 impl<'a> Scopes<'a> {
-    fn of(ties: impl Iterator<Item = &'a Tie>) -> Self {
+    /// The two ends of the lines that `mending` settle are placed as a scope is.
+    fn of(ties: impl Iterator<Item = &'a Tie>, mending: impl Iterator<Item = &'a Tie>) -> Self {
         let mut ids: HashMap<&Meant, ScopeId> = HashMap::new();
-        let mut scopes = Self::default();
+        let Self {
+            mut each,
+            mut of,
+            mut mended,
+        } = Self::default();
+        let mut id_of = |place: &'a Meant| {
+            *ids.entry(place).or_insert_with(|| {
+                each.push(place);
+                each.len() - 1
+            })
+        };
         for tie in ties {
             // With more places than a ticket is begun with, it says of none where the work was meant to be.
             let is_scope = tie.first_scope.len() <= MOST_PLACES;
-            let of = tie.first_scope.iter().filter(|_| is_scope).map(|place| {
-                *ids.entry(place).or_insert_with(|| {
-                    scopes.each.push(place);
-                    scopes.each.len() - 1
-                })
-            });
-            scopes.of.push(of.collect());
+            let scope = tie.first_scope.iter().filter(|_| is_scope);
+            of.push(scope.map(&mut id_of).collect());
         }
-        scopes
+        for tie in mending {
+            let ends = tie.mends.as_ref();
+            mended.extend(ends.map(|ends| (tie, ends.each_ref().map(&mut id_of))));
+        }
+        Self { each, of, mended }
     }
 }
 
@@ -183,7 +199,7 @@ fn named_now(place: &Meant, names: &NamesNow) -> Scope {
 
 /// A file as the map and [`is_in`] are asked about it. A moved one stands in the ticket by both its names,
 /// each as a file of its own.
-fn one_file(path: &str) -> git_reads::Changed {
+pub(crate) fn one_file(path: &str) -> git_reads::Changed {
     git_reads::Changed {
         names: vec![path.to_string()],
         lines: None,
@@ -191,12 +207,15 @@ fn one_file(path: &str) -> git_reads::Changed {
     }
 }
 
-fn part_of(place: PlaceOf) -> PartPlace {
+pub(crate) fn part_of(place: PlaceOf) -> PartPlace {
     match place {
         PlaceOf::Concept { note, .. } | PlaceOf::ModuleOf { note, .. } => PartPlace::Concept {
             concept: note.strip_suffix(".md").unwrap_or(&note).to_string(),
         },
-        PlaceOf::Folder { folder } => PartPlace::Folder { folder },
+        // macOS once wrote Hangul in letters taken apart, and a scope is written in whole ones.
+        PlaceOf::Folder { folder } => PartPlace::Folder {
+            folder: composed_name(&folder).into_owned(),
+        },
     }
 }
 
@@ -488,7 +507,8 @@ impl<'a> Compared<'a> {
         let lately = merged_lately(dated.clone(), now_ms);
 
         let names_now = reads.names_on(map);
-        let Scopes { each, of } = Scopes::of(lately.iter().map(|(tie, _)| *tie));
+        let mending = ties.tickets.iter().rev().filter(|tie| tie.mends.is_some());
+        let Scopes { each, of, mended } = Scopes::of(lately.iter().map(|(tie, _)| *tie), mending);
         let scopes = each.iter().map(|place| named_now(place, &names_now));
         let scopes: Vec<Scope> = scopes.collect();
         let known = Known::of(ties, &lately);
@@ -557,6 +577,8 @@ impl<'a> Compared<'a> {
 
         let mut compared = Self {
             lately: Vec::new(),
+            mending: Vec::new(),
+            mending_untold: mending_untold(&mended, &scopes, on_the_map.read),
             is_any_merged: merged.count() > 0,
             last_merged_at: dated.map(|(_, at)| at).max(),
             names: names_now,
@@ -574,6 +596,7 @@ impl<'a> Compared<'a> {
         let lately =
             lately.map(|(merged, ids)| compared.placed(merged, ids, &scopes, given_up, &mut met));
         compared.lately = lately.collect();
+        compared.mending = compared.mending_now(mended, &scopes);
         Ok(compared)
     }
 
@@ -650,6 +673,14 @@ impl<'a> Compared<'a> {
 
     fn lies_in(&self, place: PartId, folder: PartId) -> bool {
         std::iter::successors(Some(place), |place| self.above(*place)).any(|it| it == folder)
+    }
+
+    /// Whether a file of `ticket` for which nobody can tell where it lay lies in `to`, or may have.
+    pub(super) fn may_have_changed(&self, ticket: &Lately<'_>, to: PartId) -> bool {
+        let is_in_it = |(file, side): (&PlacedFile, Side)| {
+            side == Side::NotTold && (ticket.has_missed_a_concept || self.lies_in(file.place, to))
+        };
+        ticket.has_untold && self.went(ticket).any(is_in_it)
     }
 
     /// The files of `ticket` that count.

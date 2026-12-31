@@ -1,5 +1,5 @@
 import type { TaskAsk, TaskAsksItem } from "../../../src/shared/contract/task-asks";
-import type { AskedLine, LinkedTicket, NotSettledLine, OpenedTicket, RowRead, Settled, TicketOpenOutput, TicketPlace, TicketRow, TicketsListOutput, TicketsOutsideScopeOutput, TicketsRuleOutput, WorkWithoutTicketOutput } from "../../../src/shared/contract/tickets";
+import type { AskedLine, LinkedTicket, NotSettledLine, OpenedTicket, RowRead, ScopeLine, Settled, TicketOpenOutput, TicketPlace, TicketRow, TicketWriteInput, TicketsListOutput, TicketsOutsideScopeOutput, TicketsRuleOutput, WorkWithoutTicketOutput } from "../../../src/shared/contract/tickets";
 import type { AgentSessionsRead, StepTrailRead } from "../../../src/shared/contract/work-status";
 import type { PageFakes } from "../fake-operations";
 import { answerOfLine } from "./outside-answers";
@@ -13,6 +13,8 @@ export interface PlantedTickets {
   asks: TaskAsk[];
   /** Where merged work left its scope. */
   outside: TicketsOutsideScopeOutput;
+  /** Why no ticket can be written now. */
+  refusesWrite?: "ticket-not-saved" | "ticket-not-there" | "ticket-has-one" | "ticket-not-nameable" | "ticket-needs-map";
   /** The numbers of the tickets about a concept by its slug, where more than those that name it: only Rust knows its code. */
   about?: Record<string, string[]>;
   /** What runs in the repository, and what it did in the last quarter of an hour. */
@@ -109,6 +111,32 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
   // Each press answers what its own offer prepared; the types of the ends are those of the acts.
   const press = () => [{ kind: "done", did: pressed() }] as never;
 
+  const offerWrite = offer(({ asked, from, line }: TicketWriteInput) => {
+    if (planted.list.kind !== "read") return { number: "T-1", notSettled: [] };
+    const newest = Math.max(0, ...planted.list.rows.map((read) => Number(numberOf(read).slice(2))));
+    const number = `T-${newest + 1}`;
+    const at = now();
+    const row: OpenedTicket["row"] = {
+      number, title: asked.split("\n", 1)[0]!, state: "not-taken", agentNow: "not-known", report: { kind: "not-given" }, agent: null, task: null, branch: null,
+      writtenAt: at, beganAt: null, lastWordAt: at, waitingSinceAt: null, landedAt: null, places: [], outside: null, sharesWith: [],
+    };
+    planted.list.rows.unshift({ kind: "ticket", row });
+    planted.opened[number] = {
+      kind: "open",
+      ticket: {
+        row, writtenBy: "person", asked, askedIs: "their-words", folder: null, sessionPlace: null, wentOn: [], mayChange: [], widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], left: [], settles: line ? { from: line.from, to: line.to, seenIn: [{ number: "T-20", isThere: true }, { number: "T-3", isThere: false }] } : null, isLineAwaited: false,
+        from: from.map((of) => ({ ...of, text: openOf(of.ticket)?.left.find(({ line }) => line === of.line)?.text ?? null })),
+        commits: { base: null, newest: null, newestAt: null, landed: null, made: [] }, changes: { kind: "not-taken" }, map: "read", markdown: asked, path: `/tickets/${number}.md`,
+      },
+    };
+    if (line && planted.outside.kind === "told" && planted.outside.standing.kind === "lines") {
+      const { standing } = planted.outside;
+      const settled = (each: ScopeLine): ScopeLine => (JSON.stringify([each.from, each.to]) === JSON.stringify([line.from, line.to]) ? { ...each, work: { kind: "on-it", row } } : each);
+      planted.outside.standing = { ...standing, lines: standing.lines.map(settled), weaker: standing.weaker.map(settled) };
+    }
+    return { number, notSettled: settle(from, { kind: "by-ticket", settledAt: at, ticket: number }) };
+  });
+
   const fakes: PageFakes = {
     work_status_agent_sessions: () => planted.sessions,
     work_status_step_trail: () => planted.steps,
@@ -142,26 +170,7 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
       press,
     },
     ticket_write: {
-      offer: offer(({ asked, from }) => {
-        if (planted.list.kind !== "read") return { number: "T-1", notSettled: [] };
-        const newest = Math.max(0, ...planted.list.rows.map((read) => Number(numberOf(read).slice(2))));
-        const number = `T-${newest + 1}`;
-        const at = now();
-        const row: OpenedTicket["row"] = {
-          number, title: asked.split("\n", 1)[0]!, state: "not-taken", agentNow: "not-known", report: { kind: "not-given" }, agent: null, task: null, branch: null,
-          writtenAt: at, beganAt: null, lastWordAt: at, waitingSinceAt: null, landedAt: null, places: [], outside: null, sharesWith: [],
-        };
-        planted.list.rows.unshift({ kind: "ticket", row });
-        planted.opened[number] = {
-          kind: "open",
-          ticket: {
-            row, writtenBy: "person", asked, askedIs: "their-words", folder: null, sessionPlace: null, wentOn: [], mayChange: [], widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], left: [],
-            from: from.map((of) => ({ ...of, text: openOf(of.ticket)?.left.find(({ line }) => line === of.line)?.text ?? null })),
-            commits: { base: null, newest: null, newestAt: null, landed: null, made: [] }, changes: { kind: "not-taken" }, map: "read", markdown: asked, path: `/tickets/${number}.md`,
-          },
-        };
-        return { number, notSettled: settle(from, { kind: "by-ticket", settledAt: at, ticket: number }) };
-      }),
+      offer: (input) => (planted.refusesWrite ? { refused: { code: planted.refusesWrite, class: "changed", retry: { kind: "ask" } } } : offerWrite(input)),
       press,
     },
     ticket_settle: {

@@ -31,6 +31,7 @@ import { useMapWaitsForFolder } from "../model/use-map-waits-for-folder";
 import { TopologyCanvasSurface } from "./map-surfaces/TopologyCanvasSurface";
 import { TopologyCommandChrome } from "./map-readouts/TopologyCommandChrome";
 import { AgentWorkAnnouncer } from "./map-readouts/AgentWorkAnnouncer";
+import { OutsideLensApart } from "./map-panels/OutsideLensApart";
 import { TopologyIndexSlot } from "./map-panels/TopologyIndexSlot";
 import { TopologyInspectorSurfaces } from "./map-panels/TopologyInspectorSurfaces";
 import { TopologyUtilityOverlays } from "./map-overlays/TopologyUtilityOverlays";
@@ -69,6 +70,7 @@ import { AgentChangesPanel } from "./map-readouts/AgentChangesPanel";
 import { nodesByDocument } from "../lib/workarounds/lens-marks";
 import { letsSecondPressThrough, SECOND_PRESS_CLASS } from "../model/second-press";
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
+import { useOutsideLensDoor } from "../model/outside/use-outside-lens-door";
 import { usePlaceReplacesList } from "../model/workarounds/use-place-replaces-list";
 import { useDockForFix, useMapRequestTakesDock } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
@@ -540,20 +542,23 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       agentAwaitingDecision: topologyAuthoring.talkTurnActivityFrame?.activity.state === "blocked",
     },
   });
-  // With the lens open, a counted concept picked on the canvas opens its place, not the concept panel.
-  const { selectConcept: selectLensConcept } = workaroundsLens;
+  const conceptByDocument = useMemo(() => nodesByDocument(ontologyInsight?.nodes ?? NO_NODES), [ontologyInsight?.nodes]);
+  const outsideLens = useOutsideLensDoor({ routeLens: routeState.lens, vaultRoot: gitVaultPath, setRouteState });
+  // With a lens open, a concept it counts or a line of it ends at chooses that, and opens no concept panel.
+  const { selectConcept: selectCountedConcept } = workaroundsLens;
+  const { selectConcept: selectLineAt, onMap: outsideOnMap } = outsideLens.onPage;
   // The walk is read without a chosen concept, whose panel and star would stand over it.
   const canvasProjection = useMemo(() => (visits.isOpen ? { ...topologyGraphProjection, canvasSelectedSlug: null } : topologyGraphProjection), [topologyGraphProjection, visits.isOpen]);
   const canvasNavigationActions = useMemo(() => ({
     ...topologyNavigationActions,
     handleSelect: (slug: string, options?: Parameters<typeof topologyNavigationActions.handleSelect>[1]) => {
-      if (selectLensConcept(slug)) return;
+      if (selectCountedConcept(slug) || selectLineAt(slug)) return;
       if (visits.isOpen && slug === canvasSelectedSlug) visits.close();
       else topologyNavigationActions.handleSelect(slug, options);
     },
     // The concept the list of visits stands in front of stays open behind it.
     handleClose: visits.isOpen ? keepConceptOpen : topologyNavigationActions.handleClose,
-  }), [canvasSelectedSlug, topologyNavigationActions, selectLensConcept, visits]);
+  }), [canvasSelectedSlug, topologyNavigationActions, selectCountedConcept, selectLineAt, visits]);
   // The lens's place inspector and the card that adds a concept stand where the concept panel does, so
   // each takes the right rail as that panel does: the top row recentres in the map left over and the
   // right-hand tiles step aside. The lens's place stands there beside an open dock too, unless it takes
@@ -580,7 +585,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     panel: agentChangesPanel, folder: gitVaultPath, liveWork: topologyAgentActivity.agentLiveWork, moru,
     nodes: ontologyInsight?.nodes ?? NO_NODES, openConceptId: topologyVaultReadModel.selectedOntologyNode?.id ?? null,
   });
-  const conceptIdByDocument = useMemo(() => nodesByDocument(ontologyInsight?.nodes ?? NO_NODES), [ontologyInsight?.nodes]);
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
@@ -663,6 +667,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         topologyCreateIntent={topologyCreateIntent}
         topologyExplorationLenses={topologyExplorationLenses}
         workaroundsLens={workaroundsLens}
+        outsideLens={outsideLens}
         agentChanges={agentChanges}
       />
       <div className="flex min-h-0 flex-1">
@@ -690,7 +695,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             createNodePending={Boolean(createNodePending)} openDocsDrawer={() => setDocsDrawerOpen(true)}
           />
           {/* The lens's list takes the concept list's seat while it is open. */}
-          {workaroundsLens.open || agentChanges.isOpen || visits.isOpen ? null : <TopologyIndexSlot
+          {workaroundsLens.open || outsideLens.isOpen || agentChanges.isOpen || visits.isOpen ? null : <TopologyIndexSlot
             conceptIndex={conceptIndex}
             indexSlotFrames={indexSlotFrames}
             setRouteState={setRouteState}
@@ -756,8 +761,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           impactLensActive={impactMode !== "none" && selectedSlug !== null}
           selectionReframeToken={codeReaderRoom.seatToken}
           lensMarks={workaroundsLens.lensMarks ?? agentChanges.marks}
-          lensOpen={workaroundsLens.open || agentChanges.isOpen}
-          lensAsk={workaroundsLens.open ? "workarounds" : agentChanges.isOpen ? agentChanges.turnId : null}
+          lensOpen={workaroundsLens.open || agentChanges.isOpen || outsideOnMap !== null}
+          lensAsk={workaroundsLens.open ? "workarounds" : agentChanges.isOpen ? agentChanges.turnId : outsideOnMap?.ask ?? null}
+          outsideOnMap={outsideOnMap}
           visitsOpen={visits.isOpen}
           census={conceptIndex?.census ?? null}
           keysBlocked={shouldSuppressGlobalShortcuts({
@@ -785,13 +791,28 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           onHoverEntry={handleFootprintBrush}
         />
         {workaroundsLens.lensProps ? <SilentSuspense><WorkaroundsLens {...workaroundsLens.lensProps} placeReplacesList={placeReplacesList} /></SilentSuspense> : null}
+        {outsideLens.isBrought ? <OutsideLensApart
+          isOpen={outsideLens.isOpen}
+          close={outsideLens.close}
+          hearPage={outsideLens.hearPage}
+          routeLine={routeState.lensLine}
+          isPathShown={analysisMode === "path"}
+          openConceptId={topologyVaultReadModel.selectedOntologyNode?.id ?? null}
+          setRouteState={setRouteState}
+          nodeByDocument={conceptByDocument}
+          keysBlocked={{
+            createNodeOpen: topologyAuthoring.createNodeOpen,
+            agentAwaitingDecision: topologyAuthoring.talkTurnActivityFrame?.activity.state === "blocked",
+          }}
+          titleOfNode={(id) => { const node = ontologyInsight?.nodes.find((each) => each.id === id); return node?.display ?? node?.title; }}
+        /> : null}
         <AgentChangesPanel
           isOpen={agentChanges.isOpen}
           feed={agentChanges.feed}
           turnId={agentChanges.turnId}
           onChooseTurn={agentChanges.chooseTurn}
           onOpenConcept={(slug) => {
-            const node = conceptIdByDocument.get(slug);
+            const node = conceptByDocument.get(slug);
             if (node) topologyNavigationActions.handleSelect(node.id);
           }}
           onOpenConversation={topologyAgentOrchestration.openVaultAgent}

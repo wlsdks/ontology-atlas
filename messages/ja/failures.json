@@ -367,5 +367,12 @@
   "new-project-too-long": "時間がかかりすぎたため停止しました。",
   "new-project-stopped": "停止しました。",
   "new-project-git-refused": "Gitが完了できませんでした。",
-  "new-project-not-written": "そこにフォルダを作れませんでした。別のフォルダを選んでください。"
+  "new-project-not-written": "そこにフォルダを作れませんでした。別のフォルダを選んでください。",
+  "agent-changes-not-granted": "Atlasはこのフォルダで作業できません。プロジェクトを開き直してください。",
+  "agent-changes-no-repository": "フォルダがないかGitリポジトリではないため、何も変えていません。",
+  "agent-changes-not-kept": "この変更はもう保管されていないため、何も変えていません。",
+  "agent-changes-agent-works": "このフォルダでエージェントが作業中のため、何も変えていません。終わってからもう一度押してください。",
+  "agent-changes-git-is-at-work": "このフォルダに終わっていないMergeやRebaseがあるため、何も変えていません。先に終わらせてください。",
+  "agent-changes-not-read": "ファイルを読み込めなかったため、何も変えていません。",
+  "agent-changes-not-saved": "ディスクに記録できなかったため、何も変えていません。"
 }

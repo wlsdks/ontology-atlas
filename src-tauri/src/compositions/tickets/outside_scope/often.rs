@@ -4,7 +4,7 @@
 //! A folder counts at every depth, and the limits choose: the deepest one they hold for is told. The folder of
 //! each file alone would split one package into so many parts that no line ever gathers.
 
-use std::cmp::Reverse;
+use std::cmp::{Ordering, Reverse};
 use std::collections::HashSet;
 
 use atlas_contract::Moment;
@@ -60,6 +60,42 @@ pub(crate) struct Line {
     pub(crate) to: PartId,
     pub(crate) changed: usize,
     pub(crate) of: usize,
+}
+
+impl Line {
+    /// The highest share first, then the most tickets, then by the parts.
+    pub(crate) fn before(&self, other: &Self) -> Ordering {
+        let by_share = (other.changed * self.of).cmp(&(self.changed * other.of));
+        let rest = |line: &Self| (Reverse(line.changed), line.from, line.to);
+        by_share.then_with(|| rest(self).cmp(&rest(other)))
+    }
+}
+
+/// Of `of` tickets begun since a line was settled, `changed` went its way again; of `untold` more nobody can tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Since {
+    pub(crate) changed: usize,
+    pub(crate) of: usize,
+    pub(crate) untold: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SinceThen {
+    TooFewToTell,
+    Calmer,
+    AsOften,
+}
+
+impl Since {
+    pub(crate) const fn then(self) -> SinceThen {
+        if self.of < FEWEST_TICKETS {
+            SinceThen::TooFewToTell
+        } else if LEAST_SHARE * self.changed < self.of {
+            SinceThen::Calmer
+        } else {
+            SinceThen::AsOften
+        }
+    }
 }
 
 /// A figure for each part.
@@ -141,7 +177,7 @@ impl Counted {
         }
     }
 
-    /// The highest share first, then the most tickets, then by the parts. Of folders in one another the
+    /// In the order of [`Line::before`]. Of folders in one another the
     /// deepest one the limits hold for is told, also where one above it has more tickets.
     pub(crate) fn lines(&self, folders: &impl Folders) -> Vec<Line> {
         let lines = self.outside.iter().map(|(from, to, changed)| Line {
@@ -164,11 +200,7 @@ impl Counted {
             }
         }
         lines.retain(|line| !above_another.contains(&(line.from, line.to)));
-        lines.sort_unstable_by(|one, other| {
-            let by_share = (other.changed * one.of).cmp(&(one.changed * other.of));
-            let rest = |line: &Line| (Reverse(line.changed), line.from, line.to);
-            by_share.then_with(|| rest(one).cmp(&rest(other)))
-        });
+        lines.sort_unstable_by(Line::before);
         lines
     }
 

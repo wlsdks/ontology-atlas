@@ -158,6 +158,7 @@ impl Desk {
             talk: Some(Arc::<HeardAlone>::clone(&self.talk) as _),
             model: None,
             other_rules: None,
+            judge: None,
         }
     }
 

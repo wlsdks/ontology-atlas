@@ -21,6 +21,7 @@ Lets a person explore the compiled ontology through the map views the picker off
 - Building by hand beside the map: a create card (the `N` key, or the concept list's add rows), a relation editor that finds its target by search, and rename, describe and delete in the detail panel. Each write lands at once and a toast offers Undo.
 - The detail panel and edge panel that show what a node or relation says and what proves it.
 - Framing the overview on what is actually drawn, centred in the free space between the INDEX panel and the tool rail, and clearing a relation or cluster card the moment the pointer leaves the canvas.
+- Two lenses over Flat, one at a time: where workarounds stand, and the scopes merged tickets often went beyond, as numbered lines with a list that says each in a sentence (`src/views/home/model/outside/use-outside-lens.ts`, loaded as the lens first opens). A line begins only at a concept of the map; a scope that is a folder has a row alone.
 - The Domains page: the same project arranged by domain, each a column of its concepts, with how many are to review.
 
 ## Excludes

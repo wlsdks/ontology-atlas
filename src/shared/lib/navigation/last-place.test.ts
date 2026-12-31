@@ -30,6 +30,7 @@ describe("placeOfSearch", () => {
       recent: "7",
       lens: "workarounds",
       lensPlace: "folder:src/legacy",
+      line: "capabilities/cart>src/server/",
     });
     expect(place).toEqual({
       p: "capability:카탈로그-검색",
@@ -41,6 +42,7 @@ describe("placeOfSearch", () => {
       recent: "7",
       lens: "workarounds",
       lensPlace: "folder:src/legacy",
+      line: "capabilities/cart>src/server/",
     });
   });
 

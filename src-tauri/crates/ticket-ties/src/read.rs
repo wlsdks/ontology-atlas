@@ -12,7 +12,7 @@ use work_tickets::{
 use crate::changes::{Between, GitFailed, Pair, between};
 use crate::kept::{Book, Entry, Shelf, Stamp};
 use crate::kind::{FileKind, file_kind};
-use crate::place::{Meant, kept_as_read, whole_scope};
+use crate::place::{Meant, kept_as_read, mended, whole_scope};
 
 /// A file of the repository, by its name at the time of the change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -50,6 +50,8 @@ pub struct Tie {
     /// What was added to that later.
     pub wider: Vec<Wider>,
     pub from: Vec<LeftLine>,
+    /// The parts the line it settles leads from and to.
+    pub mends: Option<[Meant; 2]>,
     pub began: Option<Moment>,
     pub landed: Option<Landed>,
     pub base: Option<String>,
@@ -348,6 +350,7 @@ fn tie_of(ticket: Ticket, before: Option<Tie>) -> Tie {
         number: ticket.number,
         first_scope: whole_scope(&ticket),
         wider: wider.collect(),
+        mends: mended(&ticket),
         from: ticket.from,
         began: ticket.began,
         landed: ticket.landed,

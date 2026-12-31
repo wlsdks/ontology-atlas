@@ -8,18 +8,21 @@ use atlas_contract::{
     Budget, Count, Fetch, Fetches, Halt, Late, Moment, Operation, Subject, Text, wire,
 };
 use ticket_ties::{Progress, Ties};
-use work_tickets::TicketStore;
+use work_tickets::{Ticket, TicketNumber, TicketStore};
 
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::outside_scope::compared::{Compared, Lately};
 use crate::compositions::tickets::outside_scope::files_now::FilesNow;
 use crate::compositions::tickets::outside_scope::often::{
-    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, MOST_WEAKER, PartId, Standing, TICKETS_SHOWN, standing,
+    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, MOST_WEAKER, PartId, Standing, TICKETS_SHOWN,
+    is_lately, standing,
 };
+use crate::compositions::tickets::outside_scope::settled::{self, Barred, Unmerged, Work};
 use crate::compositions::tickets::outside_scope::ties_read::NotYet;
-use crate::compositions::tickets::reads::{Reads, Tops, now_ms};
-use crate::compositions::tickets::row::{LONGEST_PATH, TicketsUnread};
-use crate::compositions::tickets::rows::count;
+use crate::compositions::tickets::reads::{Asked, Reads, Tops, now_ms};
+use crate::compositions::tickets::repository::Present;
+use crate::compositions::tickets::row::{LONGEST_PATH, TicketRow, TicketState, TicketsUnread};
+use crate::compositions::tickets::rows::{count, row_of};
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
 
 pub(crate) struct TicketsOutsideScope;
@@ -42,6 +45,9 @@ pub(crate) enum TicketsOutsideScopeOutput {
     Told {
         basis: Basis,
         standing: ScopesStand,
+        /// The lines a ticket settled that fewer than a third of the 8 or more tickets begun since went again,
+        /// for 90 days. No other list has them.
+        calmer: Vec<ScopeLine>,
         /// Every part a compared ticket was meant for and each end of a line. The one with the most tickets first.
         /// Tests, documents and translations are none.
         parts: Vec<Part>,
@@ -120,7 +126,10 @@ pub(crate) enum ScopesStand {
 
 /// Of `of` tickets whose first scope names `from`, `changed` also changed `to`, which lies outside it. A folder
 /// is told as deep as the limits still hold, for the files below it that belong to no concept: no other line
-/// from the same part leads to one above or below it.
+/// from the same part leads to one above or below it, unless a ticket settles one of the two.
+///
+/// A line stays while a ticket of the last 90 days is to settle it, and for 90 days after main took that one,
+/// also where the limits do not hold any more.
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ScopeLine {
@@ -128,6 +137,54 @@ pub(crate) struct ScopeLine {
     pub(crate) to: PartPlace,
     pub(crate) changed: Count,
     pub(crate) of: Count,
+    pub(crate) work: LineWork,
+}
+
+/// What a person had done about a line.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum LineWork {
+    /// No ticket is to settle it, or the one that was is deleted or its branch gone.
+    None,
+    /// None is, and none can be written now.
+    Barred { why: WhyNoTicket },
+    /// The newest ticket that is to settle it, which main does not have yet.
+    OnIt { row: Box<TicketRow> },
+    /// Main has it. Of the `of` tickets for `from` begun after that, `changed` changed `to` as well.
+    Since {
+        /// `T-214`.
+        ticket: String,
+        changed: Count,
+        of: Count,
+        /// Of so many more nobody can tell, as files or concepts moved since. Neither figure has them.
+        untold: Count,
+        /// Why another ticket cannot be written; `null` where it can, as it is as often as before.
+        barred: Option<WhyNoTicket>,
+    },
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WhyNoTicket {
+    /// Fewer than 8 tickets for `from` began since the last one was merged, and are merged themselves.
+    TooFewSince,
+    /// It is seldom by now.
+    Calmer,
+    /// A ticket cannot hold the name of one of the two places.
+    NotNameable,
+    /// No map could be read, and an unmerged ticket that names a concept may be on this line.
+    NeedsMap,
+}
+
+impl From<Barred> for WhyNoTicket {
+    fn from(why: Barred) -> Self {
+        match why {
+            Barred::TooFewSince => Self::TooFewSince,
+            Barred::Calmer => Self::Calmer,
+            Barred::NotNameable => Self::NotNameable,
+            Barred::NeedsMap => Self::NeedsMap,
+        }
+    }
 }
 
 #[wire(output)]
@@ -215,6 +272,12 @@ pub(super) struct Ground {
     pub(super) ties: Arc<Ties>,
     pub(super) files_now: FilesNow,
     pub(super) open_tickets: usize,
+    /// The tickets that settle a line and that main does not have.
+    settling: HashMap<TicketNumber, TicketRow>,
+    /// Those that settle a line and that main had, and took back.
+    taken_back: HashSet<TicketNumber>,
+    /// The newest ticket all of this was told of.
+    pub(super) newest: Option<TicketNumber>,
 }
 
 impl Reads {
@@ -226,19 +289,68 @@ impl Reads {
         budget: &Budget,
     ) -> Result<Result<Ground, NotYet>, Late> {
         let told = self.with_present(folder, budget, |asked, present, talks| {
-            let tickets = present.tickets().into_iter();
-            let open = tickets.filter(|ticket| present.stands(ticket, talks).state.is_open());
             let ties = self.ties(asked, present.of_files)?;
             let files_now = FilesNow::of(asked.store.top());
+            let tickets = present.tickets();
+            let is_open = |ticket: &&&Ticket| present.stands(ticket, talks).state.is_open();
+            let settles = |ticket: &&&Ticket| ticket.mends.is_some() && ticket.landed.is_none();
+            let settling = tickets.iter().filter(settles).map(|ticket| {
+                let stands = present.stands(ticket, talks);
+                (ticket.number, row_of(ticket, stands, None, Vec::new()))
+            });
             Ok(Ground {
                 store: asked.store.clone(),
                 tops: present.tops(&asked.store),
+                open_tickets: tickets.iter().filter(is_open).count(),
+                settling: settling.collect(),
+                taken_back: taken_back(asked, present, &ties),
+                // Each of the two may have been read before the other.
+                newest: (present.numbers.first().copied())
+                    .min(ties.tickets.last().map(|tie| tie.number)),
                 ties,
                 files_now: files_now.ok_or(NotYet::Unread(TicketsUnread::Unreadable))?,
-                open_tickets: open.count(),
             })
         })?;
         Ok(told.unwrap_or_else(|why| Err(NotYet::Unread(why))))
+    }
+}
+
+/// A landing may be dated by when it was seen, and taken back before: so many seconds.
+const SEEN_LATE_BY: i64 = 30 * 24 * 60 * 60;
+
+/// Git is asked only where a line was settled in the last days, and once for each place main stands at.
+fn taken_back(asked: &Asked, present: &Present, ties: &Ties) -> HashSet<TicketNumber> {
+    let now_ms = now_ms();
+    let landed = ties.tickets.iter().filter(|tie| tie.mends.is_some());
+    let landed = landed.filter_map(|tie| {
+        let landed = tie.landed.as_ref()?;
+        let at = landed.at.filter(|at| is_lately(*at, now_ms))?;
+        Some((tie.number, &landed.commit, at))
+    });
+    let (Some(first), Some(git)) = (landed.clone().map(|(_, _, at)| at).min(), &present.git) else {
+        return HashSet::new();
+    };
+    let (top, main) = (asked.store.top(), git.now.main_tips());
+    let commits = (asked.repository).taken_back(top, main, first.epoch_ms() / 1000 - SEEN_LATE_BY);
+    let taken_back = landed.filter(|(_, commit, _)| commits.has(commit));
+    taken_back.map(|(number, _, _)| number).collect()
+}
+
+impl Ground {
+    /// The lines there are, each with what became of it.
+    pub(super) fn lines(&self, standing: &Standing, compared: &Compared<'_>) -> settled::Told {
+        let now_ms = now_ms();
+        let stands = |number| {
+            let row = self.settling.get(&number)?;
+            Some(match row.state {
+                TicketState::Gone => Unmerged::Gone,
+                _ => Unmerged::Stands {
+                    is_new: is_lately(row.written_at, now_ms),
+                },
+            })
+        };
+        let is_taken_back = |number| self.taken_back.contains(&number);
+        settled::told(standing, compared, stands, is_taken_back, now_ms)
     }
 }
 
@@ -270,16 +382,13 @@ impl Fetches<TicketsOutsideScope> for Reads {
 fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
     let counted = compared.counted();
     let standing = standing(compared.merged(), &counted, compared);
-    let lines = match &standing {
-        Standing::Lines(lines) => told_of(lines),
-        _ => &[],
-    };
-    let all: &[Line] = match &standing {
-        Standing::Lines(lines) => lines,
-        _ => &[],
-    };
-    let cut = all.get(lines.len()..).unwrap_or_default();
-    let cut: HashSet<PartId> = cut.iter().flat_map(|line| [line.from, line.to]).collect();
+    let mut told = ground.lines(&standing, compared);
+    let cut = leave_out_the_weakest(&mut told.lines);
+    let settled::Told { lines, calmer, .. } = &told;
+    let beyond = cut.len();
+    let cut: HashSet<PartId> = (cut.iter())
+        .flat_map(|(line, _)| [line.from, line.to])
+        .collect();
     let judged = compared
         .lately
         .iter()
@@ -296,7 +405,7 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
     for (place, tickets) in counted.meant_for.each() {
         parts.entry(place).or_default().0 = tickets;
     }
-    for place in lines.iter().flat_map(|line| [line.from, line.to]) {
+    for place in lines.iter().flat_map(|(line, _)| [line.from, line.to]) {
         parts.entry(place).or_default().1 += 1;
     }
     let mut parts: Vec<(PartId, (usize, usize))> = parts.into_iter().collect();
@@ -319,7 +428,11 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
             last_merged_at: compared.last_merged_at,
         },
         parts: parts.collect(),
-        standing: told_as(&standing, ground, compared),
+        standing: told_as(&standing, &told, beyond, ground, compared),
+        calmer: calmer
+            .iter()
+            .map(|line| line_of(line, &told, ground, compared))
+            .collect(),
         map: compared.map,
         fewest_tickets: count(FEWEST_TICKETS),
         is_kept: ground.ties.not_kept.is_none(),
@@ -327,38 +440,79 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
     }
 }
 
-fn told_of(lines: &[Line]) -> &[Line] {
-    let most = lines.len().min(LINES_NAMED + MOST_WEAKER);
-    lines.get(..most).unwrap_or(lines)
+/// Leaves the lines a page is told of, and every other one that has a ticket; answers those that went.
+fn leave_out_the_weakest(lines: &mut Vec<(Line, Work)>) -> Vec<(Line, Work)> {
+    let past = lines.split_off(lines.len().min(LINES_NAMED + MOST_WEAKER));
+    let (with_ticket, cut) =
+        (past.into_iter()).partition(|(_, work)| !matches!(work, Work::Nobody));
+    lines.extend::<Vec<_>>(with_ticket);
+    cut
 }
 
-fn told_as(standing: &Standing, ground: &Ground, compared: &Compared<'_>) -> ScopesStand {
-    let line = |line: &Line| ScopeLine {
+fn line_of(
+    (line, work): &(Line, Work),
+    told: &settled::Told,
+    ground: &Ground,
+    compared: &Compared<'_>,
+) -> ScopeLine {
+    let row = |ticket| ground.settling.get(&ticket).cloned();
+    let barred = told.barred(line, *work, compared).map(WhyNoTicket::from);
+    let of_nobody = || barred.map_or(LineWork::None, |why| LineWork::Barred { why });
+    ScopeLine {
         from: compared.place(line.from),
         to: compared.place(line.to),
         changed: count(line.changed),
         of: count(line.of),
-    };
+        work: match *work {
+            Work::Nobody => of_nobody(),
+            Work::OnIt(ticket) => {
+                row(ticket).map_or(LineWork::None, |row| LineWork::OnIt { row: Box::new(row) })
+            }
+            Work::Since { ticket, since } => LineWork::Since {
+                ticket: ticket.to_string(),
+                changed: count(since.changed),
+                of: count(since.of),
+                untold: count(since.untold),
+                barred,
+            },
+        },
+    }
+}
+
+fn told_as(
+    standing: &Standing,
+    told: &settled::Told,
+    beyond: usize,
+    ground: &Ground,
+    compared: &Compared<'_>,
+) -> ScopesStand {
+    let lines = &told.lines;
+    if !lines.is_empty() {
+        let (named, weaker) = lines.split_at(lines.len().min(LINES_NAMED));
+        let of = |lines: &[(Line, Work)]| {
+            let lines = lines
+                .iter()
+                .map(|line| line_of(line, told, ground, compared));
+            lines.collect()
+        };
+        return ScopesStand::Lines {
+            lines: of(named),
+            weaker: of(weaker),
+            beyond: count(beyond),
+        };
+    }
     match standing {
         Standing::NoneMerged => ScopesStand::NoneMerged,
         Standing::NoneLately => ScopesStand::NoneLately,
         Standing::TooManyWithoutScope => ScopesStand::TooManyWithoutScope,
-        Standing::NoLine => ScopesStand::NoLine,
+        // All of them are calmer by now.
+        Standing::NoLine | Standing::Lines(_) => ScopesStand::NoLine,
         Standing::Few => {
             let last = compared.lately.iter().take(TICKETS_SHOWN);
             ScopesStand::Few {
                 tickets: last
                     .map(|ticket| merged_ticket(ticket, ground, compared))
                     .collect(),
-            }
-        }
-        Standing::Lines(lines) => {
-            let told = told_of(lines);
-            let (named, weaker) = told.split_at(told.len().min(LINES_NAMED));
-            ScopesStand::Lines {
-                lines: named.iter().map(line).collect(),
-                weaker: weaker.iter().map(line).collect(),
-                beyond: count(lines.len() - told.len()),
             }
         }
     }

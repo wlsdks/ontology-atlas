@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import type { PartPlace, ScopesStand } from '@/shared/contract/tickets';
 import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
+import { linesOf } from '@/shared/lib/tickets/relations/listed-lines';
+import type { OutsideScopeTold } from '@/shared/lib/tickets/use-tickets-outside-scope';
 
-import { addressOfOpened, linesOf, openedRelation, type OutsideScopeTold } from './opened-relation';
+import { addressOfOpened, openedRelation } from './opened-relation';
 
 const cart: PartPlace = { kind: 'concept', concept: 'capabilities/cart' };
 const mail: PartPlace = { kind: 'folder', folder: 'src/mail' };
-const line = (from: PartPlace, to: PartPlace) => ({ from, to, changed: 7, of: 8 });
+const line = (from: PartPlace, to: PartPlace) => ({ from, to, changed: 7, of: 8, work: { kind: 'none' } }) as const;
 const told = (standing: ScopesStand): OutsideScopeTold => ({
-  kind: 'told', standing, parts: [{ place: cart, tickets: 8, lines: 1, isJudged: true }, { place: mail, tickets: 0, lines: 1, isJudged: true }], map: 'read', fewestTickets: 8, isKept: true, isMapHistoryKnown: true,
+  kind: 'told', standing, parts: [{ place: cart, tickets: 8, lines: 1, isJudged: true }, { place: mail, tickets: 0, lines: 1, isJudged: true }], map: 'read', fewestTickets: 8, isKept: true, isMapHistoryKnown: true, calmer: [],
   basis: { days: 90, merged: 9, compared: 9, withoutScope: 0, needsMap: 0, notReadable: 0, openTickets: 0, lastMergedAt: null },
 });
 const group = (about: string) => ({ about, tickets: 3, lines: [] });
@@ -24,6 +26,11 @@ describe('what the address has open', () => {
     expect(openedRelation(search, lines, keeps)).toMatchObject({ kind: 'line', line: { number: 1 } });
     expect(openedRelation(search, moved, keeps)).toMatchObject({ kind: 'line', line: { number: 2 } });
     expect(openedRelation({ line: 'src/mail/>capabilities/cart' }, lines, keeps)).toMatchObject({ line: { number: null } });
+  });
+
+  it('is a line that went calmer, also where no other is left', () => {
+    const calm = { ...told({ kind: 'no-line' }), calmer: [line(cart, mail)] };
+    expect(openedRelation({ line: 'capabilities/cart>src/mail/' }, calm, keeps)).toMatchObject({ kind: 'line', line: { number: null } });
   });
 
   it('is a part, which stands also where no line does', () => {

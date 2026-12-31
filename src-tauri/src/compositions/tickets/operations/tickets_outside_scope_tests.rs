@@ -658,6 +658,16 @@ fn a_few_tickets_with_many_places_give_a_hundred_weaker_lines_and_the_count_of_t
     let parts = told["parts"].as_array().unwrap().iter();
     let cut = parts.filter(|part| part["isJudged"] == false && part["tickets"] == 8);
     assert!(cut.count() >= 37, "{told}");
+    // The weakest of all has a ticket, and is told of besides.
+    let settler = shop.file_of_ticket(9);
+    let text = std::fs::read_to_string(&settler).unwrap();
+    let mends = "mends:\n  - app/m9/\n  - lib/n9/\n---\n# Work";
+    std::fs::write(settler, text.replacen("---\n# Work", mends, 1)).unwrap();
+    let standing = shop.outside()["standing"].take();
+    let weaker = standing["weaker"].as_array().unwrap();
+    assert_eq!(weaker.len(), 101);
+    assert_eq!(weaker[100]["work"]["ticket"], "T-9");
+    assert_eq!(standing["beyond"], 40 * 30 - 106);
     // One place more, and nobody meant it as a scope.
     let more: Vec<&str> = scope.iter().copied().chain(["app/more/"]).collect();
     plant(61..=61, &more, &change);

@@ -14,6 +14,8 @@ pub struct KeptOfFolders {
     pub forget_workaround_weeks: fn(&tauri::AppHandle, &Path),
     pub forget_ticket_ties: fn(&tauri::AppHandle, &Leaving),
     pub clear_ticket_ties: fn(&tauri::AppHandle),
+    /// The copies of what agents changed, of one folder or of all.
+    pub forget_agent_steps: fn(&tauri::AppHandle, Option<&Path>) -> std::io::Result<()>,
     /// The search index of one folder, by the real path its commands knew it by.
     pub delete_search_index: fn(&Path) -> Result<(), String>,
     pub clear_kept_indexes: fn(&tauri::AppHandle),
@@ -35,15 +37,16 @@ pub(super) const PERMISSION_NOT_FOUND: &str = "folder-permission-not-found";
 
 /// A folder taken off the app's folder list, which keeps `staying_root_paths`: its index, its agent
 /// undo store, its workaround weeks, what the tickets of its repositories changed where nothing listed lies in
-/// one, and the Harness Improve history of the repositories at it are deleted at once,
-/// whichever build of Atlas wrote them, as the person asked for it; its last place on the map, in
+/// one, what agents of tasks changed in them, and the Harness Improve history of the repositories
+/// at it are deleted at once, whichever build of Atlas wrote them, as the person asked for it; its last place on the map, in
 /// this build's file. The grants go that `vault_removals_told` said. Of a folder no list grants only
 /// the undo store goes (`folder-permission-not-found`). When a staying path is the same folder,
 /// nothing goes. Nothing is deleted when the list itself could not be written
 /// (`folder-list-not-saved`) or is a newer Atlas's (`folder-list-newer`). The folder stays on the list
 /// when what Atlas keeps of it could not be deleted (`folder-traces-not-deleted`); its index alone
 /// does not hold it there, as one left behind goes after two weeks. Without `root_path`, every grant
-/// goes that a record holds, a row or none, every undo store and what tickets changed. A picked folder of several projects
+/// goes that a record holds, a row or none, every undo store, what tickets changed and
+/// what agents of tasks did. A picked folder of several projects
 /// takes those opened from it (`crate::chosen_projects`).
 #[tauri::command]
 pub async fn vault_index_forget(
@@ -57,6 +60,7 @@ pub async fn vault_index_forget(
         forget_workaround_weeks,
         forget_ticket_ties,
         clear_ticket_ties,
+        forget_agent_steps,
         delete_search_index,
         clear_kept_indexes,
         chosen_projects,
@@ -66,7 +70,10 @@ pub async fn vault_index_forget(
     let forget_history = move |leaving: &Leaving| {
         let root = &confined_files::verbatim::as_once_canonical(leaving.root);
         forget_workaround_weeks(&handle, root);
-        forget_ticket_ties(&handle, leaving);
+        forget_beside_steps(
+            || forget_ticket_ties(&handle, leaving),
+            || forget_agent_steps(&handle, Some(leaving.root)),
+        )?;
         forget_improve_history(root)
     };
     run_blocking(move || {
@@ -78,13 +85,39 @@ pub async fn vault_index_forget(
                 forget_history,
                 delete_search_index,
             ),
-            None => chosen_projects::forget_everything(&chosen, || clear_ticket_ties(&app)),
+            None => clear_all(
+                &chosen,
+                || clear_ticket_ties(&app),
+                || forget_agent_steps(&app, None),
+            ),
         };
         // After the grants: until then a page may ask about the folder and have one made.
         clear_kept_indexes(&app);
         forgotten
     })
     .await
+}
+
+/// What tickets changed is made again from Git, so it goes whether or not the steps can.
+pub(super) fn forget_beside_steps(
+    forget_ties: impl FnOnce(),
+    forget_steps: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    forget_ties();
+    forget_steps()
+}
+
+/// The steps first: while they cannot go, the folders stay listed, so the person can ask again.
+pub(super) fn clear_all(
+    chosen: &folder_projects::Desk,
+    clear_ties: impl FnOnce(),
+    forget_steps: impl FnOnce() -> std::io::Result<()>,
+) -> Result<(), String> {
+    if let Err(why) = forget_steps() {
+        clear_ties();
+        return Err(not_deleted(why.to_string()));
+    }
+    chosen_projects::forget_everything(chosen, clear_ties)
 }
 
 fn not_deleted(why: String) -> String {

@@ -1,5 +1,6 @@
 import { easeMotion } from "@/shared/motion/ease";
 import { MOTION } from "@/shared/motion/tokens";
+import type { LensLineSet } from "./lines/line-set";
 
 /**
  * One concept a map lens counts: its count drawn by its name, and a rank 1 to 5 when it is among the
@@ -40,6 +41,8 @@ export interface MapLensView {
   steps: ReadonlyMap<string, LensStep>;
   /** The counted concept the lens has selected, ringed as the map rings its selection; null for none. */
   selectedId: string | null;
+  /** The lines the lens draws between concepts, whose ends are its marks; null for a lens that counts. */
+  lines: LensLineSet | null;
   /** The dim's share when it last changed direction, and when. */
   rampFrom: number;
   changedAt: number;
@@ -78,7 +81,7 @@ export function nextLensView(previous: MapLensView | null, marks: readonly MapLe
   }
   const opening = live === null || !live.on;
   return {
-    on: true, marks: byId, rankedIds, steps, selectedId: live?.selectedId ?? null,
+    on: true, marks: byId, rankedIds, steps, selectedId: live?.selectedId ?? null, lines: null,
     tails: live !== null && sameFigures(live.tails, tails) ? live.tails : tails,
     rampFrom: opening ? (live === null ? 0 : lensRamp(live, now, reducedMotion)) : live.rampFrom,
     changedAt: opening ? now : live.changedAt,
@@ -106,10 +109,10 @@ export function lensRamp(view: MapLensView, now: number, reducedMotion: boolean)
 
 /**
  * The ink a concept keeps under the lens: full when counted, `restAlpha` of it when not, on the
- * lens's ramp. With nothing counted nothing dims. O(1).
+ * lens's ramp. A line's end is lit too, or what is drawn for it. With nothing counted nothing dims. O(1).
  */
 export function lensInkOf(view: MapLensView, ramp: number, restAlpha: number, id: string): number {
-  if (view.marks.size === 0 || view.marks.has(id)) return 1;
+  if (view.marks.size === 0 || view.marks.has(id) || view.lines?.stands.has(id) === true) return 1;
   return 1 - ramp * (1 - restAlpha);
 }
 

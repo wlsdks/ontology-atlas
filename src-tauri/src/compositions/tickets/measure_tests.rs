@@ -1,5 +1,9 @@
 //! How long the list takes in a clone of this repository with 30 open tickets and 1,000 finished ones:
 //! `ATLAS_MEASURED_REPOSITORY=<top> cargo test --release -p ontology-atlas --lib tickets::measure_tests -- --ignored --nocapture`.
+//!
+//! The lines at 1,000 and 30,000 tickets: `how_long_the_lines_take` in place of `tickets::measure_tests`. Read, for
+//! each count, `first`, the longest of the stamps meanwhile and the median of `lines`; and that of `lines, 100 settled`,
+//! and of `one opened that settles a line`, which stand beside `lines`, for no earlier build has them. Before the lines could be settled: `0133735140`.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -21,6 +25,8 @@ const OPEN: usize = 30;
 const FINISHED: u32 = 1000;
 const TIMES: usize = 21;
 const CONCEPTS: usize = 2000;
+/// So many tickets settle a line each.
+const SETTLED: usize = 100;
 /// The tickets of one line of work, more than a walk reads.
 const LINE: usize = 60;
 /// What the planted tickets name, with the name before a rename.
@@ -400,6 +406,23 @@ fn lines_measured(count: usize, map: &Path, notes: &[String], folders: &[String]
     );
     say(&format!("{what}, lines"), || {
         assert_eq!(ask()["kind"], "told");
+    });
+    for (at, pair) in folders.windows(2).take(SETTLED).enumerate() {
+        let file = shop.file_of_ticket(at + 1);
+        let mends = format!("mends:\n  - {}/\n  - {}/\n---\n#", pair[0], pair[1]);
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(file, text.replacen("---\n#", &mends, 1)).unwrap();
+    }
+    let told_of = |told: &Value| told.to_string().matches("\"since\"").count();
+    let began = Instant::now();
+    while told_of(&ask()) == 0 && began.elapsed() < Duration::from_secs(20) {}
+    println!("  {} of {SETTLED} settled lines", told_of(&ask()));
+    say(&format!("{what}, lines, {SETTLED} settled"), || {
+        assert_eq!(ask()["kind"], "told");
+    });
+    say(&format!("{what}, one opened that settles a line"), || {
+        let told = shop.told::<TicketOpen>(json!({ "number": "T-1", "map": held_map() }));
+        assert_eq!(told["ticket"]["isLineAwaited"], false, "{told}");
     });
 }
 

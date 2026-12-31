@@ -10,6 +10,13 @@ pub struct Meant {
     pub uid: Option<String>,
 }
 
+/// The two ends of the line `ticket` settles. `None` where one of them would be read back as another place.
+pub(crate) fn mended(ticket: &Ticket) -> Option<[Meant; 2]> {
+    let mends = ticket.mends.as_ref()?;
+    let ends = [mends.from.clone(), mends.to.clone()];
+    kept_as_read(ticket, Mention::Mends, &ends).try_into().ok()
+}
+
 const BEFORE_THE_UID: char = '\t';
 
 fn meant(ticket: &Ticket, mention: Mention, places: &[Scope]) -> Vec<Meant> {

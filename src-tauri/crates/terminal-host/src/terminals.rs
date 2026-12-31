@@ -409,7 +409,7 @@ impl Terminals {
                             offers: Offers::AreLeftOut,
                             limit_of_talk: TurnLimit::Follows,
                             called_with: None,
-                            judge: None,
+                            judge: opening.judge.take(),
                         };
                         |folder: &Path| self.hook_desk()?.open(folder, reporter()?, of, talk)
                     }),
