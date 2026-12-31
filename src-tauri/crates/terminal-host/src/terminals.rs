@@ -292,6 +292,11 @@ impl Terminals {
         self.held().is_full()
     }
 
+    /// How many run, untouched shells too.
+    pub fn count_running(&self) -> usize {
+        self.held().running().count()
+    }
+
     pub(crate) fn open_as(&self, account: &Account, opening: Opening) -> Result<String, Refusal> {
         let agent = opening.program.agent_command();
         {
@@ -774,10 +779,14 @@ fn first_message(run: &RuledRun) -> Result<Option<First>, Refusal> {
 
 impl Held {
     fn is_full(&self) -> bool {
-        let runs = || self.terminals.iter().filter(|one| !one.has_ended());
         let starting = self.starting.len();
-        let in_use = runs().filter(|one| !one.is_an_untouched_shell()).count();
-        in_use + starting >= MOST_TERMINALS || runs().count() + starting >= MOST_WITH_UNTOUCHED
+        let in_use = self.running().filter(|one| !one.is_an_untouched_shell());
+        in_use.count() + starting >= MOST_TERMINALS
+            || self.running().count() + starting >= MOST_WITH_UNTOUCHED
+    }
+
+    fn running(&self) -> impl Iterator<Item = &Arc<Terminal>> {
+        self.terminals.iter().filter(|one| !one.has_ended())
     }
 
     fn forget_the_oldest_ended(&mut self) {
