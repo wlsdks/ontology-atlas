@@ -93,6 +93,10 @@ impl Shelf {
 }
 
 /// Deletes what every build kept of the repository whose Git folder is `shared`, which may be gone.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "Atlas's own cache, and the files of every build in it"
+)]
 pub fn forget(cache: &Path, shared: &Path) -> io::Result<()> {
     let repository = named(shared).unwrap_or_else(|_| shared.to_string_lossy().into_owned());
     let name = file_name(&repository);
