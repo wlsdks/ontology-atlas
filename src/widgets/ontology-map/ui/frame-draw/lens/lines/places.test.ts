@@ -31,11 +31,15 @@ describe("a line's number", () => {
   });
 
   it("stands on another line before a dim name, and never on a lit name, a lit disc or within two px of a number", () => {
-    const along = [{ ...line }];
+    // Every place is over a dim name but the middle, and only the middle is on another line.
+    const across = emptyArcPath();
+    const middle = pointOn(line, 0.5).x;
+    const dimAround = [name("c", { ...FREE, maxX: middle - 9 }, false), name("d", { ...FREE, minX: middle + 9 }, false)];
+    bowInto(across, disc("c", middle, 150), disc("d", middle + 1, 420), { side: "left", steps: 1 });
+    across.c.x = middle;
+    expect(shareOf(numberOnLine(line, null, sceneOf([A, B], { names: dimAround }), [], [across]))).toBe(0.5);
     const dimEverywhere = name("c", FREE, false);
-    const dimBut = { minX: 0, maxX: 330, minY: 0, maxY: 800 };
-    expect(shareOf(numberOnLine(line, null, sceneOf([A, B], { names: [name("c", dimBut, false)] }), [], along))).toBe(0.5);
-    expect(shareOf(numberOnLine(line, null, sceneOf([A, B], { names: [dimEverywhere] }), [], along))).toBe(0.5);
+    expect(shareOf(numberOnLine(line, null, sceneOf([A, B], { names: [dimEverywhere] }), [], [{ ...line }]))).toBe(0.5);
     expect(numberOnLine(line, null, sceneOf([A, B], { names: [{ ...dimEverywhere, isLit: true }] }), [], [])).toBeNull();
     expect(shareOf(numberOnLine(line, null, sceneOf([A, B, disc("c", 350, 274, 20)]), [], []))).not.toBe(0.5);
     const beside = { ...at(0.5), minX: at(0.5).maxX + 1, maxX: at(0.5).maxX + 16 };
@@ -90,10 +94,9 @@ describe("a stub to a folder", () => {
 
   it("turns past a name at one angle, then grows before it gives a dim name up", () => {
     expect(placed({ names: [name("c", upRight, false)] })).toEqual({ at: "angle", degrees: -135, length: 22 });
-    // Numbers at 22 px all meet the ring of names; at 40 px they stand outside it.
-    const ring = Array.from({ length: 24 }, (_, k) => boxAt({ x: 200 + 41 * Math.cos((k * Math.PI) / 12), y: 300 + 41 * Math.sin((k * Math.PI) / 12) }, 1));
-    const gaps = ring.filter((_, k) => k % 3 === 0);
-    expect(placed({ dim: gaps.map((box, k) => disc(`d${k}`, centre(box).x, centre(box).y, 1)) })).toMatchObject({ at: "angle" });
+    // A dim disc stands where each angle's number would at 22 px, and none where it would at 40.
+    const near = [-45, -135, 45, 135, -90, 90, 180, 0].map((degrees) => centre(stubAt(A, degrees, 22, 1, HALF).row[0]!));
+    expect(placed({ dim: near.map(({ x, y }, k) => disc(`d${k}`, x + (x - A.x) * 0.1, y + (y - A.y) * 0.1, 1)) })).toMatchObject({ degrees: -45, length: 40 });
     expect(placed({ names: [name("c", FREE, false)] })).toEqual({ at: "angle", degrees: -45, length: 22 });
   });
 
