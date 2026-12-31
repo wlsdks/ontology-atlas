@@ -17,16 +17,32 @@ export function useOpening({ opened, isStacked, onShow }: Opening) {
   /** What a press left behind: where the focus goes if it is lost, once what is open changed. */
   const leaving = useRef<{ key: string | null; isSettled: boolean } | null>(null);
   const name = opened ? `${opened.kind} ${opened.key}` : null;
-  const lastName = useRef(name);
+  const openedKey = opened?.key ?? null;
+  /** The row of a line that became a weaker one, or is one no more, stands in another list. */
+  const isWeaker = opened?.kind === 'line' && opened.line.number === null;
+  const last = useRef({ name, key: openedKey, isWeaker });
+  /** What had the focus last. A new answer may take it away, and nobody pressed anything. */
+  const focused = useRef<Element | null>(null);
 
   useEffect(() => {
-    if (lastName.current === name) return;
-    lastName.current = name;
-    if (area.current) area.current.scrollTop = 0;
-    const left = leaving.current;
+    const here = panel.current;
+    const note = ({ target }: FocusEvent) => {
+      focused.current = target as Element;
+    };
+    here?.addEventListener('focusin', note);
+    return () => here?.removeEventListener('focusin', note);
+  }, []);
+
+  useEffect(() => {
+    const before = last.current;
+    if (before.name === name && before.isWeaker === isWeaker) return;
+    last.current = { name, key: openedKey, isWeaker };
+    if (before.name !== name && area.current) area.current.scrollTop = 0;
+    const pressed = leaving.current;
     leaving.current = null;
-    if (left === null) return;
-    if (isStacked && name !== null) area.current?.scrollIntoView({ block: 'start' });
+    if (pressed === null && focused.current?.isConnected !== false) return;
+    const left = pressed ?? { key: before.key, isSettled: false };
+    if (pressed !== null && isStacked && name !== null) area.current?.scrollIntoView({ block: 'start' });
     const { activeElement } = document;
     if (activeElement !== null && activeElement !== document.body) return;
     const find = (selector: string) => panel.current?.querySelector<HTMLElement>(selector) ?? null;
@@ -40,10 +56,9 @@ export function useOpening({ opened, isStacked, onShow }: Opening) {
       ? (rowOf(left.key) ?? (left.isSettled ? find('[data-relation-group]') : null) ?? document.querySelector<HTMLElement>(TAB))
       : (find('[data-relation][data-opened]') ?? find('[data-opened-head]'));
     target?.focus({ preventScroll: name !== null });
-  }, [name, isStacked]);
+  }, [name, openedKey, isWeaker, isStacked]);
 
   const openedKind = opened?.kind ?? null;
-  const openedKey = opened?.key ?? null;
   const close = useCallback(() => {
     leaving.current = { key: openedKey, isSettled: false };
     onShow({});

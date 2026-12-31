@@ -1,4 +1,4 @@
-import type { MouseEvent, PointerEvent } from 'react';
+import { memo, type MouseEvent, type PointerEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -24,7 +24,6 @@ interface PictureProps {
   numbered: readonly ListedLine[];
   weaker: readonly ListedLine[];
   chosen: Chosen;
-  pointed: string | null;
   names: RelationWords;
   onLine: (key: string) => void;
   onPart: (key: string) => void;
@@ -37,7 +36,7 @@ const lineAt = (event: MouseEvent | PointerEvent) => (event.target as Element).c
  * The scopes at the left, what else was changed at the right, and between them a line for each. A second way to what
  * the list, the parts and the opened body give by the keyboard and by voice: it is hidden from both and takes no focus.
  */
-export function Picture({ numbered, weaker, chosen, pointed, names, onLine, onPart, onPoint }: PictureProps) {
+export const Picture = memo(function Picture({ numbered, weaker, chosen, names, onLine, onPart, onPoint }: PictureProps) {
   const t = useTranslations('tickets.relations');
   const gutter = usePageFolds('wide') ? GUTTER.narrow : GUTTER.wide;
   const openedWeaker = chosen?.kind === 'line' ? (weaker.find(({ key }) => key === chosen.key) ?? null) : null;
@@ -50,7 +49,6 @@ export function Picture({ numbered, weaker, chosen, pointed, names, onLine, onPa
     key: line.key,
     place: placed.lines[at]!,
     isChosen: chosen?.kind === 'line' && chosen.key === line.key,
-    isPointed: pointed === line.key,
     isDim: isDim(line),
   }));
 
@@ -111,7 +109,7 @@ export function Picture({ numbered, weaker, chosen, pointed, names, onLine, onPa
       </div>
     </div>
   );
-}
+});
 
 const REST_INK = 'bg-[color-mix(in_srgb,var(--color-text-tertiary)_43%,var(--color-raised))]';
 const CHANGED_INK = 'bg-[color:var(--color-status-warning)]';

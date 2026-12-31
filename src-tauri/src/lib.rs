@@ -579,13 +579,7 @@ fn register_operations<R: tauri::Runtime>(
     );
     branch_acts::register(catalogue, &branch_acts::BranchActs);
     git_auto_pull::register(catalogue, &auto_pull_of(app));
-    let tickets = compositions::tickets::reads::Reads::of(what_tickets_ask_of(app));
-    app.manage(tickets.clone());
-    compositions::tickets::register(
-        catalogue,
-        &tickets,
-        app.state::<started_work::StartedWork>().inner(),
-    );
+    register_tickets(app, catalogue);
     compositions::wiki::operations::register(
         catalogue,
         &compositions::wiki::reads::Reads::of(compositions::wiki::reads::Needs {
@@ -607,6 +601,17 @@ fn register_operations<R: tauri::Runtime>(
     );
     compositions::web_pages::operations::register(catalogue, &web_pages_of(app));
     compositions::waiting_agents::operations::register(catalogue, &waiting_agents(app));
+}
+
+/// What was read of them stays in the app's state: a folder taken off the list has it deleted.
+fn register_tickets<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    catalogue: &mut act_door::CatalogueBuilder,
+) {
+    let tickets = compositions::tickets::reads::Reads::of(what_tickets_ask_of(app));
+    app.manage(tickets.clone());
+    let work = app.state::<started_work::StartedWork>();
+    compositions::tickets::register(catalogue, &tickets, work.inner());
 }
 
 /// The one count of who waits, made by whoever asks first: the watch of the menu bar may be before the page.

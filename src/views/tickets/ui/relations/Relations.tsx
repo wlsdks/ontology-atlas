@@ -20,9 +20,10 @@ import { LeftAgain, LeftAgainRows } from './LeftAgain';
 import { LineRows } from './LineRows';
 import { OpenedLine } from './OpenedLine';
 import { OpenedPart } from './OpenedPart';
-import { OutsideHead } from './OutsideHead';
+import { fewSaid, OutsideHead } from './OutsideHead';
 import { Picture } from './Picture';
 import { useOpening } from './use-opening';
+import { PointedLine } from './Wires';
 import { useRelationWords, type RelationWords } from './use-relation-words';
 
 const PANEL = { role: 'tabpanel', id: 'tickets-tabpanel-relations', 'aria-labelledby': 'tickets-tab-relations' } as const;
@@ -56,10 +57,11 @@ export function Relations({ root, map, stamp, keeps, asked, words, unread, onSho
   const outside = useTicketsOutsideScope(root, map, stamp);
   const { last } = outside;
   const told = last?.told ?? null;
-  const { numbered, weaker } = useMemo(() => linesOf(told), [told]);
-  const opened = openedRelation(asked, told, keeps);
+  const { numbered, weaker, beyond } = useMemo(() => linesOf(told), [told]);
+  const opened = useMemo(() => openedRelation(asked, told, keeps), [asked, told, keeps]);
   const behind = useTicketsOfLine(root, askedOf(opened), last?.map ?? null, stamp);
-  const names = useRelationWords(words, told);
+  const names = useRelationWords(words.place, told);
+  const all = useMemo(() => [...numbered, ...weaker], [numbered, weaker]);
   const [pointed, setPointed] = useState<string | null>(null);
   const [text, setText] = useState('');
 
@@ -83,20 +85,20 @@ export function Relations({ root, map, stamp, keeps, asked, words, unread, onSho
         <>
           <div ref={list} data-testid="tickets-relations-list" style={isStacked ? undefined : scrollEdgeMask(edges)} className="flex w-90 min-w-0 flex-none flex-col overflow-y-auto overscroll-contain pb-5 pt-1 [scrollbar-width:none] @max-fold/page:w-full @max-fold/page:overflow-visible @wide/page:w-100 @min-[1540px]/page:w-110 @min-[1840px]/page:w-120">
             {last && !isStage ? <OutsideHead last={last} isStale={outside.isStale} names={names} /> : null}
-            {numbered.length > 0 ? <LineRows numbered={numbered} weaker={weaker} label={t('title')} opened={opened?.kind === 'line' ? opened.key : null} pointed={pointed} names={names} onPress={pressLine} onPoint={setPointed} /> : null}
+            {numbered.length > 0 ? <LineRows numbered={numbered} weaker={weaker} beyond={beyond} label={t('title')} opened={opened?.kind === 'line' ? opened.key : null} pointed={pointed} names={names} onPress={pressLine} onPoint={setPointed} /> : null}
             {keeps.groups.length > 0 ? <LeftAgainRows groups={keeps.groups} opened={isGroup ? opened.group : undefined} onChoose={(about) => press('group', about)} /> : null}
           </div>
           <Area ref={area} left="fold" right="sheet" data-testid="tickets-relations-page" className="atlas-scroll-quiet relative flex-1 overflow-y-auto @max-fold/page:flex-none @max-fold/page:overflow-visible">
             {stage ? <div className={PAGE_STAGE_FILL}>{stage}</div> : (
               <>
-                {kind === 'lines' && !isGroup ? <Picture numbered={numbered} weaker={weaker} chosen={opened} pointed={pointed} names={names} onLine={pressLine} onPart={pressPart} onPoint={setPointed} /> : null}
+                {kind === 'lines' && !isGroup ? <PointedLine value={pointed}><Picture numbered={numbered} weaker={weaker} chosen={opened} names={names} onLine={pressLine} onPart={pressPart} onPoint={setPointed} /></PointedLine> : null}
                 <div className="px-6 pb-10 pt-5 @wide/page:px-10 @wide/page:pt-5.5">
                   <div className="relative mx-auto w-full @min-[1540px]/page:max-w-[960px]">
                     {opened ? <CloseButton label={t('close')} title={t('close')} data-testid="tickets-relations-close" onClick={close} className="absolute right-0 top-0 z-10 -mt-1" /> : null}
                     {isGroup ? <LeftAgain key={opened.key} group={opened.group} root={root} onOpen={onOpen} onMade={onMade} onSettle={settling} />
                     : told === null ? null
                     : opened?.kind === 'line' ? <OpenedLine key={opened.key} line={opened.line} tickets={behind} names={names} onOpen={onOpen} />
-                    : opened?.kind === 'part' ? <OpenedPart key={opened.key} part={opened.part} lines={[...numbered, ...weaker]} isJudged={kind !== 'too-many-without-scope'} fewestTickets={told.fewestTickets} tickets={behind} names={names} onLine={pressLine} onOpen={onOpen} />
+                    : opened?.kind === 'part' ? <OpenedPart key={opened.key} part={opened.part} lines={all} isJudged={kind !== 'too-many-without-scope'} fewestTickets={told.fewestTickets} tickets={behind} names={names} onLine={pressLine} onOpen={onOpen} />
                     : told.standing.kind === 'few' ? <FewTickets tickets={told.standing.tickets} names={names} onOpen={onOpen} />
                     : <AllParts parts={told.parts} numbered={numbered} names={names} text={text} onText={setText} onPart={pressPart} />}
                   </div>
@@ -142,7 +144,7 @@ function useSaid(opened: OpenedRelation | null, { last, progress }: OutsideScope
 function answerOf({ standing, basis }: OutsideScopeTold, t: ReturnType<typeof useTranslations<'tickets.relations'>>): string {
   switch (standing.kind) {
     case 'lines': return `${t('title')}, ${t('basis', { n: basis.compared })}`;
-    case 'few': return t('few', { n: standing.tickets.length });
+    case 'few': return fewSaid(basis.merged, t);
     case 'no-line': return t('none');
     case 'too-many-without-scope': return t('many', { k: basis.withoutScope, n: basis.merged });
     default: return '';

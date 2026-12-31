@@ -21,7 +21,7 @@
   "relations": {
     "title": "Scopes tickets often went beyond",
     "titleFew": "Changed outside the scope",
-    "counts": "A scope is the place a ticket was meant to change when it began. Changes to tests, documents and translations are not counted.",
+    "counts": "A scope is the place a ticket was meant to change when it began. Changes to tests, documents and translations are not counted. A ticket for a concept that changed none of the files the concept has now is not counted as going beyond it.",
     "basis": "{n, plural, one {From # ticket merged in the last 90 days} other {From # tickets merged in the last 90 days}}",
     "notCompared": "{n, number} more could not be compared",
     "withoutScope": "{n, number} with no scope, the whole repository, or a concept that has no code",

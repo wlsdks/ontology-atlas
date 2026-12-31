@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { WidenedFor } from '@/shared/contract/tickets';
@@ -15,7 +15,7 @@ import type { RelationWords } from './use-relation-words';
 const REASONS_AT_FIRST = 3;
 
 /** One line in words: how many tickets went that way, why some widened their scope for it, and all of them. */
-export function OpenedLine({ line, tickets, names, onOpen }: { line: ListedLine; tickets: TicketsOfLine; names: RelationWords; onOpen: (number: string) => void }) {
+export const OpenedLine = memo(function OpenedLine({ line, tickets, names, onOpen }: { line: ListedLine; tickets: TicketsOfLine; names: RelationWords; onOpen: (number: string) => void }) {
   const t = useTranslations('tickets.relations');
   const { read, unread, readMore } = tickets;
   const isWaitSaid = useWaitSaid(read === null && unread === null);
@@ -32,7 +32,7 @@ export function OpenedLine({ line, tickets, names, onOpen }: { line: ListedLine;
       ) : null}
     </>
   );
-}
+});
 
 function Reasons({ reasons, names, onOpen }: { reasons: readonly WidenedFor[]; names: RelationWords; onOpen: (number: string) => void }) {
   const t = useTranslations('tickets');

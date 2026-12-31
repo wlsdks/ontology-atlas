@@ -14,7 +14,7 @@ const told = (standing: ScopesStand): OutsideScopeTold => ({
 });
 const group = (about: string) => ({ about, tickets: 3, lines: [] });
 const keeps = { groups: [group('speed'), group('Windows')] };
-const lines = told({ kind: 'lines', lines: [line(cart, mail)], weaker: [line(mail, cart)] });
+const lines = told({ kind: 'lines', lines: [line(cart, mail)], weaker: [line(mail, cart)], beyond: 0 });
 
 describe('what the address has open', () => {
   it('is a line by its two places, whatever number it has now', () => {

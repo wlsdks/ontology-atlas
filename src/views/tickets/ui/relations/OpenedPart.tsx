@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { Part } from '@/shared/contract/tickets';
@@ -25,7 +26,7 @@ interface OpenedPartProps {
 }
 
 /** One part: the lines from it and to it, or that there are none, and the tickets that were meant for it. */
-export function OpenedPart({ part, lines, isJudged, fewestTickets, tickets, names, onLine, onOpen }: OpenedPartProps) {
+export const OpenedPart = memo(function OpenedPart({ part, lines, isJudged, fewestTickets, tickets, names, onLine, onOpen }: OpenedPartProps) {
   const t = useTranslations('tickets.relations');
   const key = keyOf(part.place);
   const from = lines.filter((line) => keyOf(line.from) === key);
@@ -48,7 +49,7 @@ export function OpenedPart({ part, lines, isJudged, fewestTickets, tickets, name
       {isAsked && read && !isWaitSaid ? <TicketsBehind rows={read.rows} count={read.changed} hasMore={read.hasMore} names={names} onOpen={onOpen} onMore={readMore} /> : null}
     </>
   );
-}
+});
 
 function Lines({ head, lines, other, names, onLine }: { head: string; lines: readonly ListedLine[]; other: 'from' | 'to'; names: RelationWords; onLine: (key: string) => void }) {
   const t = useTranslations('tickets.relations');

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import { useLocalVaultState } from '@/entities/vault-session';
@@ -13,6 +13,8 @@ const UNITS = [
   { unit: 'hour', ms: 3_600_000 },
   { unit: 'minute', ms: MINUTE_MS },
 ] as const;
+
+const slugOfNote = (note: string) => note.replace(/\.md$/, '');
 
 /** What a ticket's moments, places and groups are called on the page. */
 export function useTicketWords(nowMs: number) {
@@ -32,7 +34,15 @@ export function useTicketWords(nowMs: number) {
   const { manifest } = useLocalVaultState('manifest');
   const titles = useMemo(() => new Map(manifest?.docs.map(({ slug, title, frontmatter }) => [slug, resolveLocaleDisplayName(frontmatter, locale, title)])), [manifest, locale]);
   /** A ticket names a concept by its slug, and one the map does not have is called by the end of it. */
-  const conceptAt = (slug: string, title = slug.slice(slug.lastIndexOf('/') + 1)) => titles.get(slug) ?? title;
+  const place = useCallback((place: PlaceOf | TicketPlace): string => {
+    const conceptAt = (slug: string, title = slug.slice(slug.lastIndexOf('/') + 1)) => titles.get(slug) ?? title;
+    if (place.kind === 'path') return place.path;
+    if (place.kind === 'concept') return 'note' in place ? conceptAt(slugOfNote(place.note), place.concept) : conceptAt(place.concept);
+    // Another concept has that slug now, so its title is not said.
+    if (place.kind === 'lost-concept') return place.concept.slice(place.concept.lastIndexOf('/') + 1);
+    if (place.kind === 'module-of') return `${conceptAt(slugOfNote(place.note), place.concept)} · ${place.folder}`;
+    return place.folder === '' ? t('topFolder') : place.folder;
+  }, [titles, t]);
   /** At least a minute: a ticket does not count seconds. */
   const span = (moment: string) => {
     const ms = Math.max(MINUTE_MS, nowMs - Date.parse(moment));
@@ -40,7 +50,6 @@ export function useTicketWords(nowMs: number) {
     return format.number(Math.floor(ms / unitMs), { style: 'unit', unit, unitDisplay: 'short' });
   };
   const isOnMap = (place: TicketPlace) => place.kind === 'path' || (place.kind === 'concept' && (titles.size === 0 || titles.has(place.concept)));
-  const slugOfNote = (note: string) => note.replace(/\.md$/, '');
   return {
     /** Said only of a concept, and only while the map is there to look in. */
     isOnMap,
@@ -50,14 +59,7 @@ export function useTicketWords(nowMs: number) {
       if ('note' in place) return slugOfNote(place.note);
       return isOnMap(place) ? place.concept : undefined;
     },
-    place: (place: PlaceOf | TicketPlace): string => {
-      if (place.kind === 'path') return place.path;
-      if (place.kind === 'concept') return 'note' in place ? conceptAt(slugOfNote(place.note), place.concept) : conceptAt(place.concept);
-      // Another concept has that slug now, so its title is not said.
-      if (place.kind === 'lost-concept') return place.concept.slice(place.concept.lastIndexOf('/') + 1);
-      if (place.kind === 'module-of') return `${conceptAt(slugOfNote(place.note), place.concept)} · ${place.folder}`;
-      return place.folder === '' ? t('topFolder') : place.folder;
-    },
+    place,
     span,
     goingOnFor: (moment: string) => t('for', { time: span(moment) }),
     ago: (moment: string) => (nowMs - Date.parse(moment) < MINUTE_MS ? t('justNow') : t('ago', { time: span(moment) })),
