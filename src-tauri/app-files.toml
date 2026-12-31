@@ -825,16 +825,6 @@ newer_case = "a_newer_workaround_weeks_file_is_kept_as_it_is"
 
 [[file]]
 place = "cache"
-path = "ticket-ties/1/<repository key>.json"
-owner = "ticket_ties::kept"
-written_by = ["keep"]
-kind = "derived"
-format = 1
-cap = "read up to 512 MiB; 30,000 tickets take 21 MB"
-newer_case = "a_newer_kept_file_stays_as_it_is"
-
-[[file]]
-place = "cache"
 path = "vault-index/<index format>/<vault key>/search.sqlite"
 owner = "vault_index::lifecycle"
 written_by = [

@@ -245,7 +245,7 @@ fn a_repository_without_tickets_leaves_no_file() {
 }
 
 #[test]
-fn a_newer_kept_file_stays_as_it_is() {
+fn a_newer_ticket_ties_file_is_kept_as_it_is() {
     let shop = Shop::new();
     shop.ticket(1, &["src/"], Commits::default());
     shop.ties();
