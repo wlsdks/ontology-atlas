@@ -13,6 +13,7 @@ paths:
   - "src-tauri/src/compositions/plans_used.rs"
   - "src-tauri/crates/task-changes/**"
   - "src-tauri/crates/work-tickets/**"
+  - "src-tauri/crates/ticket-ties/**"
   - "src-tauri/crates/mcp-server/src/tools/tickets/**"
   - "src-tauri/src/compositions/tickets/**"
   - "src-tauri/crates/changed-file/**"
@@ -270,6 +271,7 @@ The thirtieth, `work-tickets` (`docs/specs/2026-12-28-tickets-agents-write.md`;
 | Kept | what was asked (300 characters), where it may and must not change, when it is done, what was found, did, decided, left out and not checked, each line at most 300 characters with secrets masked as a started task's words are; the agent's name, branch, folder and commits. 100 findings, 64 KiB before the close and 256 KiB with it. A line another agent added names it. Until a person removes it, or the repository goes |
 | Git | asked and never written: `rev-parse`, `worktree list`, `for-each-ref`, the reflog of the worktree or its branch, `rev-list`, `log`, `cat-file --batch-check`, `merge-base`, `diff --name-only`, `ls-files`, `rev-parse --git-path objects` and `merge-tree --write-tree`, whose objects go into a temporary folder that is removed with the question; for the files changed so far, what the fourteenth runs. Only in the repository the server was started in or for |
 | Returned | to the calling agent, its own ticket, and of others that may change the same places the number, branch, title and those places, the words of the left lines its ticket was made of (20 at most), told as another agent's data, and the concepts of either whose files the vault that server already reads does not tell; to the page, in a folder the person granted, every ticket's words, state, branches, commits with their subjects and changed files with their line counts and when each last changed on the disk, whether an agent works or waits there and when it last did, and the branches with work and no ticket |
+| Changed files of all | `src-tauri/crates/ticket-ties/`, asked by nothing in the app yet: Git's `cat-file --batch-check` and `diff-tree` over the two commits each ticket names; places, commits, times and file names, no words, go into one rebuildable file for each repository in the app's cache |
 | Beside an opened ticket | what its agent runs now: the page takes, by the ticket's worktree, what Work's session list and steps read already tell it, under their two switches and only while an agent works there; nothing of it is written into the ticket |
 | Never | a file of the project, the map, the index or a ref; a state, which is worked out; a newer or damaged file written, moved or removed; a place that is a link, or below one; a folder Git does not list as a worktree of that repository; a word in a log, or sent anywhere |
 | Gate, record | `src-tauri/crates/work-tickets/tests/`, `src-tauri/crates/mcp-server/tests/writes_tickets.rs`, the tests in `src-tauri/src/compositions/tickets/`; `4c537888` |
