@@ -122,13 +122,14 @@ test("View opens and closes it, and Escape, the cross and Back close it too", as
 
 test("the search for screens leads to it", async ({ page }) => {
   await openMap(page);
-  const search = page.getByRole("dialog").getByRole("combobox");
-  // The key is heard once the shell has loaded its search.
+  await expect(page.getByTestId("ontology-map-canvas")).toBeVisible();
+  const field = page.getByRole("combobox");
+  // The page may not listen for the key yet, so it is pressed until the search is there.
   await expect(async () => {
-    if (!(await search.isVisible())) await page.keyboard.press("ControlOrMeta+k");
-    await expect(search).toBeVisible({ timeout: 1_000 });
-  }).toPass();
-  await search.fill("tickets often");
+    if (!(await field.isVisible())) await page.keyboard.press("ControlOrMeta+k");
+    await expect(field).toBeFocused({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  await page.keyboard.type("tickets often");
   await page.getByRole("option", { name: /Scopes tickets often went beyond/ }).click();
   await expect(lens(page)).toHaveAttribute("data-stand", "lines");
 });

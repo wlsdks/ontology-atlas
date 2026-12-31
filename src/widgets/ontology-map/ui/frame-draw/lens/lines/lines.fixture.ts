@@ -9,10 +9,10 @@ export const HALF = 7.475;
 export const disc = (id: string, x: number, y: number, r = 7): EndStand => ({ id, x, y, r, restR: r });
 export const name = (id: string, box: Box, isLit: boolean): SceneName => ({ id, box, isLit });
 
-/** The free map with these discs lit and nothing else on it but what `more` names. */
-export function sceneOf(lit: readonly LensDisc[], more: { names?: SceneName[]; dim?: LensDisc[]; domains?: string[]; obstacles?: Box[]; free?: Box } = {}): LineScene {
+/** The free map with these discs lit, `dim` ones as dots unless `concepts` or `domains` names them, and nothing else on it but what `more` names. */
+export function sceneOf(lit: readonly LensDisc[], more: { names?: SceneName[]; dim?: LensDisc[]; domains?: string[]; concepts?: string[]; obstacles?: Box[]; free?: Box } = {}): LineScene {
   const discs = [...lit, ...(more.dim ?? [])];
-  return { free: more.free ?? FREE, obstacles: more.obstacles, names: more.names ?? [], litDiscs: lit, discs: () => discs, domainIds: () => new Set(more.domains), domainDiscs: () => discs.filter(({ id }) => more.domains?.includes(id)), half: HALF };
+  return { free: more.free ?? FREE, obstacles: more.obstacles, names: more.names ?? [], litDiscs: lit, discs: () => discs, domainIds: () => new Set(more.domains), meetsDisc: (own, hits) => discs.some((each) => each.id !== own && [...(more.domains ?? []), ...(more.concepts ?? [])].includes(each.id) && hits(each)), half: HALF };
 }
 
 /** Nothing placed before. */

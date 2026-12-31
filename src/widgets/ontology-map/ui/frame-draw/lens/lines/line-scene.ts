@@ -23,7 +23,8 @@ export interface LineScene {
   discs: () => readonly LensDisc[];
   /** The domains among them, whose discs a line reads as leading to. */
   domainIds: () => ReadonlySet<string>;
-  domainDiscs: () => readonly LensDisc[];
+  /** Whether `hits` finds a disc at rest other than `own`: a project's, a domain's or a capability's, never an element's dot. O(discs). */
+  meetsDisc: (own: string, hits: (disc: LensDisc) => boolean) => boolean;
   /** Half a number's side. */
   half: number;
 }
@@ -127,7 +128,7 @@ export interface Placed {
 
 /**
  * Whether a number may stand at `box` with `concession`. One that leaves the disc `own` for a folder never touches
- * a domain's disc, or its line would read as leading there. O(names + numbers + lines + discs).
+ * another disc, or its line would read as leading there. O(names + numbers + lines + discs).
  */
 export function numberFits(box: Box, scene: LineScene, { numbers, heads, lines }: Placed, { overLine, overDim, clearPx }: Concession, own: string | null = null): boolean {
   if (!inside(box, scene.free) || under(box, scene.obstacles)) return false;
@@ -136,8 +137,7 @@ export function numberFits(box: Box, scene: LineScene, { numbers, heads, lines }
   if (scene.names.some((name) => (name.isLit || !overDim) && overlaps(box, name.box))) return false;
   if (scene.litDiscs.some((disc) => touches(kept, disc))) return false;
   if (!overLine && lines.some((path) => arcCrossesBox(path, box))) return false;
-  if (own !== null && scene.domainDiscs().some((disc) => disc.id !== own && touches(box, disc))) return false;
-  if (overDim && clearPx === undefined) return true;
+  if (overDim && clearPx === undefined) return own === null || !scene.meetsDisc(own, (disc) => touches(box, disc));
   const clear = grown(box, clearPx ?? 0);
   return !scene.discs().some((disc) => disc.id !== own && touches(clear, disc));
 }
@@ -148,6 +148,6 @@ export function dashFits(a: Point, b: Point, own: string, scene: LineScene, { he
   if (scene.litDiscs.some((disc) => disc.id !== own && gapToSegment(disc, a, b) < disc.r + LIT_DISC_CLEAR_PX)) return false;
   if (heads.some((head) => segmentCrossesBox(a.x, a.y, b.x, b.y, head))) return false;
   if (!overLine && lines.some((path) => pointsOn(path).some((p, k, all) => k > 0 && segmentsCross(all[k - 1]!, p, a, b)))) return false;
-  if (overDim && clearPx === undefined) return true;
+  if (overDim && clearPx === undefined) return !scene.meetsDisc(own, (disc) => gapToSegment(disc, a, b) < disc.r);
   return !scene.discs().some((disc) => disc.id !== own && gapToSegment(disc, a, b) < disc.r + (clearPx ?? 0));
 }

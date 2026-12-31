@@ -23,7 +23,7 @@ export const RISE_SHARE = 0.08;
 export const CLOSE_ENDS_PX = 140;
 export const LIT_DISC_CLEAR_PX = 6;
 /** What a stub keeps from every disc and dot while an angle allows it, the wider first, so it never seems to end at one. */
-export const STUB_CLEAR_TRIES_PX: readonly number[] = [6, 3];
+export const STUB_CLEAR_TRIES_PX: readonly number[] = [6, 3, 0];
 export const ENDS_APART_PX = 14;
 export const SHORT_LINE_PX = 96;
 
@@ -53,6 +53,8 @@ export const STUB_LONG_PX = 40;
 export const STUB_DASH: number[] = [4, 4];
 /** The angles a stub tries: 0 points right, -90 up. */
 export const STUB_ANGLES: readonly number[] = [-45, -135, 45, 135, -90, 90, 180, 0];
+/** The angles halfway between them, for a stub that finds none of those free. */
+export const STUB_ANGLES_BETWEEN: readonly number[] = [-22.5, -67.5, -157.5, -112.5, 22.5, 67.5, 157.5, 112.5];
 export const ROW_GAP_PX = 4;
 
 export const NUMBER_PRESS_PX = 24;

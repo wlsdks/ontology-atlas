@@ -92,6 +92,12 @@ function drawnMarks(): readonly LensDisc[] {
   return [...lastDrawnDiscs(), ...lastDomainDiscs(), ...lastProjectDiscs(), ...lastDrawnDots()];
 }
 
+/** A disc is met as it stands at rest, so one that grows under the pointer moves nothing. */
+function meetsDrawnDisc(own: string, hits: (disc: LensDisc) => boolean): boolean {
+  const isMet = (disc: LensDisc) => disc.id !== own && hits(disc) && hits({ ...disc, r: lastStandOf(disc.id)?.restR ?? disc.r });
+  return lastDrawnDiscs().some(isMet) || lastDomainDiscs().some(isMet) || lastProjectDiscs().some(isMet);
+}
+
 /** Whether every end, and the chosen line's number where it has one, stands in the free map. */
 function isInSight(ends: readonly string[], { set, numbers }: LensLinePlan, stands: ReadonlyMap<string, EndStand>, free: Box): boolean {
   const chosen = set.lines.find((line) => lineKey(line) === set.chosen);
@@ -135,7 +141,7 @@ export function paintLineOverlay(frame: FrameInputs, set: LensLineSet, { ramp, i
   let domainIds: ReadonlySet<string> | null = null;
   const scene: LineScene = {
     free, obstacles, names, litDiscs: [...lit.values()],
-    discs: () => (marks ??= drawnMarks()), domainIds: () => (domainIds ??= new Set(lastDomainDiscs().map(({ id }) => id))), domainDiscs: lastDomainDiscs, half: rankTagHalf(paint.capNamePx),
+    discs: () => (marks ??= drawnMarks()), domainIds: () => (domainIds ??= new Set(lastDomainDiscs().map(({ id }) => id))), meetsDisc: meetsDrawnDisc, half: rankTagHalf(paint.capNamePx),
   };
   const plan = planLines({
     set, scene, ends, stands, ramp, ...cameraState(set, frame), pointed: frame.hoveredNodeId,
