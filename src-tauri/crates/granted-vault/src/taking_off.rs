@@ -107,17 +107,13 @@ pub(super) fn forget_beside_steps(
     forget_steps()
 }
 
-/// The steps first: while they cannot go, the folders stay listed, so the person can ask again.
+/// The lists first, as what undoes an agent's work may not go while its folder stays listed.
 pub(super) fn clear_all(
     chosen: &folder_projects::Desk,
     clear_ties: impl FnOnce(),
     forget_steps: impl FnOnce() -> std::io::Result<()>,
 ) -> Result<(), String> {
-    if let Err(why) = forget_steps() {
-        clear_ties();
-        return Err(not_deleted(why.to_string()));
-    }
-    chosen_projects::forget_everything(chosen, clear_ties)
+    chosen_projects::forget_everything(chosen, || forget_beside_steps(clear_ties, forget_steps))
 }
 
 fn not_deleted(why: String) -> String {
@@ -125,14 +121,24 @@ fn not_deleted(why: String) -> String {
     atlas_contract::coded_error::coded("folder-traces-not-deleted", why)
 }
 
-/// `once_empty` runs when no record grants anything any more.
-pub(super) fn forget_every_grant(once_empty: impl FnOnce()) -> Result<(), String> {
+/// `delete` runs when no record grants anything any more. Where it fails every grant is recorded again, so
+/// that the person can ask again.
+pub(super) fn forget_every_grant(
+    delete: impl FnOnce() -> std::io::Result<()>,
+) -> Result<(), String> {
     let marks = undo_store::mark_every();
-    if let Err(why) = grants::removal::forget_everything() {
+    let forgotten = match grants::removal::forget_everything() {
+        Ok(forgotten) => forgotten,
+        Err(why) => {
+            undo_store::unmark_every(marks);
+            return Err(why);
+        }
+    };
+    if let Err(why) = delete() {
+        grants::removal::put_back_everything(forgotten);
         undo_store::unmark_every(marks);
-        return Err(why);
+        return Err(not_deleted(why.to_string()));
     }
-    once_empty();
     undo_store::forget_every().map_err(not_deleted)
 }
 

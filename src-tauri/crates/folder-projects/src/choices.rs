@@ -167,6 +167,19 @@ impl Choices {
         Ok(())
     }
 
+    /// What [`Self::forget`] dropped. One the disk does not take waits here.
+    pub(crate) fn put_back(&self, dropped: Vec<KeptFolder>) {
+        for kept in dropped {
+            let saved = self
+                .file
+                .get()
+                .is_some_and(|file| kept::change(file, &kept.folder, |_| Ok(kept.clone())).is_ok());
+            if !saved {
+                self.unsaved().insert(kept.folder.clone(), kept);
+            }
+        }
+    }
+
     fn leaving(&self) -> MutexGuard<'_, Vec<Option<PathBuf>>> {
         self.leaving.lock().unwrap_or_else(PoisonError::into_inner)
     }

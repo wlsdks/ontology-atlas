@@ -547,7 +547,8 @@ impl Desk {
         taken
     }
 
-    /// As [`Self::forget`], of every folder.
+    /// Drops every choice, then lets `take` take the rest. The record is written first: where it cannot be,
+    /// nothing was taken, and where `take` fails the choices come back.
     pub fn forget_every(
         &self,
         take: impl FnOnce() -> Result<(), String>,
@@ -557,8 +558,15 @@ impl Desk {
             let _turn = self.turn();
             self.choices.leaves(None)
         };
-        take().map_err(NotForgotten::NotTaken)?;
-        self.drop_choice(None)
+        let dropped = self.choices.all().map_err(not_stored)?;
+        self.choices.forget(None).map_err(not_stored)?;
+        if let Err(why) = take() {
+            self.choices.put_back(dropped);
+            return Err(NotForgotten::NotTaken(why));
+        }
+        let _turn = self.turn();
+        self.closes(None);
+        Ok(())
     }
 
     fn refuse_newer(&self, folder: Option<&Path>) -> Result<(), NotForgotten> {
@@ -571,6 +579,12 @@ impl Desk {
     fn drop_choice(&self, folder: Option<&Path>) -> Result<(), NotForgotten> {
         let _turn = self.turn();
         self.choices.forget(folder).map_err(not_stored)?;
+        self.closes(folder);
+        Ok(())
+    }
+
+    /// Nothing of a choice that is dropped stays open.
+    fn closes(&self, folder: Option<&Path>) {
         let is_dropped = |one: &Path| folder.is_none_or(|folder| one == folder);
         let mut held = self.held();
         if held.folder.as_deref().is_some_and(is_dropped) {
@@ -582,7 +596,6 @@ impl Desk {
             held.shown = None;
             held.open_number += 1;
         }
-        Ok(())
     }
 
     pub fn looked_through(&self) -> Result<PathBuf, NotOpened> {
