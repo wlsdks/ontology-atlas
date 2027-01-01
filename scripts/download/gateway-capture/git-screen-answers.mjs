@@ -238,6 +238,8 @@ export function branchFacts(repository) {
     behind: 0,
     detached: false,
     hasOrigin: true,
+    originAddress: "https://git.shop.example/shop.git",
+    originHidesSignIn: false,
     headHash: head,
     headShortHash: git(repository, "rev-parse", "--short", "HEAD").trim(),
     operation: null,
