@@ -95,7 +95,8 @@ export function MergeMap({ rows, base, readAtMs, hues, clashes, shared, selected
 
   const standing = new Map(rows.map((row) => [rowKey(row), row.standing]));
   const inkOf = (row: string) => (hues.has(row) ? BRANCH_INK[hues.get(row)!] : 'text-[color:var(--color-text-tertiary)]');
-  const jointOf = (id: string) => layout.joints.find((joint) => joint.id === id);
+  const jointById = useMemo(() => new Map(layout.joints.map((joint) => [joint.id, joint])), [layout]);
+  const jointOf = (id: string) => jointById.get(id);
 
   const isPointed = (line: MapLine) => {
     if (pointed === null) return false;
@@ -117,10 +118,11 @@ export function MergeMap({ rows, base, readAtMs, hues, clashes, shared, selected
     }),
     ...layout.joints.filter(() => joined === 'shared'),
   ].sort((a, b) => a.y - b.y || a.x - b.x);
+  const placeOf = new Map(pressable.map(({ id }, index) => [id, index]));
   const listRef = useRef<HTMLUListElement>(null);
   const roving = useRovingRows({ count: pressable.length, listRef });
   const press = (id: string) => {
-    const at = pressable.findIndex((each) => each.id === id);
+    const at = placeOf.get(id) ?? -1;
     return {
       type: 'button' as const,
       'data-pair': id,

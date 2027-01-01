@@ -72,6 +72,7 @@ export function rowHeights(rows: readonly MapRow[]): { ys: number[]; height: num
  * A seat for each joint. Two neighbours meet in the first column. Any other pair takes a later one, in a free
  * gap beside its branch with the fewer partners, so that only the busier branch's line runs far.
  * `isUpright`: the joint is drawn as one line from row to row, so two of a column may not pass each other.
+ * Each joint asks each column before its own once: O(joints × columns × rows).
  */
 export function seatJoints(rows: readonly MapRow[], joints: readonly Joint[], isUpright: boolean): (Joint & Seat & { top: number; bottom: number })[] {
   const at = new Map(rows.map((row, index) => [rowKey(row), index]));
@@ -84,20 +85,21 @@ export function seatJoints(rows: readonly MapRow[], joints: readonly Joint[], is
     const isTopBusier = partners.get(a < b ? joint.a : joint.b)! > partners.get(a < b ? joint.b : joint.a)!;
     return [{ joint, top: Math.min(a, b), bottom: Math.max(a, b), isTopBusier }];
   });
-  const taken: { column: number; from: number; to: number }[] = [];
+  /** By column, 1 at each gap that is taken. */
+  const taken: Uint8Array[] = [];
   return drawn
     .map((each, listed) => ({ ...each, listed }))
     .sort((x, y) => x.bottom - x.top - (y.bottom - y.top) || x.listed - y.listed)
     .map(({ joint, top, bottom, isTopBusier }) => {
-      const gaps = Array.from({ length: bottom - top }, (_, index) => (isTopBusier ? bottom - 1 - index : top + index));
       for (let column = bottom - top === 1 ? 0 : 1; ; column += 1) {
-        const gap = gaps.find((each) => {
-          const [from, to] = isUpright ? [top, bottom - 1] : [each, each];
-          return !taken.some((other) => other.column === column && from <= other.to && to >= other.from);
-        });
-        if (gap === undefined) continue;
-        taken.push({ column, from: isUpright ? top : gap, to: isUpright ? bottom - 1 : gap });
-        return { ...joint, column, gap, top, bottom };
+        const inColumn = (taken[column] ??= new Uint8Array(rows.length));
+        const passed = inColumn.subarray(top, bottom);
+        const beside = isTopBusier ? passed.lastIndexOf(0) : passed.indexOf(0);
+        const free = isUpright && passed.includes(1) ? -1 : beside;
+        if (free < 0) continue;
+        if (isUpright) passed.fill(1);
+        else passed[free] = 1;
+        return { ...joint, column, gap: top + free, top, bottom };
       }
     });
 }
@@ -131,9 +133,10 @@ export interface MergeMapLayout {
 export function mergeMapLayout({ rows, joints, joined, width, nameWidths, labelWidths }: MergeMapInput): MergeMapLayout {
   const { ys, height, isCalm } = rowHeights(rows);
   const seated = seatJoints(rows, joints, joined === 'shared');
-  const columnCount = Math.max(0, ...seated.map(({ column }) => column + 1));
+  const columnCount = seated.reduce((most, { column }) => Math.max(most, column + 1), 0);
   const clearance = joined === 'shared' ? SHARED_CLEAR - LABEL_AFTER_JOINT : BEND + CLEAR_OF_LABEL;
-  const widest = Array.from({ length: columnCount }, (_, column) => Math.max(0, ...seated.filter((each) => each.column === column).map(({ id }) => labelWidths.get(id) ?? 0)));
+  const widest = new Array<number>(columnCount).fill(0);
+  for (const { column, id } of seated) widest[column] = Math.max(widest[column]!, labelWidths.get(id) ?? 0);
 
   const nameOf = (row: MapRow) => nameWidths.get(rowKey(row)) ?? 0;
   const left = Math.max(0, ...rows.map(nameOf)) + JOINTS_AFTER_NAMES;

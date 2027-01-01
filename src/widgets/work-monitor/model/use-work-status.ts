@@ -51,6 +51,8 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
     let fingerprint: string | null = null;
     let watchRoot = repositoryPath;
     let busy = false;
+    /** The window came back during a read, which may have listed the sessions before. */
+    let cameBackMidRead = false;
     let timer: CancelDelay | undefined;
     let wait = WATCH_INTERVAL_MS;
     /** When to read again though the digest stands still. */
@@ -111,14 +113,20 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
       busy = true;
       try {
         const next = await fingerprintOf(watchRoot);
-        const isDue = dueAtMs !== null && Date.now() >= dueAtMs;
+        const isDue = cameBackMidRead || (dueAtMs !== null && Date.now() >= dueAtMs);
         const isBack = fingerprint === UNREAD_DIGEST && next !== UNREAD_DIGEST;
         const changed = !cancelled && (isDue || ((!isResting || isBack) && next !== fingerprint));
-        if (changed) await load();
+        if (changed) {
+          cameBackMidRead = false;
+          await load();
+        }
         wait = changed ? WATCH_INTERVAL_MS : Math.min(WATCH_SLOWEST_MS, wait * 2);
       } finally {
         busy = false;
-        if (!cancelled && timer !== undefined) timer = pollAgain(() => void tick(), wait);
+        if (!cancelled && timer !== undefined) {
+          timer();
+          timer = pollAgain(() => void tick(), wait);
+        }
       }
     };
 
@@ -131,7 +139,11 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
     /** A session can end while the screen is hidden; coming back reads everything once. */
     const reappear = async () => {
       schedule();
-      if (timer === undefined || busy) return;
+      if (timer === undefined) return;
+      if (busy) {
+        cameBackMidRead = true;
+        return;
+      }
       busy = true;
       try {
         await load();

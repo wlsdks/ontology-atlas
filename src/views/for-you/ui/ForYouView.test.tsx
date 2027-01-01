@@ -164,6 +164,8 @@ describe('For you', () => {
   });
 
   it('answers the agent of a task on its own card: Enter goes to it, Escape back to its row, and Allow reaches the agent', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    onTestFinished(() => void vi.useRealTimers());
     const onOpen = vi.fn();
     renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'main-1f', task: { id: 'task-1', name: 'Refund mail' }, branch: 'atlas/main-1f', path: '/shop/main-1f', state: 'approval', asks: 'pnpm test', firstSeenMs: NOW - 180_000 }] } }, { onOpen });
     act(() => agents.tell!.onSnapshot({ standings: [], asks: [{ id: 'ask-1', task: 'task-1', terminal: 't', askedAt: null, elsewhere: null, what: { kind: 'command', command: 'pnpm test && pnpm lint', description: null, inBackground: false, limitMs: null, others: [] } }] }));
@@ -174,7 +176,7 @@ describe('For you', () => {
     expect(screen.getByTestId('work-ask-title')).toHaveFocus();
     fireEvent.keyDown(screen.getByTestId('work-ask-title'), { key: 'Escape' });
     expect(screen.getByTestId('for-you-row')).toHaveFocus();
-    await new Promise((resolve) => setTimeout(resolve, ANSWER_GUARD_MS + 20));
+    vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
     const allow = screen.getByTestId('work-ask-allow');
     fireEvent.pointerDown(allow);
     fireEvent.click(allow);
