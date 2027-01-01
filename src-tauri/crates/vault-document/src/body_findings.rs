@@ -111,6 +111,18 @@ pub(crate) fn is_schema_furniture(line: &str) -> bool {
     line.contains('#') && line.contains(META_MODEL_REFERENCE)
 }
 
+/// What the line starts and ends with that a merge leaves in the body of the node that stays, around
+/// the `path:` of the node it removed.
+pub const MERGED_PATH_LINE: (&str, &str) = (
+    "- Also in ",
+    ", the path of a concept merged into this one.",
+);
+
+/// Whether a trimmed line is one a merge left: it names code and defines nothing.
+pub fn is_merged_path_line(line: &str) -> bool {
+    line.starts_with(MERGED_PATH_LINE.0) && line.ends_with(MERGED_PATH_LINE.1)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct Section {
     /// The heading as [`heading_names`] reads it, normalized once.
@@ -174,7 +186,7 @@ fn parse_sections(body: &str) -> BodySections {
             in_section = false;
             continue;
         }
-        if line.is_empty() || is_schema_furniture(line) {
+        if line.is_empty() || is_schema_furniture(line) || is_merged_path_line(line) {
             continue;
         }
         push_line(&mut lead, &mut sections, in_section, line);

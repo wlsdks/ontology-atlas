@@ -57,7 +57,7 @@ mod unread_text;
 mod value_edit;
 mod work;
 
-pub use absorbed_path::AbsorbedPath;
+pub use absorbed_path::AbsorbedPaths;
 pub use backlink_rewrite::{
     KeptEntry, MovedEntry, Redirect, RedirectPlan, RedirectRefusal, ReferrerUpdate, RemovedNote,
     Rewrite, expected_modified, plan_redirect,

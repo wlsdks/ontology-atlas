@@ -4,7 +4,7 @@
 
 use confined_files::PlanEntry;
 use vault_edit::{
-    AbsorbedPath, Emptied, Kept, NodeFields, Redirect, Setting, SourceDocument, edit_list,
+    AbsorbedPaths, Emptied, Kept, NodeFields, Redirect, Setting, SourceDocument, edit_list,
     merge_identity_history, plan_redirect,
 };
 
@@ -34,16 +34,19 @@ fn kind_text(fields: &NodeFields) -> String {
         .map_or_default(|kind| answer_format::whitespace::trim(kind).to_string())
 }
 
-/// What the answer says of the absorbed node's `path:`, before the merge and after it.
-fn path_note(path: &AbsorbedPath, from_slug: &str, into_slug: &str) -> String {
-    match path {
-        AbsorbedPath::Moved(path) => {
-            format!("{into_slug} names no path: of its own and takes {path} from {from_slug}.")
-        }
-        AbsorbedPath::Noted(path) => format!(
-            "{path}, the path: of {from_slug}, goes into one line of the body of {into_slug}, whose own path: stays as it is."
-        ),
-    }
+/// What the answer says of each path the survivor takes over, before the merge and after it.
+fn path_notes<'a>(
+    paths: &'a AbsorbedPaths,
+    from_slug: &'a str,
+    into_slug: &'a str,
+) -> impl Iterator<Item = String> + 'a {
+    let moved = paths.moved.iter().map(move |path| {
+        format!("{into_slug} names no path: of its own and takes {path} from {from_slug}.")
+    });
+    let noted = paths.noted.iter().map(move |path| {
+        format!("{path}, a path {from_slug} named, goes into one line of the body of {into_slug}.")
+    });
+    moved.chain(noted)
 }
 
 /// What the call asks for, each argument checked.
@@ -156,12 +159,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     )
     .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
     let mut notes = warnings(&plan, Some(&into_kind), &from_slug);
-    let kept_path = AbsorbedPath::of(&from_fields, &into_fields);
-    notes.extend(
-        kept_path
-            .as_ref()
-            .map(|path| path_note(path, &from_slug, &into_slug)),
-    );
+    let kept_paths = AbsorbedPaths::of(&from_fields, &from.body(), &into_fields);
+    notes.extend(path_notes(&kept_paths, &from_slug, &into_slug));
     let state = PreviewState::of(!confirm, true, Vec::new());
     let captured = captured_document(&from_fields, &from.body())?;
     let head = |ok: bool, dry: bool, deleted: bool, notes: Vec<String>| {
@@ -227,10 +226,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         &history.merged_uids,
         Emptied::EmptyValue,
     )
-    .and_then(|text| match &kept_path {
-        Some(path) => path.kept_in(&text),
-        None => Ok(text),
-    })
+    .and_then(|text| kept_paths.kept_in(&text))
     .map_err(|refusal| entry_refusal(&into_slug, &refusal))?;
     // The survivor's revision is worth something only to a caller that had read the survivor.
     let into_revision = into_guard.answered(Revision::of(survivor_text.as_bytes()));
