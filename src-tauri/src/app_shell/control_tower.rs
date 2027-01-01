@@ -15,7 +15,7 @@ use atlas_contract::Moment;
 use futures_util::StreamExt as _;
 use futures_util::future::{Either, select};
 use futures_util::stream;
-use tauri::{AppHandle, Manager, State, Wry};
+use tauri::{AppHandle, Manager, Runtime, State, Wry};
 use tauri_plugin_notification::Notification;
 use tokio::sync::{Notify, oneshot, watch};
 use tokio::time::timeout_at;
@@ -55,7 +55,7 @@ pub(super) fn asks(app: &AppHandle) -> State<'_, AsksOfTasks> {
     app.state::<AsksOfTasks>()
 }
 
-pub(super) fn draws_again(app: &AppHandle) {
+pub(super) fn draws_again<R: Runtime>(app: &AppHandle<R>) {
     if let Some(draws) = app.try_state::<DrawsAgain>() {
         draws.0.notify_one();
     }
@@ -191,7 +191,7 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
             let long = long_waits.follow(&standing.answer, Instant::now(), || is_in_front(&app));
             if !long.is_empty() && tells_of_waits(&app) && !tray::moru_calls() {
                 for project in &long {
-                    if let Some(notice) = tray::notice(&standing, project) {
+                    if let Some(notice) = tray::notice(&app, &standing, project) {
                         send(&app, notice);
                     }
                 }
@@ -209,7 +209,7 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
             }
             ended.retain(|one| tells_of_work_over(&app).is_some_and(|over| one.took >= over));
             for one in &ended {
-                if let Some(notice) = tray::notice_of_end(&standing, one) {
+                if let Some(notice) = tray::notice_of_end(&app, &standing, one) {
                     send(&app, notice);
                 }
             }
@@ -220,7 +220,7 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
                 (asks(&app).programs_in)(&app, terminal)
             });
             page.hears(&app, &standing, &asking);
-            let now = tray::appearance(&standing, &asking, leaves(&app).is_some());
+            let now = tray::appearance(&app, &standing, &asking, leaves(&app).is_some());
             if shown.as_ref() != Some(&now) {
                 let (tells, told) = oneshot::channel();
                 let (shown_in, next) = (app.clone(), now.clone());

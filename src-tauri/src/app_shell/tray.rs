@@ -26,7 +26,7 @@ use self::panel::{Ask, Host};
 use self::rows::{Item, Picture, Shown};
 pub(super) use self::spelled_out::on_one_line;
 pub(super) use self::words::Language;
-use super::closed_window::Kept;
+use super::closed_window::{self, Kept};
 use super::control_tower::{self, Asking, Ended};
 use super::deep_link::{
     keep_agents, keep_automations, keep_resources, keep_session, keep_session_setting, keep_task,
@@ -82,15 +82,23 @@ fn preferred_languages() -> Vec<String> {
         .collect()
 }
 
-pub(super) fn language() -> Language {
-    Language::of(native_tray_locale(&preferred_languages(), &APP_LOCALES))
+/// The language that the window shows, or last showed in an earlier run; before it ever showed one, that of
+/// macOS.
+pub(super) fn language<R: Runtime>(app: &AppHandle<R>) -> Language {
+    closed_window::language(app)
+        .unwrap_or_else(|| Language::of(native_tray_locale(&preferred_languages(), &APP_LOCALES)))
 }
 
 /// `leaves`: Atlas ends once no agent works.
-pub(super) fn appearance(standing: &Standing, asking: &Asking, leaves: bool) -> Appearance {
+pub(super) fn appearance<R: Runtime>(
+    app: &AppHandle<R>,
+    standing: &Standing,
+    asking: &Asking,
+    leaves: bool,
+) -> Appearance {
     let shown = rows::shown(standing, asking, leaves);
     Appearance {
-        item: rows::item(standing, &shown, language()),
+        item: rows::item(standing, &shown, language(app)),
         shown,
     }
 }
@@ -102,8 +110,8 @@ pub(crate) struct Notice {
     pub(crate) body: String,
 }
 
-pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
-    let language = language();
+pub(super) fn notice(app: &AppHandle, standing: &Standing, project: &str) -> Option<Notice> {
+    let language = language(app);
     let clock = clock::Clock::now(language);
     rows::notice(standing, project, language, &|at| clock.write(at))
 }
@@ -128,14 +136,19 @@ pub(super) fn moru_calls() -> bool {
     moru_out::calls_now()
 }
 
-pub(super) fn notice_of_end(standing: &Standing, ended: &Ended) -> Option<Notice> {
-    rows::notice_of_end(standing, ended, language())
+pub(super) fn notice_of_end(app: &AppHandle, standing: &Standing, ended: &Ended) -> Option<Notice> {
+    rows::notice_of_end(standing, ended, language(app))
 }
 
 /// Puts the item there. It keeps nothing alive after quit, and gives the page no permission for the
 /// menu bar.
 pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
-    let nothing_yet = appearance(&Standing::before_any_look(), &Asking::default(), false);
+    let nothing_yet = appearance(
+        app.handle(),
+        &Standing::before_any_look(),
+        &Asking::default(),
+        false,
+    );
     let tray = TrayIconBuilder::with_id(NATIVE_TRAY_ID)
         .icon_templated(picture(nothing_yet.item.picture))
         .tooltip(&nothing_yet.item.spoken)
@@ -218,12 +231,12 @@ pub(crate) fn toggles(app: &AppHandle) {
         measures,
         plans,
     };
-    panel::opens(mtm, now.shown, language(), host);
+    panel::opens(mtm, now.shown, language(app), host);
 }
 
 /// What Atlas did by itself, where the panel is to say so now.
 fn to_tell(app: &AppHandle) -> Option<Cleared> {
-    by_itself::to_show(last_cleared(app), clock::Clock::now(language()).now)
+    by_itself::to_show(last_cleared(app), clock::Clock::now(language(app)).now)
 }
 
 fn answers_to(app: &AppHandle, ask: Ask) {
@@ -280,7 +293,7 @@ fn answers_to(app: &AppHandle, ask: Ask) {
 /// Says under the item, once, that Atlas stays. On the main thread.
 /// `true` when it stands there, and when there was nothing to say.
 pub(super) fn says_what_stays(app: &AppHandle, is_first: bool, kept: Kept) -> bool {
-    let Some(text) = words::at_closing(is_first, kept, language()) else {
+    let Some(text) = words::at_closing(is_first, kept, language(app)) else {
         return true;
     };
     let stands = if is_first {
@@ -306,7 +319,7 @@ pub(super) fn says_when_it_ends(app: &AppHandle) {
 }
 
 fn says<R: Runtime>(app: &AppHandle<R>, phrase: words::Phrase<'_>) {
-    let text = phrase.say(language());
+    let text = phrase.say(language(app));
     let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID) else {
         return;
     };

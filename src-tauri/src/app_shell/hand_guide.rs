@@ -46,19 +46,23 @@ thread_local! {
 pub(crate) fn stands_by<R: Runtime>(app: &AppHandle<R>, desk: &HandDesk) {
     let (app, desk) = (app.clone(), desk.clone());
     let mut guides = desk.guides();
+    let main = app.clone();
     tauri::async_runtime::spawn(async move {
         while guides.changed().await.is_ok() {
             let told = *guides.borrow_and_update();
-            let desk = desk.clone();
+            let (main, desk) = (main.clone(), desk.clone());
             // It fails only once the event loop has ended.
-            if app.run_on_main_thread(move || follows(told, desk)).is_err() {
+            if app
+                .run_on_main_thread(move || follows(told, desk, language(&main)))
+                .is_err()
+            {
                 return;
             }
         }
     });
 }
 
-fn follows(told: Option<Told>, desk: HandDesk) {
+fn follows(told: Option<Told>, desk: HandDesk, language: Language) {
     let Some(told) = told else {
         with_guide(Guide::leaves);
         return;
@@ -71,7 +75,7 @@ fn follows(told: Option<Told>, desk: HandDesk) {
     if stands.is_none()
         && let Some(mtm) = MainThreadMarker::new()
     {
-        STANDS.set(Some(Guide::new(mtm, told, desk)));
+        STANDS.set(Some(Guide::new(mtm, told, desk, language)));
     }
     looks();
 }
@@ -127,7 +131,7 @@ struct Guide {
 }
 
 impl Guide {
-    fn new(mtm: MainThreadMarker, told: Told, desk: HandDesk) -> Self {
+    fn new(mtm: MainThreadMarker, told: Told, desk: HandDesk, language: Language) -> Self {
         let window = floating_window(mtm);
         let palette = Palette::of_the_person();
         let ground = PartView::new(
@@ -143,7 +147,7 @@ impl Guide {
             ground,
             holds: empty(mtm),
             told,
-            language: language(),
+            language,
             room: lowest_room(&screens(mtm)),
             palette,
             watched: Watched::begins(Instant::now()),

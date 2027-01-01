@@ -25,6 +25,9 @@ It has five drawings, black and clear, which macOS tints for the menu bar.
 | Quiet | every list was read and nothing waits, works or failed |
 | Nothing known | no list was read yet, session status is off, or you have opened no folder in Atlas yet |
 
+Everything here is in the language chosen in Atlas's Settings, also right after a start, before the window
+opened. Until a window ever opened it is the first language of macOS that Atlas has.
+
 The tooltip and VoiceOver say the same in words, such as "Ontology Atlas, 2 sessions need you".
 
 ## The panel

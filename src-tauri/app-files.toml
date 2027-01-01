@@ -627,7 +627,7 @@ owner = "ontology_atlas::app_shell::closed_window::last_said"
 written_by = ["keep"]
 kind = "record"
 format = 1
-cap = "one: two answers of yes or no and a time"
+cap = "one: the choices of the person, the language of the window and a time"
 newer_case = "a_newer_closed_window_file_is_kept_as_it_is"
 
 [[file]]
