@@ -7,7 +7,8 @@ import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 
 import { commitItems, COMMIT_HEIGHT, placeOfLine } from "../../lib/list-items";
 import { ownLane } from "../../lib/own-lane";
-import { LANE_MIDDLE, LANE_STEP } from "../../lib/tree/lanes";
+import type { LaneInk } from "../../lib/tree/inks";
+import { LANE_MIDDLE, LANE_STEP, type Stroke } from "../../lib/tree/lanes";
 import { canOpen, eachChangeOnce, landedRows } from "../../lib/landed-rows";
 import { readSubject } from "../../lib/read-subject";
 import { useMergedCommits } from "../../model/use-merged-commits";
@@ -26,7 +27,7 @@ const ROWS_AHEAD = 40;
 const INSETS = [false, true].flatMap((isLast) => [false, true].map((isFirst) => ({ isFirst, isLast })));
 
 /** The commits of one branch that are read, or what a search found, with the same rows as the branch tree. A line over a search's answer says how many were found. */
-export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, opened, room, scrollRef, returnTo, onReturned, onOpen, onNearEnd }: {
+export function CommitList({ ref, vaultPath, fork, upstream, past, line: whole = null, ownName, opened, room, scrollRef, returnTo, onReturned, onOpen, onNearEnd }: {
   ref?: Ref<Pick<ListHandle, "focus">>;
   vaultPath: string;
   /** Where these commits left the default branch, by its name; `null` where there is no such place among them. */
@@ -34,6 +35,8 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
   /** Where the remote's branch stood at the last fetch. */
   upstream: { name: string; hash: string } | null;
   past: PastCommits;
+  /** All of them stand on the line of one branch, in its ink. */
+  line?: LaneInk | null;
   /** The name this repository commits with: on two hundred rows it says nothing. */
   ownName: string | null;
   opened: string | null;
@@ -65,7 +68,7 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
   }, [rows, query, cutAt]);
 
   const [focused, setFocused] = useState<number | null>(null);
-  const { listRef, height, drawn, first, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null), { ceiling: COMMIT_HEIGHT });
+  const { listRef, height, drawn, first, isScrolled, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null), { ceiling: COMMIT_HEIGHT });
   const showRow = useCallback((index: number) => showItem(itemOfRow[index] ?? 0), [showItem, itemOfRow]);
   const { onKeyDown, onRowFocus, tabIndexOf } = useRovingRows({ count: rows.length, listRef, scrollToRow: showRow, rendered });
   const onFocus = useCallback(
@@ -118,7 +121,7 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
   const cutRow = cutAt === null ? -1 : rowOf(cutAt);
   /** Until the place where the branch left the default one is read, all that is read is its own. */
   const ownRows = cutAt === null ? 0 : cutRow === -1 ? (past.more ? rows.length : 0) : cutRow;
-  const strokes = useMemo(() => ownLane(items, ownRows), [items, ownRows]);
+  const strokes = useMemo((): Stroke[] => (whole === null ? ownLane(items, ownRows) : [{ kind: "line", ink: whole, isDotted: false, x: LANE_MIDDLE, from: 0, to: height }]), [items, ownRows, whole, height]);
   const isNearEnd = past.more && lastDrawn?.kind === "row" && lastDrawn.index >= rows.length - ROWS_AHEAD;
   useEffect(() => {
     if (isNearEnd) onNearEnd();
@@ -147,6 +150,8 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
   };
   const from = drawn[0]?.top ?? 0;
   const lastLine = drawn.at(-1);
+  /** What stays would cover the start of a line that begins over the first row, so there it waits for a scroll. */
+  const hasStaying = whole === null || isScrolled;
   const staying = "day" in place ? { text: place.day === null ? null : dayWords(place.day).text, beside: null } : ofMerge(place.merge);
   return (
     <ul
@@ -161,10 +166,10 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
       className="relative transition-none"
       style={{ height, "--git-lanes": `${LANE_STEP}px` } as CSSProperties}
     >
-      {staying.text === null && foundCount === null ? null : <StayingHeading height={COMMIT_HEIGHT} {...staying} count={foundCount} />}
+      {!hasStaying || (staying.text === null && foundCount === null) ? null : <StayingHeading height={COMMIT_HEIGHT} {...staying} count={foundCount} />}
       {drawn.map(({ item, key, top }) => {
         // The first in view is said by the heading that stays, which stands over it.
-        if (item.kind === "day") return item === items[first] || item.isoTime === null ? null : <DayLine key={key} top={top} height={item.height} text={dayWords(item.isoTime).text} />;
+        if (item.kind === "day") return (hasStaying && item === items[first]) || item.isoTime === null ? null : <DayLine key={key} top={top} height={item.height} text={dayWords(item.isoTime).text} />;
         if (item.kind === "cut") return <CutLine key={key} top={top} height={item.height} text={t("history.sharedFromHere", { branch: cut.fork?.against ?? "" })} />;
         if (item.kind !== "row") return null;
         const { index, height } = item;
@@ -199,7 +204,7 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
         strokes={strokes}
         marks={drawn.flatMap(({ item, key, top }) => {
           const row = item.kind === "row" ? rows[item.index] : undefined;
-          return row === undefined || row.kind === "rest" ? [] : [{ key, hash: row.commit.hash, middle: top + item.height / 2, x: LANE_MIDDLE, ink: "trunk", isRing: false }];
+          return row === undefined || row.kind === "rest" ? [] : [{ key, hash: row.commit.hash, middle: top + item.height / 2, x: LANE_MIDDLE, ink: whole ?? "trunk", isRing: false }];
         })}
         from={from}
         to={lastLine === undefined ? from : lastLine.top + lastLine.item.height}

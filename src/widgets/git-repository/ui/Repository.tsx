@@ -142,7 +142,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
     );
   }
   if (place.kind === "agents") return <AgentsView key={vaultPath} vaultPath={vaultPath} top={status.repoRoot ?? null} onActed={() => void readAgain()} listSeat={listSeat} />;
-  if (place.kind === "github") return github === null ? null : <GithubView key={vaultPath} vaultPath={vaultPath} github={github} inks={inks} commit={commit} nameCommit={nameCommit} listSeat={listSeat} />;
+  if (place.kind === "github") return github === null ? null : <GithubView key={vaultPath} vaultPath={vaultPath} ownName={name.identity?.name ?? null} github={github} inks={inks} commit={commit} nameCommit={nameCommit} listSeat={listSeat} />;
   if (place.kind === "stash") {
     const stash = looked?.kind === "stash" ? looked.stash : (branchActs.dropped.find((each) => each.stash.hash === place.hash)?.stash ?? null);
     return (

@@ -1037,11 +1037,17 @@
       "noRun": "실행 없음",
       "unknown": "아직 확인 안 함",
       "notKnown": "알 수 없음",
-      "commit": "{title}, {state}, {when}"
+      "commit": "{title}, {state}, {when}",
+      "recent": "최근 커밋 {count}개",
+      "newest": {
+        "passed": "가장 새 커밋은 CI 통과",
+        "failed": "가장 새 커밋은 CI 실패",
+        "running": "가장 새 커밋은 CI 진행 중",
+        "other": "가장 새 커밋: {state}"
+      }
     },
     "deploy": {
       "ask": "어디까지 배포됐는지 확인",
-      "behind": "{count}개 뒤",
       "same": "가장 새 커밋",
       "none": "배포한 적 없음",
       "sent": "{when} {environment}에 보냄",
@@ -1053,11 +1059,12 @@
       "more": "GitHub에 환경 {count}개 더 있음",
       "moreAtLeast": "GitHub에 환경 {count}개 이상 더 있음",
       "elsewhere": "{branch}에 없는 커밋",
-      "title": "배포"
+      "title": "배포",
+      "lacks": "아직 배포 안 된 커밋 {count}개",
+      "lacksHead": "{environment}에 아직 배포 안 된 커밋 {count}개",
+      "reached": "가장 새 커밋까지 배포됨"
     },
     "row": {
-      "othersPassed": "다른 실행 {count}개는 통과",
-      "allPassed": "실행 {count}개 모두 통과",
       "newerHere": "그 뒤 커밋 {count}개는 확인 안 됨",
       "notHere": "이 컴퓨터에 없는 커밋",
       "more": "통과한 브랜치 {count}개 더 보기"
@@ -1065,13 +1072,20 @@
     "runs": {
       "title": "CI 실행 {count}개",
       "none": "이 커밋에는 CI 실행이 없어요",
-      "seen": "{time}에 본 모습"
+      "seen": "{time}에 본 모습",
+      "checked": "{when}에 확인함",
+      "checkedNow": "방금 확인함",
+      "passed": "{count}개 통과",
+      "askFailed": "실패한 단계 보기",
+      "askGoing": "지금 단계 보기"
     },
     "job": {
       "failedAt": "{total}단계 중 {at}단계에서 실패",
       "runningAt": "{total}단계 중 {at}단계",
       "waits": "누군가 GitHub에서 승인해야 이어져요",
-      "passed": "작업 {count}개 통과"
+      "count": "작업 {count}개 {state, select, passed {통과} skipped {건너뜀} cancelled {취소됨} queued {시작 전} other {다른 상태}}",
+      "countMore": "{count}개 {state, select, passed {통과} skipped {건너뜀} cancelled {취소됨} queued {시작 전} other {다른 상태}}",
+      "between": ", "
     },
     "openOnGitHub": "GitHub에서 열기",
     "limit": {
@@ -1097,7 +1111,7 @@
     },
     "openLog": "GitHub에서 로그 보기",
     "run": {
-      "started": "{when} 시작"
+      "going": "{length}째"
     },
     "follow": {
       "start": "자동으로 확인",
@@ -1109,7 +1123,8 @@
       "usedOff": "{when}에 GitHub에서 확인함. 한 시간에 60번을 다 써서 {time}부터 다시 확인할 수 있어요",
       "justNow": "방금 GitHub에서 확인함",
       "next": "{time}에 확인해요."
-    }
+    },
+    "branches": "브랜치별 CI"
   },
   "account": {
     "press": "계정",

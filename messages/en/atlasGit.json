@@ -1037,11 +1037,17 @@
       "noRun": "No run",
       "unknown": "Not asked yet",
       "notKnown": "Not known",
-      "commit": "{title}, {state}, {when}"
+      "commit": "{title}, {state}, {when}",
+      "recent": "{count, plural, one {Last commit} other {Last # commits}}",
+      "newest": {
+        "passed": "Newest commit passed CI",
+        "failed": "Newest commit failed CI",
+        "running": "CI is running on the newest commit",
+        "other": "Newest commit: {state}"
+      }
     },
     "deploy": {
       "ask": "Ask how far it is deployed",
-      "behind": "{count} behind",
       "same": "Newest commit",
       "none": "No deployments",
       "sent": "Sent to {environment} {when}",
@@ -1053,11 +1059,12 @@
       "more": "{count, plural, one {# more environment on GitHub} other {# more environments on GitHub}}",
       "moreAtLeast": "{count, plural, one {At least # more environment on GitHub} other {At least # more environments on GitHub}}",
       "elsewhere": "Not on {branch}",
-      "title": "Deployments"
+      "title": "Deployments",
+      "lacks": "{count, plural, one {# commit not deployed yet} other {# commits not deployed yet}}",
+      "lacksHead": "{count, plural, one {# commit not deployed to {environment} yet} other {# commits not deployed to {environment} yet}}",
+      "reached": "Newest commit deployed"
     },
     "row": {
-      "othersPassed": "{count, plural, one {# other run passed} other {# other runs passed}}",
-      "allPassed": "{count, plural, one {Its run passed} other {All # runs passed}}",
       "newerHere": "{count, plural, one {# newer commit here was not checked} other {# newer commits here were not checked}}",
       "notHere": "This commit is not on this computer",
       "more": "{count, plural, one {Show # more branch that passed} other {Show # more branches that passed}}"
@@ -1065,13 +1072,20 @@
     "runs": {
       "title": "{count, plural, one {# CI run} other {# CI runs}}",
       "none": "No CI run for this commit",
-      "seen": "As of {time}"
+      "seen": "As of {time}",
+      "checked": "Checked {when}",
+      "checkedNow": "Checked just now",
+      "passed": "{count} passed",
+      "askFailed": "Show the failed step",
+      "askGoing": "Show the step it is at"
     },
     "job": {
       "failedAt": "Failed at step {at} of {total}",
       "runningAt": "At step {at} of {total}",
       "waits": "Waits for someone to approve it on GitHub",
-      "passed": "{count, plural, one {# job passed} other {# jobs passed}}"
+      "count": "{count, plural, one {# job} other {# jobs}} {state, select, passed {passed} skipped {skipped} cancelled {cancelled} queued {queued} other {in another state}}",
+      "countMore": "{count} {state, select, passed {passed} skipped {skipped} cancelled {cancelled} queued {queued} other {in another state}}",
+      "between": ", "
     },
     "openOnGitHub": "Open on GitHub",
     "limit": {
@@ -1097,7 +1111,7 @@
     },
     "openLog": "Read the log on GitHub",
     "run": {
-      "started": "Started {when}"
+      "going": "{length} so far"
     },
     "follow": {
       "start": "Keep up to date",
@@ -1109,7 +1123,8 @@
       "usedOff": "GitHub's answer from {when}. All 60 questions of this hour are used; you can ask again at {time}",
       "justNow": "GitHub's answer from just now",
       "next": "Atlas asks at {time}."
-    }
+    },
+    "branches": "CI by branch"
   },
   "account": {
     "press": "Account",

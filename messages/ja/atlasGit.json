@@ -1037,11 +1037,17 @@
       "noRun": "実行なし",
       "unknown": "未確認",
       "notKnown": "不明",
-      "commit": "{title}、{state}、{when}"
+      "commit": "{title}、{state}、{when}",
+      "recent": "最新{count}コミット",
+      "newest": {
+        "passed": "最新のコミットはCI成功",
+        "failed": "最新のコミットはCI失敗",
+        "running": "最新のコミットはCI実行中",
+        "other": "最新のコミット：{state}"
+      }
     },
     "deploy": {
       "ask": "どこまでデプロイされたか問い合わせる",
-      "behind": "{count}個前",
       "same": "最新のコミット",
       "none": "デプロイなし",
       "sent": "{when}に{environment}へ送信",
@@ -1053,11 +1059,12 @@
       "more": "GitHubにほかの環境が{count}件",
       "moreAtLeast": "GitHubにほかの環境が{count}件以上",
       "elsewhere": "{branch}にないコミット",
-      "title": "デプロイ"
+      "title": "デプロイ",
+      "lacks": "未デプロイのコミット{count}件",
+      "lacksHead": "{environment}に未デプロイのコミット{count}件",
+      "reached": "最新のコミットまでデプロイ済み"
     },
     "row": {
-      "othersPassed": "ほかの実行{count}件は成功",
-      "allPassed": "{count}件の実行がすべて成功",
       "newerHere": "その後の{count}コミットは未確認",
       "notHere": "このコンピューターにないコミット",
       "more": "成功したブランチをあと{count}件表示"
@@ -1065,13 +1072,20 @@
     "runs": {
       "title": "CIの実行{count}件",
       "none": "このコミットのCI実行はありません",
-      "seen": "{time}時点"
+      "seen": "{time}時点",
+      "checked": "{when}に確認",
+      "checkedNow": "たった今確認",
+      "passed": "{count}件成功",
+      "askFailed": "失敗したステップを表示",
+      "askGoing": "現在のステップを表示"
     },
     "job": {
       "failedAt": "{total}ステップ中{at}番目で失敗",
       "runningAt": "{total}ステップ中{at}番目",
       "waits": "GitHubで誰かが承認すると続きます",
-      "passed": "{count}件のジョブが成功"
+      "count": "ジョブ{count}件{state, select, passed {成功} skipped {スキップ} cancelled {キャンセル} queued {待機中} other {その他}}",
+      "countMore": "{count}件{state, select, passed {成功} skipped {スキップ} cancelled {キャンセル} queued {待機中} other {その他}}",
+      "between": "、"
     },
     "openOnGitHub": "GitHubで開く",
     "limit": {
@@ -1097,7 +1111,7 @@
     },
     "openLog": "GitHubでログを見る",
     "run": {
-      "started": "{when}に開始"
+      "going": "{length}経過"
     },
     "follow": {
       "start": "自動で確認",
@@ -1109,7 +1123,8 @@
       "usedOff": "{when}にGitHubで確認。1時間に60回を使い切ったため、{time}からまた確認できます",
       "justNow": "GitHubでたった今確認",
       "next": "{time}に確認します。"
-    }
+    },
+    "branches": "ブランチ別のCI"
   },
   "account": {
     "press": "アカウント",
