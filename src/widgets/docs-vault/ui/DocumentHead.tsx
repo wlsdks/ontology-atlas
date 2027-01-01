@@ -75,7 +75,8 @@ export function DocumentHead({ path = null, unsaved, place, holder, title, title
 export function DocumentActions({ isTextWaiting, onEdit, children, testIds }: {
   /** An unsaved draft of the document waits. */
   isTextWaiting: boolean;
-  onEdit: () => void;
+  /** Null where the file takes no words. */
+  onEdit: (() => void) | null;
   children?: ReactNode;
   testIds: { row: string; unsaved: string; edit: string };
 }) {
@@ -88,9 +89,11 @@ export function DocumentActions({ isTextWaiting, onEdit, children, testIds }: {
         </span>
       ) : null}
       {children}
-      <Button size="sm" variant="outline" data-testid={testIds.edit} onClick={onEdit} className="ml-2">
-        {t('edit')}
-      </Button>
+      {onEdit ? (
+        <Button size="sm" variant="outline" data-testid={testIds.edit} onClick={onEdit} className="ml-2">
+          {t('edit')}
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -22,6 +22,9 @@ interface FileWords {
   question: string | null;
 }
 
+/** Whether the file's bytes are no UTF-8 text: what is known of it says nothing of the words in it, and nothing is written to it. */
+export const isNotText = (problems: DocumentProblems | null): boolean => problems?.issues.some(({ code }) => code === 'not-utf8') ?? false;
+
 /** The text is read again only for a fault or a question without a note, and when the file changes. */
 function useFileWords(doc: VaultDoc, getDocContent: ((slug: string) => Promise<string>) | undefined, wants: { line: number | null; question: boolean }): FileWords | null {
   const { line, question } = wants;
@@ -43,7 +46,7 @@ function useFileWords(doc: VaultDoc, getDocContent: ((slug: string) => Promise<s
 }
 
 /**
- * The one line a document leads with, or `null` when nothing waits: a head that cannot be read,
+ * The one line a document leads with, or `null` when nothing waits: a file or a head that cannot be read,
  * then what a person has to settle, then a text that changed since a person said it was right.
  */
 export function useDocumentBand({ doc, problems, reviewRow, getDocContent }: {
@@ -53,10 +56,12 @@ export function useDocumentBand({ doc, problems, reviewRow, getDocContent }: {
   getDocContent: ((slug: string) => Promise<string>) | undefined;
 }): DocumentBandContent | null {
   const t = useTranslations('docsVault.documentBand');
+  const tIssue = useTranslations('docsVault.frontmatterBlock.validatorIssues');
   const changedLine = useChangedSinceReviewLine();
   const unread = problems?.unreadLine ?? null;
   const asksText = unread === null && reviewRow?.reason === 'raised' && !reviewRow.note;
   const words = useFileWords(doc, getDocContent, { line: unread?.line ?? null, question: asksText });
+  if (isNotText(problems)) return { mark: 'fault', line: tIssue('notUtf8') };
   if (unread) {
     return { mark: 'fault', line: t(`fault.${unread.fault}`, { line: unread.line }), fileLine: unread.line, detail: words?.line ?? null };
   }
