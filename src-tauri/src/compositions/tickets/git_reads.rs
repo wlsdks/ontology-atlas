@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use atlas_contract::{Count, Moment};
-use hardened_git::{GitInvocation, GitRunError, run_git};
+use hardened_git::{GitInvocation, GitRunError, exact_second, run_git};
 use work_tickets::{Landed, Ticket};
 
 use super::operations::LinesChanged;
@@ -94,7 +94,7 @@ pub(super) struct GitFailed;
 /// second `HEAD` got it at and what `git diff` prints. A merge counts as what it brought.
 /// `None` where that is more than [`MOST_OF_A_MAP`].
 pub(super) fn changes_since(folder: &Path, since: i64) -> Result<Option<String>, GitFailed> {
-    let since = format!("--since=@{since}");
+    let since = format!("--since={}", exact_second(since));
     let mut args = vec![
         "-c",
         "core.quotepath=false",
@@ -201,7 +201,7 @@ pub(super) fn taken_back(folder: &Path, tips: &[String], since: i64) -> Option<T
     if tips.is_empty() {
         return None;
     }
-    let since = format!("--since=@{since}");
+    let since = format!("--since={}", exact_second(since));
     let mut args = vec![
         "log",
         "-z",

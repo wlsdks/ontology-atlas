@@ -202,6 +202,22 @@ fn keeps_first_parent_order_and_out_of_order_date_membership() {
     assert!(patch.patch.contains("+outside"));
 }
 #[test]
+fn a_range_near_the_first_second_of_all_is_read_as_that_second_on_any_day() {
+    const LONG_AGO: i64 = 1_000_000_000;
+    let f = Fixture::new();
+    let _scope = f.grant();
+    f.write("file.ts", "body");
+    f.commit(LONG_AGO, "long ago");
+    let subjects = |start, end| -> Vec<String> {
+        let read = f.read(start, end);
+        assert_eq!(read.status, "measured");
+        read.commits.into_iter().map(|c| c.subject).collect()
+    };
+    assert_eq!(subjects(0, LONG_AGO + 1), ["long ago"]);
+    assert_eq!(subjects(-1, LONG_AGO + 1), ["long ago"]);
+    assert!(subjects(0, 10).is_empty());
+}
+#[test]
 fn merge_integration_includes_paths_but_does_not_double_count_branch_commits() {
     let f = Fixture::new();
     let _scope = f.grant();
