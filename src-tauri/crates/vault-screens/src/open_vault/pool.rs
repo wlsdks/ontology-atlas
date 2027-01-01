@@ -36,7 +36,8 @@ const READ_THREADS: usize = 3;
 use map_layout::wire::layout_threads;
 
 impl Pool {
-    /// The pool's size; a layout also passes it to `map_layout` as its cluster thread count.
+    /// The pool's size; a layout of the whole folder also passes it to `map_layout` as its cluster
+    /// thread count.
     pub fn threads(self) -> usize {
         match self {
             Self::Layout => layout_threads(

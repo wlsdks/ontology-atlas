@@ -228,7 +228,8 @@ The layout comes first because it is the longest wait and its proof (goldens) is
   draws it once, with today's arrival glide. No half-settled positions are drawn, so nothing
   jumps.
 - **Threads and memory.** Three pools, none of them rayon's global pool: layouts on
-  `available_parallelism − 2` threads (at least 1, at most 16); search and findings on 2, so a
+  `available_parallelism − 2` threads (at least 1, at most 16, and 6 while the folder is still
+  being read, so a part of it is not drawn just before the whole); search and findings on 2, so a
   layout never delays a keystroke; reading and compiling on 3, the reader's own count
   (`reader_threads.rs:31`), entered through `install` so `vault-document`'s scope runs there.
   Commands are `async` and await the pool through a oneshot; no tokio worker runs vault-size
@@ -1001,3 +1002,4 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   capabilities in one chain (7.4 to 8.1 s in Neural), and, with nothing folded, a ring of 20,000
   children (34 s) and a map of 20,000 (6.8 to 8.7 s, from 60 to 68 s before).
 - 2026-12-23: `read_source_outline` is gone with the structure list it filled; a source is drawn from `read_source_units`.
+- 2027-01-01: a layout of a whole folder takes up to 16 threads, from 6; one of a folder still being read stays at 6.
