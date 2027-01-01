@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { renderHook, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +12,7 @@ import type { ToolFilter } from '../model/harness-setup';
 import { HarnessSectionView } from './HarnessSectionView';
 import type { ExperimentLinks } from './harness-setup-item';
 import { useHarnessSetupModel, type HarnessSectionTab } from './use-harness-setup-model';
+import { useSectionAnswers } from './use-section-answers';
 
 import { reportOf } from '../../../../tests/helpers/agent-file-scan-program';
 
@@ -473,6 +474,12 @@ describe('hooks from this computer’s own settings', () => {
     expect(detail.querySelector('[data-scope-hook-when]')).toHaveTextContent('Claude Code가 파일을 고치거나 쓴 직후에 돌아요. 결과를 에이전트에게 알려 줘요.');
     expect(detail.querySelector('[data-scope-source]')).toHaveTextContent('Claude Code · 이 저장소 설정');
     expect(detail).toHaveTextContent('저장소에 커밋돼 있어서 팀원도 같은 훅을 받아요.');
+  });
+
+  it.each([null, 'codex'] as const)('answers with every tool’s guards while the tabs are narrowed to %s', (filter) => {
+    const scopes: HarnessScopes = { ...WITH_USER, files: WITH_USER.files.slice(0, 1) };
+    const { result } = renderHook(() => useSectionAnswers({ model: useHarnessSetupModel(report, scopes, filter), report, scopes, docs: [] }));
+    expect(result.current.guards.hooks).toBe(1);
   });
 
   it('asks the agent to repair a missing guard from that hook itself', () => {

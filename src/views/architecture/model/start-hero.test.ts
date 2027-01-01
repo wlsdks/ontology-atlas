@@ -9,7 +9,7 @@ import { chooseStartHero, rowOfHero } from './start-hero';
 const side = (branch: string) => ({ branch, path: null, head: 'a', committedAtMs: 0, agent: null, inProgress: false, uncommittedFiles: 0 });
 const pair = (id: string, quiet: string[] = []): ConflictPair => ({ id, a: side('one'), b: side('two'), bIsBase: false, quiet, files: [] });
 const read = (pairs: ConflictPair[]): HarnessConflictsRead => ({ state: 'read', readAtMs: 0, base: 'main', branches: 2, compared: [], pairs, clean: [], untried: [] });
-const cap: SetupFault = { kind: 'codex-cap', tab: 'context', path: 'AGENTS.md', problem: { kind: 'codex-cap', key: 'cap', itemKey: 'file:AGENTS.md', bytes: 40_000, tools: ['codex'] } };
+const cap: SetupFault = { kind: 'codex-cap', tab: 'context', path: 'AGENTS.md', itemKey: 'file:AGENTS.md', files: ['AGENTS.md'], problem: { kind: 'codex-cap', key: 'cap', itemKey: 'file:AGENTS.md', bytes: 40_000, tools: ['codex'] } };
 const status = (kind: 'never' | 'checking' | 'off' | 'unsupported' | 'checked', checkedAtMs: number | null) => improveStateFixture({ status: { kind, done: 0, total: 0, checkedAtMs }, proposals: [BIG_OUTPUT_PROPOSAL] });
 const connected = { isConnected: true, lacksConnection: false, faults: [], conflicts: null, improve: null };
 

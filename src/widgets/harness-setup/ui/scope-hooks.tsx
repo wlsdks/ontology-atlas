@@ -574,7 +574,7 @@ function dedupeTags(tags: readonly ScopeRowTag[]): ScopeRowTag[] {
  * and its folder when the file's other rows run from elsewhere. The event and matchers as written
  * are its title and wait in the detail.
  */
-const SCRIPT_HINT = { wired: 'hookWiredHint', missing: 'hookMissingHint', empty: 'hookEmptyHint', unresolved: 'loop.chainUnchecked' } as const satisfies Record<NonNullable<SetupItem['hookStatus']>, string>;
+const SCRIPT_HINT = { wired: 'hookWiredHint', empty: 'hookEmptyHint', unresolved: 'loop.chainUnchecked' } as const satisfies Record<Exclude<SetupItem['hookStatus'], 'missing' | undefined>, string>;
 
 /** What the detail can say about the script a hook runs: on disk, empty, missing, or not checkable from here. */
 function ScriptFact({ hook, reportItem, scopes, t }: { hook: ScopeHook; reportItem: SetupItem | null; scopes: HarnessScopes; t: TranslateFn }) {
@@ -589,7 +589,7 @@ function ScriptFact({ hook, reportItem, scopes, t }: { hook: ScopeHook; reportIt
       ) : (
         <p className={cn(BODY, 'font-[var(--font-weight-emphasis)]')}>{say(status === 'wired' ? 'scopes.script.present' : 'scopes.script.unchecked')}</p>
       )}
-      <p className={NOTE}>{say(SCRIPT_HINT[status])}</p>
+      <p className={NOTE}>{say(status === 'missing' ? `withoutScript.${reportItem?.withoutScript ?? 'fails'}` : SCRIPT_HINT[status])}</p>
       <p className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
         <Breakable text={script} />
       </p>

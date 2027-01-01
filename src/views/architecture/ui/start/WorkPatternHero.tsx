@@ -32,17 +32,17 @@ export function UnmeasuredHero({ state, running, titleId, onNoticeRendered, onCh
 }) {
   const t = useTranslations('harnessStart');
   const improve = useTranslations('harnessImprove');
-  const { done, total } = state.status;
+  const { kind, done, total } = state.status;
   return (
     <StartHeroFrame
       kind="unmeasured"
       titleId={titleId}
-      title={t(running ? 'unmeasured.running' : 'unmeasured.title')}
+      title={t(kind === 'checking' ? 'unmeasured.running' : 'unmeasured.title')}
       lead={<>{t('unmeasured.lead')} <CheckNotice onRendered={onNoticeRendered} /></>}
       picture={running ? (
         <div className="flex flex-col gap-2">
           <CheckProgress done={done} total={total} className="w-full" />
-          <p role="status" className="text-body tabular-nums text-[color:var(--color-text-tertiary)]">{improve('status.checking', { done, total })}</p>
+          <p role="status" className="text-body tabular-nums text-[color:var(--color-text-tertiary)]">{improve(kind === 'paused' ? 'status.paused' : 'status.checking', { done, total })}</p>
         </div>
       ) : (
         <ul data-testid="harness-start-patterns" className="grid grid-cols-4 gap-x-4 gap-y-5 @min-[54rem]/harness:grid-cols-7">

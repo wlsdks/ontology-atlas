@@ -33,7 +33,11 @@
   "hookWired": "ファイルあり",
   "hookWiredHint": "設定が指すファイルはディスク上にあります。実際に動いたかは分かりません。",
   "hookMissing": "スクリプトなし",
-  "hookMissingHint": "設定はこのパスを指していますが、ファイルがありません。エージェントは止まらずに進み、何も止められません。",
+  "withoutScript": {
+    "goesOn": "設定が呼び出すスクリプトがないため、エージェントは止まらずに進みます。",
+    "refused": "設定が呼び出すスクリプトがありません。この失敗は拒否として扱われるため、このhookが確認する作業はすべて止まります。",
+    "fails": "設定が呼び出すスクリプトがないため、このhookは役目を果たせません。"
+  },
   "hookEmpty": "空のスクリプト",
   "hookEmptyHint": "設定が呼び出すスクリプトが空なので、何も止めません。",
   "hookUnwired": "未接続",
@@ -484,7 +488,6 @@
     "settingsFolder": "設定フォルダ"
   },
   "loop": {
-    "consequenceMissing": "設定はこのスクリプトを呼び出しますが、ファイルがありません。エージェントは止まらずに進みます。",
     "chainAria": "実行の経路",
     "chain": {
       "when": "いつ",
@@ -846,7 +849,7 @@
     "context": {
       "claude": "Claude Codeはセッションごとに{count}件のファイルを読んで始めます",
       "codex": "CodexはセッションごとにAGENTS.mdを読んで始めます",
-      "noneAtStart": "セッション開始時に読むファイルはありません",
+      "noneAtStart": "Claude CodeとCodexがセッション開始時に読むファイルはありません",
       "nothing": "エージェント用のファイルがありません",
       "byPath": "ルール{total}件中{count}件は、そのパスを編集するときだけ読みます"
     },
@@ -871,7 +874,8 @@
     },
     "fault": {
       "guardrails": {
-        "title": "ブロックするhook{count}件が何も止めていません"
+        "title": "ブロックするhook{count}件が何も止めていません",
+        "refused": "ブロックするhook{count}件が確認する作業をすべて止めています"
       },
       "checks": {
         "title": "検査のhook{count}件が実行されません"

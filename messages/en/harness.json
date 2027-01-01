@@ -33,7 +33,11 @@
   "hookWired": "File present",
   "hookWiredHint": "The file the settings point to is on disk. Whether it actually ran cannot be known.",
   "hookMissing": "Script missing",
-  "hookMissingHint": "The config names this path and the file is not there. The agent goes on without it, and nothing is blocked.",
+  "withoutScript": {
+    "goesOn": "The script its settings call is missing, and the agent goes on without it.",
+    "refused": "The script its settings call is missing. That failure counts as a refusal, so everything this hook checks is blocked.",
+    "fails": "The script its settings call is missing, so this hook cannot do its job."
+  },
   "hookEmpty": "Empty script",
   "hookEmptyHint": "The script its settings call is empty, so it blocks nothing.",
   "hookUnwired": "Not wired",
@@ -484,7 +488,6 @@
     "settingsFolder": "Settings folder"
   },
   "loop": {
-    "consequenceMissing": "The config calls this script, but the file is missing. The agent goes on without it, and nothing is blocked.",
     "chainAria": "How it runs",
     "chain": {
       "when": "When",
@@ -846,7 +849,7 @@
     "context": {
       "claude": "Claude Code starts each session with {count, plural, one {# file} other {# files}}",
       "codex": "Codex starts each session with AGENTS.md",
-      "noneAtStart": "No file is read when a session starts",
+      "noneAtStart": "Claude Code and Codex start each session with no file",
       "nothing": "No agent files",
       "byPath": "{count} of {total, plural, one {# rule} other {# rules}} {count, plural, one {is} other {are}} read only when it edits their paths"
     },
@@ -871,7 +874,8 @@
     },
     "fault": {
       "guardrails": {
-        "title": "{count, plural, one {# blocking hook stops} other {# blocking hooks stop}} nothing"
+        "title": "{count, plural, one {# blocking hook stops} other {# blocking hooks stop}} nothing",
+        "refused": "{count, plural, one {# blocking hook blocks all it checks} other {# blocking hooks block all they check}}"
       },
       "checks": {
         "title": "{count, plural, one {# check hook never runs} other {# check hooks never run}}"

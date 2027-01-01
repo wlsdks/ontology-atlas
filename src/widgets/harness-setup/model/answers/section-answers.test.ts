@@ -31,6 +31,24 @@ describe('setupFaults', () => {
     expect(setupFaults(await setupOf(settings({ hooks }))).map(({ tab }) => tab)).toEqual(['checks', 'context']);
   });
 
+  it('tells a guard that lets everything through from one that refuses everything, the first being worse', async () => {
+    const refusing = setupFaults(await setupOf(settings(hook('PreToolUse', 'python3 .claude/hooks/gone.py'))));
+    expect(refusing).toMatchObject([{ tab: 'guardrails', refuses: true, hooks: [{ item: { withoutScript: 'refused' } }] }]);
+    const entry = (command: string) => ({ matcher: 'Bash', hooks: [{ type: 'command', command }] });
+    const both = setupFaults(await setupOf(settings({ hooks: { PreToolUse: [entry('python3 .claude/hooks/gone.py'), entry('.claude/hooks/gone.sh')] } })));
+    expect(both).toMatchObject([{ refuses: false, hooks: [{ item: { withoutScript: 'goesOn' } }] }, { refuses: true }]);
+  });
+
+  it('announces no check for a hook that checks nothing', async () => {
+    expect(setupFaults(await setupOf(settings(hook('Notification', '.claude/hooks/gone.sh'))))).toEqual([]);
+  });
+
+  it('names the file Codex cuts off: the nested one, unless the root fills the limit alone', async () => {
+    const files = (root: number) => setupOf({ 'AGENTS.md': 'x'.repeat(root * 1024), 'web/AGENTS.md': 'x'.repeat(5 * 1024) });
+    expect(setupFaults(await files(30))).toMatchObject([{ path: 'web/AGENTS.md', itemKey: 'file:web/AGENTS.md', files: ['AGENTS.md', 'web/AGENTS.md'] }]);
+    expect(setupFaults(await files(40))).toMatchObject([{ path: 'AGENTS.md', itemKey: 'file:AGENTS.md' }]);
+  });
+
   it('finds nothing in files that are whole', async () => {
     expect(setupFaults(await setupOf({ 'CLAUDE.md': '# Shop\n' }))).toEqual([]);
   });

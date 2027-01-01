@@ -33,7 +33,11 @@
   "hookWired": "文件存在",
   "hookWiredHint": "设置指向的文件在磁盘上。是否真的运行过无从得知。",
   "hookMissing": "脚本缺失",
-  "hookMissingHint": "配置指向了这个路径，但文件不存在。智能体不会停下，而是继续执行，什么也没有拦住。",
+  "withoutScript": {
+    "goesOn": "设置调用的脚本文件不存在，智能体不会停下，而是继续执行。",
+    "refused": "设置调用的脚本文件不存在。这种失败会被当作拒绝，所以这个 hook 要检查的操作全部会被拦下。",
+    "fails": "设置调用的脚本文件不存在，所以这个 hook 无法完成它的工作。"
+  },
   "hookEmpty": "空脚本",
   "hookEmptyHint": "设置调用的脚本是空的，所以什么也拦不住。",
   "hookUnwired": "未接入",
@@ -484,7 +488,6 @@
     "settingsFolder": "设置文件夹"
   },
   "loop": {
-    "consequenceMissing": "配置调用了这个脚本，但文件不存在。智能体不会停下，而是继续执行。",
     "chainAria": "执行路径",
     "chain": {
       "when": "何时",
@@ -846,8 +849,8 @@
     "context": {
       "claude": "Claude Code 每次会话开始时读取 {count} 个文件",
       "codex": "Codex 每次会话开始时读取 AGENTS.md",
-      "noneAtStart": "会话开始时不读取任何文件",
-      "nothing": "没有代理文件",
+      "noneAtStart": "Claude Code 和 Codex 在会话开始时不读取任何文件",
+      "nothing": "没有智能体文件",
       "byPath": "{total} 条规则中有 {count} 条只在编辑对应路径时读取"
     },
     "guardrails": {
@@ -871,7 +874,8 @@
     },
     "fault": {
       "guardrails": {
-        "title": "{count} 个拦截 hook 什么都拦不住"
+        "title": "{count} 个拦截 hook 什么都拦不住",
+        "refused": "{count} 个拦截 hook 把要检查的操作全部拦下"
       },
       "checks": {
         "title": "{count} 个检查 hook 不会运行"
@@ -886,7 +890,7 @@
     "lead": {
       "context": "如果规则没被遵守，先在这里确认它是否会被读取。其他文件只在需要时读取。",
       "guardrails": "确认智能体做危险操作之前会被什么拦下。对于钩子，Atlas 只看脚本文件是否存在，不会运行它来确认是否真的拦截。",
-      "checks": "显示代理的成果在合并前要通过哪些检查。Atlas 只读取钩子和工作流文件，不运行任何内容。"
+      "checks": "显示智能体的成果在合并前要通过哪些检查。Atlas 只读取钩子和工作流文件，不运行任何内容。"
     }
   }
 }

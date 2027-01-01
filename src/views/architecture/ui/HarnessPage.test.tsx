@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 import { subscribeAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import koMessages from '../../../../messages/ko.json';
 import { harnessReportOf, type HarnessReport } from '@/entities/agent-files';
@@ -322,14 +323,16 @@ describe('Improve', () => {
   });
 
   it.each([
-    ['another folder', '/maps/shop', true],
-    ['its own folder', '/repo', false],
-  ])('a repair request from a map in %s says which repository its paths are of', async (_name, vaultPath, isNamed) => {
+    ['another folder', '/maps/shop', '/repo', true],
+    ['its own folder', '/repo', '/repo', false],
+    ['a project not connected yet', '/repo/atlas', '', true],
+  ])('a repair request from a map in %s says which repository its paths are of', async (_name, vaultPath, sourceRoot, isNamed) => {
+    noteOpenedProject('/repo/atlas', '/repo');
     state.agentReady = true;
     state.vaultPath = vaultPath;
     state.report = {
       status: 'ready',
-      sourceRoot: '/repo',
+      sourceRoot,
       report: await reportOf({ '.claude/settings.json': JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: '.claude/hooks/gone.sh' }] }] } }) }),
     };
     const asked: string[] = [];
@@ -340,7 +343,7 @@ describe('Improve', () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain('.claude/hooks/gone.sh');
     expect(asked[0]!.includes('`/repo`')).toBe(isNamed);
-    expect(screen.queryAllByTestId('harness-start-repository')).toHaveLength(1);
+    expect(screen.queryAllByTestId('harness-start-repository')).toHaveLength(vaultPath === '/repo/atlas' ? 0 : 1);
   });
 
   it('stays on Improve when the first check ends there having read nothing, and shows that result', async () => {

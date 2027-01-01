@@ -163,7 +163,7 @@ export function statusTags(item: SetupItem): StatusTag[] {
 export function tagText(tag: StatusTag, item: SetupItem, t: TranslateFn): { text: string; hint?: string } {
   switch (tag.key) {
     case 'missing':
-      return { text: t('hookMissing'), hint: t('hookMissingHint') };
+      return { text: t('hookMissing'), hint: t(`withoutScript.${item.withoutScript ?? 'fails'}`) };
     case 'empty':
       return { text: t('hookEmpty'), hint: t('hookEmptyHint') };
     case 'wired':
@@ -292,10 +292,10 @@ function DetailActions({
   );
 }
 
-export function consequenceOf(problem: SetupProblem | null, t: TranslateFn): string | null {
+export function consequenceOf(item: SetupItem, problem: SetupProblem | null, t: TranslateFn): string | null {
   if (!problem) return null;
   return problem.kind === 'hook-missing'
-    ? t('loop.consequenceMissing')
+    ? t(`withoutScript.${item.withoutScript ?? 'fails'}`)
     : t('problemCodexCap', { size: formatBytes(problem.bytes) });
 }
 
@@ -382,7 +382,7 @@ export function SetupItemDetail({
 }) {
   const chain = causeChain(item);
   const missing = item.hookStatus === 'missing';
-  const consequence = consequenceOf(problem, t);
+  const consequence = consequenceOf(item, problem, t);
   const configText = chain && item.namedBy ? report.contents.get(item.namedBy) : undefined;
   const { namedBy, label, events, hookStatus } = item;
   const preview = useMemo(

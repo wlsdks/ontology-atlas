@@ -92,8 +92,9 @@ things:
   a code folder opened as it is does so for Improve and Conflicts alone, over Build the map.
 
 Each section tab's title is that same answer, such as how many rules and hooks stop an action first.
-A hook whose script is missing or empty is not counted: Claude Code goes on without the first, and the
-second stops nothing. The files are read again when the talk's turn ends, when the window comes back
+A hook whose script is missing or empty is not counted. Claude Code goes on without a missing one, except
+where the command then ends with 2, as `python3` does: that refuses all the hook checks, and Start here
+says so. The files are read again when the talk's turn ends, when the window comes back
 and once a minute, so a repaired hook stops reading as broken by itself and keeps its row selected.
 Almost the whole harness lives in dot directories, which only the installed app's read-only harness
 commands can read. A pressed tab writes `?view=`, and an address that names a view always wins.
@@ -387,7 +388,7 @@ settings folder moved with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`; a file inside an
 `harness.scopes.pick.inRepository`. Escape closes the dialog.
 
 **The detail answers why, for a hook as a cause chain.** Its title is the path with its status
-badges; a problem adds one amber line of consequence (`harness.loop.consequenceMissing`) in place of
+badges; a problem adds one amber line of consequence (`harness.withoutScript.*`) in place of
 its warning badge, so the detail states it once. A hook
 then reads as three nodes in run order, When, Called by and File it calls (`HarnessCauseChain`,
 `harness.loop.chain.*`), unboxed tints joined by links, stacked in a narrow detail and side by side

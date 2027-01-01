@@ -30,7 +30,6 @@
     "code": "代码仓库"
   },
   "fault": {
-    "lead": "设置调用的脚本文件不存在，智能体不会停下，而是继续执行。",
     "onlyRules": "这个仓库里先阻止的只有 {count} 条拒绝规则。",
     "nothingElse": "这个仓库里没有其他会先阻止的内容。",
     "capLead": "超过默认 32 KiB 上限后不再读取，所以 Codex 不知道后面写的规则。",
@@ -41,7 +40,8 @@
     "outcome": {
       "guardrails": "未阻止就运行",
       "checks": "未检查就通过",
-      "context": "没有 hook 就开始"
+      "context": "没有 hook 就开始",
+      "refused": "全部被拦下"
     },
     "read": "读取部分 {size}",
     "unread": "未读取部分 {size}",

@@ -1,3 +1,5 @@
+import { CODEX_PROJECT_DOC_CAP_BYTES } from '@/entities/agent-files';
+
 import type { HarnessSetup, SetupGroupId, SetupItem, SetupProblem } from '../harness-setup';
 
 /** The tab that lists a fault, and so the moment of an agent's work it breaks. */
@@ -12,17 +14,33 @@ export interface MissingHook {
 }
 
 export type SetupFault =
-  | { kind: 'hook-missing'; tab: FaultTab; hooks: readonly [MissingHook, ...MissingHook[]] }
-  | { kind: 'codex-cap'; tab: 'context'; problem: CapProblem; path: string };
+  | { kind: 'hook-missing'; tab: FaultTab; /** A guard that refuses all it checks, where the others stop nothing. */ refuses: boolean; hooks: readonly [MissingHook, ...MissingHook[]] }
+  /** `path` is the file Codex cuts off, `files` all it reads as one, in their order. */
+  | { kind: 'codex-cap'; tab: 'context'; problem: CapProblem; path: string; itemKey: string; files: readonly string[] };
 
+/** A hook on an event no step names is no check, so it is listed and never announced. */
 const TAB_OF_GROUP: Partial<Record<SetupGroupId, FaultTab>> = {
   blockingHooks: 'guardrails',
   hooks: 'checks',
-  otherHooks: 'checks',
   contextHooks: 'context',
 };
 
 const WORST_FIRST: readonly FaultTab[] = ['guardrails', 'checks', 'context'];
+
+/** Codex reads the root file first, so the nested one is cut only where the root leaves it room. */
+function capFault(setup: HarnessSetup, problem: CapProblem): SetupFault {
+  const root = setup.items.get('file:AGENTS.md');
+  const last = setup.items.get(problem.itemKey);
+  const cut = root && (root.bytes ?? 0) > CODEX_PROJECT_DOC_CAP_BYTES ? root : last;
+  return {
+    kind: 'codex-cap',
+    tab: 'context',
+    problem,
+    path: cut?.path ?? 'AGENTS.md',
+    itemKey: cut?.key ?? problem.itemKey,
+    files: [...new Set(['AGENTS.md', last?.path ?? 'AGENTS.md'])],
+  };
+}
 
 /**
  * What is broken in the scanned files, worst first: a guard that stops nothing, a check that never
@@ -41,9 +59,12 @@ export function setupFaults(setup: HarnessSetup): SetupFault[] {
     return problem.kind === 'hook-missing' && item ? [{ problem, item }] : [];
   });
   const hooks = WORST_FIRST.flatMap((tab): SetupFault[] => {
-    const [first, ...rest] = missing.filter(({ item }) => tabOfItem.get(item.key) === tab);
-    return first ? [{ kind: 'hook-missing', tab, hooks: [first, ...rest] }] : [];
+    const here = missing.filter(({ item }) => tabOfItem.get(item.key) === tab);
+    return [false, true].flatMap((refuses): SetupFault[] => {
+      const [first, ...rest] = here.filter(({ item }) => (item.withoutScript === 'refused') === refuses);
+      return first ? [{ kind: 'hook-missing', tab, refuses, hooks: [first, ...rest] }] : [];
+    });
   });
   const cap = setup.problems.find((problem) => problem.kind === 'codex-cap');
-  return cap ? [...hooks, { kind: 'codex-cap', tab: 'context', problem: cap, path: setup.items.get(cap.itemKey)?.path ?? 'AGENTS.md' }] : hooks;
+  return cap ? [...hooks, capFault(setup, cap)] : hooks;
 }

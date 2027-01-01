@@ -1,6 +1,7 @@
 import {
   AGENT_TOOL_LABELS,
   hookEventStep,
+  refusesWithoutScript,
   isPairDrift,
   type AgentTool,
   type HarnessReport,
@@ -50,6 +51,8 @@ export interface SetupItem {
   events?: string;
   /** `empty` is a script that is there with nothing in it, so it stops nothing. */
   hookStatus?: 'wired' | 'missing' | 'empty' | 'unresolved';
+  /** What a missing script does to the action it was for. */
+  withoutScript?: WithoutScript;
   namedBy?: string;
   /** Codex runs a new or changed hook only after a person trusts it. */
   approvalGate?: boolean;
@@ -89,6 +92,8 @@ export function groupTally(items: readonly SetupItem[]): number {
     return sum + (counts ? counts.allow + counts.ask + counts.deny : 1);
   }, 0);
 }
+
+export type WithoutScript = 'goesOn' | 'refused' | 'fails';
 
 export interface SetupGroup {
   id: SetupGroupId;
@@ -254,6 +259,11 @@ function fileItem(
   };
 }
 
+function withoutScript(command: string, step: HookEventStep): WithoutScript {
+  if (!refusesWithoutScript(command)) return 'goesOn';
+  return step === 'guardrails' ? 'refused' : 'fails';
+}
+
 /** One row per script and step: a script named on a guardrail and a check event appears in both. */
 function hookItems(report: HarnessReport): Array<{ step: HookEventStep; item: SetupItem }> {
   const toolsByPath = new Map(report.analysis.records.map((record) => [record.path, record.tools]));
@@ -282,6 +292,7 @@ function hookItems(report: HarnessReport): Array<{ step: HookEventStep; item: Se
             ruleId: null,
             events: events.join(' · '),
             hookStatus: hook.status === 'wired' && bytes === 0 ? 'empty' : hook.status,
+            withoutScript: hook.status === 'missing' ? withoutScript(hook.ref.command, step) : undefined,
             namedBy: group.configPath,
             approvalGate: group.approvalGate || undefined,
             declaration: hook.ref.path ? undefined : hook.ref.command,

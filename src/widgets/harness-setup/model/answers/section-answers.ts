@@ -25,7 +25,7 @@ const groupItems = (setup: HarnessSetup, id: SetupGroupId): readonly SetupItem[]
 function faultTitle(fault: SetupFault): AnswerWords {
   return fault.kind === 'codex-cap'
     ? { key: 'fault.cap.title', values: { file: fault.path } }
-    : { key: `fault.${fault.tab}.title`, values: { count: fault.hooks.length } };
+    : { key: `fault.${fault.tab}.${fault.refuses ? 'refused' : 'title'}`, values: { count: fault.hooks.length } };
 }
 
 const faultOn = (setup: HarnessSetup, tab: SetupFault['tab']) => setupFaults(setup).find((fault) => fault.tab === tab) ?? null;

@@ -117,7 +117,7 @@ export function HarnessStartView({ sources, code, repository, connect, prelude, 
       case 'off':
         return { id: 'improve', answer: improveWords('status.off'), press: open };
       case 'running':
-        return { id: 'improve', answer: improveWords('stage.checking'), second: <CheckNotice onRendered={onNoticeRendered} />, press: open };
+        return { id: 'improve', answer: improveState.status.kind === 'paused' ? improveWords('status.paused', { done: improveState.status.done, total: improveState.status.total }) : improveWords('stage.checking'), second: <CheckNotice onRendered={onNoticeRendered} />, press: open };
       case 'unmeasured':
         return {
           id: 'improve',
@@ -168,7 +168,7 @@ export function HarnessStartView({ sources, code, repository, connect, prelude, 
     return {
       id: 'versions',
       answer: saved > 0 ? t('versions.saved', { count: saved }) : t(rules.folder.kind === 'nothing' ? 'versions.noRules' : 'versions.none'),
-      second: saved > 0 ? (canSave ? t('versions.changed') : null) : t('versions.why'),
+      second: saved > 0 ? (rules.folder.kind === 'new' ? t('versions.changed') : null) : t('versions.why'),
       press: canSave ? <SaveRules key={rulesRoot} project={rulesRoot} rules={rules} />
         : saved > 0 ? <OpenTab id="versions" onOpen={onOpen}>{t('versions.open')}</OpenTab>
         : undefined,
@@ -191,7 +191,7 @@ export function HarnessStartView({ sources, code, repository, connect, prelude, 
         return <ConnectHero {...connect} docs={docs} titleId={titleId} />;
       case 'fault': {
         const { fault } = hero;
-        const itemKey = fault.kind === 'codex-cap' ? fault.problem.itemKey : fault.hooks[0].item.key;
+        const itemKey = fault.kind === 'codex-cap' ? fault.itemKey : fault.hooks[0].item.key;
         return (
           <FaultHero
             fault={fault}

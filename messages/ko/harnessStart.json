@@ -30,7 +30,6 @@
     "code": "코드 저장소"
   },
   "fault": {
-    "lead": "설정이 부르는 스크립트 파일이 없어서, 에이전트가 멈추지 않고 그대로 진행해요.",
     "onlyRules": "이 저장소에서 먼저 막는 것은 금지 규칙 {count}개뿐이에요.",
     "nothingElse": "이 저장소에는 먼저 막는 것이 없어요.",
     "capLead": "기본 한도 32 KiB를 넘은 뒤는 읽지 않아서, 뒤에 적은 규칙은 Codex가 몰라요.",
@@ -41,7 +40,8 @@
     "outcome": {
       "guardrails": "막지 않고 실행",
       "checks": "검사 없이 지나감",
-      "context": "훅 없이 시작"
+      "context": "훅 없이 시작",
+      "refused": "모두 막힘"
     },
     "read": "읽는 곳 {size}",
     "unread": "읽지 않는 곳 {size}",

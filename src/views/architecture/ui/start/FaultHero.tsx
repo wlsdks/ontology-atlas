@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { CODEX_PROJECT_DOC_CAP_BYTES } from '@/entities/agent-files';
 import { Button } from '@/shared/ui';
 import { CutName } from '@/widgets/git-repository';
 import { formatBytes, type Guards, type SetupFault } from '@/widgets/harness-setup';
@@ -10,7 +11,6 @@ import { BrokenKnot, StartHeroFrame } from './StartHeroFrame';
 const LINE_LABEL = 'shrink-0 text-body-lg text-[color:var(--color-text-primary)] first-letter:uppercase';
 /** What tells one script from another stands at the end of its path. */
 const SCRIPT_END = 22;
-const CODEX_CAP_BYTES = 32 * 1024;
 
 /** An action on its way: what still stops it, and the hole where the missing script should. */
 function HolePicture({ moment, outcome, script, more, guards }: { moment: string; outcome: string; script: string; more: number; guards: Guards | null }) {
@@ -50,21 +50,21 @@ function HolePicture({ moment, outcome, script, more, guards }: { moment: string
   );
 }
 
-/** One file as a line, solid as far as Codex reads it. */
-function CutPicture({ path, bytes }: { path: string; bytes: number }) {
+/** What Codex reads as one, as a line, solid as far as it reads. */
+function CutPicture({ files, bytes }: { files: readonly string[]; bytes: number }) {
   const t = useTranslations('harnessStart');
-  const share = `${(CODEX_CAP_BYTES / bytes) * 100}%`;
+  const share = `${(CODEX_PROJECT_DOC_CAP_BYTES / bytes) * 100}%`;
   return (
     <div data-testid="harness-start-cut" className="flex flex-col gap-3">
-      <CutName name={path} keepEnd={SCRIPT_END} className="font-mono text-body text-[color:var(--color-text-primary)]" />
+      <CutName name={files.join(' + ')} keepEnd={SCRIPT_END} className="font-mono text-body text-[color:var(--color-text-primary)]" />
       <span aria-hidden className="relative flex h-5.5 items-center">
         <span className="h-1.5 shrink-0 rounded-l-full bg-[color:var(--color-text-primary)]" style={{ width: share }} />
         <span className="h-0 min-w-0 flex-1 border-t-2 border-dashed border-[color:var(--color-status-warning)]" />
         <span className="absolute -translate-x-1/2" style={{ left: share }}><BrokenKnot /></span>
       </span>
       <span className="flex justify-between gap-6 text-body tabular-nums">
-        <span className="text-[color:var(--color-text-secondary)]">{t('fault.read', { size: formatBytes(CODEX_CAP_BYTES) })}</span>
-        <span className="text-[color:var(--color-status-warning)]">{t('fault.unread', { size: formatBytes(bytes - CODEX_CAP_BYTES) })}</span>
+        <span className="text-[color:var(--color-text-secondary)]">{t('fault.read', { size: formatBytes(CODEX_PROJECT_DOC_CAP_BYTES) })}</span>
+        <span className="text-[color:var(--color-status-warning)]">{t('fault.unread', { size: formatBytes(bytes - CODEX_PROJECT_DOC_CAP_BYTES) })}</span>
       </span>
     </div>
   );
@@ -83,10 +83,10 @@ export function FaultHero({ fault, titleId, title, moment, guards, onAsk, onShow
   onShow: () => void;
 }) {
   const t = useTranslations('harnessStart');
-  const loop = useTranslations('harness.loop');
+  const harness = useTranslations('harness');
   const isGuard = fault.tab === 'guardrails' && fault.kind === 'hook-missing';
   const lead = fault.kind === 'codex-cap' ? t('fault.capLead')
-    : [t('fault.lead'), ...(isGuard && guards.hooks === 0 ? [guards.deny > 0 ? t('fault.onlyRules', { count: guards.deny }) : t('fault.nothingElse')] : [])].join(' ');
+    : [harness(`withoutScript.${fault.hooks[0].item.withoutScript ?? 'fails'}`), ...(isGuard && !fault.refuses && guards.hooks === 0 ? [guards.deny > 0 ? t('fault.onlyRules', { count: guards.deny }) : t('fault.nothingElse')] : [])].join(' ');
   return (
     <StartHeroFrame
       kind="fault"
@@ -94,12 +94,12 @@ export function FaultHero({ fault, titleId, title, moment, guards, onAsk, onShow
       title={title}
       lead={lead}
       picture={
-        fault.kind === 'codex-cap' ? <CutPicture path={fault.path} bytes={fault.problem.bytes} /> : (
-          <HolePicture moment={moment} outcome={t(`fault.outcome.${fault.tab}`)} script={fault.hooks[0].problem.path} more={fault.hooks.length - 1} guards={isGuard ? guards : null} />
+        fault.kind === 'codex-cap' ? <CutPicture files={fault.files} bytes={fault.problem.bytes} /> : (
+          <HolePicture moment={moment} outcome={t(`fault.outcome.${fault.refuses ? 'refused' : fault.tab}`)} script={fault.hooks[0].problem.path} more={fault.hooks.length - 1} guards={isGuard ? guards : null} />
         )
       }
     >
-      {onAsk ? <Button variant="primary" size="md" data-testid="harness-start-ask" onClick={onAsk}>{loop('askAgent')}</Button> : null}
+      {onAsk ? <Button variant="primary" size="md" data-testid="harness-start-ask" onClick={onAsk}>{harness('loop.askAgent')}</Button> : null}
       <Button variant={onAsk ? 'ghost' : 'primary'} size="md" data-testid="harness-start-show-fault" onClick={onShow}>{t(fault.kind === 'codex-cap' ? 'fault.showFile' : 'fault.showSetting')}</Button>
       {onAsk ? <span className="text-body text-[color:var(--color-text-tertiary)]">{t('fault.askNote')}</span> : null}
     </StartHeroFrame>

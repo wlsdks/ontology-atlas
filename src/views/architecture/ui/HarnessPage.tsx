@@ -59,6 +59,7 @@ import {
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { NEWER_GRANTS } from '@/shared/lib/vault-folder/newer-grants';
 import { quotedLine } from '@/shared/lib/agent-request/data-block';
+import { openedProjectOf } from '@/shared/lib/vault-folder/project-vault-dir';
 import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
 import { HarnessAnotherFolder, type HarnessConnection } from './HarnessAnotherFolder';
 import { AgentFileDocument } from './AgentFileDocument';
@@ -185,7 +186,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const model = useHarnessSetupModel(reportState.status === 'ready' ? reportState.report : null, scopes, filter);
   const vaultRoot = localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null;
   const draftForAgent = useHarnessFixDraft(vaultRoot);
-  const readRepository = reportState.status === 'ready' ? reportState.sourceRoot : '';
+  const readRepository = reportState.status === 'ready' && !reportState.isOwnFolder ? reportState.sourceRoot || (vaultRoot && openedProjectOf(vaultRoot)) || '' : '';
   /* The talk works in the map's folder, and a request's paths are the repository's. */
   const askAgent = useMemo(
     () => draftForAgent && ((prompt: string) => draftForAgent(readRepository === '' || readRepository === vaultRoot ? prompt : `${t('loop.askAgentWhere', { repository: quotedLine(readRepository) })}\n\n${prompt}`)),
@@ -563,6 +564,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
               onNoticeRendered={reportNotice}
               onOpen={(next) => void openFromStart(next)}
               onShowItem={(tab, key) => {
+                // A tab narrowed to one tool may leave this row out.
+                setFilter(null);
                 setItemFocus({ tab, key });
                 void openFromStart(tab);
               }}
