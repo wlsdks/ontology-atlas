@@ -160,9 +160,11 @@ async function askOnMap(page: Page, { harness }: Opened, text: string) {
   await page.getByTestId(MAP_CHAT_DOOR).click();
   const chat = page.getByTestId('agent-talk-panel').filter({ visible: true });
   await expect(chat).toHaveAttribute('data-talk-status', 'ready');
-  // A chat nothing was sent in has no head, and is a new one already.
-  if ((await chat.getByTestId('talk-new').count()) > 0) await chat.getByTestId('talk-new').click();
+  // The button stands in the head of the panel, outside the chat itself. A chat nothing was sent in is a new one already.
+  const begin = page.getByTestId('talk-new').filter({ visible: true });
+  if ((await begin.count()) > 0) await begin.click();
   await expect(chat).toHaveAttribute('data-talk-status', 'ready');
+  await expect(chat, 'nothing of another conversation is in it').not.toContainText('Edit a concept');
   await chat.getByRole('textbox').fill(text);
   await page.getByTestId('talk-send').click();
   await expect.poll(() => prompts(harness, page)).toBe(before + 1);
@@ -674,7 +676,7 @@ test.describe('a question answered where it is read', () => {
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await stageOf(page).getByTestId('for-you-see-conversation').click();
     const dock = page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel');
-    await expect(dock).toContainText('saved in this conversation');
+    await expect(dock).toContainText(`Edit a concept${LONG.slug}`);
     await expect(dock).not.toContainText('What is a launch?');
   });
 
@@ -694,7 +696,7 @@ test.describe('a question answered where it is read', () => {
     await expect(link).toBeVisible();
     expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'stopped')).toEqual([]);
     await link.click();
-    await expect(page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel')).toContainText('saved in this conversation');
+    await expect(page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel')).toContainText(`Edit a concept${LONG.slug}`);
   });
 
   test("See the conversation opens the answers' own, and none of the talk in the panel", async ({ page }) => {
@@ -717,7 +719,7 @@ test.describe('a question answered where it is read', () => {
     await rowOf(page, LONG).click();
     await stageOf(page).getByTestId('for-you-see-conversation').click();
     const dock = page.getByTestId('unknowns-agent-dock').getByTestId('agent-talk-panel');
-    await expect(dock).toContainText('saved in this conversation');
+    await expect(dock).toContainText(`Edit a concept${LONG.slug}`);
     await expect(dock).not.toContainText('What is a launch?');
   });
 
