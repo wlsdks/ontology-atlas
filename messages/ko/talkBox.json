@@ -27,5 +27,7 @@
     "left-to-the-person": "다른 작업에서 전한 글이에요. 아직 보내지 않았어요."
   },
   "me": "나",
-  "readsNext": "지금 하는 일 다음에 읽을 말을 적으세요"
+  "readsNext": "지금 하는 일 다음에 읽을 말을 적으세요",
+  "showOriginal": "원본 보기",
+  "originalShown": "원본을 보여요."
 }

@@ -27,5 +27,7 @@
     "left-to-the-person": "转自其他任务的文字，尚未发送。"
   },
   "me": "我",
-  "readsNext": "写下它接下来要读的话"
+  "readsNext": "写下它接下来要读的话",
+  "showOriginal": "显示原文",
+  "originalShown": "已显示原文。"
 }

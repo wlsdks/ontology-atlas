@@ -62,7 +62,7 @@ describe('a request of a run in the conversation', () => {
 
 describe('an answer that stands in the reader', () => {
   const REPORT = '## Answer\n\nRefunds wait for the warehouse. [[src:sources/a.md#p6]]\n\n## Evidence\n\nA long part.';
-  it('shows what may be a secret masked, folded or not', () => {
+  it('shows what may be a secret masked until it is pressed, folded or not', () => {
     const event = { kind: 'agent', id: 'a-1', text: 'TOKEN=abc123', shown: 'TOKEN=••••' } as const;
     for (const fold of [undefined, { request: 'q', inReader: 'report', onOpen: null } as const]) {
       const { container, unmount } = render(
@@ -72,6 +72,8 @@ describe('an answer that stands in the reader', () => {
       );
       expect(container.textContent).toContain('TOKEN=••••');
       expect(container.textContent).not.toContain('abc123');
+      fireEvent.click(screen.getByRole('button', { name: 'Show original' }));
+      expect(container.textContent).toContain('TOKEN=abc123');
       unmount();
     }
   });
