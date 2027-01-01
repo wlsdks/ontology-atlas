@@ -16,7 +16,9 @@ const app = vi.hoisted(() => ({ opened: vi.fn(), map: vi.fn(), choose: vi.fn(), 
 vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({ projectsOpened: app.opened, reopenProjectsOf: app.reopen, smallMapOf: app.map, lookForChoosing: app.choose, changeProjects: app.change, findProject: app.find }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultPathExists: app.exists }));
 const vault = vi.hoisted(() => ({ handle: null as unknown, status: 'idle', openAt: vi.fn(), open: vi.fn(), chooseProjects: vi.fn() }));
-vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ ...vault }) }));
+vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ ...vault }), folderStandsAt: (path: string) => Promise.resolve(!gone.has(path)) }));
+/** The folders that the newest answer calls gone. */
+const gone = vi.hoisted(() => new Set<string>());
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({ ...(await importOriginal<object>()), getTauriVaultRootPath: (handle: { root: string }) => handle.root }));
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', async (importOriginal) => ({ ...(await importOriginal<object>()), useNavigate: () => navigate }));
@@ -27,7 +29,11 @@ const shown = () => <IntlProvider locale="en" timeZone="UTC" messages={{ project
 
 /** Each answer is newer than the one before. */
 let number = 0;
-const tell = (opened: Opened | null) => app.opened.mockResolvedValue({ kind: 'ok', value: { number: (number += 1), opened } });
+const tell = (opened: Opened | null) => {
+  gone.clear();
+  for (const { path, isGone } of opened?.projects ?? []) if (isGone) gone.add(path);
+  app.opened.mockResolvedValue({ kind: 'ok', value: { number: (number += 1), opened } });
+};
 
 async function open(opened: Opened | null) {
   tell(opened);
