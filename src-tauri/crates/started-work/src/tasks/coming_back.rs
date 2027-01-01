@@ -67,14 +67,16 @@ impl StartedWork {
         };
         let (found, lost) = store.all();
         let mut held = self.held();
-        let kept: Vec<Task> = found
-            .into_iter()
-            .filter(|line| {
-                let is_own = |task: &Task| line.first == task.session;
-                !held.tasks.iter().any(is_own)
-            })
-            .map(Task::brought_back)
-            .collect();
+        let mut kept: Vec<Task> = Vec::new();
+        for line in found {
+            let here = || held.tasks.iter().chain(&kept);
+            if here().any(|task| line.first == task.session) {
+                continue;
+            }
+            let is_free = |id: &Uuid| here().all(|task| task.id != *id);
+            let id = line.id.filter(is_free).unwrap_or(line.first);
+            kept.push(Task::brought_back(id, line));
+        }
         for account in kept.iter().filter_map(|task| task.account.as_ref()) {
             self.accounts.is_of_a_task(&account.folder);
         }
@@ -427,7 +429,7 @@ impl Task {
     }
 
     /// The work of a line, stopped.
-    fn brought_back(line: KeptLine) -> Self {
+    fn brought_back(id: Uuid, line: KeptLine) -> Self {
         let session = line.first;
         let title = title_of(&line.work, &line.branch);
         let last_turn = line.last_turn.and_then(AsKept::known);
@@ -441,7 +443,7 @@ impl Task {
             (came, cut_off) => came.or(cut_off),
         };
         Self {
-            id: session,
+            id,
             session,
             goes_on_only: false,
             spare: line.conversations.get(1).copied(),
@@ -508,6 +510,7 @@ impl Task {
             self.folder.clone(),
             self.branch.clone(),
         );
+        line.id = Some(self.id);
         line.work.clone_from(&self.work);
         line.name.clone_from(&self.name);
         line.account.clone_from(&self.account);

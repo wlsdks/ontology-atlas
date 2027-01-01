@@ -13,6 +13,7 @@ const LEFT: SentState = { kind: 'not-entered', why: 'person-typed' };
 /** A conversation the test tells, and acts whose ends it gives. */
 function scene(first: Partial<Heard> = {}) {
   let ids = 0;
+  const kept = new Map<string, string>([['left', 'From before']]);
   const [held, sent] = [new Map<string, boolean>(), [] as { terminal: string; id: string; text: string }[]];
   const sends: ((became: SendBecame) => void)[] = [];
   const stops: ((became: StopBecame) => void)[] = [];
@@ -22,12 +23,13 @@ function scene(first: Partial<Heard> = {}) {
     newId: () => String((ids += 1)),
     now: () => SENT_AT,
     hold: (key, holds) => held.set(key, holds),
+    unsent: { read: (key) => kept.get(key) ?? '', keep: (key, words) => kept.set(key, words) },
   });
   let talk: Heard = { sending: null, stands: 'no-turn', lines: [], ...first };
   const listeners = new Set<() => void>();
   const source = { subscribe: (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); }, read: () => ({ talk }) };
   return {
-    boxes, held, sent, sends, stops,
+    boxes, held, kept, sent, sends, stops,
     now: () => boxes.read('task'),
     follow: (terminal = 'a') => boxes.follow('task', terminal, source),
     tell(change: Partial<Heard>) { talk = { ...talk, ...change }; listeners.forEach((listener) => listener()); },
@@ -242,10 +244,25 @@ it('shows no message on its way that the terminal before took', async () => {
   expect(at.now()).toMatchObject({ draft: '', outgoing: null, left: null });
 });
 
-it('says which box holds words that end with the app, the ones left in the terminal too', async () => {
+it('keeps what is not sent through the end of the app, and brings back what the last run left', async () => {
+  const at = scene();
+  expect(at.boxes.read('left')).toMatchObject({ draft: 'From before', outgoing: null, notice: null });
+  expect(at.boxes.read('left'), 'the same one, or every look at it would draw again').toBe(at.boxes.read('left'));
+  at.write('Fix it');
+  expect(at.kept.get('task')).toBe('Fix it');
+  const answer = at.send();
+  expect(at.kept.get('task'), 'on its way').toBe('');
+  at.sends[0]!({ kind: 'refused', code: 'talk-send-busy' });
+  await answer;
+  expect(at.kept.get('task')).toBe('Fix it');
+  at.boxes.forget('left');
+  expect([at.kept.get('left'), at.boxes.read('left').draft]).toEqual(['', '']);
+});
+
+it('says which box has a message left in its terminal, which ends with the app', async () => {
   const at = scene();
   at.write('Fix it');
-  expect(at.held.get('task')).toBe(true);
+  expect(at.held.get('task')).toBe(false);
   const answer = at.send();
   at.sends[0]!({ kind: 'not-entered', why: 'asks' });
   await answer;
@@ -327,4 +344,35 @@ it('starts with no words where the box has none, and only once', async () => {
   const presses = [at.boxes.start('task', start), at.boxes.start('task', start)];
   await Promise.all(presses);
   expect(start.mock.calls).toEqual([[''], ['Fix it']]);
+});
+
+it('puts a returned message into the box once, however often the page is made anew', async () => {
+  const first = await sentScene({ kind: 'not-entered', why: 'person-typed' });
+  first.tell({ sending: sentAs(LEFT) });
+  first.tell({ stands: 'ended' });
+  expect(first.now().draft).toBe('Fix it');
+
+  const again = scene({ sending: sentAs(LEFT), stands: 'ended' });
+  again.kept.set('task', first.kept.get('task')!);
+  again.follow();
+  expect(again.now()).toMatchObject({ draft: 'Fix it', notice: { is: 'returned' } });
+});
+
+it('has quitting ask while a message is on its way, and no longer once it is there', async () => {
+  const at = scene();
+  at.follow();
+  at.write('Fix it');
+  const sending = at.send();
+  expect([at.now().draft, at.held.get('task')]).toEqual(['', true]);
+  at.sends[0]!({ kind: 'entered' });
+  await sending;
+  expect(at.held.get('task')).toBe(false);
+
+  let opened = (_: string | null) => {};
+  at.write('And the tests?');
+  const starting = at.boxes.start('task', () => new Promise((end) => { opened = end; }));
+  expect(at.held.get('task')).toBe(true);
+  opened('b');
+  await starting;
+  expect(at.held.get('task')).toBe(false);
 });

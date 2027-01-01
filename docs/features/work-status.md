@@ -89,7 +89,7 @@ on the right, under
   as the person comes back to the box. Of an added project the sessions of other programs are not shown: those are read for the project
   the screen is about.
   Where there is one project, its name beside the lead line of a new task leads to **Choose another folder**, which
-  takes its place.
+  puts that one in the list as well and means the task for it. A folder that cannot be used makes way for it.
 - **Clone and New project.** Each asks one thing, an address or a name, and shows the folder it goes into, beside the project
   worked on last until **Change** shows another. While it is cloned the window tells how much has come and closes only by **Stop**.
   Sign-in is the computer's own Git's; Atlas asks for no password. An empty project gets a first commit, since a
@@ -118,7 +118,8 @@ on the right, under
   address opens in the person's own browser, and the row says so.
 
 - **New task.** `⌘N` (`Ctrl+Shift+N` elsewhere) comes to the sentence in Work, and on every other screen opens the same
-  form in a window. One sentence and Enter: Atlas makes
+  form in a window. A sentence that was not started is there again after Atlas was quit, with the ticket it was
+  filled from and every choice beside it. One sentence and Enter: Atlas makes
   a branch and a worktree at `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
   Code with the sentence. It copies and installs nothing. Where the person's
   shell finds no `claude`, nothing is made: the form says so with the way to Agents, already before the press if the shell was asked before, and each
@@ -236,8 +237,8 @@ on the right, under
   not entered. While a turn runs **Stop**
   stands to the left of Send; `Escape` in the box does the same. While a question
   waits neither acts, and `Enter` says to answer it first. What is written stays with
-  its task through other tasks, screens and the terminal, in memory only, so
-  quitting asks first.
+  its task through other tasks, screens, the terminal and a quit of Atlas, on this
+  computer alone, until it is sent or cleared.
 - **Answer here.** What the agent asks stands over the top of its terminal, or at the foot of its conversation, whole:
   a command one step a line, an edit as changed lines with a line end that alone
   changes said in words, a whole file by the lines that go and come, a plan (as its source where Markdown

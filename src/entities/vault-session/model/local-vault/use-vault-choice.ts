@@ -12,6 +12,7 @@ import {
 import type { RemovalsTold } from '@/shared/contract/vault';
 import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
 import { pickProjectsFolder, type PickedProjects } from '@/shared/lib/projects-folder/tauri-projects-folder';
+import { folderDock, forgetChatDraft } from '@/shared/lib/agent-chat/chat-drafts';
 import { NO_AGENT_WORK } from '@/shared/lib/agent-activity/agent-work';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import {
@@ -393,7 +394,10 @@ export function useVaultChoice({
             if (!where) reportWebviewError('unhandledrejection', error);
           }
           // Search by meaning lives beside the index; its stored choice goes with the folder too.
-          for (const path of paths) vaultVectorSource.clear(path);
+          for (const path of paths) {
+            vaultVectorSource.clear(path);
+            forgetChatDraft(folderDock(path));
+          }
         }
         for (const one of recordsOf(record)) {
           await forgetRecentLocalFsHandle(one);
