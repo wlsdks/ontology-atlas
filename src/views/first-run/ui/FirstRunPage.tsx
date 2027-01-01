@@ -223,7 +223,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
   );
 
   const newSection = (
-    <section aria-labelledby="door-new-heading" className={cn("grid shrink-0 gap-2", !firstRun && "mt-6 [@media(max-height:800px)]:mt-5")}>
+    <section aria-labelledby="door-new-heading" className={cn("grid shrink-0 gap-2", !firstRun && "mt-6 [@media(max-height:800px)]:mt-4")}>
       <h2 id="door-new-heading" className={cn(SECTION_HEADING, "flex h-7 items-center")}>{t("newTitle")}</h2>
       <DoorStarterCards
         busy={busy}
@@ -347,7 +347,8 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
           {placing ? null : (
             <>
               <h1 className="mt-6 break-keep [@media(max-height:800px)]:mt-4 text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t("title")}</h1>
-              <p className="mt-1 break-keep text-body text-[color:var(--color-text-tertiary)]">{t("subtitle")}</p>
+              {/* Who has folders has read it: in the shortest window its lines go to the folders. */}
+              <p className={cn("mt-1 break-keep text-body text-[color:var(--color-text-tertiary)]", isListed && "[@media(max-height:800px)]:hidden")}>{t("subtitle")}</p>
             </>
           )}
 
