@@ -28,6 +28,7 @@ export type HarnessImproveReason = 'notFound' | 'denied' | 'notRegular' | 'unrea
 export const HARNESS_IMPROVE_WRITE_ERRORS = [
   'changedSince',
   'noMemoryFolder',
+  'memoryFolderFound',
   'writeFailed',
   'undoChanged',
   'noteEdited',
@@ -223,6 +224,9 @@ export interface HarnessImproveReadSummary {
   skippedLongCommands: number;
 }
 
+/** Why no memory folder is chosen although there is one, one to one with `folders.*`; nothing is written until the person picks. */
+export type HarnessImproveFolderQuestion = 'several' | 'chosenNotFound' | 'othersUnread';
+
 export interface HarnessImproveMemoryFolder {
   id: string;
   path: string;
@@ -245,6 +249,7 @@ export interface HarnessImproveState {
   load: HarnessImproveSessionStartLoad;
   read: HarnessImproveReadSummary;
   memoryFolders: HarnessImproveMemoryFolder[];
+  folderQuestion: HarnessImproveFolderQuestion | null;
   partial: HarnessImproveReason[];
   /** Every kind's share from the last check; absent before one and in state stored before it was kept. */
   measured?: HarnessImproveMeasured[];

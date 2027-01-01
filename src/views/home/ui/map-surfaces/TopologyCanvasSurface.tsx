@@ -28,6 +28,9 @@ import { resolveMapScopeCount } from "../../lib/map-scope/resolve-count";
 import { TopologyMapRenderer, type TopologyMapRendererProps } from "./TopologyMapRenderer";
 import { TopologyNoMatchesState } from "../map-overlays/TopologyNoMatchesState";
 import { noteLastPlaceCamera } from "@/shared/lib/navigation/last-place-store";
+/** How far a panel at the map's right reaches in, with its gap: what stands at the map's foot ends before it. Below `lg` the panel is a sheet. */
+const MAP_PANEL_REACH = "lg:[--map-panel-reach:calc(var(--topology-node-popover-right-inset)+var(--map-panel-width)+0.75rem)]";
+
 const MapStartGround = lazy(() => import("@/widgets/map-start").then((m) => ({ default: m.MapStartGround })));
 const MapStartSurface = lazy(() => import("./MapStartSurface").then((m) => ({ default: m.MapStartSurface })));
 const MapCameraGroup = lazy(() => import("@/widgets/topology-controls").then((m) => ({ default: m.MapCameraGroup })));
@@ -158,7 +161,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
       className={`absolute inset-0 transition-[opacity,filter] duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none ${topologyCreateNodeBlockingActive
         ? "pointer-events-none"
         : ""
-        }`}
+        } ${rightPanelOpen ? MAP_PANEL_REACH : ""}`}
     >
       <>
         <div

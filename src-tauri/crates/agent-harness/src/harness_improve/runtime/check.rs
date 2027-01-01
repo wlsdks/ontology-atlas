@@ -8,7 +8,7 @@ use super::super::contract::{
     Ledger, MemoryFolder, Notice, Reason, Retention, SessionFile, SessionRow, SessionStartLoad,
     Status, WAIT_RULE,
 };
-use super::super::memory::folders::{folder_name, folder_path};
+use super::super::memory::folders::{Looked, folder_name, folder_path};
 use super::super::memory::index::{Hold, INDEX_BYTE_LIMIT, INDEX_LINE_LIMIT};
 use super::env::{Env, random_bytes, sha256_hex};
 use super::roots::repo_roots;
@@ -354,13 +354,17 @@ fn pause(
     Paused::Resume
 }
 
-/// The chosen memory folder: the person's choice while it still exists, else the only one.
-pub(crate) fn chosen_folder(folders: &mut [MemoryFolder], chosen: Option<&str>) -> Option<usize> {
+/// The chosen memory folder: the person's choice and no other, or without one the only folder there is,
+/// where no place was left unread that may hold another.
+pub(crate) fn chosen_folder(
+    folders: &mut [MemoryFolder],
+    chosen: Option<&str>,
+    looked: Looked,
+) -> Option<usize> {
     let index = match chosen {
         Some(id) => folders.iter().position(|folder| folder.id == id),
-        None => None,
-    }
-    .or_else(|| (folders.len() == 1).then_some(0));
+        None => (folders.len() == 1 && looked == Looked::Everywhere).then_some(0),
+    };
     for (position, folder) in folders.iter_mut().enumerate() {
         folder.chosen = Some(position) == index;
     }
@@ -517,6 +521,7 @@ struct CheckRead {
     partial: Vec<Reason>,
     folders: Vec<String>,
     memory_folders: Vec<MemoryFolder>,
+    looked: Looked,
     indexes: Vec<FolderIndex>,
     held: Vec<Kind>,
     over_limit: bool,
@@ -719,6 +724,7 @@ fn read(
         partial,
         folders: found.folders.iter().map(|folder| tilde(folder)).collect(),
         memory_folders: memory.folders,
+        looked: memory.looked,
         indexes: memory.indexes,
         held: memory.held,
         over_limit: memory.over_limit,
@@ -741,6 +747,7 @@ pub(crate) struct MemoryRead {
     pub(crate) indexes: Vec<FolderIndex>,
     /// Kinds the chosen folder takes no note of.
     pub(crate) held: Vec<Kind>,
+    looked: Looked,
     over_limit: bool,
     index_bytes: u64,
     index_lines: u32,
@@ -756,10 +763,11 @@ pub(crate) fn read_memory(
 ) -> MemoryRead {
     let mut memory = MemoryRead::default();
     for home in homes {
-        match env.parts.discover(&*env.fs, home, root) {
-            Ok(found) => memory.folders.extend(found),
-            Err(Reason::NotFound) => {}
-            Err(reason) => memory.partial.push(reason),
+        let found = env.parts.discover(&*env.fs, home, root);
+        memory.folders.extend(found.folders);
+        memory.partial.extend(found.refused);
+        if found.looked == Looked::NotEverywhere {
+            memory.looked = Looked::NotEverywhere;
         }
     }
     for folder in &memory.folders {
@@ -772,7 +780,7 @@ pub(crate) fn read_memory(
             Err(reason) => memory.partial.push(reason),
         }
     }
-    let Some(chosen) = chosen_folder(&mut memory.folders, chosen_id)
+    let Some(chosen) = chosen_folder(&mut memory.folders, chosen_id, memory.looked)
         .and_then(|index| memory.folders.get(index))
         .map(folder_path)
     else {
@@ -848,7 +856,11 @@ fn commit(runtime: &Runtime, key: &str, generation: u64, read: CheckRead) -> Che
     let overlap_peak = overlap::apply(&mut ledger.sessions, now);
 
     let mut memory_folders = read.memory_folders;
-    chosen_folder(&mut memory_folders, state.chosen_folder.as_deref());
+    chosen_folder(
+        &mut memory_folders,
+        state.chosen_folder.as_deref(),
+        read.looked,
+    );
     let mut findings = env.parts.findings(&FindingsInput {
         now_ms: now,
         sessions: ledger.sessions.clone(),
@@ -981,8 +993,7 @@ pub(crate) fn something_new(env: &Env, state: &RepoState, now_ms: u64) -> bool {
     }
     let newest = homes
         .iter()
-        .filter_map(|home| env.parts.discover(&*env.fs, home, &root).ok())
-        .flatten()
+        .flat_map(|home| env.parts.discover(&*env.fs, home, &root).folders)
         .filter_map(|folder| folder.changed_at_ms)
         .max();
     newest.is_some_and(|newest| state.memory_changed_at_ms.is_none_or(|seen| newest > seen))
@@ -1077,12 +1088,16 @@ mod tests {
             ..MemoryFolder::default()
         };
         let mut one = vec![folder("a")];
-        assert_eq!(chosen_folder(&mut one, None), Some(0));
+        let all = Looked::Everywhere;
+        assert_eq!(chosen_folder(&mut one, None, Looked::NotEverywhere), None);
+        assert_eq!(chosen_folder(&mut one, Some("gone"), all), None);
+        assert!(!one[0].chosen);
+        assert_eq!(chosen_folder(&mut one, None, all), Some(0));
         assert!(one[0].chosen);
         let mut two = vec![folder("a"), folder("b")];
-        assert_eq!(chosen_folder(&mut two, None), None);
-        assert_eq!(chosen_folder(&mut two, Some("b")), Some(1));
+        assert_eq!(chosen_folder(&mut two, None, all), None);
+        assert_eq!(chosen_folder(&mut two, Some("b"), all), Some(1));
         assert!(!two[0].chosen && two[1].chosen);
-        assert_eq!(chosen_folder(&mut two, Some("gone")), None);
+        assert_eq!(chosen_folder(&mut two, Some("gone"), all), None);
     }
 }

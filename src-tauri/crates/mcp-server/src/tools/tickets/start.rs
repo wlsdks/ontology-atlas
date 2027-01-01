@@ -8,8 +8,8 @@ use std::time::Instant;
 
 use serde::Serialize;
 use work_tickets::{
-    Begun, Found, GitNow, GitSays, LeftLine, Mention, NewTicket, NotWritten, Plan, Scope, Taker,
-    Ticket, TicketNumber, TicketStore, WrittenBy, may_change_the_same,
+    Begun, Found, GitNow, GitSays, LeftLine, Mends, Mention, NewTicket, NotWritten, Plan, Scope,
+    Taker, Ticket, TicketNumber, TicketStore, WrittenBy, may_change_the_same,
 };
 
 use super::asked::{Start, StartCall};
@@ -24,6 +24,7 @@ const MOST_LINES_QUOTED: usize = 20;
 const MOST_SHARING: usize = 10;
 const MOST_SAME: usize = 20;
 const MOST_LABELS: usize = 20;
+const WHAT_SETTLES_TELLS: &str = "`settles` tells the past: tickets for `scope` often changed `also_changed` too. It is no permission to change more.";
 
 /// How the call came to the ticket it answers with.
 enum Came {
@@ -74,11 +75,25 @@ struct Answer<'a> {
     looked_through: usize,
 }
 
-/// Tickets with one place as their scope often changed the other one as well.
+/// Tickets with one place as their scope often changed the other one as well. `null` is a concept that is
+/// gone, whose name another one has now; `concepts_not_known` has that name.
 #[derive(Serialize)]
 struct SettledLine<'a> {
-    scope: &'a str,
-    also_changed: &'a str,
+    scope: Option<&'a str>,
+    also_changed: Option<&'a str>,
+}
+
+impl<'a> SettledLine<'a> {
+    fn of(line: &'a Mends) -> Self {
+        let name_now = |place: &'a Scope| match place {
+            Scope::LostConcept(_) => None,
+            Scope::Concept(_) | Scope::Path(_) => Some(place.text()),
+        };
+        Self {
+            scope: name_now(&line.from),
+            also_changed: name_now(&line.to),
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -186,11 +201,22 @@ fn answered(
             Came::WasOpen | Came::Read => Uids::Left,
         },
     };
-    let map = ConceptPlaces::of(context, store, ends, None, own, &mut all, Ticket::scope);
+    let number = written.number;
+    let places_told = |one: &Ticket| {
+        let mut places = one.scope();
+        // Of the others no answer tells what they settle.
+        if one.number == number {
+            places.extend(places_to_settle(one));
+        }
+        places
+    };
+    let map = ConceptPlaces::of(context, store, ends, None, own, &mut all, places_told);
     let ticket = &ticket;
     let others: Vec<&Ticket> = all.iter().collect();
     let mine = ticket.scope();
-    let not_known = RefCell::new(BTreeSet::from_iter(map.not_known(&mine)));
+    let to_settle: Vec<Scope> = places_to_settle(ticket).collect();
+    let not_known = map.not_known(mine.iter().chain(&to_settle));
+    let not_known = RefCell::new(BTreeSet::from_iter(not_known));
     let paths_of = |slug: &str| {
         let paths = map.paths_of(slug);
         if paths.is_empty() {
@@ -212,7 +238,6 @@ fn answered(
         same: one.places.into_iter().take(MOST_SAME).collect(),
     });
     let folder = ticket.folder.as_deref();
-    let number = ticket.number;
     let next = if !ticket.is_taken() {
         Some(format!(
             "Nothing was written. To take it, call start_ticket with take \"{number}\", may_change and done_when; its own points come first."
@@ -229,6 +254,10 @@ fn answered(
     } else {
         None
     };
+    let next = next.map(|next| match ticket.mends {
+        Some(_) => format!("{next} {WHAT_SETTLES_TELLS}"),
+        None => next,
+    });
     ToolOutput::json(&Answer {
         ticket: ticket.number.to_string(),
         branch: ticket.branch.as_deref(),
@@ -253,16 +282,18 @@ fn answered(
         must_not: &ticket.must_not,
         from: quoted(store, &ticket.from),
         from_not_shown: ticket.from.len().saturating_sub(MOST_LINES_QUOTED),
-        settles: ticket.mends.as_ref().map(|line| SettledLine {
-            scope: line.from.text(),
-            also_changed: line.to.text(),
-        }),
+        settles: ticket.mends.as_ref().map(SettledLine::of),
         done_when: ticket.done_when.iter().map(|it| it.text.as_str()).collect(),
         may_change_the_same: sharing.collect(),
         concepts_not_known: not_known.into_inner(),
         labels_in_use: labels(&all),
         looked_through: all.len(),
     })
+}
+
+fn places_to_settle(ticket: &Ticket) -> impl Iterator<Item = Scope> {
+    let line = ticket.mends.iter();
+    line.flat_map(|line| [line.from.clone(), line.to.clone()])
 }
 
 fn quoted(store: &TicketStore, lines: &[LeftLine]) -> Vec<LineOfAnother> {

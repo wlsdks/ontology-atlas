@@ -9,7 +9,8 @@ import { drawReliefFloors } from "./board-relief-floors";
 import { drawFloors, drawPlate, drawSlabs, TileRects, type PlatePart } from "./board-plates";
 import { arrivalOf, BOARD_ARRIVAL, isSlabBand, lowerBound, SLAB_BELOW, type BoardScene } from "./board-scene";
 import { RELIEF_PITCH_REST } from "./relief-projection";
-import { bareNumberAt, checkFirstReach, drawCheckFirst, drawLines, drawNumber, lineSets, placeLinesWithNumber } from "./board-text";
+import { BARE_NUMBER_PX, checkFirstPlace, checkFirstReach, countsUnderCheckFirst, halfWidestCount } from "./check-first-place";
+import { drawCheckFirst, drawLines, drawNumber, lineSets, placeLinesWithNumber } from "./board-text";
 import { trustOf } from "../model/board/trust-board";
 import { cssOf, hatch, mix, PROJECT_INNER_RING_ALPHA, rgbOf, solid, tileMaterial, tone, trustRim, WHITE } from "./board-tones";
 
@@ -228,9 +229,13 @@ export function drawBoard(
   const tiles: HexTile[] = [];
   for (let i = lo; i < hi; i += 1) tiles.push(scene.order[i]!);
   if (slabs && layout.project) tiles.push(layout.project);
+  const halfCount = halfWidestCount(scene.metric?.capabilityMax ?? 0, state.measure);
+  const orderAt = checkFirstPlace(R, c, halfCount);
+  const ordering = [...state.checkFirst.keys()].flatMap((id) => layout.byId.get(id) ?? []);
+  const unwritten = countsUnderCheckFirst(R, c, halfCount, counts ? ordering : [], tiles, (t) => ({ x: sx(t.x), y: groundY(t.y) - lift(t) }));
   const floors = band === "regions" && !slabs && s > 0 && !pose.rise && state.arrivalMs == null && typeof Path2D !== "undefined";
   if (floors)
-    stats.drawnTiles += drawReliefFloors(ctx, scene, lo, hi, state, T, { pivot, lift, alphaOf, isDimmed, usedBy, c, RI, FAPO, light, rimLit, staleRim, counts: counts?.capability ?? null, numberAlpha, record: pose.record }, rects);
+    stats.drawnTiles += drawReliefFloors(ctx, scene, lo, hi, state, T, { pivot, lift, alphaOf, isDimmed, usedBy, c, RI, FAPO, light, rimLit, staleRim, counts: counts?.capability ?? null, numberAlpha, unwritten, record: pose.record }, rects);
   for (const t of floors ? [] : tiles) {
     const x = sx(t.x);
     if (x < -R || x > width + R) continue;
@@ -324,7 +329,7 @@ export function drawBoard(
     ctx.globalAlpha = arrival.a * numberAlpha;
     const named = names || namesItsRegion(t.kind) || namedByChoice(t.id);
     const ordered = state.checkFirst.has(t.id);
-    /** Under the order number on the tile's top edge, which is drawn over whatever stands there. */
+    /** Under the order number astride the tile's top edge, which is drawn over the ends of a wide name. */
     const clearTop = ordered && room < Infinity ? checkFirstReach(R) - FAPO * c : -room;
     const placed = named ? placeLinesWithNumber(lineSets(layout, t, R, state), room, count != null, clearTop) : null;
     if (placed && !placed.lines && t.kind !== "capability") namedOutside.add(t.id);
@@ -350,8 +355,8 @@ export function drawBoard(
         textBoxes.push(drawLines(ctx, t.id, lines, x, yt, inkOf, state.measure));
         stats.names += 1;
       }
-    } else if (count != null && R >= SLAB_BELOW) {
-      drawNumber(ctx, count, x, yt + bareNumberAt(ordered, R, FAPO * c), dimmed ? T.inkDim : T.inkHi);
+    } else if (count != null && R >= SLAB_BELOW && !unwritten.has(t.id)) {
+      drawNumber(ctx, count, x, yt + BARE_NUMBER_PX, dimmed ? T.inkDim : T.inkHi);
       stats.numbers += 1;
     }
     if (pose.record) pose.record.push({ id: t.id, ...prismPolygons(x, yt, yb, ri, c, h > 0.3) });
@@ -383,7 +388,7 @@ export function drawBoard(
     if (!t || !visible(t)) continue;
     const arrival = arrivalOf(t.ring, state.arrivalMs, state.reducedMotion);
     ctx.globalAlpha = alphaOf(t) * arrival.a;
-    const edge = { x: sx(t.x), y: groundY(t.y) + arrival.dy - lift(t) - FAPO * c };
+    const edge = { x: sx(t.x) + orderAt.dx, y: groundY(t.y) + arrival.dy - lift(t) + orderAt.dy };
     drawCheckFirst(ctx, rank, edge.x, edge.y, R, T);
     const r = checkFirstReach(R);
     rects.add({ x0: edge.x - r, x1: edge.x + r, y0: edge.y - r, y1: edge.y + r });

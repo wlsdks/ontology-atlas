@@ -5,8 +5,8 @@ use super::super::analysis::largest_allowed;
 use super::super::analysis::raise::shown;
 use super::super::analysis::units::mean;
 use super::super::contract::{
-    CheckStatus, Dismissed, Findings, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, OffReason,
-    Proposal, ReadSummary, Status, WATCH_SESSIONS,
+    CheckStatus, Dismissed, Findings, FolderQuestion, ImproveState, KeptRow, Kind, Ledger,
+    LedgerKeep, MemoryFolder, OffReason, Proposal, ReadSummary, Status, WATCH_SESSIONS,
 };
 use super::check::kept_kinds;
 use super::progress;
@@ -160,13 +160,13 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> io::Result<I
 
     let sessions: Vec<_> = ledger.sessions.iter().filter(|row| !row.subagent).collect();
     let subagents = ledger.sessions.len() - sessions.len();
-    let chosen = repo.as_ref().and_then(|state| {
-        state
-            .memory_folders
-            .iter()
-            .find(|folder| folder.chosen)
-            .cloned()
-    });
+    let memory_folders = repo
+        .as_ref()
+        .map_or_default(|state| state.folders_for_a_keep());
+    let chosen = memory_folders.iter().find(|folder| folder.chosen).cloned();
+    let chose_one = repo
+        .as_ref()
+        .is_some_and(|state| state.chosen_folder.is_some());
     let waiting = repo.as_ref().map_or_default(|state| state.waiting);
     let read = ReadSummary {
         sessions: u32::try_from(sessions.len()).unwrap_or(u32::MAX),
@@ -206,11 +206,21 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> io::Result<I
         loaded_bytes,
         load,
         read,
-        memory_folders: repo
-            .as_ref()
-            .map_or_default(|state| state.memory_folders.clone()),
+        folder_question: folder_question(&memory_folders, chose_one),
+        memory_folders,
         partial: repo.map_or_default(|state| state.into_inner().partial),
         measured: findings.measured,
+    })
+}
+
+fn folder_question(folders: &[MemoryFolder], chose_one: bool) -> Option<FolderQuestion> {
+    if folders.is_empty() || folders.iter().any(|folder| folder.chosen) {
+        return None;
+    }
+    Some(match folders {
+        _ if chose_one => FolderQuestion::ChosenNotFound,
+        [_] => FolderQuestion::OthersUnread,
+        _ => FolderQuestion::Several,
     })
 }
 

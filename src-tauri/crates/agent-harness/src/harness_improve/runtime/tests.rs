@@ -13,7 +13,7 @@ mod unread_files;
 mod when_it_runs;
 
 use crate::harness_improve::contract::*;
-use crate::harness_improve::memory::folders::folder_name;
+use crate::harness_improve::memory::folders::{Discovered, Looked, folder_name};
 use crate::harness_improve::memory::index::{Hold, IndexFacts};
 use crate::harness_improve::memory::writes::Undone;
 use crate::harness_improve::runtime::check::CheckEnd;
@@ -112,6 +112,7 @@ struct StepParts {
     clock: Arc<FakeClock>,
     keys: Mutex<Vec<[u8; 32]>>,
     folders: Mutex<Vec<MemoryFolder>>,
+    looked: Mutex<Looked>,
     /// Runs once, inside the next session read: a command arriving mid-check.
     during_read: Mutex<Option<OnSleep>>,
     /// Runs once, inside the next memory folder discovery: after every session file is read.
@@ -208,17 +209,16 @@ impl Parts for StepParts {
         }
     }
 
-    fn discover(
-        &self,
-        _fs: &dyn ConfigFs,
-        _config_home: &Path,
-        _repo_root: &Path,
-    ) -> Result<Vec<MemoryFolder>, Reason> {
+    fn discover(&self, _fs: &dyn ConfigFs, _config_home: &Path, _repo_root: &Path) -> Discovered {
         let during = self.during_discover.lock().unwrap().take();
         if let Some(during) = during {
             during();
         }
-        Ok(self.folders.lock().unwrap().clone())
+        Discovered {
+            folders: self.folders.lock().unwrap().clone(),
+            refused: None,
+            looked: *self.looked.lock().unwrap(),
+        }
     }
 
     fn keep(
@@ -314,12 +314,7 @@ impl Parts for KeyedContractParts {
     fn findings(&self, input: &FindingsInput) -> Findings {
         ContractParts.findings(input)
     }
-    fn discover(
-        &self,
-        fs: &dyn ConfigFs,
-        config_home: &Path,
-        repo_root: &Path,
-    ) -> Result<Vec<MemoryFolder>, Reason> {
+    fn discover(&self, fs: &dyn ConfigFs, config_home: &Path, repo_root: &Path) -> Discovered {
         ContractParts.discover(fs, config_home, repo_root)
     }
     fn keep(
@@ -422,12 +417,7 @@ impl Parts for RealWrites {
         }
         findings
     }
-    fn discover(
-        &self,
-        fs: &dyn ConfigFs,
-        config_home: &Path,
-        repo_root: &Path,
-    ) -> Result<Vec<MemoryFolder>, Reason> {
+    fn discover(&self, fs: &dyn ConfigFs, config_home: &Path, repo_root: &Path) -> Discovered {
         self.step.discover(fs, config_home, repo_root)
     }
     fn keep(
@@ -542,6 +532,7 @@ impl World {
                 clock: Arc::clone(&clock),
                 keys: Mutex::new(Vec::new()),
                 folders: Mutex::new(Vec::new()),
+                looked: Mutex::default(),
                 during_read: Mutex::new(None),
                 during_discover: Mutex::new(None),
                 swallow_refusal: AtomicBool::new(false),

@@ -158,7 +158,7 @@ fn stands(app: &AppHandle) {
         measures: watching,
         plans,
     };
-    opens(mtm, now.shown, language(), host);
+    opens(mtm, now.shown, language(app), host);
 }
 
 /// A line for each part that says something; `>` stands before one that can be pressed, `*` before the
