@@ -48,7 +48,7 @@ const LIVELY: Duration = Duration::from_secs(120);
 const SHOWS_AGAIN_EVERY: Duration = Duration::from_secs(3);
 const LEAST_TO_SHOW_AGAIN: Duration = Duration::from_secs(2);
 /// His head stands this high over the floor, and the tip of the card over that.
-const CARD_OVER: f64 = 93.0;
+const CARD_OVER: f64 = 98.0;
 const FLOOR_OVER_DOCK: f64 = 6.0;
 const FROM_THE_EDGE: f64 = 148.0;
 const LEFT_OF_THE_ITEM: f64 = 80.0;
