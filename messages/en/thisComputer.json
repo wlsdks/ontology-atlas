@@ -113,7 +113,7 @@
     "noName": "Nothing by that name",
     "answer": {
       "free": "Nothing uses it",
-      "taken": "In use, but Atlas cannot tell by what",
+      "taken": "In use by a program that is not in this list",
       "unsure": "Could not check whether it is free",
       "agent": "Started by another agent",
       "away": "Started by an agent in another folder",
