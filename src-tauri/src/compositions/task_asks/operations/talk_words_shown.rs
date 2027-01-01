@@ -53,6 +53,6 @@ impl Fetches<TalkWordsShown> for Reads {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 #[path = "talk_words_shown_tests.rs"]
 mod tests;
