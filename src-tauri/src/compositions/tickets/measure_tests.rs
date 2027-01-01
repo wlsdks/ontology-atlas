@@ -8,6 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use atlas_contract::Moment;
 use serde_json::{Value, json};
 use work_tickets::TicketNumber;
 
@@ -460,6 +461,48 @@ fn how_long_an_opened_ticket_takes() {
         say(&format!("{count}, its links"), || {
             let told = shop.told::<TicketLinks>(json!({ "number": in_the_line }));
             assert_eq!(told["tickets"].as_array().map(Vec::len), Some(41));
+        });
+    }
+}
+
+/// Every tenth of 30,000 finished tickets left a line, and the days they were closed on go back evenly.
+#[test]
+#[ignore = "it measures; run it in a release build"]
+fn how_long_what_keeps_being_left_takes() {
+    const COUNT: usize = 30_000;
+    for days in [30, 365] {
+        let shop = planted_finished(COUNT);
+        let now = super::reads::now_ms();
+        for at in (0..COUNT).step_by(10) {
+            let number = OPEN + 1 + at;
+            let ago = (COUNT - at) as i64 * days * super::keeps_left::DAY_MS / COUNT as i64;
+            let closed = serde_json::to_value(Moment::at_epoch_ms(now - ago)).unwrap();
+            let closed = closed.as_str().unwrap();
+            let file = shop.file_of_ticket(number);
+            let text = std::fs::read_to_string(&file).unwrap();
+            let text = text.replacen("landed:", &format!("closed: {closed}\nlanded:"), 1);
+            let label = at / 10 % 50;
+            let left = format!("\n## Left out\n\n- L1 (label {label}): one more\n");
+            std::fs::write(&file, text + &left).unwrap();
+        }
+        let list = || shop.told::<TicketsList>(json!({ "map": null }));
+        let began = Instant::now();
+        shop.look();
+        println!("{days} days: both looks: {:?}", began.elapsed());
+        let groups = list()["keeps"]["groups"].take();
+        let counted: Vec<_> = groups.as_array().unwrap().iter().collect();
+        let counted: Vec<_> = counted.iter().map(|one| one["tickets"].clone()).collect();
+        println!("{days} days: {counted:?} tickets in the groups");
+        say(&format!("{days} days, stamp"), || {
+            shop.told::<TicketsStamp>(json!({}));
+        });
+        say(&format!("{days} days, list"), || {
+            list();
+        });
+        let last = format!("T-{}", OPEN + 1 + COUNT - 10);
+        say(&format!("{days} days, one opened that left a line"), || {
+            let told = shop.told::<TicketOpen>(json!({ "number": last }));
+            assert!(told["ticket"].is_object(), "{told}");
         });
     }
 }

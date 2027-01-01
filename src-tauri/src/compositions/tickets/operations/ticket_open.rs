@@ -525,7 +525,7 @@ impl Reads {
         ticket: &Ticket,
     ) -> Draft {
         let top = asked.store.top();
-        let tickets = present.tickets();
+        let tickets = present.that_may_have_left();
         let stands = present.stands(ticket, talks);
         let others = present.read.iter().filter_map(|(_, read)| read.ticket());
         let others = others.filter(|one| {

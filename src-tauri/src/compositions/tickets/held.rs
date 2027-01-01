@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use work_tickets::{Found, NEWEST, NotWritten, Ticket, TicketNumber, TicketStore};
 
+use super::keeps_left::has_left_lately;
 use super::marks::{FileMark, TicketMarks};
 
 #[derive(Debug, Clone)]
@@ -45,10 +46,15 @@ impl Read {
     }
 }
 
-/// Past [`NEWEST`] only those whose work was not seen in main stay in memory.
+type Marked = BTreeMap<TicketNumber, (Option<FileMark>, Read)>;
+
+/// Past [`NEWEST`] only those whose work was not seen in main, and those that left something lately, stay in
+/// memory.
 #[derive(Debug, Default)]
 pub(super) struct Held {
-    read: BTreeMap<TicketNumber, (Option<FileMark>, Read)>,
+    read: Marked,
+    /// The finished ones past the newest that left something lately. Git is asked nothing of them.
+    left: Marked,
     has_read_older: bool,
 }
 
@@ -59,10 +65,9 @@ impl Held {
         let Some(oldest_of_them) = newest.last() else {
             return Vec::new();
         };
-        self.read
-            .range(..oldest_of_them)
-            .map(|(at, _)| *at)
-            .collect()
+        let unfinished = self.read.range(..oldest_of_them);
+        let left = self.left.range(..oldest_of_them);
+        unfinished.chain(left).map(|(at, _)| *at).collect()
     }
 
     pub(super) fn marks(&self, store: &TicketStore) -> io::Result<TicketMarks> {
@@ -71,11 +76,12 @@ impl Held {
     }
 
     /// Brings what is held to where `marks` stand: O(tickets), and one read for each that moved.
-    pub(super) fn follow(&mut self, store: &TicketStore, marks: &TicketMarks) {
+    pub(super) fn follow(&mut self, store: &TicketStore, marks: &TicketMarks, now_ms: i64) {
         let is_newest = |at: usize| at < NEWEST;
         let mut before = std::mem::take(&mut self.read);
+        let mut left = std::mem::take(&mut self.left);
         for (at, number) in marks.numbers.iter().enumerate() {
-            let held = before.remove(number);
+            let held = before.remove(number).or_else(|| left.remove(number));
             if !is_newest(at) && held.is_none() {
                 continue;
             }
@@ -84,8 +90,11 @@ impl Held {
                 Some((of, read)) if of == mark && mark.is_some() => Some(read),
                 _ => Read::of(store, *number),
             };
-            if let Some(read) = now.filter(|read| is_newest(at) || read.is_unfinished()) {
+            let Some(read) = now else { continue };
+            if is_newest(at) || read.is_unfinished() {
                 self.read.insert(*number, (mark, read));
+            } else if (read.ticket()).is_some_and(|ticket| has_left_lately(ticket, now_ms)) {
+                self.left.insert(*number, (mark, read));
             }
         }
     }
@@ -93,9 +102,16 @@ impl Held {
     /// Reads those past the newest once, which takes as long as there are many. Answers whether it did.
     pub(super) fn read_older(&mut self, numbers: &[TicketNumber], read: Vec<(TicketNumber, Read)>) {
         for (number, one) in read {
-            if numbers.contains(&number) && one.is_unfinished() {
-                self.read.entry(number).or_insert((None, one));
+            let is_there = numbers.binary_search_by(|it| number.cmp(it)).is_ok();
+            if !is_there || self.read.contains_key(&number) {
+                continue;
             }
+            let held = if one.is_unfinished() {
+                &mut self.read
+            } else {
+                &mut self.left
+            };
+            held.entry(number).or_insert((None, one));
         }
         self.has_read_older = true;
     }
@@ -109,5 +125,11 @@ impl Held {
         let held = self.read.iter().rev();
         held.map(|(number, (_, read))| (*number, read.clone()))
             .collect()
+    }
+
+    /// The finished ones past the newest that left something lately.
+    pub(super) fn left(&self) -> Vec<Arc<Ticket>> {
+        let tickets = self.left.values().filter_map(|(_, read)| read.ticket());
+        tickets.cloned().collect()
     }
 }

@@ -4,7 +4,7 @@ use confined_files::is_same_folder;
 use serde_json::{Value, json};
 use task_changes::TaskId;
 use turn_engine::TalkStanding;
-use work_tickets::{AskedIs, NewTicket, Plan, TicketNumber, WrittenBy};
+use work_tickets::{AskedIs, NEWEST, NewTicket, Plan, TicketNumber, WrittenBy};
 
 use super::*;
 use crate::compositions::tickets::operations::{TicketOpen, TicketsStamp};
@@ -518,6 +518,53 @@ fn what_three_tickets_left_under_one_label_keeps_being_left_until_it_is_settled(
     );
     assert_eq!(settled.unwrap()["kind"], "done");
     assert_eq!(listed(&shop)["keeps"]["groups"], json!([]));
+}
+
+#[test]
+fn what_tickets_past_the_newest_left_is_counted_too_until_it_is_settled() {
+    let shop = Shop::new();
+    let numbers: Vec<TicketNumber> = (0..3)
+        .map(|at| {
+            let name = format!("work{at}");
+            shop.worktree(&name);
+            let number = shop.begin(&name, &["src/"]);
+            shop.close(number, &[(&format!("not seen {at}"), "dark mode")]);
+            number
+        })
+        .collect();
+    let commit = shop.git("shop", &["rev-parse", "HEAD"]);
+    let lands = format!("landed: {commit}\nlanded_at: 2026-01-01T00:00:00Z\n---\n#");
+    for number in &numbers {
+        shop.edit(*number, |text| text.replacen("---\n#", &lands, 1));
+    }
+    let after = shop.text(numbers[0]).replace("(dark mode)", "(names)");
+    let closed = after.lines().find(|line| line.starts_with("closed: "));
+    let after = after.replace(closed.unwrap(), "closed: 2026-01-01T00:00:00Z");
+    for number in 4..=NEWEST + 3 {
+        let text = after.replacen("number: 1\n", &format!("number: {number}\n"), 1);
+        std::fs::write(shop.file_of_ticket(number), text).unwrap();
+    }
+    let tickets_of_groups = || {
+        let keeps = listed(&shop)["keeps"].take();
+        let groups = keeps["groups"].as_array().unwrap().iter();
+        groups
+            .map(|group| group["tickets"].clone())
+            .collect::<Vec<_>>()
+    };
+    shop.look();
+    assert_eq!(tickets_of_groups(), [3]);
+    let opened = shop.told::<TicketOpen>(json!({ "number": "T-1" }));
+    assert_eq!(opened["ticket"]["left"][0]["alsoLeftBy"], 2, "{opened}");
+
+    let settles = |how: &str| {
+        let line = json!({ "ticket": "T-1", "line": "L1" });
+        let pressed = shop.press("ticket_settle", json!({ "lines": [line], "how": how }));
+        assert_eq!(pressed.unwrap()["kind"], "done");
+    };
+    settles("not-needed");
+    assert_eq!(tickets_of_groups(), [0; 0]);
+    settles("undo");
+    assert_eq!(tickets_of_groups(), [3], "its Undo brings it back");
 }
 
 #[test]
