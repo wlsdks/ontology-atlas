@@ -1113,6 +1113,7 @@
     "asked": "{when} 요청",
     "files": "파일 {count, number}개",
     "filesOf": "요청 {requests, number}개에서 파일 {count, number}개",
+    "tasksOf": "작업 {count, number}개",
     "stands": {
       "partly": "일부 되돌림",
       "takenBack": "되돌림"

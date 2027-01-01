@@ -1113,6 +1113,7 @@
     "asked": "Asked {when}",
     "files": "{count, plural, one {# file} other {# files}}",
     "filesOf": "{count, plural, one {# file} other {# files}} in {requests, plural, one {# request} other {# requests}}",
+    "tasksOf": "{count, plural, one {# task} other {# tasks}}",
     "stands": {
       "partly": "Partly undone",
       "takenBack": "Undone"

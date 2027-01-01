@@ -127,11 +127,11 @@ function Facts({ opened: { requests } }: { opened: Opened }) {
   const words = useAgentsWords();
   const { t } = words;
   const once = (of: (string | null)[]) => [...new Set(of.filter((each) => each !== null && each !== ""))].join(", ");
+  const tasks = new Set(requests.map(({ task }) => task)).size;
   const facts = [
     t("filesOf", { count: filesIn(requests), requests: requests.length }),
     once(requests.map(({ agent }) => words.agent(agent))),
-    once(requests.map(({ taskTitle }) => taskTitle)),
-    once(requests.map(({ branch }) => branch)),
+    ...(tasks > 1 ? [t("tasksOf", { count: tasks })] : [once(requests.map(({ taskTitle }) => taskTitle)), once(requests.map(({ branch }) => branch))]),
   ];
   return <p data-testid="git-agents-facts" className="mt-0.5 text-body [overflow-wrap:anywhere] text-[color:var(--color-text-secondary)]">{facts.filter(Boolean).join(" · ")}</p>;
 }

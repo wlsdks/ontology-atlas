@@ -75,6 +75,12 @@ it("opens the newest ticket with its request's lines, and groups by task and age
   expect(within(list()).getAllByRole("button")[0]!.textContent).toBe("Claude Code2 files");
 });
 
+it("counts the tasks of a group in place of naming each with its branch", async () => {
+  shown({ requests: [requestOf("first"), requestOf("other", { task: "task-2", taskTitle: "Tidy", branch: "feat/tidy" })] });
+  await press("Agents");
+  expect((await screen.findByTestId("git-agents-facts")).textContent).toBe("1 file in 2 requests · Claude Code · 2 tasks");
+});
+
 it("shows every file with what becomes of it before anything is taken back", async () => {
   const { asked, onActed } = shown();
   await screen.findByTestId("git-agents-facts");

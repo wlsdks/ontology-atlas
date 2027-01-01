@@ -1113,6 +1113,7 @@
     "asked": "{when}の依頼",
     "files": "{count, number}ファイル",
     "filesOf": "依頼{requests, number}件で{count, number}ファイル",
+    "tasksOf": "作業{count, number}件",
     "stands": {
       "partly": "一部を元に戻し済み",
       "takenBack": "元に戻し済み"

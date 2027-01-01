@@ -1113,6 +1113,7 @@
     "asked": "{when} 的请求",
     "files": "{count, number} 个文件",
     "filesOf": "{requests, number} 个请求，{count, number} 个文件",
+    "tasksOf": "{count, number} 个任务",
     "stands": {
       "partly": "已撤回一部分",
       "takenBack": "已撤回"
