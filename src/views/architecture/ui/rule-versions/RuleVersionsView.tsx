@@ -11,6 +11,7 @@ import { Button, Dialog, Select } from '@/shared/ui';
 import { HarnessListPane, HarnessPanes } from '@/widgets/harness-setup';
 
 import { readTime } from '../conflicts/conflict-text';
+import { SaveRules } from './SaveRules';
 
 const NEWEST_SHOWN = 10;
 const TITLE = 'text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]';
@@ -31,9 +32,10 @@ export function RuleVersionsView({ project, rules }: { project: string; rules: S
     <section data-testid="harness-section" data-harness-section="versions" aria-labelledby={`${id}-title`} className="flex min-h-0 flex-1 flex-col">
       <HarnessPanes columns="single">
         <HarnessListPane className="gap-8 *:max-w-[52.5rem]">
-          <header className="flex flex-col gap-1.5">
+          <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5">
             <h2 id={`${id}-title`} className={TITLE}>{rules.versions.length > 0 ? start('saved', { count: rules.versions.length }) : tab('versions')}</h2>
-            <p className="text-pretty text-body text-[color:var(--color-text-secondary)]">{t('onlyHere')}</p>
+            <SaveRules project={project} rules={rules} />
+            <p className="col-span-2 text-pretty text-body text-[color:var(--color-text-secondary)]">{t('onlyHere')} {t('guards')}</p>
           </header>
           {rules.canBeUsedHere ? <ModelList project={project} rules={rules} /> : null}
           <VersionList rules={rules} onDelete={setDeleting} />
@@ -103,7 +105,7 @@ function ModelList({ project, rules }: { project: string; rules: SavedRules }) {
   );
 }
 
-function VersionList({ rules: { versions }, onDelete }: { rules: SavedRules; onDelete: (number: number) => void }) {
+function VersionList({ rules: { versions, folder }, onDelete }: { rules: SavedRules; onDelete: (number: number) => void }) {
   const t = useTranslations('ruleVersions');
   const format = useFormatter();
   const id = useId();
@@ -136,7 +138,7 @@ function VersionList({ rules: { versions }, onDelete }: { rules: SavedRules; onD
         })}
       </ul>
       {shown.length < versions.length ? <Button variant="ghost" size="sm" data-testid="rule-versions-more" className="mt-2 -ml-3.5 tabular-nums text-[color:var(--color-text-secondary)]" onClick={() => setIsAll(true)}>{t('more', { count: versions.length - shown.length })}</Button> : null}
-      {versions.length === 1 ? <p className="pt-3 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('onlyOne', { number: versions[0]!.number })}</p> : null}
+      {versions.length === 1 && folder.kind === 'same-as' ? <p className="pt-3 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('onlyOne', { number: versions[0]!.number })}</p> : null}
     </section>
   );
 }

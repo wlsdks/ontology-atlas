@@ -59,9 +59,11 @@ export interface StartSources {
  * Start here: the one thing to look at first, drawn large, over the six problems Harness is for with
  * what is true of this repository for each. Every answer is the words of the tab it opens.
  */
-export function HarnessStartView({ sources, code, connect, prelude, scrollKey, onAskAgent, onNoticeRendered, onOpen, onShowItem }: {
+export function HarnessStartView({ sources, code, repository, connect, prelude, scrollKey, onAskAgent, onNoticeRendered, onOpen, onShowItem }: {
   sources: StartSources;
   code: CodeStanding;
+  /** The repository that was read and the way to another, where the map stands outside it. */
+  repository: { path: string; another: ReactNode } | null;
   /** What connecting a code folder takes, for a map without one. */
   connect: { vaultHandle: FileSystemDirectoryHandle; projectSlugs: readonly string[]; onConnected: () => void };
   prelude: ReactNode;
@@ -224,6 +226,12 @@ export function HarnessStartView({ sources, code, connect, prelude, scrollKey, o
           <StartRows
             headingId={hero ? `${id}-rows` : titleId}
             heading={hero ? t('title') : null}
+            headingPress={repository ? (
+              <span data-testid="harness-start-repository" className="flex min-w-0 items-baseline gap-3 text-body text-[color:var(--color-text-secondary)]">
+                <span title={repository.path} className="min-w-0 truncate">{t('repository', { name: repository.path.split(/[\\/]/).pop() ?? repository.path })}</span>
+                {repository.another}
+              </span>
+            ) : null}
             rows={code === 'map-without-code' ? EVERY_ROW.map(solves) : (code === 'connected' ? EVERY_ROW : [...SECTIONS, 'versions' as const]).map(rowOf).filter((row) => row !== null)}
           />
           {code === 'opened-without-map' ? (

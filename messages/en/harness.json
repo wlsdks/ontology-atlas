@@ -33,7 +33,9 @@
   "hookWired": "File present",
   "hookWiredHint": "The file the settings point to is on disk. Whether it actually ran cannot be known.",
   "hookMissing": "Script missing",
-  "hookMissingHint": "The config names this path and the file is not there. Nothing errors and nothing is blocked.",
+  "hookMissingHint": "The config names this path and the file is not there. The agent goes on without it, and nothing is blocked.",
+  "hookEmpty": "Empty script",
+  "hookEmptyHint": "The script its settings call is empty, so it blocks nothing.",
   "hookUnwired": "Not wired",
   "hookApprovalGateHint": "Codex hashes every hook entry and will not run a new or changed one until a person trusts it in /hooks. That approval lives in no file, so we cannot read it.",
   "noSourceBody": "Connect a code folder to see the files an agent reads, what stops it before it runs, and what checks it after.",
@@ -482,7 +484,7 @@
     "settingsFolder": "Settings folder"
   },
   "loop": {
-    "consequenceMissing": "The config calls this script, but the file is missing. Nothing errors, and nothing is blocked.",
+    "consequenceMissing": "The config calls this script, but the file is missing. The agent goes on without it, and nothing is blocked.",
     "chainAria": "How it runs",
     "chain": {
       "when": "When",
@@ -514,7 +516,8 @@
       "contextHooks": "run as a session or a request starts",
       "permissions": "what runs unasked, asks first, or never runs",
       "blockingHooks": "run just before a tool is used"
-    }
+    },
+    "askAgentWhere": "The repository folder is {repository}. Every path below is relative to it."
   },
   "stageTitle": "See the three stages an agent passes",
   "chip": {
@@ -882,7 +885,7 @@
     },
     "lead": {
       "context": "If a rule is ignored, check here first that it is read. The other files are read only when needed.",
-      "guardrails": "Check what stops an agent before it does something harmful.",
+      "guardrails": "Check what stops an agent before it does something harmful. For a hook, Atlas sees that its script is there and never runs it to see that it blocks.",
       "checks": "Shows the checks an agent's work passes on its way to merge. Atlas only reads the files and runs none of them."
     }
   }

@@ -53,6 +53,8 @@ test('the empty Map leads to what agents would read in the project, and nothing 
 
   await page.getByTestId('harness-start-open-guardrails').click();
   await expect(page.locator('[data-harness-section="guardrails"]')).toContainText('guard.sh');
+  await page.goBack();
+  await expect(start, 'Back returns to where the press was').toBeVisible();
 
   await page.getByTestId('app-nav-rail-item-map').click();
   await expect(page.getByTestId('map-start-open-harness')).toBeVisible();

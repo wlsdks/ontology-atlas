@@ -35,7 +35,7 @@ not drawn and `?view=experiments` shows an empty state; in a browser the address
 page and no command is sent.
 
 **Rule versions** (`versions`, app only) comes last once the project has a saved version
-(2026-12-29, `docs/specs/2026-12-25-harness-versions.md`). It is saved at Context's title: **Save rules as v1**
+(2026-12-29, `docs/specs/2026-12-25-harness-versions.md`). It is saved at Context's title and at the title of its own tab: **Save rules as v1**
 keeps what Claude Code reads there by itself (`CLAUDE.md`, `.claude/rules/` and the files they
 bring in with `@`), and gives way to "Same as rules v1" until one of them changes. Permissions, hooks and settings
 are in no version. Rules that lead out of the project, name a secret file or cannot be read are not saved, and the
@@ -78,17 +78,23 @@ things:
   the disk does not have, as the action running past the hole where it should stop, over what still
   stops it; an `AGENTS.md` Codex reads only to its limit; two branches that conflict; the first check,
   not run yet or running; the work pattern that used the most in the last 7 days. Its press does the
-  next step: Ask the agent writes the request in the chat's box for the person to send, and See the
-  setting opens that row in its tab. With none of these nothing is drawn large, and nothing says all
+  next step: Ask the agent writes the request in the chat's box for the person to send, naming the
+  repository's folder first where the map stands in another one, and See the setting opens that row
+  in its tab. With none of these nothing is drawn large, and nothing says all
   is well.
 - **Six problems Harness is for**, one row each: rules that are not followed, harm an agent may do,
   results nobody can judge, tokens and time, two agents on the same lines, and rules one is afraid to
   change. Beside each stands this repository's own answer in the words its tab opens with
   (`useSectionAnswers`), and a press that opens the tab, checks now or saves the rules. The row whose
-  answer is drawn large says so. A map with no code folder says in each row what the tab would show;
+  answer is drawn large says so. Back from a tab opened here returns here. Where the map stands outside the repository, the
+  rows name the repository that was read and hold the way to choose another. A map with no code folder
+  says in each row what the tab would show;
   a code folder opened as it is does so for Improve and Conflicts alone, over Build the map.
 
 Each section tab's title is that same answer, such as how many rules and hooks stop an action first.
+A hook whose script is missing or empty is not counted: Claude Code goes on without the first, and the
+second stops nothing. The files are read again when the talk's turn ends, when the window comes back
+and once a minute, so a repaired hook stops reading as broken by itself and keeps its row selected.
 Almost the whole harness lives in dot directories, which only the installed app's read-only harness
 commands can read. A pressed tab writes `?view=`, and an address that names a view always wins.
 

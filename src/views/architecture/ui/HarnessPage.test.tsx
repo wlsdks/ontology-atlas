@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { subscribeAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import koMessages from '../../../../messages/ko.json';
 import { harnessReportOf, type HarnessReport } from '@/entities/agent-files';
 import type { useHarnessExperiments } from '@/features/harness-report';
@@ -41,6 +42,8 @@ const state = {
   vaultPath: undefined as string | undefined,
   /** The reread counter the page last asked the report for. */
   reloadNonce: 0,
+  /** Whether an agent on this computer can take a request. */
+  agentReady: false,
   /** Whether the page runs in the app, where Improve's bridge exists. */
   app: false,
   improve: null as null | HarnessImproveState,
@@ -98,6 +101,10 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (im
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
   getTauriVaultRootPath: (handle: { root?: string }) => handle.root ?? state.vaultPath,
+}));
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/agent-chat/agent-runtimes')>()),
+  detectAgentRuntimes: () => Promise.resolve(state.agentReady ? [{ id: 'claude-acp', state: 'ready', verified: true }] : []),
 }));
 vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/harness-improve/tauri-harness-improve')>()),
@@ -202,6 +209,7 @@ beforeEach(() => {
   state.docs = [];
   state.report = null;
   state.vaultPath = undefined;
+  state.agentReady = false;
   state.app = false;
   state.improve = null;
   state.improveRoot = null;
@@ -309,8 +317,30 @@ describe('Improve', () => {
     await mount();
     expect(screen.getByTestId('harness-start-hero')).toHaveAttribute('data-hero', 'fault');
     fireEvent.click(screen.getByTestId('harness-start-show-fault'));
-    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'guardrails');
+    expect(await screen.findByTestId('harness-section')).toHaveAttribute('data-harness-section', 'guardrails');
     expect(screen.getByRole('option', { selected: true })).toHaveTextContent('gone.sh');
+  });
+
+  it.each([
+    ['another folder', '/maps/shop', true],
+    ['its own folder', '/repo', false],
+  ])('a repair request from a map in %s says which repository its paths are of', async (_name, vaultPath, isNamed) => {
+    state.agentReady = true;
+    state.vaultPath = vaultPath;
+    state.report = {
+      status: 'ready',
+      sourceRoot: '/repo',
+      report: await reportOf({ '.claude/settings.json': JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: '.claude/hooks/gone.sh' }] }] } }) }),
+    };
+    const asked: string[] = [];
+    const stop = subscribeAgentChatIntent((_runtime, prompt) => { asked.push(prompt ?? ''); return true; });
+    await mount();
+    fireEvent.click(await screen.findByTestId('harness-start-ask'));
+    stop();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain('.claude/hooks/gone.sh');
+    expect(asked[0]!.includes('`/repo`')).toBe(isNamed);
+    expect(screen.queryAllByTestId('harness-start-repository')).toHaveLength(1);
   });
 
   it('stays on Improve when the first check ends there having read nothing, and shows that result', async () => {
@@ -1026,8 +1056,14 @@ describe('the versions of the rules', () => {
     connect(twoVersions, 'versions');
     await mount();
     expect(tabIds().at(-1)).toBe('harness-tab-versions');
-    expect(screen.getByText(said.onlyHere)).toBeVisible();
-    expect(screen.queryByTestId('harness-rules-save')).toBeNull();
+    expect(screen.getByText(said.onlyHere, { exact: false })).toBeVisible();
+  });
+
+  it('saves changed rules where the versions are, without saying there is only one', async () => {
+    connect({ ...twoVersions, versions: twoVersions.versions.slice(0, 1), folder: { kind: 'new' } }, 'versions');
+    await mount();
+    expect(screen.getByTestId('harness-rules-save')).toBeEnabled();
+    expect(screen.queryByText(said.onlyOne.replace('{number}', String(twoVersions.versions[0]!.number)))).toBeNull();
   });
 
   it('answers its address with Start here where no version is left', async () => {

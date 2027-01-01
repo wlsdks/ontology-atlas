@@ -48,9 +48,10 @@ test('the talk is the same one after a visit to Work: its turn, its draft and th
   expect(await sent(map, page, 'opened')).toBe(1);
 });
 
-test('a request Harness wrote into the box is still there after the map, to be sent from either', async ({ page }) => {
-  await openMap(page);
-  const files = { '.claude/settings.json': JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: '.claude/hooks/gone.sh' }] }] } }) };
+const GUARD = '.claude/hooks/gone.sh';
+const MISSING_GUARD = { '.claude/settings.json': JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: GUARD }] }] } }) };
+/** What Harness finds in the project's agent files from now on. */
+async function agentFilesAre(page: Page, files: Record<string, string>) {
   const answer = await askAgentFileScan({ files, refused: {}, excludedFolder: null });
   if (!('ok' in answer)) throw new Error(answer.error);
   await page.evaluate((scan) => {
@@ -58,6 +59,11 @@ test('a request Harness wrote into the box is still there after the map, to be s
     const inner = runtime.invoke.bind(runtime);
     runtime.invoke = (command, ...rest) => (command === 'scan_agent_files' ? Promise.resolve(scan) : inner(command, ...rest));
   }, answer.ok.scan);
+}
+
+test('a request Harness wrote into the box is still there after the map, to be sent from either', async ({ page }) => {
+  await openMap(page);
+  await agentFilesAre(page, MISSING_GUARD);
   await page.getByTestId('app-nav-rail-item-architecture').click();
   await page.setViewportSize({ width: 1040, height: 760 });
   const narrowest = await page.locator('[data-start-row]').evaluateAll((rows) => Math.min(...rows.map((row) => row.children[1]!.getBoundingClientRect().width)));
@@ -69,6 +75,20 @@ test('a request Harness wrote into the box is still there after the map, to be s
   await expect(box).toHaveValue(/gone\.sh/);
   await page.getByTestId('app-nav-rail-item-architecture').click();
   await expect(box).toHaveValue(/gone\.sh/);
+});
+
+test('Harness says a guard is back once the turn that restored it ends', async ({ page }) => {
+  const map = await openMap(page);
+  await agentFilesAre(page, MISSING_GUARD);
+  await page.getByTestId('app-nav-rail-item-architecture').click();
+  await page.getByTestId('harness-start-ask').click();
+  await page.getByTestId('talk-send').click();
+  await expect(panel(page)).toHaveAttribute('data-talk-status', 'thinking');
+  await agentFilesAre(page, { ...MISSING_GUARD, [GUARD]: 'exit 2\n' });
+  await expect(page.getByTestId('harness-start-ask')).toBeVisible();
+  await map.harness.answer(page, 'The guard is back.');
+  await expect(page.getByTestId('harness-start-ask')).toHaveCount(0);
+  await expect(page.locator('[data-start-row="guardrails"]')).toContainText('1 blocking hook');
 });
 
 test('the talk beside a screen stands uncovered while the map comes', async ({ page }) => {

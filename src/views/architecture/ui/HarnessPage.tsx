@@ -58,6 +58,7 @@ import {
 } from '@/widgets/harness-scopes';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { NEWER_GRANTS } from '@/shared/lib/vault-folder/newer-grants';
+import { quotedLine } from '@/shared/lib/agent-request/data-block';
 import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
 import { HarnessAnotherFolder, type HarnessConnection } from './HarnessAnotherFolder';
 import { AgentFileDocument } from './AgentFileDocument';
@@ -146,7 +147,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   /* A lens held across the tabs and dropped on leaving Harness; not part of the address. */
   const [filter, setFilter] = useState<ToolFilter>(null);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-  // A replace, not a push: a view switch is not a new place, and Back should leave the screen.
+  // A pressed tab replaces, so Back leaves the screen; what Start here opens is a place Back returns from.
   const replaceSearch = useReplaceSearch<HarnessSearch>();
   const rereadHarness = useCallback(() => {
     scroller?.focus({ preventScroll: true });
@@ -183,7 +184,13 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const scopes = scopesRead.state.status === 'ready' ? scopesRead.state.scopes : null;
   const model = useHarnessSetupModel(reportState.status === 'ready' ? reportState.report : null, scopes, filter);
   const vaultRoot = localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null;
-  const askAgent = useHarnessFixDraft(vaultRoot);
+  const draftForAgent = useHarnessFixDraft(vaultRoot);
+  const readRepository = reportState.status === 'ready' ? reportState.sourceRoot : '';
+  /* The talk works in the map's folder, and a request's paths are the repository's. */
+  const askAgent = useMemo(
+    () => draftForAgent && ((prompt: string) => draftForAgent(readRepository === '' || readRepository === vaultRoot ? prompt : `${t('loop.askAgentWhere', { repository: quotedLine(readRepository) })}\n\n${prompt}`)),
+    [draftForAgent, readRepository, t, vaultRoot],
+  );
   const [whereRequest, setWhereRequest] = useState<WhereSettingsRequest | null>(null);
   /*
    * Improve exists only for a connected repository in the app (decision 8e69bcb5). The last known
@@ -452,7 +459,12 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     !door &&
     (view === 'conflicts' || view === 'experiments' || view === 'versions' || (view === 'improve' && improveRoot !== null) || ((view === 'start' || section !== null) && reportState.status === 'ready'));
   const codeStanding: CodeStanding = isOwnFolder ? 'map-without-code' : reportState.status === 'ready' && reportState.sourceRoot === '' ? 'opened-without-map' : 'connected';
-  const openView = (next: HarnessView) => replaceSearch((previous) => withHarnessView(previous, next));
+  const openFromStart = async (next: HarnessView) => {
+    await replaceSearch((previous) => withHarnessView(previous, 'start'));
+    await replaceSearch((previous) => withHarnessView(previous, next), { addsHistoryEntry: true });
+  };
+  /* A map inside its repository goes by the same name; any other one says whose files these are. */
+  const isApart = readRepository !== '' && vaultRoot !== null && !['/', '\\'].some((separator) => vaultRoot.startsWith(readRepository + separator));
   const contextArea = model ? sectionArea(model, 'context') : undefined;
 
   return (
@@ -543,15 +555,16 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
             <HarnessStartView
               sources={{ model, report: reportState.report, scopes, docs, improve, conflicts, rules, rulesUnread: whyUnread, rulesRoot }}
               code={codeStanding}
+              repository={isApart ? { path: readRepository, another } : null}
               connect={{ vaultHandle: localVault.handle, projectSlugs, onConnected: connected }}
               prelude={<HarnessSkippedLine skipped={reportState.report.skipped} />}
               scrollKey={vaultRoot && `${vaultRoot}:start`}
               onAskAgent={askAgent}
               onNoticeRendered={reportNotice}
-              onOpen={openView}
+              onOpen={(next) => void openFromStart(next)}
               onShowItem={(tab, key) => {
                 setItemFocus({ tab, key });
-                openView(tab);
+                void openFromStart(tab);
               }}
             />
           ) : section !== null && reportState.status === 'ready' ? (

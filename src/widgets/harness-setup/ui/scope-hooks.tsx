@@ -551,7 +551,7 @@ function ParityRowItem({
           />
         </span>
         <span className="flex justify-end">
-          {missing ? <WarningBadge warning={{ key: 'missing', text: t('hookMissing') }} /> : null}
+          {missing ? <WarningBadge warning={{ key: 'missing', text: t('hookMissing') }} /> : item?.hookStatus === 'empty' ? <WarningBadge warning={{ key: 'empty', text: t('hookEmpty') }} /> : null}
         </span>
       </RowButton>
     </li>

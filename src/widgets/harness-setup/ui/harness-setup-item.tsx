@@ -126,7 +126,7 @@ function CodexShare({ report, t }: { report: HarnessReport; t: TranslateFn }) {
 }
 
 interface StatusTag {
-  key: 'missing' | 'wired' | 'approval' | 'always' | 'path' | 'allow' | 'ask' | 'deny' | 'copy' | ClaudeAgentsRead | 'unwired';
+  key: 'missing' | 'empty' | 'wired' | 'approval' | 'always' | 'path' | 'allow' | 'ask' | 'deny' | 'copy' | ClaudeAgentsRead | 'unwired';
   warning: boolean;
 }
 
@@ -146,6 +146,7 @@ const PERMISSION_LABEL = Object.freeze({
 export function statusTags(item: SetupItem): StatusTag[] {
   const tags: StatusTag[] = [];
   if (item.hookStatus === 'missing') tags.push({ key: 'missing', warning: true });
+  if (item.hookStatus === 'empty') tags.push({ key: 'empty', warning: true });
   if (item.hookStatus === 'wired') tags.push({ key: 'wired', warning: false });
   if (item.approvalGate) tags.push({ key: 'approval', warning: false });
   const loading = item.loading ?? (item.readAtStart && !item.claudeReadsAs ? 'always' : undefined);
@@ -163,6 +164,8 @@ export function tagText(tag: StatusTag, item: SetupItem, t: TranslateFn): { text
   switch (tag.key) {
     case 'missing':
       return { text: t('hookMissing'), hint: t('hookMissingHint') };
+    case 'empty':
+      return { text: t('hookEmpty'), hint: t('hookEmptyHint') };
     case 'wired':
       return { text: t('hookWired'), hint: t('hookWiredHint') };
     case 'approval':

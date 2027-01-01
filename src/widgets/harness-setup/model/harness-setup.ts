@@ -48,7 +48,8 @@ export interface SetupItem {
   bytes: number | null;
   ruleId: string | null;
   events?: string;
-  hookStatus?: 'wired' | 'missing' | 'unresolved';
+  /** `empty` is a script that is there with nothing in it, so it stops nothing. */
+  hookStatus?: 'wired' | 'missing' | 'empty' | 'unresolved';
   namedBy?: string;
   /** Codex runs a new or changed hook only after a person trusts it. */
   approvalGate?: boolean;
@@ -262,6 +263,7 @@ function hookItems(report: HarnessReport): Array<{ step: HookEventStep; item: Se
     const tools = toolsByPath.get(group.configPath) ?? [];
     for (const hook of group.hooks) {
       const ref = hook.ref.path ?? hook.ref.command;
+      const bytes = hook.ref.path ? (bytesByPath.get(hook.ref.path) ?? null) : null;
       const byStep = new Map<HookEventStep, string[]>();
       for (const event of hook.events.split(' · ')) {
         const step = hookEventStep(event);
@@ -276,10 +278,10 @@ function hookItems(report: HarnessReport): Array<{ step: HookEventStep; item: Se
             path: hook.ref.path ?? group.configPath,
             hasContent: hook.ref.path !== null && report.contents.has(hook.ref.path),
             tools,
-            bytes: hook.ref.path ? (bytesByPath.get(hook.ref.path) ?? null) : null,
+            bytes,
             ruleId: null,
             events: events.join(' · '),
-            hookStatus: hook.status,
+            hookStatus: hook.status === 'wired' && bytes === 0 ? 'empty' : hook.status,
             namedBy: group.configPath,
             approvalGate: group.approvalGate || undefined,
             declaration: hook.ref.path ? undefined : hook.ref.command,

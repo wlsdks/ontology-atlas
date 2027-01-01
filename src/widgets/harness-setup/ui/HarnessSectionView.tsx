@@ -260,8 +260,13 @@ export function HarnessSectionView({
       ? scopeOptionsIn(firstGroup)[0]?.key
       : optionsOf(rowsOf(tab, firstGroup.items))[0]?.item.key
     : undefined;
+  const problemKey = sectionProblems[0] ? optionKeyOf(sectionProblems[0].itemKey) : null;
+  /* A repaired problem keeps its row selected, so what was repaired is what is on show. */
+  const [lastProblemKey, setLastProblemKey] = useState(problemKey);
+  if (problemKey !== null && problemKey !== lastProblemKey) setLastProblemKey(problemKey);
   const fallbackKey =
-    (sectionProblems[0] ? optionKeyOf(sectionProblems[0].itemKey) : null) ??
+    problemKey ??
+    (holds(lastProblemKey) ? lastProblemKey : null) ??
     skipKeys[0] ??
     firstRowKey ??
     scopeOptions[0]?.key ??

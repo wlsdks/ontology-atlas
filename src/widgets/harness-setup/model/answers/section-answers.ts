@@ -45,21 +45,23 @@ export function contextAnswer(setup: HarnessSetup): SectionAnswer {
   return { title: title(), second, fault };
 }
 
+const STOPS_NOTHING: ReadonlySet<SetupItem['hookStatus']> = new Set(['missing', 'empty']);
+
 /**
  * Hooks that can stop an action, one per script as Guardrails lists them: a hook whose script is
- * missing, one that runs beside the action, and Claude Code's while its settings turn every hook
+ * missing or empty, one that runs beside the action, and Claude Code's while its settings turn every hook
  * off stop nothing. O(rows × items).
  */
 function stoppingHooks(setup: HarnessSetup, scopes: HarnessScopes | null, group: ScopeHookGroup | null): number {
   if (!scopes || !group) {
-    const scripts = groupItems(setup, 'blockingHooks').filter((item) => item.hookStatus !== 'missing').map((item) => item.label.split('/').pop());
+    const scripts = groupItems(setup, 'blockingHooks').filter((item) => !STOPS_NOTHING.has(item.hookStatus)).map((item) => item.label.split('/').pop());
     return new Set(scripts).size;
   }
   const claudeHooksOff = (scopes.skipAsking?.hooksOff.length ?? 0) > 0;
   const stops = ({ file, row }: ReturnType<typeof parityPlaces>[number]['rows'][number]['cells'][number]) =>
     row.hook.async !== true &&
     !(claudeHooksOff && file.tool === 'claude-code') &&
-    reportItemFor(file, row.hook, scopes, setup.items)?.hookStatus !== 'missing';
+    !STOPS_NOTHING.has(reportItemFor(file, row.hook, scopes, setup.items)?.hookStatus);
   return parityPlaces(group.headings).reduce((sum, place) => sum + place.rows.filter((row) => row.cells.some(stops)).length, 0);
 }
 

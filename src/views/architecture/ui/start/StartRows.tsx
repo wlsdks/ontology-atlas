@@ -28,9 +28,9 @@ export function StartRows({ headingId, heading, headingPress = null, rows }: { h
   const t = useTranslations('harnessStart');
   return (
     <section aria-labelledby={headingId}>
-      {heading === null ? null : (
-        <div className="flex min-h-8 items-center justify-between gap-4 pb-2">
-          <h3 id={headingId} className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{heading}</h3>
+      {heading === null && headingPress === null ? null : (
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-2">
+          {heading === null ? null : <h3 id={headingId} className="text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{heading}</h3>}
           {headingPress}
         </div>
       )}

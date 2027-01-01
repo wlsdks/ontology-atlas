@@ -58,6 +58,12 @@ describe('contextAnswer', () => {
 });
 
 describe('guardrailsAnswer', () => {
+  it('counts no hook whose script is empty', async () => {
+    const guarded = (script: string) => setupOf({ ...settings(hook('PreToolUse', '.claude/hooks/guard.sh')), '.claude/hooks/guard.sh': script });
+    expect(guardrailsAnswer(await guarded('exit 2\n'), null, null).title).toEqual({ key: 'guardrails.hooks', values: { hooks: 1 } });
+    expect(guardrailsAnswer(await guarded(''), null, null).title).toEqual({ key: 'guardrails.nothing' });
+  });
+
   const titleOf = async (files: Record<string, string>) => guardrailsAnswer(await setupOf(files), null, null).title;
 
   it('counts only what stops an action', async () => {

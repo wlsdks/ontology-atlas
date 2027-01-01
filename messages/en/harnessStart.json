@@ -30,7 +30,7 @@
     "code": "Code repository"
   },
   "fault": {
-    "lead": "The script its settings call is missing, and nothing reports an error.",
+    "lead": "The script its settings call is missing, and the agent goes on without it.",
     "onlyRules": "{count, plural, one {Only # deny rule stops} other {Only # deny rules stop}} anything first in this repository.",
     "nothingElse": "Nothing else in this repository stops it first.",
     "capLead": "It stops at its default 32 KiB limit, so it never sees the rules after that.",
@@ -91,5 +91,6 @@
   "needsMap": {
     "title": "Build a map to see these",
     "build": "Build the map"
-  }
+  },
+  "repository": "Read from {name}"
 }
