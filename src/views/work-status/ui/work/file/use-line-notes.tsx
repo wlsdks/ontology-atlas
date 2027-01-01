@@ -72,7 +72,7 @@ export function useLineNotes({ shown: { task, path, answer }, rows, opened, text
     if (answer.is === 'noLonger') taskNotes.change(task, (before) => unchangedNow(before, path));
   }, [task, path, answer, rows, lines]);
   // Another file, a closed one, another task: the words stay as a note.
-  useEffect(() => () => taskNotes.change(task, (before, newId) => (before.writing?.path === path ? settle(before, newId) : before)), [task, path]);
+  useEffect(() => () => taskNotes.change(task, (before) => (before.writing?.path === path ? settle(before) : before)), [task, path]);
 
   /** The row the pointer went down on, and whether that was on its number, from where a drag marks lines. */
   const down = useRef<{ row: string; isOnNumber: boolean; isReach: boolean } | null>(null);
@@ -195,7 +195,7 @@ export function useLineNotes({ shown: { task, path, answer }, rows, opened, text
   const under = new Map<string, ReactNode[]>();
   const put = (row: string, node: ReactNode) => under.set(row, [...(under.get(row) ?? []), node]);
   for (const { note, row } of standing) {
-    if (row !== null && note.id !== writing?.note) put(row, <KeptNote key={note.id} note={note} onEdit={() => change((before, newId) => rewrite(before, note.id, newId))} onRemove={() => removeNote(note.id)} />);
+    if (row !== null && note.id !== writing?.id) put(row, <KeptNote key={note.id} note={note} onEdit={() => change((before) => rewrite(before, note.id))} onRemove={() => removeNote(note.id)} />);
   }
   const field = writing && standsUnder(lines, { lines: writing.lines, isChanged: false });
   if (writing && field) {

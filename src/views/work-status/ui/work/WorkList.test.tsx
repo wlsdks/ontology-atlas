@@ -17,6 +17,7 @@ import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '@/widgets/work-monitor/mod
 import type { ListRow, WorkRow } from '@/widgets/work-monitor';
 import { endOf, none, NOW_MS, notSaid, reportOf } from './came/came.fixture';
 import { rowCameOf, type RowCame } from './came/what-came';
+import { taskNotes } from './file/task-notes';
 import { hiddenProjects } from './list/list-view';
 import type { TaskSpell } from './TaskState';
 import { WorkList } from './WorkList';
@@ -360,6 +361,16 @@ describe('what a task left', () => {
     cleanup();
     drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ settled: 'read' }), true));
     expect([says(), glyph()]).toEqual([words, mark]);
+  });
+
+  it('comes after the notes its agent was not sent', () => {
+    left = { is: 'uncommitted', count: 3 };
+    const lines = [{ before: null, after: 2, change: 'added' as const, text: 'x' }];
+    taskNotes.change(startedTask.id, () => ({ notes: [], writing: { path: 'a.ts', lines, words: 'Why?', id: 'one' } }));
+    drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ settled: 'read' }), true));
+    expect([says(), glyph()]).toEqual(['1 note not sent', 'left']);
+    act(() => taskNotes.forget(startedTask.id));
+    expect(says()).toBe('3 files to commit');
   });
 
   it('is told neither before a report that names something missing nor over a failure, a wait or work', () => {

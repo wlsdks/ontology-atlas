@@ -14,7 +14,7 @@ import type { useTaskUndo } from './use-task-undo';
 const ROW_CLASS = 'flex min-h-8 w-full flex-none items-center gap-2 rounded-chip px-2.5 text-left text-body leading-body text-[color:var(--color-text-secondary)]';
 
 /** Under a task's changed files: the undo of what its agent changed, and once that is done the way back. */
-export function UndoRow({ undo: { takeBack, of }, hasFiles }: { undo: ReturnType<typeof useTaskUndo>; /** Something the task changed is listed over it. */ hasFiles: boolean }) {
+export function UndoRow({ undo: { takeBack, of, back }, hasFiles }: { undo: ReturnType<typeof useTaskUndo>; /** Something the task changed is listed over it. */ hasFiles: boolean }) {
   const t = useTranslations('workStatus.startWork.pane');
   const words = useSaidBackWords();
   const button = useRef<HTMLButtonElement>(null);
@@ -25,7 +25,6 @@ export function UndoRow({ undo: { takeBack, of }, hasFiles }: { undo: ReturnType
   }, [said]);
   const lines = said ? [...words.lacks(said), ...words.staged(said)] : [];
   const files = of?.files ?? [];
-  const back = said && !said.bringsBack && said.ids.length > 0 ? { files: said.files, ids: said.ids } : files.length === 0 && of?.undone ? { files: of.undone.files, ids: [of.undone.id] } : null;
   const isAnswered = back !== null || lines.length > 0;
   const offersUndo = back === null && files.length > 0 && hasFiles;
   if (!isAnswered && !offersUndo) return null;

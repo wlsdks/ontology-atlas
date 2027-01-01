@@ -212,12 +212,14 @@ export interface ChangedFilesProps {
   isSeeNext: boolean;
   /** Under the files, and where none are left. */
   undo: ReactNode;
+  /** `undo` says that the changes were undone, which tells why no file is listed. */
+  isUndone: boolean;
   /** A person cleared its worktree away, so there is nothing to read until it is back. */
   isTidied?: boolean;
 }
 
 /** The files a task changed, or why they are not known. */
-export function ChangedFiles({ read, arranged, isTidied = false, undo, notes, ...names }: ChangedFilesProps) {
+export function ChangedFiles({ read, arranged, isTidied = false, undo, isUndone, notes, ...names }: ChangedFilesProps) {
   const t = useTranslations('workStatus.startWork');
   if (isTidied) return <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.tidied')}</p>;
   if (read === null) return <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.reading')}</p>;
@@ -225,7 +227,7 @@ export function ChangedFiles({ read, arranged, isTidied = false, undo, notes, ..
     if (arranged !== null) return <Files read={read} arranged={arranged} undo={undo} notes={notes} {...names} />;
     return (
       <div className={cn(CARD_CLASS, 'flex-none')}>
-        <p data-testid="work-changes-said" className="flex min-h-8 items-center px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(read.total.extent === 'whole' ? 'pane.none' : 'pane.noneFound')}</p>
+        {isUndone ? null : <p data-testid="work-changes-said" className="flex min-h-8 items-center px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(read.total.extent === 'whole' ? 'pane.none' : 'pane.noneFound')}</p>}
         <LeftNotes notes={notes} presses={names.file} />
         {undo}
       </div>
@@ -247,7 +249,7 @@ function LeftNotes({ notes, presses }: { notes: readonly LineNote[]; presses: Fi
   ));
 }
 
-function Files({ read, arranged: { parts, order }, notes, taskName, titleOf, nowMs, file: presses, isSeeNext, undo }: Omit<ChangedFilesProps, 'read' | 'arranged' | 'isTidied'> & { read: ReadChanges; arranged: PanelOrder }) {
+function Files({ read, arranged: { parts, order }, notes, taskName, titleOf, nowMs, file: presses, isSeeNext, undo }: Omit<ChangedFilesProps, 'read' | 'arranged' | 'isTidied' | 'isUndone'> & { read: ReadChanges; arranged: PanelOrder }) {
   const t = useTranslations('workStatus.startWork.pane');
   // The largest part is open until the person presses one; a press on the open one closes it.
   const [pressed, setPressed] = useState<{ key: string | null } | null>(null);

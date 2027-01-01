@@ -19,8 +19,8 @@ export interface Writing {
   path: string;
   lines: readonly NotedLine[];
   words: string;
-  /** The note it rewrites. */
-  note: string | null;
+  /** The note it rewrites, or the one its words become. */
+  id: string;
 }
 
 /** All there is to keep of a task's notes: plain values alone. */
@@ -39,8 +39,9 @@ const isAbout = (one: unknown): boolean => {
 /** The notes an earlier run of Atlas kept. What does not read as one is left out, and the field that was open stands as it was. */
 export function keptNotes(stored: unknown): TaskNotes {
   const { notes, writing } = (stored ?? {}) as Partial<TaskNotes>;
-  const kept = Array.isArray(notes) ? (notes as LineNote[]).filter((note) => isAbout(note) && typeof note.id === 'string') : [];
-  return kept.length === 0 && !isAbout(writing) ? NO_NOTES : { notes: kept, writing: isAbout(writing) ? writing! : null };
+  const isNamed = (one: LineNote | Writing | null | undefined) => isAbout(one) && typeof one!.id === 'string';
+  const kept = Array.isArray(notes) ? (notes as LineNote[]).filter(isNamed) : [];
+  return kept.length === 0 && !isNamed(writing) ? NO_NOTES : { notes: kept, writing: isNamed(writing) ? writing! : null };
 }
 
 /** Names a line among those of one file. */
@@ -67,31 +68,31 @@ export const noteOn = (notes: readonly LineNote[], path: string, id: string): Li
 
 /** Opens the field on `lines`, or the note that stands on the last of them. Words in an open one become a note first. */
 export function write(state: TaskNotes, path: string, lines: readonly NotedLine[], newId: () => string): TaskNotes {
-  const settled = settle(state, newId);
+  const settled = settle(state);
   if (lines.length === 0) return settled;
   const note = noteOn(settled.notes, path, lineId(lines.at(-1)!));
-  return { ...settled, writing: note ? { path, lines: note.lines, words: note.words, note: note.id } : { path, lines, words: '', note: null } };
+  return { ...settled, writing: note ? { path, lines: note.lines, words: note.words, id: note.id } : { path, lines, words: '', id: newId() } };
 }
 
-export function rewrite(state: TaskNotes, id: string, newId: () => string): TaskNotes {
-  const settled = settle(state, newId);
+export function rewrite(state: TaskNotes, id: string): TaskNotes {
+  const settled = settle(state);
   const note = settled.notes.find((each) => each.id === id);
-  return note ? { ...settled, writing: { path: note.path, lines: note.lines, words: note.words, note: id } } : settled;
+  return note ? { ...settled, writing: { path: note.path, lines: note.lines, words: note.words, id } } : settled;
 }
 
 /** Closes the field: its words stay as a note, and without words nothing does. */
-export function settle(state: TaskNotes, newId: () => string): TaskNotes {
+export function settle(state: TaskNotes): TaskNotes {
   const { notes, writing } = state;
   if (writing === null) return state;
   const words = writing.words.trim();
-  const before = writing.note === null ? undefined : notes.find(({ id }) => id === writing.note);
-  if (!before) return { notes: words === '' ? notes : [...notes, { id: newId(), path: writing.path, lines: writing.lines, words, isChanged: false }], writing: null };
+  const before = notes.find(({ id }) => id === writing.id);
+  if (!before) return { notes: words === '' ? notes : [...notes, { id: writing.id, path: writing.path, lines: writing.lines, words, isChanged: false }], writing: null };
   if (words === '') return { notes: notes.filter((note) => note !== before), writing: null };
   return { notes: before.words === words && before.lines === writing.lines ? notes : notes.map((note) => (note === before ? { ...note, words, lines: writing.lines, isChanged: note.isChanged && note.lines === writing.lines } : note)), writing: null };
 }
 
 export function remove({ notes, writing }: TaskNotes, id: string): TaskNotes {
-  return { notes: notes.filter((note) => note.id !== id), writing: writing?.note === id ? null : writing };
+  return { notes: notes.filter((note) => note.id !== id), writing: writing?.id === id ? null : writing };
 }
 
 /** Where the very lines of a note stand now, nearest its old place; `null` where they are in the file no more. */

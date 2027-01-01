@@ -11,7 +11,7 @@ import { UndoRow } from './UndoRow';
 import { useTaskUndo } from './use-task-undo';
 
 /** What came of a task, beside its agent: who works on it now, what is left to do, what the agent said of it, and the files it changed. Once all rest, who worked on it comes last. */
-export function ResultPane({ ref, subagents, isAtWork, left, came, task, ...files }: Omit<ChangedFilesProps, 'undo'> & { task: StartedTask; ref: RefObject<HTMLElement | null>; subagents: ReactNode; isAtWork: boolean; left: ReactNode; came: ReactNode }) {
+export function ResultPane({ ref, subagents, isAtWork, left, came, task, ...files }: Omit<ChangedFilesProps, 'undo' | 'isUndone'> & { task: StartedTask; ref: RefObject<HTMLElement | null>; subagents: ReactNode; isAtWork: boolean; left: ReactNode; came: ReactNode }) {
   const t = useTranslations('workStatus.startWork');
   const undo = useTaskUndo(task, isAtWork);
   const listed = files.read?.kind === 'read' ? files.read.files.map(({ path }) => path) : [];
@@ -24,7 +24,7 @@ export function ResultPane({ ref, subagents, isAtWork, left, came, task, ...file
       {isAtWork ? subagents : null}
       {left}
       {came}
-      <ChangedFiles {...files} undo={isAtWork ? null : <UndoRow undo={undo} hasFiles={listed.length > 0} />} />
+      <ChangedFiles {...files} isUndone={!isAtWork && undo.back !== null} undo={isAtWork ? null : <UndoRow undo={undo} hasFiles={listed.length > 0} />} />
       <TakeBackQuestion takeBack={undo.takeBack} requests={undo.requests} ofTask={{ folder: task.folder, saysOfOthers }} />
       {isAtWork ? null : subagents}
     </aside>

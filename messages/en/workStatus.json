@@ -1230,6 +1230,7 @@
       "changedShort": "line changed",
       "count": "{count, plural, one {# note} other {# notes}}",
       "unsent": "{count, plural, one {# note} other {# notes}} not sent yet",
+      "unsentShort": "{count, plural, one {# note} other {# notes}} not sent",
       "busy": "If you send now, it reads them after its current work",
       "answerFirst": "Answer its question first",
       "tooLong": "The text is longer than 20,000 characters, so it can’t be sent. Shorten your notes.",

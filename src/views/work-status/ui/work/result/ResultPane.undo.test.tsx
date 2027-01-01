@@ -73,6 +73,7 @@ it('undoes what the agent of this task changed after a question that names it, a
   expect(screen.queryByTestId('work-undo-changes')).toBeNull();
 
   rerender(pane({ listed: changesIn([]) }));
+  expect(screen.queryByTestId('work-changes-said'), 'the undone row says why no file is listed').toBeNull();
   await press('work-bring-back');
   expect(asked.takeBack.at(-1)!.picked).toEqual(['back-1']);
   expect(await screen.findByTestId('git-take-back-question')).toHaveTextContent('Bring 1 file back?');

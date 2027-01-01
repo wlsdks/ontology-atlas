@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, type KeyboardEvent 
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { plainFileName } from '@/shared/lib/code-line-pieces';
 import { FileLines, lineOnTop, linesIn, numberOf, sumOfRows, type TopLine } from '@/widgets/work-monitor';
 
@@ -81,12 +82,13 @@ export function OpenFile({ view, isInTalk = false }: { view: OpenFileView; isInT
     if (!boxRef.current?.contains(document.activeElement)) textRef.current?.focus({ preventScroll: true });
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if ((event.target as Element).matches('textarea')) return;
-    if (view.onSendNotes && fileKeyAct(event) === 'send') {
+    const isInField = (event.target as Element).matches('textarea');
+    if (view.onSendNotes && fileKeyAct(event) === 'send' && !isImeComposing(event)) {
       event.preventDefault();
       event.stopPropagation();
+      if (isInField) textRef.current?.focus({ preventScroll: true });
       view.onSendNotes();
-    } else if (!notes.onKeyDown(event)) view.onKeyDown(event);
+    } else if (!isInField && !notes.onKeyDown(event)) view.onKeyDown(event);
   };
   return (
     <div data-open-file onClick={holdKeyboard} onMouseDownCapture={notes.onPressBegins} onKeyDown={onKeyDown} className={cn('flex min-h-0 flex-none flex-col', isInTalk ? 'pointer-events-none h-full overflow-hidden py-4 px-4' : terminal ? 'pointer-events-none absolute inset-x-0 top-0 z-1 bg-[color:var(--color-canvas)]' : 'max-h-[calc(100%-14.5rem)]', terminal && !cover?.isWhole && 'pb-2.5')}>

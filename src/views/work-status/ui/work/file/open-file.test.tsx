@@ -371,6 +371,22 @@ it('takes a note by a press on a line, gathers more, and sends all as one messag
   expect([taskNotes.of('first').notes.length, unsentWords('line-notes:first')]).toEqual([0, '']);
 });
 
+it('counts the words still being written, and sends them too by the keys of the field', async () => {
+  await openFile(RESTS);
+  pressLine(':2');
+  say('Keep the old one.');
+  pressLine('1:1');
+  fireEvent.change(field()!, { target: { value: 'Why?' } });
+  expect(screen.getByTestId('line-notes-step')).toHaveTextContent('2 notes not sent yet');
+  const listed = screen.getAllByTestId('work-file-note');
+  act(() => text()!.focus());
+  expect(screen.getAllByTestId('work-file-note'), 'leaving the field moves nothing under a press').toEqual(listed);
+  pressLine(':2');
+  await act(async () => void fireEvent.keyDown(field()!, { key: 'Enter', ctrlKey: true }));
+  expect(post.mock.calls).toEqual([['first', expect.objectContaining({ text: expect.stringMatching(/Why\?[^]*Keep the old one\./) })]]);
+  expect(taskNotes.of('first').notes).toEqual([]);
+});
+
 it('keeps every note and says why when the agent did not get them', async () => {
   post.mockResolvedValue({ kind: 'refused', code: 'talk-send-half-typed' });
   await openFile(RESTS);

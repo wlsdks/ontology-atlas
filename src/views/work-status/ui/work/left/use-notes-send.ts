@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
@@ -30,7 +30,9 @@ export interface NotesSendParts {
 export function useNotesSend({ task, paths, isAtWork, isAsked, isElsewhere, onContinue, onSent, nowMs }: NotesSendParts) {
   const t = useTranslations('workStatus.startWork.notes.message');
   const id = task?.id ?? '';
-  const { notes: held } = useSyncExternalStore(taskNotes.subscribe, () => taskNotes.of(id), () => NO_NOTES);
+  const written = useSyncExternalStore(taskNotes.subscribe, () => taskNotes.of(id), () => NO_NOTES);
+  // Words in an open field go with the others, so they are counted and shown with them.
+  const { notes: held } = useMemo(() => settle(written), [written]);
   const sent = useSyncExternalStore(sentNotes.subscribe, sentNotes.read)[id];
   const notes = inOrder(held, paths);
   const textOf = (of: readonly LineNote[]) => messageOf(of, { intro: t('intro', { count: of.length }), removed: t('removed'), changed: t('changed') });
@@ -46,7 +48,6 @@ export function useNotesSend({ task, paths, isAtWork, isAsked, isElsewhere, onCo
   const stands = cannotSend ? ('copy' as const) : isAsked ? ('asked' as const) : isTooLong(text) ? ('too-long' as const) : ('ready' as const);
   const send = () => {
     if (task === null || stands !== 'ready') return;
-    // Words in an open field go with the others.
     taskNotes.change(id, settle);
     const going = inOrder(taskNotes.of(id).notes, paths);
     const message = textOf(going);

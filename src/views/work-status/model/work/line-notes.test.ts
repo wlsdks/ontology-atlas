@@ -10,31 +10,31 @@ const read = (...drawing: string[]) => linesIn(rowsOf(drawing));
 const OLD = read(' const net = 100;', '-  const tax = 0;', '+  const tax = 0.1;', ' return net;');
 let made = 0;
 const newId = () => `note-${(made += 1)}`;
-const notedOn = (one: string, other = one, words = 'why?', from: TaskNotes = NO_NOTES, lines = OLD, path = PATH) => settle({ ...write(from, path, linesBetween(lines, one, other), newId), writing: { ...write(from, path, linesBetween(lines, one, other), newId).writing!, words } }, newId);
+const notedOn = (one: string, other = one, words = 'why?', from: TaskNotes = NO_NOTES, lines = OLD, path = PATH) => settle({ ...write(from, path, linesBetween(lines, one, other), newId), writing: { ...write(from, path, linesBetween(lines, one, other), newId).writing!, words } });
 const WORDS = { intro: 'Notes:', removed: 'removed line', changed: 'changed since' };
 const whole = { isPartial: false };
 
 it('keeps the words of a field as a note, and an empty field leaves nothing', () => {
   const opened = write(NO_NOTES, PATH, linesBetween(OLD, ':2', ':2'), newId);
-  expect(settle(opened, newId)).toEqual(NO_NOTES);
-  const kept = settle({ ...opened, writing: { ...opened.writing!, words: ' why? \n' } }, newId);
+  expect(settle(opened)).toEqual(NO_NOTES);
+  const kept = settle({ ...opened, writing: { ...opened.writing!, words: ' why? \n' } });
   expect(kept.notes.map(({ words }) => words)).toEqual(['why?']);
-  expect(settle(kept, newId), 'a second leaving changes nothing').toBe(kept);
+  expect(settle(kept), 'a second leaving changes nothing').toBe(kept);
 });
 
 it('opens the note a line already has, and emptying it deletes it', () => {
   const kept = notedOn('2:', ':2');
   const again = write(kept, PATH, linesBetween(OLD, '2:', '2:'), newId);
-  expect(again.writing).toMatchObject({ note: kept.notes[0]!.id, words: 'why?' });
+  expect(again.writing).toMatchObject({ id: kept.notes[0]!.id, words: 'why?' });
   expect(again.writing!.lines).toHaveLength(2);
-  expect(settle({ ...again, writing: { ...again.writing!, words: '' } }, newId).notes).toEqual([]);
+  expect(settle({ ...again, writing: { ...again.writing!, words: '' } }).notes).toEqual([]);
 });
 
 it('keeps the words of one field when another opens', () => {
   const first = write(NO_NOTES, PATH, linesBetween(OLD, '1:1', '1:1'), newId);
   const second = write({ ...first, writing: { ...first.writing!, words: 'one' } }, PATH, linesBetween(OLD, ':2', ':2'), newId);
   expect(second.notes.map(({ words }) => words)).toEqual(['one']);
-  const back = rewrite({ ...second, writing: { ...second.writing!, words: 'two' } }, second.notes[0]!.id, newId);
+  const back = rewrite({ ...second, writing: { ...second.writing!, words: 'two' } }, second.notes[0]!.id);
   expect(back.notes.map(({ words }) => words)).toEqual(['one', 'two']);
   expect(back.writing!.words).toBe('one');
 });

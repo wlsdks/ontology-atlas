@@ -39,7 +39,7 @@ export function FileHead({ path: named, sum, how, found, hasKeyboard, hasOthers,
   const notes = useTranslations('workStatus.startWork.notes');
   const others = hasOthers ? `←→ ${t('otherFiles')}` : null;
   const keys = {
-    writing: [`Enter ${notes('keep')}`, `${keyName('⇧')}${isApplePlatform() ? '' : '+'}Enter ${notes('newLine')}`],
+    writing: [`Enter, Esc ${notes('keep')}`, `${keyName('⇧')}${isApplePlatform() ? '' : '+'}Enter ${notes('newLine')}`, `${commandKey()}Enter ${notes('send')}`],
     marked: [`Enter ${notes('write')}`, `${keyName('⇧')}↑↓ ${notes('range')}`],
     noted: [others, `${commandKey()}Enter ${notes('send')}`],
     none: [notes('hint'), others],
@@ -63,7 +63,7 @@ export function FileHead({ path: named, sum, how, found, hasKeyboard, hasOthers,
       {hasKeyboard && !found && !onAnswer ? (
         <span data-testid="work-file-keys" className={cn(WORD_CLASS, 'flex gap-3.5')}>
           {keys.map((key) => <span key={key}>{key}</span>)}
-          <span>Esc {t('closeKey')}</span>
+          {notesAre === 'writing' ? null : <span>Esc {t('closeKey')}</span>}
         </span>
       ) : null}
       {/* A press by a key has no place on the screen. */}

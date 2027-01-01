@@ -344,9 +344,10 @@ on the right, under
   a press, takes several lines. `↑` and `↓` go from line to line, `Shift` with them takes more, `Enter` writes or edits,
   `Delete` removes. However the field is left, its words stay as a note, and an empty one leaves nothing. A press that ends a
   selection opens none, so code can still be copied. Each note also stands under its file in the list, where a press leads to
-  its line. While notes wait, the first card of the result says how many, in the place of the commit: **See the text** shows
+  its line. While notes wait, the first card of the result says how many, the one being written among them, in the place of the commit, and the
+  task's row says it in the place of what Git still needs: **See the text** shows
   the one message they become, each with its file, line numbers and a quote, and **Send to the agent** or `⌘Enter` in the file
-  sends it, goes on with an ended conversation, and closes the file. Notes the agent did not get stay, with the reason. To an
+  or its field sends it, goes on with an ended conversation, and closes the file. Notes the agent did not get stay, with the reason. To an
   agent in another app the message can only be copied. After **Show the change** a note goes with its lines; one whose lines are gone stays at its
   number, says so and quotes what they were. Notes are kept on this computer, with the lines they quote, until they are sent or removed, also through a quit. While the
   agent rests and nothing it wrote stands lower, the open file takes the whole height

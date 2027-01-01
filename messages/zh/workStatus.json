@@ -1230,6 +1230,7 @@
       "changedShort": "行已变化",
       "count": "{count, number} 条备注",
       "unsent": "{count, number} 条备注还没有发送",
+      "unsentShort": "{count, number} 条备注未发送",
       "busy": "现在发送的话，它会在完成手头工作后阅读",
       "answerFirst": "请先回答它的问题",
       "tooLong": "内容超过 20,000 个字符，无法发送。请缩短备注。",

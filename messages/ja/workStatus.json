@@ -1230,6 +1230,7 @@
       "changedShort": "行が変更",
       "count": "メモ{count, number}件",
       "unsent": "メモ{count, number}件をまだ送っていません",
+      "unsentShort": "未送信のメモ{count, number}件",
       "busy": "今送ると、いまの作業を終えてから読みます",
       "answerFirst": "先に質問に答えてください",
       "tooLong": "文章が20,000文字を超えているため送れません。メモを短くしてください。",
