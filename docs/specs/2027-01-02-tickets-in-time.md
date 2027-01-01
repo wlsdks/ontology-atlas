@@ -39,7 +39,7 @@ the owner's refusal and a planner's reading of the tickets.
 |---|---|---|
 | A later ticket touched the same files | a reader who did not know the rule called 10 of 25 such pairs follow-ups or repairs; the bar set before was 70%. Without T-2, whose range holds other tickets' work, 10 of 15, a cut made after seeing the result | not drawn |
 | Rows for parts of the product | the 12 busiest folders held 33% of the marks, the bar was 50%; 26 of 55 places had no concept | dropped |
-| **A later ticket replaced or removed lines the earlier one had added** | a fact of Git's line history, told as it is: "T-31 changed 84 of the 1,274 lines T-27 added" | **drawn** |
+| **A later ticket replaced or removed lines the earlier one had added** | a fact of Git's line history, told as it is: "T-31 changed 84 of the 1,273 lines T-27 added" | **drawn** |
 
 Shown from 10 lines and 1% of what the earlier ticket added; less is told on a press. A line is drawn only where
 both tickets can be seen together: within 400 px and at most one column between them. A join further apart
