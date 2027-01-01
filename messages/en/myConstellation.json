@@ -68,6 +68,7 @@
     "failed": "Your year could not be read",
     "tryAgain": "Try again",
     "openImprove": "Open Improve",
+    "setName": "Set them in Git",
     "notRefreshed": "The newest records could not be read, so these are from {date}.",
     "failure": {
       "starting": "Atlas is still starting.",
@@ -87,7 +88,8 @@
   "missing": {
     "commits": {
       "no-repository": "This folder is in no Git repository, so commits are not counted.",
-      "no-person": "Git has no name or email set here, so your commits cannot be told from others’. Set both in a terminal with git config user.name and git config user.email.",
+      "no-person": "Git has no name or email set here, so your commits cannot be told from others’.",
+      "no-person-elsewhere": "Git has no name or email set here, so your commits cannot be told from others’. Set both in a terminal with git config user.name and git config user.email.",
       "history-cut": "This copy of the repository holds only recent history, so older commits are not counted.",
       "code-unreached": "A connected code folder could not be reached, so its records are not counted.",
       "too-slow": "The Git history took too long to read, so commits are not counted.",

@@ -42,7 +42,7 @@ export const Link: LinkComponent<'a', '/$locale'> = (props) => {
     if (!swaps) return;
     // Stops the router's own press handler; the move is made inside the crossfade instead.
     event.preventDefault();
-    pane.crossfadeTo(href, () => void router.navigate({ href, replace: props.replace, resetScroll: props.resetScroll }));
+    pane.crossfadeTo(href, () => void router.navigate({ href, state: props.state, replace: props.replace, resetScroll: props.resetScroll }));
   };
   // The same props with the press handler replaced; TypeScript cannot follow a spread of the generic props.
   const pressed = { ...props, onClick: press } as typeof props;

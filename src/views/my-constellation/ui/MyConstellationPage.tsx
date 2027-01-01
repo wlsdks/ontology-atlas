@@ -3,10 +3,12 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
+import { useCodeRepository } from '@/features/harness-report';
 import type { DaysSoFar, NamedAgent, WorkYear } from '@/shared/contract/agent-harness';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { withSearch } from '@/shared/lib/navigation/app-address';
+import { GIT_NAME_ADDRESS } from '@/shared/lib/navigation/git-address';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { Button, buttonVariants, controlClass, PageHeaderBar } from '@/shared/ui';
@@ -175,7 +177,7 @@ function YearByDays({ vaultPath, told, soFar, tryAgain, isOld }: { vaultPath: st
 function Missing({ year, tryAgain, isOld }: { year: WorkYear; tryAgain: ReactNode; isOld: boolean }) {
   const t = useTranslations('myConstellation');
   const readOn = useReadOn();
-  const lines = missingLinesOf(year);
+  const lines = missingLinesOf(year, useCodeRepository().isShownInGit);
   if (lines.length === 0 && !isOld) return null;
   // One read asks every source, so one press stands for them all.
   const retryAt = isOld ? -1 : lines.findIndex(({ door }) => door === 'retry');
@@ -185,6 +187,7 @@ function Missing({ year, tryAgain, isOld }: { year: WorkYear; tryAgain: ReactNod
         <li key={words} className="flex min-h-6 flex-wrap items-center gap-x-3">
           {t(`missing.${words}`)}
           {door === 'improve' ? <Link {...IMPROVE} className={controlClass({ shape: 'link', underline: 'rest' })}>{t('states.openImprove')}</Link> : null}
+          {door === 'git' ? <Link {...GIT_NAME_ADDRESS} data-testid="my-constellation-set-name" className={controlClass({ shape: 'link', underline: 'rest' })}>{t('states.setName')}</Link> : null}
           {index === retryAt ? tryAgain : null}
         </li>
       ))}

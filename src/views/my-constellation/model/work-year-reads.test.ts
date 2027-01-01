@@ -86,6 +86,23 @@ it.each([
   expect(read).toHaveBeenCalledTimes(2);
 });
 
+it('asks anew on each visit and each return while Git has no name, and rests once it has one', async () => {
+  const nameless = told(year(MONDAY, { commitGaps: ['no-person'] }));
+  read.mockResolvedValueOnce(nameless).mockResolvedValueOnce(nameless).mockResolvedValue(told(year(MONDAY)));
+  const reads = opened();
+  await reads.readOnOpening('/a');
+  nowMs += 1_000;
+  await reads.readOnReturn('/a');
+  expect(read).toHaveBeenCalledTimes(2);
+  nowMs += 1_000;
+  await reads.readOnOpening('/a');
+  expect(reads.of('/a').year).toEqual(year(MONDAY));
+  nowMs += 1_000;
+  await reads.readOnOpening('/a');
+  await reads.readOnReturn('/a');
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
 it('reads on the first return of a new day, once though that read is refused, and after a clock set back', async () => {
   today = FRIDAY;
   read.mockResolvedValueOnce(told(year(FRIDAY))).mockResolvedValue(REFUSED);

@@ -61,6 +61,9 @@ export function createWorkYearReads(read: (vaultPath: string) => Promise<YearRep
     return year.commitGaps.length === 0 && year.sessionGaps.every((gap) => gap === 'unsupported') && attemptedWithin(vaultPath, FRESH_MS);
   }
 
+  /** One press in Git ends this gap, so the next look asks at once: a wait would deny a name that is there. */
+  const waitsForName = (vaultPath: string) => of(vaultPath).year?.commitGaps.includes('no-person') ?? false;
+
   /** Until the year is here, or every day of it is. */
   async function followDays(vaultPath: string, attempt: symbol): Promise<void> {
     const reply = await readSoFar(vaultPath);
@@ -90,12 +93,12 @@ export function createWorkYearReads(read: (vaultPath: string) => Promise<YearRep
     of,
     readAgain,
     async readOnOpening(vaultPath: string): Promise<void> {
-      if (!isFresh(vaultPath) && !attemptedWithin(vaultPath, PAUSE_MS)) await readAgain(vaultPath);
+      if (waitsForName(vaultPath) || (!isFresh(vaultPath) && !attemptedWithin(vaultPath, PAUSE_MS))) await readAgain(vaultPath);
     },
-    /** For a window that comes forward with the page open, however often: once in ten minutes, and once on a new day. */
+    /** For a window that comes forward with the page open, however often: once in ten minutes, once on a new day, and each time while Git has no name. */
     async readOnReturn(vaultPath: string): Promise<void> {
       const isNewDay = of(vaultPath).year?.lastDate !== today() && attempts.get(vaultPath)?.date !== today();
-      if (isNewDay || !attemptedWithin(vaultPath, FRESH_MS)) await readAgain(vaultPath);
+      if (isNewDay || waitsForName(vaultPath) || !attemptedWithin(vaultPath, FRESH_MS)) await readAgain(vaultPath);
     },
     subscribe(reader: () => void): () => void {
       readers.add(reader);

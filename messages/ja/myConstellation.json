@@ -68,6 +68,7 @@
     "failed": "この1年を読み込めませんでした",
     "tryAgain": "もう一度試す",
     "openImprove": "改善を開く",
+    "setName": "Gitで設定する",
     "notRefreshed": "新しい記録を読み込めなかったため、{date}に読み込んだ記録を表示しています。",
     "failure": {
       "starting": "Atlasはまだ起動中です。",
@@ -87,7 +88,8 @@
   "missing": {
     "commits": {
       "no-repository": "このフォルダーはGitリポジトリの中にないため、コミットは数えていません。",
-      "no-person": "Gitに名前とメールアドレスがないため、自分のコミットを見分けられません。ターミナルでgit config user.nameとgit config user.emailを使って設定してください。",
+      "no-person": "Gitに名前とメールアドレスがないため、自分のコミットを見分けられません。",
+      "no-person-elsewhere": "Gitに名前とメールアドレスがないため、自分のコミットを見分けられません。ターミナルでgit config user.nameとgit config user.emailを使って設定してください。",
       "history-cut": "リポジトリに最近の履歴しかないため、古いコミットは数えていません。",
       "code-unreached": "接続したコードフォルダーに届かないため、その記録は数えていません。",
       "too-slow": "Gitの履歴を読むのに時間がかかりすぎたため、コミットは数えていません。",

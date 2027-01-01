@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useLocation } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
@@ -65,6 +66,9 @@ export function GitPage({ search }: { search: GitSearch }) {
   const failureLookup = useFailureLookup();
   // The exported HTML knows no folder yet; saying "no folder" there would flash before the app's own.
   const hydrated = useHydrated();
+  // Read as the page opens: it writes its place into the address right after, and that entry carries no state.
+  const sentForName = useLocation({ select: ({ state }) => state.asksCommitName ?? false });
+  const [asksName] = useState(sentForName);
   const { vaultPath, reading, documentNames, pickAnother } = useOpenFolder();
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
   const { state, refs, freshRefs, unreadable, readState, landed, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
@@ -423,7 +427,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               onOpenMove={(move) => openInHistory({ hash: move.before, changedMeanwhile: [] })}
             />
           )}
-          <Account key={vaultPath} vaultPath={vaultPath ?? ""} head={status?.headHash} />
+          <Account key={vaultPath} vaultPath={vaultPath ?? ""} head={status?.headHash} asksName={asksName} />
         </>
       }
     />
