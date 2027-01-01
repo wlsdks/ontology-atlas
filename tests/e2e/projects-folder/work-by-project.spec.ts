@@ -1,50 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { Opened } from '@/shared/contract/projects-folder';
 import type { Wanted } from '@/shared/contract/task-asks';
 
-import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
+import { DESKTOP_VAULT_ROOT } from '../desktop-rail-arrival-harness';
 import { FIVE, monitorWorld, waitingSample } from '../monitor-sessions-fixture';
 import { inAtlas, taskOf, workRowOf } from '../work-screen-fixture';
-import { installWorkStatusBridge } from '../work-status-bridge';
-import { DEV, fakeProjectsFolder, type FakeFolder } from './projects-folder-fixture';
+import { DEV, type FakeFolder } from './projects-folder-fixture';
+import { project, THREE, threeOpen, toWork } from './three-projects-open';
 
-const project = (path: string) => ({ name: path.split('/').at(-1)!, path, above: '', isGone: false });
-/** The folder in front, and two beside it. */
-const THREE: Opened = { folder: DEV, projects: [DESKTOP_VAULT_ROOT, `${DEV}/shop-web`, `${DEV}/blog`].map(project), moved: [], new: [], isLooking: false, isKept: true };
 const start = (page: Page) => page.getByTestId('work-box-start');
-const toWork = (page: Page) => page.getByTestId('app-nav-rail').getByRole('link', { name: 'Work', exact: true }).click();
-
-/** Three projects are open, a task works in each of the last two, and what a start was asked with is kept. */
-async function threeOpen(page: Page, more: Partial<FakeFolder> = {}, { rows, ...work }: Partial<NonNullable<Parameters<typeof installWorkStatusBridge>[3]>> & { rows?: Parameters<typeof installWorkStatusBridge>[1] } = {}) {
-  const nowMs = Date.now();
-  const [web, blog] = [inAtlas(FIVE[0]!), inAtlas(FIVE[1]!)];
-  const world = monitorWorld(nowMs, []);
-  await installDesktopRailRuntime(page);
-  await fakeProjectsFolder(page, { picks: [{ folder: DESKTOP_VAULT_ROOT }], looks: [{ kind: 'whole' }], closed: THREE, ...more });
-  await installWorkStatusBridge(page, rows ?? world.rows, world.activity, {
-    over: true,
-    system: 'macos',
-    tasks: [taskOf(nowMs, web, { repository: `${DEV}/shop-web` }), taskOf(nowMs, blog, { repository: `${DEV}/blog` })],
-    ...work,
-  });
-  await page.addInitScript(() => {
-    type Invoke = (command: string, input?: Record<string, unknown>, options?: unknown) => Promise<unknown>;
-    const shell = window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke }; __starts: unknown[] };
-    const below = shell.__TAURI_INTERNALS__.invoke.bind(shell.__TAURI_INTERNALS__);
-    shell.__starts = [];
-    shell.__TAURI_INTERNALS__.invoke = async (command, input, options) => {
-      if (command !== 'started_work_start') return below(command, input, options);
-      shell.__starts.push(input?.repositoryPath);
-      return { is: 'refused', why: { is: 'notSaved' }, left: { folder: null, branch: null } };
-    };
-  });
-  await page.setViewportSize({ width: 1512, height: 900 });
-  await page.goto('/en/?guides=off');
-  await page.getByTestId('first-run-open').click();
-  await expect(page.getByTestId('all-projects-crumb')).toBeVisible();
-  return { web, blog };
-}
 const starts = (page: Page) => page.evaluate(() => (window as unknown as { __starts: unknown[] }).__starts);
 
 test('starts nothing from all projects before one is chosen, and then in that one', async ({ page }) => {
@@ -274,57 +238,6 @@ test('lists the agent of a terminal in a project that is not in front, and opens
   await row.getByRole('button').first().click();
   await expect(row.getByRole('button').first()).toHaveAttribute('aria-current', 'true');
   await expect(page.getByTestId('work-tabs').getByRole('tab', { selected: true })).toBeVisible();
-});
-
-test('sorts projects into a folder of the person, by the menu, the pointer and the keys, and keeps it', async ({ page }) => {
-  await threeOpen(page);
-  await toWork(page);
-  const box = page.getByTestId('work-folder-box');
-  const names = page.getByTestId('work-project-name');
-  const inside = box.getByTestId('work-project-name');
-  await page.getByTestId('work-project-row').last().click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Move to a new folder' }).click();
-  await expect(page.getByTestId('work-folder-name')).toBeFocused();
-  await page.keyboard.type('Tests');
-  await page.keyboard.press('Enter');
-  const folder = page.getByTestId('work-folder');
-  await expect(folder).toHaveAttribute('title', 'Tests');
-  await expect(folder).toBeFocused();
-  await expect(inside).toHaveText(['blog']);
-  await page.keyboard.press('F2');
-  await expect(page.getByTestId('work-folder-name')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(folder).toBeFocused();
-
-  const from = (await page.getByTestId('work-project-row').nth(1).boundingBox())!;
-  const to = (await box.getByTestId('work-project-row').boundingBox())!;
-  await page.mouse.move(from.x + 60, from.y + 24);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 60, to.y + to.height, { steps: 8 });
-  await page.mouse.up();
-  await expect(inside, 'dragged under its name').toHaveText(['blog', 'shop-web']);
-
-  await page.getByTestId('work-project-row').last().focus();
-  await page.keyboard.press('Alt+ArrowUp');
-  await expect(inside).toHaveText(['shop-web', 'blog']);
-  await expect(page.getByTestId('work-project-row').nth(1), 'the keyboard goes along').toBeFocused();
-  await page.keyboard.press('Alt+ArrowUp');
-  await expect(inside, 'over the name it leaves').toHaveText(['blog']);
-  await page.keyboard.press('Alt+ArrowDown');
-
-  await folder.click();
-  await expect(folder).toHaveAttribute('aria-expanded', 'false');
-  await expect(names, 'only the project outside').toHaveCount(1);
-  await expect(page.getByTestId('work-folder-works'), 'the agents in it are still told').toHaveText('2');
-  await page.reload();
-  await expect(folder).toHaveAttribute('title', 'Tests');
-  await expect(folder).toHaveAttribute('aria-expanded', 'false');
-
-  await folder.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: /Remove folder/ }).click();
-  await expect(box).toHaveCount(0);
-  await expect(names, 'its projects stay').toHaveCount(3);
-  await expect(page.locator('[data-testid=work-project-row]:focus'), 'and the keyboard is on one of them').toHaveCount(1);
 });
 
 test('tells in Needs you of a task that asks in another project, and opens it there', async ({ page }) => {

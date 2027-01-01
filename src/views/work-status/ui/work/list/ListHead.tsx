@@ -1,21 +1,21 @@
 import type { ReactNode } from 'react';
-import { FolderPlus, SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { IconButton, Surface } from '@/shared/ui';
-import { menuRow, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
+import { MenuChoiceRow as Choice } from '@/shared/ui/surfaces/menu-choice-row';
+import { menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { AddProject } from './AddProject';
 import { hiddenProjects, listGrouping, listShowsOutside, putAwayAfter, taskOrder } from './list-view';
 import type { ProjectGroup } from './project-groups';
-import { Choice } from './SortMenu';
 
 /** Over the projects: how the list stands and what it shows, and what adds one. */
-export function ListHead({ projects, onAdd, onNewFolder }: { projects: readonly Pick<ProjectGroup, 'path' | 'name' | 'isOpen'>[]; onAdd: (path: string) => void; /** Absent where the list shows no folders. */ onNewFolder?: () => void }) {
+export function ListHead({ projects, onAdd, ownOption }: { projects: readonly Pick<ProjectGroup, 'path' | 'name' | 'isOpen'>[]; onAdd: (path: string) => void; /** A row of the feature whose boxes stand in the list, where it shows any. */ ownOption?: (close: () => void) => ReactNode }) {
   const t = useTranslations('workStatus.startWork');
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const grouping = listGrouping.use();
@@ -33,9 +33,7 @@ export function ListHead({ projects, onAdd, onNewFolder }: { projects: readonly 
         <GroupLabel>{t('list.groupBy')}</GroupLabel>
         <Choice role="menuitemradio" isOn={grouping === 'project'} onPress={() => listGrouping.write('project')}>{t('list.byProject')}</Choice>
         <Choice role="menuitemradio" isOn={grouping === 'state'} onPress={() => listGrouping.write('state')}>{t('list.byState')}</Choice>
-        {onNewFolder ? (
-          <button type="button" role="menuitem" data-testid="work-new-folder" onClick={() => { setOpen(false); onNewFolder(); }} className={menuRow('app')}><FolderPlus aria-hidden /><span className="min-w-0 flex-1 truncate">{t('list.newFolder')}</span></button>
-        ) : null}
+        {ownOption?.(() => setOpen(false))}
         <div role="separator" className={menuRule('app')} />
         <GroupLabel>{t('list.taskOrder')}</GroupLabel>
         <Choice role="menuitemradio" isOn={order === 'waiting'} onPress={() => taskOrder.write('waiting')}>{t('list.waitingFirst')}</Choice>

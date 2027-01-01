@@ -1,0 +1,13 @@
+{
+  "newFolder": "新しいフォルダ",
+  "intoNewFolder": "新しいフォルダに移動",
+  "takeOut": "フォルダから出す",
+  "renameFolder": "フォルダ名を変更",
+  "removeFolder": "フォルダを削除（プロジェクトは残ります）",
+  "folderMenu": "フォルダ「{folder}」を編集",
+  "folderHolds": "プロジェクト{count}件",
+  "folderEmpty": "プロジェクトをここにドラッグ",
+  "sort": "フォルダに整理",
+  "movedInto": "{project}を「{folder}」に移動しました",
+  "movedOut": "{project}を「{folder}」から出しました"
+}

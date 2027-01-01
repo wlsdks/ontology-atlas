@@ -8,7 +8,11 @@ import { newWorktreeKeyWords } from '@/shared/lib/keyboard/new-worktree-key';
 
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
+import { InlineEditable } from '@/shared/ui';
 import { ResizeEdge } from '@/shared/ui/controls/resize-edge';
+import type { ProjectList, ShownBox } from '@/shared/lib/features/list-seat';
+import { draggedClass, shiftOf } from '@/shared/lib/list-rows/line-drag-look';
+import { isMenuKey } from '@/shared/lib/list-rows/line-keys';
 import { useRowGlide } from '@/shared/lib/list-rows/use-row-glide';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
@@ -20,17 +24,17 @@ import { NEW_TASK } from '../../model/work/start-boxes';
 import { isOpen } from '../../model/work/task-terminals';
 import type { DeskState } from '../../model/work/work-desk';
 import type { RowCame } from './came/what-came';
+import { ProjectSign } from './ProjectSign';
+import { StateGlyph } from './StateGlyph';
 import { TakenOffRow } from './TakenOffRow';
 import type { TaskSpell } from './TaskState';
 import { useHandHold } from './use-hand-hold';
 import { ListHead } from './list/ListHead';
-import { FolderHead } from './list/FolderHead';
 import { foldedProjects, hiddenProjects, listGrouping, listShowsOutside, openRestLines, STATE_LINE, taskOrder } from './list/list-view';
-import { folderKey } from './list/project-folders';
+import { OwnBoxes, OwnBoxMenu, useOwnBoxes } from './list/own-boxes';
 import { projectGroupsOf, type ProjectGroup } from './list/project-groups';
 import { ProjectHead } from './list/ProjectHead';
-import { FolderChoices, ProjectChoices } from './list/sort-choices';
-import { SortMenu } from './list/SortMenu';
+import { ProjectMenu } from './list/ProjectMenu';
 import { useArrangement } from './list/use-arrangement';
 import { RestLine } from './list/rests/RestLine';
 import type { RestedRow } from './list/rests/RestRow';
@@ -103,14 +107,8 @@ export interface WorkListProps {
   ref: RefObject<HTMLElement | null>;
 }
 
-/** Between the boxes of two projects. */
-type SortedThing = { kind: 'project'; path: string } | { kind: 'folder'; id: string };
-type Drag = Pick<ReturnType<typeof useArrangement>['drag'], 'draggedKey' | 'offsetOf'>;
-
-const shiftOf = ({ offsetOf }: Drag, key: string) => (offsetOf(key) === 0 ? undefined : { transform: `translateY(${offsetOf(key)}px)` });
-const draggedClass = ({ draggedKey }: Drag, key: string, raised = 'bg-[color:var(--color-raised)]') =>
-  draggedKey === null ? undefined : draggedKey === key ? cn('relative z-1 cursor-grabbing', raised) : 'transition-transform duration-(--motion-fast) motion-reduce:transition-none';
-const isMenuKey = ({ key, shiftKey }: KeyboardEvent) => key === 'ContextMenu' || (shiftKey && key === 'F10');
+/** What a menu was asked for, by its path or its key. */
+type Asked = { kind: 'project' | 'box'; key: string };
 
 const STANDINGS = ['waits', 'works', 'rests'] as const;
 
@@ -160,9 +158,10 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
   const { rests, move, openLines, isAway, standsInList, placeOf: placeInList, keep } = useRestsInList({ pane, rows: list.rows, restOf, hasToStand: hasWord, lineOf, chosen, held, nowMs, isRead, areEndsTold });
   // A hidden project is seen while it needs the person, or while they are in it.
   const isSeen = ({ path, rows: ofIt }: ProjectGroup) => !hidden.includes(path) || openFolder === path || ofIt.some((row) => row.key === chosen || hasWord(row) || standingOf(row) === 'waits');
-  const arrangement = useArrangement({ all: allGroups, isSeen, pane });
-  const { drag, folderDrag } = arrangement;
-  const groups = [...arrangement.loose, ...arrangement.folders.flatMap((folder) => folder.groups)];
+  const own = useOwnBoxes();
+  const arrangement = useArrangement({ all: allGroups, isSeen, pane, own });
+  const { drag } = arrangement;
+  const groups = [...arrangement.loose, ...arrangement.boxes.flatMap((box) => box.groups)];
   const seen = new Set(groups.flatMap((group) => group.rows.map(({ key }) => key)));
   const rows = allRows.filter(({ key }) => seen.has(key));
   const ownFolders = new Set(monitor.worktrees.flatMap(({ id, mainCheckout }) => (mainCheckout ? [id] : [])));
@@ -173,11 +172,10 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
   const drawn = (isByProject ? groups.flatMap((group) => onStemOf(group).map(({ row }) => row)) : STANDINGS.flatMap((standing) => rows.filter((row) => standingOf(row) === standing))).filter((row) => !isAway(row) || row.key === chosen).map(({ key }) => key);
   useEffect(() => onDrawn(drawn));
   useRowGlide(pane, [...rows.filter((row) => !isAway(row)), ...outside].map(({ key }) => `${key}:${inFull.includes(key)}`).join());
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [asked, setAsked] = useState<{ of: SortedThing; at: { left: number; top: number } } | null>(null);
+  const [asked, setAsked] = useState<{ of: Asked; at: { left: number; top: number } } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const sorting = useDismissibleMenu({ closeOnFocusAway: true, returnToRef: opener });
-  const askAt = (of: SortedThing, element: HTMLElement, at: { left: number; top: number }) => {
+  const askAt = (of: Asked, element: HTMLElement, at: { left: number; top: number }) => {
     opener.current = element;
     setAsked({ of, at });
     sorting.setOpen(true);
@@ -186,13 +184,13 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
     const { left, bottom } = element.getBoundingClientRect();
     return { left, top: bottom + 4 };
   };
-  const openMenu = (of: SortedThing, event: ReactMouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
+  const openMenu = (of: Asked, event: ReactMouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
     event.preventDefault();
     // The keys ask from the row itself, and a system that also sends a pointer's event for them tells no place.
     const isPointed = 'clientX' in event && (event.clientX !== 0 || event.clientY !== 0);
     askAt(of, event.currentTarget, isPointed ? { left: event.clientX, top: event.clientY } : under(event.currentTarget));
   };
-  const openMenuAt = (of: SortedThing, element: HTMLElement) => (sorting.open && opener.current === element ? sorting.setOpen(false) : askAt(of, element, under(element)));
+  const openMenuAt = (of: Asked, element: HTMLElement) => (sorting.open && opener.current === element ? sorting.setOpen(false) : askAt(of, element, under(element)));
   /** What was chosen says itself where the keyboard goes; else back to what was asked. */
   const choose = (act: () => void) => () => {
     sorting.setOpen(false);
@@ -244,6 +242,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
     const lows = rested.map((row): RestedRow => ({ key: row.key, name: nameOf(row), project: !isByProject && groups.length > 1 && row.kind === 'task' ? projectNameOf(row.task.repository) : null, rest: rests.get(row.key) ?? null, standing: isRead ? standingOf(row) : 'rests', left: row.kind === 'task' ? leftOf(row.task) : null, isChosen: row.key === chosen }));
     return <RestLine key="rests" rows={lows} hasStem={isByProject} isOpen={openLines.includes(line)} move={move} nowMs={nowMs} onToggle={() => openRestLines.toggle(line)} onChoose={(key) => onChoose(rowWith(key))} onCard={(key, element) => setCard({ task: key, beside: element.getBoundingClientRect() })} />;
   };
+  const tallyOf = (of: readonly WorkRow[]) => ({ waiting: of.filter((row) => standingOf(row) === 'waits').length, working: of.filter((row) => standingOf(row) === 'works').length, holdsOpen: of.some(({ key }) => key === chosen) });
   /** Grouped by state a project's rows stand elsewhere, so its head folds nothing. */
   const headOf = (group: ProjectGroup, isFolded: boolean) => (
     <ProjectHead
@@ -252,14 +251,12 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       // The agent whose tab is in front is the open row then, not the folder.
       isShown={openFolder === group.path && !group.rows.some(({ key }) => key === chosen)}
       isFolded={isFolded}
-      holdsOpen={group.rows.some(({ key }) => key === chosen)}
-      waiting={group.rows.filter((row) => standingOf(row) === 'waits').length}
-      working={group.rows.filter((row) => standingOf(row) === 'works').length}
+      {...tallyOf(group.rows)}
       moves={isByProject ? {
         ...drag.handlersOf(group.path),
-        onContextMenu: (event) => openMenu({ kind: 'project', path: group.path }, event),
+        onContextMenu: own.menu ? (event) => openMenu({ kind: 'project', key: group.path }, event) : undefined,
         onKeyDown: (event) => {
-          if (!arrangement.moveProject(event, group) && isMenuKey(event)) openMenu({ kind: 'project', path: group.path }, event);
+          if (!arrangement.moveProject(event, group) && own.menu && isMenuKey(event)) openMenu({ kind: 'project', key: group.path }, event);
         },
       } : undefined}
       onOpen={(event) => {
@@ -269,7 +266,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       onNew={() => onNew(group.path)}
     />
   );
-  const boxOf = (group: ProjectGroup, isInFolder: boolean) => {
+  const boxOf = (group: ProjectGroup, isInBox: boolean) => {
     const isFolded = folded.includes(group.path);
     const onStem = onStemOf(group);
     return (
@@ -279,58 +276,35 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
         aria-label={group.name}
         data-testid="work-project-group"
         style={shiftOf(drag, group.path)}
-        className={cn('rounded-panel', isInFolder ? 'mb-1' : 'mx-2 mb-2', RAISED_CLASS, draggedClass(drag, group.path))}
+        className={cn('rounded-panel', isInBox ? 'mb-1' : 'mx-2 mb-2', RAISED_CLASS, draggedClass(drag, group.path))}
       >
         {headOf(group, isFolded)}
         {isFolded || onStem.length === 0 ? null : <ul className="grid pb-1">{onStem.filter(({ row }) => standsInList(row)).map(({ row, stem }) => rowOf(row, stem))}{restLineOf(group.rows, group.path)}</ul>}
       </section>
     );
   };
-  const folderBoxOf = ({ folder, groups: inside }: (typeof arrangement.folders)[number]) => {
-    const { id, name } = folder;
-    const key = folderKey(id);
-    const isFolded = arrangement.isFolded(id);
-    const insideRows = inside.flatMap((group) => group.rows);
-    const menu = { kind: 'folder', id } as const;
-    return (
-      <section key={key} ref={arrangement.refOfFolder(id)} aria-label={name} data-testid="work-folder-box" style={shiftOf(folderDrag, key)} className={cn('relative mx-1 mb-2 flow-root rounded-page px-1', isFolded && 'py-1', draggedClass(folderDrag, key, ''))}>
-        <span aria-hidden style={arrangement.reachOf(id)} className={cn('absolute inset-0 -z-1 rounded-page bg-[color:var(--frame-canvas)]', drag.draggedKey !== null && 'transition-[top,bottom] duration-(--motion-fast) motion-reduce:transition-none')} />
-        <FolderHead
-          ref={arrangement.refOf(key)}
-          style={shiftOf(drag, key)}
-          className={draggedClass(drag, key)}
-          folder={folder}
-          groups={inside}
-          isFolded={isFolded}
-          holdsOpen={inside.some(({ path }) => path === openFolder) || insideRows.some((row) => row.key === chosen)}
-          waiting={insideRows.filter((row) => standingOf(row) === 'waits').length}
-          working={insideRows.filter((row) => standingOf(row) === 'works').length}
-          isRenaming={renaming === id}
-          isMenuOpen={sorting.open && asked?.of.kind === 'folder' && asked.of.id === id}
-          acts={{
-            ...folderDrag.handlersOf(key),
-            onContextMenu: (event) => openMenu(menu, event),
-            onKeyDown: (event) => {
-              if (arrangement.moveFolder(event, id, name)) return;
-              if (event.key === 'F2') setRenaming(id);
-              else if (isMenuKey(event)) openMenu(menu, event);
-            },
-          }}
-          onFold={(event) => {
-            if (!folderDrag.endsDrag(event)) arrangement.fold(id);
-          }}
-          onMenu={(opener) => openMenuAt(menu, opener)}
-          onRename={(next) => arrangement.rename(id, next)}
-          onRenamed={() => {
-            setRenaming(null);
-            // A press elsewhere closed it too, and has its own focus.
-            if (document.activeElement === document.body) pane.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
-          }}
-        />
-        {isFolded ? null : inside.length > 0 ? inside.map((group) => boxOf(group, true)) : <p className="px-2 pb-2.5 pt-0.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('list.folderEmpty')}</p>}
-      </section>
-    );
+  const shownBoxes = arrangement.boxes.map(({ box, groups: inside }): ShownBox => ({ key: box.key, projects: inside }));
+  /** What the boxes of a feature are drawn by. */
+  const projectList: ProjectList = {
+    project: (path) => boxOf(groups.find((group) => group.path === path)!, true),
+    sign: ({ path, name }) => <ProjectSign path={path} name={name} size="xs" />,
+    glyph: (standing) => <StateGlyph glyph={standing} />,
+    nameField: ({ name, label, testId, onSave, onClosed }) => <InlineEditable value={name} editable startsOpen ariaLabel={label} dataTestId={testId} onSave={onSave} onClosed={onClosed} className="h-6 min-h-6 px-1.5 text-body leading-body text-[color:var(--color-text-primary)]" />,
+    tallyOf(paths) {
+      const tally = tallyOf(groups.flatMap((group) => (paths.includes(group.path) ? group.rows : [])));
+      return { ...tally, holdsOpen: tally.holdsOpen || (openFolder !== null && paths.includes(openFolder)) };
+    },
+    line: { refOf: arrangement.refOf, offsetOf: drag.offsetOf, draggedKey: drag.draggedKey },
+    menu: {
+      isOpenFor: (key) => sorting.open && asked?.of.kind === 'box' && asked.of.key === key,
+      open: (key, event) => openMenu({ kind: 'box', key }, event),
+      toggle: (key, element) => openMenuAt({ kind: 'box', key }, element),
+    },
+    focus: arrangement.focus,
+    focusOnceDrawn: arrangement.focusOnceDrawn,
+    tellPlace: arrangement.tellPlace,
   };
+  const askedBox = asked?.of.kind === 'box' ? shownBoxes.find(({ key }) => key === asked.of.key) : undefined;
   return (
     <nav ref={ref} aria-label={t('screen')} data-testid="work-list" className="relative flex w-(--work-list-w) flex-none flex-col pt-3">
       <div className={cn('mx-2 mb-1.5 flex-none rounded-card transition-colors', RAISED_CLASS, isNewShown ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-3)]')}>
@@ -349,13 +323,13 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
           <span aria-hidden className="ml-auto text-label leading-label font-normal text-[color:var(--color-text-tertiary)]">{newWorktreeKeyWords()}</span>
         </button>
       </div>
-      <ListHead projects={allGroups} onAdd={onAddProject} onNewFolder={isByProject ? () => setRenaming(arrangement.make(null)) : undefined} />
+      <ListHead projects={allGroups} onAdd={onAddProject} ownOption={isByProject ? own.option : undefined} />
       <p role="status" className="sr-only">{arrangement.said}</p>
       <div ref={pane} data-testid="work-rows" className="relative isolate min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 pt-1 [scrollbar-width:none]">
         {isByProject ? (
           <>
             {arrangement.loose.map((group) => boxOf(group, false))}
-            {arrangement.folders.map(folderBoxOf)}
+            <OwnBoxes own={own} shown={shownBoxes} list={projectList} />
           </>
         ) : (
           <>
@@ -380,10 +354,10 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       </div>
       {notice}
       <ResizeEdge side="right" width={width.width} min={width.least} max={width.most} usual={width.usual} label={t('list.resize')} hint={t('list.resizeHint')} testId="work-list-resize" onWidth={onWidth} onCommit={width.keep} />
-      {sorting.open && asked ? (
-        <SortMenu at={asked.at} surfaceRef={sorting.surfaceRef} label={t('list.sort')}>
-          {asked.of.kind === 'project' ? <ProjectChoices path={asked.of.path} arrangement={arrangement} choose={choose} onMade={setRenaming} /> : <FolderChoices id={asked.of.id} arrangement={arrangement} choose={choose} onRename={setRenaming} />}
-        </SortMenu>
+      {sorting.open && asked && own.menu ? (
+        <ProjectMenu at={asked.at} surfaceRef={sorting.surfaceRef} label={own.menu.label}>
+          {asked.of.kind === 'project' ? own.menu.ofProject(asked.of.key, choose, (into) => arrangement.putLast(asked.of.key, into)) : askedBox ? <OwnBoxMenu menu={own.menu} box={askedBox} choose={choose} list={projectList} /> : null}
+        </ProjectMenu>
       ) : null}
       {cardRow?.kind === 'task' && card ? (
         <WorktreeCard
