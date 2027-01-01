@@ -48,12 +48,12 @@ function Deployments({ github, hash, environments }: { github: Github; hash: str
   const wordsOf = useNoAnswerWords();
   const notAsked = environments.filter(({ arrival }) => arrival === null);
   const failure = github.failures.get(`arrival:${hash}`);
-  const why = failure === undefined ? null : wordsOf(failure, github.repository ?? "");
+  const why = failure === undefined ? null : wordsOf(failure, github.repository ?? "", github.isFollowed);
   return (
     <>
       <div className={cn(SECTION, notAsked.length > 0 && "min-h-10")}>
         <h3 className={SECTION_NAME}>{t("deploy.title")}</h3>
-        {notAsked.length === 0 || github.limitedUntil !== null ? null : (
+        {notAsked.length === 0 || github.limitedUntil !== null || github.isFollowed ? null : (
           <Tooltip content={cost}>
             <Button size="xs" variant="outline" data-testid="git-github-ask-arrival" busy={github.isAsking(`arrival:${hash}`)} busyLabel={t("asking")} onClick={() => void github.askArrivals(hash, notAsked)}>
               {t("deploy.askState")}

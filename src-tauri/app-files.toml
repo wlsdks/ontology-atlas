@@ -310,6 +310,16 @@ newer_case = "a_newer_switch_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "github-follow.json"
+owner = "git_history::github_checks::follow::switches"
+written_by = ["Switches::set"]
+kind = "record"
+consent = true
+format = 1
+newer_case = "a_newer_follow_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "harness-improve/settings.json"
 owner = "agent_harness::harness_improve::runtime::store"
 written_by = ["Store::save_settings"]
@@ -858,13 +868,23 @@ newer_case = "a_newer_workaround_weeks_file_is_kept_as_it_is"
 
 [[file]]
 place = "cache"
-path = "ticket-ties/2/<repository key>.json"
-owner = "ticket_ties::kept"
+path = "ticket-ties/5/<repository key>.json"
+owner = "ticket_ties::shelf"
 written_by = ["Shelf::keep"]
 kind = "derived"
-format = 2
+format = 5
 cap = "one a repository, some 21 MB of 30,000 tickets; it goes with a folder of the repository off the list"
 newer_case = "a_newer_ticket_ties_file_is_kept_as_it_is"
+
+[[file]]
+place = "cache"
+path = "ticket-ties/rewrites-1/<repository key>.json"
+owner = "ticket_ties::shelf"
+written_by = ["Shelf::keep"]
+kind = "derived"
+format = 1
+cap = "one a repository, some 25 MB of 30,000 tickets; what no ticket names goes at the next write, all of it with a folder of the repository off the list"
+newer_case = "a_newer_ticket_rewrites_file_is_kept_as_it_is"
 
 [[file]]
 place = "cache"

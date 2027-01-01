@@ -63,7 +63,7 @@ export function RunBox({ run, github }: { run: CheckRun; github: Github }) {
         </span>
         {run.url === null ? null : <span className="relative -mr-0.5 flex"><OnGithub href={run.url} label={t("openOnGitHub")} /></span>}
       </div>
-      {isOpen ? <div id={bodyId}>{jobs === null ? <NoJobs run={run} github={github} /> : <Jobs key={jobs.askedAt} run={run} jobs={jobs} github={github} />}</div> : null}
+      {isOpen ? <div id={bodyId}>{jobs === null ? <NoJobs run={run} github={github} /> : <Jobs run={run} jobs={jobs} github={github} />}</div> : null}
     </section>
   );
 }
@@ -78,7 +78,7 @@ function NoJobs({ run, github }: { run: CheckRun; github: Github }) {
   const isAsking = github.isAsking(subject);
   const isLate = useDelayedVisible(isAsking, ASKED_LATE_MS);
   const failure = github.failures.get(subject);
-  const why = github.limitedUntil !== null ? t("limit.title", { time: momentOf(github.limitedUntil) }) : failure === undefined ? null : wordsOf(failure, github.repository ?? "").title;
+  const why = github.limitedUntil !== null ? t("limit.title", { time: momentOf(github.limitedUntil) }) : failure === undefined ? null : wordsOf(failure, github.repository ?? "", github.isFollowed).title;
   return (
     <div className={cn("flex min-h-13 items-center gap-3 py-2 pr-3 pl-9.5 text-body", SECONDARY)}>
       {isAsking ? (
@@ -88,7 +88,7 @@ function NoJobs({ run, github }: { run: CheckRun; github: Github }) {
           {why === null ? null : <p role="alert" className="min-w-0 flex-1 text-pretty">{why}</p>}
           {github.limitedUntil !== null ? null : (
             <Tooltip content={cost}>
-              <Button size="xs" variant="outline" data-testid="git-run-ask" onClick={() => void github.askRun(run)}>{t(why === null ? "ask" : "askAgain")}</Button>
+              <Button size="xs" variant="outline" data-testid="git-run-ask" onClick={() => void github.askRun(run)}>{t("askAgain")}</Button>
             </Tooltip>
           )}
         </>
@@ -147,7 +147,7 @@ function RunFailure({ run, github }: { run: CheckRun; github: Github }) {
   const wordsOf = useNoAnswerWords();
   const failure = github.failures.get(`run:${run.id}`);
   if (failure === undefined) return null;
-  const { title, body } = wordsOf(failure, github.repository ?? "");
+  const { title, body } = wordsOf(failure, github.repository ?? "", github.isFollowed);
   return <p role="alert" className={cn("pb-2 text-body text-pretty", SECONDARY)}>{title ?? body}</p>;
 }
 

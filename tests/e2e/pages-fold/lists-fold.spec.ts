@@ -53,7 +53,7 @@ const agentCli = (id: string, label: string, extra: Record<string, unknown> = {}
   cliPath: `/fixture/bin/${id}`, state: "ready", ...extra,
 });
 
-test("the Harness keeps the file that is read, and its files are one press away", async ({ page }) => {
+test("the Harness shows its answer until a file is asked for, then keeps that file, its list one press away", async ({ page }) => {
   await installHarnessRuntime(page);
   await mountHarnessVault(page);
   await page.goto("/en/architecture/?view=context");
@@ -63,9 +63,12 @@ test("the Harness keeps the file that is read, and its files are one press away"
   await expect(listButton(page)).toBeHidden();
 
   await narrowPageTo(page, NARROWEST_PAGE);
+  await expect(page.getByTestId("harness-answer")).toBeVisible();
+  await expect(file, "a file nobody asked for covers the answer").toBeHidden();
+  await expect(listButton(page)).toHaveText(/^Files\d+$/);
+  await listButton(page).click();
   await expect(list).toBeHidden();
   await expect(file).toBeVisible();
-  await expect(listButton(page)).toHaveText(/^Files\d+$/);
   await expectPressable(page.getByTestId("harness-tool-chip"));
   expect(await pastThePage(page)).toEqual([]);
   const row = list.locator("[data-option-key]").nth(1);

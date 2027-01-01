@@ -90,13 +90,11 @@ export function useRelationWords(placeName: (place: PartPlace) => string, told: 
   }, [placeName, shortNames, t, format, standings]);
 }
 
-/** The folders that stand beside each other: the ends of the lines, or the places of a few tickets. */
+/** The folders that stand beside each other: the ends of the lines. */
 function foldersInRows(told: OutsideScopeTold | null): string[] {
   const standing = told?.standing;
   const lines = [...(standing?.kind === 'lines' ? [...standing.lines, ...standing.weaker] : []), ...(told?.calmer ?? [])];
-  const few = standing?.kind === 'few' ? standing.tickets.flatMap(({ meantFor, wentTo }) => [...meantFor, ...(wentTo ?? []).map(({ place }) => place)])
-    : [];
-  return [...lines.flatMap(({ from, to }) => [from, to]), ...few].filter(({ kind }) => kind === 'folder').map(keyOf);
+  return lines.flatMap(({ from, to }) => [from, to]).filter(({ kind }) => kind === 'folder').map(keyOf);
 }
 
 export type RelationWords = ReturnType<typeof useRelationWords>;

@@ -110,10 +110,10 @@ export const agentsSearch = screenSearch(agentsFields);
  * an experiment record; the arrival view and where an unavailable or retired address lands are
  * `harness-view-state.ts`'s. A shipped `?view=setup` opens Agent setup (`retired-setup-view.ts`).
  */
-export const HARNESS_VIEWS = ["context", "guardrails", "checks", "improve", "conflicts", "experiments", "versions"] as const;
+export const HARNESS_VIEWS = ["start", "context", "guardrails", "checks", "improve", "conflicts", "experiments", "versions"] as const;
 /** Views an older address may name, each answered with the view that replaced it and written back as that name. */
 export const RETIRED_HARNESS_VIEWS = {
-  overview: "context",
+  overview: "start",
   architecture: "context",
   sensors: "context",
   structure: "context",

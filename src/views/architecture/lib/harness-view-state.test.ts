@@ -10,64 +10,45 @@ const query = (text: string) => {
   return { ...raw, ...harnessSearch(raw) };
 };
 
-const WITH_IMPROVE = { drawn: true, empty: false };
-const EMPTY_IMPROVE = { drawn: true, empty: true };
-const NO_IMPROVE = { drawn: false, empty: false };
-
 describe('resolveAddressView', () => {
-  it('reads each view the address names', () => {
-    for (const view of ['context', 'guardrails', 'checks'] as const) {
-      expect(resolveAddressView(query(`view=${view}`), WITH_IMPROVE)).toBe(view);
-      expect(resolveAddressView(query(`view=${view}`), NO_IMPROVE)).toBe(view);
+  it('reads each view the address names, with a repository or without one', () => {
+    for (const view of ['start', 'context', 'guardrails', 'checks'] as const) {
+      expect(resolveAddressView(query(`view=${view}`), true)).toBe(view);
+      expect(resolveAddressView(query(`view=${view}`), false)).toBe(view);
     }
-    expect(resolveAddressView(query('view=improve'), WITH_IMPROVE)).toBe('improve');
+  });
+
+  it('arrives on Start here, an unknown, inherited or Setup name included', () => {
+    for (const text of ['', 'focus=main', 'view=not-a-view', 'view=constructor', 'view=setup&tab=models']) {
+      expect(resolveAddressView(query(text), true), text).toBe('start');
+      expect(resolveAddressView(query(text), false), text).toBe('start');
+    }
   });
 
   it('returns a plain address to the tab the person left, and lets a named view win', () => {
-    expect(resolveAddressView(query(''), WITH_IMPROVE, 'checks')).toBe('checks');
-    expect(resolveAddressView(query('view=guardrails'), WITH_IMPROVE, 'checks')).toBe('guardrails');
-    expect(resolveAddressView(query(''), NO_IMPROVE, 'improve')).toBe('context');
-    expect(resolveAddressView(query('role=x'), WITH_IMPROVE, 'checks')).toBe('context');
+    expect(resolveAddressView(query(''), true, 'checks')).toBe('checks');
+    expect(resolveAddressView(query('view=guardrails'), true, 'checks')).toBe('guardrails');
+    expect(resolveAddressView(query('role=x'), true, 'checks')).toBe('context');
   });
 
-  it('lands Improve’s address on Context while Improve is not drawn', () => {
-    expect(resolveAddressView(query('view=improve'), NO_IMPROVE)).toBe('context');
+  it('lands a view that reads a connected repository on Start here without one', () => {
+    for (const view of ['improve', 'conflicts'] as const) {
+      expect(resolveAddressView(query(`view=${view}`), true)).toBe(view);
+      expect(resolveAddressView(query(`view=${view}`), false)).toBe('start');
+      expect(resolveAddressView(query(''), false, view)).toBe('start');
+    }
   });
 
-  it('keeps an address naming Conflicts while a repository is connected, drawn tab or not', () => {
-    expect(resolveAddressView(query('view=conflicts'), WITH_IMPROVE)).toBe('conflicts');
-    expect(resolveAddressView(query('view=conflicts'), EMPTY_IMPROVE)).toBe('conflicts');
-    expect(resolveAddressView(query('view=conflicts'), NO_IMPROVE)).toBe('context');
-  });
-
-  it('sends every retired view to Context, and writes it back as Context', () => {
-    for (const retired of ['overview', 'architecture', 'sensors', 'structure', 'coverage', 'guides']) {
-      expect(resolveAddressView(query(`view=${retired}`), WITH_IMPROVE)).toBe('context');
+  it('writes every retired view back as the one that replaced it', () => {
+    expect(stringifySearch(query('view=overview&guides=off'))).toBe('?view=start&guides=off');
+    for (const retired of ['architecture', 'sensors', 'structure', 'coverage', 'guides']) {
       expect(stringifySearch(query(`view=${retired}&guides=off`))).toBe('?view=context&guides=off');
     }
   });
 
   it('lands a retired blueprint link that names only its own parameters on Context', () => {
-    expect(resolveAddressView(query('role=views'), WITH_IMPROVE)).toBe('context');
-    expect(resolveAddressView(query('stage=plan'), WITH_IMPROVE)).toBe('context');
-  });
-
-  it('arrives on Improve when it is drawn and has read something, else on Context', () => {
-    expect(resolveAddressView(query(''), WITH_IMPROVE)).toBe('improve');
-    expect(resolveAddressView(query('focus=main'), WITH_IMPROVE)).toBe('improve');
-    expect(resolveAddressView(query(''), EMPTY_IMPROVE)).toBe('context');
-    expect(resolveAddressView(query(''), NO_IMPROVE)).toBe('context');
-  });
-
-  it('has no Setup view: an old Setup address that reaches Harness arrives as a plain one', () => {
-    expect(resolveAddressView(query('view=setup&tab=models'), WITH_IMPROVE)).toBe('improve');
-    expect(resolveAddressView(query('view=setup'), EMPTY_IMPROVE)).toBe('context');
-    expect(resolveAddressView(query('view=setup'), NO_IMPROVE)).toBe('context');
-  });
-
-  it('treats an unknown or inherited name as no view', () => {
-    expect(resolveAddressView(query('view=not-a-view'), WITH_IMPROVE)).toBe('improve');
-    expect(resolveAddressView(query('view=constructor'), NO_IMPROVE)).toBe('context');
+    expect(resolveAddressView(query('role=views'), true)).toBe('context');
+    expect(resolveAddressView(query('stage=plan'), true)).toBe('context');
   });
 });
 

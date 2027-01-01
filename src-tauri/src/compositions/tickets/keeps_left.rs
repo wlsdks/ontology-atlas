@@ -4,7 +4,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use atlas_contract::{Count, Moment};
-use work_tickets::Ticket;
+use work_tickets::{Left, SettledBy, Ticket};
 
 use super::operations::{KeepsBeingLeft, LeftGroup, LeftLine};
 
@@ -13,7 +13,7 @@ pub(super) const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 /// Left by fewer, it is no habit yet.
 const FEWEST_TICKETS: usize = 3;
 const MOST_GROUPS: usize = 5;
-const MOST_LINES: usize = 200;
+pub(super) const MOST_LINES: usize = 200;
 
 /// Agents write one label in many ways.
 fn key_of(label: &str) -> String {
@@ -52,13 +52,33 @@ pub(super) fn also_left_by(tickets: &[&Ticket], of: &Ticket, label: &str, now_ms
     tickets.iter().filter(left_it).count()
 }
 
-/// O(lines that were left).
-pub(super) fn keeps_being_left(tickets: &[&Ticket], now_ms: i64) -> KeepsBeingLeft {
+/// Those that still count, the one closed last first.
+fn closed_lately<'t>(tickets: &[&'t Ticket], now_ms: i64) -> Vec<&'t Ticket> {
     let mut closed: Vec<&Ticket> = tickets.to_vec();
     closed.retain(|ticket| is_recent(ticket, now_ms));
     closed.sort_by_key(|ticket| Reverse((ticket.closed, ticket.number)));
+    closed
+}
+
+/// Whether its agent said that nobody else can settle it.
+pub(super) fn is_for_person(left: &Left) -> bool {
+    left.settled_by == Some(SettledBy::Person)
+}
+
+/// The open lines that wait for a person, each with its ticket.
+pub(super) fn left_for_person<'t>(
+    tickets: &[&'t Ticket],
+    now_ms: i64,
+) -> Vec<(&'t Ticket, &'t Left)> {
+    let closed = closed_lately(tickets, now_ms).into_iter();
+    let lines = closed.flat_map(|ticket| ticket.open_lines().map(move |left| (ticket, left)));
+    lines.filter(|(_, left)| is_for_person(left)).collect()
+}
+
+/// O(lines that were left).
+pub(super) fn keeps_being_left(tickets: &[&Ticket], now_ms: i64) -> KeepsBeingLeft {
     let mut groups: BTreeMap<String, Vec<(&Ticket, LeftLine, &str)>> = BTreeMap::new();
-    for ticket in closed {
+    for ticket in closed_lately(tickets, now_ms) {
         for left in ticket.open_lines() {
             let line = LeftLine {
                 ticket: ticket.number.to_string(),

@@ -203,6 +203,9 @@ fn a_moment_is_a_date_a_time_and_an_offset() {
         json!(moment("2026-12-24T07:13:54.5678Z")),
         json!("2026-12-24T07:13:54.567Z")
     );
+    let told = json!("2026-12-24T07:13:54.567Z");
+    let read = serde_json::from_value::<Moment>(told);
+    assert_eq!(read.unwrap(), moment("2026-12-24T07:13:54.567Z"));
     assert!(moment("2026-12-24T01:00:00+09:00") < moment("2026-12-24T00:00:00Z"));
     for no_moment in [
         "",
@@ -215,6 +218,8 @@ fn a_moment_is_a_date_a_time_and_an_offset() {
         "2026-12-24T07:13:54+99:99",
     ] {
         assert_eq!(Moment::parse(no_moment), None, "{no_moment}");
+        let refused = serde_json::from_value::<Moment>(json!(no_moment));
+        assert!(refused.is_err(), "{no_moment}");
     }
 }
 

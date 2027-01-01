@@ -40,9 +40,9 @@ stays in this file.
 │ ├─ /for-you                Needs you: what only the    │
 │ │                          person decides, any agent   │
 │ ├─ /topology               map + contextual write     │
-│ ├─ /architecture           harness: improve ·         │
+│ ├─ /architecture           harness: start here ·      │
 │ │                          context · guardrails ·      │
-│ │                          checks                      │
+│ │                          checks · improve            │
 │ ├─ /docs                   map's Documents view:       │
 │ │                          concept documents + sets    │
 │ ├─ /library                wiki: why the code is as    │
@@ -488,11 +488,16 @@ of a folder's past weeks held: paths and counts, no text. It goes with the
 folder's row, or two weeks after it was last written. Another build of the app,
 or a damaged file, counts the weeks again.
 
-`ticket-ties/2/<hash>.json` keeps, for one repository, where each ticket was first
+`ticket-ties/5/<hash>.json` keeps, for one repository, where each ticket was first
 meant to change it and which files it changed: places, concept uids, commits,
-times and file names, no words. Only `tickets_outside_scope` and `tickets_of_line`
-have it read, in the background. It goes with the last folder of the
+times and file names, no words. Only `tickets_outside_scope`, `tickets_of_line` and
+`tickets_over_time` have it read, in the background. It goes with the last folder of the
 repository off the list and with Clear all, and lost or damaged it is made again from the tickets and Git.
+
+Beside it, `ticket-ties/rewrites-1/<hash>.json` keeps what each step of a ticket's work did to the lines of code:
+commit ids and numbers of lines, no ticket, no file name and no text. `tickets_over_time`
+answers from it at once and never waits for Git: what is missing is read in the background, as long as
+somebody asked within the last ten seconds, and kept on the way. It goes as the other one does.
 
 ### Agent steps (installed app)
 
@@ -583,8 +588,8 @@ was removed on 2026-12-11
 (`docs/records/decisions/2026-12-11-harness-drops-architecture-view-f28c5ff9-d23e-4926-b334-d8e71487ee84.md`),
 and `?view=architecture` now lands on Context.
 
-In the installed app Harness is four tabs on `?view=` (`docs/specs/2026-12-11-harness-four-tabs.md`)
-and, with two or more worktrees, a last one, Conflicts (`conflicts`,
+In the installed app Harness is Start here (`start`, `src/views/architecture/ui/start/`) and four
+tabs on `?view=` (`docs/specs/2026-12-11-harness-four-tabs.md`) and, with two or more worktrees, a last one, Conflicts (`conflicts`,
 `docs/specs/2026-12-12-harness-conflicts.md`, read through `useHarnessConflicts` in
 `src/entities/harness-conflicts/`) and, while a file in `docs/experiments/` declares itself a
 record, Experiments after it (`experiments`, `docs/specs/2026-12-20-harness-experiment-records.md`,
@@ -599,9 +604,9 @@ ignore files, context hooks), Guardrails (`guardrails`: in the app first Claude 
 skip asking, resolved in `src-tauri/crates/agent-harness/src/harness_scopes/skip_asking/` and drawn by
 `HarnessSkipAsking.tsx`; then permission rules, blocking hooks) and
 Checks (`checks`: hooks after an action, check scripts, Git hooks, CI workflows). A plain address
-arrives on Improve when it is drawn and has read something (a proposal, or its last check read a
-session or a note), and on Context otherwise (`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
-`?view=` by replace. `?view=overview`, `?view=guides`, `?view=structure`, `?view=coverage`,
+arrives on Start here, which chooses what it draws large in
+`src/views/architecture/model/start-hero.ts` (`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
+`?view=` by replace. `?view=overview` lands on Start here; `?view=guides`, `?view=structure`, `?view=coverage`,
 `?view=sensors`, `?view=architecture` and an address with `?role=` or `?stage=` land on Context.
 With no connected repository (and, for a map with no project concept, no opened project around it
 and no code of its own),
@@ -1376,15 +1381,15 @@ in a test browser that installs the faked app runtime). The bundled
 /topology                  map + contextual relation editor + change review. Any link labelled
                            "map" or "edit relation" points here, not at /
 /architecture              the Harness destination (relabelled from Architecture since
-                           2026-09-13; route unchanged). Tabs on ?view=: context,
+                           2026-09-13; route unchanged). Tabs on ?view=: start (the
+                           arrival: the problem to look at first), context,
                            guardrails, checks and improve (app only, with a connected
-                           repository; the arrival unless its last check read
-                           nothing): context, guardrails and checks — the connected
+                           repository): context, guardrails and checks — the connected
                            repository's harness in the order of the agent's loop,
                            each artefact by its real name under a tool chip,
                            problems only for a missing hook script or Codex's
                            AGENTS.md over its default limit, and no score, grade
-                           or percentage. ?view=overview, ?view=guides,
+                           or percentage. ?view=overview lands on start; ?view=guides,
                            ?view=structure, ?view=coverage, ?view=sensors,
                            ?view=architecture, ?role= and ?stage= land on
                            context. ?view=setup (Harness › Setup, 2026-12-20 to

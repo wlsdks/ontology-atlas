@@ -37,7 +37,7 @@ function inTime({ list, opened, overTime = NO_REWRITES }: PlantedTickets): Ticke
 }
 
 /** What `tickets_over_time` answers over what is planted. */
-export function answerOverTime(planted: PlantedTickets, nowMs: number, { untilAt, dayStarts }: TicketsOverTimeInput): TicketsOverTimeOutput {
+export function answerOverTime(planted: PlantedTickets, nowMs: number, { untilAt = null, dayStarts }: TicketsOverTimeInput): TicketsOverTimeOutput {
   const { opened, overTime = NO_REWRITES } = planted;
   if (overTime.unread) return { kind: "unread", why: overTime.unread };
   const all = inTime(planted);

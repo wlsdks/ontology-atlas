@@ -205,3 +205,5 @@ words, the limits and the order; it does not decide whether the tab stays.
   up is the concept's too, while no concept cites it: only by its own `path` and list, not by files its text names nor by what it contains. **What is left**: a commit whose clock is wrong by days can end the reading of the history early.
 - 2027-01-01: the agent that takes a ticket a person made from a line is told its two places, since the press promises that the ticket names both. They
   come as the past and as no permission to change more; no line is offered to an agent unasked (`f14174c5`).
+- 2027-01-02: the picture of parts and the table of few tickets left the tab, refused by the owner. Its lines and what comes
+  of them stand as a list behind a press ([Relations as one picture](2027-01-02-tickets-in-time.md), `3b6b7ce5`).
