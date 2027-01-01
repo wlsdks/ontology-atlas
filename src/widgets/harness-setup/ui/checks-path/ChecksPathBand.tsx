@@ -185,7 +185,7 @@ export function ChecksPathBand({ stages, missedCount, selected, onSelect, say }:
                     {say(definition.countKey, { count: stage.count })}
                   </span>
                   {stage.onlyCiCount !== null && stage.onlyCiCount > 0 ? (
-                    <span data-checks-only-ci className="flex items-center gap-1.5 whitespace-nowrap text-[color:var(--color-text-secondary)]">
+                    <span data-checks-only-ci className="flex min-w-0 items-center gap-1.5 break-keep text-[color:var(--color-text-secondary)]">
                       <HarnessMark shape={CI_ONLY_SHAPE} />
                       <span>{say('checks.path.onlyCi', { count: stage.onlyCiCount })}</span>
                     </span>

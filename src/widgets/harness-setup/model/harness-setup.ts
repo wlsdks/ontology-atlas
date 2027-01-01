@@ -1,6 +1,7 @@
 import {
   AGENT_TOOL_LABELS,
   hookEventStep,
+  refusesWithoutScript,
   isPairDrift,
   type AgentTool,
   type HarnessReport,
@@ -48,11 +49,16 @@ export interface SetupItem {
   bytes: number | null;
   ruleId: string | null;
   events?: string;
-  hookStatus?: 'wired' | 'missing' | 'unresolved';
+  /** `empty` is a script that is there with nothing in it, so it stops nothing. */
+  hookStatus?: 'wired' | 'missing' | 'empty' | 'unresolved';
+  /** What a missing script does to the action it was for. */
+  withoutScript?: WithoutScript;
   namedBy?: string;
   /** Codex runs a new or changed hook only after a person trusts it. */
   approvalGate?: boolean;
   loading?: 'always' | 'path';
+  /** Claude Code reads it when a session starts. */
+  readAtStart?: boolean;
   permissionCounts?: PermissionCounts;
   declaration?: string;
   unwired?: boolean;
@@ -86,6 +92,8 @@ export function groupTally(items: readonly SetupItem[]): number {
     return sum + (counts ? counts.allow + counts.ask + counts.deny : 1);
   }, 0);
 }
+
+export type WithoutScript = 'goesOn' | 'refused' | 'fails';
 
 export interface SetupGroup {
   id: SetupGroupId;
@@ -124,6 +132,8 @@ export interface HarnessSetup {
    * is no CLAUDE.md; null when none of them is there.
    */
   claudeSessionBytes: number | null;
+  /** The files those bytes are of. */
+  claudeSessionPaths: readonly string[];
   codexSession: CodexSessionSize | null;
   items: ReadonlyMap<string, SetupItem>;
 }
@@ -226,6 +236,7 @@ function fileItem(
   report: HarnessReport,
   rules: ReadonlyMap<string, ScopeDeclaration>,
   pairs: ReadonlyMap<string, readonly [string, string]>,
+  readAtStart: ReadonlySet<string>,
 ): SetupItem {
   const rule = rules.get(record.path);
   const pair = pairs.get(record.path);
@@ -239,12 +250,18 @@ function fileItem(
     claudeReadsAs,
     bytes: record.bytes,
     ruleId: record.ruleId,
+    readAtStart: readAtStart.has(record.path),
     loading: rule ? (rule.declaration ? 'path' : 'always') : undefined,
     declaration: rule?.declaration || undefined,
     differsFrom: pair ? (record.path === pair[0] ? 'codex' : 'claude-code') : undefined,
     pairPaths: pair,
     description: report.skillDescriptions.get(record.path),
   };
+}
+
+function withoutScript(command: string, step: HookEventStep): WithoutScript {
+  if (!refusesWithoutScript(command)) return 'goesOn';
+  return step === 'guardrails' ? 'refused' : 'fails';
 }
 
 /** One row per script and step: a script named on a guardrail and a check event appears in both. */
@@ -256,6 +273,7 @@ function hookItems(report: HarnessReport): Array<{ step: HookEventStep; item: Se
     const tools = toolsByPath.get(group.configPath) ?? [];
     for (const hook of group.hooks) {
       const ref = hook.ref.path ?? hook.ref.command;
+      const bytes = hook.ref.path ? (bytesByPath.get(hook.ref.path) ?? null) : null;
       const byStep = new Map<HookEventStep, string[]>();
       for (const event of hook.events.split(' · ')) {
         const step = hookEventStep(event);
@@ -270,10 +288,11 @@ function hookItems(report: HarnessReport): Array<{ step: HookEventStep; item: Se
             path: hook.ref.path ?? group.configPath,
             hasContent: hook.ref.path !== null && report.contents.has(hook.ref.path),
             tools,
-            bytes: hook.ref.path ? (bytesByPath.get(hook.ref.path) ?? null) : null,
+            bytes,
             ruleId: null,
             events: events.join(' · '),
-            hookStatus: hook.status,
+            hookStatus: hook.status === 'wired' && bytes === 0 ? 'empty' : hook.status,
+            withoutScript: hook.status === 'missing' ? withoutScript(hook.ref.command, step) : undefined,
             namedBy: group.configPath,
             approvalGate: group.approvalGate || undefined,
             declaration: hook.ref.path ? undefined : hook.ref.command,
@@ -384,14 +403,13 @@ function codexSession(report: HarnessReport): CodexSessionSize | null {
   };
 }
 
-function claudeSessionBytes(report: HarnessReport, rules: ReadonlyMap<string, ScopeDeclaration>): number | null {
-  const read = report.analysis.records.filter(
+function claudeSessionRecords(report: HarnessReport, rules: ReadonlyMap<string, ScopeDeclaration>): AgentFileRecord[] {
+  return report.analysis.records.filter(
     (record) =>
       record.ruleId === 'claude-md' ||
       (record.ruleId === 'claude-rules' && !rules.get(record.path)?.declaration) ||
       (record.ruleId === 'agents-md' && claudeAgentsRead(report, record.ruleId) !== undefined),
   );
-  return read.length === 0 ? null : read.reduce((sum, record) => sum + record.bytes, 0);
 }
 
 export function itemHolds(item: SetupItem, key: string | null): boolean {
@@ -451,16 +469,18 @@ export function buildHarnessSetup(
 
   const permissions = permissionItems(report);
   const shownAsPermissions = new Set(permissions.map((item) => item.path));
+  const sessionRecords = claudeSessionRecords(report, rules);
+  const readAtStart = new Set(sessionRecords.map((record) => record.path));
   const namedScripts = new Set(report.hookGroups.flatMap((group) => group.hooks.map((hook) => hook.ref.path)));
   for (const record of report.analysis.records) {
     if (HOOK_SCRIPT_DIR.test(record.path)) {
       /* A named script is listed under its event; one no config names is listed once, as such. */
-      if (!namedScripts.has(record.path)) push('unwiredHooks', { ...fileItem(record, report, rules, pairs), unwired: true });
+      if (!namedScripts.has(record.path)) push('unwiredHooks', { ...fileItem(record, report, rules, pairs, readAtStart), unwired: true });
       continue;
     }
     if (shownAsPermissions.has(record.path)) continue;
     const group = RECORD_GROUP[record.kind];
-    if (group) push(group, fileItem(record, report, rules, pairs));
+    if (group) push(group, fileItem(record, report, rules, pairs, readAtStart));
   }
   for (const item of permissions) push('permissions', item);
   for (const { step, item } of hookItems(report)) push(HOOK_GROUP[step], item);
@@ -491,6 +511,7 @@ export function buildHarnessSetup(
 
   const found = new Set(report.analysis.records.flatMap((record) => record.tools));
   const tools = (Object.keys(AGENT_TOOL_LABELS) as AgentTool[]).filter((tool) => found.has(tool));
+  const claudeReads = visibleTo({ tools: ['claude-code'] }, filter) ? sessionRecords : [];
 
   return {
     tools,
@@ -498,7 +519,8 @@ export function buildHarnessSetup(
     problems: problemsOf(report, items).filter(
       (problem) => items.has(problem.itemKey) && visibleTo({ tools: problem.tools }, filter),
     ),
-    claudeSessionBytes: visibleTo({ tools: ['claude-code'] }, filter) ? claudeSessionBytes(report, rules) : null,
+    claudeSessionBytes: claudeReads.length === 0 ? null : claudeReads.reduce((sum, record) => sum + record.bytes, 0),
+    claudeSessionPaths: claudeReads.map((record) => record.path),
     codexSession: visibleTo({ tools: ['codex'] }, filter) ? codexSession(report) : null,
     items,
   };

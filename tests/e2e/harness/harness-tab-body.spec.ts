@@ -281,12 +281,12 @@ test.describe("the tab row and the rail", () => {
       await page.setViewportSize({ width: 1512, height: 948 });
     });
 
-    test("arrives on Improve and scrolls each section tab's list pane, and nothing else, at 1512 and 1040", async ({ page }) => {
+    test("arrives on Start here and scrolls each section tab's list pane, and nothing else, at 1512 and 1040", async ({ page }) => {
       await open(page, improveState({ badgeCount: 2 }));
-      await expect(tab(page, "improve")).toHaveAttribute("aria-selected", "true");
+      await expect(tab(page, "start")).toHaveAttribute("aria-selected", "true");
       // Arrival names no view: only a pressed tab writes one.
       expect(new URL(page.url()).searchParams.has("view")).toBe(false);
-      await shot(page, "improve-1512");
+      await shot(page, "start-1512");
       for (const width of [1512, 1040]) {
         await page.setViewportSize({ width, height: 948 });
         for (const id of ["context", "guardrails", "checks"]) {
@@ -316,7 +316,7 @@ test.describe("the tab row and the rail", () => {
     }
 
     test("the section tabs count only problems, recounted for one tool, and Improve trades the chip for Auto check", async ({ page }) => {
-      await open(page, improveState({ badgeCount: 3 }));
+      await open(page, improveState({ badgeCount: 3 }), "/ko/architecture/?view=improve");
       await expect(page.getByTestId("harness-tool-chip")).toHaveCount(0);
       await expect(page.getByTestId("harness-improve-interval")).toBeVisible();
 
@@ -353,22 +353,16 @@ test.describe("the tab row and the rail", () => {
       await expect(selected).toBeInViewport({ ratio: 1 });
     });
 
-    test("before the first check the notice sits in the page flow and keeps the title and the right column in view", async ({ page }) => {
-      await open(
-        page,
-        improveState({ status: { kind: "never", done: 0, total: 0, checkedAtMs: null }, noticeShown: false }),
-        "/ko/architecture/?view=context",
-      );
-      await expect(section(page, "context")).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId("harness-improve-notice")).toBeVisible();
+    test("before the first check the missing guard stands first, and what a check reads is said in its row", async ({ page }) => {
+      await open(page, improveState({ status: { kind: "never", done: 0, total: 0, checkedAtMs: null }, noticeShown: false }));
+      await expect(page.getByTestId("harness-start-hero")).toHaveAttribute("data-hero", "fault", { timeout: 30_000 });
+      await expect(page.locator('[data-start-row="improve"]').getByTestId("harness-improve-notice")).toBeVisible();
       await waitForAnimationsDone(page.locator("body"));
-      // The line is one line, and its link opens Improve.
-      expect(await page.getByTestId("harness-improve-notice").evaluate((note) => note.getBoundingClientRect().height)).toBeLessThan(40);
-      await expect(section(page, "context").getByRole("heading", { level: 2 }).first()).toBeInViewport({ ratio: 1 });
-      await expect(page.locator("#harness-item-detail-title")).toBeInViewport({ ratio: 1 });
-      await shot(page, "context-notice-1512");
-      await page.getByTestId("harness-improve-notice-open").click();
-      await expect(tab(page, "improve")).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator("[data-start-row]").last()).toBeInViewport({ ratio: 1 });
+      await shot(page, "start-fault-1512");
+      await page.getByTestId("harness-start-show-fault").click();
+      await expect(section(page, "guardrails").locator('[role=option][aria-selected="true"]')).toBeInViewport({ ratio: 1 });
+      await tab(page, "improve").click();
       await expect(page.getByTestId("harness-improve-notice")).toHaveCount(1);
     });
 

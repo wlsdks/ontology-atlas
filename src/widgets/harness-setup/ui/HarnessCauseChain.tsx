@@ -1,6 +1,7 @@
 import { cn } from '@/shared/lib/cn';
 
 import type { CauseChain, CauseLink } from '../lib/cause-chain';
+import { eventMoments, type MomentWords } from '../lib/hook-sentence';
 import { Breakable, BREAKABLE } from './Breakable';
 import type { TranslateFn } from './harness-setup-item';
 
@@ -51,7 +52,7 @@ function Link({ state }: { state: CauseLink }) {
 }
 
 /**
- * When the hook fires, which config calls it, and the file it calls, as three nodes joined in run
+ * When the hook fires, in words beside the name its config gives the event, which config calls it, and the file it calls, as three nodes joined in run
  * order. It is a description list, so each node reads as its term and value. A narrow panel stacks
  * them, so a path is read whole.
  */
@@ -82,7 +83,8 @@ export function HarnessCauseChain({ chain, t }: { chain: CauseChain; t: Translat
             )}
           >{t(`loop.chain.${node.role}`)}</dt>
           <dd className={cn('min-w-0 font-mono text-label text-[color:var(--color-text-primary)]', BREAKABLE)}>
-            <Breakable text={node.value} />
+            {node.role === 'when' ? <span className="mr-2 font-sans first-letter:uppercase">{eventMoments(node.value, t as unknown as MomentWords)}</span> : null}
+            <span className={cn(node.role === 'when' && 'text-[color:var(--color-text-tertiary)]')}><Breakable text={node.value} /></span>
           </dd>
           {index > 0 ? <Link state={chain.links[index - 1]!} /> : null}
         </div>
