@@ -22,7 +22,7 @@ export function GatewayReadingLinks({ className }: { className?: string }) {
   return (
     <div
       data-testid="gateway-footer-reading"
-      className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 sm:hidden', className)}
+      className={cn('grid grid-cols-2 items-center gap-x-4 sm:hidden', className)}
     >
       {items.map((item) => {
         const active = path.startsWith(item.path);
@@ -35,9 +35,8 @@ export function GatewayReadingLinks({ className }: { className?: string }) {
             className={controlClass({
               shape: 'link',
               tone: active ? 'default' : 'secondary',
-              // The only route to these pages on a phone, so `touch-hit-expand` raises the hit box
-              // to `--touch-target-min`; the 16px gap keeps the widened boxes apart.
-              className: 'touch-hit-expand',
+              // The only route to these pages on a phone, so each is a whole touch target high.
+              className: 'min-h-11 w-fit text-body leading-body',
             })}
           >
             {item.label}

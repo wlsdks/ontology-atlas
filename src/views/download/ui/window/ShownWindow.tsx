@@ -46,16 +46,20 @@ export function ShownWindow() {
   const front = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState<Measured | null>(null);
   const [run, setRun] = useState(0);
+  /** A link to the files jumps over the window, which then stands in its frame and still has its task to play. */
+  const [isPassed, setPassed] = useState(false);
   const [isTold, setTold] = useState(false);
   const [isOver, setOver] = useState(false);
 
   useEffect(() => {
     if (isPhone) return;
     const seen = new IntersectionObserver(([entry]) => {
-      if (!entry || entry.intersectionRatio < PLAYS_FROM) return;
+      if (!entry) return;
+      if (entry.boundingClientRect.top < 0) setPassed(true);
+      if (entry.intersectionRatio < PLAYS_FROM) return;
       seen.disconnect();
       setRun(1);
-    }, { threshold: PLAYS_FROM });
+    }, { threshold: [0, PLAYS_FROM] });
     seen.observe(stage.current!);
     let isLeft = false;
     void loadPlaces(locale).then((all) => { if (!isLeft) setMeasured(all); });
@@ -143,6 +147,7 @@ export function ShownWindow() {
           aria-label={t('window.alt')}
           data-testid="download-window"
           data-played={isStill || isOver ? 'over' : run > 0 ? 'plays' : 'waits'}
+          data-passed={isPassed || undefined}
           className={styles.stage}
           style={{ '--across': across, '--down': down } as CSSProperties}
         >

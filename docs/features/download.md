@@ -53,7 +53,8 @@ reduced motion, shows the new page at once.
   without a picture. Under 48rem wide neither the openings nor the window under
   them are shown or fetched: a phone has its own story (below).
 - **The window under it** (`ui/window/ShownWindow.tsx`) lies back in the dark
-  and stands up once 45% of it is seen. The Overview's own pictures then play a
+  and stands up once 45% of it is seen, or at once where a link to the files jumps
+  over it. The Overview's own pictures then play a
   task to its end: the terminal is written line by line and moves up as its text
   runs out of room (`lib/play/writing.ts`; the lines are in `task-pictures.ts`,
   and a test reads them again from the pictures). The agent's report comes
@@ -72,7 +73,8 @@ reduced motion, shows the new page at once.
   and social apps, and shows it where neither works; in a narrow window on a computer it is the visitor's own
   file. Then the steps, the first of which opens the link, and three folds: the
   files, what differs, the file check. An address that points into a fold opens
-  it. Under reduced motion, on a phone on its side and with scripts off the same
+  it. The bar, the words, the buttons and the foot of the page share one left edge,
+  16 px in, and no text shows through the bar or its open menu. Under reduced motion, on a phone on its side and with scripts off the same
   parts stand one under the other. Apps' own browsers differ in two more ways: some
   count their bars into the height, so the pinned part follows the height that is
   there (`dvh`), and Android's enlarge every letter by the phone's setting, so words

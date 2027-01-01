@@ -38,7 +38,7 @@ function sitePageOf(path: string): SitePage | null {
  * so in the app the bar also moves the window. Below `md` the website keeps one row, whose button opens the tabs, the
  * languages and the profiles (`PhoneMenu`); in the app the two tabs take a second row of their own.
  * `overPicture` gives it no ground of its own, for a page that draws its first picture up under it: it keeps its place and scrolls away,
- * and on a phone it stays, fading into the picture.
+ * and on a phone it stays, and what passes under it is gone before it reaches the mark.
  */
 export function GatewayNav({ overPicture = false }: { overPicture?: boolean }) {
   const tNav = useTranslations('gatewayNav');
@@ -72,7 +72,7 @@ export function GatewayNav({ overPicture = false }: { overPicture?: boolean }) {
         PAGE_GUTTER,
         'top-0 z-30 w-full shrink-0',
         'border-b',
-        overPicture ? 'relative border-transparent max-md:sticky max-md:bg-[linear-gradient(var(--color-canvas)_64%,transparent)] max-md:bg-origin-border' : 'sticky border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]',
+        overPicture ? 'relative border-transparent max-md:sticky max-md:bg-[color:var(--color-canvas)] max-md:after:absolute max-md:after:inset-x-0 max-md:after:top-full max-md:after:-z-10 max-md:after:h-3 max-md:after:bg-[linear-gradient(var(--color-canvas),transparent)]' : 'sticky border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]',
         // The macOS window buttons end 69px into the window's smallest width.
         inApp && 'md:pl-[max(var(--gateway-origin),6rem)]',
       )}

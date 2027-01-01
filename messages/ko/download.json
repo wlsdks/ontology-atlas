@@ -14,7 +14,7 @@
     "changesLink": "변경 내역",
     "mac": {
       "get": "Apple Silicon Mac용 받기",
-      "note": "M1 이상, {min} 이상. Apple 공증을 받았어요. 로그인 항목에 등록되고, 끌 수 있어요."
+      "note": "M1 이상, {min} 이상. Apple 공증을 받았어요. 로그인 항목에 등록되고, 끌 수 있어요."
     },
     "windows": {
       "get": "Windows x64 베타 받기",
@@ -90,7 +90,7 @@
       "signingMac": "Apple 서명과 공증",
       "signingWindows": "아직 없음",
       "signingLinux": "업데이트 서명과 체크섬",
-      "mac": "에이전트나 터미널이 처음 일할 때 Atlas가 로그인 항목에 등록돼요. 설정 › 일반에서 끌 수 있어요.",
+      "mac": "에이전트나 터미널이 처음 일할 때 Atlas가 로그인 항목에 등록돼요. 설정 › 일반에서 끌 수 있어요.",
       "windows": "SignPath Foundation이 무료 코드 서명을 마련해 줬지만 인증서가 아직 나오지 않아 서명은 없어요. <policy>코드 서명 정책</policy>",
       "linux": "glibc 2.35 이상이 필요해요. AppImage에는 libfuse2(Ubuntu 24.04에서는 libfuse2t64)도 필요하고, 앱 메뉴에는 등록되지 않아요.",
       "noneTitle": "앱이 없는 기기",

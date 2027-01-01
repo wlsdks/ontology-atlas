@@ -6,10 +6,10 @@
 
 /**
  * The origin padding: `px-` puts the origin on both sides, which is the whole left/right symmetry.
- * Below `md` `max(1.5rem, safe-area)` governs instead, since a 200px gutter starves narrow content.
+ * Below `md` it is 1rem or the safe area: the one edge a phone's page has, for its bar, words, buttons and footer.
  */
 export const PAGE_GUTTER =
-  'px-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] md:px-[var(--gateway-origin)]';
+  'px-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-[var(--gateway-origin)]';
 
 /**
  * The one column inside the origin, pinned left, capped at `--gateway-page-max`. With each side
