@@ -1,4 +1,5 @@
 use atlas_contract::{Text, wire};
+use confined_files::has_invisible_characters;
 use git_calls::key_command::{KeyFile, KeyPath};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -32,6 +33,9 @@ pub(crate) struct GitAccount {
     pub(crate) name: String,
     pub(crate) email: String,
     pub(crate) signs_in: SignsIn,
+    /// It was not typed: a repository was named by it. It may look like an account of the person's.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) from_repository: bool,
     /// What a newer Atlas added, written back as found.
     #[serde(flatten)]
     pub(crate) later: Map<String, Value>,
@@ -107,10 +111,32 @@ pub(crate) struct GitAccountRow {
     pub(crate) name: String,
     pub(crate) email: String,
     pub(crate) signs_in: AccountSignIn,
+    /// It was found in a repository, and nobody has edited it since.
+    pub(crate) from_repository: bool,
 }
 
 pub(crate) fn on_one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn refuse_invisible(text: &str) -> Result<(), GitAccountFailure> {
+    if has_invisible_characters(text) {
+        Err(GitAccountFailure::InvisibleCharacter)
+    } else {
+        Ok(())
+    }
+}
+
+/// A name and an email as they may stand on the list, whoever wrote them.
+pub(crate) fn check_person(name: &str, email: &str) -> Result<(), GitAccountFailure> {
+    let is_line = |text: &str| {
+        !text.is_empty() && !text.contains(char::is_control) && text.chars().count() <= LONGEST_TEXT
+    };
+    if !is_line(name) || !is_line(email) || !is_address(email) {
+        return Err(GitAccountFailure::NoIdentity);
+    }
+    refuse_invisible(name)?;
+    refuse_invisible(email)
 }
 
 /// Letters, digits, dots and hyphens, and a port: `127.0.0.1,github.com` names two hosts to `ssh`.
@@ -137,6 +163,7 @@ impl SignsIn {
             SignInTyped::Saved { user, host } => {
                 let user = user.as_str().trim().to_string();
                 let host = host.as_str().trim().to_ascii_lowercase();
+                refuse_invisible(&user)?;
                 let is_word = !user.is_empty()
                     && !user.contains(|it: char| it.is_whitespace() || it.is_control());
                 (is_word && is_host(&host))
@@ -180,18 +207,17 @@ impl GitAccount {
         if label.is_empty() {
             return Err(GitAccountFailure::LabelEmpty);
         }
+        refuse_invisible(&label)?;
         let name = typed.name.as_str().trim();
         let email = typed.email.as_str().trim();
-        let is_line = |text: &str| !text.is_empty() && !text.contains(char::is_control);
-        if !is_line(name) || !is_line(email) || !is_address(email) {
-            return Err(GitAccountFailure::NoIdentity);
-        }
+        check_person(name, email)?;
         Ok(Self {
             id,
             label,
             name: name.to_string(),
             email: email.to_string(),
             signs_in: SignsIn::of(&typed.signs_in)?,
+            from_repository: false,
             later: Map::new(),
         })
     }
@@ -203,6 +229,7 @@ impl GitAccount {
             name: self.name.clone(),
             email: self.email.clone(),
             signs_in: self.signs_in.shown(),
+            from_repository: self.from_repository,
         }
     }
 }

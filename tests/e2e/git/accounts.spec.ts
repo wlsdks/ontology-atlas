@@ -46,14 +46,25 @@ test("the name a repository had of its own stays in the list after a choice", as
   const rust = await gitWithAccounts(page, { accounts: [WORK], own: { label: "Studio", name: "Kim Minji", email: "minji@studio.example" } });
   const panel = await openAccounts(page);
   await expect(panel.getByTestId("git-account-own")).toContainText("minji@studio.example");
-  rust.losesSignIn = true;
+  rust.onlyByUndo = "name-and-sign-in";
   await panel.getByTestId("git-account-row").click();
   await expect(panel.getByTestId("git-account-earlier-name")).toHaveText("The name used here before stays in the list as Studio.");
-  await expect(panel.getByTestId("git-account-earlier-sign-in")).toHaveText("Only “Use the earlier account here” brings back how this repository signed in before.");
+  await expect(panel.getByTestId("git-account-only-undo")).toHaveText("Only “Use the earlier account here” brings back the name or email and the sign-in this repository had before.");
+  const kept = panel.getByTestId("git-account-row").filter({ hasText: "minji@studio.example" });
+  await expect(kept, "nobody typed it here").toContainText("Kim Minji, minji@studio.example · from a repository");
+  await expect(panel.getByTestId("git-account-row").filter({ hasText: "kim@work.example" })).not.toContainText("from a repository");
   await page.keyboard.press("Escape");
   await openAccounts(page);
-  await panel.getByTestId("git-account-row").filter({ hasText: "minji@studio.example" }).click();
+  await kept.click();
   await expect(panel.getByTestId("git-account-said")).toContainText("This repository now uses Studio.");
+});
+
+test("undoing a choice says that the name it kept stays in the list", async ({ page }) => {
+  await gitWithAccounts(page, { accounts: [WORK], own: { label: "Studio", name: "Kim Minji", email: "minji@studio.example" } });
+  const panel = await openAccounts(page);
+  await panel.getByTestId("git-account-row").click();
+  await panel.getByTestId("git-account-undo").click();
+  await expect(panel.getByTestId("git-account-said")).toHaveText("This repository is back on the earlier account.Studio stays in the list.");
 });
 
 test("a saved account that could not be chosen is not added again by the next try", async ({ page }) => {

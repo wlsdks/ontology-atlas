@@ -32,6 +32,9 @@ const VARIABLES: [&str; 10] = [
     "HOME",
 ];
 
+/// Far above what anybody sets, for a received repository can have settings of any length.
+const MOST_PRINTED: usize = 16 * 1024 * 1024;
+
 /// Those variables as every Git run here gets them: Atlas's own, or the ones a test names.
 pub(crate) struct Surroundings(Vec<(&'static str, OsString)>);
 
@@ -68,7 +71,7 @@ impl Surroundings {
         let given = |(name, value): &(_, OsString)| (*name, Some(value.clone()));
         let removed = VARIABLES.iter().map(|name| (*name, None));
         let variables: Vec<_> = removed.chain(self.0.iter().map(given)).collect();
-        run_local_with_variables(repo_root, kind, args, &variables)
+        run_local_with_variables(repo_root, kind, args, &variables, MOST_PRINTED)
     }
 
     /// The entries that `git config` prints for `options`, in the order Git reads them.

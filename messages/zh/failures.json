@@ -383,6 +383,7 @@
   "git-account-label": "请填写此账号的标签。",
   "git-key-path": "未写入任何内容。ssh 会把路径中的 %、$、引号或反斜杠理解为别的内容，因此 Atlas 无法使用此路径的密钥。请选择其他路径的密钥。",
   "git-key-gone": "此账号的密钥文件不存在，因此没有发送、接收或更改任何内容。请放回该文件，或在 Git 栏末尾选择其他账号。",
+  "git-account-invisible": "未写入任何内容。标签、姓名、邮箱或用户名中有看不见的字符。请直接输入，不要粘贴。",
   "git-account-saved-sign-in": "未写入任何内容。请填写用户名和 github.com 这样的主机。",
   "git-account-address-needed": "未写入任何内容。使用密钥需要此仓库的 SSH 地址。请填写后再试。",
   "git-account-address": "未写入任何内容。请填写 git@host.example:owner/repository.git 这样的 SSH 地址。",

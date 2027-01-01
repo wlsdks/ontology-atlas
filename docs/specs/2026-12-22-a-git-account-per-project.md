@@ -205,9 +205,10 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 | `account.wayKey`, `account.waySaved`, `account.wayDefault` | every row of *Change* | SSH key · Saved sign-in · Default sign-in |
 | `account.showLines`, `account.hideLines` | under the rows | Show what changes · Hide what changes |
 | `account.saveHere`, `account.keyWarning` | add form; under *Make a new key* | Save and use here · This key has no passphrase. Any person or program that can open your files on this computer can use it. |
-| `account.undone` | after Undo | This repository is back on the earlier account. |
+| `account.undone`, `account.stillListed` | after Undo; where the choice had added an account | This repository is back on the earlier account. · {label} stays in the list. |
+| `account.personFromRepository` | the second line of a row whose name a repository had, until it is edited | {name}, {email} · from a repository |
 | `account.done`; `account.doneKey`; `account.doneDefault`; `account.undo` | after choosing; with a key whose file is there; the default; its Undo | This repository now uses {label}. · This repository now uses {label}. If you go back to the earlier account, the key stays. · This repository now uses this computer's default. · Use the earlier account here |
-| `account.earlierKept`, `account.earlierSignIn` | in that result, for a repository that had a name, or a sign-in, of its own | The name used here before stays in the list as {label}. · Only “{undo}” brings back how this repository signed in before. |
+| `account.earlierKept`; `account.earlierName`, `account.earlierSignIn`, `account.earlierBoth` | in that result, for a repository that had a name of its own; where only Undo brings back the name, the sign-in, or both | The name used here before stays in the list as {label}. · Only “{undo}” brings back the name or email this repository had before. · Only “{undo}” brings back how this repository signed in before. · Only “{undo}” brings back the name or email and the sign-in this repository had before. |
 | `account.wrongAccount` | the bar's press, in the warning ink, while the chosen account is not in use | Wrong account |
 | `account.proposed`, `account.useHere`, `account.notHere` | commit form | You use {label} for {owner}. · Use it here · Not here |
 | `account.mismatch`, `account.useAgain` | commit form, in place of `account.line`; its press, beside *Change* | {label} is chosen here, but the next commit would be by {name} · {email}. Where only the sign-in differs: {label} is chosen here, but Push, Pull and Fetch would sign in another way. · Use {label} again |
@@ -310,3 +311,6 @@ None.
 - 2027-01-02, from using the built app: a choice first keeps the name and email that a repository had of its own as an account of the list, so they can be chosen
   again after Undo is gone. With no room in the list the choice is refused. The sentence over the rows points at each row's own sign-in, and the bar's press
   says *Wrong account* where two accounts share a name.
+- 2027-01-02, after a review of that: the kept name passes the rules of a typed one and is at most 300 characters; else the choice stands, nothing is kept and
+  the result says that only Undo brings it back. It says so too for half a name, a name set after an earlier choice and the name of a removed account. A kept
+  name says that it came from a repository until it is edited, and no account may have a character that cannot be seen.

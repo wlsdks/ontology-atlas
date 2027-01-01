@@ -383,6 +383,7 @@
   "git-account-label": "Enter a label for this account.",
   "git-key-path": "Nothing was written. Atlas cannot use a key at this path, because ssh would read its %, $, quote or backslash as something else. Choose a key at another path.",
   "git-key-gone": "The key file of this account is gone, so nothing was sent, received or changed. Put the file back, or choose another account at the end of the Git bar.",
+  "git-account-invisible": "Nothing was written. The label, name, email or user name has a character that cannot be seen. Type it instead of pasting it.",
   "git-account-saved-sign-in": "Nothing was written. Enter a user name and a host such as github.com.",
   "git-account-address-needed": "Nothing was written. A key needs the SSH address of this repository. Enter it, then try again.",
   "git-account-address": "Nothing was written. Enter an SSH address such as git@host.example:owner/repository.git.",

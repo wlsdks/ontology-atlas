@@ -26,6 +26,23 @@ impl World {
         self.chosen_in(&self.repo.work, account, None).unwrap()
     }
 
+    fn is_named(&self, name: &str, email: &str) {
+        self.repo.git(&["config", "user.name", name]);
+        self.repo.git(&["config", "user.email", email]);
+    }
+
+    /// Chooses the account, which keeps nothing, and Undo brings the same settings again.
+    fn comes_back_by_undo_alone(&self, account: &str, what: &str) {
+        let (labels, config) = (self.labels(), self.config());
+        let did = self.did(&listed(account));
+        assert_eq!(did["earlierName"], json!(null), "{what}");
+        assert_eq!(did["onlyByUndo"], "name", "{what}");
+        assert_eq!(self.labels(), labels, "{what}");
+        let back = self.put_back(did["undo"].as_u64().unwrap()).unwrap();
+        assert_eq!(back["staysListed"], json!(null), "{what}");
+        assert_eq!(self.config(), config, "{what}");
+    }
+
     fn labels(&self) -> Vec<String> {
         let here = self.here();
         let accounts = here["accounts"].as_array().unwrap().iter();
@@ -40,20 +57,27 @@ fn a_choice_keeps_the_name_the_repository_had_and_it_can_be_chosen_again() {
     assert_eq!(world.here()["chosen"], json!({ "kind": "own" }));
     let did = world.did(&listed(&work));
     assert_eq!(did["earlierName"], "Studio");
-    assert_eq!(did["losesSignIn"], false);
+    assert_eq!(did["onlyByUndo"], json!(null));
     assert_eq!(world.labels(), ["Work", "Studio"]);
     let kept = world.here()["accounts"][1]["account"].clone();
     assert_eq!(kept["name"], "Kim Minji");
     assert_eq!(kept["email"], "minji@studio.example");
     assert_eq!(kept["signsIn"], as_computer());
 
-    world.put_back(did["undo"].as_u64().unwrap()).unwrap();
+    let back = world.put_back(did["undo"].as_u64().unwrap()).unwrap();
+    assert_eq!(back["staysListed"], "Studio");
     assert_eq!(world.own("user.email").unwrap(), "minji@studio.example");
     assert_eq!(world.labels(), ["Work", "Studio"], "Undo leaves it");
 
-    for _ in ["once", "twice"] {
-        world.did(&listed(&work));
-    }
+    let again = world.did(&listed(&work));
+    assert_eq!(again["earlierName"], json!(null), "it was of the list now");
+    let back = world.put_back(again["undo"].as_u64().unwrap()).unwrap();
+    assert_eq!(
+        back["staysListed"],
+        json!(null),
+        "this choice added nothing"
+    );
+    world.did(&listed(&work));
     assert_eq!(world.labels(), ["Work", "Studio"]);
     world.starts_again();
     world.choose(kept["id"].as_str().unwrap()).unwrap();
@@ -82,7 +106,7 @@ fn a_sign_in_of_the_repositorys_own_is_told_to_come_back_by_undo_alone() {
     world.repo.git(&["config", "core.sshCommand", "ssh -v"]);
     let did = world.did(&listed(&work));
     assert_eq!(did["earlierName"], "Studio");
-    assert_eq!(did["losesSignIn"], true);
+    assert_eq!(did["onlyByUndo"], "sign-in");
     assert_eq!(world.own("core.sshCommand"), None);
     world.put_back(did["undo"].as_u64().unwrap()).unwrap();
     assert_eq!(world.own("core.sshCommand").unwrap(), "ssh -v");
@@ -143,4 +167,115 @@ fn a_choice_that_is_refused_or_has_no_room_for_it_changes_nothing() {
         assert_eq!(fs::read_to_string(&file).unwrap(), text);
     }
     assert_eq!(world.config(), config);
+}
+
+#[test]
+fn a_name_that_nobody_could_type_as_an_account_is_not_kept_and_the_choice_stands() {
+    let (world, work) = named_by_itself("earlier-unfit");
+    let email = "minji@studio.example";
+    for (name, email) in [
+        ("Kim\nMinji", email),
+        ("\u{1b}[31mKim", email),
+        ("Kim\u{200b} Minji", email),
+        ("\u{202e}ijniM miK", email),
+        ("Kim Minji", "not an address\nsecond"),
+        ("Kim Minji", "minji@stu\u{200d}dio.example"),
+        (&"k".repeat(301), email),
+    ] {
+        world.is_named(name, email);
+        world.comes_back_by_undo_alone(&work, &format!("{name:?} {email:?}"));
+    }
+    world.is_named(&"k".repeat(300), email);
+    assert_eq!(world.did(&listed(&work))["earlierName"], "Studio");
+}
+
+#[test]
+fn a_received_repository_with_a_very_long_name_adds_nothing_to_the_list() {
+    let (world, work) = named_by_itself("earlier-endless");
+    let config = world.config();
+    let with_name = |length: usize| {
+        let line = format!("[user]\n\tname = {}\n", "k".repeat(length));
+        fs::write(world.repo.config(), config.clone() + &line).unwrap();
+    };
+    with_name(6_000_000);
+    assert_eq!(world.did(&listed(&work))["onlyByUndo"], "name");
+    let list = fs::metadata(data_folder().join(LIST)).unwrap().len();
+    assert!(list < 4_096, "{list}");
+
+    with_name(17 * 1024 * 1024);
+    assert_eq!(world.choose(&work), Err("git-command-failed".into()));
+}
+
+#[test]
+fn a_name_from_a_repository_says_so_until_the_person_edits_it() {
+    let (mut world, work) = named_by_itself("earlier-mark");
+    // The second letter of the domain is a Cyrillic one.
+    world.is_named("Kim", "kim@w\u{43e}rk.example");
+    world.did(&listed(&work));
+    world.starts_again();
+    let row = |at: usize| world.here()["accounts"][at]["account"].clone();
+    assert_eq!(row(0)["fromRepository"], false);
+    assert_eq!(row(1)["fromRepository"], true);
+
+    let mut edited = typed("Look-alike", "kim@work.example", &as_computer());
+    edited["id"] = row(1)["id"].clone();
+    world.save(&edited).unwrap();
+    assert_eq!(row(1)["label"], "Look-alike");
+    assert_eq!(row(1)["fromRepository"], false);
+}
+
+#[test]
+fn an_account_removed_from_the_list_does_not_come_back_by_a_choice() {
+    let (world, work) = named_by_itself("earlier-removed");
+    let home = world.add("Home", "kim@other.example", &as_computer());
+    world.did(&listed(&work));
+    world
+        .act("git_account_remove", &json!({ "id": work }))
+        .unwrap();
+    assert_eq!(world.labels(), ["Home", "Studio"]);
+    world.comes_back_by_undo_alone(&home, "the removed account");
+}
+
+#[test]
+fn an_email_without_a_name_and_a_name_set_after_a_choice_come_back_by_undo_alone() {
+    let (world, work) = named_by_itself("earlier-half");
+    for unset in [
+        &["config", "--global", "--unset", "user.name"][..],
+        &["config", "--unset", "user.name"],
+    ] {
+        world.repo.git(unset);
+    }
+    world.comes_back_by_undo_alone(&work, "an email alone");
+
+    let home = world.add("Home", "kim@other.example", &as_computer());
+    world.did(&listed(&work));
+    world.is_named("Build Bot", "bot@build.example");
+    world.comes_back_by_undo_alone(&home, "a name another program set");
+}
+
+#[test]
+fn an_account_in_use_loses_nothing_by_the_next_choice() {
+    let (world, work) = named_by_itself("earlier-in-use");
+    let home = world.add("Home", "kim@other.example", &as_computer());
+    world.did(&listed(&work));
+    let did = world.did(&listed(&home));
+    assert_eq!(did["earlierName"], json!(null));
+    assert_eq!(did["onlyByUndo"], json!(null));
+}
+
+#[test]
+fn an_account_with_a_character_that_nobody_sees_is_not_saved() {
+    let world = World::new("accounts-invisible");
+    let plain = typed("Work", "kim@work.example", &saved("kim", "github.com"));
+    for hidden in ['\u{200b}', '\u{2066}', '\u{feff}', '\u{3164}'] {
+        for place in ["/label", "/name", "/email", "/signsIn/user"] {
+            let mut account = plain.clone();
+            let field = account.pointer_mut(place).unwrap();
+            let text = field.as_str().unwrap();
+            *field = json!(format!("{}{hidden}{}", &text[..1], &text[1..]));
+            let refused = Err("git-account-invisible".to_string());
+            assert_eq!(world.save(&account), refused, "{place} {hidden:?}");
+        }
+    }
+    world.save(&plain).unwrap();
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { AccountFields, draftOf, NEW_DRAFT, signInKey, typedOf, useKeptGitAccounts, type AccountDraft } from '@/features/git-accounts';
+import { AccountFields, draftOf, NEW_DRAFT, personKey, signInKey, typedOf, useKeptGitAccounts, type AccountDraft } from '@/features/git-accounts';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { removeGitAccount, saveGitAccount, type AccountAnswer, type GitAccountRow } from '@/shared/lib/git/accounts';
@@ -60,7 +60,7 @@ export function GitAccountsPane() {
       </div>
     </div>
   );
-  const person = (name: string, email: string) => <span className={`block [overflow-wrap:anywhere] ${QUIET}`}>{t('person', { name, email })}</span>;
+  const personLine = (words: string) => <span className={`block [overflow-wrap:anywhere] ${QUIET}`}>{words}</span>;
   const labelled = (label: string) => <span className="block text-body font-[var(--font-weight-emphasis)] [overflow-wrap:anywhere] text-[color:var(--color-text-primary)]">{label}</span>;
   const accountRow = (account: GitAccountRow) => {
     const { id, label, signsIn } = account;
@@ -70,7 +70,7 @@ export function GitAccountsPane() {
       <li key={id} data-testid="git-accounts-row" className={ROW}>
         <span className="min-w-0 flex-1">
           {labelled(label)}
-          {isLeaving ? <span className={`block ${QUIET}`}>{t('removeSure')}</span> : person(account.name, account.email)}
+          {isLeaving ? <span className={`block ${QUIET}`}>{t('removeSure')}</span> : personLine(t(personKey(account), { name: account.name, email: account.email }))}
           {!isLeaving && signsIn.kind === 'key' ? (
             <span className={`block [overflow-wrap:anywhere] ${signsIn.file === 'usable' ? 'font-mono text-label text-[color:var(--color-text-tertiary)]' : 'text-body text-[color:var(--color-status-warning)]'}`}>{signsIn.file === 'usable' ? signsIn.path : t(signsIn.file === 'gone' ? 'keyGone' : 'keyOpen', { label, path: signsIn.path })}</span>
           ) : null}
@@ -98,7 +98,7 @@ export function GitAccountsPane() {
           <li data-testid="git-accounts-default" className={ROW}>
             <span className="min-w-0 flex-1">
               {labelled(t('default'))}
-              {kept.defaultAccount === null ? <span className={`block ${QUIET}`}>{t('defaultNone')}</span> : person(kept.defaultAccount.name, kept.defaultAccount.email)}
+              {kept.defaultAccount === null ? <span className={`block ${QUIET}`}>{t('defaultNone')}</span> : personLine(t('person', { name: kept.defaultAccount.name, email: kept.defaultAccount.email }))}
             </span>
             <span className={`flex shrink-0 gap-5 ${QUIET}`}>
               <span>{t('wayDefault')}</span>

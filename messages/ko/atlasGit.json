@@ -1153,6 +1153,7 @@
     "default": "이 컴퓨터의 기본",
     "defaultNone": "이 컴퓨터의 Git에 이름과 이메일이 없어요.",
     "person": "{name}, {email}",
+    "personFromRepository": "{name}, {email} · 저장소에서 가져옴",
     "wayKey": "SSH 키",
     "waySaved": "저장된 로그인",
     "wayDefault": "기본 로그인",
@@ -1200,6 +1201,7 @@
     "doneDefault": "이 저장소는 이제 이 컴퓨터의 기본 계정을 써요.",
     "undo": "앞의 계정으로 되돌리기",
     "undone": "이 저장소를 앞의 계정으로 되돌렸어요.",
+    "stillListed": "{label} 계정은 목록에 그대로 있어요.",
     "cliOwn": "gh 명령은 쓰는 계정이 따로 있어요. 에이전트가 gh로 여는 pull request는 다른 계정으로 올라갈 수 있어요.",
     "submodules": "서브모듈의 설정은 그대로예요.",
     "unknown": "다 됐는지 Atlas가 확인하지 못했어요. 목록을 보고, 안 됐으면 다시 시도해 주세요.",
@@ -1229,7 +1231,9 @@
     "undonePart": "앞의 계정으로 되돌렸지만, 그 뒤에 다른 프로그램이 바꾼 설정은 그대로예요: {settings}",
     "wrongAccount": "계정 다름",
     "earlierKept": "전에 쓰던 이름은 목록에 {label} 계정으로 남아 있어요.",
-    "earlierSignIn": "이 저장소가 전에 쓰던 로그인 방법은 ‘{undo}’로만 돌아와요."
+    "earlierSignIn": "이 저장소가 전에 쓰던 로그인 방법은 ‘{undo}’로만 돌아와요.",
+    "earlierName": "이 저장소가 전에 쓰던 이름이나 이메일은 ‘{undo}’로만 돌아와요.",
+    "earlierBoth": "이 저장소가 전에 쓰던 이름이나 이메일과 로그인 방법은 ‘{undo}’로만 돌아와요."
   },
   "agents": {
     "place": "에이전트 변경",

@@ -10,13 +10,13 @@ use uuid::Uuid;
 
 use super::GitAccounts;
 use super::account::SignsIn;
-use super::earlier_name::{EarlierName, KeptName};
+use super::earlier_name::{Earlier, EarlierName, KeptName};
 use super::failure::GitAccountFailure;
 use super::kept::{Choice, Kept, SignInLeft};
 use super::lines::{
     KeyChange, ORIGIN, Plan, SSH_COMMAND, of_account, of_the_default, saved_sign_in_key,
 };
-use super::operations::GitAccountChosen;
+use super::operations::{GitAccountChosen, GitAccountPutBackDone, LostPart};
 use super::origin::{Remote, Transport};
 use super::own_user::OwnUser;
 use super::standing::{Asked, ChosenAccount, Here};
@@ -40,6 +40,8 @@ struct PutBack {
     repository: PathBuf,
     settings: Undo,
     beside: Beside,
+    /// The account that the choice put on the list. The way back leaves it there.
+    added: Option<Uuid>,
 }
 
 /// What Atlas keeps of a repository beside the repository's own settings.
@@ -92,15 +94,14 @@ pub(crate) struct Choosing {
 pub(crate) struct SeenSettings {
     config: String,
     plan: Plan,
-    /// What the repository is named by before the choice, where that is no account's.
-    earlier: Option<EarlierName>,
+    earlier: Earlier,
     /// The repository signs in some way of its own, which the plan takes away.
     loses_sign_in: bool,
 }
 
 impl SeenSettings {
     pub(crate) fn keeps_a_name(&self) -> bool {
-        self.earlier.is_some()
+        matches!(self.earlier, Earlier::OnTheList(_))
     }
 
     /// Whether `origin` gets another address.
@@ -145,13 +146,11 @@ impl GitAccounts {
         let plan = plan(choosing, &here, &kept)?;
         let choice = kept.repositories.get(&choosing.asked.repository);
         let is_own = here.chosen(&kept, choice) == ChosenAccount::Own;
-        let earlier = here.earlier_name().filter(|earlier| {
-            let wanted = plan.choice.as_ref();
-            let wanted = wanted.and_then(|choice| kept.account(choice.account));
-            is_own && !wanted.is_some_and(|account| earlier.is_of(account))
-        });
-        if let Some(earlier) = &earlier {
-            earlier.check_room(&kept)?;
+        let wanted = plan.choice.as_ref();
+        let wanted = wanted.and_then(|choice| kept.account(choice.account));
+        let earlier = here.earlier(&kept, choice, wanted);
+        if let Earlier::OnTheList(name) = &earlier {
+            name.check_room(&kept)?;
         }
         Ok(SeenSettings {
             config: sha256_hex(&text),
@@ -212,14 +211,18 @@ impl GitAccounts {
             left: Some(SignInLeft::of(&after, &plan.signs_in)),
             ..choice
         });
-        let put_back = PutBack {
+        let mut put_back = PutBack {
             repository: repository.clone(),
             settings: undo
                 .after(&locked, set)
                 .map_err(|error| GitAccountFailure::of_git(&error))?,
             beside: self.beside(top, repository)?,
+            added: None,
         };
-        let earlier = seen.earlier.as_ref();
+        let earlier = match &seen.earlier {
+            Earlier::OnTheList(name) => Some(name),
+            Earlier::Same | Earlier::OnlyByUndo => None,
+        };
         let named = self
             .stand(top, repository, &plan.key, choice.as_ref(), earlier)
             .inspect_err(|_| self.as_before(top, repository, &put_back.beside, None))?;
@@ -227,10 +230,12 @@ impl GitAccounts {
             self.as_before(top, repository, &put_back.beside, named.as_ref());
             GitAccountFailure::of_git(&error)
         })?;
+        put_back.added = named.as_ref().and_then(|named| named.added);
+        let loses_name = seen.earlier == Earlier::OnlyByUndo;
         Ok(GitAccountChosen {
             undo: self.choices().keep(put_back),
             earlier_name: named.map(|named| named.label),
-            loses_sign_in: seen.loses_sign_in,
+            only_by_undo: LostPart::of(loses_name, seen.loses_sign_in),
         })
     }
 
@@ -288,14 +293,13 @@ impl GitAccounts {
             .map_err(|_| GitAccountFailure::GitStopped)
     }
 
-    /// Answers the settings that another program changed since, which stay.
     pub(crate) fn put_back(
         &self,
         turn: &Turn,
         asked: &Asked,
         number: u32,
         seen: &str,
-    ) -> Result<Vec<String>, GitAccountFailure> {
+    ) -> Result<GitAccountPutBackDone, GitAccountFailure> {
         let held = self.choices().of_the_latest(number);
         let held = held.ok_or(GitAccountFailure::UndoGone)?;
         let surroundings = self.surroundings();
@@ -334,7 +338,12 @@ impl GitAccounts {
         })
         .inspect_err(|_| self.as_before(&asked.top, &asked.repository, &now, None))?;
         self.choices().held.retain(|(kept, _)| *kept != number);
-        Ok(left.into_iter().map(str::to_string).collect())
+        let kept = self.0.file.read().unwrap_or_default();
+        let still_listed = held.added.and_then(|id| kept.account(id));
+        Ok(GitAccountPutBackDone {
+            left: left.into_iter().map(str::to_string).collect(),
+            stays_listed: still_listed.map(|account| account.label.clone()),
+        })
     }
 }
 

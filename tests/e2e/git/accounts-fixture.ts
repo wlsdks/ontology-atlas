@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import type { AccountSignIn, GitAccountHere, GitAccountsNow } from "../../../src/shared/contract/git-accounts";
+import type { AccountSignIn, GitAccountChosen, GitAccountHere, GitAccountsNow } from "../../../src/shared/contract/git-accounts";
 import { comesTo, KIM_ALONE } from "../../helpers/git-accounts";
 import { fakeOperations } from "../fake-operations";
 import { identityWhere } from "./commit-answers";
@@ -27,11 +27,13 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
   own?: { label: string; name: string; email: string } | null;
 } = {}) {
   const rust = {
-    list: accounts.map((each, at) => ({ id: `id-${at}`, name: "Kim", ...each })),
+    list: accounts.map((each, at) => ({ id: `id-${at}`, name: "Kim", fromRepository: false, ...each })),
     chosen: (chosen === null ? null : `id-${accounts.findIndex(({ label }) => label === chosen)}`) as string | null,
     earlier: null as string | null,
     own,
-    losesSignIn: false,
+    onlyByUndo: null as GitAccountChosen["onlyByUndo"],
+    /** What the last choice added to the list. */
+    added: null as string | null,
     isHttps,
     matches: true,
     /** The next choice ends so. */
@@ -44,8 +46,8 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
   const now = (): GitAccountsNow => ({
     ...KIM_ALONE,
     defaultAccount: isNameless ? null : KIM_ALONE.defaultAccount,
-    accounts: rust.list.map(({ id, label, name, email, signsIn }): GitAccountHere => ({
-      account: { id, label, name, email, signsIn },
+    accounts: rust.list.map(({ id, label, name, email, signsIn, fromRepository }): GitAccountHere => ({
+      account: { id, label, name, email, signsIn, fromRepository },
       comesTo: comesTo({
         lines: [
           { key: "user.name", value: name },
@@ -94,8 +96,9 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
         rust.matches = true;
         const earlier = rust.own;
         rust.own = null;
-        if (earlier !== null) rust.list = [...rust.list, { ...earlier, id: `id-${rust.list.length}`, signsIn: { kind: "computer" } }];
-        return [{ kind: "done", did: { undo: 1, earlierName: earlier?.label ?? null, losesSignIn: rust.losesSignIn } }];
+        if (earlier !== null) rust.list = [...rust.list, { ...earlier, id: `id-${rust.list.length}`, signsIn: { kind: "computer" }, fromRepository: true }];
+        rust.added = earlier?.label ?? null;
+        return [{ kind: "done", did: { undo: 1, earlierName: earlier?.label ?? null, onlyByUndo: rust.onlyByUndo } }];
       },
     },
     git_account_put_back: {
@@ -103,7 +106,7 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
       press: () => {
         rust.asked.push("put back");
         rust.chosen = rust.earlier;
-        return [{ kind: "done", did: { left: rust.left } }];
+        return [{ kind: "done", did: { left: rust.left, staysListed: rust.added } }];
       },
     },
     git_account_save: {
@@ -114,7 +117,7 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
       press: () => {
         const id = typed!.id ?? `id-${rust.list.length}`;
         rust.asked.push(`save ${typed!.label}`);
-        rust.list = typed!.id === null ? [...rust.list, { ...typed!, id }] : rust.list.map((each) => (each.id === id ? { ...typed!, id } : each));
+        rust.list = typed!.id === null ? [...rust.list, { ...typed!, id, fromRepository: false }] : rust.list.map((each) => (each.id === id ? { ...typed!, id, fromRepository: false } : each));
         return [{ kind: "done", did: { id } }];
       },
     },

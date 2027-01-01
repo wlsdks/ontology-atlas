@@ -4,7 +4,7 @@
 use serde_json::Map;
 use uuid::Uuid;
 
-use super::account::{GitAccount, LONGEST_LABEL, SignsIn, on_one_line};
+use super::account::{GitAccount, LONGEST_LABEL, SignsIn, check_person, on_one_line};
 use super::failure::GitAccountFailure;
 use super::kept::{Kept, MOST_ACCOUNTS};
 
@@ -26,7 +26,23 @@ pub(crate) struct KeptName {
     pub(crate) added: Option<Uuid>,
 }
 
+/// What becomes of the name and email a repository has before a choice.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Earlier {
+    /// Nothing that does not stand elsewhere too.
+    Same,
+    /// An account of the list has both, or gets them.
+    OnTheList(EarlierName),
+    /// The list may not have it, so that only the way back of the choice brings it again.
+    OnlyByUndo,
+}
+
 impl EarlierName {
+    /// Whether both could be typed into the form of an account.
+    pub(crate) fn may_be_listed(&self) -> bool {
+        check_person(&self.name, &self.email).is_ok()
+    }
+
     pub(crate) fn is_of(&self, account: &GitAccount) -> bool {
         account.name == self.name && account.email == self.email
     }
@@ -56,6 +72,7 @@ impl EarlierName {
             name: self.name.clone(),
             email: self.email.clone(),
             signs_in: SignsIn::Computer,
+            from_repository: true,
             later: Map::new(),
         };
         let named = KeptName {

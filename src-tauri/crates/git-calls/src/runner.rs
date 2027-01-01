@@ -372,15 +372,17 @@ pub fn run_local_with_input(
 }
 
 /// [`run_local`] with these variables in place of the ones Atlas was started with; `None` is one that
-/// is not set.
+/// is not set. A run that prints more than `most` bytes is refused.
 pub fn run_local_with_variables(
     cwd: &Path,
     kind: LocalRun<'_>,
     args: &[&str],
     variables: &[(&str, Option<OsString>)],
+    most: usize,
 ) -> Result<GitOutput, String> {
     let terms = RunTerms {
         variables,
+        max_output: most,
         ..kind.terms()
     };
     run_own(cwd, kind, args, terms)
@@ -739,10 +741,7 @@ impl FailedRun {
             }
             GitRunError::OutputTooLarge => coded(
                 "git-command-failed",
-                format!(
-                    "git {label} printed more than {} MiB",
-                    DEADLINE_RUN_MAX_OUTPUT >> 20
-                ),
+                format!("git {label} printed more than Atlas reads"),
             ),
         }
     }

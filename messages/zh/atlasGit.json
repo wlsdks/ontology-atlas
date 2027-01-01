@@ -1153,6 +1153,7 @@
     "default": "此电脑的默认账号",
     "defaultNone": "此电脑的 Git 没有姓名和邮箱。",
     "person": "{name}，{email}",
+    "personFromRepository": "{name}，{email} · 来自仓库",
     "wayKey": "SSH 密钥",
     "waySaved": "已保存的登录",
     "wayDefault": "默认登录",
@@ -1200,6 +1201,7 @@
     "doneDefault": "此仓库现在使用此电脑的默认账号。",
     "undo": "在此使用之前的账号",
     "undone": "此仓库已恢复为之前的账号。",
+    "stillListed": "{label} 仍保留在列表中。",
     "cliOwn": "gh 命令有自己的当前账号。智能体用它打开的拉取请求可能来自另一个账号。",
     "submodules": "子模块保留各自的设置。",
     "unknown": "Atlas 无法确认是否完成。请查看列表，如果没有更改再试一次。",
@@ -1229,7 +1231,9 @@
     "undonePart": "已恢复，但之后被其他程序更改的设置保持不变：{settings}",
     "wrongAccount": "账号不符",
     "earlierKept": "之前使用的姓名仍以 {label} 保留在列表中。",
-    "earlierSignIn": "此仓库之前的登录方式只能通过“{undo}”恢复。"
+    "earlierSignIn": "此仓库之前的登录方式只能通过“{undo}”恢复。",
+    "earlierName": "此仓库之前的姓名或邮箱只能通过“{undo}”恢复。",
+    "earlierBoth": "此仓库之前的姓名或邮箱以及登录方式只能通过“{undo}”恢复。"
   },
   "agents": {
     "place": "智能体的更改",

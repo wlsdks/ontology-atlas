@@ -190,8 +190,12 @@ never saved.
   result has the way back until Atlas closes, and only for the repository's latest choice: a
   setting that another program changed since stays, and is named. A name and email that the
   repository had of its own, and that no account and not the default has, go into the list
-  first and stay there, also after the way back; a sign-in of its own returns by that alone.
-  A list without room for the name refuses the choice.
+  first and stay there, also after the way back. The row says *from a repository* until the
+  person edits it, for it may look like an account of theirs. What no form would take, half a
+  name, a name that another program set after a choice, the name of an account since removed
+  and a sign-in of the repository's own return by the way back alone, as the result says.
+  A list without room for the name refuses the choice. No account may have a character that
+  cannot be seen or that turns the order of the text.
 - **Add.** The email is the one empty field; *Edit* opens the rest. *Save and use here* does
   both. For a key only the place of its file is kept, and Atlas never opens it. A key needs an
   SSH address: an HTTPS one of GitHub, GitLab or Bitbucket is changed to it, and for another

@@ -24,6 +24,8 @@ pub(crate) enum GitAccountFailure {
     /// The repository has a name of its own, and the list no room to keep it.
     NoRoomForEarlierName,
     LabelEmpty,
+    /// A label, a name or an email has a character that nobody sees.
+    InvisibleCharacter,
     /// Git would make no commit under this name or email.
     NoIdentity,
     /// `ssh` would rewrite the key's place.
@@ -66,6 +68,7 @@ impl FailureCode for GitAccountFailure {
             Self::TooMany => "git-accounts-too-many",
             Self::NoRoomForEarlierName => "git-account-earlier-name",
             Self::LabelEmpty => "git-account-label",
+            Self::InvisibleCharacter => "git-account-invisible",
             Self::NoIdentity => "git-identity-invalid",
             Self::KeyPath => "git-key-path",
             Self::KeyGone => "git-key-gone",
@@ -91,6 +94,7 @@ impl FailureCode for GitAccountFailure {
             Self::TooMany
             | Self::NoRoomForEarlierName
             | Self::LabelEmpty
+            | Self::InvisibleCharacter
             | Self::NoIdentity
             | Self::KeyPath
             | Self::SavedSignIn

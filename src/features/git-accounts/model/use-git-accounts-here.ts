@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { acceptGitKey, chooseGitAccount, followGitAccounts, gitAccountsHere, putBackGitAccount, saveGitAccount, type AccountAnswer, type AccountWanted, type GitAccountsNow, type GitAccountTyped } from '@/shared/lib/git/accounts';
+import { acceptGitKey, chooseGitAccount, followGitAccounts, gitAccountsHere, putBackGitAccount, saveGitAccount, type AccountAnswer, type AccountWanted, type GitAccountChosen, type GitAccountsNow, type GitAccountTyped } from '@/shared/lib/git/accounts';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 
 /** What the last press came to. `label` is `null` for this computer's default. */
 export type AccountSaid =
-  | { kind: 'chosen'; label: string | null; isByKey: boolean; undo: number; /** The account that has the name the repository had of its own. */ earlierName: string | null; losesSignIn: boolean }
+  | { kind: 'chosen'; label: string | null; isByKey: boolean; undo: number; /** The account that has the name the repository had of its own. */ earlierName: string | null; /** What the repository had before and only `undo` brings back. */ onlyByUndo: GitAccountChosen['onlyByUndo'] }
   /** `left` names the settings that another program changed since, which stayed. */
-  | { kind: 'undone'; left: readonly string[] }
+  | { kind: 'undone'; left: readonly string[]; /** The account of the list that the undone choice had added. */ staysListed: string | null }
   | { kind: 'failed'; code: string; undo?: number }
   | { kind: 'unknown' };
 
@@ -84,7 +84,7 @@ export function useGitAccountsHere(vaultPath: string, moved: string, onWritten: 
     putBack: (undo: number) =>
       press(async () => {
         const answer = await putBackGitAccount(vaultPath, undo);
-        if (answer.kind === 'done') return { kind: 'undone', left: answer.did.left };
+        if (answer.kind === 'done') return { kind: 'undone', ...answer.did };
         return answer.kind === 'failed' && answer.code !== 'git-account-undo-gone' ? { ...answer, undo } : notDone(answer);
       }),
     acceptKey: (key: string) =>

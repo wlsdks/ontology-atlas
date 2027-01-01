@@ -383,6 +383,7 @@
   "git-account-label": "이 계정의 별칭을 적어 주세요.",
   "git-key-path": "아무것도 쓰지 않았어요. 경로에 든 %, $, 따옴표, 역슬래시를 ssh가 다르게 읽어서 이 경로의 키는 쓸 수 없어요. 다른 경로의 키를 골라 주세요.",
   "git-key-gone": "이 계정의 키 파일이 없어서 보내거나 받거나 바꾼 것이 없어요. 파일을 되돌려 놓거나 Git 화면 막대 끝에서 다른 계정을 골라 주세요.",
+  "git-account-invisible": "아무것도 쓰지 않았어요. 표시 이름, 이름, 이메일이나 사용자 이름에 보이지 않는 글자가 있어요. 붙여 넣지 말고 직접 적어 주세요.",
   "git-account-saved-sign-in": "아무것도 쓰지 않았어요. 사용자 이름과 github.com 같은 호스트를 적어 주세요.",
   "git-account-address-needed": "아무것도 쓰지 않았어요. 키를 쓰려면 이 저장소의 SSH 주소가 필요해요. 주소를 적고 다시 시도해 주세요.",
   "git-account-address": "아무것도 쓰지 않았어요. git@host.example:owner/repository.git 같은 SSH 주소를 적어 주세요.",
