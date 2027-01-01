@@ -195,7 +195,8 @@ never saved.
   name, a name that another program set after a choice, the name of an account since removed
   and a sign-in of the repository's own return by the way back alone, as the result says.
   A list without room for the name refuses the choice. No account may have a character that
-  cannot be seen or that turns the order of the text.
+  cannot be seen or that turns the order of the text, but for the joiners that Persian, Sinhala and
+  some emoji are written with in a name.
 - **Add.** The email is the one empty field; *Edit* opens the rest. *Save and use here* does
   both. For a key only the place of its file is kept, and Atlas never opens it. A key needs an
   SSH address: an HTTPS one of GitHub, GitLab or Bitbucket is changed to it, and for another

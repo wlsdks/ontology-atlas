@@ -267,7 +267,9 @@ fn an_account_in_use_loses_nothing_by_the_next_choice() {
 fn an_account_with_a_character_that_nobody_sees_is_not_saved() {
     let world = World::new("accounts-invisible");
     let plain = typed("Work", "kim@work.example", &saved("kim", "github.com"));
-    for hidden in ['\u{200b}', '\u{2066}', '\u{feff}', '\u{3164}'] {
+    for hidden in [
+        '\u{200b}', '\u{200c}', '\u{200d}', '\u{2066}', '\u{feff}', '\u{3164}',
+    ] {
         for place in ["/label", "/name", "/email", "/signsIn/user"] {
             let mut account = plain.clone();
             let field = account.pointer_mut(place).unwrap();
@@ -278,4 +280,30 @@ fn an_account_with_a_character_that_nobody_sees_is_not_saved() {
         }
     }
     world.save(&plain).unwrap();
+}
+
+#[test]
+fn a_name_that_is_written_with_a_joiner_is_saved() {
+    let world = World::new("accounts-joiner");
+    let plain = typed("Work", "kim@work.example", &as_computer());
+    for name in [
+        "\u{639}\u{644}\u{6cc}\u{200c}\u{631}\u{636}\u{627}",
+        "\u{dc1}\u{dca}\u{200d}\u{dbb}\u{dd3}",
+        "Kim \u{1f469}\u{200d}\u{1f4bb}",
+    ] {
+        let mut account = plain.clone();
+        account["name"] = json!(name);
+        account["label"] = json!(name);
+        world.save(&account).unwrap();
+    }
+    for name in [
+        "\u{ae40}\u{200d}",
+        "\u{200c}\u{ae40}",
+        "\u{ae40}\u{200d}\u{200d}\u{ae40}",
+    ] {
+        let mut account = plain.clone();
+        account["name"] = json!(name);
+        let refused = Err("git-account-invisible".to_string());
+        assert_eq!(world.save(&account), refused, "{name:?}");
+    }
 }
