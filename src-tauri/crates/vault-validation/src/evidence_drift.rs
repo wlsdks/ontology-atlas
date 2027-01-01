@@ -20,7 +20,7 @@ use source_scan::{
     WantedPath, comparable_code, read_evidence_pairs,
 };
 use vault_document::frontmatter::Frontmatter;
-use vault_document::{LoadedDocument, Names, ReferenceIndex, Resolution};
+use vault_document::{LoadedDocument, Names, ONTOLOGY_SLUG_PREFIXES, ReferenceIndex, Resolution};
 
 use crate::evidence_verdict::{
     CitedEntry, EvidencePair, Judgement, PathChange, Verdict, judge_evidence,
@@ -28,7 +28,6 @@ use crate::evidence_verdict::{
 use crate::kept_history::KeptHistory;
 
 pub const CONCEPT_KINDS: [&str; 3] = ["domain", "capability", "element"];
-const ONTOLOGY_SLUG_PREFIXES: [&str; 4] = ["capabilities/", "domains/", "elements/", "documents/"];
 const ROW_LIMIT: usize = 50;
 
 /// A concept and the code it cites.
@@ -770,7 +769,7 @@ pub fn evidence_drift(
         )
     } else if counts.current > 0 {
         format!(
-            "all {} dated concept(s) still stand on unchanged code; {} could not be dated (no evidence path, or no commit in the walk window).",
+            "all {} dated concept(s) still stand on unchanged code; {} could not be dated (no evidence path, no commit in the walk window, or not looked at).",
             counts.current, counts.unknown
         )
     } else {

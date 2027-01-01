@@ -16,7 +16,7 @@ relates: [capabilities/project-source-binding]
 
 Notices when the file a node cites has vanished, or changed after the node was last written, so a claim nobody can still open stops looking proven. A file a commit moved is followed to where it stands now and judged there.
 
-A node is judged by its own `path:` and the files it lists itself; the code of an element it uses speaks for it only when it names none (`src-tauri/crates/vault-validation/src/evidence_drift.rs:L77-L86`).
+A node is judged by its own `path:` and the files it lists itself; the code of an element it uses speaks for it only when it names none (`src-tauri/crates/vault-validation/src/evidence_drift.rs:L76-L85`).
 
 ## Includes
 - Path drift, where a cited file no longer exists in the bound folder.
