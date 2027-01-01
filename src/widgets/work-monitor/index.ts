@@ -15,7 +15,7 @@ export { type MonitorRead, useMonitor } from './model/use-monitor';
 export { usePageVisible } from './model/use-visible-clock';
 export { useWorkRepository } from './model/use-work-repository';
 export { useWorkStatus } from './model/use-work-status';
-export { type AnswerGuard, useAnswerGuard } from './ui/ask/use-answer-guard';
+export { useAnswerGuard } from './ui/ask/use-answer-guard';
 export { sessionColour } from './ui/bar/session-colour';
 export { CleanupSeat } from './ui/CleanupSeat';
 export { basesOf, useReasonText, useRowWords } from './ui/cleanup-words';

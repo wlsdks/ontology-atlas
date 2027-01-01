@@ -12,7 +12,7 @@ import { NO_DRAFT, type Draft } from '@/shared/lib/agent-chat/choice-draft';
 
 import { type TaskAsksState } from '../../model/ask/task-asks';
 import { effectOf, mayLose } from '../../model/ask/written-file';
-import { useAnswerGuard } from '@/widgets/work-monitor';
+import { useAnswerGuard } from './use-answer-guard';
 import { StateGlyph } from '../StateGlyph';
 import { FOCUS_CLASS, TALK_CARD_CLASS } from './ask-classes';
 import { AboutAsked, AskedThing, WhatGoes } from './AskedThing';
