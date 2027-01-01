@@ -15,6 +15,7 @@
   "secondhand": "전해 들은 입장",
   "notKnown": "아직 모르는 것",
   "pastDue": "기한 지난 약속",
+  "setAsideClaim": "{title} · {n}번째 근거",
   "setAsideList": "따로 둔 기록",
   "readSources": "새 자료 읽기",
   "readSourcesLine": "새 자료 {count}개 읽기",

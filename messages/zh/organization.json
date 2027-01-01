@@ -15,6 +15,7 @@
   "secondhand": "转述的立场",
   "notKnown": "尚不知道的事",
   "pastDue": "逾期的承诺",
+  "setAsideClaim": "{title} · 第 {n} 条依据",
   "setAsideList": "另放的记录",
   "readSources": "读取新来源",
   "readSourcesLine": "读取 {count} 个新来源",

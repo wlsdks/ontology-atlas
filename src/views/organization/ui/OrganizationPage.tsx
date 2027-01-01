@@ -293,7 +293,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const arrivingRelation = search.says ?? '';
   const hasWork = overview !== null && overview.workBands.length > 0;
   const selection: Selection = arrivingDocument ? 'everything'
-    : (picked === 'work' && !hasWork ? null : picked) ?? (counts ? arrivalSelection(counts, hasWork) : 'everything');
+    : ((picked === 'work' && !hasWork) || (picked === 'problems' && overview?.problems.length === 0) ? null : picked) ?? (counts ? arrivalSelection(counts, hasWork) : 'everything');
   const groups = useMemo(() => (overview && selection !== 'work' ? selectionGroups(overview, selection) : []), [overview, selection]);
   const [selectedKey, setSelectedKey] = useArrivalMemory<string | null>(rootPath && `${rootPath}:organization-row`, null);
   const rowsByKey = useMemo(() => {
@@ -432,7 +432,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   // An address names its answer once: coming back to that document later in the visit finds the kept place.
   const arrivingAt = useRef(search.document);
   const detailSlug = selectedDocument?.slug;
-  const detailPlace = rootPath && detailSlug ? `${rootPath}:organization:detail:${detailSlug}` : null;
+  // Kept for the row that was pressed: another row of the same document names another relation to land on.
+  const detailPlace = rootPath && detailSlug ? `${rootPath}:organization:detail:${detailSlug}:${detailMarks.relation ?? ''}` : null;
   const detailScroll = useKeptScroll(detailPlace, undefined, useCallback(() => {
     if (detailPlace === null) return false;
     const isArriving = arrivingAt.current === detailSlug;

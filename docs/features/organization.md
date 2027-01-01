@@ -167,7 +167,7 @@ plan, the answer's shape and the hand test that set its order live in
   headline says how many wait ("3 sources are waiting to be read"), each opens
   in place to be read, and Read them in Organization goes where an agent reads
   them. Five show, then Show all.
-- **Drafts waiting** open Deliverables, as short rows.
+- **Drafts waiting** are short rows; each opens its own document in Deliverables.
 - **A calm day**, with nothing new and nothing past due, is one column: one
   sentence (left out while sources wait to be read), today with the five days after it and each promise named under
   its day, then one line for what to check first (it opens the

@@ -15,6 +15,7 @@
   "secondhand": "Secondhand stances",
   "notKnown": "Not known yet",
   "pastDue": "Past due",
+  "setAsideClaim": "{title} · statement {n}",
   "setAsideList": "Set aside",
   "readSources": "Read the new sources",
   "readSourcesLine": "{count, plural, one {Read # new source} other {Read # new sources}}",

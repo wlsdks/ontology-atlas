@@ -15,6 +15,7 @@
   "secondhand": "又聞きの立場",
   "notKnown": "まだ分からないこと",
   "pastDue": "期限切れの約束",
+  "setAsideClaim": "{title}・{n}番目の根拠",
   "setAsideList": "別にした記録",
   "readSources": "新しい資料を読む",
   "readSourcesLine": "新しい資料{count}件を読む",

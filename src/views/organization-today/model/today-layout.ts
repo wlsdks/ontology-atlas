@@ -53,7 +53,9 @@ export function riskSentence(risk: OrganizationRisk): RiskSentence | null {
       if (!work) return null;
       const place = { subject, works: titleOf(work), more: more.length };
       const differing = risk.reasons.filter((reason) => reason.step === 'differ' && reason.answer !== null);
-      if (differing.length > 1) return { kind: 'differ', ...place, says: differing[0]!.says, answers: differing.map((reason) => reason.answer!) };
+      // One place may differ in more than one relation: the sentence names one, so only that one's answers stand in it.
+      const said = differing.filter((reason) => reason.says === differing[0]!.says);
+      if (said.length > 1) return { kind: 'differ', ...place, says: said[0]!.says, answers: said.map((reason) => reason.answer!) };
       const unknown = risk.reasons.find((reason) => reason.answer === null);
       return unknown ? { kind: 'unknown', ...place, says: unknown.says } : null;
     }
