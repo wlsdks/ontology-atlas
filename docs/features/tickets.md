@@ -190,7 +190,8 @@ same count over the tickets begun after that. A ticket whose files moved or went
 on, fewer than a third moves it to a list of its own, **Calmer now**; a third or more brings the acts back.
 A ticket that nobody merged keeps its line for 90 days from the day it was written.
 Until then it says that another ticket can come after 8, and it stands in sight, not among the lines behind *more, less often*.
-If main took the ticket's change back, the acts return.
+If main took the ticket's change back, the acts return. A revert is known by the commit it names, or by the number of the
+pull request as GitHub writes it: `Reverts #12`, or `Revert "… (#12)"` as its title.
 The ticket says under *What this ticket is to settle* which two places it is about and which tickets had changed both, and leads back to the line.
 
 Under the heading stands how many tickets this rests on, and how many could not be compared
