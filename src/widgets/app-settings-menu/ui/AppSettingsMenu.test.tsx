@@ -954,6 +954,17 @@ describe('AppSettingsMenu changed settings and deep links', () => {
     expect(window.localStorage.getItem('atlas.appearance.map-drag-speed')).toBe('1');
   });
 
+  it('leaves what makes an agent ask first to its own reset, and says so', () => {
+    window.localStorage.setItem('atlas.agents.askBeforeEveryWrite', 'on');
+    openSheet();
+    fireEvent.click(screen.getByTestId('app-settings-changed-only'));
+    expect(document.querySelector('[data-setting-result="ask-before-every-write"]')).not.toBeNull();
+    expect(screen.queryByTestId('app-settings-reset-all-action')).toBeNull();
+    expect(screen.getByTestId('app-settings-reset-all')).toHaveTextContent('settingsSheet.resetAllLeaves');
+    fireEvent.click(screen.getByTestId('app-settings-changed-reset-ask-before-every-write'));
+    expect(screen.getByTestId('app-settings-changed-empty')).toBeInTheDocument();
+  });
+
   it('a request naming a setting opens the sheet on its pane and lands on its row', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
     render(<AppSettingsMenu mode="no-folder" />);

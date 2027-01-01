@@ -37,7 +37,7 @@ vi.mock('@/entities/vault-session', () => {
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
   getTauriVaultRootPath: (handle: { rootPath: string }) => handle.rootPath,
 }));
-vi.mock('@/shared/lib/preferences/vault-index-preference', () => ({ vaultIndexPreference: { use: () => bridge.indexSwitch, write: vi.fn() } }));
+vi.mock('@/shared/lib/preferences/vault-index-preference', () => ({ vaultIndexPreference: { fallback: 'on', read: () => bridge.indexSwitch, subscribe: () => () => undefined, use: () => bridge.indexSwitch, write: vi.fn() } }));
 vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({
   clearVaultIndex: bridge.clear,
   syncVaultIndex: bridge.sync,

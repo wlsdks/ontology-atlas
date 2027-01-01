@@ -149,7 +149,7 @@ fn listed(asked: &Asked, present: &Present, talks: &[TalkNow]) -> Listed {
     }
     Listed {
         tops: present.tops(&asked.store),
-        keeps: keeps_being_left(&present.tickets(), now_ms),
+        keeps: keeps_being_left(&present.that_may_have_left(), now_ms),
         without_ticket: without_ticket(present),
         older: present.numbers.len().saturating_sub(rows.len()),
         rows,

@@ -69,6 +69,20 @@ test.describe("an import is taken back", () => {
     await expect(page.getByTestId("library-import-undo")).toHaveCount(0);
   });
 
+  test("names every copy it kept, none of them cut off", async ({ page }) => {
+    const names = ["minutes of the settlement review.txt", "questions for the finance team.txt", "what the customer asked for.txt"];
+    await openLibrary(page);
+    await expect(emptyStage(page)).toBeVisible();
+    await dropOnApp(page, { files: names.map(note) });
+    await expect(notice(page).filter({ hasText: "3 sources added" })).toBeVisible();
+    for (const name of names) await writeDesktopFile(page, `sources/${name}`, "Rewritten by hand since.\n");
+    await notice(page).getByRole("button", { name: "Undo" }).click();
+    const reasons = notice(page).locator("[data-description]").filter({ hasText: names[2]! });
+    await expect(reasons).toBeVisible();
+    expect(await reasons.evaluate((words) => words.scrollWidth - words.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await reasons.evaluate((words) => words.scrollHeight - words.clientHeight)).toBeLessThanOrEqual(0);
+  });
+
   test("from the band over a file added by hand, back to the Sources home", async ({ page }) => {
     await openLibrary(page, WITH_SOURCE);
     await chooseSourceFiles(page, [PICKED]);

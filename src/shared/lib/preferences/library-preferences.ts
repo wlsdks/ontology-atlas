@@ -66,9 +66,9 @@ export type WikiWriteMode = "auto" | "ask";
 
 const WIKI_WRITE_MODE_KEY = "library.wikiWriteMode";
 
-const DEFAULT_WIKI_WRITE_MODE: WikiWriteMode = "auto";
+export const DEFAULT_WIKI_WRITE_MODE: WikiWriteMode = "auto";
 
-function readWikiWriteMode(): WikiWriteMode {
+export function readWikiWriteMode(): WikiWriteMode {
   if (typeof window === "undefined") return DEFAULT_WIKI_WRITE_MODE;
   return readStoredText(WIKI_WRITE_MODE_KEY) === "ask" ? "ask" : DEFAULT_WIKI_WRITE_MODE;
 }

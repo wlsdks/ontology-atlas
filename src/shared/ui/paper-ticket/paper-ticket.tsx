@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { stopsSecondPress } from '@/shared/lib/overlays/second-press';
 
 interface PaperTicketProps {
   /** What was promised. */
@@ -47,7 +48,7 @@ export function LoneBody({ vacant, children, className, testId }: { vacant: Reac
 
 /** A ticket about to be written, torn along its right side, with nothing opposite. */
 export const LooseStub = ({ children, className, testId }: { children: ReactNode; className?: string; testId?: string }) => (
-  <div data-testid={testId} data-torn className={cn('paper-ticket grid-cols-[minmax(0,1fr)]', className)}>
+  <div ref={stopsSecondPress} data-testid={testId} data-torn className={cn('paper-ticket grid-cols-[minmax(0,1fr)]', className)}>
     <div className="paper-ticket-half" data-half="promise"><div>{children}</div></div>
   </div>
 );

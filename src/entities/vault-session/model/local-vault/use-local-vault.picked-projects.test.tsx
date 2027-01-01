@@ -30,7 +30,7 @@ vi.mock('@/shared/lib/open-vault/tauri-open-vault', async (importOriginal) => ({
     throw new Error('read-failed');
   },
 }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultPathExists: async (path: string) => !mocks.gone.includes(path) }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultPathExists: async (path: string) => mocks.gone.includes(path) ? Promise.reject('No such file or directory (os error 2)') : true }));
 vi.mock('@/entities/local-fs-handle', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   putLocalFsHandle: async ({ desktopRootPath }: { desktopRootPath: string }) => void mocks.put.push(desktopRootPath),
@@ -85,6 +85,17 @@ it('records a folder opened as one as picked, and not a project whose permission
   await act(async () => void (await result.current.openAt('/dev/notes', { isOfChoice: false })));
   await act(async () => void (await result.current.openAt('/dev/shop', { isOfChoice: true })));
   expect(mocks.opens).toEqual([{ rootPath: '/dev/notes', picked: '/dev/notes' }, { rootPath: '/dev/shop', picked: null }]);
+});
+
+it('opens no project that is not at its place, says so, and keeps the folder that is open', async () => {
+  mocks.gone = ['/dev/shop'];
+  const result = hook();
+  const before = result.current.status;
+  let answer: unknown;
+  await act(async () => void (answer = await result.current.openAt('/dev/shop', { isOfChoice: true })));
+  expect(answer).toMatchObject({ opened: false, refusal: 'path-missing' });
+  expect(mocks.opens).toEqual([]);
+  expect(result.current.status).toBe(before);
 });
 
 it('asks again about a folder without the panel, as another pick', async () => {

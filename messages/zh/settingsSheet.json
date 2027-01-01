@@ -7,6 +7,7 @@
   "resetAll": "恢复所有已更改的设置",
   "resetAllArmed": "再按一次即恢复",
   "resetAllCaption": "只把这里列出的设置恢复为默认值，本体文件夹、密钥和已允许的操作保持不变。",
+  "resetAllLeaves": "恢复默认后会让智能体少询问、开始在后台读取或更早删除记录的设置，只能在各自的行里逐个恢复。",
   "changedHeading": "已更改",
   "changedDefault": "默认",
   "changedValueAria": "原为 {from}，现在 {to}",

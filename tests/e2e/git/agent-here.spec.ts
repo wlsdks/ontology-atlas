@@ -285,6 +285,25 @@ for (const width of [1040, 1100, 1440, 2400]) {
   }
 }
 
+/** About a dozen letters: enough to tell one branch from another. */
+const LEAST_NAME_PX = 84;
+
+for (const width of [1040, 1120, 1280]) {
+  for (const locale of FIT_LOCALES) {
+    test(`the branch keeps its name beside the open right panel (${locale}, ${width})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await installAgents(page, recorded("waiting"), { prePushHook: true, fetchedMinutesAgo: 12, status: { branch: LONG_BRANCH } });
+      await openGit(page, locale);
+      const whole = await page.getByTestId("git-bar").evaluate((bar) => bar.clientWidth);
+      await page.getByTestId("moru").click();
+      await expect.poll(() => page.getByTestId("git-bar").evaluate((bar) => bar.clientWidth)).toBeLessThan(whole - 200);
+      await expect.poll(() => page.getByTestId("git-branch").evaluate((name) => [...name.querySelectorAll(".truncate")].reduce((sum, part) => sum + part.clientWidth, 0))).toBeGreaterThan(LEAST_NAME_PX);
+      const past = await page.getByTestId("git-bar").evaluate((bar) => [...bar.querySelectorAll("button")].filter((press) => press.getClientRects().length > 0 && press.getBoundingClientRect().right > bar.getBoundingClientRect().right + 0.5).map((press) => press.textContent));
+      expect(past, "a press past the bar's edge").toEqual([]);
+    });
+  }
+}
+
 test("a session that comes and goes moves nothing but the end of the branch name", async ({ page }) => {
   await page.clock.install();
   await page.setViewportSize({ width: 1040, height: 720 });

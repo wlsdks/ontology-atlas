@@ -23,6 +23,7 @@ import {
   getTauriVaultRootPath,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { classifyVaultAccessError, isMissingFolderError } from '../vault-opening/classify-vault-access-error';
+import { folderIsGone } from '../vault-opening/folder-is-gone';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import { isPickerAbort } from '@/shared/lib/failures/picker-abort';
 import { askRemovals, forgetVaultIndex } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
@@ -37,6 +38,7 @@ import {
 } from './vault-handle';
 import { windowReturns } from '@/shared/lib/desktop-shell/window-returns';
 import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
+import { leftOpen } from './left-open';
 import { foldersOf, listFolders, pathsOf, recordsOf } from './rows-by-choice';
 import { FoldersNotForgotten, leftOver } from './folders-not-forgotten';
 import { FULL_STARTER_SHAPE, NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
@@ -244,9 +246,18 @@ export function useVaultChoice({
 
   /** Opens the folder at `path`, which Rust let Atlas open. `isOfChoice`: a project chosen among several, whose permission is kept with that choice. */
   const openAt = useCallback(
-    (path: string, { isOfChoice }: { isOfChoice: boolean }) =>
-      openChosen(() => Promise.resolve({ handle: createTauriVaultHandle(path), picked: isOfChoice ? null : path })),
-    [openChosen],
+    async (path: string, { isOfChoice }: { isOfChoice: boolean }): Promise<VaultOpenResult> => {
+      const handle = createTauriVaultHandle(path);
+      if (isOfChoice) {
+        const press = ++pickerSequenceRef.current;
+        const isMissing = await folderIsGone(handle);
+        if (!mountedRef.current || pickerSequenceRef.current !== press) return NOT_OPENED;
+        // The folder that is open stays open.
+        if (isMissing) return { ...NOT_OPENED, refusal: 'path-missing' };
+      }
+      return openChosen(() => Promise.resolve({ handle, picked: isOfChoice ? null : path }));
+    },
+    [openChosen, mountedRef, pickerSequenceRef],
   );
 
   const openRecent = useCallback(
@@ -431,7 +442,7 @@ export function useVaultChoice({
       const resolutions = await Promise.all(recent.map(tauriVaultRecordResolves));
       if (!isCurrent()) return;
       const existing = resolutions.filter((resolution) => resolution !== 'missing').length;
-      if (!windowReturns()?.hadFolder && launchStopsAtChooser(launchFolderPreference.read(), existing)) {
+      if (!windowReturns()?.hadFolder && !leftOpen.read() && launchStopsAtChooser(launchFolderPreference.read(), existing)) {
         setAwaitingVaultChoice(true);
         return;
       }

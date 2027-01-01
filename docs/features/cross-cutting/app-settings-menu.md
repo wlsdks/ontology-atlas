@@ -90,6 +90,10 @@ routes: []
   start in the label, the label anywhere, keywords, then the pane name; Hangul-aware, catalog
   order within a tier, at most 30 results. With **Changed** on, a query that matches no changed
   setting says so and offers to look in all settings, with how many it finds there.
+- **Changed** counts every setting whose row is drawn and that has a default, also those kept outside the page: opening
+  at login, the background check of Harness and how long its numbers stay. Its reset of all leaves five to the reset
+  in their own row, and says so, since their defaults ask less, read by themselves or may delete: Ask before every
+  write, how wiki pages are saved, the search index, the background check, and how long its numbers stay.
 - **⌘,** (Ctrl+, off macOS) asks a visible settings trigger to open the sheet
   (`requestSettingsOpen`); on an open sheet it focuses search. The shortcut sheet lists it.
 - The sheet is a modal like every `<Dialog>` (2026-09-25): opened by a click it takes focus itself, so Escape and Tab work at once, and a click on the dim beside the panel closes it and returns focus to the gear. Only the open sheet owns Escape (2026-09-26).

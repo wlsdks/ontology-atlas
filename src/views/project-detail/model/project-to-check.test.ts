@@ -85,16 +85,22 @@ describe("buildProjectToCheck", () => {
       concept("theirs", "capability", "Theirs", ["other"]),
       concept("part", "element", "Part"),
       concept("gap", "capability", "Gap"),
+      concept("kept", "capability", "Kept"),
+      concept("doubted", "capability", "Doubted", ["other"]),
     ];
     const stalePaths = new Map([
       ["capability:mine", { path: "src/mine.ts", gone: false, changedAt: null, documentChangedAt: null }],
       ["capability:theirs", { path: "src/theirs.ts", gone: false, changedAt: null, documentChangedAt: null }],
       ["element:part", { path: "src/part.ts", gone: false, changedAt: null, documentChangedAt: null }],
     ]);
-    const reviewRows: ReviewQueueRow[] = [{ slug: "docs/theirs", title: "Theirs", reason: "raised" }];
+    const reviewRows: ReviewQueueRow[] = [
+      { slug: "docs/theirs", title: "Theirs", reason: "raised" },
+      { slug: "docs/kept", title: "Kept", reason: "raised" },
+      { slug: "docs/doubted", title: "Doubted", reason: "unverifiable" },
+    ];
     const result = buildProjectToCheck(input({ nodes, stalePaths, reviewRows, undefinedSlugs: new Set(["docs/gap"]) }));
     expect([...result.reviewIds].sort()).toEqual(["capability:mine", "element:part"]);
-    expect(result.folderReviewCount, "raised and stale at once is one concept").toBe(3);
+    expect(result.folderReviewCount, "what is only kept for a person is not Review's").toBe(4);
   });
 
   it("lists a missing definition once, for the document that lacks it, not for the concepts it names", () => {

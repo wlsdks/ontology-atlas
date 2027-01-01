@@ -17,6 +17,7 @@ const bridge = vi.hoisted(() => ({
 }));
 
 vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', () => ({
+  harnessImproveAvailable: () => true,
   readHarnessImproveSettings: bridge.read,
   setHarnessImproveEnabled: bridge.setEnabled,
   setHarnessImproveRetention: bridge.setRetention,

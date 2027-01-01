@@ -32,7 +32,9 @@ The projects a person chose in one folder, side by side, each as its own small m
 - **News** stands in one line under the headline, one thing at a time, and as a dot on "All projects", amber only where a project is lost: a project that
   was moved within the folder and is open from its new place, a new one with "Open too" and "Leave out", and one
   that cannot be found, with a way to show where it is or to take it off the list. None is called lost while Atlas
-  still looks for it, and taking one off touches no file.
+  still looks for it, and taking one off touches no file. Atlas looks again as the page opens and as the window comes
+  to the front, where a project left its place or came back; a press on one that left opens nothing, keeps the folder
+  in front open and has Atlas look.
 - **Lists of folders** (the first screen, the folder menu, the settings) have one row for the picked folder, with
   the number of projects that open with it. A press opens the one that was in front last, and the others with it; where that one's folder is gone, another of them.
   Taking the row off takes the choice and what Atlas keeps of each of its projects.

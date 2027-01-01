@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import { readOpenChoice } from '@/features/projects-folder';
 import type { ProjectsChange } from '@/shared/contract/projects-folder';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
+import { stopsSecondPress } from '@/shared/lib/overlays/second-press';
 import { shownName, shownPath } from '@/shared/lib/projects-folder/shown-name';
 import { changeProjects, findProject } from '@/shared/lib/projects-folder/tauri-projects-folder';
 import { Button } from '@/shared/ui';
@@ -55,7 +56,7 @@ function News({ news }: { news: ProjectNews }) {
   const all = (does: 'open' | 'close') => () => change(projects.map(({ path }) => ({ kind: does, path })));
 
   return (
-    <div data-testid="all-projects-news" data-news={kind} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 break-keep rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-3.5 py-2 text-body leading-body text-[color:var(--color-text-primary)]">
+    <div ref={stopsSecondPress} data-testid="all-projects-news" data-news={kind} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 break-keep rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-3.5 py-2 text-body leading-body text-[color:var(--color-text-primary)]">
       <p title={projects.length > 1 ? projects.map(({ name }) => shownName(name)).join(', ') : undefined} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {t(kind === 'lost' || !isHere ? kind : `${kind}Here`, words)}
         {failure === null ? null : <span className="block text-[color:var(--color-status-danger)]">{failure}</span>}

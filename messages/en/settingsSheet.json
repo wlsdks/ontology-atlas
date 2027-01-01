@@ -7,6 +7,7 @@
   "resetAll": "Reset all changed",
   "resetAllArmed": "Press again to reset",
   "resetAllCaption": "Puts the settings listed here back to their defaults; your ontology folder, keys and approvals stay as they are.",
+  "resetAllLeaves": "Settings whose default lets agents ask less, reads in the background or keeps less are reset one at a time, in their own row.",
   "changedHeading": "Changed",
   "changedDefault": "Default",
   "changedValueAria": "Was {from}, now {to}",

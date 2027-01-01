@@ -128,6 +128,7 @@ pub(super) struct Present {
     pub(super) numbers: Vec<TicketNumber>,
     /// The highest number first.
     pub(super) read: Vec<(TicketNumber, Read)>,
+    left_older: Vec<Arc<Ticket>>,
     pub(super) git: Option<Arc<GitRead>>,
     pub(super) agents: Arc<AgentsSeen>,
     pub(super) stamp: TicketsStamp,
@@ -184,6 +185,12 @@ impl Present {
     pub(super) fn tickets(&self) -> Vec<&Ticket> {
         let tickets = self.read.iter().filter_map(|(_, read)| read.ticket());
         tickets.map(AsRef::as_ref).collect()
+    }
+
+    /// Every ticket whose left lines may count among what is left again, those past the newest too.
+    pub(super) fn that_may_have_left(&self) -> Vec<&Ticket> {
+        let older = self.left_older.iter().map(AsRef::as_ref);
+        self.tickets().into_iter().chain(older).collect()
     }
 
     pub(super) fn tops(&self, store: &TicketStore) -> Tops {
@@ -300,13 +307,13 @@ impl Repository {
     ) -> std::io::Result<Present> {
         // Before the reads: what changes during them gives another stamp.
         let git_mark = git_mark(store.shared());
-        let (marks, (stamp, of_files), read, is_still_reading) = {
+        let (marks, (stamp, of_files), read, left_older, is_still_reading) = {
             let mut held = locked(&self.held);
             let marks = held.marks(store)?;
             let stamp = self.stamp_of(&marks, git_mark, talks);
-            held.follow(store, &marks);
+            held.follow(store, &marks, now_ms());
             let is_still_reading = held.is_still_reading(&marks.numbers);
-            (marks, stamp, held.all(), is_still_reading)
+            (marks, stamp, held.all(), held.left(), is_still_reading)
         };
         let git = self.git_at(store, git_mark);
         let (agents, landing_unknown) = {
@@ -316,6 +323,7 @@ impl Repository {
         let mut present = Present {
             numbers: marks.numbers,
             read,
+            left_older,
             git,
             agents,
             stamp,
@@ -515,12 +523,13 @@ impl Looking {
             return;
         }
         // From the lowest on: a search that reads them meanwhile comes from the other end.
+        let now_ms = now_ms();
         let older = present.numbers.iter().skip(NEWEST).rev();
-        let unfinished = older.filter_map(|number| {
-            let is_unfinished = self.0.places_of(store, *number)?.is_unfinished;
-            is_unfinished.then(|| Some((*number, Read::of(store, *number)?)))?
+        let held = older.filter_map(|number| {
+            let is_held = self.0.places_of(store, *number)?.is_held(now_ms);
+            is_held.then(|| Some((*number, Read::of(store, *number)?)))?
         });
-        let read = unfinished.collect();
+        let read = held.collect();
         locked(&self.0.held).read_older(&present.numbers, read);
         self.answered();
     }
