@@ -1,4 +1,4 @@
-//! What the page last said that Atlas has to know before any page ran, as after a start at login: three
+//! What the page last said that Atlas has to know before any page ran, as after a start at login: the
 //! choices of the person, which the page keeps too, and when the next schedule of its folder is due.
 
 use std::num::NonZeroU32;
@@ -8,6 +8,8 @@ use std::time::Duration;
 
 use confined_files::{StoredError, StoredRecord, read_stored, replace_stored};
 use serde::{Deserialize, Serialize};
+
+use crate::app_shell::language::Language;
 
 const FORMAT: u32 = 1;
 
@@ -20,6 +22,9 @@ pub(super) struct LastSaid {
     pub(super) tells_of_work_over_minutes: Option<NonZeroU32>,
     #[serde(default)]
     pub(super) comes_out: ComesOut,
+    /// Of the window, for the menu bar before it opens.
+    #[serde(default)]
+    pub(super) language: Option<Language>,
     /// In milliseconds since 1970.
     #[serde(default)]
     pub(super) next_at: Option<u64>,
@@ -101,6 +106,7 @@ mod tests {
                     for_waits: tells_of_waits,
                     ..ComesOut::default()
                 },
+                language: tells_of_waits.then_some(Language::Japanese),
                 next_at: tells_of_waits.then_some(1_798_200_000_000),
             };
             keep(app_data.path(), said).unwrap();
@@ -117,6 +123,7 @@ mod tests {
         assert!(said.tells_of_waits);
         assert_eq!(said.tells_of_work_over_minutes, None);
         assert_eq!(said.comes_out, ComesOut::default(), "nobody asked for him");
+        assert_eq!(said.language, None, "the menu bar asks macOS");
     }
 
     #[test]

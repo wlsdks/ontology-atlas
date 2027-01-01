@@ -131,6 +131,7 @@ export function ProjectsWindow({ picked, isOpen, endsChats, onOpenAsOne, onOpenC
           folder={folder}
           found={now.found}
           isOver={seen.isOver}
+          isAnew={'folder' in picked && picked.isAnew === true}
           ticks={ticks}
           onTick={(projects, isOn) => setTicks((before) => tick(before, projects.map(({ path }) => path), isOn, shown))}
           endsChats={endsChats}

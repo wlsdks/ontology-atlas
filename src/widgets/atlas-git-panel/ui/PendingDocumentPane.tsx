@@ -81,9 +81,9 @@ export function PendingDocumentPane({
             <StateMark shape="hollow" size={11} />
             {t(documentStatusKey(entry.status, isDocument))} · {t("track.editedState")}
           </span>
-          <span className="min-w-0 font-mono break-all">{entry.path}</span>
+          <span className="min-w-0 font-mono break-words">{entry.path}</span>
           {entry.renamedFrom ? (
-            <span className="min-w-0 break-all">{t("docReaderRenamedFrom", { path: entry.renamedFrom })}</span>
+            <span className="min-w-0 break-words">{t("docReaderRenamedFrom", { path: entry.renamedFrom })}</span>
           ) : null}
           <LineDelta delta={hunk} />
           {stale ? (
@@ -232,11 +232,11 @@ export function DocumentChangeReader({
         </h2>
         <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
           {/* The path, unless the name above or the step's file chooser already prints it. */}
-          {entry.path === label || source ? null : <span className="min-w-0 break-all font-mono">{entry.path}</span>}
+          {entry.path === label || source ? null : <span className="min-w-0 break-words font-mono">{entry.path}</span>}
           <span>{t(documentStatusKey(entry.status, isDocument))}</span>
           {/* A renamed document carries the name it had: "renamed" without it is half the fact. */}
           {entry.renamedFrom ? (
-            <span className="min-w-0 break-all">{t("docReaderRenamedFrom", { path: entry.renamedFrom })}</span>
+            <span className="min-w-0 break-words">{t("docReaderRenamedFrom", { path: entry.renamedFrom })}</span>
           ) : null}
           <LineDelta delta={file} />
 
@@ -271,7 +271,7 @@ export function DocumentChangeReader({
           >
             <p className="pb-1 text-[color:var(--color-text-tertiary)]">{t("docReaderInfoBox")}</p>
             {frontmatter.map((line, index) => (
-              <p key={index} className={cn("whitespace-pre-wrap break-all -mx-1 px-1 font-mono text-[color:var(--color-text-tertiary)]", markClass(line.kind))}>
+              <p key={index} className={cn("whitespace-pre-wrap break-words -mx-1 px-1 font-mono text-[color:var(--color-text-tertiary)]", markClass(line.kind))}>
                 <MarkLabel t={t} kind={line.kind} />
                 {line.text}
               </p>
@@ -286,7 +286,7 @@ export function DocumentChangeReader({
           >
             <div className="mt-1 flex flex-col font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
               {frontmatter.map((line, index) => (
-                <p key={index} className="whitespace-pre-wrap break-all px-1">{line.text}</p>
+                <p key={index} className="whitespace-pre-wrap break-words px-1">{line.text}</p>
               ))}
             </div>
           </Disclosure>
@@ -402,7 +402,7 @@ function FileLine({ t, line }: { t: Translator; line: Line }) {
   return (
     <p
       className={cn(
-        "-mx-2 px-2 font-mono text-label leading-label break-all whitespace-pre-wrap text-[color:var(--color-text-tertiary)]",
+        "-mx-2 px-2 font-mono text-label leading-label break-words whitespace-pre-wrap text-[color:var(--color-text-tertiary)]",
         markClass(line.kind),
       )}
     >

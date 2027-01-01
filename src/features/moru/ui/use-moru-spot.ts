@@ -32,8 +32,8 @@ export function useMoruSpot(chosen: MoruSize, corner: MoruCorner, arrival: strin
   useLayoutEffect(() => {
     const read = readSpot(kept, chosen, corner, window);
     if (isAtRest) {
-      const inCorner = placeInCorner(corner, chosen, window);
-      wasTaken.current = kept !== null && read !== null && read.feet.x === inCorner.x && read.feet.y === inCorner.y;
+      const inCorner = read && placeInCorner(corner, read.size, window);
+      wasTaken.current = kept !== null && inCorner !== null && read.feet.x === inCorner.x && read.feet.y === inCorner.y;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the place depends on where the page's own controls were laid out, known only after the commit
     keep(read);

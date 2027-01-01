@@ -95,7 +95,8 @@ stands on every other screen, until the person drags him elsewhere; that place a
 restarts. A place on the map counts there, and one on a page on every page, for a page's buttons come to stand
 after he does. Where a control of the screen or the window lies on that place he stands in the corner instead,
 and the next screen asks again from where he was put. A drop within 48 of the corner is the corner, and keeps no
-place. What stands at the map's right, a concept's panel among them, starts under the title bar, and the
+place. At his largest he is that large wherever it covers no control, and medium where it would; Settings says so.
+What stands at the map's right, a concept's panel among them, starts under the title bar, and the
 live status ends before him. In the open panel he stands at the right in its head, at 64 or his smaller size: from
 the corner he steps straight up into it as the panel opens and back down as it hides, and from anywhere else he
 goes there. With reduced motion he is there at once. `⌘J` opens and hides it while no dialog is open; a press on him there hides it. A press while he is
@@ -103,8 +104,8 @@ on his way turns him round, and one in the panel keeps it open. Hiding ends no t
 included.
 
 He is on the pages beside the map too, with the same talk: Needs you, Review, Git, Harness,
-Automations, the list of projects, Agents and Documents. There he stands on the title bar's line at the same distance from the window's edge, at 64 at the
-most, and the bar keeps 88 free at its end for him, or 128 for his door while he is off the screen. A press on
+Automations, the list of projects, Agents and Documents. There he stands on the title bar's line at the same distance from the window's edge,
+and the bar keeps 88 free at its end for him, 140 at his largest, or 128 for his door while he is off the screen. A press on
 him or `⌘J` opens the panel beside the page, which is laid out at once for the width it has left, and the
 panel stays open or hidden from screen to screen. A page tells the talk of nothing chosen on it; a concept
 named in the talk opens on the map. Between two pages he does not move; between the map and a page he goes

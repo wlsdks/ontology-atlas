@@ -60,6 +60,7 @@ thread_local! {
 
 /// What the control needs of the app, whatever that runs in.
 struct Host {
+    language: Language,
     desk: HandDesk,
     door: Door,
     opens_talk: Rc<dyn Fn(&str)>,
@@ -118,6 +119,7 @@ fn follows<R: Runtime>(
 fn host<R: Runtime>(app: &AppHandle<R>, desk: HandDesk) -> Host {
     let (opens, keys, told) = (app.clone(), app.clone(), desk.clone());
     Host {
+        language: language(app),
         desk,
         door: app.state::<Door>().inner().clone(),
         opens_talk: Rc::new(move |conversation| {
@@ -265,7 +267,7 @@ struct Control {
 impl Control {
     fn new(mtm: MainThreadMarker, host: Host, shows: Shows) -> Self {
         let palette = Palette::of_the_person();
-        let language = language();
+        let language = host.language;
         let window = floating_window(mtm);
         let layout = laid_out(&shows, Now::default(), language);
         let face = Face::new(mtm, layout, palette, language, is_pressed);

@@ -52,6 +52,7 @@
       "medium": "中",
       "large": "大"
     },
+    "largeCaption": "「大」だとボタンに重なる場所では、「中」の大きさで立ちます。",
     "onScreenKeywords": "モル マスコット キャラクター 大きさ 隠す 顔　moru mascot size hide",
     "restMovesLabel": "休んでいるときも動く",
     "restMovesCaption": "オフにすると、伝えることがあるときだけ動きます。",

@@ -4,6 +4,7 @@
     "title": "{count, plural, one {# project} other {# projects}} in {folder}",
     "soFar": "{count, plural, one {# project} other {# projects}} in {folder} so far",
     "lead": "Pick what to open. {recent, plural, one {The one} other {The #}} you worked on lately {recent, plural, one {is} other {are}} ticked.",
+    "leadOpen": "Pick what to open. {count, plural, one {The one open now is} other {The # open now are}} ticked.",
     "leadNone": "Pick what to open.",
     "leadNames": "{count, plural, one {# folder} other {# folders}} looked at. You can choose already.",
     "leadSlow": "The disk is slow, so Atlas is still looking. You can choose now without waiting.",

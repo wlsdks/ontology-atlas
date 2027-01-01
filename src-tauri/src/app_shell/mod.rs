@@ -20,6 +20,7 @@ pub(crate) mod deep_link;
 pub(crate) mod hand_control;
 #[cfg(target_os = "macos")]
 pub(crate) mod hand_guide;
+mod language;
 pub(crate) mod new_project_place;
 pub(crate) mod new_task_place;
 #[cfg(target_os = "macos")]

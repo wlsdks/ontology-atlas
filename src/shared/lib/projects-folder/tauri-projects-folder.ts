@@ -11,6 +11,8 @@ export type PickedProjects =
       folder: string;
       /** Its projects were chosen before and are open again, so no question is due. */
       isOpen: boolean;
+      /** The folder that is open, chosen from anew: its open projects stand ticked, not those of late. */
+      isAnew?: boolean;
     }
   /** The reason of `vault-root-rejected:<reason>`; `null` where Atlas gave none. */
   | { barred: string | null };

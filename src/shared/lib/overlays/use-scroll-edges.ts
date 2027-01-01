@@ -12,8 +12,11 @@ export function scrollEdgeMask(edges: ScrollEdges, fade: string = 'var(--tabbar-
   return mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined;
 }
 
-/** Which edges of `ref` hide content, rechecked on scroll and when it or a child resizes. */
-export function useScrollEdges(ref: { current: HTMLElement | null }): ScrollEdges {
+/**
+ * Which edges of `ref` hide content, rechecked on scroll and when it or a child resizes. `capped` is a list in
+ * it that is never drawn taller than it, so its entries tell of a change and its own box does not.
+ */
+export function useScrollEdges(ref: { current: HTMLElement | null }, capped?: { current: HTMLElement | null }): ScrollEdges {
   const [edges, setEdges] = useState<ScrollEdges>(null);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -24,14 +27,22 @@ export function useScrollEdges(ref: { current: HTMLElement | null }): ScrollEdge
       setEdges(top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : null);
     };
     const resize = new ResizeObserver(check);
+    const observeChildrenOf = (parent: Element) => {
+      mutation.observe(parent, { childList: true });
+      for (const child of parent.children) {
+        // `display: contents` has no box of its own: what it holds are the boxes here.
+        if (child.classList.contains('contents')) observeChildrenOf(child);
+        else resize.observe(child);
+      }
+    };
     const observeChildren = () => {
       resize.disconnect();
       resize.observe(element);
-      for (const child of element.children) resize.observe(child);
+      observeChildrenOf(element);
+      if (capped?.current) observeChildrenOf(capped.current);
       check();
     };
     const mutation = new MutationObserver(observeChildren);
-    mutation.observe(element, { childList: true });
     element.addEventListener('scroll', check, { passive: true });
     observeChildren();
     return () => {
@@ -39,6 +50,6 @@ export function useScrollEdges(ref: { current: HTMLElement | null }): ScrollEdge
       resize.disconnect();
       mutation.disconnect();
     };
-  }, [ref]);
+  }, [ref, capped]);
   return edges;
 }

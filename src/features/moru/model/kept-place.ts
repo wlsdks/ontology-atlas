@@ -60,26 +60,23 @@ export type MoruPlace = 'map' | 'page';
 export interface MoruCorner {
   /** How far his right edge stands in from the window's. */
   right: number;
-  /** The line his feet stand on; the largest of him hangs from the same height and stands lower. */
+  /** The line his feet stand on; where the window's top leaves less than his height, he stands lower. */
   line: number;
-  /** The largest of him the screen has room for. */
-  tallest?: MoruSize;
   /** Whose kept place counts here. A page's buttons come to stand after it is drawn, so a place on the map says nothing of one free there. */
   place: MoruPlace;
 }
 
 export type CornerSpot = Pick<MoruCorner, 'right' | 'line'>;
 
-/** On the title bar's foot, at one place on every screen; the largest of him would stand over what starts under it. */
-export const onTheTitleBar = (place: MoruPlace): MoruCorner => ({ right: 24, line: 44, tallest: 64, place });
+/** On the title bar's foot, at one place on every screen. */
+export const onTheTitleBar = (place: MoruPlace): MoruCorner => ({ right: 24, line: 44, place });
 
-/** The room the bar's end keeps for his body or, while he is off, his door: 24 from the edge and 12 from what the bar holds. */
-export const ROOM_ON_THE_TITLE_BAR = { him: 88, hisDoor: 128 } as const;
+/** The room the bar's end keeps for his body, the largest of him or, while he is off, his door: 24 from the edge and 12 from what the bar holds. */
+export const ROOM_ON_THE_TITLE_BAR = { him: 88, hisLargest: 140, hisDoor: 128 } as const;
 
 /** Constant time. */
 export function placeInCorner({ right, line }: CornerSpot, size: MoruSize, window: WindowSize): Point {
-  const body = MORU_BODY[size];
-  return clampToWindow({ x: window.width - right - body.width / 2, y: line + Math.max(0, body.height - MORU_BODY[64].height) }, size, window);
+  return clampToWindow({ x: window.width - right - MORU_BODY[size].width / 2, y: line }, size, window);
 }
 
 /** Dropped this near his corner he is back in it, and no place is kept. */

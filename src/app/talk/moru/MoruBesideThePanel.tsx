@@ -43,8 +43,7 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
   const tChat = useTranslations('agentTalk');
   const toast = useToast();
   const reducedMotion = usePrefersReducedMotion();
-  const chosen = moruSizeOf(moruSizePreference.use());
-  const size = corner.tallest !== undefined && chosen > corner.tallest ? corner.tallest : chosen;
+  const size = moruSizeOf(moruSizePreference.use());
   const [isFlying, setFlying] = useState(false);
   const { spot, readAgain } = useMoruSpot(size, corner, arrival, !isPanelOpen && !isFlying);
   const window = useWindowSize();

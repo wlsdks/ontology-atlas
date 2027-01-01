@@ -241,7 +241,7 @@ export function useVaultChoice({
 
   /** Asks which projects of `folder` to open, which is open already: no panel of the system comes first. */
   const chooseProjects = useCallback((folder: string) => {
-    setPickedProjects({ folder, isOpen: false, pick: ++pickerSequenceRef.current });
+    setPickedProjects({ folder, isOpen: false, isAnew: true, pick: ++pickerSequenceRef.current });
   }, [pickerSequenceRef]);
 
   /** Opens the folder at `path`, which Rust let Atlas open. `isOfChoice`: a project chosen among several, whose permission is kept with that choice. */
@@ -458,8 +458,9 @@ export function useVaultChoice({
       if (permission === 'granted') {
         const resolution = await tauriVaultRecordResolves(record);
         if (!isCurrent()) return;
-        if (resolution === 'missing' && !recent.some((listed) => pathsOf(listed).includes(record.desktopRootPath ?? ''))) {
-          // Gone from the disk and already taken off the list: no row names it, so it is not restored.
+        const isOffTheList = !recent.some((listed) => pathsOf(listed).includes(record.desktopRootPath ?? ''));
+        if (isOffTheList && (resolution === 'missing' || resolution === 'grant-needed')) {
+          // Taken off the list, which takes its permission too, and maybe gone from the disk: no row names it, so it is not restored.
           await deleteLocalFsHandle();
           if (isCurrent()) setStoredVaultRecord(null);
           return;

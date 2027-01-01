@@ -1,10 +1,11 @@
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import type {
   MouseEvent as ReactMouseEvent,
   ReactNode,
 } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
+import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { useTranslations } from "use-intl";
@@ -149,6 +150,8 @@ export function AppNavRail({
     shownActiveId,
     "surface-y",
   );
+  const scrollerRef = useRef<HTMLElement>(null);
+  const edges = useScrollEdges(scrollerRef, containerRef);
 
   // What each counting tile counts; a destination declared with a badge and missing here does not compile.
   const badges: Record<BadgedDestinationId, RailBadge> = {
@@ -190,7 +193,9 @@ export function AppNavRail({
       {/* Only the destinations pane scrolls; the utility tier never shrinks. */}
       <div className="flex min-h-0 w-full flex-1 flex-col items-center pt-2 pb-3">
       <nav
+        ref={scrollerRef}
         aria-label={t("ariaLabel")}
+        style={scrollEdgeMask(edges, "2.5rem")}
         className="flex w-full min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain"
       >
         {/*

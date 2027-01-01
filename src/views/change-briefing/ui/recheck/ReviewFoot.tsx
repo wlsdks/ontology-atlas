@@ -45,7 +45,7 @@ function CheckLine({ mapCheck: { found, scheduleId } }: { mapCheck: RecheckMapCh
 
 function Line({ testId, state, name, says, sentence, children }: { testId: string; state?: string; name: string; says: string; sentence: string; children?: ReactNode }) {
   return <div data-testid={testId} data-state={state} className="flex min-h-8 items-center gap-3 text-body">
-    <p title={sentence} className="flex min-w-0 flex-1 gap-3">
+    <p title={sentence} className="flex min-w-0 flex-1 flex-wrap gap-x-3">
       <span className="flex-none text-[color:var(--color-text-secondary)]">{name}</span>
       <span aria-hidden className="truncate text-[color:var(--color-text-tertiary)]">{says}</span>
       <span className="sr-only">{sentence}</span>

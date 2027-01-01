@@ -14,7 +14,7 @@ import { LaneOf } from '../chart/LaneOf';
 import { FeedLine } from '../frame/Feed';
 import { useDeedWords } from '../frame/SessionFeed';
 import { Box, QUIET, rowClass, Strip, type RowHeights } from '../frame/Box';
-import { EMPHASIS, Figures, FOCUS, isWalkedTo, MemoryBar, Name, Toggle } from './cells';
+import { EMPHASIS, Figures, FOCUS, isWalkedTo, MemoryBar, Name, NameAndFact, Toggle } from './cells';
 
 const HEIGHTS: Record<'full' | 'folded', RowHeights> = { full: { least: 40, most: 56 }, folded: { least: 48, most: 56 } };
 const ENDED = { least: ENDED_ROW_AT_LEAST, most: 56 };
@@ -124,8 +124,10 @@ export function SessionBox({ groups: { active, quiet }, facts, isFolded, deeds, 
         <li ref={active.length === 0 ? firstRow : undefined} data-glide="quiet" data-testid="computer-quiet" className={rowClass()} onPointerEnter={() => onLight('sessions')} onPointerLeave={() => onLight(null)}>
           <div className="computer-columns h-full" title={own('quietFor', { age: since(youngest, nowMs) })}>
             <span className="grid size-5 place-items-center rounded-chip bg-[color:var(--color-overlay-3)] text-label leading-label text-[color:var(--color-text-primary)] [grid-area:sign]">{quiet.length}</span>
-            <Name className="text-[color:var(--color-text-secondary)]">{own('quietSessions')}</Name>
-            <Toggle testId="computer-quiet-toggle" name={own('quietSessions')} isOpen={isQuietOpen} onPress={onQuiet} />
+            <NameAndFact>
+              <Name className="text-[color:var(--color-text-secondary)]">{own('quietSessions')}</Name>
+              <Toggle testId="computer-quiet-toggle" name={own('quietSessions')} isOpen={isQuietOpen} onPress={onQuiet} />
+            </NameAndFact>
             {together ? <Figures uses={together} /> : null}
             {mostGb === null ? <span className="h-7 rounded-chip bg-[color:var(--color-canvas)] [grid-area:lane]" /> : together && <MemoryBar gb={together.gb} most={mostGb} ink="var(--work-session-more)" />}
           </div>

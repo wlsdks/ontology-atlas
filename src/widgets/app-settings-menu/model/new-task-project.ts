@@ -6,7 +6,7 @@ import { namesApart, projectAround, useOpenChoice } from '@/features/projects-fo
 import { notifyPreferenceChange, subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
 import { projectOnWork, useNewTaskChoices } from '@/shared/lib/started-work/new-task-choices';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { projectAroundMap } from '@/shared/lib/vault-folder/project-vault-dir';
+import { firstMapSource } from '@/shared/lib/vault-folder/project-vault-dir';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
 export interface SettingsProject {
@@ -63,7 +63,7 @@ export function useFollowNewTaskProjects(): void {
     if (before) return { open: [before], shown: before, isOpenFolder: false };
     if (!settled) return NONE_YET;
     const path = root ?? (goneProject === null ? openFolder : null);
-    const only = path === null ? null : { path, name: folderName(projectAroundMap(path) ?? path) };
+    const only = path === null ? null : { path, name: folderName(root ?? firstMapSource(path)) };
     return { open: only ? [only] : [], shown: only, isOpenFolder: root === null };
   }, [several, openFolder, root, goneProject, settled]);
 
