@@ -86,7 +86,9 @@ export function subscribeOpenLayers(watcher: () => void): () => void {
 export const hasOpenLayer = (): boolean => layers.length > 0;
 
 /** A modal whose own opening is a step of the address (`data-opened-by-address`) closes by that step. */
-export const modalStands = (): boolean => document.querySelector('[aria-modal="true"]:not([data-opened-by-address]):not([inert], [inert] *)') !== null;
+export const modalStands = (): boolean => standingModal() !== null;
+
+export const standingModal = (): Element | null => document.querySelector('[aria-modal="true"]:not([data-opened-by-address]):not([inert], [inert] *)');
 
 /**
  * Back while a modal, or a layer that asked for it, stands over the screen closes the front layer, as
