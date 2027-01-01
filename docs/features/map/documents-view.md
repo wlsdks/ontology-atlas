@@ -124,6 +124,8 @@ On every screen (`src/app/providers/FolderGoneNotice.tsx`): once nothing stands 
 #### Commands (~14 in palette, P5a cut 6 — daily note / folder-topology view / scaffold topology / create project / export vault / import vault)
 view-doc · pin · unpin · copy file path · print · edit · new doc · rename · delete · insert TOC · export doc HTML · source-server · source-local · find tags
 
+Insert TOC puts the contents list under the title, between two comments no reader sees, and its notice offers Undo. Export doc HTML saves the text under its name; a link that leads only inside the app is plain text there.
+
 #### A folder without a document
 The screen says the folder has no documents yet, that what is written stays in it as Markdown, and offers one button, New document, which is the "+". A quieter line makes the starter documents (`handleScaffoldOntologyStarter`); a failed try says so on that line, with Try again. The list column and its tools appear with the first document. The read-only example shows the title alone. A document made by hand opens in the editor.
 
