@@ -84,7 +84,7 @@ On a page under 704 the names are only spoken.
   ([below](#auto-pull)).
 - **Connect a remote** appears only when the repository has none. It writes the
   address into the repository's settings and sends nothing.
-- **The remote's address** stands under *Commit author*, in the panel at the end of the bar,
+- **The remote's address** stands under the accounts, in the panel at the end of the bar,
   with *Change*, which takes another one under the same checks and sends nothing. A Fetch, Pull
   or Push that could not reach the remote, or was refused a sign-in, leads there too, unless the branch follows another remote than `origin`. What signs in with an address, a
   user name or a token, is never shown, and the panel says so; a changed address keeps only
@@ -97,10 +97,11 @@ On a page under 704 the names are only spoken.
   its mark and a word say whether it is working or waiting for the person, and
   a press opens Work. Other tools are not seen, and none seen is not proof of none. It
   follows Work's own switch.
-- **The commit author** ends the bar: the name the next commit here carries. Its press
-  opens the name, the email and the file they are set in, and *Change* sets both for this
-  repository alone. The mark is amber while none of the last 200 commits carries that
-  email; before the first commit it is not. Settings has the same row under the open folder.
+- **The account** ends the bar: the label of the account chosen here, else the name the next
+  commit carries. Its press opens the accounts ([below](#git-accounts)). The mark is amber while
+  no account is chosen and none of the last 200 commits carries that email, and while the
+  repository's settings no longer match the chosen account; before the first commit it is not.
+  Settings has the name and email alone under the open folder.
 
 ### Push
 
@@ -171,6 +172,37 @@ branches at once, or a rename or `-X` option with a Git older than 2.38. The
 look runs no merge driver. A file with one counts as written, and the merge
 itself runs the person's driver once. The rules are in
 `src-tauri/crates/git-review/src/remote/in_way.rs` and `merge_terms.rs`.
+
+### Git accounts
+
+An account is a label, a name, an email and a way to sign in: as this computer does by
+itself, with an SSH key the person has, or with a sign-in the computer's own password store
+holds for a user name at a host. The list is for the computer; the choice is for a
+repository. This computer's default, what Git's own settings say, heads the list and is
+never saved.
+
+- **Choose.** One press on a row. What it does stands over the rows before it: the name and
+  email go on commits made here, Push, Pull and Fetch try that account first, and terminals
+  and agents here do the same. Commits not yet pushed keep their email, and are counted. A
+  row says where the remote's address changes. *Show what changes* has the exact lines. The
+  result has the way back, which puts every value back until Atlas closes.
+- **Add.** The email is the one empty field; *Edit* opens the rest. *Save and use here* does
+  both. For a key only the place of its file is kept, and Atlas never opens it. A key needs an
+  SSH address: an HTTPS one of GitHub, GitLab or Bitbucket is changed to it, and for another
+  host the person types it.
+- **What stays.** Where the remote's address holds or may hold a sign-in, or there is a
+  separate address to push to, only the name and email change, and the panel says why.
+- **Changed elsewhere.** When a terminal or an agent changed the name, the email or the
+  sign-in since, the row says what the next commit would carry and offers *Use … again*.
+- **A repository that names its own way to sign in.** Atlas starts no such program. Where it
+  is `ssh` with a key in the one form Atlas writes, and nothing else, *Use this key* accepts
+  it for that repository. While the key's file is gone, Fetch, Pull and Push start nothing.
+- **Settings › Git accounts** lists, adds, edits and removes them. That changes no
+  repository: each keeps its lines until an account is chosen there again.
+
+The `gh` command keeps an active account of its own, which Atlas neither reads nor changes.
+Not built yet: making a key, checking the connection, and proposing an account for the next
+repository of the same owner.
 
 ### Auto-pull
 

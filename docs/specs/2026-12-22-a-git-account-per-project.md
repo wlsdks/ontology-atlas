@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: git
 date: 2026-12-22
-decisions: [304ae050]
+decisions: [304ae050, 6127df66]
 ---
 
 # A Git account per project
@@ -290,3 +290,7 @@ None.
   words are the content-designer's. An alias host is no longer a special case; a chosen key whose file is gone starts nothing.
 - 2026-12-22, from two studies of other Git programs, decided by the lead: the choice can be set again on the line that shows the mismatch, as people ask in the
   tracker of a large client; and one line says that GitHub's command line keeps its own account (110 comments and more ask it to follow the folder).
+- 2027-01-02, first slice built: accounts are saved, listed, edited and removed, and one is chosen for a repository and put back; an accepted key signs in.
+  Left for the next slices: making a key, *Copy key and open*, *Check* with `known_hosts`, and the proposal for an owner's next repository. So *Signs in with*
+  starts at *Default sign-in*. The mismatch and its press stand in the panel at the end of the bar, not on the commit form's line. The code is in
+  `src-tauri/crates/git-review/src/accounts/`.
