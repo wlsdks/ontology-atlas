@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SEAT_EDGE_AIR_PX, seatEdgeClear } from "./seat-edge";
+import { SEAT_EDGE_AIR_PX, seatEdgeClear, seatTopInView } from "./seat-edge";
 
 const line = (top: number, bottom: number) => ({ top, bottom });
 
@@ -61,3 +61,33 @@ describe("seatEdgeClear", () => {
   });
 });
 
+
+describe("seatTopInView", () => {
+  const place = (given: Partial<Parameters<typeof seatTopInView>[0]>) => seatTopInView({ stood: 0, height: 300, columnHeight: 2000, view: { top: -200, bottom: 500 }, ...given });
+
+  it("stands at the column's top while that is on view", () => {
+    expect(place({})).toBe(0);
+  });
+
+  it("opens where the person has scrolled to, not at a top that is out of sight", () => {
+    expect(place({ view: { top: 900, bottom: 1500 } })).toBe(900);
+  });
+
+  it("stays for another subject while it is on view whole", () => {
+    expect(place({ stood: 900, view: { top: 850, bottom: 1500 } })).toBe(900);
+  });
+
+  it("moves up as far as its foot needs, and comes back up for a person who did", () => {
+    expect(place({ stood: 1100, view: { top: 700, bottom: 1300 } })).toBe(1000);
+    expect(place({ stood: 1100, view: { top: -200, bottom: 400 } })).toBe(100);
+  });
+
+  it("shows its head where the view cannot hold it whole", () => {
+    expect(place({ height: 800, view: { top: 900, bottom: 1500 } })).toBe(900);
+  });
+
+  it("ends with the column near the column's end", () => {
+    expect(place({ columnHeight: 1300, view: { top: 1000, bottom: 1400 } })).toBe(1000);
+    expect(place({ columnHeight: 1250, height: 200, stood: 1100, view: { top: 900, bottom: 1400 } })).toBe(1050);
+  });
+});

@@ -1,5 +1,6 @@
 import { readArrivalMemory, writeArrivalMemory } from "../navigation/route-arrival-memory-store";
 import { RowHeightIndex } from "./row-height-index";
+import { scrollerOf } from "../scroller-of";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
@@ -20,14 +21,6 @@ export function rowTop(heights: ArrayLike<number>, gap: number, index: number): 
   let y = 0;
   for (let i = 0; i < Math.min(index, heights.length); i += 1) y += heights[i] + gap;
   return y;
-}
-
-function scrollParent(node: HTMLElement | null): HTMLElement | null {
-  for (let element = node?.parentElement ?? null; element; element = element.parentElement) {
-    const overflowY = getComputedStyle(element).overflowY;
-    if (overflowY === "auto" || overflowY === "scroll") return element;
-  }
-  return null;
 }
 
 const INITIAL_ROWS = 64;
@@ -76,7 +69,7 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
 
   const compute = useCallback(() => {
     const list = listRef.current;
-    const scroller = scrollParent(list);
+    const scroller = scrollerOf(list);
     if (heightsRef.current.length !== count || !heightIndexRef.current) {
       const held = heightsRef.current;
       heightsRef.current = Array.from({ length: count }, (_, i) => held[i] ?? estimate);
@@ -114,7 +107,7 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
   const scrollToRow = useCallback(
     (index: number) => {
       const list = listRef.current;
-      const scroller = scrollParent(list);
+      const scroller = scrollerOf(list);
       if (!list || !scroller || scroller.clientHeight === 0) return;
       // The exact finish, once the row exists; a row already rendered needs nothing else.
       const rendered = list.querySelector<HTMLElement>(`[data-row-index="${index}"]`);
@@ -187,7 +180,7 @@ export function useWindowedRows<E extends HTMLElement = HTMLUListElement>({
 
   useEffect(() => {
     compute();
-    const scroller = scrollParent(attachedList);
+    const scroller = scrollerOf(attachedList);
     if (!scroller) return undefined;
     const onScroll = () => compute();
     scroller.addEventListener("scroll", onScroll, { passive: true });

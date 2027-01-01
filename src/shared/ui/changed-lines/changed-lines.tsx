@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { cn } from "@/shared/lib/cn";
+import { scrollerOf } from "@/shared/lib/scroller-of";
 import { lineReaderOf, runsOfPieces, type CodeInk, type InkedRun, type LineReader } from "@/shared/lib/code-ink/code-ink";
 
 import { CodeLineText } from "../authored-text/code-line-text";
@@ -113,14 +114,6 @@ function Part({ height, children }: { height: number; children: () => ReactNode 
       {isDrawn ? children() : null}
     </div>
   );
-}
-
-/** A margin reaches outside only the observer's own root, so that has to be the box that scrolls. */
-function scrollerOf(element: HTMLElement): HTMLElement | null {
-  for (let at = element.parentElement; at; at = at.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
-  }
-  return null;
 }
 
 /** A piece's text by its syntax. A piece without any is one run. */

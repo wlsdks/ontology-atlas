@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { scrollerOf } from '../../lib/scroller-of';
+import { scrollerOf } from '@/shared/lib/scroller-of';
 import { CHAPTERS, happen, UNSEEN, whoseTurn, type ChapterId, type Scene, type SceneEvent, type Seen } from '../../lib/play/chapters';
 
 type Scenes = Readonly<Record<ChapterId, Scene>>;
