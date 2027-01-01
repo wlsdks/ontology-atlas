@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TalkLine, TalkView } from "../../src/shared/contract/task-asks";
 
 import { FIVE, monitorWorld } from "./monitor-sessions-fixture";
+import { changesOf, fileIn, LONG, rowOf, textOf } from "./work-file-fixture";
 import { inAtlas, stoppedTaskOf, workRows } from "./work-screen-fixture";
 import { failOnConsoleNoise, openWorkStatus } from "./work-status-bridge";
 import { answeredTalk, SAID, STEP_DETAILS, type TalkLocale } from "./work-talk-fixture";
@@ -26,7 +27,7 @@ async function openEarlier(page: Page, { width = 1385, height = 868, locale = "e
   const sample = inAtlas({ ...FIVE[1]!, branch: "fix/free-shipping", name: SAID[locale].name, subagents: [] });
   const world = monitorWorld(nowMs, [inAtlas(FIVE[0]!)]);
   const task = stoppedTaskOf(nowMs, sample);
-  await openWorkStatus(page, world.rows, world.activity, { system: "macos", width, height, locale, sessions: world.sessions, tasks: [{ ...task, fromEarlierRun: "agentOpened" }], talks: { "earlier-1": longTalk(locale) }, earlierTalks: { [task.id]: "earlier-1" }, talkSteps: STEP_DETAILS });
+  await openWorkStatus(page, world.rows, world.activity, { system: "macos", width, height, locale, sessions: world.sessions, tasks: [{ ...task, fromEarlierRun: "agentOpened" }], talks: { "earlier-1": longTalk(locale) }, earlierTalks: { [task.id]: "earlier-1" }, talkSteps: STEP_DETAILS, changes: changesOf(task.id, [fileIn("src/total.mjs", LONG)]), files: { "src/total.mjs": textOf(LONG) } });
   await workRows(page).filter({ hasText: SAID[locale].name }).getByRole("button").first().click();
   await expect(page.getByTestId("work-earlier-talk")).toBeVisible();
 }
@@ -42,5 +43,22 @@ for (const width of [1385, 1040]) {
     expect(row.y).toBeGreaterThanOrEqual(words.y + words.height - 1);
     await expect(page.getByTestId("work-continue")).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId("work-branch")).toBeInViewport({ ratio: 1 });
+  });
+}
+
+for (const height of [868, 720]) {
+  test(`keeps the whole message box in sight under a long open file, also once it has grown, at ${height}`, async ({ page }) => {
+    await openEarlier(page, { height });
+    await rowOf(page, "src/total.mjs").click();
+    await expect(page.getByTestId("work-open-file")).toBeVisible();
+    const [box, goOn] = [page.getByTestId("talk-box"), page.getByTestId("work-continue")];
+    await expect(box).toBeInViewport({ ratio: 1 });
+    await expect(goOn).toBeInViewport({ ratio: 1 });
+    await box.getByRole("textbox").fill(Array.from({ length: 12 }, (_, at) => `line ${at + 1}`).join("\n"));
+    await expect(box).toBeInViewport({ ratio: 1 });
+    await expect(goOn).toBeInViewport({ ratio: 1 });
+    const [words, file] = [(await page.getByTestId("talk-scroller").boundingBox())!, (await page.getByTestId("work-file-text").boundingBox())!];
+    expect(words.height, "some of the conversation stays").toBeGreaterThan(100);
+    expect(file.height, "and four lines of the file").toBeGreaterThanOrEqual(80);
   });
 }
