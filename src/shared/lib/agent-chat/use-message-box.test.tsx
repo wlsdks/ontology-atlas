@@ -12,6 +12,17 @@ const FIND_X = { text: 'Find x.', nonce: 1 };
 describe('the message box of a chat panel', () => {
   afterEach(() => forgetChatDraft(SHOP));
 
+  it('asks nothing at a quit about words the folder keeps, and asks about those of a store that ends with its panel', () => {
+    for (const [dock, asks] of [['map:/work/kept', false], [null, true]] as const) {
+      const draftStore = createChatDraftStore(dock);
+      const { result, unmount } = renderHook(() => useMessageBox({ draftStore }));
+      act(() => result.current.setDraft('Name the test'));
+      expect(endingLosesWords(), String(dock)).toBe(asks);
+      act(() => result.current.setDraft(''));
+      unmount();
+    }
+  });
+
   it('counts words the person typed as theirs, so quitting asks, and not a request the app seated', () => {
     const { result, rerender, unmount } = renderHook((props: Parameters<typeof useMessageBox>[0]) => useMessageBox(props), { initialProps: { prefillRequest: FIND_X } });
     expect(result.current.box.draft).toBe('Find x.');

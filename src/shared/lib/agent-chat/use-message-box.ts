@@ -5,6 +5,8 @@ import { EMPTY_CHAT_DRAFT, type ChatDraft } from './chat-drafts';
 import { ownWords, seatRequest, takeWordsBack, writeIn, type MessageBox, type PreparedRequest, type SeatedRequest } from './message-box';
 
 export interface DraftStore {
+  /** It says itself which of its words quitting would lose. */
+  tellsQuit?: boolean;
   read: () => ChatDraft;
   write: (draft: ChatDraft) => void;
 }
@@ -57,6 +59,6 @@ export function useMessageBox({ draftStore, prefillRequest, split, shownAt = '' 
   useEffect(() => {
     if (isShown) draftStore?.write({ box, prefillNonce });
   }, [draftStore, box, isShown, prefillNonce]);
-  useTypedWords(isShown && ownWords(box).trim() !== '');
+  useTypedWords(isShown && !draftStore?.tellsQuit && ownWords(box).trim() !== '');
   return { box, arrivals, setBox, setDraft, seat, takeBack };
 }
