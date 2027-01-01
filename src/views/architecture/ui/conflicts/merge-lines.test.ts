@@ -54,6 +54,16 @@ describe('mergeMapLayout', () => {
     expect(Math.max(...layoutOf(HUB).joints.map(({ column }) => column))).toBe(1);
   });
 
+  it.each([true, false])('seats every pair of thirty branches, no two at one place (upright: %s)', (isUpright) => {
+    const branches = Array.from({ length: 30 }, (_, index) => `branch-${index}`);
+    const pairs = branches.flatMap((a, index) => branches.slice(index + 1).map((b) => joint(a, b)));
+    const seats = seatJoints(branches.map((branch) => row(branch)), pairs, isUpright);
+    expect(seats).toHaveLength(pairs.length);
+    const taken = seats.flatMap(({ column, gap, top, bottom }) => (isUpright ? Array.from({ length: bottom - top }, (_, index) => `${column}:${top + index}`) : [`${column}:${gap}`]));
+    expect(new Set(taken).size).toBe(taken.length);
+    for (const { gap, top, bottom } of seats) expect(gap >= top && gap < bottom).toBe(true);
+  });
+
   it('keeps two upright lines of one column apart', () => {
     const rows = ['a', 'b', 'c', 'd'].map((branch) => row(branch, 'arrives'));
     const seats = seatJoints(rows, [joint('a', 'c'), joint('b', 'd')], true);
