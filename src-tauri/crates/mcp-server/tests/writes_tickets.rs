@@ -935,11 +935,14 @@ fn rename(old: &str, new: &str) -> Value {
     json!({ "oldSlug": old, "newSlug": new, "confirm": true })
 }
 
-/// The files of the code in a list of the answer: a rename changes notes of the map too.
+/// The files of the code in a list of the answer, by name: a rename changes notes of the map too. The
+/// answer begins with the newest, and two written in one millisecond have no newest.
 fn code_in<'a>(answer: &'a Value, list: &str) -> Vec<&'a str> {
     let files = answer[list].as_array().expect("files").iter();
     let files = files.map(|file| file.as_str().expect("a file"));
-    files.filter(|file| file.starts_with("src/")).collect()
+    let mut files: Vec<_> = files.filter(|file| file.starts_with("src/")).collect();
+    files.sort_unstable();
+    files
 }
 
 /// Merges two notes, by the revision of the one that goes.
@@ -1019,7 +1022,7 @@ fn a_ticket_follows_its_concept_through_a_rename_another_kind_and_a_merge() {
     // One concept now, which both lists name: it stands for its own code and, by the line in its
     // body, for that of the one that went.
     merged(&mut agent, "capabilities/top-bar", "elements/sound");
-    let both = ["src/sound/play.ts", "src/menu-bar/panel.ts"];
+    let both = ["src/menu-bar/panel.ts", "src/sound/play.ts"];
     holds(&mut agent, ["elements/sound", "elements/sound"], &[], &both);
     assert_eq!(words(&shop.ticket(1)), written, "its words stay");
 }
