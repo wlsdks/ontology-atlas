@@ -128,6 +128,53 @@ test("tickets that cannot be read say why, and are read again at a press", async
   await expect(inTime(page, "T-20")).toBeVisible();
 });
 
+test("where Git could not be asked the page says that, and draws the lines after a press", async ({ page }) => {
+  const { planted } = await openTickets(page, TAB, (each) => { each.overTime!.isGitUnread = true; });
+  await expect(says(page)).toHaveAttribute("data-says", "gitUnread");
+  planted.overTime!.isGitUnread = false;
+  await says(page).getByRole("button", { name: "Read again" }).click();
+  await expect(says(page)).toHaveAttribute("data-says", "why");
+  await expect(rewrite(page, "T-20 T-18")).toHaveCount(1);
+});
+
+test("Escape gives the focus back to the ticket that was open, also after it was scrolled far away", async ({ page }) => {
+  await openTickets(page, TAB, (planted) => { planted.overTime!.more = olderTickets(Date.now(), 250); });
+  await inTime(page, "T-20").click();
+  await panel(page).getByRole("button", { name: "Open in List" }).focus();
+  await page.getByTestId("tickets-picture-window").evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(3_000);
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeHidden();
+  await expect(inTime(page, "T-20")).toBeFocused();
+});
+
+test("a stub says how long its ticket took, and how many lines while a press lights it", async ({ page }) => {
+  await openTickets(page, TAB);
+  const took = inTime(page, "T-18").locator("[data-took]");
+  await expect(took).toHaveText("1h");
+  await expect(inTime(page, "T-23").locator("[data-took]")).toHaveCount(0);
+  await inTime(page, "T-20").click();
+  await expect(took).toHaveCount(0);
+  await expect(inTime(page, "T-18")).toContainText("46 lines");
+});
+
+test("nothing around words that stay in sight is moved by a transform, which the app's engine would leave out", async ({ page }) => {
+  await openTickets(page, TAB, (planted) => { planted.overTime!.more = olderTickets(Date.now(), 60); });
+  await expect(inTime(page, "T-20")).toBeVisible();
+  const moved = await page.getByTestId("tickets-picture-window").evaluate((window) => {
+    const around: string[] = [];
+    for (const part of window.querySelectorAll("*")) {
+      if (getComputedStyle(part).position !== "sticky") continue;
+      for (let element: Element | null = part; element && element !== window; element = element.parentElement) {
+        const { transform, translate, scale, rotate } = getComputedStyle(element);
+        if ([transform, translate, scale, rotate].some((value) => value !== "none")) around.push(element.outerHTML.slice(0, 120));
+      }
+    }
+    return around;
+  });
+  expect(moved).toEqual([]);
+});
+
 test("without a line to draw the page says so", async ({ page }) => {
   await openTickets(page, TAB, (planted) => { planted.overTime!.rewrites = []; });
   await expect(says(page)).toHaveAttribute("data-says", "none");

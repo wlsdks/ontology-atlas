@@ -14,6 +14,7 @@ import { walkTo } from '../../../model/relations/picture/walk';
 import type { TicketWords } from '../../use-ticket-words';
 import { RewriteLines } from './RewriteLines';
 import { DayRules, Ruler } from './Ruler';
+import { SlimCount } from './SlimCount';
 import { TimeTicket, type Emphasis } from './TimeTicket';
 import type { PictureType } from './use-picture-type';
 import { useTicketShown } from './use-ticket-shown';
@@ -38,6 +39,8 @@ export interface PictureProps {
   isNow: boolean;
   clockNow: string;
   hasStrip: boolean;
+  /** There are more tickets than come at once, so the ruler tells hours. */
+  isLarge: boolean;
   /** No line can be told yet, so no ticket says more than another. */
   isFirstReading: boolean;
   /** Its lines came while it was looked at. */
@@ -57,13 +60,19 @@ export interface PictureProps {
 }
 
 /** The tickets in time, those that ran at once side by side, and lines from later ones into the earlier ones they changed. */
-export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, clockNow, hasStrip, isFirstReading, isArriving, tickets, rows, rewritesOf, words, pressed, lit, pointed, onPress, onGround, onNearEnd }: PictureProps) {
+export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, clockNow, hasStrip, isLarge, isFirstReading, isArriving, tickets, rows, rewritesOf, words, pressed, lit, pointed, onPress, onGround, onNearEnd }: PictureProps) {
   const t = useTranslations('tickets.relations.picture');
   const { scale, style, measure } = type;
   const focus = useFocusIntent();
   const [stretch, setStretch] = useState<Stretch>(() => stretchAt(0, windowPx.height / scale));
   const [scrolledAside, setScrolledAside] = useState(0);
   const [focused, setFocused] = useState<string | null>(null);
+  // What was open keeps its place among those drawn, so that the focus can go back to it.
+  const [before, setBefore] = useState(pressed);
+  if (pressed !== before) {
+    setBefore(pressed);
+    setFocused(pressed ?? before);
+  }
   const { shown, untaken } = useTicketShown(tickets, rows, rewritesOf, words, measure);
   const nearEnd = useRef(onNearEnd);
   useLayoutEffect(() => {
@@ -100,7 +109,7 @@ export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, c
     if (!isSeen) element.scrollTo({ top: Math.max(0, top - IN_VIEW_MARGIN_PX), behavior: 'instant' });
   }, [pressed, layout, scroller, scale]);
 
-  const { tickets: placed, lines } = inView(layout, stretch, focused ?? pressed);
+  const { tickets: placed, lines } = inView(layout, stretch, [focused, pressed]);
   const slidePx = lit === null ? 0 : slideForPanel(layout, { widthPx: windowPx.width / scale, scrolledPx: scrolledAside, hasStrip }, pressed, lit);
   const stop = [focused, pressed].find((number) => number !== null && (layout.tickets.some(({ ticket }) => ticket.number === number) || layout.untaken.some((each) => each.number === number))) ?? layout.untaken[0]?.number ?? layout.tickets[0]?.ticket.number;
   const joined = pressed === null ? null : rewritesOf(pressed);
@@ -136,9 +145,10 @@ export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, c
     <div ref={keepScroll} data-testid="tickets-picture-window" className="absolute inset-0 overflow-auto overscroll-contain outline-none [scrollbar-width:none]">
       {/* The list's tickets are buttons of their own; the ground around them only closes what they opened. */}
       <div data-arriving={isArriving || undefined} data-testid="tickets-picture" onClick={press} className="group/picture relative isolate overflow-y-clip" style={{ ...style, width: layout.width, height: layout.height }}>
-        <DayRules layout={layout} isNow={isNow} />
-        <Ruler layout={layout} isNow={isNow} clockNow={clockNow} isHeld={slidePx > 0 || scrolledAside > 0} />
-        <div className={cn('absolute inset-0 transition-[translate] ease-[var(--motion-ease)]', lit === null ? 'duration-[var(--motion-base)]' : 'duration-[var(--motion-settle)]')} style={{ translate: `${-slidePx}px` }}>
+        <DayRules layout={layout} isNow={isNow} byHour={isLarge} />
+        <Ruler layout={layout} isNow={isNow} byHour={isLarge} clockNow={clockNow} isHeld={slidePx > 0 || scrolledAside > 0} />
+        <div className={cn('absolute inset-0 transition-[translate] ease-[var(--motion-ease)]', lit === null ? 'duration-[var(--motion-base)]' : 'duration-[var(--motion-settle)]')} style={{ translate: slidePx === 0 ? 'none' : `${-slidePx}px` }}>
+          <SlimCount layout={layout} type={type} windowPx={windowPx} hasStrip={hasStrip} />
           <ol aria-label={t('list')} onKeyDown={walk} onFocus={({ target }) => setFocused(numberAt(target) ?? null)}>
             {layout.untaken.map(({ number, x, y, width }) => {
               const title = tickets.get(number)?.title ?? '';

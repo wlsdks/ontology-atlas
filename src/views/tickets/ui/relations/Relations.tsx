@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import type { AskedMap, TicketInTime, TicketsUnread } from '@/shared/contract/tickets';
@@ -65,6 +65,7 @@ interface RelationsProps {
 export function Relations({ root, map, list, nowMs, asked, words, unread, onShow, onOpen, onMade, onMap }: RelationsProps) {
   const all = useTranslations('tickets');
   const t = useTranslations('tickets.relations');
+  const scopes = useTranslations('topology.outside');
   const format = useFormatter();
   const panelId = useId();
   const { stamp, keeps } = list;
@@ -119,7 +120,7 @@ export function Relations({ root, map, list, nowMs, asked, words, unread, onShow
 
   const firstTold = pages[0]?.told;
   const isReading = firstTold !== undefined && isFirstReading(firstTold);
-  const says: HeadSays = over.isStale ? 'stale' : firstTold === undefined ? null : isReading ? 'reading' : pages.some(({ told }) => told.rewrites.some(({ isDrawn }) => isDrawn)) ? 'why' : isSettled(firstTold) && !firstTold.hasOlder && untilAt === null ? 'none' : null;
+  const says: HeadSays = over.isStale ? 'stale' : firstTold === undefined ? null : pages.some(({ told }) => told.isGitUnread) ? 'gitUnread' : isReading ? 'reading' : pages.some(({ told }) => told.laterNotAsked > 0) ? 'laterNotAsked' : pages.some(({ told }) => told.rewrites.some(({ isDrawn }) => isDrawn)) ? 'why' : isSettled(firstTold) && !firstTold.hasOlder && untilAt === null ? 'none' : null;
   const readingSaid = useReadingSaid(says);
   const keepScroll = useKeptScroll(pictureScrollKey(root, untilAt), scroller);
   const closeOnGround = () => {
@@ -138,10 +139,11 @@ export function Relations({ root, map, list, nowMs, asked, words, unread, onShow
     if (oldest !== undefined && dayEndsMs >= oldest.endedMs && Date.parse(startsAt) <= topMs) scroller.current?.scrollTo({ top: (nowPx + clock.belowTop(Math.min(dayEndsMs, topMs))) * type.scale - nowPx * type.scale, behavior: 'instant' });
     else leaveFor(startsAt === dayStarts[0] ? null : new Date(dayEndsMs).toISOString());
   };
+  const isLarge = (pages.at(-1)?.told.hasOlder ?? false) || (picture?.layout.tickets.length ?? 0) > STRIP_FROM_TICKETS;
   const litMs = hasStrip && pressed !== null && lit ? [...lit].flatMap((number) => tickets.get(number)?.beganAt ?? []).map((moment) => Date.parse(moment)) : [];
   const titleOf = (number: string) => tickets.get(number)?.title ?? titles.get(number) ?? '';
 
-  const label = open === null ? null : open.kind === 'ticket' ? open.number : relation?.kind === 'group' ? relation.group.about : relation?.kind === 'line' ? names.said(relation.line) : all('settledBy.person');
+  const label = open === null ? null : open.kind === 'ticket' ? open.number : relation?.kind === 'group' ? relation.group.about : relation?.kind === 'line' ? names.said(relation.line) : forPerson !== null && forPerson.count > 0 ? t('panel.forPersonTitle') : keeps.groups.length > 0 ? all('again.title') : scopes('title');
   // A line or a label that is no more leads to what there is now.
   const isLists = open?.kind === 'lists' || (open?.kind === 'inLists' && relation === null && (asked.line === undefined || last !== null));
   const panel =
@@ -158,12 +160,12 @@ export function Relations({ root, map, list, nowMs, asked, words, unread, onShow
     );
 
   return (
-    <div {...PANEL} data-testid="tickets-relations" onKeyDown={(event) => stepBackOnEscape(event, open !== null, steps.stepBack)} className="flex min-h-0 flex-1 flex-col">
+    <div {...PANEL} data-testid="tickets-relations" onClickCapture={focusPressed} onKeyDown={(event) => stepBackOnEscape(event, open !== null, steps.stepBack)} className="flex min-h-0 flex-1 flex-col">
       <p role="status" data-testid="tickets-relations-says" className="sr-only">{readingSaid}</p>
-      <PictureHead says={says} onReadAgain={over.askAgain} onNewest={untilAt === null ? null : () => leaveFor(null)} left={(forPerson !== null && forPerson.count > 0) || keeps.groups.length > 0 ? { forPerson: forPerson?.count ?? 0 } : null} isOpen={hasLists} panelId={panelId} onLeft={steps.pressLists} />
+      <PictureHead says={says} onReadAgain={over.askAgain} onNewest={untilAt === null ? null : () => leaveFor(null)} left={firstTold ? { forPerson: firstTold.forPerson.count, hasRepeated: keeps.groups.length > 0 } : null} isOpen={hasLists} panelId={panelId} onLeft={steps.pressLists} />
       <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden">
         {over.unread ? <div className={PAGE_STAGE_FILL}>{unread(over.unread, over.askAgain)}</div> : picture === null || box === null ? <WaitStage mark="reading" delayed data-testid="tickets-picture-reading" title={all('reading')} /> : (
-          <Picture layout={picture.layout} scroller={scroller} keepScroll={keepScroll} windowPx={box} type={type} isNow={picture.untilAt === null} clockNow={format.dateTime(nowMs, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} hasStrip={hasStrip} isFirstReading={isReading} isArriving={isArriving} tickets={tickets} rows={list.rows} rewritesOf={rewritesOf} words={words} pressed={pressed} lit={lit} pointed={pointed} onPress={steps.pressTicket} onGround={closeOnGround} onNearEnd={over.readOlder} />
+          <Picture layout={picture.layout} scroller={scroller} keepScroll={keepScroll} windowPx={box} type={type} isNow={picture.untilAt === null} clockNow={format.dateTime(nowMs, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} hasStrip={hasStrip} isLarge={isLarge} isFirstReading={isReading} isArriving={isArriving} tickets={tickets} rows={list.rows} rewritesOf={rewritesOf} words={words} pressed={pressed} lit={lit} pointed={pointed} onPress={steps.pressTicket} onGround={closeOnGround} onNearEnd={over.readOlder} />
         )}
         {hasStrip && picture && box && firstTold && firstTold.days.length > 0 ? <DayStrip days={firstTold.days} layout={picture.layout} scroller={scroller} scale={type.scale} heightPx={box.height - 12} litMs={litMs} onDay={showDay} /> : null}
         <RelationsPanel id={panelId} label={label} hasStrip={hasStrip}>{panel}</RelationsPanel>
@@ -190,6 +192,12 @@ function useReadingSaid(says: HeadSays): string {
   const [hasWaited, setHasWaited] = useState(false);
   if (says === 'reading' && !hasWaited) setHasWaited(true);
   return hasWaited && says !== null && says !== 'stale' ? t(says) : '';
+}
+
+/** WebKit gives a button no focus for a press of the mouse, and then Escape would reach nothing here. What the press opens takes the focus after this. */
+function focusPressed({ target }: MouseEvent) {
+  const pressed = target instanceof Element ? target.closest<HTMLElement>('button') : null;
+  if (pressed && document.activeElement !== pressed) pressed.focus({ preventScroll: true });
 }
 
 /** Typed words are left alone: closing the form would take them away. */

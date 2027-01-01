@@ -1,6 +1,7 @@
 import { clockOf, type Clock } from './clock';
 import { columnsBelow, columnsOf } from './columns';
 import { crossingsOf, type Crossings } from './crossings';
+import { joinsWithLines, joinsWithLinesToSlim } from './joins-with-lines';
 import { roundedPath, type Point } from './line-path';
 import { sidesOf, trackedLines, type Standing, type TrackedLine } from './line-tracks';
 import * as px from './measures';
@@ -80,9 +81,12 @@ export interface PictureLayout {
   clock: Clock;
   /** The newest first, whatever its column. */
   tickets: readonly PlacedTicket[];
+  /** In the order they are painted: where two cross, the longer one breaks. */
   lines: readonly PlacedLine[];
   untaken: readonly PlacedUntaken[];
   stubPx: number;
+  /** Where the slim tickets begin; `null` where there are none. */
+  slimX: number | null;
   /** What a page of older tickets has to keep. */
   columns: Columns;
 }
@@ -92,11 +96,20 @@ interface Columns {
   titledCount: number;
   slim: ReadonlyMap<PictureTicket, number>;
   slimCount: number;
+  /** Those of the nearest slim column that a line leads to. */
+  linked: ReadonlySet<PictureTicket>;
   form: 'wide' | 'narrow';
   widthPx: number;
   tracks: readonly number[];
   joins: readonly Join[];
 }
+
+/** The columns lines lead through: those with titles, and the slim one beside them. */
+function routedColumns({ titled, titledCount, slimCount, linked }: Columns): { columnOf: ReadonlyMap<PictureTicket, number>; count: number } {
+  return { columnOf: new Map([...titled, ...[...linked].map((ticket) => [ticket, titledCount] as const)]), count: titledCount + (slimCount > 0 ? 1 : 0) };
+}
+
+const slimEnds = (joins: readonly Join[], slim: ReadonlyMap<PictureTicket, number>) => joins.flatMap(({ later, earlier }) => [later, earlier].filter((ticket) => slim.has(ticket)));
 
 const byBeginning = (one: PictureTicket, other: PictureTicket) => other.beganMs - one.beganMs || other.number.localeCompare(one.number, 'en', { numeric: true });
 
@@ -117,12 +130,13 @@ export function layOutPicture(asked: PictureAsked): PictureLayout {
   const joined = new Set(joins.flatMap(({ later, earlier }) => [later, earlier]));
   const mayKeep = hasStrip && joined.size > 0 ? tickets.filter((ticket) => ticket.isOpen || joined.has(ticket)) : tickets;
   const kept = titledTickets(mayKeep, joins, most);
-  const shown = joins.filter(({ later, earlier }) => kept.has(later) && kept.has(earlier)).toSorted(newestFirst);
+  const shown = joinsWithLines(joins, (ticket) => kept.has(ticket)).toSorted(newestFirst);
   const titled = columnsOf(tickets.filter((ticket) => kept.has(ticket)), shown);
-  const shownJoins = shown.toSorted(nearestFirst(titled.columnOf));
   const slim = columnsOf(tickets.filter((ticket) => !kept.has(ticket)), []);
+  const toSlim = joinsWithLinesToSlim(joins, shown, (ticket) => kept.has(ticket), slim.columnOf).toSorted(newestFirst);
+  const shownJoins = [...shown.toSorted(nearestFirst(titled.columnOf)), ...toSlim];
   const oneTrack = Array.from({ length: titled.count + 1 }, () => 1);
-  const base = { titled: titled.columnOf, titledCount: titled.count, slim: slim.columnOf, slimCount: slim.count, joins: shownJoins };
+  const base = { titled: titled.columnOf, titledCount: titled.count, slim: slim.columnOf, slimCount: slim.count, linked: new Set(slimEnds(toSlim, slim.columnOf)), joins: shownJoins };
   const widthWith = (tracks: readonly number[]) => columnWidth(roomPx, titled.count, slim.count, tracks);
   const draw = (form: 'wide' | 'narrow'): PictureLayout => {
     let columns: Columns = { ...base, form, widthPx: widthWith(oneTrack), tracks: oneTrack };
@@ -149,11 +163,13 @@ export function layOutBelow(asked: PictureAsked, above: PictureLayout): PictureL
   const joined = new Set(joins.flatMap(({ later, earlier }) => [later, earlier]));
   const kept = titledTickets(older.filter((ticket) => joined.has(ticket) || !asked.hasStrip), newJoins, columns.titledCount, [...columns.titled.keys()]);
   const hasTitle = (ticket: PictureTicket) => kept.has(ticket) || columns.titled.has(ticket);
-  const shown = newJoins.filter(({ later, earlier }) => hasTitle(later) && hasTitle(earlier)).toSorted(newestFirst);
+  const shown = joinsWithLines(newJoins, hasTitle).toSorted(newestFirst);
   const titled = columnsBelow(columns.titled, older.filter((ticket) => kept.has(ticket)), shown, columns.titledCount);
-  const shownJoins = shown.toSorted(nearestFirst(titled.columnOf));
   const slim = columnsBelow(columns.slim, older.filter((ticket) => !kept.has(ticket)), [], columns.slimCount);
-  const grown: Columns = { ...columns, titled: titled.columnOf, slim: slim.columnOf, slimCount: slim.count, joins: [...columns.joins, ...shownJoins] };
+  // Lines find their way beside a slim column only where it stood as the first page was laid out.
+  const toSlim = columns.slimCount > 0 ? joinsWithLinesToSlim(newJoins, [...columns.joins, ...shown], hasTitle, slim.columnOf).toSorted(newestFirst) : [];
+  const shownJoins = [...shown.toSorted(nearestFirst(titled.columnOf)), ...toSlim];
+  const grown: Columns = { ...columns, titled: titled.columnOf, slim: slim.columnOf, slimCount: slim.count, linked: new Set([...columns.linked, ...slimEnds(toSlim, slim.columnOf)]), joins: [...columns.joins, ...shownJoins] };
   const downToMs = Math.min(...[...columns.titled.keys(), ...columns.slim.keys()].map(({ endedMs }) => endedMs));
   return placedAt(asked, grown, drawPicture(asked, grown, { clock: above.clock, downToMs }));
 }
@@ -165,6 +181,10 @@ const nearestFirst = (columnOf: ReadonlyMap<PictureTicket, number>) => {
   const columnsApart = ({ later, earlier }: Join) => Math.abs(columnOf.get(later)! - columnOf.get(earlier)!);
   return (one: Join, other: Join) => columnsApart(one) - columnsApart(other) || newestFirst(one, other);
 };
+
+export const lengthOf = ({ points }: Pick<PlacedLine, 'points'>): number => points.slice(1).reduce((px, [x, y], at) => px + Math.abs(x - points[at]![0]) + Math.abs(y - points[at]![1]), 0);
+
+const longestFirst = (one: PlacedLine, other: PlacedLine) => lengthOf(other) - lengthOf(one) || newestFirst(one.join, other.join);
 
 interface Drawn {
   clock: Clock;
@@ -185,23 +205,25 @@ function untakenPlaces({ untaken, ...frame }: PictureAsked, columnPx: number): {
 
 function drawPicture(asked: PictureAsked, columns: Columns, standing?: { clock: Clock; downToMs: number }): Drawn {
   const { tickets, topMs, dayOf, measure, stubPx } = asked;
-  const { titled, titledCount, slim, slimCount, form, widthPx, joins } = columns;
-  const crossings = crossingsOf(titled, titledCount, joins);
+  const { titled, titledCount, slim, slimCount, linked, form, widthPx, joins } = columns;
+  const routed = routedColumns(columns);
+  const crossings = crossingsOf(routed.columnOf, routed.count, joins);
   const slimGaps = crossingsOf(slim, slimCount, []).gaps;
-  const ends = endsOf(titled, titledCount, crossings);
-  const leastHeightOf = (ticket: PictureTicket) => (titled.has(ticket) ? leastHeight(form, ticket, ends.all.get(ticket)) : leastHeight('slim', ticket));
+  const ends = endsOf(routed.columnOf, routed.count, crossings);
+  const leastHeightOf = (ticket: PictureTicket) => (titled.has(ticket) ? leastHeight(form, ticket, ends.all.get(ticket)) : leastHeight('slim', ticket, ends.all.get(ticket)));
   const clockAt = (rate: number) => clockOf({ tickets, gaps: [...crossings.gaps.flat(), ...slimGaps.flat()], topMs, rate, leastHeightOf, dayOf, standing });
   const nowPx = aboveNow(untakenPlaces(asked, widthPx).rows);
   const clock = standing ? clockAt(standing.clock.rate) : stretched(clockAt, tickets.length < LEAST_TO_STRETCH ? 0 : asked.heightPx - nowPx - px.BELOW_LAST_PX);
   const standingOf = new Map(
-    [...titled.keys()].map((ticket) => {
+    [...titled.keys(), ...linked].map((ticket) => {
       const [top, bottom] = [nowPx + clock.belowTop(ticket.endedMs), nowPx + clock.belowTop(ticket.beganMs)];
+      if (linked.has(ticket)) return [ticket, { top, bottom, paperPx: bottom - top, titleLines: 0 }];
       const paper = paperOf(ticket, form, { widthPx, heightPx: bottom - top, stubPx }, ends.right.get(ticket) ?? 0, measure);
       return [ticket, { top, bottom, ...paper }];
     }),
   );
-  const { lines, tracks } = trackedLines({ columnOf: titled, count: titledCount, wayOf: crossings.wayOf, joins, standingOf, from: nowPx, to: nowPx + clock.heightPx, mostTracks: standing ? columns.tracks : undefined });
-  return { clock, crossings, standingOf, lines, tracks: standing ? columns.tracks : tracks };
+  const { lines, tracks } = trackedLines({ columnOf: routed.columnOf, count: routed.count, wayOf: crossings.wayOf, joins, standingOf, from: nowPx, to: nowPx + clock.heightPx, mostTracks: standing ? columns.tracks : undefined });
+  return { clock, crossings, standingOf, lines, tracks: standing ? columns.tracks : tracks.slice(0, titledCount + 1) };
 }
 
 /** The lowest rate by which a short picture fills the window. */
@@ -246,11 +268,11 @@ function placedAt(asked: PictureAsked, columns: Columns, { clock, crossings, sta
     gutters.push({ x, width, tracks: tracks[gutter] ?? 0 });
     x += width;
     columnX.push(x);
-    x += widthPx;
+    if (gutter < titledCount) x += widthPx;
   }
   const untaken = untakenPlaces(asked, widthPx);
   const nowPx = aboveNow(untaken.rows);
-  const slimX = titledCount === 0 ? px.RULER_PX : columnX[titledCount - 1]! + widthPx + px.GUTTER_PX;
+  const slimX = columnX[titledCount]!;
   const placed = [
     ...[...titled].map(([ticket, column]): PlacedTicket => {
       const { top, bottom, paperPx, titleLines } = standingOf.get(ticket)!;
@@ -272,7 +294,8 @@ function placedAt(asked: PictureAsked, columns: Columns, { clock, crossings, sta
     nowPx,
     clock,
     tickets: placed,
-    lines: [...down, ...lines.map((line) => lineAside(line, placeOf.get(line.join.later)!, placeOf.get(line.join.earlier)!, gutters))],
+    slimX: slimCount > 0 ? slimX : null,
+    lines: [...down, ...lines.map((line) => lineAside(line, placeOf.get(line.join.later)!, placeOf.get(line.join.earlier)!, gutters))].sort(longestFirst),
     untaken: asked.untaken.map((number, at) => ({ number, column: at % untaken.perRow, x: (columnX[0] ?? px.RULER_PX) + (at % untaken.perRow) * (untaken.widthPx + px.GUTTER_PX), y: px.UNTAKEN_BELOW_PX / 2 - 1 + Math.floor(at / untaken.perRow) * (px.UNTAKEN_HEIGHT_PX + px.COLUMN_GAP_PX), width: untaken.widthPx })),
     stubPx: asked.stubPx,
     columns: { ...columns, slimCount },

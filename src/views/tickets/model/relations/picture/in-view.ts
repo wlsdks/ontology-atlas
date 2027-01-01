@@ -8,10 +8,10 @@ export interface Stretch {
 
 const meets = (top: number, bottom: number, { from, to }: Stretch) => bottom >= from && top <= to;
 
-/** What the window shows and as much above and below it; the ticket that has the focus is always there. O(n). */
-export function inView({ tickets, lines }: PictureLayout, stretch: Stretch, focused: string | null): { tickets: PlacedTicket[]; lines: PlacedLine[] } {
+/** What the window shows and as much above and below it; those of `kept` are always there. O(n). */
+export function inView({ tickets, lines }: PictureLayout, stretch: Stretch, kept: readonly (string | null)[]): { tickets: PlacedTicket[]; lines: PlacedLine[] } {
   return {
-    tickets: tickets.filter(({ ticket, y, height }) => ticket.number === focused || meets(y, y + height, stretch)),
+    tickets: tickets.filter(({ ticket, y, height }) => kept.includes(ticket.number) || meets(y, y + height, stretch)),
     lines: lines.filter(({ top, bottom }) => meets(top, bottom, stretch)),
   };
 }

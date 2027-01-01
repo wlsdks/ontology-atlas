@@ -1,4 +1,4 @@
-import type { Gap } from './crossings';
+import { clearIn, type Gap } from './crossings';
 import { ARROW_GAP_PX, COLUMN_GAP_PX, CROSSING_PX, TABS_PX } from './measures';
 import type { PictureTicket } from './picture-ticket';
 
@@ -44,10 +44,12 @@ export function clockOf({ tickets, gaps, topMs, rate, leastHeightOf, dayOf, stan
     keepApart(newer, older, empty + (dayOf(newer) === dayOf(older) ? 0 : MIDNIGHT_PX));
   }
   for (const ticket of tickets) keepApart(ticket.endedMs, ticket.beganMs, leastHeightOf(ticket));
-  for (const { older, newer, passing, hasArrow } of gaps) {
+  for (const gap of gaps) {
+    const { older, newer, passing, hasArrow } = gap;
     if (!older || !newer) continue;
     const tabs = newer.hasTabs ? TABS_PX : 0;
-    keepApart(newer.beganMs, older.endedMs, Math.max(COLUMN_GAP_PX + tabs, hasArrow ? ARROW_GAP_PX : 0, passing.length > 0 ? tabs + COLUMN_GAP_PX + passing.length * CROSSING_PX : 0));
+    const clear = clearIn(gap);
+    keepApart(newer.beganMs, older.endedMs, Math.max(COLUMN_GAP_PX + tabs, hasArrow ? ARROW_GAP_PX : 0, passing.length > 0 ? clear.underNewer + clear.overOlder + (passing.length - 1) * CROSSING_PX : 0));
   }
   const fixed = (index: number): number | null => (standing && moments[index]! >= standing.downToMs ? standing.clock.belowTop(moments[index]!) : null);
   const highest = moments.map(() => 0);

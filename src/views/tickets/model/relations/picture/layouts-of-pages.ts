@@ -34,7 +34,9 @@ export function createPictureLayouts() {
       const upTo = pages.slice(0, at + 1);
       const joins = joinsOn(upTo, laid.at(-1)?.joins ?? new Map());
       const asked = { ...frame, tickets: upTo.flatMap(({ tickets }) => tickets), joins: [...joins.values()], untaken: pages[0]!.untaken, topMs: pages[0]!.topMs };
-      const above = laid.at(-1)?.layout;
+      // Under tickets that all go on, the older ones are beside them and not below.
+      const hasEnded = pages.slice(0, at).some(({ topMs, tickets }) => tickets.some(({ endedMs }) => endedMs < topMs));
+      const above = hasEnded ? laid.at(-1)?.layout : undefined;
       laid.push({ page: pages[at]!, joins, layout: above ? layOutBelow(asked, above) : layOutPicture(asked) });
     }
     kept = { frame, laid };

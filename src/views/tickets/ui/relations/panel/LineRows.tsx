@@ -4,11 +4,10 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import type { ListedLine, ListedLines } from '@/shared/lib/tickets/relations/listed-lines';
-import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
+import type { PlaceNamed, RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import { standingOf } from '@/shared/lib/tickets/ticket-standing';
 import { RowList } from '@/shared/ui/controls/row-list';
 import { TextPress } from '@/shared/ui/controls/text-press';
-import { PlaceName } from '@/shared/ui/marks/place-name';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { StandingMark } from '../../Standing';
@@ -61,19 +60,25 @@ export function LineRows({ lines: { numbered, settling, weaker, calmer, beyond }
   );
 }
 
+/** A place in full. A path breaks after a slash and nowhere else. */
+function WholePlace({ name: { text, isPath }, className }: { name: PlaceNamed; className?: string }) {
+  if (!isPath) return <span className={cn('min-w-0 break-keep [overflow-wrap:anywhere]', className)}>{text}</span>;
+  return <span className={cn('min-w-0 font-mono text-code', className)}>{text.split(/(?<=\/)/).map((part, at) => <span key={at} className="inline-block max-w-full truncate align-bottom">{part}</span>)}</span>;
+}
+
 const LineRow = memo(function LineRow({ line, names, onPress }: { line: ListedLine; names: RelationWords; onPress: (key: string) => void }) {
   const t = useTranslations('tickets.relations');
   const { key, from, to, changed, of, work } = line;
   const came = names.workSaid(line);
   return (
     <li>
-      <button type="button" data-row data-relation={key} aria-label={names.saidOfRow(line)} onClick={() => onPress(key)} className={cn(PANEL_ROW, 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-x-2 py-1.25 text-[color:var(--color-text-primary)]')}>
-        <PlaceName name={names.shortOf(from)} pathClassName="text-code" />
-        <ArrowRight aria-hidden size={ICON_SIZE.sm} className={TERTIARY} />
-        <PlaceName name={names.shortOf(to)} pathClassName="text-code" />
+      <button type="button" data-row data-relation={key} aria-label={names.saidOfRow(line)} onClick={() => onPress(key)} className={cn(PANEL_ROW, 'grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 py-1.25 text-[color:var(--color-text-primary)]')}>
+        <WholePlace name={names.nameOf(from)} className="col-span-2" />
         <span className={cn('whitespace-nowrap tabular-nums', TERTIARY)}>{t('line', { k: changed, n: of })}</span>
+        <ArrowRight aria-hidden size={ICON_SIZE.sm} className={cn('mt-1', TERTIARY)} />
+        <WholePlace name={names.nameOf(to)} className="col-span-2" />
         {came === null ? null : (
-          <span data-line-work={work.kind} className={cn('col-span-4 flex min-w-0 items-center gap-1.75 tabular-nums', SECONDARY)}>
+          <span data-line-work={work.kind} className={cn('col-span-3 flex min-w-0 items-center gap-1.75 tabular-nums', SECONDARY)}>
             {work.kind === 'on-it' ? <StandingMark standing={standingOf(work.row)} /> : null}
             <span className="truncate" title={came}>{came}</span>
           </span>

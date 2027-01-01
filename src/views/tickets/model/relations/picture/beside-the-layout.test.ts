@@ -13,10 +13,10 @@ const busy = createPictureLayouts()([busyPage(300, 3)], given);
 
 it('keeps in view what the window meets, and the ticket with the focus wherever it stands', () => {
   const last = busy.tickets.at(-1)!.ticket.number;
-  const shown = inView(busy, stretchAt(0, 800), last);
+  const shown = inView(busy, stretchAt(0, 800), [last]);
   expect(shown.tickets.length).toBeLessThan(150);
   expect(shown.tickets.map((each) => each.ticket.number)).toContain(last);
-  expect(inView(busy, stretchAt(0, 800), null).tickets.map((each) => each.ticket.number)).not.toContain(last);
+  expect(inView(busy, stretchAt(0, 800), [null]).tickets.map((each) => each.ticket.number)).not.toContain(last);
 });
 
 it('sets no two labels of the ruler closer than they can be read, for parts of the day and for hours', () => {

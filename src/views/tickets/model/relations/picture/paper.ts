@@ -12,7 +12,7 @@ const ABOVE_TITLE_PX = { wide: 4, narrow: STUB_ACROSS_PX + 8 } as const;
 const UNDER_WORDS_PX = 8;
 const STATE_LINE_PX = 22;
 /** A ticket goes on as its stub alone only where this much of it is left. */
-const GOES_ON_FROM_PX = { over: 24, open: 40 } as const;
+const GOES_ON_FROM_PX = { over: 12, open: 40 } as const;
 /** What stands beside the title on its line. */
 const BESIDE_TITLE_PX = { wide: 22, narrow: 18 } as const;
 
@@ -20,7 +20,7 @@ const BESIDE_TITLE_PX = { wide: 22, narrow: 18 } as const;
 const heightForEnds = (ends: number) => (ends === 0 ? 0 : 2 * END_FROM_CORNER_PX + (ends - 1) * ENDS_APART_PX);
 
 export const leastHeight = (form: Form, { isOpen }: Pick<PictureTicket, 'isOpen'>, ends = 0): number =>
-  form === 'slim' ? SLIM_LEAST_HEIGHT_PX : Math.max(LEAST_HEIGHT_PX[form][isOpen ? 'open' : 'over'], ends > 4 ? heightForEnds(ends) : 0);
+  form === 'slim' ? Math.max(SLIM_LEAST_HEIGHT_PX, heightForEnds(ends)) : Math.max(LEAST_HEIGHT_PX[form][isOpen ? 'open' : 'over'], ends > 4 ? heightForEnds(ends) : 0);
 
 /** The lines `title` takes at `widthPx`, broken at its spaces, and within a word that is longer than a line. */
 export function titleLines(title: string, widthPx: number, measure: Measure): number {

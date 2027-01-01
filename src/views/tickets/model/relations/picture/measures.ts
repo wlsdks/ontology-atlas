@@ -30,7 +30,11 @@ export const COLUMN_GAP_PX = 6;
 export const ARROW_GAP_PX = 26;
 export const CROSSING_PX = 10;
 
-export const GUTTER_PX = 26;
+/** With a track in its middle, which leaves a whole piece of a line between another that crosses it and a ticket. */
+export const GUTTER_PX = 32;
+/** A line stands so far from a ticket that it passes, and farther where an arrow drops beside it. */
+export const PASSING_PX = 12;
+export const PASSING_AN_ARROW_PX = 16;
 export const TRACK_PX = 9;
 /** Of a line's end from the corners, from another on its side, and from one on the side across. */
 export const END_FROM_CORNER_PX = 9;

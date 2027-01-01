@@ -6,27 +6,27 @@ import { cn } from '@/shared/lib/cn';
 import type { PictureLayout } from '../../../model/relations/picture/layout';
 import { rulerLabels, type RulerLabel } from '../../../model/relations/picture/ruler-labels';
 
-/** So many tickets have several in an hour, and parts of a day say too little. */
-const HOURS_FROM = 300;
-const NOW_ABOVE_PX = 22;
+export const NOW_ABOVE_PX = 22;
 const RULE = 'absolute h-px';
 
 interface RulerProps {
   layout: PictureLayout;
   /** The picture ends at the line of now. */
   isNow: boolean;
+  /** So many tickets have several in an hour, and parts of a day say too little. */
+  byHour: boolean;
 }
 
-export function useRulerLabels(layout: PictureLayout): RulerLabel[] {
+function useRulerLabels(layout: PictureLayout, byHour: boolean): RulerLabel[] {
   return useMemo(
-    () => rulerLabels({ tickets: layout.tickets.map(({ ticket }) => ticket), clock: layout.clock, topMs: layout.topMs, nowPx: layout.nowPx, byHour: layout.tickets.length > HOURS_FROM }),
-    [layout],
+    () => rulerLabels({ tickets: layout.tickets.map(({ ticket }) => ticket), clock: layout.clock, topMs: layout.topMs, nowPx: layout.nowPx, byHour }),
+    [layout, byHour],
   );
 }
 
 /** Where each day begins, across the picture and under the tickets. */
-export const DayRules = memo(function DayRules({ layout, isNow }: RulerProps) {
-  const labels = useRulerLabels(layout);
+export const DayRules = memo(function DayRules({ layout, isNow, byHour }: RulerProps) {
+  const labels = useRulerLabels(layout, byHour);
   return (
     <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0">
       {isNow ? <span className={cn(RULE, 'inset-x-0 left-6 right-5 bg-[color:var(--color-border-strong)]')} style={{ top: layout.nowPx }} /> : null}
@@ -36,10 +36,10 @@ export const DayRules = memo(function DayRules({ layout, isNow }: RulerProps) {
 });
 
 /** The clock at the left: a label for a day, and within it the parts of the day or the hours. */
-export const Ruler = memo(function Ruler({ layout, isNow, clockNow, isHeld }: RulerProps & { clockNow: string; isHeld: boolean }) {
+export const Ruler = memo(function Ruler({ layout, isNow, byHour, clockNow, isHeld }: RulerProps & { clockNow: string; isHeld: boolean }) {
   const t = useTranslations('tickets.relations.picture');
   const format = useFormatter();
-  const labels = useRulerLabels(layout);
+  const labels = useRulerLabels(layout, byHour);
   const hour = (atMs: number) => format.dateTime(atMs, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return (
     <div aria-hidden data-testid="tickets-ruler" className="pointer-events-none sticky left-0 z-10 h-0 w-24">

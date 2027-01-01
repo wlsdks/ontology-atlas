@@ -1,4 +1,7 @@
+import { PASSING_AN_ARROW_PX, PASSING_PX, TABS_PX } from './measures';
 import type { Join, PictureTicket } from './picture-ticket';
+
+const FROM_TABS_PX = 5;
 
 /** A stretch of a column with no ticket in it, where lines can pass. */
 export interface Gap {
@@ -10,6 +13,12 @@ export interface Gap {
   passing: Join[];
   /** An arrow drops straight down through it. */
   hasArrow: boolean;
+}
+
+/** What a line that passes keeps clear under the newer ticket, and over the older one. */
+export function clearIn({ newer, hasArrow }: Pick<Gap, 'newer' | 'hasArrow'>): { underNewer: number; overOlder: number } {
+  const px = hasArrow ? PASSING_AN_ARROW_PX : PASSING_PX;
+  return { underNewer: newer?.hasTabs ? Math.max(px, TABS_PX + FROM_TABS_PX) : px, overOlder: px };
 }
 
 /** How a line leads from the later ticket to the earlier one. */

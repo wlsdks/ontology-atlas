@@ -61,7 +61,7 @@ function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, grou
     },
     tickets_rule: () => rule,
     work_without_ticket: () => ({ kind: 'read', map: 'not-asked', work: withoutTicket.map((of) => ({ of, places: [] })) }),
-    tickets_over_time: () => ({ kind: 'told', tickets: [], rewrites: [], others: [], hasOlder: false, reading: 0, days: [], forPerson: { count: 0, lines: [] }, isStillReading: false }),
+    tickets_over_time: () => ({ kind: 'told', tickets: [], rewrites: [], others: [], hasOlder: false, reading: 0, days: [], forPerson: { count: 0, lines: [] }, isStillReading: false, isGitUnread: false, laterNotAsked: 0 }),
     tickets_outside_scope: () => ({
       kind: 'told', standing: { kind: 'none-merged' }, parts: [], map: 'read', fewestTickets: 8, isKept: true, isMapHistoryKnown: true, calmer: [],
       basis: { days: 90, merged: 0, compared: 0, withoutScope: 0, needsMap: 0, notReadable: 0, openTickets: rows.length, lastMergedAt: null },
@@ -588,12 +588,12 @@ describe('the tabs List and Relations', () => {
     expect(asked.settled, 'also of a press after the answer and before the group has gone').toEqual(['not-needed T-4 L1,T-3 L1,T-2 L1']);
   });
 
-  it('lead to no list where nothing is left again, nor for a person', async () => {
+  it('lead to the scopes alone where nothing is left again, nor for a person', async () => {
     shop(rows);
     await show('/ko/tickets/?tab=relations');
     expect(await screen.findByText(ko.tickets.relations.picture.none)).toBeTruthy();
     expect(tab('relations').getAttribute('aria-selected')).toBe('true');
-    expect(screen.queryByTestId('tickets-for-person')).toBeNull();
+    expect(screen.getByTestId('tickets-for-person').textContent).toBe(ko.topology.outside.title);
   });
 });
 

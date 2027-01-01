@@ -6,6 +6,8 @@ import type { Measure } from '../../../model/relations/picture/paper';
 const ROOT_PX = 16;
 const TYPE = { '--text-body': '13px', '--text-body--line-height': '20px', '--leading-body': '20px', '--text-label': '11.5px', '--text-label--line-height': '16px' } as const;
 const BODY_PX = 13;
+/** What is measured is the type of a title; a label is so much smaller. */
+export const LABEL_OF_BODY = 11.5 / BODY_PX;
 const WIDE_LETTER_PX = 7;
 
 export interface PictureType {

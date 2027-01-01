@@ -32,7 +32,6 @@
         "afternoon": "午後",
         "evening": "夜"
       },
-      "took": "所要{time}",
       "lines": "{n, number}行",
       "days": "90日",
       "said": {
@@ -40,12 +39,15 @@
         "changedBy": "{tickets}がこのコードを変えました",
         "changed": "{tickets}のコードを変えました",
         "line": "{a}が{b}の{t, number}行中{n, number}行を変えました"
-      }
+      },
+      "slim": "細くしたチケット{n, number}枚",
+      "gitUnread": "変わったコードをGitで確認できませんでした",
+      "laterNotAsked": "この後のチケットは300枚まで確認しました"
     },
     "panel": {
-      "forPerson": "人の作業{n, number}件",
-      "forPersonCounted": "人の作業<b>{n, number}件</b>",
-      "forPersonSays": "この30日間に残った、人にしかできない作業です。",
+      "forPerson": "人に残したこと{n, number}件",
+      "forPersonCounted": "人に残したこと<b>{n, number}件</b>",
+      "forPersonSays": "この30日間にエージェントが人に残した内容です。",
       "back": "戻る",
       "open": "一覧で開く",
       "ran": "{from}から{to}まで",
@@ -53,7 +55,9 @@
       "ofAdded": "追加した{t, number}行中{n, number}行",
       "changed": "前のチケットから変えたコード",
       "ofLines": "{t, number}行中{n, number}行",
-      "gone": "Gitに変更の記録がもうないため、確認できません"
+      "gone": "Gitに変更の記録がもうないため、確認できません",
+      "forPersonTitle": "人に残したこと",
+      "untold": "ほかの作業と同じコミットに入っているため、確認できません"
     },
     "titleFew": "範囲の外で変わった場所",
     "counts": "範囲は、チケットの開始時に変更すると決めた場所です。テスト、文書、翻訳の変更は数えません。チケットの開始時に概念が持っていたファイルは、その概念のものとして数えます。",
