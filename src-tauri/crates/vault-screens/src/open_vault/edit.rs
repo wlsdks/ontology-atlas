@@ -22,11 +22,11 @@ use confined_files::VaultRoot;
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault, ReferenceIndex};
 use vault_edit::{
     EditorAlongside, EditorIdentityError, EditorNewNodeRefusal, FieldPatch, KeyChange, NodeFields,
-    NodeUids, PreviewRefusal, Setting, check_node_identity, editor_alongside, editor_as_own_note,
-    editor_check_patch, editor_describe, editor_edit_frontmatter, editor_given_uid,
-    editor_identify, editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node,
-    editor_new_slug, editor_plan_redirect, editor_replace_body, editor_slug, in_shape_of,
-    mark_evidence_checked, preview_patch,
+    NodeUids, PreviewRefusal, Redirect, Setting, check_node_identity, editor_alongside,
+    editor_as_own_note, editor_check_patch, editor_describe, editor_edit_frontmatter,
+    editor_given_uid, editor_identify, editor_identity_error, editor_kind_change,
+    editor_moved_self, editor_new_node, editor_new_slug, editor_plan_redirect, editor_replace_body,
+    editor_slug, in_shape_of, keep_relations_of_moved_note, mark_evidence_checked, preview_patch,
 };
 
 use self::older_tickets::keep_in_tickets;
@@ -552,14 +552,23 @@ fn plan_rename(
     let note = read_note(&vault, old_slug)?.ok_or_else(|| missing(old_slug))?;
     check_version(old_slug, of, &note)?;
     check_patch(&fields_of(&note.text), changes)?;
-    let after = editor_moved_self(&note.text, old_slug, new_slug, changes);
-    let after = identified(&vault, new_slug, Some(&note.text), after)?;
-    let kind = editor_kind_change(&note.text, changes);
     let documents = if move_referrers {
         Some(load_referrers(&vault, old_slug)?)
     } else {
         None
     };
+    let kept = match &documents {
+        Some(read) => keep_relations_of_moved_note(
+            &note.text,
+            &read.documents,
+            &Redirect::of_move(old_slug, new_slug),
+        )
+        .map_err(|refusal| EditErrorCode::EditRefused.with(refusal))?,
+        None => note.text.clone(),
+    };
+    let after = editor_moved_self(&kept, old_slug, new_slug, changes);
+    let after = identified(&vault, new_slug, Some(&note.text), after)?;
+    let kind = editor_kind_change(&note.text, changes);
     Ok(PlannedRename {
         moved: PlannedSave {
             slug: new_slug.to_string(),
