@@ -43,8 +43,11 @@
   "remoteRunning": "연결하는 중…",
   "remoteSaved": "원격 저장소를 연결했어요.{hasCommits, select, yes { 아직 보낸 것은 없어요. Push를 누르면 커밋을 보내요.} other {}}",
   "remoteReplaced": "원격 저장소 주소를 바꿨어요. 아무것도 보내지 않았어요. 이전 주소: {previous}",
+  "remoteReplacedUnread": "원격 저장소 주소를 바꿨어요. 아무것도 보내지 않았어요.",
   "remoteChangeBody": "이 저장소가 Push하고 Pull하는 주소예요. 저장만 하고 보내지는 않아요.",
   "remoteChangeHidden": "지금 주소에는 로그인 정보가 들어 있어서 빼고 보여 드려요. 여기서 바꾸면 새로 적은 주소만 남아요.",
+  "remoteChangeUnread": "로그인 정보가 있을 수 있어서 지금 주소를 여기에 채우지 않았어요. 새 주소를 처음부터 끝까지 적어 주세요.",
+  "remoteChangeAside": "origin의 주소예요. 이 브랜치는 다른 원격 저장소로 Push하고 Pull해요. 저장만 하고 보내지는 않아요.",
   "remoteChangeSubmit": "주소 바꾸기",
   "remoteFailedSafe": "커밋은 이 컴퓨터에 그대로 있어요.",
   "historyEmptyHint": "문서를 고친 뒤 Changes에서 커밋하세요.",
@@ -1103,6 +1106,7 @@
     "hint": "커밋 작성자 {name}",
     "remote": "원격 저장소 주소",
     "remoteHidden": "주소에 든 로그인 정보는 보여 주지 않아요",
+    "remoteUnread": "주소에 로그인 정보가 있을 수 있어서 보여 주지 않아요",
     "remoteChange": "원격 주소 바꾸기"
   },
   "agents": {

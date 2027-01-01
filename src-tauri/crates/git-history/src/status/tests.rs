@@ -115,9 +115,19 @@ fn status_tells_the_address_of_origin_without_what_signs_in() {
     let url = "https://dana:madeup@host.example/shop.git";
     scratch.git(&["remote", "add", "origin", url]);
     assert_eq!(told(), (Some("https://host.example/shop.git".into()), true));
-    // One press could not change both.
+    // One press could not change both, wherever the other one is set.
     scratch.git(&["config", "remote.origin.pushurl", "/elsewhere.git"]);
     assert_eq!(told(), (None, false));
+    scratch.git(&["config", "--unset", "remote.origin.pushurl"]);
+    scratch.git(&["config", "extensions.worktreeConfig", "true"]);
+    let of_the_worktree = ["config", "--worktree", "remote.origin.pushurl", "/x.git"];
+    scratch.git(&of_the_worktree);
+    assert_eq!(told(), (None, false));
+    scratch.git(&["config", "--worktree", "--unset", "remote.origin.pushurl"]);
+    // There is one, and nobody can tell where its password ends.
+    let mistyped = "https:/dana:madeup@host.example/shop.git";
+    scratch.git(&["remote", "set-url", "origin", mistyped]);
+    assert_eq!(told(), (None, true));
 }
 
 /// Each of these would otherwise be shown as an answer: no branch to follow, nothing to push or pull,

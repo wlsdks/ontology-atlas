@@ -43,8 +43,11 @@
   "remoteRunning": "正在连接…",
   "remoteSaved": "已连接远程仓库。{hasCommits, select, yes {还没有推送任何内容：点“推送”即可推送提交。} other {}}",
   "remoteReplaced": "已更改远程地址，没有发送任何内容。原地址：{previous}",
+  "remoteReplacedUnread": "已更改远程地址，没有发送任何内容。",
   "remoteChangeBody": "此仓库推送和拉取都用这个地址。更改时不会发送任何内容。",
   "remoteChangeHidden": "当前地址含有登录信息，这里已省略。更改后只保留你输入的地址。",
+  "remoteChangeUnread": "当前地址可能含有登录信息，因此没有填在这里。请输入完整的新地址。",
+  "remoteChangeAside": "这是 origin 的地址。此分支推送和拉取使用另一个远程仓库。更改时不会发送任何内容。",
   "remoteChangeSubmit": "更改地址",
   "remoteFailedSafe": "提交仍在这台电脑上。",
   "historyEmptyHint": "编辑文档后，在 Changes 中提交。",
@@ -1103,6 +1106,7 @@
     "hint": "提交作者 {name}",
     "remote": "远程仓库地址",
     "remoteHidden": "不显示地址中的登录信息",
+    "remoteUnread": "地址可能含有登录信息，因此不显示",
     "remoteChange": "更改远程地址"
   },
   "agents": {

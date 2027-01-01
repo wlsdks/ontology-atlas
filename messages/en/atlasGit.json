@@ -43,8 +43,11 @@
   "remoteRunning": "Connecting…",
   "remoteSaved": "Connected the remote repository.{hasCommits, select, yes { Nothing was sent yet: press Push to send your commits.} other {}}",
   "remoteReplaced": "Changed the remote address. Nothing was sent. Previous: {previous}",
+  "remoteReplacedUnread": "Changed the remote address. Nothing was sent.",
   "remoteChangeBody": "This repository pushes to and pulls from this address. Changing it sends nothing.",
   "remoteChangeHidden": "The address holds a sign-in, which is left out here. Changing it keeps only what you type.",
+  "remoteChangeUnread": "The address may hold a sign-in, so it is not filled in here. Type the whole new address.",
+  "remoteChangeAside": "This is the address of origin. This branch pushes to and pulls from another remote. Changing it sends nothing.",
   "remoteChangeSubmit": "Change address",
   "remoteFailedSafe": "Your commits are still on this computer.",
   "historyEmptyHint": "Edit a document, then commit it in Changes.",
@@ -1103,6 +1106,7 @@
     "hint": "Commits as {name}",
     "remote": "Remote address",
     "remoteHidden": "The sign-in in the address is not shown",
+    "remoteUnread": "Not shown, because the address may hold a sign-in",
     "remoteChange": "Change remote address"
   },
   "agents": {

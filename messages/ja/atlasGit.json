@@ -43,8 +43,11 @@
   "remoteRunning": "接続しています…",
   "remoteSaved": "リモートリポジトリを接続しました。{hasCommits, select, yes {まだ何も送信していません。「プッシュ」を押すとコミットを送信します。} other {}}",
   "remoteReplaced": "リモートのアドレスを変更しました。何も送信していません。以前のアドレス：{previous}",
+  "remoteReplacedUnread": "リモートのアドレスを変更しました。何も送信していません。",
   "remoteChangeBody": "このリポジトリがプッシュとプルに使うアドレスです。変更しても何も送信しません。",
   "remoteChangeHidden": "今のアドレスにはログイン情報が含まれるため、除いて表示しています。変更すると、入力したアドレスだけが残ります。",
+  "remoteChangeUnread": "今のアドレスにはログイン情報が含まれている可能性があるため、ここには入れていません。新しいアドレスを最初から最後まで入力してください。",
+  "remoteChangeAside": "origin のアドレスです。このブランチは別のリモートにプッシュし、そこからプルします。変更しても何も送信しません。",
   "remoteChangeSubmit": "アドレスを変更",
   "remoteFailedSafe": "コミットはこのコンピュータに残っています。",
   "historyEmptyHint": "文書を編集したら、Changesでコミットしてください。",
@@ -1103,6 +1106,7 @@
     "hint": "コミットの作成者：{name}",
     "remote": "リモートのアドレス",
     "remoteHidden": "アドレスに含まれるログイン情報は表示しません",
+    "remoteUnread": "ログイン情報が含まれている可能性があるため、アドレスは表示しません",
     "remoteChange": "リモートのアドレスを変更"
   },
   "agents": {

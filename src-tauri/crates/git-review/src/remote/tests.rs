@@ -64,6 +64,9 @@ fn validate_remote_url_rejects_non_addresses() {
         "저장소주소",
         "D:",
         "1:\\backup",
+        "https:/dana:madeup@host.example/shop.git",
+        "https//dana:madeup@host.example/shop.git",
+        "https//host.example/shop.git",
     ] {
         assert!(validate_remote_url(bad).is_err(), "should reject {bad:?}");
     }
