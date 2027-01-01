@@ -73,10 +73,10 @@ fn a_copy_stays_whichever_way_its_original_goes() {
             let agent = practice.agent("claude", &shop);
             sh(&shop, "echo PERSON >> a.txt");
             runs(&agent, &shop, copies);
-            let copied = practice.of("claude");
+            let last_step = practice.of("claude");
             runs(&agent, &shop, goes);
             drop(agent);
-            practice.take(&copied);
+            practice.take(&last_step);
             assert!(has_the_persons(&practice), "{copies}, then {goes}");
         }
     }
@@ -100,10 +100,10 @@ fn a_copy_of_a_copy_or_of_what_was_mixed_stays_too() {
             }
             let agent = practice.agent("claude", &shop);
             runs(&agent, &shop, then);
-            let copied = step_with(&practice, "copy.txt");
+            let last_step = step_with(&practice, "copy.txt");
             runs(&agent, &shop, "echo agent > a.txt; rm -f first.txt");
             drop(agent);
-            practice.take(&copied);
+            practice.take(&last_step);
             let shown = format!("{first}, {then}, opened again: {is_opened_again}");
             assert!(has_the_persons(&practice), "{shown}");
         }
@@ -129,9 +129,12 @@ fn a_copy_of_what_is_the_agents_own_or_committed_or_empty_goes() {
         runs(&agent, &shop, copies);
         drop(agent);
         let steps = practice.steps();
-        let copied = steps.last().unwrap();
+        let last_step = steps.last().unwrap();
         let made = ["of-a-commit.txt", "of-its-own.txt", "of-nothing.txt"];
-        assert_eq!(told(std::slice::from_ref(copied)), (made.to_vec(), vec![]));
+        assert_eq!(
+            told(std::slice::from_ref(last_step)),
+            (made.to_vec(), vec![])
+        );
         practice.take(&practice.of("claude"));
         assert_eq!(practice.status(), " M a.txt\n?? empty.txt\n");
     }
