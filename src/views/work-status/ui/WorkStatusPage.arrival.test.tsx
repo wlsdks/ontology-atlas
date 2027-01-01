@@ -33,6 +33,7 @@ vi.mock('@/entities/vault-session', () => ({
   useLocalVault: () => ({ manifest: null }),
   heldFolderOf: () => null,
   useOpenFolderManifest: () => ({ docs: DOCS }),
+  useConceptTitles: () => new Map(),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (original) => ({ ...(await original<object>()), getTauriVaultRootPath: () => VAULT }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async (original) => ({ ...(await original<object>()), isWorkStatusAvailable: () => true, setLoadRead: async () => undefined }));

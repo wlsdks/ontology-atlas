@@ -18,6 +18,7 @@ vi.mock('@/entities/vault-session', async (original) => ({
   ...(await original<object>()),
   useLocalVault: () => ({ manifest: null }),
   useConceptTitles: () => new Map(),
+  useOpenFolderManifest: () => ({ docs: [] }),
   useLocalVaultState: () => ({ handle: null }),
 }));
 vi.mock('@/features/terminal', async (original) => ({ ...(await original<object>()), TerminalPane: () => <textarea aria-label="terminal" /> }));
