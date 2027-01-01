@@ -25,14 +25,14 @@
       "none": "あとのチケットが変えたコードはまだありません",
       "reading": "あとのチケットが変えたコードをGitで確認しています",
       "newest": "最新のチケットを見る",
-      "now": "今 {time}",
+      "now": "今{time}",
       "part": {
         "night": "未明",
         "morning": "午前",
         "afternoon": "午後",
         "evening": "夜"
       },
-      "took": "所要 {time}",
+      "took": "所要{time}",
       "lines": "{n, number}行",
       "days": "90日",
       "said": {
@@ -43,8 +43,8 @@
       }
     },
     "panel": {
-      "forPerson": "人の作業 {n, number}件",
-      "forPersonCounted": "人の作業 <b>{n, number}件</b>",
+      "forPerson": "人の作業{n, number}件",
+      "forPersonCounted": "人の作業<b>{n, number}件</b>",
       "forPersonSays": "この30日間に残った、人にしかできない作業です。",
       "back": "戻る",
       "open": "一覧で開く",

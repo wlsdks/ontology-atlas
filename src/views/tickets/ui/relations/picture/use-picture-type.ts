@@ -43,7 +43,7 @@ export function usePictureType(): PictureType {
 /** Each text is measured once for a face; widths read before the page's own face came are read again. */
 function measureIn(_face: 'page' | 'fallback'): Measure {
   const context = document.createElement('canvas').getContext('2d');
-  if (context) context.font = `400 ${BODY_PX}px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
+  if (context) context.font = `${BODY_PX}px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
   const known = new Map<string, number>();
   return (text) => {
     const held = known.get(text);
