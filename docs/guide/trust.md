@@ -70,6 +70,9 @@ The app lists every outbound path in Settings, under **Privacy · data** ›
 | CI runs and deployments on GitHub | When you press it | api.github.com | No |
 | Git clone, push, pull and fetch | When you press it | Your Git remote | What you send |
 | MCP servers you add to the folder | When an agent uses them | Their addresses | Sent by the agent |
+| Auto-pull | Every ten minutes, once you turn it on for a repository | Your Git remote | No |
+| Browser tabs in Work | When you open a page | The addresses you open | What you send |
+| Codex plan use | When you open Usage or the menu bar panel | OpenAI, asked by Codex | No |
 | Coding agents | When an agent works | The agent's own provider | Atlas does not see it |
 
 Atlas records each model call it makes, including calls to a local model

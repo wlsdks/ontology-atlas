@@ -22,29 +22,34 @@
 
 <p align="center"><a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5e6ad2.svg" /></a> <a href="https://github.com/wlsdks/ontology-atlas/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/wlsdks/ontology-atlas?color=5e6ad2" /></a> <a href="https://mcpservers.org/servers/wlsdks/ontology-atlas"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org" height="20" /></a> <a href="https://stackmap.shipwithai.xyz/repos/wlsdks/ontology-atlas"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fstackmap.shipwithai.xyz%2Fapi%2Fbadge%2Fontology-atlas.json" alt="On StackMap" height="20" /></a> <a href="https://glama.ai/mcp/servers/wlsdks/ontology-atlas"><img src="https://glama.ai/mcp/servers/wlsdks/ontology-atlas/badges/score.svg" alt="wlsdks/ontology-atlas MCP server on Glama" height="20" /></a></p>
 
-![オンラインショップのコードを例に開いた、Atlasの作業画面。左に4つの仕事があり、1つは返事を待っている。中央は終わった仕事の会話、右はClaude Codeの報告。やり残し1件、未確認2件、自分で決めたこと1件があり、その下に変わったファイルが並ぶ](docs/assets/readme/work-report.webp)
+![オンラインショップのコードを例に開いた、Atlasの作業画面。左に終わった仕事が1つと、まだ動いている仕事が3つ。中央はClaude Codeのターミナルで、変えた行とテストの結果が見える。右はその報告。やり残し1件、未確認1件があり、その下に変わったファイルが2つ並ぶ](public/gateway/overview/wide-report.en.webp)
 
 <p align="center"><sub>オンラインショップのコードで作った例です。報告を書くのはエージェントです。Atlasは報告を頼んで表示するだけで、正しいかは確かめません。</sub></p>
 
 ## クイックスタート
 
-1. **インストール**：[ダウンロードページ](https://ontologyatlas.com/ja/download/)からアプリを入れます。サインイン済みの [Claude Code](https://code.claude.com/docs/en/overview) が必要です。仕事を任せる機能は2.18.0からです。
-2. **リポジトリを開く**：マップも準備も要りません。
+1. **インストール**：[ダウンロードページ](https://ontologyatlas.com/ja/download/)からアプリを入れます。サインイン済みの [Claude Code](https://code.claude.com/docs/en/overview) とGitリポジトリが必要です。
+2. **リポジトリを開く**：**参照**を押して選びます。マップはなくてもかまいません。`atlas` フォルダを作るか聞かれたら、**そのまま開く**を押してください。
 3. **作業**を開き、頼みたいことを書いて**開始**を押します。Atlasがリポジトリの隣にブランチとフォルダを作り、そこでClaude Codeを始めます。いま開いているファイルはそのままです。
 4. **結果を読む**：やり残したことが最初に、続いて変わったファイルが出ます。ファイルを押すと変わった行が見えます。
 
-仕事を任せることとチャットは、macOS、Linux、Windowsで使えます。Windowsでは今回が初めてです。Claude Codeの代役を使った自動テストだけを行い、Codexとの会話はまだ通しで試していません。詳しくは[どこで何が使えるか](#どこで何が使えるか)へ。
+仕事を任せることとチャットは、macOS、Linux、Windowsで使えます。Windowsではどちらも実際のエージェントで未確認で、代役を使った自動テストだけを行っています。詳しくは[どこで何が使えるか](#どこで何が使えるか)へ。
 
-このような道具は、エージェント開発環境（ADE）とよく呼ばれます。Atlasが仕事を任せるのはClaude Codeだけです。Codexはチャットで使え、ほかのエージェントはMCPでマップにつながります。
+このような道具は、エージェント開発環境（ADE）とよく呼ばれます。Atlasが仕事を任せるのはClaude Codeだけです。Codexはチャットでも使え、インストール済みのほかのエージェントは作業画面のターミナルで始められます。マップには、どのエージェントもMCPでつながります。
 
 ## できること
 
 ### いくつも任せて、どれが待っているかを見る
 
-- **作業**は、仕事ごとにブランチとフォルダを分け、各エージェントがいま何をしているかを一覧にします。返事が要る仕事は黄色に変わり、実行したいコマンドとともに一番上に来ます。今回のみ許可するか、拒否するか、代わりにすることを書きます。変わったファイルは、マップで属する部分かフォルダの下に集まり、別の仕事も同じ部分を変えていれば知らせます。[作業](docs/features/work-status.md)
+![返事を待つ仕事。ターミナルの上に実行したいコマンドがあり、今回のみ許可、拒否、代わりにすることを書く欄が並ぶ](public/gateway/overview/wide-asks.en.webp)
+
+- **作業**は、仕事ごとにブランチとフォルダを分け、各エージェントがいま何をしているかを一覧にします。返事が要る仕事は黄色に変わり、実行したいコマンドとともに一番上に来ます。今回のみ許可するか、拒否するか、代わりにすることを書きます。変わったファイルは、マップで属する部分かフォルダの下に集まり、別の仕事も同じ部分を変えていれば知らせます。ターミナルと、すべてのワークツリーを並べたワークツリーの状況も横にあります。[作業](docs/features/work-status.md)
+- **チケット**には、各エージェントがしようとしたことが、変えたこと、確かめたこと、残したことと並んで残ります。書くのはエージェントで、どこまで進んだかはGitから分かります。[チケット](docs/features/tickets.md)
 - **メニューバー**（Mac）では、Atlasのウィンドウを閉じていても、待っているClaude Codeのセッションがあるかが見えます。任せた仕事がコマンドの実行を尋ねたら、そこで答えられます。パネルには、Macの使用状況と、Claude CodeとCodexのプランの使用量も出ます。[メニューバー](docs/features/menu-bar.md)
 - **確認待ち**は、開いたフォルダで自分にしか決められないことを集めます。止まったエージェントと、文書に残る質問です。質問の下に答えを書くと、エージェントが記録します。[確認待ち](docs/features/for-you.md)
 - **複数のプロジェクト**を一緒に開けます。プロジェクトの入ったフォルダを選ぶと、一つの画面にすべて並び、どれが待っているかが分かります。[すべてのプロジェクト](docs/features/all-projects.md)
+- **このコンピュータ**（Mac）は、どのセッションやプログラムがCPU、メモリ、ポートを使っているかを見せ、マージ済みのワークツリーとビルドキャッシュを片付けます。[このコンピュータ](docs/features/this-computer.md)
+- **Atlas Hand**（Mac）は、あなたが選んだMacのアプリをエージェントが使えるようにします。先にmacOSでの許可が必要です。[Atlas Hand](docs/features/atlas-hand.md)
 
 ### 受け入れる前に確かめる
 
@@ -66,9 +71,10 @@
 - **マップ**：部分を選ぶと、何に依存し、何がそれを使うかが見えます。線は誰かが書いた関係で、実行時に起きることの証拠ではありません。[マップ](docs/features/map/README.md)
 - マップの横の**チャット**は、手元のClaude CodeかCodexを、自分の設定とサインインのまま動かします。フォルダで変えたものは、元に戻すボタンとともに出ます。[チャット](docs/features/map/agent-panel.md)
 - **Wiki**は、コードの各部分がなぜ今の形なのかを、今ある行を書いたコミットの言葉で示します。誰も書き足す必要はありません。入れた文書を、行ごとに出典の付いたページにもします。[Wiki](docs/features/library/reasons-in-the-code.md)
-- **ハーネス**は、エージェントがこのリポジトリで何を読み、何が行動の前に止め、何が結果を検査するかを見せます。macOSでは、どのブランチどうしがぶつかるかも知らせます。[ハーネス](docs/features/harness.md)
-- **自動化**は、決めた時刻にマップを点検し、見つけたことを知らせます。**設定** › **フォルダ** › **自動化**から開きます。[自動化](docs/features/automations.md)
+- **ハーネス**は、エージェントがこのリポジトリで何を読み、何が行動の前に止め、何が結果を検査するかを見せます。macOSとLinuxでは、どのブランチどうしがぶつかるかも知らせます。[ハーネス](docs/features/harness.md)
+- **自動化**は、決めた時刻にマップとWikiを点検し、見つけたことを知らせます。**設定** › **オントロジーフォルダ** › **自動化**から開きます。[自動化](docs/features/automations.md)
 - **エージェント**は、手元のコーディングエージェントを一覧にし、MCPでつなぎます。Claudeアカウントごとのプランの使用量も見えます。[エージェント](docs/features/agents.md)
+- **私の星座**は、この1年にエージェントと働いた日と、自分の最初の記録からどこまで進んだかを見せます。[私の星座](docs/features/my-constellation.md)
 
 コードグラフ、Wiki、Obsidian、`CLAUDE.md` とは何が違うのでしょうか。[Atlas との比較](docs/guide/atlas-compared.md)に、そちらを選ぶべき場合も含めて書いています。
 
@@ -81,12 +87,12 @@
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/readme/fde-today.webp" alt="今日：最初に確かめることとその理由、日付の線に並ぶ約束、聞くべき質問" /><br /><b>今日</b> — 毎朝まず確かめること、期限が来る約束、誰に何を聞くか。</td>
+<td width="50%"><img src="docs/assets/readme/fde-today.webp" alt="今日：最初に確かめることとその理由、日付の線に並ぶ約束、聞くべき質問" /><br /><b>今日</b> — まず確かめること、期限が来る約束、誰に何を聞くか。</td>
 <td width="50%"><img src="docs/assets/readme/fde-map.webp" alt="マップ：部署、席、システム、決定、約束が線で結ばれ、食い違う説明と遅れた約束に印が付いている" /><br /><b>マップ</b> — 誰が何を決め、行い、約束するのか、説明が食い違う所とまだ誰も知らない所。</td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/assets/readme/fde-flow.webp" alt="フロー：一つの仕事を担当者ごとに描いた画面。見たものは実線、文書にあるものは破線" /><br /><b>フロー</b> — 仕事が実際に誰の手を通ってどう流れるのか、各段階は見たものか、文書にあるだけか。</td>
-<td width="50%"><img src="docs/assets/readme/fde-organization.webp" alt="組織：誰が決め、持ち、行うかを示す組織図と、誰も受け持っていない決定" /><br /><b>組織</b> — 誰がどの席で何を受け持つか、そして会議ごとの準備。</td>
+<td width="50%"><img src="docs/assets/readme/fde-organization.webp" alt="組織：誰が決め、持ち、行うかを示す組織図と、誰も受け持っていない決定" /><br /><b>組織</b> — 誰がどの席で何を受け持つか、そして会議ごとの準備をまとめたブリーフ。</td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/assets/readme/fde-measures.webp" alt="指標：目標ごとの数字、目標線とともに描いた指標、比較を確信できない理由" /><br /><b>指標</b> — 目標ごとの数字が動いたかどうか、その比較をどこまで信じられるか。</td>
@@ -98,16 +104,18 @@
 
 | | macOS（Apple Silicon） | Linux（x64） | Windows（x64、ベータ） |
 |---|---|---|---|
+| 必要なもの | macOS 14以降、M1以降 | glibc 2.35以降（Ubuntu 22.04、Debian 12、Fedora） | Windows 10以降 |
 | Claude Codeに仕事を任せる | はい | はい | はい（実際のClaude Codeでは未確認） |
 | Claude Code・Codexとのチャット | はい | はい | はい（実際のエージェントでは未確認） |
 | メニューバーの状態表示、Atlasの外で待つClaude Codeのセッション | はい | いいえ | いいえ |
-| マップ、Git、MCPでつないだエージェント | はい | はい | はい |
-| レビューとマップで、つないだコードフォルダーを読む | はい | はい | いいえ |
+| マップ、Wiki、チケット、Git、MCPでつないだエージェント | はい | はい | はい |
+| レビューとマップで、つないだコードフォルダを読む | はい | はい | いいえ |
 | 複数のClaudeアカウント、プランの使用量、ルールのバージョン | はい | はい | いいえ |
-| 署名 | Appleの署名と公証 | チェックサムと更新の署名 | 署名なし |
+| このコンピュータ、Atlas Hand | はい | いいえ | いいえ |
+| 署名 | Appleの署名と公証 | チェックサムと更新の署名 | まだありません。SmartScreenが警告したり、会社のPCやスマート アプリ コントロールで止められたりすることがあります |
 | 自動更新 | はい | AppImageははい。`.deb` と `.rpm` はコマンドを1つ表示 | いいえ |
 
-Linuxにはglibc 2.35以上（Ubuntu 22.04、Debian 12、Fedora）が必要です。Intel MacとArm Linux向けのアプリはありません。[ソースからMCPサーバーを動かして](mcp/README.md#1-register-with-an-agent)コーディングエージェントをつないでください。[リリース](https://github.com/wlsdks/ontology-atlas/releases)にすべてのファイルとチェックサムがあります。**Pre-release** と付いたリリースはベータで、アプリから勧めることはありません。
+機能ごとの違いは[ダウンロードページ](https://ontologyatlas.com/ja/download/)で比べられます。Macでは、Atlasはログイン項目に登録され、設定 › 一般でオフにできます。AppImageにはlibfuse2（Ubuntu 24.04ではlibfuse2t64）も必要で、メニューには追加されません。Intel MacとArm Linux向けのアプリはありません。[ソースからMCPサーバーを動かして](mcp/README.md#1-register-with-an-agent)コーディングエージェントをつないでください。[リリース](https://github.com/wlsdks/ontology-atlas/releases)にすべてのファイルとチェックサムがあります。**Pre-release** と付いたリリースはベータで、アプリから勧めることはありません。
 
 ## しくみ
 
@@ -123,7 +131,7 @@ your-repo/
 
 FDE のフォルダは、記録を `organization/`、原本を `sources/`、下書きを `deliverables/` に置きます。これらも普通の Markdown です。
 
-frontmatter に `kind:` を持つ Markdown ファイル 1 つが、概念 1 つです。概念は **プロジェクト**、**ドメイン**（長く続く責務）、**ケイパビリティ**（システムができること）、**要素**（2 つ以上のケイパビリティが共有する部品）のいずれかです。`uid` は変わらず、`slug` は現在のアドレスで、`path` はその概念が説明するコードを指します。次の例は、このリポジトリ自身のマップ [`docs/ontology/`](docs/ontology/capabilities/vault-graph-query.md) にあるファイルを短くしたものです。
+frontmatter に `kind:` を持つ Markdown ファイル 1 つが、概念 1 つです。概念は **プロジェクト**、**ドメイン**（長く続く責務）、**ケイパビリティ**（システムができること）、**要素**（2 つ以上のケイパビリティが共有する部品）、**文書**（文章で書いた説明）のいずれかです。`uid` は変わらず、`slug` は現在のアドレスで、`path` はその概念が説明するコードを指します。次の例は、このリポジトリ自身のマップ [`docs/ontology/`](docs/ontology/capabilities/vault-graph-query.md) にあるファイルを短くしたものです。
 
 ```markdown
 ---
@@ -165,22 +173,23 @@ without opening every file.
 エージェントがフォルダに届く道は 2 つあります。
 
 - **MCP:** エージェントが Atlas の MCP サーバーを起動し、そのサーバーがディスク上のフォルダを直接読み書きします。アプリを閉じていても動きます。[エージェントを接続する](docs/guide/connect-agent.md) · [MCP リファレンス](mcp/README.md)
-- **チャット:** Claude Code と Codex は、アプリ内のチャットでも動かせます。そのプログラムの設定とサインインをそのまま使い、フォルダーで変わったものは元に戻すボタンとともに表示します。[エージェント](docs/features/agents.md)
+- **チャット:** Claude Code と Codex は、アプリ内のチャットでも動かせます。そのプログラムの設定とサインインをそのまま使い、フォルダで変わったものは元に戻すボタンとともに表示します。[エージェント](docs/features/agents.md)
 
 ## 手元に残るもの、外に出るもの
 
 - **Atlasにはサーバーも、アカウントも、テレメトリもありません。** マップは自分で選んだフォルダのMarkdownで、Atlasがアップロードすることはありません。
 - **エージェントは自社のサービスと通信します。** Claude CodeやCodexが読んだものと、あなたが書いたことは、ターミナルで使うときと同じくその会社へ送られます。Atlasの記録の対象外です。
-- **尋ねずに出るリクエストは1つです。** 新しいバージョンがあるかを見るため、ontologyatlas.comの公開ファイルを読みます。ファイル、フォルダ名、アカウントは含まれず、設定 › 情報でオフにできます。
-- **それ以外は、あなたが押すか、あなたのエージェントが行うときだけ出ます。** ダウンロード、Gitのプッシュとプル、自分のAPIキーで呼ぶモデル、追加したコネクタです。モデルの呼び出しは `.ontology-atlas/llm-audit.jsonl` に記録されます。
+- **自動で出るリクエストは1つです。** 新しいバージョンがあるかを見るため、ontologyatlas.comの公開ファイルを読みます。ファイル、フォルダ名、アカウントは含まれず、設定 › 情報でオフにできます。
+- **自動プルをオンにしたリポジトリでは、** Atlasが10分ごとに、新しいコミットがあるかをGitリモートに尋ねます。オンにするまでは動きません。
+- **それ以外は、あなたが押すか、あなたのエージェントが行うときだけ出ます。** ダウンロード、Gitのプッシュとプル、自分のAPIキーで呼ぶモデル、追加したコネクタです。使用量かメニューバーのパネルを開くと、Codexがプランの使用量をOpenAIに尋ねます。モデルの呼び出しは `.ontology-atlas/llm-audit.jsonl` に記録されます。
 
 [データ、プライバシー、安全](docs/guide/trust.md) · [セキュリティ](SECURITY.md)
 
 ## 制限
 
 - **報告はエージェント自身の言葉です。** 見落としに気づかないエージェントは、それを報告できません。大事な変更は、変わった行を自分で読んでください。
-- **エージェントは、あなたの設定が許す範囲で書き込みます。** チャットで毎回確認するには、設定で**書き込みのたびに確認**をオンにします。元に戻す操作の対象は、開いたフォルダで変えたMarkdownファイルと、編集ツールで直したほかのファイルのほとんどです。コマンドだけで変わったほかの種類のファイルは残ります。[エージェント](docs/features/agents.md)
-- **仕事を終えても、フォルダとブランチは残ります。** 自分で削除します。Macでは、マージ済みのものを作業画面でまとめて片付けられます。
+- **エージェントは、あなたの設定が許す範囲で書き込みます。** チャットで書き込む前に確認するには、設定で**書き込みのたびに確認**をオンにします。作業チケットと、すでに許可したコマンドは尋ねません。元に戻す操作の対象は、開いたフォルダで変えたMarkdownファイルと、編集ツールで直したほかのファイルのほとんどです。コマンドだけで変わったほかの種類のファイルは残ります。[エージェント](docs/features/agents.md)
+- **仕事を終えても、フォルダとブランチは残ります。** **作業を削除**を押すと、何が消えるかを先に示してから両方を消します。そのあと10秒間は**元に戻す**が出ます。Windowsでは自分で削除します。
 - **Gitのプルは、リポジトリのどのファイルでも変えることがあります。** 開いたフォルダだけではありません。[Git](docs/features/git.md)
 - **フォルダを開けるのは、インストールしたアプリだけです。** Webサイトでは開けません。
 
@@ -210,7 +219,7 @@ pnpm checks:changed -- --run
 
 ## Moru
 
-Moru は Atlas のピクセルアザラシのキャラクターで、コンパスはアプリのシンボルです。[73 のモーション、16 のポーズと原本](assets/brand/moru/README.md)を同梱しており、そこにアプリで Moru が登場する場所と、描いたモーションのすべてがあります。
+Moru は Atlas のピクセルアザラシのキャラクターで、コンパスはアプリのシンボルです。[76 のモーション、16 のポーズと原本](assets/brand/moru/README.md)を同梱しており、そこにアプリで Moru が登場する場所と、描いたモーションのすべてがあります。
 
 <p>
 <img src="assets/brand/moru/animated/gif/authored/moru-wave.gif" width="128" height="128" alt="挨拶するMoru" />

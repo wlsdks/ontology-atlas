@@ -68,13 +68,13 @@
 }
 
 /* It lies back in the dark until it is reached. */
-.stage[data-played='waits'] {
+.stage[data-played='waits']:not([data-passed]) {
   filter: brightness(.5);
   transform: translateY(36px) rotateX(24deg) scale(.93);
 }
 
 @media (scripting: none), (prefers-reduced-motion: reduce) {
-  .stage[data-played='waits'] {
+  .stage[data-played='waits']:not([data-passed]) {
     filter: none;
     transform: none;
   }
@@ -157,6 +157,7 @@
   font-size: 15px;
   line-height: 24px;
   text-align: left;
+  text-wrap: balance;
 }
 
 .shown figcaption > span {

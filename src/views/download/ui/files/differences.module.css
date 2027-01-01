@@ -48,6 +48,7 @@
   font-size: var(--text-body);
   line-height: var(--leading-body-lg);
   color: var(--color-text-tertiary);
+  text-wrap: balance;
 }
 
 .works {

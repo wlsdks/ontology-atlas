@@ -305,6 +305,11 @@ test.describe("the download page", () => {
     await expect(shown).toHaveAttribute("data-played", "plays");
   });
 
+  test("stands the app's window up for who jumps over it to the files", async ({ page }) => {
+    await page.goto("/en/download/#files", { waitUntil: "load" });
+    await expect(page.getByTestId("download-window")).toHaveCSS("transform", "none");
+  });
+
   test("shows what decides the system first, and the rest of the parts on a press", async ({ page }) => {
     await page.goto("/en/download/", { waitUntil: "load" });
     await expect(page.getByTestId("download-parts").getByRole("rowheader")).toHaveCount(6);
