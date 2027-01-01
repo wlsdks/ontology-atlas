@@ -4,6 +4,7 @@ import type { TalkLine, TalkView } from "../../src/shared/contract/task-asks";
 
 import { FIVE, monitorWorld } from "./monitor-sessions-fixture";
 import { changesOf, fileIn, LONG, rowOf, textOf } from "./work-file-fixture";
+import { LEAVE_TERMINAL } from "./system-keys";
 import { inAtlas, stoppedTaskOf, workRows } from "./work-screen-fixture";
 import { failOnConsoleNoise, openWorkStatus } from "./work-status-bridge";
 import { answeredTalk, SAID, STEP_DETAILS, type TalkLocale } from "./work-talk-fixture";
@@ -45,6 +46,19 @@ for (const width of [1385, 1040]) {
     await expect(page.getByTestId("work-branch")).toBeInViewport({ ratio: 1 });
   });
 }
+
+test("goes to the changes by key from a half-written message, and Escape goes back to it", async ({ page }) => {
+  await openEarlier(page);
+  const field = page.getByTestId("talk-box").getByRole("textbox");
+  await field.fill("And the");
+  await page.keyboard.press(LEAVE_TERMINAL);
+  await expect(page.getByTestId("work-file-text")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(field).toBeFocused();
+  await page.keyboard.type(" tests");
+  await expect(field).toHaveValue("And the tests");
+});
 
 for (const height of [868, 720]) {
   test(`keeps the whole message box in sight under a long open file, also once it has grown, at ${height}`, async ({ page }) => {

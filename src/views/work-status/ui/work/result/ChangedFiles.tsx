@@ -6,12 +6,15 @@ import { useTranslations } from 'use-intl';
 import type { ChangedFile, NotCounted, PlaceOf } from '@/shared/contract/work-changes';
 import { cn } from '@/shared/lib/cn';
 import { plainFileName } from '@/shared/lib/code-line-pieces';
+import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
+import { taskResultKeyWords } from '@/shared/lib/keyboard/task-result-key';
 import { Button, IconButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { ADDED_CLASS, REMOVED_CLASS } from '@/widgets/work-monitor';
 
 import { linesOf, MOST_FILES_OF_PART, overlapsOf, splitParts, sumOf, type LineSum, type Part, type ReadChanges } from '../../../model/work/changed-parts';
 import { lastNameOf, shortNamesOf } from '../../../model/work/file-names';
+import { nextToRead } from '../../../model/work/open-file';
 import { type LineNote, numbersOf } from '../../../model/work/line-notes';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { useLineFigures } from '../Lines';
@@ -274,7 +277,7 @@ function Files({ read, arranged: { parts, order }, notes, taskName, titleOf, now
   // The arrows can open a file that is not in sight, so its row comes into sight with it.
   const { openPath } = presses;
   /** What the button opens: the file read last, else the first of the list. */
-  const lastRead = read.files.some(({ path }) => path === presses.lastPath) ? presses.lastPath! : parts[0]!.files[0]!.path;
+  const readsNext = nextToRead(parts.flatMap(({ files }) => files.map(({ path }) => path)), presses.lastPath);
   const [seenPath, setSeenPath] = useState<string | null>(null);
   if (openPath !== seenPath) {
     setSeenPath(openPath);
@@ -357,7 +360,7 @@ function Files({ read, arranged: { parts, order }, notes, taskName, titleOf, now
       </div>
       {undo}
       {/* One button in one place, so the card keeps its height as a file opens and closes. */}
-      <Button size="sm" variant={isSeeNext ? 'primary' : 'fill'} data-testid="work-see-changes" onClick={openPath === null ? () => presses.press(lastRead) : presses.close} className={cn('mt-2 h-9 w-full flex-none rounded-card font-[var(--font-weight-emphasis)]', openPath === null && !isSeeNext && RAISED_CLASS)}>{t(openPath === null ? 'see' : 'hide')}</Button>
+      <Button size="sm" variant={isSeeNext ? 'primary' : 'fill'} data-testid="work-see-changes" aria-keyshortcuts={isApplePlatform() ? 'Meta+;' : 'Control+Shift+;'} onClick={openPath === null ? () => readsNext !== null && presses.press(readsNext) : presses.close} className={cn('mt-2 h-9 w-full flex-none rounded-card font-[var(--font-weight-emphasis)]', openPath === null && !isSeeNext && RAISED_CLASS)}>{t(openPath === null ? 'see' : 'hide')}{openPath === null ? <span aria-hidden className="ml-2 font-normal opacity-60">{taskResultKeyWords()}</span> : null}</Button>
     </section>
   );
 }

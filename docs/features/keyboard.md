@@ -27,6 +27,7 @@ routes: []
 | `Tab` (in palette) | Workspace palette | Cycle mode (`""` → `>` → `#`) |
 | `⌘J` | The map, in the app | Open the talk or hide it; also from a text field, whose words stay |
 | `⌘J` (`Ctrl+Shift+J` on Linux) | Work, with a task open | Turn from the conversation to its terminal and back |
+| `⌘;` (`Ctrl+Shift+;` on Linux) | Work, with a task open, also from its terminal or a text field | Open the changed file read last, or the first one; from a terminal whose agent asks, go to its question instead; in the open file, or with nothing changed, go to the task's row. `Esc` closes the file and gives the keyboard back to the terminal of an agent that rests, or to the field or row the key was pressed in; from the terminal of one at work it goes to the file's row, as a second `Esc` there would stop the agent |
 | `⌘'` (`Ctrl+Shift+'` on Linux) | Every screen with the rail, in the app | Open the next task whose agent waits for an answer, with the keyboard on its question; pressed again, the one after it, and round to the first. Also from a terminal or a text field. With nobody waiting, a line says so |
 | `⌘S` | Docs editor | Save |
 | `⌘B` / `⌘I` | Docs editor | Bold / italic wrap |

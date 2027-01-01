@@ -225,6 +225,7 @@
       "nextWaiting": "前往下一个等待答复的任务",
       "toggleTaskList": "收起或展开任务列表",
       "toggleTaskResult": "收起或展开已更改的文件和终端",
+      "openTaskResult": "打开任务更改的内容；代理提问时转到问题，再按一次转到任务列表",
       "stepChangedFiles": "阅读已更改的文件时，打开上一个或下一个",
       "closeChangedFile": "关闭正在阅读的已更改文件",
       "goTo_thisComputer": "前往这台电脑",

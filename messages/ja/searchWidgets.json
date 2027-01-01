@@ -225,6 +225,7 @@
       "nextWaiting": "返事を待つ次の作業へ",
       "toggleTaskList": "作業リストをたたむ、または開く",
       "toggleTaskResult": "変更したファイルとターミナルをたたむ、または開く",
+      "openTaskResult": "作業が変更した内容を開く。質問があればそこへ、もう一度で作業の一覧へ",
       "stepChangedFiles": "変更したファイルを読んでいる間、前後のファイルを開く",
       "closeChangedFile": "読んでいる変更したファイルを閉じる",
       "goTo_thisComputer": "このコンピュータへ",

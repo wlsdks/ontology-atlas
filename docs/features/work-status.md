@@ -255,7 +255,7 @@ on the right, under
   it was shown is shown anew before an Allow counts, and one that cannot be looked at again takes a second press. **Allow once**, **Deny** and what it should do instead, or **Send answer**. The same question
   stands in the terminal and one answer counts; any key or click there takes it
   back, and half-written words stay to be copied. Buttons take no press in the
-  first half second. `⌘;` goes to it from the terminal, `Esc` back. Folded, or
+  first half second. `⌘;` goes to it from the terminal, `Esc` back; while nothing is asked the key opens what changed. Folded, or
   over an open changed file, it is one line. What an agent beside the main
   conversation asks is answered in the terminal alone.
 - **A conversation in Atlas's own chat** that waits is a row too. A press opens it
@@ -332,8 +332,9 @@ on the right, under
   Atlas asks when something happened, at most every 5 seconds while files change.
   A folder it cannot read, such as during a merge, gets its reason, not a zero.
 - **What changed in a file.** A press on a file shows its changed lines over the
-  top of the agent's terminal, which keeps its size, or over its conversation and not over its foot. `←` and `→` go to the file
-  before and after, `Esc` closes. Typing beside it works while the agent has
+  top of the agent's terminal, which keeps its size, or over its conversation and not over its foot. `⌘;` (`Ctrl+Shift+;`
+  elsewhere) opens it too, from the terminal, the conversation or the list: the file read last, else the first; once more
+  goes to the task's row. `←` and `→` go to the file before and after, `Esc` closes. Typing beside it works while the agent has
   finished; Enter closes it. While the agent works, asks or its state is not
   known, turning to the terminal closes it; the file's head says so, as a button.
   Beside the typing it closes as soon as the terminal's rows under it change though nobody typed,
