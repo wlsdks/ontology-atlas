@@ -5,7 +5,7 @@
     reason = "the folder of the copies is Atlas's own"
 )]
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -97,6 +97,9 @@ pub(crate) fn now_ms() -> i64 {
     epoch_milliseconds(SystemTime::now())
 }
 
+/// By worktree, the copies that a step may name once a call there ends. No sweep takes them.
+pub(crate) type Awaited = HashMap<PathBuf, HashSet<String>>;
+
 pub(crate) struct StepLog {
     folder: PathBuf,
     limits: Limits,
@@ -111,10 +114,15 @@ pub(crate) struct StepLog {
     shared: Option<PathBuf>,
     has_newer: bool,
     tried_at: Instant,
+    awaited: Awaited,
 }
 
 impl StepLog {
-    pub(crate) fn open(folder: &Path, limits: Limits) -> Result<Self, OwnLogRefused> {
+    pub(crate) fn open(
+        folder: &Path,
+        limits: Limits,
+        awaited: Awaited,
+    ) -> Result<Self, OwnLogRefused> {
         let copies = ContentStore::open(folder.join(COPIES));
         let mut steps = Vec::new();
         let mut has_newer = false;
@@ -179,6 +187,7 @@ impl StepLog {
             shared: None,
             has_newer,
             tried_at: Instant::now(),
+            awaited,
         };
         if !has_newer {
             opened.sweep();
@@ -191,7 +200,7 @@ impl StepLog {
         let since = self.limits.since();
         let is_past = self.steps.first().is_some_and(|step| step.ended_at < since);
         let most = self.limits.bytes + self.limits.left_lying();
-        if !is_past && self.copies.size() <= most {
+        if !is_past && (self.copies.size() <= most || !self.holds_more_than_steps(most)) {
             return;
         }
         if !is_past && self.tried_at.elapsed() < TRIED_EVERY && self.has_newer {
@@ -200,10 +209,29 @@ impl StepLog {
         self.open_again();
     }
 
+    /// Whether the copies take more than `most` beside those that are awaited and in no step. No call
+    /// ends any more in a worktree that is gone.
+    fn holds_more_than_steps(&mut self, most: u64) -> bool {
+        self.awaited.retain(|top, _| top.exists());
+        let named: HashSet<&str> = self.steps.iter().flat_map(Step::hashes).collect();
+        let awaited: HashSet<&str> = self.awaited_hashes().collect();
+        let only_awaited = awaited.difference(&named);
+        self.copies.size() > most + self.length_of_all(only_awaited)
+    }
+
+    fn awaited_hashes(&self) -> impl Iterator<Item = &str> {
+        self.awaited.values().flatten().map(String::as_str)
+    }
+
+    fn length_of_all<'h>(&self, hashes: impl Iterator<Item = &'h &'h str>) -> u64 {
+        hashes.filter_map(|hash| self.copies.length_of(hash)).sum()
+    }
+
     fn open_again(&mut self) {
         // Its lock is free for the next one.
         self.log = None;
-        if let Ok(opened) = Self::open(&self.folder, self.limits) {
+        let awaited = self.awaited.clone();
+        if let Ok(opened) = Self::open(&self.folder, self.limits, awaited) {
             *self = Self {
                 homes: self.homes.take(),
                 shared: self.shared.take(),
@@ -268,12 +296,29 @@ impl StepLog {
         self.steps.is_empty() && !self.has_newer
     }
 
+    /// Of the worktree `top`, in place of what it awaited before.
+    pub(crate) fn awaits(&mut self, top: &Path, copies: HashSet<String>) {
+        if copies.is_empty() {
+            self.awaited.remove(top);
+        } else {
+            self.awaited.insert(top.to_path_buf(), copies);
+        }
+    }
+
+    /// Beside what `top` awaits already.
+    pub(crate) fn awaits_also(&mut self, top: &Path, copies: impl Iterator<Item = String>) {
+        let awaited = self.awaited.entry(top.to_path_buf()).or_default();
+        awaited.extend(copies);
+    }
+
     fn sweep(&self) {
-        let named: HashSet<&str> = self.steps.iter().flat_map(Step::hashes).collect();
-        let used: u64 = named
+        let named: HashSet<&str> = self
+            .steps
             .iter()
-            .filter_map(|hash| self.copies.length_of(hash))
-            .sum();
+            .flat_map(Step::hashes)
+            .chain(self.awaited_hashes())
+            .collect();
+        let used = self.length_of_all(named.iter());
         if self.copies.size() > used + self.limits.left_lying() {
             // What stays costs room alone.
             let _ = self.copies.sweep(&named);
