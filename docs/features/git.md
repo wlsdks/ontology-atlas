@@ -132,7 +132,9 @@ Before it merges, Atlas looks at what the merge would write. If a file no commit
 holds stands there, such as an ignored `.env`, nothing is merged: the page names
 the first five such files and counts the rest. An ignored file that already
 equals the incoming one stops nothing. Git itself refuses to merge over the
-person's uncommitted changes, and those files are named the same way. Where
+person's uncommitted changes, and those files are named the same way. So is a file the
+person deleted that the merge would write again, as at a switch and with Auto-pull: Git would
+write it back without a word. Where
 both sides have commits, a merge that Git gives up, for example because a
 folder takes no file, puts every tracked file back as committed. An edit Git
 was told not to look at (`--assume-unchanged`), and a file that stands where a
