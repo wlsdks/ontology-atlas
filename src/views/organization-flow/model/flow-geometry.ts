@@ -907,7 +907,7 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
   for (const plan of plans) {
     if (plan.rowLane < 0) continue;
     const reach = laneReach[plan.route === 'return' ? 'return' : 'skip'][plan.laneRow]!;
-    reach.push((reach.at(-1) ?? 0) + ROW_LANE + (plan.label?.seat === 'lane' ? plan.label.height + LABEL_AIR : 0));
+    reach.push((reach.at(-1) ?? 0) + ROW_LANE + (plan.label?.seat === 'lane' ? plan.label.height + 2 * LABEL_AIR : 0));
   }
   const lanesHeight = (reach: readonly number[]) => (reach.length > 0 ? 8 + reach.at(-1)! : 0);
   // A caption over the steps whose order is not stated takes a band above every row.
