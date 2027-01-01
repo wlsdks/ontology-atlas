@@ -695,6 +695,7 @@ fn failure_notice(code: TurnErrorCode, detail: Option<&str>) -> Value {
         TurnErrorCode::CloudModelUnconfirmed => "cloudModelUnconfirmed",
         TurnErrorCode::ProviderRefused => "providerRefused",
         TurnErrorCode::ModelStopped => "modelStopped",
+        TurnErrorCode::ModelWithoutTools => "modelWithoutTools",
         TurnErrorCode::Failed => "failed",
     };
     let detail = detail.map_or(String::new(), |detail| format!(" ({detail})"));

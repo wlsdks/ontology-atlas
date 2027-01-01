@@ -171,6 +171,7 @@ export function VaultAgentPanel({
       cloudModelUnconfirmed: t('notice.cloudModelUnconfirmed'),
       providerRefused: t('notice.providerRefused'),
       modelStopped: t('notice.modelStopped'),
+      modelWithoutTools: t('notice.modelWithoutTools'),
       failed: t('notice.failed'),
     },
   });
