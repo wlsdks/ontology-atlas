@@ -20,6 +20,7 @@ import {
   setSessions,
   setTrail,
   setWords,
+  REPO_ROOT,
 } from "./work-status-bridge";
 
 /**
@@ -292,6 +293,34 @@ test.describe("Work's agents", () => {
     await expect(page.getByTestId("work-task")).toBeVisible();
     const sent = (await bridgeCalls(page)).sent.filter((each) => each.includes('"pid"') && each.includes('"cols"'));
     expect(sent.map((each) => (JSON.parse(each) as { input: { pid: number } }).input.pid)).toEqual([gone.pid, gone.pid]);
+  });
+
+  test("goes on in a terminal of the project's own folder with a session that ended there, and says before that a worktree gets a branch", async ({ page }, testInfo) => {
+    const nowMs = Date.now();
+    const [inMain, detached, stays] = [{ ...FIVE[0]!, state: "replied" as const, subagents: [] }, { ...FIVE[3]!, state: "replied" as const, subagents: [] }, FIVE[4]!];
+    const world = monitorWorld(nowMs, [inMain, detached, stays]);
+    const idOf = ({ branch }: { branch: string }) => branch.replaceAll("/", "-");
+    const ended = world.rows.filter(({ mainCheckout }) => !mainCheckout).map((row) => {
+      if (row.id === idOf(inMain)) return { ...row, agentProcesses: [], path: REPO_ROOT, mainCheckout: true, branch: "main" };
+      return row.id === idOf(detached) ? { ...row, agentProcesses: [], branch: null } : row;
+    });
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", locale: "ko", sessions: world.sessions, goesOnInFolder: REPO_ROOT, width: 1440, height: 900 });
+    await openElsewhere(page, detached.name);
+    await setSamples(page, nowMs, [stays]);
+    await setRows(page, ended);
+    const guide = stage(page).getByTestId("work-elsewhere-guide");
+    await expect(guide).toContainText("지금 커밋에 새 브랜치를 만들고", { timeout: 20_000 });
+    await page.screenshot({ path: testInfo.outputPath("no-branch-ko.png") });
+    await openElsewhere(page, inMain.name);
+    await expect(guide).toContainText("그 폴더의 터미널 탭에서 같은 대화를 이어 해요");
+    await page.screenshot({ path: testInfo.outputPath("own-folder-ko.png") });
+    await guide.getByRole("button", { name: "여기서 이어 하기" }).click();
+    await expect(stage(page)).toHaveCount(0);
+    await expect(page.getByTestId("work-project")).toBeVisible();
+    await expect(page.getByTestId("work-task"), "no task is made").toHaveCount(0);
+    await expect(page.getByRole("tab", { name: inMain.name }), "its tab has its name").toBeVisible();
+    await expect(elsewhereRowOf(page, inMain.name), "it is not offered a second time").toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath("opened-in-own-folder-ko.png") });
   });
 
   test("draws a long command on one line, and no step or path wider than its place", async ({ page }) => {

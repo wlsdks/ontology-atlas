@@ -44,15 +44,15 @@ const A_KEY: &str =
     r#"{"loggedIn": true, "authMethod": "api_key", "apiKeySource": "ANTHROPIC_API_KEY"}"#;
 
 /// A repository `shop` with a worktree where a session of another app ran, outside every folder that was opened.
-struct Desk {
-    root: TestFolder,
-    work: StartedWork,
-    conversation: Uuid,
+pub(crate) struct Desk {
+    pub(crate) root: TestFolder,
+    pub(crate) work: StartedWork,
+    pub(crate) conversation: Uuid,
     ran_in: PathBuf,
 }
 
 impl Desk {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let root = TestFolder::canonical("ended-sessions");
         for name in ["home/bin", "records"] {
             fs::create_dir_all(root.join(name)).unwrap();
@@ -67,6 +67,15 @@ impl Desk {
         git(&shop, &["commit", "-qm", "one", "--allow-empty"]);
         let there = beside.to_str().unwrap();
         git(&shop, &["worktree", "add", "-qb", "fix/login", there]);
+        Self {
+            work: Self::run_of_atlas(&root),
+            root,
+            conversation: Uuid::new_v4(),
+            ran_in: beside,
+        }
+    }
+
+    fn run_of_atlas(root: &Path) -> StartedWork {
         let host = Terminals::for_account("tester", &root.join("home"), Path::new("/bin/zsh"));
         let sign_ins = SignIns::for_account("tester", &root.join("home"), Path::new("/bin/zsh"));
         let settings = started_work::Settings {
@@ -76,15 +85,21 @@ impl Desk {
         };
         let work = StartedWork::new(settings, host, Accounts::default(), sign_ins);
         work.keep_in(&root.join("records"));
-        Self {
-            root,
-            work,
-            conversation: Uuid::new_v4(),
-            ran_in: beside,
-        }
+        work
     }
 
-    fn catalogue(&self, door: Door) -> CatalogueBuilder {
+    /// A task of it, whose agent Atlas ended as it was closed.
+    pub(crate) fn cut_off(&mut self) -> Uuid {
+        let task = Uuid::new_v4();
+        let acts = self.acts();
+        let offer = acts.offer(GO_ON, &self.asked(41, task)).unwrap();
+        acts.pressed(&offer).unwrap();
+        self.work.stop();
+        self.work = Self::run_of_atlas(self.root.as_ref());
+        task
+    }
+
+    pub(crate) fn catalogue(&self, door: Door) -> CatalogueBuilder {
         let mut catalogue = CatalogueBuilder::with_door(door);
         let ended = EndedSession {
             session: self.conversation,
@@ -113,7 +128,7 @@ impl Desk {
         json!({ "pid": pid, "repositoryPath": shop, "task": task, "cols": 80, "rows": 24 })
     }
 
-    fn acts(&self) -> Acts {
+    pub(crate) fn acts(&self) -> Acts {
         let door = Door::with_log_in(self.root.join("log"), Turns::shared_with_nobody());
         Acts::of(self.catalogue(door), Builder::new_multi_thread(), || {
             MINT.caller()
@@ -127,10 +142,29 @@ impl Drop for Desk {
     }
 }
 
-fn git(folder: &Path, args: &[&str]) {
+fn git(folder: &Path, args: &[&str]) -> String {
     let mut git = std::process::Command::new("git");
     let ended = git.args(args).current_dir(folder).output().unwrap();
-    assert!(ended.status.success(), "git {args:?}");
+    let said = String::from_utf8_lossy(&ended.stderr);
+    assert!(ended.status.success(), "git {args:?}: {said}");
+    String::from_utf8(ended.stdout).unwrap().trim_end().into()
+}
+
+/// One file changed, one of it staged, and a new one; what Git says of them.
+fn with_uncommitted_files(folder: &Path) -> impl Fn() -> [String; 4] {
+    fs::write(folder.join("staged"), "one").unwrap();
+    git(folder, &["add", "staged"]);
+    fs::write(folder.join("staged"), "two").unwrap();
+    fs::write(folder.join("new"), "three").unwrap();
+    let folder = folder.to_path_buf();
+    move || {
+        [
+            git(&folder, &["status", "--porcelain"]),
+            git(&folder, &["diff", "HEAD"]),
+            git(&folder, &["rev-parse", "HEAD"]),
+            fs::read_to_string(folder.join("new")).unwrap(),
+        ]
+    }
 }
 
 pub(crate) fn go_on_scene(door: Door) -> Scene {
@@ -156,7 +190,7 @@ fn a_press_opens_the_same_conversation_in_a_task_of_that_worktree() {
         "the page hears no id: {told}"
     );
     let ended = acts.pressed(&offer).unwrap();
-    assert_eq!(ended[0]["did"], "in-a-terminal", "{ended}");
+    assert_eq!(ended[0]["did"]["kind"], "in-a-terminal", "{ended}");
     let rows = desk.work.list().unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!((rows[0].id, &rows[0].folder), (task, &desk.ran_in));
@@ -179,11 +213,80 @@ fn nothing_opens_while_it_runs_or_where_it_cannot_be_found() {
     assert_eq!(refused(&desk, STILL_RUNS), "ended-session-runs");
     fs::write(desk.ran_in.join("other-account"), "").unwrap();
     assert_eq!(refused(&desk, 41), "ended-session-other-account");
-    git(&desk.ran_in, &["checkout", "-q", "--detach"]);
+    fs::remove_file(desk.ran_in.join("other-account")).unwrap();
+    for name in ["a", "b"] {
+        git(&desk.ran_in, &["commit", "-qm", name, "--allow-empty"]);
+    }
+    git(&desk.ran_in, &["bisect", "start", "HEAD", "HEAD~2"]);
+    assert_eq!(refused(&desk, 41), "ended-session-unfinished");
+    desk.ran_in = desk.root.join("gone");
     assert_eq!(refused(&desk, 41), "ended-session-worktree-gone");
-    desk.ran_in = desk.root.join("shop");
-    assert_eq!(refused(&desk, 41), "ended-session-main-checkout");
     assert_eq!(desk.work.list().unwrap().len(), 0);
+}
+
+#[test]
+fn a_worktree_without_a_branch_gets_one_and_keeps_every_file() {
+    let desk = Desk::new();
+    let shop = desk.root.join("shop");
+    git(&desk.ran_in, &["checkout", "-q", "--detach"]);
+    // The name of its folder, which is free only behind a number.
+    git(&shop, &["branch", "not-granted"]);
+    let files = with_uncommitted_files(&desk.ran_in);
+    let before = files();
+    let (acts, task) = (desk.acts(), Uuid::new_v4());
+    let offer = acts.offer(GO_ON, &desk.asked(41, task)).unwrap();
+    assert_eq!(git(&desk.ran_in, &["branch", "--show-current"]), "");
+    let ended = acts.pressed(&offer).unwrap();
+    assert_eq!(ended[0]["did"]["kind"], "in-a-terminal", "{ended}");
+    assert_eq!(files(), before);
+    let branch = git(&desk.ran_in, &["branch", "--show-current"]);
+    assert_eq!(branch, "not-granted-2");
+    let row = desk.work.list().unwrap().pop().unwrap();
+    assert_eq!((row.id, row.branch), (task, branch));
+}
+
+#[test]
+fn a_press_that_opens_nothing_leaves_no_branch() {
+    let desk = Desk::new();
+    git(&desk.ran_in, &["checkout", "-q", "--detach"]);
+    let branches = || git(&desk.ran_in, &["branch", "--format=%(refname)"]);
+    let before = branches();
+    let acts = desk.acts();
+    let offer = acts.offer(GO_ON, &desk.asked(41, Uuid::new_v4())).unwrap();
+    desk.work.stop();
+    let ended = acts.pressed(&offer).unwrap();
+    assert!(ended[0]["failure"]["code"].is_string(), "{ended}");
+    assert_eq!(branches(), before);
+}
+
+#[test]
+fn one_of_the_project_s_own_folder_opens_in_a_terminal_there_and_not_twice() {
+    let mut desk = Desk::new();
+    desk.ran_in = desk.root.join("shop");
+    let files = with_uncommitted_files(&desk.ran_in);
+    let before = files();
+    let acts = desk.acts();
+    let press = || {
+        let offer = acts.offer(GO_ON, &desk.asked(41, Uuid::new_v4())).unwrap();
+        acts.pressed(&offer).unwrap()
+    };
+    let ended = press();
+    let did = &ended[0]["did"];
+    assert_eq!(did["kind"], "in-own-folder", "{ended}");
+    assert_eq!(did["folder"], desk.ran_in.to_str().unwrap());
+    let own = desk.work.project_folder(&desk.ran_in).unwrap();
+    assert_eq!(own.terminals[0].id, did["terminal"].as_str().unwrap());
+    let calls = || fs::read_to_string(desk.root.join("home/calls")).unwrap_or_default();
+    let until = Instant::now() + Duration::from_secs(20);
+    while calls().is_empty() {
+        assert!(Instant::now() < until, "Claude Code opens");
+        sleep(Duration::from_millis(20));
+    }
+    assert_eq!(calls(), format!("--resume {}\n", desk.conversation));
+    assert!(desk.work.list().unwrap().is_empty(), "it is no task");
+    assert_eq!(files(), before);
+    let again = press();
+    assert_eq!(again[0]["failure"]["code"], "ended-session-runs", "{again}");
 }
 
 #[test]

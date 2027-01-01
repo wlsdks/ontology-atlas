@@ -367,6 +367,15 @@ on the right, under
 - **End, and quit.** The menu at the task's name holds its branch, Rename,
   End and [Delete task](#the-card-of-a-worktree). End stops the task's programs and asks while one runs, naming the agent, what runs in
   the task's terminals, or both; the folder and the branch stay. Quitting with terminals open asks first.
+- **Go on with all of them.** Where tasks had their agent open as Atlas closed, by a quit, an update or a crash, a card over
+  the list says how many stopped. One press opens them one after another: an agent cut off in the middle of its
+  work is told, in one fixed sentence that the card shows on a press, that Atlas closed and to look at what is done first; one at rest is only opened. The
+  card names the task that opens now, and **Stop opening** ends after that one. Nothing takes the place of what
+  is open beside the list. Those that cannot go on stand under their reason, each a press away: the folder is gone, the account's folder is gone, no conversation
+  is found, or it runs in another app. So do those that did not open; once every terminal Atlas allows
+  is open the rest are not tried, and the card says how many that is. **Leave them** puts the offer away for good; the tasks stay and go on one by one as below.
+  A row cut off at work says **Stopped at work**. A task whose agent had ended before is never in the offer
+  (`src-tauri/crates/started-work/src/tasks/cut_off.rs`, `model/work/cut-off/`, `ui/work/list/cut-off/`).
 - **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
   what was said in the task, to read, at its end; the message box under it says that the task is
   not running. What is written there and sent, by Enter or **Continue**, opens Claude Code again in its folder with
@@ -723,11 +732,15 @@ light, and a mark says **Stopped**, **May have stopped** (quiet), **Failed** or 
 
 A Claude Code session at rest in a worktree says that it can go on here once it is ended in its own app. Once it
 has ended, the guide has a button, **Continue here**: Atlas makes a task of that worktree and opens the same conversation in
-its terminal with Claude Code's own `--resume`, under the account it ran with; from then on it is a task like any other. The
+its terminal with Claude Code's own `--resume`, under the account it ran with; from then on it is a task like any other. A
+worktree on no branch first gets a new one at the commit it stands at, which the guide says before the press: no file changes, committed or not, and where
+Claude Code does not open, the branch goes again. A rebase or a bisect that is not finished there has to end first. One that ran in the project's own
+folder goes on in a terminal tab of that folder, which bears its name, and no task is made; each that ended there lately stands in the list, also beside
+others at work. The
 other app's window and commands that ran there do not come along. The sentence under the button says why where it cannot:
 the session still runs somewhere or may (two programs in one conversation would lose messages), it ran with an account
-that is not on Atlas's list, it ran with an API key or another server (no file says which), Claude Code would open with another sign-in or none, or does not tell, its worktree has a task already or is gone, or Atlas did not see the session while it ran. One in the
-project's main folder and other agents than Claude Code have no button. On macOS alone, as the list is read there.
+that is not on Atlas's list, it ran with an API key or another server (no file says which), Claude Code would open with another sign-in or none, or does not tell, its worktree has a task already or is gone, its main folder is not open in Atlas, or Atlas did not see the session while it ran.
+Other agents than Claude Code have no button. On macOS alone, as the list is read there.
 
 Then one sentence says what it does, and whether it needs the person. One at rest is said to have answered, never to be done, as an agent that asks in plain words rests
 too. Under that stand, for a Claude Code session, **Your last request** and, once the agent rests, over it

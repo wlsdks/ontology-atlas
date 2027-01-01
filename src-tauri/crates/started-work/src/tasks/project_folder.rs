@@ -26,11 +26,13 @@ pub(super) struct OwnFolder {
 struct Opened {
     terminal: String,
     account: OnAccount,
+    /// What was opened in it in place of the person's shell.
+    goes_on_with: Option<Uuid>,
 }
 
 /// What a shell was told of the account, by its folder.
 #[derive(PartialEq, Eq)]
-enum OnAccount {
+pub(super) enum OnAccount {
     /// It is on the terminal's own, as Atlas could not read which one was chosen.
     Unknown,
     Terminals,
@@ -38,7 +40,7 @@ enum OnAccount {
 }
 
 impl OnAccount {
-    fn of(told: &Result<Option<Account>, AccountRefusal>) -> Self {
+    pub(super) fn of(told: &Result<Option<Account>, AccountRefusal>) -> Self {
         match told {
             Err(_) => Self::Unknown,
             Ok(None) => Self::Terminals,
@@ -204,14 +206,39 @@ impl StartedWork {
             account: account.as_ref(),
         };
         let terminal = terminals::open_shell(self.settings.program, &self.host, at, size)?;
+        self.owns_there(id, &terminal, on, None);
+        Ok(terminal)
+    }
+
+    pub(super) fn owns_there(
+        &self,
+        id: Uuid,
+        terminal: &str,
+        account: OnAccount,
+        goes_on_with: Option<Uuid>,
+    ) {
         let mut held = self.held();
         if let Some(own) = held.own_folders.iter_mut().find(|one| one.id == id) {
             own.terminals.push(Opened {
-                terminal: terminal.clone(),
-                account: on,
+                terminal: terminal.to_owned(),
+                account,
+                goes_on_with,
             });
         }
-        Ok(terminal)
+    }
+
+    /// Whether the agent that was opened with this conversation in the folder runs still.
+    pub(super) fn has_open_there(&self, id: Uuid, conversation: Uuid) -> Result<bool, Refusal> {
+        let listed = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
+        let held = self.held();
+        let own = held.own_folders.iter().filter(|one| one.id == id);
+        let mut with_it = own
+            .flat_map(|own| &own.terminals)
+            .filter(|one| one.goes_on_with == Some(conversation));
+        Ok(with_it.any(|one| {
+            let mut listed = listed.iter();
+            listed.any(|listed| listed.id == one.terminal && terminals::holds_agent(listed))
+        }))
     }
 
     /// Where `folder` leads, once the person gave Atlas that very place.

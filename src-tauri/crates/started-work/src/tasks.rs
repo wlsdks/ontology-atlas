@@ -34,6 +34,7 @@ use crate::tidied::Tidied;
 use crate::what_came::{KeptEnd, KeptTurn, ReportAsked};
 
 mod coming_back;
+mod cut_off;
 mod ends;
 mod folders;
 mod for_a_panel;
@@ -43,8 +44,11 @@ mod program_is_there;
 mod project_folder;
 mod rules;
 mod tidying;
+mod where_it_ran;
 mod who_is_signed_in;
 use coming_back::Looked;
+pub use cut_off::CutOffTask;
+use cut_off::ItsAgent;
 use ends::OfTask;
 pub use ends::{EndedTask, NotSettled, TaskEnd};
 pub use for_a_panel::CheckedAccount;
@@ -53,6 +57,7 @@ use project_folder::OwnFolder;
 pub use project_folder::{OwnTerminal, ProjectFolder, RunningThere, TerminalPlace};
 use tidying::refused_for;
 pub use tidying::{FolderClaimed, TaskBranch, TaskWorktree};
+pub use where_it_ran::{LinkedWorktree, WhereItRan, WorktreeWithoutBranch};
 use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
 
@@ -64,8 +69,8 @@ pub use rules::{
 
 pub use new_tasks::{
     BranchToStartFrom, ChosenPlace, ChosenStart, ForThisTask, KeptBranch, KeptFolder, KeptPlace,
-    KeptStart, LinkedWorktree, NewTaskChoices, NewTaskSetting, Opens, PlaceStands, SettingChange,
-    SettingName, SettingNotKept, SettingUndo, SettingsFile,
+    KeptStart, NewTaskChoices, NewTaskSetting, Opens, PlaceStands, SettingChange, SettingName,
+    SettingNotKept, SettingUndo, SettingsFile,
 };
 use new_tasks::{Picked, Undone};
 
@@ -268,6 +273,7 @@ struct Task {
     /// An agent was opened for it, or is about to be: it is kept before it happens. It does not say that a
     /// conversation began.
     is_agent_opened: bool,
+    its_agent: ItsAgent,
     repository: PathBuf,
     /// Tells one project from another, whichever worktree was asked in.
     shared: PathBuf,
@@ -350,6 +356,14 @@ enum NotBegun {
 impl From<Refusal> for NotBegun {
     fn from(why: Refusal) -> Self {
         Self::Refused(why)
+    }
+}
+
+/// A greeting alone asks for no work, so for no report of it.
+fn report_asked_of(ask: &Ask) -> ReportAsked {
+    match request_behind(&ask.message) {
+        Some(_) if ask.own.opens == Opens::Agent => ask.report,
+        _ => ReportAsked::No,
     }
 }
 
@@ -730,16 +744,14 @@ impl StartedWork {
             begun: Vec::new(),
             is_of_earlier_run: false,
             is_agent_opened: earlier.is_some(),
+            its_agent: ItsAgent::Gone,
             repository: project.top.clone(),
             shared: project.shared.clone(),
             title: title_of(&work, &branch),
             work,
             name: held.find(ask.id).and_then(|failed| failed.name.clone()),
             message: (opens == Opens::Agent).then_some(message),
-            report_asked: match request_behind(&ask.message) {
-                Some(_) if opens == Opens::Agent => ask.report,
-                _ => ReportAsked::No,
-            },
+            report_asked: report_asked_of(ask),
             opens,
             last_turn: None,
             came: None,
@@ -892,7 +904,7 @@ impl StartedWork {
         let way = self.choose_way(id, says.is_some())?;
         // Its conversations are on the disk before Claude Code begins one.
         self.keep(id);
-        let (folder, account, model, session, message) = {
+        let (folder, account, model, session, message, before) = {
             let mut held = self.held();
             let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
             let message = task.message.as_deref().filter(|_| way.sends_message);
@@ -906,6 +918,7 @@ impl StartedWork {
                     _ => task.session,
                 },
                 message,
+                task.newest_turn(),
             )
         };
         let message: Vec<&str> = message.as_deref().into_iter().chain(says).collect();
@@ -952,6 +965,11 @@ impl StartedWork {
             let _ = self.host.end(&terminal);
             return Err(UnopenedAgent::Ended);
         }
+        if let Some(task) = held.find(id) {
+            task.has_its_agent_open(before);
+        }
+        drop(held);
+        self.keep_on(id);
         Ok(terminal)
     }
 
@@ -1008,6 +1026,8 @@ impl StartedWork {
             .collect::<Vec<_>>()
             .into_iter()
             .sum::<Option<usize>>();
+        // One Atlas had cut off is ended by the person now, also while it opened.
+        let _ = self.let_cut_off_be(id);
         if is_stopping {
             return Ok(EndAnswer::Stopping);
         }
@@ -1029,6 +1049,7 @@ impl StartedWork {
         terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         self.bring_back();
         self.see_what_is_kept();
+        self.see_who_left();
         self.forget_sent_messages();
         self.follow_accounts();
         self.look_at_folders();
@@ -1086,6 +1107,7 @@ impl StartedWork {
     /// The app ends: no start begins, and one that is being made is stopped, which clears what it
     /// made. A folder whose set-up was running stays, since Git lists it.
     pub fn stop(&self) {
+        self.see_who_left();
         let mut held = self.held();
         held.is_over = true;
         let is_making = |held: &mut Held| held.tasks.iter().any(Task::is_on_its_way);
@@ -1425,6 +1447,7 @@ impl Task {
             } else {
                 EarlierRun::NoAgentOpened
             }),
+            cut_off: self.its_agent.cut_off(),
             place: self.looked.as_ref().map(|looked| looked.place.clone()),
             tidied: self.told_as_tidied(),
             is_kept: self.is_kept,

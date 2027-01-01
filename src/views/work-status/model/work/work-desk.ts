@@ -250,6 +250,23 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     return { cols, rows };
   };
 
+  /** Presses Continue of a task. A second press before the list tells of the agent is for the same one. */
+  async function pressContinue(id: string, message: string, size: TerminalSize, withTheFoldersRules?: true): Promise<Told<string>> {
+    continuing.set(id, Infinity);
+    try {
+      return await link.continueTask(id, message, size, withTheFoldersRules);
+    } finally {
+      continuing.set(id, asked);
+    }
+  }
+
+  /** What is held of an agent that Continue just opened in `terminal`. */
+  const wentOn = (task: StartedTask | undefined, message: string, terminal: string): Partial<DeskState> => {
+    // One that still holds the first message goes to work on it by itself, and one never begun is not opened again.
+    const isReopened = message.trim() === '' && task?.holdsMessage === false && task.fromEarlierRun !== 'noAgentOpened';
+    return { continued: new Set(state.continued).add(terminal), ...(isReopened ? { reopened: new Set(state.reopened).add(terminal) } : null) };
+  };
+
   /** Opens one more terminal of a task and gives it the typing focus: the person pressed for it. */
   async function openAnother(task: string, stoodThere: TaskTerminal | null | undefined, ask: (task: string, size: TerminalSize) => Promise<Told<string>>, shows: (id: string) => Partial<DeskState> = () => ({})): Promise<string | null> {
     const told = await ask(task, sizeOf(stoodThere));
@@ -267,20 +284,22 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   /** With what the person says next, where they say something. The terminal its agent opened in, `null` where none did. */
   async function continueTask(id: string, message = '', withTheFoldersRules?: true): Promise<string | null> {
     if (continuing.has(id)) return null;
-    continuing.set(id, Infinity);
-    const ask = async (task: string, size: TerminalSize) => {
-      try {
-        return await link.continueTask(task, message, size, withTheFoldersRules);
-      } finally {
-        continuing.set(id, asked);
-      }
-    };
     const task = taskOf(id);
-    // One that still holds the first message goes to work on it by itself, and one never begun is not opened again.
-    const isReopened = message.trim() === '' && task?.holdsMessage === false && task.fromEarlierRun !== 'noAgentOpened';
-    const terminal = await openAnother(id, task && agentTerminalOf(task), ask, (opened) => ({ shown: showing(id, null), continued: new Set(state.continued).add(opened) }));
-    if (terminal !== null && isReopened) set({ reopened: new Set(state.reopened).add(terminal) });
-    return terminal;
+    const ask = (task: string, size: TerminalSize) => pressContinue(task, message, size, withTheFoldersRules);
+    return openAnother(id, task && agentTerminalOf(task), ask, (opened) => ({ shown: showing(id, null), ...wentOn(task, message, opened) }));
+  }
+
+  /**
+   * Goes on with a task as one of several. The person is elsewhere, so it takes no focus and shows nothing by
+   * itself: why it did not open is in the answer. `null` while its own Continue is under way.
+   */
+  async function continueAmongOthers(id: string, message: string): Promise<Told<string> | null> {
+    if (continuing.has(id)) return null;
+    const task = taskOf(id);
+    const told = await pressContinue(id, message, sizeOf(task && agentTerminalOf(task)));
+    if (told.is === 'done') set(wentOn(task, message, told.value));
+    await refresh();
+    return told;
   }
 
   const showing = (task: string, id: string | null): DeskState['shown'] => {
@@ -387,6 +406,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       return openAnother(task, listed && (shownPlainOf(listed, state.shown) ?? stageTerminalOf(listed)), link.openTerminal, (id) => ({ shown: showing(task, id) }));
     },
     continueTask,
+    continueAmongOthers,
     closeTerminal,
     async tidyTabs() {
       for (const task of state.tasks ?? []) await tidy(task);

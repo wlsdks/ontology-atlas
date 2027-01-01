@@ -93,6 +93,10 @@ pub(crate) struct KeptLine {
     /// The person asked for a terminal alone, and no agent was opened since.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) without_agent: bool,
+    /// An agent of the task was open. One that left, or that the person ended, while Atlas ran takes it away, so
+    /// in the line of an Atlas that ended it says whose agent ended with that.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) agent_open: bool,
     /// Atlas made the branch for it. Absent it is the person's own, or a line of a build without this field.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) made_branch: bool,
@@ -137,6 +141,7 @@ impl KeptLine {
             has_begun: false,
             report_asked: false,
             without_agent: false,
+            agent_open: false,
             made_branch: false,
             last_turn: None,
             what_came: None,

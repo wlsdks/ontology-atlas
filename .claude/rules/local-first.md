@@ -21,9 +21,9 @@
      fix's (`atlas/fix-*`) by Discard or Remove;
    - work tickets in the repository's Git folder;
    - saved rule versions, until deleted;
-   - a line per started work (repository, worktree, branch, gist, end,
-     typed name, tool, account, model, rules, talks, start, files held)
-     until off the list or gone from disk and Git;
+   - a line per work (repository, worktree, branch, gist, end,
+     typed name, tool, account, model, rules, talks, start, files held, agent open)
+     until unlisted or gone from disk and Git;
    - a Claude account's name, folder, address, uses, plan use, until
      taken off, and in tasks and chats;
    - the act log: what each press or rule changed;

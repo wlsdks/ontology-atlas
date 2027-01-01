@@ -202,7 +202,7 @@ fn repository_named_by(folder: &Path) -> Option<PathBuf> {
 }
 
 /// What the repository keeps of the worktree, by the `.git` file of that.
-fn entry_named_by(folder: &Path) -> Option<PathBuf> {
+pub(crate) fn entry_named_by(folder: &Path) -> Option<PathBuf> {
     let text = ProbeFolder::open(folder)
         .and_then(|folder| folder.read_prefix(".git", LONGEST_FILE))
         .ok()?;

@@ -38,6 +38,7 @@ export const taskOf = (nowMs: number, sample: SampleSession, patch: Partial<Star
     isWithoutAgent: false,
     fromEarlierRun: null,
     unsent: null,
+    cutOff: null,
     ...patch,
   };
 };

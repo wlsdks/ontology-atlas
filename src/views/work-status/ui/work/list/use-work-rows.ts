@@ -1,11 +1,11 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { agentDoingOf, agentTerminalOf, inHeldOrder, rowNameOf, seenDoing, taskNamesOf, withNames, type Monitor, type WorkRow, workRowsOf } from '@/widgets/work-monitor';
 
 import type { DeskState } from '../../../model/work/work-desk';
-import { projectDesk, workDesk } from '../desk';
+import { projectDesk, startedPrograms, workDesk } from '../desk';
 import type { TaskSpell } from '../TaskState';
 
 /** The rows of the list as Monitor and the desk tell them now, what each is called and what its agent does. */
@@ -17,7 +17,10 @@ export function useWorkRows(monitor: Monitor, state: DeskState) {
   useEffect(() => void workDesk.refresh(), [nowMs]);
   useEffect(() => void workDesk.readLost(), []);
 
-  const read = workRowsOf(state.tasks ?? [], monitor, state.endedAtMs, (id) => projectDesk.projectWith(id) !== null);
+  const all = workRowsOf(state.tasks ?? [], monitor, state.endedAtMs, (id) => projectDesk.projectWith(id) !== null);
+  const programs = useSyncExternalStore(startedPrograms.subscribe, startedPrograms.read);
+  const wentOn = new Set([...programs.values()].map(({ program }) => program.goesOnWith));
+  const read = { ...all, elsewhere: all.elsewhere.filter(({ key }) => !wentOn.has(key)) };
   // Until Monitor has read who waits, the list stands as it was left, so no row moves as a hand reaches for it.
   const lastLook = reading ? workDesk.lastLook() : null;
   const work = lastLook ? { ...read, rows: inHeldOrder(read.rows, lastLook.order) } : read;
