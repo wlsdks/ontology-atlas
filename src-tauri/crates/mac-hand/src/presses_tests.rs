@@ -719,3 +719,44 @@ fn a_secret_is_typed_whole_and_stands_masked_in_all_that_is_kept_and_shown() {
         }
     }
 }
+
+/// The helper dies over the write, and the next turn presses the row that reads as what was written.
+#[test]
+fn a_written_secret_is_known_in_every_turn_also_where_nobody_heard_what_became_of_it() {
+    let shows = || {
+        let mut look = look_of(&["Password", "Saved", "swordfish"]);
+        look.parts[0].value = Some("swordfish".to_owned());
+        look
+    };
+    let hand = PlantedHand::that(move |what| match what {
+        AskOf::Act {
+            act: HandAct::Write { .. },
+            ..
+        } => Does::Dies,
+        AskOf::Act { .. } => Does::Tells(changed(Outcome::Changed)),
+        AskOf::Look { .. } => Does::Tells(ToldOf::Look {
+            text: String::new(),
+            look: shows(),
+        }),
+        _ => as_asked(what),
+    });
+    let item = PlantedItem::with([picked(&notes())]);
+    let desk = PlantedDesk::tried(&[notes()], item, hand, Duration::ZERO);
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Notes");
+    let writes = json!({ "app": "Notes", "part": "Password", "text": "swordfish" });
+    told(&desk.desk, &turn, "write", writes);
+    desk.looks(&turn, "Notes");
+    desk.presses(&turn, "Notes", "Saved");
+    let first = record(&desk, &turn).to_string();
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Notes");
+    desk.presses(&turn, "Notes", "swordfish");
+    let control = format!("{:?}", *desk.desk.controls().borrow());
+    record(&desk, &turn);
+    let kept = fs::read_to_string(desk.records().join("record.jsonl")).expect("a record");
+    assert!(kept.contains("••••"), "{kept}");
+    for said in [first, control, desk.present().to_string(), kept] {
+        assert!(!said.contains("swordfish"), "{said}");
+    }
+}

@@ -101,9 +101,9 @@ impl RecordFile {
         let log = OwnLog::lock_and_open(&folder.join(FILE), &folder.join(LOCK), |held| {
             let mut read = Read::of(held);
             let kept = read.kept(held.len(), now_ms);
-            let held_secrets = read.masks();
+            let is_to_be_cleared = read.masks() || read.has_a_lost_line;
             let is_whole = kept.len() == read.runs.len();
-            let lines = match (read.is_of_a_newer_atlas, held_secrets, is_whole) {
+            let lines = match (read.is_of_a_newer_atlas, is_to_be_cleared, is_whole) {
                 (true, _, _) | (_, false, true) => None,
                 (_, true, _) => read.lines_anew(&kept),
                 (_, false, false) => Some(read.lines_of(&kept)),
@@ -165,6 +165,8 @@ struct Read<'a> {
     lines: Vec<(Uuid, &'a [u8])>,
     runs: Vec<KeptRun>,
     is_of_a_newer_atlas: bool,
+    /// A line that cannot be read, or is of no run, whose secret nobody can find.
+    has_a_lost_line: bool,
 }
 
 impl<'a> Read<'a> {
@@ -173,10 +175,13 @@ impl<'a> Read<'a> {
             lines: Vec::new(),
             runs: Vec::new(),
             is_of_a_newer_atlas: false,
+            has_a_lost_line: false,
         };
         let mut places: HashMap<Uuid, usize> = HashMap::new();
-        for text in held.split(|byte| *byte == b'\n') {
+        let lines = held.split(|byte| *byte == b'\n');
+        for text in lines.filter(|line| !line.is_empty()) {
             let Ok(whole) = serde_json::from_slice::<Value>(text) else {
+                read.has_a_lost_line = true;
                 continue;
             };
             if format_standing(&whole, FORMAT_FIELD, FORMAT) == FormatStanding::Newer {
@@ -184,6 +189,7 @@ impl<'a> Read<'a> {
                 continue;
             }
             let Ok(Line { r, says, .. }) = serde_json::from_value::<Line<Says>>(whole) else {
+                read.has_a_lost_line = true;
                 continue;
             };
             read.lines.push((r, text));
@@ -197,6 +203,8 @@ impl<'a> Read<'a> {
                     steps: Vec::new(),
                     ended: None,
                 });
+            } else {
+                read.has_a_lost_line = true;
             }
         }
         read
@@ -224,10 +232,21 @@ impl<'a> Read<'a> {
 
     /// Whether one of the runs had a secret, which it has no more.
     fn masks(&mut self) -> bool {
+        // A secret of one turn may stand in another of its conversation.
+        let mut words: HashMap<ConversationKey, KeptWords> = HashMap::new();
+        for run in &self.runs {
+            let words = words.entry(run.began.conversation).or_default();
+            for step in &run.steps {
+                if let Some(text) = &step.text {
+                    words.written(&step.part, text);
+                }
+            }
+        }
         let mut had_one = false;
         // Each of them, also after the first that had one.
         for run in &mut self.runs {
-            had_one |= run.masks();
+            let words = words.entry(run.began.conversation).or_default();
+            had_one |= run.masks(words);
         }
         had_one
     }
@@ -259,37 +278,38 @@ impl<'a> Read<'a> {
 
 impl KeptRun {
     /// Whether it had a secret. All it says is masked in the same way, since an ending names a step by its words.
-    fn masks(&mut self) -> bool {
-        let mut words = KeptWords::default();
-        for step in &self.steps {
-            if let Some(text) = &step.text {
-                words.written(&step.part, text);
-            }
-        }
+    fn masks(&mut self, words: &KeptWords) -> bool {
         let mut had_one = false;
-        let mut mask = |said: &mut String| {
-            let told = words.told(said);
+        let mut becomes = |said: &mut String, told: String| {
             had_one |= told != *said;
             *said = told;
         };
         for step in &mut self.steps {
-            mask(&mut step.part);
-            step.text.as_mut().map(&mut mask);
-            step.what.as_mut().map(&mut mask);
+            if let Some(text) = &mut step.text {
+                // By its field, which alone says how much of it is a secret.
+                let told = words.written(&step.part, text);
+                becomes(text, told);
+            }
+            for said in [Some(&mut step.part), step.what.as_mut()]
+                .into_iter()
+                .flatten()
+            {
+                let told = words.told(said);
+                becomes(said, told);
+            }
         }
-        match self.ended.as_mut().map(|ended| &mut ended.ending) {
-            Some(Ending::Shown { what, within }) => {
-                mask(what);
-                within.as_mut().map(&mut mask);
-            }
-            Some(Ending::Changed { after, new }) => {
-                mask(after);
-                new.as_mut().map(&mut mask);
-            }
+        let ending = self.ended.as_mut().map(|ended| &mut ended.ending);
+        let (one, other) = match ending {
+            Some(Ending::Shown { what, within }) => (Some(what), within.as_mut()),
+            Some(Ending::Changed { after, new }) => (Some(after), new.as_mut()),
             Some(Ending::NothingChanged { after } | Ending::Stopped { sent: Some(after) }) => {
-                mask(after);
+                (Some(after), None)
             }
-            _ => {}
+            _ => (None, None),
+        };
+        for said in [one, other].into_iter().flatten() {
+            let told = words.told(said);
+            becomes(said, told);
         }
         had_one
     }

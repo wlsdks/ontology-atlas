@@ -163,4 +163,8 @@ fn what_the_hand_is_to_type_is_told_without_its_secret() {
         (json!("Notes"), json!("API token"), json!("••••"))
     );
     assert!(fields("mcp__shop__order").to_string().contains("swordfish"));
+    let phrase =
+        json!({ "app": "Notes", "part": "Recovery phrase", "text": "abandon ability able" });
+    let told = wanted("mcp__atlas-hand__write", &phrase);
+    assert!(!told.to_string().contains("ability"), "{told}");
 }

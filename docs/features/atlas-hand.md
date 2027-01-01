@@ -35,5 +35,7 @@ Only on macOS in a build with the hand, as each release is since the one after 2
 - **Entry points**: the tile, `G S`, the screen search, and a row in Settings › Agents that says Ready, Not set up, Not checked yet or Off.
 - **A secret stays one.** What may be a secret in a text an agent types, by its shape or by the name of the field, is
   `••••` in the question about it, in the chat's result and steps, in the small control and in the record
-  (`mac-hand/src/kept_words.rs`); one an older version wrote there is masked once Atlas opens it. The app gets every
+  (`mac-hand/src/kept_words.rs`); one an older version wrote there is masked once Atlas opens it. In a field named for a secret all of
+  the text goes, and what was masked once stays so wherever the app shows it later in that conversation, which Atlas
+  remembers in memory alone. The app gets every
   letter. What a look gave the agent is shown as it came, where the person opens that step.
