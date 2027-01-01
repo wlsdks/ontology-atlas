@@ -224,7 +224,7 @@ fn shown_in(told: &serde_json::Value) -> Shown {
         state,
         since_at: minutes_from_now(-one["minutes"].as_i64().unwrap_or(1)),
         is_in_background: false,
-        lives: None,
+        lives: Some(tower_watch::Whereabouts { repository: "/shop".into(), folders: vec!["/shop".into()], process: process_in(one), started_at_ms: 1 }),
         task: None,
     };
     let all = |of: &str, state: State| told[of].as_array().into_iter().flatten().map(|one| session(one, state)).collect::<Vec<_>>();
@@ -242,13 +242,18 @@ fn shown_in(told: &serde_json::Value) -> Shown {
     Shown { waits, statement, others: vec![], works: all("works", State::Works), idle: all("idle", State::Idle), sessions: std::collections::BTreeMap::new(), leaves: false }
 }
 
+/// By it the figures know a session.
+fn process_in(one: &serde_json::Value) -> u32 {
+    one["process"].as_u64().unwrap_or_default() as u32
+}
+
 const GIB: f64 = 1_073_741_824.0;
 
 fn mac_in(told: &serde_json::Value) -> this_mac::ThisMac {
     let number = |of: &str| told[of].as_f64().unwrap_or_default();
     let bytes = |gigabytes: f64| (gigabytes * GIB) as u64;
-    let holders = told["programs"].as_array().into_iter().flatten().map(|one| Held {
-        by: By::Program(said(&one["name"])),
+    let holders = told["holders"].as_array().into_iter().flatten().map(|one| Held {
+        by: if one["process"].is_u64() { By::Session(process_in(one)) } else { By::Program(said(&one["name"])) },
         cores: one["cores"].as_f64(),
         memory_bytes: bytes(one["gigabytes"].as_f64().unwrap_or_default()),
     });
