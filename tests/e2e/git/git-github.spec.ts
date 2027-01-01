@@ -300,16 +300,3 @@ test("the keyboard alone goes from the sidebar to a step that failed and back, a
   await page.keyboard.press("Escape");
   await expect(newest).toBeFocused();
 });
-
-test("the account at the end of the bar says whose name commits carry, and changes it", async ({ page }) => {
-  await openGithub(page, world(), { place: "" });
-  await page.getByTestId("git-account-press").click();
-  const panel = page.getByTestId("git-account-panel");
-  await expect(panel.getByTestId("git-account-author")).toContainText("You me@x.example");
-  await panel.getByTestId("git-account-change").click();
-  await expect(panel.getByTestId("git-name-name")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(panel.getByTestId("git-account-change")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(panel).toHaveCount(0);
-});

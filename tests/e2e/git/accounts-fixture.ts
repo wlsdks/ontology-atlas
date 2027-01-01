@@ -14,13 +14,14 @@ export const SAVED: AccountSignIn = { kind: "saved", user: "kim-client", host: "
 const sentence = (code: string) => [{ kind: "not-done" as const, failure: { code: code as never, class: "outside" as const, retry: { kind: "ask" as const } } }];
 
 /** Rust's side of the accounts: the list, what the repository has, and a way back of one step. */
-export async function gitWithAccounts(page: Page, { accounts = [], more = {}, chosen = null, isHttps = false, locale }: {
+export async function answerAccounts(page: Page, { accounts = [], more = {}, chosen = null, isHttps = false, isNameless = false }: {
   accounts?: { label: string; email: string; signsIn: AccountSignIn }[];
   more?: Partial<GitAccountsNow>;
   /** The label of the account the repository has. */
   chosen?: string | null;
   isHttps?: boolean;
-  locale?: string;
+  /** Git knows no name on this computer. */
+  isNameless?: boolean;
 } = {}) {
   const rust = {
     list: accounts.map((each, at) => ({ id: `id-${at}`, name: "Kim", ...each })),
@@ -35,6 +36,7 @@ export async function gitWithAccounts(page: Page, { accounts = [], more = {}, ch
   };
   const now = (): GitAccountsNow => ({
     ...KIM_ALONE,
+    defaultAccount: isNameless ? null : KIM_ALONE.defaultAccount,
     accounts: rust.list.map(({ id, label, name, email, signsIn }): GitAccountHere => ({
       account: { id, label, name, email, signsIn },
       comesTo: comesTo({
@@ -51,7 +53,9 @@ export async function gitWithAccounts(page: Page, { accounts = [], more = {}, ch
     ...rust.more,
   });
   const recorded = identityWhere({ source: "person" });
+  const nameless = identityWhere({ name: null, email: null });
   await page.exposeFunction("identityNow", () => {
+    if (isNameless && rust.chosen === null) return nameless;
     const email = rust.list.find(({ id }) => id === rust.chosen)?.email ?? "me@example.com";
     return { ...recorded, name: rust.matches ? "Kim" : "Build Bot", email: rust.matches ? email : "bot@build.example", draw: false };
   });
@@ -125,7 +129,12 @@ export async function gitWithAccounts(page: Page, { accounts = [], more = {}, ch
       },
     },
   });
-  await openGit(page, locale);
+  return rust;
+}
+
+export async function gitWithAccounts(page: Page, answers: Parameters<typeof answerAccounts>[1] = {}) {
+  const rust = await answerAccounts(page, answers);
+  await openGit(page);
   return rust;
 }
 
