@@ -568,6 +568,25 @@ pub fn run_git_with_input(cwd: &Path, args: &[&str], stdin: &[u8]) -> Result<Git
     run_local_with_input(cwd, LocalRun::Read, args, stdin)
 }
 
+/// [`run_git_with_input`] over the history as the commits tell it: neither `git replace` nor a graft
+/// stands another one in.
+pub fn run_git_on_true_history(
+    cwd: &Path,
+    args: &[&str],
+    stdin: &[u8],
+) -> Result<GitOutput, String> {
+    let variables = [
+        ("GIT_NO_REPLACE_OBJECTS", Some("1".into())),
+        ("GIT_GRAFT_FILE", Some("/dev/null".into())),
+    ];
+    let terms = RunTerms {
+        stdin: Some(stdin),
+        variables: &variables,
+        ..LocalRun::Read.terms()
+    };
+    run_own(cwd, LocalRun::Read, args, terms)
+}
+
 /// A local question that a page asks again and again, over one of `indexes`. A step that goes on to
 /// change files by the answer asks [`run_local`].
 pub fn run_repeated_question(

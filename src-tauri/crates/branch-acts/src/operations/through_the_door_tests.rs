@@ -99,3 +99,33 @@ fn a_press_of_merge_lists_the_edits_that_an_earlier_one_left_before_anything_sta
     let why = json!({ "kind": "in-way", "changed": [], "new": ["c.md"], "ignored": [] });
     assert_eq!(offer["shown"], json!({ "kind": "refused", "why": why }));
 }
+
+#[test]
+fn the_log_holds_each_deleted_branch_with_its_commit() {
+    let repo = Planted::new("door-branches", &[("a 가.md", "a\n")]);
+    let hash = repo.head();
+    for name in ["기능/하나", "two"] {
+        repo.git(&["branch", "--no-track", name]);
+    }
+    let atlas = atlas(&repo);
+    let branches = json!([{ "name": "기능/하나", "hash": hash }, { "name": "two", "hash": hash }]);
+    let asked = json!({ "vaultPath": repo.work, "branches": branches });
+    let offer = atlas.offer("branches_delete", &asked).unwrap();
+    assert_eq!(offer["shown"], json!({ "kind": "ready" }));
+    let ended = atlas.pressed(&offer).unwrap();
+    assert_eq!(
+        ended[0]["did"],
+        json!({ "kind": "deleted", "deleted": branches, "left": [] })
+    );
+    let log = fs::read_to_string(repo.dir.join("atlas/acts.log")).unwrap();
+    for name in ["기능/하나", "two"] {
+        assert!(log.contains(&format!("{hash} {name}")), "{log}");
+    }
+    let offer = atlas.offer("branches_restore", &asked).unwrap();
+    let ended = atlas.pressed(&offer).unwrap();
+    assert_eq!(
+        ended[0]["did"]["restored"],
+        json!(["기능/하나", "two"]),
+        "{ended}"
+    );
+}

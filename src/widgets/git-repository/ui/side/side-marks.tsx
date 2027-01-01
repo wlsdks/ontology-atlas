@@ -1,4 +1,4 @@
-import { GitBranch } from "lucide-react";
+import { Check, GitBranch } from "lucide-react";
 
 import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -25,6 +25,11 @@ export function LaneMark({ ink }: { ink: string }) {
 /** A branch without a line in History: the same shape, and no colour to look for there. */
 export function PlainBranchMark() {
   return <GitBranch aria-hidden size={ICON_SIZE.md} className="text-[color:var(--color-text-quaternary)]" />;
+}
+
+/** The default branch has all of it. */
+export function MergedMark() {
+  return <Check aria-hidden size={ICON_SIZE.md} className="text-[color:var(--color-text-tertiary)]" />;
 }
 
 /** What goes on in a branch, by its shape: colour never says alone that it waits. `ink` is the branch's own. */

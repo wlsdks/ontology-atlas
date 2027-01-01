@@ -7,6 +7,9 @@ export type AgentState = AgentHere["state"] | "changing";
 /** What the person has to know first, first. */
 export const PRESSING: readonly AgentState[] = ["waiting", "working", "changing", "open"];
 
+/** An agent that is only open holds nothing back, and the sidebar says nothing of it. */
+export const withoutIdle = (agents: ReadonlyMap<string, AgentState>): ReadonlyMap<string, AgentState> => new Map([...agents].filter(([, state]) => state !== "open"));
+
 /** Of several sessions the state that asks for the person soonest; `null` without one. */
 export const mostPressing = (states: readonly AgentState[]): AgentState | null => PRESSING.find((state) => states.includes(state)) ?? null;
 

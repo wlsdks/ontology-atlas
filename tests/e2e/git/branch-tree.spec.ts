@@ -325,6 +325,8 @@ test("a branch whose files change moves in one place: in the sidebar, and in His
   const inHistory = list(page).locator("[data-agent-moves]");
   const inSide = sideRow(page, `branch:${name}`).locator("[data-agent-moves]");
   await expect(list(page)).toContainText("Changing");
+  await expect(inHistory, "its group is folded at first").toHaveCount(1);
+  await sideRow(page, "branches/elsewhere").click();
   await expect(inSide).toHaveCount(1);
   await expect(inHistory).toHaveCount(0);
   await sideRow(page, "branches").click();

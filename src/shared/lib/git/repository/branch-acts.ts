@@ -1,13 +1,17 @@
 import type {
   AtConflict,
   BranchActOffer,
+  BranchesDeleted,
+  BranchesRestored,
   BranchMerged,
   BranchRefusal,
   BranchStart,
   BranchSwitched,
+  BranchTip,
   ChangesGo,
   FoundAside,
   Here,
+  LeftBranch,
   MergeFrom,
   MergeLooked,
   MergeUndone,
@@ -22,7 +26,7 @@ import { offer, press } from "@/shared/lib/atlas-client/act";
 import { call, type Acts, type Sent } from "@/shared/lib/atlas-client/call";
 import { withinAppWriteWindow } from "@/shared/lib/edit-provenance/app-write-windows";
 
-export type { AtConflict, BranchMerged, BranchRefusal, BranchStart, BranchSwitched, ChangesGo, FoundAside, Here, MergeFrom, MergeLooked, MergeUndone, StashDropped, StashMade, StashRestored, StashReturned, SwitchTo };
+export type { AtConflict, BranchMerged, BranchRefusal, BranchStart, BranchSwitched, BranchTip, ChangesGo, FoundAside, Here, LeftBranch, MergeFrom, MergeLooked, MergeUndone, StashDropped, StashMade, StashRestored, StashReturned, SwitchTo };
 
 /**
  * What became of one press. `refused` and `failed` changed nothing: the first names the files or the branch,
@@ -88,6 +92,15 @@ export const restoreStash = (vaultPath: string, stash: string): Promise<BranchAn
  * work. For the first read of a repository after a start: each act looks for itself.
  */
 export const findSetAside = (vaultPath: string) => withinAppWriteWindow(vaultPath, () => call("set_aside_found", { vaultPath }));
+
+/**
+ * Takes the names of local branches away whose every commit the default branch has; one that is not as it was shown
+ * stays and is named. Their settings stay, so `restoreBranches` gives back what they followed too.
+ */
+export const deleteBranches = (vaultPath: string, branches: BranchTip[]): Promise<BranchAnswer<BranchesDeleted>> => act(vaultPath, () => offer("branches_delete", { vaultPath, branches }));
+
+/** Undoes that, for each name no branch has now. */
+export const restoreBranches = (vaultPath: string, branches: BranchTip[]): Promise<BranchAnswer<BranchesRestored>> => act(vaultPath, () => offer("branches_restore", { vaultPath, branches }));
 
 /** Looks at once, for a press that may be made before the answer is there. */
 function prepared<Name extends BranchAct>(vaultPath: string, look: () => Offered<Name>): Prepared<Answer<Name>> {
