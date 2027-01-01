@@ -270,8 +270,6 @@ fn a_rename_to_another_folder_moves_the_links_written_from_each_notes_own_folder
     assert!(basket.contains("[Pay](capabilities/pay.md)"), "{basket}");
 }
 
-/// Each short name still means the note it meant once a rename or a merge took that name or freed it,
-/// and a folder of code that ends like the note is no name of it.
 #[test]
 fn a_new_kind_keeps_the_domain_it_was_given_and_the_links_of_the_note_to_itself() {
     let mut vault = Vault::start();
@@ -297,6 +295,8 @@ fn a_new_kind_keeps_the_domain_it_was_given_and_the_links_of_the_note_to_itself(
     }
 }
 
+/// Each short name still means the note it meant once a rename or a merge took that name or freed it,
+/// and a folder of code that ends like the note is no name of it.
 #[test]
 fn a_rename_and_a_merge_leave_every_other_name_meaning_what_it_meant() {
     let mut vault = Vault::start();
