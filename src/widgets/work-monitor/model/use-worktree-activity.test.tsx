@@ -89,6 +89,20 @@ describe('useWorktreeActivity', () => {
     expect(new Set(native.readWorktreeActivity.mock.calls.map(call => call[1])).size, 'none waits forever').toBe(12);
   });
 
+  it('reads the worktree a person waits for at the next look, past the minute\u2019s reads, and once', async () => {
+    const keys = Array.from({ length: 8 }, (_, index) => `tree-${index}`);
+    native.readActivityStamps.mockResolvedValue(Object.fromEntries(keys.map(key => [key, 's1'])));
+    const awaited = { current: new Set<string>() };
+    renderHook(() => useWorktreeActivity('/repo', 'main', keys, NONE_RUNNING, undefined, awaited));
+    await settle(0);
+    native.readWorktreeActivity.mockClear();
+    awaited.current.add('tree-5');
+    await settle(4_000);
+    expect(native.readWorktreeActivity.mock.calls.map(call => call[1])).toEqual(['tree-5']);
+    await settle(20_000);
+    expect(native.readWorktreeActivity).toHaveBeenCalledTimes(1);
+  });
+
   const show = async (state: DocumentVisibilityState) => {
     vi.mocked(Object.getOwnPropertyDescriptor(document, 'visibilityState')!.get!).mockReturnValue(state);
     document.dispatchEvent(new Event('visibilitychange'));

@@ -1,6 +1,6 @@
 use serde_json::{Map, Value};
 
-use crate::{Earlier, Ended, KeptSession, Offer, PartPlace, RunsOn, StepState};
+use crate::{Earlier, EndTells, Ended, KeptSession, Offer, PartPlace, RunsOn, StepState};
 
 /// One thing a program tells of its conversation as it happens. No program tells all of these.
 #[derive(Clone)]
@@ -78,6 +78,9 @@ pub struct ToolCall {
     pub input: Map<String, Value>,
     /// What it gave back, or why it failed, as a person would read it.
     pub returned: Option<String>,
+    pub end_tells: EndTells,
+    /// Each file it wrote was not there before.
+    pub made_its_files: bool,
     /// Of a tool that writes one file, where the program says it.
     pub wrote: Option<Wrote>,
     /// In the program's own word.

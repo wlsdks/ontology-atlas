@@ -2,6 +2,7 @@
 //! terminal host hears an agent, `turn-engine` folds what it says into one conversation for each task, and
 //! the door lets an answer through once.
 
+mod checks_of_tasks;
 pub(crate) mod codex_models;
 #[cfg(all(test, target_os = "macos"))]
 mod codex_tests;
