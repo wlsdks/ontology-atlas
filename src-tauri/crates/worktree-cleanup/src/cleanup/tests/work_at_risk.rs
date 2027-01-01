@@ -270,3 +270,22 @@ fn a_branch_that_went_meanwhile_is_told_as_gone() {
     let became = remove(&crate::test_git::a_turn(), Some("feat/one"), &seen, None);
     assert_eq!(became, Became::NotDone(CleanupFailure::Gone));
 }
+
+/// `main` here was merged into and not pushed, so `origin/main` has the task's commit not yet.
+#[test]
+fn work_that_only_the_base_here_holds_is_told_by_that_branch_and_what_is_not_committed_goes_first()
+{
+    let repo = Repo::new("base-ahead");
+    let path = repo.worktree("feat/one");
+    repo.git(&["merge", "-q", "--no-ff", "-m", "merge", "feat/one"]);
+    // Begun from there since, so it holds the commit too, and is the newer one.
+    let later = repo.worktree("feat/later");
+    repo.commit_in(&later, "later-still.md");
+    let of_one = |repo: &Repo| reason_of(repo, "branch:feat/one");
+    let in_base = KeptReason::InOther {
+        branch: "main".into(),
+    };
+    assert_eq!(of_one(&repo), Some(in_base));
+    fs::write(path.join("draft.md"), "unsaved").unwrap();
+    assert_eq!(of_one(&repo), Some(KeptReason::Uncommitted));
+}
