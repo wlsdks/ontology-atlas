@@ -22,6 +22,7 @@ const REFS = refsWith({
     branchLike(LONG, at(100), { upstream: { kind: "held", name: "origin/main", apart: { ahead: 128, behind: 340 } } }),
     ...Array.from({ length: 12 }, (_, i) => branchLike(`feat/part-${i}`, at(200 + i))),
     branchLike("docs/held", at(300), { openIn: "/work/held", openInWorktreeId: "held" }),
+    branchLike("docs/done", at(310)),
   ],
   remotes: [{ name: "origin", branches: [{ name: "main", hash: at(2), subject: "a change", committedAt: null }], leftOut: 0 }],
   tags: Array.from({ length: 129 }, (_, i) => ({ name: `v2.${i}.0`, hash: at(400 + i), madeAt: null })),
@@ -38,7 +39,7 @@ async function open(page: Page, answers: Partial<RepositoryAnswers> = {}): Promi
   await answerRepository(page, {
     changes: [{ ...recordedChanges("nothing changed"), head: at(1) }], commits: past(1, "here"), ownName: "Me", refs: REFS,
     histories: { [at(100)]: past(100, "over there"), [at(300)]: past(300, "held"), [at(400)]: past(400, "tagged"), [at(2)]: past(2, "main") },
-    past: { defaultBranch: "main", against: "main", commits: { "fix/one": 2, [LONG]: 119, "docs/held": 0, "feat/part-1": 4 } },
+    past: { defaultBranch: "main", against: "main", commits: { "fix/one": 2, [LONG]: 119, "docs/held": 0, "docs/done": 0, "feat/part-1": 4 } },
     forks: { [at(1)]: forkLike({ commits: 2, hash: at(3) }), [at(100)]: forkLike({ commits: 19, changedFiles: 7, hash: at(102) }), [at(400)]: forkLike({ commits: 0, hash: null }), [at(300)]: forkLike({ commits: 3, hash: null, changedFiles: null }) },
     opened: [commitLike(at(900), { subject: "WIP", paths: manyRows(2).map((row) => ({ path: row.path, oldPath: null, change: "modified", added: 1, removed: 0, secret: false })) } as never)],
     ...answers,
@@ -74,6 +75,7 @@ test("a press on another branch reads its commits, and Git is asked to change no
   // The map and back: the branch and its commit are as they were.
   await page.getByTestId("app-nav-rail-item-map").click();
   await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(page.getByTestId("map-navigation-kept"), "the picture of the screen that left").toHaveCount(0);
   await expect(sideRow(page, `branch:${LONG}`)).toHaveAttribute("aria-current", "true");
   await expect(page.getByTestId("git-commit-heading")).toContainText("over there 2");
   // Back is the place before.
@@ -87,7 +89,7 @@ test("a press on another branch reads its commits, and Git is asked to change no
 test("a branch another folder has open, a tag, a stash, a worktree and a submodule each say what they are", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 945 });
   await open(page);
-  await sideRow(page, "branches/in-default").click();
+  await sideRow(page, "branches/elsewhere").click();
   await sideRow(page, "branch:docs/held").click();
   await expect(head(page)).toContainText("Can't switch: open in the worktree held");
   await expect(head(page)).toContainText("3 commits with no link to main");
@@ -171,15 +173,15 @@ const placesOf = (page: Page) =>
   page.locator('[data-testid="git-side"] [data-side], [data-testid="git-commit-row"]').evaluateAll((rows) => rows.map((row) => `${row.getAttribute("data-side") ?? row.getAttribute("data-commit")} ${row.getBoundingClientRect().x} ${row.getBoundingClientRect().y}`));
 const branchesIn = (page: Page) => page.locator('[data-side-list="branches"] [data-side^="branch:"]').evaluateAll((rows) => rows.map((row) => row.getAttribute("data-side")!.slice(7)));
 
-test("the branches stand in one group until they are counted, then settle into two, once and without a slide", async ({ page }) => {
+test("the branches stand in one list until they are counted, then settle into their groups, once and without a slide", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 945 });
   await open(page, { pastMs: 1_500 });
   await expect(page.getByTestId("git-commit-row").first()).toBeVisible();
   const heading = page.getByTestId("git-side-heading");
-  const held = sideRow(page, "branches/in-default");
+  const merged = sideRow(page, "branches/merged");
   await expect(sideRow(page, "branch:feat/part-1")).toBeVisible();
   await expect(heading).toHaveCount(0);
-  await expect(held).toHaveCount(0);
+  await expect(merged).toHaveCount(0);
   // Until then the line under the name says which branch it follows.
   await expect(page.getByTestId("git-band-facts")).toHaveText(/^origin\//);
   const first = await placesOf(page);
@@ -194,8 +196,9 @@ test("the branches stand in one group until they are counted, then settle into t
     };
     look();
   });
-  await expect(heading).toHaveText("Not in main yet13");
-  await expect(held).toHaveText("All in main1");
+  await expect(heading).toHaveText("Not merged yet13");
+  await expect(merged).toHaveText("Merged1");
+  await expect(sideRow(page, "branch:feat/part-1")).toContainText("4 commits");
   await expect(page.getByTestId("git-band-facts")).toHaveText("2 commits are not in main");
   const last = await placesOf(page);
   expect(last).not.toEqual(first);
@@ -218,7 +221,7 @@ for (const [width, height] of [[1728, 1085], [1040, 720]] as const)
     await page.setViewportSize({ width, height });
     await open(page, { refs: MANY, past: MANY_PAST });
     if (width === 1040) await page.getByTestId("git-side-open").click();
-    await expect(page.getByTestId("git-side-heading")).toHaveText("Not in origin/trunk yet55");
+    await expect(page.getByTestId("git-side-heading")).toHaveText("Not merged yet55");
     const foot = ["remotes", "tags", "stashes", "worktrees", "submodules"];
     const parts = () =>
       page.evaluate(() => ["git-band", "git-side-well", "git-side-foot"].map((id) => document.querySelector(`[data-testid="${id}"]`)!).toSpliced(1, 0, document.querySelector('[data-side-list="places"]')!).map((part) => [part.getBoundingClientRect().top, part.getBoundingClientRect().bottom]));
@@ -228,7 +231,8 @@ for (const [width, height] of [[1728, 1085], [1040, 720]] as const)
       for (const key of foot) await expect(sideRow(page, key), key).toBeInViewport({ ratio: 1 });
     };
     await areApart();
-    expect(await branchesIn(page)).toEqual(["trunk", ...Array.from({ length: 10 }, (_, i) => `feat/open-${i}`)].slice(0, (await branchesIn(page)).length));
+    const drawn = (await branchesIn(page)).filter((name) => !name?.startsWith("fix/"));
+    expect(drawn).toEqual(["trunk", ...Array.from({ length: 10 }, (_, i) => `feat/open-${i}`)].slice(0, drawn.length));
     await sideRow(page, "branches/more").click();
     await areApart();
     for (const key of ["tags", "stashes", "worktrees"]) await sideRow(page, key).click();
@@ -250,7 +254,7 @@ test("the checked-out branch stands in the band and in no row, and the picker op
   await expect(band(page).getByTestId("git-branch-press")).toBeVisible();
   await press.click();
   await expect(page.getByTestId("git-branch-list")).toBeVisible();
-  await expect(sideRow(page, "branch:feat/open-0")).toContainText("now");
+  await expect(sideRow(page, "branch:feat/open-0").locator("[data-side-commits]")).toHaveAttribute("title", /now$/);
   await expect(page.locator('[data-branch="feat/open-0"]'), "in the words of the list").toContainText(/now$/);
   // The ticked one opens its own commits, which History holds.
   await page.getByRole("option", { name: "feat/here" }).click();
@@ -288,7 +292,7 @@ test("a search lists what it finds flat, out of every fold, and the arrows walk 
     walked.push(key);
     await page.keyboard.press("ArrowDown");
   }
-  expect(walked).toEqual(["changes", "history", "ontology", "branches", "branch:trunk", ...Array.from({ length: 10 }, (_, i) => `branch:feat/open-${i}`), "branches/more", "branches/in-default", "remotes", "tags", "stashes", "worktrees", "submodules"]);
+  expect(walked).toEqual(["changes", "history", "ontology", "branches", "branch:trunk", ...Array.from({ length: 10 }, (_, i) => `branch:feat/open-${i}`), "branches/more", "branches/merged", ...[0, 1, 2].map((i) => `branch:fix/done-${i}`), "remotes", "tags", "stashes", "worktrees", "submodules"]);
   await page.keyboard.press("Home");
   await expect(sideRow(page, "changes")).toBeFocused();
 });

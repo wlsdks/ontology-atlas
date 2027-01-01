@@ -39,11 +39,29 @@ const branchesOf = (...asked: Parameters<typeof read>) => {
 const FOOT = ["> remotes 1", "> tags 1", "> stashes 0", "> worktrees 2"];
 
 describe("sideRows", () => {
-  it("parts the branches that are not in the default one from those it holds, leaves the checked-out one to the band, and folds what is held", () => {
-    expect(read().map(said)).toEqual(["changes", "history", "ontology", "v branches 6", "  main", "[3]   notes", "  feat/chat", "  feat/plan", "> branches/in-default 1", ...FOOT]);
+  it("parts the branches that are not merged from the merged ones and leaves the checked-out one to the band", () => {
+    const rows = read();
+    expect(rows.map(said)).toEqual(["changes", "history", "ontology", "v branches 6", "  main", "[3]   notes", "  feat/chat", "  feat/plan", "v branches/merged 1", "    fix/map", ...FOOT]);
+    expect(rows.flatMap((row) => (row.kind === "name" ? [row.standing] : []))).toEqual([undefined, "notMerged", "notMerged", "notMerged", "merged"]);
   });
 
-  it.each([["they are counted", undefined], ["Git took too long", { ...COUNTED, commits: null }]])("says of no branch that it is in the default one before %s", (_, past) => {
+  it("keeps a branch of another worktree, merged or not, in a group of its own that is folded at first", () => {
+    const refs = refsWith({ ...REFS, branches: REFS.branches.map((branch) => (branch.name === "fix/map" || branch.name === "notes" ? { ...branch, openIn: "/work/chat", openInWorktreeId: "chat" } : branch)) });
+    expect(branchesOf({ refs })).toEqual(["  main", "[2]   feat/chat", "  feat/plan", "> branches/elsewhere 2"]);
+    expect(branchesOf({ refs, past: undefined, folds: new Map([["branches/elsewhere", true]]) })).toContain("v branches/elsewhere 2");
+  });
+
+  it("unfolds five merged branches at first and folds six, until a person says otherwise", () => {
+    const done = (count: number) => {
+      const refs = refsWith({ branches: [branchLike("main", at(1), { isCurrent: true }), ...Array.from({ length: count }, (_, i) => branchLike(`done/${i}`, at(10 + i)))] });
+      return { refs, past: { ...COUNTED, commits: Object.fromEntries(refs.branches.map(({ name }) => [name, 0])) } };
+    };
+    expect(branchesOf(done(5))[0]).toBe("v branches/merged 5");
+    expect(branchesOf(done(6))).toEqual(["> branches/merged 6"]);
+    expect(branchesOf({ ...done(6), folds: new Map([["branches/merged", true]]) })).toHaveLength(7);
+  });
+
+  it.each([["they are counted", undefined], ["Git took too long", { ...COUNTED, commits: null }]])("says of no branch that it is merged before %s", (_, past) => {
     const rows = sideRows({ refs: REFS, need: branchesByNeed(REFS, past, NOBODY), past, folds: new Map(), typed: "", changes: 0, hasGithub: false, hasOntology: true });
     expect(sideParts(rows).branches.map((index) => said(rows[index]!)).slice(1)).toEqual(["  main", "  fix/map", "  notes", "  feat/chat", "  feat/plan"]);
   });
@@ -54,34 +72,27 @@ describe("sideRows", () => {
     expect(branchesOf({ refs, past: null })).toEqual(["  new", "  main", "  old"]);
   });
 
-  it("puts a branch with an agent first and once: waiting, working, open, and the newest of each first", () => {
+  it("puts a branch with an agent that waits or works first and once, the newest of each first, and passes over one that is only open", () => {
     const day = (name: string, n: number) => branchLike(name, at(n), { committedAt: `2026-12-${n}T00:00:00.000Z` });
     const refs = refsWith({ branches: [branchLike("main", at(1), { isCurrent: true }), day("a", 10), day("b", 11), day("c", 12), day("d", 13), day("e", 14), day("f", 15), day("g", 16)] });
-    const agents = new Map<string, AgentState>([["a", "waiting"], ["b", "working"], ["c", "open"], ["d", "working"], ["e", "open"], ["f", "open"]]);
-    const past = { ...COUNTED, commits: { a: 0, g: 1 } };
-    expect(branchesOf({ refs, past, agents })).toEqual(["  waiting a", "  working d", "  working b", "  open f", "  open e", "> branches/agents 1", "[1]   g"]);
-    expect(branchesOf({ refs, past, agents, folds: new Map([["branches/agents", true]]) })[6]).toBe("    open c");
+    const agents = new Map<string, AgentState>([["a", "waiting"], ["b", "working"], ["c", "open"], ["d", "working"], ["e", "working"], ["f", "working"]]);
+    const past = { ...COUNTED, commits: { a: 0, c: 2, g: 1 } };
+    expect(branchesOf({ refs, past, agents })).toEqual(["  waiting a", "  working f", "  working e", "  working d", "  working b", "[2]   g", "  c"]);
+    expect(branchesOf({ refs, past, agents: new Map([...agents, ["g", "working"]]), folds: new Map([["branches/agents", true]]) }).slice(5)).toEqual(["v branches/agents 1", "    working b", "[1]   c"]);
   });
 
-  it("keeps a branch whose files change in its place, before its first commit too, and a card of an agent stays over it", () => {
+  it("keeps a branch whose files change in its place, and a card of an agent stays over it", () => {
     const agents = new Map<string, AgentState>([["feat/chat", "waiting"], ["fix/map", "changing"]]);
-    expect(branchesOf({ agents })).toEqual(["  waiting feat/chat", "  main", "[3]   changing fix/map", "  notes", "  feat/plan"]);
+    expect(branchesOf({ agents })).toEqual(["  waiting feat/chat", "  main", "[2]   notes", "  feat/plan", "v branches/merged 1", "    changing fix/map"]);
   });
 
-  it("shows ten branches that are not in the default one and folds the others", () => {
+  it("shows ten branches that are not merged and folds the others", () => {
     const refs = refsWith({ branches: [branchLike("main", at(1), { isCurrent: true }), ...Array.from({ length: 14 }, (_, i) => branchLike(`feat/${i}`, at(10 + i)))] });
     const past = { ...COUNTED, commits: Object.fromEntries(refs.branches.map(({ name }) => [name, 1])) };
     expect(branchesOf({ refs, past })).toHaveLength(11);
     expect(branchesOf({ refs, past }).at(-1)).toBe("> branches/more 4");
     expect(branchesOf({ refs, past, folds: new Map([["branches/more", true]]) })).toHaveLength(15);
     expect(foldsOver(refs, branchesByNeed(refs, past, NOBODY), { kind: "branch", name: "feat/12" })).toEqual(["branches", "branches/more"]);
-  });
-
-  it("brings a folded branch whose files change into the last place in sight, and moves no other", () => {
-    const refs = refsWith({ branches: [branchLike("main", at(1), { isCurrent: true }), ...Array.from({ length: 14 }, (_, i) => branchLike(`feat/${i}`, at(10 + i)))] });
-    const past = { ...COUNTED, commits: Object.fromEntries(refs.branches.map(({ name }) => [name, 1])) };
-    const agents = new Map<string, AgentState>([["feat/3", "changing"], ["feat/12", "changing"]]);
-    expect(branchesOf({ refs, past, agents }).slice(1)).toEqual(["  feat/1", "  feat/2", "  changing feat/3", "  feat/4", "  feat/5", "  feat/6", "  feat/7", "  feat/8", "  changing feat/12", "> branches/more 4"]);
   });
 
   it("says where a stash will go, and leaves out a section of none and a worktree alone", () => {
@@ -111,16 +122,16 @@ describe("sideRows", () => {
   });
 
   it("goes from a folded branch to its fold, and from there to the section", () => {
-    const rows = read({ folds: new Map([["branches/in-default", true]]) });
+    const rows = read({ folds: new Map([["branches/merged", true]]) });
     const map = rows.findIndex((row) => row.key === "branch:fix/map");
-    expect(rows[rowOver(rows, map)]!.key).toBe("branches/in-default");
+    expect(rows[rowOver(rows, map)]!.key).toBe("branches/merged");
     expect(rows[rowOver(rows, rowOver(rows, map))]!.key).toBe("branches");
   });
 });
 
 it("opens what the place looked at is folded into, and nothing for the checked-out branch", () => {
   const need = branchesByNeed(REFS, COUNTED, NOBODY);
-  expect(foldsOver(REFS, need, { kind: "branch", name: "fix/map" })).toEqual(["branches", "branches/in-default"]);
+  expect(foldsOver(REFS, need, { kind: "branch", name: "fix/map" })).toEqual(["branches", "branches/merged"]);
   expect(foldsOver(REFS, need, { kind: "branch", name: "feat/chat" })).toEqual(["branches"]);
   expect(foldsOver(REFS, need, { kind: "branch", name: "feat/list" })).toEqual([]);
   expect(foldsOver(REFS, need, { kind: "remote", name: "team/origin/feat/chat" })).toEqual(["remotes", "remotes/team/origin"]);

@@ -31,7 +31,8 @@ export function HereBand({ status, refs, past, agents, said, picker, isOpen, isI
   const upstream = here?.upstream?.kind === "held" ? here.upstream : null;
   // The default branch has no count of its own: what it holds over the one all are measured against is its distance from it.
   const commits = here === null ? null : (past?.commits?.[here.name] ?? (upstream !== null && upstream.name === past?.against ? (upstream.apart?.ahead ?? null) : null));
-  const agent = here === null ? null : (agents.get(here.name) ?? null);
+  const seen = here === null ? null : (agents.get(here.name) ?? null);
+  const agent = seen === "open" ? null : seen;
   const lastCommitAt = commits === null && past !== undefined ? (here?.committedAt ?? null) : null;
   // With nothing else to say it names the branch it follows, so that the line under the name is not left empty.
   const isSilent = !said && status.detached !== true && agent === null && commits === null && lastCommitAt === null;

@@ -558,8 +558,12 @@
     "files": "ファイル{count, number}件",
     "lastCommitAt": "最後のコミット{when}",
     "showMore": "ほか{count, number}件を表示",
-    "notInYet": "まだ{branch}に入っていないブランチ",
-    "allIn": "すべて{branch}に入ったブランチ"
+    "notMerged": "未マージ",
+    "notMergedHint": "数字は{branch}にないコミットの数です。",
+    "elsewhere": "別のワークツリーで使用中",
+    "merged": "マージ済み",
+    "mergedHint": "コミットはすべて{branch}にあります。",
+    "commits": "コミット{count, number}件"
   },
   "place": {
     "notHeld": "{count, plural, =0 {コミットはすべて{branch}にあります} other {{branch}にないコミット#件}}",

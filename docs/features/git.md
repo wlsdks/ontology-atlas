@@ -236,15 +236,21 @@ less often.
   this repository does not hold, a line over the list says so.
   History stays lit while the checked-out branch's own commits are open.
 - **Branches**, each once, with the time of its last commit:
-  1. those with an agent, two lines high: waiting for the person, then working, then
-     open. Five are shown, and *Show 3 more* unfolds the others;
+  1. those with an agent, two lines high: waiting for the person, then working. Five are
+     shown, and *Show 3 more* unfolds the others. An agent that only stands open is not
+     said here;
   2. the default branch, the one `origin/HEAD` names, else `main` or `master`;
-  3. *Not in main yet*, the newest commit first: ten, and the others folded. A branch
-     whose commits Git could not count stands here;
-  4. *All in main*, folded.
+  3. *Not merged yet*, the newest commit first: ten, and the others folded. At its right
+     end each says how many commits it has that the default branch lacks, and the hint of
+     the group names that branch, such as `origin/main`. A squashed merge leaves those
+     commits out of it, so such a branch stays here, and so does one whose commits Git
+     could not count;
+  4. *In use in other worktrees*, merged or not, folded at first;
+  5. *Merged*: the default branch has every commit. Folded at first when there are more
+     than five.
 
-  The names of the groups say what is measured against, such as `origin/main`. The
-  counts come after the names: until then, and without a default branch, all stand in
+  An empty group is not drawn. The counts come after the names, in one read of Git for
+  the whole list: until then, and without a default branch, all stand in
   one list. The order changes at once, never while the pointer moves over it. A name
   too long for its row is cut in its middle; its hint says it whole, with the
   worktree that has the branch open and the commits to pull as of the last fetch.
@@ -253,8 +259,8 @@ less often.
   on a branch the most pressing one is said.
 - **Changing.** Where a file of a worktree changed in the last two minutes, its branch
   wears a moving dot and says *Changing*, there and in History, whatever program wrote
-  it: another agent, a terminal or the person. It keeps its place, and one that would be
-  folded takes the last place in sight. History's dot stands still while the sidebar moves one. An agent seen
+  it: another agent, a terminal or the person. It keeps its place, in a
+  folded group too. History's dot stands still while the sidebar moves one. An agent seen
   working or waiting there says so instead. At the head of the sidebar what the branch
   itself has to say comes first, and *Changing* gives way to it. It follows Work's *Watch file changes* switch, on
   macOS, and it goes on beside a terminal that has the

@@ -167,10 +167,10 @@ test("the branch that waits for the person stands first, then those being worked
   await openGit(page);
   const rows = page.locator('[data-side-list="branches"] [data-side]');
   const keys = () => rows.evaluateAll((all) => all.map((row) => row.getAttribute("data-side")));
-  await expect.poll(keys).toEqual(["branches", "branch:feat/2", "branch:feat/5", "branch:feat/1", "branch:feat/3", "branch:feat/0", "branches/agents", "branch:main", "branch:feat/quiet"]);
+  await expect.poll(keys).toEqual(["branches", "branch:feat/2", "branch:feat/5", "branch:feat/1", "branch:feat/3", "branch:main", "branch:feat/quiet", "branches/elsewhere"]);
   await expect(sideRow(page, "branch:feat/2")).toContainText("Waits2 commits are not in main");
-  await sideRow(page, "branches/agents").click();
-  await expect(sideRow(page, "branch:feat/6")).toContainText("Open");
+  await sideRow(page, "branches/elsewhere").click();
+  await expect(sideRow(page, "branch:feat/6"), "an agent that is only open holds nothing back").not.toContainText("Open");
   const all = await keys();
   expect(new Set(all).size, "each once").toBe(all.length);
 });
