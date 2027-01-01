@@ -22,7 +22,7 @@ const BYTES_READ: u64 = 32 * 1024 * 1024;
 const WALKS_FOR: Duration = Duration::from_secs(2);
 const ENTRIES_WALKED: usize = 100_000;
 /// Beside `.env…` and what `is_credential_name` knows. Folded.
-const KEEPS_SECRETS: [&str; 14] = [
+const KEEPS_SECRETS: [&str; 15] = [
     ".aws",
     ".docker",
     ".git-credentials",
@@ -36,8 +36,12 @@ const KEEPS_SECRETS: [&str; 14] = [
     ".ssh",
     ".yarnrc.yml",
     "_netrc",
+    "kubeconfig",
     ".git",
 ];
+
+/// Password stores, private keys, and what Terraform writes its secrets into.
+const SECRET_ENDINGS: [&str; 6] = [".gpg", ".kdbx", ".p8", ".ppk", ".tfstate", ".tfvars"];
 
 /// The one reader of the names below a folder.
 pub(super) struct NamesBelow(pub(super) PathBuf);
@@ -137,8 +141,10 @@ fn keeps_a_secret(name: &str) -> bool {
     let folded = folded_name(name);
     folded.starts_with(".env")
         || KEEPS_SECRETS.contains(&folded.as_str())
-        || folded.starts_with("id_ecdsa")
-        || folded.ends_with(".p8")
+        || ["id_dsa", "id_ecdsa", "service-account", "service_account"]
+            .iter()
+            .any(|start| folded.starts_with(start))
+        || SECRET_ENDINGS.iter().any(|end| folded.ends_with(end))
         || is_credential_name(name)
 }
 

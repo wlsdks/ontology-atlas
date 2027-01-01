@@ -100,7 +100,9 @@ pub use recorded_unknowns::{
     RecordedUnknownCounts, RecordedUnknowns, UnknownRow, recorded_unknown_counts,
     recorded_unknowns, recorded_unknowns_in,
 };
-pub use reference_index::{MatchedBy, Names, ReferenceIndex, Resolution, nfc, tail_of};
+pub use reference_index::{
+    MatchedBy, Names, ReferenceIndex, Resolution, is_code_path, nfc, tail_of,
+};
 pub use relations::{
     NeighborRef, dependency_refs, neighbor_refs, normalized_refs, relation_note_for,
 };

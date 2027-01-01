@@ -13,7 +13,9 @@ use test_git_settings as _;
 use confined_files::{DiskSource, ScanRoots, VaultRoot};
 use hardened_git::{RepoPath, Repository};
 use vault_document::{DocumentCache, LoadedDocument, LoadedVault};
-use vault_validation::{EvidenceHistory, KeptHistory, MapCheck, MapCode, check_map};
+use vault_validation::{
+    EvidenceDrift, EvidenceHistory, KeptHistory, MapCheck, MapCode, check_map, evidence_drift,
+};
 
 pub struct Mapped {
     _scratch: tempfile::TempDir,
@@ -140,6 +142,29 @@ impl Mapped {
     pub fn commit(&self, day: &str) {
         self.git(&["add", "-A"], day);
         self.git(&["commit", "-q", "-m", "change"], day);
+    }
+
+    #[allow(
+        dead_code,
+        reason = "shared with test files that read through a check alone"
+    )]
+    pub fn drift(&self, kept: &KeptHistory, repository: &Repository) -> EvidenceDrift {
+        let root = ScanRoots::new(self.folder.clone(), self.folder.clone())
+            .expect("roots")
+            .allow(&self.folder, "repository")
+            .expect("allowed");
+        evidence_drift(
+            &self.documents(),
+            Ok(EvidenceHistory {
+                repository,
+                vault_scope: &RepoPath::new("map").expect("a path"),
+                repo_scope: &RepoPath::root(),
+                repo_files: &DiskSource::new(&root, 1024 * 1024),
+                repo_root: &root,
+                kept,
+            }),
+            "/repository",
+        )
     }
 
     pub fn check(&self) -> MapCheck {

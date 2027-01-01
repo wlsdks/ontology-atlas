@@ -2,33 +2,16 @@
 
 mod support;
 
-use confined_files::{DiskSource, ScanRoots};
-use hardened_git::{RepoPath, Repository};
+use hardened_git::Repository;
 use support::Mapped;
-use vault_validation::{EvidenceDrift, EvidenceHistory, KeptHistory, MapCheckRule, evidence_drift};
+use vault_validation::{EvidenceDrift, KeptHistory, MapCheckRule};
 
 fn drift(mapped: &Mapped, kept: &KeptHistory) -> EvidenceDrift {
     drift_read_by(mapped, kept, &Repository::at(mapped.folder()))
 }
 
 fn drift_read_by(mapped: &Mapped, kept: &KeptHistory, repository: &Repository) -> EvidenceDrift {
-    let folder = mapped.folder();
-    let root = ScanRoots::new(folder.to_path_buf(), folder.to_path_buf())
-        .expect("roots")
-        .allow(folder, "repository")
-        .expect("allowed");
-    evidence_drift(
-        &mapped.documents(),
-        Ok(EvidenceHistory {
-            repository,
-            vault_scope: &RepoPath::new("map").expect("a path"),
-            repo_scope: &RepoPath::root(),
-            repo_files: &DiskSource::new(&root, 1024 * 1024),
-            repo_root: &root,
-            kept,
-        }),
-        "/repository",
-    )
+    mapped.drift(kept, repository)
 }
 
 fn mapped() -> Mapped {

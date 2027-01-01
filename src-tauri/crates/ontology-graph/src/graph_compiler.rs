@@ -14,8 +14,8 @@ use answer_format::whitespace::trim;
 use vault_document::frontmatter::{DiagnosticCode, Frontmatter, Value};
 use vault_document::schema::{GRAPH_ARRAY_KEYS, is_node_uid};
 use vault_document::{
-    LoadedDocument, Names, ReferenceIndex, Resolution, SlugList, neighbor_refs, normalized_refs,
-    relation_note_for, tail_of,
+    LoadedDocument, Names, ReferenceIndex, Resolution, SlugList, is_code_path, neighbor_refs,
+    normalized_refs, relation_note_for, tail_of,
 };
 
 use crate::adjacency::Adjacency;
@@ -26,17 +26,6 @@ use crate::compiled_graph::{
 };
 use crate::graph_hash::hash_graph;
 use crate::identity_error::{IdentityError, IdentityFault};
-
-/// Code that a vault points at rather than a node: the references `elements:` holds that name a
-/// file.
-const CODE_FOLDERS: [&str; 6] = ["src/", "mcp/", "cli/", "app/", "tests/", "scripts/"];
-
-pub(crate) fn is_path_like(reference: &str) -> bool {
-    CODE_FOLDERS
-        .iter()
-        .any(|folder| reference.starts_with(folder))
-        || reference.contains('.')
-}
 
 /// Sorts as [`sort_text_by`] does, the collation keys built and compared on every core: a sort
 /// over every node or name of the vault.
@@ -477,7 +466,7 @@ pub(crate) fn edges_of<'a>(
         let resolved = names.resolve(&neighbor.reference);
         let target = match resolved {
             Some(node) => Target::Node(node),
-            None if neighbor.key == "elements" && is_path_like(&neighbor.reference) => {
+            None if neighbor.key == "elements" && is_code_path(&neighbor.reference) => {
                 Target::External
             }
             None => Target::Unresolved,

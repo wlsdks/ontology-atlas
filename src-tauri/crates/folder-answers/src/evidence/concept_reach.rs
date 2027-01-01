@@ -77,7 +77,7 @@ impl EvidenceRows {
                         .cites
                         .extend(by_itself.map(|path| (source, path.to_string())));
                 }
-                let cited = cited.cited_by(&row.source, &note.frontmatter);
+                let cited = cited.cited_by(&note.frontmatter);
                 let in_text = note.files_named.iter().map(ToString::to_string);
                 let paths = cited.into_iter().chain(in_text).map(|path| (source, path));
                 reach

@@ -106,6 +106,13 @@ fn what_git_ignores_and_what_keeps_secrets_is_never_listed() {
             "deploy/id_ecdsa.pub",
             "keys/server.pem",
             "keys/apple.p8",
+            "keys/id_dsa",
+            "keys/passwords.kdbx",
+            "keys/putty.ppk",
+            "deploy/kubeconfig",
+            "deploy/prod.tfvars",
+            "deploy/service-account-prod.json",
+            "deploy/terraform.tfstate",
             "secrets/plain.md",
         ],
     );

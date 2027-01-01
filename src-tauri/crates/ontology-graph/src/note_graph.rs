@@ -11,11 +11,10 @@ use answer_format::whitespace::trim;
 use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
 use rayon::slice::ParallelSliceMut;
 use vault_document::frontmatter::Frontmatter;
-use vault_document::{VaultNote, neighbor_refs, tail_of};
+use vault_document::{VaultNote, is_code_path, neighbor_refs, tail_of};
 
 use crate::adjacency::Adjacency;
 use crate::compiled_graph::{EdgeId, NodeId};
-use crate::graph_compiler::is_path_like;
 use crate::query::graph_shape::{GraphShape, Link};
 
 /// What [`VaultNote::issues`] names a line no reader could use.
@@ -128,7 +127,7 @@ impl<'a> NoteGraph<'a> {
                             .get(neighbor.reference.as_str())
                             .and_then(|named| named.only);
                         let is_code =
-                            neighbor.key == "elements" && is_path_like(&neighbor.reference);
+                            neighbor.key == "elements" && is_code_path(&neighbor.reference);
                         let link = Link {
                             from: NodeId::from_index(index),
                             to,
