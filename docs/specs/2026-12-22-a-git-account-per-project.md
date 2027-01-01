@@ -301,7 +301,7 @@ None.
 - 2027-01-02, first slice built: accounts are saved, listed, edited and removed, and one is chosen for a repository and put back; an accepted key signs in.
   Left for the next slices: making a key, *Copy key and open*, *Check* with `known_hosts`, and the proposal for an owner's next repository. So *Signs in with*
   starts at *Default sign-in*. The code is in
-  `src-tauri/crates/git-review/src/git_accounts/`.
+  `src-tauri/crates/git-accounts/src/`.
 - 2027-01-02, after an independent review of the first slice: an account counts as in use only where `origin`, as Git resolves it for fetch and for push
   (`url.*.insteadOf`, `pushInsteadOf`), is reached the way the account signs in, and where nothing else in the repository's settings names a sign-in; else the
   choice is refused before it writes, or the mismatch is told. The mismatch and its press stand in the commit form and in the panel. A key file that `ssh` skips

@@ -333,13 +333,14 @@ built. The names are working names, settled as each leaves. A dash: not measured
 | `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,843 | `granted-vault` | 70 % |
 | `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,008 | `granted-vault` | 57 % |
 | `vault-archives` (left) | `agent_undo`, the two archives and `task_baseline` | 1,299 | `granted-vault` | 6 % |
-| `git-review` (left, then cut inside) | of `git`, what changes the repository: commit, discard, restore, push and pull, the identity, and the changed files; the four rows below were in it when it left | 10,394 | `shown-changes`, `git-calls`, `granted-vault` | 29 % before the cut |
+| `git-review` (left, then cut inside) | of `git`, what changes the repository: commit, discard, restore, push and pull, and the changed files; the four rows below and the name and email of a commit, now in `git-accounts`, were in it when it left | 10,394 | `shown-changes`, `git-calls`, `granted-vault` | 29 % before the cut |
 | `shown-changes` (cut from `git-review`) | what a change shows and what stays withheld: `changes`, `passages`, `withheld`, `held_files`, `unseen_edits` | 3,333 | `git-calls`, `connected-code` | not measured |
 | `document-recheck` (cut from `git-review`) | whether a document still says what its code does, and its dates: `recheck`, `evidence`, `kept_dates`, `summary_freshness`, `history` | 4,684 | `shown-changes`, `git-calls`, `connected-code`, `granted-vault` | not measured |
 | `git-history` (cut from `git-review`) | what was done before and whether a folder has a history: `briefing`, `releases`, `commits`, `incoming`, `repository_history`, `enclosing`, `setup`, `status` | 6,660 | `shown-changes`, `git-calls`, `granted-vault`, `model-calls` | not measured |
 | `stopped-merge` (cut from `git-review`) | `merge_stop` | 3,940 | `git-review`, `shown-changes`, `git-calls`, `granted-vault` | not measured |
 | `branch-acts` (cut from `git-review`) | new on 2026-12-28: a branch made or gone to, and changes put in a stash and brought back: `switching`, `stashes` | 2,319 | `git-review`, `shown-changes`, `git-calls`, `granted-vault` | not measured |
 | `git-auto-pull` (cut from `git-review`) | new on 2026-12-29: `main` moved forward by itself where a person switched that on: `rules`, `schedule`, `checking` | 1,962 | `git-review`, `shown-changes`, `git-calls`, `granted-vault` | not measured |
+| `git-accounts` (cut from `git-review`) | the name and email of the next commit, and since 2027-01-02 the accounts a person registered and which one a repository works under: `identity`, `choosing`, `standing`, `kept` | 3,997 | `git-calls`, `granted-vault` | not measured |
 | `source-library` (left) | `library`, `project_source` | 4,937 | `git-calls`, `granted-vault` | 8 % |
 | `workarounds` (left) | `workarounds`, and `fix_folders`, what an agent of a fix is held to | 5,063 | `git-calls` | 18 % |
 | `vault-agent` (left) | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` with the commands of a ticket and of a connection's check; the question about sources went to `git-review` | 10,865 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
@@ -390,8 +391,8 @@ text is in `rfc3339-time`, a foundation crate of its own: five of the areas use 
 takes none.
 
 The app keeps its named places, the updater and the window's checks: about 10,700 lines. *Git review*, *work screen*,
-*granted-vault* and *agent hosting* were cut again inside (S41). With its tests the largest area crate is `git-review`, at about
-23,900 lines.
+*granted-vault* and *agent hosting* were cut again inside (S41). With its tests the largest area crate is `agent-harness`, at about
+25,900 lines, then `git-review`, at about 24,800.
 
 *What an area with an `AppHandle` needs.* A `build.rs` that calls `src-tauri/app_manifest.rs`, as that of `granted-vault`
 does. The app's Tauri features bring menu code that a Windows program can load only with the app's manifest, and without

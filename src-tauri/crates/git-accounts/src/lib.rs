@@ -1,5 +1,8 @@
-//! The Git accounts a person registered, and which of them a repository works under.
+//! Whose name and sign-in a repository works under: the name and email of its next commit, and the Git
+//! accounts a person registered.
 //!
+//! - `identity` reads the name and email the next commit carries, and holds the one way to write the
+//!   repository's own settings file.
 //! - `account` is one account and what may be typed into it, and `kept` the file that holds the list and
 //!   what was chosen where. Neither holds a secret.
 //! - `origin` reads where `origin` is, by what `reached` says Git makes of its address, and `lines` says which lines of the repository's own settings a
@@ -8,14 +11,34 @@
 //!   way of signing in is still the one a choice left.
 //! - `earlier_name` keeps in the list what a repository was named by before a choice.
 //! - `choosing` writes them and puts them back; `standing` reads which account a repository has.
+#![deny(unsafe_code)]
+#![cfg_attr(
+    test,
+    expect(
+        clippy::disallowed_methods,
+        reason = "a test makes its repositories with the plain Git"
+    )
+)]
+#![cfg_attr(
+    all(test, unix),
+    expect(
+        clippy::disallowed_types,
+        reason = "a test starts the shell and the key programs of the computer"
+    )
+)]
+
+#[cfg(test)]
+use test_git_settings as _;
 
 mod account;
 mod choosing;
+pub mod commands;
 mod earlier_name;
 mod failure;
+mod identity;
 mod kept;
 mod lines;
-pub mod operations;
+mod operations;
 mod origin;
 mod own_user;
 mod reached;
@@ -28,9 +51,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use choosing::Choices;
+use identity::settings::Surroundings;
 use kept::AccountFile;
-
-use crate::identity::settings::Surroundings;
+pub use operations::register;
 
 /// The app's one owner of them.
 #[derive(Clone)]

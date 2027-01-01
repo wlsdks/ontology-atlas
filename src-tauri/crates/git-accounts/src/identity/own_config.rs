@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 use act_door::Turn;
 use hardened_git::CheckoutFolders;
 
-use super::super::runner::{LocalRun, run_git};
 use super::settings::{Entry, Settings, Source, Surroundings, as_printed};
 use super::{SettingsElsewhere, Why};
-use crate::classify::refused_by_git;
 use atlas_contract::coded_error::coded;
+use git_calls::classify::refused_by_git;
+use git_calls::runner::{LocalRun, run_git};
 
 /// Where the settings of a repository stand.
 pub(crate) enum Place {

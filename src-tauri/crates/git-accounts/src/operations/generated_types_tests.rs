@@ -8,7 +8,7 @@ use atlas_contract::page_types::PageTypes;
 use super::*;
 
 const GENERATED: &str = "src/shared/contract/git-accounts.ts";
-const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p git-review --lib git_accounts::operations::generated_types";
+const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p git-accounts --lib operations::generated_types";
 
 #[test]
 fn the_committed_typescript_matches_the_rust_types() {

@@ -7,10 +7,10 @@ use git_calls::running::Part;
 use git_calls::turn::claims_of;
 use granted_vault::AskedVault;
 
-use crate::git_accounts::GitAccounts;
-use crate::git_accounts::account::LONGEST_PATH;
-use crate::git_accounts::failure::GitAccountFailure;
-use crate::git_accounts::standing::Asked;
+use crate::GitAccounts;
+use crate::account::LONGEST_PATH;
+use crate::failure::GitAccountFailure;
+use crate::standing::Asked;
 
 /// The repository named this key itself. It writes nothing to the repository.
 pub(crate) struct GitKeyAccept;

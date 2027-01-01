@@ -311,7 +311,7 @@ newer_case = "a_newer_file_of_accepted_keys_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 path = "git-accounts.json"
-owner = "git_review::git_accounts::kept"
+owner = "git_accounts::kept"
 written_by = ["AccountFile::change"]
 kind = "record"
 format = 1

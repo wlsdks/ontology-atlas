@@ -9,11 +9,11 @@ use std::path::Path;
 use act_door::Turn;
 use serde::Serialize;
 
-use super::repo::find_repo_root;
-use super::runner::{LocalRun, run_git};
-use super::running::Doing;
-use super::turn::in_turn;
 use atlas_contract::coded_error::coded;
+use git_calls::repo::find_repo_root;
+use git_calls::runner::{LocalRun, run_git};
+use git_calls::running::Doing;
+use git_calls::turn::in_turn;
 use granted_vault::GrantedVault;
 
 pub(crate) mod own_config;

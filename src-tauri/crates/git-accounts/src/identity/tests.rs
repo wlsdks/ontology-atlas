@@ -12,7 +12,7 @@ use super::test_support::Planted;
 use super::{
     GitIdentity, GitIdentitySet, SettingsElsewhere, Why, read_identity, set_identity, undo_identity,
 };
-use crate::repo::find_repo_root;
+use git_calls::repo::find_repo_root;
 use shown_changes::test_support::of_a_person::{assert_recorded, call};
 
 const KIM: (&str, &str) = ("Kim", "kim@home.example");
