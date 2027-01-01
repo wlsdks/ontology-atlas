@@ -507,8 +507,8 @@ fn nobody_loses_a_word(plays: impl Fn(&mut Round)) {
         lost.extend(words.map(|words| format!("round {seed} {words}")));
     }
     let count = lost.len();
-    assert!(lost.is_empty(), "{count} rounds\n{}", lost.join("\n\n"));
     println!("{taken} files were undone in {rounds} rounds");
+    assert!(lost.is_empty(), "{count} rounds\n{}", lost.join("\n\n"));
     assert!(taken > 0, "nothing was undone, which proves nothing");
 }
 
