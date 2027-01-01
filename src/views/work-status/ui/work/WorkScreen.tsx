@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useConceptTitles } from '@/entities/vault-session';
