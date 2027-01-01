@@ -138,6 +138,12 @@ Atlas had begun to delete as it stopped, is reported with **Delete what is
 left**. Where a fix lives:
 [`ARCHITECTURE.md`](../../ARCHITECTURE.md#workarounds-lens-and-fix-worktrees-installed-app).
 
+### The map of a folder with only a wiki
+
+Such a folder opens on its Wiki. The menu keeps its Map, and a press on it, or Back to
+it, stays there: with no concept yet the map offers **Create project** and **Choose code
+folder**.
+
 ### Scopes tickets often went beyond
 
 A lens over the Flat map with the lines the Relations tab of [Tickets](../tickets.md#relations)

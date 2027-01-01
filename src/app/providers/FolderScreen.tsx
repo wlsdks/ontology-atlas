@@ -11,7 +11,8 @@ import {
   type DestinationId,
 } from "@/shared/config/destinations";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
-import { isAllProjectsRoute, keepsRoute, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
+import { rememberEnteredFolder } from "@/shared/lib/navigation/entered-folder";
+import { isAllProjectsRoute, isMapCanvasRoute, keepsRoute, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useToast } from "@/shared/ui";
@@ -49,6 +50,11 @@ export function FolderScreen({ pathname, busy, children }: { pathname: string; b
   useEffect(() => {
     if (folder !== null && entry !== null && !strands && openedIn !== folder) setOpenedIn(folder);
   }, [entry, folder, openedIn, setOpenedIn, strands]);
+
+  const isBesideMap = !isMapCanvasRoute(pathname) && !isAllProjectsRoute(pathname);
+  useEffect(() => {
+    if (folder !== null && !strands && isBesideMap) rememberEnteredFolder(folder);
+  }, [folder, isBesideMap, strands]);
 
   const asked = useRef<string | null>(null);
   useEffect(() => {
