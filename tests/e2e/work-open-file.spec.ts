@@ -71,7 +71,9 @@ for (const { width, height, rows, lines, linesAsked } of WINDOWS) {
       await expect(rowOf(page, "src/total.mjs"), "the one read last").toHaveAttribute("aria-pressed", "true");
       await expect(text(page)).toBeFocused();
       await page.keyboard.press(LEAVE_TERMINAL);
-      await expect(page.locator("[data-testid=work-row]:focus")).toHaveCount(1);
+      const list = page.getByTestId("work-list");
+      const place = width > 1040 ? list.locator("[data-row-button][aria-current]") : page.getByRole("tab", { selected: true });
+      await expect(place.first(), "its row, or its name while the narrow window has the list folded").toBeFocused();
       await page.keyboard.press(LEAVE_TERMINAL);
       await expect(text(page), "and from the list to the file").toBeFocused();
       expect(await typed(page), "no key reached the agent").toBe("");

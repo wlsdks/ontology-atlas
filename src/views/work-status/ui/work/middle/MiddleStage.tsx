@@ -117,7 +117,7 @@ export function MiddleStage({ monitor, renamed, state, open: { elsewhere, row, i
           <DeskForm {...newTask.form} presses={presses === null ? 1 : presses && presses + 1} below={newTask.below} nowMs={nowMs} />
         </NewWorktreeStage>
       ) : null}
-      {front.opensTerminal ? <ProjectStage key={project} project={project} name={projectNameOf(project)} tabs={tabs} isLarge={front.isLarge} startables={front.startables} nameOf={(id) => terminalTab(id, tabs.tabs.find((tab) => tab.id === id)?.number ?? 1).name} idPrefix={idPrefix} onLeave={focus.leaveTerminal} /> : null}
+      {front.opensTerminal ? <ProjectStage key={project} project={project} name={projectNameOf(project)} tabs={tabs} isLarge={front.isLarge} startables={front.startables} nameOf={(id) => terminalTab(id, tabs.tabs.find((tab) => tab.id === id)?.number ?? 1).name} idPrefix={idPrefix} onLeave={focus.focusRow} /> : null}
     </>
   );
 }
