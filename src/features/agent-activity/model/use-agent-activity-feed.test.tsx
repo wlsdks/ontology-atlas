@@ -52,6 +52,19 @@ describe('the app-wide work feed in a hidden window', () => {
   });
 });
 
+it('is never behind the work it tells, though its clock ticks each half minute', () => {
+  const now = Date.UTC(2026, 11, 15, 9);
+  vi.useFakeTimers({ now });
+  const { result, rerender } = renderHook(() => useAgentActivityFeed());
+  vi.setSystemTime(now + 16_000);
+  session.vault = { ...session.vault, agentActivityLog: { kind: 'read', entries: [{ at: new Date(now + 16_000).toISOString(), tool: 'patch_concept', target: 'capabilities/a', summary: 'patch_concept capabilities/a', why: null, agent: 'claude' }] } };
+  rerender();
+  expect(result.current.lastAt).toBe(now + 16_000);
+  expect(result.current.nowMs).toBe(now + 16_000);
+  session.vault = { ...session.vault, agentActivityLog: { kind: 'absent' } };
+  vi.useRealTimers();
+});
+
 describe('what a finished piece of work did to the folder\'s health', () => {
   const NOW = Date.UTC(2026, 11, 15, 9);
   const answer = (unresolved: number, cycles: number) => ({
