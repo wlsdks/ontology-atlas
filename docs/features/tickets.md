@@ -48,6 +48,9 @@ same in the list and at the head of the opened ticket. Nobody sets it.
   whether anything changed and reads again only then. A row that moves is seen to
   move; the ticket that is open stays open wherever it goes.
 - **Find** searches every ticket of the repository, old ones too, by its words.
+- **Older tickets**, those that ended more than three days ago, are counted under the last row. A press there brings
+  the 50 newest of them under the day they were merged, and the next 50 after that; those nobody saw merged stand last.
+  Opening Find brings the first of them too, so they can be looked through before a word is typed.
 - **The tickets about one concept.** A concept's panel on the map leads here
   (`/tickets?place=<slug>`). The list then holds only the tickets about that concept,
   finished ones too, in the usual groups, and the first one is open. A ticket is about a
@@ -214,8 +217,9 @@ tickets, the heading is not there.
 
 - **New ticket**: one sentence, at most 300 characters. What is half written
   stays while the person is on another screen, until Atlas quits.
-- **Work without a ticket**: branches with commits that no ticket names, and what
-  to say to their agents. **Write a ticket** on one takes a sentence of the person and
+- **Work without a ticket**: branches open in a worktree, with commits that main does not have and that no ticket
+  names, and what to say to their agents. A branch that no worktree has open is not listed: nobody works on it, and
+  it may be years old. **Write a ticket** on one takes a sentence of the person and
   ties the ticket to that branch, which counts from where it left main, so the
   commits made before are in it; its agent adds the rest as it calls `start_ticket`.
 - **The first screen**, while there is no ticket: the rule that asks agents for

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type MouseEventHandler } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -9,7 +9,9 @@ import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
-import { useTicketSearch, type TicketSearch } from '@/shared/lib/tickets/use-ticket-search';
+import { useOlderTickets } from '@/shared/lib/tickets/use-older-tickets';
+import type { TicketPages } from '@/shared/lib/tickets/use-ticket-pages';
+import { useTicketSearch } from '@/shared/lib/tickets/use-ticket-search';
 import { CloseButton, IconButton } from '@/shared/ui';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { TextPress, textPressClass } from '@/shared/ui/controls/text-press';
@@ -18,7 +20,7 @@ import { Tooltip } from '@/shared/ui/hints/tooltip';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { ticketGroups, type TicketGroup } from '../../model/ticket-groups';
+import { ticketGroups, withOlder, type TicketGroup } from '../../model/ticket-groups';
 import type { TicketWords } from '../use-ticket-words';
 import { LIST_SAYS, ListFoot, LiveTicketList, TicketList } from './TicketList';
 
@@ -30,7 +32,7 @@ const BOX = 'flex h-10 min-w-0 flex-1 items-center gap-2 rounded-card border bor
 /** The tickets about one concept, which the list holds instead of all. */
 export interface PlaceShown {
   concept: string;
-  search: TicketSearch & { readMore: () => void };
+  search: TicketPages;
   /** `null` until the first answer. */
   groups: readonly TicketGroup[] | null;
   onClose: () => void;
@@ -55,7 +57,28 @@ interface TicketsSideProps {
 export function TicketsSide({ place, root, map, list, groups, opened, view, isStale, nowMs, questionOf, words, onOpen }: TicketsSideProps) {
   const t = useTranslations('tickets');
   const [text, setText] = useState<string | null>(null);
+  const [isOlderAsked, setOlderAsked] = useState(false);
+  const older = useOlderTickets(root, isOlderAsked && list.older > 0, list.stamp);
+  const liveGroups = useMemo(() => (older.rows ? withOlder(list.rows, older.rows, nowMs) : groups), [older.rows, list.rows, groups, nowMs]);
   const focus = useFocusIntent();
+  const listRef = useRef<HTMLDivElement>(null);
+  /** The press goes with the last of them, and its focus to the first row it brought. */
+  const readOlder = ({ currentTarget: press }: MouseEvent<HTMLElement>) => {
+    const rowsNow = () => listRef.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [];
+    const before = rowsNow().length;
+    focus.step(() => {
+      if (press.isConnected) return false;
+      const now = rowsNow();
+      (now[before] ?? now[now.length - 1])?.focus({ preventScroll: true });
+      return true;
+    });
+    if (older.rows === null) setOlderAsked(true);
+    else older.readMore();
+  };
+  const openSearch = () => {
+    setText('');
+    setOlderAsked(true);
+  };
   const closeSearch = () => {
     setText(null);
     focus.focus('find');
@@ -71,7 +94,6 @@ export function TicketsSide({ place, root, map, list, groups, opened, view, isSt
   const search = place?.search ?? typed;
   const found = place ? place.groups : typedGroups;
   const none = place ? t('place.none') : t('findNone');
-  const listRef = useRef<HTMLDivElement>(null);
   const edges = useScrollEdges(listRef);
   // The opened row is brought to where it is seen once, not each time the list is read again.
   useEffect(() => {
@@ -90,7 +112,7 @@ export function TicketsSide({ place, root, map, list, groups, opened, view, isSt
               <Plus aria-hidden size={16} />
               <span className="truncate">{t('new')}</span>
             </button>
-            {view === 'new' ? null : <IconButton ref={focus.target('find')} size="lg" label={t('find')} title={t('find')} data-testid="tickets-find" onClick={() => setText('')} className="size-10"><Search aria-hidden size={16} /></IconButton>}
+            {view === 'new' ? null : <IconButton ref={focus.target('find')} size="lg" label={t('find')} title={t('find')} data-testid="tickets-find" onClick={openSearch} className="size-10"><Search aria-hidden size={16} /></IconButton>}
           </>
         ) : (
           <div className={cn(BOX, 'focus-within:border-[color:var(--color-indigo-focus-ring)]')}>
@@ -117,7 +139,7 @@ export function TicketsSide({ place, root, map, list, groups, opened, view, isSt
       </div>
       <div ref={listRef} data-testid="tickets-rows" style={scrollEdgeMask(edges)} className="min-h-0 flex-1 scroll-py-9 overflow-y-auto overscroll-contain pb-5 [scrollbar-width:none]">
         {isStale ? <p role="status" data-testid="tickets-stale" className={cn(LIST_SAYS, 'pt-3')}>{t('stale')}</p> : null}
-        {!isSearching ? <LiveTicketList groups={groups} {...rows} after={list.older > 0 ? t('older', { count: list.older }) : null} /> : found ? <TicketList groups={found} {...rows} /> : null}
+        {!isSearching ? <LiveTicketList groups={liveGroups} {...rows} after={list.older > 0 ? <OlderLine older={isOlderAsked ? older : null} count={list.older} onMore={readOlder} /> : null} /> : found ? <TicketList groups={found} {...rows} /> : null}
         {isSearching ? (
           <p role="status" data-testid="tickets-found" className={cn(LIST_SAYS, 'pt-4')}>
             {search.hasFailed ? t(place ? 'place.failed' : 'findFailed') : search.rows?.length === 0 && !search.isStillReading ? none : search.isStillReading ? t('findGoesOn') : null}
@@ -127,6 +149,21 @@ export function TicketsSide({ place, root, map, list, groups, opened, view, isSt
       </div>
       {foot.length > 0 ? <ListFoot rows={foot} /> : null}
     </>
+  );
+}
+
+/** Under the last row: the press that brings the older tickets, fifty at a time, and what there is to say of them. */
+function OlderLine({ older, count, onMore }: { older: TicketPages | null; count: number; onMore: MouseEventHandler<HTMLButtonElement> }) {
+  const t = useTranslations('tickets');
+  const isFirst = older === null || older.rows === null;
+  const says = older?.hasFailed ? t('place.failed') : older?.isStillReading ? t('findGoesOn') : null;
+  return (
+    <div data-testid="tickets-older">
+      {isFirst || older.hasMore ? (
+        <TextPress data-testid="tickets-older-show" busy={older !== null && isFirst} onClick={onMore}>{isFirst ? t('older', { count }) : t('findMore')}</TextPress>
+      ) : null}
+      <p role="status">{says}</p>
+    </div>
   );
 }
 

@@ -52,7 +52,8 @@ function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, grou
       return row ? { kind: 'open', ticket: openedOf({ row, asked: row.title, ...opened }) } : { kind: 'gone' };
     },
     ticket_links: () => ({ kind: 'read', tickets: [], notLinked: [], goesOn: false }),
-    tickets_search: ({ part }) => {
+    tickets_search: ({ part, among, skip }) => {
+      if (among === 'older') return { kind: 'read', rows: older.slice(skip, skip + 2).map((row) => ({ kind: 'ticket', row })), hasMore: older.length > skip + 2, isStillReading: false };
       if (isAboutUnread) return { kind: 'unread', why: 'unreadable' };
       const numbers = part?.kind === 'concept' ? (about[part.slug] ?? []) : [];
       return { kind: 'read', rows: [...listed(), ...older].filter(({ number }) => numbers.includes(number)).map((row) => ({ kind: 'ticket', row })), hasMore: false, isStillReading: false };
@@ -307,6 +308,32 @@ describe('a ticket that is written while the person goes to another repository',
   });
 });
 
+describe('finished tickets the list only counts', () => {
+  const older = ['T-3', 'T-2', 'T-1'].map((number) => rowOf(number, { state: 'merged', landedAt: '2026-01-02T09:00:00.000Z' }));
+  const listed = () => screen.queryAllByTestId(/^ticket-row-/).map(({ dataset }) => dataset.testid);
+
+  it('come at a press, page after page, and the focus stays among them', async () => {
+    shop([], { older });
+    await show();
+    const press = await screen.findByText('예전 티켓 3장 보기');
+    expect(listed()).toEqual([]);
+    press.focus();
+    fireEvent.click(press);
+    await waitFor(() => expect(listed()).toEqual(['ticket-row-T-3', 'ticket-row-T-2']));
+    fireEvent.click(screen.getByText(ko.tickets.findMore));
+    await waitFor(() => expect(listed()).toHaveLength(3));
+    expect(screen.queryByTestId('tickets-older-show')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('ticket-row-T-1'));
+  });
+
+  it('can be looked through from the search before a word is typed', async () => {
+    shop([], { older });
+    await show();
+    fireEvent.click(await screen.findByTestId('tickets-find'));
+    await waitFor(() => expect(listed()).toEqual(['ticket-row-T-3', 'ticket-row-T-2']));
+  });
+});
+
 it('says of a folder without Git that tickets have no place there, and of a read that failed that it failed', async () => {
   shop([], { unread: 'no-repository' });
   const { unmount } = await show();
@@ -516,7 +543,7 @@ describe('the tabs List and Relations', () => {
       press.click();
       press.click();
     });
-    await screen.findByText(ko.tickets.again.settled.replace('{count}', '3'));
+    await screen.findByText(ko.tickets.again.settled.replace('{count, number}', '3'));
     act(() => press.click());
     expect(asked.settled, 'also of a press after the answer and before the group has gone').toEqual(['not-needed T-4 L1,T-3 L1,T-2 L1']);
   });

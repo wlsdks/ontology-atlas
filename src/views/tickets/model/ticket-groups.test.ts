@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RowRead, TicketRow } from '@/shared/contract/tickets';
 
 import { endedUnmergedAt, isWorkedOn } from '@/shared/lib/tickets/ticket-standing';
-import { firstTicketOf, numberOfRead, readsOf, ticketGroups, type TicketGroup } from './ticket-groups';
+import { firstTicketOf, numberOfRead, readsOf, ticketGroups, withOlder, type TicketGroup } from './ticket-groups';
 import { rowOf } from './ticket.fixture';
 
 const NOW_MS = Date.UTC(2026, 11, 28, 15, 32);
@@ -25,6 +25,13 @@ describe('ticketGroups', () => {
     ];
     expect(drawn(ticketGroups(rows, NOW_MS))).toEqual(['open: T-6', 'not-taken: T-5', 'not-known: T-9 T-1', 'merged-today: T-4', 'merged-yesterday: T-3', 'merged-on 2026-12-20: T-2']);
     expect(ticketGroups([], NOW_MS)).toEqual([]);
+  });
+
+  it('goes on with older tickets on the days of the list, and has those nobody saw merged last', () => {
+    const merged = (number: string, day: string) => rowOf(number, { state: 'merged', landedAt: `2026-12-${day}T09:00:00.000Z` });
+    const listed = reads(rowOf('T-1', { state: 'gone' }), merged('T-5', '26'));
+    const older = reads(merged('T-5', '26'), merged('T-4', '26'), rowOf('T-3', { state: 'gone' }), merged('T-2', '20'));
+    expect(drawn(withOlder(listed, older, NOW_MS))).toEqual(['not-known: T-1', 'merged-on 2026-12-26: T-5 T-4', 'merged-on 2026-12-20: T-2', 'not-known-older: T-3']);
   });
 
   it('puts who waits longest before the newest at work, and those before the last word of who rests', () => {

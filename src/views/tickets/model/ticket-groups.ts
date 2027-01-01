@@ -11,7 +11,9 @@ export type TicketGroup =
   /** `day` is null where nobody can say when it was merged. */
   | { kind: 'merged-on'; day: Day | null; tickets: TicketRow[] }
   /** Work that is gone without having been seen in main, and tickets whose state cannot be told. */
-  | { kind: 'not-known'; rows: RowRead[] };
+  | { kind: 'not-known'; rows: RowRead[] }
+  /** The same of older tickets, which stand last. */
+  | { kind: 'not-known-older'; rows: RowRead[] };
 
 const numberOf = (number: string) => Number(number.slice('T-'.length));
 const newestFirst = (a: { number: string }, b: { number: string }) => numberOf(b.number) - numberOf(a.number);
@@ -56,6 +58,15 @@ export function ticketGroups(rows: readonly RowRead[], nowMs: number): TicketGro
     ...mergedGroups(of('merged'), nowMs),
   ];
   return groups.filter((group) => readsOf(group).length > 0);
+}
+
+/** With the older tickets a person asked for: the merged ones go on the days of the list, and the rest stands last. */
+export function withOlder(rows: readonly RowRead[], older: readonly RowRead[], nowMs: number): TicketGroup[] {
+  const listed = new Set(rows.map(numberOfRead));
+  const more = older.filter((read) => !listed.has(numberOfRead(read)));
+  const isMerged = (read: RowRead) => read.kind === 'ticket' && GROUP_OF[read.row.state] === 'merged';
+  const rest = more.filter((read) => !isMerged(read));
+  return [...ticketGroups([...rows, ...more.filter(isMerged)], nowMs), ...(rest.length > 0 ? [{ kind: 'not-known-older' as const, rows: rest }] : [])];
 }
 
 export const readsOf = (group: TicketGroup): RowRead[] => ('rows' in group ? group.rows : group.tickets.map((row) => ({ kind: 'ticket', row })));

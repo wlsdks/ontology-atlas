@@ -447,6 +447,8 @@ weaker: Array<ScopeLine>,
  */
 beyond: Count, };
 
+export type SearchedAmong = "older";
+
 /**
  * How Work's session list is asked for the agents of a ticket. The list tells no worktree of a repository
  * it is asked for by another folder than its top, such as the one that has the map.
@@ -886,7 +888,11 @@ map?: AskedMap | null,
  * Only the tickets about this part of the code: whose scope names the concept, or a path that is, lies in or
  * holds a path of its code. A folder at the top of the repository counts only where it is or lies in that code.
  */
-part?: PartNamed | null, };
+part?: PartNamed | null,
+/**
+ * Only these; without it every ticket.
+ */
+among?: SearchedAmong | null, };
 
 export type TicketsSearchOutput = { "kind": "read",
 /**

@@ -95,15 +95,15 @@
     }
   },
   "row": {
-    "outside": "范围外文件 {count}",
-    "left": "遗留 {count}",
+    "outside": "范围外文件 {count, number}",
+    "left": "遗留 {count, number}",
     "sharesWith": "与 {tickets} 改动相同文件",
-    "sharesWithMany": "与 {count} 个工单改动相同文件",
-    "offMap": "地图上没有的地方 {count}",
+    "sharesWithMany": "与 {count, number} 个工单改动相同文件",
+    "offMap": "地图上没有的地方 {count, number}",
     "notInForm": "文件不是工单的格式",
     "newer": "由更新的 Atlas 写入的工单"
   },
-  "older": "还有 {count} 张更早的工单，可以搜索查看",
+  "older": "查看 {count, number} 张更早的工单",
   "stale": "刚才没能读取工单，显示的是之前读到的内容。",
   "for": "已 {time}",
   "ago": "{time} 前",
@@ -125,7 +125,7 @@
   },
   "from": {
     "left": "{ticket} 留下的事",
-    "leftBySeveral": "{count} 张工单留下的事"
+    "leftBySeveral": "{count, number} 张工单留下的事"
   },
   "line": {
     "title": "相关联的工单",
@@ -133,8 +133,8 @@
     "left": "遗留的工作：“<text></text>”",
     "took": "延续的工作：“<text></text>”",
     "tookFrom": "从 {ticket} 延续的工作：“<text></text>”",
-    "before": "再显示前面的 {count} 张",
-    "after": "再显示后面的 {count} 张",
+    "before": "再显示前面的 {count, number} 张",
+    "after": "再显示后面的 {count, number} 张",
     "deleted": "工单已删除",
     "unread": "工单无法读取",
     "goesOn": "可能还有更多相关联的工单没有在这里列出。"
@@ -150,11 +150,11 @@
   "outsideWhy": "智能体没有写明原因",
   "topFolder": "顶层文件夹",
   "linesNotCounted": "不统计行数的文件",
-  "notCommitted": "{count} 个文件未提交",
+  "notCommitted": "{count, number} 个文件未提交",
   "mustNotPlaces": "不要动的地方",
   "mustNotWords": "不要改的事",
   "noneChanged": "没有改动的文件",
-  "someChanged": "有 {count} 个文件被改动",
+  "someChanged": "有 {count, number} 个文件被改动",
   "gitCannot": "Git 无法检查这一条",
   "gitDidNot": "Git 没能确认",
   "doneWhen": "完成的条件",
@@ -165,7 +165,7 @@
     "said-met": "只写了已完成",
     "not-met": "未完成",
     "not-checked": "未检查",
-    "changedSince": "确认之后又有 {count} 个文件被改动"
+    "changedSince": "确认之后又有 {count, number} 个文件被改动"
   },
   "left": "遗留的工作",
   "settledBy": {
@@ -173,17 +173,17 @@
     "person": "由人来做",
     "another-computer": "在另一台电脑上"
   },
-  "alsoLeftBy": "另有 {count} 个工单也留下了这一项",
+  "alsoLeftBy": "另有 {count, number} 个工单也留下了这一项",
   "notNeeded": "不需要",
   "removing": "正在移除…",
   "make": "创建工单",
   "making": "正在创建…",
-  "seeAll": "查看全部 {count} 张",
+  "seeAll": "查看全部 {count, number} 张",
   "became": "成为 {ticket} 的工作",
   "saidNotNeeded": "已标为不需要",
   "undo": "撤销",
   "leftFailed": "没能修改工单，什么都没有写入。",
-  "leftPartly": "有 {count} 件没能修改，仍留在这里。",
+  "leftPartly": "有 {count, number} 件没能修改，仍留在这里。",
   "writtenOnly": "已新建 {ticket}，但这件事仍留在这里。",
   "why": "为什么这样做",
   "byAgent": "{agent} 写的",
@@ -191,7 +191,7 @@
   "did": "做了",
   "decided": "决定",
   "found": "发现",
-  "whyMore": "再显示 {count} 条",
+  "whyMore": "再显示 {count, number} 条",
   "whyLess": "收起",
   "opened": {
     "gone": "这个工单已经不在了。",
@@ -279,12 +279,12 @@
     "openIt": "打开 {ticket}"
   },
   "without": {
-    "lede": "这些分支有提交但没有工单。可以自己写，也可以对做这项工作的智能体这样说，就会有工单。",
+    "lede": "这些分支正在工作树中打开，有提交但没有工单。可以自己写，也可以对做这项工作的智能体这样说，就会有工单。",
     "words": "请把这个分支上正在做的工作写成一张工单",
     "noScope": "没有定范围",
     "lastCommit": "最后提交于 {time}",
     "notCounted": "Git 没能及时说明改了哪些文件",
-    "none": "有提交的分支都有工单。",
+    "none": "在工作树中打开且有提交的分支都有工单。",
     "unread": "没能读取这些分支，Atlas 会继续重试。",
     "reading": "正在读取更改的文件",
     "write": "写工单"
@@ -292,12 +292,12 @@
   "again": {
     "title": "反复留下的事",
     "lede": "最近 30 天里，三张以上的工单都留下了同样的事。选一件，用一条规则或一项检查一次解决。",
-    "tickets": "{count} 张",
+    "tickets": "{count, number} 张",
     "makes": "会新建这张工单",
     "ends": "这张工单会了结的事",
-    "asked": "有 {count} 张工单留下了“{about}”。请用一条规则或一项检查，让它以后不再留下。",
+    "asked": "有 {count, number} 张工单留下了“{about}”。请用一条规则或一项检查，让它以后不再留下。",
     "noneNeeded": "都不需要",
-    "settled": "已把 {count} 件标为不需要"
+    "settled": "已把 {count, number} 件标为不需要"
   },
   "first": {
     "title": "还没有工单",
@@ -341,7 +341,7 @@
     },
     "fileUnread": "没能读取 <file></file>，所以无法在这里加入规则。",
     "ruleUnread": "没能读取这个项目的规则，所以无法在这里加入规则。",
-    "without": "有 {count} 个分支在没有工单的情况下开工。<see></see>",
+    "without": "有 {count, number} 个分支在没有工单的情况下开工。<see></see>",
     "seeWithout": "查看",
     "failed": "没能把规则加入 {file}。",
     "file-changed": "规则文件刚刚有变化，所以没有加入。上面是重新读取的文字。"
@@ -377,15 +377,15 @@
     "from": "来自 <branch></branch>",
     "found": "发现",
     "checked": "检查条件",
-    "committed": "{count} 个提交",
+    "committed": "{count, number} 个提交",
     "closed": "结束",
     "merged": "合并",
-    "met": "{of} 个条件中已确认 {met} 个",
-    "left": "遗留 {count} 项"
+    "met": "{of, number} 个条件中已确认 {met, number} 个",
+    "left": "遗留 {count, number} 项"
   },
   "placesChanged": "改动的位置",
-  "files": "{count} 个文件",
-  "metOf": "{of} 个中已确认 {met} 个",
+  "files": "{count, number} 个文件",
+  "metOf": "{of, number} 个中已确认 {met, number} 个",
   "noConditions": "没有设定条件",
   "unchanged": "{places} 没有改动的文件",
   "stillPlaces": "没有改动的位置",
@@ -440,7 +440,7 @@
     },
     "says": {
       "nothing": "最近 15 分钟没有活动",
-      "failsAgain": "同一命令连续失败 {count} 次",
+      "failsAgain": "同一命令连续失败 {count, number} 次",
       "still": "已有 {minutes} 分钟没有新动作",
       "firstTestRuns": "正在运行测试",
       "testPassed": "{before, plural, =0 {上次测试通过了} other {测试失败 # 次后通过了}}",

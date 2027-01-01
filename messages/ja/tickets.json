@@ -95,15 +95,15 @@
     }
   },
   "row": {
-    "outside": "範囲外のファイル{count}",
-    "left": "残り{count}",
+    "outside": "範囲外のファイル{count, number}",
+    "left": "残り{count, number}",
     "sharesWith": "{tickets}と同じファイル",
-    "sharesWithMany": "チケット{count}件と同じファイル",
-    "offMap": "マップにない場所{count}",
+    "sharesWithMany": "チケット{count, number}件と同じファイル",
+    "offMap": "マップにない場所{count, number}",
     "notInForm": "チケットの形式ではありません",
     "newer": "新しいAtlasが書いたチケット"
   },
-  "older": "以前のチケット{count}枚は検索で見られます",
+  "older": "以前のチケット{count, number}枚を見る",
   "stale": "今はチケットを読み込めませんでした。前に読んだものを表示しています。",
   "for": "{time}経過",
   "ago": "{time}前",
@@ -125,7 +125,7 @@
   },
   "from": {
     "left": "{ticket}に残っていたこと",
-    "leftBySeveral": "チケット{count}枚に残っていたこと"
+    "leftBySeveral": "チケット{count, number}枚に残っていたこと"
   },
   "line": {
     "title": "つながりのあるチケット",
@@ -133,8 +133,8 @@
     "left": "残した作業：「<text></text>」",
     "took": "引き継いだ作業：「<text></text>」",
     "tookFrom": "{ticket}から引き継いだ作業：「<text></text>」",
-    "before": "前のチケットをあと{count}枚表示",
-    "after": "後のチケットをあと{count}枚表示",
+    "before": "前のチケットをあと{count, number}枚表示",
+    "after": "後のチケットをあと{count, number}枚表示",
     "deleted": "削除されたチケットです",
     "unread": "読み込めないチケットです",
     "goesOn": "ここにないつながりのあるチケットが、ほかにもあるかもしれません。"
@@ -150,11 +150,11 @@
   "outsideWhy": "エージェントは理由を書いていません",
   "topFolder": "最上位フォルダー",
   "linesNotCounted": "行数を数えないファイル",
-  "notCommitted": "未コミット{count}件",
+  "notCommitted": "未コミット{count, number}件",
   "mustNotPlaces": "触らない場所",
   "mustNotWords": "変えないこと",
   "noneChanged": "変更されたファイルなし",
-  "someChanged": "ファイル{count}件が変わりました",
+  "someChanged": "ファイル{count, number}件が変わりました",
   "gitCannot": "Gitでは確認できません",
   "gitDidNot": "Gitで確認できませんでした",
   "doneWhen": "完了の条件",
@@ -165,7 +165,7 @@
     "said-met": "できたとだけ書かれています",
     "not-met": "できていません",
     "not-checked": "未確認",
-    "changedSince": "確認したあとにファイル{count}件が変わりました"
+    "changedSince": "確認したあとにファイル{count, number}件が変わりました"
   },
   "left": "残った作業",
   "settledBy": {
@@ -173,17 +173,17 @@
     "person": "人の作業",
     "another-computer": "別のコンピュータで"
   },
-  "alsoLeftBy": "ほかのチケット{count}件にも残っています",
+  "alsoLeftBy": "ほかのチケット{count, number}件にも残っています",
   "notNeeded": "不要",
   "removing": "外しています…",
   "make": "チケットを作る",
   "making": "作成中…",
-  "seeAll": "同じ作業{count}枚を見る",
+  "seeAll": "同じ作業{count, number}枚を見る",
   "became": "{ticket}になった作業",
   "saidNotNeeded": "不要とした作業",
   "undo": "元に戻す",
   "leftFailed": "チケットを変更できませんでした。何も書き込んでいません。",
-  "leftPartly": "{count}件は変更できず、そのまま残っています。",
+  "leftPartly": "{count, number}件は変更できず、そのまま残っています。",
   "writtenOnly": "{ticket}は作成しましたが、このことはそのまま残っています。",
   "why": "こうした理由",
   "byAgent": "{agent}が記入",
@@ -191,7 +191,7 @@
   "did": "したこと",
   "decided": "決定",
   "found": "発見",
-  "whyMore": "あと{count}件を表示",
+  "whyMore": "あと{count, number}件を表示",
   "whyLess": "折りたたむ",
   "opened": {
     "gone": "このチケットはもうありません。",
@@ -279,12 +279,12 @@
     "openIt": "{ticket}を開く"
   },
   "without": {
-    "lede": "コミットはあるのにチケットがないブランチです。自分で書くか、作業しているエージェントに次のように言うと、チケットができます。",
+    "lede": "ワークツリーで開いているブランチのうち、コミットはあるのにチケットがないものです。自分で書くか、作業しているエージェントに次のように言うと、チケットができます。",
     "words": "今このブランチでしている作業をチケットに書いて",
     "noScope": "範囲は決められていません",
     "lastCommit": "{time}に最後のコミット",
     "notCounted": "どのファイルが変わったか、Gitから時間内に答えがありませんでした",
-    "none": "コミットのあるブランチにはすべてチケットがあります。",
+    "none": "ワークツリーで開いていてコミットのあるブランチには、すべてチケットがあります。",
     "unread": "これらのブランチを読めませんでした。Atlasが読み直しを続けます。",
     "reading": "変更されたファイルを読み込んでいます",
     "write": "チケットを書く"
@@ -292,12 +292,12 @@
   "again": {
     "title": "繰り返し残ること",
     "lede": "この30日間に3枚以上のチケットに同じように残ったことです。一つ選んで、ルールやチェックでまとめて終わらせましょう。",
-    "tickets": "{count}枚",
+    "tickets": "{count, number}枚",
     "makes": "このチケットを作ります",
     "ends": "このチケットで終わること",
-    "asked": "チケット{count}枚に「{about}」が残っています。もう残らないように、ルールかチェック一つで防いでください。",
+    "asked": "チケット{count, number}枚に「{about}」が残っています。もう残らないように、ルールかチェック一つで防いでください。",
     "noneNeeded": "すべて不要",
-    "settled": "{count}件を不要にしました"
+    "settled": "{count, number}件を不要にしました"
   },
   "first": {
     "title": "まだチケットがありません",
@@ -341,7 +341,7 @@
     },
     "fileUnread": "<file></file>を読めなかったため、ここからルールを加えられません。",
     "ruleUnread": "このプロジェクトのルールを読めなかったため、ここからルールを加えられません。",
-    "without": "チケットなしで進めたブランチが{count}本あります。<see></see>",
+    "without": "チケットなしで進めたブランチが{count, number}本あります。<see></see>",
     "seeWithout": "見る",
     "failed": "{file}にルールを加えられませんでした。",
     "file-changed": "ルールのファイルがたった今変わったので、加えませんでした。上の文章は読み直したものです。"
@@ -377,15 +377,15 @@
     "from": "<branch></branch>から",
     "found": "わかったこと",
     "checked": "条件を確認",
-    "committed": "コミット{count}件",
+    "committed": "コミット{count, number}件",
     "closed": "終了",
     "merged": "マージ",
-    "met": "条件{of}件のうち{met}件を確認",
-    "left": "残り{count}件"
+    "met": "条件{of, number}件のうち{met, number}件を確認",
+    "left": "残り{count, number}件"
   },
   "placesChanged": "変わった場所",
-  "files": "ファイル{count}件",
-  "metOf": "{of}件中{met}件を確認",
+  "files": "ファイル{count, number}件",
+  "metOf": "{of, number}件中{met, number}件を確認",
   "noConditions": "決めた条件はありません",
   "unchanged": "{places}には変更されたファイルがありません",
   "stillPlaces": "変更のない場所",
@@ -440,7 +440,7 @@
     },
     "says": {
       "nothing": "直近15分間の作業はありません",
-      "failsAgain": "同じコマンドが{count}回続けて失敗しました",
+      "failsAgain": "同じコマンドが{count, number}回続けて失敗しました",
       "still": "{minutes}分間、新しい動きがありません",
       "firstTestRuns": "テストを実行しています",
       "testPassed": "{before, plural, =0 {最後のテストは合格しました} other {テストは#回失敗したあと合格しました}}",

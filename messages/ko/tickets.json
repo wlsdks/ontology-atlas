@@ -95,15 +95,15 @@
     }
   },
   "row": {
-    "outside": "범위 밖 파일 {count}",
-    "left": "남은 일 {count}",
+    "outside": "범위 밖 파일 {count, number}",
+    "left": "남은 일 {count, number}",
     "sharesWith": "{tickets} 티켓과 같은 파일",
-    "sharesWithMany": "티켓 {count}장과 같은 파일",
-    "offMap": "지도에 없는 곳 {count}",
+    "sharesWithMany": "티켓 {count, number}장과 같은 파일",
+    "offMap": "지도에 없는 곳 {count, number}",
     "notInForm": "파일이 티켓 모양이 아니에요",
     "newer": "더 새로운 Atlas가 쓴 티켓"
   },
-  "older": "예전 티켓 {count}장은 찾기로 볼 수 있어요",
+  "older": "예전 티켓 {count, number}장 보기",
   "stale": "방금 티켓을 읽지 못해서 전에 읽은 것을 보여 줘요.",
   "for": "{time}째",
   "ago": "{time} 전",
@@ -125,7 +125,7 @@
   },
   "from": {
     "left": "{ticket}에서 남은 일",
-    "leftBySeveral": "티켓 {count}장에서 남은 일"
+    "leftBySeveral": "티켓 {count, number}장에서 남은 일"
   },
   "line": {
     "title": "이어진 티켓",
@@ -133,8 +133,8 @@
     "left": "남긴 일: “<text></text>”",
     "took": "이어받은 일: “<text></text>”",
     "tookFrom": "{ticket}에서 이어받은 일: “<text></text>”",
-    "before": "앞선 티켓 {count}장 더 보기",
-    "after": "다음 티켓 {count}장 더 보기",
+    "before": "앞선 티켓 {count, number}장 더 보기",
+    "after": "다음 티켓 {count, number}장 더 보기",
     "deleted": "지워진 티켓이에요",
     "unread": "읽을 수 없는 티켓이에요",
     "goesOn": "여기에 없는 이어진 티켓이 더 있을 수도 있어요."
@@ -150,11 +150,11 @@
   "outsideWhy": "에이전트가 이유를 적지 않았어요",
   "topFolder": "맨 위 폴더",
   "linesNotCounted": "줄 수를 세지 않는 파일",
-  "notCommitted": "커밋 전 파일 {count}개",
+  "notCommitted": "커밋 전 파일 {count, number}개",
   "mustNotPlaces": "건드리지 않을 곳",
   "mustNotWords": "건드리지 않을 것",
   "noneChanged": "바뀐 파일 없음",
-  "someChanged": "파일 {count}개가 바뀌었어요",
+  "someChanged": "파일 {count, number}개가 바뀌었어요",
   "gitCannot": "Git으로는 확인할 수 없어요",
   "gitDidNot": "Git에서 확인하지 못했어요",
   "doneWhen": "끝났다고 볼 조건",
@@ -165,7 +165,7 @@
     "said-met": "됐다고만 적었어요",
     "not-met": "안 됐어요",
     "not-checked": "확인 안 함",
-    "changedSince": "확인한 뒤 파일 {count}개가 바뀌었어요"
+    "changedSince": "확인한 뒤 파일 {count, number}개가 바뀌었어요"
   },
   "left": "남은 일",
   "settledBy": {
@@ -173,17 +173,17 @@
     "person": "사람이 할 일",
     "another-computer": "다른 컴퓨터에서"
   },
-  "alsoLeftBy": "다른 티켓 {count}개에서도 남은 일이에요",
+  "alsoLeftBy": "다른 티켓 {count, number}개에서도 남은 일이에요",
   "notNeeded": "필요 없음",
   "removing": "빼는 중…",
   "make": "티켓 만들기",
   "making": "만드는 중…",
-  "seeAll": "같은 일 {count}장 보기",
+  "seeAll": "같은 일 {count, number}장 보기",
   "became": "{ticket} 티켓이 된 일",
   "saidNotNeeded": "필요 없다고 한 일",
   "undo": "되돌리기",
   "leftFailed": "티켓을 바꾸지 못했어요. 아무것도 쓰지 않았어요.",
-  "leftPartly": "{count}개는 바꾸지 못해서 그대로 남아 있어요.",
+  "leftPartly": "{count, number}개는 바꾸지 못해서 그대로 남아 있어요.",
   "writtenOnly": "{ticket} 티켓은 만들었지만, 이 일은 그대로 남아 있어요.",
   "why": "왜 이렇게 했나",
   "byAgent": "{agent}가 적음",
@@ -191,7 +191,7 @@
   "did": "한 일",
   "decided": "정함",
   "found": "알게 됨",
-  "whyMore": "{count}개 더 보기",
+  "whyMore": "{count, number}개 더 보기",
   "whyLess": "접기",
   "opened": {
     "gone": "이 티켓은 이제 없어요.",
@@ -279,12 +279,12 @@
     "openIt": "{ticket} 열기"
   },
   "without": {
-    "lede": "커밋은 있는데 티켓이 없는 브랜치예요. 직접 쓰거나, 그 일을 하는 에이전트에게 아래처럼 말하면 티켓이 생겨요.",
+    "lede": "워크트리에 열려 있는 브랜치 중에서 커밋은 있는데 티켓이 없는 것들이에요. 직접 쓰거나, 그 일을 하는 에이전트에게 아래처럼 말하면 티켓이 생겨요.",
     "words": "지금 이 브랜치에서 하는 일을 티켓으로 적어 줘",
     "noScope": "정한 범위가 없어요",
     "lastCommit": "{time}에 마지막 커밋",
     "notCounted": "어떤 파일이 바뀌었는지 Git이 제때 알려 주지 않았어요",
-    "none": "커밋이 있는 브랜치에는 모두 티켓이 있어요.",
+    "none": "워크트리에 열려 있고 커밋이 있는 브랜치에는 모두 티켓이 있어요.",
     "unread": "이 브랜치들을 읽지 못했어요. Atlas가 계속 다시 읽어 볼게요.",
     "reading": "바뀐 파일을 읽고 있어요",
     "write": "티켓 쓰기"
@@ -292,12 +292,12 @@
   "again": {
     "title": "반복해서 남는 일",
     "lede": "최근 30일 동안 티켓 세 장 이상에 똑같이 남은 일이에요. 하나를 골라 규칙이나 검사로 한 번에 끝내 보세요.",
-    "tickets": "{count}장",
+    "tickets": "{count, number}장",
     "makes": "이렇게 티켓을 만들어요",
     "ends": "이 티켓으로 끝나는 일",
-    "asked": "티켓 {count}장에 ‘{about}’ 일이 남아 있어요. 앞으로 남지 않게 규칙이나 검사 하나로 막아 주세요.",
+    "asked": "티켓 {count, number}장에 ‘{about}’ 일이 남아 있어요. 앞으로 남지 않게 규칙이나 검사 하나로 막아 주세요.",
     "noneNeeded": "모두 필요 없음",
-    "settled": "{count}개를 필요 없는 일로 표시했어요"
+    "settled": "{count, number}개를 필요 없는 일로 표시했어요"
   },
   "first": {
     "title": "아직 티켓이 없어요",
@@ -341,7 +341,7 @@
     },
     "fileUnread": "<file></file> 파일을 읽지 못해서 여기서는 규칙을 더할 수 없어요.",
     "ruleUnread": "이 프로젝트의 규칙을 읽지 못해서 여기서는 규칙을 더할 수 없어요.",
-    "without": "티켓 없이 일한 브랜치가 {count}개 있어요.<see></see>",
+    "without": "티켓 없이 일한 브랜치가 {count, number}개 있어요.<see></see>",
     "seeWithout": "보기",
     "failed": "{file}에 규칙을 더하지 못했어요.",
     "file-changed": "방금 규칙 파일이 바뀌어서 더하지 않았어요. 위의 글은 새로 읽은 것이에요."
@@ -377,15 +377,15 @@
     "from": "<branch></branch>에서",
     "found": "알게 됨",
     "checked": "조건 확인",
-    "committed": "커밋 {count}개",
+    "committed": "커밋 {count, number}개",
     "closed": "끝냄",
     "merged": "머지",
-    "met": "조건 {of}개 가운데 {met}개 확인",
-    "left": "남은 일 {count}개"
+    "met": "조건 {of, number}개 가운데 {met, number}개 확인",
+    "left": "남은 일 {count, number}개"
   },
   "placesChanged": "바뀐 곳",
-  "files": "파일 {count}개",
-  "metOf": "{of}개 중 {met}개 확인",
+  "files": "파일 {count, number}개",
+  "metOf": "{of, number}개 중 {met, number}개 확인",
   "noConditions": "정한 조건이 없어요",
   "unchanged": "{places}에는 바뀐 파일이 없어요",
   "stillPlaces": "아직 그대로인 곳",
@@ -440,7 +440,7 @@
     },
     "says": {
       "nothing": "최근 15분 동안 한 일이 없어요",
-      "failsAgain": "같은 명령이 {count}번 연달아 실패했어요",
+      "failsAgain": "같은 명령이 {count, number}번 연달아 실패했어요",
       "still": "{minutes}분째 새 움직임이 없어요",
       "firstTestRuns": "테스트를 돌리고 있어요",
       "testPassed": "{before, plural, =0 {마지막 테스트가 통과했어요} other {테스트가 #번 실패한 뒤 통과했어요}}",

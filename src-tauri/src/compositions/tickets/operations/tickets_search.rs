@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::convert::Infallible;
+use std::sync::Arc;
 use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
@@ -7,9 +8,9 @@ use work_tickets::{Scope, Ticket, TicketNumber};
 
 use crate::compositions::tickets::about_a_part::Places;
 use crate::compositions::tickets::held::Read;
-use crate::compositions::tickets::reads::Reads;
+use crate::compositions::tickets::reads::{Reads, now_ms};
 use crate::compositions::tickets::row::{LONGEST_PATH, RowRead, TicketsUnread};
-use crate::compositions::tickets::rows::{row_of, told};
+use crate::compositions::tickets::rows::{is_listed, row_of, told};
 use crate::compositions::wiki::operations::PartNamed;
 use crate::compositions::work_changes::operations::AskedMap;
 
@@ -33,6 +34,15 @@ pub(crate) struct TicketsSearchInput {
     /// Only the tickets about this part of the code: whose scope names the concept, or a path that is, lies in or
     /// holds a path of its code. A folder at the top of the repository counts only where it is or lies in that code.
     part: Option<PartNamed>,
+    /// Only these; without it every ticket.
+    among: Option<SearchedAmong>,
+}
+
+#[wire(input)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SearchedAmong {
+    /// Those that `tickets_list` has in no row and counts as `older`.
+    Older,
 }
 
 #[wire(output)]
@@ -75,6 +85,8 @@ impl Fetches<TicketsSearch> for Reads {
     ) -> Result<TicketsSearchOutput, Halt<Infallible>> {
         let words = input.text.as_str().split_whitespace();
         let words: Vec<String> = words.map(str::to_lowercase).collect();
+        let now_ms = now_ms();
+        let is_older_only = input.among == Some(SearchedAmong::Older);
         let mut found = Found {
             rows: Vec::new(),
             skip: usize::try_from(input.skip).unwrap_or(usize::MAX),
@@ -108,18 +120,33 @@ impl Fetches<TicketsSearch> for Reads {
                         let kept = asked.repository.places_of(&asked.store, *number);
                         kept.is_some_and(|one| part.has(&one.places))
                     };
-                    // One the page has already is not read.
-                    if !is_about || (words.is_empty() && found.passes()) {
+                    if !is_about {
                         continue;
                     }
                 }
-                let read = match held.get(number) {
-                    Some(read) => Some((*read).clone()),
-                    None => Read::of(&asked.store, *number),
+                let held = held.get(number).copied();
+                // All past the newest that is not held has ended long ago, once each of those was looked at.
+                let is_read_first = held.is_none() && present.is_still_reading;
+                let is_older = |read: &Read| {
+                    let listed = |ticket: &Arc<Ticket>| {
+                        is_listed(ticket, &present.stands(ticket, talks), now_ms)
+                    };
+                    !read.ticket().is_none_or(listed)
                 };
+                if is_older_only && held.is_some_and(|read| !is_older(read)) {
+                    continue;
+                }
+                // One the page has already is not read.
+                if words.is_empty() && !(is_older_only && is_read_first) && found.passes() {
+                    continue;
+                }
+                let read = held.cloned().or_else(|| Read::of(&asked.store, *number));
                 let Some(mut read) = read else {
                     continue;
                 };
+                if is_older_only && is_read_first && !is_older(&read) {
+                    continue;
+                }
                 let mut text = text_of(*number, &read);
                 if let Some(ticket) = read.ticket_mut()
                     && !ticket.concept_uids.is_empty()
