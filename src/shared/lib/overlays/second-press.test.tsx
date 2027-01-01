@@ -1,14 +1,20 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stopsSecondPress } from './second-press';
+
+/** What is remembered of a press outlives a test, so each test has a stretch of time of its own. */
+let begins = 0;
+beforeEach(() => {
+  begins += 10_000;
+});
 
 /** One press as the browser sends it, `detail` counted by the system. */
 function press(target: Element, { at, x = 10, detail = 1 }: { at: number; x?: number; detail?: number }) {
   for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const) {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: 10, detail });
-    Object.defineProperty(event, 'timeStamp', { value: at });
+    Object.defineProperty(event, 'timeStamp', { value: begins + at });
     fireEvent(target, event);
   }
 }
