@@ -127,6 +127,8 @@ pub enum WriteError {
     ChangedSince,
     /// Claude Code has kept no memory for this repository yet, so no folder holds a note.
     NoMemoryFolder,
+    /// This press found the folder. The person is shown its path before anything is written there.
+    MemoryFolderFound,
     WriteFailed,
     UndoChanged,
     NoteEdited,
@@ -506,6 +508,17 @@ pub struct MemoryFolder {
     pub chosen: bool,
 }
 
+/// Why no memory folder is chosen although there is one: nothing is written until the person picks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FolderQuestion {
+    Several,
+    /// The folder the person chose was not found, and another was.
+    ChosenNotFound,
+    /// Only one was found, and a place where another may be could not be looked into.
+    OthersUnread,
+}
+
 /// Everything Improve shows for one repository.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -526,6 +539,8 @@ pub struct ImproveState {
     pub load: SessionStartLoad,
     pub read: ReadSummary,
     pub memory_folders: Vec<MemoryFolder>,
+    #[serde(default)]
+    pub folder_question: Option<FolderQuestion>,
     /// One entry per file not read.
     pub partial: Vec<Reason>,
     /// Every kind's share from the last check, in `Kind::ALL` order; empty before one, or from

@@ -155,8 +155,8 @@ export function ImproveProposalDetail({
   proposal: HarnessImproveProposal;
   repoName: string;
   busy: boolean;
-  /** Why the last Keep of this proposal was refused, once it was. */
-  refused: { error: HarnessImproveWriteError | null } | null;
+  /** Why the last Keep of this proposal was refused, once it was, and the file or folder that is about. */
+  refused: { error: HarnessImproveWriteError | null; file: string } | null;
   onKeep: () => void;
   onDismiss: (mode: HarnessImproveDismissMode) => void;
   t: ImproveT;
@@ -174,7 +174,7 @@ export function ImproveProposalDetail({
           <div className="flex flex-col gap-2.5">
             {refused ? (
               <p role="alert" data-testid="harness-improve-error" className="text-body text-[color:var(--color-status-warning)]">
-                {writeErrorText(t, refused.error, proposal.file)}
+                {writeErrorText(t, refused.error, refused.file)}
               </p>
             ) : null}
             <ProposalActions proposal={proposal} managed={managed} repoName={repoName} busy={busy} onKeep={onKeep} onDismiss={onDismiss} t={t} />

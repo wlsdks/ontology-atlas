@@ -349,7 +349,7 @@ The rail item opens Harness's arrival tab, which is Improve while it is drawn
 | Notices | App-only page | `noticed.title`, `noticed.slowHook`, `noticed.overLimit` |
 | What this read | App-only page | its (i) popover: `info.whatRead.title`, `read.*` (`read.keptOff` when retention is Off), Restore |
 | Settings › Stored on this computer | App-only page | `harnessLabel`, `harnessSwitch`, `harnessCaption`, `harnessSize`, `harnessRetention*`, `harnessOffCaption`, Delete, `harnessDeleted`, `harnessFailed`, `claudeRetention` or `claudeRetentionDefault` |
-| Several memory folders | App-only page | `folders.title`, `folders.row`; proposals wait for a choice |
+| Several memory folders, the chosen one not found, or one found where not every place could be read | App-only page | `folders.title`, `folders.chosenNotFound` or `folders.othersUnread`, `folders.row`; proposals wait for a choice |
 | Empty | App-only page | `empty.title`, `empty.body`; no count |
 | Partial, failed | App-only page | `partial.body` with `reason.*`; `error.folder` |
 | Write or undo refused | App-only page | `error.changedSince`, `error.writeFailed`, `error.undoChanged`, `error.noteEdited` in the proposal or row; the person's bytes unchanged |
@@ -541,6 +541,9 @@ None. Decided on the owner's words: on once a repository is connected, after a s
 
 ## Revisions
 
+- 2027-01-01: a Keep writes only in a memory folder the person was shown or picked. One that the press itself found is shown first
+  (`error.memoryFolderFound`) and written in by the next press. A lone folder no longer stands in for the chosen one
+  (`folders.chosenNotFound`), nor where a place that may hold another could not be read (`folders.othersUnread`).
 - 2026-12-26: the Settings caption said that nothing written is kept, though a Keep and an Undo save `MEMORY.md` as it
   was (section 3's versions); it says so now, and that Delete takes those copies too.
 

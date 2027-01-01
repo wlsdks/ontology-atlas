@@ -53,6 +53,7 @@ fn enums_use_the_contracts_camel_case_strings() {
             WriteError::Managed,
             WriteError::Held,
             WriteError::NoMemoryFolder,
+            WriteError::MemoryFolderFound,
         ],
         json!([
             "changedSince",
@@ -61,7 +62,8 @@ fn enums_use_the_contracts_camel_case_strings() {
             "noteEdited",
             "managed",
             "held",
-            "noMemoryFolder"
+            "noMemoryFolder",
+            "memoryFolderFound"
         ]),
     );
     round_trip(
@@ -348,6 +350,7 @@ fn improve_state_round_trips_with_camel_case_names() {
             changed_at_ms: Some(400),
             chosen: true,
         }],
+        folder_question: Some(FolderQuestion::ChosenNotFound),
         partial: vec![Reason::Denied],
         measured: vec![Measured {
             kind: Kind::WideSubagent,
@@ -381,6 +384,7 @@ fn improve_state_round_trips_with_camel_case_names() {
                 "id": "f1", "path": "~/.claude/projects/x/memory", "notes": 7,
                 "changedAtMs": 400, "chosen": true
             }],
+            "folderQuestion": "chosenNotFound",
             "partial": ["denied"],
             "measured": [{ "kind": "wideSubagent", "share": 0.5, "unit": "tokens" }]
         }),

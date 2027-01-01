@@ -7,6 +7,8 @@
   },
   "folders": {
     "title": "Claude Code가 이 저장소의 메모리를 {count}개 폴더에 두고 있어요. 점검할 폴더를 골라 주세요.",
+    "chosenNotFound": "골라 둔 메모리 폴더를 찾지 못해서 지금은 아무것도 쓰지 않아요. 대신 아래 폴더를 쓰려면 눌러 주세요.",
+    "othersUnread": "이 저장소의 메모리 폴더를 하나 찾았지만, 열어 보지 못한 곳이 있어서 다른 폴더가 더 있을 수 있어요. 이 폴더를 쓰려면 눌러 주세요.",
     "row": "{path} · 메모 {count}개 · {date} 변경"
   },
   "empty": {
@@ -25,6 +27,7 @@
   "error": {
     "changedSince": "점검 뒤에 {file} 파일이 바뀌어서 Atlas는 바꾸지 않았어요. 다음 점검이 지금 줄을 기준으로 다시 제안해요.",
     "noMemoryFolder": "이 저장소에는 아직 Claude Code의 메모리 폴더가 없어서 쓸 곳이 없어요. Claude Code가 여기서 무언가를 처음 기억할 때 폴더가 생기니, 그다음에 다시 눌러 주세요.",
+    "memoryFolderFound": "이 저장소의 Claude Code 메모리 폴더를 이제 찾았어요({folder}). 아직 아무것도 쓰지 않았어요. 여기에 쓰려면 적용을 다시 눌러 주세요.",
     "writeFailed": "{file}에 쓰지 못했어요. 파일은 그대로예요.",
     "undoChanged": "Atlas가 쓴 뒤에 {file} 파일이 바뀌어 Atlas가 바꾼 부분이 더 이상 없어서 아무것도 되돌리지 않았어요.",
     "noteEdited": "Atlas가 쓴 뒤에 {note} 파일을 고치셔서, Atlas는 그 파일을 그대로 두고 목차 줄만 지웠어요."

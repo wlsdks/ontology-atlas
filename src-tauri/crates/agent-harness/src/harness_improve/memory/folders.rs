@@ -29,6 +29,24 @@ pub const MANAGED_SETTINGS: &[&str] = &["C:\\Program Files\\ClaudeCode\\managed-
 #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 pub const MANAGED_SETTINGS: &[&str] = &[];
 
+/// Whether every place was looked into where a memory folder may be.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Looked {
+    #[default]
+    Everywhere,
+    /// Another folder may be where a place could not be read.
+    NotEverywhere,
+}
+
+/// The memory folders found in one config home.
+#[derive(Debug, Default)]
+pub struct Discovered {
+    pub folders: Vec<MemoryFolder>,
+    /// Why a memory folder that is there was not read.
+    pub refused: Option<Reason>,
+    pub looked: Looked,
+}
+
 /// Where this machine's paths start: the home folder and the managed settings files.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Machine {
@@ -87,16 +105,27 @@ fn profile_homes(fs: &dyn ConfigFs, home: &Path) -> Vec<PathBuf> {
         .into_iter()
         .filter(|entry| entry.kind == EntryKind::Dir)
         .map(|entry| root.join(entry.name).join("home"))
-        .filter(|path| is_folder(fs, path))
+        // One that cannot be read stays, so that what is looked for in it is known to be missed.
+        .filter(|path| match fs.metadata(path) {
+            Ok(meta) => meta.kind == EntryKind::Dir,
+            Err(reason) => reason != Reason::NotFound,
+        })
         .collect();
     homes.sort();
     homes.truncate(machine_calls::terminal_profiles::MAX_TERMINAL_PROFILES);
     homes
 }
 
-fn is_folder(fs: &dyn ConfigFs, path: &Path) -> bool {
-    fs.metadata(path)
-        .is_ok_and(|meta| meta.kind == EntryKind::Dir)
+/// Whether `path` is a folder. One that cannot be asked about is none, and `looked` says so.
+fn may_be_folder(fs: &dyn ConfigFs, path: &Path, looked: &mut Looked) -> bool {
+    match fs.metadata(path) {
+        Ok(meta) => meta.kind == EntryKind::Dir,
+        Err(Reason::NotFound) => false,
+        Err(_) => {
+            *looked = Looked::NotEverywhere;
+            false
+        }
+    }
 }
 
 /// A settings file's JSON object; `None` when it is missing, too large or not an object.
@@ -218,10 +247,15 @@ fn folder_names(repo_root: &Path) -> Vec<String> {
 
 /// `projects/<name>/memory` candidates under `config_home`, real folders only. A cut name matches
 /// every folder that begins with its first 200 characters and a `-`.
-fn default_folders(fs: &dyn ConfigFs, config_home: &Path, repo_root: &Path) -> Vec<PathBuf> {
+fn default_folders(
+    fs: &dyn ConfigFs,
+    config_home: &Path,
+    repo_root: &Path,
+) -> (Vec<PathBuf>, Looked) {
     let projects = config_home.join("projects");
-    if !is_folder(fs, &projects) {
-        return Vec::new();
+    let mut looked = Looked::Everywhere;
+    if !may_be_folder(fs, &projects, &mut looked) {
+        return (Vec::new(), looked);
     }
     let mut listing: Option<Vec<OsString>> = None;
     let mut folders = Vec::new();
@@ -232,7 +266,11 @@ fn default_folders(fs: &dyn ConfigFs, config_home: &Path, repo_root: &Path) -> V
         }
         let prefix = format!("{}-", &name[..FOLDER_NAME_MAX]);
         let entries = listing.get_or_insert_with(|| {
-            fs.read_dir(&projects)
+            let listed = fs.read_dir(&projects);
+            if listed.is_err() {
+                looked = Looked::NotEverywhere;
+            }
+            listed
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|entry| entry.kind == EntryKind::Dir)
@@ -247,11 +285,11 @@ fn default_folders(fs: &dyn ConfigFs, config_home: &Path, repo_root: &Path) -> V
                 .map(|entry| projects.join(entry)),
         );
     }
-    folders
-        .into_iter()
-        .filter(|folder| is_folder(fs, folder))
-        .map(|folder| folder.join("memory"))
-        .collect()
+    folders.retain(|folder| may_be_folder(fs, folder, &mut looked));
+    for folder in &mut folders {
+        folder.push("memory");
+    }
+    (folders, looked)
 }
 
 /// `path` with the home folder shown as `~`.
@@ -320,31 +358,29 @@ pub(crate) fn discover_in(
     config_home: &Path,
     repo_root: &Path,
     machine: &Machine,
-) -> Result<Vec<MemoryFolder>, Reason> {
+) -> Discovered {
     // A linked config home is read and written at its real path; below it no link is followed.
     let config_home =
         confined_files::verbatim::canonicalize(config_home).unwrap_or_else(|_| config_home.into());
-    let candidates = match auto_memory_directory(fs, &config_home, machine) {
-        Some(folder) => vec![folder],
+    let (candidates, looked) = match auto_memory_directory(fs, &config_home, machine) {
+        Some(folder) => (vec![folder], Looked::Everywhere),
         None => default_folders(fs, &config_home, repo_root),
     };
-    let mut folders = Vec::new();
-    let mut refused = None;
+    let mut found = Discovered {
+        looked,
+        ..Discovered::default()
+    };
     for candidate in candidates {
         match describe(fs, &candidate, machine.home.as_deref()) {
-            Ok(Some(folder))
-                if !folders
-                    .iter()
-                    .any(|known: &MemoryFolder| known.id == folder.id) =>
-            {
-                folders.push(folder);
+            Ok(Some(folder)) if !found.folders.iter().any(|known| known.id == folder.id) => {
+                found.folders.push(folder);
             }
-            Ok(_) => {}
-            Err(reason) => refused = refused.or(Some(reason)),
+            Ok(_) | Err(Reason::NotFound) => {}
+            Err(reason) => {
+                found.refused = found.refused.or(Some(reason));
+                found.looked = Looked::NotEverywhere;
+            }
         }
     }
-    match refused {
-        Some(reason) if folders.is_empty() => Err(reason),
-        _ => Ok(folders),
-    }
+    found
 }

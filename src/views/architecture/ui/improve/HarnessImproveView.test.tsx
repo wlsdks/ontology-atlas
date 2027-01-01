@@ -209,6 +209,17 @@ describe('Keep, Undo and Skip', () => {
     expect(proposals()).toHaveLength(2);
   });
 
+  it('names the folder the press found once the page has read it', async () => {
+    const fixture = improveStateFixture();
+    const { improve, rerender } = mount({ ...fixture, read: { ...fixture.read, memoryPath: null } });
+    vi.mocked(improve.actions.keep).mockRejectedValueOnce('memoryFolderFound');
+    fireEvent.click(within(detail()).getByTestId('harness-improve-keep'));
+    await waitFor(() => expect(within(detail()).getByTestId('harness-improve-keep')).toBeEnabled());
+    expect(screen.queryByRole('alert')).toBeNull();
+    rerender(fixture);
+    expect(screen.getByRole('alert')).toHaveTextContent(fixture.read.memoryPath!);
+  });
+
   it('puts a kept change back on Undo and says an edited note was left in place', async () => {
     const kept = keptFixture({ verdict: { kind: 'helped', low: 72, high: 118, sessions: 15 }, after: 41, watching: null });
     const { improve } = mount(improveStateFixture({ proposals: [], kept: [kept] }));
@@ -290,6 +301,7 @@ describe('states', () => {
   it('asks which memory folder to check before proposing from any', () => {
     const { improve } = mount(
       improveStateFixture({
+        folderQuestion: 'several',
         memoryFolders: [
           { id: 'a', path: '~/.claude/projects/a/memory', notes: 6, changedAtMs: null, chosen: false },
           { id: 'b', path: '~/.claude/projects/b/memory', notes: 2, changedAtMs: null, chosen: false },
@@ -298,6 +310,26 @@ describe('states', () => {
     );
     expect(screen.queryByTestId('harness-improve-proposal')).toBeNull();
     fireEvent.click(screen.getAllByTestId('harness-improve-folder')[1]!);
+    expect(improve.actions.chooseMemoryFolder).toHaveBeenCalledWith('b');
+  });
+
+  it('asks before it uses the only folder there is in place of the chosen one', async () => {
+    const { improve, rerender } = mount(improveStateFixture());
+    vi.mocked(improve.actions.keep).mockRejectedValueOnce('held');
+    const keep = within(detail()).getByTestId('harness-improve-keep');
+    keep.focus();
+    fireEvent.click(keep);
+    await waitFor(() => expect(keep).toBeEnabled());
+    rerender(
+      improveStateFixture({
+        folderQuestion: 'chosenNotFound',
+        memoryFolders: [{ id: 'b', path: '~/.claude-work/projects/b/memory', notes: 2, changedAtMs: null, chosen: false }],
+      }),
+    );
+    expect(screen.queryByTestId('harness-improve-keep')).toBeNull();
+    expect(screen.getByTestId('harness-improve-title')).toHaveTextContent('2');
+    expect(screen.getByTestId('harness-improve-folders')).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.click(screen.getByTestId('harness-improve-folder'));
     expect(improve.actions.chooseMemoryFolder).toHaveBeenCalledWith('b');
   });
 

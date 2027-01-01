@@ -114,6 +114,7 @@ function stateWith(overrides: Partial<HarnessImproveState> = {}): HarnessImprove
       dismissed: [],
     },
     memoryFolders: [],
+    folderQuestion: null,
     partial: [],
     measured: MEASURED,
     ...overrides,

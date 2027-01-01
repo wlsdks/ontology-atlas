@@ -225,6 +225,7 @@ test.describe("the tab row and the rail", () => {
         dismissed: [],
       },
       memoryFolders: [],
+      folderQuestion: null,
       partial: [],
       ...overrides,
     };

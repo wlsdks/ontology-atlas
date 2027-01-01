@@ -267,7 +267,7 @@ function ImproveBody({
 
   const board = improveBoard(state);
   const selected = resolveSelection(board, chosen);
-  const needsFolder = state.memoryFolders.length > 1 && !state.memoryFolders.some((folder) => folder.chosen);
+  const needsFolder = state.folderQuestion !== null;
   const empty = state.read.sessions + state.read.subagents === 0 && state.read.notes === 0 && state.proposals.length === 0;
   /* Nothing read yet only because every session found is still being written. */
   const onlyRunning = empty && state.read.waitingSessions + state.read.waitingSubagents > 0;
@@ -277,8 +277,8 @@ function ImproveBody({
     ? t('empty.waitingTitle')
     : empty
       ? t('empty.title')
-      : waiting.length > 0
-        ? t('stage.proposals', { count: waiting.length })
+      : state.proposals.length > 0
+        ? t('stage.proposals', { count: state.proposals.length })
         : t('stage.nothing');
   const lead =
     empty || needsFolder ? null
@@ -289,6 +289,12 @@ function ImproveBody({
   const ranks = new Map(waiting.map((proposal, index) => [proposal.kind, index + 1] as const));
 
   const selectedRow = board.groups.flatMap((group) => group.rows).find((row) => rowKey(row) === selected) ?? null;
+  /* A folder the press found is named, so what it says waits for the state that has its path. */
+  const refusalOf = ({ kind, file }: HarnessImproveProposal) => {
+    const error = refused.get(kind) ?? null;
+    const about = error === 'memoryFolderFound' ? state.read.memoryPath : file;
+    return refused.has(kind) && about !== null ? { error, file: about } : null;
+  };
   const detail =
     selectedRow?.group === 'proposals' && !needsFolder ? (
       <ImproveProposalDetail
@@ -298,7 +304,7 @@ function ImproveBody({
         proposal={selectedRow.proposal}
         repoName={repositoryName(repoRoot)}
         busy={busy}
-        refused={refused.has(selectedRow.kind) ? { error: refused.get(selectedRow.kind) ?? null } : null}
+        refused={refusalOf(selectedRow.proposal)}
         onKeep={() => void keep(selectedRow.proposal)}
         onDismiss={(mode) => void dismiss(selectedRow.kind, mode)}
         t={t}
@@ -341,7 +347,7 @@ function ImproveBody({
             {looked.length === 0 ? t('empty.bodyNowhere') : t(onlyRunning ? 'empty.waitingBody' : 'empty.body', { paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked) })}
           </p>
         ) : needsFolder ? (
-          <ImproveMemoryFolders folders={state.memoryFolders} busy={busy} onChoose={chooseFolder} />
+          <ImproveMemoryFolders folders={state.memoryFolders} question={state.folderQuestion} busy={busy} onChoose={chooseFolder} />
         ) : (
           <div className="flex flex-col gap-2">
             <ImproveBoard board={board} selected={selected} onSelect={(key) => { setChosen(key); setUndone(null); }} t={t} />

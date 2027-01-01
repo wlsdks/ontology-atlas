@@ -272,54 +272,119 @@ fn a_repository_with_no_memory_folder_says_so_and_writes_nothing() {
     assert!(world.parts.kept_over.lock().unwrap().is_empty());
 }
 
-#[test]
-fn keep_finds_the_memory_folder_made_after_the_check() {
-    let world = World::new("memory-made-later");
+/// Two checked sessions with a proposal, in a repository with the memory folders `ids`.
+fn world_with_folders(name: &str, ids: &[&str], looked: Looked) -> (World, Runtime) {
+    let world = World::new(name);
     for n in 1..=2 {
         world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
     }
+    has_folders(&world, ids);
+    *world.parts.looked.lock().unwrap() = looked;
     let runtime = world.runtime();
     actions::notice_shown(&runtime, &world.repo).expect("notice");
     check(&world, &runtime);
-    assert_eq!(
-        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en"),
-        Err(WriteError::NoMemoryFolder)
-    );
+    (world, runtime)
+}
 
-    *world.parts.folders.lock().unwrap() = vec![MemoryFolder {
-        id: "m1".into(),
-        path: world.base.join("memory").to_string_lossy().into_owned(),
+fn has_folders(world: &World, ids: &[&str]) {
+    let folders = ids.iter().map(|id| MemoryFolder {
+        id: (*id).into(),
+        path: world.base.join(id).to_string_lossy().into_owned(),
         ..MemoryFolder::default()
-    }];
+    });
+    *world.parts.folders.lock().unwrap() = folders.collect();
+}
+
+/// Presses Keep and says what it answered; nothing may be written.
+#[track_caller]
+fn refused(world: &World, runtime: &Runtime) -> WriteError {
+    let answer = actions::keep(runtime, &world.repo, Kind::BigOutput, "en");
+    assert!(
+        world.parts.kept_over.lock().unwrap().is_empty(),
+        "a folder the person was not shown got a note"
+    );
+    answer.expect_err("nothing was written")
+}
+
+#[test]
+fn a_memory_folder_this_press_found_is_shown_and_written_on_the_next() {
+    let (world, runtime) = world_with_folders("memory-made-later", &[], Looked::Everywhere);
+    assert_eq!(refused(&world, &runtime), WriteError::NoMemoryFolder);
+
+    has_folders(&world, &["m1"]);
     *world.parts.index_sha.lock().unwrap() = Some("ab".repeat(32));
+    assert_eq!(refused(&world, &runtime), WriteError::MemoryFolderFound);
+    let path = world.base.join("m1").to_string_lossy().into_owned();
+    assert_eq!(world.state().read.memory_path, Some(path), "it is shown");
+
     actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("keep");
     assert_eq!(
         *world.parts.kept_over.lock().unwrap(),
         vec![Some("ab".repeat(32))]
     );
-    assert!(world.state().memory_folders[0].chosen, "the page names it");
+}
+
+#[test]
+fn another_folder_never_stands_in_for_the_one_the_person_chose() {
+    let (world, runtime) = world_with_folders("memory-other", &["a", "b"], Looked::Everywhere);
+    assert!(actions::choose_memory_folder(&runtime, &world.repo, "a"));
+    has_folders(&world, &[]);
+    check(&world, &runtime);
+    has_folders(&world, &["b"]);
+    for after in ["the press", "the next press"] {
+        assert_eq!(refused(&world, &runtime), WriteError::Held, "{after}");
+    }
+    check(&world, &runtime);
+    assert_eq!(refused(&world, &runtime), WriteError::Held, "a check");
+    let state = world.state();
+    assert_eq!(
+        state.folder_question,
+        Some(FolderQuestion::ChosenNotFound),
+        "the person is asked"
+    );
+    assert_eq!(state.read.memory_path, None);
+
+    assert!(actions::choose_memory_folder(&runtime, &world.repo, "b"));
+    assert_eq!(world.state().folder_question, None);
+    actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("keep");
+}
+
+#[test]
+fn the_only_folder_found_waits_for_the_person_where_another_may_be() {
+    for made in ["before the check", "after the check"] {
+        let ids: &[&str] = if made == "before the check" {
+            &["m1"]
+        } else {
+            &[]
+        };
+        let (world, runtime) = world_with_folders("memory-unread", ids, Looked::NotEverywhere);
+        has_folders(&world, &["m1"]);
+        assert_eq!(refused(&world, &runtime), WriteError::Held, "{made}");
+        let question = world.state().folder_question;
+        assert_eq!(question, Some(FolderQuestion::OthersUnread), "{made}");
+        assert!(actions::choose_memory_folder(&runtime, &world.repo, "m1"));
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("keep");
+    }
 }
 
 #[test]
 fn several_folders_made_after_the_check_wait_for_the_person_s_choice() {
-    let world = World::new("memory-several-later");
-    for n in 1..=2 {
-        world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
-    }
-    let runtime = world.runtime();
-    actions::notice_shown(&runtime, &world.repo).expect("notice");
-    check(&world, &runtime);
-    *world.parts.folders.lock().unwrap() = ["m1", "m2"]
-        .map(|id| MemoryFolder {
-            id: id.into(),
-            path: world.base.join(id).to_string_lossy().into_owned(),
-            ..MemoryFolder::default()
-        })
-        .into();
-    assert_eq!(
-        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en"),
-        Err(WriteError::Held)
-    );
-    assert!(world.parts.kept_over.lock().unwrap().is_empty());
+    let (world, runtime) = world_with_folders("memory-several-later", &[], Looked::Everywhere);
+    has_folders(&world, &["m1", "m2"]);
+    assert_eq!(refused(&world, &runtime), WriteError::Held);
     assert_eq!(world.state().memory_folders.len(), 2);
+    assert_eq!(world.state().folder_question, Some(FolderQuestion::Several));
+}
+
+#[test]
+fn the_only_folder_an_older_atlas_marked_in_place_of_the_chosen_one_gets_no_note() {
+    let (world, runtime) = world_with_folders("memory-older-mark", &["b"], Looked::Everywhere);
+    let store = world.store();
+    let mut state = store.state(&world.key()).expect("read").expect("state");
+    assert!(state.memory_folders[0].chosen);
+    state.chosen_folder = Some("a".into());
+    store.save_state(&world.key(), &mut state).expect("saved");
+    assert_eq!(refused(&world, &runtime), WriteError::Held);
+    let question = world.state().folder_question;
+    assert_eq!(question, Some(FolderQuestion::ChosenNotFound));
 }

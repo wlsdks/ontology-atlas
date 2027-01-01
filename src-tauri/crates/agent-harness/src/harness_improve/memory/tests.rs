@@ -266,7 +266,7 @@ fn the_projects_folder_named_after_the_repository_is_found_with_its_notes() {
     project_memory(&home, "/Users/someone/dev/other", &["c.md"]);
 
     let fs = RecordingConfigFs::new();
-    let found = folders::discover_in(&fs, &home.config, Path::new(repo), &home.machine).unwrap();
+    let found = folders::discover_in(&fs, &home.config, Path::new(repo), &home.machine).folders;
     assert_eq!(found.len(), 1);
     assert_eq!(
         found[0].path,
@@ -301,7 +301,7 @@ fn a_korean_repository_path_is_found_in_either_form() {
         Path::new(composed),
         &home.machine,
     )
-    .unwrap();
+    .folders;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].notes, 1);
 }
@@ -325,7 +325,7 @@ fn a_cut_name_matches_each_folder_that_begins_with_it() {
         Path::new(&repo),
         &home.machine,
     )
-    .unwrap();
+    .folders;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].notes, 1);
 }
@@ -352,10 +352,35 @@ fn a_linked_memory_or_project_folder_is_never_followed() {
 
     for repo in ["/r", "/s"] {
         let fs = RecordingConfigFs::new();
-        let found =
-            folders::discover_in(&fs, &home.config, Path::new(repo), &home.machine).unwrap();
+        let found = folders::discover_in(&fs, &home.config, Path::new(repo), &home.machine).folders;
         assert!(found.is_empty());
         assert!(!fs.touched_below(&elsewhere));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_place_that_cannot_be_read_is_told_and_one_that_is_not_there_is_not() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = home("unread-place");
+    let repo = Path::new("/r");
+    let find = || folders::discover_in(&SystemConfigFs, &home.config, repo, &home.machine);
+    assert_eq!(find().looked, folders::Looked::Everywhere, "nothing yet");
+    project_memory(&home, "/r", &["a.md"]);
+    let found = find();
+    assert_eq!(found.looked, folders::Looked::Everywhere);
+    assert_eq!(found.folders.len(), 1);
+
+    let set = |path: &Path, mode| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let projects = home.config.join("projects");
+    for shut in [home.config.clone(), projects.clone(), projects.join("-r")] {
+        set(&shut, 0o000);
+        let found = find();
+        set(&shut, 0o700);
+        assert!(found.folders.is_empty(), "{}", shut.display());
+        assert_eq!(found.looked, folders::Looked::NotEverywhere);
     }
 }
 
@@ -387,7 +412,7 @@ fn auto_memory_directory_comes_from_user_or_managed_settings_never_project_or_lo
 
     let found = |fs: &dyn ConfigFs| {
         folders::discover_in(fs, &home.config, &repo, &home.machine)
-            .unwrap()
+            .folders
             .into_iter()
             .map(|folder| folder.path)
             .collect::<Vec<_>>()
@@ -1049,7 +1074,7 @@ fn a_linked_config_home_is_found_and_kept_at_its_real_path() {
         Path::new(repo),
         &home.machine,
     )
-    .unwrap();
+    .folders;
     assert_eq!(found.len(), 1);
     let path = folders::expand_shown(&found[0].path, Some(&home.home));
     assert_eq!(path, memory_folder);
@@ -1077,7 +1102,7 @@ fn a_linked_auto_memory_directory_is_kept_at_its_real_path() {
         Path::new("/r"),
         &home.machine,
     )
-    .unwrap();
+    .folders;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].path, "~/memory-real");
     let versions = home.home.join("app/versions");
