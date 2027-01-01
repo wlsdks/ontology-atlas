@@ -6,7 +6,7 @@ import type { AgentScreen } from "./agent-screen";
 import type { Piece } from "./compose-picture";
 import { cutLonePart, type LonePart } from "./lone-part";
 import { beQuiet, branchRow, dropOnMain, holdOverMain, liftBranch, mergeIt, openAgents, openBranches, openTask, openTaskQuietly, undoMerge, type Merged, type Shooting } from "./open-story";
-import { from, HISTORY, markTree, PHONE_SCALE, pieceOf, RADIUS, TALL, TREE } from "./phone-parts";
+import { from, HISTORY, markTree, PHONE_SCALE, pieceOf, RADIUS, TALL, TREE, TREE_ASKS } from "./phone-parts";
 import { phoneTerminals } from "./phone-terminal";
 import { around, boxOf, grown, roundBox, windowParts, type Box, type WindowParts } from "./story-boxes";
 import type { ShopMoment } from "./story-shop";
@@ -232,7 +232,7 @@ export function phoneChapters(shooting: Shooting, chosenMap: Buffer): (() => Pro
       await markTree(page);
       // main's line runs along the tree's own edge, so the ground around the tree comes along.
       const [side, above] = [14, 12];
-      const tree = await cutLonePart(page, words, TREE, WIDE - 2 * side, { air: { x: side, y: above } });
+      const tree = await cutLonePart(page, words, TREE, WIDE - 2 * side, { air: { x: side, y: above }, styles: TREE_ASKS });
       const said = await tree.boxOf("button", words.app.undo);
       const commit = await tree.boxOf(byId("git-tree-row"));
       return { merged: whole({ ...tree, width: WIDE, height: tree.height + above }, { undo: [roundBox([side - 6, said[1] - 5, WIDE - 2 * side + 12, commit[1] + commit[3] - said[1] + 5])] }) };

@@ -53,6 +53,7 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   tickets_rule_add: TICKETS,
   agent_changes_take_back: GIT,
   auto_pull_set: GIT,
+  git_github_follow_set: GIT,
   main_forward: GIT,
 };
 
