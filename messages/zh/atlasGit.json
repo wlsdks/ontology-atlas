@@ -1154,7 +1154,7 @@
     "wayDefault": "默认登录",
     "wayDefaultIs": "Push、Pull 和 Fetch 按此电脑现在的方式登录。",
     "waySavedIs": "Git 会在此电脑的密码库中查找这个用户名。Atlas 看不到密码。",
-    "signInUnused": "远程地址在其他主机上或使用 SSH，因此这里不会用到已保存的登录。",
+    "signInUnused": "远程地址在其他主机上或不使用 HTTPS，因此这里不会用到已保存的登录。",
     "own": "此仓库中设置的姓名",
     "mismatch": "此处选择了 {label}，但下一个提交将署名 {name} · {email}，或以其他方式登录。",
     "useAgain": "重新使用 {label}",
@@ -1184,7 +1184,7 @@
     "keyPickTitle": "选择此账号的 SSH 密钥",
     "thisLabel": "此账号",
     "thisEmail": "此邮箱",
-    "effect": "使用 {label} 后，此处的提交会写入 {email}，Push、Pull 和 Fetch 以此账号登录。此处的终端和智能体也一样。",
+    "effect": "使用 {label} 后，此处的提交会写入 {email}，Push、Pull 和 Fetch 会先用此账号连接。此处的终端和智能体也一样。",
     "effectKey": "使用 {label} 后，此处的提交会写入 {email}，Push、Pull 和 Fetch 先用此账号的密钥连接。此处的终端和智能体也一样。",
     "effectNameOnly": "使用 {label} 后，此处的提交会写入 {email}，Push、Pull 和 Fetch 按此电脑的默认方式登录。此处的终端和智能体也一样。",
     "effectNoSignIn": "使用 {label} 后，此处的提交会写入 {email}。此处的终端和智能体也一样。",
@@ -1215,7 +1215,13 @@
     "added": "已添加 {label}。要在仓库中使用，请在 Git 栏末尾选择它。",
     "saved": "已保存 {label}。使用它的仓库保留之前的设置，直到你在那里重新选择它。",
     "editKeeps": "使用此账号的仓库保留现在的设置，直到你在那里重新选择它。",
-    "keywords": "git 账号 姓名 ssh 密钥 登录 工作 个人"
+    "keywords": "git 账号 姓名 ssh 密钥 登录 工作 个人",
+    "keyOpenHere": "这台电脑的其他用户也能打开密钥文件 {path}，因此 ssh 会跳过它，Atlas 也不会连接远程仓库。请在终端中对该文件执行 chmod 600。",
+    "keyOpen": "这台电脑的其他用户也能打开 {label} 的密钥文件 {path}，因此 ssh 会跳过它。请在终端中对该文件执行 chmod 600。",
+    "keyLocked": "Atlas 不会询问密码短语。设有密码短语的密钥只有在已解锁时才能使用，例如在 ssh-agent 中。",
+    "leftUser": "此仓库的 Git 设置中仍指定了登录用户名。该行不是 Atlas 写入的，因此保持不变。",
+    "leftUserAt": "此仓库的 Git 设置中仍指定了登录 {host} 的用户名。该行不是 Atlas 写入的，因此保持不变。",
+    "undonePart": "已恢复，但之后被其他程序更改的设置保持不变：{settings}"
   },
   "agents": {
     "place": "智能体的更改",

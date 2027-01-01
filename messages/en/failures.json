@@ -390,5 +390,8 @@
   "git-account-settings-variable": "Nothing was written. Atlas was started with an environment variable that sets the name, the email or the sign-in, and it would still win.",
   "git-account-settings-overruled": "Nothing was written. Another settings file of this repository sets the same values and would still win.",
   "git-account-undo-gone": "Nothing was changed. Atlas no longer holds the earlier account. Choose it in the list.",
-  "git-key-not-alone": "The key was not used. This repository now names another key or another program to sign in with. Look at the account again."
+  "git-key-not-alone": "The key was not used. This repository now names another key or another program to sign in with. Look at the account again.",
+  "git-key-open": "Nothing was sent, received or changed. Other users of this computer can open this account's key file, so ssh skips it. In a terminal, run chmod 600 on the file, then try again.",
+  "git-account-address-rule": "Nothing was written. A Git setting, url.*.insteadOf or pushInsteadOf, sends this remote another way than this account signs in. Remove that setting, or choose an account that signs in the other way.",
+  "git-account-own-user": "Nothing was written. This repository's Git settings name another user to sign in as, and Atlas did not write that line. Remove credential.username or credential.*.username there, then try again."
 }

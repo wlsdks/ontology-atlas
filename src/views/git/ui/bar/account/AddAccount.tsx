@@ -55,6 +55,7 @@ export function AddAccount({ accounts, now, name, remoteAddress, draft, onWrite,
           <FormSentence ink="primary">{t(effect, { label, email })}</FormSentence>
           {now.signInKept === null ? null : <FormSentence>{t(now.signInKept === "in-address" ? "addressPassword" : "pushAddress")}</FormSentence>}
           {now.signInKept === null && to !== "" && remoteAddress !== null ? <FormSentence>{t("addressChanges", { from: remoteAddress, to })}</FormSentence> : null}
+          {now.variable === null ? null : <div data-testid="git-account-form-variable"><FormSentence ink="warning">{t("variable", { name: now.variable })}</FormSentence></div>}
           {now.unpushed > 0 ? <FormSentence>{t("unpushed", { count: now.unpushed })}</FormSentence> : null}
         </div>
         {accounts.said?.kind === "failed" || accounts.said?.kind === "unknown" ? <Said accounts={accounts} /> : null}

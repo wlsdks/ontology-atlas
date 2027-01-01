@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-import { gitWithAccounts, KEY, openAccounts, SAVED } from "./accounts-fixture";
+import { answerAccounts, commitFormWithAccounts, gitWithAccounts, KEY, openAccounts, SAVED } from "./accounts-fixture";
+import { openGit } from "./git-bridge";
+import { answerMerge, conflictLines, stoppedAt } from "./merge-answers";
+import { answerRepository, changesWith, rowLike } from "./repository-answers";
 
 /** The accounts of this computer, at the end of Git's bar and in Settings. What each press writes is `git-review`'s own tests. */
 
@@ -96,6 +99,78 @@ test("a name changed by another program is told, and one press uses the account 
   await panel.getByTestId("git-account-use-again").click();
   await expect(panel.getByTestId("git-account-mismatch")).toHaveCount(0);
   expect(rust.asked).toEqual(["choose Work"]);
+});
+
+test("the commit form says that the next commit is not the chosen account's, and one press uses it again", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 950 });
+  const rust = await commitFormWithAccounts(page, { accounts: [WORK, CLIENT], chosen: "Work" });
+  const line = page.getByTestId("git-commit-place").getByTestId("git-commit-account-mismatch");
+  await expect(page.getByTestId("git-commit")).toBeVisible();
+  await expect(line).toHaveCount(0);
+  const comeBack = (matches: boolean) => {
+    rust.matches = matches;
+    return page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  };
+  for (const _ of ["once", "twice"]) {
+    await comeBack(false);
+    await expect(line).toContainText("Work is chosen here, but the next commit would be by Mina · me@x.example");
+    await expect(page.getByTestId("git-commit-name"), "one line says whose it is").toHaveCount(0);
+    await line.getByTestId("git-commit-account-again").click();
+    await expect(line).toHaveCount(0);
+  }
+  await comeBack(false);
+  rust.refuses = "git-account-settings-overruled";
+  await line.getByTestId("git-commit-account-again").click();
+  await expect(line.getByRole("alert")).toContainText("Nothing was written.");
+  await line.getByTestId("git-commit-account-change").click();
+  const panel = page.getByTestId("git-account-panel");
+  await expect(panel.getByTestId("git-account-mismatch")).toBeVisible();
+  rust.refuses = null;
+  await panel.getByTestId("git-account-row").last().click();
+  await expect(line).toHaveCount(0);
+  expect(rust.asked).toEqual(["choose Work", "choose Work", "choose Work", "choose Client"]);
+});
+
+test("a merge that waits for its commit says it too", async ({ page }) => {
+  const rust = await answerAccounts(page, { accounts: [WORK], chosen: "Work" });
+  rust.matches = false;
+  const stopped = stoppedAt("every shape");
+  await answerRepository(page, { changes: [changesWith(stopped.files.map((file) => rowLike("src/app.ts", file.path, { change: "conflict", noTick: "conflict", startsTicked: false })), { branch: "main", operation: "merge" })] });
+  await answerMerge(page, { stopped, lines: conflictLines("every shape") });
+  await openGit(page);
+  const merge = page.getByTestId("git-stopped");
+  await expect(merge.getByTestId("git-commit-account-mismatch")).toContainText("Work is chosen here");
+  await merge.getByTestId("git-commit-account-again").click();
+  await expect(merge.getByTestId("git-commit-account-mismatch")).toHaveCount(0);
+});
+
+test("only for a remote at GitHub the result says that gh has an account of its own", async ({ page }) => {
+  const rust = await gitWithAccounts(page, { accounts: [WORK, CLIENT], more: { remoteHost: "gitlab.com" } });
+  const panel = await openAccounts(page);
+  await panel.getByTestId("git-account-row").first().click();
+  await expect(panel.getByTestId("git-account-said")).toContainText("This repository now uses Work.");
+  await expect(panel.getByTestId("git-account-said")).not.toContainText("gh command");
+  rust.more = { remoteHost: "github.com" };
+  await panel.getByTestId("git-account-row").last().click();
+  await expect(panel.getByTestId("git-account-said")).toContainText("The gh command has its own active account.");
+});
+
+test("what keeps an account from signing in stands in the panel and beside the press that adds one", async ({ page }) => {
+  const rust = await gitWithAccounts(page, { accounts: [WORK], chosen: "Work", more: { variable: "GIT_SSH_COMMAND", unusableKey: { path: "/Users/kim/keys/work", file: "open-to-others" }, leftUserName: { host: "github.com" } } });
+  const panel = await openAccounts(page);
+  await expect(panel.getByTestId("git-account-key-unusable")).toContainText("Other users of this computer can open the key file /Users/kim/keys/work");
+  await expect(panel.getByTestId("git-account-left-user")).toContainText("name a user to sign in as at github.com");
+  await panel.getByTestId("git-account-add").click();
+  await expect(panel.getByTestId("git-account-form-variable")).toContainText("Atlas was started with GIT_SSH_COMMAND set");
+  await panel.getByTestId("git-account-whole").click();
+  await panel.getByRole("radio", { name: "SSH key" }).click();
+  await expect(panel.getByTestId("git-account-key-locked")).toContainText("works only while it is unlocked");
+  await panel.getByTestId("git-account-cancel").click();
+
+  rust.left = ["core.sshCommand"];
+  await panel.getByTestId("git-account-row").click();
+  await panel.getByTestId("git-account-undo").click();
+  await expect(panel.getByTestId("git-account-said")).toHaveText("Put back, except what another program has changed since: core.sshCommand.");
 });
 
 test("the exact lines stand behind a press, and a key the repository names itself waits for one", async ({ page }) => {

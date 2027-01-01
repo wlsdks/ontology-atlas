@@ -1154,7 +1154,7 @@
     "wayDefault": "기본 로그인",
     "wayDefaultIs": "Push, Pull, Fetch는 지금 이 컴퓨터가 하는 대로 로그인해요.",
     "waySavedIs": "Git이 이 컴퓨터의 암호 보관함에서 이 사용자 이름을 찾아요. Atlas는 비밀번호를 보지 않아요.",
-    "signInUnused": "원격 주소의 호스트가 다르거나 SSH를 써서, 저장된 로그인은 여기서 쓰이지 않아요.",
+    "signInUnused": "원격 주소의 호스트가 다르거나 HTTPS를 쓰지 않아서, 저장된 로그인은 여기서 쓰이지 않아요.",
     "own": "이 저장소에 정해진 이름",
     "mismatch": "{label} 계정을 골랐지만, 다음 커밋은 {name} · {email} 이름으로 적히거나 로그인 방법이 달라요.",
     "useAgain": "{label} 다시 쓰기",
@@ -1170,13 +1170,13 @@
     "field": {
       "email": "이메일",
       "name": "이름",
-      "label": "표시",
+      "label": "별칭",
       "way": "로그인 방법",
       "user": "사용자 이름",
       "host": "호스트",
       "address": "이 저장소의 SSH 주소"
     },
-    "filled": "이름 {name}, 표시 {label}, {way}",
+    "filled": "이름 {name}, 별칭 {label}, {way}",
     "filledNoLabel": "이름 {name}, {way}",
     "editFilled": "고치기",
     "keyNone": "고른 키 파일이 없어요",
@@ -1184,7 +1184,7 @@
     "keyPickTitle": "이 계정의 SSH 키 고르기",
     "thisLabel": "이 계정",
     "thisEmail": "이 이메일",
-    "effect": "여기서 만드는 커밋에 {email} 이메일이 적히고, Push, Pull, Fetch는 {label} 계정으로 로그인해요. 터미널과 에이전트도 같아요.",
+    "effect": "{label} 계정을 쓰면 여기서 만드는 커밋에 {email} 이메일이 적히고, Push, Pull, Fetch는 이 계정으로 먼저 연결해요. 터미널과 에이전트도 같아요.",
     "effectKey": "여기서 만드는 커밋에 {email} 이메일이 적히고, Push, Pull, Fetch는 {label} 계정의 키로 먼저 연결해요. 터미널과 에이전트도 같아요.",
     "effectNameOnly": "{label} 계정을 쓰면 여기서 만드는 커밋에 {email} 이메일이 적히고, Push, Pull, Fetch는 이 컴퓨터의 기본 로그인을 써요. 터미널과 에이전트도 같아요.",
     "effectNoSignIn": "{label} 계정을 쓰면 여기서 만드는 커밋에 {email} 이메일이 적혀요. 터미널과 에이전트도 같아요.",
@@ -1215,7 +1215,13 @@
     "added": "{label} 계정을 추가했어요. 저장소에서 쓰려면 Git 화면 막대 끝에서 고르세요.",
     "saved": "{label} 계정을 저장했어요. 이 계정을 쓰는 저장소는 거기서 다시 고를 때까지 앞의 설정 그대로예요.",
     "editKeeps": "이 계정을 쓰는 저장소는 거기서 다시 고를 때까지 지금 설정 그대로예요.",
-    "keywords": "git 깃 계정 이름 ssh 키 로그인 회사 개인"
+    "keywords": "git 깃 계정 이름 ssh 키 로그인 회사 개인",
+    "keyOpenHere": "이 컴퓨터의 다른 사용자도 열 수 있는 키 파일이라 ssh가 건너뛰어요. 그래서 Atlas는 원격에 연결하지 않아요. 터미널에서 이 파일에 chmod 600을 실행하세요: {path}",
+    "keyOpen": "이 컴퓨터의 다른 사용자도 {label} 계정의 키 파일을 열 수 있어서 ssh가 이 키를 건너뛰어요. 터미널에서 이 파일에 chmod 600을 실행하세요: {path}",
+    "keyLocked": "Atlas는 키의 암호를 묻지 않아요. 암호가 걸린 키는 ssh-agent 등에서 미리 풀어 둔 동안에만 쓸 수 있어요.",
+    "leftUser": "이 저장소의 Git 설정에 로그인할 사용자 이름이 아직 있어요. Atlas가 쓴 줄이 아니어서 그대로 뒀어요.",
+    "leftUserAt": "이 저장소의 Git 설정에 {host} 로그인에 쓸 사용자 이름이 아직 있어요. Atlas가 쓴 줄이 아니어서 그대로 뒀어요.",
+    "undonePart": "앞의 계정으로 되돌렸지만, 그 뒤에 다른 프로그램이 바꾼 설정은 그대로예요: {settings}"
   },
   "agents": {
     "place": "에이전트 변경",

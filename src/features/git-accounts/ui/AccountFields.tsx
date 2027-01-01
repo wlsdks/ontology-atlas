@@ -79,6 +79,7 @@ export function AccountFields({ draft, filled, asksAddress, onWrite, onEnter }: 
                   {t('keyPick')}
                 </Button>
               </div>
+              <p data-testid="git-account-key-locked" className={QUIET}>{t('keyLocked')}</p>
               {asksAddress ? field('address', draft.address) : null}
             </>
           ) : null}

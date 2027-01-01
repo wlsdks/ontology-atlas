@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useFormatter, useTranslations } from "use-intl";
 
 import type { CommitName } from "@/features/commit-author";
+import { useAccountMismatch } from "@/features/git-accounts";
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { cn } from "@/shared/lib/cn";
 import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
@@ -42,6 +43,7 @@ import { ListNotice } from "./files/ListNotice";
 import type { ListHandle } from "./files/use-file-rows";
 import { NO_WORDS, useRowWords } from "./files/use-row-words";
 import { HELD_LINE, HeldFiles } from "./held/HeldFiles";
+import { AccountMismatchLine } from "./form/AccountMismatchLine";
 import { CommitForm } from "./form/CommitForm";
 import { CommitMade } from "./form/CommitMade";
 import { CommitRefused, isRefusal } from "./form/CommitRefused";
@@ -110,6 +112,8 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   const isCommitWaiting = useTurnWait(vaultPath)?.waiting.includes("commit") ?? false;
   const isRemoteAhead = useIsRemoteAhead(vaultPath, status);
   const { ticks, said, run } = next;
+  const mismatch = useAccountMismatch(vaultPath, shown?.head, () => void readAgain());
+  const mismatchLine = mismatch === null ? null : <AccountMismatchLine mismatch={mismatch} identity={name.identity} />;
   /** Read inside a press: a row keeps one callback for its life. */
   const now = useRef(rows);
   useEffect(() => {
@@ -348,6 +352,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
     stopped,
     shown,
     name,
+    mismatch: mismatchLine,
     next,
     placeRef,
     isActing: discards.isActing,
@@ -464,6 +469,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
               canPush={canPush}
               skipsPushHook={shown.hooks.prePush}
               name={name}
+              mismatch={mismatchLine}
               titleRef={titleRef}
               made={madeWords}
               onCommit={onCommit}

@@ -1154,7 +1154,7 @@
     "wayDefault": "Default sign-in",
     "wayDefaultIs": "Push, Pull and Fetch sign in the way this computer does now.",
     "waySavedIs": "Git asks this computer's password store for this user name. Atlas does not see the password.",
-    "signInUnused": "The saved sign-in is not used here: the remote's address is on another host or uses SSH.",
+    "signInUnused": "The saved sign-in is not used here: the remote's address is on another host or does not use HTTPS.",
     "own": "Set in this repository",
     "mismatch": "{label} is chosen here, but the next commit would be by {name} · {email}, or sign in another way.",
     "useAgain": "Use {label} again",
@@ -1184,7 +1184,7 @@
     "keyPickTitle": "Choose the SSH key for this account",
     "thisLabel": "this account",
     "thisEmail": "this email",
-    "effect": "With {label}, commits here will carry {email}, and Push, Pull and Fetch will sign in as this account. Terminals and agents here do the same.",
+    "effect": "With {label}, commits here will carry {email}, and Push, Pull and Fetch will try this account first. Terminals and agents here do the same.",
     "effectKey": "With {label}, commits here will carry {email}, and Push, Pull and Fetch will try this account's key first. Terminals and agents here do the same.",
     "effectNameOnly": "With {label}, commits here will carry {email}, and Push, Pull and Fetch will sign in the way this computer does by default. Terminals and agents here do the same.",
     "effectNoSignIn": "With {label}, commits here will carry {email}. Terminals and agents here do the same.",
@@ -1215,7 +1215,13 @@
     "added": "Added {label}. Choose it in a repository from the end of the Git bar.",
     "saved": "Saved {label}. Repositories that use it keep their earlier settings until you choose it there again.",
     "editKeeps": "Repositories that use this account keep their settings until you choose it there again.",
-    "keywords": "git account identity name ssh key sign-in login work personal"
+    "keywords": "git account identity name ssh key sign-in login work personal",
+    "keyOpenHere": "Other users of this computer can open the key file {path}, so ssh skips it and Atlas does not connect to the remote. In a terminal, run chmod 600 on that file.",
+    "keyOpen": "Other users of this computer can open the key file for {label}, {path}, so ssh skips it. In a terminal, run chmod 600 on that file.",
+    "keyLocked": "Atlas does not ask for a passphrase. A key that has one works only while it is unlocked, for example in ssh-agent.",
+    "leftUser": "This repository's Git settings still name a user to sign in as. Atlas did not write that line, so it stays.",
+    "leftUserAt": "This repository's Git settings still name a user to sign in as at {host}. Atlas did not write that line, so it stays.",
+    "undonePart": "Put back, except what another program has changed since: {settings}."
   },
   "agents": {
     "place": "Agent changes",

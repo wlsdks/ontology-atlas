@@ -28,7 +28,7 @@ export type MergeCame = Pick<Extract<BranchSaid, { kind: "merge-stopped" }>, "be
 const ABORT_COMMAND = "git merge --abort";
 
 /** A merge that waits for the person, in the form's place: finish it or abort it. */
-export function StoppedMerge({ stopped, came, takes, branch, name, run, isWaiting, notFinished, abortAsked, abortSaid, isActing, onFinish, onStop, onAskAbort, onAbort, onCancel }: {
+export function StoppedMerge({ stopped, came, takes, branch, name, mismatch, run, isWaiting, notFinished, abortAsked, abortSaid, isActing, onFinish, onStop, onAskAbort, onAbort, onCancel }: {
   stopped: GitStopped;
   /** Why the merge that was pressed here has no commit yet. */
   came: MergeCame | null;
@@ -37,6 +37,8 @@ export function StoppedMerge({ stopped, came, takes, branch, name, run, isWaitin
   branch: string | null;
   /** Whose name the merge's commit gets. */
   name: CommitName;
+  /** As in the form of a commit. */
+  mismatch: ReactNode;
   run: CommitRun | null;
   /** The run waits for another change of the repository. */
   isWaiting: boolean;
@@ -103,7 +105,8 @@ export function StoppedMerge({ stopped, came, takes, branch, name, run, isWaitin
           </Button>
         ) : null}
       </div>
-      {(name.identity?.draw || name.said?.kind === "set") && !areFieldsOpen ? (
+      {mismatch ? <div className="pt-2">{mismatch}</div> : null}
+      {mismatch === null && (name.identity?.draw || name.said?.kind === "set") && !areFieldsOpen ? (
         <div className="pt-2">
           <CommitNameLine
             name={name}

@@ -1,9 +1,9 @@
-import type { AccountSignIn, AccountWanted, ComesTo, GitAccountHere, GitAccountList, GitAccountRow, GitAccountsNow, GitAccountTyped, SettingLine, SignInTyped } from '@/shared/contract/git-accounts';
+import type { AccountSignIn, AccountWanted, ComesTo, GitAccountList, GitAccountRow, GitAccountsNow, GitAccountTyped, SignInTyped } from '@/shared/contract/git-accounts';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { call } from '@/shared/lib/atlas-client/call';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
-export type { AccountSignIn, AccountWanted, ComesTo, GitAccountHere, GitAccountList, GitAccountRow, GitAccountsNow, GitAccountTyped, SettingLine, SignInTyped };
+export type { AccountSignIn, AccountWanted, ComesTo, GitAccountList, GitAccountRow, GitAccountsNow, GitAccountTyped, SignInTyped };
 
 /** The list changed, here or in Settings, or a repository got another account. */
 const followers = new Set<() => void>();

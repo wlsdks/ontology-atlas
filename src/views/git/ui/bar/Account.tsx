@@ -7,7 +7,7 @@ import { isDraftTouched, NEW_DRAFT, useGitAccountsHere, type AccountDraft } from
 import { cn } from "@/shared/lib/cn";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
-import { requestSettingsOpen } from "@/shared/lib/keyboard/surface-requests";
+import { OPEN_GIT_ACCOUNTS_EVENT, requestSettingsOpen, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useDismissibleMenu } from "@/shared/lib/overlays/use-dismissible-menu";
 import { Button } from "@/shared/ui";
@@ -55,6 +55,12 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
   const arrive = useEffectEvent(() => {
     setOpen(true);
     inPanel('[data-testid="git-account-email"]');
+  });
+  useSurfaceRequest(OPEN_GIT_ACCOUNTS_EVENT, () => {
+    setForm(null);
+    setOpen(true);
+    inPanel('[role="radio"][aria-checked="true"]');
+    return true;
   });
   const isAskedForName = asksName && isMissing && now !== null;
   useEffect(() => {
@@ -125,8 +131,9 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
                 {isUnfamiliar ? <div data-testid="git-account-unfamiliar"><FormSentence ink="warning">{t("unfamiliar")}</FormSentence></div> : null}
                 {identity.mayBeUnsigned ? <FormSentence>{t("unsigned")}</FormSentence> : null}
                 {now?.variable ? <FormSentence ink="warning">{t("variable", { name: now.variable })}</FormSentence> : null}
-                {now?.keyGoneFrom ? <div data-testid="git-account-key-gone"><FormSentence ink="warning">{t("keyGoneHere", { path: now.keyGoneFrom })}</FormSentence></div> : null}
-                {now?.program && !now.keyGoneFrom ? (
+                {now?.unusableKey ? <div data-testid="git-account-key-unusable"><FormSentence ink="warning">{t(now.unusableKey.file === "gone" ? "keyGoneHere" : "keyOpenHere", { path: now.unusableKey.path })}</FormSentence></div> : null}
+                {now?.leftUserName ? <div data-testid="git-account-left-user"><FormSentence ink="warning">{now.leftUserName.host === null ? t("leftUser") : t("leftUserAt", { host: now.leftUserName.host })}</FormSentence></div> : null}
+                {now?.program && !now.unusableKey ? (
                   <div data-testid="git-account-program">
                     <FormSentence ink="warning" press={now.program.key === null ? null : <SentencePress data-testid="git-account-use-key" onClick={() => void accounts.acceptKey(now.program!.key!)}>{t("useKey")}</SentencePress>}>
                       {now.program.key === null ? t("program") : t("programKey", { path: now.program.key })}

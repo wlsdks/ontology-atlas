@@ -72,7 +72,7 @@ export function GitAccountsPane() {
           {labelled(label)}
           {isLeaving ? <span className={`block ${QUIET}`}>{t('removeSure')}</span> : person(account.name, account.email)}
           {!isLeaving && signsIn.kind === 'key' ? (
-            <span className={`block [overflow-wrap:anywhere] ${signsIn.isThere ? 'font-mono text-label text-[color:var(--color-text-tertiary)]' : 'text-body text-[color:var(--color-status-warning)]'}`}>{signsIn.isThere ? signsIn.path : t('keyGone', { label, path: signsIn.path })}</span>
+            <span className={`block [overflow-wrap:anywhere] ${signsIn.file === 'usable' ? 'font-mono text-label text-[color:var(--color-text-tertiary)]' : 'text-body text-[color:var(--color-status-warning)]'}`}>{signsIn.file === 'usable' ? signsIn.path : t(signsIn.file === 'gone' ? 'keyGone' : 'keyOpen', { label, path: signsIn.path })}</span>
           ) : null}
         </span>
         {isLeaving ? (
@@ -91,10 +91,10 @@ export function GitAccountsPane() {
     );
   };
   return (
-    <div data-testid="app-settings-git-accounts" data-setting-id="git-accounts" tabIndex={-1} className="grid min-w-0 gap-3.5 rounded-card focus:outline-hidden">
+    <div data-testid="app-settings-git-accounts" className="grid min-w-0 gap-3.5">
       {failure === null ? null : <p role="alert" className="text-body text-[color:var(--color-status-warning)]">{lookup(failure) ?? t('listFailed')}</p>}
-      {kept === null ? null : (
-        <ul className="divide-y divide-[color:var(--color-divider)] rounded-card bg-[color:var(--color-overlay-1)]">
+      <ul data-setting-id="git-accounts" tabIndex={-1} className="divide-y divide-[color:var(--color-divider)] overflow-hidden rounded-card bg-[color:var(--color-overlay-1)] focus:outline-hidden">
+        {kept === null ? null : (
           <li data-testid="git-accounts-default" className={ROW}>
             <span className="min-w-0 flex-1">
               {labelled(t('default'))}
@@ -105,9 +105,9 @@ export function GitAccountsPane() {
               {kept.defaultAccount === null ? null : <span title={kept.defaultAccount.file}>{t('fromGit')}</span>}
             </span>
           </li>
-          {kept.accounts.map(accountRow)}
-        </ul>
-      )}
+        )}
+        {kept?.accounts.map(accountRow)}
+      </ul>
       {draft !== null && draft.id === null ? form : (
         <div>
           <Button size="sm" variant="outline" data-testid="git-accounts-add" onClick={() => show({ kind: 'form', draft: NEW_DRAFT })}>

@@ -6,7 +6,8 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 /** What the last press came to. `label` is `null` for this computer's default. */
 export type AccountSaid =
   | { kind: 'chosen'; label: string | null; isByKey: boolean; undo: number }
-  | { kind: 'undone' }
+  /** `left` names the settings that another program changed since, which stayed. */
+  | { kind: 'undone'; left: readonly string[] }
   | { kind: 'failed'; code: string; undo?: number }
   | { kind: 'unknown' };
 
@@ -83,7 +84,7 @@ export function useGitAccountsHere(vaultPath: string, moved: string, onWritten: 
     putBack: (undo: number) =>
       press(async () => {
         const answer = await putBackGitAccount(vaultPath, undo);
-        if (answer.kind === 'done') return { kind: 'undone' };
+        if (answer.kind === 'done') return { kind: 'undone', left: answer.did.left };
         return answer.kind === 'failed' && answer.code !== 'git-account-undo-gone' ? { ...answer, undo } : notDone(answer);
       }),
     acceptKey: (key: string) =>

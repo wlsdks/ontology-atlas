@@ -17,7 +17,7 @@ export function Said({ accounts }: { accounts: GitAccountsHere }) {
       </div>
     );
   }
-  if (said.kind === "undone") return <div role="status" data-testid="git-account-said"><FormSentence>{t("undone")}</FormSentence></div>;
+  if (said.kind === "undone") return <div role="status" data-testid="git-account-said"><FormSentence>{said.left.length === 0 ? t("undone") : t("undonePart", { settings: said.left.join(", ") })}</FormSentence></div>;
   const words = said.label === null ? t("doneDefault") : t(said.isByKey ? "doneKey" : "done", { label: said.label });
   return (
     <div role="status" data-testid="git-account-said" className="flex flex-col gap-1">

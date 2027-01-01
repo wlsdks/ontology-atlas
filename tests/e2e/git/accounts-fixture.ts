@@ -4,11 +4,12 @@ import type { AccountSignIn, GitAccountHere, GitAccountsNow } from "../../../src
 import { comesTo, KIM_ALONE } from "../../helpers/git-accounts";
 import { fakeOperations } from "../fake-operations";
 import { identityWhere } from "./commit-answers";
+import { answerRepository, changesWith, linesLike, rowLike } from "./repository-answers";
 import { installGitBridge, openGit } from "./git-bridge";
 
 const HTTPS = "https://github.com/acme/orders-api.git";
 const SSH = "git@github.com:acme/orders-api.git";
-export const KEY: AccountSignIn = { kind: "key", path: "/Users/kim/keys/work", isThere: true };
+export const KEY: AccountSignIn = { kind: "key", path: "/Users/kim/keys/work", file: "usable" };
 export const SAVED: AccountSignIn = { kind: "saved", user: "kim-client", host: "github.com" };
 
 const sentence = (code: string) => [{ kind: "not-done" as const, failure: { code: code as never, class: "outside" as const, retry: { kind: "ask" as const } } }];
@@ -31,6 +32,8 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
     matches: true,
     /** The next choice ends so. */
     refuses: null as string | null,
+    /** What another program changed before the next way back. */
+    left: [] as string[],
     asked: [] as string[],
     more,
   };
@@ -92,12 +95,12 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
       press: () => {
         rust.asked.push("put back");
         rust.chosen = rust.earlier;
-        return [{ kind: "done", did: null }];
+        return [{ kind: "done", did: { left: rust.left } }];
       },
     },
     git_account_save: {
       offer: ({ account }) => {
-        typed = { ...account, id: account.id ?? null, signsIn: account.signsIn.kind === "key" ? { ...account.signsIn, isThere: true } : account.signsIn };
+        typed = { ...account, id: account.id ?? null, signsIn: account.signsIn.kind === "key" ? { ...account.signsIn, file: "usable" } : account.signsIn };
         return { shown: null };
       },
       press: () => {
@@ -129,6 +132,15 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
       },
     },
   });
+  return rust;
+}
+
+/** The same on the changed files, with the form of the next commit. */
+export async function commitFormWithAccounts(page: Page, answers: Parameters<typeof answerAccounts>[1] = {}, locale?: string) {
+  const rust = await answerAccounts(page, answers);
+  await answerRepository(page, { changes: [changesWith([rowLike("src/app.ts", "src/a.ts", { added: 1, removed: 1 })], { branch: "main" })], lines: [linesLike("src/app.ts", "src/a.ts")] });
+  await openGit(page, locale);
+  await page.getByTestId("git-commit-place").waitFor();
   return rust;
 }
 

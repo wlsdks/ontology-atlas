@@ -15,6 +15,7 @@ export const KIM_ALONE: GitAccountsNow = {
   unpushed: 0,
   hasSubmodules: false,
   program: null,
-  keyGoneFrom: null,
+  unusableKey: null,
+  leftUserName: null,
   variable: null,
 };
