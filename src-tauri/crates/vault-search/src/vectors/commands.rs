@@ -37,10 +37,9 @@ const MAX_PREFIX_BYTES: usize = 512;
 impl Vectors {
     /// Reads the folder's files and their bytes from the search index alone, so nothing in the
     /// person's folder is listed, opened or measured; 0 before the index's first pass.
-    pub(super) fn probe(&self, root: &Path, runner_base_url: Option<&str>) -> VectorProbe {
-        let (files, text_bytes) = vault_index::Searcher::open(root)
-            .ok()
-            .flatten()
+    pub(super) fn probe(&self, root: Option<&Path>, runner_base_url: Option<&str>) -> VectorProbe {
+        let (files, text_bytes) = root
+            .and_then(|root| vault_index::Searcher::open(root).ok().flatten())
             .and_then(|index| index.indexed_text().ok())
             .unwrap_or((0, 0));
         let vectors_room = vectors_room(text_bytes);
@@ -134,11 +133,14 @@ fn check_prefixes(prefixes: &[String]) -> Result<(), String> {
 
 pub(super) fn probe(
     vectors: &Vectors,
-    root_path: &str,
+    root_path: Option<&str>,
     runner_base_url: Option<&str>,
 ) -> Result<VectorProbe, String> {
-    let entry = granted_entry(vectors, root_path)?;
-    Ok(vectors.probe(&entry.root, runner_base_url))
+    let entry = root_path
+        .map(|root_path| granted_entry(vectors, root_path))
+        .transpose()?;
+    let root = entry.as_ref().map(|entry| entry.root.as_path());
+    Ok(vectors.probe(root, runner_base_url))
 }
 
 pub(super) fn status(
@@ -211,13 +213,14 @@ pub(super) fn delete(vectors: &Vectors, root_path: &str) -> Result<VectorStatus,
 }
 
 /// What the dialog states: files, the model's sizes and memory, and a runner on this computer.
-/// A runner address off this computer is answered as `notLocal`, never asked.
+/// A runner address off this computer is answered as `notLocal`, never asked. With no folder open
+/// Settings asks for the model alone.
 #[tauri::command]
 pub async fn vault_vectors_probe(
-    root_path: String,
+    root_path: Option<String>,
     runner_base_url: Option<String>,
 ) -> Result<VectorProbe, String> {
-    run_blocking(move || probe(app(), &root_path, runner_base_url.as_deref())).await
+    run_blocking(move || probe(app(), root_path.as_deref(), runner_base_url.as_deref())).await
 }
 
 /// Never creates anything and never waits for a model. With `paused`, a folder this launch has

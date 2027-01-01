@@ -234,9 +234,17 @@ fn the_probe_reads_no_file_in_the_persons_folder() {
         std::fs::set_permissions(&root, std::fs::Permissions::from_mode(mode)).unwrap();
     };
     set_mode(0o000);
-    let locked = commands::probe(&harness.vectors, &shown(&root), None);
+    let locked = commands::probe(&harness.vectors, Some(&shown(&root)), None);
     set_mode(0o755);
     let locked = locked.unwrap();
+    let with_no_folder_open = commands::probe(&harness.vectors, None, None).unwrap();
+    assert_eq!(
+        (
+            with_no_folder_open.files,
+            with_no_folder_open.builtin.model_bytes
+        ),
+        (0, PARTIAL_BYTES)
+    );
     assert_eq!(locked.files, 5);
     assert_eq!(
         (locked.builtin.on_disk, locked.builtin.model_bytes),
@@ -244,7 +252,7 @@ fn the_probe_reads_no_file_in_the_persons_folder() {
     );
 
     harness.vectors.delete_model().unwrap();
-    let deleted = commands::probe(&harness.vectors, &shown(&root), None).unwrap();
+    let deleted = commands::probe(&harness.vectors, Some(&shown(&root)), None).unwrap();
     assert_eq!(
         (deleted.builtin.on_disk, deleted.builtin.model_bytes),
         (false, 0)
