@@ -436,3 +436,28 @@ fn a_start_without_the_right_to_change_the_repository_makes_nothing_of_it() {
     let answer = desk.work.start_in_what_is_there(&ask);
     assert!(matches!(answer, StartAnswer::Started { .. }), "{answer:?}");
 }
+
+#[test]
+fn a_commit_made_before_the_switch_is_on_the_new_branch_and_a_taken_back_one_leaves_it_there() {
+    let desk = Desk::new();
+    let (shop, trees) = (desk.at("shop"), desk.at("elsewhere/loose"));
+    let tree = trees.to_str().unwrap();
+    git(&shop, &["worktree", "add", "-q", "--detach", tree]);
+    let Ok(WhereItRan::WithoutBranch(seen)) = desk.work.where_it_ran(&shop, &trees) else {
+        panic!("it is on no branch")
+    };
+    git(
+        &trees,
+        &["commit", "-q", "--allow-empty", "-m", "meanwhile"],
+    );
+    let commit = git(&trees, &["rev-parse", "HEAD"]);
+    let turns = Turns::of_the_app();
+    let turn = turns.wait([Claim::repository(&shop)]).unwrap();
+    let on_it = desk.work.puts_on_a_branch(&turn, &seen).unwrap();
+    let head = || git(&trees, &["rev-parse", "HEAD"]);
+    assert_eq!(head(), commit);
+    assert_eq!(git(&trees, &["status", "--porcelain"]), "");
+    desk.work.takes_off_the_branch(&turn, &seen, &on_it);
+    assert_eq!(head(), commit);
+    assert_eq!(git(&shop, &["rev-parse", &on_it.branch]), commit);
+}

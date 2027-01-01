@@ -18,6 +18,9 @@ use crate::place::{entry_named_by, is_the_worktree_named};
 use crate::project::{Checkout, free_branch, is_something_at};
 use crate::terminals::{self, At, Conversation, Told};
 
+/// What `git symbolic-ref --quiet` ends with where `HEAD` names a commit.
+const NOT_A_SYMBOLIC_REF: i32 = 1;
+
 /// A worktree beside the main checkout, with a branch checked out.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkedWorktree {
@@ -147,10 +150,27 @@ impl StartedWork {
         let there = Git::at(top, (self.settings.environment)());
         let point = ["symbolic-ref", "-m", &reason, "HEAD", &on_it.branch];
         if is_done(there.change(turn, &point)) {
+            self.takes_in_a_commit_made_meanwhile(turn, worktree, &on_it);
             return Ok(on_it);
         }
         self.takes_off_the_branch(turn, worktree, &on_it);
         Err(Refusal::NotSaved)
+    }
+
+    /// Somebody else may have committed there between the look and the switch: the branch then goes on to where
+    /// the worktree stood last, so that commit stays on a branch.
+    fn takes_in_a_commit_made_meanwhile(
+        &self,
+        turn: &Turn,
+        worktree: &WorktreeWithoutBranch,
+        on_it: &LinkedWorktree,
+    ) {
+        let there = Git::at(&worktree.top, (self.settings.environment)());
+        let commit = &worktree.commit;
+        let stood = there.line(&["rev-parse", "--verify", "--quiet", "HEAD@{1}^{commit}"]);
+        if let Some(stood) = stood.filter(|stood| stood != commit) {
+            there.change(turn, &["update-ref", &on_it.branch, &stood, commit]);
+        }
     }
 
     /// Takes back what [`Self::puts_on_a_branch`] did, while nothing was committed on the branch.
@@ -162,11 +182,18 @@ impl StartedWork {
     ) {
         let there = Git::at(&worktree.top, (self.settings.environment)());
         let commit = &worktree.commit;
-        if there.line(&["symbolic-ref", "--quiet", "HEAD"]).as_ref() == Some(&on_it.branch) {
+        // Without a clear answer the worktree may stand on the branch, which then stays.
+        let Some(stands_on) = there.run(&["symbolic-ref", "--quiet", "HEAD"]) else {
+            return;
+        };
+        if stands_on.success() {
             let stand = ["update-ref", "--no-deref", "HEAD", commit, commit];
-            if !there.change(turn, &stand).is_some_and(|ran| ran.success()) {
+            let is_on_it = stands_on.stdout_text().trim_end() == on_it.branch;
+            if is_on_it && !there.change(turn, &stand).is_some_and(|ran| ran.success()) {
                 return;
             }
+        } else if stands_on.code != Some(NOT_A_SYMBOLIC_REF) {
+            return;
         }
         let git = Git::at(&worktree.repository, (self.settings.environment)());
         git.change(turn, &["update-ref", "-d", &on_it.branch, commit]);

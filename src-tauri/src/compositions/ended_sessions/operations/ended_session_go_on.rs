@@ -217,7 +217,8 @@ impl Reads {
         let on_it = self.work.puts_on_a_branch(turn, &worktree);
         let on_it = on_it.map_err(|why| EndedSessionFailure::of_start(&why))?;
         let went_on = self.in_a_task(wanted, seen, &on_it);
-        if went_on.is_err() {
+        // A task that Atlas's own end broke off as it opened stays on the list, and so does its branch.
+        if went_on.is_err() && self.work.task(wanted.task).is_none() {
             self.work.takes_off_the_branch(turn, &worktree, &on_it);
         }
         went_on

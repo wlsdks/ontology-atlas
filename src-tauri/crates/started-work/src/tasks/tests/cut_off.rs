@@ -51,6 +51,38 @@ fn a_restart_finds_whose_agent_was_open_and_who_was_at_work() {
 }
 
 #[test]
+fn an_agent_at_rest_is_never_told_to_go_on_with_a_turn_somebody_settled() {
+    let mut desk = Desk::new();
+    let tasks @ [gone_on, let_be, _] = ["one", "two", "three"].map(|message| open(&desk, message));
+    let now = Instant::now();
+    for id in tasks {
+        agent_of(&desk, id).hear("t", vec![works(10)], now);
+    }
+    desk.restart();
+    assert_eq!(
+        tasks.map(|id| cut_off(&desk, id)),
+        [Some(CutOff::AtWork); 3]
+    );
+    desk.work.let_cut_off_be(let_be).unwrap();
+    desk.work.continue_with(let_be, "", SIZE).unwrap();
+    desk.work.continue_with(gone_on, "", SIZE).unwrap();
+    desk.restart();
+    let expected = [CutOff::AtRest, CutOff::AtRest, CutOff::AtWork].map(Some);
+    assert_eq!(tasks.map(|id| cut_off(&desk, id)), expected);
+
+    desk.work.continue_with(gone_on, "", SIZE).unwrap();
+    agent_of(&desk, gone_on).hear("t", vec![works(20)], now);
+    desk.restart();
+    assert_eq!(
+        cut_off(&desk, gone_on),
+        Some(CutOff::AtWork),
+        "a turn of its own"
+    );
+    desk.work.end(&Turns::of_the_app(), gone_on).unwrap();
+    assert_eq!(cut_off(&desk, gone_on), None, "the person ended it");
+}
+
+#[test]
 fn a_killed_atlas_leaves_them_cut_off_too() {
     let mut desk = Desk::new();
     let task = open(&desk, "one");

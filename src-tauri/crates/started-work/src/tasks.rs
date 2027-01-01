@@ -359,6 +359,14 @@ impl From<Refusal> for NotBegun {
     }
 }
 
+/// A greeting alone asks for no work, so for no report of it.
+fn report_asked_of(ask: &Ask) -> ReportAsked {
+    match request_behind(&ask.message) {
+        Some(_) if ask.own.opens == Opens::Agent => ask.report,
+        _ => ReportAsked::No,
+    }
+}
+
 impl StartedWork {
     pub fn new(settings: Settings, host: Terminals, accounts: Accounts, sign_ins: SignIns) -> Self {
         Self {
@@ -743,10 +751,7 @@ impl StartedWork {
             work,
             name: held.find(ask.id).and_then(|failed| failed.name.clone()),
             message: (opens == Opens::Agent).then_some(message),
-            report_asked: match request_behind(&ask.message) {
-                Some(_) if opens == Opens::Agent => ask.report,
-                _ => ReportAsked::No,
-            },
+            report_asked: report_asked_of(ask),
             opens,
             last_turn: None,
             came: None,
@@ -899,7 +904,7 @@ impl StartedWork {
         let way = self.choose_way(id, says.is_some())?;
         // Its conversations are on the disk before Claude Code begins one.
         self.keep(id);
-        let (folder, account, model, session, message) = {
+        let (folder, account, model, session, message, before) = {
             let mut held = self.held();
             let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
             let message = task.message.as_deref().filter(|_| way.sends_message);
@@ -913,6 +918,7 @@ impl StartedWork {
                     _ => task.session,
                 },
                 message,
+                task.newest_turn(),
             )
         };
         let message: Vec<&str> = message.as_deref().into_iter().chain(says).collect();
@@ -960,7 +966,7 @@ impl StartedWork {
             return Err(UnopenedAgent::Ended);
         }
         if let Some(task) = held.find(id) {
-            task.its_agent = ItsAgent::Open;
+            task.has_its_agent_open(before);
         }
         drop(held);
         self.keep_on(id);
@@ -1020,6 +1026,8 @@ impl StartedWork {
             .collect::<Vec<_>>()
             .into_iter()
             .sum::<Option<usize>>();
+        // One Atlas had cut off is ended by the person now, also while it opened.
+        let _ = self.let_cut_off_be(id);
         if is_stopping {
             return Ok(EndAnswer::Stopping);
         }

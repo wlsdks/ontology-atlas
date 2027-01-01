@@ -438,7 +438,8 @@ impl Task {
         let last_turn = last_turn.map(KeptTurn::heard_no_more);
         let is_cut_off = |turn: &&KeptTurn| turn.ended_at.is_none();
         let cut_off = last_turn.as_ref().filter(is_cut_off);
-        let its_agent = ItsAgent::of_an_earlier_run(line.agent_open, cut_off.is_some());
+        let is_at_work = cut_off.is_some_and(KeptTurn::waits_to_go_on);
+        let its_agent = ItsAgent::of_an_earlier_run(line.agent_open, is_at_work);
         let cut_off = cut_off.map(|turn| KeptEnd::not_heard(session, turn));
         let came = match (came, cut_off) {
             (Some(came), Some(cut_off)) => Some(came.followed_by(cut_off)),
