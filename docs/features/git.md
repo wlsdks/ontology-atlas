@@ -678,7 +678,7 @@ has an answer.
 - **An opened commit** shows its deployments and its runs over its files, here and in
   History, with when GitHub was asked. A run that failed, waits or goes on stands first and
   open; those that passed are one row with their number, which a press unfolds. Opening the
-  commit asks nothing: a run whose jobs are not known yet offers *Ask now*. Once they are
+  commit asks nothing: a run whose jobs are not known yet offers *Show the failed step*. Once they are
   known, it shows the job that failed or goes on with its step, a bar with a part for each step
   where there are at most 30, and how many other jobs passed or were skipped. The log is on
   GitHub, where a press leads. What goes on is drawn as of the moment it was seen, without

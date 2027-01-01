@@ -1071,7 +1071,9 @@
       "seen": "As of {time}",
       "checked": "Checked {when}",
       "checkedNow": "Checked just now",
-      "passed": "{count} passed"
+      "passed": "{count} passed",
+      "askFailed": "Show the failed step",
+      "askGoing": "Show the step it is at"
     },
     "job": {
       "failedAt": "Failed at step {at} of {total}",

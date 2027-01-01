@@ -1071,7 +1071,9 @@
       "seen": "{time} 时的状态",
       "checked": "{when} 查看",
       "checkedNow": "刚刚查看",
-      "passed": "{count} 个通过"
+      "passed": "{count} 个通过",
+      "askFailed": "查看失败的步骤",
+      "askGoing": "查看当前步骤"
     },
     "job": {
       "failedAt": "在第 {at} 步失败，共 {total} 步",

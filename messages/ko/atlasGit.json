@@ -1071,7 +1071,9 @@
       "seen": "{time}에 본 모습",
       "checked": "{when}에 확인함",
       "checkedNow": "방금 확인함",
-      "passed": "{count}개 통과"
+      "passed": "{count}개 통과",
+      "askFailed": "실패한 단계 보기",
+      "askGoing": "지금 단계 보기"
     },
     "job": {
       "failedAt": "{total}단계 중 {at}단계에서 실패",

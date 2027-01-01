@@ -1071,7 +1071,9 @@
       "seen": "{time}時点",
       "checked": "{when}に確認",
       "checkedNow": "たった今確認",
-      "passed": "{count}件成功"
+      "passed": "{count}件成功",
+      "askFailed": "失敗したステップを表示",
+      "askGoing": "現在のステップを表示"
     },
     "job": {
       "failedAt": "{total}ステップ中{at}番目で失敗",

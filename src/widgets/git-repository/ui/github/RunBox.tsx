@@ -110,7 +110,7 @@ function NoJobs({ run, github }: { run: CheckRun; github: Github }) {
           {why === null ? null : <p role="alert" className="min-w-0 flex-1 text-pretty">{why}</p>}
           {github.limitedUntil !== null ? null : (
             <Tooltip content={cost}>
-              <Button size="xs" variant="outline" data-testid="git-run-ask" onClick={() => github.openRun(run)}>{t("askAgain")}</Button>
+              <Button size="xs" variant="outline" data-testid="git-run-ask" onClick={() => github.openRun(run)}>{t(run.state === "failed" ? "runs.askFailed" : "runs.askGoing")}</Button>
             </Tooltip>
           )}
         </>
