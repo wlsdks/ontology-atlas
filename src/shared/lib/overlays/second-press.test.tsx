@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { stopsSecondPress } from './second-press';
+import { stopsSecondPress, takesNoFallenPress } from './second-press';
 
 /** What is remembered of a press outlives a test, so each test has a stretch of time of its own. */
 let begins = 0;
@@ -79,4 +79,23 @@ describe('the second of two quick presses on a surface that goes at the first', 
     fireEvent.click(behind, { detail: 0, clientX: 10, clientY: 10 });
     expect(onBehind).toHaveBeenCalledTimes(1);
   });
+});
+
+it('does nothing to the map under a panel that shrank at the first press, and a new press there counts', () => {
+  const onMap = vi.fn();
+  render(
+    <>
+      <div data-testid="map" onPointerDown={onMap} onClick={onMap} />
+      <button type="button">cut</button>
+    </>,
+  );
+  const map = screen.getByTestId('map');
+  const leave = takesNoFallenPress(map);
+  press(screen.getByText('cut'), { at: 1_000 });
+  press(map, { at: 1_250, detail: 2 });
+  expect(onMap).not.toHaveBeenCalled();
+  press(map, { at: 2_000 });
+  press(map, { at: 2_200, detail: 2 });
+  expect(onMap).toHaveBeenCalledTimes(4);
+  leave();
 });
