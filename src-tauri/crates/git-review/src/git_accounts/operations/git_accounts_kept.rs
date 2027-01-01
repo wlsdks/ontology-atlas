@@ -22,7 +22,8 @@ pub(crate) struct GitAccountList {
 
 impl Operation for GitAccountsKept {
     const NAME: &'static str = "git_accounts_kept";
-    const SUMMARY: &'static str = "The Git accounts registered on this computer, and the name and email Git has for it.";
+    const SUMMARY: &'static str =
+        "The Git accounts registered on this computer, and the name and email Git has for it.";
 }
 
 impl Fetch for GitAccountsKept {

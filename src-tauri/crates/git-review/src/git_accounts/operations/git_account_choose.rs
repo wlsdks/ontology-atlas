@@ -97,9 +97,8 @@ impl Performs<GitAccountChoose> for GitAccounts {
     }
 
     fn claims(targets: &[(Choosing, SeenSettings)]) -> Vec<Claim> {
-        let of_one = |(choosing, _): &(Choosing, SeenSettings)| {
-            claims_of(&choosing.asked.top, Part::Both)
-        };
+        let of_one =
+            |(choosing, _): &(Choosing, SeenSettings)| claims_of(&choosing.asked.top, Part::Both);
         targets.iter().flat_map(of_one).collect()
     }
 }

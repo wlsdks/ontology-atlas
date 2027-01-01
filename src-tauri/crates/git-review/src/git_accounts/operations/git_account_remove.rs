@@ -31,7 +31,9 @@ impl Act for GitAccountRemove {
 impl GitAccounts {
     fn to_remove(&self, id: Uuid) -> Result<GitAccount, GitAccountFailure> {
         let kept = self.0.file.read()?;
-        kept.account(id).cloned().ok_or(GitAccountFailure::NotListed)
+        kept.account(id)
+            .cloned()
+            .ok_or(GitAccountFailure::NotListed)
     }
 }
 
