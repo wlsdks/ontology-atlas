@@ -20,9 +20,9 @@ import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-stat
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { useWholeCommands } from '@/shared/lib/work-status/use-whole-commands';
 
-import { withAnsweredRows, withGoneQuestions, type ConceptLabels, type DraftedQuestion, type InHand } from './answered-rows';
+import { askedAgain, withAnsweredRows, withGoneQuestions, type ConceptLabels, type DraftedQuestion, type InHand } from './answered-rows';
 import { useSayListedSessions } from './listed-sessions';
-import { useFolderAnswers, type FolderAnswers } from './sent-answers';
+import { forgetAnswer, useFolderAnswers, type FolderAnswers } from './sent-answers';
 import { useTasksByFolder, type NamedTask } from './started-tasks';
 import { useWaitingTaskRows, withWaitingTasks } from './waiting-tasks';
 import { withCommandReads } from './with-command-reads';
@@ -150,7 +150,7 @@ function labelsAfter(rootPath: string, rows: ForYouVaultRows | null): ConceptLab
  * and one the person has words typed for until those words are sent, moved or discarded. `inHand` is
  * the question whose field they stand in: it does not leave under their hands either.
  */
-export function useVaultRows(rootPath: string | null, folderStamp: unknown, refreshKey: number, { sent, answered, stamp }: FolderAnswers, inHand: DraftedQuestion | null = null): SourceRead<ForYouKeptRow | ForYouQuestionRow> {
+export function useVaultRows(rootPath: string | null, folderStamp: unknown, refreshKey: number, { turns, sent, answered, stamp }: FolderAnswers, inHand: DraftedQuestion | null = null): SourceRead<ForYouKeptRow | ForYouQuestionRow> {
   const locale = useLocale();
   const [read, setRead] = useState<{ rootPath: string; stamp: string; rows: ForYouVaultRows | null; labels: ConceptLabels; failed: boolean } | null>(null);
   const drafted = useDraftedQuestions(rootPath);
@@ -173,7 +173,7 @@ export function useVaultRows(rootPath: string | null, folderStamp: unknown, refr
       current = false;
     };
   }, [rootPath, locale, folderStamp, refreshKey, stamp]);
-  return useMemo(() => {
+  const shown = useMemo((): SourceRead<ForYouKeptRow | ForYouQuestionRow> => {
     if (!read || read.rootPath !== rootPath) return { status: 'pending' };
     if (read.failed) return { status: 'failed' };
     const now = read.rows;
@@ -181,6 +181,11 @@ export function useVaultRows(rootPath: string | null, folderStamp: unknown, refr
     const said = new Map(now.documents.map((document) => [document.slug, document]));
     return { status: 'ready', rows: withGoneQuestions(withAnsweredRows(vaultRowsOf(now), sent, said), { drafted, inHand, documents: said, labels: read.labels, reread: read.stamp === stamp }) };
   }, [read, rootPath, sent, drafted, inHand, stamp]);
+  const isReread = read?.stamp === stamp;
+  useEffect(() => {
+    if (isReread && shown.status === 'ready') askedAgain(shown.rows, turns).forEach(forgetAnswer);
+  }, [isReread, shown, turns]);
+  return shown;
 }
 
 /** `none`: nothing here can wait, which a computer without Claude Code (`notFound`) shares with a read that is off. */

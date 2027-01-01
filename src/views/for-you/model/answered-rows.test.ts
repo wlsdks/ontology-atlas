@@ -5,7 +5,7 @@ import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-f
 import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import { addedWords, answerStageOf, questionStandingOf, rowMarkOf } from './answer-turn';
-import { withAnsweredRows, withGoneQuestions } from './answered-rows';
+import { askedAgain, withAnsweredRows, withGoneQuestions } from './answered-rows';
 import { forYouGroups, forYouHead, forYouRowKey, type ForYouKeptRow, type ForYouQuestionRow } from './for-you-row';
 
 const document = (definition: string): RowDocument => ({ slug: 'q', definition, excludes: [], includes: [], unverified: [], path: null });
@@ -13,6 +13,15 @@ const question = (statement: string, line = 4): ForYouQuestionRow => ({ kind: 'q
 const turn = (next: Partial<AnswerTurn>): AnswerTurn => ({
   key: 'k', rootPath: '/v', slug: 'q', statement: 'Shared?', subject: 'question', keepKey: 'dock', sessionId: 's-1', typed: 'Yes.', agent: 'Claude Code', from: 'forYou', phase: 'settled', startedAt: 0, endedAt: 1,
   waitKey: null, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...next,
+});
+
+it('lets go of a written answer once its document asks the question again', () => {
+  const turns = (next: Partial<AnswerTurn> = {}) => new Map([['k', turn(next)]]);
+  const asked = { ...question('Shared?'), asSent: question('Shared?') };
+  expect(askedAgain([asked], turns())).toEqual(['k']);
+  expect(askedAgain([{ ...asked, left: true }], turns()), 'the document asks it no more').toEqual([]);
+  expect(askedAgain([{ ...asked, asSent: { ...question('Shared?'), copy: 2 } }], turns()), 'another copy is still asked').toEqual([]);
+  for (const other of [{ outcome: 'keptOpen' }, { undo: 'running' }, { phase: 'writing' }] as const) expect(askedAgain([asked], turns(other))).toEqual([]);
 });
 
 describe('questions with words typed for them', () => {

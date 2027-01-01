@@ -264,6 +264,18 @@ describe('For you', () => {
     expect(stage()).not.toHaveTextContent(enMessages.forYou.turn.written);
   });
 
+  it('goes back to a document whose mark is undone', () => {
+    const rowOf = (slug: string) => ({ kind: 'kept' as const, slug, note: `Decide ${slug}.`, questions: [], name: slug, domain: null, document: cacheDocument });
+    const reads = (...slugs: string[]) => ({ ...calm, vault: { status: 'ready' as const, rows: slugs.map(rowOf) } });
+    const answers = answersOf({ kept: keptAnswers({ landedOf: ({ slug }) => (slug === 'a' ? { before: 'a', after: 'b', typed: 'Yes.', question: null, passage: null } : null) }) });
+    const { update } = renderView(reads('a', 'b'), { answers });
+    fireEvent.click(within(stage()).getByTestId('for-you-decided'));
+    update(reads('b'));
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('Decide b.');
+    update(reads('a', 'b'));
+    expect(within(stage()).getByTestId('for-you-landed')).toHaveTextContent('Yes.');
+  });
+
   it('names what is to decide in the words of the document, and says when it has none or was not read', () => {
     const kept = (rest: object) => ({ ...calm, vault: { status: 'ready' as const, rows: [{ kind: 'kept' as const, slug: 'capabilities/billing', note: null, questions: [], name: 'Billing', domain: 'Shop', document: cacheDocument, ...rest }] } });
     const { update } = renderView(kept({ note: 'The law decides how long.', questions: [{ line: 4, statement: 'Who owns refunds?' }] }));
@@ -923,6 +935,7 @@ describe('Answering a question', () => {
     const written = { ...asked, asSent: asked, left: true };
     for (const [rows, undo, says] of [
       [[written, other], 'ready', `${leaves} ${undoHere}`], [[written], 'ready', `${leaves} ${undoUntilDone}`], [[written, other], 'none', leaves], [[written], 'none', leaves],
+      [[written, other], { some: false, why: 'changed', files: ['capabilities/cache.md'] }, leaves],
     ] as const) {
       renderView(reads(...rows), { answers: withTurn({ outcome: 'written', undo }) });
       expect(within(stage()).getByText(leaves, { exact: false })).toHaveTextContent(new RegExp(`^${says}$`));
