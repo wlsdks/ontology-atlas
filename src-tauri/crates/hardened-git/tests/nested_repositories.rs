@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime};
 
 use hardened_git::{
     GitInvocation, GitOutput, GitRunError, HardeningError, read_nested_repositories_with_limit,
-    repository_network_program, run_git,
+    repository_network_programs, run_git,
 };
 use support::{TempDir, commit_note, for_git, isolated_environment, new_repository, plain_git};
 
@@ -299,8 +299,11 @@ fn a_network_program_is_named_when_the_repository_sets_it_and_not_when_the_perso
     let base = TempDir::new("network-program");
     let source = filtered_repository(&base, "source");
     let named = |repo: &Path, environment| {
-        repository_network_program(repo, &["fetch"], Some(environment))
+        repository_network_programs(repo, &["fetch"], Some(environment))
             .expect("the config is readable")
+            .into_iter()
+            .next()
+            .map(|program| program.setting)
     };
     for (index, (key, setting)) in cases.into_iter().enumerate() {
         let repo = new_repository(&base, &format!("own-{index}"));
@@ -327,6 +330,35 @@ fn a_network_program_is_named_when_the_repository_sets_it_and_not_when_the_perso
     assert_eq!(
         named(&repo, isolated_environment()).as_deref(),
         Some("vendor/lib: core.sshCommand")
+    );
+}
+
+/// The first alone would hide a second from whoever accepts the one they saw.
+#[test]
+fn every_network_program_is_named_with_what_it_starts() {
+    let base = TempDir::new("network-programs");
+    let source = filtered_repository(&base, "source");
+    let repo = new_repository(&base, "outer");
+    plain_git(&repo, &["config", "core.sshCommand", "one"]);
+    plain_git(&repo, &["config", "--add", "core.sshCommand", "two"]);
+    plain_git(&repo, &["config", "credential.helper", "three"]);
+    let submodule = add_submodule(&repo, &source, "vendor/lib");
+    plain_git(&submodule, &["config", "core.sshCommand", "four"]);
+    let named = repository_network_programs(&repo, &["fetch"], Some(isolated_environment()));
+    let named: Vec<(String, Option<Vec<u8>>)> = named
+        .expect("the config is readable")
+        .into_iter()
+        .map(|program| (program.setting, program.command))
+        .collect();
+    let program = |setting: &str, command: &str| (setting.into(), Some(command.into()));
+    assert_eq!(
+        named,
+        [
+            program("core.sshCommand", "one"),
+            program("core.sshCommand", "two"),
+            program("credential.helper", "three"),
+            program("vendor/lib: core.sshCommand", "four"),
+        ]
     );
 }
 

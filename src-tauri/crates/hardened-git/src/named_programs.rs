@@ -12,6 +12,15 @@ use crate::text_files::{NamedTexts, named_by, setting_of};
 /// What one read of the program keys may print.
 pub(crate) const CONFIG_OUTPUT_LIMIT: u64 = 1024 * 1024;
 
+/// A setting of a repository's own that could start a program in a run with a remote.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetworkProgram {
+    /// As the documentation spells it, behind `<folder>: ` for a repository inside this one.
+    pub setting: String,
+    /// What it starts. `None` for a setting through which the config itself can change on the way.
+    pub command: Option<Vec<u8>>,
+}
+
 /// The programs a repository's own scopes name, by the name `git` looks them up with.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct NamedPrograms {
@@ -28,11 +37,11 @@ pub(crate) struct NamedPrograms {
     pub(crate) recent_objects_hook: bool,
     /// Whether one signs commits, as `gpg.program` does.
     pub(crate) signer: bool,
-    /// The first setting that names a program for connecting, signing in, signing or moving files:
-    /// people set them per repository, and without them their fetch or signature fails without a
-    /// word, so this crate turns none of them off. [`crate::repository_network_program`] names the
-    /// setting, and the app's network commands refuse to run.
-    pub(crate) network: Option<String>,
+    /// Every setting that names a program for connecting, signing in, signing or moving files, also one
+    /// that is there twice: people set them per repository, and without them their fetch or signature
+    /// fails without a word, so this crate turns none of them off.
+    /// [`crate::repository_network_programs`] names them, and the app's network commands refuse to run.
+    pub(crate) network: Vec<NetworkProgram>,
     /// Folders the config gives to submodules' repositories (`submodule.<name>.gitdir`).
     pub(crate) module_git_dirs: BTreeSet<Vec<u8>>,
     /// Files `git` reads whole that the config names.
@@ -132,11 +141,11 @@ impl NamedPrograms {
             }
             b"credential" | b"gpg" => {
                 self.signer |= section == b"gpg";
-                self.name_network_program(entry.key);
+                self.name_network_program(entry);
                 return Ok(());
             }
             b"remote" => {
-                self.name_network_program(entry.key);
+                self.name_network_program(entry);
                 // A helper is looked up on the search path, where only the person installs, unless
                 // its name holds a separator: then `git` starts that file of the working tree.
                 let is_path = entry.value.iter().any(|byte| matches!(byte, b'/' | b'\\'));
@@ -156,7 +165,7 @@ impl NamedPrograms {
                 if name.ends_with(b"standalonetransferagent")
                     || is(b"customtransfer.", [b".path", b".args"])
                 {
-                    self.name_network_program(entry.key);
+                    self.name_network_program(entry);
                     return Ok(());
                 }
                 if !is(b"extension.", [b".clean", b".smudge"]) {
@@ -194,7 +203,7 @@ impl NamedPrograms {
                 self.emptied.insert(key.to_string());
             }
             ("core", None) if rest == "alternaterefscommand" => self.alternate_refs_command = true,
-            ("core", None) => self.name_network_program(entry.key),
+            ("core", None) => self.name_network_program(entry),
             ("gc", None) => self.recent_objects_hook = true,
             _ => {}
         }
@@ -203,7 +212,8 @@ impl NamedPrograms {
 
     /// Keeps the setting as the documentation spells it. The name between its ends is left out: a
     /// credential's may hold an address with a password.
-    fn name_network_program(&mut self, key: &[u8]) {
+    fn name_network_program(&mut self, entry: &ConfigEntry<'_>) {
+        let key = entry.key;
         let is = |start: &[u8], end: &[u8]| key.starts_with(start) && key.ends_with(end);
         let setting = match key {
             b"core.sshcommand" => "core.sshCommand",
@@ -219,7 +229,10 @@ impl NamedPrograms {
             _ if is(b"remote.", b".uploadpack") => "remote.<name>.uploadpack",
             _ => "remote.<name>.receivepack",
         };
-        self.network.get_or_insert_with(|| setting.to_string());
+        self.network.push(NetworkProgram {
+            setting: setting.to_string(),
+            command: Some(entry.value.to_vec()),
+        });
     }
 
     pub(crate) fn include_other_files(&self) -> bool {
@@ -243,12 +256,11 @@ impl NamedPrograms {
         self.emptied.extend(other.emptied.iter().cloned());
         self.alternate_refs_command |= other.alternate_refs_command;
         self.recent_objects_hook |= other.recent_objects_hook;
-        if self.network.is_none() {
-            self.network = other
-                .network
-                .as_ref()
-                .map(|setting| format!("{folder}: {setting}"));
-        }
+        let inside = other.network.iter().map(|named| NetworkProgram {
+            setting: format!("{folder}: {}", named.setting),
+            command: named.command.clone(),
+        });
+        self.network.extend(inside);
     }
 }
 

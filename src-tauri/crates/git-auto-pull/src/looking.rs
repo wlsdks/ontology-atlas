@@ -433,5 +433,7 @@ fn is_the_repository_itself(top: &Path) -> bool {
 
 /// The repository's own settings keep the run from starting.
 pub(crate) fn is_a_refusal(error: &str) -> bool {
-    error.split(':').next() == Some("network-local-command-config") || is_refused_by_settings(error)
+    let code = error.split(':').next().unwrap_or_default();
+    ["network-local-command-config", "git-key-gone"].contains(&code)
+        || is_refused_by_settings(error)
 }

@@ -9,13 +9,15 @@ use std::time::{Duration, Instant};
 
 use act_door::Turn;
 use atlas_contract::{Budget, Halt};
-use hardened_git::{GitOutput, GitRunError, HardeningError, Purpose};
+use hardened_git::{GitOutput, GitRunError, HardeningError, NetworkProgram, Purpose};
 use machine_calls::program_search::{
     Disk, path_without_relative_or_node_modules_bin, program_folders, real_disk,
 };
 
 use super::kept_indexes::PageIndexes;
+use crate::accepted_keys;
 use crate::classify::refused_by_git;
+use crate::key_command::KeyPath;
 use atlas_contract::coded_error::coded;
 use machine_calls::command_output::{self, CaptureError};
 
@@ -450,14 +452,39 @@ const DEADLINE_RUN_MAX_OUTPUT: usize = 64 * 1024 * 1024;
 /// Refuses when the repository's own config, or a submodule's, would start a program in the network
 /// run `args`: one to connect, sign in, sign or move large files with, or one that a pull itself
 /// could name on the way. A folder received with its `.git` would choose what runs. The person's own
-/// config keeps working.
+/// config keeps working, and so does the one key the person chose for this repository in Atlas, where
+/// nothing else is named.
 pub fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), String> {
-    let named =
-        hardened_git::repository_network_program(cwd, args, app_environment()).map_err(refused)?;
-    match named {
-        Some(setting) => Err(coded("network-local-command-config", setting)),
-        None => Ok(()),
+    let named = named_programs(cwd, args)?;
+    let Some(first) = named.first() else {
+        return Ok(());
+    };
+    match only_key(&named) {
+        Some(key) if accepted_keys::accepted_in(cwd) == Some(key.command()) => {
+            if key.is_there() {
+                Ok(())
+            } else {
+                Err(coded("git-key-gone", key.as_str()))
+            }
+        }
+        _ => Err(coded("network-local-command-config", &first.setting)),
     }
+}
+
+/// What the repository's own config, or a submodule's, would start in the network run `args`.
+pub fn named_programs(cwd: &Path, args: &[&str]) -> Result<Vec<NetworkProgram>, String> {
+    hardened_git::repository_network_programs(cwd, args, app_environment()).map_err(refused)
+}
+
+/// The key, where the one thing that `named` starts is `ssh` in the fixed form.
+pub fn only_key(named: &[NetworkProgram]) -> Option<KeyPath> {
+    let [only] = named else {
+        return None;
+    };
+    let command = std::str::from_utf8(only.command.as_deref()?).ok()?;
+    (only.setting == "core.sshCommand")
+        .then(|| KeyPath::of_command(command))
+        .flatten()
 }
 
 /// [`refuse_named_program`] for a merge that asks no remote: only what a commit could change on the way.
