@@ -229,7 +229,10 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
         inert={fold.isLeaving}
         aria-label={t("side.title")}
         onKeyDown={(event) => {
-          if (event.key === "Escape" && fold.isOver) fold.close();
+          if (event.key !== "Escape" || !fold.isOver) return;
+          // One press closes one thing: a commit open behind stays.
+          event.stopPropagation();
+          fold.close();
         }}
         className={cn(
           GIT_EDGE,

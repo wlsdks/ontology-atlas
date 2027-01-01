@@ -781,6 +781,23 @@ describe("a branch and its remote", () => {
   });
 });
 
+it("closes the sidebar that lies over the list on Escape, and leaves the key to nothing behind it", async () => {
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  const behind = vi.fn();
+  window.addEventListener("keydown", behind);
+  try {
+    answerWith({});
+    await openPage();
+    fireEvent.click(await screen.findByTestId("git-side-open"));
+    fireEvent.keyDown(within(screen.getByTestId("git-side")).getAllByRole("button")[0]!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("git-side")).toBeNull());
+    expect(behind).not.toHaveBeenCalled();
+  } finally {
+    width.mockRestore();
+    window.removeEventListener("keydown", behind);
+  }
+});
+
 describe("the bar and the files", () => {
   const MERGING = recordedChanges.find((each) => each.state === "merge")!.answer!;
   const EVERY = recordedChanges.find((each) => each.state === "every kind")!.answer! as unknown as { rows: Array<{ path: string; noTick: string | null; leftOut: string | null }> };
