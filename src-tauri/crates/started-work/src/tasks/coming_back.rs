@@ -2,6 +2,7 @@
 
 use agent_talk::program::ModelName;
 
+use super::cut_off::ItsAgent;
 use super::rules::RunsWith;
 use super::{
     FOLDER_LOOKED_AT_AGAIN, Instant, MutexGuard, Opens, Path, PathBuf, Phase, PoisonError, Shared,
@@ -437,6 +438,7 @@ impl Task {
         let last_turn = last_turn.map(KeptTurn::heard_no_more);
         let is_cut_off = |turn: &&KeptTurn| turn.ended_at.is_none();
         let cut_off = last_turn.as_ref().filter(is_cut_off);
+        let its_agent = ItsAgent::of_an_earlier_run(line.agent_open, cut_off.is_some());
         let cut_off = cut_off.map(|turn| KeptEnd::not_heard(session, turn));
         let came = match (came, cut_off) {
             (Some(came), Some(cut_off)) => Some(came.followed_by(cut_off)),
@@ -450,6 +452,7 @@ impl Task {
             begun: Vec::new(),
             is_of_earlier_run: true,
             is_agent_opened: !line.conversations.is_empty(),
+            its_agent,
             repository: line.repository,
             shared: PathBuf::new(),
             title,
@@ -524,6 +527,7 @@ impl Task {
         line.has_begun = self.has_begun;
         line.report_asked = self.report_asked == ReportAsked::Yes;
         line.without_agent = self.is_without_agent();
+        line.agent_open = self.its_agent != ItsAgent::Gone;
         line.made_branch = self.has_made_branch;
         line.last_turn = self.last_turn.clone().map(AsKept::Known);
         line.what_came = self.came.clone().map(AsKept::Known);

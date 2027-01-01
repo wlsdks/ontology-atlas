@@ -70,6 +70,7 @@ fn the_kept_line_holds_the_approved_fields_and_nothing_else_of_the_message() {
     assert_eq!(
         line_of(&desk, task.session),
         json!({
+            "agentOpen": true,
             "id": task.id,
             "format": 1,
             "repository": desk.at("shop"),

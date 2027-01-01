@@ -31,7 +31,7 @@ impl Talks for Nobody {
 }
 
 /// The ear a terminal of the task has, without the terminal.
-fn agent_of(desk: &Desk, task: Uuid) -> OfTask {
+pub(super) fn agent_of(desk: &Desk, task: Uuid) -> OfTask {
     OfTask::new(
         task,
         PathBuf::from("/task"),
@@ -40,19 +40,19 @@ fn agent_of(desk: &Desk, task: Uuid) -> OfTask {
     )
 }
 
-fn heard(at: u64, said: Said) -> Heard {
+pub(super) fn heard(at: u64, said: Said) -> Heard {
     Heard {
         at: SaidAt::epoch_micros(at * 1_000),
         said,
     }
 }
 
-fn works(at: u64) -> Heard {
+pub(super) fn works(at: u64) -> Heard {
     let turn = ItemKey::new(format!("turn-{at}"));
     heard(at, Said::Works { turn })
 }
 
-fn rests(began: u64, at: u64, last: &str) -> Heard {
+pub(super) fn rests(began: u64, at: u64, last: &str) -> Heard {
     heard(
         at,
         Said::Rests {

@@ -1,11 +1,11 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::agent_sessions::EndedSession;
-use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
+use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turn};
 use agent_accounts::AccountId;
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 use started_work::{
-    Ask, EarlierConversation, ForThisTask, LinkedWorktree, Opens, ReportAsked, StartAnswer,
+    Ask, EarlierConversation, ForThisTask, LinkedWorktree, Opens, ReportAsked, StartAnswer, WhereItRan,
 };
 use terminal_host::Size;
 use uuid::Uuid;
@@ -26,7 +26,7 @@ pub(crate) struct EndedSessionGoOn;
 pub(crate) struct EndedSessionGoOnInput {
     /// The process the session ran as. Which conversation that was stays in Rust.
     pid: u32,
-    /// The project it is shown in. Its worktree has to be one of that project's.
+    /// The project it is shown in. The folder it ran in has to be one of that project's.
     repository_path: Text<LONGEST_PATH>,
     /// The id the new task gets.
     task: Text<36>,
@@ -40,6 +40,8 @@ pub(crate) enum EndedSessionWentOn {
     InATerminal,
     /// The task stands on the list, and Claude Code did not open in it: its row says why.
     WithoutAgent,
+    /// It ran in the project's own folder, where no task works: a terminal of that folder has it.
+    InOwnFolder { folder: String, terminal: String },
 }
 
 pub(crate) struct Wanted {
@@ -52,13 +54,13 @@ pub(crate) struct Wanted {
 #[derive(PartialEq, Eq)]
 pub(crate) struct ToGoOnWith {
     ended: EndedSession,
-    worktree: LinkedWorktree,
+    place: WhereItRan,
     account: AccountId,
 }
 
 impl Operation for EndedSessionGoOn {
     const NAME: &'static str = "ended_session_go_on";
-    const SUMMARY: &'static str = "Makes a task of the worktree a session of another app ended in, whose agent opens the same conversation.";
+    const SUMMARY: &'static str = "Opens the conversation of a session of another app that ended, in a task of its worktree, which gets a branch where it has none, or in a terminal of the project's own folder.";
 }
 
 impl Act for EndedSessionGoOn {
@@ -92,28 +94,35 @@ impl Performs<EndedSessionGoOn> for Reads {
 
     fn look(&self, wanted: &Wanted) -> Result<ToGoOnWith, EndedSessionFailure> {
         let ended = (self.ended_of)(wanted.pid).map_err(EndedSessionFailure::of_session)?;
-        let worktree = self.work.worktree_of(&wanted.repository, &ended.folder);
-        let worktree = worktree.map_err(|why| EndedSessionFailure::of_start(&why))?;
-        let account = (self.account_of)(&ended, &worktree.top);
+        let place = self.place_of(wanted, &ended)?;
+        let account = (self.account_of)(&ended, place.top());
         Ok(ToGoOnWith {
             account: account?,
-            worktree,
+            place,
             ended,
         })
     }
 
     fn recorded(wanted: &Wanted, seen: &ToGoOnWith) -> Record {
-        Record::default()
-            .in_repository(&seen.worktree.repository)
-            .name("task", &wanted.task.to_string())
-            .name("branch", &seen.worktree.branch)
-            .place("folder", &seen.worktree.top)
+        let record = Record::default()
+            .in_repository(seen.place.repository())
+            .place("folder", seen.place.top());
+        match &seen.place {
+            WhereItRan::Worktree(worktree) => record
+                .name("task", &wanted.task.to_string())
+                .name("branch", &worktree.branch),
+            WhereItRan::WithoutBranch(_) => record
+                .name("task", &wanted.task.to_string())
+                .name("branch", "a new one"),
+            WhereItRan::OwnFolder(_) => record,
+        }
     }
 
     fn word(did: &EndedSessionWentOn) -> &'static str {
         match did {
             EndedSessionWentOn::InATerminal => "done",
             EndedSessionWentOn::WithoutAgent => "without-agent",
+            EndedSessionWentOn::InOwnFolder { .. } => "in-own-folder",
         }
     }
 
@@ -122,11 +131,8 @@ impl Performs<EndedSessionGoOn> for Reads {
         cleared: Cleared<'_, Wanted, ToGoOnWith>,
     ) -> Became<EndedSessionWentOn, EndedSessionFailure> {
         let (wanted, seen) = (cleared.target(), cleared.seen());
-        let Some(branch) = Text::of(seen.worktree.branch.clone()) else {
-            return Became::NotDone(EndedSessionFailure::WorktreeGone);
-        };
         // Asked at the press alone, as the person's shell starts for it.
-        let signed_in = self.work.opens_signed_in(seen.account, &seen.worktree.top);
+        let signed_in = self.work.opens_signed_in(seen.account, seen.place.top());
         if let Err(why) = signed_in {
             return Became::NotDone(EndedSessionFailure::of_account(&why));
         }
@@ -136,9 +142,41 @@ impl Performs<EndedSessionGoOn> for Reads {
             Ok(_) => return Became::NotDone(EndedSessionFailure::Runs),
             Err(why) => return Became::NotDone(EndedSessionFailure::of_session(why)),
         }
+        let went_on = match &seen.place {
+            WhereItRan::Worktree(worktree) => self.in_a_task(wanted, seen, worktree),
+            WhereItRan::WithoutBranch(_) => self.on_a_new_branch(wanted, seen, cleared.turn()),
+            WhereItRan::OwnFolder(folder) => self.in_own_folder(wanted, seen, folder),
+        };
+        went_on.map_or_else(Became::NotDone, Became::Done)
+    }
+
+    fn claims(targets: &[(Wanted, ToGoOnWith)]) -> Vec<Claim> {
+        let claims = targets.iter().flat_map(|(_, seen)| {
+            let makes_a_branch = matches!(seen.place, WhereItRan::WithoutBranch(_));
+            let repository = makes_a_branch.then(|| Claim::repository(seen.place.repository()));
+            repository.into_iter().chain([Claim::file(seen.place.top())])
+        });
+        claims.collect()
+    }
+}
+
+type WentOn = Result<EndedSessionWentOn, EndedSessionFailure>;
+
+impl Reads {
+    fn place_of(
+        &self,
+        wanted: &Wanted,
+        ended: &EndedSession,
+    ) -> Result<WhereItRan, EndedSessionFailure> {
+        let place = self.work.where_it_ran(&wanted.repository, &ended.folder);
+        place.map_err(|why| EndedSessionFailure::of_start(&why))
+    }
+
+    fn in_a_task(&self, wanted: &Wanted, seen: &ToGoOnWith, worktree: &LinkedWorktree) -> WentOn {
+        let branch = Text::of(worktree.branch.clone()).ok_or(EndedSessionFailure::WorktreeGone)?;
         let ask = Ask {
             id: wanted.task,
-            repository: seen.worktree.repository.clone(),
+            repository: worktree.repository.clone(),
             message: String::new(),
             branch: None,
             own: ForThisTask {
@@ -148,7 +186,7 @@ impl Performs<EndedSessionGoOn> for Reads {
             },
             conversation: Some(EarlierConversation {
                 id: seen.ended.session,
-                ran_in: seen.worktree.top.clone(),
+                ran_in: worktree.top.clone(),
             }),
             report: ReportAsked::No,
             ticket: None,
@@ -157,16 +195,42 @@ impl Performs<EndedSessionGoOn> for Reads {
         };
         match self.work.start_in_what_is_there(&ask) {
             StartAnswer::Started { .. } | StartAnswer::AlreadyStarted { .. } => {
-                Became::Done(EndedSessionWentOn::InATerminal)
+                Ok(EndedSessionWentOn::InATerminal)
             }
-            StartAnswer::WithoutAgent { .. } => Became::Done(EndedSessionWentOn::WithoutAgent),
-            StartAnswer::Refused { why } => Became::NotDone(EndedSessionFailure::of_start(&why)),
-            StartAnswer::Failed { .. } => Became::NotDone(EndedSessionFailure::NotOpened),
+            StartAnswer::WithoutAgent { .. } => Ok(EndedSessionWentOn::WithoutAgent),
+            StartAnswer::Refused { why } => Err(EndedSessionFailure::of_start(&why)),
+            StartAnswer::Failed { .. } => Err(EndedSessionFailure::NotOpened),
         }
     }
 
-    fn claims(targets: &[(Wanted, ToGoOnWith)]) -> Vec<Claim> {
-        let folders = targets.iter().map(|(_, seen)| &seen.worktree.top);
-        folders.map(|folder| Claim::file(folder)).collect()
+    /// Where no task came of it, the worktree stands without a branch again.
+    fn on_a_new_branch(&self, wanted: &Wanted, seen: &ToGoOnWith, turn: &Turn) -> WentOn {
+        // The question who is signed in can take seconds, in which somebody may have gone to another commit.
+        let WhereItRan::WithoutBranch(worktree) = self
+            .place_of(wanted, &seen.ended)
+            .ok()
+            .filter(|place| *place == seen.place)
+            .ok_or(EndedSessionFailure::WorktreeGone)?
+        else {
+            return Err(EndedSessionFailure::WorktreeGone);
+        };
+        let on_it = self.work.puts_on_a_branch(turn, &worktree);
+        let on_it = on_it.map_err(|why| EndedSessionFailure::of_start(&why))?;
+        let went_on = self.in_a_task(wanted, seen, &on_it);
+        if went_on.is_err() {
+            self.work.takes_off_the_branch(turn, &worktree, &on_it);
+        }
+        went_on
+    }
+
+    fn in_own_folder(&self, wanted: &Wanted, seen: &ToGoOnWith, folder: &Path) -> WentOn {
+        let session = seen.ended.session;
+        let opened =
+            self.work
+                .goes_on_in_own_folder(folder, seen.account, session, wanted.size);
+        Ok(EndedSessionWentOn::InOwnFolder {
+            terminal: opened.map_err(|why| EndedSessionFailure::of_start(&why))?,
+            folder: folder.to_string_lossy().into_owned(),
+        })
     }
 }

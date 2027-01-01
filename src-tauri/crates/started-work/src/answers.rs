@@ -336,6 +336,8 @@ pub struct StartedTask {
     pub phase: Phase,
     /// `None` for a work this run of Atlas started.
     pub from_earlier_run: Option<EarlierRun>,
+    /// Its agent was open as an earlier Atlas ended. Gone once one is opened again, or the person lets it be.
+    pub cut_off: Option<CutOff>,
     /// Where its folder stands. `None` until Git made one; the list has always looked.
     pub place: Option<Place>,
     /// `None` while the folder stands and has everything.
@@ -411,6 +413,16 @@ pub enum EarlierRun {
     AgentOpened,
     /// It never had the message, and the set-up may be unfinished.
     NoAgentOpened,
+}
+
+/// What the agent of a task did as an earlier Atlas ended, with no agent opened since.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CutOff {
+    /// A turn of it was under way.
+    AtWork,
+    /// It waited for the person's next message.
+    AtRest,
 }
 
 /// Each is what Git and the disk say now, whatever was kept.
@@ -577,6 +589,7 @@ mod tests {
                 branch_is_there: true,
             }),
             from_earlier_run: Some(EarlierRun::NoAgentOpened),
+            cut_off: Some(CutOff::AtWork),
             tidied: None,
             is_kept: true,
             other_conversation: Some(OtherConversation {
@@ -637,6 +650,7 @@ mod tests {
             "startedAt": 1,
             "place": { "is": "gone", "branchIsThere": true },
             "fromEarlierRun": "noAgentOpened",
+            "cutOff": "atWork",
             "isKept": true,
             "otherConversation": {
                 "session": "00000000-0000-0000-0000-000000000000",
