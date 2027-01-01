@@ -35,7 +35,7 @@
     "field": "Port number or name",
     "find": "Find a port number or a name",
     "cell": {
-      "taken": "Used, not known by what",
+      "taken": "Used by a program not listed",
       "unsure": "Could not check"
     },
     "openAirplay": "Open settings",
