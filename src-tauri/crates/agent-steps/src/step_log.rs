@@ -201,16 +201,32 @@ impl StepLog {
     pub(crate) fn keep_within(&mut self) {
         let since = self.limits.since();
         let is_past = self.steps.first().is_some_and(|step| step.ended_at < since);
-        let awaited = self.awaited.values().flatten();
-        let awaited: u64 = awaited.filter_map(|hash| self.copies.length_of(hash)).sum();
-        let most = self.limits.bytes + self.limits.left_lying() + awaited;
-        if !is_past && self.copies.size() <= most {
+        let most = self.limits.bytes + self.limits.left_lying();
+        if !is_past && (self.copies.size() <= most || !self.holds_more_than_steps(most)) {
             return;
         }
         if !is_past && self.tried_at.elapsed() < TRIED_EVERY && self.has_newer {
             return;
         }
         self.open_again();
+    }
+
+    /// Whether the copies take more than `most` beside those that are awaited and in no step. No call
+    /// ends any more in a worktree that is gone.
+    fn holds_more_than_steps(&mut self, most: u64) -> bool {
+        self.awaited.retain(|top, _| top.exists());
+        let named: HashSet<&str> = self.steps.iter().flat_map(Step::hashes).collect();
+        let awaited: HashSet<&str> = self.awaited_hashes().collect();
+        let only_awaited = awaited.difference(&named);
+        self.copies.size() > most + self.length_of_all(only_awaited)
+    }
+
+    fn awaited_hashes(&self) -> impl Iterator<Item = &str> {
+        self.awaited.values().flatten().map(String::as_str)
+    }
+
+    fn length_of_all<'h>(&self, hashes: impl Iterator<Item = &'h &'h str>) -> u64 {
+        hashes.filter_map(|hash| self.copies.length_of(hash)).sum()
     }
 
     fn open_again(&mut self) {
@@ -291,18 +307,20 @@ impl StepLog {
         }
     }
 
+    /// Beside what `top` awaits already.
+    pub(crate) fn awaits_also(&mut self, top: &Path, copies: impl Iterator<Item = String>) {
+        let awaited = self.awaited.entry(top.to_path_buf()).or_default();
+        awaited.extend(copies);
+    }
+
     fn sweep(&self) {
-        let awaited = self.awaited.values().flatten().map(String::as_str);
         let named: HashSet<&str> = self
             .steps
             .iter()
             .flat_map(Step::hashes)
-            .chain(awaited)
+            .chain(self.awaited_hashes())
             .collect();
-        let used: u64 = named
-            .iter()
-            .filter_map(|hash| self.copies.length_of(hash))
-            .sum();
+        let used = self.length_of_all(named.iter());
         if self.copies.size() > used + self.limits.left_lying() {
             // What stays costs room alone.
             let _ = self.copies.sweep(&named);

@@ -577,9 +577,17 @@ impl StepDesk {
             return Err(NoAnswer);
         };
         let log = Arc::clone(&folder.log);
-        let log = locked(&log);
+        let mut log = locked(&log);
         let looker = self.looker(&folder.top, &log);
-        looker.changed(before, after, &mut folder.known)
+        let changed = looker.changed(before, after, &mut folder.known)?;
+        // What the commit had of a file is in neither look.
+        let sides = changed
+            .files
+            .iter()
+            .flat_map(|file| [&file.before, &file.after]);
+        let copies = sides.filter_map(|copy| hash_of(copy.as_ref()).cloned());
+        log.awaits_also(&folder.top, copies);
+        Ok(changed)
     }
 }
 
