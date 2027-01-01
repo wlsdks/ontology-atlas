@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { useLocale } from "use-intl";
 
 import type { TalkRuntimes } from "@/widgets/agent-talk-panel";
 import type { useFirstMapRun } from "../../model/agent/use-first-map-run";
@@ -7,15 +8,15 @@ import type { useTopologyAgentOrchestration } from "../../model/agent/use-topolo
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 import { useOrganizationOffer } from "../../model/use-organization-offer";
 
-import { isBuildFromCodePrompt } from "@/features/first-run-starter";
+import { buildFromCodePrompt, isBuildFromCodePrompt, projectVaultLocation } from "@/features/first-run-starter";
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { agentProvider } from "@/shared/lib/agent-chat/agent-provider";
 import { selectOnAgentsPage } from "@/shared/lib/agent-chat/agents-page-selection";
-import { readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
+import { readPickedFolder, readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
 import type { OutlineFolder } from "@/shared/lib/open-vault/tree-facts-protocol";
 import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
 import { hostPlatformFrom } from "@/shared/lib/desktop-shell/host-platform";
-import { firstMapSource, mapsCode, openedCodeOf } from "@/shared/lib/vault-folder/project-vault-dir";
+import { firstMapSource, isNotedCodeFolder, mapsCode, openedCodeOf, PROJECT_VAULT_DIR } from "@/shared/lib/vault-folder/project-vault-dir";
 import { useIsToBeSent } from "@/widgets/agent-talk-panel";
 import { MapStartScreen, type MapStartHolds, type MapStartStage } from "@/widgets/map-start";
 
@@ -47,6 +48,24 @@ function useOutline(source: string | null, of: "source" | "notes"): readonly Out
   return listed?.key === key ? listed.folders : null;
 }
 
+/**
+ * Whether the first map of the open folder is made in a folder of its own beside the code: the folder is code
+ * itself, and no other files hold that name. Until that was read nothing is offered.
+ */
+function useMapGoesBesideCode(placeRoot: string | null): boolean | null {
+  const code = placeRoot !== null && isNotedCodeFolder(placeRoot) ? placeRoot : null;
+  const [read, setRead] = useState<{ code: string; isTaken: boolean } | null>(null);
+  useEffect(() => {
+    if (code === null) return undefined;
+    let left = false;
+    const keep = (isTaken: boolean) => { if (!left) setRead({ code, isTaken }); };
+    readPickedFolder(code).then(({ atlasTaken }) => keep(atlasTaken), () => keep(false));
+    return () => { left = true; };
+  }, [code]);
+  if (code === null) return false;
+  return read?.code === code ? !read.isTaken : null;
+}
+
 export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeningRequest, agentRuntime, agentRuntimesPending, orchestration, inAppTurnRunning, onCreateByHand, onChooseFolder }: {
   vault: ReturnType<typeof useTopologyVaultReadModel>["vault"];
   placeRoot: string | null;
@@ -68,6 +87,9 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
   const documents = isCode ? 0 : plainDocumentCount(vault.manifest) - (vault.manifest?.docs.filter((doc) => doc.frontmatter?.kind === "vault-readme").length ?? 0);
   const holds: MapStartHolds = isCode ? { kind: "code" } : documents > 0 ? { kind: "notes", count: documents } : { kind: "nothing" };
   const folders = useOutline(holds.kind === "nothing" ? null : source, isCode ? "source" : "notes");
+  const goesBesideCode = useMapGoesBesideCode(placeRoot);
+  const locale = useLocale();
+  const askForMap = goesBesideCode && placeRoot !== null ? () => vault.askForMapIn(placeRoot) : null;
   const organizationOffer = useOrganizationOffer(isCode ? null : contents?.shape ?? null, placeRoot);
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent, agentDockOpen, hasEntered, directProvider } = orchestration;
 
@@ -94,9 +116,9 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
         ? inAppTurnRunning ? { kind: "queued" } : { kind: "connecting", agent, provider }
         : run?.ended && agent !== null
           ? { kind: "ended", stopped: run.ended === "stopped" }
-          : agent !== null
+          : agent !== null && goesBesideCode !== null
             ? { kind: "ready", agent, provider }
-            : agentRuntimesPending ? { kind: "checking" } : agentDockOpen && hasEntered && dockOffersAgents ? { kind: "setting-up" } : { kind: "no-agent" };
+            : agentRuntimesPending || goesBesideCode === null ? { kind: "checking" } : agentDockOpen && hasEntered && dockOffersAgents ? { kind: "setting-up" } : { kind: "no-agent" };
 
   // The picture arrives once, whole; the words above it never wait for a disk.
   return (
@@ -106,15 +128,15 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
       pictureReady={folders !== null}
       holds={holds}
       stage={stage}
-      mapPlace={source !== null && placeRoot !== null && source !== placeRoot ? `${placeRoot.slice(source.length + 1).replaceAll("\\", "/")}/` : null}
+      mapPlace={goesBesideCode ? `${PROJECT_VAULT_DIR}/` : source !== null && placeRoot !== null && source !== placeRoot ? `${placeRoot.slice(source.length + 1).replaceAll("\\", "/")}/` : null}
       read={run?.read ?? NONE_READ}
-      prompt={analyzePrompt}
-      onBuild={sendAnalyzeToAgent}
+      prompt={goesBesideCode && placeRoot !== null ? buildFromCodePrompt(placeRoot, null, projectVaultLocation(placeRoot)?.vaultRoot ?? null, locale) : analyzePrompt}
+      onBuild={askForMap ?? sendAnalyzeToAgent}
       onSetUpAgent={setUpAgent}
       onOpenConversation={openVaultAgent}
       isConversationOpen={agentDockOpen && hasEntered}
       onStop={run?.stop ?? null}
-      onCreateByHand={onCreateByHand}
+      onCreateByHand={askForMap ?? onCreateByHand}
       onChooseFolder={onChooseFolder}
       onOpenDocuments={() => void navigate({ to: "/$locale/docs/" })}
       // An agent run in a terminal connects on the MCP screen.

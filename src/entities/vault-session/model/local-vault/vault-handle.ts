@@ -50,7 +50,7 @@ export function savedNameOf({ handle, redirectedFrom }: ResolvedVaultHandle, nam
 
 /**
  * Opens the map a picked project holds, by what Rust read in it (`picked_folder.rs`).
- * `detectCodeProject`: only the folder picker asks, since a recent or restored folder was already chosen as a map.
+ * `detectCodeProject`: only a door that was to make a map in the folder asks; opened for its code, the folder opens as it is.
  * `followHeldMap`: a door that writes something else than a map (a wiki, an organization) writes in the folder picked.
  */
 export async function resolveVaultHandle(

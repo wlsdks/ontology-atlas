@@ -7,14 +7,17 @@ import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 const code = (folder: string, count: number) =>
   Object.fromEntries(Array.from({ length: count }, (_, index) => [`${folder}/file-${index}.ts`, `export const value${index} = ${index};\n`]));
+/** The name of Atlas's folder is taken by other files, so the first map is made in the code folder itself. */
+const TAKEN = { 'atlas/build.py': 'print("build")\n' };
 const SHOP = { 'README.md': '# Shop\n\nAn online shop.\n', ...code('src/orders', 6), ...code('src/payments', 5), ...code('src/catalog', 4), ...code('tests', 2) };
 
-async function openCodeAsItIs(page: Page): Promise<LibraryWorkHarness> {
+async function openCode(page: Page, files: Record<string, string> = SHOP): Promise<LibraryWorkHarness> {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const harness = await installLibraryWorkHarness(page, { files: SHOP });
+  const harness = await installLibraryWorkHarness(page, { files });
   await page.goto('/en/?guides=off');
   await page.getByTestId('first-run-open').click();
-  await page.getByRole('button', { name: 'Open launch as it is' }).click();
+  await expect(page, 'code opens on Work, where its tasks are handed out').toHaveURL(/\/work-status\//);
+  await page.getByTestId('app-nav-rail-item-map').click();
   await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'ready', { timeout: 30_000 });
   return harness;
 }
@@ -22,8 +25,16 @@ async function openCodeAsItIs(page: Page): Promise<LibraryWorkHarness> {
 const folder = (page: Page, path: string) => page.locator(`[data-folder="${path}"]`);
 const reads = (id: string, path: string, status: 'in_progress') => ({ toolCallId: id, title: 'Read', kind: 'read', status, rawInput: { file_path: `/Users/probe/Ontology Atlas/launch/${path}` } });
 
+test('the first map of an opened code folder is made beside the code, after one question', async ({ page }) => {
+  await openCode(page);
+  await page.getByTestId('map-start-build').click();
+  await expect(page.getByTestId('build-from-code-path')).toContainText('launch/atlas');
+  await page.getByTestId('build-from-code-cancel').click();
+  await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'ready');
+});
+
 test('a code folder shows its own folders, and the agent\'s reading and its stop show on them', async ({ page }) => {
-  const harness = await openCodeAsItIs(page);
+  const harness = await openCode(page, { ...SHOP, ...TAKEN });
   const start = page.getByTestId('map-start');
   // A README beside code is no document to count, and code is no customer's organization.
   await expect(start).toHaveAttribute('data-holds', 'code');
@@ -66,7 +77,7 @@ test('a code folder shows its own folders, and the agent\'s reading and its stop
 test('a talk whose code does not come says so, and one press later the first request is on its way', async ({ page }) => {
   const TALK_CODE = /\/TalkPiece[^/]*\.(?:tsx|js)/;
   await page.route(TALK_CODE, (route) => route.abort());
-  const harness = await openCodeAsItIs(page);
+  const harness = await openCode(page, { ...SHOP, ...TAKEN });
   const prompts = async () => (await harness.snapshot(page)).calls.filter(({ method }) => method === 'asked').length;
   await page.getByTestId('map-start-build').click();
   await expect(page.getByText('This panel could not be opened.')).toBeVisible();
@@ -86,7 +97,7 @@ test('a first map asked for before the talk\'s code is there is given back when 
     await held;
     await route.continue();
   });
-  const harness = await openCodeAsItIs(page);
+  const harness = await openCode(page, { ...SHOP, ...TAKEN });
   await expect(page.getByTestId('topology-vault-agent-toggle'), 'a door to the talk while Moru cannot be drawn').toBeVisible();
   await page.getByTestId('map-start-build').click();
   await page.getByTestId('app-nav-rail-item-library').click();
@@ -100,7 +111,7 @@ test('a first map asked for before the talk\'s code is there is given back when 
 });
 
 test('a question asked on an empty map is not called a first map', async ({ page }) => {
-  await openCodeAsItIs(page);
+  await openCode(page, { ...SHOP, ...TAKEN });
   await page.getByTestId(MAP_CHAT_DOOR).click();
   const box = page.getByTestId('agent-talk-panel').getByRole('textbox');
   await box.fill('What is in this folder?');

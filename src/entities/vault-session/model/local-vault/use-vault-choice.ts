@@ -88,6 +88,7 @@ export function useVaultChoice({
   /** A picked code folder with no map, waiting for the person to confirm `<project>/atlas`. */
   const [pickedCodeProject, setPickedCodeProject] = useState<string | null>(null);
   const dismissPickedCodeProject = useCallback(() => setPickedCodeProject(null), []);
+  const askForMapIn = useCallback((project: string) => setPickedCodeProject(project), []);
   /** A picked folder that may hold several projects, with the number of its pick: the window asks which to open. */
   const [pickedProjects, setPickedProjects] = useState<(PickedProjects & { pick: number }) | null>(null);
   const dismissPickedProjects = useCallback(() => setPickedProjects(null), []);
@@ -148,12 +149,12 @@ export function useVaultChoice({
       const { handle, picked } = chosen;
       /*
        * Picking the project means its map (`resolveVaultHandle`), and the screen says when that is
-       * another folder than the picked one. Code with no map is handed to the create confirm.
+       * another folder than the picked one. Code with no map opens as it is; a door that was to make a map in it
+       * hands it to the create confirm.
        */
-      // A map is asked about whichever door picked the code; a wiki or an organization folder is another thing to make.
       const wanted = options.starter?.shape ?? FULL_STARTER_SHAPE;
       const forMap = wanted.map && !wanted.organization;
-      const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: forMap, followHeldMap: forMap });
+      const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: forMap && options.starter !== undefined, followHeldMap: forMap });
       if (!isCurrent()) return NOT_OPENED;
       if (resolvedHandle.codeProjectRoot !== null) {
         setPickedCodeProject(resolvedHandle.codeProjectRoot);
@@ -594,6 +595,7 @@ export function useVaultChoice({
     openedInsidePickedFolder,
     pickedCodeProject,
     dismissPickedCodeProject,
+    askForMapIn,
     pickedProjects,
     dismissPickedProjects,
     chooseProjects,

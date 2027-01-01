@@ -64,7 +64,7 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
 - Changes, which needs no folder, and one trust sentence.
 
 On a first run Browse is whole in the smallest window at every text size: a window short for its
-text drops the line that says where opened folders gather, and the pane's foot stands after the rest
+text drops the line under it, and the pane's foot stands after the rest
 instead of being held over it. With known folders the foot stands still and only their rows give way to a short
 window: they scroll and fade at the edge that hides more, two of them always stay, and New stays in sight under
 them. Where even that is too tall, the pane scrolls above the foot and fades too.
@@ -105,10 +105,9 @@ list is still checking which folders open, or when every known folder is gone,
 the stage is a bare plate, never the first-run example. The picture follows the
 folder while it is open: a rename or move rewrites it when it changes.
 
-**On a true first run**, with no folder known, New comes above Open, with Code
-leading; Open holds one line saying where folders will gather, then, past a divider, the
-Browse button and the example link, in the same order as with folders,
-with no empty rows standing in for folders. The stage shows a marked example map building itself, one of five with
+**On a true first run**, with no folder known, Open comes above New here too: "Open a repository or
+folder…" is the one light button, a line under it says that an agent can be given work right away
+and that opening alone creates nothing in the folder, and the example link follows. The stage shows a marked example map building itself, one of five with
 shapes of their own (a sales-data pipeline, a client's logistics teams as islands,
 an admin console's deep tree, a match server's hub and satellites, an online shop's
 two centres), each grown in its shape's order and at rest within about 4 s; a
@@ -171,10 +170,13 @@ A folder is code when its root holds a build file or it has more source files th
 picking that folder opens it.
 
 Picking a code folder with no map in the folder picker (the rail's folder switcher, the first-run
-Open, the Library's Open folder) shows the same confirm as Build from code, with the exact `<project>/atlas` path; nothing is written until Create, which opens that
-folder, goes to the map and asks a ready agent for the first map. Open as it is opens the picked
-folder unchanged; it is the only way on when `atlas/` already holds other files, since a map is
-never made among them. Build from code continues in a map the project already has, in either place. A
+Open, the Library's Open folder) opens it as it is, asks nothing and writes nothing, and its first
+screen is Work (`landingOfFolder`), where a task is handed out; a person who goes to the Map from
+there stays on it. On the Map, **Build the map** shows the same confirm as Build from code, with the
+exact `<project>/atlas` path; nothing is written until Create, which opens that folder, goes to the
+map and asks a ready agent for the first map. Where `atlas/` already holds other files no map is
+made among them: the press then sends the request at once and the map is made in the folder itself.
+The Code card asks the same question for the folder chosen there, and offers to open it as it is. Build from code continues in a map the project already has, in either place. A
 creation door's folder, a bare Git repository and a folder of Markdown open as they are, a recent folder reopens as before, and the open map stays drawn while the picker is up.
 
 Entering Map from another screen reveals the existing start actions for an empty
@@ -190,7 +192,7 @@ is opened too. No file is opened and nothing is kept. A dot is a folder and is n
 
 Under it stand one sentence and one press, by where the first map stands:
 
-- an agent is ready: **Build the map** sends the first-map request at once, and the line below says
+- an agent is ready: **Build the map** sends the first-map request, at once or, for code opened itself, after the question above, and the line below says
   what leaves the computer and where the map is saved;
 - none is ready: **Set up Claude** opens the conversation's setup with its sheet, and the request can
   be copied for an agent in a terminal; where an API key or a local model answers in the conversation,
