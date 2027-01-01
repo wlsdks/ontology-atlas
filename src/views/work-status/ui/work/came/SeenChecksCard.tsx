@@ -81,7 +81,7 @@ function Card({ children }: { children: ReactNode }) {
   return <section data-testid="work-checks" aria-label={t('label')} className={cn('flex-none rounded-panel', RAISED_CLASS)}>{children}</section>;
 }
 
-function Mark({ stands, isQuiet, className }: { stands: CheckStands | 'none' | 'no-tests'; isQuiet: boolean; className?: string }) {
+export function CheckMark({ stands, isQuiet, className }: { stands: CheckStands | 'none' | 'no-tests'; isQuiet: boolean; className?: string }) {
   const ink = stands === 'failed' ? 'stroke-[color:var(--workshop-act-text)]' : stands === 'passed' && !isQuiet ? 'stroke-[color:var(--color-status-success)]' : 'stroke-[color:var(--color-text-tertiary)]';
   return (
     <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cn('flex-none', className)}>
@@ -94,7 +94,7 @@ function Mark({ stands, isQuiet, className }: { stands: CheckStands | 'none' | '
 function Row({ stands, says, isQuiet, check, children }: { stands: CheckStands | 'none' | 'no-tests'; says: ReactNode; isQuiet: boolean; check?: string; children?: ReactNode }) {
   return (
     <li data-testid="work-checks-row" data-check={check} data-stands={stands} className={LINE}>
-      <Mark stands={stands} isQuiet={isQuiet} className="mt-0.75" />
+      <CheckMark stands={stands} isQuiet={isQuiet} className="mt-0.75" />
       <span className={cn('col-span-2 wrap-anywhere', isQuiet ? cn('text-body leading-body-lg', SECONDARY) : cn('text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]', stands === 'failed' ? 'text-[color:var(--workshop-act-text)]' : 'text-[color:var(--color-text-primary)]'))}>{says}</span>
       {children}
     </li>
@@ -127,7 +127,7 @@ function Passed({ checks, isAlone, isLast, isWorking, nowMs }: { checks: readonl
         onClick={() => setIsOpen(!isOpen)}
         className={cn(LINE, 'w-full items-start pl-4 pr-3.25 text-left text-body leading-body transition-colors hover:bg-[color:var(--color-overlay-2)]', isAlone ? 'min-h-11 rounded-panel py-3' : cn('pb-3 pt-1.5', isLast && !isOpen && 'rounded-b-panel'), FOCUS_CLASS)}
       >
-        <Mark stands="passed" isQuiet={!isAlone || isWorking} className="mt-0.5" />
+        <CheckMark stands="passed" isQuiet={!isAlone || isWorking} className="mt-0.5" />
         <span className={SECONDARY}>{isAlone ? t.rich(isWorking ? 'allPassedSoFar' : 'allPassed', { names: words.counted(checks), who: Who }) : words.passed(checks)}</span>
         <ChevronUp size={14} aria-hidden className={cn('mt-0.75 transition-transform motion-reduce:transition-none', TERTIARY, !isOpen && 'rotate-180')} />
       </button>
