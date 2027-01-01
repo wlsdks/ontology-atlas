@@ -101,12 +101,13 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
       void readOf(slug).then(async ({ text, mtime }) => {
         // A file newer than the list is judged once the list has it.
         if (isOver || mtime !== doc?.mtime) return;
-        if (withoutByteOrderMark(text) === withoutByteOrderMark(answer.after)) {
+        const isText = (known: string | undefined) => known !== undefined && withoutByteOrderMark(text) === withoutByteOrderMark(known);
+        if (isText(answer.after) || isText(answer.waited)) {
           if (answer.isDecided) keep(slug, answer, { isDecided: false });
           return;
         }
         const isThere = !answer.isDecided && holdsAnswer(await readDocumentAnswers(rootPath, slug), answer);
-        if (!isOver && !isThere) keep(slug, answer, null);
+        if (!isOver) keep(slug, answer, isThere ? { waited: text } : null);
       }).catch((error: unknown) => console.error('[kept-answer] read failed', error));
     }
     return () => { isOver = true; };

@@ -104,6 +104,9 @@ pub struct RecheckGitState {
     hold: Option<RecheckHold>,
     /// Where results go instead of the checked-out branch.
     aside: Option<AsideState>,
+    /// What waits there to be merged while another branch than the default one is checked out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    waiting: Option<AsideState>,
     /// How the rows asked about stand; absent when none were asked about or Git could not say.
     #[serde(skip_serializing_if = "Option::is_none")]
     standing: Option<Standing>,
@@ -158,11 +161,12 @@ fn recheck_state(vault_path: &str) -> Result<RecheckGitState, String> {
             remote_default: None,
             hold: None,
             aside: None,
+            waiting: None,
             standing: None,
         });
     };
     let place = commit_place(&repo_root)?;
-    let aside = place.aside.zip(place.head.as_deref()).map(|(aside, head)| {
+    let state_of = |aside: Aside, head: &str| {
         let unmerged = aside.unmerged(&repo_root, head)?;
         let of_vault = |paths| below_vault(&repo_root, &vault_dir, paths);
         let reworded = of_vault(&unmerged.waiting);
@@ -174,15 +178,30 @@ fn recheck_state(vault_path: &str) -> Result<RecheckGitState, String> {
             reworded,
             dropped: of_vault(&unmerged.dropped),
         })
+    };
+    let head = place.head.as_deref();
+    let waiting = match (&place.aside, head) {
+        (None, Some(head)) if place.hold.is_none() => {
+            Aside::waiting(&repo_root, head, place.default_tip.as_deref())?
+        }
+        _ => None,
+    };
+    let told = |aside: Option<Aside>| aside.zip(head).map(|(it, head)| state_of(it, head));
+    let waiting = told(waiting).transpose()?.map(|waiting| AsideState {
+        // What the default branch changed is told where it can be answered.
+        dropped: Vec::new(),
+        ..waiting
     });
+    let aside = told(place.aside).transpose()?;
     Ok(RecheckGitState {
         repository: true,
         repo_root: Some(repo_root.to_string_lossy().into_owned()),
-        head: place.head,
         branch: place.branch,
         remote_default: place.remote_default,
         hold: place.hold,
-        aside: aside.transpose()?,
+        aside,
+        waiting: waiting.filter(|waiting| !waiting.answered.is_empty()),
+        head: place.head,
         standing: None,
     })
 }

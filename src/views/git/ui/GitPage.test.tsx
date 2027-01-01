@@ -51,6 +51,7 @@ const TRACKING = {
   headHash: "1a2b3c4d5e6f7890",
 };
 const NEVER_SENT = { ...TRACKING, branch: "feature-x", upstream: null, ahead: null, behind: null };
+const KIM = { draw: true, name: "Kim", email: "kim@work.example", source: "global", sourceName: ".gitconfig" };
 const NO_REMOTE = { ...NEVER_SENT, hasOrigin: false };
 /** What Rust answers of the names of a repository: `main`, checked out, and one branch more. */
 const REFS = refsWith({ branches: [branchLike("main", "f".repeat(40), { isCurrent: true }), branchLike("feat/other", "a".repeat(40)), branchLike("feat/plan", "b".repeat(40))] });
@@ -674,7 +675,7 @@ describe("a branch and its remote", () => {
   });
 
   it("calls an email unfamiliar only where there are commits to know it from", async () => {
-    const git_identity = { draw: true, name: "Kim", email: "kim@work.example", source: "global", sourceName: ".gitconfig" };
+    const git_identity = KIM;
     const says = koMessages.atlasGit.account.unfamiliar;
     for (const [headHash, warns] of [["f".repeat(40), true], [null, false]] as const) {
       answerWith({ git_identity, git_status: { ...NO_REMOTE, headHash } });
@@ -735,6 +736,33 @@ describe("a branch and its remote", () => {
     expect(screen.queryByTestId("git-connect-address")).toBeNull();
   });
 
+  it("leads to no address where the remote that failed is another one than origin", async () => {
+    answerWith({
+      git_identity: KIM,
+      git_status: { ...TRACKING, upstream: "upstream/main", originAddress: "https://host.example/my-fork.git" },
+      git_fetch: () => {
+        throw "remote-unreachable: fatal: no";
+      },
+    });
+    await openPage();
+    await press("fetch");
+    await waitFor(() => expect(document.body).toHaveTextContent(koMessages.failures["remote-unreachable"]));
+    expect(screen.queryByTestId("git-answer-address")).toBeNull();
+    fireEvent.click(await screen.findByTestId("git-account-press"));
+    fireEvent.click(await screen.findByTestId("git-account-remote-change"));
+    expect(await screen.findByTestId("git-connect-remote")).toHaveTextContent(koMessages.atlasGit.remoteChangeAside);
+  });
+
+  it.each([undefined, "host.example:shop.git"])("asks for the whole address where %s is all that may be told", async (originAddress) => {
+    answerWith({ git_identity: KIM, git_status: { ...NEVER_SENT, originAddress, originHidesSignIn: true } });
+    await openPage();
+    fireEvent.click(await screen.findByTestId("git-account-press"));
+    expect(screen.getByTestId("git-account-panel")).toHaveTextContent(originAddress ?? koMessages.atlasGit.account.remoteUnread);
+    fireEvent.click(screen.getByTestId("git-account-remote-change"));
+    expect(await screen.findByTestId("git-connect-address")).toHaveValue("");
+    expect(screen.getByTestId("git-connect-remote")).toHaveTextContent(koMessages.atlasGit.remoteChangeUnread);
+  });
+
   it("closes the address form on Escape, and says under it why git refused", async () => {
     answerWith({
       git_status: NO_REMOTE,
@@ -751,6 +779,23 @@ describe("a branch and its remote", () => {
     await waitFor(() => expect(screen.queryByTestId("git-connect-address")).toBeNull());
     expect(screen.getByTestId("git-connect")).toHaveFocus();
   });
+});
+
+it("closes the sidebar that lies over the list on Escape, and leaves the key to nothing behind it", async () => {
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  const behind = vi.fn();
+  window.addEventListener("keydown", behind);
+  try {
+    answerWith({});
+    await openPage();
+    fireEvent.click(await screen.findByTestId("git-side-open"));
+    fireEvent.keyDown(within(screen.getByTestId("git-side")).getAllByRole("button")[0]!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("git-side")).toBeNull());
+    expect(behind).not.toHaveBeenCalled();
+  } finally {
+    width.mockRestore();
+    window.removeEventListener("keydown", behind);
+  }
 });
 
 describe("the bar and the files", () => {

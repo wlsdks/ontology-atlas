@@ -78,6 +78,13 @@ pub(super) fn look<'a>(repo_root: &'a Path, heads: &[String]) -> Result<Look<'a>
             }
         }
     }
+    if found.is_empty() && !terms.sets_aside {
+        let on_disk = changes(repo_root, &ON_DISK)?;
+        // Git itself would write it again without a word.
+        if on_disk.iter().any(|it| is_deleted_and_comes(&coming, it)) {
+            return Ok(Look::Changed(changed_files(repo_root, heads)?));
+        }
+    }
     if found.is_empty() {
         let may_go = may_go.into_iter().collect();
         return second_names(repo_root, may_go, terms.sets_aside, forwards);
@@ -96,7 +103,7 @@ pub(super) enum Look<'a> {
         forwards: bool,
     },
     InWay(Vec<String>),
-    /// Git would refuse over these, which the person changed.
+    /// The person changed these, and the merge would write over them.
     Changed(Vec<String>),
 }
 
@@ -115,15 +122,15 @@ fn second_names(
     })
 }
 
-/// The files with changes of the person's own over which Git refuses to merge `heads` into `HEAD`. In
-/// order of name.
+/// The files with changes of the person's own over which Git refuses to merge `heads` into `HEAD`, and
+/// those the person deleted that it would write again. In order of name.
 pub(super) fn changed_files(repo_root: &Path, heads: &[String]) -> Result<Vec<String>, String> {
     let Some(incoming) = Incoming::of(repo_root, heads)? else {
         return Ok(Vec::new());
     };
     let coming = &incoming.coming;
     let staged = changes(repo_root, &["--cached", "HEAD"])?;
-    let on_disk = changes(repo_root, &["--ignore-submodules=all", "HEAD"])?;
+    let on_disk = changes(repo_root, &ON_DISK)?;
     let is_there_already = |name: &Vec<u8>| {
         let (Some(comes), Some(has)) = (coming.get(name), staged.get(name)) else {
             return false;
@@ -132,13 +139,22 @@ pub(super) fn changed_files(repo_root: &Path, heads: &[String]) -> Result<Vec<St
     };
     // A merge of two sides starts from an index that is the last commit's.
     let stops_staged = |name: &&Vec<u8>| !incoming.forwards || coming.contains_key(*name);
-    // A file that is only missing is written again.
-    let edited = on_disk.iter().filter(|(_, it)| it.kind != Kind::Gone);
+    let edited = on_disk.iter().filter(|it| {
+        (it.1.kind != Kind::Gone && coming.contains_key(it.0)) || is_deleted_and_comes(coming, *it)
+    });
     let edited = edited.map(|(name, _)| name);
-    let edited = edited.filter(|name| coming.contains_key(*name));
     let found: BTreeSet<_> = staged.keys().filter(stops_staged).chain(edited).collect();
     let found = found.into_iter().filter(|name| !is_there_already(name));
     Ok(found.map(|name| readable(name)).collect())
+}
+
+/// What differs on disk from the last commit.
+const ON_DISK: [&str; 2] = ["--ignore-submodules=all", "HEAD"];
+
+/// Whether the person deleted the file and the merge would write it again. One that both sides deleted
+/// is where the person wants it.
+fn is_deleted_and_comes(coming: &Changes, (name, here): (&Vec<u8>, &Change)) -> bool {
+    here.kind == Kind::Gone && coming.get(name).is_some_and(|it| it.kind != Kind::Gone)
 }
 
 /// What merging into `HEAD` brings.

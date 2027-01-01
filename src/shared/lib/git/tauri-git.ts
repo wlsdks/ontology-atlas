@@ -105,7 +105,7 @@ export interface GitStatusResult {
   hasOrigin?: boolean;
   /** Where `origin` is, without what signs in with it. Absent where one press could not change it: none, several addresses, or another one to push to. */
   originAddress?: string;
-  /** The address holds a user name or a token, which `originAddress` leaves out. */
+  /** The address holds a user name or a token, which `originAddress` leaves out. Without that one there is an address whose text is told to nobody: where it signs in cannot be read. */
   originHidesSignIn?: boolean;
   /** HEAD names a commit, not a branch; `branch` then reads `HEAD`. Absent means unknown. */
   detached?: boolean;

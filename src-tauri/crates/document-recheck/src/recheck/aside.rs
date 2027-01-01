@@ -484,6 +484,20 @@ impl Aside {
         })
     }
 
+    /// The branch beside a checked-out one that is not the default; `None` where it is not there, or
+    /// not Atlas's own.
+    pub(super) fn waiting(
+        top: &Path,
+        head: &str,
+        default_tip: Option<&str>,
+    ) -> Result<Option<Self>, String> {
+        let (Some(default_tip), Some(tip)) = (default_tip, Tip::read(top)?) else {
+            return Ok(None);
+        };
+        let branch = AsideBranch::read(top, head, Some(default_tip), tip)?;
+        Ok(branch.map(|branch| Self(Some(branch))))
+    }
+
     pub(super) fn answers(&self) -> Answers {
         self.0
             .as_ref()

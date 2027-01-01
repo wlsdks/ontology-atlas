@@ -86,9 +86,13 @@ On a page under 704 the names are only spoken.
   address into the repository's settings and sends nothing.
 - **The remote's address** stands under *Commit author*, in the panel at the end of the bar,
   with *Change*, which takes another one under the same checks and sends nothing. A Fetch, Pull
-  or Push that could not reach the remote, or was refused a sign-in, leads there too. What signs in with an address, a
+  or Push that could not reach the remote, or was refused a sign-in, leads there too, unless the branch follows another remote than `origin`. What signs in with an address, a
   user name or a token, is never shown, and the panel says so; a changed address keeps only
-  what was typed. Where `origin` has several addresses, or another one to push to, none is offered.
+  what was typed. An address that cannot be read whole, such as `https:/` with one slash or
+  an `@` in its path, is not shown at all: the panel says that there is one, and the form
+  starts empty. It starts empty over SSH too where a user other than `git` was left out.
+  Where `origin` has several addresses, another one to push to, or one that is set outside
+  the repository's own settings, none is offered.
 - **Agents.** When a Claude Code session started in this working copy is open,
   its mark and a word say whether it is working or waiting for the person, and
   a press opens Work. Other tools are not seen, and none seen is not proof of none. It
@@ -132,7 +136,9 @@ Before it merges, Atlas looks at what the merge would write. If a file no commit
 holds stands there, such as an ignored `.env`, nothing is merged: the page names
 the first five such files and counts the rest. An ignored file that already
 equals the incoming one stops nothing. Git itself refuses to merge over the
-person's uncommitted changes, and those files are named the same way. Where
+person's uncommitted changes, and those files are named the same way. So is a file the
+person deleted that the merge would write again, as at a switch and with Auto-pull: Git would
+write it back without a word. Where
 both sides have commits, a merge that Git gives up, for example because a
 folder takes no file, puts every tracked file back as committed. An edit Git
 was told not to look at (`--assume-unchanged`), and a file that stands where a

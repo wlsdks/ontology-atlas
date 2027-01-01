@@ -73,7 +73,8 @@ pub struct GitStatusResult {
     /// Absent where a press could not change it as one address (`origin_address`).
     #[serde(skip_serializing_if = "Option::is_none")]
     origin_address: Option<String>,
-    /// The address holds a user name or a token, which stays out of `origin_address`.
+    /// The address holds a user name or a token, which stays out of `origin_address`. Alone, it may
+    /// hold one anywhere, and none of it is told.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     origin_hides_sign_in: bool,
     /// Nothing can be sent until a branch is checked out.
@@ -175,7 +176,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             ahead_in_folder: only_here.in_folder,
             has_origin,
             origin_hides_sign_in: origin.as_ref().is_some_and(|it| it.hides_sign_in),
-            origin_address: origin.map(|it| it.address),
+            origin_address: origin.and_then(|it| it.address),
             detached: checked_out.is_none(),
             head_short_hash,
             head_hash,

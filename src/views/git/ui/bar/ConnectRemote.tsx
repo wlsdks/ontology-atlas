@@ -4,6 +4,14 @@ import { useTranslations } from "use-intl";
 import { Button, controlClass } from "@/shared/ui";
 import { fieldClass } from "@/shared/ui/control-class";
 
+import { typeableAddress, type OriginAddress } from "../../model/origin-address";
+
+function wordsOf(changes: OriginAddress | null) {
+  if (changes === null) return "remoteSetupBody";
+  if (changes.hidesSignIn) return typeableAddress(changes) === "" ? "remoteChangeUnread" : "remoteChangeHidden";
+  return changes.isOfBranch ? "remoteChangeBody" : "remoteChangeAside";
+}
+
 /**
  * Registering a remote, opened from the bar; optional, not a connect step. Only the typed address is
  * used, never a guess (trust charter), and saving it sends nothing.
@@ -24,7 +32,7 @@ export function ConnectRemote({
   onSubmit: () => void;
   onClose: () => void;
   /** The address there is, where another one is to take its place. */
-  changes?: { address: string; hidesSignIn: boolean } | null;
+  changes?: OriginAddress | null;
 }) {
   const t = useTranslations("atlasGit");
   /** Saving the shown address as it stands would only take out what signs in. */
@@ -47,7 +55,7 @@ export function ConnectRemote({
       className="git-fade-in shrink-0 px-5 pt-1 pb-3"
     >
       <div className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-3">
-        <p className="text-label leading-prose text-[color:var(--color-text-tertiary)]">{t(changes === null ? "remoteSetupBody" : changes.hidesSignIn ? "remoteChangeHidden" : "remoteChangeBody")}</p>
+        <p className="text-label leading-prose text-[color:var(--color-text-tertiary)]">{t(wordsOf(changes))}</p>
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={field}

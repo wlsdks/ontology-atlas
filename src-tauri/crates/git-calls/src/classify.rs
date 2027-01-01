@@ -138,6 +138,9 @@ pub fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     if text.contains("repository not found")
         || text.contains("could not read from remote")
         || text.contains("does not appear to be a git repository")
+        // No host of that name, or none that answers: offline, or a wrong address.
+        || text.contains("could not resolve host")
+        || text.contains("failed to connect to")
     {
         return GitErrorInfo {
             code: "remote-unreachable",

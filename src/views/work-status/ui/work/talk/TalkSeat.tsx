@@ -24,7 +24,7 @@ const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 const CARD_COMES_MS = 1_000;
 
 /** One line and what stands at its right end, which goes below where the column is too narrow for both. */
-function StateLine({ glyph, hasButton = false, isBoxed = false, end, children }: { glyph: RowGlyph; hasButton?: boolean; /** In a card of its own; else it begins and ends with the words above it. */ isBoxed?: boolean; end?: ReactNode; children: ReactNode }) {
+export function StateLine({ glyph, hasButton = false, isBoxed = false, end, children }: { glyph: RowGlyph; hasButton?: boolean; /** In a card of its own; else it begins and ends with the words above it. */ isBoxed?: boolean; end?: ReactNode; children: ReactNode }) {
   return (
     <div data-testid="talk-state-line" className={cn('flex min-h-10 flex-wrap items-center gap-x-2 py-1 text-body leading-body text-[color:var(--color-text-primary)] @sm:flex-nowrap', isBoxed && 'pl-[var(--card-pad)]', isBoxed && (hasButton ? 'pr-2' : 'pr-[var(--card-pad)]'))}>
       <span className="flex w-5 flex-none"><StateGlyph glyph={glyph} /></span>

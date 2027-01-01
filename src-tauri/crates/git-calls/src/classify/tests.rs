@@ -165,7 +165,12 @@ fn no_word_of_git_names_the_address_of_the_remote() {
         (
             "fatal: unable to access 'https://ann:tok3n@host.example/shop.git/': Could not resolve host: host.example",
             "push",
-            "git-command-failed: git push: fatal: unable to access '…': Could not resolve host: host.example",
+            "remote-unreachable: fatal: unable to access '…': Could not resolve host: host.example",
+        ),
+        (
+            "fatal: unable to access 'https://host.example/shop.git/': Failed to connect to host.example port 443 after 75 ms: Couldn't connect to server",
+            "fetch",
+            "remote-unreachable: fatal: unable to access '…': Failed to connect to host.example port 443 after 75 ms: Couldn't connect to server",
         ),
         (
             "fatal: Authentication failed for 'https://ann:to'k3n@host.example/shop.git/'",
@@ -196,12 +201,12 @@ fn no_word_of_git_names_the_address_of_the_remote() {
         (
             "fatal: unable to access 'https://tok/k3n@host.example/shop.git/': Could not resolve host: tok",
             "push",
-            "git-command-failed: git push: fatal: unable to access …",
+            "remote-unreachable: fatal: unable to access …",
         ),
         (
             "ssh: Could not resolve hostname ann:tok: nodename nor servname provided\nerror: failed to push some refs to 'ssh://ann:tok/k3n@host.example/shop.git'",
             "push",
-            "git-command-failed: git push",
+            "remote-unreachable",
         ),
     ];
     for (raw, operation, told) in cases {

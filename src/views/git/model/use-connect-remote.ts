@@ -13,8 +13,11 @@ export function useConnectRemote({
   refresh,
   failureLookup,
   onConnected,
+  hasAddress,
 }: {
   vaultPath: string | null;
+  /** Another address takes the place of one there is. */
+  hasAddress: boolean;
   refresh: () => Promise<RepositoryState | null>;
   failureLookup: FailureLookup;
   onConnected: (text: string, now: RepositoryState | null) => void;
@@ -36,14 +39,14 @@ export function useConnectRemote({
         setUrl("");
         setOpen(false);
         const hasCommits = now?.status.branch && now.status.headHash ? "yes" : "no";
-        onConnected(saved.replaced ? t("remoteReplaced", { previous: saved.replaced }) : t("remoteSaved", { hasCommits }), now);
+        onConnected(saved.replaced ? t("remoteReplaced", { previous: saved.replaced }) : hasAddress ? t("remoteReplacedUnread") : t("remoteSaved", { hasCommits }), now);
       }
     } catch (failure) {
       setError(gitErrorMessage(failure, failureLookup));
     } finally {
       setRunning(false);
     }
-  }, [vaultPath, url, refresh, failureLookup, onConnected, setOpen, setUrl, t]);
+  }, [vaultPath, url, refresh, failureLookup, onConnected, hasAddress, setOpen, setUrl, t]);
 
   return {
     open,

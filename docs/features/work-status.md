@@ -201,7 +201,7 @@ on the right, under
   the folder is answered, and where its conversation cannot be heard, the
   terminal stands there with one line that says so.
   A program that ended before a word leaves its terminal in front, which alone
-  can say why, but where Continue was pressed in the conversation that one stays. A message the person writes brings the view back to the end. A
+  can say why, but where Continue was pressed in the conversation that one stays. A message the person writes brings the view back to the end. A turn the person stopped goes on saying **Stopped** once more was said. A
   plan stays as a row that says whether it was agreed to, and opens to its text.
 - **Pass an answer on.** Under the answer a turn ended with stand **Copy** and
   **Pass to another task**, as icons; under an older one they come with the pointer or the

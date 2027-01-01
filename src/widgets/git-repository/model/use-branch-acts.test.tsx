@@ -87,3 +87,10 @@ it("counts the files that came along as they are after the switch", async () => 
   await act(() => result.current.go("bring"));
   expect(result.current.said).toMatchObject({ kind: "switched", files: 1 });
 });
+
+it("says the switch happened though the files could not be counted after it", async () => {
+  const result = await pressSwitch(1, [row]);
+  git.changes.mockRejectedValue(new Error("git-timed-out: git status"));
+  await act(() => result.current.go("bring"));
+  expect(result.current.said).toMatchObject({ kind: "switched", files: 1 });
+});

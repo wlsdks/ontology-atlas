@@ -221,7 +221,7 @@ right**.
   document is not asked about again while `HEAD` has the text it was answered on and the files it cites are as they were in the answer's commit
   (`src-tauri/crates/document-recheck/src/evidence/checked_code.rs`); once merged, as they were in the commit its `evidence_checked:` line names.
   When the default branch changes a document whose correction waits, the next commit there brings the correction to the new text (`recheck/aside/corrections.rs`); where that text changed the same words, the foot of the list names the document whose correction was left out. A question whose correction still waits there says so and takes no second answer until the merge. How many were answered there stands at the foot of the list or
-  under "nothing is left", with **Draft a merge request**, which leaves a request in the map's conversation for the person to read and send
+  under "nothing is left", also while another branch is checked out, with **Draft a merge request**, which leaves a request in the map's conversation for the person to read and send
   (`ui/recheck/agent/AsideLine.tsx`). A branch of that name with a commit Atlas did not make, or checked out anywhere, is not written to. While Git can make no
   commit the way to the Git screen stands in the place of the answer, with the reason under it (`ui/recheck/HoldNote.tsx`); an answer that needs no commit shows no such line. Where only a name and email for the commit are
   missing, the press opens the Git screen's two fields, and once they are set the same answer is given
