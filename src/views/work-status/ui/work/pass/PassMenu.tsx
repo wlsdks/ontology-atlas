@@ -51,7 +51,7 @@ const LEADS_THERE: ReadonlySet<NotPassed> = new Set(['asks', 'menu', 'halfTyped'
 const OFFERS_COPY: ReadonlySet<NotPassed> = new Set(['line', 'failed']);
 
 /** The other tasks of the project, one press on which leaves the answer in its input line. */
-export function PassMenu({ passing, text }: { passing: Passing; text: string }) {
+export function PassMenu({ passing, text, original }: { passing: Passing; /** The answer with its secrets masked, as it goes. */ text: string; original: string }) {
   const t = useTranslations('workStatus.pass');
   const { open, setOpen, ref, surfaceRef } = useDismissibleMenu({ closeOnFocusAway: true });
   const [menu, setMenu] = useState<HTMLElement | null>(null);
@@ -93,7 +93,7 @@ export function PassMenu({ passing, text }: { passing: Passing; text: string }) 
     ids.current.set(receiver.task, id);
     const from = visit.current;
     setUnderWay(receiver.task);
-    const why = await passing.pass(receiver, { id, text: words });
+    const why = await passing.pass(receiver, { id, text: original, part });
     isUnderWay.current = false;
     setUnderWay(null);
     if (visit.current !== from) return;
@@ -144,6 +144,7 @@ export function PassMenu({ passing, text }: { passing: Passing; text: string }) 
                 {passing.receivers.map((receiver) => <ReceiverRow key={receiver.task} receiver={receiver} refused={refused[receiver.task] ?? null} isPutIn={isSlow && underWay === receiver.task} words={words} onPass={() => void pass(receiver)} onOpen={() => { setOpen(false); passing.openTask(receiver); }} />)}
                 <div role="separator" className={menuRule('app')} />
                 {part === null ? null : <Line testId="talk-pass-part">{t('part', { count: characters })}</Line>}
+                {original === text ? null : <Line testId="talk-pass-masked">{t('masked')}</Line>}
                 <Line testId="talk-pass-reach">{t('reach')}</Line>
               </>
             )}

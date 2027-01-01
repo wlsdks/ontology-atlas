@@ -204,7 +204,7 @@ export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isNewest, 
               {(text, showOriginal) => (
                 <>
                   <div data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS, group.answer !== null && !isAnswer && BEFORE_CLASS)}><ChatMarkdown text={spelledOutInProse(text)} components={markdown} />{showOriginal}</div>
-                  {isAnswer ? <AnswerFoot text={text} original={row.original} end={group.end} isNewest={isNewest} /> : null}
+                  {isAnswer ? <AnswerFoot text={text} masked={row.text} original={row.original} end={group.end} isNewest={isNewest} /> : null}
                 </>
               )}
             </MaskedWords>

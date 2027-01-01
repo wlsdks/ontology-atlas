@@ -221,7 +221,9 @@ on the right, under
   closed the list before the text stood there, no other task opens. Nothing is typed where
   the agent asks, a menu stands, words are half written or the input line is not
   known, and the menu says which. 2,000 characters go at once; of a longer
-  answer the part that is selected goes. A task that Codex runs is not listed,
+  answer the part that is selected goes. What may be a secret goes as `••••`, also
+  while the original stands open: Rust masks it on its way into the line
+  (`talk_pass`), the list says so, and the strip shows what went. A task that Codex runs is not listed,
   and no agent can pass anything on.
 - **Write and stop.** A box at the foot takes the next message: `Enter` sends it,
   `⇧Enter` breaks a line. The message stands pale at the end until Claude Code

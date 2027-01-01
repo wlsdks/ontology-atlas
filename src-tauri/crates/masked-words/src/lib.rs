@@ -18,6 +18,7 @@
 
 mod markdown;
 mod names;
+mod part;
 mod shapes;
 mod text;
 mod window;
@@ -26,6 +27,7 @@ mod window;
 pub mod written_secrets;
 
 pub use markdown::masked_markdown;
+pub use part::masked_part;
 use secret_text::{MASK, mask_secrets};
 
 use shapes::Reads;

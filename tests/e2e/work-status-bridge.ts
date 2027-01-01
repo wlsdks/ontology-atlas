@@ -699,10 +699,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       },
       press: async () => {
         await passHeld;
-        const { terminal, id, intro, text } = calls.passes.at(-1)!;
+        const { terminal, id, intro, text, part } = calls.passes.at(-1)!;
         const talk = talks[terminal];
         if (talk && talkEnds.pass.kind === "done" && talk.sending?.id !== id) {
-          const message = { id, text: `${intro}\n${text}`, state: { kind: "not-entered", why: "left-to-the-person" } } as const;
+          const message = { id, text: `${intro}\n${part ?? text}`, state: { kind: "not-entered", why: "left-to-the-person" } } as const;
           becameTalk(terminal, { ...talk, sending: message }, [{ kind: "sending", message }]);
           output[terminal] = `${output[terminal] ?? ""}\r\n\u276f ${message.text.replaceAll("\n", "\r\n  ")}`;
         }

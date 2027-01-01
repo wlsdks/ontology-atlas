@@ -38,7 +38,7 @@ function heardTerminalOf({ task, session }: TaskRow, standings: PassingParts['st
   return standing?.hears === 'yes' && standing.stands !== 'ended' ? terminal.id : null;
 }
 
-async function type(input: { from: string; terminal: string; id: string; intro: string; text: string }): Promise<NotPassed | null> {
+async function type(input: { from: string; terminal: string; id: string; intro: string; text: string; part: string | null }): Promise<NotPassed | null> {
   const pressed = await offerAndPress('talk_pass', input);
   if (pressed.kind === 'unknown') return 'unknown';
   if (pressed.kind === 'failed') return whyNotPassed(pressed.failure.code);
@@ -78,8 +78,8 @@ export function usePassing({ from, rows, project, accounts, standings, asks, gly
     project,
     receivers,
     openTask,
-    pass: async (receiver, { id, text }) => {
-      const why = await type({ from: from.key, terminal: receiver.terminal, id, intro: t('intro', { task: shortName }), text });
+    pass: async (receiver, { id, text, part }) => {
+      const why = await type({ from: from.key, terminal: receiver.terminal, id, intro: t('intro', { task: shortName }), text, part });
       if (why !== null) return why;
       senders.note(id, { task: from.key, name: shortName });
       return null;
