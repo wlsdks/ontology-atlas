@@ -306,9 +306,12 @@ When `main` moved meanwhile it names the head of the version branch, the commit
 that was prepared; what landed beside it changes nothing about that commit.
 
 The version pull request changes `package.json`, so its CI run executes every
-lane. When a last change still has to ship, put the version commit on that
-change's branch (or on the integration branch of parallel work) so one CI run
-covers both. Otherwise merge `origin/main` into the version branch and land it
+lane. Land repairs and features first, wait for `main`'s whole browser and Rust
+runs to be green, then cut the version alone on a branch of its own: from the
+first check to publication v2.23.0 took 60 minutes this way, v2.21.1 and v2.22.0,
+whose version shared a branch with last changes, 172 and 202. That is one release,
+and it got its Macs at once; measure the next ones the same way. When a last
+change cannot wait, put the version commit on that change's branch. Land it
 with `pnpm pr:land <version>`. Other pull requests keep landing meanwhile and
 while the release runs: the release builds the tagged commit, not `main`'s head.
 A run that fails is dispatched again with the same tag at the same commit; a fix
