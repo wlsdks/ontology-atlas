@@ -51,7 +51,7 @@ const calm: ForYouSourceReads = {
   vault: { status: 'ready', rows: [] },
   cutOff: { status: 'ready', rows: [], project: { openFolder: null, codeFolder: null } },
   working: null,
-  toReview: { kind: 'none', raised: new Set() },
+  toReview: { kind: 'none' },
   settled: [],
 };
 
@@ -385,7 +385,7 @@ describe('For you with nothing waiting', () => {
   it('points to Review, and never says nothing is left, while Review holds something', () => {
     const { update } = renderView({ ...calm, toReview: null });
     expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'reading');
-    update({ ...calm, toReview: { kind: 'due', total: 64, changed: 0, raised: new Set(), due: new Set(), untold: 0 } });
+    update({ ...calm, toReview: { kind: 'due', total: 64, changed: 0, due: new Set(), untold: 0 } });
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent('64 things are waiting in Review');
     expect(screen.getByTestId('for-you-to-review')).toHaveTextContent('Open Review');
     expect(screen.queryByText(enMessages.forYou.head.none)).toBeNull();
@@ -395,11 +395,11 @@ describe('For you with nothing waiting', () => {
   });
 
   it('never says nothing needs the person while concepts could not be compared, and leads to Review', () => {
-    const { update } = renderView({ ...calm, toReview: { kind: 'untold', untold: 65, raised: new Set() } });
+    const { update } = renderView({ ...calm, toReview: { kind: 'untold', untold: 65 } });
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent('65 concepts could not be compared with the code');
     expect(screen.getByTestId('for-you-to-review')).toHaveTextContent('Open Review');
     expect(screen.queryByText(enMessages.forYou.head.none)).toBeNull();
-    update({ ...calm, toReview: { kind: 'due', total: 13, changed: 0, raised: new Set(), due: new Set(), untold: 46 } });
+    update({ ...calm, toReview: { kind: 'due', total: 13, changed: 0, due: new Set(), untold: 46 } });
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent('13 things are waiting in Review');
     expect(screen.getByTestId('for-you-untold')).toHaveTextContent('46 not compared with code');
   });

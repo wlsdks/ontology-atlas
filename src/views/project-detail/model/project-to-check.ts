@@ -5,8 +5,8 @@ import { nameOrder } from "@/shared/lib/locale-text/text-order";
 /** Rank order: a person's open decision first, then drift a person confirmed, then code drift, then gaps. */
 export const TO_CHECK_REASONS = ["raised", "changed-since-review", "stale", "unverifiable", "definition-missing"] as const;
 export type ToCheckReason = (typeof TO_CHECK_REASONS)[number];
-/** What Review lists; a missing definition is a gap in the document, not a recheck. */
-const REVIEW_REASONS: ReadonlySet<ToCheckReason> = new Set(["raised", "changed-since-review", "stale", "unverifiable"]);
+/** What Review lists: not a missing definition, a gap in the document, nor what a person keeps to decide, which Needs you asks. */
+const REVIEW_REASONS: ReadonlySet<ToCheckReason> = new Set(["changed-since-review", "stale", "unverifiable"]);
 
 export interface ToCheckRow {
   reason: ToCheckReason;
@@ -71,8 +71,8 @@ function byStaleUrgency(a: ToCheckRow, b: ToCheckRow): number {
 
 /** The concepts of `nodes` Review lists. O(nodes + rows). */
 function countToReview(nodes: readonly KnowledgeGraphNode[], reviewRows: readonly ReviewQueueRow[], stalePaths: ReadonlyMap<string, unknown>): number {
-  const raised = new Set(reviewRows.filter((row) => REVIEW_REASONS.has(row.reason)).map((row) => row.slug));
-  return nodes.filter((node) => stalePaths.has(node.id) || (node.hasOwnDocument !== false && raised.has(node.evidenceIds[0]))).length;
+  const listed = new Set(reviewRows.filter((row) => REVIEW_REASONS.has(row.reason)).map((row) => row.slug));
+  return nodes.filter((node) => stalePaths.has(node.id) || (node.hasOwnDocument !== false && listed.has(node.evidenceIds[0]))).length;
 }
 
 /** O(n) over the project's concepts plus a sort per reason. */

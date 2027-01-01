@@ -5,7 +5,7 @@ import { Tooltip } from "@/shared/ui/hints/tooltip";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useHeldFlag } from "../../model/map-readouts/use-held-flag";
 import { FLAT_LINE_BITS, type DependencyCensus } from "@/widgets/ontology-map";
-import { dueOf, markedOf, useToReviewCounts, useUntoldPhrase, type MapEvidence } from "@/features/vault-ontology";
+import { dueOf, useToReviewCounts, useUntoldPhrase, type MapEvidence } from "@/features/vault-ontology";
 import { useAgentKeys } from "../../model/agent/agent-marks/agent-work-words";
 import { ArcSwatch } from "./map-legend-swatches";
 import { useDrawnDomainLines, usePublishDrawnDomainLines } from "./drawn-domain-lines";
@@ -195,10 +195,9 @@ export function TopologyFlatKey({ evidence, nodes, concepts, selected, isInDomai
   const agentKeys = useAgentKeys(agentMarksFolder);
   usePublishDrawnDomainLines(links);
   const counts = useToReviewCounts(concepts, evidence);
-  const toMark = markedOf(counts);
-  const { uncompared } = markedCounts(evidence, toMark, nodes, false);
   const due = dueOf(counts);
-  const unmarked = due.size - markedCounts(evidence, due, nodes, false).marked;
+  const { marked, uncompared } = markedCounts(evidence, due, nodes, false);
+  const unmarked = due.size - marked;
   const untold = counts === null || counts.kind === "none" ? 0 : counts.untold;
   const bits = lineKinds ?? FLAT_LINE_BITS.rest;
   const severalProjects = holdsSeveralProjects(nodes);
@@ -231,7 +230,7 @@ export function TopologyFlatKey({ evidence, nodes, concepts, selected, isInDomai
       {lines.map(([shape, labelKey]) => (
         <span key={shape} data-legend-key data-key-shape={shape} className={key}><KeySample shape={shape} />{t(labelKey)}</span>
       ))}
-      <StaleKeySlot reading={evidence.availability === "reading"} stale={counts ? toMark.size > 0 : drawsAmber(evidence, nodes, false)} label={t("keyStale")} />
+      <StaleKeySlot reading={evidence.availability === "reading"} stale={counts ? due.size > 0 : drawsAmber(evidence, nodes, false)} label={t("keyStale")} />
       {/* What the walk's answer adds stands after the key it holds a place for, so no key moves. */}
       {unmarked > 0 ? <span data-legend-key data-key-shape="unmarked" className={key}>{t("keyUnmarked", { count: unmarked })}</span> : null}
       {uncompared ? <span data-legend-key data-key-shape="uncompared" className={key}><KeySample shape="uncompared" />{t("keyUncompared")}</span>

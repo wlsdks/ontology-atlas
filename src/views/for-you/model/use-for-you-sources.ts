@@ -308,7 +308,7 @@ function useSessionsRead(rootPath: string | null, unread: ReadonlySet<BoardStatu
 
 const isEmpty = (read: SourceRead<unknown>) => read.status === 'ready' && read.rows.length === 0;
 
-const NOT_ASKED: ToReviewCounts = { kind: 'none', raised: new Set() };
+const NOT_ASKED: ToReviewCounts = { kind: 'none' };
 
 /** What Review holds, so a page with nothing waiting never reads as all done; none outside a repository. */
 function useReviewLeft(nothingWaits: boolean): ToReviewCounts | null {

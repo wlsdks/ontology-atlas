@@ -11,16 +11,10 @@ const NO_NODES: readonly KnowledgeGraphNode[] = [];
  * concept with cited code was told, or how many could not be. `MapEvidence.availability` says
  * whether code was compared at all.
  */
-export type ToReviewCounts = {
-  /**
-   * The documents a person keeps for their own decision, by concept id as `due` is. Needs you asks
-   * them, so they are no part of what Review counts; the map marks both.
-   */
-  raised: ReadonlySet<string>;
-} & (
+export type ToReviewCounts =
   | {
       kind: "due";
-      /** Distinct concepts (or documents without one) due for any reason but a decision kept for a person. */
+      /** Distinct concepts (or documents without one) due for any reason but a decision kept for a person, which Needs you asks. */
       total: number;
       changed: number;
       /** Each of them by concept id, or `doc:<slug>` for a document without a concept. */
@@ -29,19 +23,12 @@ export type ToReviewCounts = {
       untold: number;
     }
   | { kind: "untold"; untold: number }
-  | { kind: "none" }
-);
+  | { kind: "none" };
 
-const NONE_MARKED: ReadonlySet<string> = new Set();
+const NONE_DUE: ReadonlySet<string> = new Set();
 
-/** The concepts a map marks: what Review lists and what a person keeps to decide; none while the queue reads. */
-export function markedOf(counts: ToReviewCounts | null): ReadonlySet<string> {
-  if (counts?.kind !== "due") return counts?.raised ?? NONE_MARKED;
-  return counts.raised.size === 0 ? counts.due : new Set([...counts.due, ...counts.raised]);
-}
-
-/** What Review lists of `counts`, without what a person keeps to decide. */
-export const dueOf = (counts: ToReviewCounts | null): ReadonlySet<string> => (counts?.kind === "due" ? counts.due : NONE_MARKED);
+/** What Review lists of `counts`, which is also all a map marks as to review; none while the queue reads. */
+export const dueOf = (counts: ToReviewCounts | null): ReadonlySet<string> => (counts?.kind === "due" ? counts.due : NONE_DUE);
 
 /** The counts Changes groups by, from the same review queue and Git walk, O(nodes + rows). */
 export function toReviewCounts(
@@ -56,13 +43,12 @@ export function toReviewCounts(
   }
   const due = new Set<string>(stalePaths.keys());
   let changed = 0;
-  const raised = new Set<string>();
   for (const row of reviewRows) {
     if (row.reason === "changed-since-review") changed += 1;
-    (row.reason === "raised" ? raised : due).add(nodeIdBySlug.get(row.slug) ?? `doc:${row.slug}`);
+    if (row.reason !== "raised") due.add(nodeIdBySlug.get(row.slug) ?? `doc:${row.slug}`);
   }
-  if (due.size > 0) return { kind: "due", total: due.size, changed, raised, due, untold };
-  return untold > 0 ? { kind: "untold", untold, raised } : { kind: "none", raised };
+  if (due.size > 0) return { kind: "due", total: due.size, changed, due, untold };
+  return untold > 0 ? { kind: "untold", untold } : { kind: "none" };
 }
 
 /** What the map, its legends and Documents count as to review, one figure for the whole folder; null while the review queue reads. */
