@@ -17,7 +17,7 @@ mod golden_input;
 use golden_input::{Case, read_case};
 
 /// The layout pool's largest size.
-const POOL_THREADS: usize = 6;
+const POOL_THREADS: usize = 16;
 
 fn run(case: &Case, threads: usize, stopped: &(dyn Fn() -> bool + Sync)) -> Option<FlatLayout> {
     layout_flat_graph_unless_stopped(

@@ -4,6 +4,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use folder_answers::tree_facts::ReaderLanguage;
 use map_layout::wire::{FlatSettings, Outcome, Reply, View, decode_reply, write_settings};
 use map_layout::{Pins, Point};
 use map_model::wire::{HeldGraph, write_carried, write_held};
@@ -11,8 +12,8 @@ use map_model::{Concept, ConceptKind, MapRows, Relation, RelationType};
 use open_folder::{FolderEvent, FolderMessage, PathBatch};
 
 use super::{
-    LAYOUT_DEADLINE, LAYOUT_REQUEST_BYTES_MAX, answer_layout, lay_out, request_head, stop_when,
-    withholds_message,
+    HeldMap, LAYOUT_DEADLINE, LAYOUT_REQUEST_BYTES_MAX, answer_layout, lay_out, request_head,
+    stop_when, threads_for, withholds_message,
 };
 use crate::open_vault::OpenVaults;
 use crate::open_vault::pool::{Pool, run_on};
@@ -194,6 +195,27 @@ fn a_job_runs_on_a_layout_pool_thread() {
     block_on(lay_out(body(1), None, stop)).unwrap();
     let name = name.lock().unwrap().clone().flatten().unwrap_or_default();
     assert!(name.starts_with("open-vault-layout-"), "{name}");
+}
+
+#[test]
+fn a_folder_still_being_read_keeps_to_six_threads_and_a_whole_one_takes_the_pool() {
+    let whole = HeldMap {
+        concepts: Vec::new(),
+        relations: Vec::new(),
+        language: ReaderLanguage::En,
+    };
+    for (pool, reading) in [(1, 1), (2, 2), (6, 6), (16, 6)] {
+        assert_eq!(
+            threads_for(None, pool),
+            reading,
+            "reading, a pool of {pool}"
+        );
+        assert_eq!(
+            threads_for(Some(&whole), pool),
+            pool,
+            "whole, a pool of {pool}"
+        );
+    }
 }
 
 /// The first ask is `lay_out`'s own before decoding; the second is the layout's first check.
