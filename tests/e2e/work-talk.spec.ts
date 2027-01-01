@@ -492,8 +492,10 @@ test("keeps a draft with its task through another task, another screen and the t
   await expect(box(page)).toHaveCount(0);
   await page.goBack();
   await expect(box(page)).toHaveValue("Half a thought");
-  const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
-  expect(kept, "nothing of it is stored").not.toContain("Half a thought");
+  const kept = () => page.evaluate(() => Object.entries({ ...localStorage, ...sessionStorage }).filter(([, value]) => String(value).includes("Half a thought")).map(([key]) => key));
+  expect(await kept(), "under its task alone").toEqual([expect.stringMatching(/^unsent-words:talk-box:/)]);
+  await box(page).fill("");
+  await expect.poll(kept, "and not once it is cleared").toEqual([]);
 });
 
 test("tells in the row of a task that is not open how its agent stands, and leaves one never heard to the list", async ({ page }) => {
