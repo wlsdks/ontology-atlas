@@ -21,9 +21,9 @@ fn key_of(label: &str) -> String {
     words.join(" ").to_lowercase()
 }
 
-/// Whether what was left at `closed` still counts.
-pub(super) const fn is_lately(closed: Moment, now_ms: i64) -> bool {
-    closed.epoch_ms() >= now_ms - DAYS * DAY_MS
+/// Whether what was left at `at` still counts.
+pub(super) const fn is_lately(at: Moment, now_ms: i64) -> bool {
+    at.epoch_ms() >= now_ms - DAYS * DAY_MS
 }
 
 fn is_recent(ticket: &Ticket, now_ms: i64) -> bool {
@@ -32,9 +32,13 @@ fn is_recent(ticket: &Ticket, now_ms: i64) -> bool {
         .is_some_and(|closed| is_lately(closed, now_ms))
 }
 
-/// Whether what the ticket left, settled since or not, counts among what is left again.
-pub(super) fn has_left_lately(ticket: &Ticket, now_ms: i64) -> bool {
-    is_recent(ticket, now_ms) && ticket.left().next().is_some()
+/// From when what a finished ticket left counts, settled since or not. One that landed and is not closed may still
+/// leave something, and counts from its landing meanwhile.
+pub(super) fn leaves_from(ticket: &Ticket) -> Option<Moment> {
+    match ticket.closed {
+        Some(closed) => ticket.left().next().is_some().then_some(closed),
+        None => ticket.landed.as_ref().and_then(|landed| landed.at),
+    }
 }
 
 /// The other tickets that left the label open.

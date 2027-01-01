@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use work_tickets::{Found, NEWEST, NotWritten, Ticket, TicketNumber, TicketStore};
 
-use super::keeps_left::has_left_lately;
+use super::keeps_left::{is_lately, leaves_from};
 use super::marks::{FileMark, TicketMarks};
 
 #[derive(Debug, Clone)]
@@ -48,12 +48,12 @@ impl Read {
 
 type Marked = BTreeMap<TicketNumber, (Option<FileMark>, Read)>;
 
-/// Past [`NEWEST`] only those whose work was not seen in main, and those that left something lately, stay in
-/// memory.
+/// Past [`NEWEST`] only those whose work was not seen in main, and those that left something lately or still
+/// may, stay in memory.
 #[derive(Debug, Default)]
 pub(super) struct Held {
     read: Marked,
-    /// The finished ones past the newest that left something lately. Git is asked nothing of them.
+    /// The finished ones past the newest that left something lately or still may. Git is asked nothing of them.
     left: Marked,
     has_read_older: bool,
 }
@@ -93,7 +93,9 @@ impl Held {
             let Some(read) = now else { continue };
             if is_newest(at) || read.is_unfinished() {
                 self.read.insert(*number, (mark, read));
-            } else if (read.ticket()).is_some_and(|ticket| has_left_lately(ticket, now_ms)) {
+            } else if (read.ticket().and_then(|ticket| leaves_from(ticket)))
+                .is_some_and(|at| is_lately(at, now_ms))
+            {
                 self.left.insert(*number, (mark, read));
             }
         }
@@ -127,7 +129,7 @@ impl Held {
             .collect()
     }
 
-    /// The finished ones past the newest that left something lately.
+    /// The finished ones past the newest that left something lately or still may.
     pub(super) fn left(&self) -> Vec<Arc<Ticket>> {
         let tickets = self.left.values().filter_map(|(_, read)| read.ticket());
         tickets.cloned().collect()

@@ -9,7 +9,7 @@ use work_tickets::{TicketNumber, TicketStore};
 
 use super::about_a_part::Places;
 use super::held::Read;
-use super::keeps_left::is_lately;
+use super::keeps_left::{is_lately, leaves_from};
 use super::marks::FileMark;
 
 /// About a hundred thousand tickets. Those past it are read from their files each time.
@@ -22,26 +22,24 @@ pub(super) struct KeptOne {
     mark: FileMark,
     pub(super) places: Arc<Places>,
     is_unfinished: bool,
-    /// When it was closed, where it left something.
-    left_at: Option<Moment>,
+    leaves_from: Option<Moment>,
 }
 
 impl KeptOne {
     /// `mark` was taken before the read, so a file written meanwhile is read again.
     pub(super) fn of(mark: FileMark, read: &Read) -> Self {
         let places = read.ticket().map(|ticket| Places::of(ticket));
-        let left = read.ticket().filter(|one| one.left().next().is_some());
         Self {
             mark,
             places: Arc::new(places.unwrap_or_default()),
             is_unfinished: read.is_unfinished(),
-            left_at: left.and_then(|ticket| ticket.closed),
+            leaves_from: read.ticket().and_then(|ticket| leaves_from(ticket)),
         }
     }
 
     /// Whether the ticket is to be held whole though it is past the newest.
     pub(super) fn is_held(&self, now_ms: i64) -> bool {
-        self.is_unfinished || self.left_at.is_some_and(|at| is_lately(at, now_ms))
+        self.is_unfinished || self.leaves_from.is_some_and(|at| is_lately(at, now_ms))
     }
 
     fn bytes(&self) -> usize {

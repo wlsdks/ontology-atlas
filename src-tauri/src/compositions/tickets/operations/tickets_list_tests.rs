@@ -568,6 +568,40 @@ fn what_tickets_past_the_newest_left_is_counted_too_until_it_is_settled() {
 }
 
 #[test]
+fn what_an_older_ticket_leaves_after_its_landing_was_seen_is_counted() {
+    let shop = Shop::new();
+    let numbers = ["work0", "work1", "work2"].map(|name| {
+        shop.worktree(name);
+        let number = shop.begin(name, &["src/"]);
+        shop.close(number, &[("not seen", "dark mode")]);
+        number
+    });
+    let first = numbers[0];
+    let whole = shop.text(first);
+    let closed = whole.lines().find(|line| line.starts_with("closed: "));
+    let closed = closed.unwrap().to_owned();
+    let commit = shop.git("shop", &["rev-parse", "HEAD"]);
+    let lands = format!(
+        "landed: {commit}\nlanded_at: {}\n---\n#",
+        closed.trim_start_matches("closed: ")
+    );
+    let landed = whole.replacen("---\n#", &lands, 1);
+    let still_open = landed.replacen(&format!("{closed}\n"), "", 1);
+    shop.edit(first, |_| still_open.clone());
+    let bare = landed.replace("(dark mode)", "(names)");
+    let bare = bare.replacen(&closed, "closed: 2026-01-01T00:00:00Z", 1);
+    for number in 4..=NEWEST + 3 {
+        let text = bare.replacen("number: 1\n", &format!("number: {number}\n"), 1);
+        std::fs::write(shop.file_of_ticket(number), text).unwrap();
+    }
+    let groups = || listed(&shop)["keeps"]["groups"].as_array().unwrap().len();
+    shop.look();
+    assert_eq!(groups(), 0);
+    shop.edit(first, |_| landed.clone());
+    assert_eq!(groups(), 1);
+}
+
+#[test]
 fn the_strip_says_nothing_of_what_was_left_a_month_ago() {
     let shop = Shop::new();
     let mut tickets = Vec::new();
