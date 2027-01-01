@@ -6,10 +6,12 @@
 //!   choice comes to.
 //! - `own_user` finds the users a repository names for its sign-in, and `sign_in_left` tells whether the
 //!   way of signing in is still the one a choice left.
+//! - `earlier_name` keeps in the list what a repository was named by before a choice.
 //! - `choosing` writes them and puts them back; `standing` reads which account a repository has.
 
 mod account;
 mod choosing;
+mod earlier_name;
 mod failure;
 mod kept;
 mod lines;

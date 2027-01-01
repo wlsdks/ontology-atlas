@@ -40,7 +40,10 @@ fn a_key_line_changed_since_stays_and_what_stayed_is_told() {
     world.repo.git(&["config", "core.sshCommand", &third]);
 
     let did = world.put_back(undo).unwrap();
-    assert_eq!(did, json!({ "left": ["core.sshCommand"] }));
+    assert_eq!(
+        did,
+        json!({ "left": ["core.sshCommand"], "staysListed": null })
+    );
     assert_eq!(world.own("core.sshCommand"), Some(third));
     assert_eq!(
         world.own("user.email").as_deref(),
@@ -56,5 +59,8 @@ fn a_whole_way_back_leaves_nothing() {
     let world = World::new("accounts-undo-whole");
     let work = world.add("Work", "kim@work.example", &as_computer());
     let undo = world.choose(&work).unwrap();
-    assert_eq!(world.put_back(undo), Ok(json!({ "left": [] })));
+    assert_eq!(
+        world.put_back(undo),
+        Ok(json!({ "left": [], "staysListed": null }))
+    );
 }

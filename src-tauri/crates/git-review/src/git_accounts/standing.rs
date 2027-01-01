@@ -11,10 +11,11 @@ use granted_vault::{AskedVault, GrantedVault};
 
 use super::GitAccounts;
 use super::account::{GitAccount, GitAccountId, GitAccountRow, KeyFileHere, SignsIn};
+use super::earlier_name::{Earlier, EarlierName};
 use super::failure::GitAccountFailure;
 use super::kept::{Choice, Kept, SignInLeft};
 use super::lines::{
-    Before, Line, ORIGIN, SSH_COMMAND, of_account, of_the_default, saved_sign_in_key,
+    Before, Line, ORIGIN, Plan, SSH_COMMAND, of_account, of_the_default, saved_sign_in_key,
 };
 use super::origin::{Origin, Remote, SignInKept, Transport};
 use super::own_user::{LeftUserName, OwnUser};
@@ -262,7 +263,7 @@ impl<'a> Here<'a> {
                 .any(|entry| entry.key == as_printed(SSH_COMMAND))
     }
 
-    fn chosen(&self, kept: &Kept, choice: Option<&Choice>) -> ChosenAccount {
+    pub(crate) fn chosen(&self, kept: &Kept, choice: Option<&Choice>) -> ChosenAccount {
         let account = |account: &GitAccount, matches| ChosenAccount::Account {
             id: GitAccountId::of(account.id),
             matches,
@@ -288,6 +289,59 @@ impl<'a> Here<'a> {
         } else {
             ChosenAccount::Nobody
         }
+    }
+
+    /// What becomes of the repository's own name and email once `wanted` stands in their place.
+    pub(crate) fn earlier(
+        &self,
+        kept: &Kept,
+        choice: Option<&Choice>,
+        wanted: Option<&GitAccount>,
+    ) -> Earlier {
+        let mut own = self.settings.of_this_repository();
+        let is_named =
+            own.any(|entry| [Field::Name.key(), Field::Email.key()].contains(&&*entry.key));
+        let in_use = self.chosen(kept, choice);
+        if !is_named || matches!(in_use, ChosenAccount::Account { matches: true, .. }) {
+            return Earlier::Same;
+        }
+        let text = |field: Field| {
+            let text = self.settings.last(field.key())?.text()?.trim();
+            Some(text.to_string())
+        };
+        let (Some(name), Some(email)) = (text(Field::Name), text(Field::Email)) else {
+            return Earlier::OnlyByUndo;
+        };
+        let default = self.default_account();
+        if default.is_some_and(|it| it.name == name && it.email == email) {
+            return Earlier::Same;
+        }
+        let earlier = EarlierName { name, email };
+        let chosen = choice.and_then(|choice| kept.account(choice.account));
+        let stands_in = |account: Option<&GitAccount>| account.is_some_and(|it| earlier.is_of(it));
+        if stands_in(wanted) || stands_in(chosen) {
+            return Earlier::Same;
+        }
+        let is_on_the_list = kept.accounts.iter().any(|it| earlier.is_of(it));
+        // After a choice the name is Atlas's own, of an account since removed, or another program's.
+        if is_on_the_list || (choice.is_none() && earlier.may_be_listed()) {
+            Earlier::OnTheList(earlier)
+        } else {
+            Earlier::OnlyByUndo
+        }
+    }
+
+    /// Whether `plan` takes away a way of signing in that stands in the repository's settings.
+    pub(crate) fn loses_its_sign_in(&self, plan: &Plan) -> bool {
+        let is_sign_in =
+            |key: &str| ![Field::Name.key(), Field::Email.key(), ORIGIN].contains(&key);
+        let mut lines = plan.lines.iter().filter(|line| is_sign_in(&line.key));
+        lines.any(|line| {
+            let mut own = self.settings.of_this_repository();
+            own.any(|entry| {
+                entry.key == as_printed(&line.key) && entry.text() != line.value.as_deref()
+            })
+        })
     }
 
     fn comes_to(&self, lines: Vec<Line>, signs_in: &SignsIn) -> ComesTo {

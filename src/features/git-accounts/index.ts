@@ -3,4 +3,4 @@ export { mismatchKey, useAccountMismatch, type AccountMismatch } from './model/u
 export { useKeptGitAccounts } from './model/use-kept-git-accounts';
 export { draftOf, isDraftTouched, NEW_DRAFT, typedOf, wordsOf, type AccountDraft } from './model/account-draft';
 export { AccountFields } from './ui/AccountFields';
-export { signInKey } from './ui/sign-in-words';
+export { personKey, signInKey } from './ui/sign-in-words';

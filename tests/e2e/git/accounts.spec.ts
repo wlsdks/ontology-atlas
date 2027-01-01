@@ -42,6 +42,31 @@ test("a second account takes one field and one press, and the way back one more"
   expect(rust.asked).toEqual(["save Work", "choose Work", "put back", "choose Work"]);
 });
 
+test("the name a repository had of its own stays in the list after a choice", async ({ page }) => {
+  const rust = await gitWithAccounts(page, { accounts: [WORK], own: { label: "Studio", name: "Kim Minji", email: "minji@studio.example" } });
+  const panel = await openAccounts(page);
+  await expect(panel.getByTestId("git-account-own")).toContainText("minji@studio.example");
+  rust.onlyByUndo = "name-and-sign-in";
+  await panel.getByTestId("git-account-row").click();
+  await expect(panel.getByTestId("git-account-earlier-name")).toHaveText("The name used here before stays in the list as Studio.");
+  await expect(panel.getByTestId("git-account-only-undo")).toHaveText("Only “Use the earlier account here” brings back the name or email and the sign-in this repository had before.");
+  const kept = panel.getByTestId("git-account-row").filter({ hasText: "minji@studio.example" });
+  await expect(kept, "nobody typed it here").toContainText("Kim Minji, minji@studio.example · from a repository");
+  await expect(panel.getByTestId("git-account-row").filter({ hasText: "kim@work.example" })).not.toContainText("from a repository");
+  await page.keyboard.press("Escape");
+  await openAccounts(page);
+  await kept.click();
+  await expect(panel.getByTestId("git-account-said")).toContainText("This repository now uses Studio.");
+});
+
+test("undoing a choice says that the name it kept stays in the list", async ({ page }) => {
+  await gitWithAccounts(page, { accounts: [WORK], own: { label: "Studio", name: "Kim Minji", email: "minji@studio.example" } });
+  const panel = await openAccounts(page);
+  await panel.getByTestId("git-account-row").click();
+  await panel.getByTestId("git-account-undo").click();
+  await expect(panel.getByTestId("git-account-said")).toHaveText("This repository is back on the earlier account.Studio stays in the list.");
+});
+
 test("a saved account that could not be chosen is not added again by the next try", async ({ page }) => {
   const rust = await gitWithAccounts(page);
   rust.refuses = "git-settings-busy";
@@ -87,9 +112,24 @@ test("with eight accounts in a small window, what a press does stands in sight, 
 
 test("a name changed by another program is told, and one press uses the account again", async ({ page }) => {
   const rust = await gitWithAccounts(page, { accounts: [WORK, CLIENT], chosen: "Work" });
+  await expect(page.getByTestId("git-account-press")).toContainText("Work");
+  const left = await page.getByTestId("git-account-press").evaluate((box) => box.getBoundingClientRect().left);
   rust.matches = false;
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(page.getByTestId("git-account-press")).not.toContainText("Work is");
+  const press = page.getByTestId("git-account-press");
+  const wrong = press.locator("[data-press-label]");
+  await expect(wrong).toHaveText("Wrong account");
+  await expect(press).toHaveAccessibleName(/Work is chosen here/);
+  const [ink, warning] = await wrong.evaluate((word) => {
+    const probe = word.appendChild(document.createElement("i"));
+    probe.style.color = "var(--color-status-warning)";
+    const inks = [getComputedStyle(word).color, getComputedStyle(probe).color];
+    probe.remove();
+    return inks;
+  });
+  expect(ink).toBe(warning);
+  expect(await wrong.evaluate((word) => word.scrollWidth <= word.clientWidth), "the whole word stands").toBe(true);
+  expect(await press.evaluate((box) => box.getBoundingClientRect().left), "no press beside it moves").toBe(left);
   const panel = await openAccounts(page);
   await expect(panel.getByTestId("git-account-mismatch")).toContainText("Work is chosen here, but the next commit would be by");
   await panel.getByTestId("git-account-add").click();

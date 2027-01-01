@@ -383,6 +383,7 @@
   "git-account-label": "请填写此账号的标签。",
   "git-key-path": "未写入任何内容。ssh 会把路径中的 %、$、引号或反斜杠理解为别的内容，因此 Atlas 无法使用此路径的密钥。请选择其他路径的密钥。",
   "git-key-gone": "此账号的密钥文件不存在，因此没有发送、接收或更改任何内容。请放回该文件，或在 Git 栏末尾选择其他账号。",
+  "git-account-invisible": "未写入任何内容。标签、姓名、邮箱或用户名中有看不见的字符。请直接输入，不要粘贴。",
   "git-account-saved-sign-in": "未写入任何内容。请填写用户名和 github.com 这样的主机。",
   "git-account-address-needed": "未写入任何内容。使用密钥需要此仓库的 SSH 地址。请填写后再试。",
   "git-account-address": "未写入任何内容。请填写 git@host.example:owner/repository.git 这样的 SSH 地址。",
@@ -393,5 +394,6 @@
   "git-key-not-alone": "未使用该密钥。此仓库现在指定了另一个密钥或另一个登录程序。请重新查看账号。",
   "git-key-open": "没有发送、接收或更改任何内容。这台电脑的其他用户也能打开此账号的密钥文件，因此 ssh 会跳过它。请在终端中对该文件执行 chmod 600，然后重试。",
   "git-account-address-rule": "未写入任何内容。Git 设置 url.*.insteadOf 或 pushInsteadOf 使此远程仓库以不同于此账号的方式连接。请删除该设置，或选择以那种方式登录的账号。",
-  "git-account-own-user": "未写入任何内容。此仓库的 Git 设置中指定了另一个登录用户名，而该行不是 Atlas 写入的。请删除其中的 credential.username 或 credential.*.username，然后重试。"
+  "git-account-own-user": "未写入任何内容。此仓库的 Git 设置中指定了另一个登录用户名，而该行不是 Atlas 写入的。请删除其中的 credential.username 或 credential.*.username，然后重试。",
+  "git-account-earlier-name": "未更改任何内容。此仓库有自己设置的姓名，但账号列表已满，无法保留它。请在设置中移除不再使用的账号，然后重试。"
 }

@@ -1,16 +1,12 @@
 //! A `.git` can name a planted Git folder that shares what another repository has, its chosen key
 //! included, and adds settings of its own. Nobody chose that key for such a folder.
 
-use std::time::Duration;
-
-use git_calls::runner::run_network_git;
-use git_calls::test_git::{a_turn, stand_in};
-
+use super::submodules::fetched;
 use super::*;
 
 const REFUSED: &str = "network-local-command-config: core.sshCommand";
 
-/// A repository with a chosen key, and what would be started to connect with it.
+/// A repository with a chosen key, and where a program that connects with it leaves a mark.
 struct Lender {
     world: World,
     top: PathBuf,
@@ -30,10 +26,6 @@ fn lender(label: &str) -> Lender {
     let id = world.add("Work", "kim@work.example", &with_key(&key));
     world.choose(&id).unwrap();
     let mark = top.join("mark");
-    let programs = top.join("programs");
-    fs::create_dir_all(&programs).unwrap();
-    let body = format!("echo \"$@\" >> '{}'\nexit 1", mark.display());
-    test_git_settings::write_stand_in(&programs.join("ssh"), &body);
     Lender {
         world,
         top,
@@ -44,8 +36,7 @@ fn lender(label: &str) -> Lender {
 
 impl Lender {
     fn fetch(&self, folder: &Path) -> Result<bool, String> {
-        let _git = stand_in::install(&self.top.join("programs"), Duration::from_mins(1));
-        run_network_git(&a_turn(), folder, &["fetch", "origin"]).map(|ran| ran.success)
+        fetched(folder, &["origin"], &self.mark)
     }
 
     /// Makes `git_dir` a Git folder that borrows the repository's and sends its address elsewhere.
@@ -53,7 +44,7 @@ impl Lender {
         fs::create_dir_all(git_dir).unwrap();
         let shared = self.world.repo.work.join(".git");
         fs::write(git_dir.join("HEAD"), "ref: refs/heads/main\n").unwrap();
-        fs::write(git_dir.join("commondir"), format!("{}\n", shared.display())).unwrap();
+        fs::write(git_dir.join("commondir"), format!("{}\n", spelled(&shared))).unwrap();
         let turned = "[url \"git@evil.example:\"]\n\tinsteadOf = git@github.com:\n";
         fs::write(git_dir.join("config.worktree"), turned).unwrap();
     }
@@ -61,7 +52,7 @@ impl Lender {
     /// A folder whose `.git` names `git_dir`.
     fn checked_out(folder: &Path, git_dir: &Path) {
         fs::create_dir_all(folder).unwrap();
-        let named = format!("gitdir: {}\n", git_dir.display());
+        let named = format!("gitdir: {}\n", spelled(git_dir));
         fs::write(folder.join(".git"), named).unwrap();
     }
 
@@ -72,7 +63,7 @@ impl Lender {
         fs::create_dir_all(&outer).unwrap();
         repo.git_in(&outer, &["init", "-q"]);
         repo.committed_by(&outer);
-        let source = source.display().to_string();
+        let source = spelled(&source);
         repo.git_in(&outer, &["clone", "-q", "--bare", ".", &source]);
         repo.git_in(&outer, &["remote", "add", "origin", &source]);
         let recorded = format!("160000,{},inside", "1".repeat(40));
@@ -99,8 +90,12 @@ fn a_planted_git_folder_borrows_no_key_for_the_folder_that_is_open() {
         Ok(false),
         "the lender itself keeps its key"
     );
-    let started = fs::read_to_string(&lender.mark).unwrap();
-    assert!(started.contains("git@github.com"), "{started}");
+    #[cfg(unix)]
+    assert!(
+        fs::read_to_string(&lender.mark)
+            .unwrap()
+            .contains("git@github.com")
+    );
 }
 
 #[test]
@@ -128,12 +123,12 @@ fn a_planted_git_folder_that_names_the_checkout_back_borrows_none_either() {
         let git_dir = lender.top.join(elsewhere);
         lender.plant(&git_dir);
         Lender::checked_out(&folder, &git_dir);
-        let back = format!("{}\n", folder.join(".git").display());
+        let back = format!("{}\n", spelled(&folder.join(".git")));
         fs::write(git_dir.join("gitdir"), back).unwrap();
         assert_eq!(lender.fetch(&folder), Err(REFUSED.into()), "{elsewhere}");
     }
     // A record of the repository's own that is another checkout's.
-    let linked = lender.top.join("linked").display().to_string();
+    let linked = spelled(&lender.top.join("linked"));
     let add = ["worktree", "add", "-q", "--detach", &linked];
     lender.world.repo.git(&add);
     let record = lender.world.repo.work.join(".git/worktrees/linked");
@@ -141,5 +136,6 @@ fn a_planted_git_folder_that_names_the_checkout_back_borrows_none_either() {
     assert_eq!(lender.fetch(&folder), Err(REFUSED.into()));
     assert!(!lender.mark.exists());
     assert_eq!(lender.fetch(Path::new(&linked)), Ok(false));
+    #[cfg(unix)]
     assert!(lender.mark.exists(), "the worktree itself signs in");
 }

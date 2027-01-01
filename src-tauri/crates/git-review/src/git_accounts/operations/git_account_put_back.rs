@@ -22,6 +22,8 @@ pub(crate) struct GitAccountPutBackInput {
 pub(crate) struct GitAccountPutBackDone {
     /// The settings that another program changed since, which stay as it left them.
     pub(crate) left: Vec<String>,
+    /// The account that the choice put on the list for the name that stands here again.
+    pub(crate) stays_listed: Option<String>,
 }
 
 impl Operation for GitAccountPutBack {
@@ -75,7 +77,7 @@ impl Performs<GitAccountPutBack> for GitAccounts {
     ) -> Became<GitAccountPutBackDone, GitAccountFailure> {
         let Earlier { asked, undo } = cleared.target();
         match self.put_back(cleared.turn(), asked, *undo, cleared.seen()) {
-            Ok(left) => Became::Done(GitAccountPutBackDone { left }),
+            Ok(done) => Became::Done(done),
             Err(failure) => Became::NotDone(failure),
         }
     }

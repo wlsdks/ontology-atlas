@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
 import { FormSentence, SentencePress } from "@/features/commit-author";
-import { mismatchKey, signInKey, type GitAccountsHere } from "@/features/git-accounts";
+import { mismatchKey, personKey, signInKey, type GitAccountsHere } from "@/features/git-accounts";
 import { cn } from "@/shared/lib/cn";
 import type { AccountSignIn, ComesTo } from "@/shared/lib/git/accounts";
 import type { GitIdentity } from "@/shared/lib/git/repository/identity";
@@ -132,7 +132,7 @@ export function AccountList({ accounts, identity }: { accounts: GitAccountsHere;
     ...now.accounts.map(({ account, comesTo }) => ({
       id: account.id,
       label: account.label,
-      person: person(account.name, account.email),
+      person: t(personKey(account), { name: account.name, email: account.email }),
       by: account.signsIn.kind,
       isOn: chosen.kind === "account" && chosen.id === account.id,
       comesTo,

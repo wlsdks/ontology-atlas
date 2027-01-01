@@ -1,10 +1,9 @@
 import type { AccountSignIn, GitAccountRow, GitAccountTyped, SignInTyped } from '@/shared/lib/git/accounts';
 
+import sharedMailHosts from './shared-mail-hosts.json';
+
 /** Where a mailbox says nothing of whose work it is for. */
-const SHARED_MAIL_HOSTS = new Set([
-  '163.com', 'daum.net', 'fastmail.com', 'gmail.com', 'googlemail.com', 'hanmail.net', 'hey.com', 'hotmail.com', 'icloud.com', 'kakao.com', 'live.com', 'mac.com', 'me.com', 'msn.com', 'naver.com', 'outlook.com',
-  'pm.me', 'proton.me', 'protonmail.com', 'qq.com', 'users.noreply.github.com', 'yahoo.com', 'yahoo.co.jp', 'yandex.ru',
-]);
+const SHARED_MAIL_HOSTS = new Set(sharedMailHosts);
 
 /** An account as it is typed. `null`: the person left it as it was filled in. */
 export interface AccountDraft {
@@ -41,7 +40,7 @@ export function draftOf({ id, label, name, email, signsIn }: GitAccountRow): Acc
   };
 }
 
-/** The first word of the domain, or what stands before the @ of a shared mail host. */
+/** The first word of the domain, or what stands before the @ of a shared mail host. Rust's `earlier_name.rs` names an account by the same rule. */
 export function labelFromEmail(email: string): string {
   const [box = '', domain = ''] = email.trim().split('@');
   if (domain === '') return '';

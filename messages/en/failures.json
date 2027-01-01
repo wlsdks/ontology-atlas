@@ -383,6 +383,7 @@
   "git-account-label": "Enter a label for this account.",
   "git-key-path": "Nothing was written. Atlas cannot use a key at this path, because ssh would read its %, $, quote or backslash as something else. Choose a key at another path.",
   "git-key-gone": "The key file of this account is gone, so nothing was sent, received or changed. Put the file back, or choose another account at the end of the Git bar.",
+  "git-account-invisible": "Nothing was written. The label, name, email or user name has a character that cannot be seen. Type it instead of pasting it.",
   "git-account-saved-sign-in": "Nothing was written. Enter a user name and a host such as github.com.",
   "git-account-address-needed": "Nothing was written. A key needs the SSH address of this repository. Enter it, then try again.",
   "git-account-address": "Nothing was written. Enter an SSH address such as git@host.example:owner/repository.git.",
@@ -393,5 +394,6 @@
   "git-key-not-alone": "The key was not used. This repository now names another key or another program to sign in with. Look at the account again.",
   "git-key-open": "Nothing was sent, received or changed. Other users of this computer can open this account's key file, so ssh skips it. In a terminal, run chmod 600 on the file, then try again.",
   "git-account-address-rule": "Nothing was written. A Git setting, url.*.insteadOf or pushInsteadOf, sends this remote another way than this account signs in. Remove that setting, or choose an account that signs in the other way.",
-  "git-account-own-user": "Nothing was written. This repository's Git settings name another user to sign in as, and Atlas did not write that line. Remove credential.username or credential.*.username there, then try again."
+  "git-account-own-user": "Nothing was written. This repository's Git settings name another user to sign in as, and Atlas did not write that line. Remove credential.username or credential.*.username there, then try again.",
+  "git-account-earlier-name": "Nothing was changed. This repository has a name of its own, and the list of accounts has no room to keep it. In Settings, remove an account you no longer use, then try again."
 }

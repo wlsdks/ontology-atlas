@@ -1,3 +1,6 @@
+pub(crate) use git_account_choose::{GitAccountChosen, LostPart};
+pub(crate) use git_account_put_back::GitAccountPutBackDone;
+
 use super::GitAccounts;
 
 #[cfg(test)]

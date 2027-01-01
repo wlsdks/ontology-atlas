@@ -1,9 +1,9 @@
 //! Against real repositories, each with a home folder of its own. No test reads the settings or the keys
 //! of the person who runs it.
 
-#[cfg(unix)]
 mod borrowed;
 mod choosing;
+mod earlier_name;
 mod in_use;
 #[cfg(unix)]
 mod named_programs;
@@ -11,7 +11,6 @@ mod putting_back;
 mod remembering;
 #[cfg(target_os = "macos")]
 mod signing_in;
-#[cfg(unix)]
 mod submodules;
 
 use std::fs;
@@ -121,9 +120,19 @@ impl World {
         account: &Value,
         address: Option<&str>,
     ) -> Result<u64, String> {
-        let asked = json!({ "vaultPath": folder, "account": account, "address": address });
-        let did = self.act("git_account_choose", &asked)?;
+        let did = self.chosen_in(folder, account, address)?;
         Ok(did["undo"].as_u64().unwrap())
+    }
+
+    /// The whole answer to a choice.
+    fn chosen_in(
+        &self,
+        folder: &Path,
+        account: &Value,
+        address: Option<&str>,
+    ) -> Result<Value, String> {
+        let asked = json!({ "vaultPath": folder, "account": account, "address": address });
+        self.act("git_account_choose", &asked)
     }
 
     pub(super) fn choose(&self, id: &str) -> Result<u64, String> {
@@ -214,7 +223,39 @@ fn as_computer() -> Value {
     json!({ "kind": "computer" })
 }
 
+/// As Git writes a place into its own files, on Windows too.
+fn spelled(path: &Path) -> String {
+    let path = path.display().to_string();
+    if cfg!(windows) {
+        path.replace('\\', "/")
+    } else {
+        path
+    }
+}
+
+/// Everything Atlas wrote, but the lock of its log: that one is held, which on Windows keeps every
+/// other reader out.
+fn told_on_disk() -> String {
+    let files = fs::read_dir(data_folder()).unwrap();
+    let mut files = files.map(|entry| entry.unwrap().path());
+    let mut told = String::new();
+    while let Some(file) = files.find(|file| file.is_file()) {
+        if file
+            .extension()
+            .is_some_and(|extension| extension == "lock")
+        {
+            assert_eq!(fs::metadata(&file).unwrap().len(), 0, "{file:?}");
+        } else {
+            told += &String::from_utf8_lossy(&fs::read(file).unwrap());
+        }
+    }
+    assert!(told.contains("git_account_choose"), "the log of presses");
+    told
+}
+
+/// The line has `/` on Windows too: Git has its `sh` start it, and no program on the way from there
+/// to `ssh` takes that for an escape.
 pub(super) fn command_of(key: &Path) -> String {
-    let path = key.display();
+    let path = spelled(key);
     format!("ssh -i '{path}' -o IdentityFile=none -o IdentitiesOnly=yes -o ControlPath=none")
 }

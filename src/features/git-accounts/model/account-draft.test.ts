@@ -24,7 +24,7 @@ describe('an account as it is typed', () => {
   });
 
   it('keeps an account as it is until a field is changed', () => {
-    const row = { id: 'a', label: 'Work', name: 'Kim', email: 'kim@work.example', signsIn: { kind: 'key' as const, path: '/keys/work', file: 'usable' as const } };
+    const row = { id: 'a', label: 'Work', name: 'Kim', email: 'kim@work.example', signsIn: { kind: 'key' as const, path: '/keys/work', file: 'usable' as const }, fromRepository: false };
     expect(typedOf(draftOf(row), FILLED)).toEqual({ id: 'a', label: 'Work', name: 'Kim', email: 'kim@work.example', signsIn: { kind: 'key', path: '/keys/work' } });
   });
 });
