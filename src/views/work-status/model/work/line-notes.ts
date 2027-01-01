@@ -31,6 +31,18 @@ export interface TaskNotes {
 
 export const NO_NOTES: TaskNotes = { notes: [], writing: null };
 
+const isAbout = (one: unknown): boolean => {
+  const { path, lines, words } = (one ?? {}) as Partial<Writing>;
+  return typeof path === 'string' && typeof words === 'string' && Array.isArray(lines) && lines.length > 0 && lines.every((line: unknown) => typeof (line as NotedLine | null)?.text === 'string');
+};
+
+/** The notes an earlier run of Atlas kept. What does not read as one is left out, and the field that was open stands as it was. */
+export function keptNotes(stored: unknown): TaskNotes {
+  const { notes, writing } = (stored ?? {}) as Partial<TaskNotes>;
+  const kept = Array.isArray(notes) ? (notes as LineNote[]).filter((note) => isAbout(note) && typeof note.id === 'string') : [];
+  return kept.length === 0 && !isAbout(writing) ? NO_NOTES : { notes: kept, writing: isAbout(writing) ? writing! : null };
+}
+
 /** Names a line among those of one file. */
 export const lineId = ({ before, after }: Pick<Line, 'before' | 'after'>): string => `${before ?? ''}:${after ?? ''}`;
 

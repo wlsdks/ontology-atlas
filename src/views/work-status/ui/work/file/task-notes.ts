@@ -1,19 +1,25 @@
-import { holdWords } from '@/shared/lib/navigation/kept-words';
+import { keepUnsentWords, unsentWords } from '@/shared/lib/agent-chat/unsent-words';
+import { parseStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
-import { NO_NOTES, type TaskNotes } from '../../../model/work/line-notes';
+import { keptNotes, NO_NOTES, type TaskNotes } from '../../../model/work/line-notes';
 
-/** By task, what was written on the lines of its changed files, in this page's memory alone; quitting asks first. */
+const placeOf = (task: string) => `line-notes:${task}`;
+
+/** By task, what was written on the lines of its changed files and not sent; it outlives Atlas like the words of the message box. */
 function createTaskNotes() {
-  let byTask: ReadonlyMap<string, TaskNotes> = new Map();
+  const byTask = new Map<string, TaskNotes>();
   const listeners = new Set<() => void>();
-  const of = (task: string): TaskNotes => byTask.get(task) ?? NO_NOTES;
+  const of = (task: string): TaskNotes => {
+    const held = byTask.get(task);
+    if (held) return held;
+    const notes = keptNotes(parseStoredJson(unsentWords(placeOf(task))));
+    byTask.set(task, notes);
+    return notes;
+  };
   const put = (task: string, notes: TaskNotes) => {
-    const next = new Map(byTask);
-    const holds = notes.notes.length > 0 || notes.writing !== null;
-    if (holds) next.set(task, notes);
-    else next.delete(task);
-    byTask = next;
-    holdWords(`line-notes:${task}`, notes.notes.length > 0 || (notes.writing?.words.trim() ?? '') !== '');
+    byTask.set(task, notes);
+    const hasWords = notes.notes.length > 0 || (notes.writing?.words.trim() ?? '') !== '';
+    keepUnsentWords(placeOf(task), hasWords ? JSON.stringify(notes) : '');
     for (const listener of listeners) listener();
   };
   return {

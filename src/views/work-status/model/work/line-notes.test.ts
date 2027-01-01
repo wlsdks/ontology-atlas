@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { linesIn } from '@/widgets/work-monitor';
 import { rowsOf, same } from '@/widgets/work-monitor/model/ask/file-lines.fixture';
 
-import { inOrder, isTooLong, lineId, linesBetween, messageOf, NO_NOTES, numbersOf, reachingTo, remove, reread, rewrite, settle, standsUnder, type TaskNotes, unchangedNow, withoutSent, write } from './line-notes';
+import { inOrder, isTooLong, keptNotes, lineId, linesBetween, messageOf, NO_NOTES, numbersOf, reachingTo, remove, reread, rewrite, settle, standsUnder, type TaskNotes, unchangedNow, withoutSent, write } from './line-notes';
 
 const PATH = 'src/price.ts';
 const read = (...drawing: string[]) => linesIn(rowsOf(drawing));
@@ -103,4 +103,12 @@ it('clears what was sent and keeps what was written or rewritten meanwhile', () 
   expect(withoutSent(meanwhile, sent.notes).notes.map(({ words }) => words)).toEqual(['one, rather', 'three']);
   expect(remove(sent, sent.notes[0]!.id).notes.map(({ words }) => words)).toEqual(['two']);
   expect([isTooLong('가'.repeat(20_000)), isTooLong('가'.repeat(20_001))]).toEqual([false, true]);
+});
+
+it('reads back what an earlier run kept, and leaves out what is no note', () => {
+  const held = write(notedOn('1:1', '1:1', 'Why net?'), PATH, linesBetween(OLD, '2:', '2:'), newId);
+  const kept = { ...held, writing: { ...held.writing!, words: 'Half a' } };
+  expect(keptNotes(JSON.parse(JSON.stringify(kept)))).toEqual(kept);
+  expect(keptNotes({ notes: [{ id: 'a', path: PATH, words: 'x', lines: [] }, 7], writing: { words: 'y' } })).toBe(NO_NOTES);
+  expect(keptNotes(null)).toBe(NO_NOTES);
 });

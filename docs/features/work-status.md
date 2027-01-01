@@ -348,7 +348,7 @@ on the right, under
   the one message they become, each with its file, line numbers and a quote, and **Send to the agent** or `⌘Enter` in the file
   sends it, goes on with an ended conversation, and closes the file. Notes the agent did not get stay, with the reason. To an
   agent in another app the message can only be copied. After **Show the change** a note goes with its lines; one whose lines are gone stays at its
-  number, says so and quotes what they were. Notes live in the page's memory until they are sent, and quitting asks first. While the
+  number, says so and quotes what they were. Notes are kept on this computer, with the lines they quote, until they are sent or removed, also through a quit. While the
   agent rests and nothing it wrote stands lower, the open file takes the whole height
   (`model/work/line-notes.ts`, `ui/work/file/use-line-notes.tsx`, `ui/work/left/use-notes-send.ts`).
 - **More terminals.** `+` on the right opens a plain one in the same folder; at

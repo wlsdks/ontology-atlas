@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { StartedWorkFileOutput } from '@/shared/contract/work-changes';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
-import { holdsKeptWords } from '@/shared/lib/navigation/kept-words';
+import { unsentWords } from '@/shared/lib/agent-chat/unsent-words';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
 import en from '../../../../../../messages/en.json';
@@ -363,12 +363,12 @@ it('takes a note by a press on a line, gathers more, and sends all as one messag
   fireEvent.keyDown(field()!, { key: 'Escape' });
   expect(text(), 'Escape in the field leaves the file open').toBeInTheDocument();
   expect(listedNotes()).toEqual(['1Why?', '2Keep the old one.']);
-  expect(holdsKeptWords()).toBe(true);
+  expect(unsentWords('line-notes:first'), 'a quit leaves them').toContain('Keep the old one.');
   await act(async () => void fireEvent.keyDown(text()!, { key: 'Enter', ctrlKey: true }));
   expect(post.mock.calls).toEqual([['first', { terminal: 't-first', id: expect.any(String), limit: 'follows', text: '2 notes on lines of the changed files.\n\n1. src/b.ts:1\n> kept\nWhy?\n\n2. src/b.ts:2\n> the new text\nKeep the old one.' }]]);
   expect(screen.getByTestId('work-left-sent')).toHaveTextContent('2 notes sent');
   expect(text(), 'the file gives way to the message').toBeNull();
-  expect([taskNotes.of('first').notes.length, holdsKeptWords()]).toEqual([0, false]);
+  expect([taskNotes.of('first').notes.length, unsentWords('line-notes:first')]).toEqual([0, '']);
 });
 
 it('keeps every note and says why when the agent did not get them', async () => {
