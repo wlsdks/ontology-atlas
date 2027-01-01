@@ -66,7 +66,11 @@ impl Performs<CutOffTasksLetBe> for Reads {
     type Seen = CutOffTask;
 
     fn offer(&self, input: CutOffTasksLetBeInput, _: &Budget) -> OfferOf<CutOffTasksLetBe, Self> {
-        let named = input.tasks.as_slice().iter().filter_map(|id| id.as_str().parse().ok());
+        let named = input
+            .tasks
+            .as_slice()
+            .iter()
+            .filter_map(|id| id.as_str().parse().ok());
         let named: Vec<Uuid> = named.collect();
         let cut_off = self.work.cut_off_among(&named);
         if cut_off.is_empty() {

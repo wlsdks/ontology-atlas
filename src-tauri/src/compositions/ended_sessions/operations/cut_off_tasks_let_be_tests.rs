@@ -15,7 +15,9 @@ pub(crate) fn let_be_scene(door: Door) -> Scene {
     Scene {
         catalogue: desk.catalogue(door),
         input: json!({ "tasks": [task] }),
-        flips: desk.root.join(format!("records/{}.json", desk.conversation)),
+        flips: desk
+            .root
+            .join(format!("records/{}.json", desk.conversation)),
         keeps: Box::new(desk),
     }
 }

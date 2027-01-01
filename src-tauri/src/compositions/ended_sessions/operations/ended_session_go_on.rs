@@ -5,7 +5,8 @@ use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turn}
 use agent_accounts::AccountId;
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 use started_work::{
-    Ask, EarlierConversation, ForThisTask, LinkedWorktree, Opens, ReportAsked, StartAnswer, WhereItRan,
+    Ask, EarlierConversation, ForThisTask, LinkedWorktree, Opens, ReportAsked, StartAnswer,
+    WhereItRan,
 };
 use terminal_host::Size;
 use uuid::Uuid;
@@ -41,7 +42,10 @@ pub(crate) enum EndedSessionWentOn {
     /// The task stands on the list, and Claude Code did not open in it: its row says why.
     WithoutAgent,
     /// It ran in the project's own folder, where no task works: a terminal of that folder has it.
-    InOwnFolder { folder: String, terminal: String },
+    InOwnFolder {
+        folder: String,
+        terminal: String,
+    },
 }
 
 pub(crate) struct Wanted {
@@ -60,7 +64,7 @@ pub(crate) struct ToGoOnWith {
 
 impl Operation for EndedSessionGoOn {
     const NAME: &'static str = "ended_session_go_on";
-    const SUMMARY: &'static str = "Opens the conversation of another app's ended session, in a task of its worktree, on a new branch where it has none, or in a terminal of the project's own folder.";
+    const SUMMARY: &'static str = "Opens the conversation of another app's ended session, in a task of its worktree, on a new branch where it has none, or in a terminal of the project's folder.";
 }
 
 impl Act for EndedSessionGoOn {
@@ -154,7 +158,9 @@ impl Performs<EndedSessionGoOn> for Reads {
         let claims = targets.iter().flat_map(|(_, seen)| {
             let makes_a_branch = matches!(seen.place, WhereItRan::WithoutBranch(_));
             let repository = makes_a_branch.then(|| Claim::repository(seen.place.repository()));
-            repository.into_iter().chain([Claim::file(seen.place.top())])
+            repository
+                .into_iter()
+                .chain([Claim::file(seen.place.top())])
         });
         claims.collect()
     }
@@ -226,9 +232,9 @@ impl Reads {
 
     fn in_own_folder(&self, wanted: &Wanted, seen: &ToGoOnWith, folder: &Path) -> WentOn {
         let session = seen.ended.session;
-        let opened =
-            self.work
-                .goes_on_in_own_folder(folder, seen.account, session, wanted.size);
+        let opened = self
+            .work
+            .goes_on_in_own_folder(folder, seen.account, session, wanted.size);
         Ok(EndedSessionWentOn::InOwnFolder {
             terminal: opened.map_err(|why| EndedSessionFailure::of_start(&why))?,
             folder: folder.to_string_lossy().into_owned(),
