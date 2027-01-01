@@ -54,6 +54,7 @@ export function standingTime(row: TicketRow, words: TicketWords): string | null 
     case 'done': return words.ago(endedUnmergedAt(row)!);
     case 'merged': return row.landedAt && words.clock(row.landedAt);
     case 'rests': return words.ago(row.lastWordAt);
+    case 'not-known': return row.state === 'not-known' ? null : words.ago(row.lastWordAt);
     default: return null;
   }
 }

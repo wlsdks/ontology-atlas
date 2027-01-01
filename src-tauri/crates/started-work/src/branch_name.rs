@@ -7,6 +7,8 @@ use secret_text::MASK;
 
 use masked_words::without_secrets;
 
+mod in_english;
+
 /// A longer name is cut to whole words.
 const LONGEST: usize = 24;
 /// One word alone may be this long, since a cut word reads as nothing.
@@ -69,15 +71,17 @@ const PARTICLES: [(&str, Follows); 11] = [
 /// The ends of a verb's stem: what follows one is an ending and no particle.
 const VERB_ENDS: [char; 7] = ['하', '되', '있', '없', '않', '할', '로'];
 
-/// The branch name of `message`: one Git takes, never empty, and never cut inside a word. The first
-/// sentence whole when it is short; else its first noun phrase; else as many words as fit.
+/// The branch name of `message`: one Git takes, never empty, and never cut inside a word. In English
+/// where the words of a Korean sentence are known; else the first sentence whole when it is short; else its first noun phrase; else as many words as fit.
 pub(crate) fn proposed(message: &str) -> String {
     let message = beginning_of(message);
     let Some((sentence, said)) = first_said(&message) else {
         return NOTHING_LEFT.to_string();
     };
     let whole = said.join("-");
-    let name = if length(&whole) <= LONGEST {
+    let name = if let Some(english) = in_english::in_english(sentence) {
+        words_that_fit(&english)
+    } else if length(&whole) <= LONGEST {
         whole
     } else {
         let phrase = first_phrase(sentence);
