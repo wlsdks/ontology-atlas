@@ -12,6 +12,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::HardeningError;
+use crate::checkout_folders::CheckoutFolders;
 use crate::direct_read::{is_surely_a_repository, read_index, read_whole};
 use crate::git_folder::git_folder;
 use crate::pre_read::{Environment, Place, pre_read, printed_path, read_up_to};
@@ -141,6 +142,8 @@ impl ConfigTexts {
 pub(crate) struct RepositoryFiles {
     git_dir: PathBuf,
     common_dir: PathBuf,
+    /// The `.git` this crate found them by.
+    dot_git: Option<PathBuf>,
     /// The folder of the place, and where it led.
     asked_from: (PathBuf, Option<PathBuf>),
     /// Every `.git` from there up to the one `git` uses and every `HEAD` on the way, where a nearer
@@ -159,7 +162,7 @@ pub(crate) const INDEX_LIMIT: u64 = 256 * 1024 * 1024;
 const POINTER_LIMIT: u64 = 64 * 1024;
 
 /// The path a one-line file holds after `prefix`, read from `folder`.
-fn pointed_path(file: &Path, prefix: &str, folder: &Path) -> Option<PathBuf> {
+pub(crate) fn pointed_path(file: &Path, prefix: &str, folder: &Path) -> Option<PathBuf> {
     let text = read_whole(file, POINTER_LIMIT)?;
     let text = text.strip_prefix(prefix.as_bytes())?;
     // `git` drops every line end here, and reads no further than a zero.
@@ -332,6 +335,8 @@ impl RepositoryFiles {
         let folder = place.path().to_path_buf();
         let common_dir = pointed_path(&git_dir.join("commondir"), "", &git_dir)
             .unwrap_or_else(|| git_dir.clone());
+        // The search ends at the one that counts.
+        let dot_git = consulted.last().cloned();
         let found_by = Watched::now(consulted.into_iter().chain([
             git_dir.clone(),
             git_dir.join("commondir"),
@@ -342,6 +347,7 @@ impl RepositoryFiles {
         Self {
             git_dir,
             common_dir,
+            dot_git,
             asked_from: (folder, led_to),
             found_by,
             explained: true,
@@ -445,8 +451,13 @@ impl RepositoryFiles {
         self.common_dir.join(name)
     }
 
-    pub(crate) fn common_dir(&self) -> &Path {
-        &self.common_dir
+    /// `None` where only `git` can tell which folder is shared.
+    pub(crate) fn checkout_folders(&self) -> Option<CheckoutFolders> {
+        (!self.is_split_for_unknown_reasons()).then(|| CheckoutFolders {
+            git_dir: self.git_dir.clone(),
+            common_dir: self.common_dir.clone(),
+            dot_git: self.dot_git.clone(),
+        })
     }
 
     pub(crate) fn git_dir(&self) -> &Path {

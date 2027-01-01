@@ -277,6 +277,8 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 ## Later
 
 1. **An account for a whole folder of projects** (`includeIf`): when an agent has committed under the wrong email in a clone Atlas had not opened.
+2. **An acceptance bound to the host it was given for**, in the slice that adds *Check*: it is kept by place and never ends, so another repository at a deleted
+   one's path that names the same key passes.
 
 ## Owner question
 
@@ -301,4 +303,5 @@ None.
   (`url.*.insteadOf`, `pushInsteadOf`), is reached the way the account signs in, and where nothing else in the repository's settings names a sign-in; else the
   choice is refused before it writes, or the mismatch is told. The mismatch and its press stand in the commit form and in the panel. A key file that `ssh` skips
   because others can open it starts nothing. An account chosen inside a submodule lets the parent's Fetch run, as accepted for that folder. An earlier Undo
-  than the repository's latest choice is refused.
+  than the repository's latest choice is refused. An acceptance counts only for a checkout whose Git folder is the repository's own or is kept by it for that
+  very checkout, so a planted folder that shares another repository's settings borrows no key.

@@ -5,8 +5,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use act_door::Turn;
+use hardened_git::CheckoutFolders;
 
-use super::super::repo::read_plain_file;
 use super::super::runner::{LocalRun, run_git};
 use super::settings::{Entry, Settings, Source, Surroundings, as_printed};
 use super::{SettingsElsewhere, Why};
@@ -42,15 +42,18 @@ impl Place {
             .file_type();
         let answers = if link_type.is_dir() {
             git_dir == link && common == link
-        } else if !link_type.is_file() {
-            false
-        } else if git_dir == common {
+        } else if link_type.is_file() && git_dir == common {
             // A submodule: its own settings say where it is checked out, and Git put the top there.
             settings
                 .last("core.worktree")
                 .is_some_and(|entry| [Source::Repository, Source::Worktree].contains(&entry.source))
         } else {
-            git_dir.parent() == Some(&common.join("worktrees")) && names_back(&git_dir, &link)
+            let checkout = CheckoutFolders {
+                git_dir,
+                common_dir: common.clone(),
+                dot_git: Some(link),
+            };
+            link_type.is_file() && checkout.are_of_one_repository()
         };
         let config = common.join("config");
         let is_plain = fs::symlink_metadata(&config).is_ok_and(|file| file.is_file());
@@ -71,16 +74,6 @@ impl Place {
             Self::Elsewhere(_) => None,
         }
     }
-}
-
-/// Whether the worktree whose settings `git_dir` holds is the one with this `.git`.
-fn names_back(git_dir: &Path, link: &Path) -> bool {
-    let named = read_plain_file(&git_dir.join("gitdir")).ok();
-    let Some(named) = named.and_then(|named| String::from_utf8(named).ok()) else {
-        return false;
-    };
-    let named = git_dir.join(named.trim_end_matches(['\r', '\n']));
-    confined_files::real_path(&named).is_ok_and(|named| named == link)
 }
 
 /// A repository's settings file, held as Git itself holds it: the new text is written to

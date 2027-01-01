@@ -6,7 +6,7 @@ use atlas_contract::{Count, wire};
 use confined_files::repository_folder;
 use git_calls::key_command::{KeyFile, KeyPath};
 use git_calls::repo::find_repo_root;
-use git_calls::runner::{only_key, refused_programs, run_git};
+use git_calls::runner::{acceptable_key, refused_programs, run_git};
 use granted_vault::{AskedVault, GrantedVault};
 
 use super::GitAccounts;
@@ -360,11 +360,15 @@ fn variable(settings: &Settings<'_>) -> Option<String> {
 }
 
 fn program(top: &Path) -> Result<Option<NamedProgram>, GitAccountFailure> {
-    let refused = refused_programs(top, &["fetch"]);
-    let refused = refused.map_err(|error| GitAccountFailure::of_git(&error))?;
+    let stopped = |error: String| GitAccountFailure::of_git(&error);
+    let refused = refused_programs(top, &["fetch"]).map_err(stopped)?;
+    if refused.is_empty() {
+        return Ok(None);
+    }
     let is_own = refused.iter().all(|program| program.inside.is_none());
-    let key = only_key(&refused).filter(|key| is_own && key.file() == KeyFile::Usable);
-    Ok((!refused.is_empty()).then(|| NamedProgram {
+    let key = acceptable_key(top, &["fetch"]).map_err(stopped)?;
+    let key = key.filter(|key| is_own && key.file() == KeyFile::Usable);
+    Ok(Some(NamedProgram {
         key: key.map(|key| key.as_str().to_string()),
     }))
 }

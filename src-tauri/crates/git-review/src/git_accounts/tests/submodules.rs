@@ -155,3 +155,30 @@ fn each_repository_signs_in_with_the_key_that_was_chosen_for_it() {
     assert!(started.contains(within.to_str().unwrap()), "{started}");
     assert!(!started.contains(around.to_str().unwrap()), "{started}");
 }
+
+#[test]
+fn a_submodule_keeps_its_account_in_a_worktree_of_its_own_and_where_it_was_moved() {
+    let nested = nested("accounts-moved");
+    let world = &nested.world;
+    let key = world.key("key");
+    let inner = world.add("Inner", "kim@inner.example", &with_key(&key));
+    let listed = json!({ "kind": "listed", "id": inner });
+    world.choose_in(&nested.inside, &listed, None).unwrap();
+
+    let linked = world.repo.top.join("linked");
+    let spelled = linked.display().to_string();
+    let add = ["worktree", "add", "-q", "--detach", &spelled];
+    world.repo.git_in(&nested.inside, &add);
+    assert_eq!(world.here_in(&linked)["program"], json!(null));
+    let git = stand_in::install(&nested.programs, Duration::from_mins(1));
+    let ran = run_network_git(&a_turn(), &linked, &["fetch", "origin"]).unwrap();
+    assert!(!ran.success);
+    drop(git);
+    let started = fs::read_to_string(&nested.mark).unwrap();
+    assert!(started.contains(key.to_str().unwrap()), "{started}");
+
+    world.repo.git(&["mv", "inside", "moved"]);
+    assert_eq!(nested.fetch(&[]), Ok(true));
+    let moved = world.repo.work.join("moved");
+    assert_eq!(world.here_in(&moved)["program"], json!(null));
+}

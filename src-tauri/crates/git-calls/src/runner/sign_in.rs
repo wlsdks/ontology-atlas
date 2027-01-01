@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use atlas_contract::coded_error::coded;
-use hardened_git::{NetworkProgram, NetworkPrograms};
+use hardened_git::{CheckoutFolders, NetworkProgram, NetworkPrograms};
 
 use super::{app_environment, refused};
 use crate::accepted_keys;
@@ -43,7 +43,7 @@ impl SignIn {
 /// hands a `-c` on to that one, where it would win over the key chosen there.
 pub(super) fn accepted_sign_in(cwd: &Path, args: &[&str]) -> Result<SignIn, String> {
     let met = programs_met(cwd, args)?;
-    if let Some(first) = unaccepted(cwd, &met.named).first() {
+    if let Some(first) = unaccepted(&met).first() {
         return Err(coded("network-local-command-config", first.shown()));
     }
     for named in &met.named {
@@ -65,28 +65,35 @@ fn programs_met(cwd: &Path, args: &[&str]) -> Result<NetworkPrograms, String> {
 }
 
 /// Without the one key of each repository that was accepted for it and stands alone there.
-fn unaccepted(cwd: &Path, named: &[NetworkProgram]) -> Vec<NetworkProgram> {
+fn unaccepted(met: &NetworkPrograms) -> Vec<NetworkProgram> {
+    let named = &met.named;
     let is_accepted = |program: &NetworkProgram| {
         let mut same = named.iter().filter(|other| other.inside == program.inside);
         let is_alone = same.next().is_some() && same.next().is_none();
-        let accepted = match &program.inside {
-            Some(inside) => accepted_keys::accepted_at(&inside.git_folder),
-            None => accepted_keys::accepted_in(cwd),
+        let folders = match &program.inside {
+            Some(inside) => &inside.folders,
+            None => &met.folders,
         };
+        let accepted = folders.as_ref().and_then(accepted_keys::accepted_for);
         is_alone && accepted.is_some() && key_of(program).map(|key| key.command()) == accepted
     };
     let left = named.iter().filter(|program| !is_accepted(program));
     left.cloned().collect()
 }
 
-/// What the repository's own config, or a submodule's, would start in the network run `args`.
-pub fn named_programs(cwd: &Path, args: &[&str]) -> Result<Vec<NetworkProgram>, String> {
-    programs_met(cwd, args).map(|met| met.named)
+/// The key that can be accepted for the repository in `cwd`: the one thing it names, in settings
+/// that are its own.
+pub fn acceptable_key(cwd: &Path, args: &[&str]) -> Result<Option<KeyPath>, String> {
+    let met = programs_met(cwd, args)?;
+    let folders = met.folders.as_ref();
+    let is_own = folders.is_some_and(CheckoutFolders::are_of_one_repository);
+    Ok(only_key(&met.named).filter(|_| is_own))
 }
 
-/// Those of [`named_programs`] that [`refuse_named_program`] refuses.
+/// What the repository's own config, or a submodule's, would start in the network run `args` and
+/// [`refuse_named_program`] refuses.
 pub fn refused_programs(cwd: &Path, args: &[&str]) -> Result<Vec<NetworkProgram>, String> {
-    programs_met(cwd, args).map(|met| unaccepted(cwd, &met.named))
+    programs_met(cwd, args).map(|met| unaccepted(&met))
 }
 
 /// The key, where `named` is `ssh` in the fixed form.
@@ -98,7 +105,7 @@ fn key_of(named: &NetworkProgram) -> Option<KeyPath> {
 }
 
 /// The key, where the one thing that the repository itself names is `ssh` in the fixed form.
-pub fn only_key(named: &[NetworkProgram]) -> Option<KeyPath> {
+fn only_key(named: &[NetworkProgram]) -> Option<KeyPath> {
     let mut own = named.iter().filter(|program| program.inside.is_none());
     match (own.next(), own.next()) {
         (Some(only), None) => key_of(only),

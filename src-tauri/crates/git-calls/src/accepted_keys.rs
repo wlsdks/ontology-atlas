@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 use confined_files::{
     StoredError, StoredRecord, read_stored, real_path, replace_stored, repository_folder,
 };
+use hardened_git::CheckoutFolders;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -42,15 +43,16 @@ fn read(file: &Path) -> io::Result<StoredRecord<Accepted>> {
     })
 }
 
-/// The `core.sshCommand` accepted for the repository around `folder`. A file that cannot be read
-/// accepts nothing.
+/// The `core.sshCommand` accepted for the repository around `folder`, which says nothing of whether
+/// `folder` may use it. A file that cannot be read accepts nothing.
 pub fn accepted_in(folder: &Path) -> Option<String> {
     accepted(KEPT_IN.get()?, &repository_folder(folder))
 }
 
-/// The same for the repository whose Git folder, shared by all its worktrees, is `git_folder`.
-pub(crate) fn accepted_at(git_folder: &Path) -> Option<String> {
-    accepted(KEPT_IN.get()?, &real_path(git_folder).ok()?)
+/// What was accepted for the repository of `checkout`, where its settings are that repository's own.
+pub(crate) fn accepted_for(checkout: &CheckoutFolders) -> Option<String> {
+    checkout.are_of_one_repository().then_some(())?;
+    accepted(KEPT_IN.get()?, &real_path(&checkout.common_dir).ok()?)
 }
 
 fn accepted(file: &Path, repository: &Path) -> Option<String> {

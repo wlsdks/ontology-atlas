@@ -99,11 +99,13 @@ pub(crate) fn programs_in_reach(
     limit: usize,
 ) -> Result<NamedPrograms, HardeningError> {
     let first = ReadRepository::at(&outer, environment)?;
+    let mut programs = NamedPrograms::clone(&first.programs);
+    programs.folders = first.checkout_folders();
     let mut walk = Walk {
         cwd: outer.path().to_path_buf(),
         environment,
         budget: Budget::new(limit),
-        programs: NamedPrograms::clone(&first.programs),
+        programs,
         seen: HashSet::new(),
         module_folders: Vec::new(),
         named_git_dirs: Vec::new(),
@@ -141,13 +143,9 @@ impl Walk<'_> {
         let Some(nested) = ReadRepository::inside(place, self.environment)? else {
             return Ok(None);
         };
-        let git_folder = nested
-            .files
-            .as_ref()
-            .map(|files| files.common_dir().to_path_buf());
         let inside = InsideRepository {
             shown: shown_below(&self.cwd, place.path()),
-            git_folder: git_folder.unwrap_or_else(|| place.path().to_path_buf()),
+            folders: nested.checkout_folders(),
         };
         self.programs.merge(&nested.programs);
         self.programs.name_those_inside(&nested.programs, &inside);

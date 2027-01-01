@@ -1,6 +1,8 @@
 //! Against real repositories, each with a home folder of its own. No test reads the settings or the keys
 //! of the person who runs it.
 
+#[cfg(unix)]
+mod borrowed;
 mod choosing;
 mod in_use;
 #[cfg(unix)]

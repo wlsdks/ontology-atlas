@@ -26,7 +26,7 @@ mod sign_in;
 mod tests;
 
 use sign_in::{SignIn, accepted_sign_in};
-pub use sign_in::{named_programs, only_key, refuse_named_program, refused_programs};
+pub use sign_in::{acceptable_key, refuse_named_program, refused_programs};
 
 /// What a read Git refused says of its folder. Neither says that a repository is empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

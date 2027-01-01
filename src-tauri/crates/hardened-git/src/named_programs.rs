@@ -1,10 +1,10 @@
 //! The programs a repository's own config names.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::HardeningError;
+use crate::checkout_folders::CheckoutFolders;
 use crate::pre_read::{ConfigEntry, Environment, Place, read_config};
 use crate::program_keys::pattern;
 use crate::repository_files::{ConfigTexts, RepositoryFiles, is_surely_in_none};
@@ -18,8 +18,8 @@ pub(crate) const CONFIG_OUTPUT_LIMIT: u64 = 1024 * 1024;
 pub struct InsideRepository {
     /// As a person would look for it from the outer one.
     pub shown: String,
-    /// The Git folder that all its worktrees share.
-    pub git_folder: PathBuf,
+    /// `None` where this crate cannot tell them.
+    pub folders: Option<CheckoutFolders>,
 }
 
 /// A setting of a repository's own that could start a program in a run with a remote.
@@ -47,6 +47,8 @@ impl NetworkProgram {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetworkPrograms {
     pub named: Vec<NetworkProgram>,
+    /// Those of the repository the run is in. `None` where this crate cannot tell them.
+    pub folders: Option<CheckoutFolders>,
     /// Another repository inside may get a run of its own, which takes every `-c` of the outer one.
     pub has_repository_inside: bool,
 }
@@ -72,6 +74,8 @@ pub(crate) struct NamedPrograms {
     /// fails without a word, so this crate turns none of them off.
     /// [`crate::repository_network_programs`] names them, and the app's network commands refuse to run.
     pub(crate) network: Vec<NetworkProgram>,
+    /// The folders of the repository a walk began at.
+    pub(crate) folders: Option<CheckoutFolders>,
     pub(crate) repositories_inside: usize,
     /// Folders the config gives to submodules' repositories (`submodule.<name>.gitdir`).
     pub(crate) module_git_dirs: BTreeSet<Vec<u8>>,
@@ -320,6 +324,10 @@ pub(crate) struct ReadRepository {
 }
 
 impl ReadRepository {
+    pub(crate) fn checkout_folders(&self) -> Option<CheckoutFolders> {
+        self.files.as_ref()?.checkout_folders()
+    }
+
     /// The programs `place` names, from the last read when every file that decided it says what it
     /// said then. `None` where a repository inside another was expected and `git` finds none, so it
     /// does not run there.

@@ -163,6 +163,7 @@ pub fn repository_network_programs<S: AsRef<str>>(
     let place = Place::of(cwd, args);
     let read = programs_in_reach(place, &environment, Reach::Kept, NESTED_LIMIT)?;
     let has_repository_inside = read.repositories_inside > 0;
+    let folders = read.folders;
     let mut named = read.network;
     if subcommand_of(args) == Some("pull") {
         let late = setting_changed_on_the_way(cwd, Some(environment))?;
@@ -174,6 +175,7 @@ pub fn repository_network_programs<S: AsRef<str>>(
     }
     Ok(NetworkPrograms {
         named,
+        folders,
         has_repository_inside,
     })
 }

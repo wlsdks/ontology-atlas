@@ -13,6 +13,7 @@
 //! deadline and process group.
 
 mod argv;
+mod checkout_folders;
 mod commit_message;
 mod config_overrides;
 mod direct_read;
@@ -50,6 +51,7 @@ mod working_tree;
 mod worktree_listing;
 
 pub use argv::{as_own_run, as_persons_merge, starts_hooks, subcommand_of, with_diff_family_guard};
+pub use checkout_folders::CheckoutFolders;
 pub use commit_message::MessageBody;
 /// The pre-reads with a limit a test can lower; only a test build has them.
 #[cfg(feature = "test-hooks")]
