@@ -689,10 +689,6 @@ What is left out is named under the request, and stays as it is:
   that Atlas never heard to end (a rule or a hook stopped it, or the turn was interrupted), or
   as the agent brought it back from a stash;
 - a file that the agent fetched from a stash or a branch, once that is dropped or deleted;
-- a file that somebody else was seen to have with the very same text before, in this folder or
-  in another worktree, as a command may only have brought it here. Where a tool that names the
-  file wrote it, and no command ran beside it, the same text in another worktree is no doubt.
-  Once both are merged, that text leaves the project only with the requests of both;
 - a file that was in the folder before and only now shows in Git, as when the agent
   rewrites `.gitignore`. It is not copied;
 - how many commands Atlas could not look at in time, whose changes may be missing;

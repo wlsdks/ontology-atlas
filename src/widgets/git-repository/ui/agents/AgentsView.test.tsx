@@ -90,7 +90,7 @@ it("shows every file with what becomes of it before anything is taken back", asy
   expect(within(asks).getByRole("heading", { level: 2 }).textContent).toBe("Undo 2 files?");
   expect(within(asks).getByTestId("git-take-back-folder").textContent).toContain("In /work/shop-tax");
   expect(asks.querySelector('[data-path="src/tax.ts"]')!.textContent).toContain("Will be deleted");
-  expect(asks.querySelector('[data-becomes="stays"]')!.textContent).toMatch(/README.md.*Claude Code changed the same lines too/);
+  expect(asks.querySelector('[data-becomes="stays"]')!.textContent).toMatch(/README.md.*Claude Code changed the same lines again/);
   expect(onActed).not.toHaveBeenCalled();
   await act(async () => void fireEvent.click(within(asks).getByRole("checkbox")));
   expect(asked.at(-1)!.place).toBe("here");

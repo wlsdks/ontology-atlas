@@ -12,7 +12,6 @@ mod asked_first;
 mod by_chance;
 mod kept_safe;
 mod never_heard;
-mod same_text;
 mod stand_in;
 mod told_truly;
 

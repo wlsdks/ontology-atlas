@@ -74,10 +74,6 @@ pub struct StepFile {
     /// The topmost folder that came with the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made_folder: Option<String>,
-    /// The call named the file, and the same text stood in it in another worktree already, as somebody else
-    /// left it there.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub is_elsewhere_too: bool,
 }
 
 /// What changed during a step and is not taken back with it.
