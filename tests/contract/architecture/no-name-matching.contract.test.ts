@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
  * `moved-modules.contract.test.ts` keeps the deleted matchers gone.
  */
 
-const repoRoot = join(import.meta.dirname, '..', '..', '..', '..');
+const repoRoot = join(import.meta.dirname, '..', '..', '..');
 const sourceRoot = join(repoRoot, 'src');
 
 const HANGUL_RULE_READERS = [

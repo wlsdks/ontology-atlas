@@ -46,7 +46,7 @@ test('an affected run and a related sweep with its options are one Vitest invoca
   const plan = buildImpactPlan({ files: ['messages/en/library.json', 'src/widgets/docs-vault/ui/DocsVaultEditor.tsx'] });
   assert.equal(plan.lanes.unit.affected, true);
   const sources = [...new Set(plan.lanes.unit.extraCommands.filter(isRelatedSweep).flatMap((command) => command.split(' ').slice(7)))];
-  for (const source of ['messages/en.json', 'src/shared/lib/open-vault/no-name-matching.contract.test.ts']) assert.ok(sources.includes(source), source);
+  for (const source of ['messages/en.json', 'src/shared/lib/public-pages/page-metadata.test.ts']) assert.ok(sources.includes(source), source);
   for (const shard of ['1/3', '2/3', '3/3']) {
     const commands = commandsForLane({ lane: 'unit', plan, base: 'abc123', shard });
     const sweeps = commands.filter((command) => / vitest (?:run --changed|related )|vitest-related-changed/.test(command));
