@@ -164,7 +164,7 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
   const doing = talk ? doingOf(talk) : null;
   const newest = groups.at(-1);
   return (
-    <div className="relative flex min-h-45 flex-1 flex-col">
+    <div className="relative flex min-h-45 flex-[1_1_0px] flex-col">
       <ChatTranscriptPane
         listRef={scrollerRef}
         contentRef={contentRef}
