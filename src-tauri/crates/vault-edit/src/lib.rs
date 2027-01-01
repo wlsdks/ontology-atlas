@@ -16,6 +16,7 @@
 //! | What are a node's keys while a patch is judged? | `node_fields.rs` |
 //! | What does a new node start with? | `new_node.rs` |
 //! | Who is a node: mint, check, merge? | `identity.rs` |
+//! | Where does the `path:` of a merged node go? | `absorbed_path.rs` |
 //! | Which key holds a relation and when does a stored reference name a node? | `relation_keys.rs` |
 //! | What moves when a node is renamed, merged or changes kind? | `backlink_rewrite.rs` |
 //! | Which note does a link written from a folder lead to? | `relative_links.rs` |
@@ -29,6 +30,7 @@
 //! | A file read for editing | `source_document.rs` |
 //! | How is the work of a change counted? | `work.rs` |
 
+mod absorbed_path;
 mod backlink_rewrite;
 mod comments;
 mod document_edit;
@@ -55,6 +57,7 @@ mod unread_text;
 mod value_edit;
 mod work;
 
+pub use absorbed_path::AbsorbedPath;
 pub use backlink_rewrite::{
     KeptEntry, MovedEntry, Redirect, RedirectPlan, RedirectRefusal, ReferrerUpdate, RemovedNote,
     Rewrite, expected_modified, plan_redirect,
