@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { askAgentFileScan } from '../../../scripts/design/look/agent-file-scan-program.mjs';
 import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
@@ -45,6 +46,26 @@ test('the talk is the same one after a visit to Work: its turn, its draft and th
   await expect(panel(page).getByRole('textbox')).toHaveValue('half a thought');
   expect(await scroller(page).evaluate((list) => list.scrollTop)).toBe(240);
   expect(await sent(map, page, 'opened')).toBe(1);
+});
+
+test('a request Harness wrote into the box is still there after the map, to be sent from either', async ({ page }) => {
+  await openMap(page);
+  const files = { '.claude/settings.json': JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: '.claude/hooks/gone.sh' }] }] } }) };
+  const answer = await askAgentFileScan({ files, refused: {}, excludedFolder: null });
+  if (!('ok' in answer)) throw new Error(answer.error);
+  await page.evaluate((scan) => {
+    const runtime = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, ...rest: unknown[]): Promise<unknown> } }).__TAURI_INTERNALS__;
+    const inner = runtime.invoke.bind(runtime);
+    runtime.invoke = (command, ...rest) => (command === 'scan_agent_files' ? Promise.resolve(scan) : inner(command, ...rest));
+  }, answer.ok.scan);
+  await page.getByTestId('app-nav-rail-item-architecture').click();
+  await page.getByTestId('harness-start-ask').click();
+  const box = panel(page).getByRole('textbox');
+  await expect(box).toHaveValue(/gone\.sh/);
+  await backToMap(page);
+  await expect(box).toHaveValue(/gone\.sh/);
+  await page.getByTestId('app-nav-rail-item-architecture').click();
+  await expect(box).toHaveValue(/gone\.sh/);
 });
 
 test('the talk beside a screen stands uncovered while the map comes', async ({ page }) => {
