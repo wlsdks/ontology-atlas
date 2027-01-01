@@ -186,18 +186,27 @@ never saved.
   email go on commits made here, Push, Pull and Fetch try that account first, and terminals
   and agents here do the same. Commits not yet pushed keep their email, and are counted. A
   row says where the remote's address changes. *Show what changes* has the exact lines. The
-  result has the way back, which puts every value back until Atlas closes.
+  result has the way back until Atlas closes, and only for the repository's latest choice: a
+  setting that another program changed since stays, and is named.
 - **Add.** The email is the one empty field; *Edit* opens the rest. *Save and use here* does
   both. For a key only the place of its file is kept, and Atlas never opens it. A key needs an
   SSH address: an HTTPS one of GitHub, GitLab or Bitbucket is changed to it, and for another
-  host the person types it.
+  host the person types it. Atlas asks for no passphrase: a key that has one works while it is
+  unlocked elsewhere.
 - **What stays.** Where the remote's address holds or may hold a sign-in, or there is a
-  separate address to push to, only the name and email change, and the panel says why.
+  separate address to push to, only the name and email change, and the panel says why. A
+  sign-in user that Atlas did not write stays: choosing the default says that it remains.
+- **Refused before it writes.** Where a Git rule (`url.*.insteadOf`, `pushInsteadOf`) leads
+  `origin` another way than the account signs in, or another settings file or line of the
+  repository names a sign-in that would win.
 - **Changed elsewhere.** When a terminal or an agent changed the name, the email or the
-  sign-in since, the row says what the next commit would carry and offers *Use … again*.
+  sign-in since, or the remote's address, the commit form and the row say what the next commit
+  would carry and offer *Use … again*.
 - **A repository that names its own way to sign in.** Atlas starts no such program. Where it
   is `ssh` with a key in the one form Atlas writes, and nothing else, *Use this key* accepts
-  it for that repository. While the key's file is gone, Fetch, Pull and Push start nothing.
+  it for that repository. While the key's file is gone, or others on the computer can open it so
+  that `ssh` skips it, Fetch, Pull and Push start nothing. A submodule needs its own choice;
+  the parent's Fetch runs with what was accepted for that folder.
 - **Settings › Git accounts** lists, adds, edits and removes them. That changes no
   repository: each keeps its lines until an account is chosen there again.
 
