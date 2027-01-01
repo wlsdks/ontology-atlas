@@ -10,7 +10,7 @@ use confined_files::composed_name;
 use git_calls::base_line::base_line;
 use git_calls::repo::read_head;
 use git_calls::runner::{LocalReadFailure, local_git_read, run_git_while, run_git_with_input};
-use hardened_git::{each_at_once, ending_by};
+use hardened_git::{each_at_once, ending_by, exact_second};
 
 use super::calendar::Calendar;
 use super::code_part::code_part;
@@ -108,7 +108,10 @@ pub(super) fn history(
     // A look for the main branch that ran out of time says there is none.
     budget.left()?;
 
-    let since = format!("--since-as-filter=@{}", calendar.before_the_first());
+    let since = format!(
+        "--since-as-filter={}",
+        exact_second(calendar.before_the_first())
+    );
     // The project's own line, so that another branch checked out changes no count.
     let trunk = match &main {
         Some(main) => {
