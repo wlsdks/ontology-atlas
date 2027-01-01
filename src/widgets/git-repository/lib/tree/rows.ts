@@ -1,14 +1,13 @@
 import type { Below, BranchTwig, DrawnTree, GitPastCommit } from "@/shared/contract/git-history";
 
-import { OVER_A_DAY, ROW_HEIGHT, type ListItem } from "../list-items";
+import { daysOfLine } from "../days-of-line";
+import { COMMIT_HEIGHT, OVER_A_LINE, type ListItem } from "../list-items";
 import { canOpen, type MergedCommits } from "../landed-rows";
 import type { LiveBranch } from "./inks";
 
 /** The line of a branch's name over its newest commit, and the middle of the name in it. */
-export const NAME_HEIGHT = 30;
-export const NAME_MIDDLE = 20;
-/** A branch with a name and no commit of its own yet. */
-const LIVE_HEIGHT = 2 * NAME_MIDDLE;
+export const NAME_HEIGHT = COMMIT_HEIGHT;
+export const NAME_MIDDLE = NAME_HEIGHT / 2;
 
 /** What an opened line holds so far. */
 export interface OpenedLine {
@@ -159,23 +158,26 @@ function ownFrom({ of, rows }: TreeSection): number {
 }
 
 export function rowHeight(row: TreeRow): number {
-  return row.kind === "twig" ? NAME_HEIGHT + ROW_HEIGHT : row.kind === "live" ? LIVE_HEIGHT : ROW_HEIGHT;
+  return row.kind === "twig" ? NAME_HEIGHT + COMMIT_HEIGHT : row.kind === "live" ? NAME_HEIGHT : COMMIT_HEIGHT;
 }
 
-/** The rows of `sections` as one column of known heights, the name of each line over its newest commit. */
-export function treeItems(sections: readonly TreeSection[]): { items: ListItem[]; rows: TreeRow[] } {
+/** The rows of `sections` as one column of known heights, the name of each line over its newest commit and each older day over its first one. */
+export function treeItems(sections: readonly TreeSection[], now = new Date()): { items: ListItem[]; rows: TreeRow[] } {
   const items: ListItem[] = [];
   const rows: TreeRow[] = [];
   for (const [at, section] of sections.entries()) {
     const name = section.isFurther ? "further" : section.of;
     const heading: ListItem = { kind: "section", key: `section ${name}`, height: NAME_HEIGHT, at };
-    if (at > 0) items.push({ kind: "gap", key: `over ${name}`, height: OVER_A_DAY });
+    if (at > 0) items.push({ kind: "gap", key: `over ${name}`, height: OVER_A_LINE });
     // The checked-out branch has nothing of its own: a line says so in the place of its commits.
-    if (section.rows.length === 0) items.push(heading, { kind: "held", key: `held ${name}`, height: ROW_HEIGHT });
+    if (section.rows.length === 0) items.push(heading, { kind: "held", key: `held ${name}`, height: COMMIT_HEIGHT });
     const own = ownFrom(section);
+    const days = daysOfLine(now);
     for (const [place, row] of section.rows.entries()) {
       if (place === own) items.push(heading);
-      items.push({ kind: "row", key: row.key, height: rowHeight(row), index: rows.length });
+      if (row.kind === "commit" && days.begins(row.commit.isoTime)) items.push({ kind: "day", key: `above ${row.key}`, height: COMMIT_HEIGHT, isoTime: row.commit.isoTime, at });
+      const isOffDay = row.kind !== "more" && row.kind !== "live" && days.isOff(row.commit.isoTime);
+      items.push({ kind: "row", key: row.key, height: rowHeight(row), index: rows.length, isOffDay });
       rows.push(row);
     }
   }

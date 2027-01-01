@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 
 import type { ListItem } from "../lib/list-items";
@@ -40,6 +40,14 @@ export function useListWindow(items: readonly ListItem[], scrollRef: RefObject<H
       [kept],
     ),
   });
+  const isScrolled = useSyncExternalStore(
+    useCallback((onChange) => {
+      const scroller = scrollRef.current;
+      scroller?.addEventListener("scroll", onChange, { passive: true });
+      return () => scroller?.removeEventListener("scroll", onChange);
+    }, [scrollRef]),
+    () => (scrollRef.current?.scrollTop ?? 0) > above,
+  );
   const { scrollToIndex, getOffsetForIndex } = virtual;
   // The virtualizer's own `auto` measures from its last scroll event, so of two jumps in a row the second could stay away.
   const showItem = useCallback(
@@ -61,6 +69,8 @@ export function useListWindow(items: readonly ListItem[], scrollRef: RefObject<H
     drawn,
     /** The place of the first line in view. */
     first: virtual.range?.startIndex ?? 0,
+    /** The list's top has left the view, so that what stays over the list covers it. */
+    isScrolled,
     /** The rows drawn now, for the list's one tab stop; not while a row away from them has the focus. */
     rendered: kept === null && rows.length > 0 ? { start: rows[0]!, end: rows.at(-1)! + 1 } : undefined,
     showItem,
