@@ -95,3 +95,14 @@ it('marks the line that holds the copy back even when nothing is cited on it, an
   fireEvent.click(screen.getByTestId('deliverable-copy'));
   expect(document.activeElement).toBe(line);
 });
+
+it('says that the open document left the folder when it shows where things stand instead', async () => {
+  read.current = { rootPath: '/work/customer', items, documents };
+  const screenThen = visit();
+  const row = screen.getAllByTestId('deliverable-row').find((one) => one.dataset.problem === undefined)!;
+  fireEvent.click(row);
+  read.current = { rootPath: '/work/customer', items: items.filter((item) => item.path !== row.dataset.path), documents };
+  screenThen.rerender(<IntlProvider locale="en" messages={en}><ToastProvider><DeliverablesPage /></ToastProvider></IntlProvider>);
+  expect(selected()).toBe('report');
+  expect(await screen.findByText(/is no longer in deliverables\//)).toBeTruthy();
+});
