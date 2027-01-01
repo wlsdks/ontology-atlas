@@ -125,6 +125,18 @@ words, and that the commits are still on this computer.
 Atlas does not run a `pre-push` hook. Where the repository has one, the bar says
 so before the press.
 
+### Nothing is written over a branch
+
+In a few repositories Git itself writes over a local branch on the way. Atlas looks first, changes
+nothing there, and names the setting, link or file that causes it:
+
+- **Fetch and Pull**, and the fetch of Cleanup and of a new worktree, stop where what comes would land
+  on local branches: a mirror's refspec, `fetch.all` with such a remote, a folder of
+  `.git/refs/remotes` or `FETCH_HEAD` that is a link to `refs/heads`, or a single followed branch whose
+  name here stands for a local one. A refspec for one branch without a `+` is fetched: it only moves on.
+- **Pull, Merge and Stash** stop where `ORIG_HEAD` stands for another branch. Git notes there where the
+  branch stood, and so over that one. Deleting the file loses no commit.
+
 ### Pull
 
 Pull fetches, then merges, and never rebases. It can be pressed whatever the

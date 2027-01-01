@@ -15,6 +15,7 @@ use super::runner::{
 use super::running::{Doing, Part};
 use super::seen_edits::{LeftBefore, SeenEdits, Settled, left_before, listed_stashes};
 use super::turn::{fetch_prune_origin, in_turn_on, lands_beside_the_persons_own, with_turn};
+use super::written_over::{refuse_fetch_over_branches, refuse_noted_over};
 use atlas_contract::coded_error::coded;
 use granted_vault::blocking::run_blocking;
 use granted_vault::{GrantedSource, GrantedVault};
@@ -187,6 +188,7 @@ pub(super) fn receive(turn: &Turn, vault: &GrantedVault) -> Result<Received, Str
         let branch = branch.unwrap_or_else(|| "<branch>".into());
         return Err(coded("no-upstream", format!("git push -u origin {branch}")));
     };
+    refuse_fetch_over_branches(&repo_root, None)?;
     let received = run_network_git(turn, &repo_root, &["fetch"])?;
     if !received.success {
         return Err(refusal(&received));
@@ -218,6 +220,7 @@ fn run_merge(turn: &Turn, repo_root: &Path, fetched: &Fetched) -> Result<(Pull, 
     let alone = |pull| (pull, NotBack::default());
     let has_commit = has_commit(repo_root)?;
     let is_filtered = replaces_a_filter(repo_root)?;
+    refuse_noted_over(repo_root)?;
     // Before the look, whose own refusals would hide why this folder is not merged at all.
     refuse_named_program(repo_root, &PULL)?;
     if let Some(refused) = refused_beside_a_merge(repo_root)? {
@@ -575,22 +578,24 @@ fn fetch_code_folder(turns: &Turns, repository_path: &str) -> Result<bool, Strin
 pub(super) fn fetch(turn: &Turn, vault: &GrantedVault) -> Result<GitFetchResult, String> {
     let repo_root = require_repo_root(vault)?;
     let upstream = get_upstream_ref(&repo_root)?;
-    // A code, not a sentence: `failures` holds the wording.
-    let not_asked = |why: &str| GitFetchResult {
-        ok: false,
-        upstream: String::new(),
-        ahead: None,
-        behind: None,
-        summary: why.to_string(),
-    };
     let args: &[&str] = if upstream.is_some() {
+        refuse_fetch_over_branches(&repo_root, None)?;
         &["fetch", "--prune"]
     } else if get_remote_url(&repo_root, "origin")?.is_none() {
-        return Ok(not_asked("remote-no-upstream"));
-    } else if !lands_beside_the_persons_own(&repo_root) {
-        // Pruning a mirror takes a branch away that was never pushed, and the open one is such.
-        return Ok(not_asked("remote-writes-over-branches"));
+        // A code, not a sentence: the page has the wording.
+        return Ok(GitFetchResult {
+            ok: false,
+            upstream: String::new(),
+            ahead: None,
+            behind: None,
+            summary: "remote-no-upstream".to_string(),
+        });
     } else {
+        refuse_fetch_over_branches(&repo_root, Some("origin"))?;
+        if !lands_beside_the_persons_own(&repo_root) {
+            // Pruning takes a tag away that was never pushed.
+            return Err(coded("remote-writes-over-branches", "remote.origin.fetch"));
+        }
         &["fetch", "--prune", "--no-prune-tags", "origin"]
     };
     let out = run_network_git(turn, &repo_root, args)?;

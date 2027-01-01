@@ -9,6 +9,7 @@ use atlas_contract::{DoorCode, FailureCode};
 use super::repo::find_repo_root;
 use super::runner::run_git;
 use super::running::{self, Doing, Part, Running};
+use super::written_over::refuse_fetch_over_branches;
 use granted_vault::GrantedVault;
 use granted_vault::blocking::run_blocking;
 
@@ -47,7 +48,9 @@ pub fn fetch_prune_origin(turns: &Turns, repo_root: &Path) -> bool {
         return false;
     };
     running.has_its_turn();
-    if !lands_beside_the_persons_own(repo_root) {
+    if !lands_beside_the_persons_own(repo_root)
+        || refuse_fetch_over_branches(repo_root, Some("origin")).is_err()
+    {
         return false;
     }
     let fetch = ["fetch", "--prune", "--no-prune-tags", "origin"];

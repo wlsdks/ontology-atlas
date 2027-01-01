@@ -194,8 +194,7 @@
     "context": {
       "ego": "이 개념의 이웃"
     },
-    "broughtIn": "Merge로 들여옴",
-    "fetchWritesOver": "여기서 Fetch하면 로컬 브랜치를 덮어써서 받지 않았어요. 꼭 필요하면 터미널에서 Fetch하세요."
+    "broughtIn": "Merge로 들여옴"
   },
   "monitorWorktrees": "Merge된 워크트리 {count}개가 남아 있어요. 작업 화면에서 정리",
   "tabs": {
@@ -793,6 +792,7 @@
     "notFetched": "바꾼 것이 없어요. 이 파일의 내용이 이 컴퓨터에 없어요: {files}. Git이 내려받을 수 있게 터미널에서 하세요.",
     "branchGone": "브랜치 {branch}: 더는 여기 없어요.",
     "commitGone": "커밋 {commit}: 더는 여기 없어요.",
+    "notedOver": "바꾼 것이 없어요. Git은 먼저 지금 위치를 {file} 파일에 적는데, 여기서는 그 파일이 {branch} 브랜치를 가리켜서 그 브랜치를 덮어쓰게 돼요. {file} 파일을 지운 뒤 다시 하세요.",
     "stashGone": "Stash {stash}: 더는 여기 없어요.",
     "noCommit": "먼저 첫 커밋을 만드세요.",
     "nothingToStash": "Stash할 파일이 없어요.",

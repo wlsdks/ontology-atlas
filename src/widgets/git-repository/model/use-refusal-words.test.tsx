@@ -34,6 +34,7 @@ const REASONS: [SaidRefusal, string | null][] = [
   [{ kind: "not-fetched", files }, "src/a.ts"],
   [{ kind: "branch-gone", branch: "main" }, "main"],
   [{ kind: "commit-gone", commit: "abcdef1234" }, "abcdef1"],
+  [{ kind: "noted-over", file: ".git/ORIG_HEAD", branch: "feat/mine" }, "feat/mine"],
   [{ kind: "stash-gone", stash: "abcdef1234" }, "abcdef1"],
   [{ kind: "no-commit" }, null],
   [{ kind: "nothing-to-stash" }, null],

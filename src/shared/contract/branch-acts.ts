@@ -143,7 +143,7 @@ ignored: Array<string>, } | { "kind": "left-by-merge", files: Array<string>, } |
 /**
  * `<remote>/<branch>`.
  */
-on: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
+on: string, } | { "kind": "noted-over", file: string, branch: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
 
 export type BranchStart = { "kind": "here", } | { "kind": "at",
 /**

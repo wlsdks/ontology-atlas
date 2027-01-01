@@ -230,3 +230,30 @@ fn a_merge_waits_for_each_act_that_is_unfinished() {
         );
     }
 }
+
+/// Git notes in `ORIG_HEAD` where the branch stood, and so over the branch that stands for.
+#[test]
+fn a_note_that_would_go_over_another_branch_is_named_with_it() {
+    for forwards in [true, false] {
+        let repo = Planted::new("merge-noted-over", &[("a.md", "a\n")]);
+        repo.branch_with(FEATURE, &[("a.md", "theirs\n")]);
+        repo.branch_with("mine", &[("mine.md", "never sent\n")]);
+        if !forwards {
+            repo.commit(&[("b.md", "b\n")]);
+        }
+        repo.git(&["symbolic-ref", "ORIG_HEAD", "refs/heads/mine"]);
+        let over = BranchRefusal::NotedOver {
+            file: ".git/ORIG_HEAD".into(),
+            branch: "mine".into(),
+        };
+        let mine = repo.git(&["rev-parse", "mine"]);
+        assert_eq!(looked(&repo, &local(FEATURE)).against, Some(over.clone()));
+        assert_eq!(why_not(&repo, AtConflict::Refuse), over);
+        assert_eq!(repo.git(&["rev-parse", "mine"]), mine);
+        // As the page says to.
+        std::fs::remove_file(repo.work.join(".git/ORIG_HEAD")).unwrap();
+        let went = merge(&repo, AtConflict::Refuse);
+        assert!(matches!(went, Became::Done(BranchMerged::Merged { .. })));
+        assert_eq!(repo.git(&["rev-parse", "mine"]), mine);
+    }
+}

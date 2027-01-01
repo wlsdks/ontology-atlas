@@ -95,6 +95,8 @@ export function useRefusalWords(): (why: SaidRefusal, asked?: string) => string 
           return t("branchGone", { branch: why.branch });
         case "commit-gone":
           return t("commitGone", { commit: why.commit.slice(0, 7) });
+        case "noted-over":
+          return t("notedOver", { file: why.file, branch: why.branch });
         case "stash-gone":
           return t("stashGone", { stash: why.stash.slice(0, 7) });
         case "no-commit":
