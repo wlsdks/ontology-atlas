@@ -726,6 +726,7 @@
     "unreadableNext": "It may have left the folder, or its disk is not connected.",
     "empty": "This file has no text.",
     "noReader": "Atlas cannot read the text of this kind of file. Open it in {fileManager, select, finder {Finder} explorer {File Explorer} other {the file manager}}.",
+    "notUtf8": "This file is not UTF-8 text, so some characters could not be read and are left out of any page written from it. Save the file as UTF-8.",
     "stopped": "Atlas could read only part of this file, so what follows it is not shown here.",
     "partLines": "Showing the first {shown} lines of {total}",
     "partFrom": "Showing {shown} lines from line {from}, of {total}",
