@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use objc2_foundation::{MainThreadMarker, NSRect};
 
-use super::acts::{Clip, Gait, Parting, Places, Shot, Story, Times, Way, comes};
+use super::acts::{Clip, Entrance, Parting, Places, Shot, Story, Times, Way, comes};
 use super::body::{Body, Who};
 use super::{FROM_THE_EDGE, is_tickled, show_goes_on, shows};
 use crate::app_shell::system_calls::macos::panel::{Timer, Touch};
@@ -213,7 +213,7 @@ fn parts(times: &Times, on: Places, programme: &Programme, himself: Who) -> Opti
             places,
             starts: ONE_AFTER_ANOTHER * turn + member.late,
             story: Story {
-                acts: comes(times, &places, Gait::Runs),
+                acts: comes(times, &places, Entrance::Runs),
                 holds: None,
             },
         });

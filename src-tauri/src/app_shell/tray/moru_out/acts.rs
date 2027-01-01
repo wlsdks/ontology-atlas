@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+use super::FLOOR_OVER_DOCK;
 use crate::app_shell::occasions::News;
 use crate::app_shell::tray::rows::Wish;
 
@@ -20,86 +21,131 @@ const RUNS_FASTER: f64 = 1.5;
 /// Of the way down or up, that in which he grows out of the item or shrinks into it.
 const AT_THE_DOOR: f64 = 0.25;
 const SMALLEST: f64 = 0.3;
+/// To each side under the umbrella, whose lean in the drawings goes with it.
+const SWINGS: f64 = 22.0;
 /// How much higher than on a straight way he is in the middle of a leap.
 const LEAP: f64 = 34.0;
 
+/// How a sheet is cut into cells, in points, and where he is in each.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Cut {
+    pub(super) wide: f64,
+    pub(super) high: f64,
+    /// Of the cell itself, below its top. What he stands on is there in each clip of one size.
+    pub(super) floor: f64,
+    pub(super) middle: f64,
+    pub(super) feet: f64,
+}
+
+const ALONE: Cut = Cut {
+    wide: CELL,
+    high: CELL,
+    floor: 100.0,
+    middle: 64.0,
+    feet: 100.0,
+};
+/// With room round him for what he comes out of. His shadow is drawn in it.
+const AS_HE_COMES: Cut = Cut {
+    wide: 224.0,
+    high: 176.0,
+    floor: 148.0,
+    middle: 112.0,
+    feet: 148.0,
+};
+
 macro_rules! clips {
-    ($($clip:ident $name:literal $wide:literal),* $(,)?) => {
+    ($(in $folder:literal { $($clip:ident $name:literal),* $(,)? })*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-        pub(super) enum Clip { $($clip),* }
+        pub(super) enum Clip { $($($clip),*),* }
 
         impl Clip {
             #[cfg(test)]
-            const ALL: &[Self] = &[$(Self::$clip),*];
+            const ALL: &[Self] = &[$($(Self::$clip),*),*];
 
             const fn name(self) -> &'static str {
-                match self { $(Self::$clip => $name),* }
+                match self { $($(Self::$clip => $name),*),* }
             }
 
-            /// Its cells side by side, each [`CELL`] by [`CELL`].
+            /// Its cells side by side, each as [`Self::cut`] says.
             pub(super) const fn sheet(self) -> &'static [u8] {
                 match self {
-                    $(Self::$clip => include_bytes!(concat!(
-                        "../../../../../assets/brand/moru/sprites/128/authored/moru-", $name, ".png"
-                    ))),*
+                    $($(Self::$clip => include_bytes!(concat!(
+                        "../../../../../assets/brand/moru/", $folder, "/moru-", $name, ".png"
+                    ))),*),*
                 }
-            }
-
-            /// Where his middle is in a cell.
-            pub(super) const fn middle(self) -> f64 {
-                match self { $(Self::$clip => $wide),* }
-            }
-
-            /// So much lower than in the other clips his feet were drawn.
-            pub(super) const fn feet_lower(self) -> f64 {
-                if matches!(self, Self::Somersault) { 6.0 } else { 0.0 }
             }
         }
     };
 }
 
 clips! {
-    PickedUp "picked-up" 64.0,
-    Knock "knock" 64.0,
-    Angry "angry" 64.0,
-    LookAtMe "look-at-me" 64.0,
-    Giggle "giggle" 64.0,
-    Twirl "twirl" 64.0,
-    BallBounce "ball-bounce" 64.0,
-    Serenade "serenade" 64.0,
-    FishMagic "fish-magic" 64.0,
-    BigSneeze "big-sneeze" 64.0,
-    HidePeek "hide-peek" 64.0,
-    Plead "plead" 64.0,
-    Sulk "sulk" 64.0,
-    Tearful "tearful" 64.0,
-    Proud "proud" 64.0,
-    Thanks "thanks" 64.0,
-    AskLeave "ask-leave" 64.0,
-    Puzzled "puzzled" 64.0,
-    WeighedDown "weighed-down" 64.0,
-    Overheated "overheated" 64.0,
-    Racing "racing" 64.0,
-    BoxedIn "boxed-in" 64.0,
-    Clash "clash" 64.0,
-    LowBattery "low-battery" 64.0,
-    Recharged "recharged" 64.0,
-    GearStuck "gear-stuck" 64.0,
-    MapInspect "map-inspect" 64.0,
-    Letter "letter" 64.0,
-    Parcel "parcel" 64.0,
-    Sweep "sweep" 64.0,
-    Startled "startled" 64.0,
-    SirenRun "siren-run" 64.0,
-    HandFan "hand-fan" 64.0,
-    IceCube "ice-cube" 64.0,
-    NodOff "nod-off" 64.0,
-    HopOut "hop-out" 64.0,
-    Galumph "galumph-left" 73.0,
-    MergeCheer "merge-cheer" 64.0,
-    Dance "dance" 64.0,
-    FlipperGroove "flipper-groove" 64.0,
-    Somersault "somersault" 64.0,
+    in "sprites/128/authored" {
+        PickedUp "picked-up",
+        Knock "knock",
+        Angry "angry",
+        LookAtMe "look-at-me",
+        Giggle "giggle",
+        Twirl "twirl",
+        BallBounce "ball-bounce",
+        Serenade "serenade",
+        FishMagic "fish-magic",
+        BigSneeze "big-sneeze",
+        HidePeek "hide-peek",
+        Plead "plead",
+        Sulk "sulk",
+        Tearful "tearful",
+        Proud "proud",
+        Thanks "thanks",
+        AskLeave "ask-leave",
+        Puzzled "puzzled",
+        WeighedDown "weighed-down",
+        Overheated "overheated",
+        Racing "racing",
+        BoxedIn "boxed-in",
+        Clash "clash",
+        LowBattery "low-battery",
+        Recharged "recharged",
+        GearStuck "gear-stuck",
+        MapInspect "map-inspect",
+        Letter "letter",
+        Parcel "parcel",
+        Sweep "sweep",
+        Startled "startled",
+        SirenRun "siren-run",
+        HandFan "hand-fan",
+        IceCube "ice-cube",
+        NodOff "nod-off",
+        HopOut "hop-out",
+        Galumph "galumph-left",
+        MergeCheer "merge-cheer",
+        Dance "dance",
+        FlipperGroove "flipper-groove",
+        Somersault "somersault",
+    }
+    in "entrances" {
+        Tears "tears",
+        Knocks "knocks",
+        Peeks "peeks",
+        Floats "floats",
+        Unboxes "box",
+    }
+}
+
+impl Clip {
+    pub(super) const fn cut(self) -> Cut {
+        match self {
+            Self::Tears | Self::Knocks | Self::Peeks | Self::Floats | Self::Unboxes => AS_HE_COMES,
+            Self::Galumph => Cut {
+                middle: 73.0,
+                ..ALONE
+            },
+            Self::Somersault => Cut {
+                feet: 106.0,
+                ..ALONE
+            },
+            _ => ALONE,
+        }
+    }
 }
 
 /// To be looked at he does one of these, another each time. The cells leave out the still pose at both ends.
@@ -246,6 +292,20 @@ pub(super) enum Way {
     /// Below the item, where he came down.
     Lands,
     Falls,
+    /// From the item so much of the way over and down to where he stays.
+    Drops {
+        over: f64,
+        down: f64,
+    },
+    /// The rest of that way, slower and to and fro.
+    Sways {
+        over: f64,
+        down: f64,
+    },
+    /// Behind the Dock as far as it hides him, and not at the height of his floor.
+    LooksOver,
+    /// Where he stays, which he is still coming out to.
+    ComesOut,
     Runs,
     /// From where he stays to the one side and the other, and back there.
     Patrols,
@@ -365,22 +425,75 @@ pub(super) struct Story {
     pub(super) holds: Option<(Clip, u8)>,
 }
 
-/// How he gets over to where he stays.
+/// How he gets to where he stays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Gait {
+pub(super) enum Entrance {
+    /// The calm one, for what is no joy and for the night.
     Runs,
     /// Head over flippers, and there in two thirds of the time.
     Rolls,
+    /// Out of a tear in the air.
+    Tears,
+    /// Through a door, on which he raps first.
+    Knocks,
+    /// From behind the Dock.
+    Peeks,
+    /// Under an umbrella, which opens halfway down.
+    Floats,
+    /// In a parcel.
+    Unboxes,
 }
 
-/// Down from the item and over to where he stays.
-pub(super) fn comes(times: &Times, places: &Places, gait: Gait) -> Vec<Act> {
+/// Where the umbrella opens, of the way over and down.
+const HALFWAY: (f64, f64) = (0.3, 0.55);
+
+/// Another each time. A tear would wear off soon, so it comes once.
+const ENTRANCES: [Entrance; 9] = [
+    Entrance::Rolls,
+    Entrance::Knocks,
+    Entrance::Floats,
+    Entrance::Peeks,
+    Entrance::Unboxes,
+    Entrance::Tears,
+    Entrance::Knocks,
+    Entrance::Floats,
+    Entrance::Peeks,
+];
+
+/// Down from the item and over to where he stays, or out of something that opens there.
+pub(super) fn comes(times: &Times, places: &Places, entrance: Entrance) -> Vec<Act> {
     let falls = Act {
         lasts: Duration::from_millis(FALLS_MS),
         ..times.act(Clip::PickedUp, (6, 11), Way::Falls)
     };
+    let comes_out = |clip, first, last| {
+        vec![
+            times.act(clip, (first, last - 1), Way::ComesOut),
+            times.stays(clip, last, last),
+        ]
+    };
+    let drops = |clip, last, (over, down)| times.act(clip, (0, last), Way::Drops { over, down });
+    match entrance {
+        Entrance::Tears => return comes_out(Clip::Tears, 0, 28),
+        Entrance::Knocks => return comes_out(Clip::Knocks, 0, 25),
+        Entrance::Peeks => {
+            let looks = times.act(Clip::Peeks, (0, 15), Way::LooksOver);
+            return [vec![looks], comes_out(Clip::Peeks, 16, 25)].concat();
+        }
+        Entrance::Floats => {
+            let (over, down) = HALFWAY;
+            let sways = times.act(Clip::Floats, (6, 20), Way::Sways { over, down });
+            let falls = drops(Clip::Floats, 5, HALFWAY);
+            return [vec![falls, sways], comes_out(Clip::Floats, 21, 25)].concat();
+        }
+        Entrance::Unboxes => {
+            let falls = drops(Clip::Unboxes, 2, (1.0, 1.0));
+            return [vec![falls], comes_out(Clip::Unboxes, 3, 27)].concat();
+        }
+        Entrance::Runs | Entrance::Rolls => {}
+    }
     let far = places.lands - places.stays;
-    if far > 0.0 && gait == Gait::Rolls {
+    if far > 0.0 && entrance == Entrance::Rolls {
         return vec![
             falls,
             times.act(Clip::PickedUp, (18, 19), Way::Lands),
@@ -412,15 +525,15 @@ impl Story {
         is_out: bool,
         turn: Option<usize>,
     ) -> Self {
-        let gait = if feeling.is_glad() && turn.is_some() {
-            Gait::Rolls
-        } else {
-            Gait::Runs
-        };
+        let entrance = turn
+            .filter(|_| feeling.is_glad())
+            .and_then(|turn| ENTRANCES.get(turn % ENTRANCES.len()))
+            .copied()
+            .unwrap_or(Entrance::Runs);
         let mut acts = if is_out {
             vec![]
         } else {
-            comes(times, places, gait)
+            comes(times, places, entrance)
         };
         let stays = |clip, first, last| times.stays(clip, first, last);
         let (clip, first, last) = turn
@@ -673,13 +786,28 @@ fn shot(act: &Act, cell: u8, places: &Places, since: Duration) -> Shot {
         floor,
     } = *places;
     let (x, y, size) = match act.way {
-        Way::Stays => (stays, floor, 1.0),
+        Way::Stays | Way::ComesOut => (stays, floor, 1.0),
         Way::Lands => (lands, floor, 1.0),
         Way::Falls => (
             between(door.0, lands, share),
             between(door.1, floor, share * share),
             grown(share),
         ),
+        Way::LooksOver => (stays, floor + FLOOR_OVER_DOCK, 1.0),
+        Way::Drops { over, down } => (
+            between(door.0, stays, over * share),
+            between(door.1, floor, down * share.powf(1.5)),
+            grown(share),
+        ),
+        Way::Sways { over, down } => {
+            let swings = (share * std::f64::consts::TAU).sin() * 0.4f64.mul_add(-share, 1.0);
+            let from = between(door.0, stays, over);
+            (
+                SWINGS.mul_add(-swings, between(from, stays, share)),
+                between(between(door.1, floor, down), floor, share),
+                1.0,
+            )
+        }
         Way::Runs => (between(lands, stays, sets_off(share)), floor, 1.0),
         Way::Patrols => {
             let there = (share * PATROL_TURNS * std::f64::consts::TAU).sin();
@@ -784,7 +912,7 @@ pub(super) mod tests {
 
     fn each_time() -> impl Iterator<Item = (Feeling, Option<usize>)> {
         each_feeling().flat_map(|feeling| {
-            let turns = (0..TRICKS.len()).map(Some).chain([None]);
+            let turns = (0..TRICKS.len() * ENTRANCES.len()).map(Some).chain([None]);
             turns.map(move |turn| (feeling, turn))
         })
     }
@@ -819,6 +947,32 @@ pub(super) mod tests {
             }
             let last = shots.last().expect("he moves");
             assert_eq!((last.x, last.y), (places().stays, places().floor));
+        }
+    }
+
+    #[test]
+    fn no_entrance_keeps_the_card_back_longer_than_the_roll() {
+        let times = Times::read();
+        let after = |entrance| {
+            let acts = comes(&times, &places(), entrance);
+            Story { acts, holds: None }.arrives_after()
+        };
+        for entrance in ENTRANCES {
+            assert!(after(entrance) <= after(Entrance::Rolls), "{entrance:?}");
+        }
+    }
+
+    #[test]
+    fn he_tears_nothing_open_for_bad_news_nor_at_night() {
+        let times = Times::read();
+        let calmly = comes(&times, &places(), Entrance::Runs).len();
+        for (feeling, turn) in
+            each_time().filter(|(feeling, turn)| !feeling.is_glad() || turn.is_none())
+        {
+            let story = Story::of(feeling, &times, &places(), false, turn);
+            let clips: Vec<Clip> = story.acts.iter().take(calmly).map(|act| act.clip).collect();
+            assert!(clips.contains(&Clip::Galumph), "{feeling:?} {clips:?}");
+            assert!(!clips.contains(&Clip::Somersault), "{feeling:?} {clips:?}");
         }
     }
 
@@ -896,7 +1050,8 @@ pub(super) mod tests {
         for clip in Clip::ALL {
             let cells = times.0[clip.name()].len();
             let wide = u32::from_be_bytes(clip.sheet()[16..20].try_into().unwrap());
-            assert_eq!(usize::try_from(wide).unwrap(), cells * 128, "{clip:?}");
+            let cell = format!("{}", clip.cut().wide).parse::<usize>().unwrap();
+            assert_eq!(usize::try_from(wide).unwrap(), cells * cell, "{clip:?}");
         }
         let leaves = each_feeling()
             .flat_map(|feeling| PARTINGS.map(|parting| (feeling, parting)))

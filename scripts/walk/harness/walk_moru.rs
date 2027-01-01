@@ -20,7 +20,7 @@ pub(super) static IS_POINTED_AT: AtomicBool = AtomicBool::new(false);
 /// `wait` has a session wait for half a minute already, `long` for six, `answer` has it work again, `fail` and
 /// `done` end it, `news:<what>` has him bring something else, `question` waits for an answer,
 /// `hide` has an app in full screen over him and `show-him` takes it away, `rest` leaves the pointer on him
-/// and `away` takes it off, `show:<0 to 4>` begins that show and `tickle:<which>` presses a dancer, `open`, `later` and `point` press and point, and `shot:<file>` takes his picture and, with
+/// and `away` takes it off, `turn:<0 to 8>` has him come in that way next, `show:<0 to 4>` begins that show and `tickle:<which>` presses a dancer, `open`, `later` and `point` press and point, and `shot:<file>` takes his picture and, with
 /// `-card` to its name, that of what he says. What stands there then is written to `into`.
 pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
     let (what, with) = act.split_once(':').unwrap_or((act, ""));
@@ -66,6 +66,10 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
                 moru.turn = with.parse::<usize>().unwrap() + 4;
                 moru.begins_a_show();
             });
+        }
+        "turn" => {
+            follows(app, &shown(State::Works));
+            with_moru(|moru| moru.turn = with.parse::<usize>().unwrap() + 8);
         }
         "tickle" => is_tickled(with.parse().unwrap()),
         "open" => is_opened(),

@@ -33,6 +33,7 @@ Use `preview.html?clip=pup-peek` to open a particular motion.
 - Source prompts: [v1](source/generation-v1.json), [v2](source/generation-v2.json),
   [v3](source/generation-v3.json), [v4](source/generation-v4.json), [v5](source/generation-v5.json), [v6](source/generation-v6.json), [v7](source/generation-v7.json), [v8](source/generation-v8.json), and [v9](source/generation-v9.json).
 - Clips drawn in code: [the Work status clips and the companion's glide, picked-up and cut-off](../../../scripts/brand/moru-work-clips.mjs), posed from the neutral pose into `source/motion-v10/` by `pnpm brand:work-clips`.
+- `entrances/`: the tear, the door, the peek over the Dock, the umbrella and the parcel he comes out of on the Mac's screen, composed of his own cells and typed props by [`build-moru-entrances.mjs`](../../../scripts/brand/build-moru-entrances.mjs). Cells are 224 by 176, his feet on row 148.
 - [Pose showcase](moru-poses-showcase.png) and [1024px app icon](icons/atlas-compass-1024.png).
 
 `sprites/{64,128}/{authored,composed}` contains transparent frame strips.

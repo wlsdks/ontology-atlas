@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { buildMoruEntrances } from './build-moru-entrances.mjs';
 
 const require = createRequire(import.meta.url);
 const sharp = require('sharp');
@@ -39,7 +40,7 @@ export async function buildMoruCompanion() {
   }
   await exportFigure(catalogue, root);
   const times = Object.fromEntries(SCREEN_CLIPS.map(id => [id, catalogue.clips[id].durationsMs]));
-  await writeFile('src-tauri/src/app_shell/tray/moru_out/clip-times.json', JSON.stringify(times, null, 2) + '\n');
+  await writeFile('src-tauri/src/app_shell/tray/moru_out/clip-times.json', JSON.stringify({ ...times, ...await buildMoruEntrances() }, null, 2) + '\n');
 }
 
 async function exportFigure(catalogue, root) {

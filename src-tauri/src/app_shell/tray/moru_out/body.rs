@@ -9,14 +9,11 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{MainThreadMarker, NSAffineTransform, NSPoint, NSRect, NSSize};
 
-use super::acts::{CELL, Clip, Shot};
+use super::acts::{CELL, Clip, Cut, Shot};
 use super::is_under_the_pointer;
 use crate::app_shell::dark_panel::{floating_window, image, in_each_space};
 use crate::app_shell::paint::{black, fill, rect};
 use crate::app_shell::system_calls::macos::panel::{KeyPanel, PartView, ReadAs, Touch, draw_part};
-
-/// The floor of a cell below its top. The rest is empty.
-const FEET: f64 = 100.0;
 
 macro_rules! friends {
     ([$($who:ident $name:literal),* $(,)?] in $clips:tt) => {
@@ -115,26 +112,38 @@ impl Body {
                 || was.size.to_bits() != shot.size.to_bits()
         });
         if was.is_none_or(|was| was.clip != shot.clip) {
-            let sheet = self.who.sheet(shot.clip).and_then(sheet_of);
+            let high = shot.clip.cut().high;
+            let sheet = self.who.sheet(shot.clip);
+            let sheet = sheet.and_then(|sheet| sheet_of(sheet, high));
             self.drawn
                 .sheet
                 .replace(sheet.map(|sheet| (shot.clip, sheet)));
         }
         let NSRect { origin, size } = screen;
-        let left = origin.x + shot.x - CELL * self.scale / 2.0;
-        let foot = origin.y + size.height - shot.y - (CELL - FEET) * self.scale;
-        self.window
-            .setFrameOrigin(NSPoint::new(left.round(), foot.round()));
+        let Cut {
+            wide, high, floor, ..
+        } = shot.clip.cut();
+        let left = origin.x + shot.x - wide * self.scale / 2.0;
+        let foot = origin.y + size.height - shot.y - (high - floor) * self.scale;
+        let place = NSPoint::new(left.round(), foot.round());
+        if was.is_some_and(|was| was.clip.cut().wide.to_bits() == wide.to_bits()) {
+            self.window.setFrameOrigin(place);
+        } else {
+            // With what stands in it, as he would be seen for a frame where the other cell had him.
+            let cell = NSSize::new(wide * self.scale, high * self.scale);
+            self.view.setNeedsDisplay(true);
+            self.window.setFrame_display(NSRect::new(place, cell), true);
+        }
         if looks_another {
             self.view.setNeedsDisplay(true);
         }
     }
 }
 
-fn sheet_of(sheet: &[u8]) -> Option<Retained<NSImage>> {
+fn sheet_of(sheet: &[u8], high: f64) -> Option<Retained<NSImage>> {
     let sheet = image(sheet)?;
     let NSSize { width, height } = sheet.size();
-    sheet.setSize(NSSize::new(width * CELL / height, CELL));
+    sheet.setSize(NSSize::new(width * high / height, high));
     Some(sheet)
 }
 
@@ -146,22 +155,29 @@ fn draw(drawn: &Drawn, scale: f64) {
     let Some(context) = NSGraphicsContext::currentContext() else {
         return;
     };
+    let Cut {
+        wide,
+        high,
+        floor,
+        middle,
+        feet,
+    } = shot.clip.cut();
     if shot.stands {
-        let shadow = rect(CELL / 2.0 - 32.0, FEET - 4.0, 64.0, 8.0);
+        let shadow = rect(wide / 2.0 - 32.0, floor - 4.0, 64.0, 8.0);
         fill(scaled(shadow, scale), 4.0 * scale, black(0.18));
     }
     if shot.is_turned {
         let turn = NSAffineTransform::transform();
-        turn.translateXBy_yBy(CELL * scale, 0.0);
+        turn.translateXBy_yBy(wide * scale, 0.0);
         turn.scaleXBy_yBy(-1.0, 1.0);
         turn.concat();
     }
-    let left = shot.clip.middle().mul_add(-shot.size, CELL / 2.0);
-    let top = (FEET + shot.clip.feet_lower()).mul_add(-shot.size, FEET);
-    let cell = rect(left, top, CELL * shot.size, CELL * shot.size);
+    let left = middle.mul_add(-shot.size, wide / 2.0);
+    let top = feet.mul_add(-shot.size, floor);
+    let cell = rect(left, top, wide * shot.size, high * shot.size);
     let from = NSRect::new(
-        NSPoint::new(f64::from(shot.cell) * CELL, 0.0),
-        NSSize::new(CELL, CELL),
+        NSPoint::new(f64::from(shot.cell) * wide, 0.0),
+        NSSize::new(wide, high),
     );
     context.setImageInterpolation(NSImageInterpolation::None);
     draw_part(sheet, scaled(cell, scale), from);
