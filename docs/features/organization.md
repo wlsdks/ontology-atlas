@@ -118,7 +118,7 @@ plan, the answer's shape and the hand test that set its order live in
 - **To check first** (the risks). Each kind has a plain name: Promise past
   due (Promise due soon while it is not yet late), Work relies on it, no
   clear answer, Goals that clash, Work piled on one seat, Much rests on
-  something heard once. Each risk says in one sentence why it matters, built
+  one weak source (secondhand, or old, a written one included). Each risk says in one sentence why it matters, built
   from the answer's own facts with one message per shape and locale: a
   promise's days late or until; the work that rests on a decision or system
   and the relation nobody answers ("Order entry rests on ERP, and nobody has

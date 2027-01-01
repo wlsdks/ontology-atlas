@@ -776,7 +776,7 @@
         "differingOnPath": "仕事が頼っているのに答えがないもの",
         "opposed": "ぶつかり合う目標",
         "oneSeat": "一つの席に集まった仕事",
-        "thinLoadBearing": "一度聞いた話に大きく頼っているもの"
+        "thinLoadBearing": "弱い根拠一つに大きく頼っているもの"
       },
       "askTo": "聞く相手：{seats}"
     },
@@ -837,7 +837,7 @@
       "opposedBy": "{subject}には{opposers}が反対しているため、この目標に向けた仕事が止まるかもしれません。",
       "pulls": "{subject}と{other}は互いにぶつかり、片方を進めるともう片方が後退するかもしれません。",
       "oneSeat": "{subject}だけが決めたり許可したりすることが{count}件あり、この席が空くとすべて止まります。",
-      "thin": "{count}件が{subject}に頼っていますが、この答えは一度聞いただけです（{relation}：{answer}）。",
+      "thin": "{count}件が{subject}に頼っていますが、この答えの根拠は一つだけで、また聞きか古いものです（{relation}：{answer}）。",
       "ask": "{seats}に聞いてください。",
       "yours": "自分が動く番です。",
       "withNext": "{why}{next}"
@@ -846,7 +846,7 @@
       "label": "どれだけ確かか",
       "firm": "自分で見た、または二か所以上から聞いた",
       "stated": "文書か当事者の一か所から聞いた",
-      "thin": "他の席のことを一度聞いただけ、または古い",
+      "thin": "また聞き一つだけ、または古い",
       "differ": "答えが二つ以上ある",
       "notKnown": "誰も言っていない"
     }

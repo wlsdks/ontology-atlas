@@ -776,7 +776,7 @@
         "differingOnPath": "Work relies on it, no clear answer",
         "opposed": "Goals that clash",
         "oneSeat": "Work piled on one seat",
-        "thinLoadBearing": "Much rests on something heard once"
+        "thinLoadBearing": "Much rests on one weak source"
       },
       "askTo": "Ask: {seats}"
     },
@@ -837,7 +837,7 @@
       "opposedBy": "{opposers} {count, plural, one {opposes} other {oppose}} {subject}, so work toward it may stall.",
       "pulls": "{subject} and {other} pull against each other, so progress on one can undo the other.",
       "oneSeat": "Only {subject} decides or grants {count, plural, one {# thing} other {# things}}, so {count, plural, one {it waits} other {they all wait}} whenever that seat is empty.",
-      "thin": "{count, plural, one {# record rests} other {# records rest}} on {subject}, but this answer was heard only once ({relation}: {answer}).",
+      "thin": "{count, plural, one {# record rests} other {# records rest}} on {subject}, but this answer has one source, which is secondhand or old ({relation}: {answer}).",
       "ask": "Ask {seats}.",
       "yours": "This one is yours to move.",
       "withNext": "{why} {next}"
@@ -846,7 +846,7 @@
       "label": "How sure",
       "firm": "seen, or heard from two or more",
       "stated": "from one document or the seat itself",
-      "thin": "heard once about another seat, or old",
+      "thin": "one secondhand answer, or an old one",
       "differ": "two or more different answers",
       "notKnown": "nobody has said"
     }

@@ -776,7 +776,7 @@
         "differingOnPath": "일이 기대는데 답이 없는 것",
         "opposed": "서로 부딪히는 목표",
         "oneSeat": "한 자리에 몰린 일",
-        "thinLoadBearing": "한 번 들은 말에 많이 기대는 것"
+        "thinLoadBearing": "약한 근거 하나에 많이 기대는 것"
       },
       "askTo": "물어볼 사람: {seats}"
     },
@@ -837,7 +837,7 @@
       "opposedBy": "{subject} 목표는 {opposers} 쪽의 반대에 부딪혀, 이 목표로 가는 일이 막힐 수 있어요.",
       "pulls": "{subject}, {other}: 두 목표가 서로 부딪혀서 한쪽으로 가는 일이 다른 쪽을 되돌릴 수 있어요.",
       "oneSeat": "{subject} 한 자리만 정하거나 허락하는 일이 {count}가지라서, 이 자리가 비면 모두 멈춰요.",
-      "thin": "{count}곳이 {subject}에 기대는데, 이 답은 한 번 들은 말뿐이에요({relation}: {answer}).",
+      "thin": "{count}곳이 {subject}에 기대는데, 이 답의 근거는 하나뿐이고 남에게 들었거나 오래된 것이에요({relation}: {answer}).",
       "ask": "{seats}에게 물어보세요.",
       "yours": "내가 움직일 차례예요.",
       "withNext": "{why} {next}"
@@ -846,7 +846,7 @@
       "label": "얼마나 믿을 만한지",
       "firm": "직접 봤거나 두 곳 이상에서 들음",
       "stated": "문서나 당사자 한 곳에서 들음",
-      "thin": "남의 일을 한 번 들었거나 오래됨",
+      "thin": "남에게 들은 답 하나뿐이거나 오래됨",
       "differ": "말이 서로 다름",
       "notKnown": "아무도 말하지 않음"
     }
