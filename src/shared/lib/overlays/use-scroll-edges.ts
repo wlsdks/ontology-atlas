@@ -24,14 +24,21 @@ export function useScrollEdges(ref: { current: HTMLElement | null }): ScrollEdge
       setEdges(top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : null);
     };
     const resize = new ResizeObserver(check);
+    const observeChildrenOf = (parent: Element) => {
+      mutation.observe(parent, { childList: true });
+      for (const child of parent.children) {
+        // `display: contents` has no box of its own: what it holds are the boxes here.
+        if (child.classList.contains('contents')) observeChildrenOf(child);
+        else resize.observe(child);
+      }
+    };
     const observeChildren = () => {
       resize.disconnect();
       resize.observe(element);
-      for (const child of element.children) resize.observe(child);
+      observeChildrenOf(element);
       check();
     };
     const mutation = new MutationObserver(observeChildren);
-    mutation.observe(element, { childList: true });
     element.addEventListener('scroll', check, { passive: true });
     observeChildren();
     return () => {

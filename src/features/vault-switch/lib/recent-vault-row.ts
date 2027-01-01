@@ -101,16 +101,16 @@ export function staleCountAge(row: Pick<RecentVaultRow, 'counts' | 'lastAccessed
   return counted.key === opened.key ? null : counted;
 }
 
-/** Where a folder sits, as its row shows it: the folder holding it, and the part of that its namesakes do not share. */
+/** Where a folder sits, as its row shows it: the folder holding it, and the end of that which none of its namesakes has. */
 export interface RecentVaultPlace {
   holder: string;
   differing: string;
 }
 
 /**
- * The folder holding `path`, home as `~`; when other rows share its name, `differing` is what is left
- * once the leading segments all of their holders share are taken off, so the row can lead with it. A
- * path that is the same as a namesake's differs nowhere. O(s · t) for s segments and t namesakes.
+ * The folder holding `path`, home as `~`; when other rows share its name, `differing` is the shortest
+ * end of it that no other holder ends with, so the row leads with few words and the rest stands in its
+ * path. A path that is the same as a namesake's differs nowhere. O(s · t) for s segments and t namesakes.
  */
 export function recentVaultPlace(path: string | null, namesakePaths: readonly (string | null)[]): RecentVaultPlace | null {
   if (!path) return null;
@@ -123,11 +123,11 @@ export function recentVaultPlace(path: string | null, namesakePaths: readonly (s
   };
   const own = holderSegments(path);
   const others = namesakePaths.filter((other): other is string => Boolean(other) && other !== path).map(holderSegments);
-  let common = own.length;
+  let told = 0;
   for (const other of others) {
-    let index = 0;
-    while (index < common && index < other.length && own[index] === other[index]) index += 1;
-    common = index;
+    let same = 0;
+    while (same < own.length && own.at(-1 - same) === other.at(-1 - same)) same += 1;
+    told = Math.max(told, Math.min(same + 1, own.length));
   }
-  return { holder: own.join(separator), differing: own.slice(common).join(separator) };
+  return { holder: own.join(separator), differing: own.slice(own.length - told).join(separator) };
 }

@@ -219,10 +219,12 @@ describe('recentVaultPlace', () => {
     expect(recentVaultPlace(other, [one, other])).toEqual({ holder: '~/work/billing-api', differing: 'billing-api' });
   });
 
-  it('keeps every namesake in view: the shared part is what all of them share', () => {
+  it('leads with no more of the way than tells every namesake apart', () => {
     const paths = ['/Users/dana/dev/atlas/docs/ontology', '/Users/dana/Documents/2026-archive/ontology', '/Users/dana/dev/other/ontology'];
-    expect(recentVaultPlace(paths[0], paths)).toEqual({ holder: '~/dev/atlas/docs', differing: 'dev/atlas/docs' });
-    expect(recentVaultPlace(paths[1], paths)).toEqual({ holder: '~/Documents/2026-archive', differing: 'Documents/2026-archive' });
+    expect(recentVaultPlace(paths[0], paths)).toEqual({ holder: '~/dev/atlas/docs', differing: 'docs' });
+    expect(recentVaultPlace(paths[1], paths)).toEqual({ holder: '~/Documents/2026-archive', differing: '2026-archive' });
+    const regions = ['/Users/dana/north/shop/docs', '/Users/dana/south/shop/docs', '/Users/dana/billing/docs'];
+    expect(recentVaultPlace(regions[0]!, regions)?.differing).toBe('north/shop');
   });
 
   it('has no place without a path, and nothing to lead with when a namesake sits in the same folder', () => {

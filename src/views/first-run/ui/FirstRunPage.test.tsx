@@ -578,7 +578,7 @@ describe('FirstRunPage', () => {
       await screen.findAllByTestId('recent-vault-name');
       const titles = screen.getAllByTestId('recent-vault-name').map((name) => name.textContent);
       expect(titles).toEqual(['shop', 'blog', 'notes']);
-      expect(screen.getAllByTestId('recent-vault-namesake').map((name) => name.textContent)).toEqual([' / atlas', ' / atlas']);
+      expect(screen.getAllByTestId('recent-vault-namesake').map((name) => name.textContent)).toEqual(['/ atlas', '/ atlas']);
     });
 
     it('opens the folder the person picks through the existing recent-open flow', async () => {
