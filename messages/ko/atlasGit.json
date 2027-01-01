@@ -561,8 +561,12 @@
     "files": "파일 {count, number}개",
     "lastCommitAt": "마지막 커밋 {when}",
     "showMore": "{count, number}개 더 보기",
-    "notInYet": "아직 {branch}에 안 들어간 브랜치",
-    "allIn": "{branch}에 모두 들어간 브랜치"
+    "notMerged": "합치기 전",
+    "notMergedHint": "숫자는 {branch}에 없는 커밋 수예요.",
+    "elsewhere": "다른 워크트리에서 쓰는 중",
+    "merged": "합친 브랜치",
+    "mergedHint": "커밋이 모두 {branch}에 있어요.",
+    "commits": "커밋 {count, number}개"
   },
   "place": {
     "notHeld": "{count, plural, =0 {커밋이 모두 {branch}에 있어요} other {{branch}에 없는 커밋 #개}}",
@@ -1226,6 +1230,33 @@
       "moved": "그사이 바뀐 파일 {count, number}개는 그대로 뒀어요: {names}",
       "unknown": "끝까지 됐는지 알 수 없어요. Changes에서 확인해 주세요.",
       "unknownThere": "끝까지 됐는지 알 수 없어요. {folders} 폴더의 파일을 확인해 주세요."
+    }
+  },
+  "deleteBranches": {
+    "press": "지울 것 고르기…",
+    "title": "합친 브랜치 {count, number}개를 지울까요?",
+    "none": "지울 브랜치를 고르세요",
+    "held": "커밋은 모두 {branch}에 있어요.",
+    "names": "이 컴퓨터의 브랜치 이름만 없어져요.",
+    "namesAndRemote": "이 컴퓨터의 브랜치 이름만 없어지고, {remote}의 브랜치는 그대로예요.",
+    "list": "지울 브랜치",
+    "go": "브랜치 {count, number}개 지우기",
+    "done": "브랜치 {count, number}개를 지웠어요",
+    "nothing": "지운 브랜치가 없어요",
+    "undo": "되돌리기",
+    "undone": "브랜치 {count, number}개를 되살렸어요",
+    "notUndone": "되살린 브랜치가 없어요",
+    "left": {
+      "moved": "그사이 커밋이 바뀌어서 남겨 뒀어요: {names}",
+      "open-in": "다른 워크트리에서 쓰고 있어서 남겨 뒀어요: {names}",
+      "not-merged": "{branch}에 없는 커밋이 있어서 남겨 뒀어요: {names}",
+      "reserved": "기본 브랜치이거나 Atlas가 되살릴 수 없는 이름이라 남겨 뒀어요: {names}",
+      "locked": "Git이 잠가 둔 상태라 남겨 뒀어요: {names}",
+      "gone": "이미 없는 브랜치예요: {names}"
+    },
+    "notBack": {
+      "name-taken": "같은 이름이 이미 쓰이고 있어서 되살리지 않았어요: {names}",
+      "commit-gone": "커밋이 Git에 남아 있지 않아서 되살리지 못했어요: {names}"
     }
   }
 }

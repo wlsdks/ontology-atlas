@@ -558,6 +558,7 @@ test("files that a Pop may have written with other bytes are named, and without 
 
 test("the menu of a branch another worktree has open says why it cannot be switched to", async ({ page }) => {
   const { pressed } = await open(page);
+  await sideRow(page, "branches/elsewhere").click();
   await page.locator('[data-side="branch:docs/held"]').click({ button: "right" });
   const item = page.getByTestId("git-menu-switch");
   await expect(item).toContainText("open in another worktree");

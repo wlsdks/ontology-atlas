@@ -28,5 +28,8 @@ export const LINE_REST = "mr-2.5 rounded-card pr-2.5 hover:bg-[color:var(--color
 export const LINE_CARD = "mr-2.5 rounded-card bg-[color:var(--color-elevated)] pr-2.5 shadow-lit hover:bg-[color:var(--color-raised)] in-data-menu-open:bg-[color:var(--color-raised)]";
 export const LINE_STILL = "mr-2.5 rounded-card pr-2.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]";
 
+/** A group's head of 32, with the room over it, starts where the title of the branches does. */
+export const GROUP_EDGE = "pl-[calc(var(--git-name)-var(--side-inset)-1.75rem)]";
+
 /** What stands beside a name, at the size of a fact. */
 export const BESIDE = "shrink-0 pl-2 text-label font-normal tabular-nums";

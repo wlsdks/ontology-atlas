@@ -26,6 +26,15 @@ pub struct BaseLine {
 }
 
 impl BaseLine {
+    /// The newest commit at `reference`.
+    pub fn tip(&self) -> Option<&str> {
+        if self.reference.starts_with(HEADS) {
+            self.here.as_deref()
+        } else {
+            self.on_origin.as_deref()
+        }
+    }
+
     fn of(read: &impl Fn(&[&str]) -> Option<String>, line: MainLine) -> Option<Self> {
         let reference = choose_reference(read, line.name_here(), line.name_on_origin())?;
         Some(Self {
