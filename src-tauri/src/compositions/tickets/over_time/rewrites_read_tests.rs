@@ -6,7 +6,7 @@ use crate::compositions::tickets::shop_tests::{Background, Shop};
 
 /// The files of lines kept.
 fn kept(shop: &Shop) -> usize {
-    let files = std::fs::read_dir(shop.at("cache/ticket-ties/rewrites-1"));
+    let files = std::fs::read_dir(shop.at("cache/ticket-ties/rewrites-2"));
     files.map_or(0, Iterator::count)
 }
 
@@ -45,6 +45,10 @@ fn read_of(shop: &Shop) -> Arc<Repository> {
     asked.unwrap_or_else(|why| panic!("{why:?}")).repository
 }
 
+fn alone(page: &[TicketNumber]) -> AskedAbout<'_> {
+    AskedAbout { page, later: &[] }
+}
+
 #[test]
 fn all_who_ask_meanwhile_have_one_read() {
     let shop = waiting();
@@ -58,12 +62,14 @@ fn all_who_ask_meanwhile_have_one_read() {
     let asked = asked.unwrap_or_else(|why| panic!("{why:?}"));
     let page: Vec<TicketNumber> = ties.tickets.iter().map(|tie| tie.number).collect();
     for ticket in &page {
-        let known = shop.reads.rewrites(&asked, &ties, 0, &[*ticket]);
+        let known = shop
+            .reads
+            .rewrites(&asked, &ties, 0, &alone(std::slice::from_ref(ticket)));
         assert_eq!(known.work[ticket], Work::NotReadYet);
     }
     assert_eq!(held(&shop), 1);
     shop.does_what_is_held();
-    let known = shop.reads.rewrites(&asked, &ties, 0, &page);
+    let known = shop.reads.rewrites(&asked, &ties, 0, &alone(&page));
     assert!(
         known
             .work
@@ -98,10 +104,33 @@ fn after_git_failed_it_rests_and_then_is_asked_again() {
     assert!(locked(&repository.rewrites.0).is_resting());
     let told = shop.over_time(&Value::Null);
     assert_eq!(told["reading"], 0, "{told}");
+    assert_eq!(told["isGitUnread"], true);
     assert_eq!(told["tickets"][0]["lines"], json!({ "kind": "reading" }));
     locked(&repository.rewrites.0).failed_at = None;
     while is_reading(&shop) {}
     assert_eq!(kept(&shop), 1);
+    // All is known, so that Git rests is no matter.
+    locked(&repository.rewrites.0).fails();
+    assert_eq!(shop.over_time(&Value::Null)["isGitUnread"], false);
+}
+
+#[test]
+fn a_page_is_read_before_what_it_leads_to_and_before_what_was_asked_earlier() {
+    let of = |numbers: &[u32]| -> Vec<TicketNumber> {
+        let numbers = numbers.iter().copied();
+        numbers.filter_map(TicketNumber::new).collect()
+    };
+    let mut now = Now::default();
+    now.wants(of(&[5, 9, 8, 7]));
+    now.wants(of(&[3, 2, 8]));
+    assert_eq!(now.next_to_read(), of(&[3, 2, 8, 5, 9, 7]));
+    let many: Vec<u32> = (1..=250).collect();
+    now.wants(of(&many));
+    assert_eq!(now.next_to_read(), of(&many[..READS_AT_ONCE]));
+    assert_eq!(
+        now.next_to_read(),
+        of(&many[READS_AT_ONCE..2 * READS_AT_ONCE])
+    );
 }
 
 #[test]
@@ -109,7 +138,7 @@ fn a_repository_taken_off_the_list_meanwhile_leaves_nothing_kept() {
     for clears_all in [false, true] {
         let shop = waiting();
         shop.does_what_is_held();
-        let folder = shop.at("cache/ticket-ties/rewrites-1");
+        let folder = shop.at("cache/ticket-ties/rewrites-2");
         let mut files = std::fs::read_dir(&folder).unwrap();
         let file = files.next().unwrap().unwrap().path();
         shop.adds_a_fourth();

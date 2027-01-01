@@ -46,8 +46,15 @@ impl Owners {
             for written in &reach.beside {
                 offer(written.0, within, number);
             }
-            if let CameToMain::Squashed(written) = reach.came {
-                offer(written.0, Nearness::OnItsLine { commits_on_it: 1 }, number);
+            match (reach.came, reach.ends.landed) {
+                (CameToMain::Squashed(written) | CameToMain::InPart(written), _) => {
+                    offer(written.0, Nearness::OnItsLine { commits_on_it: 1 }, number);
+                }
+                // Main has the ticket's own commit, which no other ticket that names it can be nearer to.
+                (_, Some(landed)) if reach.chain.iter().any(|one| one.0 == landed) => {
+                    offer(landed, Nearness::OnItsLine { commits_on_it: 0 }, number);
+                }
+                _ => {}
             }
         }
         Self(nearest)

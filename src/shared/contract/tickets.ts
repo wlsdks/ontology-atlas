@@ -248,7 +248,7 @@ barred: WhyNoTicket | null, };
 
 export type LinesChanged = { added: Count, removed: Count, };
 
-export type LinesRead = { "kind": "read", added: Count, } | { "kind": "reading" } | { "kind": "none" } | { "kind": "gone" };
+export type LinesRead = { "kind": "read", added: Count, } | { "kind": "reading" } | { "kind": "none" } | { "kind": "gone" } | { "kind": "untold" };
 
 /**
  * One ticket of the line of work that the asked one stands in.
@@ -896,10 +896,19 @@ rewrites: Array<Rewrite>,
  */
 others: Array<TicketTitled>, hasOlder: boolean,
 /**
- * Tickets among `tickets` whose rewrites Git is still asked about: ask again soon. 0 where it failed just
- * now, though their `lines` stay `reading`.
+ * Tickets Git is still asked about, of `tickets` and, on an older page, of the 300 next later ones: ask
+ * again soon. 0 where `isGitUnread`, though their `lines` stay `reading`.
  */
 reading: Count,
+/**
+ * Git could not be asked about some of them; it is tried again after a while.
+ */
+isGitUnread: boolean,
+/**
+ * On an older page, tickets later than those 300 of which nobody knows yet whose lines they rewrote: a
+ * rewrite by one of them is missing in `rewrites`, and no question about this page has it read.
+ */
+laterNotAsked: Count,
 /**
  * One for each of `dayStarts`.
  */

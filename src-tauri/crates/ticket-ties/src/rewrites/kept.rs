@@ -88,6 +88,8 @@ pub(super) enum CameToMain {
     OneByOne,
     /// As one other commit that holds all of it.
     Squashed(Written),
+    /// As one other commit that holds a part of it alone.
+    InPart(Written),
 }
 
 /// What lies between the ends.
@@ -129,8 +131,8 @@ pub(super) struct Book {
 
 impl Book {
     /// Whether the ids in it are as long as those of the repository, or there are none.
-    pub(super) fn is_of(&self, id: &str) -> bool {
-        self.commits.digits == 0 || self.commits.digits == id.len()
+    pub(super) fn is_of(&self, id_length: usize) -> bool {
+        self.commits.digits == 0 || self.commits.digits == id_length
     }
 
     /// Drops what is of no ticket any more: the reaches whose ends are not among `ends`, every step not among
@@ -167,7 +169,7 @@ impl Book {
             for one in reach.chain.iter_mut().chain(&mut reach.beside) {
                 written(one, &mut anew);
             }
-            if let CameToMain::Squashed(one) = &mut reach.came {
+            if let CameToMain::Squashed(one) | CameToMain::InPart(one) = &mut reach.came {
                 written(one, &mut anew);
             }
         }
@@ -195,7 +197,7 @@ impl Book {
                 landed,
             } = reach.ends;
             let came = match &reach.came {
-                CameToMain::Squashed(one) => is_written(one),
+                CameToMain::Squashed(one) | CameToMain::InPart(one) => is_written(one),
                 CameToMain::Whole | CameToMain::OneByOne => true,
             };
             came && is_known(base)
@@ -227,8 +229,8 @@ struct File {
 }
 
 impl Shelved for Book {
-    const BUILD: &str = "rewrites-1";
-    const FORMAT: u32 = 1;
+    const BUILD: &str = "rewrites-2";
+    const FORMAT: u32 = 2;
     /// Some ten times what 30,000 tickets of twenty commits each take.
     const MOST_BYTES: u64 = 512 * 1024 * 1024;
 

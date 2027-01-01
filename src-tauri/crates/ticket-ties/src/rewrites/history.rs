@@ -77,6 +77,8 @@ pub(super) struct Between {
     pub chain: Vec<Place>,
     pub beside: Vec<Place>,
     pub base: Base,
+    /// Where the line of first parents left what came before the base.
+    pub fork: Option<Place>,
 }
 
 impl Between {
@@ -100,6 +102,11 @@ impl History<'_> {
         self.places.get(commit.as_str()).copied()
     }
 
+    /// Of every id of the repository; `None` where Git listed none.
+    pub(super) fn id_length(&self) -> Option<usize> {
+        self.ids.first().map(|id| id.len())
+    }
+
     pub(super) fn id(&self, place: Place) -> &str {
         self.ids.get(place.0).copied().unwrap_or_default()
     }
@@ -115,6 +122,7 @@ impl History<'_> {
             chain: Vec::new(),
             beside: Vec::new(),
             base: Base::Aside,
+            fork: None,
         };
         if base == commit {
             told.base = Base::Below;
@@ -161,6 +169,7 @@ impl History<'_> {
                 }
             }
         }
+        told.fork = on_the_chain;
         told
     }
 }
@@ -180,7 +189,7 @@ mod tests {
         assert_eq!(told.base, Base::Below);
         let told = history.between(aside, merge);
         assert_eq!((told.chain, told.beside), (vec![a], vec![b]));
-        assert_eq!(told.base, Base::Aside);
+        assert_eq!((told.base, told.fork), (Base::Aside, Some(root)));
         let told = history.between(b, merge);
         assert_eq!((told.chain, told.beside), (vec![a], vec![]));
         let told = history.between(old, merge);

@@ -91,13 +91,22 @@ impl Timeline {
 
     /// The first `most` of those that ended by `until`, or of all, and whether there are more.
     pub(crate) fn page(&self, until: Option<Moment>, most: usize) -> (Vec<TicketNumber>, bool) {
-        let first = until.map_or(0, |until| {
-            let before = Stage::Ended(Reverse(until));
-            self.tickets.partition_point(|(stage, _)| *stage < before)
-        });
-        let rest = self.tickets.get(first..).unwrap_or_default();
+        let (_, rest) = self.tickets.split_at(self.first_by(until));
         let page = rest.iter().take(most).map(|(_, number)| number.0);
         (page.collect(), rest.len() > most)
+    }
+
+    /// Those before the first of [`Self::page`], the nearest to it first.
+    pub(crate) fn later_than(&self, until: Option<Moment>) -> Vec<TicketNumber> {
+        let (later, _) = self.tickets.split_at(self.first_by(until));
+        later.iter().rev().map(|(_, number)| number.0).collect()
+    }
+
+    fn first_by(&self, until: Option<Moment>) -> usize {
+        until.map_or(0, |until| {
+            let before = Stage::Ended(Reverse(until));
+            self.tickets.partition_point(|(stage, _)| *stage < before)
+        })
     }
 
     /// How many ended on each of the days that begin at `starts`, the newest day first and up to now.
