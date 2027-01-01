@@ -1056,6 +1056,15 @@ describe("the places of the sidebar", () => {
     expect(addressOf(router)).toBe("/ko/git/?tab=history");
   });
 
+  it("closes the open commit on Escape after a return, when nothing has the keyboard", async () => {
+    answerWith({ ...NOTHING, git_repository_commit: () => new Promise(() => {}) });
+    const { router } = await arrive(`/ko/git/?tab=history&commit=${"9".repeat(40)}`);
+    await screen.findByTestId("git-repository");
+    expect(document.body).toHaveFocus();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() => expect(addressOf(router)).toBe("/ko/git/?tab=history"));
+  });
+
   it("falls back where the address names a branch that is gone", async () => {
     answerWith(EVERY_KIND);
     const { router } = await arrive("/ko/git/?at=branch%3Agone");

@@ -21,7 +21,8 @@ export function Account({ vaultPath, head, remote, onChangeRemote, asksName }: {
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const intent = useFocusIntent();
   const { identity, isMissing, isChanging, said } = name;
-  const isUnfamiliar = isAuthorUnfamiliar(identity);
+  // Before the first commit no email is on any.
+  const isUnfamiliar = head !== null && isAuthorUnfamiliar(identity);
   const hasFields = isMissing || isChanging;
   const inPanel = (selector: string) => intent.focus(() => ref.current?.querySelector<HTMLElement>(selector) ?? null);
   const backToChange = () => inPanel('[data-testid="git-account-change"], [data-testid="git-name-undo"]');
