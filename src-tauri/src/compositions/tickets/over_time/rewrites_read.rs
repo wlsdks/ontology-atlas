@@ -17,6 +17,9 @@ const GOES_ON_FOR: Duration = Duration::from_secs(10);
 /// What Git did not tell is not asked for again sooner.
 const RESTS_FOR: Duration = Duration::from_secs(10);
 
+/// So few that a page somebody turns to meanwhile is read soon.
+const READS_AT_ONCE: usize = 100;
+
 /// The tickets and Git as they stood when a question was asked.
 type Mark = u64;
 
@@ -27,8 +30,8 @@ pub(crate) struct RewritesRead(Mutex<Now>);
 struct Now {
     is_going_on: bool,
     asked_at: Option<Instant>,
-    /// What no read has begun with yet.
-    wanted: HashSet<TicketNumber>,
+    /// What no read has begun with yet, in the order it is read.
+    wanted: Vec<TicketNumber>,
     failed_at: Option<Instant>,
     /// The tickets of which Git lacked a commit when it was asked last.
     gone: HashMap<TicketNumber, Gone>,
@@ -49,6 +52,13 @@ fn named(tie: &Tie) -> Named {
     [tie.base.clone(), tie.commit.clone(), landed]
 }
 
+/// The tickets a page needs, in the order it needs them.
+pub(crate) struct AskedAbout<'a> {
+    pub(crate) page: &'a [TicketNumber],
+    /// Later ones, which may have rewritten those of the page.
+    pub(crate) later: &'a [TicketNumber],
+}
+
 /// What is known by now.
 pub(crate) struct KnownRewrites {
     /// Of every ticket that was read for its ties.
@@ -56,6 +66,13 @@ pub(crate) struct KnownRewrites {
     /// What each ticket is known to have replaced, of any other one.
     pub(crate) rewrites: Vec<Rewrite>,
     pub(crate) missing: Missing,
+}
+
+impl KnownRewrites {
+    /// Whether it is not known yet whose lines the ticket rewrote.
+    pub(crate) fn lacks(&self, number: TicketNumber) -> bool {
+        self.work.get(&number) == Some(&Work::NotReadYet)
+    }
 }
 
 /// What becomes of what is not known yet.
@@ -87,6 +104,19 @@ impl Now {
         self.failed_at = Some(Instant::now());
         self.wanted.clear();
     }
+
+    /// Before all that others want, as somebody waits for it now.
+    fn wants(&mut self, mut first: Vec<TicketNumber>) {
+        let named: HashSet<TicketNumber> = first.iter().copied().collect();
+        self.wanted.retain(|number| !named.contains(number));
+        first.append(&mut self.wanted);
+        self.wanted = first;
+    }
+
+    fn next_to_read(&mut self) -> Vec<TicketNumber> {
+        let most = self.wanted.len().min(READS_AT_ONCE);
+        self.wanted.drain(..most).collect()
+    }
 }
 
 impl RewritesRead {
@@ -111,7 +141,7 @@ impl OneRead {
             progress: &|_| {},
         };
         loop {
-            let asked: Vec<TicketNumber> = locked(now).wanted.drain().collect();
+            let asked = locked(now).next_to_read();
             if asked.is_empty() {
                 return;
             }
@@ -164,7 +194,7 @@ impl Reads {
         asked: &Asked,
         ties: &Arc<Ties>,
         now_at: Mark,
-        asked_about: &[TicketNumber],
+        asked_about: &AskedAbout<'_>,
     ) -> KnownRewrites {
         let Some(cache) = (self.needs.cache)() else {
             return KnownRewrites {
@@ -191,10 +221,11 @@ impl Reads {
             }
             let is_wanted = |number: &&TicketNumber| match now.gone.get(number) {
                 Some(gone) => gone.looked_at != now_at,
-                None => known.work.get(number) == Some(&Work::NotReadYet),
+                None => known.lacks(**number),
             };
-            let wanted: Vec<_> = asked_about.iter().filter(is_wanted).copied().collect();
-            now.wanted.extend(wanted);
+            let needed = asked_about.page.iter().chain(asked_about.later);
+            let wanted = needed.filter(is_wanted).copied().collect();
+            now.wants(wanted);
             if now.wanted.is_empty() || now.is_going_on {
                 return known;
             }

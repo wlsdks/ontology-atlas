@@ -10,8 +10,9 @@ pub(crate) const LONGEST: Duration = Duration::from_secs(120);
 pub enum GitFailed {
     #[error(transparent)]
     Run(#[from] GitRunError),
-    #[error("git ended with an error: {0}")]
-    Ended(String),
+    /// What it printed may name a file of the person, so that is told nobody.
+    #[error("git ended with an error")]
+    Ended,
     /// So many pairs of commits it has. After [`Self::MOST_BROKEN`] of them the rest was not asked for.
     #[error("git could not compare {0} pairs of commits it has")]
     Compare(usize),
@@ -32,7 +33,7 @@ impl GitFailed {
     pub(crate) fn is_of_one_part(&self) -> bool {
         matches!(
             self,
-            Self::Run(GitRunError::OutputTooLarge) | Self::Ended(_) | Self::NotAnAnswer
+            Self::Run(GitRunError::OutputTooLarge) | Self::Ended | Self::NotAnAnswer
         )
     }
 }
@@ -59,7 +60,7 @@ impl Git<'_> {
         if output.success() {
             Ok(output.stdout)
         } else {
-            Err(GitFailed::Ended(output.stderr_text()))
+            Err(GitFailed::Ended)
         }
     }
 

@@ -494,9 +494,11 @@ times and file names, no words. Only `tickets_outside_scope`, `tickets_of_line` 
 `tickets_over_time` have it read, in the background. It goes with the last folder of the
 repository off the list and with Clear all, and lost or damaged it is made again from the tickets and Git.
 
-Beside it, `ticket-ties/rewrites-1/<hash>.json` keeps what each step of a ticket's work did to the lines of code:
-commit ids and numbers of lines, no ticket, no file name and no text. `tickets_over_time`
-answers from it at once and never waits for Git: what is missing is read in the background, as long as
+Beside it, `ticket-ties/rewrites-2/<hash>.json` keeps what each step of a ticket's work did to the lines of code:
+commit ids and numbers of lines, no ticket, no file name and no text. A ticket that came to main in one
+commit with another, or as the last of several rebased commits, has no lines told. `tickets_over_time`
+answers from it at once and never waits for Git: what is missing, the page's tickets
+first and then the 300 next later ones, is read in the background, as long as
 somebody asked within the last ten seconds, and kept on the way. It goes as the other one does.
 
 ### Agent steps (installed app)

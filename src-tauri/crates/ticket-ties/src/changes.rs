@@ -122,7 +122,7 @@ impl Git<'_> {
             .flat_map(|pair| [pair.commit.as_str(), " ", pair.base.as_str(), "\n"])
             .collect();
         let printed = match self.text(&args, &asked, MOST_OUTPUT) {
-            Err(GitFailed::Run(GitRunError::OutputTooLarge) | GitFailed::Ended(_)) => None,
+            Err(GitFailed::Run(GitRunError::OutputTooLarge) | GitFailed::Ended) => None,
             printed => Some(printed?),
         };
         let Some(all) = printed.and_then(|printed| changed_in_turn(&printed, pairs)) else {

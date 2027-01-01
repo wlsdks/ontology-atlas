@@ -85,7 +85,7 @@ impl Shop {
 
     /// The file of the lines alone.
     fn kept_lines(&self) -> std::path::PathBuf {
-        let folder = self.cache().join("ticket-ties/rewrites-1");
+        let folder = self.cache().join("ticket-ties/rewrites-2");
         let mut files = std::fs::read_dir(folder).unwrap();
         files.next().unwrap().unwrap().path()
     }
@@ -228,7 +228,7 @@ fn work_that_came_to_main_as_one_commit_keeps_its_lines() {
         commit: &second,
         landed: Some((&second, 2)),
     });
-    // Its branch is gone from Git, as it is some weeks after.
+    // Its branch is gone from Git, as it is some weeks after: whether `between` is all of it, nobody can tell.
     shop.plant(&Planted {
         number: 3,
         base: &squash,
@@ -238,9 +238,186 @@ fn work_that_came_to_main_as_one_commit_keeps_its_lines() {
     let told = shop.rewrites();
     assert_eq!(
         works(&told),
-        [Work::Added(12), Work::Added(4), Work::Added(1)]
+        [Work::Added(12), Work::Added(4), Work::NotInGit]
     );
     assert_eq!(pairs(&told), [(1, 2, 4)]);
+}
+
+#[test]
+fn one_commit_that_holds_two_tickets_tells_the_lines_of_neither() {
+    let shop = Shop::new();
+    let base = shop.head();
+    shop.git(&["switch", "-qc", "work"]);
+    let first = shop.commit("src/one.ts", &lines("one", 1..=8));
+    let second = shop.commit("src/two.ts", &lines("two", 1..=6));
+    shop.git(&["switch", "-q", "main"]);
+    shop.git(&["merge", "-q", "--squash", "work"]);
+    shop.git(&["commit", "-qm", "squash"]);
+    let squash = shop.head();
+    let third = shop.commit("src/one.ts", &lines("three", 1..=8));
+    let rows = [
+        (1, &base, &first, &squash),
+        (2, &first, &second, &squash),
+        (3, &squash, &third, &third),
+    ];
+    for (number, base, commit, landed) in rows {
+        shop.plant(&Planted {
+            number,
+            base,
+            commit,
+            landed: Some((landed, number)),
+        });
+    }
+    let told = shop.rewrites();
+    let untold = Work::Untold;
+    assert_eq!(works(&told), [untold, untold, Work::Added(8)]);
+    assert_eq!(pairs(&told), []);
+}
+
+#[test]
+fn a_commit_that_is_one_tickets_own_stays_its_own_where_another_came_with_it() {
+    let shop = Shop::new();
+    let base = shop.head();
+    shop.git(&["switch", "-qc", "other"]);
+    let other = shop.commit("src/one.ts", &lines("one", 1..=3));
+    shop.git(&["switch", "-q", "main"]);
+    shop.commit("src/zero.ts", "zero\n");
+    let own = shop.commit("src/one.ts", &lines("one", 1..=5));
+    for (number, commit) in [(1, &other), (2, &own)] {
+        shop.plant(&Planted {
+            number,
+            base: &base,
+            commit,
+            landed: Some((&own, 1)),
+        });
+    }
+    let told = shop.rewrites();
+    assert_eq!(works(&told), [Work::Untold, Work::Added(6)]);
+}
+
+#[test]
+fn the_last_commit_of_a_rebase_tells_nothing_of_the_ticket() {
+    for files in [["src/a.ts", "src/b.ts", "src/c.ts"], ["src/a.ts"; 3]] {
+        let shop = Shop::new();
+        let base = shop.head();
+        shop.git(&["switch", "-qc", "work"]);
+        let mut own = String::new();
+        for (file, last) in files.iter().zip([4, 8, 10]) {
+            own = shop.commit(file, &lines("own", 1..=last));
+        }
+        shop.git(&["switch", "-q", "main"]);
+        let others = shop.commit("src/other.ts", "another's\n");
+        shop.git(&["switch", "-qc", "rebased", "work"]);
+        shop.git(&["rebase", "-q", "main"]);
+        let landed = shop.head();
+        let after = shop.commit(files[2], "all anew\n");
+        shop.plant(&Planted {
+            number: 1,
+            base: &base,
+            commit: &own,
+            landed: Some((&landed, 1)),
+        });
+        shop.plant(&Planted {
+            number: 2,
+            base: &landed,
+            commit: &after,
+            landed: Some((&after, 2)),
+        });
+        shop.plant(&Planted {
+            number: 3,
+            base: &base,
+            commit: &others,
+            landed: Some((&others, 3)),
+        });
+        let told = shop.rewrites();
+        let added = Work::Added(1);
+        assert_eq!(works(&told), [Work::Untold, added, added], "{files:?}");
+        assert_eq!(pairs(&told), []);
+        assert_eq!(works(&shop.kept_rewrites()), works(&told));
+    }
+}
+
+#[test]
+fn an_id_of_another_kind_of_repository_is_not_in_git_and_empties_nothing() {
+    let shop = Shop::new();
+    let start = shop.head();
+    let first = shop.commit("src/pay.ts", &lines("first", 1..=5));
+    let second = shop.commit("src/pay.ts", &lines("second", 1..=5));
+    let long = "b".repeat(64);
+    let rows = [
+        (1, start.as_str(), long.as_str(), None),
+        (2, long.as_str(), NEVER, Some((first.as_str(), 1))),
+        (3, start.as_str(), first.as_str(), Some((long.as_str(), 1))),
+        (4, start.as_str(), first.as_str(), None),
+        (5, first.as_str(), second.as_str(), None),
+    ];
+    for (number, base, commit, landed) in rows {
+        shop.plant(&Planted {
+            number,
+            base,
+            commit,
+            landed,
+        });
+    }
+    let lost = Work::NotInGit;
+    let added = Work::Added(5);
+    for look in 1..=3 {
+        let has_asked = Cell::new(false);
+        let told = shop.watched_rewrites(&|| false, &|_| has_asked.set(true));
+        let told = told.unwrap();
+        assert!(told.git_failed.is_none(), "{:?}", told.git_failed);
+        assert_eq!(works(&told), [lost, lost, lost, added, added]);
+        assert_eq!(pairs(&told), [(4, 5, 5)]);
+        assert_eq!(has_asked.get(), look == 1);
+    }
+}
+
+#[test]
+fn work_that_git_collected_before_its_lines_were_read_is_not_in_git() {
+    let shop = Shop::new();
+    let base = shop.head();
+    let first = shop.commit("src/pay.ts", &lines("first", 1..=5));
+    shop.git(&["switch", "-qc", "work"]);
+    let work = shop.commit("src/work.ts", &lines("work", 1..=5));
+    shop.git(&["switch", "-q", "main"]);
+    for (number, base, commit) in [(1, &base, &first), (2, &first, &work)] {
+        shop.plant(&Planted {
+            number,
+            base,
+            commit,
+            landed: None,
+        });
+    }
+    let watch = Watch {
+        stop: &|| false,
+        progress: &|_| {},
+    };
+    let (store, ties, asked) = (shop.store(), shop.ties(), shop.asked());
+    read_rewrites(&store, &ties, &shop.cache(), &asked[..1], &watch).unwrap();
+    assert_eq!(
+        works(&shop.kept_rewrites()),
+        [Work::Added(5), Work::NotReadYet]
+    );
+    shop.git(&["branch", "-qD", "work"]);
+    shop.git(&["reflog", "expire", "--expire=now", "--all"]);
+    shop.git(&["gc", "-q", "--prune=now"]);
+    assert_eq!(works(&shop.rewrites()), [Work::Added(5), Work::NotInGit]);
+}
+
+#[test]
+fn what_git_printed_of_an_error_is_told_nobody() {
+    let shop = Shop::new();
+    let start = shop.head();
+    let first = shop.commit("src/secret.ts", &lines("first", 1..=5));
+    let second = shop.commit("src/secret.ts", &lines("second", 1..=5));
+    let blob = shop.git(&["rev-parse", &format!("{first}:src/secret.ts")]);
+    shop.plant_in_a_row(&[start, first, second]);
+    let (folder, file) = blob.split_at(2);
+    let object = shop.top().join(".git/objects").join(folder).join(file);
+    std::fs::remove_file(object).unwrap();
+    let told = shop.watched_rewrites(&|| false, &|_| {}).unwrap();
+    let failed = told.git_failed.unwrap();
+    assert_eq!(failed.to_string(), "git ended with an error");
 }
 
 #[test]
@@ -299,7 +476,7 @@ fn lines_older_than_ninety_days_are_nobodys() {
 }
 
 #[test]
-fn a_reader_that_was_stopped_has_the_newest_and_goes_on_with_the_rest() {
+fn a_reader_that_was_stopped_has_those_asked_first_and_goes_on_with_the_rest() {
     let shop = Shop::new();
     let mut commits = vec![shop.head()];
     for number in 1..=60 {
@@ -329,7 +506,7 @@ fn a_reader_that_was_stopped_has_the_newest_and_goes_on_with_the_rest() {
     let left = kept.not_read_yet();
     assert!(left > 0 && left < 60, "{left}");
     let works = works(&kept);
-    let (unread, known) = works.split_at(left);
+    let (known, unread) = works.split_at(60 - left);
     assert!(unread.iter().all(|work| *work == Work::NotReadYet));
     assert!(known.iter().all(|work| *work == Work::Added(1)));
     let all = Cell::new(0);
@@ -459,7 +636,7 @@ fn a_newer_ticket_rewrites_file_is_kept_as_it_is() {
     let first = shop.commit("src/pay.ts", &lines("first", 1..=5));
     shop.plant_in_a_row(&[start, first]);
     shop.rewrites();
-    let newer = "{\"format\":2,\"what\":\"only a newer Atlas knows\"}";
+    let newer = "{\"format\":3,\"what\":\"only a newer Atlas knows\"}";
     std::fs::write(shop.kept_lines(), newer).unwrap();
     let told = shop.watched_rewrites(&|| false, &|_| {}).unwrap();
     assert_eq!(works(&told), [Work::Added(5)]);

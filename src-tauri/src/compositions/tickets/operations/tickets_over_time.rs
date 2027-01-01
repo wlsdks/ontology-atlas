@@ -12,7 +12,7 @@ use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::keeps_left::{MOST_LINES, is_for_person, left_for_person};
 use crate::compositions::tickets::outside_scope::ties_read::NotYet;
 use crate::compositions::tickets::over_time::is_drawn;
-use crate::compositions::tickets::over_time::rewrites_read::{KnownRewrites, Missing};
+use crate::compositions::tickets::over_time::rewrites_read::{AskedAbout, KnownRewrites, Missing};
 use crate::compositions::tickets::over_time::timeline::{Timeline, ended_at};
 use crate::compositions::tickets::reads::{Reads, now_ms};
 use crate::compositions::tickets::repository::Stands;
@@ -46,9 +46,14 @@ pub(crate) enum TicketsOverTimeOutput {
         /// The other ends. One that was not read in time is missing, and `isStillReading` says so.
         others: Vec<TicketTitled>,
         has_older: bool,
-        /// Tickets among `tickets` whose rewrites Git is still asked about: ask again soon. 0 where it failed just
-        /// now, though their `lines` stay `reading`.
+        /// Tickets Git is still asked about, of `tickets` and, on an older page, of the 300 next later ones: ask
+        /// again soon. 0 where `isGitUnread`, though their `lines` stay `reading`.
         reading: Count,
+        /// Git could not be asked about some of them; it is tried again after a while.
+        is_git_unread: bool,
+        /// On an older page, tickets later than those 300 of which nobody knows yet whose lines they rewrote: a
+        /// rewrite by one of them is missing in `rewrites`, and no question about this page has it read.
+        later_not_asked: Count,
         /// One for each of `dayStarts`.
         days: Vec<TicketsOfDay>,
         /// What tickets closed in the last 30 days left for a person, still open.
@@ -94,6 +99,9 @@ pub(crate) enum LinesRead {
     None,
     /// Git has its commits no more.
     Gone,
+    /// It came to main in one commit with another ticket, or with a part of its work alone, so nobody can tell
+    /// which lines are its: it is in no pair of `rewrites`.
+    Untold,
 }
 
 /// The later ticket replaced or removed so many of the code lines the earlier one added.
@@ -183,7 +191,14 @@ impl Fetches<TicketsOverTime> for Reads {
             let held: HashMap<TicketNumber, &Ticket> = held.collect();
             let timeline = Timeline::of(present, &held, ties.as_deref(), talks);
             let (page, has_older) = timeline.page(input.until_at, MOST_TICKETS);
-            let known = ties.map(|ties| self.rewrites(asked, &ties, present.of_files, &page));
+            let later = timeline.later_than(input.until_at);
+            let (next_later, far_later) = later.split_at(later.len().min(MOST_TICKETS));
+            let asked_about = AskedAbout {
+                page: &page,
+                later: next_later,
+            };
+            let known =
+                ties.map(|ties| self.rewrites(asked, &ties, present.of_files, &asked_about));
             let missing = known.as_ref().map_or(without_ties, |known| known.missing);
 
             let mut older = Older {
@@ -214,13 +229,20 @@ impl Fetches<TicketsOverTime> for Reads {
             });
             let others = others.collect();
             let is_reading = |ticket: &&TicketInTime| ticket.lines == LinesRead::Reading;
+            let unread_of = |later: &[TicketNumber]| {
+                let known = known.as_ref();
+                known.map_or(0, |known| later.iter().filter(|one| known.lacks(**one)).count())
+            };
+            let unread = tickets.iter().filter(is_reading).count() + unread_of(next_later);
             let reading = match missing {
-                Missing::IsRead => tickets.iter().filter(is_reading).count(),
+                Missing::IsRead => unread,
                 Missing::Rests => 0,
             };
             let days = timeline.days(input.day_starts.into_vec()).into_iter();
             TicketsOverTimeOutput::Told {
                 reading: count(reading),
+                is_git_unread: missing == Missing::Rests && unread > 0,
+                later_not_asked: count(unread_of(far_later)),
                 rewrites: pairs.map(|pair| rewrite(known.as_ref(), pair)).collect(),
                 tickets,
                 others,
@@ -288,6 +310,7 @@ fn lines_of(ticket: &Ticket, known: Option<&KnownRewrites>) -> LinesRead {
         },
         Some(Work::NotInGit) => LinesRead::Gone,
         Some(Work::NoCommits) => LinesRead::None,
+        Some(Work::Untold) => LinesRead::Untold,
         Some(Work::NotReadYet) => LinesRead::Reading,
         None if ticket.base.is_none() || ticket.commit.is_none() => LinesRead::None,
         None => LinesRead::Reading,
