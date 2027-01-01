@@ -384,6 +384,10 @@ diagnostics?: Array<FrontmatterDiagnostic>,
  */
 frontmatterUnclosed?: true,
 /**
+ * The file holds bytes that are not UTF-8, so what they say was not read.
+ */
+notUtf8?: true,
+/**
  * The whole first paragraph; a concept's summary on every surface.
  */
 definitionPreview?: string,

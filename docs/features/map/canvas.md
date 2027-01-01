@@ -192,7 +192,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
 
 - **The INDEX names the documents with a problem** (2026-12-22) → its last line
   counts them; a press lists the first twenty by title, or by file name where
-  none can be read, each opening its own document, and says how many more there
+  none can be read, each opening its own document (a file that is not UTF-8 text
+  counts too, since 2027-01-01), and says how many more there
   are. A concept no document describes is marked **No document** in its row.
 - **"Recent" is dated by Git in the app** (2026-09-25) → the INDEX recent-changes
   window, the `?recent=` spotlight and a node's "changed … ago" read each concept

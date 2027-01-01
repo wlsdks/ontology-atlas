@@ -30,7 +30,11 @@ fn file(path: &str, text: Option<&str>) -> MemoryFileIn {
 
 fn held(files: &[(&str, &str)]) -> Held {
     let sent = files.iter().map(|(path, text)| file(path, Some(text)));
-    let files = MemoryFolder::new(sent.collect()).unwrap();
+    held_files(sent.collect())
+}
+
+fn held_files(files: Vec<MemoryFileIn>) -> Held {
+    let files = MemoryFolder::new(files).unwrap();
     let mut folder = OpenFolder::new(files.root(), 1);
     folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
     Held { folder, files }
@@ -294,6 +298,33 @@ fn a_file_whose_frontmatter_never_closes_is_named_and_stays_in_the_list_of_conce
         ["unclosed-frontmatter"]
     );
     assert!(folder.lists_as_concepts(&["capabilities/pay"]));
+}
+
+#[test]
+fn a_file_that_is_not_utf8_text_is_counted_and_named_as_an_agent_counts_it() {
+    let written = "---\nkind: capability\ntitle: Pay\n---\n# Pay\n";
+    let mut in_utf16 = vec![0xFF, 0xFE];
+    in_utf16.extend(written.encode_utf16().flat_map(u16::to_le_bytes));
+    let sent = |path: &str, bytes: Vec<u8>| MemoryFileIn {
+        bytes: Some(bytes),
+        ..file(path, None)
+    };
+    let folder = held_files(vec![
+        sent("capabilities/pay.md", in_utf16),
+        sent("diary.md", b"A caf\xE9 on Monday.\n".to_vec()),
+        file("notes.md", Some("# Notes\n")),
+    ]);
+    let vault = LoadedVault::load(&folder.files.root(), &DocumentCache::new()).unwrap();
+    let documents = vault.documents();
+    let agents = count_vault_issues(documents, &ReferenceIndex::new(documents));
+    let counts = folder.counts();
+    assert_eq!(
+        (counts.errors as usize, counts.warnings as usize),
+        (agents.errors, agents.warnings)
+    );
+    let named: Vec<&str> = counts.with_errors.iter().map(|note| &*note.slug).collect();
+    assert_eq!(named, ["capabilities/pay", "diary"]);
+    assert_eq!(folder.codes("capabilities/pay", None), ["not-utf8"]);
 }
 
 #[test]

@@ -68,6 +68,7 @@ export function ValidationIssueRows({
   const issueMessageDict = useMemo<VaultIssuePlainMessageDict>(
     () => ({
       "unclosed-frontmatter": t("validatorIssues.unclosedFrontmatter"),
+      "not-utf8": t("validatorIssues.notUtf8"),
       "empty-kind": t("validatorIssues.emptyKind"),
       "missing-kind": t("validatorIssues.missingKind"),
       "unknown-kind": t("validatorIssues.unknownKind"),

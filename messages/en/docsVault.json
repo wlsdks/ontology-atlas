@@ -69,6 +69,7 @@
     "validatorWarningsAriaLabel": "Folder check warnings",
     "validatorIssues": {
       "unclosedFrontmatter": "The frontmatter at the top of the file never closes, so this document does not reach the map.",
+      "notUtf8": "Some of this file is not UTF-8 text, so Atlas cannot read it and writes nothing to it. Save the file again as UTF-8.",
       "emptyKind": "The kind value is empty: it won't be recognized as a concept.",
       "missingKind": "No kind: this document isn't a concept yet.",
       "unknownKind": "This kind isn't one of the recognized values: it may not show up in the graph.",
