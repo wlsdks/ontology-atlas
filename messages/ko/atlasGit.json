@@ -1015,9 +1015,9 @@
     "ask": "한 번만 확인",
     "askAgain": "지금 확인",
     "asking": "GitHub 확인 중",
-    "costOne": "로그인 없이 한 시간에 확인할 수 있는 60번 중 1번을 써요.",
+    "costOne": "로그인 없이 GitHub에 한 시간에 물을 수 있는 60번 중 1번을 써요.",
     "costLeft": "{time}까지 {left}번 남았어요.",
-    "asked": "{when}에 확인함",
+    "asked": "{when}에 GitHub에서 확인함",
     "fewLeft": "{time}까지 {left}번 더 확인할 수 있어요",
     "state": {
       "waiting": "승인 대기",
@@ -1072,7 +1072,7 @@
     "openOnGitHub": "GitHub에서 열기",
     "limit": {
       "title": "{time}부터 GitHub에서 다시 확인할 수 있어요",
-      "body": "로그인 없이는 인터넷 주소 하나가 한 시간에 60번까지 확인할 수 있어요. 같은 주소를 쓰는 사람과 Atlas의 PR 읽기가 이 횟수를 함께 써요.",
+      "body": "로그인 없이는 인터넷 주소 하나가 GitHub에 한 시간에 60번까지 물을 수 있어요. 같은 주소를 쓰는 사람과 Atlas의 PR 읽기가 이 횟수를 함께 써요.",
       "followed": "GitHub에서 로그인 없이 한 시간에 확인할 수 있는 60번을 다 썼어요. 그때 Atlas가 다시 확인해요."
     },
     "private": {
@@ -1101,9 +1101,9 @@
       "hint": "Git 화면을 보고 있는 동안 몇 분마다 GitHub에서 CI와 배포 상태를 확인해요. 화면을 떠나면 멈춰요.",
       "notSet": "스위치를 바꾸지 못해서 그대로예요. 다시 눌러 주세요.",
       "when": "자동 확인은 이 저장소의 Git 화면을 보고 있는 동안만 몇 분마다 확인해요. 언제든 끌 수 있어요.",
-      "used": "{when}에 확인함. 한 시간에 60번을 다 써서 {time}에 다시 확인해요",
-      "usedOff": "{when}에 확인함. 한 시간에 60번을 다 써서 {time}부터 다시 확인할 수 있어요",
-      "justNow": "방금 확인함",
+      "used": "{when}에 GitHub에서 확인함. 한 시간에 60번을 다 써서 {time}에 다시 확인해요",
+      "usedOff": "{when}에 GitHub에서 확인함. 한 시간에 60번을 다 써서 {time}부터 다시 확인할 수 있어요",
+      "justNow": "방금 GitHub에서 확인함",
       "next": "{time}에 확인해요."
     }
   },
