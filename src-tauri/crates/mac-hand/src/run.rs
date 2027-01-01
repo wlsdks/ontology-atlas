@@ -6,6 +6,7 @@ use hand_rules::seen::{ActSeen, LookSeen, Outcome, PartSeen};
 use uuid::Uuid;
 
 use crate::atlas_hand::Life;
+use crate::kept_words::KeptWords;
 use crate::state::{SeenRow, SeenRows};
 
 const LONGEST_TEXT: usize = 80;
@@ -27,6 +28,7 @@ pub(crate) struct Run {
     /// The most parts that read as each text in one look so far.
     shown: HashMap<String, usize>,
     written: Option<(Life, Written)>,
+    words: KeptWords,
     /// The act that was on its way as the person pressed Stop.
     stopped_at: Option<u32>,
     pub(crate) read_at_ms: Option<i64>,
@@ -50,6 +52,7 @@ impl Run {
             after_last: None,
             shown: HashMap::new(),
             written: None,
+            words: KeptWords::default(),
             stopped_at: None,
             read_at_ms: None,
         }
@@ -94,7 +97,7 @@ impl Run {
         HandStep {
             n: self.steps.last().map_or(1, |last| last.n.saturating_add(1)),
             act,
-            part: shortened(part),
+            part: shortened(self.words.told(part)),
             // Until the helper took it, it may be meant for a password's field.
             text: None,
             became: Became::Sent,
@@ -157,6 +160,9 @@ impl Run {
         let Some(step) = self.steps.last_mut() else {
             return;
         };
+        if let (HandAct::Write { part, text }, Some(_)) = (act, &seen) {
+            step.text = Some(shortened(self.words.written(&part.name, text)));
+        }
         let Some(seen) = seen else {
             step.became = Became::Unknown;
             self.after_last = None;
@@ -168,9 +174,9 @@ impl Run {
             Outcome::NothingChanged => Became::Nothing,
             Outcome::Unknown => Became::Unknown,
         };
-        step.what = seen.new.iter().find_map(named).map(shortened);
+        let new = seen.new.iter().find_map(named);
+        step.what = new.map(|new| shortened(self.words.told(new)));
         if let HandAct::Write { text, .. } = act {
-            step.text = Some(shortened(text));
             self.written = seen.part.map(|field| {
                 let text = text.clone();
                 (
@@ -211,6 +217,14 @@ impl Run {
         }
         let ending = ending(&steps, written, self.after_last.as_ref(), look, how);
         let seen = look.map(|look| self.rows(look, &ending));
+        let ending = match ending {
+            Ending::Shown { what, within } => Ending::Shown {
+                what: self.words.told(&what),
+                within: within.map(|within| self.words.told(&within)),
+            },
+            // The others say what a step does, which is masked.
+            other => other,
+        };
         RunEnded { ending, seen }
     }
 
@@ -237,14 +251,17 @@ impl Run {
             });
             if is_new || within.is_some() {
                 rows.push(SeenRow {
-                    text: shortened(text),
+                    text: shortened(self.words.told(text)),
                     is_new,
                 });
             }
         }
         let over = rows.len().saturating_sub(MOST_ROWS);
         rows.drain(..over);
-        SeenRows { within, rows }
+        SeenRows {
+            within: within.map(|within| self.words.told(&within)),
+            rows,
+        }
     }
 }
 

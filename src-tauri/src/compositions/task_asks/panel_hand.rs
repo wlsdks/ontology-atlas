@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use super::operations::{TalkOpenInput, TalkProgram, TalkRun};
 use super::panel_run::{OfOpening, OfTheApp, PlaceOfRun};
-use crate::mac_hand::{HandTool, SERVER};
+use crate::mac_hand::HandTool;
 
 /// The hand of one run, for as long as its agent runs.
 pub(super) struct PanelHand {
@@ -174,8 +174,7 @@ impl PanelHand {
 
 /// The end of a name of Claude Code's that is of a tool of the hand's server.
 fn named_of_the_hand(named: &str) -> Option<&str> {
-    let of_a_server = named.strip_prefix("mcp__")?;
-    of_a_server.strip_prefix(SERVER)?.strip_prefix("__")
+    named.strip_prefix(agent_programs::TOOLS_OF_THE_HAND)
 }
 
 #[cfg(all(test, target_os = "macos"))]

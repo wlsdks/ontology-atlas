@@ -44,6 +44,15 @@ pub fn masked(text: &str) -> String {
     letters.without(&hidden)
 }
 
+/// `text` as it is given under `name`, which may say what it is: the field it goes into, or its key.
+pub fn masked_value(name: &str, text: &str) -> String {
+    let named = masked(&format!("{name}: {text}"));
+    let name = format!("{}: ", masked(name));
+    named
+        .strip_prefix(&name)
+        .map_or_else(|| MASK.to_owned(), str::to_owned)
+}
+
 /// [`masked`] for one short line, whose reader can spare words: once a mask may have left the end of its
 /// secret behind, a space or a line further, nothing after it stays.
 pub fn without_secrets(text: &str) -> String {

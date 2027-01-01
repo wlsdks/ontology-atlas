@@ -1,6 +1,6 @@
 //! `hand/record.jsonl`: a line before each act and one after it, so that an Atlas that dies in between says
 //! afterwards that nobody can tell. The last line of one step stands for it. It holds the steps, the ending
-//! and the text that was written; nothing else an app showed.
+//! and the text that was written, without what may be a secret; nothing else an app showed.
 
 use std::collections::{HashMap, HashSet};
 use std::io;
@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use turn_door::ConversationKey;
 use uuid::Uuid;
+
+use crate::kept_words::KeptWords;
 
 const FILE: &str = "record.jsonl";
 const LOCK: &str = "record.lock";
@@ -87,7 +89,8 @@ pub(crate) struct Found {
 }
 
 impl RecordFile {
-    /// Without what is too much. A file of a newer Atlas is only added to.
+    /// Without what is too much, and with the secrets masked that an older Atlas wrote down. A file of a newer
+    /// Atlas is only added to.
     pub(crate) fn open(folder: &Path, now_ms: i64) -> io::Result<(Self, Found)> {
         std::fs::create_dir_all(folder)?;
         #[cfg(unix)]
@@ -96,10 +99,15 @@ impl RecordFile {
         let mut bytes = 0;
         let mut is_of_a_newer_atlas = false;
         let log = OwnLog::lock_and_open(&folder.join(FILE), &folder.join(LOCK), |held| {
-            let read = Read::of(held);
+            let mut read = Read::of(held);
             let kept = read.kept(held.len(), now_ms);
-            let is_whole = read.is_of_a_newer_atlas || kept.len() == read.runs.len();
-            let lines = (!is_whole).then(|| read.lines_of(&kept));
+            let held_secrets = read.masks();
+            let is_whole = kept.len() == read.runs.len();
+            let lines = match (read.is_of_a_newer_atlas, held_secrets, is_whole) {
+                (true, _, _) | (_, false, true) => None,
+                (_, true, _) => read.lines_anew(&kept),
+                (_, false, false) => Some(read.lines_of(&kept)),
+            };
             bytes = lines.as_ref().map_or(held.len(), Vec::len);
             is_of_a_newer_atlas = read.is_of_a_newer_atlas;
             let (runs, gone): (Vec<_>, Vec<_>) = read
@@ -214,6 +222,29 @@ impl<'a> Read<'a> {
         fits.collect()
     }
 
+    /// Whether one of the runs had a secret, which it has no more.
+    fn masks(&mut self) -> bool {
+        let runs = self.runs.iter_mut();
+        runs.fold(false, |before, run| run.masks() || before)
+    }
+
+    /// The runs as they are now. `None` where one cannot be written, and then the file stays.
+    fn lines_anew(&self, runs: &HashSet<Uuid>) -> Option<Vec<u8>> {
+        let mut lines = Vec::new();
+        for run in self.runs.iter().filter(|run| runs.contains(&run.id)) {
+            let began = Says::Began(run.began.clone());
+            let steps = run.steps.iter().cloned().map(Says::Step);
+            let ended = run.ended.iter().cloned().map(Says::Ended);
+            for says in std::iter::once(began).chain(steps).chain(ended) {
+                let v = matches!(says, Says::Began(_)).then_some(FORMAT);
+                let line = Line { v, r: run.id, says };
+                lines.extend(serde_json::to_vec(&line).ok()?);
+                lines.push(b'\n');
+            }
+        }
+        Some(lines)
+    }
+
     fn lines_of(&self, runs: &HashSet<Uuid>) -> Vec<u8> {
         let lines = self.lines.iter().filter(|(run, _)| runs.contains(run));
         lines
@@ -223,6 +254,42 @@ impl<'a> Read<'a> {
 }
 
 impl KeptRun {
+    /// Whether it had a secret. All it says is masked in the same way, since an ending names a step by its words.
+    fn masks(&mut self) -> bool {
+        let mut words = KeptWords::default();
+        for step in &self.steps {
+            if let Some(text) = &step.text {
+                words.written(&step.part, text);
+            }
+        }
+        let mut had_one = false;
+        let mut mask = |said: &mut String| {
+            let told = words.told(said);
+            had_one |= told != *said;
+            *said = told;
+        };
+        for step in &mut self.steps {
+            mask(&mut step.part);
+            step.text.as_mut().map(&mut mask);
+            step.what.as_mut().map(&mut mask);
+        }
+        match self.ended.as_mut().map(|ended| &mut ended.ending) {
+            Some(Ending::Shown { what, within }) => {
+                mask(what);
+                within.as_mut().map(&mut mask);
+            }
+            Some(Ending::Changed { after, new }) => {
+                mask(after);
+                new.as_mut().map(&mut mask);
+            }
+            Some(Ending::NothingChanged { after } | Ending::Stopped { sent: Some(after) }) => {
+                mask(after);
+            }
+            _ => {}
+        }
+        had_one
+    }
+
     fn hears(&mut self, says: Says) {
         match says {
             // Written again after a disk that was full; the first one stands.
