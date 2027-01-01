@@ -55,10 +55,12 @@
       "ran": "{from}から{to}まで",
       "changedBy": "あとのチケットが変えたコード",
       "ofAdded": "追加した{t, number}行中{n, number}行",
+      "added": "追加した{t, number}行",
       "changed": "前のチケットから変えたコード",
       "ofLines": "{t, number}行中{n, number}行",
       "gone": "Gitに変更の記録がもうないため、確認できません",
       "forPersonTitle": "人に残したこと",
+      "forAgentTitle": "エージェントに残したこと",
       "untold": "ほかの作業と同じコミットに入っているため、確認できません"
     },
     "titleFew": "範囲の外で変わった場所",

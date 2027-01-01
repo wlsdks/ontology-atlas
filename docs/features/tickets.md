@@ -162,12 +162,13 @@ seen at once get no line: a short arrow under the later one and another over the
 name each other's numbers. An amber marker hangs under a ticket for each thing
 it left for a person. Tickets nobody took stand over the line of now.
 
-With many at once, those with a line, a marker or a state keep their titles and the rest are
-slim bars that say their name under the pointer; the row of now says how many of them are in
-view, where that fits. A slim ticket is named by its number at the other end. Up to 300 tickets are shown, and older ones
+With many at once, those with a state keep their titles first, then those with a line, those
+with a marker and those that ended last; the rest are slim bars that say their name under
+the pointer; the row of now says how many of them are in view, where that fits. A slim
+ticket is named by its number at the other end. Up to 300 tickets are shown, and older ones
 join below as the person scrolls. Where there are more, a strip at the right has a bar a day
-for the last 90 days; a press on a day shows the picture up to that day's end, and **Show the
-newest** leads back.
+for the last 90 days; a press on a day shows the picture up to that day's end, and **Show
+the newest** leads back.
 
 A number says its ticket's title and how many lines under the pointer. A press opens that
 ticket and brings it into view, also one that is not loaded yet, and Escape leads back to

@@ -55,10 +55,12 @@
       "ran": "{from}부터 {to}까지",
       "changedBy": "나중 티켓이 바꾼 코드",
       "ofAdded": "이 티켓이 더한 {t, number}줄 중 {n, number}줄",
+      "added": "이 티켓이 더한 {t, number}줄",
       "changed": "앞선 티켓에서 바꾼 코드",
       "ofLines": "{t, number}줄 중 {n, number}줄",
       "gone": "이제 Git에 변경 기록이 없어서 확인할 수 없어요",
       "forPersonTitle": "사람에게 남긴 것",
+      "forAgentTitle": "에이전트에게 남긴 것",
       "untold": "다른 티켓과 한 커밋에 섞여 있어서 확인할 수 없어요"
     },
     "titleFew": "범위 밖에서 바뀐 곳",

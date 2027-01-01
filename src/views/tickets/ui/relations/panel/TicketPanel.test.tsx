@@ -30,6 +30,7 @@ it('sums the lines of later tickets only where no two can have changed the same 
   expect(filled(merged)).toBeCloseTo(75);
   const both = show(<Shown lines={lines} by={[['T-8', 50], ['T-9', 30]]} unmerged={['T-8', 'T-9']} />);
   expect(both.textContent).not.toContain('of the 40');
+  expect(both.textContent, 'the bar names what it is measured against').toContain('It added 40 lines');
   expect(both.textContent).toContain('50 lines');
   expect(filled(both)).toBeCloseTo(100);
 });

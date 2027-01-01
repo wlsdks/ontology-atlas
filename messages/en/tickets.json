@@ -55,10 +55,12 @@
       "ran": "{from} to {to}",
       "changedBy": "Code later tickets changed",
       "ofAdded": "{n, number} of the {t, number} lines it added",
+      "added": "It added {t, plural, one {# line} other {# lines}}",
       "changed": "Earlier tickets’ code it changed",
       "ofLines": "{n, number} of {t, number} lines",
       "gone": "Git no longer has these changes, so this cannot be checked",
       "forPersonTitle": "Left for a person",
+      "forAgentTitle": "Left for an agent",
       "untold": "Its commit also holds other work, so this cannot be checked"
     },
     "titleFew": "Changed outside the scope",

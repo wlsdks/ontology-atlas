@@ -16,12 +16,12 @@ export function titledColumns(tickets: readonly PictureTicket[], roomPx: number)
 
 /**
  * Those that keep their title in `columns` columns beside the `standing` ones: the open first, then those most lines
- * join to others, then the newest. O(n²) in the tickets of one page, at most 300.
+ * join to others, then those that left a person something, then the last to end. O(n²) in the tickets of one page, at most 300.
  */
 export function titledTickets(tickets: readonly PictureTicket[], linesOf: ReadonlyMap<PictureTicket, number>, columns: number, standing: readonly PictureTicket[] = []): Set<PictureTicket> {
   const kept = [...standing];
   const titled = new Set<PictureTicket>();
-  const byWeight = tickets.toSorted((one, other) => Number(other.isOpen) - Number(one.isOpen) || (linesOf.get(other) ?? 0) - (linesOf.get(one) ?? 0) || other.beganMs - one.beganMs || compareText(one.number, other.number));
+  const byWeight = tickets.toSorted((one, other) => Number(other.isOpen) - Number(one.isOpen) || (linesOf.get(other) ?? 0) - (linesOf.get(one) ?? 0) || Number(other.hasTabs) - Number(one.hasTabs) || other.endedMs - one.endedMs || other.beganMs - one.beganMs || compareText(one.number, other.number));
   for (const ticket of byWeight) {
     const beside = kept.filter((other) => ranAtOnce(other, ticket)).map(({ beganMs, endedMs }) => ({ beganMs: Math.max(beganMs, ticket.beganMs), endedMs: Math.min(endedMs, ticket.endedMs) }));
     if (mostAtOnce(beside) >= columns) continue;

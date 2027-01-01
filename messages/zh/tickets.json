@@ -55,10 +55,12 @@
       "ran": "{from} 至 {to}",
       "changedBy": "后来的工单改动的代码",
       "ofAdded": "新增 {t, number} 行中的 {n, number} 行",
+      "added": "新增 {t, number} 行",
       "changed": "改动的先前工单代码",
       "ofLines": "{t, number} 行中的 {n, number} 行",
       "gone": "Git 中已没有改动记录，无法确认",
       "forPersonTitle": "留给人的事",
+      "forAgentTitle": "留给智能体的事",
       "untold": "它的提交里混有其他工作，无法确认"
     },
     "titleFew": "范围外改动的位置",

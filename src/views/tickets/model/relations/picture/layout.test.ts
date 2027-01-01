@@ -196,6 +196,15 @@ it('keeps the titles of the open ones and of those with a line', () => {
   for (const { join } of layout.lines) for (const end of [join.later, join.earlier]) expect(slim).not.toContain(end);
 });
 
+it('folds no ticket that left a person something, or that ended last, while another without a line can be', () => {
+  const atOnce = Array.from({ length: 12 }, (_, at) => ticket(at + 1, 10 - at / 100, 1 + at / 10, { hasTabs: at === 9 }));
+  const layout = layOut([page(atOnce)], frame({ widthPx: 780 }));
+  const titled = layout.tickets.filter(({ form }) => form !== 'slim').map((each) => each.ticket.number);
+  expect(titled.length).toBeLessThan(atOnce.length);
+  expect(titled).toContain('T-10');
+  expect(titled).toContain('T-1');
+});
+
 describe('older tickets', () => {
   const given = frame({ hasStrip: true, stubPx: 54 });
   const newest = busyPage(300, 3);

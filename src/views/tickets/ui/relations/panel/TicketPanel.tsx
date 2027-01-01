@@ -114,7 +114,7 @@ function ChangedLater({ told, by, titleOf, ticketOf, onTicket }: Pick<TicketPane
   const isEachOnce = by.filter(({ number }) => ticketOf(number)?.state !== 'merged').length <= 1;
   return (
     <section data-testid="tickets-panel-changed-by">
-      <PanelHead name={t('panel.changedBy')} beside={added !== null && isEachOnce && changed <= added ? t('panel.ofAdded', { t: added, n: changed }) : null} />
+      <PanelHead name={t('panel.changedBy')} beside={added === null ? null : isEachOnce && changed <= added ? t('panel.ofAdded', { t: added, n: changed }) : t('panel.added', { t: added })} />
       {added ? (
         <div aria-hidden className="mb-2 mt-0.5 flex h-2.5 gap-px overflow-hidden rounded-micro bg-[color:var(--ticket-paper-hover)]">
           {by.map(({ number, lines: each }) => <i key={number} className="bg-[color:var(--color-indigo-accent)]" style={{ width: `${(each / Math.max(added, changed)) * 100}%` }} />)}
@@ -154,6 +154,7 @@ function ChangedRows({ changed, titleOf, onTicket, says, said }: { changed: read
 /** What it left and nobody settled, by who can. */
 function Left({ left }: { left: readonly LeftInTicket[] }) {
   const all = useTranslations('tickets');
+  const nameOf = (who: WhoSettles) => (who === 'another-computer' ? all(`settledBy.${who}`) : all(`relations.panel.${who === 'person' ? 'forPersonTitle' : 'forAgentTitle'}`));
   const open = left.filter(({ settled }) => settled === null);
   if (open.length === 0) return null;
   return (
@@ -164,7 +165,7 @@ function Left({ left }: { left: readonly LeftInTicket[] }) {
         if (lines.length === 0) return null;
         return (
           <div key={who ?? 'nobody'}>
-            {who ? <p className={cn('mt-0.5 flex items-center gap-2 text-body leading-body', TERTIARY)}><PersonTab isPerson={who === 'person'} />{all(`settledBy.${who}`)}</p> : null}
+            {who ? <p className={cn('mt-0.5 flex items-center gap-2 text-body leading-body', TERTIARY)}><PersonTab isPerson={who === 'person'} />{nameOf(who)}</p> : null}
             <ul className="mb-2 mt-0.5 pl-4 text-body leading-body">
               {lines.map(({ line, text }) => <li key={line} title={text} className="line-clamp-2 break-keep py-px"><AuthoredText text={text} codeClassName="font-mono text-code" /></li>)}
             </ul>
