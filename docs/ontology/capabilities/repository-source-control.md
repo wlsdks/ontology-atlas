@@ -18,15 +18,17 @@ A commit takes each file as it was shown or none: a file that changed since then
 ## Includes
 - Changed files and their lines.
 - The commit history of the current branch, and of any other branch, remote's branch, tag or worktree, and the files of a stash, read without changing anything on disk.
-- The open branches as a tree over that history: the current one, the default one, and each other over the commit it leaves from (`src/widgets/git-repository/ui/tree/BranchTree.tsx`).
-- Fetch, Pull and Push for that branch.
+- Discarding one file's change, with a way to put it back.
+- What GitHub says of a commit's CI runs and of which commits of the default branch each environment still lacks, asked over the public API without a sign-in, on a press or, once switched on, every few minutes, and drawn on the commits Git already shows (`src-tauri/crates/git-history/src/github_checks.rs`).
+- Several Git accounts, each a name, an email and a way to sign in, and one given to a repository with a way back; a commit form says when the next commit would carry another name or sign-in. Atlas keeps no password and no key, only where a key lies (`src-tauri/crates/git-accounts/src/choosing.rs`).
+
+## Includes, of branches
+- The open branches as a tree over the commit history: the current one, the default one, and each other over the commit it leaves from (`src/widgets/git-repository/ui/tree/BranchTree.tsx`).
+- Fetch, Pull and Push for the current branch.
 - Bringing new commits of `origin`'s default branch into the local one every 10 minutes, by fast-forward only, once a person switched it on for the repository; it waits while a rule holds it (`src-tauri/crates/git-auto-pull/src/rules.rs`).
 - Making a branch and switching to one, with the uncommitted files brought along or put in a stash first, or making one in a new worktree; making, bringing back, deleting and restoring a stash (`src/widgets/git-repository/model/use-branch-acts.ts`).
 - Merging a branch into the checked-out one after a look at what it brings, and taking that merge back while nothing came after it (`src/widgets/git-repository/model/use-merge.ts`).
 - Deleting the local branches whose every commit the default branch has, with a way to put them back (`src-tauri/crates/branch-acts/src/deleting.rs`).
-- Discarding one file's change, with a way to put it back.
-- What GitHub says of a commit's CI runs and of which commits of the default branch each environment still lacks, asked over the public API without a sign-in, on a press or, once switched on, every few minutes, and drawn on the commits Git already shows (`src-tauri/crates/git-history/src/github_checks.rs`).
-- Several Git accounts, each a name, an email and a way to sign in, and one given to a repository with a way back; a commit form says when the next commit would carry another name or sign-in. Atlas keeps no password and no key, only where a key lies (`src-tauri/crates/git-accounts/src/choosing.rs`).
 - Finishing or aborting a merge that stopped on a conflict; it is not finished while a file still holds conflict marks (`src-tauri/crates/stopped-merge/src/merge_stop/finish.rs:L25-L34`).
 
 ## Taking back what agents changed
