@@ -313,4 +313,5 @@ None.
   says *Wrong account* where two accounts share a name.
 - 2027-01-02, after a review of that: the kept name passes the rules of a typed one and is at most 300 characters; else the choice stands, nothing is kept and
   the result says that only Undo brings it back. It says so too for half a name, a name set after an earlier choice and the name of a removed account. A kept
-  name says that it came from a repository until it is edited, and no account may have a character that cannot be seen.
+  name says that it came from a repository until it is edited, and no account may have a character that cannot be seen,
+  but for the joiners a name's script needs.

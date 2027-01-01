@@ -127,6 +127,30 @@ fn refuse_invisible(text: &str) -> Result<(), GitAccountFailure> {
     }
 }
 
+/// As `refuse_invisible`, but for the joiners that Persian, Sinhala and some emoji are written with.
+/// Between Latin letters they join nothing, and would only make two names that look the same.
+fn refuse_invisible_in_name(name: &str) -> Result<(), GitAccountFailure> {
+    let letters: Vec<char> = name.chars().collect();
+    let is_joined = |at: usize| {
+        let before = at.checked_sub(1).and_then(|before| letters.get(before));
+        let beside = [before, letters.get(at + 1)];
+        beside
+            .iter()
+            .all(|it| it.is_some_and(|it| !it.is_ascii() && !is_joiner(*it)))
+    };
+    let seen: String = letters
+        .iter()
+        .enumerate()
+        .filter(|(at, letter)| !(is_joiner(**letter) && is_joined(*at)))
+        .map(|(_, letter)| letter)
+        .collect();
+    refuse_invisible(&seen)
+}
+
+fn is_joiner(letter: char) -> bool {
+    matches!(letter, '\u{200c}' | '\u{200d}')
+}
+
 /// A name and an email as they may stand on the list, whoever wrote them.
 pub(crate) fn check_person(name: &str, email: &str) -> Result<(), GitAccountFailure> {
     let is_line = |text: &str| {
@@ -135,7 +159,7 @@ pub(crate) fn check_person(name: &str, email: &str) -> Result<(), GitAccountFail
     if !is_line(name) || !is_line(email) || !is_address(email) {
         return Err(GitAccountFailure::NoIdentity);
     }
-    refuse_invisible(name)?;
+    refuse_invisible_in_name(name)?;
     refuse_invisible(email)
 }
 
@@ -207,7 +231,7 @@ impl GitAccount {
         if label.is_empty() {
             return Err(GitAccountFailure::LabelEmpty);
         }
-        refuse_invisible(&label)?;
+        refuse_invisible_in_name(&label)?;
         let name = typed.name.as_str().trim();
         let email = typed.email.as_str().trim();
         check_person(name, email)?;
