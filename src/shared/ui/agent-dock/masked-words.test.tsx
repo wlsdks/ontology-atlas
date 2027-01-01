@@ -1,7 +1,9 @@
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { expect, it } from 'vitest';
+
+import { waitFor } from '@/tests/helpers/wait-for';
 
 import en from '../../../../messages/en.json';
 
@@ -56,6 +58,20 @@ it('masks it again once its panel was put away, which stays mounted', () => {
   rerender(panel(true));
   expect(words()).toEqual(['TOKEN=••••']);
   expect(presses()).toHaveLength(1);
+});
+
+it('masks what was pressed while the next screen was still loading', async () => {
+  let arrive = () => {};
+  const loads = new Promise<void>((resolve) => { arrive = resolve; });
+  const root = createRootRoute({ component: () => <IntlProvider locale="en" messages={en}>{answer('TOKEN=••••', 'TOKEN=abc123')}</IntlProvider> });
+  const [map, git] = [createRoute({ getParentRoute: () => root, path: '/map' }), createRoute({ getParentRoute: () => root, path: '/git', loader: () => loads })];
+  const router = createRouter({ routeTree: root.addChildren([map, git]), history: createMemoryHistory({ initialEntries: ['/map'] }) });
+  await act(async () => { render(<RouterProvider router={router} />); });
+  await act(async () => { void router.navigate({ to: '/git' as never }); });
+  fireEvent.click(presses()[0]!);
+  expect(words()).toEqual(['TOKEN=abc123']);
+  await act(async () => { arrive(); await loads; });
+  await waitFor(() => expect(words()).toEqual(['TOKEN=••••']));
 });
 
 it.each([['nothing is masked', 'Two dates.', 'Two dates.'], ['nobody said that something is', 'Two dates.', undefined], ['it is not known yet', '', 'TOKEN=abc123']])('offers nothing where %s', (_, shown, original) => {
