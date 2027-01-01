@@ -74,8 +74,11 @@ export function useLineNotes({ shown: { task, path, answer }, rows, opened, text
   // Another file, a closed one, another task: the words stay as a note.
   useEffect(() => () => taskNotes.change(task, (before) => (before.writing?.path === path ? settle(before) : before)), [task, path]);
 
-  /** The row the pointer went down on, and whether that was on its number, from where a drag marks lines. */
-  const down = useRef<{ row: string; isOnNumber: boolean; isReach: boolean } | null>(null);
+  /**
+   * The row the pointer went down on, and whether that was on its number, from where a drag marks lines up to `to`. The
+   * marked lines on screen may be one move behind it as the press ends.
+   */
+  const down = useRef<{ path: string; row: string; to: string; isOnNumber: boolean; isReach: boolean } | null>(null);
   const isPressing = useRef(false);
   const wasLeftByPress = useRef(false);
   const pointer = useRef({ x: NaN, y: NaN });
@@ -87,7 +90,7 @@ export function useLineNotes({ shown: { task, path, answer }, rows, opened, text
       isPressing.current = false;
       if (from?.isOnNumber) {
         down.current = null;
-        if (mark) open(linesBetween(lines, mark.from, mark.to));
+        if (from.path === path) open(linesBetween(lines, from.row, from.to));
       }
       if (!wasLeftByPress.current) return;
       wasLeftByPress.current = false;
@@ -115,7 +118,7 @@ export function useLineNotes({ shown: { task, path, answer }, rows, opened, text
       if (row === null) return;
       const isReach = event.shiftKey && writing !== null;
       const isOnNumber = !isReach && !event.shiftKey && (event.target as Element).closest('[data-number]') !== null;
-      down.current = { row, isOnNumber, isReach };
+      down.current = { path, row, to: row, isOnNumber, isReach };
       if (isReach || isOnNumber) event.preventDefault();
       if (isOnNumber) setMarked({ path, from: row, to: row });
     },
@@ -125,7 +128,9 @@ export function useLineNotes({ shown: { task, path, answer }, rows, opened, text
       pointer.current = { x: event.clientX, y: event.clientY };
       const row = rowAt(event.target);
       if (row !== hovered) setHovered(row);
-      if (row !== null && down.current?.isOnNumber && mark && mark.to !== row) setMarked({ ...mark, to: row });
+      if (row === null || !down.current?.isOnNumber || down.current.to === row) return;
+      down.current.to = row;
+      setMarked({ path, from: down.current.row, to: row });
     },
     onMouseLeave: () => setHovered(null),
     onClick() {
