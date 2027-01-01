@@ -1,0 +1,189 @@
+use atlas_contract::{Text, wire};
+use git_calls::key_command::KeyPath;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use std::path::Path;
+use uuid::Uuid;
+
+use super::failure::GitAccountFailure;
+use crate::identity::is_address;
+
+const LONGEST_LABEL: usize = 40;
+pub(crate) const LONGEST_TEXT: usize = 300;
+pub(crate) const LONGEST_PATH: usize = 4_096;
+
+/// How Push, Pull and Fetch sign in under an account.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "by", rename_all = "camelCase")]
+pub(crate) enum SignsIn {
+    /// As this computer does by itself.
+    Computer,
+    /// With the key at this place. The file is the person's, and Atlas does not open it.
+    Key { path: String },
+    /// As the person's own credential helper does for this user name at this host.
+    Saved { user: String, host: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct GitAccount {
+    pub(crate) id: Uuid,
+    pub(crate) label: String,
+    pub(crate) name: String,
+    pub(crate) email: String,
+    pub(crate) signs_in: SignsIn,
+    /// What a newer Atlas added, written back as found.
+    #[serde(flatten)]
+    pub(crate) later: Map<String, Value>,
+}
+
+/// An account as the page typed it.
+#[wire(input)]
+pub(crate) struct GitAccountTyped {
+    /// The account that is changed; a new one where there is none.
+    pub(crate) id: Option<Text<64>>,
+    pub(crate) label: Text<LONGEST_TEXT>,
+    pub(crate) name: Text<LONGEST_TEXT>,
+    pub(crate) email: Text<LONGEST_TEXT>,
+    pub(crate) signs_in: SignInTyped,
+}
+
+#[wire(input)]
+pub(crate) enum SignInTyped {
+    Computer {},
+    Key {
+        path: Text<LONGEST_PATH>,
+    },
+    Saved {
+        user: Text<LONGEST_TEXT>,
+        host: Text<LONGEST_TEXT>,
+    },
+}
+
+/// An account of the list, as the page names it.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct GitAccountId(String);
+
+impl GitAccountId {
+    pub(crate) fn of(id: Uuid) -> Self {
+        Self(id.to_string())
+    }
+}
+
+/// How an account signs in, for a row of it.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum AccountSignIn {
+    Computer,
+    Key { path: String, is_there: bool },
+    Saved { user: String, host: String },
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct GitAccountRow {
+    pub(crate) id: GitAccountId,
+    pub(crate) label: String,
+    pub(crate) name: String,
+    pub(crate) email: String,
+    pub(crate) signs_in: AccountSignIn,
+}
+
+fn on_one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Letters, digits, dots and hyphens, and a port: `127.0.0.1,github.com` names two hosts to `ssh`.
+pub(crate) fn is_host(text: &str) -> bool {
+    let (host, port) = text.split_once(':').unwrap_or((text, "443"));
+    let is_part = |byte: u8| byte.is_ascii_alphanumeric() || b".-".contains(&byte);
+    !host.is_empty()
+        && !host.starts_with(['-', '.'])
+        && host.bytes().all(is_part)
+        && port.parse::<u16>().is_ok()
+}
+
+impl SignsIn {
+    fn of(typed: &SignInTyped) -> Result<Self, GitAccountFailure> {
+        match typed {
+            SignInTyped::Computer {} => Ok(Self::Computer),
+            SignInTyped::Key { path } => {
+                let key = KeyPath::of(Path::new(path.as_str()));
+                let key = key.ok_or(GitAccountFailure::KeyPath)?;
+                if !key.is_there() {
+                    return Err(GitAccountFailure::KeyGone);
+                }
+                let path = key.as_str().to_string();
+                Ok(Self::Key { path })
+            }
+            SignInTyped::Saved { user, host } => {
+                let user = user.as_str().trim().to_string();
+                let host = host.as_str().trim().to_ascii_lowercase();
+                let is_word = !user.is_empty()
+                    && !user.contains(|it: char| it.is_whitespace() || it.is_control());
+                (is_word && is_host(&host))
+                    .then_some(Self::Saved { user, host })
+                    .ok_or(GitAccountFailure::SavedSignIn)
+            }
+        }
+    }
+
+    /// `None` where a list written by hand names a place that `ssh` would rewrite.
+    pub(crate) fn key(&self) -> Option<KeyPath> {
+        match self {
+            Self::Key { path } => KeyPath::of(Path::new(path)),
+            _ => None,
+        }
+    }
+
+    fn shown(&self) -> AccountSignIn {
+        match self {
+            Self::Computer => AccountSignIn::Computer,
+            Self::Key { path } => AccountSignIn::Key {
+                path: path.clone(),
+                is_there: self.key().is_some_and(|key| key.is_there()),
+            },
+            Self::Saved { user, host } => AccountSignIn::Saved {
+                user: user.clone(),
+                host: host.clone(),
+            },
+        }
+    }
+}
+
+impl GitAccount {
+    pub(crate) fn of(id: Uuid, typed: &GitAccountTyped) -> Result<Self, GitAccountFailure> {
+        let label: String = on_one_line(typed.label.as_str())
+            .chars()
+            .take(LONGEST_LABEL)
+            .collect();
+        if label.is_empty() {
+            return Err(GitAccountFailure::LabelEmpty);
+        }
+        let name = typed.name.as_str().trim();
+        let email = typed.email.as_str().trim();
+        let is_line = |text: &str| !text.is_empty() && !text.contains(char::is_control);
+        if !is_line(name) || !is_line(email) || !is_address(email) {
+            return Err(GitAccountFailure::NoIdentity);
+        }
+        Ok(Self {
+            id,
+            label,
+            name: name.to_string(),
+            email: email.to_string(),
+            signs_in: SignsIn::of(&typed.signs_in)?,
+            later: Map::new(),
+        })
+    }
+
+    pub(crate) fn row(&self) -> GitAccountRow {
+        GitAccountRow {
+            id: GitAccountId::of(self.id),
+            label: self.label.clone(),
+            name: self.name.clone(),
+            email: self.email.clone(),
+            signs_in: self.signs_in.shown(),
+        }
+    }
+}

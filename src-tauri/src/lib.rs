@@ -20,6 +20,8 @@ use ::branch_acts;
 use ::confined_files::verbatim;
 #[cfg(test)]
 use ::git_auto_pull;
+#[cfg(test)]
+use ::git_review;
 use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_programs::{
@@ -349,6 +351,19 @@ fn auto_pull_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_auto_pull::
     pull
 }
 
+/// The Git accounts of this computer, one list for the app.
+fn git_accounts_of<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> git_review::accounts::GitAccounts {
+    if let Some(accounts) = app.try_state::<git_review::accounts::GitAccounts>() {
+        return accounts.inner().clone();
+    }
+    let folder = app.path().app_data_dir().ok();
+    let accounts = git_review::accounts::GitAccounts::new(folder.as_deref());
+    app.manage(accounts.clone());
+    accounts
+}
+
 /// What Claude Code does in the worktree `folder`: of two, the one that works, for until it is done no answer
 /// lets `main` move. A list that is off or not read tells of none.
 #[cfg(target_os = "macos")]
@@ -512,6 +527,7 @@ fn register_operations<R: tauri::Runtime>(
     agent_harness::operations::register(catalogue, &agent_harness::reads::Reads::default());
     git_history::operations::register(catalogue, &new_projects_of(app));
     git_review::operations::register(catalogue, &git_review::reads::Reads);
+    git_review::accounts::operations::register(catalogue, &git_accounts_of(app));
     vault::operations::register(
         catalogue,
         &vault::reads::Reads::beside(
@@ -1517,6 +1533,7 @@ pub fn run() {
             app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
+            app_shell::git_key_place::git_key_pick,
             app_shell::new_project_place::new_project_place_pick,
             app_shell::new_task_place::new_task_place_pick,
             app_shell::new_task_place::new_task_settings_show_file,

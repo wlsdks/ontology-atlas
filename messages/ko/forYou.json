@@ -152,6 +152,26 @@
       "agent_changes_take_back": {
         "title": "에이전트가 바꾼 것을 되돌리다가 멈췄어요",
         "look": "Git의 에이전트 변경에서 되돌리기를 다시 눌러 주세요. 남아 있는 것만 되돌려요."
+      },
+      "git_account_choose": {
+        "title": "{on}에 어떤 Git 계정을 골랐는지 기록하기 전에 Atlas가 닫혔어요",
+        "look": "지금 쓰는 계정은 Git 화면 위쪽의 계정에 보여요."
+      },
+      "git_account_put_back": {
+        "title": "{on}의 이전 Git 계정으로 되돌린 결과를 기록하기 전에 Atlas가 닫혔어요",
+        "look": "지금 쓰는 계정은 Git 화면 위쪽의 계정에 보여요."
+      },
+      "git_account_remove": {
+        "title": "Git 계정 {on}을(를) 지웠는지 기록하기 전에 Atlas가 닫혔어요",
+        "look": "아직 있으면 설정의 Git 계정에 보여요. 바뀐 저장소는 없어요."
+      },
+      "git_account_save": {
+        "title": "Git 계정 {on}을(를) 저장했는지 기록하기 전에 Atlas가 닫혔어요",
+        "look": "설정의 Git 계정에서 확인하세요. 없으면 다시 추가하세요. 바뀐 저장소는 없어요."
+      },
+      "git_key_accept": {
+        "title": "{on}에서 키를 써도 된다고 한 것을 기록하기 전에 Atlas가 닫혔어요",
+        "look": "아직 확인이 필요하면 Git 화면 위쪽의 계정에서 다시 물어요."
       }
     },
     "about": "대상",

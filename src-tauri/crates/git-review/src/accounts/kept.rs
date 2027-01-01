@@ -1,0 +1,139 @@
+//! The list of accounts, and what was chosen in which repository.
+
+use std::collections::BTreeMap;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use confined_files::{StoredError, StoredRecord, read_stored, replace_stored};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use uuid::Uuid;
+
+use super::account::GitAccount;
+use super::failure::GitAccountFailure;
+
+const FILE: &str = "git-accounts.json";
+const FORMAT: u32 = 1;
+const FORMAT_FIELD: &str = "format";
+pub(crate) const MOST_ACCOUNTS: usize = 50;
+
+/// What a choice came to in one repository, so that a later one can take it out again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Choice {
+    pub(crate) account: Uuid,
+    /// The setting that names the saved sign-in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) saved_sign_in: Option<String>,
+    /// Only an address without a sign-in is ever changed, so neither holds one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) origin: Option<MovedOrigin>,
+    #[serde(flatten)]
+    pub(crate) later: Map<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct MovedOrigin {
+    pub(crate) from: String,
+    pub(crate) to: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub(crate) struct Kept {
+    format: u32,
+    #[serde(default)]
+    pub(crate) accounts: Vec<GitAccount>,
+    /// By the real path of what all worktrees of a repository share.
+    #[serde(default)]
+    pub(crate) repositories: BTreeMap<PathBuf, Choice>,
+    /// What a newer Atlas added, written back as found.
+    #[serde(flatten)]
+    later: Map<String, Value>,
+}
+
+impl Kept {
+    pub(crate) fn account(&self, id: Uuid) -> Option<&GitAccount> {
+        self.accounts.iter().find(|account| account.id == id)
+    }
+}
+
+/// Whether a damaged list may be set aside for a new one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Damaged {
+    BeginsAnew,
+    Stops,
+}
+
+pub(crate) struct AccountFile(Option<PathBuf>);
+
+impl AccountFile {
+    pub(crate) fn in_folder(folder: Option<&Path>) -> Self {
+        Self(folder.map(|folder| folder.join(FILE)))
+    }
+
+    pub(crate) fn read(&self) -> Result<Kept, GitAccountFailure> {
+        let Some(file) = &self.0 else {
+            return Ok(Kept::default());
+        };
+        match read(file).map_err(StoredError::from)? {
+            StoredRecord::Own(kept) => Ok(kept.into_inner()),
+            StoredRecord::Absent => Ok(Kept::default()),
+            StoredRecord::Damaged(_) => Err(GitAccountFailure::ListDamaged),
+            StoredRecord::Newer => Err(GitAccountFailure::ListNewer),
+        }
+    }
+
+    /// Changes the list as it stands on the disk, where another Atlas may have written meanwhile.
+    pub(crate) fn change<T>(
+        &self,
+        damaged: Damaged,
+        change: impl Fn(&mut Kept) -> Result<T, GitAccountFailure>,
+    ) -> Result<T, GitAccountFailure> {
+        const TRIES: usize = 3;
+        let file = self.0.as_ref().ok_or(GitAccountFailure::NotKept)?;
+        let mut left = TRIES;
+        loop {
+            left -= 1;
+            let found = read(file).map_err(StoredError::from)?;
+            if matches!(found, StoredRecord::Damaged(_)) && damaged == Damaged::Stops {
+                return Err(GitAccountFailure::ListDamaged);
+            }
+            let mut kept = found.or_first(Kept::default)?;
+            kept.format = FORMAT;
+            let answer = change(&mut kept)?;
+            let text = serde_json::to_vec_pretty(&*kept)
+                .map_err(io::Error::from)
+                .map_err(StoredError::from)?;
+            match replace_stored(file, &mut kept, &text) {
+                Ok(_) => return Ok(answer),
+                Err(StoredError::Changed) if left > 0 => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+    }
+
+    pub(crate) fn set_choice(
+        &self,
+        repository: &Path,
+        choice: Option<&Choice>,
+    ) -> Result<(), GitAccountFailure> {
+        if self.read()?.repositories.get(repository) == choice {
+            return Ok(());
+        }
+        self.change(Damaged::Stops, |kept| {
+            match choice {
+                Some(choice) => kept
+                    .repositories
+                    .insert(repository.to_path_buf(), choice.clone()),
+                None => kept.repositories.remove(repository),
+            };
+            Ok(())
+        })
+    }
+}
+
+fn read(file: &Path) -> io::Result<StoredRecord<Kept>> {
+    read_stored(file, FORMAT_FIELD, FORMAT, |bytes| {
+        serde_json::from_slice(bytes)
+    })
+}

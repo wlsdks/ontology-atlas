@@ -16,13 +16,13 @@ use super::turn::in_turn;
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
 
-mod own_config;
-mod settings;
+pub(crate) mod own_config;
+pub(crate) mod settings;
 #[cfg(test)]
-pub(super) mod test_support;
+pub(crate) mod test_support;
 #[cfg(test)]
 mod tests;
-mod undo;
+pub(crate) mod undo;
 
 use own_config::{LockedConfig, Place};
 use settings::{Field, Found, Settings, Source, Surroundings};
@@ -210,7 +210,7 @@ fn read_identity(repo_root: &Path, surroundings: &Surroundings) -> Result<GitIde
 
 /// The name and email as Git writes them on a commit, which leaves some letters out; `None` where it
 /// would refuse to make one. `settings` are `-c` pairs beside those that stand.
-fn carried(
+pub(crate) fn carried(
     repo_root: &Path,
     surroundings: &Surroundings,
     settings: &[&str],
@@ -248,7 +248,7 @@ fn is_in_last_commits(repo_root: &Path, email: &str) -> bool {
 
 /// Git takes any words for an email, and no service then knows whose commit it is. A computer's own
 /// name is a host too.
-fn is_address(email: &str) -> bool {
+pub(crate) fn is_address(email: &str) -> bool {
     let parts = email.rsplit_once('@');
     parts.is_some_and(|(person, host)| !person.is_empty() && !host.is_empty())
         && !email.contains(char::is_whitespace)
@@ -275,9 +275,9 @@ fn set_identity(
         Place::Elsewhere(elsewhere) => return Ok(GitIdentitySet::Elsewhere(elsewhere)),
     };
     let mut locked = LockedConfig::of(turn, repo_root, surroundings, config)?;
-    let undo = Undo::before(&locked)?;
+    let undo = Undo::before(&locked, wanted.map(|(field, _)| field.key()))?;
     for (field, value) in wanted {
-        locked.set(field, value)?;
+        locked.set(field.key(), value)?;
     }
     let after = settings.with_local(locked.entries(true)?);
     for (field, value) in wanted {
@@ -295,7 +295,7 @@ fn set_identity(
         Some((_, email)) if !email.is_empty() => {}
         _ => return Err(coded("git-identity-invalid", "")),
     }
-    let undo = undo.after(&locked, wanted.map(|(_, value)| value.to_string()))?;
+    let undo = undo.after(&locked, wanted.map(|(_, value)| Some(value.to_string())))?;
     locked.take_place()?;
     Ok(GitIdentitySet::Set {
         undo: undo::keep(undo),

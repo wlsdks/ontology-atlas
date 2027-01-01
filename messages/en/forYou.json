@@ -152,6 +152,26 @@
       "agent_changes_take_back": {
         "title": "Undoing what agents changed was cut off",
         "look": "Open Agent changes in Git and press Undo again. Only what still stands is undone."
+      },
+      "git_account_choose": {
+        "title": "Atlas closed before it recorded which Git account you chose for {on}",
+        "look": "The account in Git’s bar shows which one is used there now."
+      },
+      "git_account_put_back": {
+        "title": "Atlas closed before it recorded how going back to the earlier Git account of {on} ended",
+        "look": "The account in Git’s bar shows which one is used there now."
+      },
+      "git_account_remove": {
+        "title": "Atlas closed before it recorded whether the Git account {on} was removed",
+        "look": "Settings shows it under Git accounts if it is still there. No repository changed."
+      },
+      "git_account_save": {
+        "title": "Atlas closed before it recorded whether the Git account {on} was saved",
+        "look": "Settings shows it under Git accounts. If it is not there, add it again. No repository changed."
+      },
+      "git_key_accept": {
+        "title": "Atlas closed before it recorded that {on} may use its key",
+        "look": "The account in Git’s bar asks again if it still has to."
       }
     },
     "about": "About",

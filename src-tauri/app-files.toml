@@ -300,6 +300,25 @@ newer_case = "a_newer_rule_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "git-accepted-keys.json"
+owner = "git_calls::accepted_keys"
+written_by = ["keep"]
+kind = "record"
+consent = true
+format = 1
+newer_case = "a_newer_file_of_accepted_keys_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "git-accounts.json"
+owner = "git_review::accounts::kept"
+written_by = ["AccountFile::change"]
+kind = "record"
+format = 1
+newer_case = "a_newer_list_of_accounts_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "git-auto-pull.json"
 owner = "git_auto_pull::kept"
 written_by = ["Switches::set"]

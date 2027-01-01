@@ -8,13 +8,13 @@ use act_door::Turn;
 
 use super::super::repo::read_plain_file;
 use super::super::runner::{LocalRun, run_git};
-use super::settings::{Entry, Field, Settings, Source, Surroundings};
+use super::settings::{Entry, Settings, Source, Surroundings, as_printed};
 use super::{SettingsElsewhere, Why};
 use crate::classify::refused_by_git;
 use atlas_contract::coded_error::coded;
 
 /// Where the settings of a repository stand.
-pub(super) enum Place {
+pub(crate) enum Place {
     /// In a plain file of the repository's own Git folder.
     Own(PathBuf),
     /// In a file that is not the listed repository's to write.
@@ -24,7 +24,7 @@ pub(super) enum Place {
 impl Place {
     /// A `.git` that names a folder is trusted only where that folder names this one back: a file
     /// received with the documents could name any repository of the person.
-    pub(super) fn of(repo_root: &Path, settings: &Settings<'_>) -> Result<Self, String> {
+    pub(crate) fn of(repo_root: &Path, settings: &Settings<'_>) -> Result<Self, String> {
         let asked = run_git(repo_root, &["rev-parse", "--git-dir", "--git-common-dir"])?;
         let printed: Vec<&str> = asked.stdout.lines().collect();
         let &[git_dir, common] = printed.as_slice() else {
@@ -65,7 +65,7 @@ impl Place {
         })
     }
 
-    pub(super) fn own(&self) -> Option<&Path> {
+    pub(crate) fn own(&self) -> Option<&Path> {
         match self {
             Self::Own(config) => Some(config),
             Self::Elsewhere(_) => None,
@@ -86,19 +86,19 @@ fn names_back(git_dir: &Path, link: &Path) -> bool {
 /// A repository's settings file, held as Git itself holds it: the new text is written to
 /// `config.lock`, which keeps every other Git from changing the file, and then takes its place.
 /// Dropped before that, the file is as it was.
-pub(super) struct LockedConfig<'a> {
+pub(crate) struct LockedConfig<'a> {
     turn: &'a Turn,
     repo_root: &'a Path,
     surroundings: &'a Surroundings,
-    pub(super) config: PathBuf,
+    pub(crate) config: PathBuf,
     lock: PathBuf,
     /// The settings as they stood.
-    pub(super) before: Vec<u8>,
+    pub(crate) before: Vec<u8>,
     is_placed: bool,
 }
 
 impl<'a> LockedConfig<'a> {
-    pub(super) fn of(
+    pub(crate) fn of(
         turn: &'a Turn,
         repo_root: &'a Path,
         surroundings: &'a Surroundings,
@@ -149,7 +149,7 @@ impl<'a> LockedConfig<'a> {
     }
 
     /// What the new text says, with the files it includes or alone.
-    pub(super) fn entries(&self, with_includes: bool) -> Result<Vec<Entry>, String> {
+    pub(crate) fn entries(&self, with_includes: bool) -> Result<Vec<Entry>, String> {
         let includes = if with_includes {
             "--includes"
         } else {
@@ -165,39 +165,44 @@ impl<'a> LockedConfig<'a> {
         Ok(entries.collect())
     }
 
-    /// The values that `field` has in this file alone.
-    pub(super) fn values(&self, field: Field) -> Result<Vec<Option<Vec<u8>>>, String> {
+    /// The values that `key` has in this file alone.
+    pub(crate) fn values(&self, key: &str) -> Result<Vec<Option<Vec<u8>>>, String> {
+        let key = as_printed(key);
         let entries = self.entries(false)?.into_iter();
-        let same = entries.filter(|entry| entry.key == field.key());
+        let same = entries.filter(|entry| entry.key == key);
         Ok(same.map(|entry| entry.value).collect())
     }
 
     /// `value` alone, wherever the file had others.
-    pub(super) fn set(&mut self, field: Field, value: &str) -> Result<(), String> {
-        self.git_config(&["--replace-all", field.key(), value])
+    pub(crate) fn set(&mut self, key: &str, value: &str) -> Result<(), String> {
+        self.git_config(&["--replace-all", key, value])
     }
 
     /// `values` in their order in place of what stands there now, or no such setting.
-    pub(super) fn replace(&mut self, field: Field, values: &[&str]) -> Result<(), String> {
+    pub(crate) fn replace(&mut self, key: &str, values: &[&str]) -> Result<(), String> {
         let Some((first, others)) = values.split_first() else {
-            return self.git_config(&["--unset-all", field.key()]);
+            return if self.values(key)?.is_empty() {
+                Ok(())
+            } else {
+                self.git_config(&["--unset-all", key])
+            };
         };
-        self.set(field, first)?;
+        self.set(key, first)?;
         for value in others {
-            self.git_config(&["--add", field.key(), value])?;
+            self.git_config(&["--add", key, value])?;
         }
         Ok(())
     }
 
-    pub(super) fn text(&self) -> Result<Vec<u8>, String> {
+    pub(crate) fn text(&self) -> Result<Vec<u8>, String> {
         fs::read(&self.lock).map_err(|error| not_written(&error))
     }
 
-    pub(super) fn write_whole(&mut self, text: &[u8]) -> Result<(), String> {
+    pub(crate) fn write_whole(&mut self, text: &[u8]) -> Result<(), String> {
         fs::write(&self.lock, text).map_err(|error| not_written(&error))
     }
 
-    pub(super) fn take_place(mut self) -> Result<(), String> {
+    pub(crate) fn take_place(mut self) -> Result<(), String> {
         fs::rename(&self.lock, &self.config).map_err(|error| not_written(&error))?;
         self.is_placed = true;
         Ok(())
@@ -213,7 +218,7 @@ impl Drop for LockedConfig<'_> {
 }
 
 /// A new file that nobody can read, from its first moment, whom `permissions` keep out.
-pub(super) fn create_with(
+pub(crate) fn create_with(
     place: &Path,
     permissions: &fs::Permissions,
 ) -> std::io::Result<fs::File> {

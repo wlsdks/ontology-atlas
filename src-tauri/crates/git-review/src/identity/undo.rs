@@ -1,58 +1,61 @@
-//! What a name set by Atlas replaced, held in memory until Atlas closes.
+//! What a name or an account set by Atlas replaced, held in memory until Atlas closes.
 
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::own_config::LockedConfig;
-use super::settings::Field;
 use atlas_contract::coded_error::coded;
 
 /// Undos held at once, the oldest forgotten first: the page offers the last one of a repository.
 const HELD: usize = 32;
 
-/// One press of Set.
+/// One press that wrote to a repository's own settings.
 #[derive(Clone)]
-pub(super) struct Undo {
-    pub(super) config: PathBuf,
+pub(crate) struct Undo {
+    pub(crate) config: PathBuf,
     before: Vec<u8>,
     after: Vec<u8>,
-    fields: Vec<Changed>,
+    settings: Vec<Changed>,
 }
 
 #[derive(Clone)]
 struct Changed {
-    field: Field,
+    key: String,
     /// As the file had them, `None` for a key without a value; none when it had no such setting.
     before: Vec<Option<Vec<u8>>>,
-    set: String,
+    /// `None` where Atlas took the setting out.
+    set: Option<String>,
 }
 
 impl Undo {
-    /// Read before anything is written.
-    pub(super) fn before(locked: &LockedConfig<'_>) -> Result<Self, String> {
-        let changed = |field| {
+    /// Read before any of `keys` is written.
+    pub(crate) fn before<'k>(
+        locked: &LockedConfig<'_>,
+        keys: impl IntoIterator<Item = &'k str>,
+    ) -> Result<Self, String> {
+        let changed = |key: &str| {
             Ok::<_, String>(Changed {
-                field,
-                before: locked.values(field)?,
-                set: String::new(),
+                key: key.to_string(),
+                before: locked.values(key)?,
+                set: None,
             })
         };
         Ok(Self {
             config: locked.config.clone(),
             before: locked.before.clone(),
             after: Vec::new(),
-            fields: vec![changed(Field::Name)?, changed(Field::Email)?],
+            settings: keys.into_iter().map(changed).collect::<Result<_, _>>()?,
         })
     }
 
-    /// With the text and the two values that Atlas leaves.
-    pub(super) fn after(
+    /// With the text and the values that Atlas leaves, in the order of the keys.
+    pub(crate) fn after(
         mut self,
         locked: &LockedConfig<'_>,
-        set: [String; 2],
+        set: impl IntoIterator<Item = Option<String>>,
     ) -> Result<Self, String> {
         self.after = locked.text()?;
-        for (changed, set) in self.fields.iter_mut().zip(set) {
+        for (changed, set) in self.settings.iter_mut().zip(set) {
             changed.set = set;
         }
         Ok(self)
@@ -60,15 +63,17 @@ impl Undo {
 
     /// The whole text while the file is as Atlas left it. Else one value at a time, so that every
     /// other line stays, and a value that is no longer the one Atlas set stays too.
-    pub(super) fn put_back(&self, locked: &mut LockedConfig<'_>) -> Result<(), String> {
+    pub(crate) fn put_back(&self, locked: &mut LockedConfig<'_>) -> Result<(), String> {
         if locked.before == self.after {
             return locked.write_whole(&self.before);
         }
-        for changed in &self.fields {
-            let is_ours = matches!(
-                locked.values(changed.field)?.as_slice(),
-                [Some(value)] if value.as_slice() == changed.set.as_bytes()
-            );
+        for changed in &self.settings {
+            let now = locked.values(&changed.key)?;
+            let is_ours = match (&changed.set, now.as_slice()) {
+                (Some(set), [Some(value)]) => value.as_slice() == set.as_bytes(),
+                (None, []) => true,
+                _ => false,
+            };
             if !is_ours {
                 continue;
             }
@@ -78,8 +83,8 @@ impl Undo {
             });
             let texts: Option<Vec<&str>> = texts.collect();
             // Bytes that are no text cannot be handed to Git as one value.
-            let texts = texts.ok_or_else(|| coded("git-command-failed", changed.field.key()))?;
-            locked.replace(changed.field, &texts)?;
+            let texts = texts.ok_or_else(|| coded("git-command-failed", &changed.key))?;
+            locked.replace(&changed.key, &texts)?;
         }
         Ok(())
     }

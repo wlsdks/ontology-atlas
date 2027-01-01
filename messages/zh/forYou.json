@@ -152,6 +152,26 @@
       "agent_changes_take_back": {
         "title": "撤回智能体的更改时中断了",
         "look": "请在 Git 的“智能体的更改”中再次按“撤回”。只会撤回仍然存在的部分。"
+      },
+      "git_account_choose": {
+        "title": "Atlas 在记录你为 {on} 选择的 Git 账号之前就关闭了",
+        "look": "Git 页面顶部的账号会显示现在使用的是哪一个。"
+      },
+      "git_account_put_back": {
+        "title": "Atlas 在记录 {on} 恢复到之前 Git 账号的结果之前就关闭了",
+        "look": "Git 页面顶部的账号会显示现在使用的是哪一个。"
+      },
+      "git_account_remove": {
+        "title": "Atlas 在记录是否移除 Git 账号 {on} 之前就关闭了",
+        "look": "如果还在，设置的 Git 账号中会显示。没有更改任何仓库。"
+      },
+      "git_account_save": {
+        "title": "Atlas 在记录是否保存 Git 账号 {on} 之前就关闭了",
+        "look": "请在设置的 Git 账号中查看。如果没有，请重新添加。没有更改任何仓库。"
+      },
+      "git_key_accept": {
+        "title": "Atlas 在记录 {on} 可以使用其密钥之前就关闭了",
+        "look": "如果仍需确认，Git 页面顶部的账号会再次询问。"
       }
     },
     "about": "对象",

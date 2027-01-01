@@ -374,5 +374,21 @@
   "agent-changes-agent-works": "有智能体正在这个文件夹中工作，因此没有更改任何内容。请在它完成后再试。",
   "agent-changes-git-is-at-work": "这个文件夹中有未完成的 Merge 或 Rebase，因此没有更改任何内容。请先完成它。",
   "agent-changes-not-read": "无法读取文件，因此没有更改任何内容。",
-  "agent-changes-not-saved": "无法写入磁盘记录，因此没有更改任何内容。"
+  "agent-changes-not-saved": "无法写入磁盘记录，因此没有更改任何内容。",
+  "git-accounts-damaged": "无法读取 Git 账号列表。添加账号即可开始新列表。你的仓库保持不变。",
+  "git-accounts-newer": "Git 账号列表由更新版本的 Atlas 写入，因此保持原样。请更新 Atlas 后再试。",
+  "git-accounts-not-kept": "未更改任何内容。无法在此电脑上保存 Git 账号。请确认磁盘有空间后再试。",
+  "git-account-gone": "未更改任何内容。此账号已不在列表中。",
+  "git-accounts-too-many": "列表已满。请移除不再使用的账号后再试。",
+  "git-account-label": "请填写此账号的标签。",
+  "git-key-path": "未写入任何内容。ssh 会把路径中的 %、$、引号或反斜杠理解为别的内容，因此 Atlas 无法使用此路径的密钥。请选择其他路径的密钥。",
+  "git-key-gone": "此账号的密钥文件不存在，因此没有发送、接收或更改任何内容。请放回该文件，或在 Git 栏末尾选择其他账号。",
+  "git-account-saved-sign-in": "未写入任何内容。请填写用户名和 github.com 这样的主机。",
+  "git-account-address-needed": "未写入任何内容。使用密钥需要此仓库的 SSH 地址。请填写后再试。",
+  "git-account-address": "未写入任何内容。请填写 git@host.example:owner/repository.git 这样的 SSH 地址。",
+  "git-account-settings-outside": "未写入任何内容。此仓库的设置文件在仓库之外，其他仓库可能也在使用它。",
+  "git-account-settings-variable": "未写入任何内容。Atlas 启动时带有设置姓名、邮箱或登录方式的环境变量，它仍会优先。",
+  "git-account-settings-overruled": "未写入任何内容。此仓库的另一个设置文件设置了相同的值，它仍会优先。",
+  "git-account-undo-gone": "未更改任何内容。Atlas 不再保留之前的账号。请在列表中选择。",
+  "git-key-not-alone": "未使用该密钥。此仓库现在指定了另一个密钥或另一个登录程序。请重新查看账号。"
 }
