@@ -285,3 +285,40 @@ fn a_long_text_costs_no_more_a_letter_than_a_short_one() {
         assert!(long < short * 10, "{unit:?}: {short:?}, then {long:?}");
     }
 }
+
+/// An answer on signing names the line a key begins with; what follows it is no key.
+#[test]
+fn a_sentence_that_names_the_line_of_a_key_hides_nothing() {
+    for named in [
+        "Files that begin with `-----BEGIN PRIVATE KEY-----` are refused.\n\nThe next one.\n",
+        "It looks for -----BEGIN RSA PRIVATE KEY----- in each file.\n\n```ts\nconst a = 1;\n```\n",
+        "It looks for \"-----BEGIN PGP PRIVATE KEY BLOCK-----\".\nThen it stops.\n",
+        "-----BEGIN PRIVATE KEY-----\u{b85c} \u{c2dc}\u{c791}\u{d558}\u{b294} \u{d30c}\u{c77c}\n\n\u{b2e4}\u{c74c}\n",
+        "First this.\n\nEach one goes on to -----END PRIVATE KEY----- and stops.\n",
+    ] {
+        assert_eq!(masked_markdown(named), None, "{named}");
+    }
+    // What stands behind the words `private key` can read as its value, and no more than that goes.
+    let both = "First.\n\nFrom `-----BEGIN PRIVATE KEY-----` up to `-----END PRIVATE KEY-----`.\n\nLast.\n";
+    let shown = masked_markdown(both).unwrap_or_else(|| both.to_string());
+    assert!(
+        shown.starts_with("First.\n\nFrom `-----BEGIN PRIVATE KEY-----` up to `")
+            && shown.ends_with("`.\n\nLast.\n"),
+        "{shown}"
+    );
+    let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC";
+    for held in [
+        format!("`-----BEGIN PRIVATE KEY-----`\n{body}\nabc="),
+        format!("-----BEGIN PRIVATE KEY----- {body} abc="),
+        format!("[\"-----BEGIN PRIVATE KEY-----\", \"{body}\", \"abc=\"]"),
+        format!("\"-----BEGIN PRIVATE KEY-----\",\n\n  \"{body}\",\n"),
+        format!("{body}\nshort\n`-----END PRIVATE KEY-----`\n").replace("short\n", ""),
+        format!("{body}\\nshort\\n-----END PRIVATE KEY-----"),
+        "-----BEGIN PRIVATE KEY-----\\nshort".to_string(),
+        "-----BEGIN PRIVATE KEY-----\nshort".to_string(),
+        "-----BEGIN PRIVATE KEY-----".to_string(),
+    ] {
+        let shown = masked_markdown(&held).expect("a mask");
+        assert!(!shown.contains(body) && !shown.contains("short"), "{shown}");
+    }
+}

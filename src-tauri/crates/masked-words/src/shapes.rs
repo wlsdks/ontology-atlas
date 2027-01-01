@@ -5,7 +5,7 @@ use secret_text::{MASK, begins_as_token};
 use super::text::{Letters, NONE, Span, is_far, joined};
 
 /// A private key goes whole. Where its end is missing all that follows it goes too, and where its beginning
-/// is missing all that is before it.
+/// is missing all that is before it. A sentence that only names such a line hides nothing ([`is_begin_named`]).
 pub(super) fn without_private_keys(text: &str) -> String {
     let mut kept = String::with_capacity(text.len());
     let mut copied = 0;
@@ -13,7 +13,8 @@ pub(super) fn without_private_keys(text: &str) -> String {
     for mark in marks_of_keys(text) {
         match mark {
             KeyMark::Begins { at } => open = open.or(Some(at)),
-            KeyMark::Ends { behind } => {
+            KeyMark::Ends { is_named, .. } if is_named && open.is_none() => {}
+            KeyMark::Ends { behind, .. } => {
                 kept.push_str(
                     text.get(copied..open.take().unwrap_or(copied))
                         .unwrap_or_default(),
@@ -35,7 +36,7 @@ pub(super) fn without_private_keys(text: &str) -> String {
 
 enum KeyMark {
     Begins { at: usize },
-    Ends { behind: usize },
+    Ends { behind: usize, is_named: bool },
 }
 
 fn marks_of_keys(text: &str) -> Vec<KeyMark> {
@@ -57,14 +58,17 @@ fn marks_of_keys(text: &str) -> Vec<KeyMark> {
         let kind = lower.get(from..at)?;
         let line = kind.rfind('\n').map_or(0, |end| end + 1);
         let word = |word| Some(from + line + kind.get(line..)?.rfind(word)?);
-        if let Some(edge) = word("begin ").and_then(edge_of) {
-            return Some((at, KeyMark::Begins { at: edge }));
-        }
-        word("end ").and_then(edge_of)?;
         let rest = lower.get(at + KEY.len()..)?;
         let rest = rest.strip_prefix(" block").unwrap_or(rest);
+        if let Some(edge) = word("begin ").and_then(edge_of) {
+            let after = lower.len() - rest.trim_start_matches(is_dash).len();
+            let is_named = is_begin_named(text.get(after..)?);
+            return (!is_named).then_some((at, KeyMark::Begins { at: edge }));
+        }
+        let edge = word("end ").and_then(edge_of)?;
         let behind = lower.len() - rest.trim_start_matches(is_edge).len();
-        Some((at, KeyMark::Ends { behind }))
+        let is_named = is_end_named(text.get(..edge)?);
+        Some((at, KeyMark::Ends { behind, is_named }))
     });
     let putty = lower
         .match_indices(PUTTY_BEGINS)
@@ -74,11 +78,61 @@ fn marks_of_keys(text: &str) -> Vec<KeyMark> {
         marks.extend(lower.match_indices(PUTTY_ENDS).map(|(at, _)| {
             let line = lower.get(at..).and_then(|rest| rest.find('\n'));
             let behind = line.map_or(lower.len(), |line| at + line);
-            (at, KeyMark::Ends { behind })
+            let is_named = false;
+            (at, KeyMark::Ends { behind, is_named })
         }));
     }
     marks.sort_by_key(|(at, _)| *at);
     marks.into_iter().map(|(_, mark)| mark).collect()
+}
+
+/// As far as is looked from a line that begins or ends a key for a word of it.
+const NEAR_A_KEY: usize = 600;
+
+/// Whether the line a key begins with is only named, as in ``files that begin with `-----BEGIN PRIVATE
+/// KEY-----` are refused``: a mark or a small word goes on right behind it, and neither its line nor the
+/// next one holds a word of a key. `after` is what follows its dashes. In doubt it is a key. O(1).
+fn is_begin_named(after: &str) -> bool {
+    let near = &after[..after.floor_char_boundary(NEAR_A_KEY)];
+    let (line, below) = near.split_once('\n').unwrap_or((near, ""));
+    let next = below.lines().find(|line| !line.trim().is_empty());
+    let closes = line.starts_with(['`', '"', '\'', ')', '.', ',', '\u{201d}', '\u{2019}']);
+    !holds_a_key(line)
+        && !holds_a_key(next.unwrap_or_default())
+        && (closes || line.split_whitespace().next().is_some_and(is_small_word))
+}
+
+/// The same for the line a key ends with. `before` is what stands before its dashes.
+fn is_end_named(before: &str) -> bool {
+    let near = &before[before.ceil_char_boundary(before.len().saturating_sub(NEAR_A_KEY))..];
+    let (above, line) = near.rsplit_once('\n').unwrap_or(("", near));
+    let last = above.lines().rfind(|line| !line.trim().is_empty());
+    let opens = line.ends_with(['`', '"', '\'', '(', '\u{201c}', '\u{2018}']);
+    !holds_a_key(line)
+        && !holds_a_key(last.unwrap_or_default())
+        && (opens
+            || line
+                .split_whitespace()
+                .next_back()
+                .is_some_and(is_small_word))
+}
+
+/// Whether one of its words is as long as a line of a key and of its letters alone.
+fn holds_a_key(line: &str) -> bool {
+    const LEAST: usize = 24;
+    let is_of_a_key =
+        |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '+' | '/' | '=');
+    line.split(|letter| !is_of_a_key(letter))
+        .any(|word| word.len() >= LEAST)
+}
+
+/// A word of a sentence: small letters, or those of a script no key is written in.
+fn is_small_word(word: &str) -> bool {
+    let bare = word.trim_end_matches(['.', ',', ':']);
+    !bare.is_empty()
+        && bare
+            .chars()
+            .all(|letter| letter.is_ascii_lowercase() || !letter.is_ascii())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
