@@ -71,7 +71,7 @@ export function TopologyNeuralLegend({
         {(counts ? whole > 0 || (measured && untold === 0) : drawsAmber(evidence, nodes, true)) ? (
           <span data-legend-key data-testid="topology-neural-legend-stale" className={key}>
             <KindDot radius={3} ink="var(--color-status-warning)" />
-            {counts === null || (whole > 0 && whole === 0) ? tDial("keyStale") : whole > stale ? tDial("stalePart", { count: stale, total: whole }) : tDial("stale", { count: stale })}
+            {counts === null ? tDial("keyStale") : whole > stale ? tDial("stalePart", { count: stale, total: whole }) : tDial("stale", { count: stale })}
           </span>
         ) : null}
         {untold > 0 ? (
