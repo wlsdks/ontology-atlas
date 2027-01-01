@@ -746,8 +746,93 @@ fn a_fetch_on_a_branch_without_an_upstream_asks_origin() {
     let mirror = "+refs/heads/*:refs/heads/*";
     scratch.git(&["config", "remote.origin.fetch", mirror]);
     let before = scratch.git(&["for-each-ref"]);
-    let result = git_fetch(scratch.vault()).unwrap();
-    assert!(!result.ok);
-    assert_eq!(result.summary, "remote-writes-over-branches");
+    let refused = git_fetch(scratch.vault()).unwrap_err();
+    assert_eq!(refused, "remote-writes-over-branches: remote.origin.fetch");
     assert_eq!(scratch.git(&["for-each-ref"]), before);
+}
+
+type Trap = (&'static str, fn(&Scratch), &'static str);
+
+/// Each way a repository can lead a press over `mine`, with what the refusal names.
+fn traps() -> Vec<Trap> {
+    fn mirrored(scratch: &Scratch) {
+        let setting = [
+            "config",
+            "remote.origin.fetch",
+            "+refs/heads/*:refs/heads/*",
+        ];
+        scratch.git(&setting);
+    }
+    fn through_a_name(scratch: &Scratch) {
+        let name = "refs/remotes/origin/main";
+        scratch.git(&[
+            "config",
+            "remote.origin.fetch",
+            &format!("+refs/heads/main:{name}"),
+        ]);
+        scratch.git(&["symbolic-ref", name, "refs/heads/mine"]);
+    }
+    #[cfg(unix)]
+    fn through_a_link(scratch: &Scratch) {
+        let origins = scratch.work.join(".git/refs/remotes/origin");
+        std::fs::remove_dir_all(&origins).unwrap();
+        std::os::unix::fs::symlink("../heads", &origins).unwrap();
+    }
+    vec![
+        ("mirror", mirrored, "remote.origin.fetch"),
+        ("name", through_a_name, "refs/remotes/origin/main"),
+        #[cfg(unix)]
+        ("link", through_a_link, ".git/refs/remotes/origin"),
+    ]
+}
+
+/// On `main`, behind what origin has, with a commit on `mine` that was never sent.
+fn with_mine(name: &str) -> Scratch {
+    let scratch = Scratch::new(name);
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "two.md", "two");
+    scratch.git(&["switch", "-q", "-c", "mine"]);
+    scratch.commit("mine.md", "mine");
+    scratch.git(&["switch", "-q", "main"]);
+    scratch
+}
+
+#[test]
+fn a_fetch_and_a_pull_stop_before_they_write_over_a_branch() {
+    for (trap, set, named) in traps() {
+        let scratch = with_mine(&format!("over-{trap}"));
+        set(&scratch);
+        let before = scratch.git(&["for-each-ref"]);
+        let refused = format!("remote-writes-over-branches: {named}");
+        assert_eq!(git_fetch(scratch.vault()).unwrap_err(), refused, "{trap}");
+        assert_eq!(git_pull(scratch.vault()).unwrap_err(), refused, "{trap}");
+        assert!(
+            !fetch_prune_origin(&Turns::of_the_app(), &scratch.work),
+            "{trap}"
+        );
+        assert_eq!(scratch.git(&["for-each-ref"]), before, "{trap}");
+        assert_eq!(scratch.git(&["status", "--porcelain"]), "", "{trap}");
+    }
+}
+
+/// A merge notes in `ORIG_HEAD` where the branch stood, and so over the branch that stands for.
+#[test]
+fn a_pull_stops_where_its_note_would_go_over_a_branch() {
+    for diverged in [false, true] {
+        let scratch = with_mine("over-former-head");
+        if diverged {
+            scratch.commit("three.md", "three");
+        }
+        scratch.git(&["symbolic-ref", "ORIG_HEAD", "refs/heads/mine"]);
+        let own = ["for-each-ref", "refs/heads"];
+        let before = scratch.git(&own);
+        let refused = git_pull(scratch.vault()).unwrap_err();
+        assert_eq!(refused, "former-head-is-branch: .git/ORIG_HEAD -> mine");
+        assert_eq!(scratch.git(&own), before);
+        // As the page says to.
+        std::fs::remove_file(scratch.work.join(".git/ORIG_HEAD")).unwrap();
+        git_pull(scratch.vault()).expect("it pulls then");
+        assert!(scratch.work.join("two.md").exists());
+    }
 }

@@ -13,7 +13,8 @@ use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
 use crate::git_answers::{commit_of, is_made, require_unlocked};
 use crate::here::{
-    Here, Uncommitted, require_nothing_unfinished, require_stashable, require_unfiltered, top_of,
+    Here, Uncommitted, require_note_of_its_own, require_nothing_unfinished, require_stashable,
+    require_unfiltered, top_of,
 };
 use crate::operations::{
     StashDrop, StashDropInput, StashMake, StashMakeInput, StashRestore, StashRestoreInput,
@@ -145,6 +146,7 @@ pub(crate) fn require_possible(top: &Path, here: &Here) -> Result<(), Halted> {
     if here.head.is_none() {
         return Err(BranchRefusal::NoCommit.into());
     }
+    require_note_of_its_own(top)?;
     let new = Uncommitted::read(top)?.new;
     require_unfiltered(top, &["HEAD"], &new)?;
     require_stashable(top)

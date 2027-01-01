@@ -15,6 +15,7 @@
 //! - [`branch_checkout`]: which worktree has a branch.
 //! - [`in_base`]: whether that branch has the work of a commit.
 //! - [`classify`]: what Git's own words say went wrong.
+//! - [`written_over`]: where a fetch or a merge would write over a branch of the person's.
 //! - [`hidden_edits`]: the edits a clean `git status` leaves out.
 //! - [`index_lock`]: Git's lock of the index, for a step that must delete nothing it did not compare.
 //! - [`kept_indexes`]: the indexes kept for the questions a page repeats.
@@ -61,6 +62,7 @@ pub mod test_git;
 mod test_support;
 pub mod turn;
 pub mod worktree_places;
+pub mod written_over;
 
 pub use stand_in::GIT_STANDS_IN;
 

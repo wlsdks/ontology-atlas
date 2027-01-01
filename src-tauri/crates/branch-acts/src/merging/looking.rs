@@ -19,8 +19,8 @@ use crate::act_failure::BranchActFailure;
 use crate::branch_names::require_allowed;
 use crate::git_answers::{commit_of, require_unlocked};
 use crate::here::{
-    Here, LONGEST_NAME, require_fetched, require_nothing_unfinished, require_plain_index,
-    require_unfiltered, taken_by_a_stash, top_of,
+    Here, LONGEST_NAME, require_fetched, require_note_of_its_own, require_nothing_unfinished,
+    require_plain_index, require_unfiltered, taken_by_a_stash, top_of,
 };
 use crate::refusal::{BranchRefusal, Halted, NotForeseen, unless_empty};
 use crate::switching::remote_ref;
@@ -239,6 +239,7 @@ impl Tried {
             }
         };
         let forwards = tree.is_none();
+        require_note_of_its_own(top)?;
         require_unfiltered(top, &["HEAD", &commit], &[])?;
         require_fetched(top, &arriving)?;
         require_clear(top, &arriving)?;
