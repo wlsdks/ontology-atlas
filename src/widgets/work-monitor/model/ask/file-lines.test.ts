@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { rowsOf, same } from './file.fixture';
+import { rowsOf, same } from './file-lines.fixture';
 import { blocksOf, lineOnTop, linesIn, numberOf, sumOfRows, type Block, countBelow, wrapIndentOf } from './file-lines';
 
 const drawn = (blocks: readonly Block[]) => blocks.map((block) => (block.is === 'line' ? numberOf(block.line) : block.is === 'fold' ? `${block.from}-${block.to}` : `gap ${block.count}`));

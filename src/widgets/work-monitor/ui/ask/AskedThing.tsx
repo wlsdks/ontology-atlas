@@ -1,17 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut } from '@/features/agent-talk';
+import { spelledOut } from '@/shared/lib/agent-chat/spelled-out';
 import type { Field, Row, TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { ChangedLines } from '@/shared/ui/changed-lines/changed-lines';
 import { lastBreakOf, linesBetween } from '@/shared/ui/changed-lines/lines-between';
 import { PlanText } from '@/shared/ui/chat-markdown/plan-text';
 
-import { commandSteps } from '../../../model/work/command-steps';
-import { blocksOf, withGoneFolded, type LineRange } from '../../../model/work/file-lines';
-import type { WriteEffect } from '../../../model/work/written-file';
-import { FileLines } from '../file/FileLines';
+import { commandSteps } from '../../model/ask/command-steps';
+import { blocksOf, withGoneFolded, type LineRange } from '../../model/ask/file-lines';
+import type { WriteEffect } from '../../model/ask/written-file';
+import { FileLines } from './FileLines';
 
 const CODE = 'font-terminal text-terminal leading-terminal [font-variant-ligatures:none] [tab-size:2]';
 const TEXT = `${CODE} whitespace-pre-wrap wrap-anywhere text-[color:var(--color-text-primary)]`;

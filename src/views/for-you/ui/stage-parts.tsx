@@ -107,7 +107,7 @@ export function StageHead({ kind, name, detail, isAnswered, children }: { kind: 
       <RowGlyph kind={kind} isAnswered={isAnswered} />
       <span className={cn('truncate', detail ? 'flex-none' : 'min-w-0')}>{name}</span>
       {detail ? <span title={detail} className={cn('min-w-0 truncate', TERTIARY)}>{detail}</span> : null}
-      {children ? <span className={cn('ml-auto flex min-w-0 items-center gap-4 pl-3 tabular-nums', TERTIARY)}>{children}</span> : null}
+      {children ? <span className={cn('ml-auto flex items-center gap-4 pl-3 tabular-nums', detail ? 'flex-none' : 'min-w-0', TERTIARY)}>{children}</span> : null}
     </div>
   );
 }

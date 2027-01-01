@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut } from '@/features/agent-talk';
+import { spelledOut } from '@/shared/lib/agent-chat/spelled-out';
 import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { scrollEdgeMask } from '@/shared/lib/overlays/use-scroll-edges';
@@ -10,18 +10,17 @@ import { IconButton } from '@/shared/ui';
 import type { OpenTerminal } from '@/features/terminal';
 import { NO_DRAFT, type Draft } from '@/shared/lib/agent-chat/choice-draft';
 
-import { type TaskAsksState } from '../../../model/work/task-asks';
-import { effectOf, mayLose } from '../../../model/work/written-file';
+import { type TaskAsksState } from '../../model/ask/task-asks';
+import { effectOf, mayLose } from '../../model/ask/written-file';
 import { useAnswerGuard } from '@/widgets/work-monitor';
 import { StateGlyph } from '../StateGlyph';
-import { FOCUS_CLASS } from '../work-classes';
+import { FOCUS_CLASS, TALK_CARD_CLASS } from './ask-classes';
 import { AboutAsked, AskedThing, WhatGoes } from './AskedThing';
 import { useTitleOf } from './asked-words';
 import { Decide } from './Decide';
 import { Questions } from './Questions';
 import { CODE_SPACE, linesBelow, useAnswerCover, useBelow } from './use-answer-cover';
 import { useAskedFile } from './use-asked-file';
-import { TALK_CARD_CLASS } from '../talk/talk-classes';
 
 const CODE_KINDS: ReadonlySet<TaskAsk['what']['kind']> = new Set(['command', 'write', 'edit']);
 /** Less than this below is the rounding of a row. */

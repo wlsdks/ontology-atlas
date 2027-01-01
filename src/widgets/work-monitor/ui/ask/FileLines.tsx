@@ -7,9 +7,9 @@ import { cn } from '@/shared/lib/cn';
 import { CodeLineText } from '@/shared/ui/authored-text/code-line-text';
 import { RowButton } from '@/shared/ui';
 
-import { numberOf, wrapIndentOf, type Block, type LineRange } from '../../../model/work/file-lines';
-import { ADDED_CLASS, REMOVED_CLASS } from '../Lines';
-import { FOCUS_CLASS } from '../work-classes';
+import { numberOf, wrapIndentOf, type Block, type LineRange } from '../../model/ask/file-lines';
+
+import { ADDED_CLASS, FOCUS_CLASS, REMOVED_CLASS } from './ask-classes';
 
 /** One letter of the terminal's face is 1ch: numbers, a gap, the sign, two gaps, the text. */
 const COLUMNS = ['grid-cols-[3ch_1ch_minmax(0,1fr)]', 'grid-cols-[4ch_1ch_minmax(0,1fr)]', 'grid-cols-[5ch_1ch_minmax(0,1fr)]'] as const;

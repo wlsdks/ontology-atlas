@@ -6,9 +6,9 @@ import type { KeptDetail, OutputShows, Step } from '@/shared/contract/task-asks'
 import { call } from '@/shared/lib/atlas-client/call';
 import { cn } from '@/shared/lib/cn';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
+import { AskedThing } from '@/widgets/work-monitor';
 
 import type { StepBody } from '../../../model/talk/talk-rows';
-import { AskedThing } from '../answer/AskedThing';
 import { FOCUS_CLASS } from '../work-classes';
 import { TERMINAL_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';

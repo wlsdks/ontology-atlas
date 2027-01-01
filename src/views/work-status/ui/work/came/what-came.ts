@@ -1,6 +1,6 @@
 import type { Report, ReportAsked, Section, TaskEnd, WhatCame } from '@/shared/contract/task-asks';
+import type { RowGlyph } from '@/widgets/work-monitor';
 
-import type { RowGlyph } from '../StateGlyph';
 
 /** How the block's head names the end. `atMs` is `null` where the kept time is that of the beginning. */
 export type CameHead = EndedHead | { is: 'worked-on'; atMs: number };

@@ -6,8 +6,7 @@ import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window'
 import { useToast } from '@/shared/ui/toast/toast';
 
 import { stageTerminalOf } from '../../../model/work/task-terminals';
-import { agentTerminalOf, runsAgent } from '@/widgets/work-monitor';
-import { pageAsks } from '../answer/page-asks';
+import { agentTerminalOf, pageAsks, runsAgent } from '@/widgets/work-monitor';
 import { workDesk } from '../desk';
 
 /** An agent that was given a request and is not heard this long after its start most likely asks whether to trust the folder. */

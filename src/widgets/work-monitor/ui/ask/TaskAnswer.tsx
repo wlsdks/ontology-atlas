@@ -10,12 +10,12 @@ import { Button } from '@/shared/ui';
 import type { OpenTerminal } from '@/features/terminal';
 import { NO_DRAFT } from '@/shared/lib/agent-chat/choice-draft';
 
-import { isAnsweredUnseen, isFoldedNow, wordsOf, type Outcome, type Said, type Unsent } from '../../../model/work/task-asks';
+import { isAnsweredUnseen, isFoldedNow, wordsOf, type Outcome, type Said, type Unsent } from '../../model/ask/task-asks';
 import { StateGlyph } from '../StateGlyph';
 import { AnswerCard } from './AnswerCard';
 import { firstLineOf, useTitleOf } from './asked-words';
-import { pageAsks } from './page-asks';
-import { TALK_CARD_CLASS } from '../talk/talk-classes';
+import { pageAsks } from '../../model/ask/page-asks';
+import { TALK_CARD_CLASS } from './ask-classes';
 
 /** How long the page says what was given. */
 const SAID_MS = 2_000;
@@ -77,10 +77,12 @@ export interface TaskAnswerProps {
   focusFile?: () => boolean;
   /** On the board of worktrees, where it is what the person came for: never folded. */
   isLarge?: boolean;
+  /** On a screen other than Work, whose keys do not lead to it. */
+  isOutsideWork?: boolean;
 }
 
 /** What the agent asks and the answers to it, over the top of its terminal or at the foot of its conversation; it says as well how the last one ended. */
-export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_SHIFT, isOverFile = false, focusFile = NO_FILE, isLarge = false }: TaskAnswerProps) {
+export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_SHIFT, isOverFile = false, focusFile = NO_FILE, isLarge = false, isOutsideWork = false }: TaskAnswerProps) {
   const t = useTranslations('workStatus.answerHere');
   const titleOf = useTitleOf();
   const { task, state, asks, outcome, unsent, insideRef } = view;
@@ -110,6 +112,11 @@ export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_
     insideRef.current = false;
     if (view.shows === 'said' && !focusFile()) focusBelow();
   }, [standing, view.shows, focusBelow, titleRef, insideRef, focusFile]);
+  useEffect(() => {
+    if (isOutsideWork || state.goesTo !== task || titleRef.current === null) return;
+    titleRef.current.focus({ preventScroll: true });
+    pageAsks.hasArrived();
+  }, [isOutsideWork, state.goesTo, task, standing, titleRef]);
   useEffect(() => {
     const onFocusMoved = ({ target }: FocusEvent) => {
       if (target instanceof Node && !boxRef.current?.contains(target)) insideRef.current = false;
@@ -171,7 +178,7 @@ export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_
   return (
     <>
       <p role="status" data-testid="work-ask-status" className="sr-only">
-        {outcome?.is === 'elsewhere' && !ask ? t('leftForTerminalSaid') : outcome && outcome.is !== 'elsewhere' && !ask ? t(saidOf(outcome.ask, outcome.is)) : ask ? `${titleOf(ask)}. ${t('goToIt')}` : ''}
+        {outcome?.is === 'elsewhere' && !ask ? t('leftForTerminalSaid') : outcome && outcome.is !== 'elsewhere' && !ask ? t(saidOf(outcome.ask, outcome.is)) : ask ? (isOutsideWork ? titleOf(ask) : `${titleOf(ask)}. ${t('goToIt')}`) : ''}
       </p>
       {card === null ? null : (
         <div

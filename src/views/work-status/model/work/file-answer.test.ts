@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import type { StartedWorkFileOutput } from '@/shared/contract/work-changes';
 
 import { answerOf, sinceRead } from './file-answer';
-import { fileOf } from './file.fixture';
+import { fileOf } from '@/widgets/work-monitor/model/ask/file-lines.fixture';
 import { changesIn, counted, folder } from './task-changes.fixture';
 
 const asked = (answer: Extract<StartedWorkFileOutput, { kind: 'asked' }>['answer']) => answerOf({ kind: 'ok', value: { kind: 'asked', answer } }).is;

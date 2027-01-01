@@ -3,13 +3,11 @@ import { useTranslations } from 'use-intl';
 
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
-import type { ListRow, Monitor } from '@/widgets/work-monitor';
+import { type ListRow, type Monitor, StateGlyph, TaskAnswer, useTaskAnswer } from '@/widgets/work-monitor';
 
 import { goesOn, useAskQuestion, useAskWhere, type OutsideAsk } from '../../ask/ask-words';
 import { GoesOn, WaitCard, wholeOf } from '../../ask/WaitCard';
-import { TaskAnswer, useTaskAnswer } from '../answer/TaskAnswer';
 import { COMMAND_CLASS } from '../elsewhere/DoingNow';
-import { StateGlyph } from '../StateGlyph';
 
 /** Asked in a terminal: what, and the way to it where it is Atlas's own, else where to answer. */
 function AnsweredThere({ ask, onAnswer }: { ask: OutsideAsk; onAnswer: (() => void) | null }) {

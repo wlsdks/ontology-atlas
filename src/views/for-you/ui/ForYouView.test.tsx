@@ -1,3 +1,4 @@
+import type { TaskAsksItem, TaskAsksSnapshot } from '@/shared/contract/task-asks';
 import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
 import { cutOffAddress } from '../model/for-you-row-address';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -9,6 +10,7 @@ import { LocalVaultProvider } from '@/entities/vault-session';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { ToastProvider } from '@/shared/ui';
 import { waitFor } from '@/tests/helpers/wait-for';
+import { ANSWER_GUARD_MS } from '@/widgets/work-monitor/ui/ask/use-answer-guard';
 
 import enMessages from '../../../../messages/en.json';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
@@ -26,6 +28,13 @@ vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link')
 const proposals = vi.hoisted(() => ({ count: 0 }));
 vi.mock('../model/use-memory-proposal-count', () => ({ useMemoryProposalCount: () => proposals.count }));
 vi.mock('@tanstack/react-router', async (original) => ({ ...(await original<object>()), useNavigate: () => vi.fn() }));
+
+const answered = vi.hoisted(() => vi.fn());
+const agents = vi.hoisted(() => ({ tell: null as null | { onSnapshot: (told: TaskAsksSnapshot) => void; onItem: (told: TaskAsksItem) => void } }));
+vi.mock('@/widgets/work-monitor/model/ask/page-asks', async () => {
+  const { createTaskAsks } = await import('@/widgets/work-monitor/model/ask/task-asks');
+  return { pageAsks: createTaskAsks({ read: (reader) => ((agents.tell = reader), () => {}), send: async (...sent) => (answered(...sent), 'done') }) };
+});
 
 /** A wide page, which jsdom does not lay out: all of it stands but the button that brings the queue on a narrow one. */
 beforeEach(() => {
@@ -152,6 +161,26 @@ describe('For you', () => {
     expect(screen.getByTestId('for-you-row')).toHaveTextContent(`shop · ${enMessages.forYou.session.row.approval}`);
     expect(within(stage()).getByTestId('for-you-fact-project')).toHaveTextContent('shop');
     expect(within(stage()).getByTestId('for-you-fact-asks')).toHaveTextContent('pnpm test');
+  });
+
+  it('answers the agent of a task on its own card: Enter goes to it, Escape back to its row, and Allow reaches the agent', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const onOpen = vi.fn();
+    renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'main-1f', task: { id: 'task-1', name: 'Refund mail' }, branch: 'atlas/main-1f', path: '/shop/main-1f', state: 'approval', asks: 'pnpm test', firstSeenMs: NOW - 180_000 }] } }, { onOpen });
+    act(() => agents.tell!.onSnapshot({ standings: [], asks: [{ id: 'ask-1', task: 'task-1', terminal: 't', askedAt: null, elsewhere: null, what: { kind: 'command', command: 'pnpm test && pnpm lint', description: null, inBackground: false, limitMs: null, others: [] } }] }));
+    expect(within(stage()).getByTestId('work-ask-text')).toHaveTextContent('pnpm test && pnpm lint');
+    screen.getByTestId('for-you-row').focus();
+    fireEvent.keyDown(screen.getByTestId('for-you-row'), { key: 'Enter' });
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(screen.getByTestId('work-ask-title')).toHaveFocus();
+    fireEvent.keyDown(screen.getByTestId('work-ask-title'), { key: 'Escape' });
+    expect(screen.getByTestId('for-you-row')).toHaveFocus();
+    vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
+    const allow = screen.getByTestId('work-ask-allow');
+    fireEvent.pointerDown(allow);
+    fireEvent.click(allow);
+    await waitFor(() => expect(answered).toHaveBeenCalledWith('ask-1', { kind: 'allow-once' }));
   });
 
   it('opens the first row on Enter while the focus is on the title, where arriving leaves it', () => {

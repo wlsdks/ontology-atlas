@@ -1,6 +1,7 @@
 import { createContext } from 'react';
 
-import type { RowGlyph } from '../StateGlyph';
+import type { RowGlyph } from '@/widgets/work-monitor';
+
 
 /** In characters, of what is passed on at once. Rust holds the same limit. */
 export const LONGEST_PASSED = 2_000;

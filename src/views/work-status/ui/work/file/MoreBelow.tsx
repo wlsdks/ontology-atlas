@@ -1,7 +1,8 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { countBelow } from '../../../model/work/file-lines';
+import { countBelow } from '@/widgets/work-monitor';
+
 
 /** The foot of an open file: how many changed lines stand below what is in sight. */
 export function MoreBelow({ textRef, bodyRef }: { textRef: RefObject<HTMLElement | null>; bodyRef: RefObject<HTMLElement | null> }) {
