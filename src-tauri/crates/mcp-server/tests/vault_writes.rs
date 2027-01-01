@@ -270,6 +270,53 @@ fn a_rename_to_another_folder_moves_the_links_written_from_each_notes_own_folder
     assert!(basket.contains("[Pay](capabilities/pay.md)"), "{basket}");
 }
 
+/// Each short name still means the note it meant once a rename or a merge took that name or freed it,
+/// and a folder of code that ends like the note is no name of it.
+#[test]
+fn a_rename_and_a_merge_leave_every_other_name_meaning_what_it_meant() {
+    let mut vault = Vault::start();
+    let note = |at: usize, kind: &str, slug: &str, relations: &str| {
+        format!(
+            "---\nuid: 44444444-4444-4444-8444-44444444444{at}\nkind: {kind}\nslug: {slug}\ntitle: {slug}\n{relations}---\n\nText.\n"
+        )
+    };
+    let notes = [
+        ("domain", "domains/login", ""),
+        ("capability", "capabilities/auth", "domain: login\n"),
+        ("element", "elements/session", ""),
+        ("element", "elements/token", ""),
+        (
+            "capability",
+            "capabilities/pay",
+            "domain: login\ndependencies: [auth]\nelements: [src/auth, src/token, token]\n",
+        ),
+    ];
+    for (at, (kind, slug, relations)) in notes.into_iter().enumerate() {
+        vault.plant(&format!("{slug}.md"), &note(at, kind, slug, relations));
+    }
+    let answer = vault.call(
+        "rename_concept",
+        r#"{"oldSlug":"capabilities/auth","newSlug":"capabilities/login","confirm":true}"#,
+    );
+    assert_eq!(answer["ok"], true, "{answer}");
+    let moved = vault.file("capabilities/login.md").expect("the moved note");
+    assert!(moved.contains("domain: domains/login\n"), "{moved}");
+    let answer = vault.call_guarded(
+        "merge_concepts",
+        "elements/token",
+        r#""fromSlug":"elements/token","intoSlug":"elements/session","confirm":true"#,
+    );
+    assert_eq!(answer["ok"], true, "{answer}");
+    let pay = vault.file("capabilities/pay.md").expect("the referrer");
+    for line in [
+        "domain: domains/login\n",
+        "dependencies: [capabilities/login]\n",
+        "elements: [session, src/auth, src/token]\n",
+    ] {
+        assert!(pay.contains(line), "{line} in {pay}");
+    }
+}
+
 /// A file already named like a Windows device is a file to look after, not one to refuse: a rename
 /// reaches it as a referrer, and it can be renamed and deleted. Only a new file takes the name
 /// `nul` or `aux` from nobody.

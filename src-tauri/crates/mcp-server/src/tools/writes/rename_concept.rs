@@ -6,7 +6,7 @@ use confined_files::{PlanEntry, WritablePath};
 use vault_document::schema::flat_slug_issue;
 use vault_edit::{
     CREATABLE_KINDS, KeyChange, NodeFields, Redirect, Setting, SourceDocument, edit_frontmatter,
-    edit_text, keep_links_of_moved_note, plan_redirect, replace_body,
+    edit_text, keep_links_of_moved_note, keep_relations_of_moved_note, plan_redirect, replace_body,
 };
 
 use super::answer_fields::{Fields, output};
@@ -286,6 +286,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         });
     }
     let mut next_text = keep_links_of_moved_note(&source.raw, &disk_old, &new_slug);
+    next_text = keep_relations_of_moved_note(&next_text, view.documents(), &disk_old, &new_slug)
+        .map_err(|refusal| entry_refusal(&disk_old, &refusal))?;
     if source
         .document
         .frontmatter()
@@ -677,6 +679,13 @@ fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, Tool
         changes.push(KeyChange::set("slug", Setting::text(&canonical_new)));
     }
     let kept_links = keep_links_of_moved_note(&source.raw, &canonical_old, &canonical_new);
+    let kept_links = keep_relations_of_moved_note(
+        &kept_links,
+        view.documents(),
+        &canonical_old,
+        &canonical_new,
+    )
+    .map_err(|refusal| entry_refusal(&canonical_old, &refusal))?;
     let mut next_text = edit_frontmatter(&kept_links, &changes).map_err(edit_refusal)?;
     next_text = edit_text(&next_text, "domain", next_domain.next)
         .map_err(|refusal| entry_refusal(&canonical_old, &refusal))?;

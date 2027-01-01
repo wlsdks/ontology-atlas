@@ -24,7 +24,7 @@ use regex::{Captures, Regex};
 use vault_document::schema::{
     Currentness, REVIEWED_DIGEST_KEY, is_node_uid, review_currentness, review_digest,
 };
-use vault_document::{Document, LoadedDocument, RawShape, ReferenceIndex, tail_of};
+use vault_document::{Document, LoadedDocument, RawShape, ReferenceIndex};
 
 use crate::backlink_rewrite::{
     KeptEntry, MovedEntry, Names, Redirect, references_anything, rewritten,
@@ -329,9 +329,11 @@ fn editor_moved_links(body: &str, referrer: &str, names: &Names<'_>) -> Option<S
         let whole = captures.get(0).map_or("", |found| found.as_str());
         let written = captures.get(2).map_or("", |found| found.as_str()).trim();
         let rest = captures.get(3).map_or("", |found| found.as_str());
-        if names.can_rewrite_tail && names.from_tail != names.from && written == names.from_tail {
+        if written != names.from
+            && let Some(moved) = names.moved(written)
+        {
             changed = true;
-            return format!("[[{}{rest}", names.to_tail);
+            return format!("[[{moved}{rest}");
         }
         let nested = referrer.starts_with(NESTED_FOLDER) && !written.starts_with(NESTED_FOLDER);
         let resolved = if nested {
@@ -407,19 +409,7 @@ pub fn editor_plan_redirect(
     if !renaming && target_kind.is_none() {
         return plan;
     }
-    let from_tail = tail_of(from);
-    let tail_owners = documents
-        .iter()
-        .filter(|document| tail_of(document.slug()) == from_tail)
-        .count();
-    let names = Names {
-        from,
-        to,
-        from_tail,
-        to_tail: tail_of(to),
-        can_rewrite_tail: tail_owners == 1
-            && documents.iter().any(|document| document.slug() == from),
-    };
+    let names = Names::new(documents, from, to);
     let redirect = Redirect {
         from,
         to,
