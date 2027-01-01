@@ -3,6 +3,8 @@ import { expect, it } from "vitest";
 import { hashAt, mergeCommit, treeCommit, treeWith, twigAt } from "../../../../../tests/helpers/branch-tree";
 import { MINE, treeItems, treeSections, type OpenedInTree, type OpenedLine, type TreeRead } from "./rows";
 
+/** The day of the commits of `treeCommit`. */
+const TODAY = new Date(Date.UTC(2026, 11, 20, 9));
 const CLOSED: OpenedInTree = { states: new Map(), merges: new Set(), merged: new Map(), whole: new Set() };
 const readOf = (tree: ReturnType<typeof treeWith>, more: Partial<TreeRead> = {}): TreeRead => ({ tree, older: [], hasOlder: false, lines: new Map(), ...more });
 const lineOf = (hashes: number[], left = 0): OpenedLine => ({ hash: hashAt(hashes[0]!), commits: hashes.map((n) => treeCommit(n)), below: { rows: left, commits: left } });
@@ -68,13 +70,25 @@ it("is one line under one heading where the trunk is checked out", () => {
 });
 
 it("says in one line that the checked-out branch has nothing of its own", () => {
-  const { items, rows } = treeItems(treeSections(readOf(treeWith({ head: 2, meets: 2, trunk: [1, 2] })), CLOSED));
+  const { items, rows } = treeItems(treeSections(readOf(treeWith({ head: 2, meets: 2, trunk: [1, 2] })), CLOSED), TODAY);
   expect(items.map(({ kind }) => kind)).toEqual(["section", "held", "gap", "section", "row", "row"]);
   expect(rows).toHaveLength(2);
 });
 
 it("stands the name of a line directly over its own newest commit, under the branches that go on from it", () => {
   const tree = treeWith({ checkedOut: "main", trunk: [1, 2], places: [[{ kind: "trunk", hash: hashAt(1) }, [twigAt("a", 20), twigAt("b", 21)]]] });
-  const { items } = treeItems(treeSections(readOf(tree), CLOSED));
-  expect(items.map(({ kind, height }) => `${kind} ${height}`)).toEqual(["row 62", "row 62", "section 30", "row 32", "row 32"]);
+  const { items } = treeItems(treeSections(readOf(tree), CLOSED), TODAY);
+  expect(items.map(({ kind, height }) => `${kind} ${height}`)).toEqual(["row 56", "row 56", "section 28", "row 28", "row 28"]);
+});
+
+it("names an older day over its first commit on each line, and lets a branch of another day say its date", () => {
+  const on = (n: number, day: number) => treeCommit(n, { isoTime: new Date(Date.UTC(2026, 11, day, 9)).toISOString() });
+  const tree = treeWith({ mine: [10, 11], meets: 2, trunk: [1, 2], commits: [on(10, 20), on(11, 19), on(1, 20), on(2, 18), on(20, 11)], places: [[{ kind: "trunk", hash: hashAt(2) }, [twigAt("a", 20)]]] });
+  const { items, rows } = treeItems(treeSections(readOf(tree), CLOSED), TODAY);
+  const said = items.map((item) => {
+    if (item.kind === "day") return `on ${new Date(item.isoTime!).getUTCDate()}`;
+    const row = item.kind === "row" ? rows[item.index]! : null;
+    return row && row.kind !== "more" ? `${Number(row.commit.hash)}${item.kind === "row" && item.isOffDay ? "!" : ""}` : item.kind;
+  });
+  expect(said.join(" ")).toBe("section 10 on 19 11 gap section 1 20! on 18 2");
 });

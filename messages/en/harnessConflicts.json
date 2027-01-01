@@ -55,11 +55,13 @@
     "action": "Open the session on {branch} in Work"
   },
   "copy": {
-    "note": "Copy note",
-    "action": "Copy note for {branch}",
-    "failed": "Could not copy. Open the note below and copy its text.",
+    "note": "Copy request",
+    "action": "Copy request for {branch}",
+    "failed": "Could not copy. Open the request below and copy its text.",
     "done": "Copied. Paste it into the {tool} session working on {branch}.",
-    "doneNoSession": "Copied. Start an agent in {path} and paste it there."
+    "doneNoSession": "Copied. Start an agent in {path} and paste it there.",
+    "how": "Copy the request and paste it to the agent on the branch that merges later.",
+    "howBase": "Copy the request and paste it to the agent working on {branch}."
   },
   "untried": {
     "count": "{count, plural, one {# pair was not compared.} other {# pairs were not compared.}}",
@@ -104,7 +106,7 @@
     "body": "Git did not answer for {repository}. Nothing was changed. Compare again to retry."
   },
   "note": {
-    "show": "What the note says",
+    "show": "What the request says",
     "reach": "It quotes code from both branches. The agent you paste it into sends it to that agent's provider.",
     "head": "Another branch conflicts with yours, {branch}. It is {other}, in {path}. Compared at {head} and {otherHead}.",
     "headBase": "{base} already has changes that conflict with your branch, {branch}. Compared at {head} and {otherHead}.",

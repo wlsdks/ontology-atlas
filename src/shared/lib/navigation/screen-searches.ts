@@ -110,10 +110,10 @@ export const agentsSearch = screenSearch(agentsFields);
  * an experiment record; the arrival view and where an unavailable or retired address lands are
  * `harness-view-state.ts`'s. A shipped `?view=setup` opens Agent setup (`retired-setup-view.ts`).
  */
-export const HARNESS_VIEWS = ["context", "guardrails", "checks", "improve", "conflicts", "experiments", "versions"] as const;
+export const HARNESS_VIEWS = ["start", "context", "guardrails", "checks", "improve", "conflicts", "experiments", "versions"] as const;
 /** Views an older address may name, each answered with the view that replaced it and written back as that name. */
 export const RETIRED_HARNESS_VIEWS = {
-  overview: "context",
+  overview: "start",
   architecture: "context",
   sensors: "context",
   structure: "context",
@@ -338,17 +338,15 @@ const ticketsFields = {
   about: anyText,
   tab: oneOf(["relations"]),
   line: anyText,
-  part: anyText,
   place: anyText,
 };
 
 /**
  * Tickets' query. `ticket` is the opened one and `view` a page that is no ticket, which goes before it; with
  * neither, the page opens what was last open here, else the first ticket of its list. `tab` is Relations, which
- * goes before both and has one thing open: `line`, a line by its two places as `<scope>><changed>`; `part`, one
- * place; or `about`, the label of a group, which `view=left-again`, its older address, names too. Such a place is a
- * concept's slug, or a folder's path with a `/` at its end. Beside `view=new`, `about` is the branch the ticket is
- * for. `place` is the slug of a concept: the list holds only the tickets about it.
+ * goes before both and has one thing open: `line`, a line by its two places as `<scope>><changed>`; `about`, the
+ * label of a group, which `view=left-again`, its older address, names too; or `ticket`. Such a place is a concept's
+ * slug, or a folder's path with a `/` at its end. Beside `view=new`, `about` is the branch the ticket is for. `place` is the slug of a concept: the list holds only the tickets about it.
  */
 export type TicketsSearch = ScreenSearch<typeof ticketsFields>;
 

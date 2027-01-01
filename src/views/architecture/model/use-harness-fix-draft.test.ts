@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
+import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 
 import { useHarnessFixDraft } from './use-harness-fix-draft';
 
@@ -23,7 +23,23 @@ describe('useHarnessFixDraft', () => {
     mocks.push.mockClear();
   });
 
-  it('queues the request as a draft for this folder and opens the map', async () => {
+  it('leaves the person on Harness when the talk beside it takes the draft', async () => {
+    mocks.detect.mockResolvedValue([ready]);
+    const taken: unknown[] = [];
+    const stop = subscribeAgentChatIntent((...request) => {
+      taken.push(request);
+      return true;
+    });
+    const { result } = renderHook(() => useHarnessFixDraft('/work/app/atlas'));
+    await waitFor(() => expect(result.current).not.toBeNull());
+    act(() => result.current!('Restore the hook script.'));
+    stop();
+    expect(taken).toEqual([[null, 'Restore the hook script.', '/work/app/atlas', 'draft']]);
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(consumeQueuedAgentChatIntent()).toBeUndefined();
+  });
+
+  it('queues the draft for this folder and opens the map when no talk beside it takes it', async () => {
     mocks.detect.mockResolvedValue([ready]);
     const { result } = renderHook(() => useHarnessFixDraft('/work/app/atlas'));
     await waitFor(() => expect(result.current).not.toBeNull());

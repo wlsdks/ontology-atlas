@@ -328,15 +328,19 @@
   "agent": {
     "working": "{agent} 正在工作",
     "waiting": "{agent} 在等你回应",
-    "open": "{agent} 已打开",
     "several": "{count, number} 个智能体会话",
     "severalWaiting": "{count, number} 个智能体会话，{waiting, number} 个在等你回应",
+    "holds": "完成之前，此文件夹中无法使用 Switch、New branch、Stash 和 Pop。点击可打开该任务。",
     "hint": "Atlas 只能看到在此文件夹中启动的 Claude Code 会话。其他智能体也可能正在这里工作。",
     "row": {
       "waiting": "等你回应",
       "working": "工作中",
       "open": "已打开",
       "changing": "变化中"
+    },
+    "next": {
+      "working": "完成之前无法 Switch 和 Stash",
+      "waiting": "点击去任务界面回应"
     }
   },
   "files": {
@@ -1010,10 +1014,10 @@
   },
   "github": {
     "place": "GitHub",
-    "placeLead": "查看哪些提交通过了 CI、部署到了哪里",
-    "leaves": "只在你点击时询问。会发送仓库名 {repository}、这台电脑的 IP 地址和 Atlas 版本。不登录，也不把结果存到磁盘。",
-    "ask": "询问 GitHub",
-    "askAgain": "再次询问",
+    "placeLead": "查看哪些提交通过了 CI，哪些还没有部署",
+    "leaves": "会向 GitHub 发送仓库名 {repository}、这台电脑的 IP 地址和 Atlas 版本。不登录，也不把结果存到磁盘。",
+    "ask": "只查看一次",
+    "askAgain": "立即查看",
     "asking": "正在询问 GitHub",
     "costOne": "不登录时每小时可向 GitHub 询问 60 次，这次用 1 次。",
     "costLeft": "{time} 前还剩 {left} 次。",
@@ -1072,7 +1076,8 @@
     "openOnGitHub": "在 GitHub 上打开",
     "limit": {
       "title": "{time} 起可以再次询问 GitHub",
-      "body": "不登录时，一个 IP 地址每小时最多向 GitHub 询问 60 次。使用同一地址的人和 Atlas 读取 PR 都会占用这个次数。"
+      "body": "不登录时，一个 IP 地址每小时最多向 GitHub 询问 60 次。使用同一地址的人和 Atlas 读取 PR 都会占用这个次数。",
+      "followed": "不登录时每小时可向 GitHub 询问的 60 次已用完。到时 Atlas 会再次查看。"
     },
     "private": {
       "title": "GitHub 上没有公开仓库 {repository}",
@@ -1080,7 +1085,8 @@
     },
     "offline": {
       "title": "无法连接 GitHub",
-      "body": "请检查网络连接后再次询问。Atlas 不会自动重试。"
+      "body": "请检查网络连接后再点一次。",
+      "followed": "请检查网络连接。Atlas 会在几分钟内再次查看。"
     },
     "other": {
       "title": "origin 不在 GitHub 上",
@@ -1092,6 +1098,17 @@
     "openLog": "在 GitHub 上查看日志",
     "run": {
       "started": "{when} 开始"
+    },
+    "follow": {
+      "start": "自动查看",
+      "name": "自动查看",
+      "hint": "你看 Git 界面时，Atlas 每隔几分钟从 GitHub 查看 CI 和部署状态。离开界面就停止。",
+      "notSet": "无法切换，开关保持原样。请再点一次。",
+      "when": "自动查看只在你看这个仓库的 Git 界面时每隔几分钟进行一次，随时可以关闭。",
+      "used": "{when} 从 GitHub 查看过。本小时的 60 次已用完，{time} 会再次查看",
+      "usedOff": "{when} 从 GitHub 查看过。本小时的 60 次已用完，{time} 起可以再次查看",
+      "justNow": "刚刚从 GitHub 查看过",
+      "next": "{time} 查看。"
     }
   },
   "account": {

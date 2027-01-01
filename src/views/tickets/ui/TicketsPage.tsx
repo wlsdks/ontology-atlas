@@ -133,9 +133,9 @@ function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root:
   // An address that names the tab says all that is open there; the rail's names none, and gets what was open last.
   const [lastRelation, setLastRelation] = useArrivalMemory<OpenedAddress>(`tickets:page-tab-relations:${root}`, {});
   const askedRelation: TicketsSearch = named === 'relations' ? search : lastRelation;
-  const { line, part } = askedRelation;
+  const { line, ticket: ticketInTime } = askedRelation;
   const aboutRelation = askedRelation.about ?? (askedRelation.view === 'left-again' ? list.keeps.groups[0]?.about : undefined);
-  const hereInRelations = useMemo((): OpenedAddress => ({ line, part, about: aboutRelation }), [line, part, aboutRelation]);
+  const hereInRelations = useMemo((): OpenedAddress => ({ ticket: ticketInTime, line, about: aboutRelation }), [ticketInTime, line, aboutRelation]);
   useEffect(() => {
     if (isRelations && named) setLastRelation(hereInRelations);
   }, [isRelations, named, hereInRelations, setLastRelation]);
@@ -156,7 +156,7 @@ function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root:
   if (place !== undefined && firstOfPlace && firstOf?.place !== place) setFirstOf({ place, ticket: firstOfPlace });
   const isPlaceRead = placeGroups === null ? ofPlace.hasFailed : placeGroups.length > 0 || !ofPlace.isStillReading;
   const inPlace = firstOf?.place === place && firstOf ? firstOf.ticket : (firstOfPlace ?? (isPlaceRead ? standing : null));
-  const opened = view ? null : (search.ticket ?? (place === undefined ? standing : inPlace));
+  const opened = view ? null : ((named === 'relations' ? undefined : search.ticket) ?? (place === undefined ? standing : inPlace));
   // Behind a page that is no ticket the ticket that was open waits.
   const kept = opened ?? last.ticket;
   useEffect(() => {
@@ -195,7 +195,7 @@ function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root:
       isTabPressed.current = false;
       return;
     }
-    const row = isRelations ? focusOfRelations() : document.querySelector<HTMLElement>(OPENED_TICKET_ROW);
+    const row = isRelations ? focusOfRelations(last.ticket) : document.querySelector<HTMLElement>(OPENED_TICKET_ROW);
     focusWithoutTooltip(row);
     // On a narrow page the row is folded away with its list, and takes no focus.
     if (row === null || document.activeElement !== row) document.getElementById('main')?.focus({ preventScroll: true });
@@ -245,8 +245,8 @@ function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root:
         <Relations
           root={root}
           map={map ?? (isMapOpening ? undefined : null)}
-          stamp={list.stamp}
-          keeps={list.keeps}
+          list={list}
+          nowMs={nowMs}
           asked={askedRelation}
           words={words}
           unread={unread}
@@ -254,7 +254,6 @@ function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root:
           onOpen={(ticket) => { showTicket(); openFromRelations(ticket); }}
           onMade={(ticket) => { showTicket(); landFromRelations(ticket); }}
           onMap={(line) => void stepToMap({ tab: 'relations', line }, line)}
-          onList={() => { showTab('list'); document.getElementById('tickets-tab-list')?.focus(); }}
         />
       )}
       hasPage={page !== null && !isListFirst}

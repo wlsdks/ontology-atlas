@@ -10,6 +10,17 @@
   --ticket-hole-gap: 10px;
   /* The paper's own shadow lies on the pair, not on a half: a mask cuts what its own box casts. */
   --ticket-shadow: drop-shadow(0 1px 0 var(--color-shadow-a18)) drop-shadow(0 10px 22px var(--color-shadow-a18));
+  /* A ticket in Relations lies on --color-canvas in five strengths: the paper, and its stub one step lighter. */
+  --ticket-paper-dim: #302f2d;
+  --ticket-paper-dim-stub: #343331;
+  --ticket-paper-quiet: #383634;
+  --ticket-paper-quiet-stub: #403e3b;
+  --ticket-paper-rest: #474542;
+  --ticket-paper-rest-stub: #53514d;
+  --ticket-paper-hover: #4e4c48;
+  --ticket-paper-hover-stub: #5a5854;
+  --ticket-paper-pressed: #6b6862;
+  --ticket-paper-pressed-stub: #787570;
   --ticket-slip-stub-w: 120px;
   --ticket-slip-notch: 5px;
 }

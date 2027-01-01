@@ -10,7 +10,7 @@ interface VaultDocRef {
  * Detection and display only; nothing is written.
  */
 
-const CODEX_PROJECT_DOC_CAP_BYTES = 32 * 1024;
+export const CODEX_PROJECT_DOC_CAP_BYTES = 32 * 1024;
 
 const CLAUDE_SKILLS_PREFIX = '.claude/skills/';
 const AGENTS_SKILLS_PREFIX = '.agents/skills/';

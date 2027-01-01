@@ -4,6 +4,7 @@ import type { useLocalVault } from "@/entities/vault-session";
 import type { TalkTurnActivity } from "@/features/agent-talk";
 import type { AgentLiveWorkInput } from "@/features/agent-activity";
 import { folderMappingRun, isMappingActive, mappingAnalysisId, workRuns } from "@/features/work-run";
+import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
 import { createVaultAgentWorkReceiptStore, type AgentWorkReceipt, type AgentWorkReceiptStore } from "@/shared/lib/meaning-transition/agent-work-receipt";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
@@ -70,9 +71,12 @@ export function useToldTurns({ folder, vault, runtimeId, frame, setFrame }: Opti
       turns.delete(conversation);
       if (told) turns.set(conversation, told);
       const activity = [...turns.values()].at(-1) ?? null;
+      const hasEnded = activity === null && turnStartedAtRef.current !== null;
       const wasRunning = turnStartedAtRef.current !== null || holdsHeartbeatRef.current;
       if (activity) turnStartedAtRef.current ??= Date.now();
       else turnStartedAtRef.current = null;
+      // The turn may have changed files outside the folder, which no watcher tells of.
+      if (hasEnded) lookAtGitAgain();
       // React state first; the sidecar follows for external consumers and restarts.
       setFrame((previous) => activity ? { activity, at: Date.now(), startedAt: previous?.startedAt ?? Date.now() } : null);
       const store = heartbeatStore;

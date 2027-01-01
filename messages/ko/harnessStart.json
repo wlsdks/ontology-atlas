@@ -1,0 +1,96 @@
+{
+  "title": "에이전트에게 일을 맡기다 이럴 때 하네스를 써요",
+  "atTop": "맨 위에 있어요",
+  "when": {
+    "context": "에이전트가 규칙을 안 지킬 때",
+    "guardrails": "위험한 일을 할까 봐 불안할 때",
+    "checks": "결과를 믿어도 될지 모를 때",
+    "improve": "토큰과 시간이 어디서 새는지 모를 때",
+    "conflicts": "에이전트끼리 같은 곳을 고칠 때",
+    "versions": "규칙을 바꾸기가 겁날 때"
+  },
+  "solves": {
+    "context": "세션마다 읽는 파일과 필요할 때만 읽는 파일을 나눠 보여 줘요",
+    "guardrails": "먼저 막는 규칙과 훅을 보여 주고, 빠진 스크립트를 찾아요",
+    "checks": "커밋부터 머지 뒤까지 어디서 무엇을 검사하는지 보여 줘요",
+    "improve": "Claude Code 기록에서 토큰과 시간을 많이 쓴 작업 방식을 찾아요",
+    "conflicts": "머지하기 전에 충돌할 브랜치와 파일을 찾아요",
+    "versions": "지금 규칙을 저장해 두고 언제든 그 버전으로 일을 시켜요"
+  },
+  "open": {
+    "context": "읽는 파일 보기",
+    "guardrails": "막는 것 보기",
+    "checks": "검사 단계 보기"
+  },
+  "connect": {
+    "title": "{name} 저장소를 연결해 주세요",
+    "titleUnnamed": "코드 저장소를 연결해 주세요",
+    "lead": "이 지도는 아직 코드와 이어져 있지 않아요. 연결하면 아래 여섯 가지를 그 저장소의 실제 파일과 기록으로 답해요.",
+    "ontology": "온톨로지 폴더",
+    "code": "코드 저장소"
+  },
+  "fault": {
+    "onlyRules": "이 저장소에서 먼저 막는 것은 금지 규칙 {count}개뿐이에요.",
+    "nothingElse": "이 저장소에는 먼저 막는 것이 없어요.",
+    "capLead": "기본 한도 32 KiB를 넘은 뒤는 읽지 않아서, 뒤에 적은 규칙은 Codex가 몰라요.",
+    "denyRules": "금지 규칙 {count}개",
+    "otherHooks": "다른 차단 훅 {count}개",
+    "missing": "파일 없음",
+    "more": "외 {count}개",
+    "outcome": {
+      "guardrails": "막지 않고 실행",
+      "checks": "검사 없이 지나감",
+      "context": "훅 없이 시작",
+      "refused": "모두 막힘"
+    },
+    "read": "읽는 곳 {size}",
+    "unread": "읽지 않는 곳 {size}",
+    "showSetting": "부르는 설정 보기",
+    "showFile": "파일 보기",
+    "askNote": "요청을 입력창에 적어 둬요. 보내는 건 직접 해요."
+  },
+  "unmeasured": {
+    "title": "토큰과 시간을 어디에 썼는지 아직 재지 않았어요",
+    "running": "토큰과 시간을 어디에 썼는지 재고 있어요",
+    "lead": "작업 방식 일곱 가지가 최근 7일에 쓴 몫을 재요. 몇 초면 끝나고, 누르지 않으면 Mac이 한가할 때 저절로 해요."
+  },
+  "pattern": {
+    "title": {
+      "tokens": "작업 방식 하나가 맥락의 {share}를 썼어요",
+      "minutes": "작업 방식 하나가 턴 시간의 {share}를 썼어요"
+    },
+    "rest": "나머지",
+    "whole": {
+      "tokens": "최근 7일 동안 읽은 맥락 전체",
+      "minutes": "최근 7일의 턴 시간 전체"
+    }
+  },
+  "improve": {
+    "open": "개선 보기",
+    "unread": "점검 결과를 읽지 못했어요",
+    "found": "줄일 수 있는 작업 방식 {count}개를 찾았어요",
+    "largest": {
+      "tokens": "가장 큰 하나가 맥락의 {share}를 썼어요",
+      "minutes": "가장 큰 하나가 턴 시간의 {share}를 썼어요"
+    },
+    "review": "제안 {count}개 리뷰"
+  },
+  "conflicts": {
+    "open": "충돌한 곳 보기",
+    "openCalm": "비교 결과 보기",
+    "needsTwo": "워크트리가 두 개 이상이면 비교해요"
+  },
+  "versions": {
+    "saved": "규칙 버전 {count}개를 저장했어요",
+    "none": "저장한 규칙이 아직 없어요",
+    "noRules": "저장할 규칙 파일이 아직 없어요",
+    "why": "저장해 두면 바꾼 뒤에도 그 버전으로 일을 시킬 수 있어요",
+    "changed": "저장한 뒤로 규칙이 바뀌었어요",
+    "open": "저장한 버전 보기"
+  },
+  "needsMap": {
+    "title": "지도를 만들면 볼 수 있어요",
+    "build": "지도 만들기"
+  },
+  "repository": "{name} 저장소를 읽었어요"
+}

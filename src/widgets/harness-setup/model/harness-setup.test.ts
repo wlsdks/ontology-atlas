@@ -112,6 +112,7 @@ describe('buildHarnessSetup', () => {
     expect(setup.claudeSessionBytes).toBe(files['AGENTS.md'].length);
     expect(setup.items.get('file:AGENTS.md')).toMatchObject({ claudeReadsAs: 'no-claude-md', tools: expect.arrayContaining(['claude-code', 'codex']) });
     expect(setup.items.get('file:src/AGENTS.md')?.claudeReadsAs).toBe('no-claude-md');
+    expect(['AGENTS.md', 'src/AGENTS.md'].map((path) => setup.items.get(`file:${path}`)?.readAtStart)).toEqual([true, false]);
   });
 
   it('keeps AGENTS.md out of Claude Code where a CLAUDE.md does not import it', async () => {

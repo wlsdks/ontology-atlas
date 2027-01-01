@@ -278,7 +278,7 @@ The thirtieth, `work-tickets` (`docs/specs/2026-12-28-tickets-agents-write.md`;
 | Rewritten lines of all | `src-tauri/crates/ticket-ties/src/rewrites.rs`, asked by `tickets_over_time` alone, in the background and while a page asked within 10 s: Git's `rev-list`, `diff-tree` with the text and `blame` over the commits tickets name, at most four at a time; the repository's folder, commit ids and numbers of lines, no ticket, file name or text, go into a second such file beside that one, gone with it |
 | Beside an opened ticket | what its agent runs now: the page takes, by the ticket's worktree, what Work's session list and steps read already tell it, under their two switches and only while an agent works there; nothing of it is written into the ticket |
 | Never | a file of the project, the map, the index or a ref; a state, which is worked out; a newer or damaged file written, moved or removed; a place that is a link, or below one; a folder Git does not list as a worktree of that repository; a word in a log, or sent anywhere |
-| Gate, record | `src-tauri/crates/work-tickets/tests/`, `src-tauri/crates/mcp-server/tests/writes_tickets.rs`, the tests in `src-tauri/src/compositions/tickets/`; `4c537888`, `66d9cf8a` |
+| Gate, record | `src-tauri/crates/work-tickets/tests/`, `src-tauri/crates/mcp-server/tests/writes_tickets.rs`, the tests in `src-tauri/src/compositions/tickets/`; `4c537888`, `66d9cf8a`, `3b6b7ce5` |
 
 Another place, field with a person's words, reader or Git command needs a record.
 

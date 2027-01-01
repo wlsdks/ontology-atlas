@@ -150,24 +150,57 @@ nothing and offers Undo for 30 seconds, which opens it again.
 
 ## Relations
 
-**Scopes tickets often went beyond** compares the tickets merged in the last 90 days with
-the scope each had when it began. A numbered line says that of the tickets with one part as
-their scope, many also changed another: *7 of 8*. At most five stand in the list at the left
-and in the picture beside it, where one amber piece is one ticket up to 42 of them, and
-above that one unbroken bar has their share. Folders that a row would cut to the same words
-are told by the folder that differs, as `…/card/…/server/`; the whole path is in the tooltip. Lines that hold less often wait behind one press, a hundred at
-most with the number of all, and are drawn only while they are open. Below the picture stand the parts with their number of
-tickets, and with more than 14 of them a field to find one, which also finds those that no
-ticket had as its scope.
+**One picture of the tickets in time.** Time runs down, the newest at the top; each ticket
+stands where it began and ended, and those that ran at once stand side by side. A line runs
+from a later ticket into an earlier one whose code it replaced, also where it built on it.
+It is drawn from 10 lines on that are at least a hundredth of what the earlier one added;
+what is less stands in the panel. Tickets with a line lie lighter than those without. Quiet
+hours take little height, and a ticket that ran longer than its words need goes on as its
+stub, with how long it took at its foot. An amber marker hangs under a ticket for each thing
+it left for a person. Tickets nobody took stand over the line of now.
 
-A press on a line, in the list or the picture, opens the sentence in full, the reasons its
-tickets gave when they widened their scope to include that place, and the tickets, 50 at a
-time. A press on a part opens the lines from it and to it, and its tickets. The same press
-again, the cross or Escape closes it. A ticket opens in List, and Back leads to the same line.
-**Show on the map**, under the sentence of a line whose scope is a concept, opens the map's
-[lens](map/README.md#scopes-tickets-often-went-beyond) on that line, and Back leads here.
-The address names a line by its two places, not by its number, which can change; one that is
-no line any more opens the tab without it.
+With many at once, those with a line, a marker or a state keep their titles and the rest are
+slim bars that say their name under the pointer. Up to 300 tickets are shown, and older ones
+join below as the person scrolls. Where there are more, a strip at the right has a bar a day
+for the last 90 days; a press on a day shows the picture up to that day's end, and **Show the
+newest** leads back.
+
+A press on a ticket lights it and those it has a line with, which then say how many lines, and
+opens its panel: when it ran, which later tickets changed its code and how much of it, whose
+code it changed, what it left by who can settle it, and where its changes lie. The picture
+slides aside where the panel would cover what is lit, and no ticket changes its place. Arrow
+keys walk the tickets, Enter opens one, and the same press again, Escape or the empty ground
+closes it. **Open in List** leads there, and Back to the same ticket. The address names
+what is open, and the place scrolled to comes back after another page.
+
+States and minutes go on while the tab is shown, but nothing moves: a ticket that is new comes
+at the next visit, or at once into an empty picture. While Git is still asked which code was
+replaced, the tickets stand and the line above says so; the lines come once all are known.
+Nothing is asked while List or another page is shown, or while the window is hidden.
+
+The press at the right of the head, with the number of things **for a person**, opens a panel
+with three lists: what only a person can do, of the last 30 days; what is left again and again;
+and the scopes tickets often went beyond. A list with nothing in it is not there.
+
+**Left again and again** lists what three tickets or more left in the last 30 days, under one
+name each, with the number of tickets. A press opens the one ticket that would settle all of
+it, in words that can be changed, and every line it ends. **None needed** settles them without
+a ticket and can be undone.
+
+**Scopes tickets often went beyond** compares the tickets merged in the last 90 days with the
+scope each had when it began. A row says that of the tickets with one part as their scope, many
+also changed another: *7 of 8*. At most five stand first; those that hold less often wait behind
+one press, a hundred at most with the number of all. Folders that a row would cut to the same
+words are told by the folder that differs, as `…/card/…/server/`. Under the rows one press says
+how many tickets this rests on, and how many could not be compared and why. Without an open map
+the parts are folders.
+
+A press on a row opens, in the same panel, the sentence in full, the reasons its tickets gave
+when they widened their scope to include that place, and the tickets, 50 at a time. A ticket
+opens in List, and Back leads to the same line. **Show on the map**, where the scope is a
+concept, opens the map's [lens](map/README.md#scopes-tickets-often-went-beyond) on that line,
+and Back leads here. Escape or *Back* returns to the lists. The address names a line by its two
+places, not by its number, which can change; one that is no line any more opens the lists.
 
 A changed file that is there no more and that no concept has may have moved with its module,
 and is never called outside. A concept has the files it cites today and those it gave up since
@@ -198,21 +231,6 @@ If main took the ticket's change back, the acts return. A revert is known by the
 pull request as GitHub writes it: `Reverts #12`, or `Revert "… (#12)"` as its title.
 The ticket says under *What this ticket is to settle* which two places it is about and which tickets had changed both, and leads back to the line.
 An agent that takes it is told the two places as well.
-
-Under the heading stands how many tickets this rests on, and how many could not be compared
-and why. It says so where there are too few to tell, where nothing stands out, where
-too many tickets have no scope to compare with, and where none was merged,
-with a way to the list. Without an open map
-the parts are folders. The first reading of a repository shows how far it is; after that
-the last answer stays while the next one is read. Nothing is asked while List or another
-page is shown, or while the window is hidden.
-
-**Left again and again** lists what three tickets or more left in the last 30 days,
-under one name each, with the number of tickets. Beside it stands the one that is open:
-the one ticket that would settle all of it, in words that can be changed, and every line
-it ends. **None needed** settles them without a ticket and can be undone. A ticket opened
-from here opens in List, and Back leads to the same name. Where nothing is left in three
-tickets, the heading is not there.
 
 ## The other pages
 

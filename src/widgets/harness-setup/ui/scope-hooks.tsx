@@ -538,6 +538,9 @@ function ParityRowItem({
           <span data-hook-when className="min-w-0 shrink-[2] truncate text-label text-[color:var(--color-text-tertiary)]">
             {say(`scopes.whenShort.${sentence.key}`, sentence.values)}
           </span>
+          {tools.length > 1 && present.size === 1 ? (
+            <span data-hook-only className="shrink-0 text-label text-[color:var(--color-text-secondary)]">{say('scopes.parity.only', { tool: AGENT_TOOL_LABELS[lead.file.tool] })}</span>
+          ) : null}
           <HookTags tags={dedupeTags(tags)} t={t} />
         </span>
         <span className="flex min-w-0 items-center overflow-hidden">
@@ -548,7 +551,7 @@ function ParityRowItem({
           />
         </span>
         <span className="flex justify-end">
-          {missing ? <WarningBadge warning={{ key: 'missing', text: t('hookMissing') }} /> : null}
+          {missing ? <WarningBadge warning={{ key: 'missing', text: t('hookMissing') }} /> : item?.hookStatus === 'empty' ? <WarningBadge warning={{ key: 'empty', text: t('hookEmpty') }} /> : null}
         </span>
       </RowButton>
     </li>
@@ -571,7 +574,9 @@ function dedupeTags(tags: readonly ScopeRowTag[]): ScopeRowTag[] {
  * and its folder when the file's other rows run from elsewhere. The event and matchers as written
  * are its title and wait in the detail.
  */
-/** What the detail can say about the script a hook runs: on disk, missing, or not checkable from here. */
+const SCRIPT_HINT = { wired: 'hookWiredHint', empty: 'hookEmptyHint', unresolved: 'loop.chainUnchecked' } as const satisfies Record<Exclude<SetupItem['hookStatus'], 'missing' | undefined>, string>;
+
+/** What the detail can say about the script a hook runs: on disk, empty, missing, or not checkable from here. */
 function ScriptFact({ hook, reportItem, scopes, t }: { hook: ScopeHook; reportItem: SetupItem | null; scopes: HarnessScopes; t: TranslateFn }) {
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
   if (hook.kind !== 'command' || !hook.command) return <p className={NOTE}>{say('scopes.tag.typeOnly', { type: hook.kind })}</p>;
@@ -579,12 +584,12 @@ function ScriptFact({ hook, reportItem, scopes, t }: { hook: ScopeHook; reportIt
   const script = readableScript(displayPath(hookTitle(hook), scopes));
   return (
     <div data-scope-script={status} className="flex flex-col gap-1">
-      {status === 'missing' ? (
-        <p className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-amber-source-text-a95)]">{say('scopes.script.missing')}</p>
+      {status === 'missing' || status === 'empty' ? (
+        <p className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-amber-source-text-a95)]">{say(status === 'empty' ? 'hookEmpty' : 'scopes.script.missing')}</p>
       ) : (
         <p className={cn(BODY, 'font-[var(--font-weight-emphasis)]')}>{say(status === 'wired' ? 'scopes.script.present' : 'scopes.script.unchecked')}</p>
       )}
-      <p className={NOTE}>{say(status === 'wired' ? 'hookWiredHint' : status === 'missing' ? 'hookMissingHint' : 'loop.chainUnchecked')}</p>
+      <p className={NOTE}>{say(status === 'missing' ? `withoutScript.${reportItem?.withoutScript ?? 'fails'}` : SCRIPT_HINT[status])}</p>
       <p className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
         <Breakable text={script} />
       </p>
