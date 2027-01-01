@@ -259,6 +259,16 @@ it('stands open at work only where it shows more than its own name', () => {
   expect([at(ran('pnpm test', 'runs')), at(saidOf('I will test it.'), ran('pnpm test', 'runs')), at(ran('ls'), ran('pnpm test', 'runs'))]).toEqual(['false', 'true', 'true']);
 });
 
+it('goes on saying of a turn that it was stopped once another one came after it', () => {
+  const groups = createTalkGroups()({
+    lines: [{ ...lineOf('a', { kind: 'person', text: 'Slow', added: null, written: 'elsewhere' }), turn: 'one' }, { ...lineOf('b', { kind: 'person', text: 'Next', added: null, written: 'elsewhere' }), turn: 'two' }],
+    turns: [turnOf('one', { endedAt: momentAt(5), ended: { kind: 'stopped' } }), turnOf('two', { endedAt: momentAt(9), ended: { kind: 'stopped' } })],
+  });
+  render(<IntlProvider locale="en" timeZone="UTC" messages={en}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === groups.at(-1)} isAlone={false} isQueued={false} doing={null} markdown={{}} onPress={() => {}} />)}</IntlProvider>);
+  expect(groups).toHaveLength(2);
+  expect(screen.getAllByTestId('talk-was-stopped').map(({ textContent }) => textContent)).toEqual([en.workStatus.startWork.stopped]);
+});
+
 it('leaves the words standing as their turn ends', async () => {
   const drawnAt = (turn: Parameters<typeof turnOf>[1]) => {
     const [group] = createTalkGroups()({ lines: [lineOf('w', saidOf('Done.\n\nThe fee is rounded down.'))], turns: [turnOf('one', turn)] });

@@ -26,6 +26,7 @@ import { AnswerFoot } from '../pass/AnswerFoot';
 import { useMissingKeys } from './past-talk';
 import { Decided, RowFrame } from './RowFrame';
 import { StepRow, type Doing } from './StepRows';
+import { StateLine } from './TalkSeat';
 import { GapClock } from './gap-clock';
 import { TERMINAL_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
@@ -189,6 +190,7 @@ function Run({ rows, isFolded, onPress, children }: { rows: readonly TalkRow[]; 
 
 /** One turn as it is drawn. It is drawn again only when something in it changed. */
 export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isNewest, isAlone, isQueued, doing, markdown, onPress }: { of: TalkOf; group: TalkGroup; /** Nothing was said after it. */ isNewest: boolean; /** The conversation has no other turn. */ isAlone: boolean; /** Its message waits for the agent. */ isQueued: boolean; /** What its agent does in it now. */ doing: Doing; markdown: Components; onPress: () => void }) {
+  const stopped = useTranslations('workStatus.startWork')('stopped');
   const last = group.rows.at(-1);
   const lastSteps = group.rows.findLast(({ kind }) => kind === 'steps');
   const isShort = isAlone && !group.isOpen && group.rows.filter(({ kind }) => kind === 'steps').length <= SHORT_ROWS;
@@ -225,6 +227,8 @@ export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isNewest, 
           {run.isLined ? <Run rows={run.rows} isFolded={!group.isOpen} onPress={onPress}>{drawn}</Run> : drawn(run.rows[0]!)}
         </div>
       ))}
+      {/* Of the newest turn the seat under it says so. */}
+      {group.isStopped && !isNewest ? <div data-testid="talk-was-stopped" className="@container mt-3"><StateLine glyph="stopped">{stopped}</StateLine></div> : null}
     </div>
   );
 });
