@@ -224,8 +224,12 @@ impl<'a> Read<'a> {
 
     /// Whether one of the runs had a secret, which it has no more.
     fn masks(&mut self) -> bool {
-        let runs = self.runs.iter_mut();
-        runs.fold(false, |before, run| run.masks() || before)
+        let mut had_one = false;
+        // Each of them, also after the first that had one.
+        for run in &mut self.runs {
+            had_one |= run.masks();
+        }
+        had_one
     }
 
     /// The runs as they are now. `None` where one cannot be written, and then the file stays.

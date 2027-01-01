@@ -316,7 +316,7 @@ impl Check {
         }
         let again = self.look(now)?;
         let halted = match halted {
-            Halted::ByGit(said) => self.after_git_refused(&seen, &again, said)?,
+            Halted::ByGit(said) => self.after_git_refused(&seen, &again, &said)?,
             halted => halted,
         };
         // Whatever changed between the looks is told as the rule it is.
@@ -337,14 +337,14 @@ impl Check {
     }
 
     /// Whether the refusal stays, which is then remembered, or comes from what somebody did meanwhile.
-    fn after_git_refused(&self, seen: &Seen, now: &Seen, said: String) -> Result<Halted, String> {
+    fn after_git_refused(&self, seen: &Seen, now: &Seen, said: &str) -> Result<Halted, String> {
         let (from, to) = (&seen.main.commit, &seen.main.origins);
         let left = match &now.main.place {
             Place::In(folder) if now.main.commit == *from => left_by(folder, from, to)?,
             _ => Left::default(),
         };
         let is_the_persons = left.by_the_move.is_empty() && left.has_others;
-        let lock = held_lock(&said).filter(|_| left.by_the_move.is_empty());
+        let lock = held_lock(said).filter(|_| left.by_the_move.is_empty());
         let held = lock.as_deref().and_then(lock_at);
         if let Some(lock) = held.filter(|lock| lock.was_left(self.of.clock())) {
             return Ok(Halted::ByLock(lock.file));
@@ -355,7 +355,7 @@ impl Check {
             return Ok(Halted::ByNobody);
         }
         // A person reads it from here on.
-        let said = masked(&said);
+        let said = masked(said);
         let refused = RefusedMove {
             from: from.clone(),
             to: to.clone(),

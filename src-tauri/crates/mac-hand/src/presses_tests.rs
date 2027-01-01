@@ -680,20 +680,20 @@ fn a_secret_is_typed_whole_and_stands_masked_in_all_that_is_kept_and_shown() {
         ("API token", "swordfish"),
     ] {
         let given = Arc::new(OnceLock::new());
-        let gives = Arc::clone(&given);
+        let typed = Arc::clone(&given);
         let hand = PlantedHand::that(move |what| match what {
             AskOf::Act { act, .. } => {
                 let HandAct::Write { text, .. } = act else {
                     unreachable!("it is asked to write");
                 };
-                gives.set(text.clone()).expect("one act");
+                typed.set(text.clone()).expect("one act");
                 let ToldOf::Act { text, mut seen } = changed(Outcome::Changed) else {
                     unreachable!("an act is told as one");
                 };
                 seen.new = vec![part(2, secret)];
                 Does::Tells(ToldOf::Act { text, seen })
             }
-            AskOf::Look { .. } if gives.get().is_some() => Does::Tells(ToldOf::Look {
+            AskOf::Look { .. } if typed.get().is_some() => Does::Tells(ToldOf::Look {
                 text: String::new(),
                 look: look_of(&[field, secret, "Saved"]),
             }),
