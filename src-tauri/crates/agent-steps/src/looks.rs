@@ -7,7 +7,8 @@ use agent_undo::ContentStore;
 use confined_files::{FileStamp, now_nanoseconds, sha256_hex};
 
 use crate::files::{
-    FileKind, Stands, changed_since, folder_made_since, rights, stamp, stands, stood_at,
+    FileKind, Stands, changed_since, folder_made_since, is_from_before, rights, stamp, stands,
+    stood_at,
 };
 use crate::git::{Answer, Differs, Git, NoAnswer};
 use crate::homes::Homes;
@@ -276,7 +277,7 @@ impl Looker<'_> {
     }
 
     /// Those that stood in the folder at the look before, where it did not show them: Git ignored them, or
-    /// they lay elsewhere. A file of the commit is none of them.
+    /// they lay elsewhere. A file that had its name then is none of them, but where one of those took its place.
     fn stood_unseen(
         &self,
         before: Option<&Look>,
@@ -286,10 +287,16 @@ impl Looker<'_> {
         let Some(before) = before else {
             return Ok(BTreeMap::new());
         };
-        let names = names.iter().map(|(name, ..)| name.as_str());
+        let is_from_before = |name: &str| is_from_before(self.git.top, name, before.at);
         let stood: BTreeMap<&str, Stood> = names
-            .filter(|name| before.has_no_file(name) != Some(false))
-            .filter_map(|name| Some((name, known.stood(self.git.top, name, before.at)?)))
+            .iter()
+            .filter(|(name, _, now)| {
+                let is_as_it_was = before.files.get(*name).is_some_and(|one| one.stamp == *now);
+                before.has_no_file(name) != Some(false) || (!is_as_it_was && is_from_before(name))
+            })
+            .filter_map(|(name, ..)| {
+                Some((name.as_str(), known.stood(self.git.top, name, before.at)?))
+            })
             .collect();
         let clean = stood.keys().copied();
         let clean: Vec<&str> = clean
@@ -301,7 +308,7 @@ impl Looker<'_> {
         };
         let stood = stood
             .into_iter()
-            .filter(|(name, _)| !committed.contains(*name));
+            .filter(|(name, _)| !committed.contains(*name) || is_from_before(name));
         Ok(stood
             .map(|(name, stood)| (name.to_owned(), stood))
             .collect())
@@ -370,16 +377,20 @@ impl Looker<'_> {
                 continue;
             }
             if let Some(sum) = side.after.stood.take() {
-                // The agent moved it where a file with these very bytes is gone, and nobody's is lost.
+                // The agent moved it where a file with these very bytes is gone, and nobody's is lost. Or it is what
+                // it was.
+                let is_as_before = side.before.hash() == Some(&*sum);
                 let from = gone.iter().position(|gone| *gone == sum);
-                let copy = match (from, stands(self.git.top, side.name)) {
-                    (Some(_), stands @ Stands::File { .. }) => self.copied(stands)?,
+                let copy = match stands(self.git.top, side.name) {
+                    stands @ Stands::File { .. } if is_as_before || from.is_some() => {
+                        self.copied(stands)?
+                    }
                     _ => None,
                 };
                 let is_same = copy
                     .as_ref()
                     .is_some_and(|copy| copy.hash.as_ref() == Some(&sum));
-                let (Some(from), true) = (from, is_same) else {
+                if !is_same {
                     let names = if side.after.is_unsure {
                         &mut found.unsure
                     } else {
@@ -387,11 +398,16 @@ impl Looker<'_> {
                     };
                     names.push(side.name.to_owned());
                     continue;
-                };
-                gone.swap_remove(from);
+                }
+                if let Some(from) = from.filter(|_| !is_as_before) {
+                    gone.swap_remove(from);
+                }
                 side.after.copy = copy;
                 side.after.is_unsure = false;
                 moved.push((side.name.to_owned(), side.after.clone()));
+                if !side.is_changed() {
+                    continue;
+                }
             }
             let top = self.git.top;
             let is_moved = moved.iter().any(|(name, _)| name == side.name);
@@ -495,8 +511,9 @@ impl Looker<'_> {
     ) -> Answer<Looked> {
         let top = self.git.top;
         if !matches!(stands, None | Some(Stands::NoFile)) {
-            let is_new = one.copy.is_none();
-            return match is_new.then(|| known.stood(top, name, before.at)).flatten() {
+            let may_have_stood = one.copy.is_none() || is_from_before(top, name, before.at);
+            let stood = may_have_stood.then(|| known.stood(top, name, before.at));
+            return match stood.flatten() {
                 Some(stood) => Ok(not_copied(top, name, stood)),
                 None => self.committed(stands),
             };

@@ -139,6 +139,18 @@ pub(crate) fn stood_at(top: &Path, name: &str, at: i64) -> bool {
     was_made.is_ok_and(|made| made < at) || is_older
 }
 
+/// Whether the file was made and written before `at`, in milliseconds since 1970. One that is moved keeps both times,
+/// so a file that became another since then, and is from before, stood elsewhere.
+pub(crate) fn is_from_before(top: &Path, name: &str, at: i64) -> bool {
+    let facts = fs::symlink_metadata(top.join(name));
+    facts.is_ok_and(|facts| {
+        let times = [facts.created(), facts.modified()];
+        times
+            .into_iter()
+            .all(|time| time.is_ok_and(|time| epoch_milliseconds(time) < at))
+    })
+}
+
 /// When the file was written, renamed or made last, in milliseconds since 1970, where it is there.
 pub(crate) fn changed_at(top: &Path, name: &str) -> Option<i64> {
     let at = changed_at_nanosecond(top, name)?;
