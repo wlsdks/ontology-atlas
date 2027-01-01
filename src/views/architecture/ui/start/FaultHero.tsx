@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { CODEX_PROJECT_DOC_CAP_BYTES } from '@/entities/agent-files';
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 import { CutName } from '@/widgets/git-repository';
 import { formatBytes, type Guards, type SetupFault } from '@/widgets/harness-setup';
@@ -13,7 +14,7 @@ const LINE_LABEL = 'shrink-0 text-body-lg text-[color:var(--color-text-primary)]
 const SCRIPT_END = 22;
 
 /** An action on its way: what still stops it, and the hole where the missing script should. */
-function HolePicture({ moment, outcome, script, more, guards }: { moment: string; outcome: string; script: string; more: number; guards: Guards | null }) {
+function HolePicture({ moment, outcome, stopsHere, script, more, guards }: { moment: string; outcome: string; stopsHere: boolean; script: string; more: number; guards: Guards | null }) {
   const t = useTranslations('harnessStart');
   const standing = guards === null ? [] : [
     ...(guards.deny > 0 ? [t('fault.denyRules', { count: guards.deny })] : []),
@@ -23,7 +24,8 @@ function HolePicture({ moment, outcome, script, more, guards }: { moment: string
     <div data-testid="harness-start-hole" className="flex h-32 items-center gap-5">
       <span className={LINE_LABEL}>{moment}</span>
       <span className="relative h-full min-w-0 flex-1">
-        <span aria-hidden className="absolute inset-x-0 top-1/2 h-0.75 -translate-y-1/2 rounded-full bg-[color:var(--color-text-primary)]" />
+        <span aria-hidden className={cn('absolute left-0 top-1/2 h-0.75 -translate-y-1/2 rounded-full bg-[color:var(--color-text-primary)]', stopsHere ? 'right-[38%]' : 'right-0')} />
+        {stopsHere ? <span aria-hidden className="absolute top-1/2 right-0 left-[62%] border-t-2 border-dashed border-[color:var(--color-border-strong)]" /> : null}
         {standing.length > 0 ? (
           <span className="absolute inset-y-0 left-[18%] flex -translate-x-1/2 flex-col items-center">
             <span aria-hidden className="flex min-h-0 flex-1 gap-2 pt-2">
@@ -95,7 +97,7 @@ export function FaultHero({ fault, titleId, title, moment, guards, onAsk, onShow
       lead={lead}
       picture={
         fault.kind === 'codex-cap' ? <CutPicture files={fault.files} bytes={fault.problem.bytes} /> : (
-          <HolePicture moment={moment} outcome={t(`fault.outcome.${fault.refuses ? 'refused' : fault.tab}`)} script={fault.hooks[0].problem.path} more={fault.hooks.length - 1} guards={isGuard ? guards : null} />
+          <HolePicture moment={moment} outcome={t(`fault.outcome.${fault.refuses ? 'refused' : fault.tab}`)} stopsHere={fault.refuses} script={fault.hooks[0].problem.path} more={fault.hooks.length - 1} guards={isGuard ? guards : null} />
         )
       }
     >
