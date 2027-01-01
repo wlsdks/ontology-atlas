@@ -967,11 +967,14 @@ fn rename(old: &str, new: &str) -> Value {
     json!({ "oldSlug": old, "newSlug": new, "confirm": true })
 }
 
-/// The files of the code in a list of the answer: a rename changes notes of the map too.
+/// The files of the code in a list of the answer, by name: a rename changes notes of the map too. The
+/// answer begins with the newest, and two written in one millisecond have no newest.
 fn code_in<'a>(answer: &'a Value, list: &str) -> Vec<&'a str> {
     let files = answer[list].as_array().expect("files").iter();
     let files = files.map(|file| file.as_str().expect("a file"));
-    files.filter(|file| file.starts_with("src/")).collect()
+    let mut files: Vec<_> = files.filter(|file| file.starts_with("src/")).collect();
+    files.sort_unstable();
+    files
 }
 
 /// Merges two notes, by the revision of the one that goes.
