@@ -1008,7 +1008,10 @@ fn a_ticket_follows_its_concept_through_a_rename_another_kind_and_a_merge() {
         let answer = agent.gets("update_ticket", &found("T-1"));
         assert_eq!(answer["concepts_not_known"], json!([]), "{may}");
         assert_eq!(code_in(&answer, "outside_scope"), outside);
-        assert_eq!(code_in(&answer, "in_must_not_change"), kept);
+        // Two files written in one moment come in the order of their names.
+        let mut in_kept = code_in(&answer, "in_must_not_change");
+        in_kept.sort_unstable();
+        assert_eq!(in_kept, kept);
     };
     let sound = ["src/sound/play.ts"];
     let words = |text: &str| text.split("## Found").next().map(str::to_string);
@@ -1051,7 +1054,7 @@ fn a_ticket_follows_its_concept_through_a_rename_another_kind_and_a_merge() {
     // One concept now, which both lists name: it stands for its own code and, by the line in its
     // body, for that of the one that went.
     merged(&mut agent, "capabilities/top-bar", "elements/sound");
-    let both = ["src/sound/play.ts", "src/menu-bar/panel.ts"];
+    let both = ["src/menu-bar/panel.ts", "src/sound/play.ts"];
     holds(&mut agent, ["elements/sound", "elements/sound"], &[], &both);
     assert_eq!(words(&shop.ticket(1)), written, "its words stay");
 }
