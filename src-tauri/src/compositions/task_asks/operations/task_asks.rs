@@ -41,13 +41,13 @@ pub(crate) struct TaskAsk {
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AgentStanding {
-    task: AskingTask,
-    terminal: AskingTerminal,
+    pub(crate) task: AskingTask,
+    pub(crate) terminal: AskingTerminal,
     /// `NotYet` where nothing of it was ever heard, and then `stands` says nothing.
-    hears: Hears,
-    stands: TalkStanding,
+    pub(crate) hears: Hears,
+    pub(crate) stands: TalkStanding,
     /// When its last turn ended. `None` while one runs, or before the first.
-    turn_ended_at: Option<Moment>,
+    pub(crate) turn_ended_at: Option<Moment>,
 }
 
 #[wire(output)]
@@ -56,7 +56,7 @@ pub(crate) struct TaskAsksSnapshot {
     /// The one that came first, first.
     pub(crate) asks: Vec<TaskAsk>,
     /// Of every terminal whose agent can be heard, the one opened first first.
-    standings: Vec<AgentStanding>,
+    pub(crate) standings: Vec<AgentStanding>,
 }
 
 #[wire(output)]

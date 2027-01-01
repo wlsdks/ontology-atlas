@@ -108,6 +108,7 @@ pub(super) enum Phrase<'a> {
     Open,
     Later,
     Close,
+    Finished,
     /// Of a session that worked for so long.
     FinishedAfter {
         minutes: u64,
@@ -306,6 +307,7 @@ impl Phrase<'_> {
             Self::Open => same(["Open", "열어 보기", "開く", "打开"]),
             Self::Later => same(["Later", "나중에", "あとで", "稍后"]),
             Self::Close => same(["Close", "닫기", "閉じる", "关闭"]),
+            Self::Finished => same(["finished", "끝났어요", "終わりました", "已完成"]),
             Self::FinishedAfter { minutes } => {
                 let (hours, minutes) = (minutes / 60, minutes % 60);
                 match (hours, minutes) {

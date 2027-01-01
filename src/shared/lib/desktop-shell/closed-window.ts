@@ -17,6 +17,12 @@ export interface ForClosedWindow {
   readonly tellsOfWaits: boolean;
   /** They want a notice of a session that ends work this long; `null` for none. */
   readonly tellsOfWorkOverMinutes: number | null;
+  /** They want a notice as a task started in Atlas ends its work, at once or after that long. */
+  readonly tellsOfTaskEnds: boolean;
+  /** Each notice comes with the system's sound. */
+  readonly noticesSound: boolean;
+  /** The Mac does not sleep by itself while an agent works. */
+  readonly keepsAwake: boolean;
   /** For what Moru comes out on the screen of a Mac. */
   readonly comesOut: ComesOut;
   /** The language the window shows, which the menu bar speaks too, also at the next start before a page is there. */
@@ -27,7 +33,7 @@ export interface ForClosedWindow {
 
 export const STAYS_IN: ComesOut = { forWaits: false, forFailures: false, afterWorkMinutes: null, forNews: false, forShows: false };
 
-const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null, comesOut: STAYS_IN, language: null, lastRun: null };
+const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null, tellsOfTaskEnds: false, noticesSound: false, keepsAwake: false, comesOut: STAYS_IN, language: null, lastRun: null };
 let known = NOTHING;
 const listeners = new Set<() => void>();
 

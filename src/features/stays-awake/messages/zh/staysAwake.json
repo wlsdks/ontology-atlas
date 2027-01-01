@@ -1,0 +1,5 @@
+{
+  "label": "智能体工作时让 Mac 保持唤醒",
+  "caption": "仅在接通电源时生效，工作结束或退出 Atlas 后解除。屏幕仍可能关闭，合上盖子仍会睡眠。",
+  "keywords": "睡眠 休眠 唤醒 电源 整夜 合盖 sleep awake caffeinate"
+}

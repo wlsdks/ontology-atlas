@@ -128,8 +128,13 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/tray/panel.rs", "LooksAway::watch(mtm, pressed_elsewhere, closes)", "LooksAway::watch(mtm, || {}, || {})"),
   edit(
     "src-tauri/src/app_shell/control_tower.rs",
-    "    let notice = plugin.builder().title(notice.title).body(notice.body);\n    if let Err(error) = notice.show() {\n",
-    "    drop(plugin);\n    crate::hidden_walk::note(&format!(\"notification: {} | {}\", notice.title, notice.body));\n    if let Err(error) = Ok::<_, &str>(()) {\n",
+    "    let mut notice = plugin.builder().title(notice.title).body(notice.body);\n",
+    "    crate::hidden_walk::note(&format!(\"notification: {} | {} | sounds: {}\", notice.title, notice.body, notices_sound(app)));\n    let mut notice = plugin.builder().title(notice.title).body(notice.body);\n",
+  ),
+  edit(
+    "src-tauri/src/app_shell/control_tower.rs",
+    "    if let Err(error) = notice.show() {\n",
+    "    if let Err(error) = Ok::<_, &str>(drop(notice)) {\n",
   ),
   edit(
     "src-tauri/src/app_shell/tray.rs",
@@ -252,7 +257,7 @@ const DRIVERS = {
 };
 
 /** What opens a panel or another program on the person's screen, sends them a notice, or fills their Trash; each place needs an edit above. */
-const REACHES_THE_SCREEN = /\.(?:pick_files?|pick_folders?|save_file)\(\)|\.trashItemAtURL\w*|Command::new\("(?:\/usr\/bin\/)?open"\)|\.body\([\w.]*\)[^}]{0,120}?\.show\(\)|\.request_user_attention\(/g;
+const REACHES_THE_SCREEN = /\.(?:pick_files?|pick_folders?|save_file)\(\)|\.trashItemAtURL\w*|Command::new\("(?:\/usr\/bin\/)?open"\)|\.body\([\w.]*\)[^]{0,160}?\.show\(\)|\.request_user_attention\(/g;
 
 /** What a feature that can leave whole needs changed in its own files: `walk-edits.json` in its Rust folder. */
 function editsOfFeatures() {

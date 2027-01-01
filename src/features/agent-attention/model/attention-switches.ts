@@ -4,14 +4,15 @@ import { onOffPreference } from '@/shared/lib/preferences/preference-storage/on-
 
 /**
  * What reaches the person while Atlas is in the background: which moments, and by which delivery.
- * Each is on by default, since an agent waiting on a person who looked away is the case the setting
- * exists for; the system notification still waits for the system's permission.
+ * Each but the sound is on by default, since an agent waiting on a person who looked away is the case the
+ * setting exists for; the system notification still waits for the system's permission.
  */
 export const attention = {
   waiting: onOffPreference('atlas.feature.agentAttention.waiting', true),
   finished: onOffPreference('atlas.feature.agentAttention.finished', true),
   failed: onOffPreference('atlas.feature.agentAttention.failed', true),
   systemNotification: onOffPreference('atlas.feature.agentAttention.systemNotification', true),
+  sound: onOffPreference('atlas.feature.agentAttention.sound', false),
   dock: onOffPreference('atlas.feature.agentAttention.dock', true),
   moru: onOffPreference('atlas.feature.agentAttention.moru', true),
   moruNews: onOffPreference('atlas.feature.agentAttention.moruNews', true),
@@ -21,7 +22,7 @@ export const attention = {
 /** In minutes; 0 is any length. */
 export const FINISHED_AFTER_MINUTES = [0, 1, 5, 15, 30] as const;
 
-/** Work that ends sooner ends without a notice. Any other than 0 also has Rust tell of the sessions it lists. */
+/** Work that ends sooner ends without a notice. Any other than 0 also has Rust tell of sessions outside Atlas. */
 export const finishedAfter = numberPreference('atlas.feature.agentAttention.finishedAfter', FINISHED_AFTER_MINUTES, 0);
 
 /**

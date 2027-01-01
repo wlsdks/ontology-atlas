@@ -120,7 +120,7 @@ Trouble also stands for an agent whose state Atlas cannot tell. Until every sour
 |---|---|---|
 | Sessions, processes, load, disk | none | read today |
 | What Claude Code asks, and an answer | none of macOS. For tasks Atlas starts: one hook in the settings file Atlas hands over for that run | writes nothing of the person's. For sessions started elsewhere it would change their settings: asked for, shown, removable; later. Codex has such a hook too, which the person must trust there |
-| Keep the Mac awake; read battery, heat, Low Power Mode, time since the last key or click | none was asked in a trial | not used: Claude Code holds the Mac itself where it was read, and a closed lid sleeps all the same ([Away and back](2026-12-27-away-and-back.md)) |
+| Keep the Mac awake; read battery, heat, Low Power Mode, time since the last key or click | none was asked in a trial | not used: Claude Code holds the Mac itself where it was read, and a closed lid sleeps all the same ([Away and back](2026-12-27-away-and-back.md)). Since 2027-01-02 a switch holds it while an agent works ([decision](../records/decisions/2027-01-02-mac-awake-while-agents-work-ff851189-4b5b-4c47-a58f-ffcf82f9bfa2.md)) |
 | Notices; open at login | macOS asks; the person can refuse | at login Atlas opens in the menu bar only; if macOS or the person turned that off, Atlas leaves it off |
 
 **Budget:** at rest one process without a web page, at most 60 MB and 0.1% of one core; with three agents and the panel closed at most 100 MB and 0.5%. It is a gate: [Atlas at rest](2026-12-25-atlas-at-rest.md) holds the table, the way there and the checks. Nothing is asked on a fixed clock; a change in the session files or a hook wakes Atlas.
