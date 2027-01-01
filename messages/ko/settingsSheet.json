@@ -7,7 +7,7 @@
   "resetAll": "변경한 설정 모두 되돌리기",
   "resetAllArmed": "한 번 더 누르면 되돌려요",
   "resetAllCaption": "여기 보이는 설정만 기본값으로 되돌리고, 온톨로지 폴더와 키, 허용한 작업은 그대로 둬요.",
-  "resetAllLeaves": "에이전트가 먼저 묻게 하는 설정과 기록을 남기는 기간은 그 줄에서 하나씩만 되돌려요.",
+  "resetAllLeaves": "기본값으로 돌리면 에이전트가 덜 묻거나, 백그라운드에서 읽기 시작하거나, 기록이 더 일찍 지워질 수 있는 설정은 그 줄에서 하나씩만 되돌려요.",
   "changedHeading": "변경한 것",
   "changedDefault": "기본",
   "changedValueAria": "원래 {from}, 지금 {to}",

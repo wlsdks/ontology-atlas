@@ -1,4 +1,3 @@
-import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { heldSetting } from '@/shared/lib/settings/held-setting';
 import type { SettingPreference } from '@/shared/lib/settings/setting-preference';
 
@@ -23,15 +22,14 @@ const WRITE: { [Field in keyof Kept]: (value: Kept[Field]) => Promise<void> } = 
   retention: setHarnessImproveRetention,
 };
 
-/** Shows the choice at once; the read after the save shows what the app kept. Rejects where it was not saved. */
+/** Shows the choice at once; the read after the save shows what the app kept, and `refused` names the field that was not saved. */
 export async function keepHarnessSetting<Field extends keyof Kept>(field: Field, value: Kept[Field]): Promise<void> {
   const held = harnessSettings.read();
   if (held !== null && held !== 'failed') harnessSettings.show({ ...held.value, [field]: value });
-  try {
-    await WRITE[field](value);
-  } finally {
-    await harnessSettings.refresh();
-  }
+  harnessSettings.refuse(null);
+  const isKept = await WRITE[field](value).then(() => true, () => false);
+  await harnessSettings.refresh();
+  if (!isKept) harnessSettings.refuse(field);
 }
 
 export function harnessPreference(field: keyof Kept): SettingPreference {
@@ -41,7 +39,7 @@ export function harnessPreference(field: keyof Kept): SettingPreference {
   };
   return {
     isChanged: () => read() !== DEFAULTS[field],
-    reset: () => void keepHarnessSetting(field, DEFAULTS[field]).catch((error: unknown) => reportWebviewError('unhandledrejection', error)),
+    reset: () => void keepHarnessSetting(field, DEFAULTS[field]),
     subscribe: (onChange) => (harnessImproveAvailable() ? harnessSettings.subscribe(onChange) : () => undefined),
     value: { read, fallback: DEFAULTS[field] },
   };

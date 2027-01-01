@@ -6,18 +6,26 @@ export interface HeldSetting<T> {
   refresh(): Promise<void>;
   /** Shows `value` at once; the next read says what was kept. */
   show(value: T): void;
+  /** What was not kept at the last press, `null` where it was. */
+  refused(): string | null;
+  /** Says it on every row that shows this, whichever press it was. */
+  refuse(what: string | null): void;
   subscribe(onChange: () => void): () => void;
 }
 
 /** One value the app keeps outside the page, read for as long as somebody shows it and dropped after. */
 export function heldSetting<T>(ask: () => Promise<T>, listen: (onMoved: () => void) => () => void): HeldSetting<T> {
   let held: HeldRead<T> = null;
+  let refusal: string | null = null;
   let asked = 0;
   let stop: (() => void) | null = null;
   const listeners = new Set<() => void>();
+  const tell = () => {
+    for (const listener of [...listeners]) listener();
+  };
   const hold = (next: HeldRead<T>) => {
     held = next;
-    for (const listener of [...listeners]) listener();
+    tell();
   };
   const refresh = async () => {
     const turn = ++asked;
@@ -28,6 +36,11 @@ export function heldSetting<T>(ask: () => Promise<T>, listen: (onMoved: () => vo
     read: () => held,
     refresh,
     show: (value) => hold({ value }),
+    refused: () => refusal,
+    refuse(what) {
+      refusal = what;
+      tell();
+    },
     subscribe(onChange) {
       listeners.add(onChange);
       if (stop === null) {
@@ -40,6 +53,7 @@ export function heldSetting<T>(ask: () => Promise<T>, listen: (onMoved: () => vo
         stop?.();
         stop = null;
         held = null;
+        refusal = null;
       };
     },
   };

@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import type { LoginOpening } from '@/shared/contract/opens-with-mac';
 import { call } from '@/shared/lib/atlas-client/call';
@@ -25,14 +25,17 @@ function stateNow(): LoginOpening | null {
   return held === null || held === 'failed' ? null : held.value;
 }
 
-/** Whether macOS took it. */
-async function turn(isOn: boolean): Promise<boolean> {
-  const isTaken = await nativeInvoke()?.<boolean>('opens_with_mac_set', { isOn });
+async function turn(isOn: boolean): Promise<void> {
+  opening.refuse(null);
+  const isTaken = await nativeInvoke()?.<boolean>('opens_with_mac_set', { isOn }).catch((error: unknown) => {
+    reportWebviewError('unhandledrejection', error);
+    return false;
+  });
   await opening.refresh();
-  return isTaken !== false;
+  if (isTaken === false) opening.refuse('opensWithMac');
 }
 
-const reportRefusal = (error: unknown) => reportWebviewError('unhandledrejection', error);
+const isLastRefused = () => opening.refused() !== null;
 
 interface OpensWithMacSetting {
   /** `null` until macOS answered. */
@@ -44,13 +47,13 @@ interface OpensWithMacSetting {
 
 export function useOpensWithMac(): OpensWithMacSetting {
   const state = useSyncExternalStore(opening.subscribe, stateNow, () => null);
-  const [isRefused, setIsRefused] = useState(false);
-  return { state, isRefused, turn: (isOn) => void turn(isOn).then((isTaken) => setIsRefused(!isTaken), reportRefusal) };
+  const isRefused = useSyncExternalStore(opening.subscribe, isLastRefused, () => false);
+  return { state, isRefused, turn: (isOn) => void turn(isOn) };
 }
 
 export const opensWithMacPreference: SettingPreference = {
   isChanged: () => stateNow() === 'on',
-  reset: () => void turn(false).catch(reportRefusal),
+  reset: () => void turn(false),
   subscribe: opening.subscribe,
   value: { read: () => stateNow() === 'on', fallback: false },
 };

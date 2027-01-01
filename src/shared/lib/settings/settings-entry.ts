@@ -43,7 +43,7 @@ export interface SettingsCatalogEntry {
   address?: AppAddress;
   /** The value's default and reset; rows with one show a changed mark and a reset. */
   preference?: SettingPreference;
-  /** Its default asks less of an agent or keeps less, so the bulk reset leaves it to a press of its own. */
+  /** Its default lets an agent ask less, reads by itself or keeps less, so the bulk reset leaves it to a press of its own. */
   resetsAlone?: true;
   /** Names a value of `preference`, so the changed list reads "default → now"; `null` for none. */
   valueName?: (value: unknown) => SettingValueName | null;

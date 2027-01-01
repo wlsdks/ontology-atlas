@@ -29,7 +29,7 @@ export function StoredHereSettingsHarness() {
   const locale = useLocale();
   const held = useSyncExternalStore(harnessSettings.subscribe, harnessSettings.read, () => null);
   const [outcome, setOutcome] = useState<Outcome>(null);
-  const [unsaved, setUnsaved] = useState<'enabled' | 'retention' | null>(null);
+  const unsaved = useSyncExternalStore(harnessSettings.subscribe, harnessSettings.refused, () => null);
 
   if (held === null) return null;
   if (held === 'failed') {
@@ -46,12 +46,8 @@ export function StoredHereSettingsHarness() {
   }
 
   const settings = held.value;
-  const save = (row: 'enabled' | 'retention', kept: Promise<void>) => {
-    setUnsaved(null);
-    return kept.catch(() => setUnsaved(row));
-  };
-  const setEnabled = (next: boolean) => save('enabled', keepHarnessSetting('enabled', next));
-  const setRetention = (next: HarnessImproveRetention) => save('retention', keepHarnessSetting('retention', next));
+  const setEnabled = (next: boolean) => keepHarnessSetting('enabled', next);
+  const setRetention = (next: HarnessImproveRetention) => keepHarnessSetting('retention', next);
   const remove = async () => {
     try {
       await deleteHarnessImproveHistory();

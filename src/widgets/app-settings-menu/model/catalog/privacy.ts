@@ -89,6 +89,7 @@ export const PRIVACY_CATALOG: readonly SettingsCatalogEntry[] = [
     keywordsKey: 'settingsPrivacy.storedHere.keywords',
     preference: definedSettingPreference(vaultIndexPreference),
     valueName: tableName({ on: 'settingsPrivacy.storedHere.on', off: 'settingsPrivacy.storedHere.off' }),
+    resetsAlone: true,
   },
   {
     id: 'harness-check',
@@ -97,6 +98,7 @@ export const PRIVACY_CATALOG: readonly SettingsCatalogEntry[] = [
     keywordsKey: 'settingsPrivacy.storedHere.keywords',
     preference: harnessPreference('enabled'),
     valueName: switchName('settingsPrivacy.storedHere.on', 'settingsPrivacy.storedHere.off'),
+    resetsAlone: true,
     available: harnessImproveAvailable,
   },
   {
