@@ -142,6 +142,10 @@ impl Calls {
         Some(self.waits.get(&wait_of(session))?.first + LONG)
     }
 
+    pub(super) fn is_due(&self, now: Instant) -> bool {
+        self.due_at().is_some_and(|due| due <= now)
+    }
+
     pub(super) fn due_at(&self) -> Option<Instant> {
         let uncalled = self.waits.values().filter(|seen| !seen.was_called);
         uncalled.map(|seen| seen.due).min()

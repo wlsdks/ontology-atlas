@@ -10,6 +10,7 @@ use objc2_app_kit::{
 use objc2_foundation::{MainThreadMarker, NSAffineTransform, NSPoint, NSRect, NSSize};
 
 use super::acts::{CELL, Clip, Shot};
+use super::is_under_the_pointer;
 use crate::app_shell::dark_panel::{floating_window, image, in_each_space};
 use crate::app_shell::paint::{black, fill, rect};
 use crate::app_shell::system_calls::macos::panel::{KeyPanel, PartView, ReadAs, Touch, draw_part};
@@ -100,6 +101,10 @@ impl Body {
 
     pub(super) fn shot(&self) -> Option<Shot> {
         self.drawn.shot.get()
+    }
+
+    pub(super) fn is_under_the_pointer(&self) -> bool {
+        is_under_the_pointer(&self.window)
     }
 
     pub(super) fn stands_at(&self, shot: Shot, screen: NSRect) {

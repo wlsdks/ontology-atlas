@@ -215,11 +215,13 @@ waits, for what, and how many more do.
 
 - **What you can do.** Press him or **Open** to go to the session. **Later** sends him away, and he does not come
   for that wait again. He leaves by himself, with thanks, once the session has its answer, and without them once
-  you open Atlas. The card folds after 20 seconds; pointing at him brings it back.
+  you open Atlas. The card folds after 20 seconds; pointing at him brings it back. It stays while the pointer is on
+  it or on him, and no time passes while an app in full screen, a locked screen or a screen that sleeps hides him:
+  whoever comes back finds it there and has its whole time. To and fro over him with the pointer makes him laugh.
 - **His feelings.** He waves, does a trick, raps on the glass and pleads. The trick is another one each time: a dance,
   a ball on his head, a song, a fish out of his flipper. From the fifth minute on he stamps, raps hard and then sulks. For a
   session that failed he has tears; for long work that ended he is proud and does a trick. Those two ask for nothing,
-  and he goes after 14 seconds.
+  and he goes after 14 seconds in sight, or at once where nobody sees him and a session needs you.
 - **What a wait is for** he shows as well: a sheet held up for an approval, a question mark over his head for a
   question.
 - **While he waits on** he stands, and every 9 seconds does something small, such as a rap or a glance back; after two

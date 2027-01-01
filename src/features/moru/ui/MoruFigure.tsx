@@ -203,7 +203,8 @@ export function MoruFigure({
           dragged.current = false;
           letGo();
         }}
-        onPointerEnter={() => notice(true, 'pointer')}
+        // React tells of no enter where he comes to stand under a pointer whose last element has gone.
+        onPointerOver={() => notice(true, 'pointer')}
         onPointerLeave={() => {
           notice(false, 'pointer');
           if (!dragged.current) setPressed(false);

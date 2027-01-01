@@ -63,7 +63,7 @@ export function MoruLedgeDoor({ door, state, name, onPress, onMenu, onNotice, on
         onPointerDown={pointerDown}
         onPointerUp={pointerUp}
         onPointerCancel={() => { held.current = null; }}
-        onPointerEnter={() => onNotice(true, 'pointer')}
+        onPointerOver={() => onNotice(true, 'pointer')}
         onPointerLeave={() => onNotice(false, 'pointer')}
         onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) onNotice(true, 'focus'); }}
         onBlur={() => onNotice(false, 'focus')}

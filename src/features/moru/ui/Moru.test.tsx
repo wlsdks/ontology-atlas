@@ -173,6 +173,13 @@ describe('what he says of an end', () => {
     fireEvent.pointerEnter(him);
     expect(screen.getByTestId('moru-words').textContent).toBe('No new step for 3 minutes');
   });
+
+  it('is what he does when he comes to stand under a pointer that had no time to leave what stood there', () => {
+    const { him } = stand({ ...RESTING, stepKey: 's', facts: { ...RESTING.facts, working: { startedAt: Date.now(), newestStepAt: Date.now() } } });
+    const closedPanel = screen.getByTestId('moru-figure');
+    fireEvent.pointerOver(him, { relatedTarget: closedPanel });
+    expect(screen.getByTestId('moru-words').textContent).toContain(en.moru.doing.any);
+  });
 });
 
 describe('his menu', () => {

@@ -156,7 +156,7 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
         </div>
       )}
       <MoruWords open={says !== null} place={besideHim} tailFromEdge={LINE_TAIL} testId="moru-words" className="h-9 px-3">
-        <div className="flex h-full items-center gap-2 whitespace-nowrap" onPointerEnter={noticed.stay} onPointerLeave={noticed.leave}>
+        <div className="flex h-full items-center gap-2 whitespace-nowrap" onPointerOver={noticed.stay} onPointerLeave={noticed.leave}>
           {heldSays === 'doing' ? (
             <button
               type="button"
@@ -183,7 +183,7 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
       <MoruWords open={asks !== null} place={besideHim} tone="waiting" tailFromEdge={CARD_TAIL} testId="moru-request">
         {heldRequest ? (
           <div
-            onPointerEnter={() => card.enter('pointer', 'card')}
+            onPointerOver={() => card.enter('pointer', 'card')}
             onPointerLeave={() => card.leave('pointer')}
             onFocus={() => card.enter('focus', 'card')}
             onBlur={() => card.leave('focus')}

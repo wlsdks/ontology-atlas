@@ -2,6 +2,7 @@
 //! the product never holds.
 #![allow(unsafe_code, unused_imports, clippy::all, clippy::pedantic)]
 use std::fmt::Write as _;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use objc2::runtime::AnyObject;
@@ -11,11 +12,15 @@ use objc2_foundation::{MainThreadMarker, NSDictionary, NSString};
 use tauri::AppHandle;
 
 use super::super::rows::{Session, Shown, State, Wish};
-use super::{MORU, Moru, News, brings, follows, is_opened, is_pointed_at, is_sent_away, is_tickled, tells, with_moru};
+use super::{MORU, Moru, News, brings, follows, is_opened, is_pointed_at, is_sent_away, is_tickled, tells, time_passed, with_moru};
+
+pub(super) static IS_IN_SIGHT: AtomicBool = AtomicBool::new(true);
+pub(super) static IS_POINTED_AT: AtomicBool = AtomicBool::new(false);
 
 /// `wait` has a session wait for half a minute already, `long` for six, `answer` has it work again, `fail` and
 /// `done` end it, `news:<what>` has him bring something else, `question` waits for an answer,
-/// `show:<0 to 4>` begins that show and `tickle:<which>` presses a dancer, `open`, `later` and `point` press and point, and `shot:<file>` takes his picture and, with
+/// `hide` has an app in full screen over him and `show-him` takes it away, `rest` leaves the pointer on him
+/// and `away` takes it off, `show:<0 to 4>` begins that show and `tickle:<which>` presses a dancer, `open`, `later` and `point` press and point, and `shot:<file>` takes his picture and, with
 /// `-card` to its name, that of what he says. What stands there then is written to `into`.
 pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
     let (what, with) = act.split_once(':').unwrap_or((act, ""));
@@ -66,6 +71,11 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
         "open" => is_opened(),
         "later" => is_sent_away(),
         "point" => is_pointed_at(),
+        "hide" | "show-him" => {
+            IS_IN_SIGHT.store(what == "show-him", Ordering::Relaxed);
+            time_passed();
+        }
+        "rest" | "away" => IS_POINTED_AT.store(what == "rest", Ordering::Relaxed),
         "shot" => shoots(with),
         _ => {}
     }
