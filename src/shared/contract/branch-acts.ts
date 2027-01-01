@@ -19,6 +19,10 @@ declare module '@/shared/lib/atlas-client/call' {
     branch_merge: { kind: 'act'; input: BranchMergeInput; shown: BranchActOffer; did: BranchMerged; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Goes to a local branch, or to one of a remote, made here under the same name. */
     branch_switch: { kind: 'act'; input: BranchSwitchInput; shown: BranchActOffer; did: BranchSwitched; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Deletes the names of local branches whose every commit the default branch has. */
+    branches_delete: { kind: 'act'; input: BranchesDeleteInput; shown: BranchActOffer; did: BranchesDeleted; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Makes deleted branches again where they stood, each only while no branch has its name. */
+    branches_restore: { kind: 'act'; input: BranchesRestoreInput; shown: BranchActOffer; did: BranchesRestored; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Takes the checked-out branch back to where the merge that was its last move found it. */
     merge_undo: { kind: 'act'; input: MergeUndoInput; shown: BranchActOffer; did: MergeUndone; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Takes one stash off the list; its commit can be stored again. */
@@ -48,6 +52,15 @@ export type AtConflict = "refuse" | "stop-there";
  * What a person is told before the press. Refused, there is nothing to press.
  */
 export type BranchActOffer = { "kind": "ready" } | { "kind": "refused", why: BranchRefusal, };
+
+/**
+ * A local branch where the page showed it.
+ */
+export type BranchAsShown = { name: string,
+/**
+ * The full hash of its newest commit.
+ */
+hash: string, };
 
 export type BranchCreateInput = { vaultPath: AskedVault, name: string, start: BranchStart, seen: HereAsShown, };
 
@@ -183,6 +196,27 @@ left: Array<string>, because: NotSwitched, } | { "kind": "unclear", stash: strin
 here: Here | null, } | { "kind": "refused", why: BranchRefusal, };
 
 /**
+ * A local branch and the full hash of its newest commit.
+ */
+export type BranchTip = { name: string, hash: string, };
+
+export type BranchesDeleteInput = { vaultPath: AskedVault, branches: Array<BranchAsShown>, };
+
+export type BranchesDeleted = { "kind": "deleted", deleted: Array<BranchTip>, left: Array<LeftBranch>, } | { "kind": "refused", why: BranchRefusal, };
+
+export type BranchesRestoreInput = { vaultPath: AskedVault, branches: Array<BranchAsShown>, };
+
+export type BranchesRestored = { "kind": "restored",
+/**
+ * Their names.
+ */
+restored: Array<string>,
+/**
+ * A branch has the name by now, or leaves no room for it.
+ */
+left: Array<string>, } | { "kind": "refused", why: BranchRefusal, };
+
+/**
  * What becomes of uncommitted changes on the way to another commit.
  */
 export type ChangesGo = "bring" | "stash";
@@ -256,6 +290,11 @@ export type LastMerge = {
  * `null` where the last move of the checked-out branch was no merge, or was a Pull.
  */
 merge: MergeToUndo | null, };
+
+/**
+ * One that stands where it stood.
+ */
+export type LeftBranch = { name: string, because: NotDeleted, };
 
 /**
  * Where the branch was made, by the logs Git keeps on this computer alone. Commits do not tell it.
@@ -346,6 +385,8 @@ notWritten: Array<string> | null, } | { "kind": "only-files", here: Here,
 notWritten: Array<string> | null, } | { "kind": "refused", why: BranchRefusal, };
 
 export type MergeWay = "forward" | "merge";
+
+export type NotDeleted = { "kind": "moved" } | { "kind": "open-in", folder: string, } | { "kind": "not-merged" } | { "kind": "reserved" } | { "kind": "gone" };
 
 /**
  * Why nobody can say what a merge would do.

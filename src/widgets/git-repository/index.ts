@@ -25,6 +25,8 @@ export { branchActs, placeOfSaid } from "./model/branch-acts";
 export { standingOfFound, useFoundAside } from "./model/found-aside";
 export { FoundAsideNotice } from "./ui/acts/FoundAsideNotice";
 export { NOTICE_LINES, NoticeCard } from "./ui/acts/NoticeCard";
+export { BranchesNoticeCard } from "./ui/acts/BranchesNoticeCard";
+export { DeleteBranchesQuestion } from "./ui/acts/DeleteBranchesQuestion";
 export { SwitchQuestion } from "./ui/acts/SwitchQuestion";
 export { MergeDrag } from "./ui/acts/merge/MergeDrag";
 export { MergeQuestion } from "./ui/acts/merge/MergeQuestion";

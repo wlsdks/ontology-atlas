@@ -1199,5 +1199,28 @@
       "unknown": "无法确定是否全部完成。请在 Changes 中查看。",
       "unknownThere": "无法确定是否全部完成。请查看 {folders} 中的文件。"
     }
+  },
+  "deleteBranches": {
+    "press": "选择要删除的…",
+    "title": "删除 {count, number} 个已合并的分支？",
+    "none": "请选择要删除的分支",
+    "held": "所有提交都在 {branch} 中。",
+    "names": "只会删除这台电脑上的分支名。",
+    "namesAndRemote": "只会删除这台电脑上的分支名，{remote} 上的分支保持不变。",
+    "list": "要删除的分支",
+    "go": "删除 {count, number} 个分支",
+    "done": "已删除 {count, number} 个分支",
+    "nothing": "没有删除任何分支",
+    "undo": "撤销",
+    "undone": "已恢复 {count, number} 个分支",
+    "notUndone": "没有恢复任何分支",
+    "left": {
+      "moved": "期间提交有变化，已保留：{names}",
+      "open-in": "正在其他工作树中使用，已保留：{names}",
+      "not-merged": "有 {branch} 中没有的提交，已保留：{names}",
+      "reserved": "是默认分支或 Atlas 无法恢复的名称，已保留：{names}",
+      "gone": "分支已不存在：{names}"
+    },
+    "nameTaken": "名称已被使用，未恢复：{names}"
   }
 }

@@ -1199,5 +1199,28 @@
       "unknown": "Atlas cannot tell whether all of it was done. Look in Changes.",
       "unknownThere": "Atlas cannot tell whether all of it was done. Look at the files in {folders}."
     }
+  },
+  "deleteBranches": {
+    "press": "Choose to delete…",
+    "title": "{count, plural, one {Delete # merged branch?} other {Delete # merged branches?}}",
+    "none": "Choose the branches to delete",
+    "held": "Every commit is in {branch}.",
+    "names": "Only the branch names on this computer go.",
+    "namesAndRemote": "Only the branch names on this computer go; branches on {remote} stay.",
+    "list": "Branches to delete",
+    "go": "{count, plural, one {Delete # branch} other {Delete # branches}}",
+    "done": "{count, plural, one {Deleted # branch} other {Deleted # branches}}",
+    "nothing": "No branch was deleted",
+    "undo": "Undo",
+    "undone": "{count, plural, one {Brought # branch back} other {Brought # branches back}}",
+    "notUndone": "No branch was brought back",
+    "left": {
+      "moved": "Kept, because their commits changed meanwhile: {names}",
+      "open-in": "Kept, because another worktree uses them: {names}",
+      "not-merged": "Kept, because they have commits that {branch} does not: {names}",
+      "reserved": "Kept, as the default branch or a name Atlas could not bring back: {names}",
+      "gone": "Already gone: {names}"
+    },
+    "nameTaken": "Not brought back, because their names are in use now: {names}"
   }
 }

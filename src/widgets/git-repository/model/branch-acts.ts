@@ -1,7 +1,7 @@
 import type { Stash } from "@/shared/contract/git-history";
 import type { MergeWay, NotSwitched, StashReturned, TextAside } from "@/shared/contract/branch-acts";
 import type { AgentHere } from "@/shared/lib/git/use-agents-here";
-import type { BranchRefusal, ChangesGo, Here, SwitchTo } from "@/shared/lib/git/repository/branch-acts";
+import type { BranchRefusal, BranchTip, ChangesGo, Here, LeftBranch, SwitchTo } from "@/shared/lib/git/repository/branch-acts";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 
 import { CHANGES, HISTORY, type GitPlace } from "../lib/git-place";
@@ -104,6 +104,21 @@ export interface MergeNotice {
   said: readonly string[];
 }
 
+/** The merged branches a person may delete, as the page showed them. */
+export interface DeleteAsked {
+  branches: readonly (BranchTip & { committedAt: string | null })[];
+  /** What has all their commits. */
+  against: string;
+  /** Whose branches stay: `GitHub`, or the remote by its name. `null` without one. */
+  remote: string | null;
+}
+
+/** What deleting branches, or the undoing of it, came to. It stands until the person closes it. */
+export type BranchesNotice = { id: number } & (
+  | { kind: "deleted"; deleted: readonly BranchTip[]; left: readonly LeftBranch[]; against: string }
+  | { kind: "restored"; restored: readonly string[]; left: readonly string[] }
+);
+
 export const placeOfSaid = (said: BranchSaid): GitPlace =>
   said.kind === "stashed" ? { kind: "stash", hash: said.stash }
   : said.kind === "popped" || said.kind === "merge-stopped" ? CHANGES
@@ -116,7 +131,7 @@ export interface DroppedStash {
   files: number;
 }
 
-export type BranchAct = "switch" | "create" | "stash" | "pop" | "drop" | "putBack" | "merge" | "undoMerge";
+export type BranchAct = "switch" | "create" | "stash" | "pop" | "drop" | "putBack" | "merge" | "undoMerge" | "deleteBranches" | "restoreBranches";
 
 interface BranchActsState {
   /** It ends in Rust whatever screen the person is on by then. */
@@ -132,10 +147,12 @@ interface BranchActsState {
   /** The commit a merge just made or moved to, from before it is read, the one it stood on and the branch that came in. */
   landing: { before: string; commit: string; how: MergeWay; theirs: string } | null;
   mergeNotice: MergeNotice | null;
+  toDelete: DeleteAsked | null;
+  branchesNotice: BranchesNotice | null;
 }
 
 /** For as long as the app runs, so a deleted stash can be put back until Atlas closes. */
-export const branchActs = folderMemory<BranchActsState>("git-branch-acts", { running: null, asked: null, said: null, dropped: [], left: [], toSee: null, landing: null, mergeNotice: null });
+export const branchActs = folderMemory<BranchActsState>("git-branch-acts", { running: null, asked: null, said: null, dropped: [], left: [], toSee: null, landing: null, mergeNotice: null, toDelete: null, branchesNotice: null });
 
 /** Why Switch, Stash and Pop change nothing now. */
 export type ActWait = "agentWorks" | "agentWaits" | "stopped" | "busy";

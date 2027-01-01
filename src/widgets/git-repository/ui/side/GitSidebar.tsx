@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardE
 import { Search } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
 
-import type { ListedRefs, PastDefault } from "@/shared/contract/git-history";
+import type { ListedRefs, LocalBranch, PastDefault } from "@/shared/contract/git-history";
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
@@ -55,7 +55,7 @@ const isSameStand = (kept: Known, latest: Known) => kept.refs !== null && stands
  * needs the person, and the names looked for less often. One press opens a name in the list beside, and
  * changes nothing on disk.
  */
-export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: latestPast, agents: everyAgent, said, dropped, left, changes, reading, place, fold, picker, onOpen, onNewBranch }: Here & {
+export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: latestPast, agents: everyAgent, said, dropped, left, changes, reading, place, fold, picker, onOpen, onNewBranch, onDeleteMerged }: Here & {
   ref: Ref<HTMLElement>;
   vaultPath: string;
   /** Deleted stashes that can still be put back. */
@@ -71,6 +71,8 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
   onOpen: (place: GitPlace) => void;
   /** Asks for a branch that starts from the checked-out commit. */
   onNewBranch: () => void;
+  /** Asks which of the merged branches to delete. */
+  onDeleteMerged: (merged: readonly LocalBranch[]) => void;
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
@@ -209,7 +211,7 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
     // The checked-out branch has no row, and History holds its commits.
     const isOpen = row.key === openId || (isHereOpen && row.key === "history" && !isLooking);
     return (
-      <SideLine key={isLeaving ? `leaving ${line.key}` : line.key} line={line} isLeaving={isLeaving} row={row} index={isLeaving ? -1 : index} isOpen={!isLeaving && isOpen} isFlat={isLooking} reading={reading} against={against} ageOf={ageOf} inks={inks} tabIndex={tabIndex} onFocus={onFocus} onPress={() => press(row)} onNewBranch={onNewBranch} />
+      <SideLine key={isLeaving ? `leaving ${line.key}` : line.key} line={line} isLeaving={isLeaving} row={row} index={isLeaving ? -1 : index} isOpen={!isLeaving && isOpen} isFlat={isLooking} reading={reading} against={against} ageOf={ageOf} inks={inks} tabIndex={tabIndex} onFocus={onFocus} onPress={() => press(row)} onNewBranch={onNewBranch} onDeleteMerged={() => onDeleteMerged(need?.merged ?? [])} />
     );
   };
   const drawLine = (line: DrawnLine, tabIndex: number, isLeaving: boolean) =>

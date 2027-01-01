@@ -41,6 +41,15 @@ pub(super) fn branch_scene(act: &str, door: Door) -> Scene {
             json!({ "name": "새것", "start": { "kind": "here" }, "seen": seen }),
             work.join(".git/refs/heads/새것"),
         ),
+        "branches_delete" | "branches_restore" => {
+            let reference = "refs/heads/합친-것";
+            let hash = git(&work, &["rev-parse", "HEAD"]);
+            if act == "branches_delete" {
+                git(&work, &["update-ref", reference, &hash]);
+            }
+            let more = json!({ "branches": [{ "name": "합친-것", "hash": hash }] });
+            (more, work.join(".git").join(reference))
+        }
         "branch_switch" => {
             let to = json!({ "kind": "local", "branch": "기능" });
             let more = json!({ "to": to, "changes": "bring", "seen": seen });

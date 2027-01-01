@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
-import { IconButton, RowButton } from "@/shared/ui";
+import { Button, IconButton, RowButton } from "@/shared/ui";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
@@ -79,7 +79,7 @@ export function SideHeading({ line, isLeaving, against }: { line: DrawnLine; isL
 }
 
 /** One line of the sidebar. The open one wears the ground of the list beside it. */
-export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, reading, against, ageOf, inks, tabIndex, onFocus, onPress, onNewBranch }: {
+export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, reading, against, ageOf, inks, tabIndex, onFocus, onPress, onNewBranch, onDeleteMerged }: {
   line: DrawnLine;
   /** Its part was folded, and it fades where it stood. */
   isLeaving?: boolean;
@@ -98,6 +98,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
   onFocus: (index: number) => void;
   onPress: () => void;
   onNewBranch: () => void;
+  onDeleteMerged: () => void;
 }) {
   const t = useTranslations("atlasGit");
   const heldWords = useHeldWords();
@@ -201,7 +202,16 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
           <span data-side-beside="" className={cn(GROUP_COUNT, INK.quiet)}>{row.count}</span>
           <Chevron aria-hidden size={ICON_SIZE.sm} className={cn("shrink-0", INK.quiet, isMerged ? "ml-1.5" : "ml-auto", isMerged && row.isOpen && "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100")} />
         </>);
-        return <ListLine {...frame}>{isMerged ? <Tooltip {...GROUP_HINT} content={t("side.mergedHint", { branch: against ?? "" })}>{head}</Tooltip> : head}</ListLine>;
+        if (!isMerged) return <ListLine {...frame}>{head}</ListLine>;
+        return (
+          <ListLine {...frame}>
+            <Tooltip {...GROUP_HINT} content={t("side.mergedHint", { branch: against ?? "" })}>{head}</Tooltip>
+            {/* Its own width, so the press before it ends where it begins. */}
+            <span className="mt-1.5 flex h-8 shrink-0 items-center pr-5 pl-2">
+              <Button size="xs" variant="outline" data-testid="git-side-delete-merged" onClick={onDeleteMerged} className="h-6 px-2.25 text-label">{t("deleteBranches.press")}</Button>
+            </span>
+          </ListLine>
+        );
       }
       return (
         <ListLine {...frame}>

@@ -3,7 +3,7 @@ import { useTranslations } from "use-intl";
 
 import type { Stash } from "@/shared/contract/git-history";
 import type { AgentHere } from "@/shared/lib/git/use-agents-here";
-import { createBranch, dropStash, makeStash, mergeBranch, prepareCreate, prepareSwitch, restoreStash, returnStash, switchBranch, undoMerge, type AtConflict, type BranchAnswer, type BranchRefusal, type BranchSwitched, type ChangesGo, type Here, type MergeLooked, type Prepared } from "@/shared/lib/git/repository/branch-acts";
+import { createBranch, deleteBranches, dropStash, makeStash, mergeBranch, prepareCreate, prepareSwitch, restoreBranches, restoreStash, returnStash, switchBranch, undoMerge, type AtConflict, type BranchAnswer, type BranchRefusal, type BranchSwitched, type BranchTip, type ChangesGo, type Here, type MergeLooked, type Prepared } from "@/shared/lib/git/repository/branch-acts";
 import { gitRepositoryCommit } from "@/shared/lib/git/repository/history";
 import { gitRepositoryChanges } from "@/shared/lib/git/repository/changes";
 import { gitErrorMessage, type GitStatusResult } from "@/shared/lib/git/tauri-git";
@@ -11,7 +11,7 @@ import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
 import { CHANGES, type GitPlace } from "../lib/git-place";
-import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchSaid, type DroppedStash, type LeftCommit, type MergeNotice, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
+import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchesNotice, type BranchSaid, type DeleteAsked, type DroppedStash, type LeftCommit, type MergeNotice, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
 import { asOwnAct } from "./own-acts";
 import { tellFilesMoved } from "./read-files";
 import { useFoundNotice } from "./found-aside";
@@ -55,6 +55,14 @@ export interface BranchActs {
   landing: { before: string; commit: string; how: "forward" | "merge"; theirs: string } | null;
   mergeNotice: MergeNotice | null;
   closeMergeNotice: () => void;
+  /** The question before merged branches are deleted; `null` takes it away. */
+  askDelete: (asked: DeleteAsked | null) => void;
+  toDelete: DeleteAsked | null;
+  deleteBranches: (branches: readonly BranchTip[]) => Promise<void>;
+  /** Makes those that the notice names again. */
+  restoreBranches: () => Promise<void>;
+  branchesNotice: BranchesNotice | null;
+  closeBranchesNotice: () => void;
   /** Closes what a press or the page found of a stash that was cut off. */
   closeFound: () => void;
   /** Git did something else, so what the last act came to no longer stands. */
@@ -104,7 +112,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const { tellFound, wasPressed, closeFound } = useFoundNotice(status?.repoRoot ?? null);
   const folder = vaultPath ?? "";
   const knownFiles = useKnownChangedFileCount(vaultPath);
-  const [{ running, asked, said, dropped, left, toSee, landing, mergeNotice }, change] = branchActs.use(folder);
+  const [{ running, asked, said, dropped, left, toSee, landing, mergeNotice, toDelete, branchesNotice }, change] = branchActs.use(folder);
   const waits = actWaitOf(here, status, isBusy);
   /** Whether the page the act was pressed on still stands. One that has gone leads nobody anywhere: the person went to another screen, or to another project. */
   const isStanding = useRef(false);
@@ -362,6 +370,30 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
         return notice({ ended: answer.kind, notWritten });
       });
     },
+    toDelete,
+    askDelete: useCallback((toDelete) => change({ toDelete }), [change]),
+    // Like a stash's, these change a list of names and no file, so they wait for no agent.
+    deleteBranches: async (branches) => {
+      const against = toDelete?.against ?? "";
+      change({ toDelete: null });
+      await run("deleteBranches", async () => {
+        const answer = await deleteBranches(folder, branches.map(({ name, hash }) => ({ name, hash })));
+        if (answer.kind !== "deleted") return refuse(answer);
+        await refresh();
+        change({ branchesNotice: { ...answer, against, id: (branchesNotice?.id ?? 0) + 1 } });
+      }, { mustWait: false });
+    },
+    restoreBranches: async () => {
+      if (branchesNotice?.kind !== "deleted") return;
+      await run("restoreBranches", async () => {
+        const answer = await restoreBranches(folder, [...branchesNotice.deleted]);
+        if (answer.kind !== "restored") return refuse(answer);
+        await refresh();
+        change({ branchesNotice: { ...answer, id: branchesNotice.id + 1 } });
+      }, { mustWait: false });
+    },
+    branchesNotice,
+    closeBranchesNotice: useCallback(() => change({ branchesNotice: null }), [change]),
     closeFound,
     forget: useCallback(() => change({ said: null }), [change]),
   };

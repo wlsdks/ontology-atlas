@@ -45,29 +45,51 @@ pub(crate) fn require_allowed(name: &str) -> Result<(), Halted> {
     Err(BranchRefusal::NameNotAllowed { name }.into())
 }
 
-/// Refuses `name` where a branch has it or leaves no room for it. A disk that looks past letter case
-/// keeps two such names in one file.
+/// Refuses `name` where a branch has it or leaves no room for it.
 pub(crate) fn require_free(top: &Path, name: &str) -> Result<(), Halted> {
-    let folds_case = std::fs::symlink_metadata(top.join(".GIT")).is_ok();
-    let form = |name: &str| {
-        if folds_case {
-            String::from_utf8_lossy(&alike(name.as_bytes())).into_owned()
-        } else {
-            name.to_string()
+    match TakenNames::read(top)?.by(name) {
+        Some(branch) => {
+            let branch = branch.to_string();
+            Err(BranchRefusal::NameTaken { branch }.into())
         }
-    };
-    let holds = |above: &str, below: &str| {
-        let rest = below.strip_prefix(above);
-        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-    };
-    let wanted = form(name);
-    let taken = all(top)?.into_iter().find(|branch| {
-        let there = form(branch);
-        holds(&there, &wanted) || holds(&wanted, &there)
-    });
-    match taken {
-        Some(branch) => Err(BranchRefusal::NameTaken { branch }.into()),
         None => Ok(()),
+    }
+}
+
+/// The names the branches have now. A disk that looks past letter case keeps two such names in one file.
+pub(crate) struct TakenNames {
+    folds_case: bool,
+    /// Each name with the form it is compared in.
+    all: Vec<(String, String)>,
+}
+
+impl TakenNames {
+    pub(crate) fn read(top: &Path) -> Result<Self, String> {
+        let folds_case = std::fs::symlink_metadata(top.join(".GIT")).is_ok();
+        let all = all(top)?.into_iter();
+        Ok(Self {
+            folds_case,
+            all: all.map(|name| (form(&name, folds_case), name)).collect(),
+        })
+    }
+
+    /// The branch that has `name`, or leaves no room for it.
+    pub(crate) fn by(&self, name: &str) -> Option<&str> {
+        let holds = |above: &str, below: &str| {
+            let rest = below.strip_prefix(above);
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        };
+        let wanted = form(name, self.folds_case);
+        let taken = |(there, _): &&(String, String)| holds(there, &wanted) || holds(&wanted, there);
+        self.all.iter().find(taken).map(|(_, name)| name.as_str())
+    }
+}
+
+fn form(name: &str, folds_case: bool) -> String {
+    if folds_case {
+        String::from_utf8_lossy(&alike(name.as_bytes())).into_owned()
+    } else {
+        name.to_string()
     }
 }
 

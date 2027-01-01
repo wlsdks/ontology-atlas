@@ -247,7 +247,8 @@ less often.
      could not count;
   4. *In use in other worktrees*, merged or not, folded at first;
   5. *Merged*: the default branch has every commit. Folded at first when there are more
-     than five.
+     than five. Its press *Choose to delete…* is under
+     [Branches and stashes](#branches-and-stashes).
 
   An empty group is not drawn. The counts come after the names, in one read of Git for
   the whole list: until then, and without a default branch, all stand in
@@ -356,6 +357,13 @@ to stand in the row.
   - Before the first commit there is nothing to start from: the press says to make it first.
   - *Create in a new worktree…* opens the window of a new worktree with the name and the
     start filled in. While an agent works in this folder it is the panel's own act.
+- **Choose to delete…**, beside *Merged* in the sidebar, asks once: every merged branch
+  is listed and ticked, and the press says how many go. Only names on this computer go,
+  and those on the remote stay. Git looks again at the press: a branch that moved, that a
+  worktree uses, that has commits the default branch lacks, or that is the default branch
+  stays and is named with its reason. A card then says how many went, and its *Undo* makes
+  each again at its commit, with what it followed, unless its name is in use by then. An
+  agent at work in the folder holds neither back, since no file changes.
 - **Stash** puts every uncommitted file aside, new ones included and ignored ones
   not, under the branch's name. **Pop** brings them back. **Delete** asks first; a
   deleted stash stays in its section, in a quieter ink, and can be put back until
