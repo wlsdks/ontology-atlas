@@ -30,7 +30,7 @@ vi.mock('@/shared/lib/open-vault/tauri-open-vault', async (importOriginal) => ({
     throw new Error('read-failed');
   },
 }));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultPathExists: async (path: string) => !mocks.gone.includes(path) }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultPathExists: async (path: string) => mocks.gone.includes(path) ? Promise.reject('No such file or directory (os error 2)') : true }));
 vi.mock('@/entities/local-fs-handle', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   putLocalFsHandle: async ({ desktopRootPath }: { desktopRootPath: string }) => void mocks.put.push(desktopRootPath),

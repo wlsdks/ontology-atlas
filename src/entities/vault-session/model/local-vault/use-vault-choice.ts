@@ -18,12 +18,12 @@ import {
   pickTauriVaultDirectory,
   vaultRootRejectionReason,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
-import { tauriVaultPathExists } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import {
   getTauriVaultRootPath,
 } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { classifyVaultAccessError, isMissingFolderError } from '../vault-opening/classify-vault-access-error';
+import { folderIsGone } from '../vault-opening/folder-is-gone';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import { isPickerAbort } from '@/shared/lib/failures/picker-abort';
 import { askRemovals, forgetVaultIndex } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
@@ -250,7 +250,7 @@ export function useVaultChoice({
       const handle = createTauriVaultHandle(path);
       if (isOfChoice) {
         const press = ++pickerSequenceRef.current;
-        const isMissing = !(await tauriVaultPathExists(path, 'directory').catch(() => true));
+        const isMissing = await folderIsGone(handle);
         if (!mountedRef.current || pickerSequenceRef.current !== press) return NOT_OPENED;
         // The folder that is open stays open.
         if (isMissing) return { ...NOT_OPENED, refusal: 'path-missing' };

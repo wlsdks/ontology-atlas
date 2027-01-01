@@ -1,9 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { folderStandsAt } from '@/entities/vault-session';
 import type { OpenProject, Opened } from '@/shared/contract/projects-folder';
 import { projectsOpened, reopenProjectsOf } from '@/shared/lib/projects-folder/tauri-projects-folder';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { tauriVaultPathExists } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 
 const LOOKING_MS = 400;
 /** Opening them again asks the disk, which is quick unless it sleeps. */
@@ -67,7 +67,7 @@ export async function lookAgainAround(project: string): Promise<void> {
 
 /** One that went from its place, or came back to it, since the last look; `undefined` where each is as told. */
 async function movedSince(projects: readonly OpenProject[]): Promise<OpenProject | undefined> {
-  const stands = await Promise.all(projects.map(({ path, isGone }) => tauriVaultPathExists(path, 'directory').catch(() => !isGone)));
+  const stands = await Promise.all(projects.map(({ path }) => folderStandsAt(path)));
   return projects.find(({ isGone }, at) => stands[at] === isGone);
 }
 

@@ -80,7 +80,7 @@ it('reads it again when the person comes back to the window', async () => {
 
 it('looks again as the window is come back to only where a project left its place, and tells it once the look is over', async () => {
   const there = new Set(['/dev/a', '/dev/b']);
-  app.exists.mockReset().mockImplementation(async (path: string) => there.has(path));
+  app.exists.mockReset().mockImplementation(async (path: string) => there.has(path) ? true : Promise.reject('No such file or directory (os error 2)'));
   tell(choice(['/dev/a', '/dev/b']));
   const { result } = renderHook(() => {
     useFollowPlaces();
