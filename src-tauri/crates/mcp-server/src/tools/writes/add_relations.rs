@@ -6,6 +6,10 @@
 //! makes a later one stale. Another program's edit between two rows is kept, but nobody has read it, so
 //! from then on the call answers no time and no revision for that source. A `why` over another note the
 //! file held needs the guard; one over a note an earlier row of the call wrote does not.
+//!
+//! No row adds, moves or renames a node, so the call lists the vault once. Each row reads its source anew.
+
+use std::cell::OnceCell;
 
 use answer_format::whitespace::trim;
 use indexmap::IndexMap;
@@ -23,7 +27,7 @@ use super::relation_types::{containment_notice, key_of, kind_of, relation_type};
 use super::sent_setting::setting_of;
 use super::size_caps::{Refused, require_why_fits};
 use super::slug_refusal::slug_refusal;
-use super::vault_view::VaultView;
+use super::vault_view::{ReferenceNames, VaultView};
 use super::write_aftermath::findings_on_written;
 use super::write_gates::{require_graph_node, require_not_reserved};
 use super::write_guard::{REVISION, SentGuard, TIME, joined, revision_of};
@@ -120,6 +124,35 @@ impl KnownSources {
     }
 }
 
+/// The vault as the first row that needed it found it.
+struct KnownVault<'a, 'p> {
+    permit: &'p Permit<'p>,
+    view: &'a OnceCell<VaultView<'p>>,
+    references: OnceCell<ReferenceNames<'a>>,
+}
+
+impl<'a, 'p> KnownVault<'a, 'p> {
+    fn new(permit: &'p Permit<'p>, view: &'a OnceCell<VaultView<'p>>) -> Self {
+        Self {
+            permit,
+            view,
+            references: OnceCell::new(),
+        }
+    }
+
+    /// A read that failed refuses its own row, and the next row reads again.
+    fn read(&self) -> Result<(&'a VaultView<'p>, &ReferenceNames<'a>), ToolError> {
+        let view = match self.view.get() {
+            Some(view) => view,
+            None => {
+                let read = VaultView::read(self.permit)?;
+                self.view.get_or_init(|| read)
+            }
+        };
+        Ok((view, self.references.get_or_init(|| view.references())))
+    }
+}
+
 pub struct RelationRow {
     pub row: Setting,
     pub from: String,
@@ -138,12 +171,12 @@ fn revision_text(revision: Revision) -> Setting {
 )]
 /// `batch_row` names the row of a batch (`relations[2]`); the retired `add_relation` has none.
 fn add_relation(
-    permit: &Permit<'_>,
+    vault: &KnownVault<'_, '_>,
     sources: &mut KnownSources,
     members: &[(String, Setting)],
     batch_row: Option<&str>,
 ) -> Result<RelationRow, ToolError> {
-    let context = permit.context();
+    let permit = vault.permit;
     let from = non_blank(member(members, "from"), "from")?;
     let to = non_blank(member(members, "to"), "to")?;
     let requested = relation_type(member(members, "type"), "type")
@@ -156,12 +189,11 @@ fn add_relation(
         Refused::Call
     };
     require_why_fits(member(members, "why"), &format!("{at}why"), refused_whole)?;
-    let view = VaultView::read(permit)?;
-    let references = view.references();
+    let (view, references) = vault.read()?;
     let canonical_from = references.slug_of(from)?;
     let canonical_to = references.slug_of(to)?;
-    let from_kind = kind_of(&view, Some(canonical_from.as_deref().unwrap_or(from)));
-    let to_kind = kind_of(&view, Some(canonical_to.as_deref().unwrap_or(to)));
+    let from_kind = kind_of(view, Some(canonical_from.as_deref().unwrap_or(from)));
+    let to_kind = kind_of(view, Some(canonical_to.as_deref().unwrap_or(to)));
     let typed = (requested == "contains")
         .then(|| typed_containment(from_kind.as_deref(), to_kind.as_deref()))
         .flatten();
@@ -190,7 +222,7 @@ fn add_relation(
         .map_err(|error| slug_refusal(&error))?;
     require_graph_node(view.document(&canonical_from), &canonical_from, "Source")?;
     require_graph_node(view.document(&canonical_to), &canonical_to, "Target")?;
-    let opened = OpenedNode::open(permit, &view, &canonical_from)?;
+    let opened = OpenedNode::open(permit, view, &canonical_from)?;
     let known = sources.read(&canonical_from, &opened.source);
     match batch_row {
         Some(row) if guard.is_stale(permit, opened.file(), &known.found) => {
@@ -225,7 +257,7 @@ fn add_relation(
     let refused = |refusal: EditRefusal| entry_refusal(&canonical_from, &refusal);
     let mut removed_note = None;
     let (text, wrote_notice) = if key == "domain" {
-        if exists(&fields, "domain", &canonical_to, &references) {
+        if exists(&fields, "domain", &canonical_to, references) {
             return Ok(RelationRow {
                 row: unchanged(None),
                 from: canonical_from,
@@ -244,8 +276,8 @@ fn add_relation(
             None,
         )
     } else {
-        let already = exists(&fields, key, &canonical_to, &references)
-            || (typed.is_some() && exists(&fields, "contains", &canonical_to, &references));
+        let already = exists(&fields, key, &canonical_to, references)
+            || (typed.is_some() && exists(&fields, "contains", &canonical_to, references));
         if already {
             return Ok(RelationRow {
                 row: unchanged(notice.as_ref()),
@@ -264,11 +296,11 @@ fn add_relation(
             remove: None,
             add: Some(&canonical_to),
         };
-        let mut text = edit_relation(raw, key, &edit, &references).map_err(refused)?;
+        let mut text = edit_relation(raw, key, &edit, references).map_err(refused)?;
         if let Some(why) = &why {
-            let held = notes_about(&opened.source.document, &canonical_to, &references);
+            let held = notes_about(&opened.source.document, &canonical_to, references);
             if let Some(replaced) = replaced_note(&held, &canonical_to, why) {
-                let before = notes_about(&known.found.document, &canonical_to, &references);
+                let before = notes_about(&known.found.document, &canonical_to, references);
                 // A note an earlier row of this call wrote is the caller's own, while nobody else
                 // has changed the file since the call read it.
                 let is_the_calls = known.ours.is_some() && texts_of(&before) != texts_of(&held);
@@ -295,13 +327,13 @@ fn add_relation(
         }
         (text, notice)
     };
-    let (patched, _) = write_patch(permit, plan_text(&view, &canonical_from, opened, &text)?)?;
+    let (patched, _) = write_patch(permit, plan_text(view, &canonical_from, opened, &text)?)?;
     known.left_by(&patched);
     let left = known.tokens_of(&guard);
     let findings = if batch_row.is_some() {
         Vec::new()
     } else {
-        findings_on_written(context, std::slice::from_ref(&canonical_from))
+        findings_on_written(permit.context(), std::slice::from_ref(&canonical_from))
     };
     let row = Fields::new()
         .with_bool("ok", true)
@@ -376,6 +408,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .map(|raw| setting_of(raw))
         .collect::<Result<_, _>>()?;
     let context = permit.context();
+    let view = OnceCell::new();
+    let vault = KnownVault::new(permit, &view);
     let mut sources = KnownSources::default();
     let mut results: Vec<Setting> = Vec::new();
     let mut done: Vec<Option<RelationRow>> = Vec::new();
@@ -383,7 +417,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         let label = format!("relations[{index}]");
         let outcome = plain_object(parsed, &label).and_then(|members| {
             allowed_keys(members, &label, &ROW_KEYS)?;
-            add_relation(permit, &mut sources, members, Some(&label))
+            add_relation(&vault, &mut sources, members, Some(&label))
         });
         match outcome {
             Ok(row) => {
@@ -470,7 +504,9 @@ pub fn call_one(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone,
             members.push((key.to_string(), setting_of(raw)?));
         }
     }
-    let row = add_relation(permit, &mut KnownSources::default(), &members, None)?;
+    let view = OnceCell::new();
+    let vault = KnownVault::new(permit, &view);
+    let row = add_relation(&vault, &mut KnownSources::default(), &members, None)?;
     let relation_type = member(&members, "type")
         .and_then(Setting::as_text)
         .unwrap_or_default();
