@@ -21,7 +21,7 @@ import { cn } from "@/shared/lib/cn";
 import { CitationPopover, type CitationPopoverHandle, type ReaderCitation } from "@/shared/ui/citation/citation-popover";
 import { IconButton } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { pageBandContent, problemNote } from "../../model/reader/page-band";
+import { isAboutProperties, pageBandContent, problemNote } from "../../model/reader/page-band";
 import { workRuns } from "@/features/work-run";
 import { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import { useAnswerRefresh } from "../../lib/questions/use-answer-refresh";
@@ -147,7 +147,7 @@ export function LibraryDocumentColumn({
     // Closing the editor gives the page back where it was being read.
     if (pageSlug && articleScrollRef.current) landingRef.current = { slug: pageSlug, top: articleScrollRef.current.scrollTop };
     setMending(problem);
-    setEditing(true, problem?.line ?? null);
+    setEditing(true, problem?.line ?? (problem && isAboutProperties(problem) ? 'fields' : null));
   };
   const citationPopoverRef = useRef<CitationPopoverHandle>(null);
   const listedBytes = useMemo(() => new Map(model.sources.map((row) => [row.path, row.bytes])), [model.sources]);
