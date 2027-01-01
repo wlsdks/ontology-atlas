@@ -135,7 +135,7 @@ export function RecheckSection({ reading, board, queue, agent, runner, addressed
             {groups}
           </div> : null}
         </div>
-        <AsideLine aside={board.aside} />
+        <AsideLine aside={board.unmerged} />
         <ReviewFoot availability={unmeasured === undefined ? null : availability as 'no-paths' | 'unreadable'} mapCheck={mapCheck} onOpenFolder={onOpenFolder} />
       </div>
       <Area ref={pane} left="fold" right="sheet" className={cn('flex-1', list.isShown && FOLDED_AWAY)}>
@@ -160,7 +160,7 @@ export function RecheckSection({ reading, board, queue, agent, runner, addressed
       : <h2 id={headingId} className="sr-only">{t('title')}</h2>}
     {notices}
     {allSettled ? <div className="max-w-sm"><PressReceipts board={board} onUndone={queue.choose} /></div> : null}
-    <div className="max-w-sm empty:hidden"><AsideLine aside={board.aside} /></div>
+    <div className="max-w-sm empty:hidden"><AsideLine aside={board.unmerged} /></div>
     {allSettled ? <Button variant="outline" size="md" data-testid="recheck-see-merged" className="self-start" onClick={onSeeMerged}>{t('seeMerged')}</Button> : null}
     {nothingIsDue ? <p data-testid="recheck-empty" className="text-body text-[color:var(--color-text-secondary)]">{t('empty')}</p> : null}
     {unmeasured ? <div data-testid="recheck-unmeasured" className="flex items-center gap-6">

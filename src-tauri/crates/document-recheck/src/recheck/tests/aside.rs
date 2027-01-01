@@ -540,6 +540,22 @@ fn an_answer_is_taken_back_from_any_branch() {
     assert_eq!((shop.head(), shop.count()), (main, 1));
 }
 
+/// It is asked about no more there either, so the page has to say where the answer is.
+#[test]
+fn what_waits_there_is_told_on_another_branch_too() {
+    let shop = Shop::new("aside-waits-elsewhere");
+    assert_eq!(shop.state().waiting, None);
+    shop.answered(&["pay", "refund"]);
+    assert_eq!(shop.state().waiting, None, "`aside` tells it here");
+    shop.git(&["switch", "-qc", "feat/other"]);
+    shop.scratch.commit("mine.md", "mine");
+    let told = shop.state();
+    assert_eq!(told.aside, None, "a mark goes to the open branch");
+    assert_eq!(told.waiting.unwrap().answered, [PAY, REFUND]);
+    shop.git(&["merge", "-q", "--no-edit", "atlas/recheck"]);
+    assert_eq!(shop.state().waiting, None);
+}
+
 #[test]
 fn an_answered_document_leaves_the_list_and_comes_back_when_its_code_changes() {
     let shop = Shop::new("aside-listed");

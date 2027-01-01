@@ -57,6 +57,8 @@ export interface RecheckBoard {
   hold: RecheckGitState['hold'];
   /** Where marks go while the default branch is checked out, and the documents answered there. */
   aside: NonNullable<RecheckGitState['aside']> | null;
+  /** What waits on that branch to be merged, whatever branch is checked out. */
+  unmerged: RecheckBoard['aside'];
   /** The documents, by slug, with an edit Git has not committed: a mark cannot be committed beside it. */
   uncommitted: ReadonlySet<string>;
   /** The rows have stood as they are for long enough to be read. Until then `settle` and `check` do nothing. */
@@ -284,6 +286,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const look = useGitLook();
   const [hold, setHold] = useArrivalMemory<RecheckGitState['hold']>(`${rootPath ?? identity}:recheck-hold`, null);
   const [aside, setAside] = useArrivalMemory<RecheckBoard['aside']>(`${rootPath ?? identity}:recheck-aside`, null);
+  const [unmerged, setUnmerged] = useArrivalMemory<RecheckBoard['aside']>(`${rootPath ?? identity}:recheck-unmerged`, null);
   // A branch switched outside Atlas is found by the next look at Git, which the window's return makes.
   useEffect(() => {
     if (!bridge || isPastLook(look)) return;
@@ -293,11 +296,12 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (!live || !state) return;
       setHold(state.hold);
       setAside(state.aside ?? null);
+      setUnmerged(state.aside ?? state.waiting ?? null);
     }, () => undefined);
     return () => {
       live = false;
     };
-  }, [bridge, look, setAside, setHold]);
+  }, [bridge, look, setAside, setHold, setUnmerged]);
   // By its names: a running correction is told of at each step, and Git need not be asked at each.
   const markableNames = useMemo(() => [...new Set([...recheck.groups.flatMap((group) => group.rows), ...corrected].filter(canMarkStillTrue).map((row) => row.docSlug!))].sort().join('\0'), [corrected, recheck]);
   const markable = useMemo(() => (markableNames === '' ? [] : markableNames.split('\0')), [markableNames]);
@@ -454,5 +458,5 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     return { ...notices, ...Object.fromEntries([...busy].map((scope) => [scope, { kind: 'waits', behind: wait.behind } as const])) };
   }, [busy, notices, wait]);
 
-  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, changesOf, presses, notices: shownNotices, busy, awaiting, canWrite: bridge !== null, hold, aside, uncommitted, steady, settle, correct, undo };
+  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, changesOf, presses, notices: shownNotices, busy, awaiting, canWrite: bridge !== null, hold, aside, unmerged, uncommitted, steady, settle, correct, undo };
 }

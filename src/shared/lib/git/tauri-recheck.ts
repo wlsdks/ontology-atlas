@@ -28,6 +28,8 @@ export interface RecheckGitState {
     /** Whose corrected words it has no longer, as the default branch changed the same ones or has no such document. */
     dropped: string[];
   } | null;
+  /** The same of that branch while another one than the default is checked out: marks go to the open one, and these still wait. */
+  waiting?: NonNullable<RecheckGitState['aside']>;
   /** How the rows asked about stand; absent when none were asked about or Git could not say. */
   standing?: { parts: ListedPart[]; changes?: ChangeSince[] };
 }
