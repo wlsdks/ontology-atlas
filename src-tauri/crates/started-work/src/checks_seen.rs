@@ -449,7 +449,8 @@ impl HearsChecks {
     /// An edit of a file outside the folder changes nothing that was checked, and one of a file that the agents
     /// made is seen on the disk as long as that is there.
     fn edited(&mut self, files: Vec<String>, made_its_files: bool, at: i64) -> bool {
-        let is_outside = |file: &str| file.starts_with('~') || Path::new(file).is_absolute();
+        // Windows calls `/tmp/a` of Git Bash not absolute, as it names no drive.
+        let is_outside = |file: &str| file.starts_with('~') || Path::new(file).has_root();
         if made_its_files {
             if self.made.len() + files.len() > MOST_MADE {
                 self.made.clear();
