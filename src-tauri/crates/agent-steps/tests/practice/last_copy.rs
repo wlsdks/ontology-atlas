@@ -7,7 +7,7 @@ use agent_steps::{CallWrites, Parted, StepId, WatchedTalk};
 
 use crate::stand_in::{Practice, held_key, runs, sh, told};
 
-fn has_the_persons(practice: &Practice) -> bool {
+pub fn has_the_persons(practice: &Practice) -> bool {
     sh(
         &practice.shop(),
         "grep -rl PERSON --exclude-dir=.git . || true",

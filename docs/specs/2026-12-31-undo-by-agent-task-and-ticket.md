@@ -46,7 +46,7 @@ these holds, and one that fails is not guessed at:
 
 - **What an agent only brings back**, as `git stash pop` does, is of whoever wrote it. The files of a stash that went are named and left.
 
-- **A whole copy** of uncommitted text with words of somebody else in it (`cp a.txt a.bak`, or over a file that was there) is named and left, as it may be the last place of those words. It is known by the sum of its bytes among those that the looks found. A copy of text that is all the agent's own, or as a commit has it, and an empty file are the agent's. So is a file that it moved: both places go back in one undo, and where the old place cannot be given back the new one stays.
+- **A whole copy** of uncommitted text with words of somebody else in it (`cp a.txt a.bak`, or over a file that was there) is named and left, as it may be the last place of those words. It is known by the sum of its bytes among those that the looks found. A copy of text that is all the agent's own, or as a commit has it, and an empty file are the agent's. So is a file that it moved: both places go back in one undo. However often it was moved, an undo follows it step by step through every place it had, and where one of them stays as it is, the last one stays too. Each goes only once the places before it were written.
 
 - **What changed while a call waited for the look** was not written by the call. It is known by the time of the file, or as the file is not as it was read. Named and left.
 
