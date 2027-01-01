@@ -115,7 +115,7 @@ const NOUNS: &[(&str, &str)] = &[
     ("샘플", "sample"),
 ];
 
-/// Said of a thing with 하다: `추가`, `추가해`, `추가하고`.
+/// Nouns of doing, which stand alone or with an ending of "to do".
 const DONE_TO: &[(&str, &str)] = &[
     ("추가", "add"),
     ("수정", "fix"),
@@ -165,7 +165,7 @@ const VERBS: &[(&str, &str)] = &[
 
 /// Behind a noun, beside [`PARTICLES`].
 const ENDS_OF_A_NOUN: [&str; 9] = ["의", "도", "만", "들", "들을", "들이", "와", "과", "랑"];
-/// How 하다 goes on. `하지` is not here: what follows it takes the verb back.
+/// The endings of "to do". The one that leads to "not" is left out: what follows it takes the verb back.
 const ENDS_OF_DOING: [&str; 10] = [
     "해",
     "해줘",
@@ -256,7 +256,7 @@ fn said(word: &str) -> Option<Said> {
     })
 }
 
-/// The Latin letters a word begins with, and the names the rest is put together from, as `로그인버튼을` is.
+/// The Latin letters a word begins with, and the names the rest is put together from: "login button" may be written as one word.
 fn names_in(word: &str) -> Option<(Option<String>, Vec<String>)> {
     let latin = word.find(is_hangul).unwrap_or(word.len());
     let (own, mut rest) = word.split_at_checked(latin)?;
