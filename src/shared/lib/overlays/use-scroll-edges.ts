@@ -12,8 +12,11 @@ export function scrollEdgeMask(edges: ScrollEdges, fade: string = 'var(--tabbar-
   return mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined;
 }
 
-/** Which edges of `ref` hide content, rechecked on scroll and when it or a child resizes. */
-export function useScrollEdges(ref: { current: HTMLElement | null }): ScrollEdges {
+/**
+ * Which edges of `ref` hide content, rechecked on scroll and when it or a child resizes. `capped` is a list in
+ * it that is never drawn taller than it, so its entries tell of a change and its own box does not.
+ */
+export function useScrollEdges(ref: { current: HTMLElement | null }, capped?: { current: HTMLElement | null }): ScrollEdges {
   const [edges, setEdges] = useState<ScrollEdges>(null);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -36,6 +39,7 @@ export function useScrollEdges(ref: { current: HTMLElement | null }): ScrollEdge
       resize.disconnect();
       resize.observe(element);
       observeChildrenOf(element);
+      if (capped?.current) observeChildrenOf(capped.current);
       check();
     };
     const mutation = new MutationObserver(observeChildren);
@@ -46,6 +50,6 @@ export function useScrollEdges(ref: { current: HTMLElement | null }): ScrollEdge
       resize.disconnect();
       mutation.disconnect();
     };
-  }, [ref]);
+  }, [ref, capped]);
   return edges;
 }
