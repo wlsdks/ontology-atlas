@@ -328,15 +328,19 @@
   "agent": {
     "working": "{agent}が作業中",
     "waiting": "{agent}が返答待ち",
-    "open": "{agent}が開いています",
     "several": "エージェント{count, number}件",
     "severalWaiting": "エージェント{count, number}件、{waiting, number}件が返答待ち",
+    "holds": "終わるまで、このフォルダではSwitch、New branch、Stash、Popができません。押すとその作業が開きます。",
     "hint": "Atlasに見えるのは、このフォルダで開始したClaude Codeのセッションだけです。ほかのエージェントも作業中の可能性があります。",
     "row": {
       "waiting": "返答待ち",
       "working": "作業中",
       "open": "開いています",
       "changing": "変更中"
+    },
+    "next": {
+      "working": "終わるまでSwitchとStashは待ちます",
+      "waiting": "押すと作業画面で返答できます"
     }
   },
   "files": {

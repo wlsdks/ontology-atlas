@@ -328,15 +328,19 @@
   "agent": {
     "working": "{agent} 正在工作",
     "waiting": "{agent} 在等你回应",
-    "open": "{agent} 已打开",
     "several": "{count, number} 个智能体会话",
     "severalWaiting": "{count, number} 个智能体会话，{waiting, number} 个在等你回应",
+    "holds": "完成之前，此文件夹中无法使用 Switch、New branch、Stash 和 Pop。点击可打开该任务。",
     "hint": "Atlas 只能看到在此文件夹中启动的 Claude Code 会话。其他智能体也可能正在这里工作。",
     "row": {
       "waiting": "等你回应",
       "working": "工作中",
       "open": "已打开",
       "changing": "变化中"
+    },
+    "next": {
+      "working": "完成之前无法 Switch 和 Stash",
+      "waiting": "点击去任务界面回应"
     }
   },
   "files": {

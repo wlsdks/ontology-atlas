@@ -83,7 +83,7 @@ const hide = (page: Page, hidden: boolean) =>
     document.dispatchEvent(new Event("visibilitychange"));
   }, hidden);
 
-test("each answer is said in its own words, and none seen, an ended session or a refused ask says nothing", async ({ page }) => {
+test("what holds the acts back is said in its own words, and none seen, an idle or ended session or a refused ask says nothing", async ({ page }) => {
   await page.clock.install();
   await page.setViewportSize({ width: 1440, height: 900 });
   await installAgents(page, recorded("working"));
@@ -92,9 +92,7 @@ test("each answer is said in its own words, and none seen, an ended session or a
   const said: [string, string][] = [
     ["waiting", "Claude Code is waiting for you"],
     ["waiting for an answer", "Claude Code is waiting for you"],
-    ["replied", "Claude Code is open here"],
-    ["failed", "Claude Code is open here"],
-    ["several", "3 agent sessions, 1 waiting for you"],
+    ["several", "2 agent sessions, 1 waiting for you"],
   ];
   const top = (await line(page).boundingBox())!.y;
   for (const [name, words] of said) {
@@ -105,16 +103,17 @@ test("each answer is said in its own words, and none seen, an ended session or a
     expect((await line(page).boundingBox())!.y, name).toBeCloseTo(top, 1);
   }
   const several = recorded("several")!;
-  await answerWith(page, { ...several, sessions: several.sessions!.filter((session) => session.state !== "waiting") });
+  await answerWith(page, { ...several, sessions: several.sessions!.map((session) => ({ ...session, state: "working" })) });
   await page.clock.runFor(2_500);
-  await expect(line(page)).toHaveAccessibleName("2 agent sessions here");
+  await expect(line(page)).toHaveAccessibleName("3 agent sessions here");
   // An answer that nothing changed, or none because a read runs, leaves the words standing.
   for (const name of ["unchanged", "switched off, or another read runs"]) {
     await answerWith(page, recorded(name));
     await page.clock.runFor(2_500);
-    await expect(line(page), name).toHaveAccessibleName("2 agent sessions here");
+    await expect(line(page), name).toHaveAccessibleName("3 agent sessions here");
   }
-  for (const gone of [recorded("ended"), "refused"] as const) {
+  // One that is merely open holds no act back.
+  for (const gone of [recorded("ended"), recorded("replied"), recorded("failed"), "refused"] as const) {
     await answerWith(page, recorded("working"));
     await page.clock.runFor(2_500);
     await expect(line(page)).toBeVisible();
@@ -182,7 +181,7 @@ test("a press opens Work, and the keyboard hears what Atlas cannot see", async (
   // Chromium shows focus rings, and so the hint, only after a key was the last input.
   await page.keyboard.press("Tab");
   await line(page).focus();
-  await expect(page.getByRole("tooltip").filter({ hasText: "Others may be working here too." }).first()).toBeVisible();
+  await expect(page.getByRole("tooltip").filter({ hasText: "Switch, New branch, Stash and Pop wait" }).filter({ hasText: "Others may be working here too." }).first()).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/en\/work-status\/$/);
 });
