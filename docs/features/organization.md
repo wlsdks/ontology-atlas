@@ -1597,8 +1597,10 @@ arrows, counted by its tests.
   skips, a turn under its row for a return; it bends only in a lane of a gap
   between columns. Two arrows between the same steps share their ports and
   part in their own lanes. Every arrow starts and ends the same gap from the
-  marks it meets, and its `if` stands whole over the arrow where it leaves,
-  wrapped, stacked upward when a step has several. Guaranteed and tested: no
+  marks it meets, and its `if` stands whole, wrapped, against its own arrow and
+  nearer to it than to any other: over the level run of an arc or a return,
+  beside the turn into the row it goes to, over the top arrow out of a step, or
+  under the bottom one. Guaranteed and tested: no
   arrow comes nearer another mark than that gap, and none within 4 px of a
   word or another arrow's `if`; no word overlaps another. Not guaranteed:
   arrows may cross each other. Gaps and rows reserve that room; nothing is
