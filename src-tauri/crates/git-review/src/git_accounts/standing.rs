@@ -155,7 +155,7 @@ impl<'a> Here<'a> {
         let stopped = |error: String| GitAccountFailure::of_git(&error);
         let settings = Settings::read(top, surroundings).map_err(stopped)?;
         let place = Place::of(top, &settings).map_err(stopped)?;
-        let config = place.own().unwrap_or(Path::new(""));
+        let config = place.own().unwrap_or_else(|| Path::new(""));
         let origin = Origin::of(&settings, config);
         let origin_url = settings.last(ORIGIN).and_then(|entry| entry.text());
         let origin_url = origin_url.map(str::to_string);

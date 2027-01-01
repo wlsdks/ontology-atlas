@@ -81,9 +81,8 @@ impl Origin {
                     ssh: ssh_form(rest),
                 }
             }
-            Some(_) => Self::NoSignIn,
             None if is_scp(&address) => Self::ssh(address.split(':').next().unwrap_or_default()),
-            None => Self::NoSignIn,
+            Some(_) | None => Self::NoSignIn,
         }
     }
 

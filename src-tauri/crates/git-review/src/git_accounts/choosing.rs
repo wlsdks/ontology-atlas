@@ -80,12 +80,8 @@ impl SeenSettings {
     }
 }
 
-fn of_git(error: String) -> GitAccountFailure {
-    GitAccountFailure::of_git(&error)
-}
-
 fn own_config(asked: &Asked, settings: &Settings<'_>) -> Result<PathBuf, GitAccountFailure> {
-    match Place::of(&asked.top, settings).map_err(of_git)? {
+    match Place::of(&asked.top, settings).map_err(|error| GitAccountFailure::of_git(&error))? {
         Place::Own(config) => Ok(config),
         Place::Elsewhere(_) => Err(GitAccountFailure::SettingsOutside),
     }
@@ -132,26 +128,37 @@ impl GitAccounts {
         let Asked { top, repository } = &choosing.asked;
         let plan = &seen.plan;
         let surroundings = self.surroundings();
-        let settings = Settings::read(top, &surroundings).map_err(of_git)?;
+        let settings = Settings::read(top, &surroundings)
+            .map_err(|error| GitAccountFailure::of_git(&error))?;
         let config = own_config(&choosing.asked, &settings)?;
-        let mut locked = LockedConfig::of(turn, top, &surroundings, config).map_err(of_git)?;
+        let mut locked = LockedConfig::of(turn, top, &surroundings, config)
+            .map_err(|error| GitAccountFailure::of_git(&error))?;
         if sha256_hex(&locked.before) != seen.config {
             return Err(GitAccountFailure::Busy);
         }
         let keys = plan.lines.iter().map(|line| line.key.as_str());
-        let undo = Undo::before(&locked, keys).map_err(of_git)?;
+        let undo =
+            Undo::before(&locked, keys).map_err(|error| GitAccountFailure::of_git(&error))?;
         for line in &plan.lines {
             let values: Vec<&str> = line.value.as_deref().into_iter().collect();
-            locked.replace(&line.key, &values).map_err(of_git)?;
+            locked
+                .replace(&line.key, &values)
+                .map_err(|error| GitAccountFailure::of_git(&error))?;
         }
-        let after = settings.with_local(locked.entries(true).map_err(of_git)?);
+        let after = settings.with_local(
+            locked
+                .entries(true)
+                .map_err(|error| GitAccountFailure::of_git(&error))?,
+        );
         refuse_what_would_not_count(&after, plan)?;
         if let (Some(name), Some(email)) =
             (value_of(plan, Field::Name), value_of(plan, Field::Email))
         {
             let as_settings = [format!("user.name={name}"), format!("user.email={email}")];
             let [name, email] = as_settings.each_ref().map(String::as_str);
-            match carried(top, &surroundings, &["-c", name, "-c", email]).map_err(of_git)? {
+            match carried(top, &surroundings, &["-c", name, "-c", email])
+                .map_err(|error| GitAccountFailure::of_git(&error))?
+            {
                 Some((_, email)) if !email.is_empty() => {}
                 _ => return Err(GitAccountFailure::NoIdentity),
             }
@@ -159,12 +166,18 @@ impl GitAccounts {
         let set = plan.lines.iter().map(|line| line.value.clone());
         let put_back = PutBack {
             repository: repository.clone(),
-            settings: undo.after(&locked, set).map_err(of_git)?,
+            settings: undo
+                .after(&locked, set)
+                .map_err(|error| GitAccountFailure::of_git(&error))?,
             accepted: accepted_keys::accepted_in(top).and_then(|line| KeyPath::of_command(&line)),
             choice: self.0.file.read()?.repositories.remove(repository),
         };
         self.stand(top, repository, &plan.key, plan.choice.as_ref())
-            .and_then(|()| locked.take_place().map_err(of_git))
+            .and_then(|()| {
+                locked
+                    .take_place()
+                    .map_err(|error| GitAccountFailure::of_git(&error))
+            })
             .inspect_err(|_| self.as_before(top, &put_back))?;
         Ok(self.choices().keep(put_back))
     }
@@ -222,18 +235,23 @@ impl GitAccounts {
         let held = self.choices().of(number);
         let held = held.ok_or(GitAccountFailure::UndoGone)?;
         let surroundings = self.surroundings();
-        let settings = Settings::read(&asked.top, &surroundings).map_err(of_git)?;
+        let settings = Settings::read(&asked.top, &surroundings)
+            .map_err(|error| GitAccountFailure::of_git(&error))?;
         let config = own_config(asked, &settings)?;
         if held.repository != asked.repository || held.settings.config != config {
             return Err(GitAccountFailure::UndoGone);
         }
         let locked = LockedConfig::of(turn, &asked.top, &surroundings, config);
-        let mut locked = locked.map_err(of_git)?;
+        let mut locked = locked.map_err(|error| GitAccountFailure::of_git(&error))?;
         if sha256_hex(&locked.before) != seen {
             return Err(GitAccountFailure::Busy);
         }
-        held.settings.put_back(&mut locked).map_err(of_git)?;
-        locked.take_place().map_err(of_git)?;
+        held.settings
+            .put_back(&mut locked)
+            .map_err(|error| GitAccountFailure::of_git(&error))?;
+        locked
+            .take_place()
+            .map_err(|error| GitAccountFailure::of_git(&error))?;
         // From here the repository is back; a key that is not accepted starts nothing.
         self.as_before(&asked.top, &held);
         self.choices().held.retain(|(kept, _)| *kept != number);
