@@ -60,14 +60,14 @@ export function DocsVaultTabStrip({
     };
   }, [recomputeEdges, tabs.length]);
 
-  useLayoutEffect(() => {
+  const showActiveTab = useCallback(() => {
     // A JS scroll is not covered by the CSS reduced-motion layer.
     const reduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     // `scrollIntoView(inline:"nearest")` can leave the active tab half shown when a new tab changes
     // the width in the same commit, so `scrollLeft` is computed from the committed layout, which
-    // reading a rect here measures. Tab count is a dependency.
+    // reading a rect here measures.
     const buttonElement = activeTabRef.current;
     const strip = buttonElement?.closest("nav");
     if (!buttonElement || !strip) return;
@@ -82,6 +82,15 @@ export function DocsVaultTabStrip({
     if (target !== strip.scrollLeft) {
       strip.scrollTo({ left: target, behavior: reduced ? "auto" : "smooth" });
     }
+  }, []);
+
+  useLayoutEffect(() => {
+    showActiveTab();
+    // A tab's name and the buttons beside the strip can take their width later than the tab opens.
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(showActiveTab);
+    for (const element of [stripRef.current, activeTabRef.current?.parentElement]) if (element) observer.observe(element);
+    return () => observer.disconnect();
   }, [activeSlug, tabs.length]);
 
   useLayoutEffect(() => {
