@@ -8,7 +8,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { ROW, RowItem, RowList } from '@/shared/ui/controls/row-list';
 import { NotKnownMark, StepMark } from '@/widgets/organization-claim';
 
-import { partiesOf, riskMarkStep } from '../model/today-layout';
+import { partiesOf, riskApart, riskMarkStep } from '../model/today-layout';
 import { RiskNumber, TWO_LINES } from './today-parts';
 import type { TodayWords } from './today-words';
 
@@ -203,6 +203,7 @@ export function RiskCompactList({ risks, open, words, onOpen }: {
     <RowList label={words.t('today.risks.listLabel')} testId="today-risk-list">
       {risks.map((risk, index) => {
         const step = riskMarkStep(risk);
+        const apart = riskApart(risk, risks, words.says, words.all);
         return (
           <RowItem key={`${risk.kind}\u0000${risk.about.map((about) => about.slug).join('|')}`}>
             <button
@@ -221,6 +222,7 @@ export function RiskCompactList({ risks, open, words, onOpen }: {
                 {risk.daysLate !== null
                   ? <span className="ml-2 text-label tabular-nums text-[color:var(--color-organization-past-due)]">{words.t('today.risks.late', { days: risk.daysLate })}</span>
                   : <span className="ml-2 text-label text-[color:var(--color-text-tertiary)]">{words.kind(risk)}</span>}
+                {apart ? <span className="text-label text-[color:var(--color-text-secondary)]">, {apart}</span> : null}
               </span>
             </button>
           </RowItem>

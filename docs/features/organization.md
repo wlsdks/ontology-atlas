@@ -135,7 +135,9 @@ plan, the answer's shape and the hand test that set its order live in
   map's not-known mark where no answer stands), the kind over the whole
   sentence, so the row grows with it, and whom to ask (two seats by name and
   the rest as a count). A row opens the risk
-  in place, the list at the left and the detail at the right, where each
+  in place, the list at the left (two rows with one title and kind name what
+  tells them apart: the other goal, the relation or the seat to ask) and the
+  detail at the right, where each
   answer it rests on shows the claims and quotes behind it with
   Organization's own claim line, Open in Organization goes to the
   document (`?document=&says=`) and scrolls to the first answer the risk rests
