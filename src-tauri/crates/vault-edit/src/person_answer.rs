@@ -133,6 +133,18 @@ fn as_words(line: &str) -> String {
         if at >= address_to && matches!(character, 'h' | 'H' | 'w' | 'W') {
             address_to = bare_address_end(line, at).unwrap_or(at);
             false_address = false_address_mark(line, at).or(false_address);
+            // `[address](` behind a bare `[` is a link that no mark behind the address could break.
+            if has_bare_bracket
+                && line
+                    .get(address_to..)
+                    .is_some_and(|rest| rest.starts_with("]("))
+            {
+                false_address = line
+                    .get(at..address_to)
+                    .and_then(|address| address.find([':', '.']))
+                    .map(|mark| at + mark);
+                address_to = at;
+            }
         }
         // A tag or `][` typed right behind an address cannot be told from it by a backslash either.
         let ends_address = address_to > 0
@@ -145,6 +157,8 @@ fn as_words(line: &str) -> String {
         }
         let closes_bare_bracket = has_bare_bracket && character == ']';
         has_bare_bracket &= !closes_bare_bracket;
+        // Right behind an address a backslash would be a letter of it, and `][` makes no link by itself.
+        let closes_bare_bracket = closes_bare_bracket && (address_to == 0 || at != address_to);
         let before = line.get(..at).and_then(|text| text.chars().next_back());
         let after = line
             .get(at + character.len_utf8()..)
@@ -362,6 +376,14 @@ mod tests {
                 r"https://a.com][b\](https://b.com)",
             ),
             ("][b](https://b.com)", r"]\[b](https://b.com)"),
+            (
+                "https://a.com/_x][https://b.com/_y][c",
+                "https://a.com/_x][https://b.com/_y][c",
+            ),
+            (
+                "https://a.com][https://b.com](https://c.com)",
+                r"https://a.com][https\://b.com\](https://c.com)",
+            ),
             // No address as typed, and none once its underscore is marked.
             ("x*www.b.com_ x", "x\\*www\\.b.com\\_ x"),
             ("http://b_/c", "http\\://b\\_/c"),
