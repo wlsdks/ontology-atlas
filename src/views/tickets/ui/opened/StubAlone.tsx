@@ -27,6 +27,9 @@ export interface AloneProps {
   onPutBack: (number: string) => void;
 }
 
+/** A ticket goes without a question, so its Undo stays longer than another notice's. News waits behind it, so no longer than this. */
+const PUT_BACK_STAYS_MS = 30_000;
+
 /** Takes the ticket away at a press, and offers to put it back for as long as the notice stands. */
 function useRemoving({ ticket: { row }, root, onRemoved, onPutBack }: AloneProps) {
   const t = useTranslations('tickets.remove');
@@ -44,7 +47,7 @@ function useRemoving({ ticket: { row }, root, onRemoved, onPutBack }: AloneProps
       toast.show(t('failed', { ticket: row.number }), 'error');
       return;
     }
-    toast.show(t('removed', { ticket: row.number }), 'info', { label: t('undo'), onClick: () => void putBack(), undoes: true });
+    toast.show(t('removed', { ticket: row.number }), 'info', { label: t('undo'), onClick: () => void putBack(), undoes: true }, { stayMs: PUT_BACK_STAYS_MS });
     onRemoved();
   };
   return { isRemoving, remove: () => void remove() };

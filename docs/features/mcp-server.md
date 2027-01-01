@@ -180,6 +180,7 @@ contract: `previewReady`, `canConfirm`, `wouldChange`, and
 6. **merge_concepts** `{ fromSlug, intoSlug, confirm?, expected_revision?, expected_into_revision?, expected_mtime?, expected_into_mtime? }` — atomic graph-level merge
     - Redirects every backlink `fromSlug` → `intoSlug`, then deletes `fromSlug.md`
     - Preserves `intoSlug` UID and records source identity history in canonical `merged_uids`; prose is not auto-combined
+    - Keeps the source's `path:`: a capability or an element with none takes it, any other survivor names it in one line of its body, and `warnings` says which
     - **Conflict guard**: `confirm: true` needs `expected_revision` of `fromSlug`; `expected_into_revision` for the survivor is optional
     - `confirm: false` (dry-run) / `true` (actual)
     - Confirmed merges return `postWriteMaintenance` as `{ nextAction, stepsAboutTouched }`: the one step that comes next for the nodes the write touched (a call that settles one, else the first judgement left; `null` when none) and how many steps there are about them

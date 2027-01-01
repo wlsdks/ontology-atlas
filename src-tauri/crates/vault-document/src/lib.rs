@@ -71,7 +71,7 @@ pub use body_delivery::{
     BodyDelivery, BodyInfo, BodyMode, EXCERPT_MAX_CHARS, FULL_BODY_MAX_CHARS,
     FULL_BODY_MAX_DOCUMENTS, SUMMARY_MAX_CHARS, describe_body_delivery, summary_excerpt,
 };
-pub use body_findings::{BodyFinding, body_findings};
+pub use body_findings::{BodyFinding, MERGED_PATH_LINE, body_findings, is_merged_path_line};
 /// For the graph crate, which reads bodies on these threads and reaches `confined-files` only
 /// through this crate.
 pub use confined_files::background_worker_count;
