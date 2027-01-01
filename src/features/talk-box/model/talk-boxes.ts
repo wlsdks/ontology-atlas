@@ -213,6 +213,12 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold, unsent }:
       if (read(key).outgoing?.id === id) set(key, { outgoing: before, ...afterSending({ id, text, sentAtMs }, became, false) });
       return became;
     },
+    /** The agent in `terminal` ended and no conversation of it was ever heard, so nothing else gives back what it was started with. */
+    endedUnheard(key: string, terminal: string) {
+      const { draft, outgoing } = read(key);
+      if (outgoing?.is !== 'starts' || outgoing.terminal !== terminal) return;
+      set(key, { draft: together(backInBox(outgoing.text), draft), outgoing: null, notice: { is: 'returned', why: 'gone' } });
+    },
     /** Hands over what came back, for a box that is drawn elsewhere. */
     takeWords(key: string): string {
       const { draft } = read(key);

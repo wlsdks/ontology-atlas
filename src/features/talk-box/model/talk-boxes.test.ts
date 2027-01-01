@@ -335,6 +335,16 @@ it('has the words back where no agent opened, or where it left without them', as
   expect(later.now().draft).toBe('Fix it');
 });
 
+it('has the words back from an agent that ended unheard, and only from the one they were given to', async () => {
+  const at = await startedScene();
+  at.boxes.endedUnheard('task', 'a');
+  expect(at.now().outgoing).toMatchObject({ text: 'Fix it', is: 'starts' });
+  at.boxes.endedUnheard('task', 'b');
+  expect(at.now()).toMatchObject({ draft: 'Fix it', outgoing: null, notice: { is: 'returned', why: 'gone' } });
+  at.boxes.endedUnheard('task', 'b');
+  expect(at.now().draft).toBe('Fix it');
+});
+
 it('gives the message of another box back here where the agent leaves without it, and keeps the words of this one', async () => {
   const at = scene({ stands: 'ended' });
   const left = at.follow();

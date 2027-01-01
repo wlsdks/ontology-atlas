@@ -699,6 +699,30 @@ it('keeps what was written to a task that could not be taken off', async () => {
   await act(() => workDesk.forget('first'));
   expect(workDesk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: 'first', why: { is: 'lineStays' } } });
   expect(talkBoxes.read('first').draft).toBe('Half a thought');
+  talkBoxes.forget('first');
+});
+
+it.each<[string, Partial<StartedTask>]>([
+  ['whose folder is gone', { place: { is: 'gone', branchIsThere: true }, canContinue: false }],
+  ['whose folder went while its terminal stands', { place: { is: 'gone', branchIsThere: true }, canContinue: false, terminals: [{ ...startedTask.terminals[0]!, isRunning: false }] }],
+  ['with no conversation to read', {}],
+])('shows what was written to a task %s, where no box is drawn, and lets it be copied', async (_, over) => {
+  talkBoxes.write('first', 'Half a thought');
+  await drawKept(over);
+  expect(screen.getByTestId('work-task')).toHaveTextContent('Half a thought');
+  expect(screen.getByTestId('work-copy-words')).toBeVisible();
+  talkBoxes.forget('first');
+});
+
+it('keeps what an agent was started with where it ended before any conversation of it was heard', async () => {
+  await talkBoxes.startWith('first', 'Two notes', async () => 't-ended');
+  listed = [{ ...first, canContinue: true, terminals: [ended] }];
+  await workDesk.refresh();
+  render(screenOf());
+  fireEvent.click(rowOf('first'));
+  expect(await screen.findByTestId('work-agent-ended')).toHaveTextContent('Two notes');
+  expect(talkBoxes.read('first')).toMatchObject({ draft: 'Two notes', outgoing: null });
+  talkBoxes.forget('first');
 });
 
 it('says of a missing folder that it may have been moved, where it belongs and what holds the commits, and goes on once it is back', async () => {

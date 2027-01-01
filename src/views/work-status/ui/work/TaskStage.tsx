@@ -133,7 +133,11 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const refused = refusal === null || isSaid ? null : wordsOf(refusal);
   const mayHaveTalk = agent === null && task.phase.is === 'ready' && lost === null && !isElsewhere && !task.holdsMessage && task.fromEarlierRun !== 'noAgentOpened';
   const earlier = useEarlierTalk(mayHaveTalk ? task.id : null);
-  const { outgoing } = useSyncExternalStore(talkBoxes.subscribe, () => talkBoxes.read(task.id));
+  const { draft } = useSyncExternalStore(talkBoxes.subscribe, () => talkBoxes.read(task.id));
+  const endedUnheard = agent !== null && hasEnded(task) && agentTalk.offer === 'none' ? agent.id : null;
+  useEffect(() => {
+    if (endedUnheard !== null) talkBoxes.endedUnheard(task.id, endedUnheard);
+  }, [task.id, endedUnheard]);
   const [isStarting, setIsStarting] = useState(false);
   const ofRules = useTranslations('ruleVersions');
   const rulesWords = useRulesRefusalWords();
@@ -174,6 +178,9 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const isWordsLeft = task.unsent !== null && !task.holdsMessage;
   const words = isWordsLeft ? [{ text: task.unsent! }] : undefined;
   const copy = isWordsLeft ? <CopyWords text={task.unsent!} /> : null;
+  /** What was written to the task, where its box is not drawn. */
+  const inBox = draft.trim() === '' ? [] : [{ text: draft }];
+  const copyInBox = inBox.length > 0 ? <CopyWords text={draft} /> : null;
   // The message is forgotten only once its conversation began, but a new run of Atlas never had it.
   const hasBegun = hasAnswered || task.fromEarlierRun === null;
   const endedWords = isElsewhere ? t('runsElsewhere') : task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : agent?.isRunning ? t(hasBegun ? 'agentEnded' : 'agentEndedUnknown') : t('ended');
@@ -233,18 +240,16 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
         {refused && place ? <StageStrip testId="work-refused" text={refused} /> : null}
         <RestingStage
           text={place?.text ?? refused ?? account?.text ?? unusableRules ?? (isElsewhere || task.fromEarlierRun === null ? (task.holdsMessage && !isElsewhere ? ofAccount('notStarted') : endedWords) : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : earlier.is === 'wordless' ? 'restingWordless' : 'resting'))}
-          about={place?.lines ?? words}
+          about={[...(place?.lines ?? words ?? []), ...inBox]}
           what={place ? undefined : [...(task.title && task.title !== name ? [{ text: task.title }] : []), { label: t('folder'), text: task.folder }, { label: t('branch'), text: task.branch }]}
         >
-          {place ? placeAction : goesOn}
+          {copyInBox === null ? (place ? placeAction : goesOn) : <span className="flex gap-2">{copyInBox}{place ? placeAction : goesOn}</span>}
         </RestingStage>
         {otherConversation}
         <NextStepFoot />
       </>
     );
   }
-  /** What the agent was started with to go on, and left before its conversation told of it. */
-  const notHeard = outgoing?.is === 'starts' ? [{ text: outgoing.text }] : undefined;
   /** Its conversation stands there, and the box under it says how to go on. */
   const isRestSaid = rests !== null && agentTalk.offer === 'both' && agentTalk.place === 'talk';
   // Beside another Claude Code terminal of the task each says which it is.
@@ -262,8 +267,8 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {isRestSaid ? null : refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
-      {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : isRestSaid ? null : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : unusableRules ? <StageStrip testId="work-rules-refused" text={unusableRules} lines={words} action={<>{copy}{tryRules}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={<span className="flex flex-none gap-2">{again(t('again'))}<AgentsLink door="setUp" /></span>} /> : ended ? (
-        <StageStrip testId="work-agent-ended" text={endedWords} lines={words ?? notHeard} action={<>{copy ?? (notHeard && <CopyWords text={outgoing!.text} />)}{again(t('continue'))}</>} />
+      {place ? <StageStrip testId="work-place" text={place.text} lines={[...place.lines, ...(agentTalk.offer === 'both' ? [] : inBox)]} action={agentTalk.offer === 'both' ? placeAction : <span className="flex flex-none gap-2">{copyInBox}{placeAction}</span>} /> : isRestSaid ? null : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : unusableRules ? <StageStrip testId="work-rules-refused" text={unusableRules} lines={words} action={<>{copy}{tryRules}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={<span className="flex flex-none gap-2">{again(t('again'))}<AgentsLink door="setUp" /></span>} /> : ended ? (
+        <StageStrip testId="work-agent-ended" text={endedWords} lines={words ?? (endedUnheard === null ? undefined : inBox)} action={<>{copy ?? (endedUnheard === null ? null : copyInBox)}{again(t('continue'))}</>} />
       ) : null}
       {agentTalk.place === 'terminal' ? <NextStepFoot /> : null}
     </>
