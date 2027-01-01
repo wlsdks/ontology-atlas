@@ -1,6 +1,11 @@
+/** A place of the page itself, which no name of the repository leads to. */
+export interface OwnPlace {
+  kind: "changes" | "history" | "agents" | "github" | "ontology";
+}
+
 /** What the sidebar can open: one of the page's own places, or something the repository names. */
 export type GitPlace =
-  | { kind: "changes" | "history" | "agents" | "github" | "ontology" }
+  | OwnPlace
   | { kind: "branch" | "remote" | "tag"; name: string }
   | { kind: "stash"; hash: string }
   /** A commit on no branch, left behind by a switch. */
@@ -8,11 +13,11 @@ export type GitPlace =
   /** By its folder, in full. */
   | { kind: "worktree"; path: string };
 
-export const CHANGES: GitPlace = { kind: "changes" };
-export const HISTORY: GitPlace = { kind: "history" };
-export const AGENTS: GitPlace = { kind: "agents" };
-export const GITHUB: GitPlace = { kind: "github" };
-export const ONTOLOGY: GitPlace = { kind: "ontology" };
+export const CHANGES: OwnPlace = { kind: "changes" };
+export const HISTORY: OwnPlace = { kind: "history" };
+export const AGENTS: OwnPlace = { kind: "agents" };
+export const GITHUB: OwnPlace = { kind: "github" };
+export const ONTOLOGY: OwnPlace = { kind: "ontology" };
 
 /** Names a place in the address and in what is remembered of it. A remote's branch has the remote's name before its own. */
 export function placeId(place: GitPlace): string {

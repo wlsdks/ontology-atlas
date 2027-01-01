@@ -14,8 +14,9 @@ import { canBeTakenBack, filesIn, GROUPED_BY, groupsOf, taskOfFolders, type Chan
 import { readAgentChanges, useAgentChanges } from "../../model/agents/use-agent-changes";
 import { useTakeBack } from "../../model/agents/use-take-back";
 import { ListNotice } from "../files/ListNotice";
-import { HEAD_NAME, useIsSideFolded } from "../HeadLine";
+import { HEAD_NAME, HeadLine } from "../HeadLine";
 import { PlaceHead } from "../PlaceHead";
+import { useIsSideFolded } from "../PlacesOver";
 import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "../section-class";
 import { AgentsList } from "./AgentsList";
 import { RequestFiles } from "./RequestFiles";
@@ -78,7 +79,12 @@ export function AgentsView({ vaultPath, top, onActed, listSeat }: {
         onClickCapture={list.onClickCapture}
         className={cn(gitListColumn(isSideFolded), list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-[calc(var(--git-edge)-var(--area-gap))]" : FOLDED_AWAY)}
       >
-        <PlaceHead kind="agents" name={t("place")} facts={t("facts")} />
+        {isSideFolded ? (
+          <>
+            <HeadLine kind="agents" className={LIST_END} />
+            <p title={t("facts")} className={cn("min-h-6.5 shrink-0 truncate text-body text-[color:var(--color-text-secondary)]", LIST_END)}>{t("facts")}</p>
+          </>
+        ) : <PlaceHead kind="agents" name={t("place")} facts={t("facts")} />}
         <div role="group" aria-label={t("groupedBy.label")} className="flex shrink-0 gap-1.5 pr-5 pb-3">
           {GROUPED_BY.map((each) => (
             <Chip key={each} size="sm" active={each === by} aria-pressed={each === by} onClick={() => setBy(each)}>{t(`groupedBy.${each}`)}</Chip>

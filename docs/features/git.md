@@ -324,8 +324,11 @@ less often.
 - A press at the right end of the band folds the sidebar and brings it back: while it is
   folded the band stands on over the list, with the press where it was. In a window under
   1360 it starts folded, and the press brings the sidebar over the list until something is
-  chosen, Escape is pressed or the page beside it is. The name over the list keeps its
-  mark, and the search for a commit is then an icon in that line and opens over it.
+  chosen, Escape is pressed or the page beside it is. Its places, such as Changes, History
+  and GitHub, then stand side by side over the list, each with its number, one press away and
+  in the same spot whichever is open. Beside an open page with more than three of them the
+  others are marks, and a hover names one. A branch, a tag, a stash or a worktree has its own
+  head there instead. The search for a commit is then an icon in that line and opens over it.
 
 **A press on a name reads and changes nothing on disk.** A branch, a remote's
 branch, a tag or a worktree opens its commits under a head that names it and says

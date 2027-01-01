@@ -483,10 +483,10 @@ export function GitPage({ search }: { search: GitSearch }) {
             {syncBar}
             <div data-side-glides="" className="flex min-h-0 min-w-0 flex-1 flex-col">
               {notes}
-              <SideFoldedOver value={side.isAway}>
+              <SideFoldedOver isAway={side.isAway} isCovered={side.isOver} vaultPath={vaultPath} changes={changedFiles} open={place} reading={reading} onOpen={goTo}>
                 {place.kind === "ontology" ? (
                   <OntologyPlace
-                    head={side.isAway ? <HeadLine kind="ontology" name={t(`tabs.${reading ?? "ontology"}`)} /> : null}
+                    head={side.isAway ? <HeadLine kind="ontology" className="pr-5" /> : null}
                     vaultPath={vaultPath}
                     remoteBusy={running}
                     lastFetchMs={lastFetchMs}
