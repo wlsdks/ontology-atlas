@@ -360,20 +360,31 @@ for (const { next, stallMs } of [{ next: "git", stallMs: 0 }, { next: "workStatu
         if (document.documentElement.getAttribute("data-route-crossfade") !== "arriving") return;
         for (const until = performance.now() + stall; performance.now() < until; );
       }).observe(document.documentElement, { attributeFilter: ["data-route-crossfade"] });
-      const parts = (selector: string) => {
-        const all: Element[] = [];
-        for (let part = document.querySelector(selector); part; part = part.parentElement) all.push(part);
-        return all;
+      const partsOf = (selector: string) => {
+        const parts: Element[] = [];
+        for (let part = document.querySelector(selector); part; part = part.parentElement) parts.push(part);
+        return parts;
       };
       const strength = (selector: string) => {
-        const all = parts(selector);
-        return all.length === 0 ? 0 : all.reduce((shown, part) => shown * Number(getComputedStyle(part).opacity), 1);
+        const parts = partsOf(selector);
+        return parts.length ? parts.reduce((shown, part) => shown * Number(getComputedStyle(part).opacity), 1) : 0;
       };
-      const corner = ['[data-testid="moru-figure"]', '[data-testid="moru-fades-out"]'];
-      const seen: [number, number, boolean][] = [];
+      const seen: [number, number, number][] = [];
       Object.assign(window, { seenOfHim: seen });
+      let lastMs = Number(document.timeline.currentTime);
+      let waiting = new Set<Animation>();
+      // A fade reads as its first value until the page hears that it began, and by then it may have run for frames.
+      const msSinceLastLook = () => {
+        const nowMs = Number(document.timeline.currentTime);
+        const fades = ['[data-testid="moru-figure"]', '[data-testid="moru-fades-out"]'].flatMap(partsOf).flatMap((part) => part.getAnimations());
+        const began = fades.filter((fade) => waiting.has(fade) && fade.startTime !== null).map((fade) => Number(fade.startTime));
+        const tookMs = nowMs - Math.min(lastMs, ...began);
+        waiting = new Set(fades.filter((fade) => fade.pending));
+        lastMs = nowMs;
+        return tookMs;
+      };
       const look = () => {
-        seen.push([Math.max(...corner.map(strength)), strength('[data-testid="moru-on-ledge"]'), corner.flatMap(parts).some((part) => part.getAnimations().length > 0)]);
+        seen.push([Math.max(strength('[data-testid="moru-figure"]'), strength('[data-testid="moru-fades-out"]')), strength('[data-testid="moru-on-ledge"]'), msSinceLastLook()]);
         requestAnimationFrame(look);
       };
       look();
@@ -386,10 +397,10 @@ for (const { next, stallMs } of [{ next: "git", stallMs: 0 }, { next: "workStatu
     await expect(page.getByTestId("my-constellation-page")).toHaveCount(0);
     await expect(page.locator("html[data-route-crossfade]")).toHaveCount(0);
     await framesPass(page, 12);
-    const seen = await page.evaluate(() => (window as unknown as { seenOfHim: [number, number, boolean][] }).seenOfHim);
+    const seen = await page.evaluate(() => (window as unknown as { seenOfHim: [number, number, number][] }).seenOfHim);
     expect(seen.filter(([corner, ledge]) => corner + ledge > 1.35)).toEqual([]);
-    // A fade may start before the page's own first look at it, so its second look finds any share of it done: a jump is one that no fade explains.
-    const jumps = seen.slice(1).filter(([corner, , fades], at) => !fades && !seen[at]![2] && Math.abs(corner - seen[at]![0]) > 0.7);
+    // He comes in with the page, in its short fade: a frame drawn late holds most of it, so only frames that follow at once on the clock of his fade can jump.
+    const jumps = seen.slice(1).filter(([corner, , tookMs], at) => tookMs < 25 && Math.abs(corner - seen[at]![0]) > 0.7);
     expect(jumps).toEqual([]);
   });
 }
