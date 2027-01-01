@@ -135,10 +135,11 @@ test("a folder change keeps a screen the new rail draws, and else opens that fol
   const notices = page.locator(toast).filter({ hasText: "does not have the screen you were on" });
   const openFolder = async (root: string) => {
     await chooseDesktopFolder(page, root);
-    await page.getByTestId("vault-switch-chip").first().click();
-    await page.getByTestId("vault-switch-pick-other").click();
+    // Git names the open folder by its tab and opens another from the press beside it; every other screen by the chip.
+    const isOnGit = new URL(page.url()).pathname.includes("/git/");
+    await page.getByTestId(isOnGit ? "project-tab-add" : "vault-switch-chip").first().click();
+    await page.getByTestId(isOnGit ? "project-tab-pick" : "vault-switch-pick-other").click();
     const name = root.split("/").at(-1)!;
-    // Git names the open folder by its tab once two projects stand there; every other screen by the chip.
     const chip = page.getByTestId("vault-switch-chip").filter({ hasText: name });
     const tab = page.locator('[data-testid="project-tab"][aria-selected="true"]:not([aria-busy])').filter({ hasText: name });
     await expect(chip.or(tab).first()).toBeVisible({ timeout: 30_000 });

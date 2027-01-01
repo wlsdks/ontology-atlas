@@ -34,13 +34,14 @@ repository's settings cannot send it to another folder.
 
 ## Project tabs
 
-Several projects stand as tabs in the title bar, where every other screen has the
+Projects stand as tabs in the title bar, where every other screen has the
 folder's chip. A press opens that project in the whole app, as the switcher does: Git
 has no folder of its own, so the map shows the same one. While it opens, the row
 stays and the pressed tab is marked. Each project opens on the place of Git it was
 left on. Back over such a change opens the project that was left, on its place.
 
-- **One project** keeps the chip, with `+` after it.
+- **One project** is a tab too, without a cross, and the press after it says *Add project*.
+  With two or more it is the `+` alone.
 - **`+`** lists the projects Atlas knows that have no tab, then *Choose another
   folder…*, the picker of every other door with its own question for a code folder.
   A project opened any other way while Git is shown gets a tab too.
