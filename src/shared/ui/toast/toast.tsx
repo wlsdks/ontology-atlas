@@ -50,6 +50,8 @@ interface ToastMetadata {
   offer?: string;
   /** News nobody asked for: it is said once no notice offering an act stands, so it never covers an Undo. */
   waits?: boolean;
+  /** How long it stays, where that is not its tone's or its action's own time. */
+  stayMs?: number;
   /** The person closed it; not called where it went by itself. */
   onClosed?: () => void;
 }
@@ -390,7 +392,7 @@ export function useToast(): ToastApi {
             },
           },
         } : {}),
-        ...(action || tone === 'error' ? { duration: LONG_TOAST_STAY_MS } : {}),
+        ...(action || tone === 'error' || metadata?.stayMs ? { duration: metadata?.stayMs ?? LONG_TOAST_STAY_MS } : {}),
         ...(description ? { description } : {}),
       };
       switch (tone) {
