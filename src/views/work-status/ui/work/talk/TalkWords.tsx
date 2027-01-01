@@ -10,6 +10,7 @@ import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-foll
 import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
+import { WordsOnShow } from '@/shared/ui/agent-dock/words-on-show';
 import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 
 import { createTalkGroups } from '../../../model/talk/talk-rows';
@@ -182,7 +183,7 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
       >
         <div ref={columnRef} className={cn(COLUMN_CLASS, 'flex flex-col gap-8 mt-auto pb-3 pt-6.5 [overflow-anchor:none]')}>
           {talk && isSomethingMissingAbove(talk, isEarlierLost) ? <p data-testid="talk-earlier" className="text-body leading-body text-[color:var(--color-text-secondary)]">{t(missing.earlier)}</p> : null}
-          <TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === newest} isAlone={groups.length === 1} doing={group === atWork ? doing : null} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder>
+          <WordsOnShow value={isShown}><TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === newest} isAlone={groups.length === 1} doing={group === atWork ? doing : null} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder></WordsOnShow>
           {children?.({ work: doing !== null && atWork?.rows.at(-1)?.kind === 'steps', answer: newest?.answer != null && newest.end !== null })}
         </div>
       </ChatTranscriptPane>

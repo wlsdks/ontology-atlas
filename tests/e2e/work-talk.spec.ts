@@ -86,6 +86,21 @@ test("turns to the terminal and back by its key and its switch, sends nothing an
   await expect(talk(page)).toBeVisible();
 });
 
+test("masks an answer again that was shown as it was written, once the terminal stood in its place", async ({ page }) => {
+  const now = shopTalk("en");
+  await openTalk(page, { talk: now });
+  await teller(page, now)({ kind: "added", before: null, line: line("w9", { kind: "words", text: "TOKEN=abc123", shown: "TOKEN=••••", heard: { kind: "whole" } }) });
+  const answer = page.getByTestId("talk-words").last();
+  await expect(answer).toContainText("TOKEN=••••");
+  await answer.getByRole("button", { name: "Show original" }).click();
+  await expect(answer).toContainText("TOKEN=abc123");
+  await page.keyboard.press(TURN_CONVERSATION);
+  await expect(talk(page)).toBeHidden();
+  await page.keyboard.press(TURN_CONVERSATION);
+  await expect(answer).toContainText("TOKEN=••••");
+  await expect(answer).not.toContainText("abc123");
+});
+
 test("answers a question from the conversation, and the next one from the terminal", async ({ page }) => {
   const now = shopTalk("en");
   await openTalk(page, { talk: now });

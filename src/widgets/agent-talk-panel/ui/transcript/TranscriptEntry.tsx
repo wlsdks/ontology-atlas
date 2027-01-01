@@ -33,6 +33,7 @@ import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWi
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
 import { withRequestLine } from '@/shared/lib/agent-request/request-line';
 import { CHAT_ANSWER_CLASS, ChatRequest, isShortRequest } from '@/shared/ui/agent-dock/chat-message';
+import { MaskedWords } from '@/shared/ui/agent-dock/masked-words';
 import { StepText } from '@/shared/ui/agent-dock/step-lines';
 import { ChatStepOpens } from '@/shared/ui/agent-dock/chat-step-opens';
 import { CHAT_STEP_CODE_CLASS, CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
@@ -152,9 +153,9 @@ export const TranscriptEntry = memo(function TranscriptEntry({
     );
   }
   if (event.kind === 'agent') {
-
+    const original = streaming || event.shown === undefined ? undefined : event.text;
     if (fold && 'inReader' in fold) {
-      return <AnswerInReader text={wordsShownOf(event)} fold={fold} streaming={streaming} components={markdownComponents} />;
+      return <AnswerInReader text={wordsShownOf(event)} original={original} fold={fold} streaming={streaming} components={markdownComponents} />;
     }
     if (fold) {
       return (
@@ -170,17 +171,22 @@ export const TranscriptEntry = memo(function TranscriptEntry({
             summaryTestId="talk-answer-full"
             summary={t('checkAnswerFull')}
           >
-            <div className={CHAT_MARKDOWN}>
-              <CitedChatMarkdown text={wordsShownOf(event)} components={markdownComponents} />
-            </div>
+            <MaskedWords shown={wordsShownOf(event)} original={original}>
+              {(text, showOriginal) => <div className={CHAT_MARKDOWN}><CitedChatMarkdown text={text} components={markdownComponents} />{showOriginal}</div>}
+            </MaskedWords>
           </Disclosure>
         </div>
       );
     }
     return (
-      <div data-talk-entry="agent" data-talk-streaming={streaming ? 'true' : undefined} className={cn(CHAT_MARKDOWN, CHAT_ANSWER_CLASS)}>
-        <CitedChatMarkdown text={revealedText} isStreaming={streaming} components={markdownComponents} />
-      </div>
+      <MaskedWords shown={revealedText} original={original}>
+        {(text, showOriginal) => (
+          <div data-talk-entry="agent" data-talk-streaming={streaming ? 'true' : undefined} className={cn(CHAT_MARKDOWN, CHAT_ANSWER_CLASS)}>
+            <CitedChatMarkdown text={text} isStreaming={streaming} components={markdownComponents} />
+            {showOriginal}
+          </div>
+        )}
+      </MaskedWords>
     );
   }
   if (event.kind === 'thought') {

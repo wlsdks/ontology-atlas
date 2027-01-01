@@ -4,6 +4,7 @@ import type { Components } from 'react-markdown';
 import { cn } from '@/shared/lib/cn';
 import { CHAT_TURN_START_CLASS } from '@/shared/ui/agent-dock/chat-message';
 import { ChatToolRun } from '@/shared/ui/agent-dock/chat-tool-row';
+import { WordsOnShow } from '@/shared/ui/agent-dock/words-on-show';
 
 import type { groupEvents, TranscriptItem, TranscriptToolRow } from '../../group-events';
 import { readStretches } from '../../read-stretches';
@@ -142,21 +143,23 @@ export function TranscriptRows({
         data-turn-start={turnStart ? 'true' : undefined}
         className={cn('flex flex-col', turnStart && CHAT_TURN_START_CLASS)}
       >
-        <TranscriptEntry
-          event={item.event}
-          knownSlugs={knownSlugs}
-          onHoverSlug={onHoverSlug}
-          markdownComponents={markdownComponents}
-          noticeActions={noticeActions}
-          isJoined={beside(index, 1)?.kind === 'toolRun'}
-          fold={answerFold && foldedAnswerIds.has(item.event.id) ? answerFold : null}
+        <WordsOnShow value={seen}>
+          <TranscriptEntry
+            event={item.event}
+            knownSlugs={knownSlugs}
+            onHoverSlug={onHoverSlug}
+            markdownComponents={markdownComponents}
+            noticeActions={noticeActions}
+            isJoined={beside(index, 1)?.kind === 'toolRun'}
+            fold={answerFold && foldedAnswerIds.has(item.event.id) ? answerFold : null}
 
-          streaming={busy && index === items.length - 1}
-          seen={seen}
-          live={false}
-          awaiting={false}
-          declined={false}
-        />
+            streaming={busy && index === items.length - 1}
+            seen={seen}
+            live={false}
+            awaiting={false}
+            declined={false}
+          />
+        </WordsOnShow>
       </div>
     );
   }
