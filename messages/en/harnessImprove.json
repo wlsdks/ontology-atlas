@@ -7,6 +7,8 @@
   },
   "folders": {
     "title": "Claude Code keeps memory for this repository in {count, plural, one {# folder} other {# folders}}. Choose the one to check.",
+    "chosenNotFound": "Atlas did not find the memory folder you chose, so it writes nothing for now. {count, plural, one {To use this one instead, press it.} other {To use one of these instead, press it.}}",
+    "othersUnread": "Atlas found one memory folder for this repository but could not look everywhere, so there may be another. To use this one, press it.",
     "row": "{path} · {count, plural, one {# note} other {# notes}} · changed {date}"
   },
   "empty": {
@@ -24,7 +26,8 @@
   },
   "error": {
     "changedSince": "{file} changed after the check, so Atlas did not change it. The next check proposes from its current lines.",
-    "noMemoryFolder": "Claude Code has no memory folder for this repository yet, so there is nowhere to write. It makes one the first time it remembers something here; press Apply again then.",
+    "noMemoryFolder": "Claude Code has no memory folder for this repository yet, so there is nowhere to write. It makes one the first time it remembers something here; press Keep again then.",
+    "memoryFolderFound": "Atlas now found Claude Code's memory folder for this repository, {folder}, and has written nothing yet. Press Keep again to write there.",
     "writeFailed": "Could not write {file}. It is unchanged.",
     "undoChanged": "{file} changed after Atlas wrote it and Atlas's change is no longer there, so nothing was put back.",
     "noteEdited": "You edited {note} after Atlas wrote it, so Atlas left it in place and removed only its index line."

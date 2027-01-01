@@ -150,6 +150,7 @@ export function improveStateFixture(overrides: Partial<HarnessImproveState> = {}
       dismissed: [],
     },
     memoryFolders: [],
+    folderQuestion: null,
     partial: [],
     ...overrides,
   };

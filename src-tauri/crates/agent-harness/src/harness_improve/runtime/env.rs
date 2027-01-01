@@ -4,9 +4,10 @@
 
 use super::super::contract::unix_ms;
 use super::super::contract::{
-    CommandKey, ConfigFs, Findings, FindingsInput, KeepWrite, Kind, MemoryFolder, Reason,
-    SessionFile, SessionRow, WriteError,
+    CommandKey, ConfigFs, Findings, FindingsInput, KeepWrite, Kind, Reason, SessionFile,
+    SessionRow, WriteError,
 };
+use super::super::memory::folders::Discovered;
 use super::super::memory::index::{Hold, IndexFacts};
 use super::super::memory::writes::Undone;
 use super::super::{analysis, memory};
@@ -94,12 +95,7 @@ pub(crate) trait Parts: Send + Sync {
         salt: &[u8],
     ) -> Result<SessionRow, Reason>;
     fn findings(&self, input: &FindingsInput) -> Findings;
-    fn discover(
-        &self,
-        fs: &dyn ConfigFs,
-        config_home: &Path,
-        repo_root: &Path,
-    ) -> Result<Vec<MemoryFolder>, Reason>;
+    fn discover(&self, fs: &dyn ConfigFs, config_home: &Path, repo_root: &Path) -> Discovered;
     fn keep(
         &self,
         memory_folder: &Path,
@@ -174,12 +170,7 @@ impl Parts for ContractParts {
         analysis::findings(input)
     }
 
-    fn discover(
-        &self,
-        fs: &dyn ConfigFs,
-        config_home: &Path,
-        repo_root: &Path,
-    ) -> Result<Vec<MemoryFolder>, Reason> {
+    fn discover(&self, fs: &dyn ConfigFs, config_home: &Path, repo_root: &Path) -> Discovered {
         memory::discover(fs, config_home, repo_root)
     }
 

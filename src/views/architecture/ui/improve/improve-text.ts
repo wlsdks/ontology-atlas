@@ -46,7 +46,7 @@ export function evidenceText(t: ImproveT, kind: HarnessImproveKind, value: numbe
 
 /**
  * Why Keep or Undo left the files as they were. `held` reads as a file that changed after the check:
- * the next check withdraws or re-proposes it.
+ * the next check withdraws or re-proposes it. `file` is the one it is about; of `memoryFolderFound`, the folder.
  */
 export function writeErrorText(t: ImproveT, error: HarnessImproveWriteError | null, file: string): string {
   switch (error) {
@@ -61,6 +61,8 @@ export function writeErrorText(t: ImproveT, error: HarnessImproveWriteError | nu
       return t('managed.body');
     case 'noMemoryFolder':
       return t('error.noMemoryFolder');
+    case 'memoryFolderFound':
+      return t('error.memoryFolderFound', { folder: file });
     default:
       return t('error.writeFailed', { file });
   }

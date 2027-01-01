@@ -67,7 +67,7 @@ tickets change B. Lines stand by share, then by count. Five are named and drawn;
 are counted aloud and compared with nothing; where they are more than a third, the tab says so instead of a figure.
 
 **It tells the past.** The same rule over this repository's history foretold the next month in 27% to 41% of the works, where the mark set
-beforehand was half ([research](../research/2026-12-31-what-ticket-relations-can-tell.md)). So the words never say it will happen again, and no agent is told of it.
+beforehand was half ([research](../research/2026-12-31-what-ticket-relations-can-tell.md)). So the words never say it will happen again, and no agent is told of it, but for the one that takes a ticket a person made from the line: it is told the two places, as the past (`f14174c5`).
 
 **Dropped**: all files outside the scope (fires on 93%); parts that change together (138 pairs, 2 not chance); hubs and critical paths (no ticket says what
 blocks what); durations, counts a week, agents compared (a score of the worker); similar tickets and causes (a guess that reads as a fact); everything left, by part (the inbox the Tickets spec rejected).
@@ -150,7 +150,7 @@ The Korean drafts go straight into `messages/ko`. The planner preferred *Insight
 
 ## Out of scope
 
-Boards, priorities, links typed by hand, other trackers; telling an agent about a line; a figure per agent or person; other repositories.
+Boards, priorities, links typed by hand, other trackers; offering an agent a line unasked; a figure per agent or person; other repositories.
 
 ## Acceptance criteria
 
@@ -203,3 +203,5 @@ words, the limits and the order; it does not decide whether the tab stays.
   the commit was made that its worktree stood at then (`start`), and when the one was that its changes are counted from (`base`), which moves on as
   the worktree takes main in; where Git cannot tell one of them the rule above stays. A file right in the folder of one a concept cites or gave
   up is the concept's too, while no concept cites it: only by its own `path` and list, not by files its text names nor by what it contains. **What is left**: a commit whose clock is wrong by days can end the reading of the history early.
+- 2027-01-01: the agent that takes a ticket a person made from a line is told its two places, since the press promises that the ticket names both. They
+  come as the past and as no permission to change more; no line is offered to an agent unasked (`f14174c5`).
