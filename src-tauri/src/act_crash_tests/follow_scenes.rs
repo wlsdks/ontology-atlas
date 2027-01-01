@@ -1,8 +1,6 @@
 //! What the switch for asking GitHub changes in a test, for the crash at each step.
 
 use act_door::{CatalogueBuilder, Door};
-use git_history::NewProjects;
-use git_history::reads::Reads;
 use serde_json::json;
 
 use super::Scene;
@@ -18,10 +16,7 @@ pub(super) fn follow_scene(door: Door) -> Scene {
     let origin = "https://github.com/example/shop.git";
     git(&work, &["remote", "add", "origin", origin]);
     let mut catalogue = CatalogueBuilder::with_door(door);
-    git_history::operations::register(
-        &mut catalogue,
-        &Reads::beside(NewProjects::default(), Some(&data)),
-    );
+    crate::register_git_reads_beside(&data, &mut catalogue);
     Scene {
         catalogue,
         input: json!({ "vaultPath": work, "isOn": true }),
