@@ -56,7 +56,7 @@ describe.each([['en', en], ['ko', ko]] as const)('an agent that did not start (%
       currentDeskListingVersion: '1', latestDeskListingVersionRef: { current: '1' }, captureAnswerRefresh: vi.fn(), receiveAnswerRefresh: vi.fn(),
       knownSlugs: new Set(), workActivity: { libraryWorkActivity: { current: null, recent: [] }, setLibraryWorkActivity: vi.fn() },
     } as unknown as Parameters<typeof useLibraryTurns>[0]), { wrapper });
-    act(() => { result.current[press]({ name: 'Payments', kind: 'domain', pages: [], why: '' } satisfies LintNodeCandidate); });
+    act(() => { result.current[press]({ name: 'Payments', kind: 'domain', pages: [], why: '' } satisfies LintNodeCandidate, 'Payments'); });
     saidOnce();
   });
 });

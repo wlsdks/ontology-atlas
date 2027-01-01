@@ -16,6 +16,7 @@
 
 #![forbid(unsafe_code)]
 
+mod markdown;
 mod names;
 mod shapes;
 mod text;
@@ -24,8 +25,10 @@ mod window;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod written_secrets;
 
+pub use markdown::masked_markdown;
 use secret_text::{MASK, mask_secrets};
 
+use shapes::Reads;
 use text::{Letters, visible};
 
 /// `text` in one spelling, with [`MASK`] for each secret and for what looks like one.
@@ -33,7 +36,7 @@ pub fn masked(text: &str) -> String {
     let text = shapes::without_private_keys(&visible(&confined_files::composed_name(text)));
     let letters = Letters::of(&mask_secrets(&text));
     let mut hidden = letters.masks();
-    shapes::hide(&letters, &mut hidden);
+    shapes::hide(&letters, Reads::Words, &mut hidden);
     window::hide(&letters, &mut hidden);
     shapes::hide_what_a_cut_left(&letters, &mut hidden);
     letters.without(&hidden)

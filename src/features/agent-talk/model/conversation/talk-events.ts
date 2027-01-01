@@ -17,7 +17,8 @@ export type TalkEvent =
    * `fromPerson` marks one sent in the person's name; a conversation told again marks none.
    */
   | { kind: 'user'; id: string; text: string; shown?: string; fromPerson?: true }
-  | { kind: 'agent'; id: string; text: string }
+  /** `shown` is the answer with what may be a secret masked, where it has one: a screen draws it, and `text` is read as data. */
+  | { kind: 'agent'; id: string; text: string; shown?: string }
   | { kind: 'thought'; id: string; text: string }
   | {
       kind: 'tool';
@@ -72,6 +73,9 @@ export type TalkSessionStatus =
   | 'thinking'
   | 'error'
   | 'exited';
+
+/** An answer as a screen draws it. */
+export const wordsShownOf = ({ text, shown }: Pick<Extract<TalkEvent, { kind: 'agent' }>, 'text' | 'shown'>): string => shown ?? text;
 
 let eventSeq = 0;
 export const nextEventId = () => `acp-evt-${(eventSeq += 1)}`;

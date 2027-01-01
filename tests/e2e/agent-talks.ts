@@ -240,7 +240,7 @@ export class AgentTalk {
       const due = Math.min(chunks.length, Math.max(progress.emitted + 1, Math.floor(((performance.now() - startedAt) * perSecond) / 1000)));
       for (; progress.emitted < due; progress.emitted += 1) {
         const text = chunks[progress.emitted]!;
-        if (progress.emitted === 0) this.add(id, { kind: "words", text, heard: { kind: "growing" } });
+        if (progress.emitted === 0) this.add(id, { kind: "words", text, shown: null, heard: { kind: "growing" } });
         else this.tell({ kind: "grew", id: this.step(id), text });
       }
       if (progress.emitted < chunks.length) setTimeout(next, Math.max(0, startedAt + (progress.emitted * 1000) / perSecond - performance.now()));
@@ -431,6 +431,7 @@ export class AgentTalks {
       talk_models: () => this.options.models ?? { refused: refused("talk-models-not-told") as never },
       talk_commands: () => ({ commands: this.options.commands ?? [] }),
       talk_account: () => ({ account: null }),
+      talk_words_shown: ({ texts }) => ({ shown: texts.map(() => null) }),
       panel_talks: (of) => ({ talks: this.list(of), unreadable: 0 }),
       panel_talk: async ({ id }) => {
         await this.options.reads?.();

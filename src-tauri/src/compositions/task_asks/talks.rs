@@ -3,6 +3,7 @@
 
 mod of_panels;
 mod of_tasks;
+mod shown;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -16,12 +17,13 @@ use agent_talk::{Answers, Can, Heard, ItemKey, TurnLimit, Wanted};
 use atlas_contract::Moment;
 use started_work::Talks;
 use terminal_host::FileState;
-use turn_engine::{Answerable, Hears, OpenAsk, Talk, TalkChange, TalkStanding};
+use turn_engine::{Answerable, EarlierLines, Hears, OpenAsk, Talk, TalkChange, TalkStanding};
 use uuid::Uuid;
 
 pub(crate) use of_panels::{Ceiling, Ends, OfPanel};
 use of_panels::{IDLE_ENDS_AFTER, OfOnePanel, Pause};
 pub(crate) use of_tasks::OfTasks;
+use shown::ShownWords;
 
 use super::operations::{
     AgentStanding, AskingTerminal, TaskAsk, TaskAsks, TaskAsksItem, TaskAsksSnapshot, TaskTalk,
@@ -101,6 +103,7 @@ struct HeldTalk {
     read_from: Option<FileState>,
     pause: Pause,
     told: StreamOwner<TaskTalk>,
+    shown: ShownWords,
     /// Those on the list of every task's questions.
     listed: Vec<ItemKey>,
     /// As it was told last. `None` for one of a panel, which is on no list.
@@ -113,7 +116,9 @@ fn standing_of(of: &OfTalk, talk: &Talk) -> Option<AgentStanding> {
 
 impl HeldTalk {
     fn new(of: &OfTalk, talk: Talk, panel: Option<OfOnePanel>) -> Self {
-        let told = StreamOwner::new(newest_of(talk.view()));
+        let mut shown = ShownWords::default();
+        let newest = newest_of(talk.view()).shown(|lines| shown.lines(lines));
+        let told = StreamOwner::new(newest);
         let standing = standing_of(of, &talk);
         Self {
             standing,
@@ -124,6 +129,7 @@ impl HeldTalk {
             pause: Pause::default(),
             talk,
             told,
+            shown,
             listed: Vec::new(),
         }
     }
@@ -187,6 +193,15 @@ impl HeldTalks {
 
     pub(crate) fn of<T>(&self, of: &OfTalk, read: impl FnOnce(&Talk) -> Option<T>) -> Option<T> {
         read(&self.held().get(of)?.talk)
+    }
+
+    /// The lines before that of `id`, as the page shows them.
+    pub(crate) fn before(&self, of: &OfTalk, id: &str) -> Option<EarlierLines> {
+        let mut held = self.held();
+        let one = held.get_mut(of)?;
+        let mut earlier = one.talk.view().before(id)?;
+        one.shown.lines(&mut earlier.lines);
+        Some(earlier)
     }
 
     /// Whose conversation goes on in this terminal. `None` where none does.
@@ -297,7 +312,8 @@ impl HeldTalks {
 
     /// Under the lock, so two changes are told in their order.
     fn tell_changes(&self, of: &OfTalk, held: &mut HeldTalk) {
-        for change in held.talk.changes() {
+        let changes = held.talk.changes();
+        for change in held.shown.changes(changes, held.talk.view()) {
             match &change {
                 TalkChange::Asked { ask } if ask.answerable == Answerable::Here => {
                     if let Some(task) = of.task() {

@@ -112,6 +112,7 @@
   "askLine": "{kind, select, link {Check whether “{subject}” belongs in the documents.} gap {Check what “{subject}” still leaves open.} other {Check whether “{subject}” still matches the code.}}",
   "fixLine": "Suggest which sentence to change, after checking “{subject}”. Do not edit any file.",
   "seePrompt": "See the prompt",
+  "promptMasked": "What may be a secret is masked here. The agent gets the answer as it was written.",
   "running": "{name} is checking",
   "stop": "Stop",
   "stopped": "Stopped. You can ask again.",

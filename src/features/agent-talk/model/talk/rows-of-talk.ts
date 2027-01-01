@@ -69,7 +69,7 @@ export function rowOf({ id, body }: TalkLine, read: RowsRead): TalkEvent | null 
       const { text, shown } = readRequestLine(body.text);
       return { kind: 'user', id, text, ...(shown ? { shown } : { fromPerson: true as const }) };
     }
-    case 'words': return body.text === '' ? null : { kind: 'agent', id, text: body.text };
+    case 'words': return body.text === '' ? null : { kind: 'agent', id, text: body.text, ...(body.shown === null ? {} : { shown: body.shown }) };
     case 'step': {
       if (isPlanStep(body.step)) return null;
       const told = stepRowOf(id, body.step, body.state, read);

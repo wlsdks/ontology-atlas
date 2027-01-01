@@ -106,6 +106,75 @@ fn a_page_that_comes_late_has_the_newest_lines_and_asks_for_those_before() {
     assert_eq!(earlier["earlier"], 0);
 }
 
+fn says_part(desk: &Desk, line: &str, number: u32, place: PartPlace, text: &str) {
+    let turn = ItemKey::new("turn");
+    let words = Said::Words {
+        of: ItemKey::new(line),
+        turn: turn.clone(),
+        part: Part { number, place },
+        text: text.to_owned(),
+    };
+    let at = SaidAt::epoch_micros(1);
+    let said = [Said::Works { turn }, words].map(|said| Heard { at, said });
+    let task = Uuid::parse_str(TASK).unwrap();
+    let talks = &desk.reads.talks;
+    talks.hear(task, "one", said.into(), Instant::now());
+}
+
+/// The values are made up.
+#[test]
+fn a_secret_in_an_answer_is_masked_as_it_is_shown() {
+    let desk = Desk::asking(&[]);
+    let task = Uuid::parse_str(TASK).unwrap();
+    desk.reads.talks.opened(task, "one", Path::new("/task"));
+    let open = || open(&desk, "one").unwrap();
+    let words = || told(&open())["body"]["talk"]["lines"][0]["body"]["shown"].clone();
+    let page = open();
+    told(&page);
+    let parts = [
+        ("The file has:\n", Value::Null),
+        ("TOKEN=abc123\n", json!("The file has:\nTOKEN=••••\n")),
+        (
+            "Nothing else.\n",
+            json!("The file has:\nTOKEN=••••\nNothing else.\n"),
+        ),
+    ];
+    for (number, (part, shown)) in (0..).zip(parts) {
+        says_part(&desk, "answer", number, PartPlace::Within, part);
+        assert_eq!(words(), shown);
+    }
+    says_part(&desk, "answer", 3, PartPlace::Last, "password: hunter2x");
+    let whole = "The file has:\nTOKEN=••••\nNothing else.\npassword: ••••";
+    assert_eq!(words(), whole);
+    let heard = loop {
+        let item = told(&page);
+        let line = &item["body"]["change"]["line"]["body"];
+        if line["shown"]
+            .as_str()
+            .is_some_and(|shown| shown.contains("password"))
+        {
+            break line.clone();
+        }
+    };
+    assert_eq!(heard["shown"], whole);
+    // The page reads some answers as data, so every letter is there too.
+    assert!(heard["text"].as_str().unwrap().contains("TOKEN=abc123"));
+}
+
+#[test]
+fn a_secret_in_an_earlier_answer_is_masked_as_it_is_shown() {
+    let desk = Desk::asking(&[]);
+    let task = Uuid::parse_str(TASK).unwrap();
+    desk.reads.talks.opened(task, "one", Path::new("/task"));
+    says_part(&desk, "answer", 0, PartPlace::Last, "TOKEN=abc123");
+    (1..250).for_each(|number| says(&desk, "one", number));
+    let before = json!({ "of": asked("one"), "line": "50" });
+    let before: TaskTalkBeforeInput = serde_json::from_value(before).unwrap();
+    let earlier = Answers::<TaskTalkBefore>::answer(&desk.reads, before);
+    let earlier = serde_json::to_value(earlier.unwrap()).unwrap();
+    assert_eq!(earlier["lines"][0]["body"]["shown"], "TOKEN=••••");
+}
+
 #[test]
 fn what_the_agents_own_hooks_say_reaches_the_page() {
     let words = json!({

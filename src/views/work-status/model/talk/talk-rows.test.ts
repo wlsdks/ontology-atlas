@@ -126,8 +126,21 @@ describe('a plan the person was asked about', () => {
   });
 });
 
+describe('what may be a secret', () => {
+  const body: LineBody = { kind: 'words', text: 'TOKEN=abc123', shown: 'TOKEN=••••', heard: { kind: 'whole' } };
+
+  it('is told masked as the head of steps, with what was written beside it', () => {
+    expect(rowsOf(body)).toMatchObject([{ kind: 'steps', said: 'TOKEN=••••', original: 'TOKEN=abc123' }]);
+  });
+
+  it('is told masked as the answer, with what another agent is given beside it', () => {
+    const [group] = groupsOf([lineOf('w1', body, 'one')], [turnOf('one', { ended: { kind: 'whole' } })]);
+    expect(group!.rows).toEqual([{ kind: 'words', id: 'w1', text: 'TOKEN=••••', original: 'TOKEN=abc123' }]);
+  });
+});
+
 describe('what was not heard', () => {
-  const cut = (behind: string[]): LineBody => ({ kind: 'words', text: 'Begins', heard: { kind: 'not-whole', behind } });
+  const cut = (behind: string[]): LineBody => ({ kind: 'words', text: 'Begins', shown: null, heard: { kind: 'not-whole', behind } });
 
   it('is a gap where more was heard behind it', () => {
     expect(rowsOf(cut(['and ends'])).map(({ kind }) => kind)).toEqual(['words', 'gap', 'steps']);

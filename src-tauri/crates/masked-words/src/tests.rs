@@ -1,7 +1,7 @@
 mod measure;
 
 use super::written_secrets::{KEYS, KNOWN, LATER, NAMELESS, NEXT, whole};
-use super::{masked, without_secrets};
+use super::{masked, masked_markdown, without_secrets};
 
 #[test]
 fn what_people_write_about_tokens_and_passwords_comes_through_whole() {
@@ -108,6 +108,156 @@ fn a_masked_text_is_masked_no_further() {
     }
 }
 
+#[test]
+fn a_secret_goes_from_a_text_of_markdown_too() {
+    for (text, secret) in KNOWN.iter().chain(NEXT).chain(LATER).chain(NAMELESS) {
+        let text = whole(text);
+        let shown = masked_markdown(&text);
+        assert!(
+            shown.is_some_and(|shown| !shown.contains(secret)),
+            "{text:?}"
+        );
+    }
+    for key in KEYS.iter().map(|key| whole(key)) {
+        for text in [key.clone(), format!("```ts\nconst key = `{key}`;\n```\n")] {
+            let shown = masked_markdown(&text);
+            assert!(
+                shown.is_some_and(|shown| !shown.contains("body-of-it")),
+                "{text:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_secret_in_a_block_of_code_goes_and_its_code_stays() {
+    for (text, shown) in [
+        (
+            "Set it:\n```\nTOKEN=abc123\n```\nThen run it.",
+            "Set it:\n```\nTOKEN=••••\n```\nThen run it.",
+        ),
+        (
+            "```bash\nexport TOKEN=abc123\npnpm dev\n```",
+            "```bash\nexport TOKEN=••••\npnpm dev\n```",
+        ),
+        (
+            "```yaml\npassword: swordfish\n```",
+            "```yaml\npassword: ••••\n```",
+        ),
+        (
+            "```ts\nconst apiKey = 'abcd-1234';\nconst key = row.key;\n```\n",
+            "```ts\nconst apiKey = '••••';\nconst key = row.key;\n```\n",
+        ),
+        // It is written still, or stands in a list.
+        (
+            "```rust\nlet port = 1;\nlet url = \"postgres://shop:hunter2@db/shop\";",
+            "```rust\nlet port = 1;\nlet url = \"postgres://shop:••••@db/shop\";",
+        ),
+        (
+            "1. So:\n   ```py\n   token = next(it)\n   ```\n   TOKEN=abc123\n",
+            "1. So:\n   ```py\n   token = next(it)\n   ```\n   TOKEN=••••\n",
+        ),
+        (
+            "```ts\nconst key = of(row);\n```\nThe password is hunter2x.",
+            "```ts\nconst key = of(row);\n```\nThe password is ••••.",
+        ),
+    ] {
+        assert_eq!(masked_markdown(text).as_deref(), Some(shown));
+    }
+}
+
+#[test]
+fn program_code_that_names_secrets_can_be_read() {
+    for text in [
+        "The token is read here:\n\n```ts\nconst { key, token } = await readToken(storage, now);\nif (event.key === 'Enter') submit(token);\n```\n",
+        "```tsx\n<Row key={row.key} isOpen={row.id === open} tokens={tokens.inkEdge} />\n```",
+        "```rust\nfn common_dir(root: &Path, key: &ProcessKey) -> Option<PathBuf> {\n    let key = key_of(root.join(\"a\"));\n```",
+        "~~~python\npassword = getpass.getpass()\nuser = login(user, password=password)\n~~~",
+        "The family 👨\u{200d}👩\u{200d}👧 stays.",
+    ] {
+        assert_eq!(masked_markdown(text), None);
+    }
+}
+
+#[test]
+fn a_block_of_code_ends_where_markdown_ends_it() {
+    for before in [
+        "> ```ts\n> let a = 1;\n> let b = 2;\n\n",
+        "- So:\n  ```ts\n  let a = 1;\n  let b = 2;\n\n",
+        "    ```ts\n    let a = 1;\n    let b = 2;\n\n",
+        "```ts\nlet a = 1;\nlet b = 2;\n```\n",
+        // What opens in a block is a line of it.
+        "````md\n```ts\nlet a = 1;\nlet b = 2;\n````\n",
+    ] {
+        let shown = masked_markdown(&format!("{before}The password is hunter2x."));
+        assert_eq!(shown, Some(format!("{before}The password is ••••.")));
+    }
+}
+
+#[test]
+fn a_single_line_of_code_is_the_value_its_words_speak_of() {
+    for (text, secret) in [
+        ("The password is:\n```js\nhunter2x\n```", "hunter2x"),
+        ("Your API key:\n```ts\nabcd-1234-efgh\n```", "1234"),
+        (
+            "Here is the API key for the new\nstaging server:\n```js\nabcd-1234-efgh\n```",
+            "1234",
+        ),
+        (
+            "Your password, which you\nshould change, is:\n```js\nhunter2x\n```",
+            "hunter2x",
+        ),
+        (
+            "The password is:\n```js\n\"correct horse battery\";\n```",
+            "horse",
+        ),
+        (
+            "The password is:\n```js\nhunter2x // change it\n```",
+            "hunter2x",
+        ),
+        (
+            "The password is:\n```py\n'hunter2x'  # staging\n```",
+            "hunter2x",
+        ),
+        ("The password is:\n```js\n\"hunter2x\")\n```", "hunter2x"),
+        (
+            "The password is:\n```js\n\"staging\":\"hunter2x\"\n```",
+            "hunter2x",
+        ),
+        (
+            "Password for staging.\n\nUse:\n```js\nhunter2x\n```",
+            "hunter2x",
+        ),
+        (
+            "```sql\nCREATE USER shop\n  WITH PASSWORD 'hunter2x';\n```",
+            "hunter2x",
+        ),
+    ] {
+        let shown = masked_markdown(text);
+        assert!(shown.is_some_and(|shown| !shown.contains(secret)), "{text}");
+    }
+}
+
+#[test]
+fn a_line_of_code_under_words_of_a_secret_stays() {
+    for code in [
+        "const t = await readToken(storage);",
+        "import { readToken } from './token';",
+        "if !verify(&token) { return None; }",
+    ] {
+        let text = format!("Read the token like this:\n```ts\n{code}\n```");
+        assert_eq!(masked_markdown(&text), None);
+    }
+}
+
+#[test]
+fn a_heading_behind_words_of_a_secret_stays_one() {
+    let shown = masked_markdown("It gets an access token [[capabilities/sign-in]].\n\n### Reset\n");
+    assert!(shown.is_none_or(|shown| shown.contains("\n### ")));
+    let shown = masked_markdown("The password is:\n### hunter2x\n");
+    assert_eq!(shown.as_deref(), Some("The password is:\n### ••••\n"));
+}
+
 /// A question to the person waits for it. Four times the text may cost four times as much, and what grows
 /// with its square would cost sixteen.
 #[test]
@@ -117,7 +267,7 @@ fn a_long_text_costs_no_more_a_letter_than_a_short_one() {
     let cost = |unit: &str, length: usize| {
         let text = unit.repeat(length / unit.len());
         let began = std::time::Instant::now();
-        std::hint::black_box(masked(&text));
+        std::hint::black_box((masked(&text), masked_markdown(&text)));
         began.elapsed()
     };
     for unit in [
@@ -128,6 +278,7 @@ fn a_long_text_costs_no_more_a_letter_than_a_short_one() {
         "password ",
         "\"",
         "password:\n```\n",
+        "```ts\n",
         "sk-",
         "가",
         "admin/",
@@ -149,5 +300,42 @@ fn a_long_text_costs_no_more_a_letter_than_a_short_one() {
             long = long.min(cost(unit, 32_000));
         }
         assert!(long < short * 10, "{unit:?}: {short:?}, then {long:?}");
+    }
+}
+
+/// An answer on signing names the line a key begins with; what follows it is no key.
+#[test]
+fn a_sentence_that_names_the_line_of_a_key_hides_nothing() {
+    for named in [
+        "Files that begin with `-----BEGIN PRIVATE KEY-----` are refused.\n\nThe next one.\n",
+        "It looks for -----BEGIN RSA PRIVATE KEY----- in each file.\n\n```ts\nconst a = 1;\n```\n",
+        "It looks for \"-----BEGIN PGP PRIVATE KEY BLOCK-----\".\nThen it stops.\n",
+        "-----BEGIN PRIVATE KEY-----\u{b85c} \u{c2dc}\u{c791}\u{d558}\u{b294} \u{d30c}\u{c77c}\n\n\u{b2e4}\u{c74c}\n",
+        "First this.\n\nEach one goes on to -----END PRIVATE KEY----- and stops.\n",
+    ] {
+        assert_eq!(masked_markdown(named), None, "{named}");
+    }
+    // What stands behind the words `private key` can read as its value, and no more than that goes.
+    let both = "First.\n\nFrom `-----BEGIN PRIVATE KEY-----` up to `-----END PRIVATE KEY-----`.\n\nLast.\n";
+    let shown = masked_markdown(both).unwrap_or_else(|| both.to_string());
+    assert!(
+        shown.starts_with("First.\n\nFrom `-----BEGIN PRIVATE KEY-----` up to `")
+            && shown.ends_with("`.\n\nLast.\n"),
+        "{shown}"
+    );
+    let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC";
+    for held in [
+        format!("`-----BEGIN PRIVATE KEY-----`\n{body}\nabc="),
+        format!("-----BEGIN PRIVATE KEY----- {body} abc="),
+        format!("[\"-----BEGIN PRIVATE KEY-----\", \"{body}\", \"abc=\"]"),
+        format!("\"-----BEGIN PRIVATE KEY-----\",\n\n  \"{body}\",\n"),
+        format!("{body}\nshort\n`-----END PRIVATE KEY-----`\n").replace("short\n", ""),
+        format!("{body}\\nshort\\n-----END PRIVATE KEY-----"),
+        "-----BEGIN PRIVATE KEY-----\\nshort".to_string(),
+        "-----BEGIN PRIVATE KEY-----\nshort".to_string(),
+        "-----BEGIN PRIVATE KEY-----".to_string(),
+    ] {
+        let shown = masked_markdown(&held).expect("a mask");
+        assert!(!shown.contains(body) && !shown.contains("short"), "{shown}");
     }
 }
