@@ -1,4 +1,4 @@
-import { moruShownPreference, ROOM_ON_THE_TITLE_BAR } from '@/features/moru';
+import { hisRoomOnTheTitleBar, moruShownPreference, moruSizePreference } from '@/features/moru';
 import { slideOf, slideX, slidBy } from '@/shared/motion/slide';
 import type { PanelMove } from '@/widgets/agent-talk-panel';
 import { tellMapRoomMoves } from '@/widgets/ontology-map';
@@ -20,7 +20,7 @@ export function followPanel(page: HTMLElement, { kind, takesFromRight, durationM
     slideX(element, { from: now + reach / zoom, to: 0, durationMs });
   };
   // Under the open panel's edge the bar's end no longer keeps Moru's room.
-  const given = kind === 'resizes' || !moruShownPreference.read() ? 0 : ROOM_ON_THE_TITLE_BAR.him - BAR_END_BESIDE_THE_PANEL;
+  const given = kind === 'resizes' || !moruShownPreference.read() ? 0 : hisRoomOnTheTitleBar(moruSizePreference.read()) - BAR_END_BESIDE_THE_PANEL;
   for (const end of page.querySelectorAll<HTMLElement>(TOOL_ROW_END)) follow(end, takesFromRight - Math.sign(takesFromRight) * given);
   for (const bar of page.querySelectorAll<HTMLElement>(KEEPS_TO_THE_EDGE)) follow(bar, takesFromRight);
   // On the way out the legend is wide again before the camera's line has left its room.

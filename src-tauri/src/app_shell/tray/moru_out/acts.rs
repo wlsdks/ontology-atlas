@@ -146,6 +146,9 @@ impl Feeling {
 
 const ASLEEP: (Clip, u8) = (Clip::NodOff, 12);
 
+/// From this cell of a scene on he holds what it is about.
+const HAS_IT_BY: u8 = 4;
+
 /// Up and down with the siren on, this far to each side and this many times.
 const PATROLS: f64 = 130.0;
 const PATROL_TURNS: f64 = 2.0;
@@ -468,6 +471,33 @@ impl Story {
         }
     }
 
+    /// The part of an act that asks for nothing which says it, once more.
+    pub(super) fn shows_again(times: &Times, feeling: Feeling) -> Self {
+        let (clip, holds) = feeling.holds();
+        let again = match feeling {
+            Feeling::Shows(Scene { again, .. }) => again,
+            Feeling::Calls(wish) => asks(wish).again,
+            Feeling::Cries | Feeling::IsProud | Feeling::Sulks => 8,
+        };
+        Self {
+            acts: vec![times.stays(clip, again, holds)],
+            holds: Some((clip, holds)),
+        }
+    }
+
+    /// What he has in his flippers by now, if the act he is in is the one that took it there.
+    pub(super) fn holds_by(
+        &self,
+        times: &Times,
+        places: &Places,
+        since: Duration,
+    ) -> Option<(Clip, u8)> {
+        let (clip, holds) = self.holds?;
+        let shot = self.at(times, places, since)?;
+        let has_it = shot.clip == clip && (HAS_IT_BY..=holds).contains(&shot.cell);
+        has_it.then_some((clip, holds))
+    }
+
     /// He is stroked: he laughs, and then holds what he held.
     pub(super) fn is_stroked(&self, times: &Times) -> Self {
         let laughs = times.stays(Clip::Giggle, 1, MEETS);
@@ -775,7 +805,8 @@ pub(super) mod tests {
                 [Wish::Leave, Wish::Answer].map(|wish| Story::fidgets(&times, wish, is_cross, turn))
             });
         let of_hands = leaves.chain(wakes).chain(strokes);
-        let all: Vec<Story> = of_hands.chain(feels).chain(fidgets).collect();
+        let again = each_feeling().map(|feeling| Story::shows_again(&times, feeling));
+        let all: Vec<Story> = of_hands.chain(again).chain(feels).chain(fidgets).collect();
         for act in all.iter().flat_map(|story| &story.acts) {
             let named = usize::from(act.last - act.first) + 1;
             assert_eq!(

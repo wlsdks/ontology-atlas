@@ -44,6 +44,9 @@ const FIDGET_FRAME_S: f64 = 1.0 / 20.0;
 const FIDGETS_EVERY: Duration = Duration::from_secs(9);
 const FIDGETS_LATER: Duration = Duration::from_secs(45);
 const LIVELY: Duration = Duration::from_secs(120);
+/// What asks nothing he shows again between, and not as he is about to go.
+const SHOWS_AGAIN_EVERY: Duration = Duration::from_secs(3);
+const LEAST_TO_SHOW_AGAIN: Duration = Duration::from_secs(2);
 /// His head stands this high over the floor, and the tip of the card over that.
 const CARD_OVER: f64 = 93.0;
 const FLOOR_OVER_DOCK: f64 = 6.0;
@@ -538,7 +541,7 @@ impl Out {
             && !self.is_leaving
         {
             self.is_leaving = true;
-            let holds = self.story.holds.filter(|_| self.story.is_over(since));
+            let holds = self.story.holds_by(times, &self.places, since);
             self.story = in_motion(Story::leaves(times, parting, holds));
             self.began = Instant::now();
             since = Duration::ZERO;
@@ -558,13 +561,12 @@ impl Out {
         if self.story.is_over(since) && self.leaves.is_none() {
             self.frames = None;
             let is_lively = self.came.elapsed() < LIVELY;
-            let after = if is_lively {
-                FIDGETS_EVERY
-            } else {
-                FIDGETS_LATER
+            let after = match self.matter.waits() {
+                None => SHOWS_AGAIN_EVERY,
+                Some(_) if is_lively => FIDGETS_EVERY,
+                Some(_) => FIDGETS_LATER,
             };
-            let waits_on = self.matter.waits().is_some() && !wants_no_motion();
-            self.fidget_at = waits_on.then(|| Instant::now() + after);
+            self.fidget_at = (!wants_no_motion()).then(|| Instant::now() + after);
         }
         false
     }
@@ -574,10 +576,15 @@ impl Out {
             return;
         }
         self.fidget_at = None;
-        let Some(Why::Waits(wish)) = self.matter.waits().map(|call| call.why) else {
-            return;
+        self.story = if let Some(Why::Waits(wish)) = self.matter.waits().map(|call| call.why) {
+            Story::fidgets(times, wish, self.is_long, self.fidgets)
+        } else {
+            let goes_at = self.card_time.map(|time| time.until());
+            if goes_at.is_some_and(|at| at < now + LEAST_TO_SHOW_AGAIN) {
+                return;
+            }
+            Story::shows_again(times, feeling_of(&self.matter, false))
         };
-        self.story = Story::fidgets(times, wish, self.is_long, self.fidgets);
         self.fidgets += 1;
         self.began = now;
         self.frames = Some(Timer::every(self.mtm, FIDGET_FRAME_S, frame_passes));

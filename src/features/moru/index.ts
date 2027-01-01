@@ -4,7 +4,7 @@ export { MoruFlightLayer } from './ui/MoruFlightLayer';
 export { HIS_OWN, useMoruSpot } from './ui/use-moru-spot';
 export { runFlight, type RunningFlight } from './lib/flight-animation';
 export { panelMoveMs, planFlight } from './model/flight';
-export { onTheTitleBar, placeInCorner, ROOM_ON_THE_TITLE_BAR, type CornerSpot, type MoruCorner } from './model/kept-place';
+export { hisRoomOnTheTitleBar, onTheTitleBar, placeInCorner, ROOM_ON_THE_TITLE_BAR, type CornerSpot, type MoruCorner } from './model/kept-place';
 export { useWindowSize } from './lib/use-window-size';
 export { MORU_SIZE_NAMES, moruRestMovesPreference, moruShownPreference, moruSizeOf, moruSizePreference, type MoruSizeName } from './model/moru-preferences';
 export { requestIdOf, seenRequest } from './model/seen-request';

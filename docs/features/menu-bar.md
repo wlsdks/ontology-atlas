@@ -224,7 +224,7 @@ waits, for what, and how many more do.
 - **His feelings.** What a wait is for comes first, as soon as the card stands, and then a trick, another one each time:
   a dance, a ball on his head, a song, a fish out of his flipper. From the fifth minute on he stamps, raps hard and then sulks. For a
   session that failed he has tears; for long work that ended he is proud and does a trick. Those two ask for nothing,
-  and he goes after 14 seconds in sight, or at once where nobody sees him and a session needs you.
+  and while he stands he shows it again every 3 seconds or so; he goes after 14 seconds in sight, or at once where nobody sees him and a session needs you.
 - **What a wait is for** he shows as well: a sheet held up for an approval, a question mark over his head for a
   question.
 - **While he waits on** he stands, and every 9 seconds holds up what it is for again, or raps on the glass or
