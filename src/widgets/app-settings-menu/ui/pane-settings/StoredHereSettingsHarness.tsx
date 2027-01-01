@@ -1,15 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import {
-  deleteHarnessImproveHistory,
-  readHarnessImproveSettings,
-  setHarnessImproveEnabled,
-  setHarnessImproveRetention,
-  subscribeHarnessImproveChanged,
-  type HarnessImproveRetention,
-  type HarnessImproveSettings,
-} from '@/shared/lib/harness-improve/tauri-harness-improve';
+import { harnessSettings, keepHarnessSetting } from '@/shared/lib/harness-improve/harness-settings';
+import { deleteHarnessImproveHistory, type HarnessImproveRetention } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
 import { SegmentSwitch, SettingsRow } from '../settings-primitives';
@@ -34,39 +27,12 @@ const RETENTIONS = [
 export function StoredHereSettingsHarness() {
   const t = useTranslations('settingsPrivacy.storedHere');
   const locale = useLocale();
-  // null while the first read runs; `failed` once a read was refused.
-  const [settings, setSettings] = useState<HarnessImproveSettings | 'failed' | null>(null);
+  const held = useSyncExternalStore(harnessSettings.subscribe, harnessSettings.read, () => null);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [unsaved, setUnsaved] = useState<'enabled' | 'retention' | null>(null);
 
-  const refresh = useCallback(
-    () => readHarnessImproveSettings().then(setSettings, () => setSettings('failed')),
-    [],
-  );
-
-  useEffect(() => {
-    let current = true;
-    const read = () => {
-      void readHarnessImproveSettings().then(
-        (next) => {
-          if (current) setSettings(next);
-        },
-        () => {
-          if (current) setSettings('failed');
-        },
-      );
-    };
-    read();
-    // A check grows the history while Settings is open.
-    const stop = subscribeHarnessImproveChanged(read);
-    return () => {
-      current = false;
-      stop();
-    };
-  }, []);
-
-  if (settings === null) return null;
-  if (settings === 'failed') {
+  if (held === null) return null;
+  if (held === 'failed') {
     return (
       <SettingsRow
         settingId="stored-here"
@@ -79,20 +45,13 @@ export function StoredHereSettingsHarness() {
     );
   }
 
-  // The row shows the choice at once; the read after the save shows what the app kept.
-  const save = async (row: 'enabled' | 'retention', write: () => Promise<unknown>) => {
+  const settings = held.value;
+  const save = (row: 'enabled' | 'retention', kept: Promise<void>) => {
     setUnsaved(null);
-    await write().catch(() => setUnsaved(row));
-    await refresh();
+    return kept.catch(() => setUnsaved(row));
   };
-  const setEnabled = (next: boolean) => {
-    setSettings({ ...settings, enabled: next });
-    return save('enabled', () => setHarnessImproveEnabled(next));
-  };
-  const setRetention = (next: HarnessImproveRetention) => {
-    setSettings({ ...settings, retention: next });
-    return save('retention', () => setHarnessImproveRetention(next));
-  };
+  const setEnabled = (next: boolean) => save('enabled', keepHarnessSetting('enabled', next));
+  const setRetention = (next: HarnessImproveRetention) => save('retention', keepHarnessSetting('retention', next));
   const remove = async () => {
     try {
       await deleteHarnessImproveHistory();
@@ -100,7 +59,7 @@ export function StoredHereSettingsHarness() {
     } catch {
       setOutcome('failed');
     }
-    await refresh();
+    await harnessSettings.refresh();
   };
 
   const sizeCaption = outcome === 'failed'
@@ -136,7 +95,7 @@ export function StoredHereSettingsHarness() {
         }
       />
       <SettingsRow
-        settingId="stored-here"
+        settingId="harness-check"
         testId="app-settings-harness-switch-row"
         label={t('harnessSwitch')}
         caption={unsaved === 'enabled' ? t('harnessUnsaved') : t('harnessCaption')}
@@ -155,7 +114,7 @@ export function StoredHereSettingsHarness() {
         }
       />
       <SettingsRow
-        settingId="stored-here"
+        settingId="harness-retention"
         testId="app-settings-harness-retention-row"
         label={t('harnessRetention')}
         caption={unsaved === 'retention' ? t('harnessUnsaved') : retentionCaption}

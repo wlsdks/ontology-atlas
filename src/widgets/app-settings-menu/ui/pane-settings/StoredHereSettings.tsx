@@ -188,7 +188,7 @@ export function StoredHereSettings() {
   return (
     <SettingsGroup label={t('title')} testId="app-settings-privacy-stored-here">
       <SettingsRow
-        settingId="stored-here"
+        settingId="vault-index"
         testId="app-settings-vault-index-switch-row"
         label={t('switchLabel')}
         caption={t('switchCaption')}

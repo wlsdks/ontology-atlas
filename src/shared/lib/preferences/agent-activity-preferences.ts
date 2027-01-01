@@ -12,8 +12,10 @@ const AGENT_STATUS_KEY = "atlas.agentActivity.status";
 const AGENT_NOTIFICATIONS_KEY = "atlas.agentActivity.notifications";
 const AGENT_NOTIFICATION_KINDS_KEY = "atlas.agentActivity.kinds";
 
-export const { write: writeAgentActivityStatus, use: useAgentActivityStatusEnabled } = onOffPreference(AGENT_STATUS_KEY, true);
-export const { write: writeAgentNotificationsEnabled, use: useAgentNotificationsEnabled } = onOffPreference(AGENT_NOTIFICATIONS_KEY, true);
+export const agentActivityStatus = onOffPreference(AGENT_STATUS_KEY, true);
+export const { write: writeAgentActivityStatus, use: useAgentActivityStatusEnabled } = agentActivityStatus;
+export const agentNotifications = onOffPreference(AGENT_NOTIFICATIONS_KEY, true);
+export const { write: writeAgentNotificationsEnabled, use: useAgentNotificationsEnabled } = agentNotifications;
 
 /**
  * Stores the muted kinds, not the enabled ones, so a newly added kind arrives on for everyone
@@ -21,7 +23,7 @@ export const { write: writeAgentNotificationsEnabled, use: useAgentNotifications
  */
 const EMPTY_MUTED: ReadonlySet<string> = new Set();
 
-function readMutedAgentNotificationKinds(): ReadonlySet<string> {
+export function readMutedAgentNotificationKinds(): ReadonlySet<string> {
   const parsed = readStoredJson(AGENT_NOTIFICATION_KINDS_KEY);
   return Array.isArray(parsed)
     ? new Set(parsed.filter((item): item is string => typeof item === "string"))

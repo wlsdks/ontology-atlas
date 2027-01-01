@@ -112,6 +112,8 @@ export interface AppSettingsMenuProps {
   triggerVariant?: SettingsTriggerVariant;
 }
 
+const NO_SETTINGS: typeof SETTINGS_CATALOG = [];
+
 /**
  * The single settings surface: a modal sheet whose left list groups panes by where their values
  * live, with search at its head. ⌘K yields to the palette, and Escape stops propagation so it
@@ -194,7 +196,9 @@ export function AppSettingsMenu({
   const listId = useId();
 
   const searchItems = useSettingsSearchItems();
-  const changedIds = useChangedSettingIds(SETTINGS_CATALOG);
+  const settingsPresence = usePanelPresence(open);
+  // Some values are asked of the system, so nothing follows them while the sheet is away.
+  const changedIds = useChangedSettingIds(open || settingsPresence.mounted ? SETTINGS_CATALOG : NO_SETTINGS);
   const changedSet = useMemo(() => new Set(changedIds), [changedIds]);
   const changedSections = useMemo(
     () => new Set(changedIds.flatMap((id) => settingsEntryOf(id)?.section ?? [])),
@@ -205,7 +209,6 @@ export function AppSettingsMenu({
   const listed = listing ? listSettings(searchItems, query, changedOnly ? changedSet : null) : [];
   const cursor = useSettingsSearchCursor(listed);
 
-  const settingsPresence = usePanelPresence(open);
 
   useEffect(() => {
     if (detailsRef.current) detailsRef.current.open = open;
