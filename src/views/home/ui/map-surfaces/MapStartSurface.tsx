@@ -11,7 +11,7 @@ import { isBuildFromCodePrompt } from "@/features/first-run-starter";
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { agentProvider } from "@/shared/lib/agent-chat/agent-provider";
 import { selectOnAgentsPage } from "@/shared/lib/agent-chat/agents-page-selection";
-import { readPickedFolder, readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
+import { readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
 import type { OutlineFolder } from "@/shared/lib/open-vault/tree-facts-protocol";
 import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
 import { hostPlatformFrom } from "@/shared/lib/desktop-shell/host-platform";
