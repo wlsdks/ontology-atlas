@@ -45,7 +45,12 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
   const [form, setForm] = useState<"open" | "closed" | null>(null);
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const intent = useFocusIntent();
-  const { now } = accounts;
+  const { now, said } = accounts;
+  /** It comes under the whole list, which may be longer than the panel. */
+  const showSaid = useEffectEvent(() => ref.current?.querySelector('[data-testid="git-account-said"]')?.scrollIntoView({ block: "nearest" }));
+  useEffect(() => {
+    if (said !== null) showSaid();
+  }, [said]);
   const inPanel = (selector: string) => intent.focus(() => ref.current?.querySelector<HTMLElement>(selector) ?? null);
   const openForm = () => {
     accounts.forgetSaid();
@@ -101,7 +106,7 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
           id="git-account-panel"
           aria-label={t(isAdding ? "add" : "title")}
           data-testid="git-account-panel"
-          className={cn(menuSurface("app"), "absolute top-full right-0 z-10 mt-3.5 flex max-h-[calc(100dvh-10rem)] w-[min(420px,calc(100vw-6rem))] flex-col px-4 pt-3.5 pb-4 text-left text-body whitespace-normal")}
+          className={cn(menuSurface("app"), "absolute top-full right-0 z-10 mt-3.5 flex max-h-[calc(100dvh-10rem)] w-[min(420px,calc(100vw-6rem))] flex-col overflow-y-auto overscroll-contain px-4 pt-3.5 pb-4 text-left text-body whitespace-normal")}
         >
           {isAdding && now !== null ? (
             <AddAccount

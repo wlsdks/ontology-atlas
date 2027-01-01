@@ -146,7 +146,7 @@ export function AccountList({ accounts, identity }: { accounts: GitAccountsHere;
   const isOnARow = rows.some((row) => row.isOn);
   return (
     // eslint-disable-next-line no-restricted-syntax -- choosing writes at once, so an arrow must not choose: Tab walks the rows and Enter or Space picks one
-    <ul role="radiogroup" aria-label={t("title")} data-testid="git-account-list" className="-mx-2 flex min-h-0 shrink flex-col overflow-y-auto overscroll-contain">
+    <ul role="radiogroup" aria-label={t("title")} data-testid="git-account-list" className="-mx-2 flex shrink-0 flex-col">
       {chosen.kind === "own" ? (
         <li role="none" data-testid="git-account-own" className="rounded-card bg-[color:var(--color-overlay-2)]">
           <div className="flex min-h-13.5 items-center gap-3 px-2.5 py-1.5">

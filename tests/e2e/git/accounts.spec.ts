@@ -67,6 +67,18 @@ test("undoing a choice says that the name it kept stays in the list", async ({ p
   await expect(panel.getByTestId("git-account-said")).toHaveText("This repository is back on the earlier account.Studio stays in the list.");
 });
 
+test("with the exact lines open the panel scrolls as one and hides no line in a smaller list", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 720 });
+  await gitWithAccounts(page, { accounts: [WORK, CLIENT, { ...WORK, label: "Studio", email: "kim@studio.example" }], chosen: "Client" });
+  const panel = await openAccounts(page);
+  await panel.getByTestId("git-account-show-lines").click();
+  const rooms = await panel.evaluate((section) => [section, ...section.querySelectorAll("*")].filter((part) => part.scrollHeight > part.clientHeight + 1 && getComputedStyle(part).overflowY !== "visible").map((part) => (part as HTMLElement).dataset.testid));
+  expect(rooms).toEqual(["git-account-panel"]);
+  const last = panel.getByTestId("git-account-lines").last().locator("li").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+});
+
 test("a saved account that could not be chosen is not added again by the next try", async ({ page }) => {
   const rust = await gitWithAccounts(page);
   rust.refuses = "git-settings-busy";
@@ -89,12 +101,20 @@ test("with eight accounts in a small window, what a press does stands in sight, 
   const inSight = async (words: string) => expect(panel.getByText(words)).toBeInViewport({ ratio: 1 });
   await inSight("Choose an account and commits here will carry its name and email.");
   await inSight("2 unpushed commits keep their email.");
-  await inSight("Add account");
-  await inSight("Remote address");
+  const list = panel.getByTestId("git-account-list");
+  expect(await list.evaluate((ul) => ul.scrollHeight - ul.clientHeight), "only the panel scrolls").toBe(0);
   const last = panel.getByTestId("git-account-row").last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 1 });
   await expect(panel.getByText("The remote's address changes to git@github.com:acme/orders-api.git.").last()).toBeVisible();
+  await panel.getByTestId("git-account-remote-change").scrollIntoViewIfNeeded();
+  await inSight("Add account");
+  await inSight("Remote address");
+
+  // What the press came to lies under the list, so it comes into sight with its way back.
+  await panel.getByTestId("git-account-row").first().click();
+  await expect(panel.getByTestId("git-account-undo")).toBeInViewport({ ratio: 1 });
+  await inSight("The gh command has its own active account.");
 
   await panel.getByTestId("git-account-add").click();
   await panel.getByTestId("git-account-email").fill("kim@work.example");
