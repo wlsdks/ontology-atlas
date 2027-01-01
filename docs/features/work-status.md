@@ -47,7 +47,8 @@ on the right, under
   its ticket and branch, a ticket for its branch. What an agent works on now, or what waits for an answer, is in the list at
   the left alone. Nothing here is written by a model: it is what Git, the tickets and the agents' own reports say.
   The chosen one is open beside the rows: what was asked, what the agent did, left out and did not check, or its last words,
-  where files changed and how far the commits got. Seeing it here marks nothing as read. The arrows go from row to row.
+  where files changed and how far the commits got. Above the agent's words stand the checks Atlas saw and how they stand; a
+  task whose checks failed says so in its row, as in the list. Seeing it here marks nothing as read. The arrows go from row to row.
   **Continue** opens a task and goes on with its conversation, or **Open** where its agent still runs. For a ticket or a
   branch it writes the sentence or chooses the branch, and starts nothing. It never adds to a sentence: the words of the
   ticket before leave, and what the person wrote is replaced with an **Undo** beside it. The chosen row stays chosen when
