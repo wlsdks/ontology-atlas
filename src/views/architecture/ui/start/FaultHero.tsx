@@ -26,11 +26,11 @@ function HolePicture({ moment, outcome, script, more, guards }: { moment: string
         <span aria-hidden className="absolute inset-x-0 top-1/2 h-0.75 -translate-y-1/2 rounded-full bg-[color:var(--color-text-primary)]" />
         {standing.length > 0 ? (
           <span className="absolute inset-y-0 left-[18%] flex -translate-x-1/2 flex-col items-center">
-            <span className="flex h-9 flex-col justify-end text-center text-body whitespace-nowrap text-[color:var(--color-text-secondary)]">
-              {standing.map((words) => <span key={words}>{words}</span>)}
-            </span>
-            <span aria-hidden className="mt-1.5 flex min-h-0 flex-1 gap-2 pb-2">
+            <span aria-hidden className="flex min-h-0 flex-1 gap-2 pt-2">
               {standing.map((words) => <span key={words} className="w-1.25 rounded-full bg-[color:var(--color-text-primary)]" />)}
+            </span>
+            <span className="mt-1.5 flex h-9 flex-col text-center text-body whitespace-nowrap text-[color:var(--color-text-secondary)]">
+              {standing.map((words) => <span key={words}>{words}</span>)}
             </span>
           </span>
         ) : null}

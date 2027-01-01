@@ -15,8 +15,8 @@ export interface StartRow {
   press?: ReactNode;
 }
 
-/** One set of columns for every row, so the answers and the presses line up however long each is. */
-const COLUMNS = 'grid grid-cols-[17.5rem_minmax(0,1fr)_minmax(9.5rem,auto)] gap-x-6 @min-[75rem]/harness:grid-cols-[22rem_minmax(0,1fr)_minmax(0,1fr)_minmax(9.5rem,auto)]';
+/** The problem over its answer with the press beside both, and in columns once the page is wide enough. Fixed side columns line the answers of every row up. */
+const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-0.5 @min-[54rem]/harness:grid-cols-[17.5rem_minmax(0,1fr)_11rem] @min-[75rem]/harness:grid-cols-[22rem_minmax(0,1fr)_minmax(0,1fr)_11rem]';
 
 /** A press that only opens a tab is plain; one that does something, or has something waiting, is boxed. */
 export function OpenTab({ id, waiting = false, onOpen, children }: { id: StartRowId; waiting?: boolean; onOpen: (id: StartRowId) => void; children: ReactNode }) {
@@ -34,18 +34,18 @@ export function StartRows({ headingId, heading, headingPress = null, rows }: { h
           {headingPress}
         </div>
       )}
-      <ul className={cn(COLUMNS, 'border-t border-[color:var(--color-border-strong)]')}>
+      <ul className="border-t border-[color:var(--color-border-strong)]">
         {rows.map(({ id, answer, second, isFault = false, press }) => (
-          <li key={id} data-start-row={id} data-fault={isFault || undefined} className="col-span-full grid min-h-15 grid-cols-subgrid items-center border-b border-[color:var(--color-divider)] py-2">
+          <li key={id} data-start-row={id} data-fault={isFault || undefined} className={cn(COLUMNS, 'min-h-15 content-center items-center border-b border-[color:var(--color-divider)] py-2')}>
             <span className="text-pretty text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(`when.${id}`)}</span>
-            <span className="flex min-w-0 flex-col @min-[75rem]/harness:contents">
+            <span className="col-start-1 row-start-2 flex min-w-0 flex-col @min-[54rem]/harness:col-start-2 @min-[54rem]/harness:row-start-1 @min-[75rem]/harness:contents">
               <span className="flex min-w-0 items-baseline gap-2 text-body tabular-nums text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
                 {isFault ? <span aria-hidden className="size-2 shrink-0 rotate-45 self-center bg-[color:var(--color-status-warning)]" /> : null}
                 <span className="min-w-0 text-pretty">{answer}</span>
               </span>
               <span className="min-w-0 text-pretty text-body tabular-nums text-[color:var(--color-text-tertiary)] empty:hidden [overflow-wrap:anywhere] @min-[75rem]/harness:empty:block">{second}</span>
             </span>
-            <span className="flex justify-end">{press}</span>
+            <span className="col-start-2 row-span-2 row-start-1 flex justify-end @min-[54rem]/harness:col-start-3 @min-[54rem]/harness:row-span-1 @min-[75rem]/harness:col-start-4">{press}</span>
           </li>
         ))}
       </ul>

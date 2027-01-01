@@ -59,6 +59,9 @@ test('a request Harness wrote into the box is still there after the map, to be s
     runtime.invoke = (command, ...rest) => (command === 'scan_agent_files' ? Promise.resolve(scan) : inner(command, ...rest));
   }, answer.ok.scan);
   await page.getByTestId('app-nav-rail-item-architecture').click();
+  await page.setViewportSize({ width: 1040, height: 760 });
+  const narrowest = await page.locator('[data-start-row]').evaluateAll((rows) => Math.min(...rows.map((row) => row.children[1]!.getBoundingClientRect().width)));
+  expect(narrowest, 'an answer beside the open talk is a column of single letters').toBeGreaterThan(200);
   await page.getByTestId('harness-start-ask').click();
   const box = panel(page).getByRole('textbox');
   await expect(box).toHaveValue(/gone\.sh/);
