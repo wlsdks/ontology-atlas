@@ -285,7 +285,8 @@ fn a_refused_commit_puts_back_what_atlas_wrote_and_leaves_a_persons_edit() {
     )
     .unwrap();
     assert_eq!(result.outcome, "refused");
-    assert!(result.detail.unwrap().contains("index.lock"));
+    // The random name of a test's folder reads as a secret, so the lock's path may be masked.
+    assert!(result.detail.unwrap().contains("Unable to create"));
     assert_eq!(result.restored, vec!["capabilities/pay.md".to_string()]);
     assert_eq!(result.left, vec!["capabilities/refund.md".to_string()]);
     assert_eq!(scratch.git(&["rev-parse", "HEAD"]), head);
@@ -872,7 +873,7 @@ fn a_refused_undo_puts_back_what_it_changed_and_leaves_a_persons_edit() {
     )
     .unwrap();
     assert_eq!(undo.outcome, "refused");
-    assert!(undo.detail.unwrap().contains("index.lock"));
+    assert!(undo.detail.unwrap().contains("Unable to create"));
     assert_eq!(undo.skipped, vec!["capabilities/refund.md".to_string()]);
     assert_eq!(scratch.git(&["rev-parse", "HEAD"]), run);
     assert_eq!(

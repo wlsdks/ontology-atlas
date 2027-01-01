@@ -222,3 +222,75 @@ fn a_file_of_this_computer_keeps_its_name() {
         assert!(told.ends_with(raw), "{told}");
     }
 }
+
+/// A push, a fetch and a pull are told through the class, the rest through what stands here beside it.
+#[test]
+fn what_git_and_a_hook_said_is_told_without_its_secret() {
+    let token = "sk-madeup0123456789abcdef";
+    let hook = format!("blocked\n\u{1b}[31mtoken={token}\u{1b}[0m\npassword: swordfish\n");
+    let remote = format!(
+        "remote: found token={token}\n ! [remote rejected] main -> main (pre-receive hook declined)"
+    );
+    let run = GitRun {
+        stdout: String::new(),
+        stderr: hook.clone(),
+        success: false,
+    };
+    let told = [
+        classified_error_string(&classify_git_error(&remote, "push")),
+        classified_error_string(&classify_git_error(&format!("token={token}"), "fetch")),
+        refused_by_git(&hook),
+        first_nonempty_line(&format!("\ntoken={token}")).unwrap(),
+        last_lines(&run).join("\n"),
+    ];
+    for told in told {
+        assert!(told.contains("••••"), "{told}");
+        assert!(
+            !told.contains("madeup") && !told.contains("swordfish"),
+            "{told}"
+        );
+    }
+    assert_eq!(last_lines(&run)[0], "blocked");
+}
+
+/// Git's own words of a sign-in stay whole.
+#[test]
+fn words_about_a_password_or_a_key_are_no_secret() {
+    for said in [
+        "remote: Invalid username or token. Password authentication is not supported.",
+        "git@host.example: Permission denied (publickey).",
+        "fatal: Authentication failed for 'the remote'",
+    ] {
+        assert_eq!(first_nonempty_line(said).as_deref(), Some(said));
+    }
+}
+
+/// A key above the lines shown would leave its last ones looking like plain letters.
+#[test]
+fn the_end_of_a_private_key_is_told_apart_from_plain_lines() {
+    let row = "bWFkZXVwbWFkZXVwbWFkZXVwbWFkZXVw\n".repeat(30);
+    let (open, close) = ("-----BEGIN PRIVATE KEY-----", "-----END PRIVATE KEY-----");
+    let run = GitRun {
+        stdout: String::new(),
+        stderr: format!("{open}\n{row}{close}\nrefused\n"),
+        success: false,
+    };
+    let told = last_lines(&run);
+    assert!(told.iter().all(|line| !line.contains("bWFk")), "{told:?}");
+    assert_eq!(told.last().map(String::as_str), Some("refused"));
+}
+
+#[test]
+fn a_held_index_is_known_where_the_folders_name_reads_as_a_secret() {
+    let refused = |folder: &str, file: &str| {
+        refused_by_git(&format!(
+            "fatal: Unable to create '{folder}/.git/{file}': File exists."
+        ))
+    };
+    let odd = "/work/x1_9bb5s0hj1qz7c0n2m8r4w0000gn/shop";
+    assert!(refused(odd, "index.lock").contains(MASK));
+    assert!(is_over_the_index_lock(&refused(odd, "index.lock")));
+    assert!(is_over_the_index_lock(&refused("/work/shop", "index.lock")));
+    assert!(!is_over_the_index_lock(&refused("/work/shop", "HEAD.lock")));
+    assert!(!is_over_the_index_lock("token=••••"));
+}

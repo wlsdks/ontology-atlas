@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
 
+use crate::classify::refused_by_git;
 use atlas_contract::coded_error::coded;
 use serde::Serialize;
 
@@ -96,7 +97,7 @@ fn place_in_git(top: &Path) -> Result<PathBuf, String> {
     if in_git.success {
         Ok(top.join(in_git.stdout.trim()))
     } else {
-        Err(failed(in_git.stderr.trim()))
+        Err(refused_by_git(&in_git.stderr))
     }
 }
 

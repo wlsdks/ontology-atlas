@@ -28,6 +28,7 @@ folder-answers = { path = "../folder-answers" }
 git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }
 hardened-git = { path = "../hardened-git" }
+masked-words = { path = "../masked-words" }
 secret-text = { path = "../secret-text" }
 shown-changes = { path = "../shown-changes" }
 source-scan = { path = "../source-scan" }

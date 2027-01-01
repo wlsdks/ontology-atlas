@@ -14,7 +14,7 @@ use git_calls::repo::valid_hash;
 use shown_changes::second_names::{self, KeptText, Noted, NotedEdits};
 
 use super::brought::left_of;
-use super::classify::{first_nonempty_line, git_error_text};
+use super::classify::{first_nonempty_line, git_error_text, refused_by_git};
 use super::runner::{GitRun, file_names, run_git, run_git_write};
 
 /// Staged text and text on disk of each tracked file, in a commit that no list names yet.
@@ -218,7 +218,7 @@ pub(crate) fn listed_stashes(top: &Path) -> Result<Vec<String>, String> {
     }
     let list = run_git(top, &["log", "-g", "--format=%H", "refs/stash", "--"])?;
     if !list.success {
-        return Err(coded("git-command-failed", git_error_text(&list)));
+        return Err(refused_by_git(&git_error_text(&list)));
     }
     Ok(list.stdout.lines().map(String::from).collect())
 }

@@ -220,10 +220,9 @@ fn pressed_while_locked(planted: &Planted, press: impl Fn() -> Value) -> Value {
         press()
     };
     planted.remove(".git/index.lock");
-    assert!(
-        answer["reason"].as_str().unwrap().contains("index.lock"),
-        "{answer}"
-    );
+    // The random name of a test's folder reads as a secret, so the lock's path may be masked.
+    let reason = answer["reason"].as_str().unwrap();
+    assert!(reason.contains("Unable to create"), "{answer}");
     answer
 }
 

@@ -23,6 +23,7 @@ git-calls = { path = "../git-calls" }
 git-review = { path = "../git-review" }
 granted-vault = { path = "../granted-vault" }
 hardened-git = { path = "../hardened-git" }
+masked-words = { path = "../masked-words" }
 shown-changes = { path = "../shown-changes" }
 log = "0.4"
 serde = { version = "1", features = ["derive"] }

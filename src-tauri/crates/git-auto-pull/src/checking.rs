@@ -26,6 +26,7 @@ use crate::rules::{WaitsFor, waits_for};
 use crate::schedule::{is_due, newer};
 use crate::standing::{OfRepository, RefusedMove, Standing, UNREAD_TOLD_FROM};
 use crate::state::AutoPullStopped;
+use masked_words::masked;
 
 /// One check, for as long as its switch stays as it is.
 pub(crate) struct Check {
@@ -353,6 +354,8 @@ impl Check {
         if is_the_persons || lock.is_some() || is_open_now {
             return Ok(Halted::ByNobody);
         }
+        // A person reads it from here on.
+        let said = masked(&said);
         let refused = RefusedMove {
             from: from.clone(),
             to: to.clone(),

@@ -10,6 +10,7 @@ use super::super::repo::read_plain_file;
 use super::super::runner::{LocalRun, run_git};
 use super::settings::{Entry, Field, Settings, Source, Surroundings};
 use super::{SettingsElsewhere, Why};
+use crate::classify::refused_by_git;
 use atlas_contract::coded_error::coded;
 
 /// Where the settings of a repository stand.
@@ -27,7 +28,7 @@ impl Place {
         let asked = run_git(repo_root, &["rev-parse", "--git-dir", "--git-common-dir"])?;
         let printed: Vec<&str> = asked.stdout.lines().collect();
         let &[git_dir, common] = printed.as_slice() else {
-            return Err(coded("git-command-failed", asked.stderr));
+            return Err(refused_by_git(&asked.stderr));
         };
         let real = |path: &Path| {
             confined_files::real_path(path).map_err(|error| coded("git-command-failed", error))
@@ -138,7 +139,7 @@ impl<'a> LockedConfig<'a> {
         if output.success() {
             Ok(())
         } else {
-            Err(coded("git-command-failed", output.stderr_text()))
+            Err(refused_by_git(&output.stderr_text()))
         }
     }
 

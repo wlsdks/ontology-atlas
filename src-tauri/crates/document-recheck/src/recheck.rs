@@ -33,6 +33,7 @@ use confined_files::StoredRecord;
 use connected_code::code_reader::refusal::path_refusal;
 use git_calls::base_line::{USUAL_NAMES, named_by_origin};
 use git_calls::running::Doing;
+use masked_words::masked;
 use shown_changes::changes::{PORCELAIN_STATUS, parse_porcelain};
 use shown_changes::named_commit::is_file_at;
 use shown_changes::unseen_edits::unseen_edits;
@@ -1079,7 +1080,8 @@ fn short_detail(text: &str) -> String {
         .take(3)
         .collect::<Vec<_>>()
         .join(" ");
-    joined.chars().take(DETAIL_MAX_CHARS).collect()
+    // It is told to the person, and a hook prints what it likes.
+    masked(&joined).chars().take(DETAIL_MAX_CHARS).collect()
 }
 
 fn is_pass_id(value: &str) -> bool {
