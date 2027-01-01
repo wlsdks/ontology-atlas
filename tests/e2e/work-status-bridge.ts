@@ -980,7 +980,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
   await pickedFolderOpens(page);
 }
 
-/** Chooses another folder for Work, on the page a task starts on. */
+/** Chooses another folder for a new task, on the page it starts on. */
 export async function chooseOtherFolder(page: Page): Promise<void> {
   await page.getByTestId("work-new").click();
   await page.getByTestId("work-status-choose").click();

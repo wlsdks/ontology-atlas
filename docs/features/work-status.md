@@ -89,7 +89,7 @@ on the right, under
   as the person comes back to the box. Of an added project the sessions of other programs are not shown: those are read for the project
   the screen is about.
   Where there is one project, its name beside the lead line of a new task leads to **Choose another folder**, which
-  takes its place.
+  puts that one in the list as well and means the task for it. A folder that cannot be used makes way for it.
 - **Clone and New project.** Each asks one thing, an address or a name, and shows the folder it goes into, beside the project
   worked on last until **Change** shows another. While it is cloned the window tells how much has come and closes only by **Stop**.
   Sign-in is the computer's own Git's; Atlas asks for no password. An empty project gets a first commit, since a

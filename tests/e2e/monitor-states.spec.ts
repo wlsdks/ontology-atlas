@@ -6,7 +6,7 @@ import { CALM, LOADED, TWELVE_LOADED, openPorts, openResources } from "./monitor
 import { FIVE, TWELVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import { failedLoad, openTimeline, passTime } from "./monitor-timeline-fixture";
 import { elsewhereRowOf, elsewhereRows, inAtlas, openElsewhere, stoppedTaskOf, workRows } from "./work-screen-fixture";
-import { REPO_ROOT, bridgeCalls, chooseOtherFolder, failOnConsoleNoise, installWorkStatusBridge, main, monitorFour, openView, openWorkStatus, setHidden, setLoad, setSessions, setTrail, type OpenOptions } from "./work-status-bridge";
+import { REPO_ROOT, bridgeCalls, failOnConsoleNoise, installWorkStatusBridge, main, monitorFour, openView, openWorkStatus, setHidden, setLoad, setSessions, setTrail, type OpenOptions } from "./work-status-bridge";
 
 /**
  * Every state of Work (`docs/specs/2026-12-22-work-monitor.md`, States), with the bridge
@@ -85,9 +85,10 @@ test.describe("Monitor's states", () => {
   });
 
   test("reading another folder: this computer goes on being told, and the worktrees say they are read", async ({ page }) => {
-    await openFour(page);
+    await openFour(page, { readStatus: "not-repository" });
     await expect(computer(page)).toContainText(A_FIGURE);
-    // Another folder is chosen and its first read has not answered.
+    await expect(page.getByTestId("new-worktree-pick-folder")).toBeVisible();
+    // A folder is chosen in place of the one no task can start in, and its first read has not answered.
     await page.evaluate((other) => {
       const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args?: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
       const invoke = internals.invoke.bind(internals);
@@ -96,7 +97,7 @@ test.describe("Monitor's states", () => {
         return /^work_status_(read|load)$/.test(command) ? new Promise(() => {}) : invoke(command, args);
       };
     }, `${REPO_ROOT}-two`);
-    await chooseOtherFolder(page);
+    await page.getByTestId("new-worktree-pick-folder").click();
     await expect(page.locator("main#main")).toHaveAttribute("aria-busy", "true");
     await expect(computer(page)).toContainText(A_FIGURE);
     await openView(page, "worktrees");

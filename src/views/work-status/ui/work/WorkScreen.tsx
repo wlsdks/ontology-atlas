@@ -5,6 +5,7 @@ import { useOpenFolderManifest } from '@/entities/vault-session';
 import { standsIn } from '@/features/projects-folder';
 import { useSavedRules, versionToAskAbout } from '@/shared/lib/started-work/saved-rules';
 import { useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
+import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { useTellTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
@@ -192,7 +193,13 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
 
   const isUnusable = unusable !== undefined && !unusable.opensTerminal && !projects && !state.tasks?.length;
   useNewTaskKey(isUnusable, opening.startNew);
-  const newTask = useNewTaskPage({ monitor, state, work, root, projects, unusable: unusable?.says, onChooseFolder, opening, standings, spellOf, nameOf, titleOf, changesOf, leftOf });
+  const pickerTitle = useTranslations('codeFolder')('pickerTitle');
+  const chooseProject = async () => {
+    const picked = await pickTauriSourceDirectory(pickerTitle);
+    if (picked !== null) opening.addProject(picked);
+  };
+  // A folder that cannot be used makes way for the one chosen; one that can stays beside it.
+  const newTask = useNewTaskPage({ monitor, state, work, root, projects, unusable: unusable?.says, onChooseFolder: unusable ? onChooseFolder : () => void chooseProject(), opening, standings, spellOf, nameOf, titleOf, changesOf, leftOf });
   const { accounts, agentNameOf } = useAgentNames(isUsable ? root : null);
   const passing = usePassing({
     from: row,
