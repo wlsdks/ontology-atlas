@@ -12,12 +12,14 @@ const WIDE = 224, HIGH = 176, AT = 48, SOURCE = 128;
 const FLOOR = 148;
 /** Pixels in one square of a prop, as in his clips. */
 const UNIT = 2;
-const COLUMNS = WIDE / UNIT, ROWS = HIGH / UNIT;
+const COLUMNS = WIDE / UNIT;
 
 const INK = '#17192d', MUTED = '#50569c', INDIGO = '#6d73d2', STONE = '#d6d3c9', SHADE = '#b8b4aa', IVORY = '#fff1d7';
+/** Grays he has nowhere on him, from light to dark, for what stands behind him. */
+const PALE = '#aaa9a5', GRAY = '#99968f', DEEP = '#777572', DARK = '#555451';
 /** His clips draw their outline in two inks that look the same. */
 const INKS = [INK, '#171923'];
-const KEY = { k: INK, m: MUTED, i: INDIGO, s: STONE, d: SHADE, '.': IVORY };
+const KEY = { k: INK, m: MUTED, i: INDIGO, s: STONE, d: SHADE, '.': IVORY, p: PALE, g: GRAY, e: DEEP, c: DARK };
 
 const rgba = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)).concat(255);
 const empty = (w, h) => ({ w, h, data: new Uint8ClampedArray(w * h * 4) });
@@ -125,7 +127,7 @@ function cut(cell, inside) {
 function flipper(cell, [left, top, right, bottom]) {
   const indigo = rgba(INDIGO);
   return cut(cell, (x, y) => {
-    if (x < left || x > right || y < top || y > bottom) return false;
+    if (x < left || x > right || y < top || y > bottom || [STONE, IVORY].some(colour => sameColour(cell, x, y, rgba(colour)))) return false;
     for (let dy = -3; dy <= 3; dy++) {
       for (let dx = -3; dx <= 3; dx++) {
         if (Math.abs(dx) + Math.abs(dy) > 4) continue;
@@ -192,7 +194,7 @@ const isWithin = (corners, x, y) => corners.reduce((isIn, [x1, y1], at) => {
   return y1 > y !== y2 > y && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1 ? !isIn : isIn;
 }, false);
 
-/** The tear: `open` of its width, its flaps folded out by `fold`, bulging by `push` squares, from one row to another. */
+/** The tear: `open` of its width, its flaps folded out by `fold`, bulging by `push` squares, from one row to another. Folded paper is gray, or he would melt into it. */
 function tear({ open = 0, fold = 0, push = 0, from = CRACK_TOP, to = CRACK_END }) {
   const hole = new Set(), paper = new Map(), edge = { left: [], right: [] }, key = (x, y) => y * COLUMNS + x;
   const isThin = row => edge.right[row] - edge.left[row] < 4, isLine = open === 0 && push === 0;
@@ -205,7 +207,7 @@ function tear({ open = 0, fold = 0, push = 0, from = CRACK_TOP, to = CRACK_END }
   }
   for (const at of hole) {
     const x = at % COLUMNS, y = (at - x) / COLUMNS;
-    for (const [dx, dy] of isThin(y) ? [[1, 0]] : SIDES) if (!hole.has(key(x + dx, y + dy))) paper.set(key(x + dx, y + dy), '.');
+    for (const [dx, dy] of isThin(y) ? [[1, 0]] : SIDES) if (!hole.has(key(x + dx, y + dy))) paper.set(key(x + dx, y + dy), fold > 0 ? 'p' : '.');
   }
   const sheets = fold > 0 ? Object.entries(FLAPS).flatMap(([side, list]) => list.map(({ hangs: [start, end], torn }) => {
     const way = side === 'left' ? -1 : 1, root = row => edge[side][Math.round(Math.min(end, Math.max(start, row)))], sheet = new Map();
@@ -214,7 +216,7 @@ function tear({ open = 0, fold = 0, push = 0, from = CRACK_TOP, to = CRACK_END }
       for (let x = 0; x < COLUMNS; x++) {
         const isBetween = row >= start && row <= end && (x - edge[side][row]) * way > 0 && (x - (corners[0][0] + (corners.at(-1)[0] - corners[0][0]) * (row - start) / (end - start))) * way <= 0;
         if (hole.has(key(x, row)) || !(isBetween || isWithin(corners, x, row))) continue;
-        sheet.set(key(x, row), (x - root(row)) * way < 3 ? 's' : '.');
+        sheet.set(key(x, row), (x - root(row)) * way < 3 ? 'e' : 'p');
       }
     }
     return sheet;
@@ -241,54 +243,72 @@ function tear({ open = 0, fold = 0, push = 0, from = CRACK_TOP, to = CRACK_END }
 }
 
 /** Bits of paper the rip throws, and the way each flies. */
-const BITS = { square: ['..', '..'], sliver: ['...'], corner: [' ..', '...', '.. '] };
+const BITS = { square: ['pp', 'pp'], sliver: ['ppp'], corner: [' pp', 'ppp', 'pp '] };
 const THROWN = [['square', 60, 26, -8, -5], ['sliver', 158, 24, 8, -5], ['corner', 40, 74, -9, -2], ['square', 180, 66, 8, -3], ['corner', 158, 112, 7, 1], ['sliver', 58, 118, -8, 1]];
 const throws = (cell, step) => {
   for (const [bit, x, y, dx, dy] of THROWN) lay(cell, prop(BITS[bit]), x + dx * step, y + dy * step + 2 * step * step);
 };
-/** Where his cell lies while he looks out of the tear, his face in its middle, and where he takes hold of it. */
-const IN_TEAR = { x: -17, y: -28 }, GRIP = { row: 104, height: 64 };
-/** Below the grip he is round, where his cell has the flippers he sits on. */
-const BELLY = { top: GRIP.row + 6, high: 7 };
-function belly(cell, torn) {
-  const left = torn.edge('left', GRIP.row) / UNIT, right = torn.edge('right', GRIP.row) / UNIT, half = (right - left) / 2;
-  for (let x = left; x <= right; x++) {
-    const high = Math.round(BELLY.high * Math.sqrt(Math.max(0, 1 - ((x - left - half) / half) ** 2)));
-    for (let y = BELLY.top / UNIT; y < BELLY.top / UNIT + high; y++) if (torn.isHole(x * UNIT, y * UNIT)) square(cell, x, y, IVORY);
+/** The row at which he takes hold of the tear, and that row in the cell his flippers come from. */
+const GRIP = { row: 90, height: 64 };
+/** Where the eyes of his still pose are, and where they go in the cell that shows him glad with both flippers up. */
+const EYES = [{ from: [68, 60, 73, 69], smile: [57, 52, 69, 57], x: -7 }, { from: [92, 60, 97, 69], smile: [79, 52, 90, 57], x: -10 }];
+
+/** His left flipper in the cell that shows him glad with both up. */
+const GLAD_FLIPPER = [26, 53, 47, 70];
+/** Him without his tail, his outline whole: the tail is still in the dark. His body begins at column `from`; a flipper over the tail, in the box `over`, stays. */
+function untailed(cell, { from = 29, over = [0, 0, -1, -1] } = {}) {
+  const near = (x, y, colours, by, first = from) => {
+    for (let dy = -by; dy <= by; dy++) for (let dx = -by; dx <= by; dx++) {
+      if (Math.abs(dx) + Math.abs(dy) <= by + 1 && x + dx >= first && x + dx < SOURCE && y + dy >= 0 && y + dy < SOURCE && colours.some(colour => sameColour(cell, x + dx, y + dy, rgba(colour)))) return true;
+    }
+    return false;
+  };
+  const [left, top, right, bottom] = over;
+  return alone(cut(cell, (x, y) => {
+    const isTail = sameColour(cell, x, y, rgba(MUTED));
+    if (x >= left && x <= right && y >= top && y <= bottom) return !isTail || near(x, y, [INDIGO], 4, left);
+    return isTail ? near(x, y, [INDIGO], 4) : near(x, y, [STONE, IVORY, INDIGO], 2);
+  }));
+}
+
+/** Both flippers up, his eyes open. */
+function awake() {
+  const glad = untailed(alone(source('hide-peek', 14)), { over: GLAD_FLIPPER }), still = source('picked-up', 22), inBox = ([left, top, right, bottom]) => (x, y) => x >= left && x <= right && y >= top && y <= bottom;
+  for (const { from, smile, x } of EYES) {
+    const isSmile = inBox(smile);
+    for (let at = 0; at < SOURCE * SOURCE; at++) if (isSmile(at % SOURCE, Math.floor(at / SOURCE))) glad.data.set(rgba(STONE), at * 4);
+    lay(glad, cut(still, (column, row) => inBox(from)(column, row) && INKS.some(ink => sameColour(still, column, row, rgba(ink)))), x, -9);
   }
+  return glad;
 }
 
 function tears() {
-  const puller = alone(source('hide-peek', 13)), grips = { left: flipper(puller, [28, 50, 55, 78]), right: flipper(puller, [84, 50, 110, 78]) };
+  const pulls = alone(source('hide-peek', 13)), grips = { left: flipper(pulls, [28, 50, 55, 78]), right: flipper(pulls, [84, 50, 110, 78]) };
+  const LOOKS = awake(), PULLS = untailed(pulls, { over: [30, 54, 51, 71] }), IS_GLAD = untailed(alone(source('hide-peek', 14)), { over: GLAD_FLIPPER });
   const shows = state => cell => {
     const torn = tear(state);
     torn.dark(cell);
     torn.paper(cell);
   };
-  /** He holds its edges: two flippers out of the dark, and over them as much of his face as it lets through. */
-  const pulls = (state, pose, apart = 0) => cell => {
+  /** Two flippers out of the dark take hold of its edges. */
+  const grabs = state => cell => {
     const torn = tear(state);
     torn.dark(cell);
-    if (pose) {
-      him(cell, pose, { ...IN_TEAR, shown: (x, y) => y < BELLY.top && torn.isHole(x, y) });
-      belly(cell, torn);
-    }
     torn.paper(cell);
-    lay(cell, grips.left, torn.edge('left', GRIP.row) - 40 - apart, GRIP.row - GRIP.height);
-    lay(cell, grips.right, torn.edge('right', GRIP.row) - 95 + apart, GRIP.row - GRIP.height);
+    lay(cell, grips.left, torn.edge('left', GRIP.row) - 41, GRIP.row - GRIP.height);
+    lay(cell, grips.right, torn.edge('right', GRIP.row) - 95, GRIP.row - GRIP.height);
   };
-  /** It gave: he is in it from side to side, flippers over its edges. */
-  const isIn = (state, pose, at, step) => cell => {
-    const torn = tear(state);
-    torn.dark(cell);
-    torn.paper(cell);
-    him(cell, pose, { ...at, shown: (x, y) => x > AT + at.x + 32 && (torn.isHole(x, y) || y < AT + at.y + 78) });
-    // His tail stays in the dark, which would also cut the flipper in front of it.
-    lay(cell, flipper(alone(source(...pose)), [25, 46, 56, 80]), AT + at.x, AT + at.y);
+  /** He leans out of it, round and whole, and pushes its edges apart. */
+  const isIn = (state, body, [x, y], step) => cell => {
+    shows(state)(cell);
+    lay(cell, body, AT + x, AT + y);
     if (step !== undefined) throws(cell, step);
   };
-  const leaps = (state, pose, at, step) => cell => {
-    shows(state)(cell);
+  /** Out of it; the tear ends at row `foot`, so that no tip of it hangs under him as he lands. */
+  const leaps = (state, pose, { foot = FLOOR, ...at }, step) => cell => {
+    const torn = empty(cell.w, cell.h);
+    shows(state)(torn);
+    lay(cell, torn, 0, 0, (x, y) => y < foot);
     if (step) throws(cell, step);
     him(cell, pose, at);
   };
@@ -296,26 +316,26 @@ function tears() {
   return [
     [60, crack(12)],
     [50, crack(24)],
-    [120, crack(27)],
+    [60, crack(27)],
     [50, crack(41)],
-    [120, crack(43)],
+    [60, crack(43)],
     [110, crack(CRACK_END)],
     [60, shows({ push: 2 })],
     [60, crack(CRACK_END)],
     [60, shows({ push: 4 })],
-    [60, pulls({ open: 0.16, push: 3 }, null, -1)],
-    [60, pulls({ open: 0.28, push: 4, fold: 0.15 }, ['picked-up', 22])],
-    [110, pulls({ open: 0.34, push: 5, fold: 0.25 }, ['picked-up', 22])],
-    [60, pulls({ open: 0.3, push: 4, fold: 0.2 }, ['picked-up', 20])],
-    [60, pulls({ open: 0.4, push: 5, fold: 0.3 }, ['picked-up', 20], 1)],
-    [90, pulls({ open: 0.44, push: 5, fold: 0.35 }, ['picked-up', 20], 2)],
-    [50, isIn({ open: 0.66, push: 2, fold: 0.55 }, ['hide-peek', 13], { x: -10, y: -25 })],
-    [50, isIn({ open: 0.85, fold: 0.8 }, ['hide-peek', 13], { x: -8, y: -24 }, 0)],
-    [70, isIn({ open: 1.08, fold: 1.1 }, ['hide-peek', 14], { x: -6, y: -26 }, 1)],
-    [60, leaps({ open: 1, fold: 1 }, ['hide-peek', 14], { x: -3, y: -27 }, 2)],
-    [60, leaps({ open: 1, fold: 1 }, ['hop-out', 6], { x: 0, y: -16 }, 3)],
-    [50, leaps({ open: 0.97, fold: 0.95 }, ['hop-out', 9], { x: 0, y: -3 })],
-    [60, cell => stands(cell, LANDS[0], shows({ open: 0.8, fold: 0.75 }))],
+    [120, grabs({ open: 0.24, push: 3 })],
+    [60, isIn({ open: 0.78, fold: 0.4 }, LOOKS, [-6, -24])],
+    [110, isIn({ open: 0.86, fold: 0.5 }, LOOKS, [-6, -26])],
+    [60, isIn({ open: 0.8, fold: 0.42 }, PULLS, [-6, -23])],
+    [60, isIn({ open: 0.92, fold: 0.55 }, PULLS, [-7, -24])],
+    [90, isIn({ open: 0.97, fold: 0.6 }, PULLS, [-5, -24])],
+    [50, isIn({ open: 1.1, fold: 0.8 }, PULLS, [-6, -25])],
+    [50, isIn({ open: 1.2, fold: 0.95 }, PULLS, [-6, -25], 0)],
+    [130, isIn({ open: 1.32, fold: 1.1 }, IS_GLAD, [-6, -27], 1)],
+    [60, leaps({ open: 1.25, fold: 1.05 }, ['hide-peek', 14], { x: -3, y: -28 }, 2)],
+    [60, leaps({ open: 1.2, fold: 1 }, ['hop-out', 6], { x: 0, y: -16 }, 3)],
+    [50, leaps({ open: 1.1, fold: 0.95 }, ['hop-out', 9], { x: 0, y: -3, foot: 136 })],
+    [60, cell => stands(cell, LANDS[0], shows({ open: 0.85, fold: 0.75 }))],
     [60, cell => stands(cell, LANDS[1], shows({ open: 0.5, fold: 0.4 }))],
     [60, cell => stands(cell, LANDS[2], shows({ open: 0.2, fold: 0.1 }))],
     [50, cell => stands(cell, LANDS[2], crack(CRACK_END))],
@@ -328,8 +348,10 @@ function tears() {
 
 // ---------------------------------------------------------------- knocks
 
-/** A door of planks with a round top, in its frame, one character a square; it stands on the floor. */
-const DOOR_WIDE = 38, DOOR_HIGH = 41;
+/** The Dock's edge, under the floor he stands on: a door stands on it. */
+const DOCK = 154;
+/** A door of gray planks with a round top, in its frame, one character a square; only its bars have his colour. */
+const DOOR_WIDE = 38, DOOR_HIGH = 44;
 /** How far each of its upper rows stands in from its widest. */
 const DOOR_IN = [13, 10, 8, 6, 5, 4, 3, 3, 2, 2, 1, 1, 1];
 const LEAF = Array.from({ length: DOOR_HIGH }, (_, y) => Array.from({ length: DOOR_WIDE }, (_, x) => {
@@ -337,17 +359,22 @@ const LEAF = Array.from({ length: DOOR_HIGH }, (_, y) => Array.from({ length: DO
   if (x < from || x >= DOOR_WIDE - from) return ' ';
   const isKnob = y > 20 && y < 25 && x > 31 && x < 36 && !((y === 21 || y === 24) && (x === 32 || x === 35));
   if (isKnob) return '.';
-  if (y === 9 || y === 10 || y === 33 || y === 34) return 'm';
-  return x % 9 === 1 || x === DOOR_WIDE - 1 ? 'm' : 'i';
+  if (y === 9 || y === 35) return 'i';
+  if (y === 10 || y === 36) return 'm';
+  return x % 9 === 1 || x === DOOR_WIDE - 1 ? 'e' : 'g';
 }).join(''));
 /** Where the doorway is in the cell, in squares. */
-const DOOR = { left: 37, top: FLOOR / UNIT - DOOR_HIGH };
+const DOOR = { left: 37, top: DOCK / UNIT - DOOR_HIGH };
 const isDoorway = (x, y) => (LEAF[y]?.[x] ?? ' ') !== ' ';
+/** What the back of each plank looks like, from the light it does not get. */
+const BACK = { g: 'e', e: 'c', i: 'm', m: 'm', '.': '.' };
+/** Where he raps, as high as his head: the plank there, from side to side, and how far above and below it bends. */
+const SPOT = { left: 11, right: 18, y: 21, far: 8 };
 const inDoorway = (x, y) => isDoorway(Math.floor(x / UNIT) - DOOR.left, Math.floor(y / UNIT) - DOOR.top);
 
-/** The door, its leaf `wide` of its squares broad as it turns on its left side: below nothing it lies open beside the frame. Sunk by `down` squares, shaken by `shake`. */
-function door(cell, { wide = DOOR_WIDE, down = 0, shake = 0, inside = () => {} } = {}) {
-  const left = DOOR.left + shake, top = DOOR.top + down, put = (x, y, colour) => (y + top) * UNIT < FLOOR && square(cell, x + left, y + top, colour);
+/** The door, its leaf `wide` of its squares broad as it turns on its left side: below nothing it lies open beside the frame. Sunk by `down` squares, its planks pushed out by `gives` where he raps. */
+function door(cell, { wide = DOOR_WIDE, down = 0, gives = 0, inside = () => {} } = {}) {
+  const left = DOOR.left, top = DOOR.top + down, put = (x, y, colour) => (y + top) * UNIT < DOCK && square(cell, x + left, y + top, colour);
   const high = DOOR_HIGH + Math.max(0, -down);
   const layer = (isIn, colour) => {
     for (let y = -4; y < high; y++) for (let x = -4; x < DOOR_WIDE + 4; x++) if (isIn(x, y)) put(x, y, colour);
@@ -365,7 +392,7 @@ function door(cell, { wide = DOOR_WIDE, down = 0, shake = 0, inside = () => {} }
     const grows = Math.round((1 - broad / DOOR_WIDE) * 3 * step / broad);
     for (let y = -grows; y < high; y++) {
       const plank = LEAF[Math.min(DOOR_HIGH - 1, Math.max(0, Math.round(y + grows * (1 - y / DOOR_HIGH))))][from];
-      if (plank !== ' ') leaf.set(`${isOutside ? -4 - step : step},${y}`, isOutside && plank === 'i' ? 'm' : isOutside && plank === 'm' ? 'i' : plank);
+      if (plank !== ' ') leaf.set(`${isOutside ? -4 - step : step},${y}`, isOutside ? BACK[plank] : plank);
     }
   }
   if (broad < DOOR_WIDE) for (const at of leaf.keys()) {
@@ -373,32 +400,35 @@ function door(cell, { wide = DOOR_WIDE, down = 0, shake = 0, inside = () => {} }
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1]]) if (isOutside || dx > 0) put(x + dx, y + dy, INK);
   }
   for (const [at, plank] of leaf) put(...at.split(',').map(Number), KEY[plank]);
+  if (gives) for (let y = -SPOT.far; y <= SPOT.far; y++) {
+    const bend = Math.round(gives * 1.3 * (1 - (y / SPOT.far) ** 2)), from = SPOT.left - bend, to = SPOT.right + bend;
+    put(from - 1, SPOT.y + y, KEY.e);
+    put(to + 1, SPOT.y + y, KEY.c);
+    for (let x = from; x <= to; x++) put(x, SPOT.y + y, KEY[x === from && bend ? 'd' : x > to - bend ? 'e' : Math.abs(y) < SPOT.far - 2 ? 'p' : 'g']);
+  }
 }
-/** Strokes round the door when it is rapped on from behind. */
-const STROKE = { up: ['..', '..', '..', '..'], left: ['..   ', ' ..  ', '  .. ', '   ..'], flat: ['....', '....'] };
+/** A stroke of air, and the three beside the plank he raps on. */
+const STROKE = { left: ['..   ', ' ..  ', '  .. ', '   ..'] };
+const RAPS = [[['  ..', ' .. ', '..  '], 24, 11, 1, -1], [['...', '...'], 24, 19, 1, 0], [['..  ', ' .. ', '  ..'], 24, 25, 1, 1]];
 const raps = (cell, far) => {
-  const top = DOOR.top * UNIT, by = far * UNIT;
-  for (const [rows, x, y] of [
-    [STROKE.left, 50 - by, top - 2 - by], [STROKE.flat, 38 - by, top + 28], [STROKE.up, 109, top - 24 - by],
-    [mirrored(STROKE.left), 160 + by, top - 2 - by], [STROKE.flat, 174 + by, top + 28],
-  ]) lay(cell, prop(rows), x, y);
+  for (const [rows, x, y, dx, dy] of RAPS) lay(cell, prop(rows), (DOOR.left + x + dx * far) * UNIT, (DOOR.top + y + dy * far) * UNIT);
 };
 
 function knocks() {
   const waits = (state = {}) => cell => door(cell, state);
-  const rap = (shake, far) => cell => { door(cell, { shake }); raps(cell, far); };
+  const rap = (gives, far) => cell => { door(cell, { gives }); raps(cell, far); };
   const looks = (wide, pose, x, y = 0) => cell => door(cell, { wide, inside: on => him(on, pose, { x, y, shown: inDoorway }) });
   const stepsOut = (wide, pose, y) => cell => { door(cell, { wide }); him(cell, pose, { y }); };
   return [
-    [50, waits({ down: 28 })],
-    [50, waits({ down: 11 })],
+    [50, waits({ down: 30 })],
+    [50, waits({ down: 12 })],
     [50, waits({ down: -1 })],
     [90, waits()],
     [60, rap(2, 0)],
-    [50, rap(-1, 1)],
+    [50, rap(1, 1)],
     [110, waits()],
     [60, rap(2, 0)],
-    [50, rap(-1, 1)],
+    [50, rap(1, 1)],
     [150, waits()],
     [50, looks(30, ['search', 9], 14)],
     [140, looks(24, ['search', 9], 1)],
@@ -413,8 +443,8 @@ function knocks() {
     [60, cell => stands(cell, LANDS[0], waits({ wide: 8 }))],
     [60, cell => stands(cell, LANDS[1], waits({ wide: 28 }))],
     [50, cell => stands(cell, LANDS[2], waits())],
-    [50, cell => stands(cell, LANDS[2], waits({ down: 4 }))],
-    [50, cell => stands(cell, LANDS[3], waits({ down: 14 }))],
+    [50, cell => stands(cell, LANDS[2], waits({ down: 9 }))],
+    [50, cell => stands(cell, LANDS[3], waits({ down: 24 }))],
     [60, cell => stands(cell, LANDS[3])],
   ];
 }
@@ -477,18 +507,38 @@ const RUSH = { long: ['i', 'i', 'i', 'i', 'i', 'i', 'i', 'i', 'i'], short: ['i',
 /** Where in his cell the umbrella's stick goes through his raised flipper. */
 const HAND = { x: 98, y: 57 };
 
-/** The umbrella of his rainy day, leaning by `tilt` of that clip's eleven steps; the drops are left out, also where one touches it, and the stick is longer, so that it clears his head. */
-function umbrella(tilt) {
-  const day = alone(source('rainy-day', tilt)), cutAt = 66, longer = 16, out = empty(SOURCE, SOURCE), isInk = (x, y) => INKS.some(ink => sameColour(day, x, y, rgba(ink)));
+/** How steep the cloth gets with each step to the left. */
+const STEEP = 0.022;
+/** The umbrella of his rainy day, its drops left out, its stick light up to the cloth and longer, so that it clears his head. To the right it leans by that clip's own eleven steps, to the left, which no clip has, by whole columns and rows set lower and aside. */
+function umbrella(lean) {
+  const day = alone(source('rainy-day', Math.max(0, lean))), cutAt = 66, longer = 16, out = empty(SOURCE, SOURCE), isInk = (x, y) => INKS.some(ink => sameColour(day, x, y, rgba(ink)));
   const outline = Array.from({ length: SOURCE }, (_, x) => { for (let y = 0; y < cutAt; y++) if (isInk(x, y)) return y; return cutAt; });
   lay(out, day, 0, 0, (x, y) => y >= outline[x] && (y < 60 || (x >= 84 && y < cutAt && (x >= 90 || isInk(x, y)))));
-  const stick = cut(day, (x, y) => y === cutAt - 1 && x >= 86 && x <= 97);
-  for (let row = 0; row < longer; row++) lay(out, stick, 0, row + 1);
-  return out;
+  const stick = Array.from({ length: SOURCE }, (_, x) => x).filter(x => x >= 86 && x <= 97 && day.data[((cutAt - 1) * SOURCE + x) * 4 + 3]), foot = Math.floor((stick[0] + stick.at(-1)) / 2);
+  // Where the stick meets the cloth, which moves a little as it leans.
+  const top = Math.round(89 + Math.max(0, lean) * 0.4);
+  let hem = 60;
+  while (![INDIGO, MUTED].some(colour => sameColour(day, top, hem, rgba(colour)))) hem--;
+  // From the hand up to the cloth: two pixels of light between two of outline at each side.
+  for (let y = hem + 1; y < cutAt + longer; y++) {
+    const x = y >= cutAt ? foot : Math.round(top + (foot - top) * (y - hem) / (cutAt - hem));
+    for (let column = x - 2; column <= x + 3; column++) out.data.set(rgba(column < x || column > x + 1 ? INK : IVORY), (y * SOURCE + column) * 4);
+  }
+  if (lean >= 0) return out;
+  const leaned = empty(SOURCE, SOURCE), pivot = cutAt - 4;
+  for (let y = 0; y < SOURCE; y++) for (let x = 0; x < SOURCE; x++) {
+    const fromX = y < pivot ? x - Math.round((pivot - y) * STEEP * lean * 0.6) : x, fromY = y < pivot ? y - Math.round((fromX - foot) * STEEP * lean) : y;
+    if (fromX < 0 || fromY < 0 || fromX >= SOURCE || fromY >= SOURCE || (y < pivot && fromY >= pivot && Math.abs(fromX - foot) > 6)) continue;
+    const from = (fromY * SOURCE + fromX) * 4;
+    leaned.data.set(out.data.subarray(from, from + 4), (y * SOURCE + x) * 4);
+  }
+  return leaned;
 }
 
 function floats() {
   const grip = flipper(source('call-out', 11), [86, 48, 110, 70]);
+  /** The raised flipper hid one of his whiskers. */
+  const whisker = cut(source('call-out', 11), (x, y) => x >= 80 && x <= 88 && y >= 73 && y <= 76 && INKS.some(ink => sameColour(source('call-out', 11), x, y, rgba(ink))));
   const falls = (y, lines) => cell => {
     for (const [x, top, kind] of lines) lay(cell, prop(RUSH[kind], { ring: false }), x, top);
     him(cell, ['call-out', 3], { x: -3, y });
@@ -496,19 +546,30 @@ function floats() {
   /** He hangs on it: the stick behind his flipper, both where the swing has them. */
   const hangs = (tilt, x, y, pose = ['call-out', 11]) => cell => {
     him(cell, pose, { x, y });
+    lay(cell, whisker, AT + x, AT + y - 5);
     lay(cell, umbrella(tilt), AT + x + 7, AT + y - 24);
     lay(cell, grip, AT + x, AT + y);
   };
   const holds = (rows, at, x, y, pose = ['call-out', 11]) => cell => {
     const shut = prop(rows);
     him(cell, pose, { x, y });
+    if (pose[1] === 11) lay(cell, whisker, AT + x, AT + y - 5);
     lay(cell, shut, AT + x + HAND.x - shut.w / 2, AT + y + at);
     if (pose[1] === 11) lay(cell, grip, AT + x, AT + y);
   };
   /** The air strikes the cloth as it opens. */
   const jerks = (cell, far) => { for (const [rows, x, way] of [[STROKE.left, 90, -1], [mirrored(STROKE.left), 172, 1]]) lay(cell, prop(rows), x + way * far * UNIT, 28 - far * UNIT); };
   const grounded = draw => cell => { shade(cell); draw(cell); };
-  const swing = [[3, -2, -4], [1, -3, -3], [0, -4, -2], [1, -3, -1], [3, -2, 0], [5, 0, 1], [7, 2, 0], [9, 3, -1], [10, 4, -2], [9, 3, -1], [7, 2, 0], [5, 0, 1], [4, 0, 0]];
+  /** On the floor he still holds it while it shuts and leans over his head to the back. */
+  const shuts = cell => {
+    const cloth = 12, shut = prop([...leaning(HALF_OPEN.slice(0, cloth), -4), ...HALF_OPEN.slice(cloth).map(row => `    ${row}`)]);
+    stands(cell, ['call-out', 11]);
+    lay(cell, whisker, AT, AT - 5);
+    lay(cell, shut, AT + HAND.x - 11 * UNIT, AT + 14);
+    lay(cell, grip, AT, AT);
+  };
+  /** The app swings him to the left, to the right and to the left again: the cloth leans the way he goes, most where he goes fastest. */
+  const swing = [[-6, -4], [-5, -2], [-3, -2], [1, -3], [4, -2], [5, 0], [4, 0], [2, -1], [-1, -2], [-5, -1], [-6, 0], [-5, 0], [-2, 0]];
   return [
     [60, falls(0, [[66, 40, 'long'], [104, 18, 'long'], [142, 48, 'short']])],
     [60, falls(1, [[74, 26, 'long'], [112, 34, 'short'], [150, 40, 'long']])],
@@ -516,27 +577,29 @@ function floats() {
     [60, falls(1, [[82, 20, 'long'], [104, 36, 'short'], [150, 48, 'short']])],
     [50, holds(FOLDED, 12, 0, 2)],
     [50, holds(HALF_OPEN, 14, 0, 2)],
-    [70, cell => { hangs(4, 0, -10)(cell); jerks(cell, 0); }],
-    [60, cell => { hangs(5, 0, -7)(cell); jerks(cell, 2); }],
-    ...swing.map(([tilt, x, y]) => [80, hangs(tilt, x, y)]),
-    [60, grounded(hangs(3, 0, 0))],
-    [60, cell => stands(cell, LANDS[0], on => lay(on, prop(HALF_OPEN), 142, 72))],
-    [50, cell => stands(cell, LANDS[1], on => lay(on, prop(FOLDED), 142, 92))],
-    [50, cell => stands(cell, LANDS[2], on => lay(on, prop(FOLDED), 132, 104))],
+    [70, cell => { hangs(-2, 0, -10)(cell); jerks(cell, 0); }],
+    [60, cell => { hangs(-4, 0, -7)(cell); jerks(cell, 2); }],
+    ...swing.map(([lean, y]) => [80, hangs(lean, 0, y)]),
+    [60, grounded(hangs(0, 0, 0))],
+    [60, shuts],
+    [50, cell => stands(cell, LANDS[1], on => lay(on, prop(leaning(FOLDED, -4)), 82, 76))],
+    [50, cell => stands(cell, LANDS[2], on => lay(on, prop(leaning(FOLDED, -4)), 78, 96))],
     [60, cell => stands(cell, LANDS[3])],
   ];
 }
 
 // ---------------------------------------------------------------- box
 
-/** A parcel: its lid, its bow and one row of its sides, shaded to the foot; ribbon down its middle. */
-const LID = ['.'.repeat(21) + 'iiiiii' + '.'.repeat(21), '.'.repeat(21) + 'iiiiii' + '.'.repeat(21), '.'.repeat(21) + 'iiiiii' + '.'.repeat(21), 's'.repeat(21) + 'mmmmmm' + 's'.repeat(21)];
+/** A parcel of gray paper: its lid, its bow and one row of its sides, shaded to the foot; ribbon down its middle. */
+const LID = ['d'.repeat(21) + 'iiiiii' + 'd'.repeat(21), 'd'.repeat(21) + 'iiiiii' + 'd'.repeat(21), 'd'.repeat(21) + 'iiiiii' + 'd'.repeat(21), 'g'.repeat(21) + 'mmmmmm' + 'g'.repeat(21)];
 const SIDES_HIGH = 25;
 const WALL = Array.from({ length: SIDES_HIGH }, (_, y) => {
-  const paper = y < 2 ? 'd' : y > 21 ? 'd' : 's';
+  const paper = y < 2 ? 'e' : y > 21 ? 'e' : 'g';
   return paper.repeat(20) + (y < 2 ? 'mmmmmm' : 'iiiiim') + paper.repeat(20);
 });
 const BOW = ['iii         iii', 'iiiii     iiiii', 'iimiiii.iiiimii', 'iimmiii.iiimmii', 'iiiii  .  iiiii', 'iii   i i   iii', '     ii ii     '];
+/** Its left end lower by so many squares: it lies on a slope. */
+const tipped = (rows, by) => Array.from({ length: rows.length + by }, (_, y) => Array.from({ length: rows[0].length }, (_, x) => rows[y - Math.round(by * (rows[0].length - 1 - x) / (rows[0].length - 1))]?.[x] ?? ' ').join(''));
 /** Half a wall fallen outwards: fewer rows, leaning more. */
 const falling = (side, high, by) => {
   const half = Array.from({ length: high }, (_, y) => WALL[Math.floor(y * SIDES_HIGH / high)].slice(side === 'left' ? 0 : 23, side === 'left' ? 23 : 46));
@@ -545,14 +608,16 @@ const falling = (side, high, by) => {
 };
 
 function box() {
+  const crown = (body, at = 0) => { for (let y = 0; ; y++) for (let x = at; x < (at ? at + 1 : SOURCE); x++) if (body.data[(y * SOURCE + x) * 4 + 3]) return y; };
   const mid = WIDE / 2, wallTop = FLOOR - SIDES_HIGH * UNIT - 2 * UNIT;
   /** The parcel shut, or its lid up by `gap` squares with him looking out between. */
-  const parcel = ({ y = 0, lean = 0, flat = 0, gap = 0, pose, behind = false } = {}) => cell => {
+  const parcel = ({ y = 0, lean = 0, flat = 0, gap = 0, pose } = {}) => cell => {
     const wall = WALL.slice(flat), top = wallTop + flat * UNIT + y, lid = top - (LID.length + gap) * UNIT;
     const walls = prop(leaning(wall, lean)), lidProp = prop(LID), bow = prop(BOW), over = Math.round(lean * 1.2) * UNIT;
     if (gap) {
-      for (let row = 0; row <= gap; row++) for (let x = -22; x < 22; x++) square(cell, mid / UNIT + x, top / UNIT - row, INK);
-      him(cell, pose, { x: pose[0] === 'search' ? -12 : -19, y: top - AT - 69, shown: (x, at) => at >= lid + 10 && at < top + 2 && x > mid - 40 + (pose[0] === 'search' ? 10 : 0) && x < mid + 44 });
+      const body = untailed(alone(source(...pose)), { from: 34 }), x = -12;
+      // The lid rides on the top of his head; the parcel's side hides him from the nose down, and his tail is in it.
+      lay(cell, body, AT + x, lid + 10 - crown(body), (column, row) => row < top + 2);
     }
     lay(cell, walls, mid - 24 * UNIT - 4 * UNIT, top);
     lay(cell, lidProp, mid - 25 * UNIT + over, lid);
@@ -563,8 +628,8 @@ function box() {
     lay(cell, left, mid - 23 * UNIT - by * UNIT - out, top);
     lay(cell, right, mid - UNIT + out, top);
   };
-  const flies = (cell, lidAt, bowAt) => {
-    if (lidAt) lay(cell, prop(leaning(LID, lidAt[2])), mid - 29 * UNIT + lidAt[0], lidAt[1], (x, y) => y < FLOOR);
+  const flies = (cell, lidAt, bowAt, isBeside = false) => {
+    if (lidAt) lay(cell, prop(leaning(LID, lidAt[2])), mid - 29 * UNIT + lidAt[0], lidAt[1], (x, y) => y < FLOOR && (!isBeside || x > AT + 110));
     if (bowAt) { const bow = prop(BOW); lay(cell, bow, mid - bow.w / 2 + bowAt[0], bowAt[1]); }
   };
   const bursts = (pose, at, high, by, out, lidAt, bowAt, isInFront) => cell => {
@@ -574,11 +639,12 @@ function box() {
     if (isInFront) halves(cell, high, by, out);
     flies(cell, null, bowAt);
   };
-  const wears = (pose, y, lidAt) => cell => {
-    stands(cell, pose, on => flies(on, lidAt));
-    flies(cell, null, [6, y]);
+  /** He stands with the bow over column `at` of his cell, `over` pixels from touching him there. */
+  const wears = (pose, { at = 78, over = 0, tip = 0, lidAt }) => cell => {
+    const bow = prop(tipped(BOW, tip)), body = alone(source(...pose));
+    stands(cell, pose, on => flies(on, lidAt, null, true));
+    lay(cell, bow, AT + at - bow.w / 2, AT + crown(body, at) + UNIT - over - bow.h + tip * UNIT / 2);
   };
-  const drops = (pose, y) => cell => stands(cell, pose, on => flies(on, null, [6, y]));
   const falls = lines => cell => {
     for (const [x, top, kind] of lines) lay(cell, prop(RUSH[kind], { ring: false }), x, top);
     parcel()(cell);
@@ -594,33 +660,67 @@ function box() {
     [50, parcel()],
     [50, parcel({ lean: 3 })],
     [50, parcel({ lean: -2 })],
-    [60, parcel()],
-    [50, parcel({ gap: 5, pose: ['search', 6] })],
-    [100, parcel({ gap: 8, pose: ['search', 4] })],
-    [100, parcel({ gap: 8, pose: ['search', 9] })],
+    [50, parcel({ gap: 9, pose: ['search', 6] })],
+    [150, parcel({ gap: 20, pose: ['search', 4] })],
+    [150, parcel({ gap: 20, pose: ['search', 9] })],
     [50, parcel({ flat: 2 })],
     [70, parcel({ flat: 4 })],
-    [50, bursts(['hide-peek', 14], { x: -5, y: -10 }, 22, 4, 2, [0, 26, 2], [0, 12], true)],
+    [50, bursts(['hide-peek', 14], { x: -5, y: -10 }, 22, 4, 0, [0, 26, 2], [0, 12], true)],
     [60, bursts(['hide-peek', 14], { x: -4, y: -26 }, 15, 9, 8, [14, 10, 6], [2, 2], false)],
     [60, bursts(['hop-out', 6], { x: -2, y: -20 }, 8, 10, 14, [34, 30, 8], [3, 8], false)],
     [50, bursts(['hop-out', 9], { x: 0, y: -4 }, 3, 2, 22, [44, 78, 6], [4, 32], false)],
-    [60, wears(LANDS[0], 66, [48, 124, 3])],
-    [60, wears(LANDS[1], 80, [50, 142, 0])],
-    [140, wears(LANDS[3], 77)],
-    [50, wears(LANDS[1], 80)],
-    [50, drops(LANDS[2], 62)],
-    [50, drops(LANDS[3], 70)],
-    [50, drops(LANDS[3], 92)],
+    [60, wears(LANDS[0], { over: 14, lidAt: [48, 124, 3] })],
+    [60, wears(LANDS[1], { lidAt: [50, 142, 0] })],
+    [140, wears(LANDS[3], {})],
+    [50, wears(LANDS[1], { at: 56, tip: 3 })],
+    [50, wears(LANDS[2], { at: 30, over: -4, tip: 4 })],
+    [60, cell => { stands(cell, LANDS[3]); lay(cell, prop(tipped(BOW, 3)), 32, 130, (x, y) => y < FLOOR); }],
     [60, cell => stands(cell, LANDS[3])],
   ];
 }
 
-const ENTRANCES = { tears, knocks, peeks, floats, box };
+// ---------------------------------------------------------------- the roll
+
+/** A quarter turn to the left moves each pixel whole. */
+function turned(cell, quarters) {
+  let out = cell;
+  for (let i = 0; i < quarters; i++) {
+    const from = out, size = from.w;
+    out = empty(size, size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) out.data.set(from.data.subarray((y * size + x) * 4, (y * size + x + 1) * 4), ((size - 1 - x) * size + y) * 4);
+  }
+  return out;
+}
+
+/** The box of his head and body, without flippers, tail and outline. */
+function bodyOf(cell) {
+  const skin = [STONE, SHADE, IVORY].map(rgba);
+  const body = alone(cut(cell, (x, y) => skin.some(colour => sameColour(cell, x, y, colour))));
+  const box = { left: cell.w, right: 0, bottom: 0 };
+  for (let y = 0; y < cell.h; y++) for (let x = 0; x < cell.w; x++) {
+    if (body.data[(y * cell.w + x) * 4 + 3]) Object.assign(box, { left: Math.min(box.left, x), right: Math.max(box.right, x), bottom: Math.max(box.bottom, y) });
+  }
+  return box;
+}
+
+/** His somersault turns to the right. To the left it runs backwards, and a cell a quarter on fills each place where the turn leaps. */
+const ROLL = [[19, 0], [18, 0], [17, 0], [6, 1], [16, 0], [19, 1], [14, 0], [13, 0], [12, 0], [19, 2], [10, 0], [9, 0], [8, 0], [18, 3], [6, 0], [5, 0]];
+/** He hops as his tail comes under him. */
+const HOP = [0, 6, 12, 17, 20, 20, 17, 11, 5];
+function rolls() {
+  const middle = ({ left, right }) => (left + right) / 2, upright = middle(bodyOf(source('picked-up', 22)));
+  return ROLL.map(([index, quarters], at) => [at < 2 ? 60 : 65, cell => {
+    const him = turned(source('somersault', index), quarters), body = bodyOf(him);
+    lay(cell, him, AT + Math.round(upright - middle(body)), FLOOR - 3 - body.bottom - (HOP[at] ?? 0));
+  }]);
+}
+
+const ENTRANCES = { rolls, tears, knocks, peeks, floats, box };
 
 /** Write a sheet for each entrance, and answer how long each of its cells shows. */
 export async function buildMoruEntrances(folder = `${ROOT}/entrances`) {
   await mkdir(folder, { recursive: true });
-  await load(['picked-up', 'hide-peek', 'hop-out', 'search', 'rainy-day', 'call-out']);
+  await load(['picked-up', 'hide-peek', 'hop-out', 'search', 'rainy-day', 'call-out', 'somersault']);
   const times = {};
   for (const [name, author] of Object.entries(ENTRANCES)) {
     const keys = author(), sheet = empty(WIDE * keys.length, HIGH);

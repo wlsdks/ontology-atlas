@@ -20,7 +20,7 @@ test('the entrances in the app are those the script draws today, at the times th
   try {
     const drawn = Object.entries(await buildMoruEntrances(folder));
     const played = JSON.parse(await readFile('src-tauri/src/app_shell/tray/moru_out/clip-times.json', 'utf8'));
-    assert.equal(drawn.length, 5);
+    assert.equal(drawn.length, 6);
     for (const [name, times] of drawn) {
       assert.deepEqual(played[name], times, `${name} plays at other times`);
       assert.ok((await pixels(join(folder, `moru-${name}.png`))).equals(await pixels(`${ROOT}/entrances/moru-${name}.png`)), `${name} was not exported`);

@@ -123,6 +123,7 @@ clips! {
         Somersault "somersault",
     }
     in "entrances" {
+        Rolls "rolls",
         Tears "tears",
         Knocks "knocks",
         Peeks "peeks",
@@ -134,7 +135,12 @@ clips! {
 impl Clip {
     pub(super) const fn cut(self) -> Cut {
         match self {
-            Self::Tears | Self::Knocks | Self::Peeks | Self::Floats | Self::Unboxes => AS_HE_COMES,
+            Self::Rolls
+            | Self::Tears
+            | Self::Knocks
+            | Self::Peeks
+            | Self::Floats
+            | Self::Unboxes => AS_HE_COMES,
             Self::Galumph => Cut {
                 middle: 73.0,
                 ..ALONE
@@ -445,7 +451,7 @@ pub(super) enum Entrance {
 }
 
 /// Where the umbrella opens, of the way over and down.
-const HALFWAY: (f64, f64) = (0.3, 0.55);
+const HALFWAY: (f64, f64) = (0.9, 0.55);
 
 /// Another each time. A tear would wear off soon, so it comes once.
 const ENTRANCES: [Entrance; 9] = [
@@ -488,7 +494,7 @@ pub(super) fn comes(times: &Times, places: &Places, entrance: Entrance) -> Vec<A
         }
         Entrance::Unboxes => {
             let falls = drops(Clip::Unboxes, 2, (1.0, 1.0));
-            return [vec![falls], comes_out(Clip::Unboxes, 3, 27)].concat();
+            return [vec![falls], comes_out(Clip::Unboxes, 3, 25)].concat();
         }
         Entrance::Runs | Entrance::Rolls => {}
     }
@@ -498,7 +504,7 @@ pub(super) fn comes(times: &Times, places: &Places, entrance: Entrance) -> Vec<A
             falls,
             times.act(Clip::PickedUp, (18, 19), Way::Lands),
             times.act(Clip::Somersault, (3, 3), Way::Lands),
-            times.act(Clip::Somersault, (4, 19), Way::Runs),
+            times.act(Clip::Rolls, (0, 15), Way::Runs),
             times.stays(Clip::Somersault, 20, MEETS),
         ];
     }
