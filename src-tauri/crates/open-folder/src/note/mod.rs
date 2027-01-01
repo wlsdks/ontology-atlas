@@ -34,6 +34,20 @@ fn title_line_is_broken(document: &Document) -> bool {
     })
 }
 
+/// Whether a name out of a file that is not UTF-8 still says something: `caf\u{fffd}` does, and one
+/// with more marks for unreadable bytes than letters names nothing.
+fn reads_as_a_name(name: &str) -> bool {
+    let unreadable = name
+        .chars()
+        .filter(|&character| character == '\u{fffd}')
+        .count();
+    let readable = name
+        .chars()
+        .filter(|character| character.is_alphanumeric())
+        .count();
+    unreadable <= readable
+}
+
 /// The row of the note at `path` (spelled NFC, ending `.md`), O(bytes).
 pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
     let document = Document::from_bytes(bytes);
@@ -41,9 +55,8 @@ pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
     let frontmatter = document.frontmatter();
     let slug: Arc<str> = path.strip_suffix(".md").unwrap_or(path).into();
 
-    // Of a file that is not UTF-8, what stands for the unreadable bytes names nothing.
     let is_readable =
-        |name: &&str| !name.is_empty() && (document.is_exact() || !name.contains('\u{fffd}'));
+        |name: &&str| !name.is_empty() && (document.is_exact() || reads_as_a_name(name));
     let title: Arc<str> = if title_line_is_broken(&document) {
         tail_of(&slug).into()
     } else {
@@ -159,7 +172,10 @@ mod tests {
             document_row("capabilities/checkout.md", bytes, 0).title
         };
         assert_eq!(&*named(b"\xb0\xe1\xc1\xa6"), "checkout");
+        // Two bytes of a Korean word can read as one Latin letter.
+        assert_eq!(&*named(b"\xc8\xb8\xbf\xf8"), "checkout");
         assert_eq!(&*named(b"Checkout flow"), "Checkout flow");
+        assert_eq!(&*named(b"caf\xe9"), "caf\u{fffd}");
     }
 
     #[test]
