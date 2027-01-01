@@ -14,9 +14,9 @@ import { usePanelOrder } from './use-panel-order';
 
 const taskName = (task: string) => (task === 'gone' ? null : `Task ${task}`);
 const NOW = Date.parse('2026-12-25T00:00:30.000Z');
-const NO_FILE = { openPath: null, lastPath: null, press: () => undefined, close: () => undefined };
+const NO_FILE = { openPath: null, lastPath: null, press: () => undefined, pressNote: () => undefined, close: () => undefined };
 function Panel({ read, nowMs, file }: { read: TaskChangesRead | null; nowMs: number; file: FilePresses }) {
-  return <ChangedFiles read={read} arranged={usePanelOrder('task', read)} file={file} isSeeNext={false} undo={null} taskName={taskName} titleOf={(note) => (note === 'capabilities/cart' ? 'Cart total' : note)} nowMs={nowMs} />;
+  return <ChangedFiles read={read} arranged={usePanelOrder('task', read)} file={file} isSeeNext={false} notes={[]} undo={null} taskName={taskName} titleOf={(note) => (note === 'capabilities/cart' ? 'Cart total' : note)} nowMs={nowMs} />;
 }
 const drawn = (read: TaskChangesRead | null, nowMs = NOW, file: FilePresses = NO_FILE) => (
   <IntlProvider locale="en" messages={en} timeZone="UTC">

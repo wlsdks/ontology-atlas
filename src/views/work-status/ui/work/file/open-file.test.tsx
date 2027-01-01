@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { StartedWorkFileOutput } from '@/shared/contract/work-changes';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { holdsKeptWords } from '@/shared/lib/navigation/kept-words';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
 import en from '../../../../../../messages/en.json';
@@ -14,10 +15,16 @@ import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixtu
 import { workDesk } from '../desk';
 import WorkScreen from '../WorkScreen';
 import { keptFiles } from './kept-files';
+import { taskNotes } from './task-notes';
 
 const NOW = 1_766_400_000_000;
 const [first, second] = ['first', 'second'].map((id, index): StartedTask => ({ ...startedTask, id, title: id, folder: `/sample/${id}`, startedAt: index, terminals: [{ ...startedTask.terminals[0]!, id: `t-${id}` }, ...(id === 'second' ? [{ ...startedTask.terminals[0]!, id: 'shell', kind: 'shell' as const, agent: null }] : [])] })) as [StartedTask, StartedTask];
 
+const post = vi.hoisted(() => vi.fn());
+vi.mock('@/features/talk-box', async (original) => {
+  const real = await original<{ talkBoxes: object }>();
+  return { ...real, talkBoxes: { ...real.talkBoxes, post } };
+});
 const answers = vi.hoisted(() => new Map<string, StartedWorkFileOutput>());
 const lists = vi.hoisted(() => ({ now: null as unknown }));
 vi.mock('@/entities/vault-session', async (original) => ({ ...(await original<object>()), useLocalVault: () => ({ manifest: null }), useOpenFolderManifest: () => ({ docs: [] }), useLocalVaultState: () => ({ handle: null }) }));
@@ -86,6 +93,7 @@ async function openFile(agent: Partial<RunningAgent>, path = 'src/b.ts') {
 }
 
 beforeEach(() => {
+  post.mockReset().mockResolvedValue({ kind: 'entered' });
   window.innerWidth = 1440;
   Element.prototype.scrollIntoView = vi.fn();
   lists.now = listOf(files);
@@ -94,6 +102,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   keptFiles.keep('first', { path: 'none', isOpen: false });
+  taskNotes.forget('first');
   for (const held of terminals.values()) Object.assign(held, { cursorRow: 40, reached: [] });
   expect(JSON.stringify({ ...localStorage })).not.toMatch(/the (old|new) text|src\/b/);
 });
@@ -320,4 +329,101 @@ it('closes under a resting agent that goes on by itself, before Atlas reads that
   await screen.findByText('the new text');
   act(() => terminal().focus());
   expect(text()).not.toBeNull();
+});
+
+const line = (row: string) => document.querySelector<HTMLElement>(`[data-open-file] [data-row="${row}"]`)!;
+const field = () => screen.queryByRole('textbox', { name: 'Note on this line' });
+const pressLine = (row: string, init = {}) => {
+  // As a browser does it: the field loses the keyboard between the two halves of the press.
+  fireEvent.mouseDown(line(row), init);
+  if (!('shiftKey' in init)) act(() => text()!.focus());
+  fireEvent.mouseUp(window);
+  fireEvent.click(line(row), init);
+};
+const say = (words: string) => {
+  fireEvent.change(field()!, { target: { value: words } });
+  fireEvent.keyDown(field()!, { key: 'Enter' });
+};
+const said = () => screen.queryAllByTestId('line-note').map((note) => note.textContent);
+const listedNotes = () => screen.queryAllByTestId('work-file-note').map((note) => note.textContent);
+
+it('takes a note by a press on a line, gathers more, and sends all as one message with one press of the keys', async () => {
+  await openFile(RESTS);
+  pressLine(':2');
+  expect(field()).toHaveFocus();
+  say('Keep the old one.');
+  expect(text()).toHaveFocus();
+  expect(screen.getByTestId('line-notes-step')).toHaveTextContent('1 note not sent yet');
+  expect(screen.queryByTestId('work-see-changes')).toHaveClass('w-full');
+  pressLine('1:1');
+  fireEvent.change(field()!, { target: { value: 'Why?' } });
+  pressLine('2:');
+  expect(said(), 'another line keeps what was written').toEqual(['Why?', 'Keep the old one.']);
+  expect(field()).toHaveValue('');
+  fireEvent.keyDown(field()!, { key: 'Escape' });
+  expect(text(), 'Escape in the field leaves the file open').toBeInTheDocument();
+  expect(listedNotes()).toEqual(['1Why?', '2Keep the old one.']);
+  expect(holdsKeptWords()).toBe(true);
+  await act(async () => void fireEvent.keyDown(text()!, { key: 'Enter', ctrlKey: true }));
+  expect(post.mock.calls).toEqual([['first', { terminal: 't-first', id: expect.any(String), limit: 'follows', text: '2 notes on lines of the changed files.\n\n1. src/b.ts:1\n> kept\nWhy?\n\n2. src/b.ts:2\n> the new text\nKeep the old one.' }]]);
+  expect(screen.getByTestId('work-left-sent')).toHaveTextContent('2 notes sent');
+  expect(text(), 'the file gives way to the message').toBeNull();
+  expect([taskNotes.of('first').notes.length, holdsKeptWords()]).toEqual([0, false]);
+});
+
+it('keeps every note and says why when the agent did not get them', async () => {
+  post.mockResolvedValue({ kind: 'refused', code: 'talk-send-half-typed' });
+  await openFile(RESTS);
+  pressLine(':2');
+  say('Keep the old one.');
+  await act(async () => void fireEvent.keyDown(text()!, { key: 'Enter', ctrlKey: true }));
+  expect(screen.getByRole('alert')).toHaveTextContent('You have unsent text in the terminal');
+  expect(said()).toEqual(['Keep the old one.']);
+});
+
+it('goes over lines, writes on several and deletes, with keys alone', async () => {
+  await openFile(RESTS);
+  const key = (name: string, init = {}) => fireEvent.keyDown(text()!, { key: name, ...init });
+  key('ArrowDown');
+  expect(screen.getByTestId('work-file-marked')).toHaveTextContent('1 kept');
+  key('ArrowDown');
+  key('ArrowDown', { shiftKey: true });
+  key('Enter');
+  say('Both.');
+  expect(listedNotes()).toEqual(['2Both.']);
+  expect(taskNotes.of('first').notes[0]!.lines).toHaveLength(2);
+  key('ArrowUp');
+  key('ArrowDown');
+  key('Backspace');
+  expect(said()).toEqual([]);
+});
+
+it('opens no field at the end of a selection, at a press that only brought the window forward, or in the middle of a composition', async () => {
+  await openFile(RESTS);
+  const selection = vi.spyOn(document, 'getSelection').mockReturnValue({ isCollapsed: false } as Selection);
+  pressLine(':2');
+  expect(field()).toBeNull();
+  selection.mockRestore();
+  fireEvent.focus(window);
+  pressLine(':2');
+  expect(field()).toBeNull();
+  act(() => void window.dispatchEvent(Object.defineProperty(new FocusEvent('focus'), 'timeStamp', { value: -1_000 })));
+  pressLine(':2');
+  fireEvent.change(field()!, { target: { value: '고' } });
+  fireEvent.keyDown(field()!, { key: 'Enter', isComposing: true, keyCode: 229 });
+  expect(field()).toHaveValue('고');
+  pressLine('1:1', { shiftKey: true });
+  expect([field()!.textContent, taskNotes.of('first').writing!.lines.length], 'Shift reaches to the pressed line').toEqual(['고', 3]);
+});
+
+it('says at its line that it changed once the file is shown anew, and opens there from the panel', async () => {
+  await openFile(RESTS);
+  pressLine(':2');
+  say('Keep the old one.');
+  answers.set('src/b.ts', { kind: 'asked', answer: { kind: 'read', file: fileOf(rowsOf([' kept', ' the old text', '+more'])) } });
+  fireEvent.keyDown(text()!, { key: 'Escape' });
+  await act(async () => void fireEvent.click(within(screen.getByTestId('work-file-note')).getByRole('button')));
+  await waitFor(() => expect(said()).toEqual(['Keep the old one.This line changed after your note. It was:the new text']));
+  expect(screen.getByTestId('work-file-marked')).toHaveTextContent('2 the old text');
+  expect(listedNotes()).toEqual(['2Keep the old one.line changed']);
 });

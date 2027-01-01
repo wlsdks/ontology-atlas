@@ -906,7 +906,7 @@
       "linesAdded": "{count, plural, one {# line added} other {# lines added}}",
       "linesRemoved": "{count, number} removed",
       "linesRemovedAlone": "{count, plural, one {# line removed} other {# lines removed}}",
-      "keys": "Left and right arrows open other files. Escape closes.",
+      "keys": "Up and down arrows choose a line, and Enter writes a note on it. Left and right arrows open other files. Escape closes.",
       "added": "Added",
       "removed": "Removed",
       "closed": "{name} is closed. Open it again from the changed files."
@@ -1213,6 +1213,36 @@
         "notLooked": "The folder could not be checked just now. Press again.",
         "busy": "Another project is being made. Press again once it is done.",
         "notBegun": "It did not start, and nothing was changed. Press again."
+      }
+    },
+    "notes": {
+      "hint": "Click a line to add a note",
+      "write": "note",
+      "range": "more lines",
+      "keep": "keep",
+      "keepButton": "Keep",
+      "newLine": "new line",
+      "send": "send",
+      "label": "Note on this line",
+      "placeholder": "Say something about this line",
+      "remove": "Delete note",
+      "changed": "This line changed after your note. It was:",
+      "changedShort": "line changed",
+      "count": "{count, plural, one {# note} other {# notes}}",
+      "unsent": "{count, plural, one {# note} other {# notes}} not sent yet",
+      "busy": "If you send now, it reads them after its current work",
+      "answerFirst": "Answer its question first",
+      "tooLong": "The text is longer than 20,000 characters, so it can’t be sent. Shorten your notes.",
+      "show": "See the text",
+      "hide": "Hide the text",
+      "post": "Send to the agent",
+      "copy": "Copy the text",
+      "sent": "{count, plural, one {# note} other {# notes}} sent",
+      "then": "What changed shows here when it is done",
+      "message": {
+        "intro": "{count, plural, one {# note} other {# notes}} on lines of the changed files.",
+        "removed": "removed line",
+        "changed": "changed after the note"
       }
     }
   },

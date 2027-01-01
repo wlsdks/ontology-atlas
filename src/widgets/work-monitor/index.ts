@@ -51,7 +51,7 @@ export { blocksOf, countBelow, lineOnTop, type LineRange, linesIn, type Numbered
 export { isAnsweredUnseen, LISTED_WITHIN_MS } from './model/ask/task-asks';
 export { type RowGlyph, StateGlyph } from './ui/StateGlyph';
 export { AskedThing } from './ui/ask/AskedThing';
-export { FileLines } from './ui/ask/FileLines';
+export { FileLines, type Lit, type Noted, type NotesOnLines } from './ui/ask/FileLines';
 export { shownInTalk, TaskAnswer, type TaskAnswerView, useTaskAnswer } from './ui/ask/TaskAnswer';
 export { useTitleOf } from './ui/ask/asked-words';
 export { coveredRows, rowsKept, textHeight } from './ui/ask/cover';

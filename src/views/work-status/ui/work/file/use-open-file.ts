@@ -11,9 +11,11 @@ import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { sinceRead } from '../../../model/work/file-answer';
 import { asks, fileAfter, fileKeyAct, keyboardAfterClosing, neighbourOf, rests, type FileMoment } from '../../../model/work/open-file';
 import { stageTerminalOf } from '../../../model/work/task-terminals';
+import type { LineNote } from '../../../model/work/line-notes';
 import type { WorkDesk } from '../../../model/work/work-desk';
 import { holdsTerminal } from '../TaskStage';
 import { keptFiles } from './kept-files';
+import { taskNotes } from './task-notes';
 import { useFileRead } from './use-file-read';
 
 export interface OpenFileParts {
@@ -44,6 +46,8 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
   /** `file`, a terminal's id, or neither; and whether what is typed in that terminal shows. */
   const [at, setAt] = useState<{ place: string | null; isTypingInSight: boolean }>(() => ({ place: desk.focused(), isTypingInSight: true }));
   const [closed, setClosed] = useState<string | null>(null);
+  /** The note whose press in the panel opened its file, to be brought into sight there. */
+  const [wantedNote, setWantedNote] = useState<string | null>(null);
   const textRef = useRef<HTMLDivElement>(null);
   /** Of the terminal, once it has the keyboard. */
   const covered = useRef(0);
@@ -103,6 +107,7 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
     if (!task) return;
     wantsKeyboard.current = true;
     topWanted.current = null;
+    setWantedNote(null);
     setClosed(null);
     setAt({ place: 'file', isTypingInSight: true });
     apply({ is: 'press', path: wanted });
@@ -120,7 +125,7 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const act = fileKeyAct(event);
-    if (act === null) {
+    if (act !== 'close' && act !== 'before' && act !== 'after') {
       if (event.key === 'Escape') event.stopPropagation();
       return;
     }
@@ -129,6 +134,13 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
     if (act !== 'close') return step(act);
     holdsKey.current = true;
     close();
+  };
+
+  const latestOpen = useLatestRef({ id, isOpen: open !== null, close });
+  /** The notes of `sentOf` went to its agent, so what stood over it gives way; words begun since then hold the file. */
+  const notesSent = (sentOf: string) => {
+    const now = latestOpen.current;
+    if (now.id === sentOf && now.isOpen && taskNotes.of(sentOf).writing === null) now.close();
   };
 
   /** A key still down from closing the file is not for whatever has the keyboard now. */
@@ -169,7 +181,12 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
     lastPath: open ? null : (file?.path ?? null),
     openedAtMs: file?.openedAtMs ?? null,
     press,
+    pressNote: ({ id: note, path: of }: Pick<LineNote, 'id' | 'path'>) => {
+      press(of);
+      setWantedNote(note);
+    },
     close,
+    notesSent,
     /** The task's row was pressed, which gives its terminal the keyboard a moment later. */
     chose: (terminal: string | null) => {
       setClosed(null);
@@ -189,6 +206,11 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
       hasOthers: paths.length > 1 && !isFolderGone,
       listed: list?.kind === 'read' ? (list.files.find((each) => each.path === shown.path) ?? null) : null,
       terminal: terminalId === null ? null : desk.terminal(terminalId),
+      wantedNote,
+      onNoteShown: () => setWantedNote(null),
+      /** Sends the notes of the task, where there are any and its agent can take them. */
+      onSendNotes: null as (() => void) | null,
+      mayTakeAll: doesRest && !asks(agent) && keyboard !== 'terminal',
       keep: rowsKept(asks(agent) || keyboard === 'terminal'),
       opened: (isOwnText && open?.opened) || NO_FOLDS,
       topOf: (): TopLine | null => {

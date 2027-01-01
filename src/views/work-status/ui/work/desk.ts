@@ -12,6 +12,7 @@ import { createProjectDesk } from '../../model/work/project-desk';
 import { createStartedPrograms } from '../../model/work/started-programs';
 import { createTaskFolders, pressFolder } from '../../model/work/task-folders';
 import { createWorkDesk, endsWithAtlas } from '../../model/work/work-desk';
+import { taskNotes } from './file/task-notes';
 import { ofProject, ofTask, webTabs } from './web-desk';
 
 /** What was started by a press in a terminal of either desk. */
@@ -27,7 +28,10 @@ const tasksDesk = createWorkDesk<OpenTerminal>({
   newId: () => crypto.randomUUID(),
   asksReport: () => reportPreference.read() === 'ask',
   writesTicket: () => ticketPreference.read() === 'write',
-  onForgotten: talkBoxes.forget,
+  onForgotten: (task) => {
+    talkBoxes.forget(task);
+    taskNotes.forget(task);
+  },
   onAnswered: readSavedRulesAgain,
 });
 

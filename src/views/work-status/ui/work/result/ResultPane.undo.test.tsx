@@ -4,12 +4,12 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { AgentChangesInput, AgentChangesTakeBackInput, TakenBackAtOnce } from '@/shared/contract/agent-changes';
+import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import { changesOf, fileOf, linesOf, requestOf, SHOP } from '@/tests/helpers/agent-changes';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../../messages/en.json';
 import { changesIn, counted, folder } from '../../../model/work/task-changes.fixture';
-import { startedTask } from '../../../model/work/work-desk.fixture';
 import { ResultPane } from './ResultPane';
 import { usePanelOrder } from './use-panel-order';
 
@@ -53,7 +53,7 @@ afterEach(cleanup);
 const read = changesIn([{ of: folder('src'), files: [counted(PRICE, 1, 1), counted('src/tax.ts', 4, 0)] }]);
 function Pane({ isAtWork = false, listed = read }: { isAtWork?: boolean; listed?: typeof read }) {
   return (
-    <ResultPane ref={createRef()} task={{ ...startedTask, id: 'task-1', folder: WORKTREE, repository, startedAt: 0 }} subagents={null} isAtWork={isAtWork} left={null} came={null} read={listed} arranged={usePanelOrder('task-1', listed)} file={{ openPath: null, lastPath: null, press: () => undefined, close: () => undefined }} isSeeNext={false} taskName={() => null} titleOf={(note) => note} nowMs={0} />
+    <ResultPane ref={createRef()} task={{ ...startedTask, id: 'task-1', folder: WORKTREE, repository, startedAt: 0 }} subagents={null} isAtWork={isAtWork} left={null} came={null} read={listed} arranged={usePanelOrder('task-1', listed)} file={{ openPath: null, lastPath: null, press: () => undefined, pressNote: () => undefined, close: () => undefined }} isSeeNext={false} notes={[]} taskName={() => null} titleOf={(note) => note} nowMs={0} />
   );
 }
 const pane = (of: Parameters<typeof Pane>[0] = {}) => <IntlProvider locale="en" timeZone="UTC" messages={en} onError={(error) => { throw error; }}><Pane {...of} /></IntlProvider>;

@@ -906,7 +906,7 @@
       "linesAdded": "{count, number}行追加",
       "linesRemoved": "{count, number}行削除",
       "linesRemovedAlone": "{count, number}行削除",
-      "keys": "左右の矢印キーでほかのファイルを開き、Escapeで閉じます。",
+      "keys": "上下の矢印キーで行を選び、Enterでメモを書きます。左右の矢印キーでほかのファイルを開き、Escapeで閉じます。",
       "added": "追加",
       "removed": "削除",
       "closed": "{name}を閉じました。変更したファイルの一覧からもう一度開けます。"
@@ -1213,6 +1213,36 @@
         "notLooked": "いまフォルダを確認できませんでした。もう一度押してください。",
         "busy": "別のプロジェクトを作成中です。終わってからもう一度押してください。",
         "notBegun": "開始できず、何も変更していません。もう一度押してください。"
+      }
+    },
+    "notes": {
+      "hint": "行を押すとメモ",
+      "write": "メモ",
+      "range": "複数行",
+      "keep": "残す",
+      "keepButton": "残す",
+      "newLine": "改行",
+      "send": "送る",
+      "label": "この行へのメモ",
+      "placeholder": "この行について伝えたいことを書いてください",
+      "remove": "メモを削除",
+      "changed": "メモの後に変わった行です。メモしたときはこうでした。",
+      "changedShort": "行が変更",
+      "count": "メモ{count, number}件",
+      "unsent": "メモ{count, number}件をまだ送っていません",
+      "busy": "今送ると、いまの作業を終えてから読みます",
+      "answerFirst": "先に質問に答えてください",
+      "tooLong": "文章が20,000文字を超えているため送れません。メモを短くしてください。",
+      "show": "送る文章を見る",
+      "hide": "文章を閉じる",
+      "post": "エージェントに送る",
+      "copy": "送る文章をコピー",
+      "sent": "メモ{count, number}件を送りました",
+      "then": "終わると変わった内容がここに出ます",
+      "message": {
+        "intro": "変更されたファイルを読んで行ごとに残したメモ{count, number}件です。",
+        "removed": "削除された行",
+        "changed": "メモの後に変更"
       }
     }
   },

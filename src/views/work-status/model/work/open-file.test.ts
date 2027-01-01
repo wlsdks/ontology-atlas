@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
 import { fileAfter, fileKeyAct, keyboardAfterClosing, neighbourOf, readingOf, rests, type Look, type TaskFile } from './open-file';
@@ -60,11 +61,14 @@ describe('the rule of the open file', () => {
 
 const key = (name: string, patch: Partial<KeyboardEvent> = {}) => fileKeyAct({ key: name, repeat: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...patch });
 
-it('acts on Escape once and on the arrows alone', () => {
+it('acts on Escape once, on the arrows, and on what writes, deletes and sends a note', () => {
   expect([key('Escape'), key('ArrowLeft'), key('ArrowRight'), key('ArrowRight', { repeat: true })]).toEqual(['close', 'before', 'after', 'after']);
   expect(key('Escape', { repeat: true })).toBeNull();
   for (const held of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const) expect(key('ArrowLeft', { [held]: true })).toBeNull();
-  for (const other of ['ArrowUp', 'ArrowDown', ' ', 'Tab', 'Enter', 'Home']) expect(key(other)).toBeNull();
+  expect([key('ArrowUp'), key('ArrowDown', { repeat: true }), key('ArrowDown', { shiftKey: true })]).toEqual(['up', 'down', 'reach-down']);
+  expect([key('Enter'), key('Backspace'), key('Enter', { [isApplePlatform() ? 'metaKey' : 'ctrlKey']: true })]).toEqual(['write', 'remove', 'send']);
+  for (const once of [{ repeat: true }, { shiftKey: true }, { altKey: true, ctrlKey: true }]) expect(key('Enter', once)).toBeNull();
+  for (const other of [' ', 'Tab', 'Home', 'PageDown']) expect(key(other)).toBeNull();
 });
 
 it('goes to the file before or after, stops at the ends, and goes on from the place of one that left', () => {

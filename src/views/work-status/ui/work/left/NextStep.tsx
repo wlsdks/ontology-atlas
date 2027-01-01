@@ -1,28 +1,30 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { needsTerminal, talkBoxes, useNoticeWords } from '@/features/talk-box';
+import { needsTerminal } from '@/features/talk-box';
 import { cn } from '@/shared/lib/cn';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
 import { agentTerminalOf, hasEnded, StateGlyph, useAnswerGuard } from '@/widgets/work-monitor';
 
 import type { AgentStanding } from '@/shared/contract/task-asks';
-import { createAskedSteps, isUnderWay, stepOf, type NotAsked } from '../../../model/work/asked-steps';
+import { createAskedSteps, isUnderWay, stepOf } from '../../../model/work/asked-steps';
 import { isLeft, type LeftTree } from '../../../model/work/left-to-do';
-import { LEFT_CLASS, LEFT_ICON, plainWords, Words } from './LeftToDo';
+import { LEFT_ICON, plainWords, Words } from './LeftToDo';
+import { sendToAgent, useTroubleWords } from './send-to-agent';
+import { sentNotes } from './use-notes-send';
+import { BESIDE, Card, Row, WIDE } from './StepFrames';
 
 /** This page's one list of what was asked, by task. */
 const askedSteps = createAskedSteps(Date.now);
 
-/** Tells every asked step of the turns that ended, also of a task that is not on show. */
+/** Tells every asked step, and the notes that were sent, of the turns that ended, also of a task that is not on show. */
 export function sawStandings(standings: Readonly<Record<string, AgentStanding>>): void {
-  for (const { task, turnEndedAt } of Object.values(standings)) if (turnEndedAt !== null) askedSteps.sawTurnEnd(task, Date.parse(turnEndedAt));
+  for (const { task, turnEndedAt } of Object.values(standings)) {
+    if (turnEndedAt !== null) for (const asked of [askedSteps, sentNotes]) asked.sawTurnEnd(task, Date.parse(turnEndedAt));
+  }
 }
-
-const WIDE = 'h-9 w-full rounded-card';
-const BESIDE = 'flex-none';
 
 export interface NextStepProps {
   /** The card of the result pane, or while that is folded a row by the message box or under the terminal. */
@@ -46,7 +48,7 @@ export interface NextStepProps {
 /** What is left to do in the worktree of a task, and the press that has its agent do it. A merge changes what others work on, so it asks once more. */
 export function NextStep({ form = 'card', task, tree, base, isAtRest, isAsked, isElsewhere, onContinue, isNext, nowMs }: NextStepProps) {
   const t = useTranslations('workStatus.left');
-  const wordsOfNotice = useNoticeWords();
+  const troubleWords = useTroubleWords();
   const asked = useSyncExternalStore(askedSteps.subscribe, askedSteps.read)[task.id];
   const [confirms, setConfirms] = useState<string | null>(null);
   const card = useRef<HTMLElement>(null);
@@ -86,21 +88,9 @@ export function NextStep({ form = 'card', task, tree, base, isAtRest, isAsked, i
   const failed = asked?.is === 'not-asked' && asked.step === step ? asked.why : null;
   const cannotSend = isElsewhere || (ended && !task.canContinue);
   const words = plainWords(t, step, tree, base);
-  const send = async (): Promise<NotAsked | null> => {
-    if (ended) return (await onContinue(words)) === null ? 'not-opened' : null;
-    // Another box's message: what the person has half written for this agent stays.
-    const became = await talkBoxes.post(task.id, { terminal: agent.id, id: crypto.randomUUID(), text: words, limit: 'follows' });
-    switch (became.kind) {
-      case 'refused': return { is: 'refused', what: 'send', code: became.code };
-      case 'unknown': return 'not-told';
-      case 'typed-only': case 'not-entered': return 'in-terminal';
-      case 'needs-new-start': return 'not-opened';
-      default: return null;
-    }
-  };
   const ask = () => {
     setConfirms(null);
-    void askedSteps.ask(task.id, step, at!, send);
+    void askedSteps.ask(task.id, step, at!, () => sendToAgent(task, words, onContinue));
   };
   const Frame = isRow ? Row : Card;
   const size = isRow ? BESIDE : WIDE;
@@ -115,7 +105,7 @@ export function NextStep({ form = 'card', task, tree, base, isAtRest, isAsked, i
       </Frame>
     );
   }
-  const trouble = cameBack ? t(`again.${step}`, { base }) : failed === null ? null : failed === 'not-opened' ? t('failed.notOpened') : failed === 'in-terminal' ? t('failed.inTerminal') : failed === 'not-told' ? t('failed.notTold') : wordsOfNotice(failed);
+  const trouble = cameBack ? t(`again.${step}`, { base }) : failed === null ? null : troubleWords(failed);
   const saysWords = cannotSend || (failed !== null && typeof failed === 'object' && needsTerminal(failed));
   const title = t(`says.${left.is}`, { count: left.count, base });
   const doIt = cannotSend ? null : (
@@ -123,8 +113,7 @@ export function NextStep({ form = 'card', task, tree, base, isAtRest, isAsked, i
   );
   if (isRow) return <Row ref={card} is={left.is} icon={<Icon aria-hidden size={16} />} title={title} trouble={trouble}>{doIt}</Row>;
   return (
-    <Card ref={card} is={left.is} icon={<Icon aria-hidden size={16} />} title={title} says={cannotSend ? t('tell') : <CommitsLeft tree={tree} />}>
-      {trouble ? <p role="alert" data-testid="work-left-failed" className="-mt-1.5 pb-3 pl-9 pr-2.5 text-body leading-body break-keep text-[color:var(--color-status-warning)]">{trouble}</p> : null}
+    <Card ref={card} is={left.is} icon={<Icon aria-hidden size={16} />} title={title} says={cannotSend ? t('tell') : <CommitsLeft tree={tree} />} trouble={trouble}>
       {saysWords ? <div className={cn('-mt-1.5 pl-9 pr-2.5', cannotSend ? 'pb-2.5' : 'pb-3')}><Words step={step} tree={tree} base={base} /></div> : null}
       {doIt}
     </Card>
@@ -141,44 +130,5 @@ function CommitsLeft({ tree: { left, read } }: { tree: LeftTree }) {
       <span className="truncate">{subject}</span>
       {left.count > 1 ? <span className="flex-none">{t('others', { count: left.count - 1 })}</span> : null}
     </span>
-  );
-}
-
-interface FrameProps {
-  ref?: React.Ref<HTMLElement>;
-  is?: string;
-  icon: ReactNode;
-  title: string;
-  says?: ReactNode;
-  children?: ReactNode;
-}
-
-/** The same in one line, its press at the end. */
-function Row({ ref, is, icon, title, says, trouble = null, children = null }: FrameProps & { trouble?: string | null }) {
-  return (
-    <section ref={ref} aria-label={title} data-testid="work-left" data-form="row" data-left={is} className="flex min-w-0 items-center gap-3">
-      <span className="grid h-6 w-4 flex-none place-items-center self-start text-[color:var(--color-text-secondary)] [section:has(button)>&]:mt-1">{icon}</span>
-      <div className="min-w-0 flex-1 text-body leading-body tabular-nums break-keep">
-        <h3 className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{title}</h3>
-        {says ? <p className="text-[color:var(--color-text-secondary)]">{says}</p> : null}
-        {trouble ? <p role="alert" data-testid="work-left-failed" className="text-[color:var(--color-status-warning)]">{trouble}</p> : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Card({ ref, is, icon, title, says, status = false, children = null }: FrameProps & { status?: boolean }) {
-  return (
-    <section ref={ref} aria-label={title} data-testid={status ? 'work-left-sent' : 'work-left'} data-left={is} role={status ? 'status' : undefined} className={cn('flex-none p-1.5', LEFT_CLASS)}>
-      <div className="flex gap-2.5 px-2.5 pb-3 pt-2.5">
-        <span className="grid h-6 w-4 flex-none place-items-center text-[color:var(--color-text-secondary)]">{icon}</span>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-title leading-title font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]">{title}</h3>
-          {says ? <div className="pt-0.5 text-body leading-body tabular-nums break-keep text-[color:var(--color-text-secondary)]">{says}</div> : null}
-        </div>
-      </div>
-      {children}
-    </section>
   );
 }
