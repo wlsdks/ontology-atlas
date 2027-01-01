@@ -22,7 +22,7 @@ use crate::git::{Answer, Git, NoAnswer};
 use crate::looks::{Changed, DISK_LAGS_BY, Known, Look, Looker};
 use crate::merge;
 use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
-use crate::step_log::{Limits, MERGES, STEPS, StepLog, lay_at, now_ms};
+use crate::step_log::{Awaited, Limits, MERGES, STEPS, StepLog, lay_at, now_ms};
 use crate::waits::{Heard, MayBeOf, Waits};
 
 pub struct Settings {
@@ -333,7 +333,12 @@ impl StepDesk {
         if let Some(known) = logs.get(&name) {
             return known.clone();
         }
-        let log = StepLog::open(&self.settings.folder.join(&name), self.settings.limits).ok();
+        let log = StepLog::open(
+            &self.settings.folder.join(&name),
+            self.settings.limits,
+            Awaited::new(),
+        )
+        .ok();
         let log = log.map(|mut log| {
             log.lies_at(shared);
             Arc::new(Mutex::new(log))
@@ -368,7 +373,7 @@ impl StepDesk {
             if name.to_str().is_none_or(|name| logs.contains_key(name)) {
                 continue;
             }
-            if let Ok(log) = StepLog::open(&entry.path(), self.settings.limits)
+            if let Ok(log) = StepLog::open(&entry.path(), self.settings.limits, Awaited::new())
                 && log.is_empty()
             {
                 drop(log);

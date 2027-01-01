@@ -97,6 +97,9 @@ pub(crate) fn now_ms() -> i64 {
     epoch_milliseconds(SystemTime::now())
 }
 
+/// By worktree, the copies that a step may name once a call there ends. No sweep takes them.
+pub(crate) type Awaited = HashMap<PathBuf, HashSet<String>>;
+
 pub(crate) struct StepLog {
     folder: PathBuf,
     limits: Limits,
@@ -111,19 +114,14 @@ pub(crate) struct StepLog {
     shared: Option<PathBuf>,
     has_newer: bool,
     tried_at: Instant,
-    /// By worktree, the copies that a step may name once a call there ends. No sweep takes them.
-    awaited: HashMap<PathBuf, HashSet<String>>,
+    awaited: Awaited,
 }
 
 impl StepLog {
-    pub(crate) fn open(folder: &Path, limits: Limits) -> Result<Self, OwnLogRefused> {
-        Self::open_awaiting(folder, limits, HashMap::new())
-    }
-
-    fn open_awaiting(
+    pub(crate) fn open(
         folder: &Path,
         limits: Limits,
-        awaited: HashMap<PathBuf, HashSet<String>>,
+        awaited: Awaited,
     ) -> Result<Self, OwnLogRefused> {
         let copies = ContentStore::open(folder.join(COPIES));
         let mut steps = Vec::new();
@@ -233,7 +231,7 @@ impl StepLog {
         // Its lock is free for the next one.
         self.log = None;
         let awaited = self.awaited.clone();
-        if let Ok(opened) = Self::open_awaiting(&self.folder, self.limits, awaited) {
+        if let Ok(opened) = Self::open(&self.folder, self.limits, awaited) {
             *self = Self {
                 homes: self.homes.take(),
                 shared: self.shared.take(),
