@@ -5508,6 +5508,7 @@ dependencies = [
  "confined-files",
  "hardened-git",
  "indexmap 2.15.0",
+ "masked-words",
  "regex",
  "serde",
  "serde_json",
