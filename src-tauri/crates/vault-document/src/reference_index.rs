@@ -28,6 +28,17 @@ pub fn tail_of(slug: &str) -> &str {
     slug.rsplit('/').next().unwrap_or(slug)
 }
 
+/// The folders a repository keeps its own code in.
+const CODE_FOLDERS: [&str; 7] = [
+    "src/", "mcp/", "cli/", "app/", "tests/", "scripts/", ".claude/",
+];
+
+/// Whether an entry under `elements:` that names no document is a path to code, so that it is no
+/// reference that leads nowhere.
+pub fn is_code_path(entry: &str) -> bool {
+    CODE_FOLDERS.iter().any(|folder| entry.starts_with(folder)) || entry.contains('.')
+}
+
 /// Which of a document's names a reference matched.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MatchedBy {
@@ -224,6 +235,21 @@ mod tests {
             declared: declared.map(Cow::Borrowed),
             target: *slug,
         }))
+    }
+
+    #[test]
+    fn a_code_path_lies_in_a_code_folder_or_holds_a_dot() {
+        for path in [
+            "app/page",
+            ".claude/rules",
+            "lib/pay.ts",
+            "lib/pay.rs#charge",
+        ] {
+            assert!(is_code_path(path), "{path}");
+        }
+        for name in ["pay", "shop/store", "elements/store"] {
+            assert!(!is_code_path(name), "{name}");
+        }
     }
 
     #[test]

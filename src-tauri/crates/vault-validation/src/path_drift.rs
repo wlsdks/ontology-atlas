@@ -9,7 +9,7 @@ use answer_format::collation::compare_text;
 use confined_files::SourceFiles;
 use serde::Serialize;
 use source_scan::{IgnoredNames, is_module_extension, list_source_files};
-use vault_document::LoadedDocument;
+use vault_document::{LoadedDocument, ReferenceIndex};
 
 const ONTOLOGY_SLUG_PREFIXES: [&str; 4] = ["capabilities/", "domains/", "elements/", "documents/"];
 const CODE_EXTENSIONS: [&str; 5] = [".ts", ".js", ".mjs", ".tsx", ".json"];
@@ -92,6 +92,7 @@ pub fn path_drift(
     source: &dyn SourceFiles,
     repo_root_label: &str,
 ) -> PathDrift {
+    let nodes = ReferenceIndex::new(documents);
     let mut drifts: Vec<Drift> = Vec::new();
     let (mut nodes_scanned, mut paths_checked) = (0, 0);
     for document in documents {
@@ -129,6 +130,7 @@ pub fn path_drift(
                 || ONTOLOGY_SLUG_PREFIXES
                     .iter()
                     .any(|prefix| element.starts_with(prefix))
+                || nodes.resolves(element)
             {
                 continue;
             }

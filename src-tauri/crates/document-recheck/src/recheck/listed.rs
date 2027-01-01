@@ -95,18 +95,15 @@ fn cited_by_document(vault_path: &str) -> Result<HashMap<String, Vec<String>>, S
     let (loaded, _) = LoadedVault::load_readable(&root, &DocumentCache::new())
         .map_err(|error| error.to_string())?;
     let documents = loaded.documents();
-    let stated = documents.iter().filter_map(|document| {
-        let slug = document.frontmatter().text("slug")?.trim();
-        (!slug.is_empty()).then_some((slug, document.frontmatter()))
-    });
-    let filed = documents
-        .iter()
-        .map(|document| (document.slug(), document.frontmatter()));
-    let paths = CitedPaths::of(stated.chain(filed));
+    let paths = CitedPaths::of(
+        documents
+            .iter()
+            .map(|document| (document.slug(), document.frontmatter())),
+    );
     Ok(documents
         .iter()
         .map(|document| {
-            let cited = paths.judged_by(document.slug(), document.frontmatter());
+            let cited = paths.judged_by(document.frontmatter());
             (format!("{}.md", document.slug()), cited)
         })
         .collect())
