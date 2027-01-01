@@ -49,7 +49,14 @@ Until 2027-01-01 a composed name also excused any word the code has somewhere: `
 code. The type checker knows that `standing` is one of a few values, so such a name now reads those values alone;
 480 of 527 composed names have such a type. A removal replayed without its texts had passed; now ten of its
 eleven texts are named. It found 14 more unread texts, removed in all four languages, and the hint of a check that
-ran too long, which was written and never shown. The test takes 4.5 to 6 s where it took 2.2 s.
+ran too long, which was written and never shown. The test took 4.5 to 6 s where it had taken 2.2 s.
+
+Later that day it also read names handed to another file's translator, and took 8 s on a Mac and 13 to 64 s on
+GitHub, where an unrelated pull request failed at its limit of 60 s. Loading `src` with `ts.createProgram` was 2.5 s of
+it and asking for types 7 s, most of that for the type of the translator, which holds the whole catalogue. It now asks
+the native compiler that `pnpm typecheck` runs, through its API, and only for what fills a gap: 0.2 s to load and about
+0.5 s for 3,243 gaps, with the same answer as before for each. The test takes 2.0 s, and 3.1 s where the old one took
+14.8 s with 24 busy processes beside it. The time on GitHub is not measured yet.
 
 ## Where the idea came from
 
