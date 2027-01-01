@@ -10,8 +10,9 @@
    only the user's files hold it. Atlas keeps beside them only:
    - what it can rebuild or ask again: folder records, grants,
      preferences, its index;
-   - where Auto-pull is on (git-auto-pull.json);
-   - each folder's last place: map, screen, Merged; lost without harm;
+   - where Auto-pull is on;
+   - each folder's last place: map, screen, Merged;
+   - words not sent or saved yet;
    - agent chats or their lines, kept by Remove and Reconnect;
    - the agent undo store: a turn's files, task edits, never read
      as the ontology, pruned to last chats, gone with
@@ -48,7 +49,7 @@
   `src/shared/lib/open-vault/` calls it.
 - No second canonical store. IndexedDB holds only folder records
   (path, counts, kind, job names, map picture), Rust's settings
-  file what it obeys, localStorage other preferences, the derived index only what files recompute: no user
+  file what it obeys, localStorage other preferences and those words, the derived index only what files recompute: no user
   state, edits, approvals or drafts. Files on disk win.
 
 ## Security
@@ -57,5 +58,5 @@
   `.claude/settings.json` enforces the read side.
 - Each read or write outside the vault is a section of
   `surface-exceptions.md`; of agent memory only Harness › Improve's Keep
-  writes, pressed in Improve.
+  writes.
 - A vault read skips dotfiles and system folders (`.env.local`, `.git/`).
