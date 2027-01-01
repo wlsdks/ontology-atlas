@@ -1,0 +1,95 @@
+{
+  "title": "这些时候用 Harness",
+  "atTop": "已显示在最上方",
+  "when": {
+    "context": "写了规则却不遵守时",
+    "guardrails": "担心代理做危险操作时",
+    "checks": "不知道结果能否信任时",
+    "improve": "看不清令牌和时间花在哪时",
+    "conflicts": "多个代理改同一处时",
+    "versions": "不敢改规则时"
+  },
+  "solves": {
+    "context": "分开显示每次会话都读的文件和只在需要时读的文件",
+    "guardrails": "显示先阻止的规则和钩子，并找出缺失的脚本",
+    "checks": "显示从提交到合并之后，在哪里检查什么",
+    "improve": "从 Claude Code 记录中找出耗用令牌和时间最多的工作方式",
+    "conflicts": "在合并前找出会冲突的分支和文件",
+    "versions": "保存当前规则，随时用该版本开始工作"
+  },
+  "open": {
+    "context": "查看读取的文件",
+    "guardrails": "查看阻止的内容",
+    "checks": "查看检查阶段"
+  },
+  "connect": {
+    "title": "请连接 {name} 仓库",
+    "titleUnnamed": "请连接代码仓库",
+    "lead": "这张地图还没有与代码相连。连接后，下面六项会用该仓库的实际文件和记录来回答。",
+    "ontology": "本体文件夹",
+    "code": "代码仓库"
+  },
+  "fault": {
+    "lead": "设置调用的脚本文件不存在，也不会报错。",
+    "onlyRules": "这个仓库里先阻止的只有 {count} 条拒绝规则。",
+    "nothingElse": "这个仓库里没有其他会先阻止的内容。",
+    "capLead": "超过默认 32 KiB 上限后不再读取，所以 Codex 不知道后面写的规则。",
+    "denyRules": "{count} 条拒绝规则",
+    "otherHooks": "{count} 个拦截 hook",
+    "missing": "文件缺失",
+    "more": "另有 {count} 个",
+    "outcome": {
+      "guardrails": "未阻止就运行",
+      "checks": "未检查就通过",
+      "context": "没有 hook 就开始"
+    },
+    "read": "读取部分 {size}",
+    "unread": "未读取部分 {size}",
+    "showSetting": "查看调用它的设置",
+    "showFile": "查看文件",
+    "askNote": "会把请求写进输入框，由你来发送。"
+  },
+  "unmeasured": {
+    "title": "还没有测量令牌和时间花在哪里",
+    "running": "正在测量令牌和时间花在哪里",
+    "lead": "测量七种工作方式在最近 7 天各占多少。几秒即可完成；不点的话，会在 Mac 空闲时自动进行。"
+  },
+  "pattern": {
+    "title": {
+      "tokens": "一种工作方式用了上下文的 {share}",
+      "minutes": "一种工作方式用了轮次时间的 {share}"
+    },
+    "rest": "其余",
+    "whole": {
+      "tokens": "最近 7 天读取的全部上下文",
+      "minutes": "最近 7 天的全部轮次时间"
+    }
+  },
+  "improve": {
+    "open": "打开改进",
+    "unread": "无法读取检查结果",
+    "found": "找到 {count} 种可以减少的工作方式",
+    "largest": {
+      "tokens": "最大的一种用了上下文的 {share}",
+      "minutes": "最大的一种用了轮次时间的 {share}"
+    },
+    "review": "查看 {count} 个提议"
+  },
+  "conflicts": {
+    "open": "查看冲突处",
+    "openCalm": "查看比较结果",
+    "needsTwo": "有两个以上工作树时会比较"
+  },
+  "versions": {
+    "saved": "已保存 {count} 个规则版本",
+    "none": "还没有保存规则",
+    "noRules": "还没有可保存的规则文件",
+    "why": "保存后，即使改了规则也能用该版本开始工作",
+    "changed": "保存之后规则有改动",
+    "open": "查看已保存的版本"
+  },
+  "needsMap": {
+    "title": "建立地图后即可查看",
+    "build": "建立地图"
+  }
+}

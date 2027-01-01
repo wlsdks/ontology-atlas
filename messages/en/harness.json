@@ -8,6 +8,7 @@
     "conflictsAria": "{count, plural, =0 {{label}, none} one {{label} #, pair conflicts} other {{label} #, pairs conflict}}"
   },
   "views": {
+    "start": "Start here",
     "context": "Context",
     "guardrails": "Guardrails",
     "checks": "Hooks & CI",
@@ -828,9 +829,7 @@
     "sendsToAgentsMd": "Sends Claude Code to AGENTS.md",
     "connectsClaude": "Connects this map to Claude Code",
     "connectsCodex": "Connects this map to Codex",
-    "repository": "Code repository",
     "repositoryLooking": "Looking for the code repository around this folder…",
-    "repositoryBody": "No code folder is connected yet. Connect one and its guides, rules, hooks and checks join this list.",
     "readers": "Agents that read it",
     "readsDirectly": "Reads it directly",
     "readsThroughClaudeMd": "Reads it through CLAUDE.md",

@@ -8,6 +8,7 @@
     "conflictsAria": "{count, plural, =0 {{label}, 충돌하는 브랜치 없음} other {{label} #, 충돌하는 브랜치 쌍}}"
   },
   "views": {
+    "start": "먼저 볼 것",
     "context": "컨텍스트",
     "guardrails": "가드레일",
     "checks": "훅·CI",
@@ -828,9 +829,7 @@
     "sendsToAgentsMd": "Claude Code를 AGENTS.md로 보내요",
     "connectsClaude": "Claude Code에 이 지도를 연결해요",
     "connectsCodex": "Codex에 이 지도를 연결해요",
-    "repository": "코드 저장소",
     "repositoryLooking": "이 폴더가 들어 있는 코드 저장소를 찾고 있어요…",
-    "repositoryBody": "아직 연결한 코드 폴더가 없어요. 연결하면 그 저장소의 지침, 규칙, 훅, 검사가 이 목록에 함께 나와요.",
     "readers": "읽는 에이전트",
     "readsDirectly": "바로 읽어요",
     "readsThroughClaudeMd": "CLAUDE.md를 거쳐 읽어요",

@@ -8,6 +8,7 @@
     "conflictsAria": "{count, plural, =0 {{label}、なし} other {{label} #、競合する組}}"
   },
   "views": {
+    "start": "まず見るもの",
     "context": "コンテキスト",
     "guardrails": "ガードレール",
     "checks": "フック・CI",
@@ -828,9 +829,7 @@
     "sendsToAgentsMd": "Claude CodeをAGENTS.mdへ案内します",
     "connectsClaude": "Claude Codeにこのマップをつなぎます",
     "connectsCodex": "Codexにこのマップをつなぎます",
-    "repository": "コードリポジトリ",
     "repositoryLooking": "このフォルダを含むコードリポジトリを探しています…",
-    "repositoryBody": "コードフォルダはまだ接続されていません。接続すると、そのリポジトリの指示、ルール、フック、チェックもこの一覧に並びます。",
     "readers": "読むエージェント",
     "readsDirectly": "直接読みます",
     "readsThroughClaudeMd": "CLAUDE.mdを通して読みます",

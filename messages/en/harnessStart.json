@@ -1,0 +1,95 @@
+{
+  "title": "Use Harness when",
+  "atTop": "Shown at the top",
+  "when": {
+    "context": "agents ignore the rules you wrote",
+    "guardrails": "you worry an agent may do harm",
+    "checks": "you can't tell if the result is safe",
+    "improve": "you can't see where tokens and time go",
+    "conflicts": "two agents change the same lines",
+    "versions": "you're afraid to change the rules"
+  },
+  "solves": {
+    "context": "See which files every session reads and which only when needed",
+    "guardrails": "See which rules and hooks stop it first, and find missing scripts",
+    "checks": "See what checks a change from commit to after merge",
+    "improve": "Find the work patterns that used the most tokens and time",
+    "conflicts": "Find branches and files that will conflict before you merge",
+    "versions": "Save today's rules and start work on that version any time"
+  },
+  "open": {
+    "context": "See what it reads",
+    "guardrails": "See what stops it",
+    "checks": "See the checks"
+  },
+  "connect": {
+    "title": "Connect the {name} repository",
+    "titleUnnamed": "Connect the code repository",
+    "lead": "This map is not joined to its code yet. Connect it and the six below are answered from that repository's real files and records.",
+    "ontology": "Ontology folder",
+    "code": "Code repository"
+  },
+  "fault": {
+    "lead": "The script its settings call is missing, and nothing reports an error.",
+    "onlyRules": "{count, plural, one {Only # deny rule stops} other {Only # deny rules stop}} anything first in this repository.",
+    "nothingElse": "Nothing else in this repository stops it first.",
+    "capLead": "It stops at its default 32 KiB limit, so it never sees the rules after that.",
+    "denyRules": "{count, plural, one {# deny rule} other {# deny rules}}",
+    "otherHooks": "{count, plural, one {# blocking hook} other {# blocking hooks}}",
+    "missing": "File missing",
+    "more": "+{count} more",
+    "outcome": {
+      "guardrails": "Runs anyway",
+      "checks": "Goes unchecked",
+      "context": "Starts without it"
+    },
+    "read": "Read, {size}",
+    "unread": "Not read, {size}",
+    "showSetting": "See the setting",
+    "showFile": "See the file",
+    "askNote": "Writes the request in the box. You press send."
+  },
+  "unmeasured": {
+    "title": "Where tokens and time went is not measured yet",
+    "running": "Measuring where tokens and time went",
+    "lead": "A check measures what seven work patterns used in the last 7 days. It takes seconds, and otherwise runs on its own when your Mac is idle."
+  },
+  "pattern": {
+    "title": {
+      "tokens": "One work pattern used {share} of context",
+      "minutes": "One work pattern used {share} of turn time"
+    },
+    "rest": "The rest",
+    "whole": {
+      "tokens": "All context read in the last 7 days",
+      "minutes": "All turn time in the last 7 days"
+    }
+  },
+  "improve": {
+    "open": "Open Improve",
+    "unread": "The last check could not be read",
+    "found": "Found {count, plural, one {# work pattern} other {# work patterns}} worth cutting",
+    "largest": {
+      "tokens": "The largest used {share} of context",
+      "minutes": "The largest used {share} of turn time"
+    },
+    "review": "Review {count, plural, one {# proposal} other {# proposals}}"
+  },
+  "conflicts": {
+    "open": "See the conflict",
+    "openCalm": "See the comparison",
+    "needsTwo": "Atlas compares once there are two worktrees"
+  },
+  "versions": {
+    "saved": "{count, plural, one {# version} other {# versions}} of the rules saved",
+    "none": "No rules saved yet",
+    "noRules": "No rule file to save yet",
+    "why": "Once saved, work can still start on that version after you change them",
+    "changed": "The rules changed since then",
+    "open": "See saved versions"
+  },
+  "needsMap": {
+    "title": "Build a map to see these",
+    "build": "Build the map"
+  }
+}

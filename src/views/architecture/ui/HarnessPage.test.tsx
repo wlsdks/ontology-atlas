@@ -11,6 +11,7 @@ import { twoVersions } from '@/shared/lib/started-work/started-work.fixture';
 import type { ExperimentRecord, ExperimentRecords, ExperimentText } from '@/shared/lib/project-source/tauri-harness-experiments';
 import type { HarnessImproveState } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
+import { reportOf } from '../../../../tests/helpers/agent-file-scan-program';
 import { improveStateFixture } from './improve/improve-state.fixture';
 
 // No router mounts here; the link is an anchor whose href names the address it opens.
@@ -241,11 +242,11 @@ describe('the destination identity', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
-  it('offers the three section tabs and no Setup outside the app, arriving on Context', async () => {
+  it('arrives on Start here, before the three section tabs, and offers no Setup', async () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((tab) => tab.id)).toEqual(['harness-tab-context', 'harness-tab-guardrails', 'harness-tab-checks']);
+    expect(tabs.map((tab) => tab.id)).toEqual(['harness-tab-start', 'harness-tab-context', 'harness-tab-guardrails', 'harness-tab-checks']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -262,42 +263,54 @@ describe('the destination identity', () => {
 describe('Improve', () => {
   const NEVER_CHECKED = { kind: 'never', done: 0, total: 0, checkedAtMs: null } as const;
 
-  it('puts Improve after Hooks & CI for a connected repository in the app, and arrives on it', async () => {
+  it('puts Improve after Hooks & CI for a connected repository in the app, and opens it on a press', async () => {
     state.app = true;
     state.improve = improveStateFixture();
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     await mount();
     expect(screen.getAllByRole('tab').map((tab) => tab.id)).toEqual([
+      'harness-tab-start',
       'harness-tab-context',
       'harness-tab-guardrails',
       'harness-tab-checks',
       'harness-tab-improve',
     ]);
     expect(state.improveRoot).toBe('/repo');
+    fireEvent.click(screen.getByTestId('harness-start-review'));
     expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
-    expect(window.location.search).toBe('');
   });
 
-  it('arrives on Context until a first check has ended, with what Harness is said once', async () => {
+  it('offers the first check on Start here while nothing was measured, and a calm list once it read nothing', async () => {
     state.app = true;
-    state.improve = improveStateFixture({ status: { kind: 'never', done: 0, total: 0, checkedAtMs: null }, proposals: [] });
+    state.improve = improveStateFixture({ status: NEVER_CHECKED, proposals: [] });
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    await mount();
-    expect(document.querySelector('#harness-tab-context')).toHaveAttribute('aria-selected', 'true');
-    const lead = screen.getByTestId('harness-lead');
-    expect(lead).toHaveTextContent(koMessages.harness.explainer);
-    expect(lead.closest('[data-harness-pane="list"]'), 'above the panes it would push the inspector off the toolbar').not.toBeNull();
-  });
-
-  it('arrives on Context when the last check read nothing, and never on a Setup view', async () => {
-    state.app = true;
+    const page = await mount();
+    expect(screen.getByTestId('harness-start-hero')).toHaveAttribute('data-hero', 'unmeasured');
+    page.unmount();
     const fixture = improveStateFixture({ proposals: [] });
     state.improve = { ...fixture, read: { ...fixture.read, sessions: 0, subagents: 0, notes: 0 } };
-    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    window.history.replaceState(null, '', '/ko/architecture/?view=setup');
     await mount();
-    expect(document.querySelector('#harness-tab-context')).toHaveAttribute('aria-selected', 'true');
-    expect(document.querySelector('#harness-tab-setup')).toBeNull();
+    expect(screen.queryByTestId('harness-start-hero')).toBeNull();
+    expect(screen.getByTestId('harness-start').querySelectorAll('[data-start-row]')).toHaveLength(6);
+  });
+
+  it('opens a missing guard from Start here on its own row', async () => {
+    state.report = {
+      status: 'ready',
+      sourceRoot: '/repo',
+      report: await reportOf({
+        '.claude/settings.json': JSON.stringify({ hooks: { PreToolUse: [
+          { matcher: 'Bash', hooks: [{ type: 'command', command: '.claude/hooks/there.sh' }] },
+          { matcher: 'Bash', hooks: [{ type: 'command', command: '.claude/hooks/gone.sh' }] },
+        ] } }),
+        '.claude/hooks/there.sh': 'exit 2',
+      }),
+    };
+    await mount();
+    expect(screen.getByTestId('harness-start-hero')).toHaveAttribute('data-hero', 'fault');
+    fireEvent.click(screen.getByTestId('harness-start-show-fault'));
+    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'guardrails');
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('gone.sh');
   });
 
   it('stays on Improve when the first check ends there having read nothing, and shows that result', async () => {
@@ -335,18 +348,17 @@ describe('Improve', () => {
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
     window.history.replaceState(null, '', '/ko/architecture/?view=improve');
     await mount();
-    expect(screen.getAllByRole('tab')).toHaveLength(3);
-    expect(screen.getByTestId('harness-section')).toHaveAttribute('data-harness-section', 'context');
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
+    expect(screen.getByTestId('harness-start')).toBeInTheDocument();
   });
 
-  it('shows the first-check notice on the section tabs and above Improve, and reports it rendered once', async () => {
+  it('shows the first-check notice once on Start here and once on Improve, and reports it rendered once', async () => {
     state.app = true;
     state.improve = improveStateFixture({ status: NEVER_CHECKED, noticeShown: false, proposals: [] });
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
-    window.history.replaceState(null, '', '/ko/architecture/?view=context');
     await mount();
     expect(screen.getByTestId('harness-improve-notice')).toHaveTextContent('숫자만 남기고 보내지 않아요');
-    fireEvent.click(screen.getByTestId('harness-improve-notice-open'));
+    fireEvent.click(document.querySelector('#harness-tab-improve')!);
     expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
     expect(screen.getAllByTestId('harness-improve-notice')).toHaveLength(1);
     expect(noticeShown).toHaveBeenCalledOnce();
@@ -365,6 +377,7 @@ describe('Improve', () => {
     state.app = true;
     state.improve = improveStateFixture();
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    window.history.replaceState(null, '', '/ko/architecture/?view=improve');
     await mount();
     expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
     const header = screen.getByTestId('harness-improve-check-now').closest('header') ?? document.body;
@@ -415,7 +428,7 @@ describe('the segmented control', () => {
   it('follows the address when history moves under it', async () => {
     withImprove();
     const { history } = await mount();
-    expect(await screen.findByTestId('harness-improve')).toBeInTheDocument();
+    expect(await screen.findByTestId('harness-start')).toBeInTheDocument();
     act(() => {
       history.replace('/ko/architecture/?view=checks');
     });
@@ -526,12 +539,12 @@ describe('a map with no code folder connected, by its own agent files', () => {
     state.app = true;
   });
 
-  it('lists the files with what each does, reads the first, and ends the list with the way to a code folder', async () => {
+  it('lists the files with what each does, reads the first', async () => {
     state.report = own(GUIDES);
+    window.history.replaceState(null, '', '/ko/architecture/?view=context');
     await mount();
     expect(screen.queryByTestId('harness-unread-stage')).toBeNull();
-    expect(screen.queryByRole('tablist'), 'Context alone holds files').toBeNull();
-    expect(screen.queryByRole('tabpanel')).toBeNull();
+    expect(screen.getAllByRole('tab').map((tab) => tab.id), 'Context alone holds files').toEqual(['harness-tab-start', 'harness-tab-context']);
     expect(option(/^AGENTS\.md/)).toHaveAttribute('aria-selected', 'true');
     expect(option(/^AGENTS\.md/)).toHaveTextContent('세션을 시작할 때마다 읽어요');
     expect(option(/^CLAUDE\.md/)).toHaveTextContent('Claude Code를 AGENTS.md로 보내요');
@@ -539,15 +552,21 @@ describe('a map with no code folder connected, by its own agent files', () => {
     expect(within(screen.getByTestId('harness-item-detail')).getByRole('heading', { level: 2 })).toHaveTextContent('AGENTS.md');
     const facts = document.querySelector('[data-harness-facts]')!;
     expect(within(facts as HTMLElement).getAllByRole('listitem')[0]).toHaveTextContent('Claude CodeCLAUDE.md를 거쳐 읽어요');
-    const repository = screen.getByTestId('harness-code-repository');
-    expect(repository, 'nothing says there is no repository while one is looked for').toHaveTextContent('이 폴더가 들어 있는 코드 저장소를 찾고 있어요');
-    expect(option(/^\.mcp\.json/).compareDocumentPosition(repository) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(state.improveRoot, 'nothing is checked in a folder that is no repository').toBeNull();
     expect(state.conflictsRoot).toBeNull();
   });
 
+  it('arrives on the way to a code folder, with what each tab would then answer', async () => {
+    state.report = own(GUIDES);
+    await mount();
+    expect(screen.getByTestId('harness-start-hero')).toHaveAttribute('data-hero', 'connect');
+    expect(screen.getByTestId('harness-start-hero'), 'nothing says there is no repository while one is looked for').toHaveTextContent('이 폴더가 들어 있는 코드 저장소를 찾고 있어요');
+    expect(screen.getByTestId('harness-start').querySelectorAll('[data-start-row]')).toHaveLength(6);
+  });
+
   it('moves along the files with the arrow keys, and holds the chosen one for a return', async () => {
     state.report = own(GUIDES);
+    window.history.replaceState(null, '', '/ko/architecture/?view=context');
     const page = await mount();
     fireEvent.keyDown(option(/^AGENTS\.md/), { key: 'ArrowDown' });
     expect(option(/^CLAUDE\.md/)).toHaveAttribute('aria-selected', 'true');
@@ -557,12 +576,12 @@ describe('a map with no code folder connected, by its own agent files', () => {
     expect(option(/^CLAUDE\.md/)).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('draws the tabs that hold a file, and lands an address of one that holds none on Context', async () => {
+  it('draws the tabs that hold a file, and lands an address of one that holds none on Start here', async () => {
     state.report = own({ ...GUIDES, '.claude/settings.json': '{"permissions":{"deny":["a"]}}' });
     window.history.replaceState(null, '', '/ko/architecture/?view=checks');
     await mount();
-    expect(screen.getAllByRole('tab').map((tab) => tab.id)).toEqual(['harness-tab-context', 'harness-tab-guardrails']);
-    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-context');
+    expect(screen.getAllByRole('tab').map((tab) => tab.id)).toEqual(['harness-tab-start', 'harness-tab-context', 'harness-tab-guardrails']);
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'harness-tabpanel-start');
   });
 });
 
@@ -793,12 +812,13 @@ describe('the Experiments tab', () => {
   };
   const tabIds = () => screen.getAllByRole('tab').map((tab) => tab.id);
 
-  it('costs a repository without records nothing: today\'s five tabs, and its address shows the empty state', async () => {
+  it('costs a repository without records nothing: today\'s six tabs, and its address shows the empty state', async () => {
     connect();
     state.experiments = { status: 'ready', list: list([]), readAtMs: READ_AT };
     window.history.replaceState(null, '', '/ko/architecture/?view=experiments');
     await mount();
     expect(tabIds()).toEqual([
+      'harness-tab-start',
       'harness-tab-context',
       'harness-tab-guardrails',
       'harness-tab-checks',
@@ -1010,9 +1030,9 @@ describe('the versions of the rules', () => {
     expect(screen.queryByTestId('harness-rules-save')).toBeNull();
   });
 
-  it('answers its address with Context where no version is left', async () => {
+  it('answers its address with Start here where no version is left', async () => {
     connect({ ...twoVersions, versions: [] }, 'versions');
     await mount();
-    expect(document.querySelector('[data-harness-section="context"]')).not.toBeNull();
+    expect(screen.getByTestId('harness-start')).toBeInTheDocument();
   });
 });

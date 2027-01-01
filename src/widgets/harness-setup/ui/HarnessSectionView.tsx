@@ -190,20 +190,11 @@ export function HarnessSectionView({
   /* The chosen row waits for the person's return, as the scroll does; a file opened from another tab goes before it. */
   const [keptItem, keepItem] = useArrivalMemory<string | null>(scrollScope && `${scrollScope}:harness-item:${tab}`, null);
   const [openedItem, setOpenedItem] = useState(initialItem);
-  const chosenItem = openedItem ?? keptItem;
   const setChosenItem = (key: string | null) => {
     setOpenedItem(null);
     keepItem(key);
   };
   const listPane = useRef<HTMLDivElement>(null);
-  /* A file opened from another tab is scrolled to, so the row it selected is on screen. */
-  useEffect(() => {
-    if (initialItem === null) return;
-    const rows = listPane.current?.querySelectorAll<HTMLElement>('[data-option-key]') ?? [];
-    const row = Array.from(rows).find((candidate) => candidate.dataset.optionKey === initialItem);
-    /* A DOM without layout (jsdom) has no scrollIntoView. */
-    if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
-  }, [initialItem]);
   /* The hook open under Checks › Edit, which a problem's Show opens from above the stages. */
   const [openHook, setOpenHook] = useState<string | null>(null);
   const [checksStage, setChecksStage] = useArrivalMemory<PathStageId | null>(scrollScope && `${scrollScope}:harness-stage`, null);
@@ -274,6 +265,16 @@ export function HarnessSectionView({
     scopeOptions[0]?.key ??
     itemOptions[0]?.item.key ??
     null;
+  const openedKey = openedItem === null ? null : optionKeyOf(openedItem);
+  const chosenItem = openedKey ?? keptItem;
+  /* A file opened from another tab is scrolled to, so the row it selected is on screen. */
+  useEffect(() => {
+    if (openedKey === null) return;
+    const rows = listPane.current?.querySelectorAll<HTMLElement>('[data-option-key]') ?? [];
+    const row = Array.from(rows).find((candidate) => candidate.dataset.optionKey === openedKey);
+    /* A DOM without layout (jsdom) has no scrollIntoView. */
+    if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
+  }, [openedKey]);
   /* A re-read keeps the selected row while it still exists, else selects the section's first. */
   const selectedKey = holds(chosenItem) ? chosenItem : fallbackKey;
 
@@ -647,12 +648,19 @@ export function HarnessSectionView({
           reading: scopesReading ? readingLine : null,
           count: hooks ? sizeOf(hooks) : 0,
           empty: everythingAbsent && !scopesReading,
-          openKey: openHook,
-          onOpen: setOpenHook,
+          openKey: openedKey ?? openHook,
+          onOpen: (key) => {
+            setOpenedItem(null);
+            setChecksStage('edit');
+            setOpenHook(key);
+          },
         }}
         everyTool={filter !== null}
-        stage={checksStage}
-        onStage={setChecksStage}
+        stage={openedKey === null ? checksStage : 'edit'}
+        onStage={(stage) => {
+          setOpenedItem(null);
+          setChecksStage(stage);
+        }}
         onAskAgent={onAskAgent}
         pushTimesRead={scopes?.pushTimes}
         missedPlace={missedPlace}

@@ -420,7 +420,6 @@
     }
   },
   "shell": {
-    "line": "Improve checks Claude Code's records on this Mac · keeps numbers only, sends nothing",
-    "open": "Open Improve"
+    "line": "Improve checks Claude Code's records on this Mac. It keeps numbers only and sends nothing."
   }
 }

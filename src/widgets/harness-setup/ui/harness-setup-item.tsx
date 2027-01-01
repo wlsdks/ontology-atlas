@@ -240,7 +240,7 @@ function copyTarget(path: string): string {
   return anchor < 0 ? path : path.slice(0, anchor);
 }
 
-function fixRequestText(request: FixRequest, t: TranslateFn): string {
+export function fixRequestText(request: FixRequest, t: TranslateFn): string {
   return request.kind === 'hook-missing'
     ? t('loop.askAgentHookMissing', { script: quotedLine(request.script), config: quotedLine(request.config), event: request.event, line: quotedLine(request.line) })
     : t('loop.askAgentCodexCap', { path: quotedLine(request.path), size: formatBytes(request.bytes) });
