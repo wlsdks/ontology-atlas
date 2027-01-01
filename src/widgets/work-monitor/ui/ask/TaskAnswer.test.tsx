@@ -34,10 +34,10 @@ const send = vi.fn<(ask: string, answer: GivenAnswer) => Promise<Sending>>();
 
 const command = (id: string, given = 'ls'): TaskAsk => ({ id, task: 'task', terminal: 't', askedAt: '2026-12-25T10:00:00.000Z', elsewhere: null, what: { kind: 'command', command: given, description: null, inBackground: false, limitMs: null, others: [] } });
 
-function Stage({ goesOn = false, isFileOpen = false, onShift }: { goesOn?: boolean; isFileOpen?: boolean; onShift?: (px: number) => void }) {
+function Stage({ goesOn = false, isFileOpen = false, isOutsideWork, onShift }: { goesOn?: boolean; isFileOpen?: boolean; isOutsideWork?: boolean; onShift?: (px: number) => void }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const view = useTaskAnswer({ task: 'task', goesOn, readAtMs: Date.parse('2026-12-25T10:01:00.000Z'), isFileOpen });
-  return <TaskAnswer view={view} terminal={terminal} focusBelow={focus} titleRef={titleRef} onShift={onShift} />;
+  return <TaskAnswer view={view} terminal={terminal} focusBelow={focus} titleRef={titleRef} onShift={onShift} isOutsideWork={isOutsideWork} />;
 }
 const show = (props: Parameters<typeof Stage>[0] = {}) => render(<IntlProvider locale="en" messages={en}><Stage {...props} /></IntlProvider>);
 const asked = (...asks: TaskAsk[]) => act(() => rust.reader!.onSnapshot({ asks, standings: [] }));
@@ -368,4 +368,17 @@ it('lets an Allow out where only what Git says of the same text is new', async (
   held(overwrites(1, false));
   await press('work-ask-allow');
   expect(send.mock.calls).toEqual([['one', { kind: 'allow-once' }]]);
+});
+
+it('a person on their way to the question has the keyboard on it in Work, never on the card of the screen they leave', async () => {
+  const { pageAsks } = await import('../../model/ask/page-asks');
+  const { unmount } = show({ isOutsideWork: true });
+  asked(command('one'));
+  act(() => pageAsks.goTo('task'));
+  expect(screen.getByTestId('work-ask-title')).not.toBe(document.activeElement);
+  expect(screen.getByTestId('work-ask-status').textContent).not.toContain('semicolon');
+  unmount();
+  show();
+  expect(screen.getByTestId('work-ask-title')).toBe(document.activeElement);
+  expect(screen.getByTestId('work-ask-status').textContent).toContain('semicolon');
 });

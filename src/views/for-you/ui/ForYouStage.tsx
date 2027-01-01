@@ -109,7 +109,7 @@ function TaskStage({ row, task, onOpen, onLeaveCard }: { row: ForYouSessionRow; 
         <StopClock since={row.firstSeenMs} atLeast />
       </StageHead>
       <div data-testid="for-you-task-ask" className="mt-4 flex max-h-[64cqh] flex-col">
-        <TaskAnswer view={view} isLarge terminal={null} focusBelow={onLeaveCard} titleRef={titleRef} />
+        <TaskAnswer view={view} isLarge isOutsideWork terminal={null} focusBelow={onLeaveCard} titleRef={titleRef} />
       </div>
     </StageItem>
   );
