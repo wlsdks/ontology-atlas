@@ -42,7 +42,8 @@ export interface ProjectFrontmatterPatch {
 export interface ProjectMutations {
   /** Answers where the note is and the exact text it holds, for an Undo. */
   createProject: (input: ProjectInput) => Promise<{ slug: string; text: string }>;
-  updateProject: (input: ProjectInput) => Promise<void>;
+  /** Answers the exact text it wrote, for an Undo; `false` when the note already said it. */
+  updateProject: (input: ProjectInput) => Promise<string | false>;
   /** Answers the exact text it wrote, for an Undo; `false` when the note already said it. */
   patchProject: (
     slug: string,
@@ -66,6 +67,12 @@ export class ProjectNoFolderError extends Error {
     super(NO_FOLDER_REJECTION);
     this.name = 'ProjectNoFolderError';
   }
+}
+
+/** A rename takes the document's own `#` line along where it says the old name, as a rename on the map does. */
+function headingWith(doc: VaultDoc | undefined, next: string | undefined): { heading?: { previous: string; next: string } } {
+  const previous = doc?.frontmatter.name ?? doc?.frontmatter.title;
+  return typeof previous === 'string' && next !== undefined && next !== previous ? { heading: { previous, next } } : {};
 }
 
 /** A form opened on the borrowed body opening and left alone: writing it would invent a description. */
@@ -101,8 +108,7 @@ export function useProjectMutations(): ProjectMutations {
       const existing = found?.doc;
       const slug = existing?.slug ?? `projects/${input.slug}`;
       if (!existing && !vault.fileHandles.has(slug)) {
-        await vault.createNodeDoc(newProjectRequest(input));
-        return;
+        return (await vault.createNodeDoc(newProjectRequest(input))).text;
       }
       const fm: Record<string, string | number | boolean | string[] | null> = {
         kind: 'project',
@@ -125,7 +131,7 @@ export function useProjectMutations(): ProjectMutations {
         delete fm.name;
         fm.title = input.name;
       }
-      await vault.updateFrontmatter(slug, fm, { expectedMtime: seenTimeOf(vault.manifest, slug) });
+      return vault.updateFrontmatter(slug, fm, { expectedMtime: seenTimeOf(vault.manifest, slug), ...headingWith(existing, input.name) });
     },
     [mode, vault],
   );
@@ -167,7 +173,7 @@ export function useProjectMutations(): ProjectMutations {
         updates.tags = patch.tags;
       }
 
-      return vault.updateFrontmatter(existing.slug, updates, { expectedMtime: existing.mtime });
+      return vault.updateFrontmatter(existing.slug, updates, { expectedMtime: existing.mtime, ...headingWith(existing, patch.name) });
     },
     [mode, vault],
   );

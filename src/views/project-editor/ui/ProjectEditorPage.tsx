@@ -147,15 +147,15 @@ function EditorContent({
           return;
         }
       } else {
-        await projectMutations.updateProject(input);
-        if (options.behavior === "stay") {
-          toast.show(t("savedToast", { name: input.name }), "success");
-          return;
-        }
-        toast.show(t("savedToast", { name: input.name }), "success", {
-          label: t("openPublicLabel"),
-          onClick: () => void navigate(projectDetailAddress(input.slug)),
+        const message = t("savedToast", { name: input.name });
+        const wrote = await runManualWrite({
+          slug: projectNoteOfManifest(vault.manifest, input.slug)?.doc.slug ?? `projects/${input.slug}`,
+          name: input.name,
+          message,
+          write: () => projectMutations.updateProject(input),
         });
+        if (!wrote) toast.show(message, "success");
+        if (options.behavior === "stay") return;
         releaseUnsaved();
       }
       void navigate(returnAddress);
