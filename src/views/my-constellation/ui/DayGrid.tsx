@@ -135,6 +135,8 @@ export function DayGrid({ grid, isRead = true, areDaysKnown = isRead, chosen = n
     if (date === null) return;
     setStop(date);
     show(date);
+    // The words stand over the whole year, which a page scrolled down has under its title bar.
+    if (event.target.matches(':focus-visible')) event.target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   };
 
   const rows = useMemo(
@@ -183,9 +185,10 @@ export function DayGrid({ grid, isRead = true, areDaysKnown = isRead, chosen = n
                     data-step={day.step}
                     data-shown={day === shownDay || undefined}
                     tabIndex={isRead ? (index === tabStop ? 0 : -1) : undefined}
-                    style={isArriving ? ({ ...placeOf(index), '--year-back': 1 - index / today } as CSSProperties) : placeOf(index)}
+                    style={{ ...placeOf(index), '--weekday': weekday, ...(isArriving && { '--year-back': 1 - index / today }) } as CSSProperties}
                     className={cn(
-                      'rounded-micro outline-[1.5px] outline-offset-2 outline-transparent data-shown:outline-[color:var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-[color:var(--color-indigo-accent)]',
+                      // The ledge and the gap over it, and the days above this one.
+                      'scroll-mt-[calc(var(--app-title-bar-height)+4.5rem+var(--weekday)*(var(--growth-day)+5px))] rounded-micro outline-[1.5px] outline-offset-2 outline-transparent data-shown:outline-[color:var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-[color:var(--color-indigo-accent)]',
                       STEP_GROUND[day.step],
                       isArriving ? 'motion-year-day' : 'transition-[outline-color,opacity] duration-[var(--motion-fast)]',
                       !areDaysKnown && day.step === 0 && 'opacity-42',
