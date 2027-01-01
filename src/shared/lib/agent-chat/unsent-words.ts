@@ -1,7 +1,7 @@
 import { withoutPictures } from '@/shared/lib/agent-chat/chat-pictures';
 import { readStoredText, removeStoredText, writeStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
-import { holdWords } from './kept-words';
+import { holdWords } from '@/shared/lib/navigation/kept-words';
 
 const keyOf = (place: string) => `unsent-words:${place}`;
 

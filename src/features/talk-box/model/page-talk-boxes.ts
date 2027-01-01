@@ -1,7 +1,7 @@
 import type { TalkSendInput } from '@/shared/contract/task-asks';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
-import { keepUnsentWords, unsentWords } from '@/shared/lib/navigation/unsent-words';
+import { keepUnsentWords, unsentWords } from '@/shared/lib/agent-chat/unsent-words';
 
 import { createTalkBoxes, type SendBecame, type StopBecame } from './talk-boxes';
 

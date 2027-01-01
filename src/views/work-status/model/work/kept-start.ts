@@ -1,4 +1,4 @@
-import { keepUnsentWords, unsentWords } from '@/shared/lib/navigation/unsent-words';
+import { keepUnsentWords, unsentWords } from '@/shared/lib/agent-chat/unsent-words';
 import { parseStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
 
 import type { StartBox } from './start-boxes';

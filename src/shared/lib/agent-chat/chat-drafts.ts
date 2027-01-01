@@ -1,5 +1,5 @@
 import { holdWords } from '@/shared/lib/navigation/kept-words';
-import { keepUnsentWords, unsentWords } from '@/shared/lib/navigation/unsent-words';
+import { keepUnsentWords, unsentWords } from '@/shared/lib/agent-chat/unsent-words';
 
 import { EMPTY_BOX, outlivesScreen, ownWords, type MessageBox } from './message-box';
 
