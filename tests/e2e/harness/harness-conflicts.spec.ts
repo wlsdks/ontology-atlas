@@ -486,10 +486,13 @@ test.describe("harness conflicts", () => {
       // The page's clock runs many frames in one go, so each shape is caught as it is written.
       await page.evaluate(() => {
         const drawn = new Set<number>();
+        const endOf = (shape: string) => Number(shape.split(" ").at(-1));
+        // A label measured late draws the old lines once more.
+        const old = new Set([...document.querySelectorAll("path[data-line]")].map((path) => endOf(path.getAttribute("d")!)));
         (window as unknown as { __endsY: Set<number> }).__endsY = drawn;
         const write = SVGPathElement.prototype.setAttribute;
         SVGPathElement.prototype.setAttribute = function (name, value) {
-          if (name === "d" && this.dataset.line) drawn.add(Number(value.split(" ").at(-1)));
+          if (name === "d" && this.dataset.line && !old.has(endOf(value))) drawn.add(endOf(value));
           write.call(this, name, value);
         };
       });
@@ -498,7 +501,7 @@ test.describe("harness conflicts", () => {
       const settledY = await page.getByTestId("harness-conflicts-map").evaluate((map) => Number(map.querySelector("path[data-line]")!.getAttribute("d")!.split(" ").at(-1)));
       const onTheWay = await page.evaluate((settled) => [...(window as unknown as { __endsY: Set<number> }).__endsY].filter((y) => y !== settled).length, settledY);
       if (reducedMotion === "reduce") expect(onTheWay).toBe(0);
-      else expect(onTheWay, "ends drawn on the way, past the two old ones").toBeGreaterThan(2);
+      else expect(onTheWay, "ends drawn on the way").toBeGreaterThan(2);
     });
   }
 });
