@@ -319,6 +319,29 @@ test("forty branches, fourteen jobs and a step of three hundred letters keep the
   expect(scrolls).toBe(false);
 });
 
+test("History says what CI said on the line in place of the dot, and the environments before the sentence, in both of its lists", async ({ page }) => {
+  await openGithub(page);
+  await askGithub(page);
+  await page.getByTestId("git-github-ask-deployments").click();
+  await expect(page.getByTestId("git-github-flag")).toHaveCount(2);
+  await goToPlace(page, "history");
+  const states = page.getByTestId("git-lanes").locator("[data-state]");
+  const row = (hash: string) => page.locator(`[data-testid="git-commit-row"][data-commit="${hash}"]`);
+  await expect(states).toHaveCount(2);
+  expect(await states.evaluateAll((marks) => marks.map((one) => one.getAttribute("data-state")))).toEqual(["running", "passed"]);
+  const middle = (box: { y: number; height: number } | null) => box!.y + box!.height / 2;
+  expect(middle(await states.first().boundingBox())).toBeCloseTo(middle(await row(main(0)).boundingBox()), 0);
+  await expect(row(main(0))).toContainText("Running");
+  const names = row(main(3)).getByTestId("git-row-names");
+  await expect(names).toContainText("github-pages");
+  const [before, sentence] = [(await names.boundingBox())!, (await row(main(3)).locator("[data-sentence]").boundingBox())!];
+  expect(before.x + before.width).toBeLessThanOrEqual(sentence.x);
+
+  await sideRow(page, "branch:feat/ship").click();
+  await expect(row(PASSED)).toBeVisible();
+  await expect(states).toHaveCount(1);
+});
+
 test("the keyboard alone goes from the sidebar to a step that failed and back, and every state has its shape", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await openGithub(page, world(), { place: "history" });
