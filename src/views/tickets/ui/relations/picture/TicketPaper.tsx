@@ -2,6 +2,7 @@ import { memo } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
+import { tabsX } from '../../../model/relations/picture/far-ends';
 import * as px from '../../../model/relations/picture/measures';
 import type { Form } from '../../../model/relations/picture/paper';
 import { hangingTab, paperAtRight, paperUnder, slimPaper, stripUnder, stubAcross, stubAtLeft } from '../../../model/relations/picture/paper-outline';
@@ -12,8 +13,6 @@ const TAB = 'fill-[var(--color-status-warning)] transition-opacity';
 const DIM = 'opacity-35';
 const RUNS_ON_PX = 12;
 const RING_PX = 3;
-/** The title starts here, and the tabs under it with it. */
-const TEXT_FROM_PX = 9;
 const MORE_ROOM_PX = 30;
 
 interface TicketPaperProps {
@@ -27,11 +26,13 @@ interface TicketPaperProps {
   /** Nobody took it: its paper is not there yet. */
   isVacant?: boolean;
   tabs: number;
+  /** As many of them as leave room for the numbers beside them; `null` where there are none. */
+  mostTabs: number | null;
   isDim: boolean;
 }
 
 /** A ticket as it lies in the picture: its stub, its paper as far as something is written on it, and under it what is left for a person. */
-export const TicketPaper = memo(function TicketPaper({ form, width, height, paperPx, stubPx, isWhole, isVacant = false, tabs, isDim }: TicketPaperProps) {
+export const TicketPaper = memo(function TicketPaper({ form, width, height, paperPx, stubPx, isWhole, isVacant = false, tabs, mostTabs, isDim }: TicketPaperProps) {
   const seam = <Seam form={form} stubPx={stubPx} width={width} height={paperPx} />;
   const tear = isWhole ? 0 : px.TEAR_PX;
   return (
@@ -55,7 +56,7 @@ export const TicketPaper = memo(function TicketPaper({ form, width, height, pape
           {isWhole ? seam : null}
         </>
       )}
-      {form === 'slim' ? null : <Tabs count={tabs} x={(form === 'wide' ? stubPx + tear : 0) + TEXT_FROM_PX} y={paperPx} width={width} isDim={isDim} />}
+      {form === 'slim' ? null : <Tabs count={tabs} most={mostTabs} x={tabsX(form, stubPx, isWhole)} y={paperPx} width={width} isDim={isDim} />}
       <rect x={-RING_PX} y={-RING_PX} width={width + 2 * RING_PX} height={(form === 'slim' ? height : paperPx) + 2 * RING_PX} rx={8} className="hidden fill-none stroke-[var(--color-indigo-focus-ring)] stroke-2 group-focus-visible/ticket:block" />
     </svg>
   );
@@ -65,9 +66,9 @@ function Seam({ form, stubPx, width, height }: { form: Form; stubPx: number; wid
   return <path className="fill-none stroke-[var(--color-canvas)] stroke-2 [stroke-dasharray:0_5] [stroke-linecap:round]" d={form === 'wide' ? `M${stubPx} 9V${height - 8}` : `M9 ${px.STUB_ACROSS_PX}H${width - 8}`} />;
 }
 
-function Tabs({ count, x, y, width, isDim }: { count: number; x: number; y: number; width: number; isDim: boolean }) {
+function Tabs({ count, most, x, y, width, isDim }: { count: number; most: number | null; x: number; y: number; width: number; isDim: boolean }) {
   const room = Math.max(1, Math.floor((width - x - MORE_ROOM_PX) / px.TAB_PITCH_PX));
-  const shown = count > room ? Math.max(0, room - 2) : count;
+  const shown = most ?? (count > room ? Math.max(0, room - 2) : count);
   return (
     <>
       {Array.from({ length: shown }, (_, at) => <path key={at} className={cn(TAB, isDim && DIM)} d={hangingTab(x + at * px.TAB_PITCH_PX, y + 1)} />)}

@@ -1,9 +1,11 @@
-import { clearIn, type Gap } from './crossings';
-import { ARROW_GAP_PX, COLUMN_GAP_PX, CROSSING_PX, TABS_PX } from './measures';
+import { clearIn, filledIn, type Gap } from './crossings';
+import { ARROW_GAP_PX, CROSSING_PX, FAR_ROW_PX } from './measures';
 import type { PictureTicket } from './picture-ticket';
 
 const HOUR_MS = 3_600_000;
 const MIDNIGHT_PX = 8;
+/** Between the line of now and numbers over the newest ticket of a column. */
+const UNDER_NOW_PX = 4;
 
 /** How far below its top the picture stands at a moment: the order is exact, the length is what the words need. */
 export interface Clock {
@@ -46,10 +48,10 @@ export function clockOf({ tickets, gaps, topMs, rate, leastHeightOf, dayOf, stan
   for (const ticket of tickets) keepApart(ticket.endedMs, ticket.beganMs, leastHeightOf(ticket));
   for (const gap of gaps) {
     const { older, newer, passing, hasArrow } = gap;
+    if (older && !newer && gap.hasRowOver && older.endedMs < topMs) keepApart(topMs, older.endedMs, FAR_ROW_PX + UNDER_NOW_PX);
     if (!older || !newer) continue;
-    const tabs = newer.hasTabs ? TABS_PX : 0;
     const clear = clearIn(gap);
-    keepApart(newer.beganMs, older.endedMs, Math.max(COLUMN_GAP_PX + tabs, hasArrow ? ARROW_GAP_PX : 0, passing.length > 0 ? clear.underNewer + clear.overOlder + (passing.length - 1) * CROSSING_PX : 0));
+    keepApart(newer.beganMs, older.endedMs, Math.max(filledIn(gap), hasArrow ? ARROW_GAP_PX : 0, passing.length > 0 ? clear.underNewer + clear.overOlder + (passing.length - 1) * CROSSING_PX : 0));
   }
   const fixed = (index: number): number | null => (standing && moments[index]! >= standing.downToMs ? standing.clock.belowTop(moments[index]!) : null);
   const highest = moments.map(() => 0);

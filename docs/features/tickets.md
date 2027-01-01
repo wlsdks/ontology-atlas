@@ -157,16 +157,21 @@ It is drawn from 10 lines on that are at least a hundredth of what the earlier o
 what is less stands in the panel. Tickets with a line lie lighter than those without. Quiet
 hours take little height, and a ticket that ran longer than its words need goes on as its
 stub. A stub says how long an ended ticket took, rounded to one unit; the panel tells it to
-the minute. Where two lines cross, the longer one breaks. An amber marker hangs under a ticket for each thing
+the minute. Where two lines cross, the longer one breaks. Two tickets too far apart to be
+seen at once get no line: a short arrow under the later one and another over the earlier one
+name each other's numbers. An amber marker hangs under a ticket for each thing
 it left for a person. Tickets nobody took stand over the line of now.
 
 With many at once, those with a line, a marker or a state keep their titles and the rest are
 slim bars that say their name under the pointer; the row of now says how many of them are in
-view, where that fits. A slim ticket gets a line only in the nearest column, from one that has
-no other. Up to 300 tickets are shown, and older ones
+view, where that fits. A slim ticket is named by its number at the other end. Up to 300 tickets are shown, and older ones
 join below as the person scrolls. Where there are more, a strip at the right has a bar a day
 for the last 90 days; a press on a day shows the picture up to that day's end, and **Show the
 newest** leads back.
+
+A number says its ticket's title and how many lines under the pointer. A press opens that
+ticket and brings it into view, also one that is not loaded yet, and Escape leads back to
+where the number was pressed.
 
 A press on a ticket lights it and those it has a line with, which then say how many lines, and
 opens its panel: when it ran, which later tickets changed its code and how much of it, whose

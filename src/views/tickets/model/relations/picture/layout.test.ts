@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { lengthOf, type PictureLayout, type PlacedLine, type PlacedTicket } from './layout';
 import { createPictureLayouts } from './layouts-of-pages';
-import { ENDS_ACROSS_PX, PASSING_PX, TABS_PX } from './measures';
+import { farRow, farRowTop, tabsX } from './far-ends';
+import { ENDS_ACROSS_PX, FAR_ROW_PX, MOST_LINE_PX, PASSING_PX, TAB_PITCH_PX, TABS_PX } from './measures';
 import { ranAtOnce } from './picture-ticket';
-import { busyPage, frame, page, ticket } from './picture.fixture';
+import type { PictureFrame } from './layout';
+import { busyPage, frame, page, threeDays, ticket } from './picture.fixture';
 
 const layOut = (...[pages, given = frame()]: Parameters<ReturnType<typeof createPictureLayouts>> | [Parameters<ReturnType<typeof createPictureLayouts>>[0]]) => createPictureLayouts()(pages, given);
 const placeOf = (layout: PictureLayout, number: number) => layout.tickets.find((each) => each.ticket.number === `T-${number}`)!;
@@ -33,6 +35,8 @@ function crossedBy(layout: PictureLayout): string[] {
   }));
 }
 
+type Box = Record<'left' | 'right' | 'top' | 'bottom', number>;
+
 const boxesOf = (layout: PictureLayout) => layout.tickets.flatMap((each) => painted(each).slice(0, 2).map((box) => ({ ...box, number: each.ticket.number })));
 
 /** The least distance of a line from the paper and the stub of every ticket it does not end at. */
@@ -57,6 +61,15 @@ function brokenAt(layout: PictureLayout): number[] {
   }))));
 }
 
+/** The numbers under and over each ticket, with their arrow, where its tabs leave room. */
+const rowsOf = (layout: PictureLayout, { measure, stubPx }: PictureFrame, tabs: number) => layout.tickets.flatMap(({ ticket: { number, hasTabs, isOpen }, form, x, y, width, height, paperPx, farOut, farInto, hasLineUnder, hasLineOver }) => (['out', 'into'] as const).flatMap((side) => {
+  const ends = side === 'out' ? farOut : farInto;
+  if (ends.length === 0 || form === 'slim') return [];
+  const row = farRow({ side, ends, first: null, form, width, stubPx, isWhole: isOpen, runsOn: paperPx < height, tabs: hasTabs ? tabs : 0, hasLine: side === 'out' ? hasLineUnder : hasLineOver, measure: (text) => measure(text) * 0.88 });
+  const top = y + farRowTop(side, paperPx);
+  return [{ number, side, row, tabsEnd: side === 'out' && hasTabs ? x + tabsX(form, stubPx, isOpen) + row.mostTabs * TAB_PITCH_PX : -Infinity, left: x + row.wordsX, right: x + row.arrowX + 5, top, bottom: top + FAR_ROW_PX - 2 }];
+}));
+
 /** The ends of lines at each ticket's two sides. */
 function endsAt(layout: PictureLayout) {
   const ends = new Map<string, { left: number[]; right: number[] }>();
@@ -74,6 +87,9 @@ function endsAt(layout: PictureLayout) {
 }
 
 const SETS = [
+  ['three real days at 1512', threeDays(), frame()],
+  ['three real days at 840', threeDays(), frame({ widthPx: 780 })],
+  ['three real days at 2400', threeDays(), frame({ widthPx: 2340 })],
   ['a few at 1512', busyPage(33, 7, { perHour: 1 }), frame()],
   ['a few at 840', busyPage(33, 7, { perHour: 1 }), frame({ widthPx: 780 })],
   ['many at 1512', busyPage(300, 3), frame({ hasStrip: true, stubPx: 54 })],
@@ -104,6 +120,30 @@ describe.each(SETS)('the picture of %s', (_, tickets, given) => {
     expect(nearestPassed(layout)).toBeGreaterThanOrEqual(PASSING_PX - 0.01);
   });
 
+  it('draws no line longer than can be seen at once, and tells every other join by a number', () => {
+    for (const { top, bottom } of layout.lines) expect(bottom - top).toBeLessThanOrEqual(MOST_LINE_PX);
+    const drawn = new Set(layout.lines.map(({ join }) => `${join.later.number} ${join.earlier.number}`));
+    const told = (side: 'farOut' | 'farInto') => layout.tickets.flatMap((each) => each[side].map(({ number }) => (side === 'farOut' ? `${each.ticket.number} ${number}` : `${number} ${each.ticket.number}`)));
+    const [out, into] = [told('farOut'), told('farInto')];
+    const hasTitle = (number: string) => layout.tickets.find((each) => each.ticket.number === number)!.form !== 'slim';
+    for (const { later, earlier } of tickets.rewrites) {
+      const pair = `${later} ${earlier}`;
+      expect([out.includes(pair), into.includes(pair)], pair).toEqual(drawn.has(pair) ? [false, false] : [hasTitle(later), hasTitle(earlier)]);
+    }
+  });
+
+  it.each([1, 9])('lets the numbers touch no ticket, tab, line or other numbers where a ticket left %i', (tabs) => {
+    const rows = rowsOf(layout, given, tabs);
+    const meets = (one: Box, other: Box) => one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom;
+    const pieces = layout.lines.flatMap(({ points }) => points.slice(1).map(([x, y], at): Box => ({ left: Math.min(x, points[at]![0]) - 1.25, right: Math.max(x, points[at]![0]) + 1.25, top: Math.min(y, points[at]![1]) - 1.25, bottom: Math.max(y, points[at]![1]) + 1.25 })));
+    const around = [...boxesOf(layout), ...pieces];
+    for (const row of rows) {
+      expect(row.left, `${row.number} ${row.side}`).toBeGreaterThanOrEqual(row.tabsEnd);
+      expect(around.filter((box) => meets(row, box)), `${row.number} ${row.side}`).toEqual([]);
+      expect(rows.filter((other) => other !== row && meets(row, other))).toEqual([]);
+    }
+  });
+
   it('breaks the longer of two lines that cross, and leaves no scrap of it at a ticket', () => {
     const lengths = layout.lines.map(lengthOf);
     expect(lengths).toEqual(lengths.toSorted((one, other) => other - one));
@@ -126,21 +166,17 @@ it('leads a line straight down to the ticket that stands under it', () => {
   expect(lines.map(({ arrow }) => arrow.turn)).toEqual([90]);
 });
 
-it('leads a line to a slim ticket only in the nearest column, and only from one that has no other line', () => {
-  let toSlim = 0;
-  for (const seed of [3, 5, 7, 11, 13]) {
-    const layout = layOut([busyPage(60, seed, { perHour: 4 })], frame({ widthPx: 780 }));
-    const isSlim = (number: string) => layout.tickets.find((each) => each.ticket.number === number)!.form === 'slim';
-    const ends = layout.lines.map(({ join }) => [join.later.number, join.earlier.number]);
-    for (const pair of ends.filter((each) => each.some(isSlim))) {
-      toSlim += 1;
-      const [slim, titled] = isSlim(pair[0]!) ? [pair[0]!, pair[1]!] : [pair[1]!, pair[0]!];
-      expect(layout.tickets.find((each) => each.ticket.number === slim)!.x).toBe(layout.slimX);
-      expect(ends.filter((each) => each.includes(titled) && !each.some(isSlim))).toEqual([]);
-    }
-    expect(crossedBy(layout)).toEqual([]);
-  }
-  expect(toSlim).toBeGreaterThan(0);
+it('tells a join to a ticket that is not there yet by its number, and keeps it once that ticket is there', () => {
+  const given = frame();
+  const newest = page([ticket(9, 3, 1), ticket(8, 6, 4)], [[9, 2, 40], [9, 8]]);
+  const older = page([ticket(2, 12, 9), ticket(1, 20, 15)], [[9, 2, 40], [2, 1]]);
+  const layOutPages = createPictureLayouts();
+  const above = placeOf(layOutPages([newest], given), 9);
+  expect(above.farOut).toEqual([{ number: 'T-2', lines: 40 }]);
+  const whole = layOutPages([newest, older], given);
+  expect(placeOf(whole, 9)).toEqual(above);
+  expect(placeOf(whole, 2).farInto).toEqual([{ number: 'T-9', lines: 40 }]);
+  expect(whole.lines.map(({ join }) => `${join.later.number} ${join.earlier.number}`).sort()).toEqual(['T-2 T-1', 'T-9 T-8']);
 });
 
 it('lays older tickets beside a page on which every one goes on', () => {

@@ -46,6 +46,7 @@ export interface TimeTicketProps {
   stubPx: number;
   titleLines: number;
   tabs: number;
+  mostTabs?: number | null;
   isVacant?: boolean;
   /** Its two papers are still one. */
   isWhole: boolean;
@@ -62,9 +63,8 @@ export interface TimeTicketProps {
 }
 
 /** One ticket at its place in the picture. What a press or a key does to it, the list says. */
-export const TimeTicket = memo(function TimeTicket({ number, title, name, form, x, y, width, height, paperPx, stubPx, titleLines, tabs, isVacant = false, isWhole, standing, since, took, lines, emphasis, isPointed, isStop }: TimeTicketProps) {
-  // By `left` and `top`: WebKit keeps the words in sight by where a moved ticket would be without its `translate`.
-  const place: CSSProperties = { left: x, top: y, width, height };
+export const TimeTicket = memo(function TimeTicket({ number, title, name, form, x, y, width, height, paperPx, stubPx, titleLines, tabs, mostTabs = null, isVacant = false, isWhole, standing, since, took, lines, emphasis, isPointed, isStop }: TimeTicketProps) {
+  const place: CSSProperties = { translate: `${x}px ${y}px`, width, height };
   const isPressed = emphasis === 'pressed';
   return (
     <li className="contents">
@@ -79,13 +79,12 @@ export const TimeTicket = memo(function TimeTicket({ number, title, name, form, 
         title={form === 'slim' ? `${number}, ${title}` : undefined}
         tabIndex={isStop ? 0 : -1}
         style={place}
-        className={cn('group/ticket absolute block text-left outline-none group-data-arriving/picture:transition-[left,top,width,height] group-data-arriving/picture:duration-[var(--motion-slow)]', PAPER[emphasis], isPressed ? null : HOVER)}
+        className={cn('group/ticket absolute left-0 top-0 block text-left outline-none group-data-arriving/picture:transition-[translate,width,height] group-data-arriving/picture:duration-[var(--motion-slow)]', PAPER[emphasis], isPressed ? null : HOVER)}
       >
-        <TicketPaper form={form} width={width} height={height} paperPx={paperPx} stubPx={stubPx} isWhole={isWhole} isVacant={isVacant} tabs={tabs} isDim={emphasis === 'dim'} />
+        <TicketPaper form={form} width={width} height={height} paperPx={paperPx} stubPx={stubPx} isWhole={isWhole} isVacant={isVacant} tabs={tabs} mostTabs={mostTabs} isDim={emphasis === 'dim'} />
         {form === 'slim' ? null : (
           <span aria-hidden className="absolute inset-x-0 top-0 block" style={{ height: paperPx }}>
-            {/* While a high one passes the top of the window its title stays in sight. */}
-            <span className={cn('sticky top-0 flex', form === 'narrow' && 'flex-col')}>
+            <span className={cn('flex', form === 'narrow' && 'flex-col')}>
               <span className={cn('flex-none text-label leading-body tabular-nums transition-colors', NUMBER[emphasis], form === 'wide' ? 'pt-1 text-center' : 'flex h-6 gap-2.5 pl-2.25 pt-0.5')} style={form === 'wide' ? { width: stubPx } : undefined}>
                 {number}
                 {lines ? <span className={cn('font-[var(--font-weight-emphasis)] text-[color:var(--color-growth-point)]', form === 'wide' && 'block')}>{lines}</span> : took ? <span data-took className={cn(form === 'wide' && 'block', TOOK[emphasis])}>{took}</span> : null}

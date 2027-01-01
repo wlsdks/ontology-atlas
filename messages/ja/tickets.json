@@ -40,6 +40,8 @@
         "changed": "{tickets}のコードを変えました",
         "line": "{a}が{b}の{t, number}行中{n, number}行を変えました"
       },
+      "more": "+{n}",
+      "farHint": "{title}、{n, number}行",
       "slim": "細くしたチケット{n, number}枚",
       "gitUnread": "変わったコードをGitで確認できませんでした",
       "laterNotAsked": "この後のチケットは300枚まで確認しました"

@@ -4,19 +4,22 @@ import { useTranslations } from 'use-intl';
 import type { RowRead, TicketInTime } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 
 import { slideForPanel } from '../../../model/relations/picture/clear-of-panel';
+import { farRow } from '../../../model/relations/picture/far-ends';
 import { inView, stretchAt, type Stretch } from '../../../model/relations/picture/in-view';
-import type { PictureLayout } from '../../../model/relations/picture/layout';
+import type { PictureLayout, PlacedTicket } from '../../../model/relations/picture/layout';
 import { UNTAKEN_HEIGHT_PX } from '../../../model/relations/picture/measures';
 import type { RewritesOf } from '../../../model/relations/picture/rewrites-of';
 import { walkTo } from '../../../model/relations/picture/walk';
 import type { TicketWords } from '../../use-ticket-words';
+import { FarRows, type ShownFarRow } from './FarRows';
 import { RewriteLines } from './RewriteLines';
 import { DayRules, Ruler } from './Ruler';
 import { SlimCount } from './SlimCount';
 import { TimeTicket, type Emphasis } from './TimeTicket';
-import type { PictureType } from './use-picture-type';
+import { LABEL_OF_BODY, type PictureType } from './use-picture-type';
 import { useTicketShown } from './use-ticket-shown';
 
 /** The next older tickets are asked for while so much of the picture is left. */
@@ -53,14 +56,18 @@ export interface PictureProps {
   /** What the open panel speaks of; `null` while there is none. */
   lit: ReadonlySet<string> | null;
   pointed: string | null;
+  /** Also of one that is not in the picture, and is only named there. */
+  titleOf: (number: string) => string;
   onPress: (number: string) => void;
+  /** The number of a far ticket was pressed, at the ticket `from`. */
+  onNumber: (number: string, from: string) => void;
   /** The empty ground was pressed. */
   onGround: () => void;
   onNearEnd: () => void;
 }
 
 /** The tickets in time, those that ran at once side by side, and lines from later ones into the earlier ones they changed. */
-export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, clockNow, hasStrip, isLarge, isFirstReading, isArriving, tickets, rows, rewritesOf, words, pressed, lit, pointed, onPress, onGround, onNearEnd }: PictureProps) {
+export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, clockNow, hasStrip, isLarge, isFirstReading, isArriving, tickets, rows, rewritesOf, words, pressed, lit, pointed, titleOf, onPress, onNumber, onGround, onNearEnd }: PictureProps) {
   const t = useTranslations('tickets.relations.picture');
   const { scale, style, measure } = type;
   const focus = useFocusIntent();
@@ -94,20 +101,30 @@ export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, c
     return () => element.removeEventListener('scroll', look);
   }, [scroller, scale, windowPx.height, heightPx]);
 
+  /** The ticket whose number was pressed last; another object for another press. */
+  const [going, setGoing] = useState<{ to: string } | null>(null);
+  const arrivedFor = useRef(going);
+  const isStill = usePrefersReducedMotion();
   // What was pressed elsewhere, or in an address, comes to stand where it can be seen.
   const broughtIn = useRef<string | null>(null);
   useLayoutEffect(() => {
     const element = scroller.current;
     if (pressed === null) broughtIn.current = null;
-    if (pressed === broughtIn.current) return;
+    const isGoing = going !== null && going.to === pressed && arrivedFor.current !== going;
+    if (pressed === broughtIn.current && !isGoing) return;
     const place = pressed === null ? undefined : layout.tickets.find(({ ticket }) => ticket.number === pressed);
     if (!element || !place) return;
     // Once: from then on the person scrolls where they like, also as older tickets join.
     broughtIn.current = pressed;
+    if (isGoing) {
+      arrivedFor.current = going;
+      element.scrollTo({ top: Math.max(0, place.y * scale - element.clientHeight / 3), behavior: isStill ? 'instant' : 'smooth' });
+      return;
+    }
     const [top, paper] = [place.y * scale, Math.min(place.paperPx * scale, element.clientHeight / 2)];
     const isSeen = top >= element.scrollTop && top + paper <= element.scrollTop + element.clientHeight;
     if (!isSeen) element.scrollTo({ top: Math.max(0, top - IN_VIEW_MARGIN_PX), behavior: 'instant' });
-  }, [pressed, layout, scroller, scale]);
+  }, [pressed, going, layout, scroller, scale, isStill]);
 
   const { tickets: placed, lines } = inView(layout, stretch, [focused, pressed]);
   const slidePx = lit === null ? 0 : slideForPanel(layout, { widthPx: windowPx.width / scale, scrolledPx: scrolledAside, hasStrip }, pressed, lit);
@@ -125,7 +142,24 @@ export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, c
     return !isFirstReading && [...by, ...of].some(({ isDrawn }) => isDrawn) ? 'rest' : 'quiet';
   };
   const numberAt = (target: EventTarget) => (target instanceof Element ? target.closest<HTMLElement>('[data-in-time]')?.dataset.inTime : undefined);
+  const emphasisIn = ({ ticket: { number, isOpen }, form }: PlacedTicket) => emphasisOf(number, isOpen && form !== 'slim');
+  const tabsOf = (number: string) => tickets.get(number)?.leftForPerson ?? 0;
+  const farRows = isFirstReading ? [] : placed.flatMap((place) => farRowsAt(place, { tabs: tabsOf(place.ticket.number), stubPx: layout.stubPx, pressed, isDim: emphasisIn(place) === 'dim', measure: (text) => measure(text) * LABEL_OF_BODY }));
+  const mostTabs = new Map(farRows.filter(({ side }) => side === 'out').map(({ number, row }) => [number, row.mostTabs]));
   const press = ({ target }: MouseEvent) => {
+    const far = target instanceof Element ? target.closest<HTMLElement>('[data-far-to], [data-far-more]')?.dataset : undefined;
+    if (far?.farTo !== undefined && far.farFrom !== undefined) {
+      const to = far.farTo;
+      setGoing({ to });
+      onNumber(to, far.farFrom);
+      // It waits for the ticket where that is still to come, until the person does something else.
+      return focus.focus(() => ticketInPicture(to), { preventScroll: true });
+    }
+    if (far?.farMore !== undefined) {
+      const owner = far.farMore;
+      if (owner !== pressed) onPress(owner);
+      return focus.focus(() => ticketInPicture(owner), { preventScroll: true });
+    }
     const number = numberAt(target);
     if (number === undefined) return onGround();
     setFocused(number);
@@ -156,12 +190,24 @@ export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, c
             })}
             {placed.map((place) => {
               const { ticket: { number, title, isOpen }, form, x, y, width, height, paperPx, titleLines } = place;
-              return <TimeTicket key={number} number={number} title={title} {...shown(place, layout.stubPx)} form={form} x={x} y={y} width={width} height={height} paperPx={paperPx} stubPx={layout.stubPx} titleLines={titleLines} tabs={tickets.get(number)?.leftForPerson ?? 0} isWhole={isOpen} lines={linesWith(number)} emphasis={emphasisOf(number, isOpen && form !== 'slim')} isPointed={number === pointed} isStop={number === stop} />;
+              return <TimeTicket key={number} number={number} title={title} {...shown(place, layout.stubPx)} form={form} x={x} y={y} width={width} height={height} paperPx={paperPx} stubPx={layout.stubPx} titleLines={titleLines} tabs={tabsOf(number)} mostTabs={mostTabs.get(number) ?? null} isWhole={isOpen} lines={linesWith(number)} emphasis={emphasisIn(place)} isPointed={number === pointed} isStop={number === stop} />;
             })}
           </ol>
           {isFirstReading ? null : <RewriteLines lines={lines} width={layout.width} height={layout.height} pressed={pressed} isDim={lit !== null} />}
+          {farRows.length === 0 ? null : <FarRows rows={farRows} pressed={pressed} titleOf={titleOf} />}
         </div>
       </div>
     </div>
   );
+}
+
+/** The numbers under a ticket and over it, as many as fit there now. */
+function farRowsAt({ ticket: { number, isOpen }, form, x, y, width, height, paperPx, farOut, farInto, hasLineUnder, hasLineOver }: PlacedTicket, { tabs, stubPx, pressed, isDim, measure }: { tabs: number; stubPx: number; pressed: string | null; isDim: boolean; measure: PictureType['measure'] }): ShownFarRow[] {
+  if (form === 'slim') return [];
+  return (['out', 'into'] as const).flatMap((side) => {
+    const ends = side === 'out' ? farOut : farInto;
+    if (ends.length === 0) return [];
+    const row = farRow({ side, ends, first: pressed, form, width, stubPx, isWhole: isOpen, runsOn: paperPx < height, tabs, hasLine: side === 'out' ? hasLineUnder : hasLineOver, measure });
+    return [{ number, x, y, paperPx, side, row, isOwnerPressed: number === pressed, isOwnerDim: isDim }];
+  });
 }

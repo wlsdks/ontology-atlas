@@ -4,10 +4,10 @@ import { cn } from '@/shared/lib/cn';
 
 import type { PlacedLine } from '../../../model/relations/picture/layout';
 
-const ARROW = 'M-5 -5L4.5 0L-5 5z';
-const BITE_PX = 6;
+export const ARROW = 'M-5 -5L4.5 0L-5 5z';
+export const BITE_PX = 6;
 
-/** The lines from later tickets into the earlier ones whose code they changed. Their tickets say the same in words, and take the presses. */
+/** The lines from later tickets into the earlier ones near them whose code they changed. Their tickets say the same in words, and take the presses. */
 export const RewriteLines = memo(function RewriteLines({ lines, width, height, pressed, isDim }: { lines: readonly PlacedLine[]; width: number; height: number; pressed: string | null; isDim: boolean }) {
   return (
     <svg aria-hidden data-testid="tickets-rewrites" width={width} height={height} className="pointer-events-none absolute left-0 top-0 overflow-visible">

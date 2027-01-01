@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import type { AskedMap, TicketInTime, TicketsUnread } from '@/shared/contract/tickets';
@@ -31,7 +31,7 @@ import { PictureHead, type HeadSays } from './picture/PictureHead';
 import { useBox, usePicture, type Picture as PictureMade } from './picture/use-picture';
 import { usePictureType } from './picture/use-picture-type';
 import { useRelationsOpen } from './use-relations-open';
-import { pictureScrollKey, useMoveToTicket, useTimeWindow } from './use-time-window';
+import { pictureScrollKey, useMoveToTicket, useTimeWindow, type WayDown } from './use-time-window';
 
 const PANEL = { role: 'tabpanel', id: 'tickets-tabpanel-relations', 'aria-labelledby': 'tickets-tab-relations' } as const;
 /** More than come at once, so a map of the days is of use. */
@@ -77,12 +77,12 @@ export function Relations({ root, map, list, nowMs, asked, words, unread, onShow
   const stage = useRef<HTMLDivElement>(null);
   const box = useBox(stage);
   const type = usePictureType();
-  const { untilAt, moveTo } = useTimeWindow(root);
+  const { untilAt, moveTo, moveBack } = useTimeWindow(root);
   const hasStrip = box !== null && box.width >= STRIP_FROM_PX && list.rows.length + list.older > STRIP_FROM_TICKETS;
   const today = new Date(nowMs).toDateString();
   const dayStarts = useMemo(() => (hasStrip ? dayStartsBefore(Date.parse(today)) : NO_DAYS), [hasStrip, today]);
   const over = useTicketsOverTime(root, { untilAt, dayStarts, stamp });
-  const { pages } = over;
+  const { pages, readOlder } = over;
   const made = usePicture({ over, untilAt, box, scale: type.scale, hasStrip, measure: type.measure });
   const { picture, isArriving } = usePictureShown(made, untilAt);
 
@@ -91,7 +91,36 @@ export function Relations({ root, map, list, nowMs, asked, words, unread, onShow
   const rewritesOf = useMemo(() => rewritesIn(pages), [pages]);
   const opened = useOpenTicket(root, pressed, map ?? null);
   const isMissing = pressed !== null && made !== null && !made.layout.tickets.some(({ ticket }) => ticket.number === pressed) && !made.layout.untaken.some(({ number }) => number === pressed);
-  useMoveToTicket(isMissing ? pressed : null, opened.value, untilAt, moveTo);
+  /** The number that led to the open ticket: where it was pressed, and what the picture showed then. */
+  const [cameBy, setCameBy] = useState<{ to: string; from: string; untilAt: string | null; scrollTop: number; pages: number; isLeft: boolean } | null>(null);
+  // Until the address has no ticket any more, the one that is left must not draw the picture back to its time.
+  if (cameBy?.isLeft && pressed === null) setCameBy(null);
+  const isLeaving = cameBy !== null && cameBy.isLeft && cameBy.to === pressed;
+  const isByNumber = cameBy !== null && !cameBy.isLeft && cameBy.to === pressed;
+  const way = useMemo((): WayDown | null => {
+    const told = pages.at(-1)?.told;
+    return isByNumber && told !== undefined && cameBy.untilAt === untilAt ? { pagesRead: pages.length - cameBy.pages, oldestEndedAt: told.tickets.findLast(({ endedAt }) => endedAt !== null)?.endedAt ?? null, days: pages[0]!.told.days, hasOlder: told.hasOlder, readOlder } : null;
+  }, [isByNumber, cameBy, pages, untilAt, readOlder]);
+  useMoveToTicket(isMissing && !isLeaving ? pressed : null, opened.value, untilAt, moveTo, way);
+  const showNumber = (to: string, from: string) => {
+    setCameBy({ to, from, untilAt, scrollTop: scroller.current?.scrollTop ?? 0, pages: pages.length, isLeft: false });
+    steps.showNumber(to, made?.layout.tickets.some(({ ticket }) => ticket.number === to) ?? false);
+  };
+  const showTicket = (number: string) => {
+    setCameBy(null);
+    steps.showTicket(number);
+  };
+  const pressTicket = (number: string) => {
+    setCameBy(null);
+    steps.pressTicket(number);
+  };
+  const stepBack = () => {
+    if (!isByNumber) return steps.stepBack();
+    setCameBy({ ...cameBy, isLeft: true });
+    if (cameBy.untilAt === untilAt) scroller.current?.scrollTo({ top: cameBy.scrollTop, behavior: 'instant' });
+    else moveBack(cameBy.untilAt);
+    steps.backTo(cameBy.from);
+  };
 
   const hasLists = open?.kind === 'lists' || open?.kind === 'inLists';
   const outside = useTicketsOutsideScope(root, hasLists ? map : undefined, stamp);
@@ -141,15 +170,15 @@ export function Relations({ root, map, list, nowMs, asked, words, unread, onShow
   };
   const isLarge = (pages.at(-1)?.told.hasOlder ?? false) || (picture?.layout.tickets.length ?? 0) > STRIP_FROM_TICKETS;
   const litMs = hasStrip && pressed !== null && lit ? [...lit].flatMap((number) => tickets.get(number)?.beganAt ?? []).map((moment) => Date.parse(moment)) : [];
-  const titleOf = (number: string) => tickets.get(number)?.title ?? titles.get(number) ?? '';
+  const titleOf = useCallback((number: string) => tickets.get(number)?.title ?? titles.get(number) ?? '', [tickets, titles]);
 
   const label = open === null ? null : open.kind === 'ticket' ? open.number : relation?.kind === 'group' ? relation.group.about : relation?.kind === 'line' ? names.said(relation.line) : forPerson !== null && forPerson.count > 0 ? t('panel.forPersonTitle') : keeps.groups.length > 0 ? all('again.title') : scopes('title');
   // A line or a label that is no more leads to what there is now.
   const isLists = open?.kind === 'lists' || (open?.kind === 'inLists' && relation === null && (asked.line === undefined || last !== null));
   const panel =
     open === null ? null
-    : open.kind === 'ticket' ? <TicketPanel key={open.number} number={open.number} told={tickets.get(open.number)} rewrites={rewritesOf(open.number)} titleOf={titleOf} ticketOf={(number: string): TicketInTime | undefined => tickets.get(number)} opened={opened} words={words} onTicket={steps.showTicket} onList={onOpen} />
-    : isLists ? <ListsPanel forPerson={forPerson} keeps={keeps} outside={outside} names={names} lastLine={lastLine} onTicket={steps.showTicket} onPoint={setPointed} onGroup={steps.showGroup} onLine={steps.showLine} />
+    : open.kind === 'ticket' ? <TicketPanel key={open.number} number={open.number} told={tickets.get(open.number)} rewrites={rewritesOf(open.number)} titleOf={titleOf} ticketOf={(number: string): TicketInTime | undefined => tickets.get(number)} opened={opened} words={words} onTicket={showTicket} onList={onOpen} />
+    : isLists ? <ListsPanel forPerson={forPerson} keeps={keeps} outside={outside} names={names} lastLine={lastLine} onTicket={showTicket} onPoint={setPointed} onGroup={steps.showGroup} onLine={steps.showLine} />
     : (
       <OnePaper>
         <div className="mb-2.5"><TextPress data-testid="tickets-relations-back" onClick={steps.stepBack}>{t('panel.back')}</TextPress></div>
@@ -160,12 +189,12 @@ export function Relations({ root, map, list, nowMs, asked, words, unread, onShow
     );
 
   return (
-    <div {...PANEL} data-testid="tickets-relations" onClickCapture={focusPressed} onKeyDown={(event) => stepBackOnEscape(event, open !== null, steps.stepBack)} className="flex min-h-0 flex-1 flex-col">
+    <div {...PANEL} data-testid="tickets-relations" onClickCapture={focusPressed} onKeyDown={(event) => stepBackOnEscape(event, open !== null, stepBack)} className="flex min-h-0 flex-1 flex-col">
       <p role="status" data-testid="tickets-relations-says" className="sr-only">{readingSaid}</p>
       <PictureHead says={says} onReadAgain={over.askAgain} onNewest={untilAt === null ? null : () => leaveFor(null)} left={firstTold ? { forPerson: firstTold.forPerson.count, hasRepeated: keeps.groups.length > 0 } : null} isOpen={hasLists} panelId={panelId} onLeft={steps.pressLists} />
       <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden">
         {over.unread ? <div className={PAGE_STAGE_FILL}>{unread(over.unread, over.askAgain)}</div> : picture === null || box === null ? <WaitStage mark="reading" delayed data-testid="tickets-picture-reading" title={all('reading')} /> : (
-          <Picture layout={picture.layout} scroller={scroller} keepScroll={keepScroll} windowPx={box} type={type} isNow={picture.untilAt === null} clockNow={format.dateTime(nowMs, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} hasStrip={hasStrip} isLarge={isLarge} isFirstReading={isReading} isArriving={isArriving} tickets={tickets} rows={list.rows} rewritesOf={rewritesOf} words={words} pressed={pressed} lit={lit} pointed={pointed} onPress={steps.pressTicket} onGround={closeOnGround} onNearEnd={over.readOlder} />
+          <Picture layout={picture.layout} scroller={scroller} keepScroll={keepScroll} windowPx={box} type={type} isNow={picture.untilAt === null} clockNow={format.dateTime(nowMs, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} hasStrip={hasStrip} isLarge={isLarge} isFirstReading={isReading} isArriving={isArriving} tickets={tickets} rows={list.rows} rewritesOf={rewritesOf} words={words} pressed={pressed} lit={lit} pointed={pointed} titleOf={titleOf} onPress={pressTicket} onNumber={showNumber} onGround={closeOnGround} onNearEnd={over.readOlder} />
         )}
         {hasStrip && picture && box && firstTold && firstTold.days.length > 0 ? <DayStrip days={firstTold.days} layout={picture.layout} scroller={scroller} scale={type.scale} heightPx={box.height - 12} litMs={litMs} onDay={showDay} /> : null}
         <RelationsPanel id={panelId} label={label} hasStrip={hasStrip}>{panel}</RelationsPanel>

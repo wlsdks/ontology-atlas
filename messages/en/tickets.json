@@ -40,6 +40,8 @@
         "changed": "Changed {tickets}",
         "line": "{a} changed {n, number} of the {t, number} lines {b} added"
       },
+      "more": "+{n}",
+      "farHint": "{title}, {n, number} {n, plural, one {line} other {lines}}",
       "slim": "{n, number} narrow {n, plural, one {ticket} other {tickets}}",
       "gitUnread": "Could not ask Git which code changed",
       "laterNotAsked": "Only the next 300 tickets were checked"

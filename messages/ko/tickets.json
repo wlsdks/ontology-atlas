@@ -40,6 +40,8 @@
         "changed": "{tickets} 티켓의 코드를 바꿨어요",
         "line": "{a} 티켓이 {b} 티켓의 {t, number}줄 중 {n, number}줄을 바꿨어요"
       },
+      "more": "+{n}",
+      "farHint": "{title}, {n, number}줄",
       "slim": "좁게 접은 티켓 {n, number}장",
       "gitUnread": "Git에서 바뀐 코드를 확인하지 못했어요",
       "laterNotAsked": "이 뒤 티켓은 300장까지만 확인했어요"
