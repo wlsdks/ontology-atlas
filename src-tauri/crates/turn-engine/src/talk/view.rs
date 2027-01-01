@@ -164,7 +164,10 @@ pub enum LineBody {
         written: Written,
     },
     Words {
+        /// Every letter, for whoever reads it as data.
         text: String,
+        /// What a person is shown in its place, where it may hold a secret.
+        shown: Option<String>,
         heard: HowHeard,
     },
     Step {
@@ -187,9 +190,7 @@ pub enum LineBody {
         answer: AnswerGiven,
     },
     /// Something was said or done after `since_at` and before this line, and was not heard.
-    Gap {
-        since_at: Option<Moment>,
-    },
+    Gap { since_at: Option<Moment> },
 }
 
 /// How much of a message was heard, whose text is Markdown.
@@ -274,7 +275,7 @@ pub enum TalkChange {
         before: Option<ItemKey>,
         line: TalkLine,
     },
-    /// These words follow those of the line.
+    /// These words follow those of the line, which has no `shown`.
     Grew {
         id: ItemKey,
         text: String,
@@ -530,12 +531,12 @@ impl TalkLine {
             LineBody::Person { text, added, .. } => {
                 text.len() + added.as_ref().map_or(0, String::len)
             }
-            LineBody::Words { text, heard } => {
+            LineBody::Words { text, shown, heard } => {
                 let behind = match heard {
                     HowHeard::NotWhole { behind } => behind.iter().map(String::len).sum(),
                     HowHeard::Growing | HowHeard::Whole => 0,
                 };
-                text.len() + behind
+                text.len() + shown.as_ref().map_or(0, String::len) + behind
             }
             LineBody::Step {
                 step,

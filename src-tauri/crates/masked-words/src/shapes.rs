@@ -81,8 +81,15 @@ fn marks_of_keys(text: &str) -> Vec<KeyMark> {
     marks.into_iter().map(|(_, mark)| mark).collect()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reads {
+    Words,
+    /// `root: PathBuf` is a field there, and no user with a password.
+    Code,
+}
+
 /// Adds the logins, the tokens, the words that read as chance, and what stands behind a user's name.
-pub(super) fn hide(letters: &Letters, hidden: &mut Vec<Span>) {
+pub(super) fn hide(letters: &Letters, reads: Reads, hidden: &mut Vec<Span>) {
     let mut at = 0;
     while at < letters.len() {
         if !is_of_a_run(letters.at(at)) || letters.is_mask(at) {
@@ -98,7 +105,7 @@ pub(super) fn hide(letters: &Letters, hidden: &mut Vec<Span>) {
             hidden.push(login);
         } else if has_a_token(letters, core) || is_chance(letters.part(core)) {
             hidden.push(core);
-        } else {
+        } else if reads == Reads::Words {
             hidden.extend(behind_a_user(letters, run));
         }
         at = run.to.max(at + 1);

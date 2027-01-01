@@ -27,7 +27,7 @@ async function working() {
   run.talk.begin('Answer these', 'at-the-start');
   return run;
 }
-const grows = (text: string) => ({ kind: 'words', text, heard: { kind: 'growing' } }) as const;
+const grows = (text: string) => ({ kind: 'words', text, shown: null, heard: { kind: 'growing' } }) as const;
 
 afterEach(() => void vi.useRealTimers());
 
@@ -81,7 +81,7 @@ describe('a quiet turn in a terminal', () => {
 
   it('is no whole answer where a part of its words was not heard', async () => {
     const { talk, lines, ends, over } = await working();
-    talk.add('a', { kind: 'words', text: '{"id":1', heard: { kind: 'not-whole', behind: ['3}'] } });
+    talk.add('a', { kind: 'words', text: '{"id":1', shown: null, heard: { kind: 'not-whole', behind: ['3}'] } });
     talk.finish();
     await over;
     expect(ends).toEqual([{ outcome: 'failed', error: 'answer-cut-short:not-heard-whole' }]);

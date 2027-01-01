@@ -232,7 +232,7 @@ fn row(line: &TalkLine) -> String {
     match &line.body {
         LineBody::Person { text, .. } if line.turn.is_none() => format!("waits: {text}"),
         LineBody::Person { text, .. } => format!("person: {text}"),
-        LineBody::Words { text, heard } => match heard {
+        LineBody::Words { text, heard, .. } => match heard {
             HowHeard::Whole => format!("agent: {text}"),
             HowHeard::Growing | HowHeard::NotWhole { .. } => format!("agent?: {text}"),
         },

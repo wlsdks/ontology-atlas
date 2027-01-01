@@ -264,7 +264,15 @@ export type LineBody = { "kind": "person", text: string,
 /**
  * The request for a report that Atlas added, with which `text` ends.
  */
-added: string | null, written: Written, } | { "kind": "words", text: string, heard: HowHeard, } | { "kind": "step", step: Step, state: StepState,
+added: string | null, written: Written, } | { "kind": "words",
+/**
+ * Every letter, for whoever reads it as data.
+ */
+text: string,
+/**
+ * What a person is shown in its place, where it may hold a secret.
+ */
+shown: string | null, heard: HowHeard, } | { "kind": "step", step: Step, state: StepState,
 /**
  * `None` where only its end was heard.
  */

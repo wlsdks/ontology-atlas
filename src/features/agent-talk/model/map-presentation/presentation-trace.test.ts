@@ -84,6 +84,15 @@ function buildTrace(
 }
 
 describe('ontology DNA presentation trace', () => {
+  it('reads what was cited from the answer itself, and shows its words masked', () => {
+    const text = citedAnswer.replace('capabilities/mcp-server 가', 'TOKEN=abc123 capabilities/mcp-server 가');
+    const events = sourceHiddenTurn(text).map((event) => (event.kind === 'agent' ? { ...event, shown: text.replace('abc123 capabilities/mcp-server', '••••') } : event));
+    const trace = buildTrace({ events });
+    expect(trace).toMatchObject({ status: 'ready', scenes: [{}, {}, { citations: ['capabilities/mcp-server'] }] });
+    expect(JSON.stringify(trace)).toContain('TOKEN=••••');
+    expect(JSON.stringify(trace)).not.toContain('abc123');
+  });
+
   it("counts Claude's Atlas reads, which it reports as `other`, and still blocks an unnamed tool of that kind", () => {
     const asOther = (events: TalkEvent[]) =>
       events.map((event) => (event.kind === 'tool' ? { ...event, toolKind: 'other' } : event));

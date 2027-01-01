@@ -314,6 +314,7 @@ impl Talk {
             let at = self.over(turn).map_or(at, |over| at.min(over.at));
             let body = LineBody::Words {
                 text: String::new(),
+                shown: None,
                 heard: HowHeard::Growing,
             };
             self.rows.add(at, of.clone(), Some(turn.clone()), body);
@@ -351,6 +352,7 @@ impl Talk {
         let LineBody::Words {
             text,
             heard: before,
+            ..
         } = &line.body
         else {
             return;
@@ -363,8 +365,12 @@ impl Talk {
             let id = &line.id;
             self.messages.retain(|message| message.id != *id);
         }
-        self.rows
-            .became(place, turn, LineBody::Words { text, heard });
+        let body = LineBody::Words {
+            text,
+            shown: None,
+            heard,
+        };
+        self.rows.became(place, turn, body);
     }
 
     fn step(

@@ -119,7 +119,7 @@ test("follows new text at the end and leaves a reader above where they are", asy
   await openTalk(page, { talk: now });
   const tell = teller(page, now);
   await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
-  await tell({ kind: "added", before: null, line: line("w8", { kind: "words", text: "", heard: { kind: "growing" } }) });
+  await tell({ kind: "added", before: null, line: line("w8", { kind: "words", text: "", shown: null, heard: { kind: "growing" } }) });
   for (let count = 0; count < 12; count += 1) await tell({ kind: "grew", id: "w8", text: `Line ${count + 1} of the answer.\n\n` });
   await expect(talk(page)).toContainText("Line 12 of the answer.");
   await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);

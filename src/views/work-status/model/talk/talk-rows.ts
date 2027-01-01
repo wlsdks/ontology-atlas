@@ -180,8 +180,8 @@ function answerRows(id: string, { asked, answer, step }: AnswerBody, stateOf: Re
 }
 
 /** A message with its missing parts. A part the turn may never have said is not told as missing. */
-function wordsRows(id: string, saidAt: string | null, { text, heard }: Extract<LineBody, { kind: 'words' }>, turn: TalkTurn | undefined): TalkRow[] {
-  const said: TalkRow[] = text.trim() === '' ? [] : [{ kind: 'words', id, text }];
+function wordsRows(id: string, saidAt: string | null, { text, shown, heard }: Extract<LineBody, { kind: 'words' }>, turn: TalkTurn | undefined): TalkRow[] {
+  const said: TalkRow[] = text.trim() === '' ? [] : [{ kind: 'words', id, text: shown ?? text }];
   if (heard.kind !== 'not-whole') return said;
   const gap = (at: number): TalkRow => ({ kind: 'gap', id: `${id} gap ${at}`, from: null, to: saidAt });
   if (heard.behind.length === 0) return turn?.ended?.kind === 'whole' ? [...said, gap(0)] : said;

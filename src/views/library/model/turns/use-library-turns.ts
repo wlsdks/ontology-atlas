@@ -493,7 +493,8 @@ export function useLibraryTurns({
         page.setLibraryWorkActivity((current) =>
           receipts.reduce(completeLibraryWork, clearLibraryWork(current)),
         );
-        const lastAgentText = [...completion.events].reverse().find((event) => event.kind === "agent")?.text ?? null;
+        const lastSaid = completion.events.findLast((event) => event.kind === "agent");
+        const lastAgentText = lastSaid?.text ?? null;
         if (kind === "fix") {
           const mended = pendingFixRef.current;
           pendingFixRef.current = [];
@@ -503,7 +504,7 @@ export function useLibraryTurns({
         if (kind === "ask") {
           if (generation === page.generation.current && asked && lastAgentText && lastAgentText.trim()
             && (asked.report ? asked.report.epoch === page.reportEpoch.current : page.shown.current)) {
-            const answer: RetainedLibraryAnswer = { question: asked.question, text: lastAgentText, askedOn: asked.askedOn,
+            const answer: RetainedLibraryAnswer = { question: asked.question, text: lastAgentText, ...(lastSaid?.shown === undefined ? {} : { shown: lastSaid.shown }), askedOn: asked.askedOn,
               ...(asked.report ? { origin: 'question-report' as const } : {}) };
             page.setLastAnswer(answer);
             if (asked.report) {
