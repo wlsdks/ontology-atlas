@@ -1011,10 +1011,7 @@ fn a_ticket_follows_its_concept_through_a_rename_another_kind_and_a_merge() {
         let answer = agent.gets("update_ticket", &found("T-1"));
         assert_eq!(answer["concepts_not_known"], json!([]), "{may}");
         assert_eq!(code_in(&answer, "outside_scope"), outside);
-        // Two files written in one moment come in the order of their names.
-        let mut in_kept = code_in(&answer, "in_must_not_change");
-        in_kept.sort_unstable();
-        assert_eq!(in_kept, kept);
+        assert_eq!(code_in(&answer, "in_must_not_change"), kept);
     };
     let sound = ["src/sound/play.ts"];
     let words = |text: &str| text.split("## Found").next().map(str::to_string);
