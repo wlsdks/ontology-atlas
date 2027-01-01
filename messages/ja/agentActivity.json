@@ -28,7 +28,6 @@
   "toolLabel": "ツール",
   "receiptResult": {
     "pending": "実行待ち",
-    "completed": "完了",
     "failed": "失敗",
     "cancelled": "停止、書き込み済みの可能性あり",
     "not-run": "未実行"
