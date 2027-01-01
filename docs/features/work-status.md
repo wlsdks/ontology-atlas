@@ -105,7 +105,7 @@ on the right, under
   task. `⌘T` opens a terminal, `⌘W` closes the tab, `⌃Tab` and `⌘1` to `⌘9` choose one (on Linux
   `Ctrl+Shift+T`, `Ctrl+Shift+W` and `Ctrl+Tab`). A terminal that may still run something asks before it closes. A tab is named by what was
   started in it from Atlas for as long as that runs. Leaving Work and coming back finds every tab as it was.
-  All terminals together are twelve at most. Quitting asks where a program runs in one of them, and not for a shell
+  At most 48 terminals are in use at once, and with shells nobody entered a line in at most 60 run. Quitting asks where a program runs in one of them, and not for a shell
   at its prompt in the project's folder. **+** shows the branch and the commands of the folder it opens in. An agent
   that waits in a tab leads there from its row.
 - **Browser tab.** **+** › **Browser** opens a tab after the terminals. It begins with an address field and, under it, the ports that programs
