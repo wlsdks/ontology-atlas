@@ -56,6 +56,13 @@ describe('the list of lines', () => {
     expect(Object.fromEntries(see().searchParams)).toEqual({ tab: 'relations', line: numbered[2]!.key });
   });
 
+  it('shows in each row the ticket somebody made for it', async () => {
+    const since = { kind: 'since', ticket: 'T-19', changed: 1, of: 5, untold: 0, barred: null } as const;
+    const ticketed = rows.slice(0, 3).map((each, at) => (at === 1 ? each : { ...each, line: { ...each.line, work: since } }));
+    await show({ kind: 'lines', told: answers.lines as Told, rows: ticketed, weaker: null, chosen: ticketed[1]! });
+    expect([0, 1, 2].map((at) => rowAt(at).textContent)).toEqual(['1checkout7 of 8src/mail/not on the mapT-19', '2src/orders/8 of 10src-api/routes/order-status/scope not on the map', '3cart49 of 62stock-reservationT-19']);
+  });
+
   it('chooses by a press, points by the pointer and the keyboard, and shows what the map points at', async () => {
     const { become } = await show(lines());
     fireEvent.click(rowAt(3));
