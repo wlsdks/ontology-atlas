@@ -161,6 +161,20 @@ it("names what cannot be told apart, with the limit that stays", async () => {
   expect(screen.getByTestId("git-agents-limits").textContent).toContain("while its command runs counts as its change");
 });
 
+it("names who else left the same text, and what the person can do", async () => {
+  const notToldApart = { ...NONE_LEFT_OUT, alsoWritten: [{ path: "page.txt", by: ["first"] }] };
+  shown({
+    requests: [requestOf("second", { notToldApart }), requestOf("first")],
+    shows: { folders: [{ folder: SHOP, isHere: true, files: [{ path: "page.txt", becomes: { kind: "stays", why: { kind: "also-written", by: ["second"] } } }] }] },
+  });
+  const requests = await screen.findAllByTestId("git-agent-request");
+  expect(requests[0]!.textContent).toMatch(/1 file stays, as Claude Code left the same text in it.*: page.txt\. .*delete the file yourself/);
+  await press("Undo");
+  const asks = await question();
+  expect(asks.querySelector('[data-becomes="stays"]')!.textContent).toMatch(/Claude Code left the same text in this file.*delete the file yourself/);
+  expect(within(asks).queryByTestId("git-take-back-go")).toBeNull();
+});
+
 it("tells two requests of one minute apart by their seconds", async () => {
   const at = (id: string, second: string) => requestOf(id, { askedAt: `2026-12-31T01:20:${second}.000Z` });
   shown({ requests: [at("later", "41"), at("first", "07"), requestOf("before", { askedAt: "2026-12-31T01:18:30.000Z" })] });

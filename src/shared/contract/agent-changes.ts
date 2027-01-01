@@ -71,6 +71,8 @@ stagedApart: Array<string>,
  */
 id: TakenBackId | null, };
 
+export type AlsoWritten = { path: string, by: Array<RequestId>, };
+
 /**
  * A size in bytes; its field ends in `Bytes`.
  */
@@ -166,6 +168,10 @@ files: Array<string>,
  */
 unsure: Array<string>,
 /**
+ * Another agent or task left the same text in them, so they are in neither list.
+ */
+alsoWritten: Array<AlsoWritten>,
+/**
  * They were there before, where Git did not show them. Atlas has no copy.
  */
 wasThere: Array<string>,
@@ -227,7 +233,7 @@ export type WhatItBecomes = { "kind": "taken-back",
  */
 shows: Shows | null, } | { "kind": "removed", shows: Shows | null, } | { "kind": "made-again", shows: Shows | null, } | { "kind": "as-it-is" } | { "kind": "stays", why: WhyItStays, };
 
-export type WhyItStays = { "kind": "changed-since", by: Array<RequestId>, } | { "kind": "not-copied" } | { "kind": "holds-a-secret" } | { "kind": "has-another-name" };
+export type WhyItStays = { "kind": "changed-since", by: Array<RequestId>, } | { "kind": "also-written", by: Array<RequestId>, } | { "kind": "not-copied" } | { "kind": "holds-a-secret" } | { "kind": "has-another-name" };
 
 /**
  * Why no text of the file is sent.

@@ -1140,6 +1140,7 @@
     "noLines": "这里不显示这个文件更改的行。",
     "sharedFiles": "有 {count, number} 个文件是在另一个智能体也在同一文件夹工作时更改的，无法确定是谁改的，因此不撤回：{names}",
     "unsureFiles": "有 {count, number} 个文件无法区分是智能体改的还是你改的，因此不撤回：{names}",
+    "alsoWrittenFiles": "在 {when} 的请求中，{agent} 也在 {count, number} 个文件里留下了同样的内容，因此不撤回：{names}。如果没有人需要这些内容，请自行修改或删除这些文件。",
     "wasThere": "有 {count, number} 个文件原本就在文件夹中，现在才在 Git 中显示。它们保持原样，Atlas 不保留副本：{names}",
     "notSeen": "有 {count, number} 条命令 Atlas 没能及时检查文件，当时更改的内容可能没有列在这里，也不会撤回。",
     "secretFiles": "还有 {count, number} 个可能含有密码或密钥的文件也变了。Atlas 不保留它们的副本。",
@@ -1169,6 +1170,8 @@
       "hasAnotherName": "在这个磁盘上，另一个名称也指向同一个文件。",
       "changedSince": "之后同样的行又被更改了。",
       "changedSinceBy": "在 {when} 的请求中，{agent} 也更改了同样的行。",
+      "alsoWritten": "另一个智能体也在这个文件里留下了同样的内容。撤回可能会把那份工作一起删掉，因此文件保持不变。如果没有人需要这些内容，请自行修改或删除该文件。",
+      "alsoWrittenBy": "在 {when} 的请求中，{agent} 也在这个文件里留下了同样的内容。撤回可能会把那份工作一起删掉，因此文件保持不变。如果没有人需要这些内容，请自行修改或删除该文件。",
       "asTheyAre": "有 {count, number} 个文件已经没有可撤回的内容。"
     },
     "said": {

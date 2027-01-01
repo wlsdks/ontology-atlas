@@ -13,15 +13,18 @@ import { useAgentsWords } from "./use-agents-words";
 const OPEN_AT_ONCE = 3;
 
 /** What one request changed, file by file. */
-export function RequestFiles({ vaultPath, request, heading, opensFiles }: {
+export function RequestFiles({ vaultPath, request, requests, heading, opensFiles }: {
   vaultPath: string;
   request: ChangedByRequest;
+  /** All of the repository. */
+  requests: readonly ChangedByRequest[];
   /** Where it stands among others of its group. */
   heading: string | null;
   opensFiles: boolean;
 }) {
-  const { t } = useAgentsWords();
-  const { files, unsure, wasThere, notSeen, secretNames, fromGit } = request.notToldApart;
+  const words = useAgentsWords(requests);
+  const { t } = words;
+  const { files, unsure, alsoWritten, wasThere, notSeen, secretNames, fromGit } = request.notToldApart;
   return (
     <section data-testid="git-agent-request" className="pb-6">
       {heading === null ? null : <h3 className="pt-3 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{heading}</h3>}
@@ -34,6 +37,10 @@ export function RequestFiles({ vaultPath, request, heading, opensFiles }: {
       </ul>
       {files.length > 0 ? <Note>{t("sharedFiles", { count: files.length, names: namesOf(files) })}</Note> : null}
       {unsure.length > 0 ? <Note>{t("unsureFiles", { count: unsure.length, names: namesOf(unsure) })}</Note> : null}
+      {requests.map((other) => {
+        const same = alsoWritten.filter(({ by }) => by[0] === other.id).map(({ path }) => path);
+        return same.length > 0 ? <Note key={other.id}>{t("alsoWrittenFiles", { count: same.length, names: namesOf(same), agent: words.agent(other.agent), when: words.askedAt(other) })}</Note> : null;
+      })}
       {wasThere.length > 0 ? <Note>{t("wasThere", { count: wasThere.length, names: namesOf(wasThere) })}</Note> : null}
       {notSeen > 0 ? <Note>{t("notSeen", { count: notSeen })}</Note> : null}
       {secretNames > 0 ? <Note>{t("secretFiles", { count: secretNames })}</Note> : null}

@@ -112,7 +112,7 @@ export function AgentsView({ vaultPath, top, onActed, listSeat }: {
               <Button size="sm" data-testid="git-take-back" disabled={!canBeTakenBack(opened.requests)} onClick={() => askOf(opened.requests)}>{t("takeBack")}</Button>
             </header>
             {opened.requests.map((request) => (
-              <RequestFiles key={`${opened.key}:${request.id}`} vaultPath={vaultPath} request={request} heading={opened.requests.length > 1 ? words.request(request) : null} opensFiles={opened.requests.length === 1} />
+              <RequestFiles key={`${opened.key}:${request.id}`} vaultPath={vaultPath} request={request} requests={requests} heading={opened.requests.length > 1 ? words.request(request) : null} opensFiles={opened.requests.length === 1} />
             ))}
           </div>
         )}

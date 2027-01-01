@@ -109,7 +109,7 @@ impl Folder {
                 Now::Written(one) => (one, true),
                 Now::NotOurs(one) => (one, false),
             };
-            step.untold.unsure.retain(|path| *path != one.file.path);
+            step.untold.is_sure_of(&one.file.path);
             if !is_ours {
                 continue;
             }

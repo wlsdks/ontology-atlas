@@ -18,6 +18,7 @@ use crate::files::{
     stands,
 };
 use crate::merge::{Merged, merged};
+use crate::same_text::Writers;
 use crate::step::{FileCopy, Step, StepFile, StepId, Untold, What};
 use crate::step_log::{MERGES, StepLog, now_ms};
 
@@ -72,6 +73,9 @@ pub enum WhyLeft {
     /// The same lines, or a binary file, were changed again. By these steps as far as that is known; where
     /// there is none, by the person or by another program.
     ChangedSince { by: Vec<StepId> },
+    /// Another agent or task left it with the same text, here or in another worktree. Where it came from in
+    /// this folder nobody can tell, so an undo could take out the work of the other.
+    AlsoWritten { by: Vec<StepId> },
     /// It was too large, or could not be read then.
     NotCopied,
     /// It holds the text of a file whose name says that it is secret, of which no copy is made. So nobody could
@@ -229,13 +233,18 @@ impl StepDesk {
         };
         let log = locked(&log);
         let standing = self.standing_in(&top, &log, &log.steps);
+        let writers = Writers::of(&log.steps);
         let mut of_files: BTreeMap<&str, Vec<(&Step, &StepFile)>> = BTreeMap::new();
+        let mut also_written: BTreeMap<&str, BTreeSet<StepId>> = BTreeMap::new();
         for step in log
             .steps
             .iter()
             .rev()
             .filter(|step| picked.contains(&step.id))
         {
+            for (path, others) in writers.others(step) {
+                also_written.entry(path).or_default().extend(others);
+            }
             for file in &step.files {
                 if !standing.is_taken_back(step.id, &file.path) {
                     let of_file = of_files.entry(&file.path).or_default();
@@ -248,6 +257,7 @@ impl StepDesk {
             self.of_file(&top, &log, &standing, picked, path, steps)
         });
         let mut files: Vec<PlannedFile> = files.into_iter().collect::<Result<_, _>>()?;
+        leaves_what_others_wrote(&top, &mut files, also_written);
         leaves_files_of_two_names(&top, &mut files);
         drop(log);
         self.leaves_secret_text(&mut locked(&folder), &mut files)?;
@@ -436,6 +446,46 @@ impl StepDesk {
         }
         Ok(taken)
     }
+}
+
+/// Leaves each file that others left with the same text, and names those that the steps were not sure of.
+fn leaves_what_others_wrote(
+    top: &Path,
+    files: &mut Vec<PlannedFile>,
+    also_written: BTreeMap<&str, BTreeSet<StepId>>,
+) {
+    let known: HashMap<String, usize> = files
+        .iter()
+        .enumerate()
+        .map(|(at, file)| (file.path.clone(), at))
+        .collect();
+    for (path, by) in also_written {
+        let why = WhyLeft::AlsoWritten {
+            by: by.into_iter().collect(),
+        };
+        if let Some(file) = known.get(path).and_then(|at| files.get_mut(*at)) {
+            if file.becomes != Becomes::AsItIs {
+                file.next.clone_from(&file.now);
+                file.becomes = Becomes::Left(why);
+            }
+            continue;
+        }
+        let now = stands(top, path);
+        if now != Stands::NoFile {
+            files.push(PlannedFile {
+                path: path.to_owned(),
+                becomes: Becomes::Left(why),
+                steps: Vec::new(),
+                next: now.clone(),
+                now,
+                around: Around {
+                    rights: None,
+                    made_folder: None,
+                },
+            });
+        }
+    }
+    files.sort_by(|one, other| one.path.cmp(&other.path));
 }
 
 /// Leaves each file whose name is not the only one the disk has for it.
