@@ -20,6 +20,29 @@ pub(crate) struct Stamp {
     pub size: u64,
 }
 
+/// Windows gives every write within about 16 ms the same time.
+const SAME_TICK_MS: i64 = 50;
+/// How far ahead of this computer another one's clock may be.
+const CLOCK_AHEAD_MS: i64 = 60_000;
+
+impl Stamp {
+    /// The stamp no file has, so that the next look reads the file again.
+    const OF_NO_FILE: Stamp = Stamp {
+        modified_ms: i64::MIN,
+        size: 0,
+    };
+
+    /// What to keep of a file looked at `looked_at_ms`: one written just before can be written again and look the same.
+    pub fn to_keep(self, looked_at_ms: i64) -> Self {
+        let just_now =
+            looked_at_ms.saturating_sub(SAME_TICK_MS)..=looked_at_ms.saturating_add(CLOCK_AHEAD_MS);
+        if just_now.contains(&self.modified_ms) {
+            return Self::OF_NO_FILE;
+        }
+        self
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Entry {
     pub stamp: Stamp,

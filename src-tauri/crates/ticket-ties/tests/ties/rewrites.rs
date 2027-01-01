@@ -38,8 +38,7 @@ impl Shop {
                 &format!("landed_at: 2026-12-30T{hour:02}:"),
             );
         }
-        std::fs::create_dir_all(self.store().folder()).unwrap();
-        std::fs::write(self.file_of(work.number), text).unwrap();
+        self.writes_ticket(work.number, &text);
     }
 
     /// Each ticket is one commit on main, in the order of their numbers from 1 on.
@@ -459,6 +458,36 @@ fn of_two_tickets_only_the_later_one_rewrites() {
 }
 
 #[test]
+fn a_ticket_written_again_in_the_tick_it_was_read_in_is_read_again() {
+    let shop = Shop::new();
+    let start = shop.head();
+    let first = shop.commit("src/pay.ts", &lines("first", 1..=5));
+    let second = shop.commit("src/pay.ts", &lines("second", 1..=5));
+    // Ahead of the clock, so that a slow computer reads it in time too.
+    let tick = std::time::SystemTime::now() + std::time::Duration::from_secs(30);
+    let plant = |first_hour: u32| {
+        for (number, base, commit, hour) in
+            [(1, &start, &first, first_hour), (2, &first, &second, 2)]
+        {
+            shop.plant(&Planted {
+                number,
+                base,
+                commit,
+                landed: Some((commit, hour)),
+            });
+            let file = std::fs::File::options()
+                .write(true)
+                .open(shop.file_of(number))
+                .unwrap();
+            file.set_modified(tick).unwrap();
+        }
+        pairs(&shop.rewrites())
+    };
+    assert_eq!(plant(3), []);
+    assert_eq!(plant(1), [(1, 2, 5)]);
+}
+
+#[test]
 fn lines_older_than_ninety_days_are_nobodys() {
     let shop = Shop::new();
     let start = shop.head();
@@ -500,7 +529,7 @@ fn a_reader_that_was_stopped_has_those_asked_first_and_goes_on_with_the_rest() {
         let text = std::fs::read_to_string(shop.file_of(number)).unwrap();
         let start = text.find("began: ").unwrap();
         let text = text.replacen(&text[start..start + began.len()], &began, 1);
-        std::fs::write(shop.file_of(number), text).unwrap();
+        shop.writes_ticket(number, &text);
     }
     assert_eq!(shop.kept_rewrites().not_read_yet(), 60);
     let read = Cell::new(0);

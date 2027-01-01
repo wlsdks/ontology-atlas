@@ -356,8 +356,8 @@ fn a_ticket_of_a_newer_atlas_and_a_damaged_one_are_counted_and_tried_again() {
     shop.ticket(3, &["src/"], Commits::default());
     let newer = std::fs::read_to_string(shop.file_of(2)).unwrap();
     let newer = newer.replace("ontology-atlas-ticket/v1", "ontology-atlas-ticket/v2");
-    std::fs::write(shop.file_of(2), newer).unwrap();
-    std::fs::write(shop.file_of(3), "no ticket").unwrap();
+    shop.writes_ticket(2, &newer);
+    shop.writes_ticket(3, "no ticket");
     for reads in [3, 2] {
         let (ties, read) = shop.ties_and_reads();
         let unread: Vec<u32> = ties.unread.iter().map(|number| number.get()).collect();
@@ -439,7 +439,7 @@ fn which_concept_a_place_meant_is_kept_with_it() {
     );
     let text = text.replacen("---\n# Work", &uids, 1)
         + &format!("\n## Widened\n\n- {widened} `capabilities/pay`: the coins too\n");
-    std::fs::write(shop.file_of(1), text).unwrap();
+    shop.writes_ticket(1, &text);
     for reads in [1, 0] {
         let (ties, read) = shop.ties_and_reads();
         let tie = &ties.tickets[0];
@@ -460,7 +460,7 @@ fn the_line_a_ticket_settles_is_kept_with_what_its_ends_meant() {
         let keys =
             format!("mends:\n{ends}concept_uids:\n  - capabilities/pay {CARD} mends\n---\n# Work");
         let text = std::fs::read_to_string(shop.file_of(number)).unwrap();
-        std::fs::write(shop.file_of(number), text.replacen("---\n# Work", &keys, 1)).unwrap();
+        shop.writes_ticket(number, &text.replacen("---\n# Work", &keys, 1));
     };
     settles(1, "  - capabilities/pay\n  - api/\n");
     settles(2, "  - ./C:/x\n  - api/\n");
@@ -486,7 +486,7 @@ fn where_a_worktree_stood_and_when_its_agent_closed_the_ticket_are_kept() {
     let text = std::fs::read_to_string(shop.file_of(1)).unwrap();
     let more = format!("closed: 2026-12-30T10:00:00Z\nstart: {start}\nagent: ");
     let text = text.replacen("agent: ", &more, 1);
-    std::fs::write(shop.file_of(1), text).unwrap();
+    shop.writes_ticket(1, &text);
     for reads in [1, 0] {
         let (ties, read) = shop.ties_and_reads();
         assert_eq!(ties.tickets[0].start.as_ref(), Some(&start));
