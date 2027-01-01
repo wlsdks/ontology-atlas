@@ -231,7 +231,7 @@ test("a branch inside another says which one holds it", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1085 });
   await open(page);
   await sideRow(page, `branch:${HELD}`).click();
-  await expect(page.getByTestId("git-place-facts")).toHaveText(`All its commits are in ${LONG}`);
+  await expect(page.getByTestId("git-place-facts")).toHaveText(`All in ${LONG}`);
   await expect(list(page)).toHaveCount(0);
 });
 
