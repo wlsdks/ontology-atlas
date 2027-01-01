@@ -506,10 +506,10 @@ it('checks again at one press, and shows a folder the person has not agreed to f
   expect(screen.getByTestId('gray-area-scope-preview')).toHaveTextContent('/fixture/moved');
   expect(calls('gray_area_evidence')).toHaveLength(4);
 });
-it.each([
+it.each<[string, string, Answers]>([
   ['a reader stopped after a minute', en.failure.timeoutHint, stop('reader-timeout')],
   ['a check Atlas stopped waiting for', en.failure.lateHint, () => ({ refused: { code: 'deadline-passed', class: 'not-now', retry: { kind: 'ask' } } })],
-] as const)('says what to do after %s, with the press it names', async (_, hint, answer) => {
+])('says what to do after %s, with the press it names', async (_, hint, answer) => {
   native({ gray_area_evidence: answer });
   await checked();
   expect(await screen.findByText(hint)).toBeVisible();
