@@ -65,7 +65,7 @@ export function LibraryCheckReport({
   onFix: ((findings: readonly LintFinding[]) => void) | null;
   /** Opens a saved answer and asks for it to be written again: a finding on one is never fixed in place. */
   onRewriteAnswer: ((slug: string) => void) | null;
-  onPropose: ((candidate: LintNodeCandidate) => void) | null;
+  onPropose: ((candidate: LintNodeCandidate, shownName: string) => void) | null;
   onOpenPage: (slug: string) => void;
   /** Opens an original a finding names. Absent leaves that file name as plain words. */
   onOpenSource?: (path: string) => void;

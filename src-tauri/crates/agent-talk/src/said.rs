@@ -11,7 +11,7 @@ use crate::{
 
 /// The runner's name for one thing of its conversation: a message, a call, a turn or a question.
 #[wire(output)]
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ItemKey(String);
 
 /// It is a word of a conversation, and what is printed may reach a log.

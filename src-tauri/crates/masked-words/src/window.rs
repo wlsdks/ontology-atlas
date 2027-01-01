@@ -218,7 +218,8 @@ impl<'a> Window<'a> {
         if self.letters.has(to, "```") || self.letters.has(to, "~~~") {
             return self.code(hidden);
         }
-        let is_a_mark = |it: char| it.is_whitespace() || matches!(it, '-' | '*' | '+' | '>' | '|');
+        let is_a_mark =
+            |it: char| it.is_whitespace() || matches!(it, '-' | '*' | '+' | '>' | '|' | '#');
         let begins = self.letters.while_of(to, LONGEST_READ, is_a_mark);
         if self.letters.before(begins).is_whitespace() {
             self.at = begins;

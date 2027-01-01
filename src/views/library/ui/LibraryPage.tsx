@@ -635,6 +635,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
               report={deskReport && deskReport.answer === lastAnswer ? {
                 question: deskReport.answer.question,
                 text: deskReport.answer.text,
+                shown: deskReport.answer.shown,
                 searchId: deskReport.searchId,
                 listingVersion: deskReport.listingVersion,
                 vaultScope: deskReport.vaultScope,

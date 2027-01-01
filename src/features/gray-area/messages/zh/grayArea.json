@@ -112,6 +112,7 @@
   "askLine": "{kind, select, link {请确认“{subject}”的关系是否应写入文档。} gap {请确认“{subject}”的文档中尚未明确的事项。} other {请确认“{subject}”的文档是否仍与代码一致。}}",
   "fixLine": "请从检查“{subject}”时看过的文档中，建议需要修改的句子。不要修改文件。",
   "seePrompt": "查看要发送的提示词",
+  "promptMasked": "疑似密钥的内容仅在此处隐藏。智能体收到的是原始回答。",
   "running": "{name} 正在检查",
   "stop": "停止",
   "stopped": "已停止。可以再次提问。",

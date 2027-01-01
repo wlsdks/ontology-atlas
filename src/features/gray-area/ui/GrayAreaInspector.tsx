@@ -249,7 +249,7 @@ function Panel({
       block = <AnswerBlock
         key={`${match.run.id}:${match.status}`} match={match} agentLabel={agent.label ?? t('anAgent')} onOpenChat={agent.onOpenChat} busy={acting !== null}
         fix={send && !asked.busy && match.status === 'current' && match.run.origin.outcome === 'completed' ? {
-          prompt: asSent(fixRequest, page, true),
+          promptWith: (answer) => asSent(improvementRequest(request!, { ...match.run, answer }), page, true),
           onAsk: () => void guarded((now) => { if (now.snapshotId === snapshot.snapshotId) send(fixRequest, page, now, sourcePath, match.run); }),
         } : undefined}
       />;

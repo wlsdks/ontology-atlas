@@ -1,4 +1,4 @@
-import type { TalkTurnCompletion, TalkTurnStart } from '@/features/agent-talk';
+import { wordsShownOf, type TalkTurnCompletion, type TalkTurnStart } from '@/features/agent-talk';
 import { allUndone } from '@/features/agent-undo';
 import { answerDraftKey, ownDraftKey, type AnswerOutcome, type AnswerPassage, type AnswerSubject, type DocumentAnswers } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
@@ -297,7 +297,8 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       finishRun(turn, { outcome: completion.outcome, completion });
       const now = Date.now();
       turn.steps.end(now);
-      const said = completion.events.findLast((event) => event.kind === 'agent')?.text.trim() || null;
+      const answer = completion.events.findLast((event) => event.kind === 'agent');
+      const said = (answer && wordsShownOf(answer).trim()) || null;
       change(turn.key, { phase: 'reading', endedAt: now, waitKey: null, steps: turn.steps.read(), said });
       const entry = workRuns.read().runs.get(`turn:${turn.runId}`);
       const wroteByTools = entry?.kind === 'turn' && entry.run.written.length > 0;

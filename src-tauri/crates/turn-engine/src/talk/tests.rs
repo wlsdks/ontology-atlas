@@ -89,7 +89,7 @@ impl Scene {
 fn shown(body: &LineBody) -> String {
     match body {
         LineBody::Person { text, .. } => format!("person: {text}"),
-        LineBody::Words { text, heard } => match heard {
+        LineBody::Words { text, heard, .. } => match heard {
             HowHeard::Growing => format!("agent…: {text}"),
             HowHeard::Whole => format!("agent: {text}"),
             HowHeard::NotWhole { behind } => format!("agent?: {text} | {}", behind.join(" | ")),

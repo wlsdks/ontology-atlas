@@ -39,7 +39,10 @@ export interface QuestionDeskReportDraft {
   searchId: number;
   listingVersion: string;
   vaultScope: string;
+  /** What a file of it holds. */
   text: string;
+  /** What is drawn in its place, where it may hold a secret. */
+  shown?: string;
   coverage: string;
   limits: string;
   generatedAt: string;
@@ -261,7 +264,7 @@ export function DeskReport({ report, coverageCompact, coverageInfo, vaultRoot, s
           <span data-report-scope-disclosure="true" className="inline-flex">{coverageInfo}</span>
         </div>
       </header>
-      <DraftReport text={report.text} sources={sources} pageTitles={pageTitles} onOpenPage={onOpenPage} onCitationPress={onCitationPress} />
+      <DraftReport text={report.shown ?? report.text} sources={sources} pageTitles={pageTitles} onOpenPage={onOpenPage} onCitationPress={onCitationPress} />
       <footer className="mt-6 border-t border-[color:var(--color-border-soft)] pt-3 text-label leading-label text-[color:var(--color-text-tertiary)]">
         <h5 className="font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('report.searchScope')}</h5>
         <p className="mt-1">{report.coverage}</p>
