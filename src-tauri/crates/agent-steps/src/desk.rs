@@ -17,7 +17,7 @@ use hardened_git::KeptIndexes;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::files::{changed_at, changed_since, folded, folds_names};
+use crate::files::{changed_at, changed_since, folded, folds_names, is_untouched_since};
 use crate::git::{Answer, Git, NoAnswer};
 use crate::looks::{Changed, DISK_LAGS_BY, Known, Look, Looker};
 use crate::merge;
@@ -27,7 +27,7 @@ use crate::waits::{Heard, MayBeOf, Waits};
 
 mod watched_talk;
 
-pub use watched_talk::WatchedTalk;
+pub use watched_talk::{AnswerKey, Parted, WatchedTalk};
 
 pub struct Settings {
     /// Atlas's own folder for these alone.
@@ -102,6 +102,7 @@ const WAITS_FOR: Duration = Duration::from_millis(1_800);
 /// How long the last looks took. Where each takes too long nobody waits for the next for a while.
 #[derive(Default)]
 struct Pace {
+    last_two: [Duration; 2],
     slow: u32,
     rests_until: Option<Instant>,
 }
@@ -115,7 +116,15 @@ impl Pace {
         self.rests_until.is_some_and(|until| Instant::now() < until)
     }
 
+    /// Whether a look that begins now may be over by then. One alone is slow after much has changed, as with a pull.
+    fn may_be_over_by(&self, until: Instant) -> bool {
+        let [last, before] = self.last_two;
+        Instant::now() + last.min(before) < until
+    }
+
     fn took(&mut self, took: Duration) {
+        let [last, _] = self.last_two;
+        self.last_two = [took, last];
         if took <= WAITS_FOR {
             self.slow = 0;
             return;
@@ -150,10 +159,10 @@ enum Runs {
     AsToldOf,
     /// The person is asked whether it may, and nobody saw an answer. Until then it writes nothing.
     IsAsked,
-    /// They pressed one key that may have been the answer. Where the call ran in the end, it was.
+    /// They pressed a key that may have been the answer, and the last look parts what stood before it from what
+    /// came after. Where the call ran in the end, it ran from that key on at the latest.
     MayBe,
-    /// They pressed more than one, so nobody can say from which of them on it ran. Or it was never heard to
-    /// end, as one that a rule or a hook stopped.
+    /// Nobody looked before such a key. Or the call was never heard to end, as one that a rule or a hook stopped.
     SinceNobodyKnows,
 }
 
@@ -253,6 +262,33 @@ impl Folder {
         })
     }
 
+    /// Whether the last look still shows all that the call may write, so that another would find nothing new.
+    fn shows_all_it_writes(&self, key: &CallKey) -> bool {
+        let (Some(call), Some(since)) = (self.open.get(key), &self.since) else {
+            return false;
+        };
+        let Some(look) = &since.look else {
+            return false;
+        };
+        let is_sure = !call.may_write_anything && !since.is_late && !since.is_unsure;
+        let is_shown = |file: &String| {
+            !since.unsure.contains(file)
+                && is_untouched_since(&self.top, file, look.at - DISK_LAGS_BY)
+        };
+        is_sure && call.writes.iter().all(is_shown)
+    }
+
+    /// Each of them wrote nothing that is its own for sure until now, and may write from here on.
+    fn may_run(&mut self, calls: &[CallKey]) {
+        for key in calls {
+            if let Some(call) = self.open.get_mut(key) {
+                call.maybe.clear();
+                call.runs = Runs::MayBe;
+            }
+            self.hears(key, Heard::Nothing);
+        }
+    }
+
     /// One that nobody can say to have run until now has written nothing that is its own for sure.
     fn is_now(&mut self, key: &CallKey, runs: Runs) {
         if let Some(call) = self.open.get_mut(key) {
@@ -270,14 +306,27 @@ impl Folder {
 }
 
 /// Why a span ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 enum TurnsOver {
     NowAndThen,
-    /// The person may have let a call go then, in milliseconds since 1970. What was written since may be of
-    /// either.
-    MayHaveBeenAnswered(i64),
+    /// The person may let a call go with it.
+    BeforeAKey(AnswerKey),
+    /// The same of a key that the program has since this, in milliseconds since 1970.
+    AfterAKey(i64),
     /// A call waits, and goes at this time whether the look is done or not.
     BeforeACall(Instant),
+}
+
+impl TurnsOver {
+    /// When a key was pressed that the program had before the look was done. What was written since may be the
+    /// person's and just as well of the call that it let go.
+    fn overtaken_by(self) -> Option<i64> {
+        match self {
+            Self::BeforeAKey(key) => (Instant::now() > key.goes_at).then_some(key.pressed_at),
+            Self::AfterAKey(pressed_at) => Some(pressed_at),
+            Self::NowAndThen | Self::BeforeACall(_) => None,
+        }
+    }
 }
 
 /// What became of a call.
@@ -536,7 +585,7 @@ impl StepDesk {
                 since.is_unsure = true;
             }
             let changed = self.changed(folder, since, look.as_mut());
-            if let (Ok(changed), TurnsOver::MayHaveBeenAnswered(at)) = (&changed, why) {
+            if let (Ok(changed), Some(at)) = (&changed, why.overtaken_by()) {
                 let is_late = |name: &&str| changed_since(&folder.top, name, at - DISK_LAGS_BY);
                 unsure.extend(changed.names().filter(is_late).map(str::to_owned));
             }
@@ -556,9 +605,9 @@ impl StepDesk {
         }
         folder.remembers_states(look.as_ref(), None, &[]);
         folder.since = Some(Since {
-            is_unsure: matches!(why, TurnsOver::MayHaveBeenAnswered(_)) && look.is_none(),
             look,
             is_late: false,
+            is_unsure: false,
             unsure,
             ended: Vec::new(),
         });
@@ -858,6 +907,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_look_that_outlasts_the_wait_of_a_key_is_as_one_after_it() {
+        let now = Instant::now();
+        let waits = Duration::from_mins(1);
+        let before_a_key = |goes_at| {
+            let key = AnswerKey {
+                pressed_at: 7,
+                goes_at,
+            };
+            TurnsOver::BeforeAKey(key).overtaken_by()
+        };
+        std::thread::sleep(Duration::from_millis(1));
+        assert_eq!(before_a_key(now + waits), None);
+        assert_eq!(before_a_key(now), Some(7));
+        assert_eq!(TurnsOver::AfterAKey(7).overtaken_by(), Some(7));
+    }
+
+    #[test]
     fn nobody_waits_for_a_look_where_each_one_took_too_long() {
         let (slow, quick) = (WAITS_FOR * 2, WAITS_FOR / 2);
         let mut pace = Pace::default();
@@ -870,5 +936,17 @@ mod tests {
         }
         pace.took(slow);
         assert!(pace.rests());
+    }
+
+    #[test]
+    fn a_key_waits_after_one_slow_look_and_not_after_two() {
+        let mut pace = Pace::default();
+        let is_awaited = |pace: &Pace| pace.may_be_over_by(Instant::now() + WAITS_FOR);
+        for (took, expected) in [(WAITS_FOR * 2, true), (WAITS_FOR * 2, false)] {
+            pace.took(took);
+            assert_eq!(is_awaited(&pace), expected);
+        }
+        pace.took(WAITS_FOR / 10);
+        assert!(is_awaited(&pace));
     }
 }

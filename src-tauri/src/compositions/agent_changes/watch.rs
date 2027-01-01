@@ -11,8 +11,8 @@ use agent_talk::{RunsOn, TurnLimit, WhyNoUndo};
 use confined_files::epoch_milliseconds;
 use started_work::{StartedWork, WatchesCalls};
 use terminal_host::{
-    CallEnd, CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves, MayWrite,
-    Stands, StoodUntilThen,
+    AnswerKey, CallEnd, CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves,
+    MayWrite, Parted, Stands, StoodUntilThen,
 };
 use turn_judge::CallDoes;
 use uuid::Uuid;
@@ -194,8 +194,24 @@ impl KeepsTurns for KeepsSteps {
         self.talk.goes_on(Some(call));
     }
 
-    fn may_go_on(&mut self, call: &str, at: SystemTime) {
-        self.talk.may_go_on(Some(call), epoch_milliseconds(at));
+    fn may_go_on(&mut self, calls: &[&str], key: AnswerKey) -> Parted {
+        let key = agent_steps::AnswerKey {
+            pressed_at: epoch_milliseconds(key.pressed),
+            goes_at: key.goes_at,
+        };
+        match self.talk.may_go_on(calls, key) {
+            agent_steps::Parted::InTime => Parted::InTime,
+            agent_steps::Parted::NotYet => Parted::NotYet,
+        }
+    }
+
+    fn may_have_gone_on(&mut self, calls: &[&str], key: AnswerKey) {
+        let pressed_at = epoch_milliseconds(key.pressed);
+        self.talk.may_have_gone_on(calls, pressed_at);
+    }
+
+    fn may_have_gone_unseen(&mut self, calls: &[&str]) {
+        self.talk.may_have_gone_unseen(calls);
     }
 
     fn never_ran(&mut self, call: &str) {
@@ -224,6 +240,10 @@ impl KeepsTurns for KeepsSteps {
     }
 }
 
+#[cfg(test)]
+#[cfg(unix)]
+#[path = "answered_tests.rs"]
+mod answered_tests;
 #[cfg(test)]
 #[cfg(unix)]
 #[path = "watch_tests.rs"]

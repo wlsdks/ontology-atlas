@@ -15,6 +15,24 @@ use crate::step::OfRequest;
 use crate::step_log::now_ms;
 use crate::waits::Heard;
 
+/// A key of the person's in the terminal that may be a yes, a no or no answer to a question there.
+#[derive(Debug, Clone, Copy)]
+pub struct AnswerKey {
+    /// In milliseconds since 1970.
+    pub pressed_at: i64,
+    /// The program has it by then at the latest.
+    pub goes_at: Instant,
+}
+
+/// Whether what stood before a key is told from what a call writes after it.
+#[must_use]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Parted {
+    InTime,
+    /// The key need not wait, as it would in vain.
+    NotYet,
+}
+
 /// The talk of one agent in one worktree. Dropped, it is as [`Self::ends`].
 pub struct WatchedTalk {
     desk: Arc<StepDesk>,
@@ -141,16 +159,6 @@ impl WatchedTalk {
 
     /// The person let `call` go, or whichever was asked about, and it waits until this returns.
     pub fn goes_on(&self, call: Option<&str>) {
-        self.moves(call, None);
-    }
-
-    /// At `at`, in milliseconds since 1970, they pressed a key that may have let `call` go, or whichever was
-    /// asked about. It may run already, and just as well wait for the answer still.
-    pub fn may_go_on(&self, call: Option<&str>, at: i64) {
-        self.moves(call, Some(at));
-    }
-
-    fn moves(&self, call: Option<&str>, answered: Option<i64>) {
         let Some(folder) = self.watched() else {
             return;
         };
@@ -162,42 +170,70 @@ impl WatchedTalk {
         };
         let asked = folder.open.iter().filter(is_it).map(|(key, _)| key.clone());
         let asked: Vec<CallKey> = asked.collect();
-        let is_first = |key: &CallKey| {
-            let call = folder.open.get(key);
-            answered.is_none() || call.is_some_and(|call| call.runs == Runs::IsAsked)
-        };
-        if !asked.iter().any(is_first) {
-            for key in asked {
-                folder.is_now(&key, Runs::SinceNobodyKnows);
-            }
+        if asked.is_empty() {
             return;
         }
         let began = Instant::now();
-        let why = answered.map_or(TurnsOver::NowAndThen, TurnsOver::MayHaveBeenAnswered);
-        self.desk.turn_over(&mut folder, why);
-        for key in asked {
-            let Some(call) = folder.open.get_mut(&key) else {
-                continue;
-            };
-            call.maybe.clear();
-            let had = call.runs;
-            if answered.is_none() {
-                // It waited until now, whatever a key before may have been.
-                folder.hears(&key, Heard::Nothing);
-            }
-            let runs = match (answered, had) {
-                (None, _) => Runs::AsToldOf,
-                (Some(_), Runs::IsAsked) => Runs::MayBe,
-                (Some(_), _) => Runs::SinceNobodyKnows,
-            };
-            folder.is_now(&key, runs);
+        self.desk.turn_over(&mut folder, TurnsOver::NowAndThen);
+        // It waited until now, whatever a key before may have been.
+        folder.may_run(&asked);
+        for key in &asked {
+            folder.is_now(key, Runs::AsToldOf);
         }
-        if answered.is_none()
-            && began.elapsed() > WAITS_FOR
+        if began.elapsed() > WAITS_FOR
             && let Some(since) = &mut folder.since
         {
             since.is_late = true;
         }
+    }
+
+    /// They pressed `key` in the terminal, which may let any of `calls` go and waits until this returns. Nobody
+    /// looks where the last two looks took longer than it waits.
+    pub fn may_go_on(&self, calls: &[&str], key: AnswerKey) -> Parted {
+        let Some(folder) = self.watched() else {
+            return Parted::InTime;
+        };
+        let mut folder = locked(&folder);
+        let calls = self.open_of(&folder, calls);
+        if !calls.iter().all(|call| folder.shows_all_it_writes(call)) {
+            if !folder.pace.may_be_over_by(key.goes_at) {
+                return Parted::NotYet;
+            }
+            self.desk.turn_over(&mut folder, TurnsOver::BeforeAKey(key));
+        }
+        folder.may_run(&calls);
+        Parted::InTime
+    }
+
+    /// The same of a key that the program has since `pressed_at`, in milliseconds since 1970. What changed since is
+    /// named and left.
+    pub fn may_have_gone_on(&self, calls: &[&str], pressed_at: i64) {
+        let Some(folder) = self.watched() else {
+            return;
+        };
+        let mut folder = locked(&folder);
+        let calls = self.open_of(&folder, calls);
+        if !calls.is_empty() {
+            self.desk
+                .turn_over(&mut folder, TurnsOver::AfterAKey(pressed_at));
+            folder.may_run(&calls);
+        }
+    }
+
+    /// The program has such a key, and nobody looks. All that changes from the last look to the next is named and
+    /// left.
+    pub fn may_have_gone_unseen(&self, calls: &[&str]) {
+        if let Some(folder) = self.watched() {
+            let mut folder = locked(&folder);
+            for call in self.open_of(&folder, calls) {
+                folder.is_now(&call, Runs::SinceNobodyKnows);
+            }
+        }
+    }
+
+    fn open_of(&self, folder: &Folder, calls: &[&str]) -> Vec<CallKey> {
+        let keys = calls.iter().map(|call| self.key(call));
+        keys.filter(|key| folder.open.contains_key(key)).collect()
     }
 
     pub fn ended(&self, call: &str) {

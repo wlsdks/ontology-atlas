@@ -25,7 +25,7 @@ mod step_log;
 mod take_back;
 mod waits;
 
-pub use desk::{CallWrites, Settings, StepDesk, WatchedTalk};
+pub use desk::{AnswerKey, CallWrites, Parted, Settings, StepDesk, WatchedTalk};
 pub use files::{FileKind, MOST_OF_A_FILE};
 pub use same_text::Writers;
 pub use step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};

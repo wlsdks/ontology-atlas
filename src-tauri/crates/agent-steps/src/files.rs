@@ -158,6 +158,16 @@ pub(crate) fn changed_since(top: &Path, name: &str, at: i64) -> bool {
     changed_at(top, name).is_none_or(|changed| changed >= at)
 }
 
+/// Whether nothing under this name was written, renamed or taken away at `at` or later, nor a folder above it. Says
+/// no where nobody can tell.
+pub(crate) fn is_untouched_since(top: &Path, name: &str, at: i64) -> bool {
+    // A file that is gone is told of by the folder it lay in, and one that came with its folder by that.
+    let names = Path::new(name).ancestors().filter_map(Path::to_str);
+    let mut changes = names.filter_map(|name| changed_at(top, name));
+    // Unix alone has a time that no program can set.
+    cfg!(unix) && changes.all(|changed| changed < at)
+}
+
 /// The topmost folder above the file that was made at `at` or later.
 pub(crate) fn folder_made_since(top: &Path, name: &str, at: i64) -> Option<String> {
     folders_of(name).find_map(|folder| {
@@ -372,6 +382,36 @@ fn set_mode(_: &fs::File, _: u32) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn whatever_changes_what_stands_under_a_name_is_seen_by_its_times() {
+        let top = tempfile::tempdir().unwrap();
+        let top = top.path();
+        let text = |name: &str, text: &str| fs::write(top.join(name), text).unwrap();
+        for folder in ["in", "other"] {
+            fs::create_dir(top.join(folder)).unwrap();
+            text(&format!("{folder}/a.txt"), folder);
+        }
+        text("aside.txt", "aside");
+        let now = || epoch_milliseconds(std::time::SystemTime::now());
+        let is_seen = |change: &dyn Fn()| {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            let at = now() - 20;
+            let names = ["in/a.txt", "in/none.txt"];
+            assert!(names.iter().all(|name| is_untouched_since(top, name, at)));
+            change();
+            !is_untouched_since(top, names[0], at)
+        };
+        let renames = |from: &str, to: &str| fs::rename(top.join(from), top.join(to)).unwrap();
+        assert!(is_seen(&|| text("in/a.txt", "more")));
+        assert!(is_seen(&|| renames("aside.txt", "in/a.txt")));
+        assert!(is_seen(&|| {
+            renames("in", "was");
+            renames("other", "in");
+        }));
+        assert!(is_seen(&|| fs::remove_file(top.join("in/a.txt")).unwrap()));
+    }
 
     #[test]
     fn a_name_of_another_case_is_another_and_one_of_other_pieces_is_not() {
