@@ -92,6 +92,8 @@ export interface HexDrawState {
   /** Stale-only light sweep: 0..1 progress, or null. */
   sweep: number | null;
   measure: HexMeasure;
+  /** Where a region's name stands uncovered, left to right; absent is the whole canvas. */
+  inView?: { left: number; right: number };
 }
 
 export interface HexFrameStats {

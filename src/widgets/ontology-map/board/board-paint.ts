@@ -9,7 +9,7 @@ import { drawReliefFloors } from "./board-relief-floors";
 import { drawFloors, drawPlate, drawSlabs, TileRects, type PlatePart } from "./board-plates";
 import { arrivalOf, BOARD_ARRIVAL, isSlabBand, lowerBound, SLAB_BELOW, type BoardScene } from "./board-scene";
 import { RELIEF_PITCH_REST } from "./relief-projection";
-import { drawCheckFirst, drawLines, drawNumber, lineSets, placeLinesWithNumber } from "./board-text";
+import { bareNumberAt, checkFirstReach, drawCheckFirst, drawLines, drawNumber, lineSets, placeLinesWithNumber } from "./board-text";
 import { trustOf } from "../model/board/trust-board";
 import { cssOf, hatch, mix, PROJECT_INNER_RING_ALPHA, rgbOf, solid, tileMaterial, tone, trustRim, WHITE } from "./board-tones";
 
@@ -137,20 +137,21 @@ export function drawBoard(
     ctx.globalAlpha = 1;
   };
   const plateAlpha = (id: string) => (lit && !lit.has(id) ? 1 - dimT * 0.4 : 1) * routesAlpha;
-  const drawPlates = () => {
+  /** Every region's name and facts, or `only` the names their own tiles have no room for. */
+  const drawPlates = (only?: ReadonlySet<string>) => {
     const p = layout.project;
-    if (p) {
+    if (p && (!only || only.has(p.id))) {
       const y = groundY(p.y);
-      drawPlate(ctx, T, { id: p.id, name: p.name, parts: [], cx: sx(p.x), top: y - APO * c, bottom: y + APO * c, alpha: plateAlpha(p.id) }, rects, plateBoxes, plateStrokeCss);
+      drawPlate(ctx, T, { id: p.id, name: p.name, parts: [], cx: sx(p.x), top: y - APO * c, bottom: y + APO * c, alpha: plateAlpha(p.id) }, rects, plateBoxes, plateStrokeCss, state.inView);
     }
     for (const region of scene.regions) {
       const d = layout.byId.get(region.domainId);
-      if (!d) continue;
+      if (!d || (only && !only.has(d.id))) continue;
       const lift = (scene.regionShare.get(region.domainId) ?? 0) * Math.max(1, layout.reg) * R * s * (slabs ? 1 : 0);
       const facts = state.plateFacts.get(d.id);
       const n = counts?.region.get(d.id);
       const height: PlatePart[] = n == null ? [] : [{ mark: "height", text: String(n), keep: true }];
-      const parts = facts ? [...height, facts.toReview ? { mark: "review" as const, text: `${facts.toReview}/${facts.capabilities}` } : { text: facts.capabilities }] : height;
+      const parts = only ? [] : facts ? [...height, facts.toReview ? { mark: "review" as const, text: `${facts.toReview}/${facts.capabilities}` } : { text: facts.capabilities }] : height;
       drawPlate(
         ctx,
         T,
@@ -158,6 +159,7 @@ export function drawBoard(
         rects,
         plateBoxes,
         plateStrokeCss,
+        state.inView,
       );
     }
     stats.plates = plateBoxes.length;
@@ -222,6 +224,7 @@ export function drawBoard(
     face(ctx, x, y, r, c);
     ctx.stroke();
   };
+  const namedOutside = new Set<string>();
   const tiles: HexTile[] = [];
   for (let i = lo; i < hi; i += 1) tiles.push(scene.order[i]!);
   if (slabs && layout.project) tiles.push(layout.project);
@@ -320,15 +323,19 @@ export function drawBoard(
     const dimmed = isDimmed(t.id);
     ctx.globalAlpha = arrival.a * numberAlpha;
     const named = names || namesItsRegion(t.kind) || namedByChoice(t.id);
-    const placed = named ? placeLinesWithNumber(lineSets(layout, t, R, state), room, count != null) : null;
-    if (placed && (names || placed.lines)) {
+    const ordered = state.checkFirst.has(t.id);
+    /** Under the order number on the tile's top edge, which is drawn over whatever stands there. */
+    const clearTop = ordered && room < Infinity ? checkFirstReach(R) - FAPO * c : -room;
+    const placed = named ? placeLinesWithNumber(lineSets(layout, t, R, state), room, count != null, clearTop) : null;
+    if (placed && !placed.lines && t.kind !== "capability") namedOutside.add(t.id);
+    if (names && !placed?.lines) stats.spills += 1;
+    if (placed?.lines) {
       const { lines, numberAt } = placed;
-      if (count != null && numberAt != null && lines) {
+      if (count != null && numberAt != null) {
         drawNumber(ctx, count, x, yt + numberAt, dimmed ? T.inkDim : T.inkHi);
         stats.numbers += 1;
       }
-      if (!lines) stats.spills += 1;
-      else if (lines.length) {
+      if (lines.length) {
         const strong = isSel || t.id === state.hoverId || (lit != null && lit.has(t.id));
         const inkOf = (line: HexTextLine) => {
           if (t.kind === "project") return line.role === "meta" ? T.inkMeta : dimmed ? T.ink : T.inkHi;
@@ -344,7 +351,7 @@ export function drawBoard(
         stats.names += 1;
       }
     } else if (count != null && R >= SLAB_BELOW) {
-      drawNumber(ctx, count, x, yt + 4, dimmed ? T.inkDim : T.inkHi);
+      drawNumber(ctx, count, x, yt + bareNumberAt(ordered, R, FAPO * c), dimmed ? T.inkDim : T.inkHi);
       stats.numbers += 1;
     }
     if (pose.record) pose.record.push({ id: t.id, ...prismPolygons(x, yt, yb, ri, c, h > 0.3) });
@@ -376,11 +383,15 @@ export function drawBoard(
     if (!t || !visible(t)) continue;
     const arrival = arrivalOf(t.ring, state.arrivalMs, state.reducedMotion);
     ctx.globalAlpha = alphaOf(t) * arrival.a;
-    drawCheckFirst(ctx, rank, sx(t.x), groundY(t.y) + arrival.dy - lift(t) - FAPO * c, R, T);
+    const edge = { x: sx(t.x), y: groundY(t.y) + arrival.dy - lift(t) - FAPO * c };
+    drawCheckFirst(ctx, rank, edge.x, edge.y, R, T);
+    const r = checkFirstReach(R);
+    rects.add({ x0: edge.x - r, x1: edge.x + r, y0: edge.y - r, y1: edge.y + r });
     stats.checkFirst += 1;
   }
   ctx.globalAlpha = 1;
   if (band === "regions") drawPlates();
+  else if (namedOutside.size > 0) drawPlates(namedOutside);
   ctx.restore();
   return { stats, textBoxes, plateBoxes };
 }
