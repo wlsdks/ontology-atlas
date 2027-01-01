@@ -98,6 +98,11 @@ test("a name changed by another program is told, and one press uses the account 
   await panel.getByTestId("git-account-back").click();
   await panel.getByTestId("git-account-use-again").click();
   await expect(panel.getByTestId("git-account-mismatch")).toHaveCount(0);
+  await expect(panel.getByTestId("git-account-said")).toContainText("Work");
+  rust.matches = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(panel.getByTestId("git-account-mismatch")).toBeVisible();
+  await expect(panel.getByTestId("git-account-said"), "an earlier press no longer says that the account is in use").toHaveCount(0);
   expect(rust.asked).toEqual(["choose Work"]);
 });
 

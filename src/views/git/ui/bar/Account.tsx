@@ -142,7 +142,7 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
                 ) : null}
               </div>
               <AccountList accounts={accounts} identity={identity} />
-              {accounts.said === null ? null : <div className="mt-3 shrink-0"><Said accounts={accounts} /></div>}
+              {accounts.said === null || (isMismatch && accounts.said.kind === "chosen") ? null : <div className="mt-3 shrink-0"><Said accounts={accounts} /></div>}
               {now === null ? null : (
                 <div className="mt-2.5 flex shrink-0 items-center gap-3">
                   <Button size="sm" variant="outline" data-testid="git-account-add" onClick={openForm}>
