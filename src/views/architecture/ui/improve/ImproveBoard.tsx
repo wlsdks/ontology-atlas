@@ -10,7 +10,7 @@ import { moveInPane } from '@/widgets/harness-setup';
 import { formatCount, formatFigure, formatMinutes, formatShare, formatTokens } from '../../lib/improve-format';
 import { axisLabels, RAISE_BAR, type Board, type BoardGroup, type BoardRow } from './improve-board';
 import { keptScale, KeptWatching, VerdictChip } from './ImproveKeptDetail';
-import { kindTitle, shortDate, type ImproveT } from './improve-text';
+import { kindTitle, shareText, shortDate, type ImproveT } from './improve-text';
 
 /**
  * Rank, what it is, the bar, the figure. The name keeps 16rem before the bar grows from 120px to
@@ -226,7 +226,7 @@ function Rows({
           <span />
           <span className="min-w-0 break-keep text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{kindTitle(t, row.kind)}</span>
           {row.share === null ? <span /> : <ShareBar share={row.share} scaleMax={scaleMax} threshold={RAISE_BAR} tone="quiet" />}
-          <span className="text-right text-body tabular-nums text-[color:var(--color-text-secondary)]">{row.share === null ? '' : formatShare(row.share, locale)}</span>
+          <span className="text-right text-body tabular-nums text-[color:var(--color-text-secondary)]">{row.share === null ? '' : shareText(t, row.share, locale)}</span>
         </li>
       );
     }
@@ -268,7 +268,7 @@ function Rows({
         </span>
         <ShareBar share={proposal.cost.share} scaleMax={scaleMax} threshold={RAISE_BAR} tone="act" />
         <Figure
-          value={formatShare(proposal.cost.share, locale)}
+          value={shareText(t, proposal.cost.share, locale)}
           unit={
             proposal.cost.tokens !== null
               ? t('figure.tokens', { unit: unitWord('tokens'), tokens: formatTokens(proposal.cost.tokens, locale) })

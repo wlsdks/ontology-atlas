@@ -115,6 +115,7 @@
     "colPeak": "同时运行"
   },
   "units": {
+    "times": "{times} 倍",
     "tokens": "{tokens} 个 token",
     "calls": "{count, number} 次",
     "chars": "{count, number} 个字符"

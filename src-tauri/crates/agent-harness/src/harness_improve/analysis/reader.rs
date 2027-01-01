@@ -513,7 +513,8 @@ impl<'k> Tally<'k> {
     }
 
     /// Tokens the large results added and kept in context: each result's share of the context
-    /// rise at the next turn, times the turns that carried it until a compaction or the end.
+    /// rise at the next turn, over the turns that carried it until a compaction or the end. Claude
+    /// Code may drop a result earlier without a record, so a turn carries no more than it read.
     fn big_output_tokens(&self) -> f64 {
         let context = |index: usize| self.turns.get(index).and_then(|turn| turn.context);
         let mut batches: HashMap<usize, u64> = HashMap::new();
@@ -521,7 +522,8 @@ impl<'k> Tally<'k> {
             let batch = batches.entry(result.turns_before).or_insert(0);
             *batch = batch.saturating_add(result.length);
         }
-        let mut tokens = 0.0;
+        // By turn, what its carried results grow or shrink by.
+        let mut changes = vec![0.0; self.turns.len() + 1];
         for result in &self.big {
             let Some(next) = context(result.turns_before) else {
                 continue;
@@ -539,9 +541,22 @@ impl<'k> Tally<'k> {
                 .iter()
                 .find(|compaction| compaction.seq > result.seq)
                 .map_or(self.turns.len(), |compaction| compaction.turns_before);
-            tokens += rise * number::of_count(end.saturating_sub(result.turns_before));
+            for (turn, change) in [(result.turns_before, rise), (end, -rise)] {
+                if let Some(at_turn) = changes.get_mut(turn) {
+                    *at_turn += change;
+                }
+            }
         }
-        tokens
+        let mut carried = 0.0;
+        self.turns
+            .iter()
+            .zip(changes)
+            .filter_map(|(turn, change)| {
+                carried += change;
+                turn.context
+                    .map(|read| f64::min(carried, number::nearest(read)))
+            })
+            .sum()
     }
 
     #[expect(

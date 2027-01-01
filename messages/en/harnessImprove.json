@@ -115,6 +115,7 @@
     "colPeak": "At once"
   },
   "units": {
+    "times": "{times}×",
     "tokens": "{tokens} tokens",
     "calls": "{count, plural, one {# call} other {# calls}}",
     "chars": "{count, plural, one {# character} other {# characters}}"
@@ -147,7 +148,7 @@
   },
   "noticed": {
     "title": "Noticed, nothing to keep",
-    "slowHook": "{hook} took {average} on average over {runs, plural, one {# run} other {# runs}}; all hooks took {share} of turn time. Guardrails or Hooks & CI shows the settings file that runs it.",
+    "slowHook": "{hook} took {average} on average over {runs, plural, one {# run} other {# runs}}; all hooks took {over, select, true {{share} turn time} other {{share} of turn time}}. Guardrails or Hooks & CI shows the settings file that runs it.",
     "overLimit": "Claude Code loads the first {lineLimit} lines or {byteLimit} of the index; from line {line} on, nothing is loaded."
   },
   "read": {
@@ -357,13 +358,13 @@
       "waitTurns": "One session spent <b>{figure}</b> turns only waiting or checking."
     },
     "week": {
-      "wideSubagent": "In the last 7 days {count, plural, one {# subagent} other {# subagents}} went over {limit} and used {share} of the context.",
-      "longSession": "In the last 7 days {count} of {total, plural, one {# session} other {# sessions}} went over the bar and used {share} of the context.",
-      "bigOutput": "In the last 7 days {count, plural, one {# result} other {# results}} went over {limit} characters and used {share} of the context.",
-      "longCall": "In the last 7 days {count, plural, one {# call} other {# calls}} went over {limit}; the time past it was {share} of turn time.",
-      "waitTurns": "In the last 7 days {sessions, plural, one {# session} other {# sessions}} spent {turns, plural, one {# turn} other {# turns}} that way, using {share} of the context.",
-      "repeatCommand": "That was {share} of turn time in the last 7 days.",
-      "overlap": "The overlap was {share} of turn time in the last 7 days."
+      "wideSubagent": "In the last 7 days {count, plural, one {# subagent} other {# subagents}} went over {limit} and used {over, select, true {{share} the context} other {{share} of the context}}.",
+      "longSession": "In the last 7 days {count} of {total, plural, one {# session} other {# sessions}} went over the bar and used {over, select, true {{share} the context} other {{share} of the context}}.",
+      "bigOutput": "In the last 7 days {count, plural, one {# result} other {# results}} went over {limit} characters and used {over, select, true {{share} the context} other {{share} of the context}}.",
+      "longCall": "In the last 7 days {count, plural, one {# call} other {# calls}} went over {limit}; the time past it was {over, select, true {{share} turn time} other {{share} of turn time}}.",
+      "waitTurns": "In the last 7 days {sessions, plural, one {# session} other {# sessions}} spent {turns, plural, one {# turn} other {# turns}} that way, using {over, select, true {{share} the context} other {{share} of the context}}.",
+      "repeatCommand": "That was {over, select, true {{share} turn time} other {{share} of turn time}} in the last 7 days.",
+      "overlap": "The overlap was {over, select, true {{share} turn time} other {{share} of turn time}} in the last 7 days."
     },
     "excess": {
       "upTo": {

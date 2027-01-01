@@ -48,6 +48,41 @@ fn a_big_output_is_over_15000_characters_and_costs_what_it_kept_in_context() {
 }
 
 #[test]
+fn a_big_output_takes_no_more_of_a_turn_than_the_turn_read() {
+    let turn = |id: u32, tokens: u64| {
+        format!(
+            r#"{{"type":"assistant","timestamp":"2026-12-01T10:00:0{id}.000Z","message":{{"id":"msg_{id}","role":"assistant","content":[{{"type":"tool_use","id":"toolu_{id}","name":"Read","input":{{"file_path":"a.md"}}}}],"usage":{{"input_tokens":{tokens},"output_tokens":1}}}},"sessionId":"a0000004-1111-4222-8333-000000000004"}}"#
+        )
+    };
+    let result = format!(
+        r#"{{"type":"user","timestamp":"2026-12-01T10:00:02.000Z","message":{{"role":"user","content":[{{"type":"tool_result","tool_use_id":"toolu_1","content":"{}"}}]}},"sessionId":"a0000004-1111-4222-8333-000000000004"}}"#,
+        "a".repeat(15_001)
+    );
+    // The result added 40,000 tokens; from the third turn on it was dropped without a record.
+    let lines = [
+        turn(1, 10_000),
+        result,
+        turn(3, 50_000),
+        turn(4, 5_000),
+        turn(5, 5_000),
+    ]
+    .join("\n");
+    let file = SessionFile {
+        path: PathBuf::from("/nowhere/a0000004-1111-4222-8333-000000000004.jsonl"),
+        size: lines.len() as u64,
+        changed_at_ms: T0 + DAY_MS,
+        subagent: false,
+        teammate: false,
+    };
+    let row = read_from(lines.as_bytes(), &file, &key(1), SALT, None, &mut || true).unwrap();
+    assert_eq!(row.context_tokens, 70_000);
+    assert_eq!(
+        figure(&row, Kind::BigOutput).cost,
+        40_000.0 + 5_000.0 + 5_000.0
+    );
+}
+
+#[test]
 fn a_command_repeats_from_its_third_run_in_one_file() {
     let row = read("repeat-command.jsonl");
     let repeat = figure(&row, Kind::RepeatCommand);

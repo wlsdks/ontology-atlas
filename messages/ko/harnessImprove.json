@@ -115,6 +115,7 @@
     "colPeak": "동시 실행"
   },
   "units": {
+    "times": "{times}배",
     "tokens": "토큰 {tokens} 개",
     "calls": "{count, number}번",
     "chars": "{count, number}자"
