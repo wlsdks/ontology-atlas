@@ -36,8 +36,8 @@ pub(crate) struct Book {
 }
 
 impl Shelved for Book {
-    const BUILD: &str = "4";
-    const FORMAT: u32 = 4;
+    const BUILD: &str = "5";
+    const FORMAT: u32 = 5;
     /// Some twenty-five times what 30,000 tickets take.
     const MOST_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -89,6 +89,8 @@ struct TieRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     start: Option<String>,
     landed: Option<(String, Option<i64>)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    closed: Option<i64>,
     base: Option<String>,
     commit: Option<String>,
     files: FilesRow,
@@ -111,6 +113,7 @@ fn row_of((number, entry): (&TicketNumber, &Entry)) -> Row {
         mends: tie.mends.as_ref().map(|ends| kept_places(ends)),
         began: tie.began.map(Moment::epoch_ms),
         landed: tie.landed.as_ref().map(landed),
+        closed: tie.closed.map(Moment::epoch_ms),
         start: tie.start.clone(),
         base: tie.base.clone(),
         commit: tie.commit.clone(),
@@ -194,6 +197,7 @@ fn tie_of(number: TicketNumber, row: TieRow, known: usize) -> Option<Tie> {
         mends,
         began: row.began.and_then(Moment::at_epoch_ms),
         landed: row.landed.map(landed),
+        closed: row.closed.and_then(Moment::at_epoch_ms),
         start: row.start,
         base: row.base,
         commit: row.commit,

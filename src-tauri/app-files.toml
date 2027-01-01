@@ -858,11 +858,11 @@ newer_case = "a_newer_workaround_weeks_file_is_kept_as_it_is"
 
 [[file]]
 place = "cache"
-path = "ticket-ties/4/<repository key>.json"
+path = "ticket-ties/5/<repository key>.json"
 owner = "ticket_ties::shelf"
 written_by = ["Shelf::keep"]
 kind = "derived"
-format = 4
+format = 5
 cap = "one a repository, some 21 MB of 30,000 tickets; it goes with a folder of the repository off the list"
 newer_case = "a_newer_ticket_ties_file_is_kept_as_it_is"
 

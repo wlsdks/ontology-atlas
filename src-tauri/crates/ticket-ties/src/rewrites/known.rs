@@ -77,12 +77,6 @@ impl<'k> Known<'k> {
         }
     }
 
-    pub(super) fn tie(&self, number: TicketNumber) -> Option<&'k Tie> {
-        let tickets = &self.ties.tickets;
-        let at = tickets.binary_search_by_key(&number, |tie| tie.number);
-        tickets.get(at.ok()?)
-    }
-
     pub(super) fn reach_of(&self, number: TicketNumber) -> Result<&'k Reach, Work> {
         let reach = self.reaches.get(&number).copied();
         reach.unwrap_or(Err(Work::NoCommits))
@@ -132,7 +126,7 @@ impl<'k> Known<'k> {
         git_failed: Option<GitFailed>,
     ) -> Rewrites {
         let mut rewrites = Vec::new();
-        let ties = asked.iter().filter_map(|number| self.tie(*number));
+        let ties = asked.iter().filter_map(|number| self.ties.tie(*number));
         let told = ties.map(|tie| Told {
             number: tie.number,
             work: self.work_of(tie, &mut rewrites).unwrap_or_else(|why| why),
@@ -158,7 +152,8 @@ impl<'k> Known<'k> {
         }
         let its_own = of_each.remove(&tie.number).unwrap_or(0);
         let turn = Turn::of(tie);
-        let is_earlier = |of: TicketNumber| self.tie(of).is_some_and(|one| Turn::of(one) < turn);
+        let is_earlier =
+            |of: TicketNumber| self.ties.tie(of).is_some_and(|one| Turn::of(one) < turn);
         for (of, lines) in of_each.into_iter().filter(|(of, _)| is_earlier(*of)) {
             let by = tie.number;
             rewrites.push(Rewrite { of, by, lines });

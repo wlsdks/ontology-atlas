@@ -320,7 +320,10 @@ fn a_reader_that_was_stopped_has_the_newest_and_goes_on_with_the_rest() {
     }
     assert_eq!(shop.kept_rewrites().not_read_yet(), 60);
     let read = Cell::new(0);
-    let stopped = shop.watched_rewrites(&|| read.get() > 0, &|now| read.set(now.read));
+    let stopped = shop.watched_rewrites(&|| read.get() > 0, &|now| {
+        read.set(now.read);
+        assert_eq!(shop.kept_rewrites().not_read_yet(), 60 - now.read);
+    });
     assert!(matches!(stopped, Err(NotRead::Stopped)));
     let kept = shop.kept_rewrites();
     let left = kept.not_read_yet();

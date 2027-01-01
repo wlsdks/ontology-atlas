@@ -17,7 +17,7 @@ use std::panic::resume_unwind;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use hardened_git::{CommitId, GitRunError, Repository};
 use work_tickets::{TicketNumber, TicketStore};
@@ -37,6 +37,8 @@ const STEPS_AT_ONCE: usize = 48;
 /// A time and an id of each of a million commits.
 const MOST_OF_TIMES: usize = 64 * 1024 * 1024;
 const ASKED_TO_STOP_EVERY: Duration = Duration::from_millis(10);
+/// What is read is kept on the way, for others who ask meanwhile, and that takes a tenth of the time at most.
+const READS_TIMES_AS_LONG: u32 = 10;
 
 /// What is known of a ticket's own work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,8 +102,8 @@ pub fn kept_rewrites(
     known.told(asked, not_kept, None)
 }
 
-/// As [`kept_rewrites`], and asks Git for what is not kept yet, the newest ticket first. Stopped, it keeps what it
-/// has read. `ties` are all tickets of `store`: a commit of one that was not asked for is that one's.
+/// As [`kept_rewrites`], and asks Git for what is not kept yet, the newest ticket first. It keeps what it has
+/// read on the way, also where it is stopped. `ties` are all tickets of `store`: a commit of one that was not asked for is that one's.
 ///
 /// The history of the repository is listed once where a ticket names commits that are new. Each new step of work
 /// then takes a share of one comparison and a look at the history of each file it took lines from.
@@ -112,9 +114,9 @@ pub fn read_rewrites(
     asked: &[TicketNumber],
     watch: &Watch<'_>,
 ) -> Result<Rewrites, NotRead> {
-    let (shelf, book) = match Shelf::open(cache, store.shared()) {
-        Ok((shelf, book)) => (Ok(shelf), book),
-        Err(error) => (Err(error), Book::default()),
+    let (shelf, book, not_kept) = match Shelf::open(cache, store.shared()) {
+        Ok((shelf, book)) => (Some(shelf), book, None),
+        Err(error) => (None, Book::default(), Some(error)),
     };
     let mut reading = Reading {
         store,
@@ -123,20 +125,17 @@ pub fn read_rewrites(
         book,
         lost: HashSet::new(),
         git_failed: None,
+        shelf,
+        not_kept,
         is_new: false,
+        kept_at: Instant::now(),
+        keeping_took: Duration::ZERO,
     };
     let read = reading.catch_up(asked);
-    let not_kept = match shelf {
-        Ok(mut shelf) if reading.is_new => {
-            reading.drop_what_no_ticket_has();
-            shelf.keep(&reading.book).err()
-        }
-        Ok(_) => None,
-        Err(error) => Some(error),
-    };
+    reading.keeps_what_is_new();
     read?;
     let known = Known::of(&reading.book, ties, &reading.lost);
-    Ok(known.told(asked, not_kept, reading.git_failed))
+    Ok(known.told(asked, reading.not_kept, reading.git_failed))
 }
 
 struct Reading<'a> {
@@ -147,7 +146,13 @@ struct Reading<'a> {
     /// Git lacks one of the commits it needs.
     lost: HashSet<TicketNumber>,
     git_failed: Option<GitFailed>,
+    /// `None` where nothing can be kept.
+    shelf: Option<Shelf<Book>>,
+    not_kept: Option<io::Error>,
+    /// Something is in the book that is not kept yet.
     is_new: bool,
+    kept_at: Instant,
+    keeping_took: Duration,
 }
 
 /// What the tickets asked for still need, the newest first.
@@ -241,6 +246,9 @@ impl Reading<'_> {
                 self.git_failed = Some(failure);
             }
             done += changes.len();
+            if self.kept_at.elapsed() >= self.keeping_took * READS_TIMES_AS_LONG {
+                self.keeps_what_is_new();
+            }
             (self.watch.progress)(Progress {
                 read: plan.whole_after.partition_point(|after| *after <= done),
                 of: plan.whole_after.len(),
@@ -251,7 +259,7 @@ impl Reading<'_> {
 
     fn planned(&mut self, asked: &[TicketNumber]) -> Result<Plan, GitFailed> {
         let known = Known::of(&self.book, self.ties, &self.lost);
-        let mut ties: Vec<&Tie> = asked.iter().filter_map(|one| known.tie(*one)).collect();
+        let mut ties: Vec<&Tie> = asked.iter().filter_map(|one| self.ties.tie(*one)).collect();
         ties.sort_by_key(|tie| Reverse(Turn::of(tie)));
         let is_kept = |step: &Step| self.book.steps.contains_key(step);
         let wanted: Vec<(TicketNumber, Vec<Step>)> = ties
@@ -352,6 +360,18 @@ impl Reading<'_> {
         self.is_new = true;
     }
 
+    fn keeps_what_is_new(&mut self) {
+        if !std::mem::take(&mut self.is_new) {
+            return;
+        }
+        let began = Instant::now();
+        self.drop_what_no_ticket_has();
+        if let Some(shelf) = &mut self.shelf {
+            self.not_kept = shelf.keep(&self.book).err();
+        }
+        (self.kept_at, self.keeping_took) = (Instant::now(), began.elapsed());
+    }
+
     fn drop_what_no_ticket_has(&mut self) {
         let known = Known::of(&self.book, self.ties, &self.lost);
         let (ends, steps) = known.in_use();
@@ -369,7 +389,8 @@ fn reach_in(history: &History<'_>, named: &Named, commits: &mut Commits) -> Opti
     let ends = (history.place(&named.base), history.place(&named.commit));
     let between = match ends {
         (Some(base), Some(commit)) => Some(history.between(base, commit)),
-        // A branch that main took in whole would still be there.
+        // Git cleared the ticket's own commits away after a squash, and the one that landed tells the work alone.
+        // One with two parents merged a branch, which then would still be there.
         (_, None) if as_one.is_some() => None,
         _ => return None,
     };

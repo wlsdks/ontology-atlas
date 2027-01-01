@@ -56,6 +56,8 @@ pub struct Tie {
     pub mends: Option<[Meant; 2]>,
     pub began: Option<Moment>,
     pub landed: Option<Landed>,
+    /// When its agent closed it last.
+    pub closed: Option<Moment>,
     /// The commit its worktree stood at when it began.
     pub start: Option<String>,
     pub base: Option<String>,
@@ -77,6 +79,11 @@ pub struct Ties {
 }
 
 impl Ties {
+    pub fn tie(&self, number: TicketNumber) -> Option<&Tie> {
+        let at = self.tickets.binary_search_by_key(&number, |tie| tie.number);
+        self.tickets.get(at.ok()?)
+    }
+
     pub fn file_count(&self) -> usize {
         self.files.len()
     }
@@ -358,6 +365,7 @@ fn tie_of(ticket: Ticket, before: Option<Tie>) -> Tie {
         from: ticket.from,
         began: ticket.began,
         landed: ticket.landed,
+        closed: ticket.closed,
         start: ticket.start,
         base: ticket.base,
         commit: ticket.commit,
