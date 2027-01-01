@@ -6,10 +6,12 @@
 //! version the rest was read from. A document that was named, not listed, keeps its body.
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use confined_files::{ConfinedPath, FileSnapshot, OsErrorCode, StableReadError};
+use rayon::prelude::*;
 use sha2::{Digest, Sha256};
 
 use crate::body_links::BodyLinks;
@@ -188,6 +190,24 @@ impl LoadedDocument {
             record: Arc::clone(&self.record),
             held_body: Some(body.into()),
         })
+    }
+
+    /// [`Self::with_its_body`] of each, on every core. A document that `earlier` already read takes its
+    /// body from there. O(documents), and a file is read only for those that `earlier` lacks.
+    pub fn with_their_bodies(
+        documents: &[Self],
+        earlier: &[Self],
+    ) -> Result<Vec<Self>, FileReadError> {
+        let earlier: HashMap<&str, &Self> = earlier.iter().map(|one| (one.slug(), one)).collect();
+        documents
+            .par_iter()
+            .map(|document| {
+                let held = earlier
+                    .get(document.slug())
+                    .filter(|one| one.is_same_read(document) && one.held_body.is_some());
+                held.map_or_else(|| document.with_its_body(), |one| Ok((*one).clone()))
+            })
+            .collect()
     }
 
     /// What the file says wrong of itself, judged with the slug it sits at: a finding's sentence
