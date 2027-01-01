@@ -660,7 +660,8 @@ fn started_without_a_vault_in_the_home_folder_or_the_disk_root_nothing_is_read()
         (answers, run.stderr)
     };
     let root = scene.home.ancestors().last().expect("a root").to_path_buf();
-    for folder in [&scene.home, &root] {
+    let above = scene.home.parent().expect("a folder").to_path_buf();
+    for folder in [&scene.home, &above, &root] {
         let (answers, log) = start(folder, &[("OATLAS_VAULT", "")]);
         assert!(answers[&1]["serverInfo"].is_object(), "{answers:?}");
         assert!(log.contains("set OATLAS_VAULT"), "{log}");
@@ -672,7 +673,8 @@ fn started_without_a_vault_in_the_home_folder_or_the_disk_root_nothing_is_read()
             }
             assert_eq!(answer["isError"], true, "{tool}: {answer}");
             assert!(
-                text_of(answer).contains("set OATLAS_VAULT"),
+                text_of(answer).contains("set OATLAS_VAULT")
+                    && text_of(answer).contains("go on with the work"),
                 "{tool}: {answer}"
             );
             assert!(!answer.to_string().contains(BESIDE_MARK), "{tool}");
@@ -688,4 +690,18 @@ fn started_without_a_vault_in_the_home_folder_or_the_disk_root_nothing_is_read()
         assert_ne!(answers[&2]["isError"], true, "{}", answers[&2]);
         assert!(!log.contains("set OATLAS_VAULT"), "{log}");
     }
+    // So is the folder named as the code's alone, with nothing beside it.
+    let code = scene.home.join("project");
+    start_git(&code);
+    let named = code.to_string_lossy();
+    let variables = [("OATLAS_VAULT", ""), ("OATLAS_REPO_ROOT", &*named)];
+    let (answers, log) = start(&scene.home, &variables);
+    assert!(!log.contains("set OATLAS_VAULT"), "{log}");
+    for (id, (tool, _)) in (2_u64..).zip(&calls) {
+        let answer = answers[&id].to_string();
+        assert!(!answer.contains("nobody named a vault"), "{tool}: {answer}");
+        assert!(!answer.contains(BESIDE_MARK), "{tool}: {answer}");
+    }
+    assert_ne!(answers[&2]["isError"], true, "{}", answers[&2]);
+    assert_ne!(answers[&5]["isError"], true, "{}", answers[&5]);
 }
