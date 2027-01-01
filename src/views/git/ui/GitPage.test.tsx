@@ -711,11 +711,11 @@ describe("a branch and its remote", () => {
     expect(screen.getByTestId("git-push")).not.toHaveAttribute("aria-disabled");
   });
 
-  it("leads from a push that reached nothing to the address, and changes it as it is typed", async () => {
+  it.each(["remote-unreachable", "remote-auth"])("leads from a push that ends with %s to the address, and changes it as it is typed", async (code) => {
     let address = "https://host.example/shp.git";
     answerWith({
       git_status: () => ({ ...NEVER_SENT, originAddress: address }),
-      git_push_only: { pushed: false, upstreamSet: false, message: "remote-unreachable: fatal: repository '…' not found", guidance: null },
+      git_push_only: { pushed: false, upstreamSet: false, message: `${code}: fatal: no`, guidance: null },
       git_set_remote: () => {
         address = "https://host.example/shop.git";
         return { ok: true, remote: "origin", url: address, replaced: "https://host.example/shp.git" };

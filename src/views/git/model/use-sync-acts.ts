@@ -31,7 +31,9 @@ export interface SyncMessage {
 const said = (text: string): SyncMessage => ({ tone: "said", place: "bar", text });
 const saidAtLength = (text: string): SyncMessage => ({ tone: "said", place: "line", text });
 const failed = (text: string): SyncMessage => ({ tone: "failed", place: "line", text });
-const failedWith = (error: unknown, failureLookup: FailureLookup): SyncMessage => ({ ...failed(gitErrorMessage(error, failureLookup)), doubtsAddress: parseNativeError(error).code === "remote-unreachable" });
+/** A service asks for a sign-in where nothing is at an address, as where the person may not see what is. */
+const DOUBTS_ADDRESS: ReadonlySet<string> = new Set(["remote-unreachable", "remote-auth"]);
+const failedWith = (error: unknown, failureLookup: FailureLookup): SyncMessage => ({ ...failed(gitErrorMessage(error, failureLookup)), doubtsAddress: DOUBTS_ADDRESS.has(parseNativeError(error).code ?? "") });
 
 /** An act under way. It ends in Rust whatever screen the person is on by then. */
 interface SyncRun {
