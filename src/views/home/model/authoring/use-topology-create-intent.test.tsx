@@ -49,7 +49,7 @@ describe('useTopologyCreateIntent', () => {
     const [seen, askForMapIn] = [[] as boolean[], vi.fn()];
     render(<Page intent={by === 'address'} canCreate seen={seen} setRouteState={vi.fn()} placeRoot="/work/shop" askForMapIn={askForMapIn} />);
     if (by === 'press') fireEvent.click(screen.getByRole('button'));
-    expect(askForMapIn).toHaveBeenCalledExactlyOnceWith('/work/shop');
+    expect(askForMapIn).toHaveBeenCalledExactlyOnceWith('/work/shop', 'hand');
     expect(seen).not.toContain(true);
   });
 });

@@ -45,6 +45,7 @@
   "buildFromCodeSafetyFound": "Nothing new is made. The map in this folder opens as it is.",
   "buildFromCodeFoundGo": "Open the map",
   "buildFromCodeChooseAnother": "Choose another folder",
+  "buildFromCodeEndsTalk": "The agent at work in the conversation here stops when the map opens. Files it already changed stay.",
   "buildFromCodeAgentReads": "{agent} starts reading your code right away. Code that it reads goes to {provider}. Your files stay on this computer.",
   "buildFromCodeUnknownProvider": "the AI service {agent} uses"
 }

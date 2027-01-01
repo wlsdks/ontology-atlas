@@ -198,8 +198,8 @@ describe('opening a code folder that has no map yet', () => {
 
     expect(mocks.putRecords).toHaveLength(1);
     expect(result.current.pickedCodeProject).toBeNull();
-    act(() => result.current.askForMapIn('/Users/dana/my-product'));
-    expect(result.current.pickedCodeProject).toBe('/Users/dana/my-product');
+    act(() => result.current.askForMapIn('/Users/dana/my-product', 'hand'));
+    expect(result.current.pickedCodeProject).toEqual({ project: '/Users/dana/my-product', by: 'hand' });
   });
 
   it('asks first where a map stands under another name, which may be a sample', async () => {
@@ -210,7 +210,7 @@ describe('opening a code folder that has no map yet', () => {
       await result.current.openAt(mocks.pickedPath!, { isOfChoice: false });
     });
 
-    expect(result.current.pickedCodeProject).toBe('/Users/dana/my-product');
+    expect(result.current.pickedCodeProject).toEqual({ project: '/Users/dana/my-product', by: 'agent' });
     expect(mocks.putRecords).toHaveLength(0);
   });
 
@@ -222,7 +222,7 @@ describe('opening a code folder that has no map yet', () => {
       await result.current.open({ starter: { locale: 'en' } });
     });
 
-    expect(result.current.pickedCodeProject).toBe('/Users/dana/my-product');
+    expect(result.current.pickedCodeProject).toEqual({ project: '/Users/dana/my-product', by: 'agent' });
     expect(mocks.putRecords).toHaveLength(0);
   });
 

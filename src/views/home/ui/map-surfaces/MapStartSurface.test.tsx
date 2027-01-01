@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -62,4 +62,13 @@ it.each([{ taken: false, asks: 1, sends: 0 }, { taken: true, asks: 0, sends: 1 }
   fireEvent.click(screen.getByTestId('map-start-build'));
   expect(askForMapIn).toHaveBeenCalledTimes(asks);
   expect(sendAnalyzeToAgent).toHaveBeenCalledTimes(sends);
+
+  cleanup();
+  const writeText = vi.fn(async () => undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  const withoutAgent = { ...props, orchestration: { ...props.orchestration, agentChatUsesRuntime: false } };
+  render(<IntlProvider locale="en" messages={en}><MapStartSurface {...withoutAgent} /></IntlProvider>);
+  fireEvent.click(screen.getByTestId('map-start-copy'));
+  expect([askForMapIn.mock.calls.length, writeText.mock.calls.length], 'the copied words name the folder, so it is asked about first').toEqual([asks * 2, sends]);
+  Reflect.deleteProperty(navigator, 'clipboard');
 });

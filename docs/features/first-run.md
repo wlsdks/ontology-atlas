@@ -165,7 +165,7 @@ the picked folder itself, else its `atlas/`, else its `docs/ontology/`, and the
 screen says when the one inside opened. A project further down answers for itself: a repository
 called `atlas`, or a package of a monorepo with its own map, is not the map of the folder above. A
 door that makes a wiki or an organization writes in the folder picked, whatever map stands inside. Every screen calls a map by its project's name.
-A folder is code when its root holds a build file or it has more source files than notes (a README is none of them), its own
+A folder is code when its root holds a build file or it has more source files than notes (the README on top is none of them), its own
 `docs/`, a wiki's `sources/`, hidden, dependency and build folders left out. A map kept anywhere else is not looked for;
 picking that folder opens it.
 
@@ -176,7 +176,11 @@ there stays on it, also where sample notes in the code name a kind. Where a map 
 name (`docs-map`), which may be a sample, the confirm comes first and offers it. On the Map, **Build the map**, **make it
 by hand** and N show the same confirm as Build from code, with the
 exact `<project>/atlas` path; nothing is written until Create, which opens that folder, goes to the
-map and asks a ready agent for the first map. Where `atlas/` already holds other files no map is
+map and asks a ready agent for the first map; by hand and N name no agent, send nothing and open the
+form for the first concept. The confirm says so where an agent at work in the open conversation stops with it. The
+`.ontology-atlas/` that a talk leaves beside code makes no map of it. Code without Git also opens on
+Work, which names it as no Git repository. A project and the map made in it count as one folder where a
+launch decides whether to ask. Where `atlas/` already holds other files no map is
 made among them: the press then sends the request at once and the map is made in the folder itself.
 The Code card asks the same question for the folder chosen there, and offers to open it as it is. Build from code continues in a map the project already has, in either place. A
 creation door's folder, a bare Git repository and a folder of Markdown open as they are, a recent folder reopens as before, and the open map stays drawn while the picker is up.
@@ -194,7 +198,7 @@ is opened too. No file is opened and nothing is kept. A dot is a folder and is n
 
 Under it stand one sentence and one press, by where the first map stands:
 
-- an agent is ready: **Build the map** sends the first-map request, at once or, for code opened itself, after the question above, and the line below says
+- an agent is ready: **Build the map** sends the first-map request, at once or, for code opened itself, after the question above, as does copying it, and the line below says
   what leaves the computer and where the map is saved;
 - none is ready: **Set up Claude** opens the conversation's setup with its sheet, and the request can
   be copied for an agent in a terminal; where an API key or a local model answers in the conversation,

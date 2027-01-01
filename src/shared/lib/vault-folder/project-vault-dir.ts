@@ -25,6 +25,12 @@ export function openedProjectOf(mapPath: string): string | null {
   return openedProjects.get(withoutTrailingSlash(mapPath.trim())) ?? null;
 }
 
+/** The project a first map was asked for, and who fills it: an agent that reads the code, or the person by hand. */
+export interface FirstMapAsked {
+  project: string;
+  by: 'agent' | 'hand';
+}
+
 /** Where the first map of an opened code folder goes: `beside` the code after a question, or `inside` where other files hold that name. `made`: it holds one. */
 type FirstMapOfCode = 'beside' | 'inside' | 'made';
 

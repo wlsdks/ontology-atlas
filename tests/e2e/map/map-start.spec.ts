@@ -33,6 +33,16 @@ test('the first map of an opened code folder is made beside the code, after one 
   await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'ready');
 });
 
+test('by hand, the map is made beside the code and its form opens, and the ready agent is sent nothing', async ({ page }) => {
+  const harness = await openCode(page);
+  await page.getByTestId('map-start-by-hand').click();
+  await expect(page.getByTestId('build-from-code-path')).toContainText('launch/atlas');
+  await expect(page.getByTestId('build-from-code-agent-reads')).toHaveCount(0);
+  await page.getByTestId('build-from-code-go').click();
+  await expect(page.getByTestId('create-node-form')).toBeVisible();
+  expect((await harness.snapshot(page)).calls.filter(({ method }) => method === 'asked')).toEqual([]);
+});
+
 test('what a talk about the code left beside it is no map: it still opens on Work, and the first map is still asked about', async ({ page }) => {
   await openCode(page, { ...SHOP, '.ontology-atlas/.gitignore': '*\n' });
   await page.getByTestId('map-start-build').click();

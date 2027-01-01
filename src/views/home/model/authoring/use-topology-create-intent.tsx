@@ -10,7 +10,7 @@ import { createDefaultsFromSelection } from "./create-defaults";
 
 interface Options {
   /** Asks where the first map of code goes, in place of writing a concept among it. */
-  askForMapIn: (project: string) => void;
+  askForMapIn: (project: string, by: 'hand') => void;
   placeRoot: string | null;
   createNodeIntent: boolean;
   ontologySearchOpen: boolean;
@@ -66,7 +66,7 @@ export function useTopologyCreateIntent({
     setCreateNodeOpen(true);
   };
   const askedFor = placeRoot !== null && firstMapGoesBeside(placeRoot) ? placeRoot : null;
-  const beginConcept = (overrides: Partial<Omit<CreateNodeDefaults, "opening">>) => (askedFor === null ? openCreateForm(overrides) : askForMapIn(askedFor));
+  const beginConcept = (overrides: Partial<Omit<CreateNodeDefaults, "opening">>) => (askedFor === null ? openCreateForm(overrides) : askForMapIn(askedFor, 'hand'));
   const beginConceptRef = useLatestRef(beginConcept);
   const leaveIntents = useCallback(() => setRouteState((current) => ({
     ...current,
@@ -96,7 +96,7 @@ export function useTopologyCreateIntent({
   }
   useEffect(() => {
     if (!createAsked) return;
-    if (askedFor !== null) askForMapIn(askedFor);
+    if (askedFor !== null) askForMapIn(askedFor, 'hand');
     leaveIntents();
   }, [askForMapIn, askedFor, createAsked, leaveIntents]);
   return {

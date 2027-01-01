@@ -69,7 +69,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
   const holds: MapStartHolds = isCode ? { kind: "code" } : documents > 0 ? { kind: "notes", count: documents } : { kind: "nothing" };
   const folders = useOutline(holds.kind === "nothing" ? null : source, isCode ? "source" : "notes");
   const goesBesideCode = placeRoot !== null && firstMapGoesBeside(placeRoot);
-  const askForMap = goesBesideCode && placeRoot !== null ? () => vault.askForMapIn(placeRoot) : null;
+  const askForMap = goesBesideCode && placeRoot !== null ? () => vault.askForMapIn(placeRoot, 'agent') : null;
   const organizationOffer = useOrganizationOffer(isCode ? null : contents?.shape ?? null, placeRoot);
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent, agentDockOpen, hasEntered, directProvider } = orchestration;
 
@@ -111,6 +111,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
       mapPlace={goesBesideCode ? `${PROJECT_VAULT_DIR}/` : source !== null && placeRoot !== null && source !== placeRoot ? `${placeRoot.slice(source.length + 1).replaceAll("\\", "/")}/` : null}
       read={run?.read ?? NONE_READ}
       prompt={analyzePrompt}
+      onAskWhere={askForMap}
       onBuild={askForMap ?? sendAnalyzeToAgent}
       onSetUpAgent={setUpAgent}
       onOpenConversation={openVaultAgent}
