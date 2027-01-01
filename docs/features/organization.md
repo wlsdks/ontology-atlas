@@ -626,7 +626,8 @@ out.
   back](library/workspace.md)). The dialog then
   closes, focus returns to the button that opened it, and the folder is read
   again. Show sources in Finder stands in it as a quiet link. Escape and Close
-  write nothing.
+  write nothing, and a half-written note waits in the dialog, also once the
+  person went to another screen and came back.
 - **While a read of the sources runs** (from the press until the folder is
   read again after the turn), a folder with no documents keeps its body, also
   after the turn has written the first ones. The sentence says how many sources
