@@ -95,7 +95,8 @@ stands on every other screen, until the person drags him elsewhere; that place a
 restarts. A place on the map counts there, and one on a page on every page, for a page's buttons come to stand
 after he does. Where a control of the screen or the window lies on that place he stands in the corner instead,
 and the next screen asks again from where he was put. A drop within 48 of the corner is the corner, and keeps no
-place. At his largest he is that large wherever it covers no control, and medium where it would; Settings says so.
+place. At his largest he is that large wherever it covers no control, and medium where it would; Settings says so. A control that
+a screen draws late, as Git's account does, moves him as well.
 What stands at the map's right, a concept's panel among them, starts under the title bar, and the
 live status ends before him. In the open panel he stands at the right in its head, at 64 or his smaller size: from
 the corner he steps straight up into it as the panel opens and back down as it hides, and from anywhere else he
