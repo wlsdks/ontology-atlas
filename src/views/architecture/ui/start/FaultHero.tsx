@@ -36,7 +36,7 @@ function HolePicture({ moment, outcome, script, more, guards }: { moment: string
         ) : null}
         <span className="absolute inset-y-0 left-[62%] flex w-[72%] -translate-x-1/2 flex-col items-center">
           <span className="flex h-8 max-w-full min-w-0 items-center rounded-card border border-dashed border-[color:var(--color-status-warning)] px-3">
-            <CutName name={script} keepEnd={SCRIPT_END} className="font-mono text-body text-[color:var(--color-text-primary)]" />
+            <CutName name={script.slice(script.lastIndexOf('/') + 1)} title={script} keepEnd={SCRIPT_END} className="font-mono text-body text-[color:var(--color-text-primary)]" />
           </span>
           <span aria-hidden className="min-h-0 flex-1 border-l-2 border-dashed border-[color:var(--color-status-warning)]" />
         </span>

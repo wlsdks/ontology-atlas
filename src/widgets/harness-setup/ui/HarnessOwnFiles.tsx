@@ -1,4 +1,4 @@
-import { useId, useMemo, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FileText, Plug, Sparkles } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -64,7 +64,8 @@ export function HarnessOwnFiles({
   const files = groups.flatMap((group) => group.files.map((file) => ({ ...file, group: group.id })));
   const [keptKey, chooseKey] = useArrivalMemory<string | null>(scrollScope && `${scrollScope}:harness-item:context`, null);
   const chosen = files.find((file) => file.item.key === keptKey) ?? files[0] ?? null;
-  const list = useFoldedList(chosen !== null, HARNESS_ROWS);
+  const [opensDetail] = useState(keptKey !== null);
+  const list = useFoldedList(opensDetail && chosen !== null, HARNESS_ROWS, { readsUnchosen: true });
   const listId = `${idPrefix}-list`;
   const titleId = `${idPrefix}-title`;
   return (

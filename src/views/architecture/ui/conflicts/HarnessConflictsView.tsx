@@ -138,11 +138,11 @@ export function HarnessConflictsView({ repoRoot, openFolder, conflicts }: { repo
     <section data-testid="harness-conflicts" data-state={answer.state} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
       <HarnessPanes columns="single">
         <HarnessListPane className={SHEET} scrollKey={repoRoot && `${repoRoot}:conflicts`}>
-          <header className={cn('flex flex-col gap-1.5', GUTTER.x, map ? 'pt-7' : 'my-auto items-center py-7 text-center')}>
-            <h2 id={titleId} data-testid="harness-conflicts-title" className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+          <header className={cn('flex flex-col gap-1.5', GUTTER.x, map ? 'pt-6' : 'my-auto items-center py-7 text-center')}>
+            <h2 id={titleId} data-testid="harness-conflicts-title" className="text-title leading-title font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">
               {words.title}
             </h2>
-            <p className="max-w-[56rem] text-pretty text-body-lg text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{words.body}</p>
+            <p className="max-w-[56rem] text-pretty text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{words.body}</p>
             <p role="status" data-testid="harness-conflicts-status" className={cn('text-body tabular-nums text-[color:var(--color-text-tertiary)] empty:hidden', !(why && last) && 'sr-only')}>
               {again ? t('status.reading') : why && last ? t(pairsCompared(last).compared === 0 ? 'status.tried' : 'status.checked', { time: readTime(format, last.readAtMs, now) }) : null}
             </p>
@@ -167,7 +167,7 @@ export function HarnessConflictsView({ repoRoot, openFolder, conflicts }: { repo
               />
             </div>
           ) : null}
-          {clash ? <FacingSides key={clash.id} pair={clash} hues={hues} onOpenWork={openWork} /> : null}
+          {clash ? <FacingSides key={clash.id} pair={clash} isOnly={pairs.length === 1} hues={hues} onOpenWork={openWork} /> : null}
           {common ? <SharedFiles pair={common} t={t} /> : null}
         </HarnessListPane>
       </HarnessPanes>

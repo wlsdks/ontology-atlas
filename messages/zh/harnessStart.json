@@ -1,12 +1,12 @@
 {
-  "title": "这些时候用 Harness",
+  "title": "把工作交给智能体时，这些时候用 Harness",
   "atTop": "已显示在最上方",
   "when": {
-    "context": "写了规则却不遵守时",
-    "guardrails": "担心代理做危险操作时",
+    "context": "智能体不遵守规则时",
+    "guardrails": "担心智能体做危险操作时",
     "checks": "不知道结果能否信任时",
     "improve": "看不清令牌和时间花在哪时",
-    "conflicts": "多个代理改同一处时",
+    "conflicts": "多个智能体改同一处时",
     "versions": "不敢改规则时"
   },
   "solves": {

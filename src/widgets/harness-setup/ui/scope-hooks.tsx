@@ -538,6 +538,9 @@ function ParityRowItem({
           <span data-hook-when className="min-w-0 shrink-[2] truncate text-label text-[color:var(--color-text-tertiary)]">
             {say(`scopes.whenShort.${sentence.key}`, sentence.values)}
           </span>
+          {tools.length > 1 && present.size === 1 ? (
+            <span data-hook-only className="shrink-0 text-label text-[color:var(--color-text-secondary)]">{say('scopes.parity.only', { tool: AGENT_TOOL_LABELS[lead.file.tool] })}</span>
+          ) : null}
           <HookTags tags={dedupeTags(tags)} t={t} />
         </span>
         <span className="flex min-w-0 items-center overflow-hidden">

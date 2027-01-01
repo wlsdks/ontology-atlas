@@ -43,7 +43,7 @@ import { formatBytes, shortLabel } from './harness-setup-format';
 import { ItemStatus, SetupItemDetail, type ExperimentLinks, type TranslateFn } from './harness-setup-item';
 import { leadCell, ScopeFileNotes, ScopeHookDetail, ScopeParityList, scopeRowCells, type ExplainScope } from './scope-hooks';
 import { SkipAskingDetail, SkipAskingGroup } from './HarnessSkipAsking';
-import { skipOptionKey, skipRowOf } from '../model/skip-asking';
+import { skipOptionKey, skipRowOf, skipRowsInOrder } from '../model/skip-asking';
 import { SECTION_OF_TAB, type HarnessSectionTab, type HarnessSetupModel } from './use-harness-setup-model';
 import type { PathStageId } from '../model/checks-path/checks-path-types';
 import { ChecksPathView } from './checks-path/ChecksPathView';
@@ -87,9 +87,9 @@ function sharedReaders(items: readonly SetupItem[]): readonly AgentTool[] | null
   return same ? first.tools : null;
 }
 
-/** Context lists each group's largest file first; the other sections keep the order things run in. */
+/** Context lists what every session reads first, then the largest; the other sections keep the order things run in. */
 function rowsOf(tab: HarnessSectionTab, items: readonly SetupItem[]): readonly SetupItem[] {
-  return tab === 'context' ? [...items].sort((a, b) => (b.bytes ?? -1) - (a.bytes ?? -1)) : items;
+  return tab === 'context' ? [...items].sort((a, b) => Number(b.readAtStart ?? false) - Number(a.readAtStart ?? false) || (b.bytes ?? -1) - (a.bytes ?? -1)) : items;
 }
 
 function problemText(problem: SetupProblem, t: TranslateFn): string {
@@ -190,6 +190,8 @@ export function HarnessSectionView({
   /* The chosen row waits for the person's return, as the scroll does; a file opened from another tab goes before it. */
   const [keptItem, keepItem] = useArrivalMemory<string | null>(scrollScope && `${scrollScope}:harness-item:${tab}`, null);
   const [openedItem, setOpenedItem] = useState(initialItem);
+  /* A narrow page shows the answer and its list, and the detail only where a row was asked for. */
+  const [opensDetail] = useState(initialItem !== null || keptItem !== null);
   const setChosenItem = (key: string | null) => {
     setOpenedItem(null);
     keepItem(key);
@@ -220,7 +222,7 @@ export function HarnessSectionView({
   /* Guardrails opens with Claude Code's settings that skip asking, read by the app only. */
   const skipShown = tab === 'guardrails' && filter !== 'codex' && (Boolean(scopes?.skipAsking) || (scopesReading && !scopes));
   const skipGroup = skipShown ? (scopes?.skipAsking ?? null) : null;
-  const skipKeys = skipGroup ? skipGroup.rows.map(skipOptionKey) : [];
+  const skipKeys = skipGroup ? skipRowsInOrder(skipGroup).map(skipOptionKey) : [];
   const holds = (key: string | null) =>
     key !== null &&
     (skipKeys.includes(key) || scopeOptions.some((option) => option.key === key) || itemOptions.some((option) => option.item.key === key));
@@ -290,7 +292,7 @@ export function HarnessSectionView({
     );
   };
 
-  const list = useFoldedList(selectedKey !== null, HARNESS_ROWS);
+  const list = useFoldedList(opensDetail && selectedKey !== null, HARNESS_ROWS, { readsUnchosen: true });
   const listId = `${idPrefix}-list`;
   const listButton = listSeat
     ? createPortal(<PageListButton list={list} controls={listId} name="files" count={categories.reduce((sum, entry) => sum + sizeOf(entry), skipKeys.length)} />, listSeat)

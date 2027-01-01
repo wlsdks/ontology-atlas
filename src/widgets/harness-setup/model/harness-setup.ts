@@ -53,6 +53,8 @@ export interface SetupItem {
   /** Codex runs a new or changed hook only after a person trusts it. */
   approvalGate?: boolean;
   loading?: 'always' | 'path';
+  /** Claude Code reads it when a session starts. */
+  readAtStart?: boolean;
   permissionCounts?: PermissionCounts;
   declaration?: string;
   unwired?: boolean;
@@ -228,6 +230,7 @@ function fileItem(
   report: HarnessReport,
   rules: ReadonlyMap<string, ScopeDeclaration>,
   pairs: ReadonlyMap<string, readonly [string, string]>,
+  readAtStart: ReadonlySet<string>,
 ): SetupItem {
   const rule = rules.get(record.path);
   const pair = pairs.get(record.path);
@@ -241,6 +244,7 @@ function fileItem(
     claudeReadsAs,
     bytes: record.bytes,
     ruleId: record.ruleId,
+    readAtStart: readAtStart.has(record.path),
     loading: rule ? (rule.declaration ? 'path' : 'always') : undefined,
     declaration: rule?.declaration || undefined,
     differsFrom: pair ? (record.path === pair[0] ? 'codex' : 'claude-code') : undefined,
@@ -452,16 +456,18 @@ export function buildHarnessSetup(
 
   const permissions = permissionItems(report);
   const shownAsPermissions = new Set(permissions.map((item) => item.path));
+  const sessionRecords = claudeSessionRecords(report, rules);
+  const readAtStart = new Set(sessionRecords.map((record) => record.path));
   const namedScripts = new Set(report.hookGroups.flatMap((group) => group.hooks.map((hook) => hook.ref.path)));
   for (const record of report.analysis.records) {
     if (HOOK_SCRIPT_DIR.test(record.path)) {
       /* A named script is listed under its event; one no config names is listed once, as such. */
-      if (!namedScripts.has(record.path)) push('unwiredHooks', { ...fileItem(record, report, rules, pairs), unwired: true });
+      if (!namedScripts.has(record.path)) push('unwiredHooks', { ...fileItem(record, report, rules, pairs, readAtStart), unwired: true });
       continue;
     }
     if (shownAsPermissions.has(record.path)) continue;
     const group = RECORD_GROUP[record.kind];
-    if (group) push(group, fileItem(record, report, rules, pairs));
+    if (group) push(group, fileItem(record, report, rules, pairs, readAtStart));
   }
   for (const item of permissions) push('permissions', item);
   for (const { step, item } of hookItems(report)) push(HOOK_GROUP[step], item);
@@ -492,7 +498,7 @@ export function buildHarnessSetup(
 
   const found = new Set(report.analysis.records.flatMap((record) => record.tools));
   const tools = (Object.keys(AGENT_TOOL_LABELS) as AgentTool[]).filter((tool) => found.has(tool));
-  const claudeReads = visibleTo({ tools: ['claude-code'] }, filter) ? claudeSessionRecords(report, rules) : [];
+  const claudeReads = visibleTo({ tools: ['claude-code'] }, filter) ? sessionRecords : [];
 
   return {
     tools,

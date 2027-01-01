@@ -24,6 +24,7 @@ const isFree = ({ usualOf, inUseBy }: SavedRulesVersion) => usualOf.length === 0
 export function RuleVersionsView({ project, rules }: { project: string; rules: SavedRules }) {
   const t = useTranslations('ruleVersions');
   const tab = useTranslations('harness.views');
+  const start = useTranslations('harnessStart.versions');
   const id = useId();
   const [deleting, setDeleting] = useState<number | null>(null);
   return (
@@ -31,7 +32,7 @@ export function RuleVersionsView({ project, rules }: { project: string; rules: S
       <HarnessPanes columns="single">
         <HarnessListPane className="gap-8 *:max-w-[52.5rem]">
           <header className="flex flex-col gap-1.5">
-            <h2 id={`${id}-title`} className={TITLE}>{tab('versions')}</h2>
+            <h2 id={`${id}-title`} className={TITLE}>{rules.versions.length > 0 ? start('saved', { count: rules.versions.length }) : tab('versions')}</h2>
             <p className="text-pretty text-body text-[color:var(--color-text-secondary)]">{t('onlyHere')}</p>
           </header>
           {rules.canBeUsedHere ? <ModelList project={project} rules={rules} /> : null}

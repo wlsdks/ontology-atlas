@@ -182,9 +182,10 @@ once on its heading line. A lone permission-rule file's row names deny, ask and 
 too.
 Context with no agent file says so and offers the next step: a draft that asks an agent to write the
 first one, or Set up an agent when none can take it.
-Context lists each group's largest file first. On arrival a section tab selects its first problem,
-else the top row of its first group (on Context, that group's largest file), without moving the
-page. Context's per-tool load sits under the visible caption `harness.sessionRead`; Claude Code
+Context lists in each group what Claude Code reads at the start of every session first
+(`harness.loadingAlways`), then the largest file. On arrival a section tab selects its first problem,
+else the top row of its first group, without moving the page. A page too narrow for both shows the
+list with the tab's answer over it, and the detail only once a row was asked for. Context's per-tool load sits under the visible caption `harness.sessionRead`; Claude Code
 counts its always-loaded rules even with no `CLAUDE.md`, and Codex's 32 KiB note
 (`harness.context.limitInfo`) is in the title's (i), so each title carries one (i). The right column is the selected row's evidence;
 arrow keys, Home and End move the selection, and the right column follows.
@@ -236,8 +237,8 @@ format characters.
 **Checks is drawn as the path one change takes** (`docs/specs/2026-12-14-harness-checks-path.md`):
 five stages on one band, Edit, Commit and Push on this computer, a dashed boundary, then Pull
 request and After merge in CI (`harness.checks.path.*`). Each stage shows its name and one count;
-Pull request adds its Only in CI count. Push is selected on arrival (else the first stage with
-something); arrow keys, Home and End move along the band. Under the band
+Pull request adds its Only in CI count. On arrival it is selected while it has any, as the title
+counts them, else Push, else the first stage with something; arrow keys, Home and End move along the band. Under the band
 the page has one shape on every stage: the stage's name with a line that says in plain words what
 happens there, then sections in two columns (one column where the page is under 1100px), each a
 heading with its count, one fact beside it, and rows that open in place.
@@ -333,7 +334,8 @@ changed hook only after a person trusts it in `/hooks`, which no file records. C
 session-start read is `CLAUDE.md`, every rule with no `paths:`, and root `AGENTS.md` when
 `CLAUDE.md` imports it (that file is then listed under the Claude Code filter, tagged
 `harness.importedByClaudeMd`) or when the repository has no `CLAUDE.md`, as Claude Code 2.1.277 and
-later read it (every `AGENTS.md` is then listed there, tagged `harness.readWithoutClaudeMd`); Codex's is the root plus largest nested `AGENTS.md`.
+later read it (every `AGENTS.md` is then listed there, tagged `harness.loadingAlways` at the
+root and `harness.loadingFolder` in a folder); Codex's is the root plus largest nested `AGENTS.md`.
 
 **In the app, hook categories list every settings file, not only the repository's** (2026-11-22).
 The bridge (`read_harness_scopes`, `.claude/rules/surfaces.md`, "Reading agent settings from every
@@ -539,9 +541,10 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   More than five clean branches, or five not compared, fold behind one row. The mark beside a name is
   the agent at work there. A long name gives way in its middle and is whole in its tooltip. The map is
   a list of buttons for the keyboard: arrows walk the conflicts, Enter opens one, the first is open.
-- **Under the map**, a tab for each file of the chosen conflict, then both versions of the same lines
+- **Under the map**, a tab for each file of the chosen conflict (none where the one conflict has one
+  file), a line that says whose agent takes the request, then both versions of the same lines
   face to face, one place on one row, each with its branch, the newest commit that changed the file
-  and **Copy note**. Words a side changed against the text before both stand on its hue; that text
+  and **Copy request**. Words a side changed against the text before both stand on its hue; that text
   folds under its place. An excerpt is eight lines, with Show all for the rest of the 40 the read
   sends of one text, named with how many there are. A file too large to show, or one a Git setting
   names a merge program for, has a sentence instead of lines and counts as conflicting where both
@@ -554,12 +557,12 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   not be compared and that a conflict is unknown (`harnessConflicts.notCompared.*`). **Compare again**
   in the title bar goes on with the pairs past the limit; its tooltip has the time of the comparison,
   and the (i) beside it says how a comparison works.
-- **Copy note** puts a note for one branch's session on the clipboard, only on the press
+- **Copy request** puts a note for one branch's session on the clipboard, only on the press
   (`conflictNote`, `src/views/architecture/ui/conflicts/conflict-note.ts`): the other branch and its
   folder, the lines, the reasons and what to do, at most 200 lines. Its first line says that quoted
   text is data: names and paths stand between backticks and lines inside fences, both longer than any
   run of backticks quoted, and characters nobody sees are left out. Places past that are named by file
-  and line. What the note says shows it before the press, with the reminder that the agent sends it
+  and line. What the request says shows it before the press, with the reminder that the agent sends it
   to its provider. Atlas settles nothing: there is no merge editor and no button that takes a side.
 - **After a commit** the lines of a changed pair move from their old end to the new one, at once with
   reduced motion. A pair that no longer conflicts leaves with one line until the person leaves the

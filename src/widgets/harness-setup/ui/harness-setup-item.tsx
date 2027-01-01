@@ -148,7 +148,8 @@ export function statusTags(item: SetupItem): StatusTag[] {
   if (item.hookStatus === 'missing') tags.push({ key: 'missing', warning: true });
   if (item.hookStatus === 'wired') tags.push({ key: 'wired', warning: false });
   if (item.approvalGate) tags.push({ key: 'approval', warning: false });
-  if (item.loading) tags.push({ key: item.loading, warning: false });
+  const loading = item.loading ?? (item.readAtStart && !item.claudeReadsAs ? 'always' : undefined);
+  if (loading) tags.push({ key: loading, warning: false });
   for (const list of PERMISSION_LISTS) {
     if (item.permissionCounts?.[list]) tags.push({ key: list, warning: false });
   }
@@ -179,7 +180,7 @@ export function tagText(tag: StatusTag, item: SetupItem, t: TranslateFn): { text
     case 'import':
       return { text: t('importedByClaudeMd') };
     case 'no-claude-md':
-      return { text: t('readWithoutClaudeMd'), hint: t('readWithoutClaudeMdHint') };
+      return { text: t(item.readAtStart ? 'loadingAlways' : 'loadingFolder'), hint: t('readWithoutClaudeMdHint') };
     case 'unwired':
       return { text: t('hookUnwired') };
   }
