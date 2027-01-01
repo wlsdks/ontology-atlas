@@ -8,14 +8,15 @@ use atlas_contract::{Budget, Halt};
 #[cfg(unix)]
 use crate::test_git::PlantedPipe;
 
+use super::RepositoryRead;
 use super::Unread;
+#[cfg(unix)]
+use super::known_heads::WORKERS;
 use super::remote::host_and_slug;
 use super::{
     Base, KnownHeads, Listing, Standing, WorktreeRow, ZeroAheadEvidence, list_repository,
     measure_heads, parse_porcelain, read_repository, standing_of,
 };
-#[cfg(unix)]
-use super::{RepositoryRead, known_heads::WORKERS};
 use crate::work_status::fingerprint::admin_fingerprint;
 use agents_at_work::agent_processes::{AgentProcess, TerminalProgram, credit_to_agents, table_of};
 use agents_at_work::agent_roll::{Agents, Left, Program};
@@ -925,7 +926,6 @@ fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
     assert_eq!(status(&inner), Some(Halt::Refused(Unread::GitRefused)));
 }
 
-#[cfg(unix)]
 fn read_within(repo: &Repo, limit: Duration) -> RepositoryRead {
     read_repository(&repo.main, &Agents::default(), &Budget::of(limit))
         .expect("the rest of the board is answered in time")

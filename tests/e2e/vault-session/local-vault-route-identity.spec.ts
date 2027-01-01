@@ -117,7 +117,8 @@ async function expectLocalOnlyTransition(
     await page.getByTestId('map-open-documents').click();
     await expect(page.getByTestId('map-documents-panel')).toBeVisible();
   }
-  await expect(page.locator('main')).toContainText(localMarker, { timeout: 20_000 });
+  // By its role: the screen that left fades over this one for a moment, hidden from a reader.
+  await expect(page.getByRole('main')).toContainText(localMarker, { timeout: 20_000 });
   // Keep sampling for a run of drawn frames after arrival, so a late flash of the sample is caught.
   await waitFrames(page, 15);
   const frames = await stopFrameTextTrace(page);
