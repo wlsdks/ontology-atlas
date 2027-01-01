@@ -114,6 +114,7 @@ For what somebody set out to do against what came of it. Used by Tickets (`src/s
 | Shadow | On the pair, `--ticket-shadow` in `--color-shadow-a18`, because the notches are cut by a mask, which would cut a half's own shadow too. |
 | A half that is missing | A dashed outline in its place, with why, and no shadow. |
 | In a list | The same paper small: a whole slip where work goes on, one line with the mark of its state otherwise. Its stub is `--ticket-slip-stub-w`, wider in languages whose words are longer than Korean's. |
+| In time | On Relations' picture a ticket lies on `--color-canvas`, in five strengths of one ramp, each with its stub: `--ticket-paper-{dim,quiet,rest,hover,pressed}` and the same with `-stub`. *Dim* is beside what is open, *quiet* has no line, *rest* has one or goes on. Lines and arrow heads are `--color-indigo-accent`, a marker for a person `--color-status-warning`. Values are of the dark theme; a light one needs its own. |
 | Places | A row each (`PlaceRows.tsx`): name, files, lines, one file by its name, and its files at a press. Numbers and not bars, which a person has to point at to read. `--color-status-warning` only for a place known to lie outside. While work goes on, the file that changed in the last 30 s has a dot in `--terminal-blue`. |
 
 ### Answers across, dates down

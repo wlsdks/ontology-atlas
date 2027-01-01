@@ -687,7 +687,11 @@ export type NewProjectStopInput = Record<symbol, never>;
 
 export type NewProjectWanted = { "kind": "clone", address: string, } | { "kind": "empty", name: string, };
 
-export type PastDefault = { defaultBranch: string,
+export type PastDefault = {
+/**
+ * As `repository_refs` lists it, where it is here.
+ */
+defaultBranch: string,
 /**
  * What its numbers are measured against: `origin/main`, or `main` for the local one.
  */
@@ -697,7 +701,13 @@ against: string,
  * it holds that the default branch does not, as `git rev-list --count` tells it. `null` where that
  * took too long, and for one branch where a shallow clone ends before the default branch.
  */
-commits: { [key in string]: Count | null } | null, };
+commits: { [key in string]: Count | null } | null,
+/**
+ * Those of them a person most likely keeps though the default branch has all their commits: a
+ * long-lived name such as `develop`, one on the newest commit of `against`, which was most likely
+ * just made, and two that share a file.
+ */
+likelyKept: Array<string>, };
 
 /**
  * Every number is `null` where Git took too long to count, and where a shallow clone lacks commits it

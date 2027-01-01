@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_contract::Moment;
 use confined_files::ProbeFolder;
@@ -9,10 +10,12 @@ use work_tickets::{
     Found, Landed, LeftLine, Mention, NotWritten, Ticket, TicketNumber, TicketStore,
 };
 
-use crate::changes::{Between, GitFailed, Pair, between};
-use crate::kept::{Book, Entry, Shelf, Stamp};
+use crate::changes::{Between, Pair, between};
+use crate::git::GitFailed;
+use crate::kept::{Book, Entry, Stamp};
 use crate::kind::{FileKind, file_kind};
 use crate::place::{Meant, kept_as_read, mended, whole_scope};
+use crate::shelf::Shelf;
 
 /// A file of the repository, by its name at the time of the change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -54,6 +57,8 @@ pub struct Tie {
     pub mends: Option<[Meant; 2]>,
     pub began: Option<Moment>,
     pub landed: Option<Landed>,
+    /// When its agent closed it last.
+    pub closed: Option<Moment>,
     /// The commit its worktree stood at when it began.
     pub start: Option<String>,
     pub base: Option<String>,
@@ -75,6 +80,11 @@ pub struct Ties {
 }
 
 impl Ties {
+    pub fn tie(&self, number: TicketNumber) -> Option<&Tie> {
+        let at = self.tickets.binary_search_by_key(&number, |tie| tie.number);
+        self.tickets.get(at.ok()?)
+    }
+
     pub fn file_count(&self) -> usize {
         self.files.len()
     }
@@ -117,7 +127,7 @@ pub enum NotRead {
 /// The tickets of `store`, of which only the files that are others than last time are read. `cache` is the
 /// app's cache folder.
 pub fn read(store: &TicketStore, cache: &Path, watch: &Watch<'_>) -> Result<Ties, NotRead> {
-    let (shelf, book) = match Shelf::open(cache, store.shared()) {
+    let (shelf, book) = match Shelf::<Book>::open(cache, store.shared()) {
         Ok((shelf, book)) => (Ok(shelf), book),
         Err(error) => (Err(error), Book::default()),
     };
@@ -141,6 +151,13 @@ pub fn read(store: &TicketStore, cache: &Path, watch: &Watch<'_>) -> Result<Ties
     read.map(|()| ties_of(reading.book, not_kept, reading.git_failed))
 }
 
+fn now_ms() -> i64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.map_or(0, |since| {
+        i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
+    })
+}
+
 struct Reading<'a> {
     store: &'a TicketStore,
     watch: &'a Watch<'a>,
@@ -153,6 +170,7 @@ struct Reading<'a> {
 
 impl Reading<'_> {
     fn catch_up(&mut self) -> Result<(), NotRead> {
+        let looked_at_ms = now_ms();
         let stamps = self.stamps()?;
         let known = self.book.tickets.len();
         self.book
@@ -176,7 +194,7 @@ impl Reading<'_> {
             if (self.watch.stop)() {
                 return Err(NotRead::Stopped);
             }
-            self.read_one(number, stamp);
+            self.read_one(number, stamp.to_keep(looked_at_ms));
             progress.read += 1;
             (self.watch.progress)(progress);
         }
@@ -356,6 +374,7 @@ fn tie_of(ticket: Ticket, before: Option<Tie>) -> Tie {
         from: ticket.from,
         began: ticket.began,
         landed: ticket.landed,
+        closed: ticket.closed,
         start: ticket.start,
         base: ticket.base,
         commit: ticket.commit,

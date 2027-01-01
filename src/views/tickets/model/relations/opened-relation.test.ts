@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { PartPlace, ScopesStand } from '@/shared/contract/tickets';
 import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
-import { linesOf } from '@/shared/lib/tickets/relations/listed-lines';
 import type { OutsideScopeTold } from '@/shared/lib/tickets/use-tickets-outside-scope';
 
-import { addressOfOpened, openedRelation } from './opened-relation';
+import { openedRelation } from './opened-relation';
 
 const cart: PartPlace = { kind: 'concept', concept: 'capabilities/cart' };
 const mail: PartPlace = { kind: 'folder', folder: 'src/mail' };
@@ -33,15 +32,8 @@ describe('what the address has open', () => {
     expect(openedRelation({ line: 'capabilities/cart>src/mail/' }, calm, keeps)).toMatchObject({ kind: 'line', line: { number: null } });
   });
 
-  it('is a part, which stands also where no line does', () => {
-    expect(openedRelation({ part: 'src/mail/' }, lines, keeps)).toMatchObject({ kind: 'part', part: { tickets: 0 } });
-    expect(openedRelation({ part: 'capabilities/cart' }, told({ kind: 'no-line' }), keeps)).toMatchObject({ kind: 'part' });
-    expect(openedRelation({ part: 'capabilities/cart' }, told({ kind: 'few', tickets: [] }), keeps), 'none is shown there').toBeNull();
-  });
-
   it.each<[string, TicketsSearch]>([
     ['a line that is gone', { line: 'capabilities/cart>src/gone/' }],
-    ['a part that is gone', { part: 'src/gone/' }],
     ['a group that was settled', { about: 'gone' }],
     ['a group that was settled, by its older address', { view: 'left-again', about: 'gone' }],
     ['nothing', {}],
@@ -53,11 +45,5 @@ describe('what the address has open', () => {
     expect(openedRelation({ about: 'Windows' }, null, keeps)).toMatchObject({ kind: 'group', key: 'Windows' });
     expect(openedRelation({ view: 'left-again' }, lines, keeps)).toMatchObject({ kind: 'group', key: 'speed' });
     expect(openedRelation({ view: 'left-again' }, lines, { groups: [] })).toBeNull();
-  });
-
-  it('is written back as it was read', () => {
-    const [first] = linesOf(lines).numbered;
-    expect(openedRelation(addressOfOpened('line', first!.key), lines, keeps)).toMatchObject({ key: first!.key });
-    expect(addressOfOpened('group', 'speed')).toEqual({ about: 'speed' });
   });
 });

@@ -47,6 +47,9 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/widgets/agent-talk-panel/ui/chat-panel/LeaveConversationQuestion.tsx": {
     row: "End an agent's work — the question New chat, a past chat or a run's request opens while it works, waits or left a command running, beside Keep this chat.",
   },
+  "src/widgets/git-repository/ui/acts/DeleteBranchesQuestion.tsx": {
+    row: "Delete merged branches — the question the sidebar's Choose to delete opens, listing each with its tick, beside Cancel.",
+  },
   "src/widgets/git-repository/ui/pane/DiscardQuestion.tsx": {
     row: "Discard a change nothing can keep — the question under the file's heading, opened by its Discard, beside Cancel.",
   },

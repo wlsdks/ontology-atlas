@@ -180,6 +180,30 @@ pub fn alike(name: &[u8]) -> Vec<u8> {
     }
 }
 
+/// How names of branches compare in a repository: Git keeps each in a file, and a disk that looks past
+/// letter case finds `feature` under `Feature`, which `HEAD` then holds as it was typed.
+#[derive(Debug, Clone, Copy)]
+pub struct RefNames {
+    folds_case: bool,
+}
+
+impl RefNames {
+    /// `top` is a checkout of it.
+    pub fn of(top: &Path) -> Self {
+        let folds_case = fs::symlink_metadata(top.join(".GIT")).is_ok();
+        Self { folds_case }
+    }
+
+    /// Equal for two names that mean one branch here.
+    pub fn form(self, name: &str) -> String {
+        if self.folds_case {
+            String::from_utf8_lossy(&alike(name.as_bytes())).into_owned()
+        } else {
+            name.to_string()
+        }
+    }
+}
+
 /// The path Git means by `name`.
 pub(super) fn path_of(name: &[u8]) -> PathBuf {
     #[cfg(unix)]

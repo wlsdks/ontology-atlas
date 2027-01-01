@@ -66,6 +66,7 @@ impl Performs<GitGithubFollowSet> for Reads {
     fn recorded(choice: &Choice, before: &WasOn) -> Record {
         Record::default()
             .in_repository(&choice.place.top)
+            .place("folder", &choice.place.top)
             .number("was-on", before.0.into())
             .number("on", choice.is_on.into())
     }

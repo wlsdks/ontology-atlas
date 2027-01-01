@@ -61,6 +61,7 @@ function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, grou
     },
     tickets_rule: () => rule,
     work_without_ticket: () => ({ kind: 'read', map: 'not-asked', work: withoutTicket.map((of) => ({ of, places: [] })) }),
+    tickets_over_time: () => ({ kind: 'told', tickets: [], rewrites: [], others: [], hasOlder: false, reading: 0, days: [], forPerson: { count: 0, lines: [] }, isStillReading: false, isGitUnread: false, laterNotAsked: 0 }),
     tickets_outside_scope: () => ({
       kind: 'told', standing: { kind: 'none-merged' }, parts: [], map: 'read', fewestTickets: 8, isKept: true, isMapHistoryKnown: true, calmer: [],
       basis: { days: 90, merged: 0, compared: 0, withoutScope: 0, needsMap: 0, notReadable: 0, openTickets: rows.length, lastMergedAt: null },
@@ -339,7 +340,7 @@ describe('finished tickets the list only counts', () => {
     fireEvent.click(screen.getByText(ko.tickets.findMore));
     await waitFor(() => expect(listed()).toHaveLength(3));
     expect(screen.queryByTestId('tickets-older-show')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByTestId('ticket-row-T-1'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('ticket-row-T-1')));
   });
 
   it('can be looked through from the search before a word is typed', async () => {
@@ -469,18 +470,20 @@ describe('the tabs List and Relations', () => {
   const rows = [rowOf('T-5'), rowOf('T-4'), rowOf('T-3')];
   const tab = (name: 'list' | 'relations') => screen.getByRole('tab', { name: ko.tickets.pageTabs[name] });
   const openedNumber = () => screen.queryByTestId('ticket-open')?.dataset.ticket;
-  const openedGroup = () => screen.queryByTestId('tickets-left-again-groups')?.querySelector('[aria-current="true"] [title]')?.textContent;
+  const openedGroup = () => screen.queryByTestId('tickets-left-again-ends')?.parentElement?.querySelector('h2')?.textContent;
+  const openLists = async () => fireEvent.click(await screen.findByTestId('tickets-for-person'));
 
   it('are changed in place, and List gets back the ticket it had', async () => {
     shop(rows, { groups });
     const { router } = await show('/ko/tickets/?ticket=T-3');
     const steps = window.history.length;
     fireEvent.click(await screen.findByRole('tab', { name: '관계' }));
-    await screen.findByText('Windows');
-    expect(openedGroup(), 'nothing is open before a press').toBeUndefined();
+    await screen.findByTestId('tickets-for-person');
+    expect(screen.queryByText('Windows'), 'nothing is open before a press').toBeNull();
     expect(router.state.location.search).toEqual({ tab: 'relations' });
     expect(tab('relations')).toHaveFocus();
-    fireEvent.click(screen.getByText('speed'));
+    await openLists();
+    fireEvent.click(await screen.findByText('speed'));
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'relations', about: 'speed' }));
     expect(openedGroup()).toBe('speed');
     fireEvent.keyDown(tab('relations'), { key: 'ArrowLeft' });
@@ -494,7 +497,7 @@ describe('the tabs List and Relations', () => {
     shop(rows, { groups, about: { 'capabilities/pay': ['T-4'] } });
     const { router } = await show('/ko/tickets/?view=new&about=fix/pay&place=capabilities/pay');
     fireEvent.click(await screen.findByRole('tab', { name: '관계' }));
-    await screen.findByText('Windows');
+    await screen.findByTestId('tickets-for-person');
     expect(router.state.location.search).toEqual({ tab: 'relations', place: 'capabilities/pay' });
     fireEvent.click(tab('list'));
     await waitFor(() => expect(router.state.location.search).toEqual({ view: 'new', about: 'fix/pay', place: 'capabilities/pay' }));
@@ -520,12 +523,12 @@ describe('the tabs List and Relations', () => {
     await screen.findByTestId('ticket-open');
     fireEvent.click(tab('relations'));
     await waitFor(() => expect(named.router.state.location.search).toEqual({ tab: 'relations', about: 'Windows' }));
-    fireEvent.click(screen.getByTestId('tickets-relations-close'));
+    fireEvent.click(screen.getByTestId('tickets-relations-back'));
     await waitFor(() => expect(openedGroup()).toBeUndefined());
     named.unmount();
     const closed = await show('/ko/tickets/');
     await screen.findByText('Windows');
-    expect(openedGroup(), 'closed is remembered too').toBeUndefined();
+    expect(openedGroup(), 'the lists alone are remembered too').toBeUndefined();
     fireEvent.click(screen.getByText('speed'));
     await waitFor(() => expect(openedGroup()).toBe('speed'));
     closed.unmount();
@@ -538,6 +541,7 @@ describe('the tabs List and Relations', () => {
   it('lead from a group to a ticket and Back, also where the address named neither', async () => {
     shop(rows, { groups });
     const { unmount } = await show('/ko/tickets/?tab=relations');
+    await openLists();
     fireEvent.click(await screen.findByText('Windows'));
     await waitFor(() => expect(openedGroup()).toBe('Windows'));
     unmount();
@@ -549,7 +553,7 @@ describe('the tabs List and Relations', () => {
     await waitFor(() => expect(screen.getByTestId('ticket-row-T-4')).toHaveFocus());
     act(() => again.router.history.back());
     await waitFor(() => expect(openedGroup()).toBe('Windows'));
-    await waitFor(() => expect(screen.getByText('Windows', { selector: 'button *' }).closest('button')).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Windows' })).toHaveFocus());
   });
 
   it('are not there without a ticket, whatever the address says', async () => {
@@ -584,12 +588,12 @@ describe('the tabs List and Relations', () => {
     expect(asked.settled, 'also of a press after the answer and before the group has gone').toEqual(['not-needed T-4 L1,T-3 L1,T-2 L1']);
   });
 
-  it('say so where nothing is left again', async () => {
+  it('lead to the scopes alone where nothing is left again, nor for a person', async () => {
     shop(rows);
     await show('/ko/tickets/?tab=relations');
-    expect(await screen.findByText(ko.tickets.relations.noneMerged)).toBeTruthy();
+    expect(await screen.findByText(ko.tickets.relations.picture.none)).toBeTruthy();
     expect(tab('relations').getAttribute('aria-selected')).toBe('true');
-    expect(screen.queryByText(ko.tickets.again.title)).toBeNull();
+    expect(screen.getByTestId('tickets-for-person').textContent).toBe(ko.topology.outside.title);
   });
 });
 

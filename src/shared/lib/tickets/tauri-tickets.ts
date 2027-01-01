@@ -1,4 +1,4 @@
-import type { AskedMap, PartNamed, ShowFile, TicketsOfLineInput } from '@/shared/contract/tickets';
+import type { AskedMap, PartNamed, ShowFile, TicketsOfLineInput, TicketsOverTimeInput } from '@/shared/contract/tickets';
 import { call } from '@/shared/lib/atlas-client/call';
 
 import type { Stamp } from './stamped-read';
@@ -31,6 +31,9 @@ export const readOutsideScope = (repositoryPath: string, map: AskedMap | null) =
 
 /** The tickets behind one line, from the `skip`th on; those of its scope wherever they went where `to` is `null`. */
 export const readTicketsOfLine = (input: TicketsOfLineInput) => call('tickets_of_line', input);
+
+/** The newest 300 tickets in time, or those that ended up to a moment, and which of them changed the code of which. */
+export const readTicketsOverTime = (input: TicketsOverTimeInput) => call('tickets_over_time', input);
 
 /** Opens a ticket's file as text or shows it in its folder; `false` where nothing opened. */
 export const showTicketFile = async (repositoryPath: string, number: string, how: ShowFile): Promise<boolean> => (await call('ticket_file_show', { repositoryPath, number, how })).kind === 'ok';
