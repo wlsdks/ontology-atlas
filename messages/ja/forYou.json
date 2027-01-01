@@ -130,8 +130,8 @@
         "look": "今オンかどうかは、Git画面の上部に表示されます。"
       },
       "git_github_follow_set": {
-        "title": "自動確認のスイッチを記録する前に、Atlasが閉じました",
-        "look": "今オンかどうかは、Git画面のGitHubに表示されます。"
+        "title": "{on}のGitHub自動確認のスイッチを記録する前に、Atlasが閉じました",
+        "look": "今オンかどうかは、GitのGitHub画面の上部に表示されます。"
       },
       "main_forward": {
         "title": "新しいコミットをmainに取り込んだ結果を記録する前に、Atlasが閉じました",

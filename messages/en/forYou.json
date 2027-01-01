@@ -130,8 +130,8 @@
         "look": "The bar in Git shows whether it is on now."
       },
       "git_github_follow_set": {
-        "title": "Atlas closed before it recorded your Keep up to date switch",
-        "look": "GitHub in Git shows whether it is on now."
+        "title": "Atlas closed before it recorded the automatic GitHub check for {on}",
+        "look": "The GitHub page in Git shows whether it is on now."
       },
       "main_forward": {
         "title": "Atlas closed before it recorded how bringing new commits into main ended",

@@ -41,13 +41,13 @@ use crate::workarounds::fix_worktree::deletion::Fixes;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
 
 mod branch_scenes;
-mod follow_scene;
+mod follow_scenes;
 #[cfg(unix)]
 mod new_project_scenes;
 mod pull_scenes;
 
 use branch_scenes::branch_scene;
-use follow_scene::follow_scene;
+use follow_scenes::follow_scene;
 #[cfg(unix)]
 use new_project_scenes::new_project_scene;
 use pull_scenes::pull_scene;
