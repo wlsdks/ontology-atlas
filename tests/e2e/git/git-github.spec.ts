@@ -8,7 +8,7 @@ import { branchOf, environmentOf, fakeGithub, hashOf, jobOf, lineOf, NOW, REPOSI
 import { answerRepository, recordedChanges } from "./repository-answers";
 
 /**
- * The place "GitHub" over a stand-in that counts what would leave this computer: it asks on a press alone, draws
+ * The place "GitHub" over a stand-in that counts what would leave this computer: it asks on a press alone or where the switch is on, draws
  * no more than it was told, gives every refusal its own words and keeps still between two answers.
  */
 test.use({ timezoneId: ZONE });
@@ -71,6 +71,57 @@ async function askGithub(page: Page) {
   await page.getByTestId("git-github-ask").click();
   await expect(page.getByTestId("git-github-asked")).toBeVisible();
 }
+
+const follow = (page: Page) => page.getByTestId("git-github-follow");
+
+test("once switched on it asks without a press, while Git is in view, and off it asks nothing", async ({ page }) => {
+  const requests = await openGithub(page);
+  await expect(page.getByTestId("git-github-lead")).toContainText("every few minutes");
+  await page.getByTestId("git-github-follow-start").click();
+  await expect(follow(page)).toBeChecked();
+  await expect(page.getByTestId("git-github-asked")).toBeVisible();
+  await expect(page.getByTestId("git-github-flag")).toHaveCount(2);
+  expect(requests).toEqual(["runs", "deployments"]);
+
+  await branch(page, "feat/pay").click();
+  await expect(page.getByTestId("git-run-jobs")).toBeVisible();
+  const asked = [...requests];
+  await page.clock.fastForward("02:00");
+  expect(requests, "nothing else was due").toEqual(asked);
+
+  await follow(page).click();
+  await expect(follow(page)).not.toBeChecked();
+  await page.clock.fastForward("30:00");
+  expect(requests).toEqual(asked);
+});
+
+test("a switch that was on before asks as Git opens, in whatever place", async ({ page }) => {
+  const requests = await openGithub(page, world({ isFollowed: true }), { place: "history" });
+  await expect.poll(() => requests).toEqual(["runs", "deployments"]);
+});
+
+test("while nothing is due yet it says when, and a press asks sooner; a failure stays with what it is about", async ({ page }) => {
+  const given = world({ isFollowed: true, isHeldUp: true, deployments: { kind: "unreachable" } });
+  const requests = await openGithub(page, given);
+  await expect(page.getByTestId("git-github-lead")).toContainText("Atlas asks at 01:32");
+  expect(requests).toEqual([]);
+  await page.getByTestId("git-github-ask").click();
+  await expect(page.getByTestId("git-github-asked")).toBeVisible();
+  await expect(page.getByTestId("git-github-strip")).toHaveCount(0);
+  given.isHeldUp = false;
+  await page.clock.fastForward("02:00");
+  await expect(page.getByTestId("git-github-strip")).toContainText("Atlas asks again within a few minutes");
+  await branch(page, "feat/pay").click();
+  await expect(page.getByTestId("git-run-jobs")).toBeVisible();
+  await expect(page.getByTestId("git-github-strip"), "an answer about a run says nothing of the deployments").toBeVisible();
+});
+
+test("a switch that could not be written down stays off and says so", async ({ page }) => {
+  const requests = await openGithub(page, world({ keepsSwitch: false }));
+  await page.getByTestId("git-github-follow-start").click();
+  await expect(page.getByTestId("git-github-not-set")).toContainText("could not be changed");
+  expect(requests).toEqual([]);
+});
 
 test("asks GitHub on a press alone, and once for each thing", async ({ page }) => {
   const requests = await openGithub(page);
@@ -193,15 +244,15 @@ test("each refusal has its own words, the answer before it stays, and nothing is
 
   given.runs = { kind: "limited", resetsAt: "2026-12-30T01:47:00+09:00" };
   await ask.click();
-  await expect(page.getByTestId("git-github-strip")).toContainText("GitHub answers again at 01:47");
-  await expect(ask).toHaveCount(0);
+  await expect(page.getByTestId("git-github-asked")).toContainText("you can ask again at 01:47");
+  await expect(ask).toBeDisabled();
   await expect(branch(page, "feat/pay")).toBeVisible();
   await branch(page, "feat/pay").click();
   await expect(page.getByTestId("git-run").first()).toContainText("GitHub answers again at 01:47");
   expect(requests).toHaveLength(5);
   await page.clock.fastForward(17 * 60_000);
-  await expect(ask).toBeVisible();
-  await expect(page.getByTestId("git-github-strip")).toHaveCount(0);
+  await expect(ask).toBeEnabled();
+  await expect(page.getByTestId("git-github-asked")).toHaveText("GitHub's answer from 01:31");
   expect(requests).toHaveLength(5);
 });
 

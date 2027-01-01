@@ -12,6 +12,7 @@ pub(crate) use {
     branch_line::BranchLine, branch_tree::BranchTree, code_folder_refs::CodeFolderRefs,
     commits_past_default::CommitsPastDefault, fork_of_ref::ForkOfRef,
     git_github_deployment::GitGithubDeployment, git_github_deployments::GitGithubDeployments,
+    git_github_follow::GitGithubFollow, git_github_follow_set::GitGithubFollowSet,
     git_github_place::GitGithubPlace, git_github_run::GitGithubRun, git_github_runs::GitGithubRuns,
     merged_commits::MergedCommits, repository_refs::RepositoryRefs,
 };
@@ -25,6 +26,8 @@ act_door::operations! {
     fetch fork_of_ref::ForkOfRef;
     fetch git_github_deployment::GitGithubDeployment;
     fetch git_github_deployments::GitGithubDeployments;
+    fetch git_github_follow::GitGithubFollow;
+    act git_github_follow_set::GitGithubFollowSet;
     fetch git_github_place::GitGithubPlace;
     fetch git_github_run::GitGithubRun;
     fetch git_github_runs::GitGithubRuns;

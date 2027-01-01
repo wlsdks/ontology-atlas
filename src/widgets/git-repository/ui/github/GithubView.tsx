@@ -17,24 +17,22 @@ import { SLIM_UNDER } from "../../lib/github/line-layout";
 import type { LaneInk } from "../../lib/tree/inks";
 import type { Github } from "../../model/github/use-github";
 import { NONE_MEANWHILE, useOpenedCommit, type NameCommit } from "../../model/use-opened-commit";
-import { HEAD_NAME, useIsSideFolded } from "../HeadLine";
+import { useIsSideFolded } from "../HeadLine";
 import { CommitPane } from "../pane/CommitPane";
 import { readingPlace } from "../pane/reading-place";
-import { LIST_ALONE, LIST_AND_PAGE, LIST_END } from "../section-class";
+import { LIST_ALONE, LIST_AND_PAGE } from "../section-class";
 import { BranchCheckRows, rowKey } from "./BranchCheckRows";
 import { CommitElsewhere } from "./CommitElsewhere";
+import { GithubHead } from "./GithubHead";
 import { MainLine } from "./MainLine";
 import { GithubLead, NoAnswerStrip, standingFailure, useNoAnswerWords } from "./NoAnswer";
 import { OnGithub } from "./OnGithub";
 import { useBoxWidth } from "./use-box-width";
-import { useCost, useMoment, useQuestionsLeft } from "./use-github-words";
-
-/** So few questions left are worth a sentence. */
-const FEW_LEFT = 10;
+import { useCost, useMoment } from "./use-github-words";
 
 /**
  * What GitHub knows of the person's own commits: which of the default branch passed, how far each environment
- * is, and one row a branch. It asks nothing by itself.
+ * is, and one row a branch. It asks nothing by itself but where the person switched that on.
  */
 export function GithubView({ vaultPath, github, inks, commit: named, nameCommit, listSeat }: {
   vaultPath: string;
@@ -105,8 +103,11 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
     );
   };
 
+  const [isSwitchKept, setSwitchKept] = useState(true);
+  const follow = (isOn: boolean) => void github.setFollowed(isOn).then(setSwitchKept);
+
   const failure = standingFailure(github);
-  const words = failure === null || repository === null ? null : wordsOf(failure, repository);
+  const words = failure === null || repository === null ? null : wordsOf(failure, repository, github.isFollowed);
   const isAsking = github.isAsking("runs");
   const press = (props: Pick<ComponentProps<typeof Button>, "variant">, label: string) => (
     <Tooltip content={cost}>
@@ -128,7 +129,18 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
           {failure.kind === "not-found" ? <OnGithub href={`https://github.com/${repository}`}>{t("openOnGitHub")}</OnGithub> : null}
         </GithubLead>
       );
-    return <GithubLead title={t("placeLead")} body={t("leaves", { repository })}>{press({ variant: "primary" }, t("ask"))}</GithubLead>;
+    if (github.isFollowed)
+      return (
+        <GithubLead title={t("placeLead")} body={github.nextAskAt === null || isAsking ? t("asking") : t("follow.next", { time: momentOf(github.nextAskAt) })}>
+          {github.nextAskAt === null || github.limitedUntil !== null ? null : press({ variant: "outline" }, t("askAgain"))}
+        </GithubLead>
+      );
+    return (
+      <GithubLead title={t("placeLead")} body={<>{t("leaves", { repository })}<span className="mt-2 block">{t("follow.when")}</span></>}>
+        <Button size="sm" variant="primary" data-testid="git-github-follow-start" busy={github.isSwitching} busyLabel={t("follow.start")} onClick={() => follow(true)}>{t("follow.start")}</Button>
+        {press({ variant: "outline" }, t("ask"))}
+      </GithubLead>
+    );
   };
   /** Without an answer and with a reason why, the line would only stand there unknown. */
   const isLineShown = repository !== null && place?.line != null && place.line.commits.length > 0 && (answer !== null || failure === null || failure.kind === "limited");
@@ -153,14 +165,8 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
           }}
           className={cn("relative -ml-(--git-row-out) min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pl-(--git-row-out) [scrollbar-width:none]", away)}
         >
-          <header className={cn("flex h-18 items-center gap-3 pt-3.5 pb-3", LIST_END)}>
-            <div className="min-w-0 flex-1">
-              <h2 className={cn("truncate", HEAD_NAME)}>{repository ?? t("place")}</h2>
-              {answer === null ? null : <AskedAt when={momentOf(answer.askedAt)} />}
-            </div>
-            {answer === null || github.limitedUntil !== null ? null : press({ variant: "outline" }, t("askAgain"))}
-          </header>
-          {answer !== null && words !== null ? <NoAnswerStrip {...words} /> : null}
+          <GithubHead github={github} isSwitchKept={isSwitchKept} onFollow={follow} />
+          {answer !== null && words !== null && github.limitedUntil === null ? <NoAnswerStrip {...words} /> : null}
           {isLineShown ? <MainLine line={place.line!} github={github} isSlim={isSlim} opened={commitShown} onOpen={openMark} /> : null}
           {body()}
           <Told github={github} />
@@ -177,13 +183,6 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
       )}
     </section>
   );
-}
-
-function AskedAt({ when }: { when: string }) {
-  const t = useTranslations("atlasGit.github");
-  const left = useQuestionsLeft();
-  const says = left !== null && left.left <= FEW_LEFT ? `${t("asked", { when })}. ${t("fewLeft", left)}` : t("asked", { when });
-  return <p title={says} data-testid="git-github-asked" className="mt-0.5 truncate text-body text-[color:var(--color-text-tertiary)]">{says}</p>;
 }
 
 /** An answer is told once, as it comes in. */
