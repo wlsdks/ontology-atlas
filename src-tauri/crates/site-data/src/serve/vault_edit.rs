@@ -27,11 +27,11 @@ use serde::{Deserialize, Serialize};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault, ReferenceIndex};
 use vault_edit::{
     EditorAlongside, EditorIdentityError, EditorNewNode, EditorRelation, FieldPatch, KeyChange,
-    NodeFields, NodeUids, PreviewRefusal, Setting, editor_alongside, editor_as_own_note,
+    NodeFields, NodeUids, PreviewRefusal, Redirect, Setting, editor_alongside, editor_as_own_note,
     editor_check_patch, editor_describe, editor_edit_frontmatter, editor_given_uid,
     editor_identify, editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node,
     editor_new_slug, editor_plan_redirect, editor_replace_body, editor_slug, in_shape_of,
-    mark_evidence_checked, preview_patch, with_person_answer,
+    keep_relations_of_moved_note, mark_evidence_checked, preview_patch, with_person_answer,
 };
 
 /// The files of a line could not be laid out to be read.
@@ -540,7 +540,21 @@ pub(super) fn rename(asked: RenameAsked) -> Result<Saved, String> {
     let changes = changes_of(&asked.updates);
     editor_check_patch(&fields_of(&asked.text), &changes)
         .map_err(|refusal| editor_identity_error(&refusal))?;
-    let after = editor_moved_self(&asked.text, &asked.old_slug, &asked.new_slug, &changes);
+    let read = if asked.move_referrers {
+        Some(documents_of(&asked.files)?)
+    } else {
+        None
+    };
+    let kept = match &read {
+        Some((_folder, documents)) => keep_relations_of_moved_note(
+            &asked.text,
+            documents,
+            &Redirect::of_move(&asked.old_slug, &asked.new_slug),
+        )
+        .map_err(|refusal| format!("edit-refused: {refusal}"))?,
+        None => asked.text.clone(),
+    };
+    let after = editor_moved_self(&kept, &asked.old_slug, &asked.new_slug, &changes);
     let after = identified(
         &asked.new_slug,
         Some(&asked.text),
@@ -551,10 +565,9 @@ pub(super) fn rename(asked: RenameAsked) -> Result<Saved, String> {
     let kind = editor_kind_change(&asked.text, &changes);
     saved.texts.insert(asked.new_slug.clone(), after);
     saved.removed = Some(asked.old_slug.clone());
-    if asked.move_referrers {
-        let (_folder, documents) = documents_of(&asked.files)?;
+    if let Some((_folder, documents)) = &read {
         moved_referrers(
-            &documents,
+            documents,
             &asked.old_slug,
             &asked.new_slug,
             kind.as_deref(),

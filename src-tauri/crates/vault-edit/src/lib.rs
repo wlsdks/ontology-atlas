@@ -60,7 +60,7 @@ mod work;
 pub use absorbed_path::AbsorbedPaths;
 pub use backlink_rewrite::{
     KeptEntry, MovedEntry, Redirect, RedirectPlan, RedirectRefusal, ReferrerUpdate, RemovedNote,
-    Rewrite, expected_modified, plan_redirect,
+    Rewrite, expected_modified, keep_relations_of_moved_note, plan_redirect,
 };
 pub use comments::TakenText;
 pub use document_edit::{EditRefusal, KeyChange, edit_frontmatter, new_file, replace_body};

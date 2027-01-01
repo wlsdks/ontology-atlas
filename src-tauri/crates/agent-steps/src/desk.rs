@@ -22,7 +22,7 @@ use crate::git::{Answer, Git, NoAnswer};
 use crate::looks::{Changed, DISK_LAGS_BY, Known, Look, Looker};
 use crate::merge;
 use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
-use crate::step_log::{Limits, MERGES, STEPS, StepLog, lay_at, now_ms};
+use crate::step_log::{Awaited, Limits, MERGES, STEPS, StepLog, lay_at, now_ms};
 use crate::waits::{Heard, MayBeOf, Waits};
 
 pub struct Settings {
@@ -166,6 +166,17 @@ struct Since {
 impl Folder {
     pub(crate) fn is_worked_in(&self) -> bool {
         !self.open.is_empty()
+    }
+
+    /// The copies of the changes that wait for the end of a call.
+    fn awaited(&self) -> impl Iterator<Item = String> {
+        self.waiting.iter().flat_map(Waits::hashes).cloned()
+    }
+
+    /// No call is open, so no step will name what the last looks copied.
+    fn awaits_only_what_waits(&self) {
+        let waits = self.awaited().collect();
+        locked(&self.log).awaits(&self.top, waits);
     }
 
     /// Whose calls write at the moment.
@@ -322,7 +333,12 @@ impl StepDesk {
         if let Some(known) = logs.get(&name) {
             return known.clone();
         }
-        let log = StepLog::open(&self.settings.folder.join(&name), self.settings.limits).ok();
+        let log = StepLog::open(
+            &self.settings.folder.join(&name),
+            self.settings.limits,
+            Awaited::new(),
+        )
+        .ok();
         let log = log.map(|mut log| {
             log.lies_at(shared);
             Arc::new(Mutex::new(log))
@@ -357,7 +373,7 @@ impl StepDesk {
             if name.to_str().is_none_or(|name| logs.contains_key(name)) {
                 continue;
             }
-            if let Ok(log) = StepLog::open(&entry.path(), self.settings.limits)
+            if let Ok(log) = StepLog::open(&entry.path(), self.settings.limits, Awaited::new())
                 && log.is_empty()
             {
                 drop(log);
@@ -485,6 +501,7 @@ impl StepDesk {
                         && let Some(look) = desk.look(&mut folder, None)
                     {
                         let _ = desk.names_what_went(&mut folder, &look.homes);
+                        folder.awaits_only_what_waits();
                     }
                 }
             });
@@ -496,9 +513,13 @@ impl StepDesk {
         }
         let began = Instant::now();
         let log = Arc::clone(&folder.log);
-        let log = locked(&log);
+        let mut log = locked(&log);
         let looker = self.looker(&folder.top, &log);
         let look = looker.look(&mut folder.known, before).ok();
+        // What stands in no step yet comes from these two looks, or waits.
+        let looks = before.into_iter().chain(&look);
+        let copies = looks.flat_map(Look::copied).map(|(_, hash)| hash.clone());
+        log.awaits(&folder.top, copies.chain(folder.awaited()).collect());
         folder.pace.took(began.elapsed());
         look
     }
@@ -561,9 +582,17 @@ impl StepDesk {
             return Err(NoAnswer);
         };
         let log = Arc::clone(&folder.log);
-        let log = locked(&log);
+        let mut log = locked(&log);
         let looker = self.looker(&folder.top, &log);
-        looker.changed(before, after, &mut folder.known)
+        let changed = looker.changed(before, after, &mut folder.known)?;
+        // What the commit had of a file is in neither look.
+        let sides = changed
+            .files
+            .iter()
+            .flat_map(|file| [&file.before, &file.after]);
+        let copies = sides.filter_map(|copy| hash_of(copy.as_ref()).cloned());
+        log.awaits_also(&folder.top, copies);
+        Ok(changed)
     }
 }
 
@@ -1073,6 +1102,7 @@ impl WatchedTalk {
         }
         if is_over {
             folder.since = None;
+            folder.awaits_only_what_waits();
         }
     }
 }

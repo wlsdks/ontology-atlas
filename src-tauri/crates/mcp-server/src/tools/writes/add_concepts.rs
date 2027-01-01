@@ -24,7 +24,7 @@ use super::size_caps::{Refused, require_body_fits, require_title_fits};
 use super::slug_refusal::slug_refusal;
 use super::vault_view::VaultView;
 use super::write_aftermath::{
-    coverage_change, findings_on_written, measure_coverage, share_counts, source_state,
+    MeasuredCoverage, coverage_change, findings_on_written, share_counts, source_state,
 };
 use super::write_gates::refuse_recheck_mark;
 use crate::arguments::Arguments;
@@ -375,6 +375,16 @@ fn batch_row<'p>(
     result.map_err(|error| (slug.clone(), error))
 }
 
+fn locales_of_labels(row: &Setting) -> Vec<String> {
+    let Setting::Map(members) = row else {
+        return Vec::new();
+    };
+    locale_labels(member(members, "labels"))
+        .into_iter()
+        .filter_map(|(key, _)| key.strip_prefix("display_").map(str::to_string))
+        .collect()
+}
+
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let Some(raw_rows) = arguments
         .elements("concepts")
@@ -401,18 +411,14 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .map(|raw| setting_of(raw))
         .collect::<Result<_, _>>()?;
     let before_view = VaultView::read(permit)?;
-    let before = measure_coverage(context, before_view.documents());
+    let before = MeasuredCoverage::of(
+        context,
+        before_view.documents(),
+        &MeasuredCoverage::default(),
+    );
     let mut known = known_titles(&before_view);
     let mut vault_locales = locale_codes_of_vault(&before_view);
-    for row in &rows {
-        if let Setting::Map(members) = row {
-            for (key, _) in locale_labels(member(members, "labels")) {
-                if let Some(code) = key.strip_prefix("display_") {
-                    vault_locales.insert(code.to_string());
-                }
-            }
-        }
-    }
+    vault_locales.extend(rows.iter().flat_map(locales_of_labels));
     drop(before_view);
     let mut seen: Vec<(String, usize)> = Vec::new();
     let mut results: Vec<Setting> = Vec::new();
@@ -445,11 +451,14 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .with_texts_if_any("findings", findings);
         return nothing_written(output(answer)?);
     };
-    let after = landed.coverage();
+    let after = landed.coverage(&before);
     let answer = Fields::new()
         .with("concepts", Setting::List(results))
         .with_texts_if_any("findings", findings)
-        .with_some("coverage", coverage_change(before.as_ref(), after.as_ref()));
+        .with_some(
+            "coverage",
+            coverage_change(before.coverage.as_ref(), after.as_ref()),
+        );
     let counts = share_counts(after.as_ref(), source_state(context));
     let summary = format!("add_concepts {} rows written", written.len());
     let target = match written.as_slice() {

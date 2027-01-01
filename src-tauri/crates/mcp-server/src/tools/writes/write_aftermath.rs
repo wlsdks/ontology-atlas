@@ -260,27 +260,33 @@ pub fn post_write_maintenance(context: &CallContext<'_>, touched: &[String]) -> 
         .into_setting()
 }
 
-/// The code's coverage by the documents given, or `None` when a note cannot be read now, or when
-/// no repository is grounded: a
-/// repository the server was only started in is not the vault's code, and surveying it would read
-/// an unrelated tree on every write.
-pub fn measure_coverage(
-    context: &CallContext<'_>,
-    documents: &[LoadedDocument],
-) -> Option<Coverage> {
-    if !context.config().repo_grounded {
-        return None;
+/// The code's coverage by a vault, and the bodies it was measured from.
+#[derive(Default)]
+pub struct MeasuredCoverage {
+    /// `None` when a note cannot be read now, or when no repository is grounded: a repository the
+    /// server was only started in is not the vault's code, and surveying it would read an unrelated
+    /// tree on every write.
+    pub coverage: Option<Coverage>,
+    bodies: Vec<LoadedDocument>,
+}
+
+impl MeasuredCoverage {
+    /// `earlier` is a measure of the same call: the notes it read are not read again.
+    pub fn of(context: &CallContext<'_>, documents: &[LoadedDocument], earlier: &Self) -> Self {
+        let measure = || {
+            if !context.config().repo_grounded {
+                return None;
+            }
+            let target = ScanTarget::allow_named(context, None, "repoRoot").ok()?;
+            let source = target.source_with_limit(WITNESS_TEXT_MAX_BYTES);
+            let survey = kept_survey(context, &target, &[]).ok()?;
+            let reads = context.source_reads().reads_under(target.source_root());
+            let bodies = LoadedDocument::with_their_bodies(documents, &earlier.bodies).ok()?;
+            let coverage = measure_against_survey(&bodies, &survey, &reads, &source).coverage;
+            Some(Self { coverage, bodies })
+        };
+        measure().unwrap_or_default()
     }
-    let target = ScanTarget::allow_named(context, None, "repoRoot").ok()?;
-    let source = target.source_with_limit(WITNESS_TEXT_MAX_BYTES);
-    let survey = kept_survey(context, &target, &[]).ok()?;
-    let reads = context.source_reads().reads_under(target.source_root());
-    let with_bodies = documents
-        .iter()
-        .map(LoadedDocument::with_its_body)
-        .collect::<Result<Vec<_>, _>>()
-        .ok()?;
-    measure_against_survey(&with_bodies, &survey, &reads, &source).coverage
 }
 
 fn count(value: usize) -> Setting {
@@ -415,9 +421,9 @@ pub fn share_counts(coverage: Option<&Coverage>, source: SourceState) -> ShareCo
 /// stands.
 pub fn share_counts_now(permit: &Permit<'_>) -> ShareCounts {
     let context = permit.context();
-    let coverage = VaultView::read(permit)
-        .ok()
-        .and_then(|view| measure_coverage(context, view.documents()));
+    let coverage = VaultView::read(permit).ok().and_then(|view| {
+        MeasuredCoverage::of(context, view.documents(), &MeasuredCoverage::default()).coverage
+    });
     share_counts(coverage.as_ref(), source_state(context))
 }
 
@@ -430,10 +436,11 @@ impl<'p> Landed<'p> {
         VaultView::read(self.permit()).ok()
     }
 
-    /// The code's coverage after the write; `None` when it is not known.
-    pub fn coverage(&self) -> Option<Coverage> {
+    /// The code's coverage after the write; `None` when it is not known. `before` is that of the same
+    /// call before it.
+    pub fn coverage(&self, before: &MeasuredCoverage) -> Option<Coverage> {
         let view = self.view()?;
-        measure_coverage(self.permit().context(), view.documents())
+        MeasuredCoverage::of(self.permit().context(), view.documents(), before).coverage
     }
 
     /// The share counts after the write, for its lines.
