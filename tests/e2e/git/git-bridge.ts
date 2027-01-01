@@ -89,8 +89,9 @@ export async function openGit(page: Page, locale = "en"): Promise<void> {
   await arriveAtGit(page);
 }
 
-/** A line of the sidebar by its name in the code: `changes`, `branches/feat`, `branch:feat/a`. Not the one in the picture of the screen that left for the map, which stands on for a moment. */
-export const sideRow = (page: Page, key: string) => page.locator(`:not([data-testid="map-navigation-kept"] *)[data-side="${key}"] [data-row-index]`);
+/** A line of the sidebar by its name in the code: `changes`, `branches/feat`, `branch:feat/a`. */
+/** In the sidebar itself: a screen kept while the map draws has lost its test ids and holds the same rows. */
+export const sideRow = (page: Page, key: string) => page.getByTestId("git-side").locator(`[data-side="${key}"] [data-row-index]`);
 
 /** Presses a line of the sidebar, brought over the list first where the window has no room for it. */
 export async function goToPlace(page: Page, key: string): Promise<void> {

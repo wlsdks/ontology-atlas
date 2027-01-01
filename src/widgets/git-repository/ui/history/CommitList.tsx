@@ -1,27 +1,31 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type CSSProperties, type KeyboardEvent, type Ref, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 
-import { commitItems, DAY_HEIGHT, placeOfLine } from "../../lib/list-items";
+import { commitItems, COMMIT_HEIGHT, placeOfLine } from "../../lib/list-items";
+import { ownLane } from "../../lib/own-lane";
+import { LANE_MIDDLE, LANE_STEP } from "../../lib/tree/lanes";
 import { canOpen, eachChangeOnce, landedRows } from "../../lib/landed-rows";
 import { readSubject } from "../../lib/read-subject";
 import { useMergedCommits } from "../../model/use-merged-commits";
 import type { PastCommits } from "../../model/use-past-commits";
 import type { ListHandle } from "../files/use-file-rows";
-import { CutLine, DayHeading, StayingHeading } from "../ListLine";
+import { CutLine, DayLine, StayingHeading } from "../ListLine";
+import { Lanes } from "../tree/Lanes";
 import { useListWindow } from "../use-list-window";
-import { LandedCommitRow, MergedCommitRow, RestRow } from "./CommitRow";
-import { Lane, laneOf } from "./Lane";
+import { CommitRow, RestRow } from "./CommitRow";
 import { useDayWords } from "./use-day-words";
 import { useReturn, type SearchReturn } from "./use-return";
 
 /** Fewer commits than this below the last drawn one ask for the next page. */
 const ROWS_AHEAD = 40;
+/** Kept, so that a row is drawn again only where something in it changes. */
+const INSETS = [false, true].flatMap((isLast) => [false, true].map((isFirst) => ({ isFirst, isLast })));
 
-/** The commits of one branch that are read, a heading for each day; over a search's answer the first says how many were found. */
+/** The commits of one branch that are read, or what a search found, with the same rows as the branch tree. A line over a search's answer says how many were found. */
 export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, opened, room, scrollRef, returnTo, onReturned, onOpen, onNearEnd }: {
   ref?: Ref<Pick<ListHandle, "focus">>;
   vaultPath: string;
@@ -54,15 +58,14 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
   if (cut.newest !== newest) setCut({ fork, newest });
   const cutAt = query === null ? (cut.fork?.hash ?? null) : null;
   const { items, itemOfRow } = useMemo(() => {
-    const now = new Date();
-    const lines = commitItems(rows, (isoTime) => dayWords(isoTime, now), cutAt);
+    const lines = commitItems(rows, new Date(), { cutAt, hasHead: query !== null });
     const places: number[] = [];
     for (const [place, line] of lines.entries()) if (line.kind === "row") places[line.index] = place;
     return { items: lines, itemOfRow: places };
-  }, [rows, dayWords, cutAt]);
+  }, [rows, query, cutAt]);
 
   const [focused, setFocused] = useState<number | null>(null);
-  const { listRef, height, drawn, first, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null), { ceiling: DAY_HEIGHT });
+  const { listRef, height, drawn, first, rendered, showItem } = useListWindow(items, scrollRef, focused === null ? null : (itemOfRow[focused] ?? null), { ceiling: COMMIT_HEIGHT });
   const showRow = useCallback((index: number) => showItem(itemOfRow[index] ?? 0), [showItem, itemOfRow]);
   const { onKeyDown, onRowFocus, tabIndexOf } = useRovingRows({ count: rows.length, listRef, scrollToRow: showRow, rendered });
   const onFocus = useCallback(
@@ -115,7 +118,7 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
   const cutRow = cutAt === null ? -1 : rowOf(cutAt);
   /** Until the place where the branch left the default one is read, all that is read is its own. */
   const ownRows = cutAt === null ? 0 : cutRow === -1 ? (past.more ? rows.length : 0) : cutRow;
-  const lane = useMemo(() => laneOf(items, ownRows), [items, ownRows]);
+  const strokes = useMemo(() => ownLane(items, ownRows), [items, ownRows]);
   const isNearEnd = past.more && lastDrawn?.kind === "row" && lastDrawn.index >= rows.length - ROWS_AHEAD;
   useEffect(() => {
     if (isNearEnd) onNearEnd();
@@ -136,13 +139,15 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
     }
   };
 
-  // Over the first day the cut stands by itself.
-  const place = items[first]?.kind === "cut" && first === 0 ? null : placeOfLine(items, rows, first);
+  const place = placeOfLine(items, rows, first);
   const foundCount = query === null ? null : t(more ? "history.foundMore" : "history.found", { count: commits.length });
-  const headingOfMerge = (merge: GitPastCommit) => {
+  const ofMerge = (merge: GitPastCommit) => {
     const { title, pullRequest } = readSubject(merge);
     return pullRequest === null ? { text: title, beside: null } : { text: `#${pullRequest}`, beside: title };
   };
+  const from = drawn[0]?.top ?? 0;
+  const lastLine = drawn.at(-1);
+  const staying = "day" in place ? { text: place.day === null ? null : dayWords(place.day).text, beside: null } : ofMerge(place.merge);
   return (
     <ul
       ref={listRef}
@@ -154,12 +159,12 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
       }}
       onBlur={() => setFocused(null)}
       className="relative transition-none"
-      style={{ height }}
+      style={{ height, "--git-lanes": `${LANE_STEP}px` } as CSSProperties}
     >
-      {place === null ? null : <StayingHeading height={DAY_HEIGHT} {...("day" in place ? place.day : headingOfMerge(place.merge))} count={foundCount} />}
+      {staying.text === null && foundCount === null ? null : <StayingHeading height={COMMIT_HEIGHT} {...staying} count={foundCount} />}
       {drawn.map(({ item, key, top }) => {
         // The first in view is said by the heading that stays, which stands over it.
-        if (item.kind === "heading") return item === items[first] ? null : <DayHeading key={key} top={top} height={item.height} text={item.text} beside={item.beside ?? null} />;
+        if (item.kind === "day") return item === items[first] || item.isoTime === null ? null : <DayLine key={key} top={top} height={item.height} text={dayWords(item.isoTime).text} />;
         if (item.kind === "cut") return <CutLine key={key} top={top} height={item.height} text={t("history.sharedFromHere", { branch: cut.fork?.against ?? "" })} />;
         if (item.kind !== "row") return null;
         const { index, height } = item;
@@ -170,30 +175,35 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
           return <RestRow key={key} {...line} count={row.count} hasFailed={hasFailed} isFirst={rows[index - 1]?.kind === "landed"} onPress={() => readMore(row.merge)} />;
         }
         const { commit } = row;
-        const shared = { ...line, room, found: query, isOpen: commit.hash === opened, onOpen };
-        if (row.kind === "merged") return <MergedCommitRow key={key} {...shared} row={row} otherAuthor={isOwn(row.commit.author) ? null : row.commit.author} />;
         return (
-          <LandedCommitRow
+          <CommitRow
             key={key}
-            {...shared}
+            {...line}
             commit={commit}
+            isOffDay={item.isOffDay === true}
             otherAuthor={isOwn(commit.author) ? null : commit.author}
-            upstream={upstream?.hash === commit.hash && index > 0 ? upstream.name : null}
-            isOwn={index < ownRows}
-            isUnfolded={row.isOpen}
+            upstream={row.kind === "landed" && upstream?.hash === commit.hash && index > 0 ? upstream.name : null}
+            found={query}
+            room={room}
+            isOpen={commit.hash === opened}
+            isOwn={row.kind === "landed" && index < ownRows}
+            isUnfolded={row.kind === "landed" && row.isOpen}
+            inset={row.kind === "merged" ? INSETS[Number(row.isFirst) + 2 * Number(row.isLast)]! : null}
+            onOpen={onOpen}
             onToggle={toggle}
           />
         );
       })}
-      {lane === null ? null : (
-        <Lane
-          lane={lane}
-          dots={drawn.flatMap(({ item, key, top }) => {
-            const row = item.kind === "row" && item.index < ownRows ? rows[item.index] : undefined;
-            return row?.kind === "landed" && !row.commit.merge ? [{ key, middle: top + item.height / 2, isOpen: row.commit.hash === opened }] : [];
-          })}
-        />
-      )}
+      <Lanes
+        count={1}
+        strokes={strokes}
+        marks={drawn.flatMap(({ item, key, top }) => {
+          const row = item.kind === "row" ? rows[item.index] : undefined;
+          return row === undefined || row.kind === "rest" ? [] : [{ key, hash: row.commit.hash, middle: top + item.height / 2, x: LANE_MIDDLE, ink: "trunk", isRing: false }];
+        })}
+        from={from}
+        to={lastLine === undefined ? from : lastLine.top + lastLine.item.height}
+      />
     </ul>
   );
 }
