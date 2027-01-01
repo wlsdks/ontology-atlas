@@ -11,13 +11,13 @@
  * Usage (against the built page; the dev server's compile waits make captures flaky):
  *
  *   pnpm build
- *   pnpm gateway:capture -- --app=src-tauri/target/desktop-frontend [--only=work,git] [--locales=ko,en] [--out=<scratch folder>]
+ *   pnpm gateway:capture -- --app=src-tauri/target/desktop-frontend [--only=review,git] [--locales=ko,en] [--out=<scratch folder>]
  *
  * `--app` serves that folder for this run; `--base-url=http://127.0.0.1:3198` takes an app that is served already.
  *
  * Without `--only` it makes the pictures each README language set shows:
  *
- * - `work`: two whole windows on four sample tasks in a small online store (`gateway-capture/work/`),
+ * - `review`: a description whose code has changed, in a small online store (`gateway-capture/work/`),
  *   answered by the stand-ins the browser specs keep, into `docs/assets/readme/`.
  * - `git`: the Git screen on that kind of store, a real repository in a temporary folder (`gateway-capture/git-store.mjs`).
  *
@@ -26,7 +26,8 @@
  *
  * `site`, also only when named, makes every picture of the story the website's Overview page tells into
  * `public/gateway/overview/`, and `src/views/download/lib/play/places.<locale>.json`, which says where each
- * thing to press and to light stands on them. A thing the app no longer shows fails the run.
+ * thing to press and to light stands on them. A thing the app no longer shows fails the run. The READMEs
+ * show two of these, a finished task and one that waits, so that they never differ from the website.
  */
 import { once } from "node:events";
 import { existsSync, mkdirSync } from "node:fs";
@@ -38,7 +39,7 @@ import { FAKE_ORGANIZATION_ROOT, REPO } from "./gateway-capture/capture-context.
 import { GIT_STORE_DAY, GIT_STORE_LEFT_OUT, makeGitStore } from "./gateway-capture/git-store.mjs";
 import { makeBridge } from "./gateway-capture/native-bridge.mjs";
 import { ORGANIZATION_FIXTURE_DAY, organizationAnswers, organizationFolder } from "./gateway-capture/organization-folder.mjs";
-import { loadReadmeWindows, loadStory } from "./gateway-capture/work/load-capture-scenes.mjs";
+import { loadReviewWindow, loadStory } from "./gateway-capture/work/load-capture-scenes.mjs";
 import { FDE_SCREENS, MAP_SCREEN } from "./map-screen.mjs";
 import { startStaticExportServer } from "../web/serve-built-folder.mjs";
 import { writeWebp } from "./webp.mjs";
@@ -57,7 +58,7 @@ const args = Object.fromEntries(
 /** Where the app is served; `--app` serves it for this run alone. */
 let BASE_URL = args["base-url"] ?? "http://127.0.0.1:3198";
 const OUT_DIR = path.resolve(REPO, args.out ?? "public/gateway");
-/** Where the README's windows go: beside the other pictures when `--out` names a scratch folder. */
+/** Where the README's own picture goes: beside the other pictures when `--out` names a scratch folder. */
 const README_DIR = args.out ? OUT_DIR : path.join(REPO, "docs/assets/readme");
 /** Where the Overview page's pictures go, which the page loads by name and language. */
 const SITE_DIR = args.out ? OUT_DIR : path.join(OUT_DIR, "overview");
@@ -186,14 +187,12 @@ async function shootInContext({ locale, folder, shots, bridge, browser, shown })
   await page.context().close();
 }
 
-/** The README's two windows on the four sample tasks (`work/readme-windows.ts`). */
-async function shootWork(browser, locale) {
-  const { shootReadmeWindows } = await loadReadmeWindows();
-  for (const [name, png] of Object.entries(await shootReadmeWindows(browser, { baseUrl: BASE_URL, locale }))) {
-    const file = path.join(README_DIR, `${name}${locale === "en" ? "" : `.${locale}`}.webp`);
-    await writeWebp(browser, png, file);
-    console.log(`captured ${path.relative(REPO, file)}`);
-  }
+/** The README's picture of Review (`work/review-window.ts`). */
+async function shootReview(browser, locale) {
+  const { shootReviewWindow } = await loadReviewWindow();
+  const file = path.join(README_DIR, `review${locale === "en" ? "" : `.${locale}`}.webp`);
+  await writeWebp(browser, await shootReviewWindow(browser, { baseUrl: BASE_URL, locale }), file);
+  console.log(`captured ${path.relative(REPO, file)}`);
 }
 
 /** Every picture of the website's Overview page, and beside the page's code where each thing on them stands (`story/shoot-story.ts`). */
@@ -226,7 +225,7 @@ async function main() {
       : makeBridge(new Map(), unstubbed);
   const wanted = [...SCREENS, MAP_SCREEN, ...FDE_SCREENS].filter((screen) => (ONLY ? ONLY.has(screen.name) : !screen.explicit));
 
-  if (!ONLY || ONLY.has("work")) await Promise.all(LOCALES.map((locale) => shootWork(browser, locale)));
+  if (!ONLY || ONLY.has("review")) await Promise.all(LOCALES.map((locale) => shootReview(browser, locale)));
   if (ONLY?.has("site")) await shootSite(browser);
   for (const locale of LOCALES) {
     for (const folder of new Set(wanted.map((screen) => screen.folder ?? "code"))) {

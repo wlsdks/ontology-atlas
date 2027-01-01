@@ -35,7 +35,7 @@ export function FileButtons({ release, thisComputer }: { release: ReleaseFiles; 
         const files = filesFor(release, platform);
         const own = thisComputer === platform;
         return (
-          <li key={platform} id={platform} data-testid={`download-cell-${platform}`} data-this-computer={own || undefined} className="min-w-0 scroll-mt-28">
+          <li key={platform} id={platform} data-testid={`download-cell-${platform}`} data-this-computer={own || undefined} className="@container min-w-0 scroll-mt-28">
             <h3 className={ITEM_TITLE_CLASS}>{name[platform]}</h3>
             {files.length > 0 ? (
               <ul className="mt-4 grid gap-2">
@@ -79,10 +79,9 @@ function FileButton({ file, filled, children }: { file: ReleaseFile; filled: boo
     >
       <Download size={ICON_SIZE.lg} aria-hidden className="shrink-0" />
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
-        <span className="min-w-0">
-          {FILE_NAME[file.format]}
-          {children ? <span className={cn(quiet, 'ml-2 text-body')}>{children}</span> : null}
-        </span>
+        <span>{FILE_NAME[file.format]}</span>
+        {/* In a narrow column every file says whom it is for on a line of its own, so that they stay of one height. */}
+        {children ? <span className={cn(quiet, 'order-last basis-full text-body leading-body @min-[18rem]:order-none @min-[18rem]:mr-auto @min-[18rem]:-ml-1 @min-[18rem]:basis-auto')}>{children}</span> : null}
         <span className={cn(quiet, 'shrink-0 whitespace-nowrap text-body leading-body tabular-nums')}>{formatAssetSize(file.sizeBytes)}</span>
       </span>
     </a>

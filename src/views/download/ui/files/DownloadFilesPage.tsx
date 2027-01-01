@@ -67,7 +67,7 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
             {tDownload('window.legend')}
             {noFile && !isHandheld ? <span className="mt-3 block">{t(noFile)}</span> : null}
           </p>
-          <section id="files" aria-labelledby={FILES_TITLE_ID} className={cn(COLUMN, 'scroll-mt-16 md:pt-24')}>
+          <section id="files" aria-labelledby={FILES_TITLE_ID} className={cn(COLUMN, 'scroll-mt-16 md:scroll-mt-0 md:pt-24')}>
             <Fold titleId={FILES_TITLE_ID} title={t('filesTitle')}>
               <ReleaseLine release={release} releaseNote={releaseNote} />
               <div className="mt-8 md:mt-10">

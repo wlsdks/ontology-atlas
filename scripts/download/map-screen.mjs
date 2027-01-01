@@ -48,7 +48,7 @@ async function selectOnRestingMap(page, nodeId) {
 }
 
 /** One screen of the sample organization folder, for the README's FDE pictures. */
-const fdeScreen = (name, route, state) => ({
+const fdeScreen = (name, route, state, press) => ({
   name: `fde-${name}`,
   folder: "organization",
   route,
@@ -58,6 +58,7 @@ const fdeScreen = (name, route, state) => ({
   viewport: { width: 1336, height: 860 },
   async prepare(page) {
     await page.locator(state).first().waitFor({ timeout: 60_000 });
+    if (press) await page.getByTestId(press).click();
     await page.waitForTimeout(2500);
   },
 });
@@ -66,7 +67,7 @@ export const FDE_SCREENS = [
   fdeScreen("today", "/today/", "main"),
   fdeScreen("map", "/organization-map/?e2e=1", '[data-organization-map-state="ready"]'),
   fdeScreen("flow", "/flow/", '[data-flow-state="ready"]'),
-  fdeScreen("organization", "/organization/", "main"),
+  fdeScreen("organization", "/organization/", "main", "organization-view-chart"),
   fdeScreen("measures", "/measures/", "main"),
   fdeScreen("deliverables", "/deliverables/", "main"),
 ];

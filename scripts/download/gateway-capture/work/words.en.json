@@ -1,33 +1,10 @@
 {
-  "accounts": { "own": "My own", "work": "Work" },
+  "accounts": {
+    "own": "My own",
+    "work": "Work"
+  },
   "shop": {
-    "ship": "Fix free shipping",
-    "refund": "Fix the refund mail",
-    "search": "Search orders by phone",
-    "stock": "Warn when stock runs low",
-    "shipAsked": "Orders over $50 still pay for shipping. Fix it.",
-    "shipDone": "Fixed. All 214 tests pass.",
-    "leftOut": "The order history page. It still shows $3 for shipping on orders that ship free: `src/orders/history.mjs`",
-    "leftOutSeen": "It still shows $3 for shipping on orders that ship free",
-    "notChecked": [
-      "The real payment page. No key here",
-      "Orders paid before today"
-    ],
-    "decided": "The limit stays $50. Only the amount it is compared with changed",
-    "did": [
-      "Checkout compares the price before the coupon",
-      "Added 1 test, 214 pass"
-    ],
-    "refundAsked": "Put the order number in the refund mail, not our id.",
-    "refundBegins": "The mail takes the id from the order record. I'll swap it and send one to the test mailbox.",
-    "refundWhy": "Send one refund mail to the test mailbox",
-    "searchAsked": "Let people search the order list by phone number too.",
-    "searchBegins": "The list only searches by order number. I'll add the phone number and match the total it shows to the one at payment.",
-    "stockAsked": "Tell the person in charge when stock drops below 5.",
-    "stockBegins": "First I'll look at where the stock count goes down.",
-    "payments": "Payments",
-    "orders": "Orders",
-    "coupons": "Coupon Redemption"
+    "payments": "Payments"
   },
   "review": {
     "title": "Free shipping",
