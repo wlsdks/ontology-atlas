@@ -666,6 +666,9 @@ it('shows what may be a secret in an answer masked, and sends the answer as it w
   await openedPage({ history: history({ ...answerOf(), answer }), onAnalyze });
   const block = screen.getByTestId('gray-area-answer');
   await waitFor(() => expect(block).toHaveTextContent('TOKEN=•••• stands in the first line.'));
+  fireEvent.click(within(block).getByRole('button', { name: en.seePrompt }));
+  expect(within(block).getByTestId('gray-area-exact-request')).toHaveTextContent('"answer":"TOKEN=•••• stands in the first line."');
+  expect(block).toHaveTextContent(en.promptMasked);
   expect(block).not.toHaveTextContent('abc123');
   fireEvent.click(within(block).getByRole('button', { name: en.askFix }));
   await waitFor(() => expect(onAnalyze).toHaveBeenCalledWith(expect.stringContaining('abc123'), expect.anything(), expect.anything(), expect.anything(), expect.anything()));

@@ -219,6 +219,11 @@ fn a_single_line_of_code_is_the_value_its_words_speak_of() {
             "The password is:\n```py\n'hunter2x'  # staging\n```",
             "hunter2x",
         ),
+        ("The password is:\n```js\n\"hunter2x\")\n```", "hunter2x"),
+        (
+            "The password is:\n```js\n\"staging\":\"hunter2x\"\n```",
+            "hunter2x",
+        ),
         (
             "Password for staging.\n\nUse:\n```js\nhunter2x\n```",
             "hunter2x",

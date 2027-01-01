@@ -23,7 +23,7 @@ interface Props {
   agentLabel: string;
   onOpenChat: () => void;
   /** Asks for the sentence to change; absent where the answer no longer describes these files, or nobody could take the request. */
-  fix?: { prompt: string; onAsk: () => void };
+  fix?: { /** The request as a screen shows it, with the answer as it is shown there. */ promptWith: (answer: string) => string; onAsk: () => void };
   busy: boolean;
 }
 
@@ -65,7 +65,9 @@ export function AnswerBlock({ match, agentLabel, onOpenChat, fix, busy }: Props)
       </> : null}
       {fix && !proposal ? (
         <div className="space-y-2 pt-1">
-          <PromptDisclosure prompt={fix.prompt} beside={<Button variant="outline" size="sm" busy={busy} onClick={fix.onAsk}>{t('askFix')}</Button>} />
+          <PromptDisclosure prompt={answer === '' ? null : fix.promptWith(answer)} beside={<Button variant="outline" size="sm" busy={busy} onClick={fix.onAsk}>{t('askFix')}</Button>}>
+            {answer === run.answer ? null : <p className={cn(NOTE, 'break-keep')}>{t('promptMasked')}</p>}
+          </PromptDisclosure>
           <p className={cn(NOTE, 'break-keep')}>{t('askFixNote', { agent: agentLabel })}</p>
         </div>
       ) : null}

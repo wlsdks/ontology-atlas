@@ -170,8 +170,11 @@ impl<'a> Block<'a> {
     }
 }
 
-/// One word or one quoted text, with no more behind it than a comment.
+/// A line without a blank, or one word or one quoted text with no more behind it than a comment.
 fn stands_alone(line: &str) -> bool {
+    if !line.is_empty() && !line.contains(char::is_whitespace) {
+        return true;
+    }
     let quoted = line
         .strip_prefix(['"', '\'', '`'])
         .and_then(|inside| inside.split_once(line.get(..1)?));
