@@ -53,7 +53,7 @@ const reader = createLeftReader(readLeft);
 const signOf = ({ id, terminals }: StartedTask, { standings, elsewhere }: Pick<TasksToRead, 'standings' | 'elsewhere'>) =>
   `${id} ${elsewhere.get(id) ?? ''} ${terminals.map((terminal) => `${terminal.isRunning} ${standings[terminal.id]?.turnEndedAt ?? ''}`).join(' ')}`;
 
-/** One question a project that is not the open one, the project of the open task first. */
+/** One question a project, of its tasks that Monitor does not tell, the project of the open task first. */
 function questionsOf({ tasks, open, changes, standings, elsewhere, listedAtMs }: TasksToRead, isHere: (task: StartedTask) => boolean): LeftQuestion[] {
   const byProject = groupedBy(tasks.filter((task) => task.phase.is === 'ready' && !isHere(task)), ({ repository }) => repository);
   return [...byProject].map(([repository, own]) => ({
@@ -64,12 +64,13 @@ function questionsOf({ tasks, open, changes, standings, elsewhere, listedAtMs }:
 }
 
 /**
- * What each task left in its worktree. Monitor tells it for the open project; every other one is read here as Work
- * opens or the window comes back, and as an agent of it comes to rest.
+ * What each task left in its worktree. Monitor tells it for the worktrees of the open project it read, which are those
+ * shown or worked in; every other one is read here as Work opens or the window comes back, and as an agent of it comes
+ * to rest.
  */
 export function useLeftOfTasks(read: TasksToRead, monitor: Pick<Monitor, 'worktrees' | 'activity' | 'baseBranch' | 'visible' | 'reading'>, changesOf: (task: StartedTask) => TaskChangesRead | null): (task: StartedTask) => LeftOfTask {
   const state = useSyncExternalStore(reader.subscribe, reader.read, reader.read);
-  const isHere = ({ folder }: StartedTask) => monitor.worktrees.some(({ path }) => path === folder);
+  const isHere = ({ folder }: StartedTask) => monitor.worktrees.some(({ id, path }) => path === folder && monitor.activity.has(id));
   const asks = monitor.visible && !monitor.reading;
   useEffect(() => {
     if (asks) reader.want(questionsOf(read, isHere));
