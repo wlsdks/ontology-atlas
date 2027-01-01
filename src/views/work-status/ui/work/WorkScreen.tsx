@@ -155,10 +155,10 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const isAsked = agentStandings[agentId ?? '']?.stands === 'asks';
   const notes = useNotesSend({ task, paths, isAtWork, isAsked, isElsewhere: task !== null && runsElsewhere(task, row?.session ?? null), onContinue: async (words) => (task ? workDesk.continueTask(task.id, words) : null), onSent: openFile.notesSent, nowMs });
   const inSight = middle.isCovered ? { openPath: null, lastPath: openFile.openPath ?? openFile.lastPath } : {};
-  const file = { ...openFile, ...inSight, press: (path: string) => {
+  const file = { ...openFile, ...inSight, press: (path: string, from: HTMLElement | null = null) => {
     if (task) workDesk.showTerminal(task.id, null);
     record.close();
-    openFile.press(path);
+    openFile.press(path, from);
   }, pressNote: (note: Pick<LineNote, 'id' | 'path'>) => {
     if (task) workDesk.showTerminal(task.id, null);
     record.close();

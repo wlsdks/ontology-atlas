@@ -50,7 +50,7 @@ export function useTypingFocus({ open: { place, isShown, task, chosen }, front: 
     if (isLarge || isStartShown) return false;
     if (file.openPath !== null) return focusFile();
     const path = nextToRead(paths, file.lastPath);
-    if (path !== null) file.press(path);
+    if (path !== null) file.press(path, document.activeElement instanceof HTMLElement ? document.activeElement : null);
     return path !== null;
   };
   return {

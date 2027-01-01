@@ -52,6 +52,8 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
   /** Of the terminal, once it has the keyboard. */
   const covered = useRef(0);
   const wantsKeyboard = useRef(false);
+  /** Where a key opened the file from, to go back to; never a terminal, where a second Escape would stop an agent at work. */
+  const openedFrom = useRef<HTMLElement | null>(null);
   const holdsKey = useRef(false);
   const topWanted = useRef<TopLine | null>(null);
   const lastAt = useRef(0);
@@ -103,7 +105,7 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
     const after = fileAfter(file, moment);
     if (after && after !== file) keptFiles.keep(id, after, moment.is === 'press' ? { openedAtMs: Date.now() } : {});
   };
-  const press = (wanted: string) => {
+  const show = (wanted: string) => {
     if (!task) return;
     wantsKeyboard.current = true;
     topWanted.current = null;
@@ -112,16 +114,20 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
     setAt({ place: 'file', isTypingInSight: true });
     apply({ is: 'press', path: wanted });
   };
+  const press = (wanted: string, from: HTMLElement | null = null) => {
+    openedFrom.current = from?.closest('.xterm') ? null : from;
+    show(wanted);
+  };
   const close = () => {
     const to = keyboardAfterClosing(doesRest);
     const row = path === null ? null : panelRef.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"] button`);
     apply({ is: 'close' });
     if (to === 'terminal' && terminalId !== null && !isInTalk) desk.terminal(terminalId).focus();
-    else (row ?? nameRef.current)?.focus();
+    else ((openedFrom.current?.isConnected ? openedFrom.current : row) ?? nameRef.current)?.focus();
   };
   const step = (to: 'before' | 'after') => {
     const wanted = path === null || isFolderGone ? null : neighbourOf(paths, path, lastAt.current, to);
-    if (wanted !== null) press(wanted);
+    if (wanted !== null) show(wanted);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const act = fileKeyAct(event);
