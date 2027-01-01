@@ -517,7 +517,8 @@ describe('the tabs List and Relations', () => {
       press.click();
     });
     await screen.findByText(ko.tickets.again.settled.replace('{count}', '3'));
-    expect(asked.settled).toEqual(['not-needed T-4 L1,T-3 L1,T-2 L1']);
+    act(() => press.click());
+    expect(asked.settled, 'also of a press after the answer and before the group has gone').toEqual(['not-needed T-4 L1,T-3 L1,T-2 L1']);
   });
 
   it('say so where nothing is left again', async () => {

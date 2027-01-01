@@ -88,12 +88,13 @@ function Ends({ group: { about, lines, tickets }, root, onOpen, onMade, onSettle
   const over = charactersOver(asked);
   const at = lines.map(({ ticket, line }) => ({ ticket, line }));
   const sayStanding = (standing: number | null) => toast.show(standing === null ? all('leftFailed') : all('leftPartly', { count: standing }), 'error');
+  // Stays so once they are settled: this group is drawn a moment longer, and a second press would find nothing to settle.
+  const isPressed = useRef(false);
   const undo = async () => {
     const standing = await settleLines(root, at, 'undo');
+    isPressed.current = false;
     if (standing !== 0) sayStanding(standing);
   };
-  // A second press comes before the busy button is drawn, and would find these lines settled by the first.
-  const isPressed = useRef(false);
   const press = async (act: 'make' | 'settle') => {
     if (isPressed.current) return;
     isPressed.current = true;
@@ -102,14 +103,15 @@ function Ends({ group: { about, lines, tickets }, root, onOpen, onMade, onSettle
       const made = await writeTicket(root, asked.trim(), { from: at });
       if (made?.notSettled.length !== 0) sayStanding(made && made.notSettled.length);
       if (made) onMade(made.number);
+      isPressed.current = made !== null;
     } else {
       onSettle();
       const standing = await settleLines(root, at, 'not-needed');
       if (standing === 0) toast.show(t('settled', { count: lines.length }), 'info', { label: all('undo'), onClick: () => void undo(), undoes: true });
       else sayStanding(standing);
+      isPressed.current = standing === 0;
     }
     setDoing(null);
-    isPressed.current = false;
   };
   return (
     <LooseStub testId="tickets-left-again-ends">
