@@ -328,15 +328,19 @@
   "agent": {
     "working": "{agent} is working here",
     "waiting": "{agent} is waiting for you",
-    "open": "{agent} is open here",
     "several": "{count, plural, one {# agent session} other {# agent sessions}} here",
     "severalWaiting": "{count, number} agent sessions, {waiting, number} waiting for you",
+    "holds": "Until it is done, Switch, New branch, Stash and Pop wait in this folder. Press to open that work.",
     "hint": "Atlas sees Claude Code sessions started in this folder. Others may be working here too.",
     "row": {
       "waiting": "Waits",
       "working": "Working",
       "changing": "Changing",
       "open": "Open"
+    },
+    "next": {
+      "working": "Switch and Stash wait until it is done",
+      "waiting": "Press to answer in Work"
     }
   },
   "files": {
@@ -851,7 +855,7 @@
   "projectTabs": {
     "list": "Projects",
     "more": "{count} more",
-    "add": "Add a project",
+    "add": "Add project",
     "pick": "Choose another folder…",
     "find": "Find a project",
     "none": "No project has this name",
@@ -1014,10 +1018,10 @@
   },
   "github": {
     "place": "GitHub",
-    "placeLead": "See which commits passed CI, and how far they are deployed",
-    "leaves": "Atlas asks only when you press. It sends the repository name {repository}, this computer's internet address and the Atlas version. It does not sign in, and keeps no answer on disk.",
-    "ask": "Ask GitHub",
-    "askAgain": "Ask again",
+    "placeLead": "See which commits passed CI and what is not deployed yet",
+    "leaves": "Atlas sends GitHub the repository name {repository}, this computer's internet address and the Atlas version. It does not sign in, and keeps no answer on disk.",
+    "ask": "Ask once",
+    "askAgain": "Ask now",
     "asking": "Asking GitHub",
     "costOne": "Uses 1 of the 60 questions GitHub answers each hour without a sign-in.",
     "costLeft": "{left} left until {time}.",
@@ -1037,11 +1041,17 @@
       "noRun": "No run",
       "unknown": "Not asked yet",
       "notKnown": "Not known",
-      "commit": "{title}, {state}, {when}"
+      "commit": "{title}, {state}, {when}",
+      "recent": "{count, plural, one {Last commit} other {Last # commits}}",
+      "newest": {
+        "passed": "Newest commit passed CI",
+        "failed": "Newest commit failed CI",
+        "running": "CI is running on the newest commit",
+        "other": "Newest commit: {state}"
+      }
     },
     "deploy": {
       "ask": "Ask how far it is deployed",
-      "behind": "{count} behind",
       "same": "Newest commit",
       "none": "No deployments",
       "sent": "Sent to {environment} {when}",
@@ -1053,11 +1063,12 @@
       "more": "{count, plural, one {# more environment on GitHub} other {# more environments on GitHub}}",
       "moreAtLeast": "{count, plural, one {At least # more environment on GitHub} other {At least # more environments on GitHub}}",
       "elsewhere": "Not on {branch}",
-      "title": "Deployments"
+      "title": "Deployments",
+      "lacks": "{count, plural, one {# commit not deployed yet} other {# commits not deployed yet}}",
+      "lacksHead": "{count, plural, one {# commit not deployed to {environment} yet} other {# commits not deployed to {environment} yet}}",
+      "reached": "Newest commit deployed"
     },
     "row": {
-      "othersPassed": "{count, plural, one {# other run passed} other {# other runs passed}}",
-      "allPassed": "{count, plural, one {Its run passed} other {All # runs passed}}",
       "newerHere": "{count, plural, one {# newer commit here was not checked} other {# newer commits here were not checked}}",
       "notHere": "This commit is not on this computer",
       "more": "{count, plural, one {Show # more branch that passed} other {Show # more branches that passed}}"
@@ -1065,18 +1076,26 @@
     "runs": {
       "title": "{count, plural, one {# CI run} other {# CI runs}}",
       "none": "No CI run for this commit",
-      "seen": "As of {time}"
+      "seen": "As of {time}",
+      "checked": "Checked {when}",
+      "checkedNow": "Checked just now",
+      "passed": "{count} passed",
+      "askFailed": "Show the failed step",
+      "askGoing": "Show the step it is at"
     },
     "job": {
       "failedAt": "Failed at step {at} of {total}",
       "runningAt": "At step {at} of {total}",
       "waits": "Waits for someone to approve it on GitHub",
-      "passed": "{count, plural, one {# job passed} other {# jobs passed}}"
+      "count": "{count, plural, one {# job} other {# jobs}} {state, select, passed {passed} skipped {skipped} cancelled {cancelled} queued {queued} other {in another state}}",
+      "countMore": "{count} {state, select, passed {passed} skipped {skipped} cancelled {cancelled} queued {queued} other {in another state}}",
+      "between": ", "
     },
     "openOnGitHub": "Open on GitHub",
     "limit": {
       "title": "GitHub answers again at {time}",
-      "body": "Without a sign-in, GitHub answers 60 questions an hour for one internet address. Everyone on that address shares them, and so does Atlas when it reads pull requests."
+      "body": "Without a sign-in, GitHub answers 60 questions an hour for one internet address. Everyone on that address shares them, and so does Atlas when it reads pull requests.",
+      "followed": "Atlas used the 60 questions GitHub answers each hour without a sign-in. It asks again at that time."
     },
     "private": {
       "title": "GitHub shows no public repository {repository}",
@@ -1084,7 +1103,8 @@
     },
     "offline": {
       "title": "Could not reach GitHub",
-      "body": "Check this computer's internet connection, then ask again. Atlas does not try again by itself."
+      "body": "Check this computer's internet connection, then ask again.",
+      "followed": "Check this computer's internet connection. Atlas asks again within a few minutes."
     },
     "other": {
       "title": "origin is not on GitHub",
@@ -1095,8 +1115,20 @@
     },
     "openLog": "Read the log on GitHub",
     "run": {
-      "started": "Started {when}"
-    }
+      "going": "{length} so far"
+    },
+    "follow": {
+      "start": "Keep up to date",
+      "name": "Keep up to date",
+      "hint": "While you look at Git, Atlas asks GitHub about CI and deployments every few minutes. It stops when you leave.",
+      "notSet": "The switch could not be changed, so it stayed as it was. Press it again.",
+      "when": "Kept up to date, Atlas asks every few minutes, and only while you look at this repository in Git. Switch it off whenever you like.",
+      "used": "GitHub's answer from {when}. All 60 questions of this hour are used, so Atlas asks again at {time}",
+      "usedOff": "GitHub's answer from {when}. All 60 questions of this hour are used; you can ask again at {time}",
+      "justNow": "GitHub's answer from just now",
+      "next": "Atlas asks at {time}."
+    },
+    "branches": "CI by branch"
   },
   "account": {
     "press": "Account",

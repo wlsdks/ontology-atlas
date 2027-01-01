@@ -84,6 +84,12 @@ describe('detailFor', () => {
 describe('initialStageId', () => {
   const stages = (nonEmpty: string[]) => PATH_STAGES.map((stage) => ({ id: stage.id, empty: !nonEmpty.includes(stage.id) }));
 
+  it('selects the pull request while jobs of it run nowhere before, as the title says', () => {
+    const withOnlyCi = (onlyCiCount: number) => stages(['push', 'pullRequest']).map((stage) => (stage.id === 'pullRequest' ? { ...stage, onlyCiCount } : stage));
+    expect(initialStageId(withOnlyCi(8))).toBe('pullRequest');
+    expect(initialStageId(withOnlyCi(0))).toBe('push');
+  });
+
   it('selects Push when it has something', () => {
     expect(initialStageId(stages(['edit', 'push', 'pullRequest']))).toBe('push');
   });

@@ -26,6 +26,15 @@ export function hookEventStep(event: string): HookEventStep {
   return Object.hasOwn(HOOK_EVENT_STEPS, event) ? HOOK_EVENT_STEPS[event]! : 'other';
 }
 
+/**
+ * Whether a hook command answers 2 once its script is gone, which an agent takes as a refusal: Python
+ * ends so when it cannot open a file, where `bash`, `node` and the shell itself end with 127 or 1.
+ */
+export function refusesWithoutScript(command: string): boolean {
+  const program = command.trim().split(/\s+/)[0]?.split('/').pop() ?? '';
+  return program === 'python' || program === 'python3' || /\bexit\s+2\b/.test(command);
+}
+
 const SCRIPT_RUNNERS = new Set(['bash', 'sh', 'zsh', 'node', 'python', 'python3', 'bun', 'deno', 'tsx']);
 
 const SCRIPT_FILE = /\.(?:sh|mjs|cjs|js|py)$/;

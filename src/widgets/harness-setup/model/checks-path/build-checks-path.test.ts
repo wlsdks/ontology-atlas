@@ -123,9 +123,10 @@ describe('buildChecksPath', () => {
     expect(merged.count).toBe(9);
   });
 
-  it('selects Push on arrival, and the first stage with something without a pre-push', () => {
-    expect(path.initialStage).toBe('push');
-    const withoutPush = buildChecksPath(input({ gitHookTexts: new Map([['pre-commit', 'pnpm lint\n']]), editCount: 0 }));
+  it('selects the pull request while only CI runs some of its jobs, else Push, else the first stage with something', () => {
+    expect(path.initialStage).toBe('pullRequest');
+    expect(buildChecksPath(input({ workflowTexts: new Map() })).initialStage).toBe('push');
+    const withoutPush = buildChecksPath(input({ gitHookTexts: new Map([['pre-commit', 'pnpm lint\n']]), workflowTexts: new Map(), editCount: 0 }));
     expect(withoutPush.initialStage).toBe('commit');
     expect(stage(withoutPush, 'push')).toMatchObject({ count: 0, empty: true, groups: [] });
   });

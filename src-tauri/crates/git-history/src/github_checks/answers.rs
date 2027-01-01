@@ -185,11 +185,12 @@ impl Runs {
         })
     }
 
+    pub(super) fn every_run(&self) -> impl Iterator<Item = &CheckRun> {
+        self.commits.values().flat_map(|commit| &commit.runs)
+    }
+
     pub(super) fn run(&self, id: &str) -> Option<&CheckRun> {
-        self.commits
-            .values()
-            .flat_map(|commit| &commit.runs)
-            .find(|run| run.id.0 == id)
+        self.every_run().find(|run| run.id.0 == id)
     }
 
     pub(super) fn attempt(&self, id: &RunId) -> u32 {

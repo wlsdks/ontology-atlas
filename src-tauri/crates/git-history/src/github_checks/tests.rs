@@ -8,9 +8,11 @@ use model_calls::http::{Answer, Failure};
 use serde_json::{Value, json};
 use shown_changes::test_support::Scratch;
 
+use super::follow::switches::Switches;
 use super::{AsksGithub, GithubChecks, KnownLimit};
 use crate::reads::Reads;
 
+mod following;
 mod never_better_than_known;
 
 const RUNS: &str = "repos/owner/name/actions/runs?per_page=100&exclude_pull_requests=true";
@@ -41,6 +43,8 @@ struct Opened {
     scratch: Scratch,
     github: StandIn,
     reads: Reads,
+    /// Where the switches are kept.
+    app: tempfile::TempDir,
 }
 
 impl Opened {
@@ -48,14 +52,19 @@ impl Opened {
         let scratch = Scratch::new(name);
         scratch.git(&["remote", "add", "origin", origin]);
         let github = StandIn::default();
+        let app = tempfile::tempdir().unwrap();
         let reads = Reads {
-            github: Arc::new(GithubChecks::asking(github.clone())),
+            github: Arc::new(GithubChecks::asking(
+                github.clone(),
+                Switches::in_folder(Some(app.path())),
+            )),
             ..Reads::default()
         };
         Self {
             scratch,
             github,
             reads,
+            app,
         }
     }
 
@@ -334,11 +343,15 @@ fn answers_live_in_memory_alone_and_leave_with_origin() {
 
     let started_again = Opened {
         reads: Reads {
-            github: Arc::new(GithubChecks::asking(opened.github.clone())),
+            github: Arc::new(GithubChecks::asking(
+                opened.github.clone(),
+                Switches::default(),
+            )),
             ..Reads::default()
         },
         github: opened.github.clone(),
         scratch: opened.scratch,
+        app: opened.app,
     };
     assert_eq!(started_again.place()["answer"], Value::Null);
 

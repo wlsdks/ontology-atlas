@@ -2,7 +2,7 @@ import { useCallback, useState, type RefObject } from "react";
 
 import { MOTION } from "@/shared/motion/tokens";
 
-import { ROW_HEIGHT } from "../../lib/list-items";
+import { COMMIT_HEIGHT } from "../../lib/list-items";
 import type { LaneInk } from "../../lib/tree/inks";
 import { TIMING, useFoldMotion, type Line } from "../side/use-fold-motion";
 
@@ -37,7 +37,7 @@ export function useLandingMotion<L extends Line & { height: number }>(listRef: R
         const scale = isStraight && to > from ? (to + last - from - first) / (to - from) : 1;
         part.animate?.([{ transform: `translate(0px, ${from + first - scale * from}px) scale(1, ${scale})` }, { transform: "translate(0px, 0px) scale(1, 1)" }], TIMING(MOTION.settle));
       }
-      if (landed?.isMerge && line && under) setHook({ middle: line.top + ROW_HEIGHT / 2, by: pushed, ink: landed.ink });
+      if (landed?.isMerge && line && under) setHook({ middle: line.top + COMMIT_HEIGHT / 2, by: pushed, ink: landed.ink });
     },
     [listRef, landed],
   );

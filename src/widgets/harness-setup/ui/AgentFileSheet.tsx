@@ -76,7 +76,7 @@ export function AgentFileSheet({
       headingId={headingId}
       scrollKey={scrollScope && `${scrollScope}:harness-file:${item.key}`}
       action={<AskForFix fix={fixRequestOf(item, problem, null)} onAskAgent={onAskAgent} t={t} />}
-      consequence={consequenceOf(problem, t)}
+      consequence={consequenceOf(item, problem, t)}
       text={isDocument ? renderDocument({ path: item.path, text }) : <ShownFile path={item.path} text={text} current={false} showVendorMarks whole named t={t} />}
       facts={
         <>
