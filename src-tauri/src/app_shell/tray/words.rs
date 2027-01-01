@@ -113,6 +113,10 @@ pub(super) enum Phrase<'a> {
     FinishedAfter {
         minutes: u64,
     },
+    /// In place of a notice for each of them.
+    ManyFinished {
+        count: usize,
+    },
     /// Where a session of a project that is not open in the window can be answered.
     AnswerThere {
         count: usize,
@@ -325,6 +329,12 @@ impl Phrase<'_> {
                     ],
                 }
             }
+            Self::ManyFinished { count } => [
+                format!("{count} agents finished"),
+                format!("에이전트 {count}개가 일을 끝냈어요"),
+                format!("{count}件のエージェントが終わりました"),
+                format!("{count} 个智能体已完成"),
+            ],
             Self::AnswerThere { count } => [
                 format!("Answer in {}", of(count, ITS_PLACE, THEIR_PLACES)),
                 "세션이 열린 터미널이나 앱에서 답해 주세요".into(),

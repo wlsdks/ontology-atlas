@@ -133,6 +133,8 @@ pub enum Refusal {
     Busy,
     /// Claude Code still runs in one of its terminals, paused or not.
     AgentRuns,
+    /// Its conversation is open in another app, and two agents would write into one.
+    RunsElsewhere,
     TerminalsRun,
     /// The folder is not on the disk.
     FolderGone,

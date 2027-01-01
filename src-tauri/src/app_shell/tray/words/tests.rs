@@ -33,6 +33,7 @@ fn a_time_and_a_count_stand_in_every_language() {
             Phrase::ManyWait { count: 7 },
             Phrase::FinishedAfter { minutes: 7 },
             Phrase::FinishedAfter { minutes: 7 * 60 },
+            Phrase::ManyFinished { count: 7 },
             Phrase::SpokenWaits { count: 7 },
             Phrase::SpokenUnclear { count: 7 },
             Phrase::SpokenFailed { count: 7 },

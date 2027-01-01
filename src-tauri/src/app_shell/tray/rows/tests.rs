@@ -533,6 +533,24 @@ fn the_notice_of_a_task_names_its_folders_and_not_what_the_person_typed() {
     assert_eq!(notice(3 * 60).title, "shop: finished after 3 min");
 }
 
+#[test]
+fn four_ends_of_one_look_are_one_notice_and_three_stay_three() {
+    let notices = |count: usize| {
+        let each = (1..=count).map(|number| Notice {
+            title: "shop: finished".into(),
+            body: format!("shop-{number}"),
+        });
+        told_together(each.collect(), Language::English)
+    };
+    assert_eq!(notices(3).len(), 3);
+    let many = notices(4);
+    let [one] = many.as_slice() else {
+        panic!("{many:?}")
+    };
+    assert_eq!(one.title, "4 agents finished");
+    assert_eq!(one.body, "shop-1, shop-2, shop-3…");
+}
+
 fn asks(id: &str, terminal: &str, second: u32) -> Request {
     Request {
         id: id.into(),

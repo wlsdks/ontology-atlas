@@ -330,7 +330,8 @@ async fn tells_of_ends(app: &AppHandle, standing: &Standing, works: &[Ended], ta
     {
         over.pop();
     }
-    for notice in over.into_iter().filter_map(|one| one.notice) {
+    let notices = over.into_iter().filter_map(|one| one.notice).collect();
+    for notice in tray::told_together(app, notices) {
         send(app, notice);
     }
 }

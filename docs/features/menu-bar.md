@@ -205,6 +205,7 @@ brings the old way back: there closing quits Atlas.
   comes to rest after working that long. The time runs from the first look that saw it at work, up to ten seconds late, waits for you
   included, and stands still while the Mac sleeps. At *Any length*, the default, none is sent for these, since every turn of every
   session would be one. Chats inside Atlas are told of by the page, which holds back what ended sooner.
+- **Many at once.** Where four or more that would each get a notice come to rest in one look, one notice says how many and names three.
 - **Sound.** **Settings › Notifications › Sound** has every notice of Atlas come with the system's own sound. It is off at first.
 - **The Mac stays awake while an agent works**, with that switch on in **Settings › Agents** and the Mac on power. Every 30 seconds
   Atlas looks whether a turn of an agent in Atlas or a listed session works, and only then asks macOS, for ten minutes at most, not to

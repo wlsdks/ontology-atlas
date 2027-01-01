@@ -741,6 +741,7 @@
       "folderGone": "The worktree of this task is not at its place. It may have been moved or deleted. Put it back to go on, or take the task off the list.",
       "busy": "The worktree or Claude Code is still being prepared. Try again in a moment.",
       "agentRuns": "Claude Code already runs in another terminal of this task. Go on in that tab.",
+      "runsElsewhere": "This conversation is open in another app. End it there, then go on here.",
       "unknown": "This task is no longer on the list. Its worktree and branch are still there, so start a new task.",
       "notItsCheckout": "The repository this folder names does not know the folder. Open the original repository folder, then start.",
       "insideAnother": "The new worktree would lie inside another project, {repository}. Move this repository out of it, then start.",

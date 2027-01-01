@@ -470,6 +470,28 @@ pub(super) fn notice_of_task(task: &Task, took: Duration, language: Language) ->
     }
 }
 
+/// So many that one notice each would fill the screen, as where dozens were gone on with at once.
+const MANY: usize = 4;
+/// How many of them one notice names.
+const NAMED: usize = 3;
+
+/// The notices of work that ended in one look, or one that stands for all of them.
+pub(super) fn told_together(notices: Vec<Notice>, language: Language) -> Vec<Notice> {
+    let count = notices.len();
+    if count < MANY {
+        return notices;
+    }
+    let named: Vec<_> = notices
+        .into_iter()
+        .take(NAMED)
+        .map(|one| one.body)
+        .collect();
+    vec![Notice {
+        title: Phrase::ManyFinished { count }.say(language),
+        body: format!("{}…", named.join(", ")),
+    }]
+}
+
 /// `None` for a session of a lost list that did not wait: what it does now is not known, and the
 /// statement on the lost list says so for all of them.
 fn state_of(row: &Row) -> Option<State> {

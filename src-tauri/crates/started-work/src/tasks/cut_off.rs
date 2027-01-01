@@ -60,9 +60,13 @@ impl Task {
         self.last_turn.as_ref().map(|turn| turn.number)
     }
 
-    /// An agent is open behind the turn `before`, with which nobody is asked to go on again.
-    pub(super) fn has_its_agent_open(&mut self, before: Option<u64>) {
+    /// An agent is open behind the turn `before`, with which nobody is asked to go on again. One that was told
+    /// something is at work from then on: until its own turn is heard, the one before stands for it.
+    pub(super) fn has_its_agent_open(&mut self, before: Option<u64>, was_told: bool) {
         self.its_agent = ItsAgent::Open;
+        if was_told {
+            return;
+        }
         let turn = self.last_turn.as_mut();
         if let Some(turn) = turn.filter(|turn| Some(turn.number) == before) {
             turn.settle(true);

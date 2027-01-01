@@ -134,7 +134,7 @@ nothing there, and names the setting, link or file that causes it:
   on local branches: a mirror's refspec, `fetch.all` with such a remote, a folder of
   `.git/refs/remotes` or `FETCH_HEAD` that is a link to `refs/heads`, or a single followed branch whose
   name here stands for a local one. A refspec for one branch without a `+` is fetched: it only moves on.
-- **Pull, Merge and Stash** stop where `ORIG_HEAD` stands for another branch. Git notes there where the
+- **Pull, Merge, Abort and Stash** stop where `ORIG_HEAD` stands for another branch. Git notes there where the
   branch stood, and so over that one. Deleting the file loses no commit.
 
 ### Pull

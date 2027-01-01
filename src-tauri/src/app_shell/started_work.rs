@@ -178,6 +178,7 @@ pub(crate) async fn started_work_rename(
 
 #[tauri::command]
 pub(crate) async fn started_work_continue(
+    app: tauri::AppHandle,
     work: State<'_, StartedWork>,
     task: Uuid,
     message: String,
@@ -187,6 +188,16 @@ pub(crate) async fn started_work_continue(
 ) -> Result<Told<String>, String> {
     let work = work.inner().clone();
     run_blocking(move || {
+        // Asked as each one opens: of many tasks the last may open minutes after the press.
+        let conversation = work.conversation_to_go_on_with(task);
+        let runs_elsewhere = |session: Uuid| {
+            let running = crate::work_status::running::Running::of(&app);
+            session_reading::agent_sessions::runs_now(&running, &session.to_string())
+        };
+        if conversation.is_some_and(runs_elsewhere) {
+            let why = Refusal::RunsElsewhere;
+            return Ok(Told::Refused { why });
+        }
         if with_the_folders_rules == Some(true)
             && let Err(why) = work.reads_the_folders_rules(task)
         {
