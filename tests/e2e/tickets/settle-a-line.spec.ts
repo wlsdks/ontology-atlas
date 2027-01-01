@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TicketRow } from "../../../src/shared/contract/tickets";
 import { openTickets } from "./open-tickets";
 import { outsideAnswers, settledLines } from "./outside-answers";
+import { back, heading, leaveAndReturn, line, openLine, openLists } from "./relations-panel";
 import type { PlantedTickets } from "./ticket-fakes";
 
 /** A line of Relations leads to one ticket, and tells what came of it. */
@@ -20,7 +21,6 @@ const rowOf = (planted: PlantedTickets, number: string): TicketRow => {
 const withSettled = (planted: PlantedTickets) => { planted.outside = settledLines(Date.now(), rowOf(planted, "T-23")); };
 const ticketsOf = ({ list }: PlantedTickets) => (list.kind === "read" ? list.rows.length : 0);
 
-const line = (page: Page, number: number) => page.getByTestId("tickets-relations-lines").getByRole("button", { name: `${number}. ` });
 const calmer = (page: Page) => page.getByTestId("tickets-relations-calmer").getByRole("button");
 const act = (page: Page, name: "putOnMap" | "link" | "takeApart") => page.getByTestId(`tickets-line-act-${name}`);
 const anyAct = (page: Page) => page.locator('[data-testid^="tickets-line-act-"]');
@@ -30,20 +30,13 @@ const make = (page: Page) => draft(page).getByRole("button", { name: "Make a tic
 const settling = (page: Page) => page.getByTestId("tickets-line-ticket");
 const failure = (page: Page) => page.getByTestId("tickets-line-failure");
 
-async function leaveAndReturn(page: Page) {
-  await page.getByTestId("app-nav-rail-item-git").click();
-  await expect(page.getByTestId("tickets")).toBeHidden();
-  await page.getByTestId("app-nav-rail-item-tickets").click();
-  await expect(page.getByTestId("tickets-relations")).toBeVisible();
-}
-
 test("the act says what the ticket will hold, writes one of two quick presses, and stays on the line, which names it", async ({ page }) => {
   const { planted } = await openLines(page);
   const before = ticketsOf(planted);
-  await line(page, 3).click();
+  await openLine(page, 3);
   await expect(anyAct(page)).toHaveText(["Link on the map", "Take the code apart"]);
   await expect(page.getByTestId("tickets-line-acts")).toContainText("Make a ticket to");
-  await line(page, 1).click();
+  await openLine(page, 1);
   await expect(anyAct(page)).toHaveText(["Put on the map", "Take the code apart"]);
   await act(page, "putOnMap").click();
   await expect(words(page)).toBeFocused();
@@ -55,6 +48,7 @@ test("the act says what the ticket will hold, writes one of two quick presses, a
   await expect(settling(page)).toHaveText("T-25 Not begun");
   await expect(settling(page)).toBeFocused();
   await expect(anyAct(page)).toHaveCount(0);
+  await back(page).click();
   await expect(line(page, 1)).toHaveAccessibleName(/T-25 · Not begun$/);
   expect(ticketsOf(planted)).toBe(before + 1);
   expect(rowOf(planted, "T-25").title).toBe("Name the mail folder on the map.");
@@ -62,7 +56,7 @@ test("the act says what the ticket will hold, writes one of two quick presses, a
 
 test("its ticket opens in List, says what it is to settle, and both ways lead back to the line, twice", async ({ page }) => {
   await openLines(page);
-  await line(page, 1).click();
+  await openLine(page, 1);
   await act(page, "takeApart").click();
   await make(page).click();
   for (let round = 0; round < 2; round += 1) {
@@ -78,7 +72,7 @@ test("its ticket opens in List, says what it is to settle, and both ways lead ba
     await expect(page.getByTestId("ticket-open")).toHaveAttribute("data-ticket", "T-25");
     if (round === 0) await page.goBack();
     else await page.getByRole("button", { name: "Show in Relations" }).click();
-    await expect(line(page, 1)).toHaveAttribute("aria-pressed", "true");
+    await expect(heading(page)).toHaveText(/^7 of the 8 tickets/);
     await expect(settling(page)).toHaveText("T-25 Not begun");
   }
 });
@@ -86,7 +80,7 @@ test("its ticket opens in List, says what it is to settle, and both ways lead ba
 test("typed words outlast a failure, a visit elsewhere and Cancel, and are not spent on another act", async ({ page }) => {
   const { planted } = await openLines(page, (each) => { each.refusesWrite = "ticket-not-saved"; });
   const before = ticketsOf(planted);
-  await line(page, 1).click();
+  await openLine(page, 1);
   await act(page, "takeApart").click();
   await words(page).fill("Split the mail from the checkout.");
   await make(page).click();
@@ -112,7 +106,7 @@ test("a name with a hidden character is spelled out in the words, and a refused 
     if (each.outside.kind !== "told" || each.outside.standing.kind !== "lines") return;
     each.outside.standing.lines[1]!.to = { kind: "folder", folder: "src/\u202Eliam" };
   });
-  await line(page, 2).click();
+  await openLine(page, 2);
   await act(page, "putOnMap").click();
   await expect(words(page)).toHaveValue(/src\/\\u\{202e\}liam\//);
   await make(page).click();
@@ -125,14 +119,14 @@ test("a line whose name no ticket can hold offers no act and says so", async ({ 
     if (each.outside.kind !== "told" || each.outside.standing.kind !== "lines") return;
     each.outside.standing.lines[0]!.work = { kind: "barred", why: "not-nameable" };
   });
-  await line(page, 1).click();
+  await openLine(page, 1);
   await expect(page.getByTestId("tickets-line-barred")).toContainText("No ticket can be made for this");
   await expect(anyAct(page)).toHaveCount(0);
 });
 
 test("where the line is gone, or has a ticket by now, it says so and writes nothing", async ({ page }) => {
   const { planted, changed } = await openLines(page, (each) => { each.refusesWrite = "ticket-not-there"; });
-  await line(page, 1).click();
+  await openLine(page, 1);
   await act(page, "takeApart").click();
   await words(page).fill("Mine");
   await make(page).click();
@@ -155,20 +149,21 @@ test("where the line is gone, or has a ticket by now, it says so and writes noth
 test("a line tells its ticket's state, then the tickets since, and may have another once it is as often as before", async ({ page }) => {
   await openLines(page, withSettled);
   const since = page.getByTestId("tickets-line-since");
+  await openLists(page);
   await expect(line(page, 2)).toHaveAccessibleName(/T-23 · Working$/);
   await expect(line(page, 3)).toContainText("Since T-19, 1 of 5");
   await expect(line(page, 4)).toContainText("None merged since T-19 yet");
-  await line(page, 2).click();
+  await openLine(page, 2);
   await expect(settling(page)).toHaveText("T-23 Working");
   await expect(anyAct(page)).toHaveCount(0);
-  await line(page, 3).click();
+  await openLine(page, 3);
   await expect(since).toHaveText(/^Of the 5 tickets with this scope begun after its ticket T-19 was merged, 1 changed .+ too$/);
   await expect(anyAct(page)).toHaveCount(0);
   await expect(page.getByTestId("tickets-line-barred")).toContainText("once 8 of these tickets");
-  await line(page, 4).click();
+  await openLine(page, 4);
   await expect(since).toHaveText("No ticket with this scope begun after its ticket T-19 was merged has been merged yet");
   await expect(anyAct(page)).toHaveCount(0);
-  await line(page, 5).click();
+  await openLine(page, 5);
   await expect(since).toHaveText(/^Of the 9 tickets with this scope begun after its ticket T-19 was merged, 3 changed .+ too$/);
   await expect(anyAct(page)).toHaveCount(2);
   await leaveAndReturn(page);
@@ -176,28 +171,28 @@ test("a line tells its ticket's state, then the tickets since, and may have anot
   await since.getByRole("button", { name: "T-19" }).click();
   await expect(page.getByTestId("ticket-open")).toHaveAttribute("data-ticket", "T-19");
   await page.goBack();
-  await expect(line(page, 5)).toBeFocused();
+  await expect(heading(page)).toBeFocused();
 });
 
 test("lines that went calmer stand in a list of their own, open from it, and offer nothing", async ({ page }) => {
   const { planted, changed } = await openLines(page, withSettled);
+  await openLists(page);
   await expect(calmer(page)).toHaveCount(2);
   await expect(page.getByTestId("tickets-relations-lines")).not.toContainText("1 of 20");
   await calmer(page).first().click();
   await expect(page.getByTestId("tickets-line-since")).toHaveText(/^Of the 20 tickets with this scope begun after its ticket T-19 was merged, 1 changed .+ too$/);
   await expect(anyAct(page)).toHaveCount(0);
-  await expect(page.getByTestId("tickets-relations-picture").locator("[data-wire-weaker]")).toHaveCount(1);
   if (planted.outside.kind !== "told") throw new Error("lines are planted");
   planted.outside.standing = { kind: "no-line" };
   changed();
-  await expect(page.getByTestId("tickets-relations-lines")).toHaveCount(0);
-  await expect(calmer(page).first()).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("tickets-line-since")).toBeVisible();
+  await back(page).click();
+  await expect(calmer(page).first()).toBeFocused();
 });
 
 test("without a map only the code can be taken apart", async ({ page }) => {
   await openTickets(page, TAB, (planted) => { planted.outside = outsideAnswers(Date.now())["no-map"]; });
-  await line(page, 1).click();
+  await openLine(page, 1);
   await expect(anyAct(page)).toHaveText(["Take the code apart"]);
 });
 
@@ -214,6 +209,7 @@ test("a weaker line with a ticket stands in sight, and leaves the fold no trace 
     ];
   });
   const lines = page.getByTestId("tickets-relations-lines");
+  await openLists(page);
   await expect(lines.getByRole("button")).toHaveCount(7);
   await expect(lines).toContainText("weak-on-it");
   await expect(lines).toContainText("weak-since");
@@ -229,7 +225,7 @@ test("without a map a ticket for a concept keeps the acts away, and says why", a
     planted.outside = outsideAnswers(Date.now())["no-map"];
     if (planted.outside.standing.kind === "lines") planted.outside.standing.lines[0]!.work = { kind: "barred", why: "needs-map" };
   });
-  await line(page, 1).click();
+  await openLine(page, 1);
   await expect(page.getByTestId("tickets-line-barred")).toContainText("Open the map");
   await expect(anyAct(page)).toHaveCount(0);
 });
@@ -243,9 +239,10 @@ test("a line whose tickets since cannot be told of says so, and calls none of th
     lines[3]!.work = { kind: "since", ticket: "T-19", changed: 1, of: 5, untold: 2, barred: "too-few-since" };
   });
   const since = page.getByTestId("tickets-line-since");
+  await openLists(page);
   await expect(line(page, 3)).toContainText("Since T-19, cannot tell of 8");
-  await line(page, 3).click();
+  await openLine(page, 3);
   await expect(since).toHaveText(/^Atlas cannot tell whether the 8 tickets with this scope begun after its ticket T-19 was merged changed .+, as files have moved or gone since$/);
-  await line(page, 4).click();
+  await openLine(page, 4);
   await expect(since).toHaveText(/^Of the 5 tickets .+ 1 changed .+ too\. It cannot be told of 2 more, as files have moved or gone since$/);
 });

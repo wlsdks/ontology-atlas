@@ -9,7 +9,7 @@ import { HOME_QUERY_KEYS, type TicketsSearch } from '@/shared/lib/navigation/scr
 import { tabNamed } from './page-tab';
 
 /** Over what was chosen before, in the list or in Relations. */
-export const NOTHING_CHOSEN: TicketsSearch = { ticket: undefined, view: undefined, about: undefined, tab: undefined, line: undefined, part: undefined };
+export const NOTHING_CHOSEN: TicketsSearch = { ticket: undefined, view: undefined, about: undefined, tab: undefined, line: undefined };
 
 /** Whether the page still stands, once `here` is what its address names: one that names nothing shows what was open last, which a step is about to change. */
 function useHereWritten(): (here: TicketsSearch) => Promise<boolean> {

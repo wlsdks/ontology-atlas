@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { LeftGroup } from "../../../src/shared/contract/tickets";
 import { waitFrames } from "../settle";
 import { openTickets } from "./open-tickets";
+import { back, groupRow, heading, leaveAndReturn, listsPress, openLists } from "./relations-panel";
 import type { PlantedTickets } from "./ticket-fakes";
 
 /** The tabs List and Relations: where they stand, what a press and Back lead to, and what keeps being left. */
@@ -17,7 +18,6 @@ const twoGroups = (planted: PlantedTickets) => {
 };
 
 const tab = (page: Page, name: "list" | "relations") => page.locator(`#tickets-tab-${name}`);
-const groupRow = (page: Page, about: string) => page.getByTestId("tickets-left-again-groups").getByRole("button", { name: about });
 const row = (page: Page, number: string) => page.getByTestId(`ticket-row-${number}`);
 const opened = (page: Page) => page.getByTestId("ticket-open");
 const query = (page: Page) => new URL(page.url()).search;
@@ -81,11 +81,9 @@ test("a tab is pressed or walked to in place, and List gets back what it had", a
   const steps = await page.evaluate(() => window.history.length);
   for (let round = 0; round < 2; round += 1) {
     await tab(page, "relations").click();
-    await expect(groupRow(page, "Not tried")).not.toHaveAttribute("aria-current", "true");
+    await expect(listsPress(page)).toHaveAttribute("aria-expanded", "false");
     await expect(tab(page, "relations")).toBeFocused();
     expect(query(page)).toBe("?tab=relations");
-    await page.keyboard.press("Tab");
-    await expect(groupRow(page, "Not tried")).toBeFocused();
     await tab(page, "relations").press("ArrowLeft");
     await expect(opened(page)).toHaveAttribute("data-ticket", "T-20");
     await expect(tab(page, "list")).toBeFocused();
@@ -96,37 +94,39 @@ test("a tab is pressed or walked to in place, and List gets back what it had", a
 
 test("the groups are walked by the arrow keys, and a ticket opened from one leads Back to it", async ({ page }) => {
   await openTickets(page, "?tab=relations", twoGroups);
+  await openLists(page);
   await groupRow(page, "Not tried").focus();
   await page.keyboard.press("ArrowDown");
   await expect(groupRow(page, "Speed")).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(groupRow(page, "Speed")).toHaveAttribute("aria-current", "true");
-  await expect(groupRow(page, "Speed")).toBeFocused();
-  await expect(page.getByTestId("tickets-relations-page").getByRole("heading", { level: 2 })).toHaveText("Speed with many orders");
+  await expect(heading(page)).toHaveText("Speed with many orders");
+  await expect(heading(page)).toBeFocused();
   for (let round = 0; round < 2; round += 1) {
     await page.getByTestId("tickets-left-again-ends").getByRole("button", { name: "T-19" }).click();
     await expect(opened(page)).toHaveAttribute("data-ticket", "T-19");
     await expect(row(page, "T-19")).toBeFocused();
     await page.goBack();
-    await expect(groupRow(page, "Speed")).toHaveAttribute("aria-current", "true");
-    await expect(groupRow(page, "Speed")).toBeFocused();
+    await expect(heading(page)).toHaveText("Speed with many orders");
+    await expect(heading(page)).toBeFocused();
   }
+  await page.keyboard.press("Escape");
+  await expect(groupRow(page, "Speed")).toBeFocused();
 });
 
 test("the page left on a tab opens on it, and Back from there finds it although the rail's address names none", async ({ page }) => {
   await openTickets(page, "?ticket=T-20", twoGroups);
   for (let round = 0; round < 2; round += 1) {
     await tab(page, "relations").click();
-    if (round === 0) await groupRow(page, "Not tried").click();
-    await expect(groupRow(page, "Not tried")).toHaveAttribute("aria-current", "true");
-    await page.getByTestId("app-nav-rail-item-git").click();
-    await expect(page.getByTestId("tickets")).toBeHidden();
-    await page.getByTestId("app-nav-rail-item-tickets").click();
-    await expect(page.getByTestId("tickets-relations")).toBeVisible();
+    if (round === 0) {
+      await openLists(page);
+      await groupRow(page, "Not tried").click();
+    }
+    await expect(heading(page)).toHaveText("Not tried in the shop itself");
+    await leaveAndReturn(page);
     await page.getByTestId("tickets-left-again-ends").getByRole("button", { name: "T-20" }).click();
     await expect(opened(page)).toHaveAttribute("data-ticket", "T-20");
     await page.goBack();
-    await expect(groupRow(page, "Not tried")).toBeFocused();
+    await expect(heading(page)).toBeFocused();
     await tab(page, "list").click();
     await page.getByTestId("app-nav-rail-item-git").click();
     await expect(page.getByTestId("tickets")).toBeHidden();
@@ -134,7 +134,8 @@ test("the page left on a tab opens on it, and Back from there finds it although 
     await expect(opened(page)).toHaveAttribute("data-ticket", "T-20");
     // See all from an address that names nothing, and Back to the ticket.
     await page.getByTestId("ticket-left").getByRole("button", { name: "See all 3" }).click();
-    await expect(groupRow(page, "Not tried")).toBeFocused();
+    await expect(heading(page)).toHaveText("Not tried in the shop itself");
+    await expect(heading(page)).toBeFocused();
     await page.goBack();
     await expect(opened(page)).toHaveAttribute("data-ticket", "T-20");
     await expect(row(page, "T-20")).toBeFocused();
@@ -143,7 +144,7 @@ test("the page left on a tab opens on it, and Back from there finds it although 
 
 test("a group is settled and taken back, and one that becomes a ticket opens it in List", async ({ page }) => {
   const { planted, changed } = await openTickets(page, "?view=left-again&about=Speed with many orders", twoGroups);
-  await expect(groupRow(page, "Speed")).toHaveAttribute("aria-current", "true");
+  await expect(heading(page)).toHaveText("Speed with many orders");
   if (planted.list.kind !== "read") throw new Error("the shop's tickets are read");
   const { keeps } = planted.list;
   const [first, speed] = keeps.groups as [LeftGroup, LeftGroup];
@@ -154,12 +155,6 @@ test("a group is settled and taken back, and one that becomes a ticket opens it 
   await expect(groupRow(page, "Speed")).toHaveCount(0);
   await expect(groupRow(page, "Not tried")).toBeFocused();
   await expect(page.getByRole("button", { name: "None needed" })).toHaveCount(0);
-  await page.keyboard.press("Enter");
-  await expect(groupRow(page, "Not tried")).toHaveAttribute("aria-current", "true");
-  keeps.groups = [];
-  await page.getByRole("button", { name: "None needed" }).click();
-  await expect(page.getByTestId("tickets-left-again-groups")).toHaveCount(0);
-  await expect(tab(page, "relations")).toBeFocused();
   keeps.groups = [speed];
   changed();
   await groupRow(page, "Speed").click();
@@ -170,21 +165,16 @@ test("a group is settled and taken back, and one that becomes a ticket opens it 
   await expect(page.getByTestId("tickets-relations")).toBeVisible();
 });
 
-test("a page with room for one thing opens the ticket and not the list, and one under the other a group comes into view", async ({ page }) => {
-  await openTickets(page, "?ticket=T-20", twoGroups, 1040);
-  await page.getByTestId("page-list-button").click();
-  await expect(page.getByTestId("tickets-list")).toBeVisible();
-  await tab(page, "relations").click();
-  await groupRow(page, "Not tried").click();
-  await page.getByTestId("tickets-left-again-ends").getByRole("button", { name: "T-19" }).click();
-  await expect(opened(page)).toBeVisible();
-  await expect(page.getByTestId("tickets-list")).toBeHidden();
-  await expect(page.locator("#main")).toBeFocused();
-  await page.setViewportSize({ width: 820, height: 420 });
-  await tab(page, "relations").click();
-  await groupRow(page, "Speed").click();
-  const topOf = (id: string) => page.getByTestId(id).evaluate((element) => element.getBoundingClientRect().top);
-  await expect.poll(async () => Math.round((await topOf("tickets-relations-page")) - (await topOf("tickets-relations")))).toBe(0);
+test("what only a person can do is counted on the press, and a row of it leads to its ticket in the picture", async ({ page }) => {
+  await openTickets(page, "?tab=relations");
+  await expect(listsPress(page)).toHaveText("2 for a person");
+  await openLists(page);
+  const rows = page.getByTestId("tickets-for-person-list").getByRole("button");
+  await expect(rows).toHaveCount(2);
+  await rows.filter({ hasText: "screen reader" }).click();
+  await expect(page.locator('[data-in-time="T-20"]')).toHaveAttribute("aria-expanded", "true");
+  await expect(heading(page)).toBeFocused();
+  await expect(back(page)).toHaveCount(0);
 });
 
 test("without a ticket there are no tabs, also while the first one is written", async ({ page }) => {
