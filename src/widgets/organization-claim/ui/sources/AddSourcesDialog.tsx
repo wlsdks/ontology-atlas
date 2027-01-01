@@ -9,7 +9,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { noteIsSavable } from '@/shared/lib/organization/note-source';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
@@ -23,6 +23,7 @@ type Sources = Pick<ReturnType<typeof useOrganizationSources>, 'addFiles' | 'add
  * Nothing is written until Add note or a chosen file; Escape and Close return focus to the opener.
  */
 export function AddSourcesDialog({
+  folder,
   open,
   onClose,
   sources,
@@ -30,6 +31,8 @@ export function AddSourcesDialog({
   onSaveNote,
   onOpenSources,
 }: {
+  /** The open folder's path: a half-written note waits there for the person's return. */
+  folder: string | null;
   open: boolean;
   onClose: () => void;
   sources: Sources;
@@ -43,16 +46,15 @@ export function AddSourcesDialog({
   const tForm = useTranslations('settings.projectForm.actions');
   const tLibrary = useTranslations('library');
   const titleId = useId();
-  const [text, setText] = useState('');
+  const [text, setText] = useArrivalMemory(folder && `${folder}:source-note`, '', (note) => note.trim() !== '');
   const [date, setDate] = useState(todayStamp);
   const [saving, setSaving] = useState(false);
-  // Each opening starts on today; the text typed before a Close stays for the next one.
+  // Each opening starts on today; the text typed before stays for the next one.
   const [openedFor, setOpenedFor] = useState(open);
   if (open !== openedFor) {
     setOpenedFor(open);
     if (open) setDate(todayStamp());
   }
-  useUnsavedText(text.trim() !== '');
   const savable = canAdd && noteIsSavable(text) && /^\d{4}-\d{2}-\d{2}$/.test(date) && !saving;
 
   const save = async () => {

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useState, type RefObject } from 'react';
 
+import { focusWithoutTooltip } from './focus-without-tooltip';
+
 /**
  * Where an intent lands: a key some element registers through `intent.target(key)`, a ref, or a
  * function that finds the element in the committed DOM (and may choose a fallback).
@@ -114,7 +116,7 @@ class IntentOwner {
     focus: (target, options = {}) => this.push(() => {
       const element = this.resolve(target);
       if (!element?.isConnected) return false;
-      element.focus({ preventScroll: options.preventScroll });
+      focusWithoutTooltip(element, { preventScroll: options.preventScroll });
       if (element.ownerDocument.activeElement !== element) return false;
       if (options.scroll) element.scrollIntoView(options.scroll);
       return true;

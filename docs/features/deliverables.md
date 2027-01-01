@@ -157,6 +157,9 @@ When a turn ends the list and the document are read again; a written document
 is selected. While a turn runs, its file is a row in the list until the file
 can be read.
 
+When the open document leaves the folder by another hand, a notice says so and
+**Where things stand** is shown.
+
 ## Writes
 
 Every session's write judge sends a file directly in `deliverables/` (a

@@ -127,6 +127,11 @@ it('takes a rule no case asked for, and keeps the words when that is called off'
   expect(keep).toHaveBeenCalledWith('a', { kind: 'add', about: words.rules.addedAbout, words: 'Delivery is $3' }, { decidedBy: 'Owner', typedBy: 'Owner' });
 });
 
+it('names the one line a file lacks, and not the whole file', () => {
+  show([], { jobPath: 'organization/rules/Quotes.md', file: 'unreadable', problem: 'no-title' });
+  expect(screen.getByText(words.rules.noTitle.replace('{file}', 'organization/rules/Quotes.md'))).toBeTruthy();
+});
+
 it('opens the file that cannot be read, from its job and from the list of such files', () => {
   show([], { jobPath: 'organization/rules/Quotes.md', file: 'unreadable' });
   fireEvent.click(screen.getByTestId('teach-open-file'));

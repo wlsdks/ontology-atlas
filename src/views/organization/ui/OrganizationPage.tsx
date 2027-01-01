@@ -21,6 +21,7 @@ import { useOpenWhereWaiting } from '@/shared/lib/agent-chat/open-where-waiting'
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { JobList } from '@/shared/contract/organization';
 import { cn } from '@/shared/lib/cn';
+import { documentNotice } from '@/shared/ui/toast/document-notice';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import { askForJob } from '@/shared/lib/organization/job-request';
 import { taughtJobs } from '@/shared/lib/organization/taught-jobs';
@@ -81,9 +82,10 @@ import { readDifference, type ReadDifference } from '../model/read-difference';
 import { citedSources } from '@/shared/lib/organization/cited-sources';
 import { rulingFailure } from '@/shared/lib/organization/ruling-failure';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
-import { holderUnread } from '@/shared/lib/organization/unread-files';
+import { holderUnread, unreadFiles } from '@/shared/lib/organization/unread-files';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { sourcesReadInTurn } from '../model/sources-read';
+import { useOpenedGone } from '../model/use-opened-gone';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
 import { whatToAsk } from '../model/what-to-ask';
 import { OrganizationChartView } from './chart/OrganizationChartView';
@@ -360,6 +362,17 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   // The menu opens Organization by its plain address: it lands on the view this folder was left on.
   const [leftOn, setLeftOn] = useArrivalMemory<OrganizationView | null>(rootPath && `${rootPath}:organization-view`, null);
   const view: OrganizationView = viewOfAddress(search, landingView(overview), leftOn);
+  const isListed = useMemo(() => {
+    if (!overview) return null;
+    const unread = new Set(unreadFiles(overview.problems));
+    return (slug: string) => documents.has(slug) || unread.has(slug);
+  }, [documents, overview]);
+  useOpenedGone({
+    folder: rootPath,
+    opened: view === 'list' && selection !== 'work' && selectedDocument ? { key: selectedDocument.slug, title: selectedDocument.title || selectedDocument.slug } : null,
+    isListed,
+    onGone: ({ key, title }) => toast.show(t('openedGone', { title }), 'info', undefined, { offer: documentNotice(key) }),
+  });
   useEffect(() => {
     if (search.view !== undefined) setLeftOn(search.view);
   }, [search.view, setLeftOn]);

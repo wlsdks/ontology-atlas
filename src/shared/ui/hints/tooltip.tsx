@@ -9,6 +9,7 @@ import {
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 
 import { cn } from "@/shared/lib/cn";
+import { focusWithoutTooltip, isFocusSetByTheApp } from "@/shared/lib/focus-intent/focus-without-tooltip";
 import { keepEscapeForTheLayer } from "@/shared/lib/overlays/escape-layers";
 
 /**
@@ -17,22 +18,7 @@ import { keepEscapeForTheLayer } from "@/shared/lib/overlays/escape-layers";
  */
 export const TooltipProvider = TooltipPrimitive.Provider;
 
-const focusHandedBack = new WeakSet<Element>();
-
-/**
- * Hands focus back to a control without opening its tooltip. A surface closing onto its opener
- * is not the person arriving there, and an open tooltip is the top dismissable layer, which takes
- * the next Escape from the map's dismissal order.
- */
-export function focusWithoutTooltip(element: HTMLElement | null | undefined, options?: FocusOptions) {
-  if (!element) return;
-  focusHandedBack.add(element);
-  try {
-    element.focus(options);
-  } finally {
-    focusHandedBack.delete(element);
-  }
-}
+export { focusWithoutTooltip };
 
 const TooltipContent = forwardRef<
   HTMLDivElement,
@@ -119,7 +105,7 @@ export function Tooltip({
         {...(description === null ? { "aria-describedby": undefined } : undefined)}
         // A prevented focus skips Radix's open on focus.
         onFocus={(event) => {
-          if (focusHandedBack.has(event.currentTarget)) event.preventDefault();
+          if (isFocusSetByTheApp(event.currentTarget)) event.preventDefault();
         }}
         onPointerDown={toggleOnPress ? (event) => event.preventDefault() : undefined}
         onClick={

@@ -13,6 +13,7 @@ import { turnScreen, useActiveTurn, useTurnStage, useWorkRunSnapshot, workRuns, 
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
 import { cn } from '@/shared/lib/cn';
+import { documentNotice } from '@/shared/ui/toast/document-notice';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import type {
   Deliverable,
@@ -58,6 +59,7 @@ import {
   nextDeliverablePath,
 } from '../../model/deliverables/deliverable-text';
 import { useDeliverables } from '../../model/deliverables/use-deliverables';
+import { useOpenedGone } from '../../model/use-opened-gone';
 import { factName, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { holderUnread } from '@/shared/lib/organization/unread-files';
 import { useOrganizationReport } from '../../model/use-organization-report';
@@ -145,6 +147,20 @@ export function DeliverablesPage() {
     setChosen(next);
     setPressed(null);
   };
+  const isListed = useMemo(() => {
+    if (deliverables.read === null) return null;
+    const listed = new Set(items.map((item) => item.path));
+    return (path: string) => listed.has(path);
+  }, [deliverables.read, items]);
+  useOpenedGone({
+    folder: rootPath,
+    opened: chosen.kind === 'report' ? null : { key: chosen.path, title: items.find((item) => item.path === chosen.path)?.title ?? chosen.path.slice(chosen.path.lastIndexOf('/') + 1) },
+    isListed,
+    onGone: ({ key, title }) => {
+      toast.show(t('deliverables.openedGone', { title }), 'info', undefined, { offer: documentNotice(key) });
+      select(REPORT);
+    },
+  });
 
   const { report, failed: reportFailed, readNow: readReportNow } = useOrganizationReport(
     rootPath,

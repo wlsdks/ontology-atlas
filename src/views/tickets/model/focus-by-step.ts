@@ -1,6 +1,7 @@
 import type { RouterHistory } from '@tanstack/react-router';
 
 import { focusWhenDrawn } from '@/shared/lib/focus-intent/focus-when-drawn';
+import { focusWithoutTooltip } from '@/shared/lib/focus-intent/focus-without-tooltip';
 
 type Find = () => HTMLElement | null;
 
@@ -33,7 +34,7 @@ function land(find: Find): boolean {
   const held = document.activeElement;
   // Focus on something smaller than the page is where the person put it.
   if (held && !held.contains(place)) return true;
-  place.focus({ preventScroll: true });
+  focusWithoutTooltip(place, { preventScroll: true });
   // A ticket opens at its top, so its name is in view; a row to come back to may stand far below.
   place.closest('[data-linked]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   return document.activeElement === place;

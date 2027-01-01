@@ -50,8 +50,10 @@ routes: [/topology]
   corner readout and legend when they stand), and each box hugs its sentence up to
   `--dialog-w-md`. **It never lies over a control that stays put** (2026-12-22,
   `toast-clearance.ts`): where a window leaves no lane, or a dialog's button is under the box,
-  it moves aside, then up, to the nearest clear place. Only a row that a scroll moves away may
-  be under it, and only when no place near the floor is clear. One neutral box
+  it moves aside, then up, to the nearest clear place. Words count as a control does
+  (2027-01-01), so it leaves a heading, a key or a foot readable. Only what a scroll moves
+  away may be under it, and only when no place near the floor is clear: words first, then
+  rows and headings. One neutral box
   (`--color-elevated`, `--radius-card`, `--shadow-elevation-1`) serves four tones —
   neutral, success, warning, error — told apart by a small glyph in the tone's ink, never a
   coloured fill. The Library keeps its pane-corner claim. The work card

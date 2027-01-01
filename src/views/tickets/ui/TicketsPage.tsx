@@ -8,6 +8,7 @@ import { useCodeRepository, type CodeRepository } from '@/features/harness-repor
 import type { RowRead, TicketRow, TicketsUnread } from '@/shared/contract/tickets';
 import type { TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
+import { focusWithoutTooltip } from '@/shared/lib/focus-intent/focus-without-tooltip';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
@@ -191,7 +192,7 @@ function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root:
       return;
     }
     const row = isRelations ? focusOfRelations(last.ticket) : document.querySelector<HTMLElement>(OPENED_TICKET_ROW);
-    row?.focus();
+    focusWithoutTooltip(row);
     // On a narrow page the row is folded away with its list, and takes no focus.
     if (row === null || document.activeElement !== row) document.getElementById('main')?.focus({ preventScroll: true });
   }, [isRelations, last.ticket]);

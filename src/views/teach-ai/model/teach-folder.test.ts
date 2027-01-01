@@ -892,7 +892,7 @@ describe('a job whose file went or broke', () => {
     expect(one()).toMatchObject({ file: 'gone', ...HELD });
     calls.jobs = () => ok({ jobs: [], notRead: [{ jobPath: 'quotes', reason: 'no-title' }] });
     await folder.reread();
-    expect(one()).toMatchObject({ file: 'unreadable', ...HELD });
+    expect(one()).toMatchObject({ file: 'unreadable', problem: 'no-title', ...HELD });
   });
 
   it('keeps the typed words when the file changed under a keep, and takes them on the next press', async () => {

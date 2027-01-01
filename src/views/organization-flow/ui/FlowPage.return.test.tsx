@@ -63,3 +63,12 @@ it('comes back to the process, its pressed step and the columns that were in vie
   expect(screen.getByTestId('flow-panel').textContent).toBe(panel);
   expect(screen.getByTestId('flow-pane').scrollLeft).toBe(240);
 });
+
+it('shuts the panel of a step pressed by pointer from wherever the keyboard stands', () => {
+  visit();
+  if (screen.queryByTestId('flow-panel')) fireEvent.click(screen.getByTestId('flow-panel-close'));
+  fireEvent.click(screen.getAllByTestId('flow-step')[0], { detail: 1 });
+  expect(screen.getByTestId('flow-panel')).toBeTruthy();
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  expect(screen.queryByTestId('flow-panel')).toBeNull();
+});

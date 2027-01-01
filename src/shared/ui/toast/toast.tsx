@@ -127,11 +127,14 @@ function useToastLane(active: boolean): void {
       attributeFilter: ['data-toast-wall', 'aria-hidden', 'class'],
     });
     window.addEventListener('resize', schedule);
+    // What fades in is seen only once it has.
+    document.addEventListener('transitionend', schedule);
     return () => {
       frames.stop();
       resize.disconnect();
       mutations.disconnect();
       window.removeEventListener('resize', schedule);
+      document.removeEventListener('transitionend', schedule);
     };
   }, [active]);
 }
