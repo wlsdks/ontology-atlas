@@ -24,8 +24,14 @@ const dropSecond = (event: MouseEvent) => {
   event.stopImmediatePropagation();
 };
 
+/** A key or a way back between the two may have brought the surface again, so the next press is a new one. */
+const forgetAnswered = () => {
+  answered = null;
+};
+
 if (typeof window !== 'undefined') {
   for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick'] as const) window.addEventListener(type, dropSecond, true);
+  for (const type of ['keydown', 'popstate'] as const) window.addEventListener(type, forgetAnswered, true);
 }
 
 /**

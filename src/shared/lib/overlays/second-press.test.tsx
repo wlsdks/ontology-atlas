@@ -62,6 +62,17 @@ describe('the second of two quick presses on a surface that goes at the first', 
     expect(onBehind).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['a key', () => fireEvent.keyDown(document.body, { key: 'Enter' })],
+    ['a way back', () => fireEvent.popState(window)],
+  ])('counts after %s in between', (_, comesBetween) => {
+    const { onBehind, behind } = shown();
+    press(screen.getByText('make'), { at: 1_000 });
+    comesBetween();
+    press(behind, { at: 1_200 });
+    expect(onBehind).toHaveBeenCalledTimes(2);
+  });
+
   it('lets the keyboard press at once', () => {
     const { onBehind, behind } = shown();
     press(screen.getByText('make'), { at: 1_000 });
