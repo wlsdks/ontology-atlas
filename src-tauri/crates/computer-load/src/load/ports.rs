@@ -54,7 +54,7 @@ pub(crate) struct PortRow {
     /// The bundle identifier of the app it belongs to, as in the list of outside programs; none for a
     /// program that is no app's, and for any that runs for an agent.
     pub(crate) app: Option<PlainText>,
-    /// macOS's Control Center on one of the two ports of its AirPlay receiver, which the person can switch off.
+    /// macOS's AirPlay receiver on one of the two ports it takes, which the person can switch off.
     pub(crate) is_airplay: bool,
     /// The file name of the script it runs; none when it has none to show.
     pub(crate) script: Option<PlainText>,
@@ -324,7 +324,11 @@ pub(super) fn port_rows(
 }
 
 fn receives_airplay(program: &Program) -> bool {
-    program.app.as_deref() == Some("com.apple.controlcenter")
+    // Control Center held the receiver's ports until macOS gave it a program of its own.
+    matches!(
+        program.app.as_deref(),
+        Some("com.apple.controlcenter" | "com.apple.airplay.receiver")
+    )
 }
 
 /// What a row says of what the program is and where it runs.
