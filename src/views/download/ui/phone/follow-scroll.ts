@@ -11,6 +11,8 @@ const RESTS_AFTER_MS = 140;
 const WITH_FINGER_MS = 40;
 const ALONE_MS = 120;
 const TAKES_UP_MS = 260;
+/** A finger that lifts slips back a little; that is no turn. */
+const TURNS_AFTER_PX = 12;
 
 export interface ScrollFollower {
   /** Asks for a frame: something besides the scroll changed. */
@@ -36,7 +38,8 @@ export function followScroll(section: HTMLElement, { draw, settle }: { draw(at: 
   let takenUpAt = -Infinity;
   let cancelRest: CancelDelay = () => {};
   let isForward = true;
-  let lastTop = scroller.scrollTop;
+  /** The place the page last went to before it turned, if it did. */
+  let farthestTop = scroller.scrollTop;
   const wanted = () => (settle && isResting ? settle(place(), isForward) : place());
   let at = wanted();
   let last: number | null = null;
@@ -57,8 +60,12 @@ export function followScroll(section: HTMLElement, { draw, settle }: { draw(at: 
     }, RESTS_AFTER_MS);
   };
   const move = () => {
-    if (scroller.scrollTop !== lastTop) isForward = scroller.scrollTop > lastTop;
-    lastTop = scroller.scrollTop;
+    const top = scroller.scrollTop;
+    if (isForward ? top > farthestTop : top < farthestTop) farthestTop = top;
+    if (Math.abs(top - farthestTop) > TURNS_AFTER_PX) {
+      isForward = top > farthestTop;
+      farthestTop = top;
+    }
     if (settle && isResting) takenUpAt = performance.now();
     isResting = false;
     restSoon();

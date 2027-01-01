@@ -263,6 +263,7 @@
     "design:toc": "node scripts/design/build-design-system-toc.mjs",
     "design:toc:check": "node scripts/design/build-design-system-toc.mjs --check",
     "gateway:capture": "node scripts/download/capture-gateway-screens.mjs",
+    "gateway:panel": "node scripts/download/capture-menu-bar-panel.mjs",
     "gates:yield": "node scripts/ci/gate-yield.mjs",
     "mcp:catalogue:check-online": "node scripts/registry-snapshots/build-mcp-catalogue.mjs --check-online",
     "test:mcp:rpc": "node --test scripts/lib/mcp-test-rpc.test.mjs",
