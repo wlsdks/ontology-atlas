@@ -8,10 +8,9 @@
     "blocked": "承認待ち",
     "complete": "完了"
   },
-  "mascot": {
-    "detected": "検証済みのエージェントによる読み取りを検出しました。",
+  "spoken": {
     "reading": "エージェントがオントロジーを読んでいます。",
-    "success": "検証済みのエージェントの作業が完了しました。"
+    "ended": "検証済みのエージェントの作業が完了しました。"
   },
   "quietUnknown": "活動なし",
   "recentWrite": "{age}に変更を検出",

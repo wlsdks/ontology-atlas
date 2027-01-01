@@ -8,10 +8,9 @@
     "blocked": "Waiting for approval",
     "complete": "Complete"
   },
-  "mascot": {
-    "detected": "Verified agent reading detected.",
+  "spoken": {
     "reading": "The agent is reading the ontology.",
-    "success": "The verified agent work completed."
+    "ended": "The agent has finished."
   },
   "quietUnknown": "No activity",
   "recentWrite": "Change detected {age}",

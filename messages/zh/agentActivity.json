@@ -8,10 +8,9 @@
     "blocked": "等待批准",
     "complete": "已完成"
   },
-  "mascot": {
-    "detected": "检测到已验证的智能体读取。",
+  "spoken": {
     "reading": "智能体正在读取本体。",
-    "success": "已验证的智能体工作已完成。"
+    "ended": "已验证的智能体工作已完成。"
   },
   "quietUnknown": "无活动",
   "recentWrite": "检测到更改 {age}",

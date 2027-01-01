@@ -1157,7 +1157,7 @@
     "unit-node:src/features/agent-activity/model/bell-inbox.test.ts": 0.071,
     "unit-node:src/features/agent-activity/model/inbox-duration.test.ts": 0.007,
     "unit-node:src/features/agent-activity/model/inbox-row-copy.test.ts": 0.015,
-    "unit-node:src/features/agent-activity/model/mascot-state.test.ts": 0.023,
+    "unit-node:src/features/agent-activity/model/verified-work.test.ts": 0.023,
     "unit-node:src/features/agent-attention/model/attention-moments.test.ts": 0.015,
     "unit-node:src/features/agent-attention/model/attention-sources.test.ts": 0.1,
     "unit-node:src/features/agent-undo/model/concepts-made.test.ts": 0.011,

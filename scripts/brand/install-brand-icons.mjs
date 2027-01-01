@@ -148,7 +148,7 @@ written.push('src-tauri/icons/icon.icns');
 written.push(put('src-tauri/icons/icon.ico', buildIco(ICO_PLAN.map(([s, n]) => [s, read(n)]))));
 written.push(put('public/favicon.ico', readFileSync('src-tauri/icons/icon.ico')));
 for (const [path, src] of COPY_PLAN) written.push(put(path, read(src)));
-for (const [state, spec] of Object.entries(readMascotMotionRows(process.cwd(), true))) {
+for (const [state, spec] of Object.entries(readMascotMotionRows())) {
   written.push(put(`public/brand/mascot-${state}-row.png`, readFileSync(spec.path)));
 }
 
