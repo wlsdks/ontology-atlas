@@ -60,7 +60,7 @@ pub(crate) struct ToGoOnWith {
 
 impl Operation for EndedSessionGoOn {
     const NAME: &'static str = "ended_session_go_on";
-    const SUMMARY: &'static str = "Opens the conversation of a session of another app that ended, in a task of its worktree, which gets a branch where it has none, or in a terminal of the project's own folder.";
+    const SUMMARY: &'static str = "Opens the conversation of another app's ended session, in a task of its worktree, on a new branch where it has none, or in a terminal of the project's own folder.";
 }
 
 impl Act for EndedSessionGoOn {

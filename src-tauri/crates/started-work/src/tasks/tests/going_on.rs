@@ -324,7 +324,7 @@ fn an_ended_conversation_goes_on_in_its_own_worktree_and_again_after_a_restart()
     let found = on_its_branch(desk.work.where_it_ran(&shop, &there)).unwrap();
     assert_eq!((&found.repository, &found.top), (&shop, &there));
     let own = desk.work.where_it_ran(&shop, &shop).unwrap();
-    assert_eq!(own, WhereItRan::OwnFolder(shop.clone()));
+    assert_eq!(own, WhereItRan::OwnFolder(shop));
 
     let ask = |reference: &str| Ask {
         own: on(reference),
