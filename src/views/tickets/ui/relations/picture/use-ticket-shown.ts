@@ -18,6 +18,9 @@ const BESIDE_STATE_PX = { wide: 44, narrow: 43 } as const;
 /** What stays free around how long it took: on a stub at the left, and beside the number on one across, where an arrow can drop onto its right end. */
 const AROUND_TOOK_PX = { wide: 4, narrow: 39 } as const;
 
+/** Whether words fit beside each other on a stub at the left. */
+export const isOneLineOfStub = (words: string, stubPx: number, measure: Measure): boolean => measure(words) * LABEL_OF_BODY + AROUND_TOOK_PX.wide <= stubPx;
+
 /** How a state is called by what the picture was told, where the list does not have the ticket. */
 function standingToldOf({ state, endedAt }: TicketInTime): TicketStanding {
   if (state === 'merged' || state === 'gone' || state === 'not-known') return state;

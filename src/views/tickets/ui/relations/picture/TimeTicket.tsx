@@ -87,7 +87,7 @@ export const TimeTicket = memo(function TimeTicket({ number, title, name, form, 
             <span className={cn('flex', form === 'narrow' && 'flex-col')}>
               <span className={cn('flex-none text-label leading-body tabular-nums transition-colors', NUMBER[emphasis], form === 'wide' ? 'pt-1 text-center' : 'flex h-6 gap-2.5 pl-2.25 pt-0.5')} style={form === 'wide' ? { width: stubPx } : undefined}>
                 {number}
-                {lines ? <span className={cn('font-[var(--font-weight-emphasis)] text-[color:var(--color-growth-point)]', form === 'wide' && 'block')}>{lines}</span> : took ? <span data-took className={cn(form === 'wide' && 'block', TOOK[emphasis])}>{took}</span> : null}
+                {lines ? <span data-lines className={cn('font-[var(--font-weight-emphasis)] text-[color:var(--color-growth-point)]', form === 'wide' && 'block')}>{lines}</span> : took ? <span data-took className={cn(form === 'wide' && 'block', TOOK[emphasis])}>{took}</span> : null}
               </span>
               <span className={cn('min-w-0 flex-1 text-body leading-body transition-colors', TITLE[emphasis], form === 'wide' ? 'pr-2.5 pt-1' : 'px-2.25 pt-1.25')} style={form === 'wide' ? { paddingLeft: 9 + (isWhole ? 0 : px.TEAR_PX) } : { marginTop: isWhole ? 0 : px.TEAR_PX }}>
                 <span className="line-clamp-(--title-lines) break-keep [overflow-wrap:anywhere]" style={{ '--title-lines': titleLines } as CSSProperties}>{title}</span>

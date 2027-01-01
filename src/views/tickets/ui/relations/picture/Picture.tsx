@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefCallback, type RefObject } from 'react';
-import { useTranslations } from 'use-intl';
+import { useFormatter, useTranslations } from 'use-intl';
 
 import type { RowRead, TicketInTime } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
@@ -20,7 +20,7 @@ import { DayRules, Ruler } from './Ruler';
 import { SlimCount } from './SlimCount';
 import { TimeTicket, type Emphasis } from './TimeTicket';
 import { LABEL_OF_BODY, type PictureType } from './use-picture-type';
-import { useTicketShown } from './use-ticket-shown';
+import { isOneLineOfStub, useTicketShown } from './use-ticket-shown';
 
 /** The next older tickets are asked for while so much of the picture is left. */
 const ASK_OLDER_FROM_PX = 600;
@@ -69,6 +69,7 @@ export interface PictureProps {
 /** The tickets in time, those that ran at once side by side, and lines from later ones into the earlier ones they changed. */
 export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, clockNow, hasStrip, isLarge, isFirstReading, isArriving, tickets, rows, rewritesOf, words, pressed, lit, pointed, titleOf, onPress, onNumber, onGround, onNearEnd }: PictureProps) {
   const t = useTranslations('tickets.relations.picture');
+  const format = useFormatter();
   const { scale, style, measure } = type;
   const focus = useFocusIntent();
   const [stretch, setStretch] = useState<Stretch>(() => stretchAt(0, windowPx.height / scale));
@@ -130,9 +131,11 @@ export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, c
   const slidePx = lit === null ? 0 : slideForPanel(layout, { widthPx: windowPx.width / scale, scrolledPx: scrolledAside, hasStrip }, pressed, lit);
   const stop = [focused, pressed].find((number) => number !== null && (layout.tickets.some(({ ticket }) => ticket.number === number) || layout.untaken.some((each) => each.number === number))) ?? layout.untaken[0]?.number ?? layout.tickets[0]?.ticket.number;
   const joined = pressed === null ? null : rewritesOf(pressed);
-  const linesWith = (number: string): string | null => {
+  const linesWith = (number: string, form: PlacedTicket['form']): string | null => {
     const changed = joined?.by.find((each) => each.number === number) ?? joined?.of.find((each) => each.number === number);
-    return changed?.isDrawn ? t('lines', { n: changed.lines }) : null;
+    if (!changed?.isDrawn) return null;
+    const words = t('lines', { n: changed.lines });
+    return form !== 'wide' || isOneLineOfStub(words, layout.stubPx, measure) ? words : format.number(changed.lines);
   };
   const emphasisOf = (number: string, isOpen: boolean): Emphasis => {
     if (number === pressed) return 'pressed';
@@ -190,7 +193,7 @@ export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, c
             })}
             {placed.map((place) => {
               const { ticket: { number, title, isOpen }, form, x, y, width, height, paperPx, titleLines } = place;
-              return <TimeTicket key={number} number={number} title={title} {...shown(place, layout.stubPx)} form={form} x={x} y={y} width={width} height={height} paperPx={paperPx} stubPx={layout.stubPx} titleLines={titleLines} tabs={tabsOf(number)} mostTabs={mostTabs.get(number) ?? null} isWhole={isOpen} lines={linesWith(number)} emphasis={emphasisIn(place)} isPointed={number === pointed} isStop={number === stop} />;
+              return <TimeTicket key={number} number={number} title={title} {...shown(place, layout.stubPx)} form={form} x={x} y={y} width={width} height={height} paperPx={paperPx} stubPx={layout.stubPx} titleLines={titleLines} tabs={tabsOf(number)} mostTabs={mostTabs.get(number) ?? null} isWhole={isOpen} lines={linesWith(number, form)} emphasis={emphasisIn(place)} isPointed={number === pointed} isStop={number === stop} />;
             })}
           </ol>
           {isFirstReading ? null : <RewriteLines lines={lines} width={layout.width} height={layout.height} pressed={pressed} isDim={lit !== null} />}

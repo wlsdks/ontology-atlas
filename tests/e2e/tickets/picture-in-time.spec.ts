@@ -35,7 +35,7 @@ test("a press lights a ticket and those it has a line with, moves none, and the 
     await expect(panel(page)).toBeVisible();
     await expect(inTime(page, "T-20")).toHaveAttribute("data-emphasis", "pressed");
     await expect(inTime(page, "T-18")).toHaveAttribute("data-emphasis", "lit");
-    await expect(inTime(page, "T-18")).toContainText("46 lines");
+    await expect(inTime(page, "T-18")).toContainText("46");
     await expect(inTime(page, "T-22")).toHaveAttribute("data-emphasis", "dim");
     expect(await boxOf(page, "T-18")).toEqual(before);
     expect(query(page)).toEqual({ tab: "relations", ticket: "T-20" });
@@ -155,7 +155,12 @@ test("a stub says how long its ticket took, and how many lines while a press lig
   await expect(inTime(page, "T-23").locator("[data-took]")).toHaveCount(0);
   await inTime(page, "T-20").click();
   await expect(took).toHaveCount(0);
-  await expect(inTime(page, "T-18")).toContainText("46 lines");
+  const lines = inTime(page, "T-18").locator("[data-lines]");
+  await expect(lines, "the word does not fit a stub at the left").toHaveText("46");
+  expect(await lines.evaluate((words) => words.scrollWidth <= words.clientWidth && words.getClientRects().length === 1)).toBe(true);
+  await page.setViewportSize({ width: 640, height: 900 });
+  await expect(inTime(page, "T-18")).toHaveAttribute("data-form", "narrow");
+  await expect(lines).toHaveText("46 lines");
 });
 
 test("nothing around words that stay in sight is moved by a transform, which the app's engine would leave out", async ({ page }) => {
