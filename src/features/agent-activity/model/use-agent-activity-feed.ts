@@ -252,9 +252,12 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null,
     window.dispatchEvent(new CustomEvent(READ_AT_EVENT));
   }, [vaultScope]);
 
+  // The clock ticks each half minute, so a write just told can be ahead of it; nothing happened in the future.
+  const shownNowMs = Math.max(nowMs, lastAt ?? 0, last?.endAt ?? 0);
+
   return {
     showStatus: statusEnabled && work.mode !== 'idle' && fresh,
-    nowMs,
+    nowMs: shownNowMs,
     writing: work.mode === 'live',
     work,
     lastAt,

@@ -33,6 +33,7 @@ const VALUES: Record<string, readonly unknown[]> = {
   'hex-relief': [true, false],
   'pan-speed': MAP_SPEEDS,
   'zoom-speed': MAP_SPEEDS,
+  'index-default': [true, false],
   'walked-path': [true, false],
   'workshop-read-steps': [true, false],
   'workshop-read-words': [true, false],

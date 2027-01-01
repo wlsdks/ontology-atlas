@@ -15,6 +15,7 @@ import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-r
 import type { MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { useAgentTagWords } from "../../model/agent/agent-marks/agent-work-words";
 import { cancelMapNavigation, completeMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
+import { takesNoFallenPress } from "@/shared/lib/overlays/second-press";
 import { WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
@@ -231,6 +232,7 @@ export function TopologyMapRenderer({
     frameRef,
   });
   const { onIncomingDrawn, onIncomingFailed } = morph;
+  useEffect(() => (frameRef.current ? takesNoFallenPress(frameRef.current) : undefined), [morph.surface]);
   const onDrawnCountChange = useCallback(
     (drawn: number) => {
       handleMapFrameDrawn(drawn);

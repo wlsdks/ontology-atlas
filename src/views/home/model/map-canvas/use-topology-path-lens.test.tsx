@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FixedLocalVault } from "@/tests/helpers/fixed-local-vault";
 import { heldVaultThroughRust, type HeldVaultThroughRust } from "@/tests/helpers/held-vault-through-rust";
-import { useTopologyPathLens } from "./use-topology-path-lens";
+import { idsInside, useTopologyPathLens } from "./use-topology-path-lens";
 
 const api = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
@@ -22,7 +22,7 @@ const t = (key: string, values?: Record<string, string | number>) => `${key}${va
 let drawn: ReturnType<typeof useTopologyPathLens>[] = [];
 function Reader({ from, to }: { from: string; to: string }) {
   drawn.push(useTopologyPathLens({
-    sourceSlug: from, targetSlug: to, projectBySlug: PROJECTS, ontologyNodes: NODES, mapNodes: NODES, mapEdges: [], expandedParentSet: NONE, locale: "en", t,
+    sourceSlug: from, targetSlug: to, projectBySlug: PROJECTS, ontologyNodes: NODES, mapNodes: NODES, mapEdges: [], expandedParentSet: NONE, realmRootId: null, locale: "en", t,
   }));
   return null;
 }
@@ -30,6 +30,17 @@ const page = (folder: HeldVaultThroughRust, from: string, to: string) => (
   <FixedLocalVault vault={folder.vault()}><Reader from={`capability:${from}`} to={`capability:${to}`} /></FixedLocalVault>
 );
 const last = () => drawn.at(-1)!;
+
+it("expands the inside of one concept only", () => {
+  const ids = ["project:shop", "domain:order", "capability:pay", "element:card", "domain:stock"];
+  const holds = [["project:shop", "domain:order"], ["domain:order", "capability:pay"], ["capability:pay", "element:card"], ["project:shop", "domain:stock"]];
+  const inside = idsInside(
+    "domain:order",
+    ids.map((id) => ({ id })) as never[],
+    holds.map(([source, target]) => ({ id: `${source}-${target}`, kind: "contains", source, target })) as never[],
+  );
+  expect([...inside]).toEqual(["domain:order", "capability:pay", "element:card"]);
+});
 
 describe("the path lens", () => {
   let folder: HeldVaultThroughRust;

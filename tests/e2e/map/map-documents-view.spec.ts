@@ -102,6 +102,18 @@ test('the Documents view lays out its list, takes the old Ontology address, and 
     await page.getByTestId('map-documents-back').click();
     await expect(page).toHaveURL((url) => url.pathname === '/en/topology/');
   });
+  await test.step('Back returns to the document read before, and a closed tab adds no step', async () => {
+    await page.goto('/en/docs/?slug=capabilities/checkout&guides=off&e2e=1');
+    const slug = () => new URL(page.url()).searchParams.get('slug');
+    const documents = page.getByTestId('docs-vault-doc-list').getByRole('button', { name: /\S/ });
+    await expect(documents.first()).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.type('order');
+    await page.keyboard.press('Enter');
+    await expect.poll(slug).not.toBe('capabilities/checkout');
+    await page.goBack();
+    await expect.poll(slug).toBe('capabilities/checkout');
+  });
   await test.step('a document link and the last unsaved keystroke survive a view switch and a trip to the Wiki', async () => {
     await page.goto('/en/docs/?slug=capabilities/checkout&guides=off&e2e=1#checkout');
     await expect(page.getByTestId('map-documents-concepts')).toHaveAttribute('aria-checked', 'true');

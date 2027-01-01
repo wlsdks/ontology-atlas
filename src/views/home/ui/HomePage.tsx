@@ -216,13 +216,15 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     realmSlug,
     recentWindow,
   } = routeState;
-  const [expandAllActive, setExpandAllActive] = useState(false);
+  // Expand all belongs to the inside of one concept: leaving it, however it is left, ends it.
+  const [isAllExpanded, setExpandAllActive] = useState(false);
+  const expandAllActive = isAllExpanded && realmSlug !== null;
   const renderProjects = projects;
   const topologyRouteControls = useTopologyRouteControls({
     expandedParentSlugs, expandAllActive, setExpandAllActive, setRouteState, setFitViewToken, indexState,
     selectedSlug, renderProjects
   });
-  const { selectedProject, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
+  const { selectedProject } = topologyRouteControls;
   const topologyVaultReadModel = useTopologyVaultReadModel({
     recentWindow, pathSourceSlug, pathTargetSlug, expandedParents: expandedParentSlugs, realmSlug, expandAllActive, setRouteState,
     selectedSlug, projectsQuery, toast, topologyRouteControls, topologyPreferences
@@ -243,17 +245,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       <AppSettingsMenu
         mode={vaultStatus === 'loaded' ? 'local' : 'no-folder'}
         triggerVariant="rail-tile"
-        screenControls={{
-          indexCollapsed: indexPanelCollapsedStored,
-          onIndexCollapsedChange: handleChangeIndexDefaultCollapsed,
-        }}
       />
     ),
-    [
-      indexPanelCollapsedStored,
-      handleChangeIndexDefaultCollapsed,
-      vaultStatus,
-    ],
+    [vaultStatus],
   );
   useNavRailSettingsSlot(navRailSettingsSlot);
   // With no folder open a quiet "switch to my data ⌘O" pill stays in the top row until a vault

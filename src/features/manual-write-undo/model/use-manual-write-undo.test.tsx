@@ -58,7 +58,7 @@ describe("undo of a manual write from the keyboard", () => {
     expect(undid).toBe(true);
     expect(files.get("domains/a")).toBe("old");
     // Checked against the text it put there, so an edit since is never undone over.
-    expect(vault.saveDoc).toHaveBeenLastCalledWith("domains/a", "old", { expectedText: "new" });
+    expect(vault.saveDoc).toHaveBeenLastCalledWith("domains/a", "old", { expectedText: "new", isEdit: false });
     expect(hook.result.current.undoLastManualWrite()).toBe(false);
     expect(toast.show, "a second press says why nothing happens").toHaveBeenLastCalledWith("manualWrite.undoNone", "info");
   });

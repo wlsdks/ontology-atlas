@@ -26,6 +26,7 @@ import { readFlatGraphTokens } from "../../flat-graph/tokens";
 import { measureBottomFitObstacle, measureTalkReach } from "../../interaction/free-area";
 import { onMapRoomMoves } from "../../interaction/room-moves";
 import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, fitClearOfLeftPanel, pathCameraTarget, type LensFitBand } from "./target/fit-targets";
+import type { HeldCameraSeam } from "./held-camera";
 import { computeFocusCameraTarget } from "./target/focus-fit";
 import { type FocusLeashPx } from "./target/pan-leash";
 import {
@@ -90,6 +91,7 @@ interface Dependencies {
   selectionCameraRef: RefObject<SelectionCamera | null>;
   talkReachRef: RefObject<number>;
   cameraGestureRevisionRef: RefObject<number>;
+  heldCamera: Pick<HeldCameraSeam, "target">;
 }
 
 type SpotlightMotion = "tween" | "follow" | "snap";
@@ -150,6 +152,7 @@ export function useTopologyCameraNavigation({
   selectionCameraRef,
   talkReachRef,
   cameraGestureRevisionRef,
+  heldCamera,
 }: Dependencies) {
 
   /*
@@ -318,6 +321,8 @@ export function useTopologyCameraNavigation({
     });
 
     if (mode === "preserve") return false;
+    // A reopened map keeps the camera it was left on, whatever size the window takes before the first gesture.
+    if (mode === "overview" && heldCamera.target() !== null) return false;
     // A selection that just cleared hands the camera to its deselect, which decides on its next frame.
     if (mode === "overview" && selectionCameraRef.current !== null) return false;
 

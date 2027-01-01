@@ -196,7 +196,7 @@ export function DoorRecentVaultList({
     <div ref={listRef} data-testid="recent-vault-list" onKeyDown={moveFocus} className="contents">
       <div className="mt-6 mb-1.5 flex h-7 min-w-0 shrink-0 items-center gap-2 [@media(max-height:800px)]:mt-4">{heading}</div>
       {listed.length > 0 ? (
-        <RowsThatScroll scrollerRef={scrollerRef} style={scrollerStyle} keepsTwo={shown.length > 2}>
+        <RowsThatScroll scrollerRef={scrollerRef} style={scrollerStyle} rowCount={shown.length}>
             {shown.map((row) => (
               <DoorRecentVaultRow
                 key={row.key}
@@ -246,11 +246,11 @@ export function DoorRecentVaultList({
   );
 }
 
-/** The rows, which fade at the edge that hides more. However short the window is, two of them stay. */
-function RowsThatScroll({ scrollerRef, style, keepsTwo, children }: { scrollerRef: RefObject<HTMLDivElement | null>; style?: CSSProperties; keepsTwo: boolean; children: ReactNode }) {
+/** The rows, which fade at the edge that hides more. However short the window is, three of them stay, or all where there are fewer. */
+function RowsThatScroll({ scrollerRef, style, rowCount, children }: { scrollerRef: RefObject<HTMLDivElement | null>; style?: CSSProperties; rowCount: number; children: ReactNode }) {
   const edges = useScrollEdges(scrollerRef);
   return (
-    <div ref={scrollerRef} style={{ ...style, ...scrollEdgeMask(edges) }} className={cn('grid shrink auto-rows-max gap-0.5 overflow-y-auto overscroll-contain', keepsTwo && 'min-h-27')}>
+    <div ref={scrollerRef} style={{ ...style, ...scrollEdgeMask(edges) }} className={cn('grid auto-rows-max gap-0.5 overflow-y-auto overscroll-contain', rowCount > 3 ? 'min-h-27 shrink [@media(max-height:800px)]:min-h-40' : 'shrink-0')}>
       {children}
     </div>
   );

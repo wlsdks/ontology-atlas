@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useState } from "react";
 import { Plus } from "lucide-react";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { controlClass } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
@@ -41,6 +42,7 @@ export function TopologyIndexAddRow({
   onAdd: IndexAddConcept;
   labels: { action: string; field: string };
 }) {
+  const intent = useFocusIntent();
   const [naming, setNaming] = useState(false);
   const [title, setTitle] = useState("");
   const [creating, setCreating] = useState(false);
@@ -52,6 +54,7 @@ export function TopologyIndexAddRow({
       event.stopPropagation();
       setNaming(false);
       setTitle("");
+      intent.focus("add");
       return;
     }
     if (event.key !== "Enter" || isImeComposing(event) || creating || !title.trim()) return;
@@ -96,6 +99,7 @@ export function TopologyIndexAddRow({
         />
       ) : (
         <button
+          ref={intent.target("add")}
           type="button"
           onClick={() => setNaming(true)}
           className={controlClass({ shape: "row", size: "sm", scope: "panel", hoverInk: "strong", className: "pl-[30px]" })}
