@@ -298,7 +298,7 @@ fn plans_in(told: &serde_json::Value) -> Vec<Plan> {
     }).collect()
 }
 
-/// A line for each part that says something; `>` stands before one that can be pressed, `*` before the
+/// A line for each part that says something, with its place in what holds it; `>` stands before one that can be pressed, `*` before the
 /// one the keys are at.
 fn told() -> String {
     OPEN.with_borrow(|open| {
@@ -325,7 +325,8 @@ fn says(panel: &super::Panel, part: &Part, indent: &str, lines: &mut String) {
     let at = if panel.focus.as_ref() == Some(&part.name) { "*" } else { " " };
     let presses = if part.press.is_some() { ">" } else { " " };
     let button = part.button.as_ref().map_or("", |button| &button.words);
-    let _ = writeln!(lines, "{indent}{at}{presses} {} [{button}] {:?}", part.spoken, part.press);
+    let NSRect { origin, size } = part.frame;
+    let _ = writeln!(lines, "{indent}{at}{presses} {} [{button}] {:?} @{},{},{},{}", part.spoken, part.press, origin.x, origin.y, size.width, size.height);
 }
 
 fn shoots(file: &str) {
