@@ -140,7 +140,11 @@ fn what_git_ignores_and_what_keeps_secrets_is_never_listed() {
     expected.sort_unstable();
     assert_eq!(listed(&folder).unwrap(), expected);
     let below = listed(&folder.join("src")).unwrap();
-    assert_eq!(below, ["app.ts"], "as the agent there would name it");
+    assert_eq!(
+        below,
+        ["app.ts", "service-account.ts"],
+        "as the agent there would name it"
+    );
 }
 
 #[test]
