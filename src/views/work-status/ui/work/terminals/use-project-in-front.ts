@@ -30,10 +30,10 @@ export function useProjectInFront({ monitor, state, work, root, projects, open: 
   // With no task and no session chosen a new task starts here, over the terminal of the project's own folder.
   const box = boxOf(state.boxes, NEW_TASK);
   const largeProject = useSyncExternalStore(projectDesk.subscribe, projectDesk.large);
-  // The terminals of an open project open by a press on its name, also before one is in front.
-  const opensTerminal = isUsable || opensTerminalStill || projects?.open.some(({ path }) => path === largeProject) === true;
   const meant = projects ? (box.project ?? projects.meant) : null;
   const project = largeProject ?? (meant === null || standsIn(meant, root) ? root : meant);
+  // An open project has its terminal also where the folder this screen reads can start no task.
+  const opensTerminal = isUsable || opensTerminalStill || projects?.open.some(({ path }) => path === project) === true;
   const isLarge = isNothingChosen && opensTerminal && largeProject !== null;
   const isStartShown = isNothingChosen && !isLarge;
   const tabs = useSyncExternalStore(projectDesk.subscribe, () => projectDesk.of(project));

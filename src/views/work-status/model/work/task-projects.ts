@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { namesApart, projectAround, standsIn, useIsOverAllProjects, useOpenChoice } from '@/features/projects-folder';
 import type { OpenProject } from '@/shared/contract/projects-folder';
-import { projectAroundMap } from '@/shared/lib/vault-folder/project-vault-dir';
+import { openedProjectOf, projectAroundMap } from '@/shared/lib/vault-folder/project-vault-dir';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
@@ -27,9 +27,9 @@ export interface TaskProjects {
 
 const aloneAt = (path: string): OpenProject => ({ path, name: folderName(path), above: folderName(path.slice(0, -folderName(path).length - 1)), isGone: false });
 
-/** The project that `home` is or is the map of: where it stands in the repository on show, that one. */
+/** The project that `home` is or is the map of: where it stands in the repository on show, that one, and without a repository the project the person opened. */
 const projectOfHome = (home: string, repository: string): string =>
-  repository !== '' && standsIn(home, repository) ? repository : projectAroundMap(home) ?? home;
+  repository !== '' && standsIn(home, repository) ? (repository === home ? openedProjectOf(home) : null) ?? repository : projectAroundMap(home) ?? home;
 
 /** Those that are open and those the person added; `null` where there is one, as no other could be meant. `repository` is the one this screen reads, which may be another than the project in front; `home` is that one's own. */
 export function useTaskProjects(repository: string, home: string | null): TaskProjects | null {

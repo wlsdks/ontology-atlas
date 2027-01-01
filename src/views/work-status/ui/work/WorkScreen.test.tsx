@@ -422,6 +422,14 @@ it('keeps the tasks and the one in front beside a folder that cannot be used', a
   expect(await screen.findByLabelText('terminal'), 'a folder without Git has its shell').toBeInTheDocument();
 });
 
+it('has the terminal its words point at under a project that is open beside others, where its folder can start no task', async () => {
+  onTestFinished(() => void (open.projects = null));
+  const at = (path: string) => ({ path, name: path.split('/').at(-1)!, above: 'dev', isGone: false });
+  open.projects = { projects: [at('/dev/calm'), at('/dev/blog')], isLooking: false } as unknown as Opened;
+  render(screenOf({ ...monitorOf({}), root: '/dev/calm/atlas' }, { says: 'none', withoutTasks: null, unknown: null, isGranted: true, opensTerminal: false }));
+  expect(await screen.findByLabelText('terminal')).toHaveAttribute('data-name', expect.stringContaining('calm'));
+});
+
 const ended = { id: 't-ended', kind: 'claude', isRunning: true, agent: { is: 'ended', status: 0 } } as const;
 
 it.each([
