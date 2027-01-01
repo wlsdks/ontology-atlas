@@ -5,7 +5,7 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 
 /** What the last press came to. `label` is `null` for this computer's default. */
 export type AccountSaid =
-  | { kind: 'chosen'; label: string | null; isByKey: boolean; undo: number }
+  | { kind: 'chosen'; label: string | null; isByKey: boolean; undo: number; /** The account that has the name the repository had of its own. */ earlierName: string | null; losesSignIn: boolean }
   /** `left` names the settings that another program changed since, which stayed. */
   | { kind: 'undone'; left: readonly string[] }
   | { kind: 'failed'; code: string; undo?: number }
@@ -61,7 +61,7 @@ export function useGitAccountsHere(vaultPath: string, moved: string, onWritten: 
 
   const chosen = async (wanted: AccountWanted, label: string | null, isByKey: boolean, address: string | null): Promise<AccountSaid> => {
     const answer = await chooseGitAccount(vaultPath, wanted, address);
-    return answer.kind === 'done' ? { kind: 'chosen', label, isByKey, undo: answer.did.undo } : notDone(answer);
+    return answer.kind === 'done' ? { kind: 'chosen', label, isByKey, ...answer.did } : notDone(answer);
   };
 
   return {

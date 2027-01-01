@@ -4,6 +4,7 @@
 #[cfg(unix)]
 mod borrowed;
 mod choosing;
+mod earlier_name;
 mod in_use;
 #[cfg(unix)]
 mod named_programs;
@@ -121,9 +122,19 @@ impl World {
         account: &Value,
         address: Option<&str>,
     ) -> Result<u64, String> {
-        let asked = json!({ "vaultPath": folder, "account": account, "address": address });
-        let did = self.act("git_account_choose", &asked)?;
+        let did = self.chosen_in(folder, account, address)?;
         Ok(did["undo"].as_u64().unwrap())
+    }
+
+    /// The whole answer to a choice.
+    fn chosen_in(
+        &self,
+        folder: &Path,
+        account: &Value,
+        address: Option<&str>,
+    ) -> Result<Value, String> {
+        let asked = json!({ "vaultPath": folder, "account": account, "address": address });
+        self.act("git_account_choose", &asked)
     }
 
     pub(super) fn choose(&self, id: &str) -> Result<u64, String> {

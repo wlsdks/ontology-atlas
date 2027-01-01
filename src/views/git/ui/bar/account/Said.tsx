@@ -22,6 +22,8 @@ export function Said({ accounts }: { accounts: GitAccountsHere }) {
   return (
     <div role="status" data-testid="git-account-said" className="flex flex-col gap-1">
       <FormSentence ink="primary" press={<SentencePress data-testid="git-account-undo" disabled={accounts.isPressed} onClick={() => void accounts.putBack(said.undo)}>{t("undo")}</SentencePress>}>{words}</FormSentence>
+      {said.earlierName === null ? null : <div data-testid="git-account-earlier-name"><FormSentence>{t("earlierKept", { label: said.earlierName })}</FormSentence></div>}
+      {said.losesSignIn ? <div data-testid="git-account-earlier-sign-in"><FormSentence>{t("earlierSignIn", { undo: t("undo") })}</FormSentence></div> : null}
       {said.label !== null && now?.remoteHost === "github.com" ? <FormSentence>{t("cliOwn")}</FormSentence> : null}
       {said.label !== null && now?.hasSubmodules ? <FormSentence>{t("submodules")}</FormSentence> : null}
     </div>

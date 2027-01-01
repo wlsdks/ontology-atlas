@@ -1141,7 +1141,7 @@
     "remoteHidden": "The sign-in in the address is not shown",
     "remoteUnread": "Not shown, because the address may hold a sign-in",
     "remoteChange": "Change remote address",
-    "effectList": "Choose an account and commits here will carry its name and email. Push, Pull and Fetch will try that account first. Terminals and agents here do the same. Other repositories stay as they are.",
+    "effectList": "Choose an account and commits here will carry its name and email. Push, Pull and Fetch will first try the sign-in shown at its right. Terminals and agents here do the same. Other repositories stay as they are.",
     "effectListAlone": "To use another name for work or for yourself, add one more account.",
     "effectListNameOnly": "Choose an account and commits here will carry its name and email. Terminals and agents here do the same. Other repositories stay as they are.",
     "nameMissing": "Git has no name and email for your commits here. Add an account to set them.",
@@ -1226,7 +1226,10 @@
     "keyLocked": "Atlas does not ask for a passphrase. A key that has one works only while it is unlocked, for example in ssh-agent.",
     "leftUser": "This repository's Git settings still name a user to sign in as. Atlas did not write that line, so it stays.",
     "leftUserAt": "This repository's Git settings still name a user to sign in as at {host}. Atlas did not write that line, so it stays.",
-    "undonePart": "Put back, except what another program has changed since: {settings}."
+    "undonePart": "Put back, except what another program has changed since: {settings}.",
+    "wrongAccount": "Wrong account",
+    "earlierKept": "The name used here before stays in the list as {label}.",
+    "earlierSignIn": "Only “{undo}” brings back how this repository signed in before."
   },
   "agents": {
     "place": "Agent changes",

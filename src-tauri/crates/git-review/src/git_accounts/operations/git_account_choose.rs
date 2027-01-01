@@ -33,6 +33,10 @@ pub(crate) enum AccountWanted {
 pub(crate) struct GitAccountChosen {
     /// What `git_account_put_back` takes, until Atlas closes.
     pub(crate) undo: u32,
+    /// The account of the list that has the name and email the repository had of its own.
+    pub(crate) earlier_name: Option<String>,
+    /// The repository signed in some way of its own, which only `undo` brings back.
+    pub(crate) loses_sign_in: bool,
 }
 
 impl Operation for GitAccountChoose {
@@ -83,6 +87,7 @@ impl Performs<GitAccountChoose> for GitAccounts {
             Wanted::Account(id) => line.name("account", &id.to_string()),
         };
         line.number("moves-origin", seen.moves_origin().into())
+            .number("keeps-earlier-name", seen.keeps_a_name().into())
     }
 
     fn perform(
@@ -90,7 +95,7 @@ impl Performs<GitAccountChoose> for GitAccounts {
         cleared: Cleared<'_, Choosing, SeenSettings>,
     ) -> Became<GitAccountChosen, GitAccountFailure> {
         match self.choose(cleared.turn(), cleared.target(), cleared.seen()) {
-            Ok(undo) => Became::Done(GitAccountChosen { undo }),
+            Ok(chosen) => Became::Done(chosen),
             Err(failure) => Became::NotDone(failure),
         }
     }

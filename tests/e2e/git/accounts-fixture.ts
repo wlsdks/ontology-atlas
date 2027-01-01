@@ -15,7 +15,7 @@ export const SAVED: AccountSignIn = { kind: "saved", user: "kim-client", host: "
 const sentence = (code: string) => [{ kind: "not-done" as const, failure: { code: code as never, class: "outside" as const, retry: { kind: "ask" as const } } }];
 
 /** Rust's side of the accounts: the list, what the repository has, and a way back of one step. */
-export async function answerAccounts(page: Page, { accounts = [], more = {}, chosen = null, isHttps = false, isNameless = false }: {
+export async function answerAccounts(page: Page, { accounts = [], more = {}, chosen = null, isHttps = false, isNameless = false, own = null }: {
   accounts?: { label: string; email: string; signsIn: AccountSignIn }[];
   more?: Partial<GitAccountsNow>;
   /** The label of the account the repository has. */
@@ -23,11 +23,15 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
   isHttps?: boolean;
   /** Git knows no name on this computer. */
   isNameless?: boolean;
+  /** The repository has a name of its own. */
+  own?: { label: string; name: string; email: string } | null;
 } = {}) {
   const rust = {
     list: accounts.map((each, at) => ({ id: `id-${at}`, name: "Kim", ...each })),
     chosen: (chosen === null ? null : `id-${accounts.findIndex(({ label }) => label === chosen)}`) as string | null,
     earlier: null as string | null,
+    own,
+    losesSignIn: false,
     isHttps,
     matches: true,
     /** The next choice ends so. */
@@ -51,7 +55,7 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
         address: signsIn.kind === "key" && rust.isHttps ? SSH : null,
       }),
     })),
-    chosen: rust.chosen === null ? { kind: "this-computers" } : { kind: "account", id: rust.chosen, matches: rust.matches },
+    chosen: rust.chosen === null ? { kind: rust.own === null ? "this-computers" : "own" } : { kind: "account", id: rust.chosen, matches: rust.matches },
     keyAddress: rust.isHttps ? SSH : null,
     ...rust.more,
   });
@@ -59,6 +63,7 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
   const nameless = identityWhere({ name: null, email: null });
   await page.exposeFunction("identityNow", () => {
     if (isNameless && rust.chosen === null) return nameless;
+    if (rust.own !== null && rust.chosen === null) return { ...recorded, name: rust.own.name, email: rust.own.email, draw: false };
     const email = rust.list.find(({ id }) => id === rust.chosen)?.email ?? "me@example.com";
     return { ...recorded, name: rust.matches ? "Kim" : "Build Bot", email: rust.matches ? email : "bot@build.example", draw: false };
   });
@@ -87,7 +92,10 @@ export async function answerAccounts(page: Page, { accounts = [], more = {}, cho
         rust.earlier = rust.chosen;
         rust.chosen = wanted;
         rust.matches = true;
-        return [{ kind: "done", did: { undo: 1 } }];
+        const earlier = rust.own;
+        rust.own = null;
+        if (earlier !== null) rust.list = [...rust.list, { ...earlier, id: `id-${rust.list.length}`, signsIn: { kind: "computer" } }];
+        return [{ kind: "done", did: { undo: 1, earlierName: earlier?.label ?? null, losesSignIn: rust.losesSignIn } }];
       },
     },
     git_account_put_back: {

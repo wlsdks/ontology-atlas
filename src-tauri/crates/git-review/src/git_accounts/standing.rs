@@ -11,10 +11,11 @@ use granted_vault::{AskedVault, GrantedVault};
 
 use super::GitAccounts;
 use super::account::{GitAccount, GitAccountId, GitAccountRow, KeyFileHere, SignsIn};
+use super::earlier_name::EarlierName;
 use super::failure::GitAccountFailure;
 use super::kept::{Choice, Kept, SignInLeft};
 use super::lines::{
-    Before, Line, ORIGIN, SSH_COMMAND, of_account, of_the_default, saved_sign_in_key,
+    Before, Line, ORIGIN, Plan, SSH_COMMAND, of_account, of_the_default, saved_sign_in_key,
 };
 use super::origin::{Origin, Remote, SignInKept, Transport};
 use super::own_user::{LeftUserName, OwnUser};
@@ -262,7 +263,7 @@ impl<'a> Here<'a> {
                 .any(|entry| entry.key == as_printed(SSH_COMMAND))
     }
 
-    fn chosen(&self, kept: &Kept, choice: Option<&Choice>) -> ChosenAccount {
+    pub(crate) fn chosen(&self, kept: &Kept, choice: Option<&Choice>) -> ChosenAccount {
         let account = |account: &GitAccount, matches| ChosenAccount::Account {
             id: GitAccountId::of(account.id),
             matches,
@@ -288,6 +289,36 @@ impl<'a> Here<'a> {
         } else {
             ChosenAccount::Nobody
         }
+    }
+
+    /// The name and email that the repository has of its own, where no account was chosen and this
+    /// computer's default does not have both.
+    pub(crate) fn earlier_name(&self) -> Option<EarlierName> {
+        if !self.settings.are_of_this_repository() {
+            return None;
+        }
+        let text = |field: Field| {
+            let entry = self.settings.last(field.key())?;
+            let text = entry.text()?.trim();
+            (!text.is_empty()).then(|| text.to_string())
+        };
+        let (name, email) = (text(Field::Name)?, text(Field::Email)?);
+        let default = self.default_account();
+        let is_default = default.is_some_and(|it| it.name == name && it.email == email);
+        (!is_default).then_some(EarlierName { name, email })
+    }
+
+    /// Whether `plan` takes away a way of signing in that stands in the repository's settings.
+    pub(crate) fn loses_its_sign_in(&self, plan: &Plan) -> bool {
+        let is_sign_in =
+            |key: &str| ![Field::Name.key(), Field::Email.key(), ORIGIN].contains(&key);
+        let mut lines = plan.lines.iter().filter(|line| is_sign_in(&line.key));
+        lines.any(|line| {
+            let mut own = self.settings.of_this_repository();
+            own.any(|entry| {
+                entry.key == as_printed(&line.key) && entry.text() != line.value.as_deref()
+            })
+        })
     }
 
     fn comes_to(&self, lines: Vec<Line>, signs_in: &SignsIn) -> ComesTo {

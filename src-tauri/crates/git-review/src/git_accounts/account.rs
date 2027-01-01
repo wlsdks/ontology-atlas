@@ -8,7 +8,7 @@ use uuid::Uuid;
 use super::failure::GitAccountFailure;
 use crate::identity::is_address;
 
-const LONGEST_LABEL: usize = 40;
+pub(crate) const LONGEST_LABEL: usize = 40;
 pub(crate) const LONGEST_TEXT: usize = 300;
 pub(crate) const LONGEST_PATH: usize = 4_096;
 
@@ -109,7 +109,7 @@ pub(crate) struct GitAccountRow {
     pub(crate) signs_in: AccountSignIn,
 }
 
-fn on_one_line(text: &str) -> String {
+pub(crate) fn on_one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 

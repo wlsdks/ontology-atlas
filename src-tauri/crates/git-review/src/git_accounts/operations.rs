@@ -1,3 +1,5 @@
+pub(crate) use git_account_choose::GitAccountChosen;
+
 use super::GitAccounts;
 
 #[cfg(test)]

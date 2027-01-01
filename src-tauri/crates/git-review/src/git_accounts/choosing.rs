@@ -10,14 +10,16 @@ use uuid::Uuid;
 
 use super::GitAccounts;
 use super::account::SignsIn;
+use super::earlier_name::{EarlierName, KeptName};
 use super::failure::GitAccountFailure;
 use super::kept::{Choice, Kept, SignInLeft};
 use super::lines::{
     KeyChange, ORIGIN, Plan, SSH_COMMAND, of_account, of_the_default, saved_sign_in_key,
 };
+use super::operations::GitAccountChosen;
 use super::origin::{Remote, Transport};
 use super::own_user::OwnUser;
-use super::standing::{Asked, Here};
+use super::standing::{Asked, ChosenAccount, Here};
 use crate::identity::carried;
 use crate::identity::own_config::{LockedConfig, Place};
 use crate::identity::settings::{Field, Settings, Source, as_printed};
@@ -90,9 +92,17 @@ pub(crate) struct Choosing {
 pub(crate) struct SeenSettings {
     config: String,
     plan: Plan,
+    /// What the repository is named by before the choice, where that is no account's.
+    earlier: Option<EarlierName>,
+    /// The repository signs in some way of its own, which the plan takes away.
+    loses_sign_in: bool,
 }
 
 impl SeenSettings {
+    pub(crate) fn keeps_a_name(&self) -> bool {
+        self.earlier.is_some()
+    }
+
     /// Whether `origin` gets another address.
     pub(crate) fn moves_origin(&self) -> bool {
         self.plan.lines.iter().any(|line| line.key == ORIGIN)
@@ -131,19 +141,33 @@ impl GitAccounts {
         let here = Here::read(&choosing.asked.top, &surroundings)?;
         let config = own_config(&choosing.asked, &here.settings)?;
         let text = std::fs::read(config).map_err(|_| GitAccountFailure::GitStopped)?;
+        let kept = self.0.file.read()?;
+        let plan = plan(choosing, &here, &kept)?;
+        let choice = kept.repositories.get(&choosing.asked.repository);
+        let is_own = here.chosen(&kept, choice) == ChosenAccount::Own;
+        let earlier = here.earlier_name().filter(|earlier| {
+            let wanted = plan.choice.as_ref();
+            let wanted = wanted.and_then(|choice| kept.account(choice.account));
+            is_own && !wanted.is_some_and(|account| earlier.is_of(account))
+        });
+        if let Some(earlier) = &earlier {
+            earlier.check_room(&kept)?;
+        }
         Ok(SeenSettings {
             config: sha256_hex(&text),
-            plan: plan(choosing, &here, &self.0.file.read()?)?,
+            earlier,
+            loses_sign_in: is_own && here.loses_its_sign_in(&plan),
+            plan,
         })
     }
 
-    /// Writes every line or none, and answers the number of the way back.
+    /// Writes every line or none.
     pub(crate) fn choose(
         &self,
         turn: &Turn,
         choosing: &Choosing,
         seen: &SeenSettings,
-    ) -> Result<u32, GitAccountFailure> {
+    ) -> Result<GitAccountChosen, GitAccountFailure> {
         let Asked { top, repository } = &choosing.asked;
         let plan = &seen.plan;
         let surroundings = self.surroundings();
@@ -195,14 +219,19 @@ impl GitAccounts {
                 .map_err(|error| GitAccountFailure::of_git(&error))?,
             beside: self.beside(top, repository)?,
         };
-        self.stand(top, repository, &plan.key, choice.as_ref())
-            .and_then(|()| {
-                locked
-                    .take_place()
-                    .map_err(|error| GitAccountFailure::of_git(&error))
-            })
-            .inspect_err(|_| self.as_before(top, repository, &put_back.beside))?;
-        Ok(self.choices().keep(put_back))
+        let earlier = seen.earlier.as_ref();
+        let named = self
+            .stand(top, repository, &plan.key, choice.as_ref(), earlier)
+            .inspect_err(|_| self.as_before(top, repository, &put_back.beside, None))?;
+        locked.take_place().map_err(|error| {
+            self.as_before(top, repository, &put_back.beside, named.as_ref());
+            GitAccountFailure::of_git(&error)
+        })?;
+        Ok(GitAccountChosen {
+            undo: self.choices().keep(put_back),
+            earlier_name: named.map(|named| named.label),
+            loses_sign_in: seen.loses_sign_in,
+        })
     }
 
     /// The acceptance and the choice stand before the lines do: without them the lines start nothing.
@@ -212,7 +241,8 @@ impl GitAccounts {
         repository: &Path,
         key: &KeyChange,
         choice: Option<&Choice>,
-    ) -> Result<(), GitAccountFailure> {
+        earlier: Option<&EarlierName>,
+    ) -> Result<Option<KeptName>, GitAccountFailure> {
         match key {
             KeyChange::Untouched => {}
             KeyChange::None => accepted_keys::accept(top, None)
@@ -220,7 +250,7 @@ impl GitAccounts {
             KeyChange::Accepts(key) => accepted_keys::accept(top, Some(key))
                 .map_err(|error| GitAccountFailure::of_a_file(&error))?,
         }
-        self.0.file.set_choice(repository, choice)
+        self.0.file.set_choice(repository, choice, earlier)
     }
 
     fn beside(&self, top: &Path, repository: &Path) -> Result<Beside, GitAccountFailure> {
@@ -231,10 +261,15 @@ impl GitAccounts {
         })
     }
 
-    fn as_before(&self, top: &Path, repository: &Path, before: &Beside) {
+    fn as_before(&self, top: &Path, repository: &Path, before: &Beside, named: Option<&KeptName>) {
         let accepted = accepted_keys::accept(top, before.accepted.as_ref());
-        let choice = self.0.file.set_choice(repository, before.choice.as_ref());
-        if accepted.is_err() || choice.is_err() {
+        let choice = self
+            .0
+            .file
+            .set_choice(repository, before.choice.as_ref(), None);
+        let added = named.and_then(|named| named.added);
+        let taken_out = added.map_or(Ok(()), |id| self.0.file.take_out(id));
+        if accepted.is_err() || choice.is_err() || taken_out.is_err() {
             log::warn!("git accounts: what stood before a choice could not be kept again");
         }
     }
@@ -290,13 +325,14 @@ impl GitAccounts {
             &asked.repository,
             &key,
             held.beside.choice.as_ref(),
+            None,
         )
-        .and_then(|()| {
+        .and_then(|_| {
             locked
                 .take_place()
                 .map_err(|error| GitAccountFailure::of_git(&error))
         })
-        .inspect_err(|_| self.as_before(&asked.top, &asked.repository, &now))?;
+        .inspect_err(|_| self.as_before(&asked.top, &asked.repository, &now, None))?;
         self.choices().held.retain(|(kept, _)| *kept != number);
         Ok(left.into_iter().map(str::to_string).collect())
     }

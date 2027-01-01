@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use super::account::{GitAccount, SignsIn};
+use super::earlier_name::{EarlierName, KeptName};
 use super::failure::GitAccountFailure;
 
 const FILE: &str = "git-accounts.json";
@@ -132,21 +133,31 @@ impl AccountFile {
         }
     }
 
+    /// The choice, and in the same write the name it takes from the repository.
     pub(crate) fn set_choice(
         &self,
         repository: &Path,
         choice: Option<&Choice>,
-    ) -> Result<(), GitAccountFailure> {
-        if self.read()?.repositories.get(repository) == choice {
-            return Ok(());
+        earlier: Option<&EarlierName>,
+    ) -> Result<Option<KeptName>, GitAccountFailure> {
+        if earlier.is_none() && self.read()?.repositories.get(repository) == choice {
+            return Ok(None);
         }
         self.change(Damaged::Stops, |kept| {
+            let named = earlier.map(|earlier| earlier.keep_in(kept)).transpose()?;
             match choice {
                 Some(choice) => kept
                     .repositories
                     .insert(repository.to_path_buf(), choice.clone()),
                 None => kept.repositories.remove(repository),
             };
+            Ok(named)
+        })
+    }
+
+    pub(crate) fn take_out(&self, id: Uuid) -> Result<(), GitAccountFailure> {
+        self.change(Damaged::Stops, |kept| {
+            kept.accounts.retain(|account| account.id != id);
             Ok(())
         })
     }

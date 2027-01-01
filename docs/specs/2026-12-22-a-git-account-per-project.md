@@ -199,7 +199,7 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 | Key | Where | English |
 |---|---|---|
 | `account.line`, `account.defaultShort` | the commit form's line; its {label} for this computer's default | Commit/push: {label} · {email} · Default |
-| `account.effectList`, `account.effectListNameOnly` | above the rows of *Change*; where the sign-in stays, with its reason | Choose an account and commits here will carry its email. Push, Pull and Fetch will try that account first. Terminals and agents here do the same. · Choose an account and commits here will carry its email. Terminals and agents here do the same. |
+| `account.effectList`, `account.effectListNameOnly` | above the rows of *Change*; where the sign-in stays, with its reason | Choose an account and commits here will carry its name and email. Push, Pull and Fetch will first try the sign-in shown at its right. Terminals and agents here do the same. Other repositories stay as they are. · The same without the sentence on Push, Pull and Fetch |
 | `account.effect`, `account.effectKey`, `account.effectNameOnly` | add form and proposal: a saved sign-in; a key; an account that signs in as this computer does | With {label}, commits here will carry {email}, and Push, Pull and Fetch will try this account first. Terminals and agents here do the same. · With {label}, commits here will carry {email}, and Push, Pull and Fetch will try this account's key first. Terminals and agents here do the same. · With {label}, commits here will carry {email}, and Push, Pull and Fetch will sign in the way this computer does by default. Terminals and agents here do the same. |
 | `account.addressChanges`, `account.unpushed` | with either, only when true | The remote's address changes from {from} to {to}. · {count} {unpushed commit keeps its email/unpushed commits keep their email}. |
 | `account.wayKey`, `account.waySaved`, `account.wayDefault` | every row of *Change* | SSH key · Saved sign-in · Default sign-in |
@@ -207,6 +207,8 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 | `account.saveHere`, `account.keyWarning` | add form; under *Make a new key* | Save and use here · This key has no passphrase. Any person or program that can open your files on this computer can use it. |
 | `account.undone` | after Undo | This repository is back on the earlier account. |
 | `account.done`; `account.doneKey`; `account.doneDefault`; `account.undo` | after choosing; with a key whose file is there; the default; its Undo | This repository now uses {label}. · This repository now uses {label}. If you go back to the earlier account, the key stays. · This repository now uses this computer's default. · Use the earlier account here |
+| `account.earlierKept`, `account.earlierSignIn` | in that result, for a repository that had a name, or a sign-in, of its own | The name used here before stays in the list as {label}. · Only “{undo}” brings back how this repository signed in before. |
+| `account.wrongAccount` | the bar's press, in the warning ink, while the chosen account is not in use | Wrong account |
 | `account.proposed`, `account.useHere`, `account.notHere` | commit form | You use {label} for {owner}. · Use it here · Not here |
 | `account.mismatch`, `account.useAgain` | commit form, in place of `account.line`; its press, beside *Change* | {label} is chosen here, but the next commit would be by {name} · {email}. Where only the sign-in differs: {label} is chosen here, but Push, Pull and Fetch would sign in another way. · Use {label} again |
 | `account.cliOwn` | in the result after choosing, for a remote at GitHub | The gh command has its own active account. A pull request an agent opens with it may come from another account. |
@@ -305,3 +307,6 @@ None.
   because others can open it starts nothing. An account chosen inside a submodule lets the parent's Fetch run, as accepted for that folder. An earlier Undo
   than the repository's latest choice is refused. An acceptance counts only for a checkout whose Git folder is the repository's own or is kept by it for that
   very checkout, so a planted folder that shares another repository's settings borrows no key.
+- 2027-01-02, from using the built app: a choice first keeps the name and email that a repository had of its own as an account of the list, so they can be chosen
+  again after Undo is gone. With no room in the list the choice is refused. The sentence over the rows points at each row's own sign-in, and the bar's press
+  says *Wrong account* where two accounts share a name.

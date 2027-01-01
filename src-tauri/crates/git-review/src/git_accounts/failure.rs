@@ -21,6 +21,8 @@ pub(crate) enum GitAccountFailure {
     /// No account of the list has this id.
     NotListed,
     TooMany,
+    /// The repository has a name of its own, and the list no room to keep it.
+    NoRoomForEarlierName,
     LabelEmpty,
     /// Git would make no commit under this name or email.
     NoIdentity,
@@ -62,6 +64,7 @@ impl FailureCode for GitAccountFailure {
             Self::NotKept => "git-accounts-not-kept",
             Self::NotListed => "git-account-gone",
             Self::TooMany => "git-accounts-too-many",
+            Self::NoRoomForEarlierName => "git-account-earlier-name",
             Self::LabelEmpty => "git-account-label",
             Self::NoIdentity => "git-identity-invalid",
             Self::KeyPath => "git-key-path",
@@ -86,6 +89,7 @@ impl FailureCode for GitAccountFailure {
             Self::Busy => FailureClass::NotNow,
             Self::NotListed | Self::UndoGone | Self::NotThisKey => FailureClass::Changed,
             Self::TooMany
+            | Self::NoRoomForEarlierName
             | Self::LabelEmpty
             | Self::NoIdentity
             | Self::KeyPath

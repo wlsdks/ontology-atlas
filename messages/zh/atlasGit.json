@@ -1141,7 +1141,7 @@
     "remoteHidden": "不显示地址中的登录信息",
     "remoteUnread": "地址可能含有登录信息，因此不显示",
     "remoteChange": "更改远程地址",
-    "effectList": "此处的提交会写入所选账号的姓名和邮箱。Push、Pull 和 Fetch 会先用该账号连接。此处的终端和智能体也一样。其他仓库保持不变。",
+    "effectList": "此处的提交会写入所选账号的姓名和邮箱。Push、Pull 和 Fetch 会先用该账号右侧所写的登录方式连接。此处的终端和智能体也一样。其他仓库保持不变。",
     "effectListAlone": "如果工作和个人仓库要用不同的姓名，请再添加一个账号。",
     "effectListNameOnly": "此处的提交会写入所选账号的姓名和邮箱。此处的终端和智能体也一样。其他仓库保持不变。",
     "nameMissing": "Git 中没有用于此处提交的姓名和邮箱。请添加账号来设置。",
@@ -1226,7 +1226,10 @@
     "keyLocked": "Atlas 不会询问密码短语。设有密码短语的密钥只有在已解锁时才能使用，例如在 ssh-agent 中。",
     "leftUser": "此仓库的 Git 设置中仍指定了登录用户名。该行不是 Atlas 写入的，因此保持不变。",
     "leftUserAt": "此仓库的 Git 设置中仍指定了登录 {host} 的用户名。该行不是 Atlas 写入的，因此保持不变。",
-    "undonePart": "已恢复，但之后被其他程序更改的设置保持不变：{settings}"
+    "undonePart": "已恢复，但之后被其他程序更改的设置保持不变：{settings}",
+    "wrongAccount": "账号不符",
+    "earlierKept": "之前使用的姓名仍以 {label} 保留在列表中。",
+    "earlierSignIn": "此仓库之前的登录方式只能通过“{undo}”恢复。"
   },
   "agents": {
     "place": "智能体的更改",
