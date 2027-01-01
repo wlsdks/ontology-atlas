@@ -1,11 +1,15 @@
 import { choosePeriod, openChanges, type ChangesOptions } from '@/tests/helpers/change-briefing-page-harness';
 import type { OperationFakes } from '@/tests/helpers/fake-operations';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Fetched, LookStart, MergedSinceLook, WhichLook } from '@/shared/contract/git-history';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { LOOKED_AFTER_MS } from '../../model/use-look-kept';
+
+/** Far from the turn of a year, where a day of the last one is written with its year. */
+const NOW = new Date('2026-06-17T12:00:00Z');
+vi.setSystemTime(NOW);
 
 const HOUR = 60 * 60_000;
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -55,12 +59,13 @@ const periods = () => screen.getAllByRole('option').map((option) => option.textC
 
 /** Somebody moves the pointer over the drawn list and stays past the time that counts as a look. */
 async function stayAndMove() {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: NOW });
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
   fireEvent.pointerMove(window);
   await act(() => vi.advanceTimersByTimeAsync(LOOKED_AFTER_MS * 2));
 }
 
+beforeEach(() => { vi.setSystemTime(NOW); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('Merged since the last look', () => {
