@@ -7,7 +7,9 @@ import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validati
 import { editText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { CodedFailure } from '@/shared/lib/failures/failure-code';
 import { versionOf } from '@/shared/lib/vault-folder/checked-save';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
+import { gitIdentity } from '@/shared/lib/git/repository/identity';
 import { useToast } from '@/shared/ui';
 import { useAskOpenFolder } from '../held-folder/use-ask-open-folder';
 import { VaultConflictError } from '../local-vault/vault-identity-guards';
@@ -46,6 +48,17 @@ function reviewKeysOf(doc: ReviewedDocument): ReviewPatch {
   return { review_state: read('review_state'), review_note: read('review_note'), reviewed_by: read('reviewed_by'), reviewed_at: read('reviewed_at'), reviewed_digest: read('reviewed_digest') };
 }
 
+/** The name a commit here would carry, or `null`: nobody else is named for this person's review. */
+async function reviewerOf(handle: FileSystemDirectoryHandle | null): Promise<string | null> {
+  const rootPath = handle ? getTauriVaultRootPath(handle) : undefined;
+  if (!rootPath) return null;
+  const identity = await gitIdentity(rootPath).catch((error: unknown) => {
+    console.error('[review-mark] the commit author was not read', error);
+    return null;
+  });
+  return identity?.name?.trim() || null;
+}
+
 /** The save binds the digest again when it gives the note its first `uid`, so the moment tells the mark. */
 const standsAsWritten = (doc: ReviewedDocument, mark: ReviewMark) => {
   const now = reviewKeysOf(doc);
@@ -64,7 +77,7 @@ export function useReviewMark() {
   const { saveDoc } = useLocalVaultActions();
   const askOpenFolder = useAskOpenFolder();
   const identity = useVaultSessionIdentityScope();
-  const { fileHandles } = useLocalVaultState('fileHandles');
+  const { fileHandles, handle } = useLocalVaultState('fileHandles', 'handle');
   const [marks, setMarks] = useArrivalMemory<ReviewMarks>(`${identity}:review-marks`, NO_MARKS);
   const written = useRef(marks);
   const keep = useCallback((next: ReviewMarks) => {
@@ -151,10 +164,13 @@ export function useReviewMark() {
     }
     const approved = async (): Promise<ReviewPatch> => {
       const { digest } = await askOpenFolder((at) => askValidation(at, { type: 'reviewDigest', slug: doc.slug }));
-      return { ...reviewKeysOf(doc), review_state: 'confirmed', review_note: null, reviewed_at: reviewMoment(new Date()), reviewed_digest: digest };
+      const before = reviewKeysOf(doc);
+      // A document that names nobody goes on naming nobody.
+      const reviewed_by = before.reviewed_by === null ? null : await reviewerOf(handle);
+      return { ...before, reviewed_by, review_state: 'confirmed', review_note: null, reviewed_at: reviewMoment(new Date()), reviewed_digest: digest };
     };
     return press(doc, approved, waited, message ?? t('confirmed'), name);
-  }, [askOpenFolder, press, t, toast]);
+  }, [askOpenFolder, handle, press, t, toast]);
 
   const release = useCallback(
     (doc: ReviewedDocument, { message, name }: { message?: string; name?: string } = {}) => press(doc, () => Promise.resolve(RELEASED), true, message ?? t('released'), name),
