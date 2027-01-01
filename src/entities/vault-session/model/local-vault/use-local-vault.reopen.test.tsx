@@ -233,7 +233,7 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(hook.result.current.manifest).toBe(manifest);
   });
 
-  it('a present-but-ungranted vault after the access-scope update is grant-needed, not path-missing', async () => {
+  it('a present-but-ungranted vault is grant-needed, not path-missing', async () => {
     // The desktop refuses a real folder the user has not re-granted with this code; the
     // folder is there, so the person must re-confirm access, not be told it is gone.
     tauri.tauriVaultPathExists.mockRejectedValue('vault-root-not-granted');
@@ -316,11 +316,14 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(hook.result.current.errorCode).toBeNull();
   });
 
-  it('never reports a vanished folder that is already off the list, and stops restoring it', async () => {
+  it.each([
+    ['vanished', () => tauri.tauriVaultPathExists.mockResolvedValue(false)],
+    ['no longer permitted', () => tauri.tauriVaultPathExists.mockRejectedValue('vault-root-not-granted')],
+  ])('never reports a %s folder that is already off the list, and stops restoring it', async (_, answer) => {
     store.getLocalFsHandle.mockResolvedValue(desktopRecord());
     store.listRecentLocalFsHandles.mockResolvedValue([]);
     store.verifyHandlePermission.mockResolvedValue('granted');
-    tauri.tauriVaultPathExists.mockResolvedValue(false);
+    answer();
 
     const hook = renderHook(() => useLocalVaultInternal());
 

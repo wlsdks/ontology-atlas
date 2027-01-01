@@ -17,7 +17,7 @@ describe('the banner over a folder Docs could not open', () => {
   it.each<[string, Partial<Folder>, RegExp]>([
     ['a folder that was moved or deleted', { errorCode: 'path-missing' }, /moved or deleted/],
     ['a folder the Mac keeps from the app', { errorCode: 'permission-denied', errorMessage: 'EPERM' }, /System Settings/],
-    ['a folder to choose once more after an update', { errorCode: 'grant-needed' }, /After this update/],
+    ['a folder to choose once more', { errorCode: 'grant-needed' }, /permission/],
     ['a folder in the list of a newer Atlas', { errorCode: 'newer-grants', errorMessage: 'granted by a newer Atlas' }, /newer Atlas/],
     ['a system or home folder', { errorCode: 'root-rejected', errorMessage: 'root is /' }, /can't be used as a map/],
     ['access that is only paused', { status: 'permission-needed', errorCode: null }, /access is paused/],
