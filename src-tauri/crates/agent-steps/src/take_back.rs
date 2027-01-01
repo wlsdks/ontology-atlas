@@ -262,7 +262,8 @@ impl StepDesk {
         leaves_what_others_wrote(&top, &mut files, also_written);
         leaves_files_of_two_names(&top, &mut files);
         let picked = log.steps.iter().filter(|step| picked.contains(&step.id));
-        leaves_what_cannot_move_back(&top, &mut files, picked.flat_map(|step| &step.files));
+        let picked: Vec<&StepFile> = picked.flat_map(|step| &step.files).collect();
+        leaves_what_cannot_move_back(&top, &mut files, &picked);
         drop(log);
         self.leaves_secret_text(&mut locked(&folder), &mut files)?;
         Ok(Plan { files, folder: top })
@@ -540,20 +541,16 @@ fn old_place(top: &Path, files: &[PlannedFile], text: &str, places: &BTreeSet<&s
 
 /// A file that was moved here may be the last that holds its text. So it is left where nothing comes back to the
 /// place it had, and goes after that.
-fn leaves_what_cannot_move_back<'a>(
-    top: &Path,
-    files: &mut [PlannedFile],
-    picked: impl Iterator<Item = &'a StepFile> + Clone,
-) {
+fn leaves_what_cannot_move_back(top: &Path, files: &mut [PlannedFile], picked: &[&StepFile]) {
     let mut places: BTreeMap<&String, BTreeSet<&str>> = BTreeMap::new();
-    for from in picked.clone() {
+    for from in picked {
         if let Some(text) = from.text_gone() {
             places.entry(text).or_default().insert(&from.path);
         }
     }
     for (text, places) in places {
         let moved = picked
-            .clone()
+            .iter()
             .filter(|file| hash_of(file.after.as_ref()) == Some(text));
         let moved: BTreeSet<&str> = moved.map(|file| &*file.path).collect();
         let place = old_place(top, files, text, &places);
