@@ -199,7 +199,6 @@ export function ProjectCard({
         </span>
       )}
 
-
       <span
         className={cn(
           'absolute right-3 top-3 h-1.5 w-1.5 rounded-full',
