@@ -74,6 +74,8 @@ describe('vault-local agent config validation', () => {
   it("tells a Codex file of other tools' settings from one whose entry cannot be used", () => {
     expect(codexTomlLacksEntry('model = "gpt-5"\n\n[mcp_servers.linear]\ncommand = "npx"\n')).toBe(true);
     expect(codexTomlLacksEntry('# add ontology-atlas here later\n[features]\n')).toBe(true);
+    expect(codexTomlLacksEntry('args = [\n  "[a",\n  "b", # c ]\n]\n[[a."b]".c]]\nd = """\n[x\n"""\n')).toBe(true);
+    for (const broken of ['[mcp_servers.linear\ncommand = "npx"\n', '[', 'args = [\n"a"\n', 'just words\n']) expect(codexTomlLacksEntry(broken), broken).toBe(false);
     expect(codexTomlLacksEntry('[mcp_servers."ontology-atlas"]\ncommand = 1\n')).toBe(false);
     expect(codexTomlLacksEntry(codexToml('node', []))).toBe(false);
     expect(codexTomlLacksEntry(null)).toBe(false);

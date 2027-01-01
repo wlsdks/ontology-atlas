@@ -39,7 +39,8 @@
       "written": "記入済み · {agent}をインストールすると接続されます",
       "byHand": "手動で貼り付け",
       "byCommand": "コマンドで接続",
-      "noEntry": "このフォルダーの項目なし"
+      "noEntry": "このフォルダーの項目なし",
+      "linked": "リンクのため変更なし"
     },
     "mcpAction": {
       "connect": "接続",
@@ -128,7 +129,7 @@
     "auditReadFailed": ".ontology-atlas/llm-audit.jsonlを読み取れませんでした。このフォルダへのアクセスを確認してから再試行してください。",
     "auditReadExpired": "転送ログの読み取りがタイムアウトしました。再試行すると新しく読み取りを開始します。",
     "auditRetry": "再試行",
-    "auditPathNote": "プレーンテキストなのでgitで読めます。コミットするかどうかはあなた次第です",
+    "auditPathNote": "プレーンテキストで、Gitには入りません",
     "auditOpen": "Finderで表示",
     "auditPurposeVerify": "接続の確認",
     "auditPurposeAsk": "質問",
@@ -327,6 +328,8 @@
     "entryOnDisk": "ファイルにあるこのフォルダーの項目 · envの値は隠しています",
     "fileOthers": "このファイルにはほかの設定があるため、Atlasは上書きしません。下の項目を\"mcpServers\"の中に追加してください。",
     "fileOthersToml": "このファイルにはほかの設定があるため、Atlasは上書きしません。下の項目をファイルの末尾に追加してください。",
+    "fileLinked": "このファイルは別のファイルへのリンクのため、Atlasは読み取りも変更もしません。リンク先のファイルに下の項目を追加してください。",
+    "fileInvalid": "このファイルは形式が壊れているため、Atlasは読み取りも変更もしません。先にファイルを直してから、下の項目を追加してください。",
     "entryToAdd": "追加する項目",
     "disconnect": "接続を解除",
     "disconnected": "接続を解除しました。.mcp.jsonからこのフォルダーの項目を取り除きました。",

@@ -39,7 +39,8 @@
       "written": "Written. Connects once {agent} is installed",
       "byHand": "paste by hand",
       "byCommand": "connect with a command",
-      "noEntry": "no entry for this folder"
+      "noEntry": "no entry for this folder",
+      "linked": "left alone, as it is a link"
     },
     "mcpAction": {
       "connect": "Connect",
@@ -128,7 +129,7 @@
     "auditReadFailed": "Could not read .ontology-atlas/llm-audit.jsonl. Check access to this folder, then retry.",
     "auditReadExpired": "Reading the transfer log timed out. Retry to start a new read.",
     "auditRetry": "Retry",
-    "auditPathNote": "plain text, so git can read it; whether to commit it is your call",
+    "auditPathNote": "plain text, and kept out of Git",
     "auditOpen": "Show in Finder",
     "auditPurposeVerify": "Connection check",
     "auditPurposeAsk": "Question",
@@ -327,6 +328,8 @@
     "entryOnDisk": "This folder's entry as the file has it · env values are hidden",
     "fileOthers": "This file holds other settings, so Atlas does not write over it. Add the entry below inside \"mcpServers\".",
     "fileOthersToml": "This file holds other settings, so Atlas does not write over it. Add the entry below at the end of the file.",
+    "fileLinked": "This file is a link to another file, so Atlas neither reads nor changes it. Add the entry below to the file it points to.",
+    "fileInvalid": "This file is malformed, so Atlas neither reads nor changes it. Repair the file first, then add the entry below.",
     "entryToAdd": "The entry to add",
     "disconnect": "Disconnect",
     "disconnected": "Disconnected: this folder's entry is out of .mcp.json",

@@ -44,6 +44,7 @@ export type McpReason =
   | 'invalid'
   | 'different'
   | 'noEntry'
+  | 'linked'
   | 'noFolder'
   | 'noServer'
   | 'checking'
@@ -83,7 +84,7 @@ export interface McpFacts {
    */
   byCommand?: boolean;
   /** The file as read back from disk; `null` until the folder's config status is read. */
-  file: 'missing' | 'invalid' | 'different' | 'noEntry' | 'ready' | null;
+  file: 'missing' | 'invalid' | 'different' | 'noEntry' | 'linked' | 'ready' | null;
   /** The agent itself was detected: a file holding the entry reaches nobody while it is absent. */
   agentPresent: boolean;
   folderOpen: boolean;
@@ -132,6 +133,7 @@ export function mcpLaneOf(facts: McpFacts | null): McpLane {
   if (facts.file === 'invalid') return { state: 'ready', reason: 'invalid', action: 'copyFix', path };
   if (facts.file === 'different') return { state: 'ready', reason: 'different', action: 'copyConfig', path };
   if (facts.file === 'noEntry') return { state: 'ready', reason: 'noEntry', action: 'copyConfig', path };
+  if (facts.file === 'linked') return { state: 'ready', reason: 'linked', action: 'copyConfig', path };
   if (facts.file === 'missing') return { state: 'ready', reason: 'missing', action: 'connect', path };
   return facts.agentPresent
     ? { state: 'open', reason: 'connected', action: null, path }
