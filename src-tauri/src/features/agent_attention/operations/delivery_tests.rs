@@ -70,7 +70,10 @@ fn a_notice_reaches_the_screen_as_two_cleaned_lines() {
         asked(&screen, "attention_notify", &blank),
         Err("attention-refused")
     );
-    assert_eq!(*screen.reached.lock().unwrap(), ["Codex needs you | atlas | true"]);
+    assert_eq!(
+        *screen.reached.lock().unwrap(),
+        ["Codex needs you | atlas | true"]
+    );
 }
 
 #[test]
