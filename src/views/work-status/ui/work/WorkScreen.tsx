@@ -127,7 +127,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const hasResultBeside = task !== null || (changesThere && room === 'both');
   const changes = task && changesOf(task);
   const agentsElsewhere = new Map(work.rows.flatMap((one) => (one.kind === 'task' && one.session && runsElsewhere(one.task, one.session) ? [[one.task.id, one.session.agent.state] as const] : [])));
-  const leftOf = useLeftOfTasks({ tasks: work.rows.flatMap((one) => (one.kind === 'task' ? [one.task] : [])), open: task, changes, standings: agentStandings, elsewhere: agentsElsewhere, listedAtMs: monitor.sessionsReadAtMs }, monitor);
+  const leftOf = useLeftOfTasks({ tasks: work.rows.flatMap((one) => (one.kind === 'task' ? [one.task] : [])), open: task, changes, standings: agentStandings, elsewhere: agentsElsewhere, listedAtMs: monitor.sessionsReadAtMs }, monitor, changesOf);
   const left = task && leftOf(task);
   const arranged = usePanelOrder(task?.id ?? null, changes);
   const paths = (arranged?.parts ?? []).flatMap(({ files }) => files.map(({ path }) => path));

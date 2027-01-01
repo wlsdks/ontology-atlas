@@ -12,8 +12,8 @@ export interface ChangesQuestion {
 /** By repository; `failed` only where no answer stands. */
 export type ChangesState = ReadonlyMap<string, StartedWorkChangesOutput | { kind: 'failed' }>;
 
-/** What is known of one task's changes. */
-export type TaskChangesRead = TaskRead | { kind: 'unread'; why: Unread | 'failed' };
+/** What is known of one task's changes. Git was asked for it at `askedAtMs`. */
+export type TaskChangesRead = (TaskRead & { askedAtMs?: number }) | { kind: 'unread'; why: Unread | 'failed' };
 
 /** `null` until an answer names the task, and while the last one is from before its folder came back. */
 export function changesOf(state: ChangesState, { id, repository, place }: Pick<StartedTask, 'id' | 'repository' | 'place'>, root: string): TaskChangesRead | null {
@@ -27,6 +27,9 @@ export function changesOf(state: ChangesState, { id, repository, place }: Pick<S
   return { kind: 'unread', why: own.kind === 'failed' ? 'failed' : own.why };
 }
 
+const askedAt = (answer: StartedWorkChangesOutput, askedAtMs: number): StartedWorkChangesOutput =>
+  answer.kind === 'read' ? { ...answer, tasks: answer.tasks.map((task) => ({ ...task, read: { ...task.read, askedAtMs } })) } : answer;
+
 /** While files are written, the least time between an answer and the next question about them. */
 export const WRITING_REST_MS = 5000;
 
@@ -39,12 +42,12 @@ export function createChangesReader(ask: (repository: string, map: AskedMap | nu
   let cancelRest: CancelDelay | null = null;
   const listeners = new Set<() => void>();
 
-  const take = (repository: string, reply: Reply<StartedWorkChangesOutput>) => {
+  const take = (repository: string, reply: Reply<StartedWorkChangesOutput>, askedAtMs: number) => {
     const held = state.get(repository);
     if (reply.kind === 'failed' && held?.kind === 'read') return;
     // Files whose folder has moved on stand under folders alone; the question about its newest state is already waiting.
     if (reply.kind === 'ok' && reply.value.kind === 'read' && reply.value.map === 'unread' && wanted && held) return;
-    state = new Map(state).set(repository, reply.kind === 'ok' ? reply.value : { kind: 'failed' });
+    state = new Map(state).set(repository, reply.kind === 'ok' ? askedAt(reply.value, askedAtMs) : { kind: 'failed' });
     for (const listener of listeners) listener();
   };
 
@@ -57,7 +60,8 @@ export function createChangesReader(ask: (repository: string, map: AskedMap | nu
       const { repositories, map }: ChangesQuestion = wanted;
       wanted = null;
       for (const repository of repositories) {
-        take(repository, await ask(repository, map));
+        const askedAtMs = now();
+        take(repository, await ask(repository, map), askedAtMs);
         if (wanted) break;
       }
     }

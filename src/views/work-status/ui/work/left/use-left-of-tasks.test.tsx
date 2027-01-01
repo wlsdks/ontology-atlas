@@ -27,11 +27,13 @@ const answers = (tasks: readonly StartedTask[], patch: Partial<typeof row> = {})
   git.readWorkStatus.mockImplementation((repository: string) => Promise.resolve({ kind: 'ok', value: { baseBranch: 'develop', worktrees: tasks.filter((task) => task.repository === repository).map(({ folder }) => ({ ...row, path: folder, ...patch })) } }));
 const read = (tasks: readonly StartedTask[], patch: { open?: StartedTask; changes?: TaskChangesRead; standings?: Record<string, AgentStanding>; elsewhere?: Map<string, string>; listedAtMs?: number } = {}) => ({ tasks, open: patch.open ?? null, changes: patch.changes ?? null, standings: patch.standings ?? {}, elsewhere: patch.elsewhere ?? new Map<string, string>(), listedAtMs: patch.listedAtMs ?? null });
 
+const noChanges = () => null;
+
 it('tells what each task of the other projects left, the project of the open one first', async () => {
   const [cart, pay] = [taskIn('/dev/shop', 'cart'), taskIn('/dev/bank', 'pay')];
   answers([cart, pay]);
   git.readWorktreeActivity.mockResolvedValue(holds(2));
-  const { result } = renderHook(() => useLeftOfTasks(read([cart, pay], { open: pay }), openProject));
+  const { result } = renderHook(() => useLeftOfTasks(read([cart, pay], { open: pay }), openProject, noChanges));
   await waitFor(() => expect(result.current(cart).trees[0]?.left).toEqual({ is: 'uncommitted', count: 2 }));
   expect(result.current(pay)).toMatchObject({ base: 'develop', trees: [{ left: { is: 'uncommitted' } }] });
   expect(result.current(cart).trees[0]!.id, 'the open project may have a worktree of that name').not.toBe('cart');
@@ -44,7 +46,7 @@ it('asks a project again only as a turn in it ends or the changes of its open ta
   git.readWorktreeActivity.mockResolvedValue(holds(0));
   const terminal = cart.terminals[0]!.id;
   const [before, after] = ['2026-12-31T09:00:00Z', '2026-12-31T09:05:00Z'].map((turnEndedAt) => ({ [terminal]: { task: cart.id, terminal, turnEndedAt } as unknown as AgentStanding }));
-  const { result, rerender } = renderHook((props: ReturnType<typeof read>) => useLeftOfTasks(props, openProject), { initialProps: read([cart], { standings: before }) });
+  const { result, rerender } = renderHook((props: ReturnType<typeof read>) => useLeftOfTasks(props, openProject, noChanges), { initialProps: read([cart], { standings: before }) });
   await waitFor(() => expect(result.current(cart).trees[0]?.left).toEqual({ is: 'here', count: 1 }));
   rerender(read([cart], { standings: before }));
   // An answer that says only why it was not read is made anew on each look.
@@ -61,7 +63,7 @@ it('takes back what it said once a commit leaves nothing it could count, as wher
   const pay = taskIn('/dev/bank', 'pay');
   answers([pay]);
   git.readWorktreeActivity.mockResolvedValue(holds(1));
-  const { result, rerender } = renderHook((props: ReturnType<typeof read>) => useLeftOfTasks(props, openProject), { initialProps: read([pay], { open: pay, listedAtMs: 1 }) });
+  const { result, rerender } = renderHook((props: ReturnType<typeof read>) => useLeftOfTasks(props, openProject, noChanges), { initialProps: read([pay], { open: pay, listedAtMs: 1 }) });
   await waitFor(() => expect(result.current(pay).trees[0]?.left).toEqual({ is: 'uncommitted', count: 1 }));
   const committed = holds(0);
   git.readWorktreeActivity.mockResolvedValue({ ...committed, value: { ...committed.value, commits: null } } as never);
@@ -72,7 +74,7 @@ it('takes back what it said once a commit leaves nothing it could count, as wher
 it('says nothing of a worktree where another agent than its own stands', async () => {
   const pay = { ...taskIn('/dev/bank', 'pay'), terminals: [] };
   answers([pay], { agentProcesses: [{}] });
-  const { result } = renderHook(() => useLeftOfTasks(read([pay]), openProject));
+  const { result } = renderHook(() => useLeftOfTasks(read([pay]), openProject, noChanges));
   await waitFor(() => expect(git.readWorkStatus).toHaveBeenCalledTimes(1));
   expect(result.current(pay).trees).toEqual([]);
   expect(git.readWorktreeActivity).not.toHaveBeenCalled();
@@ -81,9 +83,9 @@ it('says nothing of a worktree where another agent than its own stands', async (
 it('asks nothing itself for a task of the open project, and nothing while the window is hidden', () => {
   const [here, there] = [taskIn('/dev/atlas', 'cart'), taskIn('/dev/bank', 'pay')];
   const activity = new Map([['cart', holds(1).value]]) as unknown as Of['activity'];
-  const { result } = renderHook(() => useLeftOfTasks(read([here]), { ...openProject, worktrees: [{ ...row, path: here.folder }] as unknown as Of['worktrees'], activity }));
+  const { result } = renderHook(() => useLeftOfTasks(read([here]), { ...openProject, worktrees: [{ ...row, path: here.folder }] as unknown as Of['worktrees'], activity }, noChanges));
   expect(result.current(here)).toMatchObject({ base: 'main', trees: [{ id: 'cart', left: { is: 'uncommitted', count: 1 } }] });
-  renderHook(() => useLeftOfTasks(read([there]), { ...openProject, visible: false }));
+  renderHook(() => useLeftOfTasks(read([there]), { ...openProject, visible: false }, noChanges));
   expect(git.readWorkStatus).not.toHaveBeenCalled();
 });
 
@@ -91,7 +93,7 @@ it('takes the one program in a worktree for its own agent where that one runs in
   const pay = { ...taskIn('/dev/bank', 'pay'), terminals: [] };
   answers([pay], { agentProcesses: [{}] });
   git.readWorktreeActivity.mockResolvedValue(holds(2));
-  const { result, rerender } = renderHook((props: ReturnType<typeof read>) => useLeftOfTasks(props, openProject), { initialProps: read([pay], { elsewhere: new Map([[pay.id, 'working']]) }) });
+  const { result, rerender } = renderHook((props: ReturnType<typeof read>) => useLeftOfTasks(props, openProject, noChanges), { initialProps: read([pay], { elsewhere: new Map([[pay.id, 'working']]) }) });
   await waitFor(() => expect(result.current(pay).trees[0]?.left).toEqual({ is: 'uncommitted', count: 2 }));
   git.readWorktreeActivity.mockResolvedValue(holds(5));
   rerender(read([pay], { elsewhere: new Map([[pay.id, 'idle']]) }));
@@ -105,7 +107,7 @@ it('sees another program that was started beside the agent of the open task as t
   const [pay, cart] = [taskIn('/dev/bank', 'pay'), taskIn('/dev/shop', 'cart')];
   answers([pay, cart], { agentProcesses: [{}] });
   git.readWorktreeActivity.mockResolvedValue(holds(2));
-  const { result, rerender } = renderHook((props: ReturnType<typeof read>) => useLeftOfTasks(props, openProject), { initialProps: read([pay, cart], { open: pay, listedAtMs: 1 }) });
+  const { result, rerender } = renderHook((props: ReturnType<typeof read>) => useLeftOfTasks(props, openProject, noChanges), { initialProps: read([pay, cart], { open: pay, listedAtMs: 1 }) });
   await waitFor(() => expect(result.current(cart).trees).toHaveLength(1));
   expect(result.current(pay).trees).toHaveLength(1);
   answers([pay, cart], { agentProcesses: [{}, {}] });

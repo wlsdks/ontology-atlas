@@ -20,6 +20,9 @@ pub enum TaskRead {
         /// branch it has taken in since.
         since: String,
         total: Total,
+        /// Files that wait for a commit, as Git listed them for this answer. `null` where it did not list
+        /// every one.
+        uncommitted: Option<Count>,
         landed: Landed,
         /// The one last changed on disk first, those gone from it at the end. At most 2,000 of them.
         files: Vec<ChangedFile>,
@@ -77,9 +80,9 @@ pub struct Total {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Extent {
     Whole,
-    /// Files or lines were left out of the count: too many, too large, late, under a secret's name or a
-    /// filter, in another repository inside the worktree, or landed in main in a way Git does not tell
-    /// from the work of others.
+    /// Files were left out of the count: too many, late, under a filter, in another repository inside the
+    /// worktree, or landed in main in a way Git does not tell from the work of others. One whose lines are
+    /// not counted is among the files and says why itself.
     AtLeast,
 }
 
