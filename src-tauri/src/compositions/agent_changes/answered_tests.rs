@@ -1,8 +1,6 @@
 //! A stand-in for Claude Code asks the person about each call, and carries the call out the moment it has the
 //! key that answers, as the real one does.
 
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
-
 use std::fs;
 use std::io::Write as _;
 use std::path::PathBuf;

@@ -72,11 +72,13 @@ fn a_key_waits_for_no_call_that_writes_nothing() {
     let read = call("a", "Read");
     scene.tells(&read);
     until("its step", || scene.step("a").is_some());
-    let _hook = scene.starts(&asks_about(&read));
+    let mut hook = scene.starts(&asks_about(&read));
     asked(&scene);
     let pressed = Instant::now();
     scene.door().passes("1", || ());
     let waited = pressed.elapsed();
     assert!(waited < Duration::from_millis(200), "{waited:?}");
     assert!(scene.did().is_empty(), "whoever looks was busy meanwhile");
+    hook.kill().unwrap();
+    hook.wait().unwrap();
 }
