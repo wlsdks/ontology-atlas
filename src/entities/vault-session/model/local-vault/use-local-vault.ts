@@ -26,6 +26,7 @@ import {
   type VaultOpenOptions,
   type VaultOpenResult,
 } from './vault-starter';
+import { leftOpen } from './left-open';
 import { exampleSource, type ExampleOpening, type ExampleSource } from './example-vault';
 import { verifyRead } from './vault-handle';
 import { emptyState, withArrivedPart, type State, type VaultSessionCore } from './vault-state';
@@ -130,6 +131,8 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     return () => {
       mountedRef.current = false;
       pickerSequenceRef.current += 1;
+      // The bundled example has no handle, and opens by its own press.
+      leftOpen.note(windowOpenRef.current?.handle != null);
       beginVaultReadSession(null);
     };
   }, [beginVaultReadSession]);

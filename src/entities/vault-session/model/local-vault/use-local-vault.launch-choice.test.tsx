@@ -55,6 +55,7 @@ const askRemovals = vi.hoisted(() => vi.fn(async (_listed: readonly string[], _r
 vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', () => ({ forgetVaultIndex, askRemovals }));
 
 import { heldOpens, type FakeFolderRead } from '@/tests/helpers/fake-held-open';
+import { leftOpen } from './left-open';
 import { useLocalVaultInternal } from './use-local-vault';
 
 function record(name: string, docs = 0, concepts = 0): LocalFsHandleRecord {
@@ -94,6 +95,7 @@ function successfulBuild(slug = 'project', docCount = 2): FakeFolderRead {
 }
 
 beforeEach(() => {
+  leftOpen.note(false);
   tauri.tauriVaultPathExists.mockResolvedValue(true);
   store.getLocalFsHandle.mockResolvedValue(undefined);
   store.listRecentLocalFsHandles.mockResolvedValue([]);
@@ -445,6 +447,29 @@ describe('useLocalVaultInternal launch path', () => {
     expect(hook.result.current.awaitingVaultChoice).toBe(false);
     window.localStorage.removeItem('ontology-atlas:launch-folder:v1');
     Reflect.deleteProperty(window, 'atlasReturns');
+  });
+
+  it('opens the folder again after a page outside the app, where a launch would ask', async () => {
+    const current = record('atlas');
+    store.getLocalFsHandle.mockResolvedValue(current);
+    store.listRecentLocalFsHandles.mockResolvedValue([current, record('atlas-old')]);
+    const before = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(before.result.current.awaitingVaultChoice).toBe(true));
+    await act(async () => { await before.result.current.openRecent(current); });
+    expect(before.result.current.status).toBe('loaded');
+    before.unmount();
+
+    const after = renderHook(() => useLocalVaultInternal());
+
+    await waitFor(() => expect(after.result.current.status).toBe('loaded'));
+    expect(after.result.current.awaitingVaultChoice).toBe(false);
+    await act(async () => { await after.result.current.close(); });
+    await waitFor(() => expect(after.result.current.status).toBe('idle'));
+    after.unmount();
+
+    const closed = renderHook(() => useLocalVaultInternal());
+    await waitFor(() => expect(closed.result.current.restoreAttempted).toBe(true));
+    expect(closed.result.current.awaitingVaultChoice).toBe(true);
   });
 
   it('stops at the chooser with one folder known when the launch setting says always ask', async () => {

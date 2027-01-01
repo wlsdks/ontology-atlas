@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVault } from '@/entities/vault-session';
-import { namesApart, projectAround, readOpenChoice, useOpenChoice } from '@/features/projects-folder';
+import { lookAgainAround, namesApart, projectAround, readOpenChoice, useFollowPlaces, useOpenChoice } from '@/features/projects-folder';
 import type { OpenProject, Opened } from '@/shared/contract/projects-folder';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
@@ -36,6 +36,7 @@ export function AllProjectsPage() {
   const opened = useOpenChoice();
   const { chooseProjects, open } = useLocalVault();
   const [isKnown, setKnown] = useState(opened !== null);
+  useFollowPlaces();
   useEffect(() => {
     void readOpenChoice().then(() => setKnown(true));
   }, []);
@@ -135,8 +136,13 @@ function OpenProjects({ opened }: { opened: Opened }) {
     setWanted(path);
     if (path === inFront) return;
     setOpening(path);
-    const { opened: isOpened } = await openAt(path, { isOfChoice: true });
-    if (!isOpened) setOpening(null);
+    const { opened: isOpened, refusal } = await openAt(path, { isOfChoice: true });
+    if (isOpened) return;
+    if (refusal === 'path-missing') {
+      setWanted(null);
+      await lookAgainAround(path);
+    }
+    setOpening((now) => (now === path ? null : now));
   };
   const press = (project: OpenProject) => {
     if (project.path !== inFront && runningThings().chats > 0) setAsked(project);

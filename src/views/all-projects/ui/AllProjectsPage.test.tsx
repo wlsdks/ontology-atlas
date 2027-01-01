@@ -12,8 +12,9 @@ import { readOpenChoice } from '../../../features/projects-folder/model/open-cho
 import projects from '../../../../messages/en/projects.json';
 import { AllProjectsPage } from './AllProjectsPage';
 
-const app = vi.hoisted(() => ({ opened: vi.fn(), map: vi.fn(), choose: vi.fn(), change: vi.fn(), find: vi.fn() }));
-vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({ projectsOpened: app.opened, reopenProjectsOf: vi.fn(), smallMapOf: app.map, lookForChoosing: app.choose, changeProjects: app.change, findProject: app.find }));
+const app = vi.hoisted(() => ({ opened: vi.fn(), map: vi.fn(), choose: vi.fn(), change: vi.fn(), find: vi.fn(), reopen: vi.fn(), exists: vi.fn() }));
+vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({ projectsOpened: app.opened, reopenProjectsOf: app.reopen, smallMapOf: app.map, lookForChoosing: app.choose, changeProjects: app.change, findProject: app.find }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultPathExists: app.exists }));
 const vault = vi.hoisted(() => ({ handle: null as unknown, status: 'idle', openAt: vi.fn(), open: vi.fn(), chooseProjects: vi.fn() }));
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => ({ ...vault }) }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({ ...(await importOriginal<object>()), getTauriVaultRootPath: (handle: { root: string }) => handle.root }));
@@ -46,8 +47,9 @@ beforeEach(async () => {
   await act(async () => {});
   cleanup();
   holdRunning('chats', 0);
+  app.exists.mockRejectedValue(new Error('not-granted'));
   Object.assign(vault, { handle: null, status: 'idle' });
-  for (const does of [vault.openAt, vault.open, vault.chooseProjects, navigate, app.map, app.choose, app.change, app.find]) does.mockReset();
+  for (const does of [vault.openAt, vault.open, vault.chooseProjects, navigate, app.map, app.choose, app.change, app.find, app.reopen]) does.mockReset();
   vault.openAt.mockResolvedValue({ opened: true });
   app.map.mockResolvedValue({ kind: 'ok', value: { map: null, small: null } });
 });
@@ -70,6 +72,21 @@ it('brings a pressed project to the front, and goes to its map once it stands th
   inFront('/dev/blog/atlas');
   again();
   expect(navigate).toHaveBeenCalledOnce();
+});
+
+it('says that a pressed project is not where it was, and leaves the one in front', async () => {
+  inFront('/dev/api/atlas');
+  await open(choice(project('api'), project('blog')));
+  vault.openAt.mockResolvedValue({ opened: false, refusal: 'path-missing' });
+  app.reopen.mockImplementation(async () => {
+    tell(choice(project('api'), project('blog', true)));
+    return { kind: 'ok', value: null };
+  });
+  fireEvent.click(cell('blog'));
+  await waitFor(() => expect(screen.getByTestId('all-projects-news').textContent).toContain('blog'));
+  expect(app.reopen).toHaveBeenCalledExactlyOnceWith('/dev/blog');
+  expect(cell('blog').getAttribute('aria-disabled')).toBe('true');
+  expect(navigate).not.toHaveBeenCalled();
 });
 
 it('goes to the map of the project in front without opening it again, and asks nothing', async () => {
