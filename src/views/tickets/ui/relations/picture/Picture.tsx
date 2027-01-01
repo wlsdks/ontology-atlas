@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefCallback, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { RowRead, TicketInTime } from '@/shared/contract/tickets';
@@ -30,6 +30,8 @@ export interface PictureProps {
   layout: PictureLayout;
   /** The window over the picture. */
   scroller: RefObject<HTMLDivElement | null>;
+  /** Has the window in hand, and gives it back the place it was left at. */
+  keepScroll: RefCallback<HTMLDivElement>;
   windowPx: { width: number; height: number };
   type: PictureType;
   /** It ends now, and not at a day that was chosen. */
@@ -55,7 +57,7 @@ export interface PictureProps {
 }
 
 /** The tickets in time, those that ran at once side by side, and lines from later ones into the earlier ones they changed. */
-export function Picture({ layout, scroller, windowPx, type, isNow, clockNow, hasStrip, isFirstReading, isArriving, tickets, rows, rewritesOf, words, pressed, lit, pointed, onPress, onGround, onNearEnd }: PictureProps) {
+export function Picture({ layout, scroller, keepScroll, windowPx, type, isNow, clockNow, hasStrip, isFirstReading, isArriving, tickets, rows, rewritesOf, words, pressed, lit, pointed, onPress, onGround, onNearEnd }: PictureProps) {
   const t = useTranslations('tickets.relations.picture');
   const { scale, style, measure } = type;
   const focus = useFocusIntent();
@@ -131,22 +133,24 @@ export function Picture({ layout, scroller, windowPx, type, isNow, clockNow, has
     focus.focus(() => ticketInPicture(next), { scroll: { block: 'nearest', inline: 'nearest' } });
   };
   return (
-    // The list's tickets are buttons of their own; the ground around them only closes what they opened.
-    <div data-arriving={isArriving || undefined} data-testid="tickets-picture" onClick={press} className="group/picture relative isolate overflow-y-clip" style={{ ...style, width: layout.width, height: layout.height }}>
-      <DayRules layout={layout} isNow={isNow} />
-      <Ruler layout={layout} isNow={isNow} clockNow={clockNow} isHeld={slidePx > 0 || scrolledAside > 0} />
-      <div className={cn('absolute inset-0 transition-[translate] ease-[var(--motion-ease)]', lit === null ? 'duration-[var(--motion-base)]' : 'duration-[var(--motion-settle)]')} style={{ translate: `${-slidePx}px` }}>
-        <ol aria-label={t('list')} onKeyDown={walk} onFocus={({ target }) => setFocused(numberAt(target) ?? null)}>
-          {layout.untaken.map(({ number, x, y, width }) => {
-            const title = tickets.get(number)?.title ?? '';
-            return <TimeTicket key={number} number={number} title={title} name={untaken(number, title)} form="wide" x={x} y={y} width={width} height={UNTAKEN_HEIGHT_PX} paperPx={UNTAKEN_HEIGHT_PX} stubPx={layout.stubPx} titleLines={1} tabs={0} isVacant isWhole={false} standing="not-begun" since={null} took={null} lines={null} emphasis={emphasisOf(number, true)} isPointed={number === pointed} isStop={number === stop} />;
-          })}
-          {placed.map((place) => {
-            const { ticket: { number, title, isOpen }, form, x, y, width, height, paperPx, titleLines } = place;
-            return <TimeTicket key={number} number={number} title={title} {...shown(place, layout.stubPx)} form={form} x={x} y={y} width={width} height={height} paperPx={paperPx} stubPx={layout.stubPx} titleLines={titleLines} tabs={tickets.get(number)?.leftForPerson ?? 0} isWhole={isOpen} lines={linesWith(number)} emphasis={emphasisOf(number, isOpen && form !== 'slim')} isPointed={number === pointed} isStop={number === stop} />;
-          })}
-        </ol>
-        {isFirstReading ? null : <RewriteLines lines={lines} width={layout.width} height={layout.height} pressed={pressed} isDim={lit !== null} />}
+    <div ref={keepScroll} data-testid="tickets-picture-window" className="absolute inset-0 overflow-auto overscroll-contain outline-none [scrollbar-width:none]">
+      {/* The list's tickets are buttons of their own; the ground around them only closes what they opened. */}
+      <div data-arriving={isArriving || undefined} data-testid="tickets-picture" onClick={press} className="group/picture relative isolate overflow-y-clip" style={{ ...style, width: layout.width, height: layout.height }}>
+        <DayRules layout={layout} isNow={isNow} />
+        <Ruler layout={layout} isNow={isNow} clockNow={clockNow} isHeld={slidePx > 0 || scrolledAside > 0} />
+        <div className={cn('absolute inset-0 transition-[translate] ease-[var(--motion-ease)]', lit === null ? 'duration-[var(--motion-base)]' : 'duration-[var(--motion-settle)]')} style={{ translate: `${-slidePx}px` }}>
+          <ol aria-label={t('list')} onKeyDown={walk} onFocus={({ target }) => setFocused(numberAt(target) ?? null)}>
+            {layout.untaken.map(({ number, x, y, width }) => {
+              const title = tickets.get(number)?.title ?? '';
+              return <TimeTicket key={number} number={number} title={title} name={untaken(number, title)} form="wide" x={x} y={y} width={width} height={UNTAKEN_HEIGHT_PX} paperPx={UNTAKEN_HEIGHT_PX} stubPx={layout.stubPx} titleLines={1} tabs={0} isVacant isWhole={false} standing="not-begun" since={null} took={null} lines={null} emphasis={emphasisOf(number, true)} isPointed={number === pointed} isStop={number === stop} />;
+            })}
+            {placed.map((place) => {
+              const { ticket: { number, title, isOpen }, form, x, y, width, height, paperPx, titleLines } = place;
+              return <TimeTicket key={number} number={number} title={title} {...shown(place, layout.stubPx)} form={form} x={x} y={y} width={width} height={height} paperPx={paperPx} stubPx={layout.stubPx} titleLines={titleLines} tabs={tickets.get(number)?.leftForPerson ?? 0} isWhole={isOpen} lines={linesWith(number)} emphasis={emphasisOf(number, isOpen && form !== 'slim')} isPointed={number === pointed} isStop={number === stop} />;
+            })}
+          </ol>
+          {isFirstReading ? null : <RewriteLines lines={lines} width={layout.width} height={layout.height} pressed={pressed} isDim={lit !== null} />}
+        </div>
       </div>
     </div>
   );
