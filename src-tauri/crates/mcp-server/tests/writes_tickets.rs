@@ -728,16 +728,13 @@ fn an_agent_that_takes_a_ticket_reads_which_two_places_it_is_to_settle() {
     );
     by_a_person(2, "");
     let line = json!({ "scope": "capabilities/heat", "also_changed": "src/menu/" });
-    assert_eq!(
-        agent.gets("start_ticket", &json!({ "take": "T-1" }))["settles"],
-        line
-    );
-    assert_eq!(
-        agent.gets("start_ticket", &json!({ "take": "T-2" }))["settles"],
-        Value::Null
-    );
     let take = json!({ "take": "T-1", "may_change": ["src/"], "done_when": ["it says so"] });
-    assert_eq!(agent.gets("start_ticket", &take)["settles"], line);
+    let plain = agent.gets("start_ticket", &json!({ "take": "T-2" }));
+    assert_eq!(plain["settles"], Value::Null);
+    for arguments in [json!({ "take": "T-1" }), take] {
+        let told = agent.gets("start_ticket", &arguments);
+        assert_eq!(told["settles"], line);
+    }
 }
 
 #[test]
@@ -1181,6 +1178,63 @@ fn a_concept_that_is_gone_is_not_the_one_that_has_its_name_now() {
     let mut other = Agent::start(&shop.at("menu-bar"), &vault);
     let told = other.gets("start_ticket", &with(heat(), "may_change", json!([name])));
     assert_eq!(told["may_change_the_same"], json!([]));
+}
+
+/// A ticket a person had written for a line of Relations, which names no other place.
+fn ticket_for_a_line(shop: &Shop, from: &str, to: &str, uids: &[(&str, &str)]) {
+    std::fs::create_dir_all(shop.tickets()).expect("the folder");
+    let uids = uids.iter();
+    let uids: String = uids
+        .map(|(slug, uid)| format!("  - {slug} {uid} mends\n"))
+        .collect();
+    let text = format!(
+        "---\nformat: ontology-atlas-ticket/v1\nnumber: 1\nid: a1\nwritten_by: person\nbegan: 2026-12-28T09:12:44Z\nasked_is: their_words\nconcept_uids:\n{uids}mends:\n  - {from}\n  - {to}\n---\n\n# Bars\n\n## Asked\n\nsettle it\n"
+    );
+    std::fs::write(shop.tickets().join("T-1.md"), text).expect("planted");
+}
+
+#[test]
+fn the_two_places_to_settle_have_the_names_of_now_where_no_scope_names_a_concept() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    let bar = "capabilities/menu-bar";
+    let mut agent = shop.agent_in("heat");
+    agent.gets("rename_concept", &rename(bar, "capabilities/top-bar"));
+    let take = json!({ "take": "T-1" });
+    ticket_for_a_line(&shop, bar, "src/x/", &[(bar, MENU_BAR)]);
+    let read = agent.gets("start_ticket", &take);
+    assert_eq!(
+        read["settles"],
+        json!({ "scope": "capabilities/top-bar", "also_changed": "src/x/" })
+    );
+    ticket_for_a_line(&shop, "src/x/", bar, &[(bar, MENU_BAR)]);
+    let read = agent.gets("start_ticket", &take);
+    assert_eq!(
+        read["settles"],
+        json!({ "scope": "src/x/", "also_changed": "capabilities/top-bar" })
+    );
+    assert_eq!(read["concepts_not_known"], json!([]));
+}
+
+#[test]
+fn a_place_to_settle_that_is_gone_is_not_the_concept_that_has_its_name_now() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    let bar = "capabilities/menu-bar";
+    let mut agent = shop.agent_in("heat");
+    std::fs::remove_file(shop.at("heat").join(format!("{bar}.md"))).expect("gone");
+    agent.gets("rename_concept", &rename("capabilities/sound", bar));
+    ticket_for_a_line(&shop, bar, "src/x/", &[(bar, MENU_BAR)]);
+    let plan = json!({ "take": "T-1", "may_change": ["src/"], "done_when": ["it says so"] });
+    for arguments in [json!({ "take": "T-1" }), plan] {
+        let told = agent.gets("start_ticket", &arguments);
+        assert_eq!(
+            told["settles"],
+            json!({ "scope": null, "also_changed": "src/x/" }),
+            "the sound has the name of the bar now"
+        );
+        assert_eq!(told["concepts_not_known"], json!([bar]));
+    }
 }
 
 #[test]

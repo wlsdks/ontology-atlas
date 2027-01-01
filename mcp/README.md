@@ -1199,8 +1199,10 @@ once. It is no concept, and no vault read or query returns it.
   (tickets) say which places a person saw changed together too often as they
   pressed for this ticket in Tickets › Relations. Only the app writes them, and
   they widen no scope. `start_ticket` answers the two places as `settles:
-  { scope, also_changed }`: tickets with `scope` as their scope often changed
-  `also_changed` too. It is `null` on any other ticket.
+  { scope, also_changed }`, by the names of now: tickets with `scope` as their
+  scope often changed `also_changed` too. A place is `null` where its concept is gone and
+  another one has its name, which `concepts_not_known` then tells. `settles` is
+  `null` on any other ticket.
 - **A ticket follows its concepts.** `may_change` and `must_not_change` stay in the
   file as they were written; `concept_uids` beside them holds `<slug> <uid>` for
   each concept whose note has a valid `uid:` that no other note has, and
