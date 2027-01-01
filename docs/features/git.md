@@ -34,13 +34,14 @@ repository's settings cannot send it to another folder.
 
 ## Project tabs
 
-Several projects stand as tabs in the title bar, where every other screen has the
+Projects stand as tabs in the title bar, where every other screen has the
 folder's chip. A press opens that project in the whole app, as the switcher does: Git
 has no folder of its own, so the map shows the same one. While it opens, the row
 stays and the pressed tab is marked. Each project opens on the place of Git it was
 left on. Back over such a change opens the project that was left, on its place.
 
-- **One project** keeps the chip, with `+` after it.
+- **One project** is a tab too, without a cross, and the press after it says *Add project*.
+  With two or more it is the `+` alone.
 - **`+`** lists the projects Atlas knows that have no tab, then *Choose another
   folder…*, the picker of every other door with its own question for a code folder.
   A project opened any other way while Git is shown gets a tab too.
@@ -93,9 +94,9 @@ On a page under 704 the names are only spoken.
   starts empty. It starts empty over SSH too where a user other than `git` was left out.
   Where `origin` has several addresses, another one to push to, or one that is set outside
   the repository's own settings, none is offered.
-- **Agents.** When a Claude Code session started in this working copy is open,
-  its mark and a word say whether it is working or waiting for the person, and
-  a press opens Work. Other tools are not seen, and none seen is not proof of none. It
+- **Agents.** While a Claude Code session started in this working copy works or waits for
+  the person, its mark and a word say which, its hint names the acts that wait for it, and
+  a press opens Work. One that is merely open holds nothing back and is not named here. Other tools are not seen, and none seen is not proof of none. It
   follows Work's own switch.
 - **The commit author** ends the bar: the name the next commit here carries. Its press
   opens the name, the email and the file they are set in, and *Change* sets both for this
@@ -548,22 +549,31 @@ macOS; elsewhere the page shows the file in its folder.
 
 ## History
 
-The list has the whole page until a commit is opened, and there each row also says its kind
-and scope, its author, its time and its short hash, each in a column. A press on a commit
+A row is one line that begins with the time. Then come the lines of the branches with the
+commit's place on them, the names on the commit (where the remote stands, its tags, where it was
+deployed), what it did as it was written, and at the end its short hash. Another person's name
+stands after the sentence; the sentence is cut before it. The pull request's number is on the
+opened commit. No line names today, which stands once over the times, beside the name of the
+checked-out branch. Each older day has a line of its own over its first commit. A commit out of
+its day's order, as on another branch, says its month and day in place of the time; a hover on
+either says the whole date.
+
+The list has the whole page until a commit is opened. A press on a commit
 opens it beside the list; its cross, or Escape, closes it and gives the list the page back.
+Beside it a row leaves out the type and the hash, and one name stands for all that are on a
+commit, with the number of the others. Nothing else moves.
 Coming back to the screen finds a commit that was open still open.
 
 Without a search, History draws the repository's branches. The checked-out branch
 stands on top with its own line in the accent, the default branch under it, and one
 curve joins the two where they part. Every other open branch with commits of its
 own is one row over the commit it leaves from: its name, and under it its newest commit.
-The newest commit of each day on a line says the day at its right.
 Each has a colour of its own, the same on its line, its name, its mark in the sidebar and, faintly,
 on the ground under its name and its commits, so that where a branch begins and ends is seen; the
 default branch has no ground. It keeps that colour while Atlas is open; a tag has a shape of its own. Where an agent works on a branch, its
 mark stands over the newest commit, where the next one will come, and a branch without a commit
 of its own is drawn while an agent is at it. A ring says that opening the row shows more commits, a dot that it
-does not. The number of its commits stands at the right of a branch's name; a press on it, on a
+does not. The number of its commits stands right after a branch's name; a press on it, on a
 merge's chevron, or Right and Left opens the branch or the merge in place to eight commits, with a row for the others. Of more than four branches at one commit three
 stand and a row brings the rest. Branches whose start is on neither line, or was not
 found, stand under a short heading of their own after the default branch's first 30
@@ -575,31 +585,27 @@ says so on its own page. What was opened, the open commit and the place in the l
 there again after leaving, and an answer that differs moves no row being read.
 
 A search, a branch chosen in the sidebar, and a repository whose tree cannot be
-read show one plain list, which the rest of this section describes.
+read show one plain list of the same rows, which the rest of this section describes.
 
 What landed on the checked-out branch, newest first, 200 commits at a time: its own
-commits and the merges into it, a heading for each day. A row is one
-line: what the commit did, and one thing beside it. That is where the remote's
-branch stood at the last fetch while newer commits are only here, else a tag,
-else the author where it is another person. Its type, scope, pull
-request, author, time and files stand on the opened commit. A merge that brought
+commits and the merges into it. A merge that brought
 more than one commit has a chevron, shown on hover, on focus and while it is
 open, and opens in place to them, by a press or with Right and Left. A merge GitHub
 names after its branch is called by its pull request's title.
 
 Where the branch left the default one, a line in the list says that everything from
 there on is in that branch too. Above it stand the branch's own commits, beside
-a thin line that ends there, with a dot for each one that is no merge. A search, a branch that never left and one that shares nothing have no such
+a line that ends there. A search, a branch that never left and one that shares nothing have no such
 line. When Git takes long to find the place, the line waits until it moves no row in view.
 
-While the list is scrolled, one line at its top keeps saying which day the first
+While the list is scrolled, one line at its top keeps saying which older day the first
 row in view is of, or which merge brought it.
 
 Search looks in the message, the author and the hash of every commit, those a
 merge brought included, not in file names. In History it looks through every branch,
-here and on a remote; with a branch chosen, through that one. The days stay over what was found,
-with the count beside the first; a row whose title does not hold the searched
-words shows beside it what does. A commit that is the whole of a merge also
+here and on a remote; with a branch chosen, through that one. The older days stay over what was found,
+and the line over the first row says how many there are; a row whose title does not hold the searched
+words shows after it what does. A commit that is the whole of a merge also
 found is listed once. Enter opens the first one found and Down goes on to the
 list. When the search is cleared, the list shows the commit opened from it, or where it
 stood before.
@@ -670,7 +676,8 @@ has an answer.
   History. A run opens to its jobs on one scale of time, with the step that failed. The log
   is on GitHub, where a link leads. A run that had not ended is drawn as of the moment it
   was seen, without anything that moves; *Ask now* looks once more.
-- **History** wears the same marks at the end of a commit's title once GitHub was asked.
+- **History** says on a commit's line, in place of its dot, what CI said, once GitHub was asked,
+  and before its sentence where it was deployed.
 - **Without an answer** the page says which it is: a limit with the time it ends, a
   repository GitHub does not show, no connection, or an `origin` that is elsewhere. An
   answer from before stays under that notice. Atlas tries again by itself only where the

@@ -328,15 +328,19 @@
   "agent": {
     "working": "{agent} 세션이 작업 중",
     "waiting": "{agent} 세션이 내 답을 기다림",
-    "open": "{agent} 세션이 열려 있음",
     "several": "에이전트 세션 {count, number}개",
     "severalWaiting": "에이전트 세션 {count, number}개, {waiting, number}개가 내 답을 기다림",
+    "holds": "끝날 때까지 이 폴더에서는 Switch, New branch, Stash, Pop을 할 수 없어요. 누르면 그 작업이 열려요.",
     "hint": "이 폴더에서 시작한 Claude Code 세션만 보여요. 다른 에이전트도 여기서 작업 중일 수 있어요.",
     "row": {
       "waiting": "답 필요",
       "working": "작업 중",
       "changing": "변경 중",
       "open": "열림"
+    },
+    "next": {
+      "working": "끝날 때까지 Switch와 Stash는 기다려요",
+      "waiting": "눌러서 작업 화면에서 답하기"
     }
   },
   "files": {
