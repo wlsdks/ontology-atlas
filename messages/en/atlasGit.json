@@ -328,15 +328,19 @@
   "agent": {
     "working": "{agent} is working here",
     "waiting": "{agent} is waiting for you",
-    "open": "{agent} is open here",
     "several": "{count, plural, one {# agent session} other {# agent sessions}} here",
     "severalWaiting": "{count, number} agent sessions, {waiting, number} waiting for you",
+    "holds": "Until it is done, Switch, New branch, Stash and Pop wait in this folder. Press to open that work.",
     "hint": "Atlas sees Claude Code sessions started in this folder. Others may be working here too.",
     "row": {
       "waiting": "Waits",
       "working": "Working",
       "changing": "Changing",
       "open": "Open"
+    },
+    "next": {
+      "working": "Switch and Stash wait until it is done",
+      "waiting": "Press to answer in Work"
     }
   },
   "files": {
