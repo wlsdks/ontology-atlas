@@ -82,6 +82,10 @@ test.describe("harness tab", () => {
       await expect(detail).toHaveAttribute("data-harness-item", "file:CLAUDE.md");
       await expect(detail).toContainText("@AGENTS.md");
       expect((await axeAudit(page)).violations).toEqual([]);
+
+      await tab(page, "start").click();
+      await expect(page.getByTestId("harness-start-hero")).toBeVisible();
+      expect((await axeAudit(page)).violations).toEqual([]);
     });
 
     await test.step("Checks adds no WCAG violation", async () => {

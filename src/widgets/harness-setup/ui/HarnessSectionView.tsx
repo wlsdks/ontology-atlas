@@ -300,23 +300,17 @@ export function HarnessSectionView({
   /* The lead tells how to read the rows, so it goes where there is none. */
   const listsNothing = everythingAbsent && tab !== 'checks' && !skipShown;
   const nothingUnderFilter = !everythingAbsent && categories.every((entry) => sizeOf(entry) === 0);
-  const groupLines = (
+  const groupLines = tab === 'checks' ? null : (
     <InfoHint label={say('info.label')} align="left" className="align-middle">
-      {tab === 'checks' ? (
-        <p className="text-label text-[color:var(--color-text-secondary)]">{say('answers.checksInfo')}</p>
-      ) : (
-        <>
-          <p className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('info.groups')}</p>
-          <dl className="mt-2 flex flex-col gap-1.5 text-label">
-            {categories.map((entry) => (
-              <div key={entry.key}>
-                <dt className="text-[color:var(--color-text-secondary)]">{t(`groups.${entry.id}`)}</dt>
-                <dd className="text-[color:var(--color-text-tertiary)]">{t(`loop.groupLine.${entry.id}`)}</dd>
-              </div>
-            ))}
-          </dl>
-        </>
-      )}
+      <p className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('info.groups')}</p>
+      <dl className="mt-2 flex flex-col gap-1.5 text-label">
+        {categories.map((entry) => (
+          <div key={entry.key}>
+            <dt className="text-[color:var(--color-text-secondary)]">{t(`groups.${entry.id}`)}</dt>
+            <dd className="text-[color:var(--color-text-tertiary)]">{t(`loop.groupLine.${entry.id}`)}</dd>
+          </div>
+        ))}
+      </dl>
       {tab === 'context' && setup.codexSession ? (
         <p className="mt-3 text-label text-[color:var(--color-text-secondary)]">{say('context.limitInfo')}</p>
       ) : null}
@@ -327,7 +321,7 @@ export function HarnessSectionView({
     <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5">
       <h2 id={titleId} data-testid="harness-answer" className="text-balance text-title leading-title font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">
         {say(`answers.${key}`, values)}
-        <span className="ml-2 inline-flex align-middle">{groupLines}</span>
+        {groupLines ? <span className="ml-2 inline-flex align-middle">{groupLines}</span> : null}
       </h2>
       {headAction}
       <p className={cn(LEAD, 'col-span-2')}>{say(`answers.lead.${tab}`)}</p>

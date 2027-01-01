@@ -105,10 +105,10 @@ export function HarnessStartView({ sources, code, connect, prelude, scrollKey, o
     };
   };
 
-  const improveRow = (): StartRow => {
+  const improveRow = (): StartRow | null => {
     const open = <OpenTab id="improve" onOpen={onOpen}>{t('improve.open')}</OpenTab>;
     if (improve.load.status === 'failed') return { id: 'improve', answer: t('improve.unread'), press: open };
-    if (!improveState) return { id: 'improve', answer: null };
+    if (!improveState) return improve.load.status === 'unavailable' ? null : { id: 'improve', answer: null };
     switch (improveStanding(improveState)) {
       case 'unsupported':
         return { id: 'improve', answer: improveWords('windows.body') };
@@ -158,9 +158,9 @@ export function HarnessStartView({ sources, code, connect, prelude, scrollKey, o
     };
   };
 
-  const versionsRow = (): StartRow => {
+  const versionsRow = (): StartRow | null => {
     if (rulesUnread) return { id: 'versions', answer: <RulesNotRead why={rulesUnread} /> };
-    if (!rules || rulesRoot === null) return { id: 'versions', answer: null };
+    if (!rules || rulesRoot === null) return rules === undefined ? { id: 'versions', answer: null } : null;
     const saved = rules.versions.length;
     const canSave = rules.folder.kind !== 'nothing' && rules.folder.kind !== 'same-as';
     return {
@@ -173,7 +173,8 @@ export function HarnessStartView({ sources, code, connect, prelude, scrollKey, o
     };
   };
 
-  const rowOf = (row: StartRowId): StartRow => {
+  /** `null` where this computer cannot answer a problem at all; an answer still being read leaves its place empty. */
+  const rowOf = (row: StartRowId): StartRow | null => {
     if (row === heroRow) return { id: row, answer: t('atTop'), isFault: hero?.kind === 'fault' || hero?.kind === 'conflict' };
     if (row === 'improve') return improveRow();
     if (row === 'conflicts') return conflictsRow();
@@ -223,7 +224,7 @@ export function HarnessStartView({ sources, code, connect, prelude, scrollKey, o
           <StartRows
             headingId={hero ? `${id}-rows` : titleId}
             heading={hero ? t('title') : null}
-            rows={code === 'map-without-code' ? EVERY_ROW.map(solves) : code === 'connected' ? EVERY_ROW.map(rowOf) : [...SECTIONS, 'versions' as const].map(rowOf)}
+            rows={code === 'map-without-code' ? EVERY_ROW.map(solves) : (code === 'connected' ? EVERY_ROW : [...SECTIONS, 'versions' as const]).map(rowOf).filter((row) => row !== null)}
           />
           {code === 'opened-without-map' ? (
             <StartRows

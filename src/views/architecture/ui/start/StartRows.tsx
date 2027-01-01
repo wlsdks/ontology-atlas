@@ -15,7 +15,8 @@ export interface StartRow {
   press?: ReactNode;
 }
 
-const ROW = 'grid grid-cols-[17.5rem_minmax(0,1fr)_auto] items-center gap-x-6 @min-[75rem]/harness:grid-cols-[22rem_minmax(0,1fr)_minmax(0,1fr)_auto]';
+/** One set of columns for every row, so the answers and the presses line up however long each is. */
+const COLUMNS = 'grid grid-cols-[17.5rem_minmax(0,1fr)_minmax(9.5rem,auto)] gap-x-6 @min-[75rem]/harness:grid-cols-[22rem_minmax(0,1fr)_minmax(0,1fr)_minmax(9.5rem,auto)]';
 
 /** A press that only opens a tab is plain; one that does something, or has something waiting, is boxed. */
 export function OpenTab({ id, waiting = false, onOpen, children }: { id: StartRowId; waiting?: boolean; onOpen: (id: StartRowId) => void; children: ReactNode }) {
@@ -33,9 +34,9 @@ export function StartRows({ headingId, heading, headingPress = null, rows }: { h
           {headingPress}
         </div>
       )}
-      <ul className="border-t border-[color:var(--color-border-strong)]">
+      <ul className={cn(COLUMNS, 'border-t border-[color:var(--color-border-strong)]')}>
         {rows.map(({ id, answer, second, isFault = false, press }) => (
-          <li key={id} data-start-row={id} data-fault={isFault || undefined} className={cn(ROW, 'min-h-15 border-b border-[color:var(--color-divider)] py-2')}>
+          <li key={id} data-start-row={id} data-fault={isFault || undefined} className="col-span-full grid min-h-15 grid-cols-subgrid items-center border-b border-[color:var(--color-divider)] py-2">
             <span className="text-pretty text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(`when.${id}`)}</span>
             <span className="flex min-w-0 flex-col @min-[75rem]/harness:contents">
               <span className="flex min-w-0 items-baseline gap-2 text-body tabular-nums text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
@@ -44,7 +45,7 @@ export function StartRows({ headingId, heading, headingPress = null, rows }: { h
               </span>
               <span className="min-w-0 text-pretty text-body tabular-nums text-[color:var(--color-text-tertiary)] empty:hidden [overflow-wrap:anywhere] @min-[75rem]/harness:empty:block">{second}</span>
             </span>
-            {press ?? <span />}
+            <span className="flex justify-end">{press}</span>
           </li>
         ))}
       </ul>

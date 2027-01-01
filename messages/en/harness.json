@@ -882,8 +882,7 @@
     "lead": {
       "context": "If a rule is ignored, check here first that it is read. The other files are read only when needed.",
       "guardrails": "Check what stops an agent before it does something harmful.",
-      "checks": "Shows the checks an agent's work passes on its way to merge."
-    },
-    "checksInfo": "Atlas only reads the hook and workflow files. It runs nothing."
+      "checks": "Shows the checks an agent's work passes on its way to merge. Atlas only reads the files and runs none of them."
+    }
   }
 }

@@ -291,7 +291,7 @@ describe('Improve', () => {
     state.improve = { ...fixture, read: { ...fixture.read, sessions: 0, subagents: 0, notes: 0 } };
     await mount();
     expect(screen.queryByTestId('harness-start-hero')).toBeNull();
-    expect(screen.getByTestId('harness-start').querySelectorAll('[data-start-row]')).toHaveLength(6);
+    expect([...screen.getByTestId('harness-start').querySelectorAll<HTMLElement>('[data-start-row]')].map((row) => row.dataset.startRow), 'no versions can be saved here').toEqual(['context', 'guardrails', 'checks', 'improve', 'conflicts']);
   });
 
   it('opens a missing guard from Start here on its own row', async () => {
