@@ -15,7 +15,7 @@ use crate::filter_values::{ContentUse, Guard};
 use crate::late_config::setting_read_late;
 use crate::named_programs::{
     CONFIG_OUTPUT_LIMIT, ClaimedNames, End, Included, LFS, NamedPrograms, NetworkProgram,
-    ReadRepository,
+    NetworkPrograms, ReadRepository,
 };
 use crate::nested_repositories::{NESTED_LIMIT, Reach, programs_in_reach, reach_of};
 use crate::pre_read::{
@@ -58,7 +58,7 @@ pub(crate) fn config_overrides_for<S: AsRef<str>>(
             place = Place::CheckedOut(folder);
             let reach = Reach::CheckedOut;
             let there = programs_in_reach(place.clone(), environment, reach, NESTED_LIMIT)?;
-            programs.merge(&there, "");
+            programs.merge(&there);
         }
         OtherCheckout::New | OtherCheckout::Unknown => {
             return Err(HardeningError::ConditionalSettings);
@@ -152,24 +152,30 @@ pub(crate) fn refuse_unread_settings(
 /// network run `args` and that this crate does not turn off: one for connecting, signing in,
 /// signing or moving large files, such as `core.sshCommand`, and for a pull one through which the
 /// config can change on the way (`crate::late_config`). None when only the person's own config
-/// names one. The caller refuses the run, unless the person accepted the only one there is.
+/// names one. The caller refuses the run, unless the person accepted the only one of each repository.
 /// `environment` is the one the run would start from; `None` is this process's.
 pub fn repository_network_programs<S: AsRef<str>>(
     cwd: &Path,
     args: &[S],
     environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
-) -> Result<Vec<NetworkProgram>, HardeningError> {
+) -> Result<NetworkPrograms, HardeningError> {
     let environment = environment.unwrap_or_else(|| std::env::vars_os().collect());
     let place = Place::of(cwd, args);
-    let mut named = programs_in_reach(place, &environment, Reach::Kept, NESTED_LIMIT)?.network;
+    let read = programs_in_reach(place, &environment, Reach::Kept, NESTED_LIMIT)?;
+    let has_repository_inside = read.repositories_inside > 0;
+    let mut named = read.network;
     if subcommand_of(args) == Some("pull") {
         let late = setting_changed_on_the_way(cwd, Some(environment))?;
         named.extend(late.map(|setting| NetworkProgram {
             setting,
+            inside: None,
             command: None,
         }));
     }
-    Ok(named)
+    Ok(NetworkPrograms {
+        named,
+        has_repository_inside,
+    })
 }
 
 /// The half of [`repository_network_programs`] that a run which writes a commit's files into `cwd` meets

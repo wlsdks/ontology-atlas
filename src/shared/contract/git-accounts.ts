@@ -4,28 +4,28 @@
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** Which Git account this repository has, and what choosing each other one would write. */
-    git_accounts_here: { kind: 'fetch'; input: GitAccountsHereInput; output: GitAccountsNow; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-gone' | 'git-account-label' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    git_accounts_here: { kind: 'fetch'; input: GitAccountsHereInput; output: GitAccountsNow; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-address-rule' | 'git-account-gone' | 'git-account-label' | 'git-account-own-user' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-open' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** The Git accounts registered on this computer, and the name and email Git has for it. */
-    git_accounts_kept: { kind: 'fetch'; input: GitAccountsKeptInput; output: GitAccountList; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-gone' | 'git-account-label' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    git_accounts_kept: { kind: 'fetch'; input: GitAccountsKeptInput; output: GitAccountList; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-address-rule' | 'git-account-gone' | 'git-account-label' | 'git-account-own-user' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-open' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   }
   interface Acts {
-    /** Has this repository commit and sign in under one Git account, or under this computer's. */
-    git_account_choose: { kind: 'act'; input: GitAccountChooseInput; shown: null; did: GitAccountChosen; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-gone' | 'git-account-label' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Has this repository commit under one Git account and try its sign-in first, or this computer's. */
+    git_account_choose: { kind: 'act'; input: GitAccountChooseInput; shown: null; did: GitAccountChosen; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-address-rule' | 'git-account-gone' | 'git-account-label' | 'git-account-own-user' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-open' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Puts back the account, the sign-in and the address this repository had before a choice. */
-    git_account_put_back: { kind: 'act'; input: GitAccountPutBackInput; shown: null; did: null; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-gone' | 'git-account-label' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    git_account_put_back: { kind: 'act'; input: GitAccountPutBackInput; shown: null; did: GitAccountPutBackDone; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-address-rule' | 'git-account-gone' | 'git-account-label' | 'git-account-own-user' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-open' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Takes a Git account off this computer's list, and leaves every repository as it is. */
-    git_account_remove: { kind: 'act'; input: GitAccountRemoveInput; shown: null; did: null; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-gone' | 'git-account-label' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    git_account_remove: { kind: 'act'; input: GitAccountRemoveInput; shown: null; did: null; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-address-rule' | 'git-account-gone' | 'git-account-label' | 'git-account-own-user' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-open' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Adds a Git account to this computer's list, or changes one of it, and leaves every repository as it is. */
-    git_account_save: { kind: 'act'; input: GitAccountSaveInput; shown: null; did: GitAccountSaved; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-gone' | 'git-account-label' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
-    /** Lets Push, Pull and Fetch sign in with the key this repository names, while it names that key alone. */
-    git_key_accept: { kind: 'act'; input: GitKeyAcceptInput; shown: null; did: null; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-gone' | 'git-account-label' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    git_account_save: { kind: 'act'; input: GitAccountSaveInput; shown: null; did: GitAccountSaved; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-address-rule' | 'git-account-gone' | 'git-account-label' | 'git-account-own-user' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-open' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Lets Push, Pull and Fetch offer the key this repository names, while it names that key alone. */
+    git_key_accept: { kind: 'act'; input: GitKeyAcceptInput; shown: null; did: null; code: 'git-account-address' | 'git-account-address-needed' | 'git-account-address-rule' | 'git-account-gone' | 'git-account-label' | 'git-account-own-user' | 'git-account-saved-sign-in' | 'git-account-settings-outside' | 'git-account-settings-overruled' | 'git-account-settings-variable' | 'git-account-undo-gone' | 'git-accounts-damaged' | 'git-accounts-newer' | 'git-accounts-not-kept' | 'git-accounts-too-many' | 'git-command-failed' | 'git-identity-invalid' | 'git-key-gone' | 'git-key-not-alone' | 'git-key-open' | 'git-key-path' | 'git-repo-missing' | 'git-settings-busy' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   }
 }
 
 /**
  * How an account signs in, for a row of it.
  */
-export type AccountSignIn = { "kind": "computer" } | { "kind": "key", path: string, isThere: boolean, } | { "kind": "saved", user: string, host: string, };
+export type AccountSignIn = { "kind": "computer" } | { "kind": "key", path: string, file: KeyFileHere, } | { "kind": "saved", user: string, host: string, };
 
 export type AccountWanted = { "kind": "this-computers", } | { "kind": "listed", id: string, };
 
@@ -55,7 +55,7 @@ address: string | null,
  */
 needsAddress: boolean,
 /**
- * The saved sign-in is for another host than the remote's, or the remote is reached by SSH.
+ * The saved sign-in is for another host than the remote's, or the remote is not reached by HTTPS.
  */
 isSignInUnused: boolean, };
 
@@ -95,6 +95,12 @@ export type GitAccountList = {
  * `null` where Git has no name or no email on this computer.
  */
 defaultAccount: DefaultAccount | null, accounts: Array<GitAccountRow>, };
+
+export type GitAccountPutBackDone = {
+/**
+ * The settings that another program changed since, which stay as it left them.
+ */
+left: Array<string>, };
 
 export type GitAccountPutBackInput = { vaultPath: AskedVault, undo: number, };
 
@@ -148,11 +154,15 @@ earlierAddress: string | null,
  */
 unpushed: Count, hasSubmodules: boolean, program: NamedProgram | null,
 /**
- * Where the key this repository signs in with should be and is not.
+ * The key this repository names, where `ssh` would not take it.
  */
-keyGoneFrom: string | null,
+unusableKey: UnusableKey | null,
 /**
- * The variable Atlas was started with that says how to sign in, over every setting.
+ * A user that the repository names for its sign-in, beside which no account of the list is told.
+ */
+leftUserName: LeftUserName | null,
+/**
+ * The variable Atlas was started with that says how `ssh` signs in, where it wins here.
  */
 variable: string | null, };
 
@@ -161,6 +171,20 @@ export type GitKeyAcceptInput = { vaultPath: AskedVault,
  * The key the person saw.
  */
 key: string, };
+
+/**
+ * Whether `ssh` would take a key.
+ */
+export type KeyFileHere = "usable" | "gone" | "open-to-others";
+
+/**
+ * A user that stands in the repository's settings and that Atlas did not write.
+ */
+export type LeftUserName = {
+/**
+ * `null` where it is for every host, or the setting does not say for which.
+ */
+host: string | null, };
 
 /**
  * The repository names a program to sign in with that was not chosen here, and Atlas starts none.
@@ -182,3 +206,5 @@ export type SettingLine = { key: string, value: string | null, };
 export type SignInKept = "in-address" | "other-push-address";
 
 export type SignInTyped = { "kind": "computer", } | { "kind": "key", path: string, } | { "kind": "saved", user: string, host: string, };
+
+export type UnusableKey = { path: string, file: KeyFileHere, };

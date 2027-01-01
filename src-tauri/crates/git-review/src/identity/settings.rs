@@ -10,8 +10,9 @@ use super::super::runner::{LocalRun, run_local_with_variables};
 use crate::classify::refused_by_git;
 
 /// The settings read, as `git config --get-regexp` matches them: section and last part in lower
-/// case. An address of `origin` may hold a token, so it is told to nobody as it stands.
-const READ: &str = r"^((user|author|committer)\.(name|email)|user\.signingkey|commit\.gpgsign|gpg\.format|gpg\.ssh\.defaultkeycommand|core\.(worktree|sshcommand)|credential\..*\.username|remote\.origin\.(url|pushurl))$";
+/// case. An address of `origin` may hold a token, and so may a rule that rewrites one: both are told to
+/// nobody as they stand.
+const READ: &str = r"^((user|author|committer)\.(name|email)|user\.signingkey|commit\.gpgsign|gpg\.format|gpg\.ssh\.defaultkeycommand|core\.(worktree|sshcommand)|credential\.(.*\.)?username|remote\.origin\.(url|pushurl)|url\..*\.(insteadof|pushinsteadof))$";
 
 /// `git config` ends with this when nothing matches.
 const NO_MATCH: i32 = 1;
@@ -241,6 +242,11 @@ impl<'a> Settings<'a> {
         }
     }
 
+    /// A variable that every Git run here gets.
+    pub(crate) fn variable(&self, name: &str) -> Option<&OsString> {
+        self.surroundings.get(name)
+    }
+
     pub(crate) fn last(&self, key: &str) -> Option<&Entry> {
         let key = as_printed(key);
         self.entries.iter().rev().find(|entry| entry.key == key)
@@ -257,6 +263,17 @@ impl<'a> Settings<'a> {
         let own = [Source::Repository, Source::Worktree];
         let entries = self.entries.iter();
         entries.filter(move |entry| own.contains(&entry.source))
+    }
+
+    /// Every setting of a section, wherever it stands.
+    pub(crate) fn of_section(&self, section: &str) -> impl Iterator<Item = &Entry> {
+        let is_of = move |entry: &&Entry| {
+            entry
+                .key
+                .split_once('.')
+                .is_some_and(|(of, _)| of == section)
+        };
+        self.entries.iter().filter(is_of)
     }
 
     /// Who the person is where no repository says otherwise, and the file that says it.

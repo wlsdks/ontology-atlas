@@ -19,6 +19,8 @@ pub(super) fn account_scene(act: &str, door: Door) -> Scene {
     let (work, data, key) = (folder.join("work"), folder.join("data"), folder.join("key"));
     std::fs::create_dir(&data).unwrap();
     std::fs::write(&key, "").unwrap();
+    #[cfg(unix)]
+    std::fs::set_permissions(&key, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
     test_git_settings::repository(&work, &test_git_settings::TESTER);
     let names_key = format!(
         "ssh -i '{}' -o IdentityFile=none -o IdentitiesOnly=yes -o ControlPath=none",

@@ -96,6 +96,75 @@ fn an_accepted_key_starts_until_the_repository_names_anything_else() {
         fetch(&world),
         Err(format!("git-key-gone: {}", key.display()))
     );
-    assert_eq!(world.here()["keyGoneFrom"], json!(key));
+    assert_eq!(
+        world.here()["unusableKey"],
+        json!({ "path": key, "file": "gone" })
+    );
     assert!(!mark.exists());
+}
+
+/// `ssh` skips such a file without a word and goes on to the next key.
+#[test]
+fn a_key_that_others_may_read_signs_nobody_in() {
+    use std::os::unix::fs::PermissionsExt;
+    let world = World::new("accounts-key-open");
+    let (programs, mark) = marked(&world);
+    let _git = stand_in::install(&programs, Duration::from_mins(1));
+    let key = world.key("key");
+    let work = world.add("Work", "kim@work.example", &with_key(&key));
+    world.choose(&work).unwrap();
+    let before = world.config();
+    for mode in [0o640, 0o604, 0o644] {
+        fs::set_permissions(&key, fs::Permissions::from_mode(mode)).unwrap();
+        assert_eq!(
+            fetch(&world),
+            Err(format!("git-key-open: {}", key.display())),
+            "{mode:o}"
+        );
+        let here = world.here();
+        let unusable = json!({ "path": key, "file": "open-to-others" });
+        assert_eq!(here["unusableKey"], unusable);
+        let row = &here["accounts"][0]["account"]["signsIn"];
+        assert_eq!(row["file"], "open-to-others");
+        assert_eq!(world.choose(&work), Err("git-key-open".into()));
+        let again = typed("Other", "kim@else.example", &with_key(&key));
+        assert_eq!(world.save(&again), Err("git-key-open".into()));
+    }
+    assert_eq!(world.config(), before);
+    only_mine(&key);
+    assert_eq!(fetch(&world), Ok(false), "the stand-in ended it");
+    assert!(mark.exists());
+}
+
+/// The `git` of this test writes another program between the check and the run.
+#[test]
+fn a_program_swapped_in_after_the_check_does_not_start() {
+    let world = World::new("accounts-swap");
+    let (programs, mark) = marked(&world);
+    let key = world.key("key");
+    let work = world.add("Work", "kim@work.example", &with_key(&key));
+    world.choose(&work).unwrap();
+    let swapped = world.repo.top.join("swapped");
+    let planted = programs.join("planted");
+    let body = format!("echo planted >> '{}'\nexit 1", swapped.display());
+    test_git_settings::write_stand_in(&planted, &body);
+    let found = std::process::Command::new("/bin/sh")
+        .args(["-c", "command -v git"])
+        .output();
+    let git = String::from_utf8(found.unwrap().stdout).unwrap();
+    let git = git.trim();
+    let body = format!(
+        "for word; do\n  if [ \"$word\" = fetch ]; then '{git}' config --file '{}' core.sshCommand '{}'; fi\n\
+         done\nexec '{git}' \"$@\"",
+        world.repo.config().display(),
+        planted.display(),
+    );
+    test_git_settings::write_stand_in(&programs.join("git"), &body);
+    let _git = stand_in::install(&programs, Duration::from_mins(1));
+    assert_eq!(fetch(&world), Ok(false));
+    assert_eq!(
+        world.own("core.sshCommand"),
+        Some(planted.display().to_string())
+    );
+    assert!(mark.exists() && !swapped.exists());
 }

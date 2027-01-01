@@ -37,8 +37,7 @@ pub(crate) struct GitAccountChosen {
 
 impl Operation for GitAccountChoose {
     const NAME: &'static str = "git_account_choose";
-    const SUMMARY: &'static str =
-        "Has this repository commit and sign in under one Git account, or under this computer's.";
+    const SUMMARY: &'static str = "Has this repository commit under one Git account and try its sign-in first, or this computer's.";
 }
 
 impl Act for GitAccountChoose {

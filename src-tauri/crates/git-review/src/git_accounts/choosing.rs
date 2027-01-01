@@ -9,13 +9,18 @@ use git_calls::key_command::KeyPath;
 use uuid::Uuid;
 
 use super::GitAccounts;
+use super::account::SignsIn;
 use super::failure::GitAccountFailure;
-use super::kept::{Choice, Kept};
-use super::lines::{KeyChange, ORIGIN, Plan, of_account, of_the_default};
+use super::kept::{Choice, Kept, SignInLeft};
+use super::lines::{
+    KeyChange, ORIGIN, Plan, SSH_COMMAND, of_account, of_the_default, saved_sign_in_key,
+};
+use super::origin::{Remote, Transport};
+use super::own_user::OwnUser;
 use super::standing::{Asked, Here};
 use crate::identity::carried;
 use crate::identity::own_config::{LockedConfig, Place};
-use crate::identity::settings::{Field, Settings, Source};
+use crate::identity::settings::{Field, Settings, Source, as_printed};
 use crate::identity::undo::Undo;
 
 /// Undos held at once, the oldest forgotten first: the page offers the last one of a repository.
@@ -32,6 +37,12 @@ pub(crate) struct Choices {
 struct PutBack {
     repository: PathBuf,
     settings: Undo,
+    beside: Beside,
+}
+
+/// What Atlas keeps of a repository beside the repository's own settings.
+#[derive(Clone)]
+struct Beside {
     accepted: Option<KeyPath>,
     choice: Option<Choice>,
 }
@@ -46,9 +57,17 @@ impl Choices {
         self.last
     }
 
-    fn of(&self, number: u32) -> Option<PutBack> {
-        let mut held = self.held.iter();
-        held.find_map(|(kept, put_back)| (*kept == number).then(|| put_back.clone()))
+    /// What choice `number` replaced, where no later one wrote to the same settings: every worktree of a
+    /// repository shares them.
+    fn of_the_latest(&self, number: u32) -> Option<PutBack> {
+        let at = self.held.iter().position(|(kept, _)| *kept == number)?;
+        let (_, put_back) = self.held.get(at)?;
+        let mut later = self.held.iter().skip(at + 1);
+        let is_latest = later.all(|(_, other)| {
+            other.settings.config != put_back.settings.config
+                && other.repository != put_back.repository
+        });
+        is_latest.then(|| put_back.clone())
     }
 }
 
@@ -95,10 +114,10 @@ fn plan(choosing: &Choosing, here: &Here<'_>, kept: &Kept) -> Result<Plan, GitAc
         Wanted::Account(id) => {
             let account = kept.account(id).ok_or(GitAccountFailure::NotListed)?;
             let plan = of_account(account, before, choosing.typed_address.as_deref())?;
-            match &plan.key {
-                KeyChange::Accepts(key) if !key.is_there() => Err(GitAccountFailure::KeyGone),
-                _ => Ok(plan),
+            if let KeyChange::Accepts(key) = &plan.key {
+                GitAccountFailure::check_key(key)?;
             }
+            Ok(plan)
         }
     }
 }
@@ -131,7 +150,7 @@ impl GitAccounts {
         let settings = Settings::read(top, &surroundings)
             .map_err(|error| GitAccountFailure::of_git(&error))?;
         let config = own_config(&choosing.asked, &settings)?;
-        let mut locked = LockedConfig::of(turn, top, &surroundings, config)
+        let mut locked = LockedConfig::of(turn, top, &surroundings, config.clone())
             .map_err(|error| GitAccountFailure::of_git(&error))?;
         if sha256_hex(&locked.before) != seen.config {
             return Err(GitAccountFailure::Busy);
@@ -151,6 +170,7 @@ impl GitAccounts {
                 .map_err(|error| GitAccountFailure::of_git(&error))?,
         );
         refuse_what_would_not_count(&after, plan)?;
+        refuse_another_sign_in(&after, plan, &config)?;
         if let (Some(name), Some(email)) =
             (value_of(plan, Field::Name), value_of(plan, Field::Email))
         {
@@ -164,21 +184,24 @@ impl GitAccounts {
             }
         }
         let set = plan.lines.iter().map(|line| line.value.clone());
+        let choice = plan.choice.clone().map(|choice| Choice {
+            left: Some(SignInLeft::of(&after, &plan.signs_in)),
+            ..choice
+        });
         let put_back = PutBack {
             repository: repository.clone(),
             settings: undo
                 .after(&locked, set)
                 .map_err(|error| GitAccountFailure::of_git(&error))?,
-            accepted: accepted_keys::accepted_in(top).and_then(|line| KeyPath::of_command(&line)),
-            choice: self.0.file.read()?.repositories.remove(repository),
+            beside: self.beside(top, repository)?,
         };
-        self.stand(top, repository, &plan.key, plan.choice.as_ref())
+        self.stand(top, repository, &plan.key, choice.as_ref())
             .and_then(|()| {
                 locked
                     .take_place()
                     .map_err(|error| GitAccountFailure::of_git(&error))
             })
-            .inspect_err(|_| self.as_before(top, &put_back))?;
+            .inspect_err(|_| self.as_before(top, repository, &put_back.beside))?;
         Ok(self.choices().keep(put_back))
     }
 
@@ -200,12 +223,17 @@ impl GitAccounts {
         self.0.file.set_choice(repository, choice)
     }
 
-    fn as_before(&self, top: &Path, put_back: &PutBack) {
-        let accepted = accepted_keys::accept(top, put_back.accepted.as_ref());
-        let choice = self
-            .0
-            .file
-            .set_choice(&put_back.repository, put_back.choice.as_ref());
+    fn beside(&self, top: &Path, repository: &Path) -> Result<Beside, GitAccountFailure> {
+        let accepted = accepted_keys::accepted_in(top);
+        Ok(Beside {
+            accepted: accepted.and_then(|line| KeyPath::of_command(&line)),
+            choice: self.0.file.read()?.repositories.remove(repository),
+        })
+    }
+
+    fn as_before(&self, top: &Path, repository: &Path, before: &Beside) {
+        let accepted = accepted_keys::accept(top, before.accepted.as_ref());
+        let choice = self.0.file.set_choice(repository, before.choice.as_ref());
         if accepted.is_err() || choice.is_err() {
             log::warn!("git accounts: what stood before a choice could not be kept again");
         }
@@ -217,7 +245,7 @@ impl GitAccounts {
         asked: &Asked,
         number: u32,
     ) -> Result<String, GitAccountFailure> {
-        let held = self.choices().of(number);
+        let held = self.choices().of_the_latest(number);
         let held = held.filter(|held| held.repository == asked.repository);
         let held = held.ok_or(GitAccountFailure::UndoGone)?;
         let text = std::fs::read(&held.settings.config);
@@ -225,14 +253,15 @@ impl GitAccounts {
             .map_err(|_| GitAccountFailure::GitStopped)
     }
 
+    /// Answers the settings that another program changed since, which stay.
     pub(crate) fn put_back(
         &self,
         turn: &Turn,
         asked: &Asked,
         number: u32,
         seen: &str,
-    ) -> Result<(), GitAccountFailure> {
-        let held = self.choices().of(number);
+    ) -> Result<Vec<String>, GitAccountFailure> {
+        let held = self.choices().of_the_latest(number);
         let held = held.ok_or(GitAccountFailure::UndoGone)?;
         let surroundings = self.surroundings();
         let settings = Settings::read(&asked.top, &surroundings)
@@ -246,16 +275,30 @@ impl GitAccounts {
         if sha256_hex(&locked.before) != seen {
             return Err(GitAccountFailure::Busy);
         }
-        held.settings
-            .put_back(&mut locked)
-            .map_err(|error| GitAccountFailure::of_git(&error))?;
-        locked
-            .take_place()
-            .map_err(|error| GitAccountFailure::of_git(&error))?;
-        // From here the repository is back; a key that is not accepted starts nothing.
-        self.as_before(&asked.top, &held);
+        let left = held.settings.put_back(&mut locked);
+        let left = left.map_err(|error| GitAccountFailure::of_git(&error))?;
+        // An acceptance goes with its line: over another program's line the earlier one says nothing.
+        let is_line_back = held.settings.holds(SSH_COMMAND) && !left.contains(&SSH_COMMAND);
+        let key = match &held.beside.accepted {
+            _ if !is_line_back => KeyChange::Untouched,
+            Some(key) => KeyChange::Accepts(key.clone()),
+            None => KeyChange::None,
+        };
+        let now = self.beside(&asked.top, &asked.repository)?;
+        self.stand(
+            &asked.top,
+            &asked.repository,
+            &key,
+            held.beside.choice.as_ref(),
+        )
+        .and_then(|()| {
+            locked
+                .take_place()
+                .map_err(|error| GitAccountFailure::of_git(&error))
+        })
+        .inspect_err(|_| self.as_before(&asked.top, &asked.repository, &now))?;
         self.choices().held.retain(|(kept, _)| *kept != number);
-        Ok(())
+        Ok(left.into_iter().map(str::to_string).collect())
     }
 }
 
@@ -278,6 +321,48 @@ fn refuse_what_would_not_count(after: &Settings<'_>, plan: &Plan) -> Result<(), 
         if let (false, Some(entry)) = (stands, last) {
             return Err(GitAccountFailure::of_a_stronger(entry.source));
         }
+        // Git reads the last one, and Atlas signs in with a key only where it is the only one.
+        if line.key == SSH_COMMAND {
+            let of_repository = after.of_this_repository();
+            let same = of_repository.filter(|entry| entry.key == as_printed(SSH_COMMAND));
+            if same.count() != usize::from(line.value.is_some()) {
+                return Err(GitAccountFailure::SettingsOverruled);
+            }
+        }
     }
     Ok(())
+}
+
+/// Where the lines would stand and the repository would sign in another way all the same.
+fn refuse_another_sign_in(
+    after: &Settings<'_>,
+    plan: &Plan,
+    config: &Path,
+) -> Result<(), GitAccountFailure> {
+    if plan.key == KeyChange::Untouched || plan.choice.is_none() {
+        return Ok(());
+    }
+    let remote = Remote::of(after, config);
+    let is_kept = remote.origin.kept().is_some();
+    let users = OwnUser::all_in(after);
+    let (is_led_away, has_another_user) = match &plan.signs_in {
+        SignsIn::Key { .. } => {
+            let is_led_away = remote.is_turned && !remote.is_over(Transport::Ssh);
+            (is_kept || is_led_away, false)
+        }
+        SignsIn::Saved { host, .. } => {
+            let setting = saved_sign_in_key(host);
+            let mut users = users.iter();
+            let has_another = users.any(|own| !own.is_of(&setting) && own.may_be_for(host));
+            (is_kept || remote.is_turned, has_another)
+        }
+        SignsIn::Computer => (false, !users.is_empty()),
+    };
+    if is_led_away {
+        Err(GitAccountFailure::AddressRule)
+    } else if has_another_user {
+        Err(GitAccountFailure::OwnUser)
+    } else {
+        Ok(())
+    }
 }

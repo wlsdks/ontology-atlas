@@ -44,10 +44,41 @@ impl KeyPath {
         PathBuf::from(&self.0)
     }
 
-    /// Without the file `ssh` would sign in with another key and say nothing. The file is not opened.
-    pub fn is_there(&self) -> bool {
-        self.as_path().is_file()
+    /// The file is not opened.
+    pub fn file(&self) -> KeyFile {
+        let file = std::fs::metadata(self.as_path());
+        match file {
+            Ok(file) if file.is_file() => {
+                if is_open_to_others(&file) {
+                    KeyFile::OpenToOthers
+                } else {
+                    KeyFile::Usable
+                }
+            }
+            _ => KeyFile::Gone,
+        }
     }
+}
+
+/// Whether `ssh` would take the key. Where it would not, it signs in with another one and says nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyFile {
+    Usable,
+    Gone,
+    /// Other users of this computer have a right to the file.
+    OpenToOthers,
+}
+
+/// As OpenSSH's `sshkey_perm_ok` decides: a file of somebody else's is not held to it.
+#[cfg(unix)]
+fn is_open_to_others(file: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    file.mode() & 0o077 != 0 && file.uid() == rustix::process::getuid().as_raw()
+}
+
+#[cfg(not(unix))]
+fn is_open_to_others(_: &std::fs::Metadata) -> bool {
+    false
 }
 
 #[cfg(test)]

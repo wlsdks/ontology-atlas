@@ -4,20 +4,20 @@ use std::path::{Path, PathBuf};
 
 use atlas_contract::{Count, wire};
 use confined_files::repository_folder;
-use git_calls::accepted_keys;
-use git_calls::key_command::KeyPath;
+use git_calls::key_command::{KeyFile, KeyPath};
 use git_calls::repo::find_repo_root;
-use git_calls::runner::{named_programs, only_key, run_git};
+use git_calls::runner::{only_key, refused_programs, run_git};
 use granted_vault::{AskedVault, GrantedVault};
 
 use super::GitAccounts;
-use super::account::{GitAccount, GitAccountId, GitAccountRow, SignsIn};
+use super::account::{GitAccount, GitAccountId, GitAccountRow, KeyFileHere, SignsIn};
 use super::failure::GitAccountFailure;
-use super::kept::{Choice, Kept};
+use super::kept::{Choice, Kept, SignInLeft};
 use super::lines::{
     Before, Line, ORIGIN, SSH_COMMAND, of_account, of_the_default, saved_sign_in_key,
 };
-use super::origin::{Origin, SignInKept};
+use super::origin::{Origin, Remote, SignInKept, Transport};
+use super::own_user::{LeftUserName, OwnUser};
 use crate::identity::own_config::Place;
 use crate::identity::settings::{Field, Settings, Surroundings, as_printed};
 
@@ -42,10 +42,19 @@ pub(crate) struct GitAccountsNow {
     pub(crate) unpushed: Count,
     pub(crate) has_submodules: bool,
     pub(crate) program: Option<NamedProgram>,
-    /// Where the key this repository signs in with should be and is not.
-    pub(crate) key_gone_from: Option<String>,
-    /// The variable Atlas was started with that says how to sign in, over every setting.
+    /// The key this repository names, where `ssh` would not take it.
+    pub(crate) unusable_key: Option<UnusableKey>,
+    /// A user that the repository names for its sign-in, beside which no account of the list is told.
+    pub(crate) left_user_name: Option<LeftUserName>,
+    /// The variable Atlas was started with that says how `ssh` signs in, where it wins here.
     pub(crate) variable: Option<String>,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct UnusableKey {
+    pub(crate) path: String,
+    pub(crate) file: KeyFileHere,
 }
 
 /// What Git has for this computer. It is found there and kept nowhere.
@@ -82,7 +91,7 @@ pub(crate) struct ComesTo {
     pub(crate) address: Option<String>,
     /// A key, and a host whose SSH address Atlas does not know: the press needs it typed.
     pub(crate) needs_address: bool,
-    /// The saved sign-in is for another host than the remote's, or the remote is reached by SSH.
+    /// The saved sign-in is for another host than the remote's, or the remote is not reached by HTTPS.
     pub(crate) is_sign_in_unused: bool,
 }
 
@@ -142,9 +151,10 @@ impl Asked {
 /// What a repository says of itself, read once for every row.
 pub(crate) struct Here<'a> {
     pub(crate) settings: Settings<'a>,
-    pub(crate) origin: Origin,
+    pub(crate) remote: Remote,
     origin_url: Option<String>,
     own_key: Option<KeyPath>,
+    own_users: Vec<OwnUser>,
 }
 
 impl<'a> Here<'a> {
@@ -156,7 +166,7 @@ impl<'a> Here<'a> {
         let settings = Settings::read(top, surroundings).map_err(stopped)?;
         let place = Place::of(top, &settings).map_err(stopped)?;
         let config = place.own().unwrap_or_else(|| Path::new(""));
-        let origin = Origin::of(&settings, config);
+        let remote = Remote::of(&settings, config);
         let origin_url = settings.last(ORIGIN).and_then(|entry| entry.text());
         let origin_url = origin_url.map(str::to_string);
         let mut commands = settings
@@ -168,8 +178,9 @@ impl<'a> Here<'a> {
         };
         drop(commands);
         Ok(Self {
+            own_users: OwnUser::all_in(&settings),
             settings,
-            origin,
+            remote,
             origin_url,
             own_key,
         })
@@ -177,9 +188,10 @@ impl<'a> Here<'a> {
 
     pub(crate) fn before<'b>(&'b self, choice: Option<&'b Choice>) -> Before<'b> {
         Before {
-            origin: &self.origin,
+            origin: &self.remote.origin,
             origin_url: self.origin_url.as_deref(),
             has_own_key: self.own_key.is_some(),
+            own_users: &self.own_users,
             choice,
         }
     }
@@ -188,37 +200,62 @@ impl<'a> Here<'a> {
         default_account(&self.settings)
     }
 
-    /// Whether the next commit carries the account's name and email, and the repository signs in as it
-    /// does.
-    fn has(&self, account: &GitAccount) -> bool {
+    /// Whether the next commit carries the account's name and email.
+    fn commits_as(&self, account: &GitAccount) -> bool {
         let is = |field, wanted: &str| {
             let of_both = [self.settings.author(field), self.settings.committer(field)];
             of_both
                 .iter()
                 .all(|found| found.as_ref().and_then(|it| it.value.as_deref()) == Some(wanted))
         };
-        is(Field::Name, &account.name)
-            && is(Field::Email, &account.email)
-            && (self.origin.kept().is_some() || self.signs_in_as(account))
+        is(Field::Name, &account.name) && is(Field::Email, &account.email)
     }
 
+    /// Whether the way of signing in is the one this choice of the account left.
+    fn is_as_left(&self, account: &GitAccount, choice: &Choice) -> bool {
+        let now = SignInLeft::of(&self.settings, &account.signs_in);
+        choice.left.as_ref() == Some(&now)
+    }
+
+    /// Whether the variable, which wins over every setting, has a say in how the account signs in.
+    fn is_decided_by_a_variable(&self, account: &GitAccount) -> bool {
+        self.settings.variable(SSH_COMMAND_VARIABLE).is_some()
+            && (matches!(account.signs_in, SignsIn::Key { .. })
+                || self.remote.has_a_way_over(Transport::Ssh))
+    }
+
+    /// Whether the settings themselves say that the account signs in.
     fn signs_in_as(&self, account: &GitAccount) -> bool {
+        let is_absent = self.remote.origin == Origin::Absent;
         let has_no_command = || {
             let mut own = self.settings.of_this_repository();
             !own.any(|entry| entry.key == as_printed(SSH_COMMAND))
         };
         match &account.signs_in {
-            SignsIn::Key { .. } => self.own_key.is_some() && self.own_key == account.signs_in.key(),
-            SignsIn::Saved { user, host } => {
-                let named = self.settings.last(&saved_sign_in_key(host));
-                has_no_command() && named.and_then(|entry| entry.text()) == Some(user)
+            SignsIn::Key { .. } => {
+                let has_key = self.own_key.is_some() && self.own_key == account.signs_in.key();
+                has_key && (is_absent || self.remote.is_over(Transport::Ssh))
             }
-            SignsIn::Computer => has_no_command(),
+            SignsIn::Saved { user, host } => {
+                let setting = saved_sign_in_key(host);
+                let named = self.settings.last(&setting);
+                let mut users = self.own_users.iter();
+                let is_there = self.remote.is_over(Transport::Https)
+                    && self.remote.origin.host() == Some(host);
+                has_no_command()
+                    && named.and_then(|entry| entry.text()) == Some(user)
+                    && users.all(|own| own.is_of(&setting) || !own.may_be_for(host))
+                    && (is_absent || is_there)
+            }
+            SignsIn::Computer => {
+                has_no_command() && self.own_users.is_empty() && self.remote.origin.kept().is_none()
+            }
         }
     }
 
     fn has_settings_of_its_own(&self) -> bool {
         self.settings.are_of_this_repository()
+            || !self.own_users.is_empty()
             || self
                 .settings
                 .of_this_repository()
@@ -230,12 +267,21 @@ impl<'a> Here<'a> {
             id: GitAccountId::of(account.id),
             matches,
         };
-        if let Some(chosen) = choice.and_then(|choice| kept.account(choice.account)) {
-            return account(chosen, self.has(chosen));
+        let is_in_use = |account: &GitAccount, is_sign_in: bool| {
+            self.commits_as(account) && is_sign_in && !self.is_decided_by_a_variable(account)
+        };
+        let of_choice = choice.and_then(|choice| Some((choice, kept.account(choice.account)?)));
+        if let Some((choice, chosen)) = of_choice {
+            let is_sign_in = self.signs_in_as(chosen) || self.is_as_left(chosen, choice);
+            return account(chosen, is_in_use(chosen, is_sign_in));
         }
         if self.has_settings_of_its_own() {
-            let same = kept.accounts.iter().find(|account| self.has(account));
-            return same.map_or(ChosenAccount::Own, |same| account(same, true));
+            let accounts = kept.accounts.iter();
+            let mut same = accounts.filter(|account| is_in_use(account, self.signs_in_as(account)));
+            return match (same.next(), same.next()) {
+                (Some(only), None) => account(only, true),
+                _ => ChosenAccount::Own,
+            };
         }
         if self.default_account().is_some() {
             ChosenAccount::ThisComputers
@@ -247,9 +293,17 @@ impl<'a> Here<'a> {
     fn comes_to(&self, lines: Vec<Line>, signs_in: &SignsIn) -> ComesTo {
         let address = lines.iter().find(|line| line.key == ORIGIN);
         let address = address.and_then(|line| line.value.clone());
-        let is_sign_in_unused = match (signs_in, &self.origin) {
-            (SignsIn::Saved { .. }, Origin::Ssh { .. }) => address.is_none(),
-            (SignsIn::Saved { host, .. }, Origin::Https { host: remote, .. }) => host != remote,
+        let moved = address.as_deref().map(Origin::of_address);
+        let is_sign_in_unused = match (signs_in, moved.as_ref().unwrap_or(&self.remote.origin)) {
+            (SignsIn::Saved { .. }, Origin::Ssh { .. }) => true,
+            (
+                SignsIn::Saved { host, .. },
+                Origin::Web {
+                    is_encrypted,
+                    host: remote,
+                    ..
+                },
+            ) => !is_encrypted || host != remote,
             _ => false,
         };
         ComesTo {
@@ -293,24 +347,25 @@ fn unpushed(top: &Path) -> u64 {
     counted.map_or(0, |out| out.stdout.trim().parse().unwrap_or(0))
 }
 
-fn variable(surroundings: &Surroundings) -> Option<String> {
-    let named = ["GIT_SSH_COMMAND", "GIT_SSH"];
-    let mut set = named
-        .into_iter()
-        .filter(|name| surroundings.get(name).is_some());
-    set.next().map(str::to_string)
+const SSH_COMMAND_VARIABLE: &str = "GIT_SSH_COMMAND";
+
+/// `GIT_SSH` gives way to a key line, and `GIT_SSH_COMMAND` to none.
+fn variable(settings: &Settings<'_>) -> Option<String> {
+    let has_line = settings.last(SSH_COMMAND).is_some();
+    let named = [SSH_COMMAND_VARIABLE, "GIT_SSH"].into_iter();
+    let mut winning = named
+        .take(if has_line { 1 } else { 2 })
+        .filter(|name| settings.variable(name).is_some());
+    winning.next().map(str::to_string)
 }
 
 fn program(top: &Path) -> Result<Option<NamedProgram>, GitAccountFailure> {
-    let named = named_programs(top, &["fetch"]);
-    let named = named.map_err(|error| GitAccountFailure::of_git(&error))?;
-    let key = only_key(&named);
-    let accepted = accepted_keys::accepted_in(top);
-    let is_accepted = key.as_ref().map(KeyPath::command) == accepted && accepted.is_some();
-    Ok((!named.is_empty() && !is_accepted).then(|| NamedProgram {
-        key: key
-            .filter(KeyPath::is_there)
-            .map(|key| key.as_str().to_string()),
+    let refused = refused_programs(top, &["fetch"]);
+    let refused = refused.map_err(|error| GitAccountFailure::of_git(&error))?;
+    let is_own = refused.iter().all(|program| program.inside.is_none());
+    let key = only_key(&refused).filter(|key| is_own && key.file() == KeyFile::Usable);
+    Ok((!refused.is_empty()).then(|| NamedProgram {
+        key: key.map(|key| key.as_str().to_string()),
     }))
 }
 
@@ -337,29 +392,38 @@ impl GitAccounts {
             account: account.row(),
             comes_to: here.of_account(account, choice),
         });
-        let (key_address, needs_key_address) = match &here.origin {
-            Origin::Https { ssh, .. } => (ssh.clone(), ssh.is_none()),
+        let (key_address, needs_key_address) = match &here.remote.origin {
+            Origin::Web { ssh, .. } => (ssh.clone(), ssh.is_none()),
             _ => (None, false),
         };
-        let gone = here.own_key.as_ref().filter(|key| !key.is_there());
+        let own_key = here.own_key.as_ref();
+        let unusable_key = own_key.filter(|key| key.file() != KeyFile::Usable);
+        let unusable_key = unusable_key.map(|key| UnusableKey {
+            path: key.as_str().to_string(),
+            file: key.file().into(),
+        });
+        let chosen = here.chosen(&kept, choice);
+        let users = here.own_users.iter();
+        let mut left = users.filter(|_| chosen == ChosenAccount::Own);
         Ok(GitAccountsNow {
             default_account,
             accounts: accounts.collect(),
-            chosen: here.chosen(&kept, choice),
-            sign_in_kept: here.origin.kept(),
-            remote_host: here.origin.host().map(str::to_string),
+            left_user_name: left.next().map(OwnUser::shown),
+            chosen,
+            sign_in_kept: here.remote.origin.kept(),
+            remote_host: here.remote.origin.host().map(str::to_string),
             key_address,
             needs_key_address,
             earlier_address: here.before(choice).earlier_address().map(str::to_string),
-            unpushed: Count::of(if here.origin == Origin::Absent {
+            unpushed: Count::of(if here.remote.origin == Origin::Absent {
                 0
             } else {
                 unpushed(&asked.top)
             }),
             has_submodules: asked.top.join(".gitmodules").exists(),
             program: program(&asked.top)?,
-            key_gone_from: gone.map(|key| key.as_str().to_string()),
-            variable: variable(&surroundings),
+            unusable_key,
+            variable: variable(&here.settings),
         })
     }
 

@@ -2,11 +2,15 @@
 //! of the person who runs it.
 
 mod choosing;
+mod in_use;
 #[cfg(unix)]
 mod named_programs;
+mod putting_back;
 mod remembering;
 #[cfg(target_os = "macos")]
 mod signing_in;
+#[cfg(unix)]
+mod submodules;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -79,7 +83,11 @@ impl World {
     }
 
     pub(super) fn here(&self) -> Value {
-        self.fetched("git_accounts_here", &json!({ "vaultPath": self.repo.work }))
+        self.here_in(&self.repo.work)
+    }
+
+    pub(super) fn here_in(&self, folder: &Path) -> Value {
+        self.fetched("git_accounts_here", &json!({ "vaultPath": folder }))
     }
 
     fn act(&self, name: &str, input: &Value) -> Result<Value, String> {
@@ -102,7 +110,16 @@ impl World {
     }
 
     fn choose_with(&self, account: &Value, address: Option<&str>) -> Result<u64, String> {
-        let asked = json!({ "vaultPath": self.repo.work, "account": account, "address": address });
+        self.choose_in(&self.repo.work, account, address)
+    }
+
+    fn choose_in(
+        &self,
+        folder: &Path,
+        account: &Value,
+        address: Option<&str>,
+    ) -> Result<u64, String> {
+        let asked = json!({ "vaultPath": folder, "account": account, "address": address });
         let did = self.act("git_account_choose", &asked)?;
         Ok(did["undo"].as_u64().unwrap())
     }
@@ -142,8 +159,20 @@ impl World {
     pub(super) fn key(&self, name: &str) -> PathBuf {
         let key = self.repo.top.join(name);
         fs::write(&key, "a key\n").unwrap();
+        only_mine(&key);
         key
     }
+}
+
+/// What `ssh-keygen` leaves, and `ssh` asks for.
+pub(super) fn only_mine(key: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(key, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    #[cfg(not(unix))]
+    let _ = key;
 }
 
 fn acts_of(repo: &Planted, set: &'static [(&str, &str)]) -> Acts {

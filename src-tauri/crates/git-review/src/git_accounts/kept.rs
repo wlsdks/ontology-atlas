@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use super::account::GitAccount;
+use super::account::{GitAccount, SignsIn};
 use super::failure::GitAccountFailure;
 
 const FILE: &str = "git-accounts.json";
@@ -22,14 +22,33 @@ pub(crate) const MOST_ACCOUNTS: usize = 50;
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Choice {
     pub(crate) account: Uuid,
-    /// The setting that names the saved sign-in.
+    /// What Atlas wrote for a saved sign-in, and not what stood there already.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) saved_sign_in: Option<String>,
+    pub(crate) saved_sign_in: Option<SavedUser>,
+    /// The way of signing in as the choice left it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) left: Option<SignInLeft>,
     /// Only an address without a sign-in is ever changed, so neither holds one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) origin: Option<MovedOrigin>,
     #[serde(flatten)]
     pub(crate) later: Map<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct SavedUser {
+    pub(crate) setting: String,
+    pub(crate) user: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SignInLeft {
+    /// As the account signed in then: it may have been edited since.
+    pub(crate) signs_in: SignsIn,
+    /// A few digits of a hash of the settings, enough to see a change and too few to find an address
+    /// with a password again.
+    pub(crate) settings: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

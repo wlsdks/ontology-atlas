@@ -2,7 +2,7 @@ use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 use git_calls::accepted_keys;
 use git_calls::key_command::KeyPath;
-use git_calls::runner::{named_programs, only_key};
+use git_calls::runner::{named_programs, only_key, refused_programs};
 use git_calls::running::Part;
 use git_calls::turn::claims_of;
 use granted_vault::AskedVault;
@@ -24,7 +24,7 @@ pub(crate) struct GitKeyAcceptInput {
 
 impl Operation for GitKeyAccept {
     const NAME: &'static str = "git_key_accept";
-    const SUMMARY: &'static str = "Lets Push, Pull and Fetch sign in with the key this repository names, while it names that key alone.";
+    const SUMMARY: &'static str = "Lets Push, Pull and Fetch offer the key this repository names, while it names that key alone.";
 }
 
 impl Act for GitKeyAccept {
@@ -39,17 +39,20 @@ pub(crate) struct Accepting {
     key: String,
 }
 
-/// The one key the repository names, where it is the one the person saw.
+/// The one key the repository names, where it is the one the person saw and nothing inside it is
+/// refused.
 fn named(accepting: &Accepting) -> Result<String, GitAccountFailure> {
     let named = named_programs(&accepting.asked.top, &["fetch"]);
     let named = named.map_err(|error| GitAccountFailure::of_git(&error))?;
+    let refused = refused_programs(&accepting.asked.top, &["fetch"]);
+    let refused = refused.map_err(|error| GitAccountFailure::of_git(&error))?;
+    if refused.iter().any(|program| program.inside.is_some()) {
+        return Err(GitAccountFailure::NotThisKey);
+    }
     let key = only_key(&named).filter(|key| key.as_str() == accepting.key);
     let key = key.ok_or(GitAccountFailure::NotThisKey)?;
-    if key.is_there() {
-        Ok(key.command())
-    } else {
-        Err(GitAccountFailure::KeyGone)
-    }
+    GitAccountFailure::check_key(&key)?;
+    Ok(key.command())
 }
 
 impl Performs<GitKeyAccept> for GitAccounts {

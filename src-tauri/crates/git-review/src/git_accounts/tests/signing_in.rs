@@ -176,3 +176,30 @@ fn a_host_with_a_key_of_its_own_sees_the_chosen_one_first_and_no_key_when_its_fi
     assert_eq!(server.fetch(&world), Err(gone));
     assert!(!server.key("log").exists(), "the server was not asked");
 }
+
+#[test]
+fn a_key_file_ssh_would_skip_starts_nothing_where_another_key_would_sign_in() {
+    use std::os::unix::fs::PermissionsExt;
+    let world = World::new("sign-open");
+    let server = Server::beside(
+        &world,
+        "Host shared.example\n  IdentityFile {folder}/home\n",
+    );
+    world.origin(&origin_at("shared.example"));
+    let key = server.key("work");
+    let work = world.add("Work", "kim@work.example", &with_key(&key));
+    world.choose(&work).unwrap();
+    fs::set_permissions(&key, fs::Permissions::from_mode(0o644)).unwrap();
+    server.allows(&["home", "work"]);
+    let line = world.own("core.sshCommand").unwrap();
+    let words = line.strip_prefix("ssh ").unwrap();
+    let ssh = server.programs.join("ssh");
+    let by_hand = format!("'{}' {words} shared.example true", ssh.display());
+    let _ = Command::new("/bin/sh").args(["-c", &by_hand]).output();
+    assert_ne!(server.let_in(), Some("work"), "ssh itself skips the file");
+
+    server.allows(&["home", "work"]);
+    let open = format!("git-key-open: {}", key.display());
+    assert_eq!(server.fetch(&world), Err(open));
+    assert!(!server.key("log").exists(), "the server was not asked");
+}

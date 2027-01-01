@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use hardened_git::{
-    GitInvocation, GitOutput, GitRunError, HardeningError, read_nested_repositories_with_limit,
-    repository_network_programs, run_git,
+    GitInvocation, GitOutput, GitRunError, HardeningError, NetworkProgram,
+    read_nested_repositories_with_limit, repository_network_programs, run_git,
 };
 use support::{TempDir, commit_note, for_git, isolated_environment, new_repository, plain_git};
 
@@ -301,9 +301,9 @@ fn a_network_program_is_named_when_the_repository_sets_it_and_not_when_the_perso
     let named = |repo: &Path, environment| {
         repository_network_programs(repo, &["fetch"], Some(environment))
             .expect("the config is readable")
-            .into_iter()
-            .next()
-            .map(|program| program.setting)
+            .named
+            .first()
+            .map(NetworkProgram::shown)
     };
     for (index, (key, setting)) in cases.into_iter().enumerate() {
         let repo = new_repository(&base, &format!("own-{index}"));
@@ -347,8 +347,9 @@ fn every_network_program_is_named_with_what_it_starts() {
     let named = repository_network_programs(&repo, &["fetch"], Some(isolated_environment()));
     let named: Vec<(String, Option<Vec<u8>>)> = named
         .expect("the config is readable")
+        .named
         .into_iter()
-        .map(|program| (program.setting, program.command))
+        .map(|program| (program.shown(), program.command))
         .collect();
     let program = |setting: &str, command: &str| (setting.into(), Some(command.into()));
     assert_eq!(

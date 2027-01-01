@@ -317,7 +317,7 @@ fn a_name_that_starts_no_program_is_never_refused() {
 #[cfg(unix)]
 mod planted_programs {
     use super::*;
-    use hardened_git::repository_network_programs;
+    use hardened_git::{NetworkProgram, repository_network_programs};
     use std::collections::BTreeSet;
     use std::os::unix::fs::PermissionsExt;
     use support::commit_note;
@@ -622,9 +622,9 @@ mod planted_programs {
         let refused = |args: &[&str], environment| {
             repository_network_programs(&repo, args, Some(environment))
                 .expect("readable")
-                .into_iter()
-                .next()
-                .map(|program| program.setting)
+                .named
+                .first()
+                .map(NetworkProgram::shown)
         };
         let include = Some("include.path".to_string());
         assert_eq!(refused(&PULL, isolated_environment()), None, "no reader");

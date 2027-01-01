@@ -9,7 +9,7 @@ use crate::shown;
 
 /// The files that hold what the person allowed, all in the app data folder itself: anywhere else a
 /// sync, a cache sweep or an agent could widen or drop it.
-const CONSENT: [&str; 11] = [
+const CONSENT: [&str; 12] = [
     "build-output-rule.json",
     "git-accepted-keys.json",
     "git-auto-pull.json",

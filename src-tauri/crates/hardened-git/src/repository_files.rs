@@ -445,6 +445,10 @@ impl RepositoryFiles {
         self.common_dir.join(name)
     }
 
+    pub(crate) fn common_dir(&self) -> &Path {
+        &self.common_dir
+    }
+
     pub(crate) fn git_dir(&self) -> &Path {
         &self.git_dir
     }

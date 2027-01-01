@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use crate::HardeningError;
 use crate::direct_read::is_repository_mode;
-use crate::named_programs::{NamedPrograms, ReadRepository};
+use crate::named_programs::{InsideRepository, NamedPrograms, ReadRepository};
 use crate::pre_read::{Environment, Place, pre_read, printed_path};
 use crate::repository_files::{Watched, rev_parse_path};
 
@@ -141,8 +141,16 @@ impl Walk<'_> {
         let Some(nested) = ReadRepository::inside(place, self.environment)? else {
             return Ok(None);
         };
-        self.programs
-            .merge(&nested.programs, &shown_below(&self.cwd, place.path()));
+        let git_folder = nested
+            .files
+            .as_ref()
+            .map(|files| files.common_dir().to_path_buf());
+        let inside = InsideRepository {
+            shown: shown_below(&self.cwd, place.path()),
+            git_folder: git_folder.unwrap_or_else(|| place.path().to_path_buf()),
+        };
+        self.programs.merge(&nested.programs);
+        self.programs.name_those_inside(&nested.programs, &inside);
         Ok(Some(nested))
     }
 

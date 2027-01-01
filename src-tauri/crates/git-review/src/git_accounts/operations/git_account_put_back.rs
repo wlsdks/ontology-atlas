@@ -17,6 +17,13 @@ pub(crate) struct GitAccountPutBackInput {
     pub(crate) undo: u32,
 }
 
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct GitAccountPutBackDone {
+    /// The settings that another program changed since, which stay as it left them.
+    pub(crate) left: Vec<String>,
+}
+
 impl Operation for GitAccountPutBack {
     const NAME: &'static str = "git_account_put_back";
     const SUMMARY: &'static str =
@@ -26,7 +33,7 @@ impl Operation for GitAccountPutBack {
 impl Act for GitAccountPutBack {
     type Input = GitAccountPutBackInput;
     type Shown = ();
-    type Did = ();
+    type Did = GitAccountPutBackDone;
     type Failure = GitAccountFailure;
 }
 
@@ -62,10 +69,13 @@ impl Performs<GitAccountPutBack> for GitAccounts {
             .place("folder", &earlier.asked.top)
     }
 
-    fn perform(&self, cleared: Cleared<'_, Earlier, String>) -> Became<(), GitAccountFailure> {
+    fn perform(
+        &self,
+        cleared: Cleared<'_, Earlier, String>,
+    ) -> Became<GitAccountPutBackDone, GitAccountFailure> {
         let Earlier { asked, undo } = cleared.target();
         match self.put_back(cleared.turn(), asked, *undo, cleared.seen()) {
-            Ok(()) => Became::Done(()),
+            Ok(left) => Became::Done(GitAccountPutBackDone { left }),
             Err(failure) => Became::NotDone(failure),
         }
     }

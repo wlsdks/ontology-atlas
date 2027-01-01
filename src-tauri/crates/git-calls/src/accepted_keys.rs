@@ -6,7 +6,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use confined_files::{StoredError, StoredRecord, read_stored, replace_stored, repository_folder};
+use confined_files::{
+    StoredError, StoredRecord, read_stored, real_path, replace_stored, repository_folder,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -43,12 +45,17 @@ fn read(file: &Path) -> io::Result<StoredRecord<Accepted>> {
 /// The `core.sshCommand` accepted for the repository around `folder`. A file that cannot be read
 /// accepts nothing.
 pub fn accepted_in(folder: &Path) -> Option<String> {
-    accepted(KEPT_IN.get()?, folder)
+    accepted(KEPT_IN.get()?, &repository_folder(folder))
 }
 
-fn accepted(file: &Path, folder: &Path) -> Option<String> {
+/// The same for the repository whose Git folder, shared by all its worktrees, is `git_folder`.
+pub(crate) fn accepted_at(git_folder: &Path) -> Option<String> {
+    accepted(KEPT_IN.get()?, &real_path(git_folder).ok()?)
+}
+
+fn accepted(file: &Path, repository: &Path) -> Option<String> {
     let mut kept = read(file).ok()?.own()?.into_inner();
-    kept.repositories.remove(&repository_folder(folder))
+    kept.repositories.remove(repository)
 }
 
 /// Accepts `key` for the repository around `folder`, or takes the acceptance away.
@@ -106,11 +113,14 @@ mod tests {
         assert!(!file.exists());
         for name in ["first", "second"] {
             keep(&file, &one, Some(&key(name))).unwrap();
-            assert_eq!(accepted(&file, &one), Some(key(name).command()));
+            assert_eq!(
+                accepted(&file, &repository_folder(&one)),
+                Some(key(name).command())
+            );
         }
-        assert_eq!(accepted(&file, &other), None);
+        assert_eq!(accepted(&file, &repository_folder(&other)), None);
         keep(&file, &one, None).unwrap();
-        assert_eq!(accepted(&file, &one), None);
+        assert_eq!(accepted(&file, &repository_folder(&one)), None);
     }
 
     #[test]
@@ -120,7 +130,7 @@ mod tests {
         let repository = repository_folder(folder.path());
         let newer = serde_json::json!({ "format": 2, "repositories": { repository.to_str().unwrap(): key("a").command() } });
         std::fs::write(&file, newer.to_string()).unwrap();
-        assert_eq!(accepted(&file, folder.path()), None);
+        assert_eq!(accepted(&file, &repository), None);
         assert!(keep(&file, folder.path(), Some(&key("b"))).is_err());
         assert!(keep(&file, folder.path(), None).is_err());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), newer.to_string());

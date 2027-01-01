@@ -1,5 +1,5 @@
 use atlas_contract::{Text, wire};
-use git_calls::key_command::KeyPath;
+use git_calls::key_command::{KeyFile, KeyPath};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::path::Path;
@@ -71,12 +71,31 @@ impl GitAccountId {
     }
 }
 
+/// Whether `ssh` would take a key.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KeyFileHere {
+    Usable,
+    Gone,
+    OpenToOthers,
+}
+
+impl From<KeyFile> for KeyFileHere {
+    fn from(file: KeyFile) -> Self {
+        match file {
+            KeyFile::Usable => Self::Usable,
+            KeyFile::Gone => Self::Gone,
+            KeyFile::OpenToOthers => Self::OpenToOthers,
+        }
+    }
+}
+
 /// How an account signs in, for a row of it.
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum AccountSignIn {
     Computer,
-    Key { path: String, is_there: bool },
+    Key { path: String, file: KeyFileHere },
     Saved { user: String, host: String },
 }
 
@@ -111,9 +130,7 @@ impl SignsIn {
             SignInTyped::Key { path } => {
                 let key = KeyPath::of(Path::new(path.as_str()));
                 let key = key.ok_or(GitAccountFailure::KeyPath)?;
-                if !key.is_there() {
-                    return Err(GitAccountFailure::KeyGone);
-                }
+                GitAccountFailure::check_key(&key)?;
                 let path = key.as_str().to_string();
                 Ok(Self::Key { path })
             }
@@ -142,7 +159,9 @@ impl SignsIn {
             Self::Computer => AccountSignIn::Computer,
             Self::Key { path } => AccountSignIn::Key {
                 path: path.clone(),
-                is_there: self.key().is_some_and(|key| key.is_there()),
+                file: self
+                    .key()
+                    .map_or(KeyFileHere::Gone, |key| key.file().into()),
             },
             Self::Saved { user, host } => AccountSignIn::Saved {
                 user: user.clone(),

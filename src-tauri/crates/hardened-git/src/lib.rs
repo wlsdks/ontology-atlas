@@ -66,7 +66,7 @@ pub use head_moves::{HeadMove, head_moves};
 pub use history_state::HistoryState;
 pub use kept_index::KeptIndexes;
 pub use last_moment::{ending_by, last_moment};
-pub use named_programs::{NetworkProgram, only_answers_yes};
+pub use named_programs::{InsideRepository, NetworkProgram, NetworkPrograms, only_answers_yes};
 pub use persons_worktree::{PersonsWorktree, add_persons_worktree};
 pub use purpose::{MayChange, Permit, Purpose};
 pub use renames::Renames;

@@ -61,11 +61,18 @@ impl Undo {
         Ok(self)
     }
 
+    pub(crate) fn holds(&self, key: &str) -> bool {
+        self.settings.iter().any(|changed| changed.key == key)
+    }
+
     /// The whole text while the file is as Atlas left it. Else one value at a time, so that every
-    /// other line stays, and a value that is no longer the one Atlas set stays too.
-    pub(crate) fn put_back(&self, locked: &mut LockedConfig<'_>) -> Result<(), String> {
+    /// other line stays, and a value that is no longer the one Atlas set stays too: the answer names
+    /// those settings.
+    pub(crate) fn put_back(&self, locked: &mut LockedConfig<'_>) -> Result<Vec<&str>, String> {
+        let mut left = Vec::new();
         if locked.before == self.after {
-            return locked.write_whole(&self.before);
+            locked.write_whole(&self.before)?;
+            return Ok(left);
         }
         for changed in &self.settings {
             let now = locked.values(&changed.key)?;
@@ -75,6 +82,9 @@ impl Undo {
                 _ => false,
             };
             if !is_ours {
+                if now != changed.before {
+                    left.push(changed.key.as_str());
+                }
                 continue;
             }
             let texts = changed.before.iter().map(|value| {
@@ -86,7 +96,7 @@ impl Undo {
             let texts = texts.ok_or_else(|| coded("git-command-failed", &changed.key))?;
             locked.replace(&changed.key, &texts)?;
         }
-        Ok(())
+        Ok(left)
     }
 }
 

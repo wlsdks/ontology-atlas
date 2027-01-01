@@ -2832,6 +2832,7 @@ dependencies = [
  "masked-words",
  "model-calls",
  "project-source",
+ "rustix",
  "secret-text",
  "serde",
  "serde_json",

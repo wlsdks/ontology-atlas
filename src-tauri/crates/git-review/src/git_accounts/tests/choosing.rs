@@ -216,7 +216,7 @@ fn a_key_whose_file_is_gone_is_neither_saved_nor_chosen() {
     assert_eq!(world.save(&again), Err("git-key-gone".into()));
     assert_eq!(world.config(), before);
     let row = &world.here()["accounts"][0]["account"]["signsIn"];
-    assert_eq!(row["isThere"], false);
+    assert_eq!(row["file"], "gone");
 }
 
 #[test]

@@ -2,8 +2,10 @@
 //!
 //! - `account` is one account and what may be typed into it, and `kept` the file that holds the list and
 //!   what was chosen where. Neither holds a secret.
-//! - `origin` reads where `origin` is, and `lines` says which lines of the repository's own settings a
+//! - `origin` reads where `origin` is, by what `reached` says Git makes of its address, and `lines` says which lines of the repository's own settings a
 //!   choice comes to.
+//! - `own_user` finds the users a repository names for its sign-in, and `sign_in_left` tells whether the
+//!   way of signing in is still the one a choice left.
 //! - `choosing` writes them and puts them back; `standing` reads which account a repository has.
 
 mod account;
@@ -13,6 +15,9 @@ mod kept;
 mod lines;
 pub mod operations;
 mod origin;
+mod own_user;
+mod reached;
+mod sign_in_left;
 mod standing;
 #[cfg(test)]
 mod tests;

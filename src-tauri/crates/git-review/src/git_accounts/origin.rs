@@ -5,6 +5,7 @@ use std::path::Path;
 use atlas_contract::wire;
 use git_calls::remote_address::without_sign_in;
 
+use super::reached::fetched_and_pushed;
 use crate::identity::settings::{Settings, Source};
 
 /// The hosts whose SSH address follows from the HTTPS one.
@@ -20,6 +21,18 @@ pub(crate) enum SignInKept {
     OtherPushAddress,
 }
 
+/// What carries the sign-in to the remote.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Transport {
+    Ssh,
+    Https,
+    /// A sign-in saved for `https://` is not given to it.
+    Http,
+    /// One that nobody signs in by.
+    Other,
+}
+
+/// `origin` as Git fetches from it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Origin {
     Absent,
@@ -27,8 +40,10 @@ pub(crate) enum Origin {
     Ssh {
         host: String,
     },
-    Https {
+    Web {
+        /// As the settings hold it.
         url: String,
+        is_encrypted: bool,
         host: String,
         /// `None` for a host whose SSH address Atlas does not know.
         ssh: Option<String>,
@@ -37,26 +52,92 @@ pub(crate) enum Origin {
     NoSignIn,
 }
 
-impl Origin {
+/// `origin` for both ways, by what Git's own rules make of its address.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Remote {
+    pub(crate) origin: Origin,
+    pushes_over: Option<Transport>,
+    /// A rule leads one of the ways over another transport than the address in the settings names.
+    pub(crate) is_turned: bool,
+}
+
+impl Remote {
     /// `config` is the one file that Atlas may write.
     pub(crate) fn of(settings: &Settings<'_>, config: &Path) -> Self {
+        let plain = |origin: Origin| Self {
+            origin,
+            pushes_over: None,
+            is_turned: false,
+        };
+        let kept = |why| plain(Origin::Kept(why));
         if settings.last("remote.origin.pushurl").is_some() {
-            return Self::Kept(SignInKept::OtherPushAddress);
+            return kept(SignInKept::OtherPushAddress);
         }
         let mut urls = settings.all("remote.origin.url");
         let (first, second) = (urls.next(), urls.next());
         let Some(first) = first else {
-            return Self::Absent;
+            return plain(Origin::Absent);
         };
         if second.is_some() || first.source != Source::Repository || !first.is_in(config) {
-            return Self::Kept(SignInKept::OtherPushAddress);
+            return kept(SignInKept::OtherPushAddress);
         }
-        first
-            .text()
-            .map_or(Self::Kept(SignInKept::InAddress), Self::of_address)
+        let Some(url) = first.text() else {
+            return kept(SignInKept::InAddress);
+        };
+        let [fetched, pushed] = fetched_and_pushed(settings, url);
+        let set = Origin::of_address(url);
+        // `gh:acme/app` says nothing by itself, and holds no sign-in of its own.
+        let is_short = fetched != url && !url.contains(['@', '%']);
+        if set.kept().is_some() && !is_short {
+            return Self {
+                is_turned: fetched != url,
+                ..plain(set)
+            };
+        }
+        let (mut origin, push) = (Origin::of_address(&fetched), Origin::of_address(&pushed));
+        let is_turned = [&origin, &push].iter().any(|way| {
+            let set = if is_short && set.kept().is_some() {
+                origin.transport()
+            } else {
+                set.transport()
+            };
+            way.transport() != set
+        });
+        if origin.kept().is_some() || push.kept().is_some() {
+            return Self {
+                is_turned,
+                ..kept(SignInKept::InAddress)
+            };
+        }
+        if origin.host() != push.host() {
+            return Self {
+                is_turned,
+                ..kept(SignInKept::OtherPushAddress)
+            };
+        }
+        if let Origin::Web { url: as_set, .. } = &mut origin {
+            *as_set = url.to_string();
+        }
+        Self {
+            origin,
+            pushes_over: push.transport(),
+            is_turned,
+        }
     }
 
-    fn of_address(url: &str) -> Self {
+    /// Whether both ways go over `transport`.
+    pub(crate) fn is_over(&self, transport: Transport) -> bool {
+        [self.origin.transport(), self.pushes_over] == [Some(transport); 2]
+    }
+
+    /// Whether either way does.
+    pub(crate) fn has_a_way_over(&self, transport: Transport) -> bool {
+        [self.origin.transport(), self.pushes_over].contains(&Some(transport))
+    }
+}
+
+impl Origin {
+    pub(crate) fn of_address(url: &str) -> Self {
         let shown = without_sign_in(url);
         let Some(address) = shown.address else {
             return Self::Kept(SignInKept::InAddress);
@@ -71,12 +152,13 @@ impl Origin {
                 Some((_, rest)) if has_password(rest) => Self::Kept(SignInKept::InAddress),
                 _ => Self::ssh(host),
             },
-            Some(("https" | "http", rest, host)) => {
+            Some((scheme @ ("https" | "http"), rest, host)) => {
                 if shown.hides_sign_in {
                     return Self::Kept(SignInKept::InAddress);
                 }
-                Self::Https {
+                Self::Web {
                     url: url.to_string(),
+                    is_encrypted: scheme == "https",
                     host: host.to_ascii_lowercase(),
                     ssh: ssh_form(rest),
                 }
@@ -101,8 +183,21 @@ impl Origin {
 
     pub(crate) fn host(&self) -> Option<&str> {
         match self {
-            Self::Ssh { host } | Self::Https { host, .. } => Some(host),
+            Self::Ssh { host } | Self::Web { host, .. } => Some(host),
             _ => None,
+        }
+    }
+
+    fn transport(&self) -> Option<Transport> {
+        match self {
+            Self::Absent | Self::Kept(_) => None,
+            Self::Ssh { .. } => Some(Transport::Ssh),
+            Self::Web { is_encrypted, .. } => Some(if *is_encrypted {
+                Transport::Https
+            } else {
+                Transport::Http
+            }),
+            Self::NoSignIn => Some(Transport::Other),
         }
     }
 }
@@ -141,8 +236,9 @@ mod tests {
     use super::*;
 
     fn https(url: &str, host: &str, ssh: Option<&str>) -> Origin {
-        Origin::Https {
+        Origin::Web {
             url: url.into(),
+            is_encrypted: true,
             host: host.into(),
             ssh: ssh.map(str::to_string),
         }

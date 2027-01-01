@@ -1,5 +1,6 @@
 use atlas_contract::{FailureClass, FailureCode, lists_codes};
 use confined_files::StoredError;
+use git_calls::key_command::{KeyFile, KeyPath};
 use granted_vault::VaultRefused;
 
 use crate::identity::settings::{Found, Source};
@@ -26,11 +27,17 @@ pub(crate) enum GitAccountFailure {
     /// `ssh` would rewrite the key's place.
     KeyPath,
     KeyGone,
+    /// Others may read the key's file, so `ssh` would leave it out.
+    KeyOpen,
     /// No user name, or no host a sign-in could be saved for.
     SavedSignIn,
     /// The key needs the SSH address of this host, which Atlas does not know.
     AddressNeeded,
     AddressInvalid,
+    /// A rule of Git's (`url.*.insteadOf`) leads `origin` another way than the account signs in by.
+    AddressRule,
+    /// The repository names a user for the sign-in, and Atlas did not write that.
+    OwnUser,
     /// The settings file is not the repository's own to write.
     SettingsOutside,
     /// A variable Atlas was started with would still win.
@@ -59,9 +66,12 @@ impl FailureCode for GitAccountFailure {
             Self::NoIdentity => "git-identity-invalid",
             Self::KeyPath => "git-key-path",
             Self::KeyGone => "git-key-gone",
+            Self::KeyOpen => "git-key-open",
             Self::SavedSignIn => "git-account-saved-sign-in",
             Self::AddressNeeded => "git-account-address-needed",
             Self::AddressInvalid => "git-account-address",
+            Self::AddressRule => "git-account-address-rule",
+            Self::OwnUser => "git-account-own-user",
             Self::SettingsOutside => "git-account-settings-outside",
             Self::SettingsVariable => "git-account-settings-variable",
             Self::SettingsOverruled => "git-account-settings-overruled",
@@ -88,6 +98,9 @@ impl FailureCode for GitAccountFailure {
             | Self::ListNewer
             | Self::NotKept
             | Self::KeyGone
+            | Self::KeyOpen
+            | Self::AddressRule
+            | Self::OwnUser
             | Self::SettingsOutside
             | Self::SettingsVariable
             | Self::SettingsOverruled => FailureClass::Outside,
@@ -96,6 +109,15 @@ impl FailureCode for GitAccountFailure {
 }
 
 impl GitAccountFailure {
+    /// Why `ssh` would leave the key out.
+    pub(crate) fn check_key(key: &KeyPath) -> Result<(), Self> {
+        match key.file() {
+            KeyFile::Usable => Ok(()),
+            KeyFile::Gone => Err(Self::KeyGone),
+            KeyFile::OpenToOthers => Err(Self::KeyOpen),
+        }
+    }
+
     /// What a run of Git, or the settings file, was refused with.
     pub(crate) fn of_git(error: &str) -> Self {
         match error.split(':').next() {

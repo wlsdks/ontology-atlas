@@ -1,6 +1,7 @@
 //! The programs a repository's own config names.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::HardeningError;
@@ -12,13 +13,42 @@ use crate::text_files::{NamedTexts, named_by, setting_of};
 /// What one read of the program keys may print.
 pub(crate) const CONFIG_OUTPUT_LIMIT: u64 = 1024 * 1024;
 
+/// The repository inside another one that names a program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InsideRepository {
+    /// As a person would look for it from the outer one.
+    pub shown: String,
+    /// The Git folder that all its worktrees share.
+    pub git_folder: PathBuf,
+}
+
 /// A setting of a repository's own that could start a program in a run with a remote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetworkProgram {
-    /// As the documentation spells it, behind `<folder>: ` for a repository inside this one.
+    /// As the documentation spells it.
     pub setting: String,
+    /// `None` for the repository the run is in.
+    pub inside: Option<InsideRepository>,
     /// What it starts. `None` for a setting through which the config itself can change on the way.
     pub command: Option<Vec<u8>>,
+}
+
+impl NetworkProgram {
+    /// The setting, behind `<folder>: ` for a repository inside this one.
+    pub fn shown(&self) -> String {
+        match &self.inside {
+            Some(inside) => format!("{}: {}", inside.shown, self.setting),
+            None => self.setting.clone(),
+        }
+    }
+}
+
+/// What a run with a remote would meet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetworkPrograms {
+    pub named: Vec<NetworkProgram>,
+    /// Another repository inside may get a run of its own, which takes every `-c` of the outer one.
+    pub has_repository_inside: bool,
 }
 
 /// The programs a repository's own scopes name, by the name `git` looks them up with.
@@ -42,6 +72,7 @@ pub(crate) struct NamedPrograms {
     /// fails without a word, so this crate turns none of them off.
     /// [`crate::repository_network_programs`] names them, and the app's network commands refuse to run.
     pub(crate) network: Vec<NetworkProgram>,
+    pub(crate) repositories_inside: usize,
     /// Folders the config gives to submodules' repositories (`submodule.<name>.gitdir`).
     pub(crate) module_git_dirs: BTreeSet<Vec<u8>>,
     /// Files `git` reads whole that the config names.
@@ -231,6 +262,7 @@ impl NamedPrograms {
         };
         self.network.push(NetworkProgram {
             setting: setting.to_string(),
+            inside: None,
             command: Some(entry.value.to_vec()),
         });
     }
@@ -244,9 +276,9 @@ impl NamedPrograms {
         self.answered == Answered::Whole && !self.include_other_files()
     }
 
-    /// Adds what `other`, the repository in `folder` inside this one, names. Its merge drivers stay
+    /// Adds what `other`, another repository of the run, names and a run turns off. Its merge drivers stay
     /// out: no run of this crate merges inside a submodule.
-    pub(crate) fn merge(&mut self, other: &Self, folder: &str) {
+    pub(crate) fn merge(&mut self, other: &Self) {
         for (name, has_process) in &other.filters {
             *self.filters.entry(name.clone()).or_default() |= has_process;
         }
@@ -256,11 +288,16 @@ impl NamedPrograms {
         self.emptied.extend(other.emptied.iter().cloned());
         self.alternate_refs_command |= other.alternate_refs_command;
         self.recent_objects_hook |= other.recent_objects_hook;
-        let inside = other.network.iter().map(|named| NetworkProgram {
-            setting: format!("{folder}: {}", named.setting),
-            command: named.command.clone(),
-        });
-        self.network.extend(inside);
+    }
+
+    /// Adds what `other`, the repository `inside` this one, names for a run with a remote.
+    pub(crate) fn name_those_inside(&mut self, other: &Self, inside: &InsideRepository) {
+        self.repositories_inside += 1;
+        self.network
+            .extend(other.network.iter().map(|named| NetworkProgram {
+                inside: Some(inside.clone()),
+                ..named.clone()
+            }));
     }
 }
 

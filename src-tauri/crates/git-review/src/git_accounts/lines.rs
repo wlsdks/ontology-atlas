@@ -4,8 +4,9 @@ use git_calls::key_command::KeyPath;
 
 use super::account::{GitAccount, SignsIn};
 use super::failure::GitAccountFailure;
-use super::kept::{Choice, MovedOrigin};
+use super::kept::{Choice, MovedOrigin, SavedUser};
 use super::origin::{Origin, typed_ssh_address};
+use super::own_user::OwnUser;
 
 pub(crate) const SSH_COMMAND: &str = "core.sshCommand";
 pub(crate) const ORIGIN: &str = "remote.origin.url";
@@ -49,17 +50,19 @@ pub(crate) enum KeyChange {
 pub(crate) struct Plan {
     pub(crate) lines: Vec<Line>,
     pub(crate) key: KeyChange,
+    pub(crate) signs_in: SignsIn,
     /// `None` for this computer's default, which is not kept: a repository without a line has it.
     pub(crate) choice: Option<Choice>,
 }
 
 /// What stands in the repository before the choice.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub(crate) struct Before<'a> {
     pub(crate) origin: &'a Origin,
     pub(crate) origin_url: Option<&'a str>,
     /// The key of the line in Atlas's own form, where one stands.
     pub(crate) has_own_key: bool,
+    pub(crate) own_users: &'a [OwnUser],
     pub(crate) choice: Option<&'a Choice>,
 }
 
@@ -69,10 +72,27 @@ impl Before<'_> {
         (self.origin_url == Some(moved.to.as_str())).then_some(moved)
     }
 
-    /// Of the earlier choice alone: a name the person set for a host by hand is theirs.
+    fn earlier_user(&self) -> Option<&SavedUser> {
+        self.choice?.saved_sign_in.as_ref()
+    }
+
+    /// Of the earlier choice alone: a name the person set for a host by hand is theirs, also where they
+    /// set it over Atlas's.
     fn earlier_sign_in(&self, but: Option<&str>) -> Option<Line> {
-        let key = self.choice?.saved_sign_in.as_deref()?;
-        (Some(key) != but).then(|| Line::out(key))
+        let saved = self.earlier_user()?;
+        let same = || {
+            self.own_users
+                .iter()
+                .filter(|own| own.is_of(&saved.setting))
+        };
+        let is_ours = same().next().is_some() && same().all(|own| own.is(saved));
+        (is_ours && Some(saved.setting.as_str()) != but).then(|| Line::out(&saved.setting))
+    }
+
+    /// What the choice of a saved sign-in writes, unless it stands there already by another hand.
+    fn written_user(&self, saved: SavedUser) -> Option<SavedUser> {
+        let is_there = self.own_users.iter().any(|own| own.is(&saved));
+        (!is_there || self.earlier_user() == Some(&saved)).then_some(saved)
     }
 
     /// What `origin` goes back to without a key.
@@ -108,6 +128,7 @@ pub(crate) fn of_the_default(before: Before<'_>) -> Plan {
     Plan {
         lines,
         key,
+        signs_in: SignsIn::Computer,
         choice: None,
     }
 }
@@ -120,6 +141,7 @@ pub(crate) fn of_account(
     let mut choice = Choice {
         account: account.id,
         saved_sign_in: None,
+        left: None,
         origin: None,
         later: serde_json::Map::new(),
     };
@@ -136,6 +158,7 @@ pub(crate) fn of_account(
         return Ok(Plan {
             lines,
             key: KeyChange::Untouched,
+            signs_in: account.signs_in.clone(),
             choice: Some(choice),
         });
     }
@@ -145,7 +168,7 @@ pub(crate) fn of_account(
             lines.push(Line::set(SSH_COMMAND, key.command()));
             lines.extend(before.earlier_sign_in(None));
             choice.origin = before.moved().cloned();
-            if let Origin::Https { url, ssh, .. } = before.origin {
+            if let Origin::Web { url, ssh, .. } = before.origin {
                 let to = match (ssh, typed_address) {
                     (Some(ssh), _) => ssh.clone(),
                     (None, Some(typed)) => {
@@ -165,7 +188,10 @@ pub(crate) fn of_account(
             lines.extend(before.earlier_sign_in(Some(&key)));
             lines.push(Line::set(&key, user));
             lines.extend(before.origin_back());
-            choice.saved_sign_in = Some(key);
+            choice.saved_sign_in = before.written_user(SavedUser {
+                setting: key,
+                user: user.clone(),
+            });
             KeyChange::None
         }
         SignsIn::Computer => {
@@ -178,6 +204,7 @@ pub(crate) fn of_account(
     Ok(Plan {
         lines,
         key,
+        signs_in: account.signs_in.clone(),
         choice: Some(choice),
     })
 }

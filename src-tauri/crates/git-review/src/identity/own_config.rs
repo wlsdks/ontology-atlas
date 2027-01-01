@@ -148,7 +148,8 @@ impl<'a> LockedConfig<'a> {
         spelled.ok_or_else(|| coded("git-command-failed", self.lock.display()))
     }
 
-    /// What the new text says, with the files it includes or alone.
+    /// What the new text says, with the files it includes or alone. Its own lines are told as of the
+    /// file it takes the place of.
     pub(crate) fn entries(&self, with_includes: bool) -> Result<Vec<Entry>, String> {
         let includes = if with_includes {
             "--includes"
@@ -157,11 +158,13 @@ impl<'a> LockedConfig<'a> {
         };
         let options = ["--file", self.lock_for_git()?, includes, "--show-origin"];
         let fields = self.surroundings.config(self.repo_root, &options)?;
-        let entries = fields
-            .as_chunks()
-            .0
-            .iter()
-            .map(|[origin, line]| Entry::new(self.repo_root, Source::Repository, origin, line));
+        let entries = fields.as_chunks().0.iter().map(|[origin, line]| {
+            let mut entry = Entry::new(self.repo_root, Source::Repository, origin, line);
+            if entry.is_in(&self.lock) {
+                entry.place.clone_from(&self.config);
+            }
+            entry
+        });
         Ok(entries.collect())
     }
 
