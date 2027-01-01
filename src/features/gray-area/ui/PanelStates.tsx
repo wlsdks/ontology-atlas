@@ -100,7 +100,7 @@ function SourceAccess({ check, access }: { check: GrayAreaCheck; access: NonNull
 /** The failures with a second sentence: what may have caused them, or what to do. */
 const HINTED = [
   'unconnected', 'record', 'recordDamaged', 'recordNewer', 'recordUnread', 'folderGone', 'folderChanged', 'folderRefused',
-  'git', 'link', 'program', 'timeout', 'changed',
+  'git', 'link', 'program', 'timeout', 'late', 'changed',
 ] as const;
 type Hinted = (typeof HINTED)[number];
 const isHinted = (failure: CheckFailure): failure is Hinted => (HINTED as readonly string[]).includes(failure);
@@ -121,7 +121,7 @@ export function CheckFailed({ check, projectName, onNarrowScope, connect }: {
   const choosesScope = endsByChoosing(failure);
   // The same scope may finish on a computer less busy, and a folder that is gone may be back with its
   // drive; the others of both kinds end only by the other press.
-  const retries = failure === 'timeout' || failure === 'folderGone' || !(connects || choosesScope || failure === 'platform');
+  const retries = failure === 'timeout' || failure === 'late' || failure === 'folderGone' || !(connects || choosesScope || failure === 'platform');
   const retry = <Button variant="outline" size="sm" busy={check.checking && !connects} busyLabel={checkingLabel(t, check.checkingFor)} disabled={connects && check.checking} onClick={() => void check.checkAgain()}>{t('retry')}</Button>;
   return (
     <State

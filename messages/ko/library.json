@@ -233,11 +233,8 @@
   },
   "eyebrow": "이 폴더 안",
   "index": {
-    "tab": "색인",
-    "aria": "색인이 보여 줄 목록",
     "sources": "자료 {count, number}",
-    "wiki": "위키 {count, number}",
-    "about": "이 폴더에 무엇이 있는지"
+    "wiki": "위키 {count, number}"
   },
   "start": {
     "title": "가지고 있는 자료를 넣으세요",
@@ -801,8 +798,7 @@
       "unknown-format": "Atlas가 텍스트로 읽지 못하는 형식이에요",
       "not-in-this-folder": "이 폴더에 없어요",
       "path-refused": "sources/ 아래 경로가 아니에요",
-      "unreadable": "파일을 열지 못했어요",
-      "hash-unavailable": "이 컴퓨터가 sha256을 계산하지 못했어요"
+      "unreadable": "파일을 열지 못했어요"
     },
     "replaces": "이미 있는 문서를 대체해요",
     "comparePage": "문서 비교",

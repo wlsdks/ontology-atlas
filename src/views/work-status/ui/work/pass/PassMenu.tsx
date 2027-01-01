@@ -14,8 +14,8 @@ import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { menuRow, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { StateGlyph } from '@/widgets/work-monitor';
 
-import { StateGlyph } from '../StateGlyph';
 import { charactersOf, LONGEST_PASSED, type NotPassed, type Passing, type Receiver } from './passing';
 
 const WIDTH = 440;

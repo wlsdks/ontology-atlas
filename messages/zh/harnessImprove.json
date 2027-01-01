@@ -79,18 +79,6 @@
       "title": "耗时命令放到后台运行",
       "problem": "{count} 次 Bash 或 Agent 调用让会话等待超过 3 分钟，共 {minutes}；最长的一次用了 {longest}。已在后台运行的调用不计入。调用时间包含等待你授权的时间，Claude Code 不会单独记录。"
     },
-    "movedPaths": {
-      "title": "已移动的路径",
-      "problem": "{notes} 条笔记中的 {count} 个路径指向 Git 已移动的文件，因此智能体会去旧位置查找而一无所获。"
-    },
-    "index": {
-      "title": "修复目录",
-      "problem": "记忆目录中有 {count} 个链接与其他链接重复，或指向文件夹中不存在的笔记。"
-    },
-    "unlisted": {
-      "title": "目录中缺少的笔记",
-      "problem": "{note} 最后修改于 {date}，不在目录中，所以 Claude Code 在会话开始时看不到它。保留前请先在下方阅读。"
-    },
     "waitTurns": {
       "title": "等一次通知，不要反复检查",
       "problem": "在 {sessions, plural, other {# 个会话}}中，代理用了 {turns, plural, other {# 轮}}只是等待某件事完成或检查它是否完成，最多的一个会话有 {largest}。每一轮都会重新读取整段对话，共 {tokens}。"
@@ -102,7 +90,6 @@
     }
   },
   "evidence": {
-    "title": "发生的位置",
     "colAgent": "智能体",
     "colSession": "会话",
     "colTime": "时间",
@@ -157,7 +144,6 @@
   "read": {
     "sessions": "{from} 至 {to} 的 {sessions} 个会话和 {subagents} 次子智能体运行，位于 {folders}",
     "memory": "{path} 中的 {notes} 条笔记",
-    "git": "提交 {commit} 时的 Git 历史",
     "kept": "不保留：你或智能体写下的内容。即使 Claude Code 删除了会话，数字仍会在这台 Mac 上保留 {days} 天。",
     "dismissed": "已忽略 {count, number} 项",
     "restore": "恢复",

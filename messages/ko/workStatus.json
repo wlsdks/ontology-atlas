@@ -132,7 +132,11 @@
     },
     "gap": "화면을 닫아 둔 동안 기록 없음",
     "rowCores": "<value>{cores}</value> <unit>코어</unit>",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
+    "autoClearOffer": {
+      "message": "빌드 캐시가 {size} GB 쌓였어요",
+      "open": "자동 비우기 설정"
+    }
   },
   "group": {
     "working": "작업 중",
@@ -417,14 +421,12 @@
     "cpu": "CPU",
     "memory": "메모리",
     "range": "{minutes}분",
-    "tools": "도구 사용 <unit>20초마다</unit>",
     "failed": "실패",
     "commits": "{count, plural, =1 {커밋} other {커밋 {count}개}}",
     "uses": "{count}번",
     "wait": "답을 기다림",
     "recordedFrom": "{time}부터 기록",
     "first": "약 5초 뒤에 첫 수치가 나와요.",
-    "running": "실행 중",
     "summary": "지금 {now} · 최고 {high} · {time}",
     "time": "시각",
     "toolsColumn": "도구 사용"
@@ -1145,17 +1147,6 @@
       "hiddenComesBack": "숨긴 프로젝트도 답을 기다리는 작업이 있으면 다시 보여요.",
       "moved": "{project}, {count}개 중 {place}번째",
       "resize": "목록 너비 조절",
-      "newFolder": "새 폴더",
-      "intoNewFolder": "새 폴더로 옮기기",
-      "takeOut": "폴더에서 빼기",
-      "renameFolder": "폴더 이름 바꾸기",
-      "removeFolder": "폴더 없애기 (프로젝트는 남아요)",
-      "folderMenu": "{folder} 폴더 편집",
-      "folderHolds": "프로젝트 {count}개",
-      "folderEmpty": "프로젝트를 여기로 끌어 오세요",
-      "sort": "폴더로 정리",
-      "movedInto": "{project}, {folder} 폴더로 옮김",
-      "movedOut": "{project}, {folder} 폴더에서 뺌",
       "resizeHint": "끌어서 넓히거나 좁혀요. 두 번 누르면 처음 너비로 돌아가요.",
       "addProject": "프로젝트 추가",
       "recentProjects": "최근 프로젝트",

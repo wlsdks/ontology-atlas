@@ -69,7 +69,7 @@ impl CitingNotes {
                     slug: note.slug.to_string(),
                     kind: kind_of(note).unwrap_or_default().to_string(),
                     doc_path: note.path.to_string(),
-                    evidence_paths: paths.judged_by(&note.slug, &note.frontmatter),
+                    evidence_paths: paths.judged_by(&note.frontmatter),
                 };
                 (position(at), note)
             })

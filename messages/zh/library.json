@@ -233,11 +233,8 @@
   },
   "eyebrow": "此文件夹中",
   "index": {
-    "tab": "索引",
-    "aria": "索引显示的列表",
     "sources": "来源 {count, number}",
-    "wiki": "Wiki {count, number}",
-    "about": "此文件夹的内容"
+    "wiki": "Wiki {count, number}"
   },
   "start": {
     "title": "添加你已有的文档",
@@ -801,8 +798,7 @@
       "unknown-format": "Atlas 不把此格式当作文本读取",
       "not-in-this-folder": "不在此文件夹中",
       "path-refused": "不是 sources/ 下的路径",
-      "unreadable": "无法打开该文件",
-      "hash-unavailable": "本机无法计算其 sha256"
+      "unreadable": "无法打开该文件"
     },
     "replaces": "将替换已有的页面",
     "comparePage": "对比页面",

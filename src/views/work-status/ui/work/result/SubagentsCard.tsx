@@ -7,12 +7,11 @@ import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { fitWords } from '@/shared/ui/step-line/fit-words';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { useAge, useAgeWords } from '@/widgets/work-monitor';
+import { type RowGlyph, StateGlyph, useAge, useAgeWords } from '@/widgets/work-monitor';
 import { doesOf } from '../../../model/board/step-does';
 import type { SubagentDoes, SubagentRow } from '../../../model/work/subagents';
 import { WaitAge } from '../head/WaitingMark';
 import { Stem } from '../list/Stem';
-import { StateGlyph, type RowGlyph } from '../StateGlyph';
 import { FOCUS_CLASS, RAISED_CLASS } from '../work-classes';
 
 /** With more rows than this the done ones fold into one line. */

@@ -110,8 +110,6 @@
   "cadence": {
     "hour": "Every hour",
     "6h": "Every 6 hours",
-    "daily": "Daily",
-    "weekdays": "Weekdays",
     "dailyAt": "Daily at {time}",
     "weekdaysAt": "Weekdays at {time}",
     "label": "How often",
@@ -121,16 +119,14 @@
     "title": "Ontology check",
     "facts": {
       "runs": {
-        "title": "What it does",
-        "body": "The coding agent reads the ontology and its linked code, then proposes one small improvement."
+        "title": "What it does"
       },
       "when": {
         "title": "When it runs",
         "body": "A map check runs at the time you pick while Atlas is open; one missed while it was closed runs once when it next opens. What uses an agent starts only when you press Run now."
       },
       "writes": {
-        "title": "What it may change",
-        "body": "Nothing. You review each proposal and apply it on the map yourself."
+        "title": "What it may change"
       }
     },
     "preview": {

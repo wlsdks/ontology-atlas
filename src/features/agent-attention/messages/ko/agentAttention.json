@@ -37,10 +37,6 @@
     "diskCleared": {
       "message": "빌드 캐시를 자동으로 비워 {size} GB 확보했어요",
       "open": "보기"
-    },
-    "autoClearOffer": {
-      "message": "빌드 캐시가 {size} GB 쌓였어요",
-      "open": "자동 비우기 설정"
     }
   },
   "settings": {

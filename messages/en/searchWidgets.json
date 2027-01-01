@@ -222,6 +222,7 @@
       "goTo_deliverables": "Go to Deliverables",
       "switchFolder": "Open another folder",
       "newWorktree": "New task",
+      "nextWaiting": "Go to the next agent that waits for you",
       "toggleTaskList": "Collapse or expand the task list",
       "toggleTaskResult": "Collapse or expand changed files and terminals",
       "stepChangedFiles": "While reading a changed file, open the one before or after",

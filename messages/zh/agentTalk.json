@@ -170,10 +170,6 @@
       "unknown": "未知",
       "authority": {
         "meaning": "语义",
-        "code": "代码验证",
-        "merge": "合并",
-        "deployment": "部署",
-        "unknown": "未知",
         "pending": "待审阅",
         "accepted": "已接受"
       },

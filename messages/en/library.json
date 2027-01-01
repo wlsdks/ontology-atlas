@@ -233,11 +233,8 @@
   },
   "eyebrow": "In this folder",
   "index": {
-    "tab": "Index",
-    "aria": "Which list the index shows",
     "sources": "Sources {count, number}",
-    "wiki": "Wiki {count, number}",
-    "about": "What this folder holds"
+    "wiki": "Wiki {count, number}"
   },
   "start": {
     "title": "Add the documents you already have",
@@ -801,8 +798,7 @@
       "unknown-format": "Atlas does not read this format as text",
       "not-in-this-folder": "not in this folder",
       "path-refused": "not a path under sources/",
-      "unreadable": "the file could not be opened",
-      "hash-unavailable": "this computer could not compute its sha256"
+      "unreadable": "the file could not be opened"
     },
     "replaces": "Replaces the page already there",
     "comparePage": "Compare page",

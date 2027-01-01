@@ -506,6 +506,16 @@ it('checks again at one press, and shows a folder the person has not agreed to f
   expect(screen.getByTestId('gray-area-scope-preview')).toHaveTextContent('/fixture/moved');
   expect(calls('gray_area_evidence')).toHaveLength(4);
 });
+it.each<[string, string, Answers]>([
+  ['a reader stopped after a minute', en.failure.timeoutHint, stop('reader-timeout')],
+  ['a check Atlas stopped waiting for', en.failure.lateHint, () => ({ refused: { code: 'deadline-passed', class: 'not-now', retry: { kind: 'ask' } } })],
+])('says what to do after %s, with the press it names', async (_, hint, answer) => {
+  native({ gray_area_evidence: answer });
+  await checked();
+  expect(await screen.findByText(hint)).toBeVisible();
+  expect(screen.getByRole('button', { name: en.retry })).toBeEnabled();
+});
+
 it.each(['scope-limit', 'scope-invalid', 'reader-timeout'] as const)('offers a narrower choice after %s', async (reason) => {
   native({ gray_area_evidence: stop(reason) });
   const onNarrowScope = vi.fn();

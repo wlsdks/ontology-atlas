@@ -83,7 +83,7 @@ describe('the list of features', () => {
 /** A list that has one line for a feature, a rule that says what it reaches, and what a command writes. */
 const MAY_NAME_A_FEATURE = [LIST, RUST_LIST, '.claude/rules/', 'docs/', 'scripts/data/'];
 
-/** A feature as others would name it: by its folder, its Rust module, its stored keys or its operations. */
+/** A feature as others would name it: by its folder, its Rust module, its stored keys, its operations or its words. */
 interface Named {
   folder: string;
   id: string;
@@ -102,7 +102,7 @@ function named(folder: string, id: string): Named {
  */
 function namedOutside(texts: ReadonlyMap<string, string>, { folder, id, hasShell, operations }: Named): string[] {
   const snake = folder.replaceAll('-', '_');
-  const names = new RegExp([`\\bfeatures/(?:${folder}|${snake})\\b(?!-)`, `\\bfeatures::${snake}\\b`, `\\batlas\\.feature\\.${id}\\b`, ...operations.map((name) => `(['"\`])${name}\\b`)].join('|'));
+  const names = new RegExp([`\\bfeatures/(?:${folder}|${snake})\\b(?!-)`, `\\bfeatures::${snake}\\b`, `\\batlas\\.feature\\.${id}\\b`, `\\b(?:useTranslations(?:<|\\()|namespace: )\\s*(['"\`])${id}\\b`, ...operations.map((name) => `(['"\`])${name}\\b`)].join('|'));
   const own = [`${FEATURES}/${folder}/`, `${RUST}/${snake}/`, `${RUST}/${snake}.rs`, `src-tauri/crates/${folder}/`, `tests/e2e/${folder}/`];
   const files = [...texts].filter(([file, text]) => ![...own, ...MAY_NAME_A_FEATURE].some((place) => file.startsWith(place)) && names.test(text));
   const isScreen = ([file, text]: [string, string]) => /^src\/(?:views|widgets)\//.test(file) && text.includes('<FeaturePart') && !names.test(text.replace(new RegExp(`from (['"])@/features/${folder}\\1`), ''));
@@ -125,10 +125,10 @@ describe('a feature that can leave whole', () => {
   const DESK = 'src/views/desk/ui/Desk.tsx';
 
   it('is found in a planted file by each of its names, and not by a longer one', () => {
-    for (const text of ["import { Lamp } from '@/features/planted-lamp/ui/Lamp';", 'crate::features::planted_lamp::Needs', "'atlas.feature.plantedLamp.on'", 'src-tauri/src/features/planted_lamp.rs', "call('lamp_flash', {})"]) {
+    for (const text of ["import { Lamp } from '@/features/planted-lamp/ui/Lamp';", 'crate::features::planted_lamp::Needs', "'atlas.feature.plantedLamp.on'", 'src-tauri/src/features/planted_lamp.rs', "call('lamp_flash', {})", "useTranslations('plantedLamp.notice')", "createTranslator({ namespace: 'plantedLamp' })", "ReturnType<typeof useTranslations<'plantedLamp'>>"]) {
       expect(namedOutside(new Map([[DESK, text]]), lamp), text).toEqual([DESK]);
     }
-    expect(namedOutside(new Map([[DESK, "'@/features/planted-lamp-shade' atlas.feature.plantedLampShade.on 'lamp_flashes'"]]), lamp)).toEqual([]);
+    expect(namedOutside(new Map([[DESK, "'@/features/planted-lamp-shade' atlas.feature.plantedLampShade.on 'lamp_flashes' useTranslations('plantedLampShade') 'plantedLamp.row'"]]), lamp)).toEqual([]);
     for (const own of [`${FEATURES}/planted-lamp/ui/Lamp.tsx`, 'src-tauri/crates/planted-lamp/src/operations/lamp_flash.rs', 'tests/e2e/planted-lamp/lamp.spec.ts']) {
       expect(namedOutside(new Map([[own, "'atlas.feature.plantedLamp.on'"]]), lamp)).toEqual([]);
     }
@@ -142,6 +142,7 @@ describe('a feature that can leave whole', () => {
     expect(namedOutside(one, { ...lamp, hasShell: true })).toEqual([DESK]);
     expect(namedOutside(new Map([[DESK, drawn.replaceAll('FeaturePart', 'div')]]), lamp)).toEqual([DESK]);
     expect(namedOutside(new Map([[DESK, `${drawn} call('lamp_flash', {})`]]), lamp)).toEqual([DESK]);
+    expect(namedOutside(new Map([[DESK, `${drawn} useTranslations('plantedLamp')`]]), lamp)).toEqual([DESK]);
     expect(namedOutside(new Map([[DESK, drawn], ['src/widgets/desk/ui/Drawer.tsx', drawn]]), lamp)).toHaveLength(2);
     expect(namedOutside(new Map([['src/shared/lib/desk.tsx', drawn]]), lamp)).toHaveLength(1);
   });

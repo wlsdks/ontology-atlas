@@ -233,11 +233,8 @@
   },
   "eyebrow": "このフォルダ",
   "index": {
-    "tab": "索引",
-    "aria": "索引に表示する一覧",
     "sources": "資料{count, number}",
-    "wiki": "Wiki{count, number}",
-    "about": "このフォルダの内容"
+    "wiki": "Wiki{count, number}"
   },
   "start": {
     "title": "手元にある資料を追加してください",
@@ -801,8 +798,7 @@
       "unknown-format": "Atlasはこの形式をテキストとして読みません",
       "not-in-this-folder": "このフォルダにありません",
       "path-refused": "「sources/」配下のパスではありません",
-      "unreadable": "ファイルを開けませんでした",
-      "hash-unavailable": "このコンピュータではsha256を計算できませんでした"
+      "unreadable": "ファイルを開けませんでした"
     },
     "replaces": "すでにあるページを置き換えます",
     "comparePage": "ページを比較",

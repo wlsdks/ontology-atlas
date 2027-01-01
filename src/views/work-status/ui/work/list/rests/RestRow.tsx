@@ -1,11 +1,11 @@
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { StateGlyph } from '@/widgets/work-monitor';
 
 import type { TaskRest } from '../../../../model/work/put-away';
 import type { LeftInRow } from '../../../../model/work/left-to-do';
 import { useLeftWords } from '../../left/use-left-words';
-import { StateGlyph } from '../../StateGlyph';
 import { useRoundAgeAt } from '../../use-age-at';
 import { FOCUS_CLASS } from '../../work-classes';
 

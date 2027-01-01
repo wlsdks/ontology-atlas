@@ -106,6 +106,20 @@ fn what_git_ignores_and_what_keeps_secrets_is_never_listed() {
             "deploy/id_ecdsa.pub",
             "keys/server.pem",
             "keys/apple.p8",
+            "keys/id_dsa",
+            "keys/passwords.kdbx",
+            "keys/putty.ppk",
+            "deploy/kubeconfig",
+            "deploy/prod.tfvars",
+            "deploy/service-account-prod.json",
+            "deploy/terraform.tfstate",
+            "deploy/terraform.tfstate.backup",
+            "deploy/terraform.tfstate.1700000000.backup",
+            "deploy/serviceAccountKey.json",
+            "keys/id_ed25519_work",
+            "keys/id_rsa_work",
+            "deploy/prod.auto.tfvars.json",
+            "src/service-account.ts",
             "secrets/plain.md",
         ],
     );
@@ -124,12 +138,17 @@ fn what_git_ignores_and_what_keeps_secrets_is_never_listed() {
         "my notes.md",
         "src/",
         "src/app.ts",
+        "src/service-account.ts",
         korean,
     ];
     expected.sort_unstable();
     assert_eq!(listed(&folder).unwrap(), expected);
     let below = listed(&folder.join("src")).unwrap();
-    assert_eq!(below, ["app.ts"], "as the agent there would name it");
+    assert_eq!(
+        below,
+        ["app.ts", "service-account.ts"],
+        "as the agent there would name it"
+    );
 }
 
 #[test]

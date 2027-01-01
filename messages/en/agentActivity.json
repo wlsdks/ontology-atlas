@@ -28,7 +28,6 @@
   "toolLabel": "Tool",
   "receiptResult": {
     "pending": "Waiting to run",
-    "completed": "Completed",
     "failed": "Failed",
     "cancelled": "Stopped, may have been written",
     "not-run": "Not run"

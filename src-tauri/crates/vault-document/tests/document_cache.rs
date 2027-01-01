@@ -12,7 +12,7 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use confined_files::VaultRoot;
-use vault_document::{DocumentCache, FileReadError, LoadedVault};
+use vault_document::{DocumentCache, FileReadError, LoadedDocument, LoadedVault};
 
 /// Longer than the cache's racy window, so a file written before it counts as settled.
 const PAST_THE_RACY_WINDOW: Duration = Duration::from_millis(2_300);
@@ -159,6 +159,33 @@ fn a_document_with_its_body_reads_its_file_once_and_the_cached_one_reads_it_ever
     assert!(
         matches!(kept.body(), Err(FileReadError::Changed { .. })),
         "what the cache holds keeps no text, so the next call reads the file as it is then"
+    );
+}
+
+#[test]
+fn a_second_reading_of_one_call_opens_only_the_notes_that_are_new_or_changed() {
+    let vault = vault(&[
+        ("gone.md", &note("Gone")),
+        ("pay.md", &note("Pay")),
+        ("ship.md", &note("Ship")),
+    ]);
+    let cache = DocumentCache::new();
+    let before = LoadedVault::load(&vault.root, &cache).expect("load");
+    let earlier = LoadedDocument::with_their_bodies(before.documents(), &[]).expect("read");
+
+    fs::write(vault.root.path().join("ship.md"), note("Shipped later")).expect("write");
+    fs::write(vault.root.path().join("new.md"), note("New")).expect("write");
+    let after = LoadedVault::load(&vault.root, &cache).expect("load");
+    fs::remove_file(vault.root.path().join("gone.md")).expect("remove");
+
+    let later = LoadedDocument::with_their_bodies(after.documents(), &earlier).expect("read");
+    let bodies: Vec<_> = later.iter().map(|one| one.body().expect("held")).collect();
+    for (body, title) in bodies.iter().zip(["Gone", "New", "Pay", "Shipped later"]) {
+        assert!(body.contains(title), "{title}: {body}");
+    }
+    assert!(
+        LoadedDocument::with_their_bodies(after.documents(), &[]).is_err(),
+        "a note that nobody read before is read from its file"
     );
 }
 

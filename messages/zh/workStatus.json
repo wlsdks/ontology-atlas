@@ -132,7 +132,11 @@
     },
     "gap": "此页面关闭期间没有记录",
     "rowCores": "<value>{cores}</value><unit> 核 </unit>",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
+    "autoClearOffer": {
+      "message": "构建缓存已累积 {size} GB",
+      "open": "设置自动清除"
+    }
   },
   "group": {
     "working": "工作中",
@@ -417,14 +421,12 @@
     "cpu": "CPU",
     "memory": "内存",
     "range": "{minutes} 分钟",
-    "tools": "工具使用 <unit> 每 20 秒 </unit>",
     "failed": "失败",
     "commits": "{count} 次提交",
     "uses": "{count} 次",
     "wait": "等你决定",
     "recordedFrom": "从 {time} 开始记录",
     "first": "约 5 秒后显示第一个数值。",
-    "running": "运行中",
     "summary": "现在 {now} · 最高 {high} · {time}",
     "time": "时间",
     "toolsColumn": "工具使用"
@@ -1145,17 +1147,6 @@
       "hiddenComesBack": "隐藏的项目中有任务在等你回复时，会重新显示。",
       "moved": "{project}，第 {place} 个，共 {count} 个",
       "resize": "调整列表宽度",
-      "newFolder": "新建文件夹",
-      "intoNewFolder": "移到新文件夹",
-      "takeOut": "移出文件夹",
-      "renameFolder": "重命名文件夹",
-      "removeFolder": "删除文件夹（保留项目）",
-      "folderMenu": "编辑文件夹“{folder}”",
-      "folderHolds": "{count} 个项目",
-      "folderEmpty": "把项目拖到这里",
-      "sort": "整理到文件夹",
-      "movedInto": "已将 {project} 移到“{folder}”",
-      "movedOut": "已将 {project} 移出“{folder}”",
       "resizeHint": "拖动可调宽或调窄。双击恢复默认宽度。",
       "addProject": "添加项目",
       "recentProjects": "最近的项目",

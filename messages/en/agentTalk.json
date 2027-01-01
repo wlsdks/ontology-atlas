@@ -170,10 +170,6 @@
       "unknown": "unknown",
       "authority": {
         "meaning": "Meaning",
-        "code": "Code verification",
-        "merge": "Merge",
-        "deployment": "Deployment",
-        "unknown": "Unknown",
         "pending": "Pending review",
         "accepted": "Accepted"
       },

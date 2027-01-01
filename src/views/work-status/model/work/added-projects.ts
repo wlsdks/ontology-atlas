@@ -1,6 +1,6 @@
 import { standsIn } from '@/features/projects-folder';
 
-import { keptPaths } from './kept-paths';
+import { keptPaths } from '@/shared/lib/preferences/preference-storage/kept-list';
 
 /** The projects the person put in the list of Work themselves, beside those that are open. */
 export const addedProjects = keptPaths('work-list-added');

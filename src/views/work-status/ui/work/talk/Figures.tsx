@@ -1,4 +1,6 @@
-import { ADDED_CLASS, REMOVED_CLASS, useLineFigures } from '../Lines';
+import { ADDED_CLASS, REMOVED_CLASS } from '@/widgets/work-monitor';
+
+import { useLineFigures } from '../Lines';
 
 /** Lines added and removed, in a row of a conversation. */
 export function Figures({ lines }: { lines: { added: number; removed: number } }) {

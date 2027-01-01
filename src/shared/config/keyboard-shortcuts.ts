@@ -59,6 +59,7 @@ export const SHORTCUT_SECTIONS: readonly ShortcutSection[] = [
       { keys: ["⌘", "K"], labelKey: "openSearchPalette" },
       { keys: ["⌘", "O"], labelKey: "switchFolder", appOnly: true },
       { keys: ["⌘", "N"], keysElsewhere: ["⌘", "⇧", "N"], labelKey: "newWorktree", appOnly: true },
+      { keys: ["⌘", "'"], keysElsewhere: ["⌘", "⇧", "'"], labelKey: "nextWaiting", appOnly: true },
       { keys: ["⌘", ","], labelKey: "openSettings" },
       { keys: ["?"], labelKey: "showShortcuts" },
       { keys: ["Esc"], labelKey: "stepCloseOverlays" },

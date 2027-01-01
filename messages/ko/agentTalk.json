@@ -170,10 +170,6 @@
       "unknown": "알 수 없음",
       "authority": {
         "meaning": "의미",
-        "code": "코드 검증",
-        "merge": "머지",
-        "deployment": "배포",
-        "unknown": "알 수 없음",
         "pending": "리뷰 대기",
         "accepted": "승인됨"
       },
