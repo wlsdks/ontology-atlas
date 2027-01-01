@@ -28,14 +28,21 @@ pub enum Runtime {
 }
 
 impl Runtime {
-    /// By the kernel's name of the program.
+    /// By the kernel's name of the program. Python's file often carries its version, `python3.15`.
     pub fn named(name: &str) -> Option<Self> {
         match name {
             "node" => Some(Self::Node),
-            "python3" | "Python" => Some(Self::Python),
+            _ if is_python(name) => Some(Self::Python),
             _ => None,
         }
     }
+}
+
+/// `python` or `Python`, and its version alone after it: `python-config` is another program.
+fn is_python(name: &str) -> bool {
+    name.strip_prefix("python")
+        .or_else(|| name.strip_prefix("Python"))
+        .is_some_and(|version| version.bytes().all(|b| b.is_ascii_digit() || b == b'.'))
 }
 
 impl Program {
@@ -167,6 +174,22 @@ fn is_the_systems_own(file: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn python_is_told_with_its_version_in_its_name_and_nothing_else_is() {
+        for (name, runtime) in [
+            ("python3.15", Some(Runtime::Python)),
+            ("python3", Some(Runtime::Python)),
+            ("Python", Some(Runtime::Python)),
+            ("python", Some(Runtime::Python)),
+            ("node", Some(Runtime::Node)),
+            ("python-config", None),
+            ("python3.15-intel64", None),
+            ("pythonista", None),
+        ] {
+            assert_eq!(Runtime::named(name), runtime, "{name}");
+        }
+    }
 
     #[test]
     fn a_program_is_named_by_its_outermost_application_or_its_file() {

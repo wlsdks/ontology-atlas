@@ -13,7 +13,7 @@ use super::holder::Holder;
 use super::weights::Whole;
 use super::{Observed, rounded};
 use agents_at_work::plain_text::PlainText;
-use machine_facts::Program;
+use machine_facts::{Program, Runtime};
 
 pub(crate) const MAX_PROGRAMS: usize = 40;
 const NAME_MAX_CHARS: usize = 40;
@@ -99,10 +99,11 @@ impl PlainKind {
         match program.name.as_str() {
             "bash" | "zsh" | "sh" | "fish" => Some(Self::Terminal),
             helper if helper.starts_with("com.apple.WebKit.") => Some(Self::WebPage),
-            "node" => Some(Self::Node),
-            "python3" | "Python" => Some(Self::Python),
             "cargo" | "rustc" => Some(Self::Rust),
-            _ => None,
+            name => match Runtime::named(name)? {
+                Runtime::Node => Some(Self::Node),
+                Runtime::Python => Some(Self::Python),
+            },
         }
     }
 }

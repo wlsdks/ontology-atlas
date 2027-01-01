@@ -194,6 +194,22 @@ fn one_kind_of_server_in_two_folders_of_one_name_reads_apart() {
     );
 }
 
+/// A Python of a version manager or of Homebrew runs from a file named with its version.
+#[test]
+fn a_python_server_with_its_version_in_its_name_is_a_server_of_its_script() {
+    let mut mac = FakeMac::with_cpu();
+    outside(&mut mac, 40, "python3.15", "/Users/me/docs/web", &[8000]);
+    mac.scripts.insert(40, "serve.py".into());
+    outside(&mut mac, 41, "python3.15", "/Users/me/docs/api", &[8001]);
+    assert_eq!(
+        told(&rows(&mut mac, &[])),
+        [
+            "8000 | serve.py | web | outside",
+            "8001 | Python | api | outside",
+        ]
+    );
+}
+
 #[test]
 fn a_program_outside_is_told_by_its_file_and_no_path_is_sent() {
     let mut mac = FakeMac::with_cpu();
