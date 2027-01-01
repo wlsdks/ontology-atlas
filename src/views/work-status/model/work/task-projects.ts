@@ -42,7 +42,7 @@ export function useTaskProjects(repository: string, home: string | null): TaskPr
     const projects = [...together, ...beside.map(aloneAt)];
     const names = namesApart(projects);
     const open = projects.filter(({ isGone }) => !isGone).map(({ path }) => ({ path, name: names.get(path)! }));
-    const front = projectAround({ projects }, inFront) ?? projectAround({ projects }, repository);
+    const front = projectAround({ projects }, inFront) ?? projectAround({ projects }, home) ?? projectAround({ projects }, repository);
     return {
       open,
       meant: isOverAll || front === null || front.isGone ? null : front.path,
