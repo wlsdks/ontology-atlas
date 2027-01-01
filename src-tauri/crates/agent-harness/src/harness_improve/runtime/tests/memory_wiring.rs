@@ -271,3 +271,55 @@ fn a_repository_with_no_memory_folder_says_so_and_writes_nothing() {
     );
     assert!(world.parts.kept_over.lock().unwrap().is_empty());
 }
+
+#[test]
+fn keep_finds_the_memory_folder_made_after_the_check() {
+    let world = World::new("memory-made-later");
+    for n in 1..=2 {
+        world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+    }
+    let runtime = world.runtime();
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    check(&world, &runtime);
+    assert_eq!(
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en"),
+        Err(WriteError::NoMemoryFolder)
+    );
+
+    *world.parts.folders.lock().unwrap() = vec![MemoryFolder {
+        id: "m1".into(),
+        path: world.base.join("memory").to_string_lossy().into_owned(),
+        ..MemoryFolder::default()
+    }];
+    *world.parts.index_sha.lock().unwrap() = Some("ab".repeat(32));
+    actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("keep");
+    assert_eq!(
+        *world.parts.kept_over.lock().unwrap(),
+        vec![Some("ab".repeat(32))]
+    );
+    assert!(world.state().memory_folders[0].chosen, "the page names it");
+}
+
+#[test]
+fn several_folders_made_after_the_check_wait_for_the_person_s_choice() {
+    let world = World::new("memory-several-later");
+    for n in 1..=2 {
+        world.session(&id(n), T0 - u64::from(n) * HOUR_MS);
+    }
+    let runtime = world.runtime();
+    actions::notice_shown(&runtime, &world.repo).expect("notice");
+    check(&world, &runtime);
+    *world.parts.folders.lock().unwrap() = ["m1", "m2"]
+        .map(|id| MemoryFolder {
+            id: id.into(),
+            path: world.base.join(id).to_string_lossy().into_owned(),
+            ..MemoryFolder::default()
+        })
+        .into();
+    assert_eq!(
+        actions::keep(&runtime, &world.repo, Kind::BigOutput, "en"),
+        Err(WriteError::Held)
+    );
+    assert!(world.parts.kept_over.lock().unwrap().is_empty());
+    assert_eq!(world.state().memory_folders.len(), 2);
+}
