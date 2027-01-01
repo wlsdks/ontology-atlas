@@ -43,7 +43,10 @@ function inWorktree(sessions: readonly MonitorSession[], worktrees: Monitor['wor
   const isByPath = 'worktreePath' in pressed;
   const worktree = isByPath ? worktrees.find(({ path }) => path === pressed.worktreePath)?.id : 'worktree' in pressed ? pressed.worktree : undefined;
   if (worktree === undefined) return undefined;
-  const there = sessions.filter(({ agent, endedAtMs }) => endedAtMs === null && (isByPath || agent.tool === 'claudeCode') && !agent.isVisitor && agent.worktreeId === worktree);
+  const live = sessions.filter(({ agent, endedAtMs }) => endedAtMs === null && (isByPath || agent.tool === 'claudeCode'));
+  const own = live.filter(({ agent }) => !agent.isVisitor && agent.worktreeId === worktree);
+  // A press by path names whichever program works there, also one started in another folder.
+  const there = own.length > 0 || !isByPath ? own : live.filter(({ agent }) => agent.worktreeIds.includes(worktree));
   return there.find(({ agent }) => agent.group === 'needsYou') ?? (there.length === 1 || isSettled ? there[0] : undefined);
 }
 

@@ -43,8 +43,8 @@ export function useWhatIsOpen({ monitor, state, work }: { monitor: Monitor; stat
 
   useTaskAddress({ address, open: state.isPlaced ? state.open : null, isListed: isOpenable, openTask: workDesk.openTask, nameTask: go.nameTask });
 
-  // The agent of the open task that just ended is still the task's, not another terminal's.
-  const isOpenTasks = work.rows.some((row) => row.kind === 'task' && row.key === state.open && row.session === null && selected !== null && row.here.includes(selected.key));
+  // The agent of the open task that just ended is still the task's, not another terminal's; one started elsewhere never was.
+  const isOpenTasks = work.rows.some((row) => row.kind === 'task' && row.key === state.open && row.session === null && selected !== null && !selected.agent.isVisitor && row.here.includes(selected.key));
   // Nor is it one whose task was just deleted or taken off, while the row under it opens.
   const isOfOneTakenOff = selected !== null && work.rows.some((row) => row.kind === 'task' && state.takenOffAtMs[row.key] !== undefined && row.here.includes(selected.key));
   useEffect(() => {
