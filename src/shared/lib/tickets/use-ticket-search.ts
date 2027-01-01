@@ -51,7 +51,13 @@ export function useTicketSearch(repositoryPath: string, text: string, map: Asked
       answer = await ask(read.rows.length);
       read = answer(read);
     }
-    return read.hasFailed ? answer : () => read;
+    if (read.hasFailed) return answer;
+    const found = read.rows?.length ?? 0;
+    return (before: Found): Found => {
+      // A read that ran out of time found fewer than stand here. A new list has the next poll asked.
+      const isCutShort = read.isStillReading && before.of === read.of && found < (before.rows?.length ?? 0);
+      return isCutShort ? { ...before, rows: [...(before.rows ?? [])] } : read;
+    };
   }, [ask]);
   const { of, rows, isStillReading } = found;
   useEffect(() => {
