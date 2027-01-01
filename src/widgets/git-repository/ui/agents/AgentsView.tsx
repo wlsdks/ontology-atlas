@@ -81,7 +81,7 @@ export function AgentsView({ vaultPath, top, onActed, listSeat }: {
       >
         {isSideFolded ? (
           <>
-            <HeadLine kind="agents" className={LIST_END} />
+            <HeadLine kind="agents" />
             <p title={t("facts")} className={cn("min-h-6.5 shrink-0 truncate text-body text-[color:var(--color-text-secondary)]", LIST_END)}>{t("facts")}</p>
           </>
         ) : <PlaceHead kind="agents" name={t("place")} facts={t("facts")} />}

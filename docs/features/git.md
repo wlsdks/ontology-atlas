@@ -335,8 +335,8 @@ less often.
   1360 it starts folded, and the press brings the sidebar over the list until something is
   chosen, Escape is pressed or the page beside it is. Its places, such as Changes, History
   and GitHub, then stand side by side over the list, each with its number, one press away and
-  in the same spot whichever is open. Beside an open page with more than three of them the
-  others are marks, and a hover names one. A branch, a tag, a stash or a worktree has its own
+  in the same spot whichever is open. Each keeps its whole name at every width, and what the
+  list has no room for stands on a second line. A branch, a tag, a stash or a worktree has its own
   head there instead. The search for a commit is then an icon in that line and opens over it.
 
 **A press on a name reads and changes nothing on disk.** A branch, a remote's

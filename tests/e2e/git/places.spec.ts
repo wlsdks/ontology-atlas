@@ -14,15 +14,23 @@ const headRoom = (page: Page, under: string) =>
   page.evaluate((selector) => document.querySelector(selector)!.getBoundingClientRect().top - document.querySelector('[data-testid="git-bar"]')!.getBoundingClientRect().bottom, under);
 const boxes = (page: Page) => places(page).getByRole("button").evaluateAll((presses) => presses.map((press) => { const { x, y, width } = press.getBoundingClientRect(); return [x, y, width]; }));
 
-/** What of the places is cut or runs under the search. */
-const tooWide = (page: Page) =>
+/** How the places lie over the list: what is cut, runs past the line's end or lost its name, and what touches the head's edges. */
+const laidOut = (page: Page) =>
   page.evaluate(() => {
+    const head = document.querySelector('[data-testid="git-head-line"]')!.getBoundingClientRect();
     const nav = document.querySelector('[data-testid="git-places"]')!;
-    const end = document.querySelector('[data-testid="git-commit-search-open"]')?.getBoundingClientRect().left ?? nav.closest("[id]")!.getBoundingClientRect().right;
+    const search = document.querySelector('[data-testid="git-commit-search-open"]')?.getBoundingClientRect();
+    const end = Math.min(nav.getBoundingClientRect().right, search?.left ?? Infinity);
     const presses = [...nav.querySelectorAll<HTMLElement>("[data-place]")];
-    const cut = presses.filter((press) => [press, ...press.querySelectorAll<HTMLElement>("[data-place-name]:not(.sr-only) > :first-child, [data-place-count]")].some((part) => part.clientWidth > 1 && part.scrollWidth > part.clientWidth));
-    return { cut: cut.map((press) => press.dataset.place), isUnderSearch: presses.at(-1)!.getBoundingClientRect().right > end };
+    const isWhole = (part: HTMLElement) => part.clientWidth > 1 && part.scrollWidth <= part.clientWidth;
+    const faulty = presses.filter((press) => press.getBoundingClientRect().right > end || ![press, ...press.querySelectorAll<HTMLElement>("[data-place-name], [data-place-name] > :first-child, [data-place-count]")].every(isWhole));
+    const tops = [...new Set(presses.map((press) => press.getBoundingClientRect().top - head.top))];
+    return { faulty: faulty.map((press) => press.dataset.place), tops, height: head.height, searchTop: search ? search.top - head.top : null };
   });
+const openNewest = async (page: Page) => {
+  await page.locator('[data-testid="git-tree-row"] [data-row-index]').first().click();
+  await expect(page.getByTestId("git-commit-heading")).toBeVisible();
+};
 
 test("each place is one press away in a place of its own, which has the focus once it is open", async ({ page }) => {
   await openPlaces(page);
@@ -54,26 +62,30 @@ test("a sidebar beside the page leaves no places over the list, and one laid ove
   await expect(places(page)).toBeHidden();
 });
 
+test("four places beside an open commit keep their names on one line, level with the search", async ({ page }) => {
+  await openPlaces(page, { places: 4, waiting: 0, failed: 0 });
+  await place(page, "history").click();
+  await openNewest(page);
+  await expect(places(page).getByRole("button")).toContainText(["Changes", "History", "GitHub", "Ontology"]);
+  expect(await laidOut(page)).toEqual({ faulty: [], tops: [10], height: 44, searchTop: 10 });
+});
+
 for (const locale of FIT_LOCALES) {
-  test(`no name and no number is cut beside an open commit (${locale})`, async ({ page }) => {
-    await openPlaces(page, { locale, files: 240, waiting: 12, failed: 12 });
+  test(`what does not fit beside an open page goes to a second line, whole and in one spot whichever place is open (${locale})`, async ({ page }) => {
+    await openPlaces(page, { locale, files: 240, waiting: 12, failed: 12, places: 5 });
     await place(page, "history").click();
-    await page.locator('[data-testid="git-tree-row"] [data-row-index]').first().click();
-    await expect(page.getByTestId("git-commit-heading")).toBeVisible();
+    await openNewest(page);
+    await expect(places(page).getByRole("button")).toHaveCount(5);
     await expect(places(page)).toContainText("99+");
     await expect(place(page, "changes")).toHaveAccessibleName(/240/);
-    expect(await tooWide(page)).toEqual({ cut: [], isUnderSearch: false });
-  });
-
-  test(`of five places beside an open page only the open name may be cut (${locale})`, async ({ page }) => {
-    await openPlaces(page, { locale, files: 240, waiting: 12, failed: 12, hasAllPlaces: true });
-    await place(page, "agents").click();
-    await expect(page.getByTestId("git-agents-facts")).toBeVisible();
-    await expect(places(page).getByRole("button")).toHaveCount(5);
-    const { cut, isUnderSearch } = await tooWide(page);
-    expect(cut.filter((key) => key !== "agents")).toEqual([]);
-    expect(isUnderSearch).toBe(false);
-    for (const key of ["changes", "history", "github", "ontology"]) await expect(place(page, key).locator("[data-place-glyph]")).toBeVisible();
+    expect(await laidOut(page)).toEqual({ faulty: [], tops: [10, 40], height: 74, searchTop: 10 });
+    const stood = await boxes(page);
+    for (const key of ["agents", "changes"] as const) {
+      await place(page, key).click();
+      await expect(place(page, key)).toHaveAttribute("aria-current", "page");
+      expect(await laidOut(page), key).toEqual({ faulty: [], tops: [10, 40], height: 74, searchTop: null });
+      expect(await boxes(page), key).toEqual(stood);
+    }
   });
 }
 
@@ -113,8 +125,7 @@ test("in a wide list the authors stand in one column, which a hover moves nowher
 test("beside an open commit no author is drawn, and a title that fits is whole", async ({ page }) => {
   await openPlaces(page);
   await place(page, "history").click();
-  await page.locator('[data-testid="git-tree-row"] [data-row-index]').first().click();
-  await expect(page.getByTestId("git-commit-heading")).toBeVisible();
+  await openNewest(page);
   await expect(authors(page).filter({ visible: true })).toHaveCount(0);
   const row = page.locator(`[data-testid="git-tree-row"][data-commit="${hashAt(5)}"]`);
   await expect(row.locator("[data-row-index]")).toHaveAccessibleDescription(/A person with a name/);

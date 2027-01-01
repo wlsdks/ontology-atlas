@@ -29,18 +29,18 @@ export interface PlacesWorld {
   files?: number;
   waiting?: number;
   failed?: number;
-  /** The two places a repository has only at times: an agent's changes and the folder's documents. */
-  hasAllPlaces?: boolean;
+  /** With four the folder holds documents too, with five an agent has changed files as well. */
+  places?: 3 | 4 | 5;
   /** The app's right panel stands beside Git, which folds its sidebar in a window of 1512. */
   isPanelOpen?: boolean;
 }
 
 /** Git of a repository on GitHub, whose folder holds no documents, so its places are Changes, History and GitHub. */
-export async function openPlaces(page: Page, { locale = "en", width = 1512, files = 1, waiting = 1, failed = 1, hasAllPlaces = false, isPanelOpen = true }: PlacesWorld = {}): Promise<void> {
+export async function openPlaces(page: Page, { locale = "en", width = 1512, files = 1, waiting = 1, failed = 1, places = 3, isPanelOpen = true }: PlacesWorld = {}): Promise<void> {
   const head = hashAt(1);
   await page.clock.install({ time: new Date(NOW) });
   await page.setViewportSize({ width, height: 948 });
-  await installGitBridge(page, { status: { branch: "main", ahead: 0, behind: 0 } }, { replaceFixture: !hasAllPlaces });
+  await installGitBridge(page, { status: { branch: "main", ahead: 0, behind: 0 } }, { replaceFixture: places === 3 });
   await answerRepository(page, {
     changes: [files === 0 ? { ...recordedChanges("nothing changed"), head } : { ...changesWith(manyRows(files)), head }],
     commits: COMMITS,
@@ -54,7 +54,7 @@ export async function openPlaces(page: Page, { locale = "en", width = 1512, file
     branchOf("feat/ship", "passed", hashAt(90), daysAgo(1, 50)),
   ];
   await fakeGithub(page, { line: lineOf(COMMITS), isFollowed: true, runs: runsOf({ [head]: [runOf("Checks", "passed", daysAgo(0, 4), daysAgo(0, 2))] }, branches, { oldestRunAt: COMMITS[8]!.isoTime }) });
-  if (hasAllPlaces) await fakeOperations(page, { agent_changes: () => changesOf([requestOf("first", { files: [fileOf("src/price.ts")] })]) });
+  if (places === 5) await fakeOperations(page, { agent_changes: () => changesOf([requestOf("first", { files: [fileOf("src/price.ts")] })]) });
   await openGit(page, locale);
   if (!isPanelOpen) return;
   await page.getByTestId("moru").click();

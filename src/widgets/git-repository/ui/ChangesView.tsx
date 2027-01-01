@@ -444,7 +444,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
           (discards.isAsking || conflicts.isAsking) && STEPS_BACK,
         )}
       >
-        <HeadLine kind="changes" className={cn(LIST_END, away)} />
+        <HeadLine kind="changes" className={away} />
         {operation !== null ? (
           <div ref={placeRef} className={cn("shrink-0 pt-3.5", LIST_END, !list.isShown && "@max-fold/page:px-[calc(var(--git-edge)-var(--area-gap))] @max-fold/page:pb-3")}>
             {merge.place}

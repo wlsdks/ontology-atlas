@@ -30,8 +30,6 @@ import { LIST_ALONE, LIST_AND_PAGE, LIST_END } from "./section-class";
 import { BranchTree } from "./tree/BranchTree";
 import { useWidth } from "./use-width";
 
-/** Ends before the press that opens the search. */
-const BEFORE_SEARCH = "pr-10";
 /** Git answers where a branch left the default one in a few milliseconds; a slow answer keeps no commit from the screen. */
 const FORK_WAITED_FOR_MS = 300;
 
@@ -172,7 +170,7 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
       >
         {isSideFolded ? (
           <div data-searching={isSearching ? "" : undefined} className={cn("relative shrink-0", away)}>
-            {head ?? <HeadLine kind="history" className={BEFORE_SEARCH} />}
+            {head ?? <HeadLine kind="history" />}
             {of.head === null ? null : <FoldedSearch {...searching} isOpen={isSearching} onOpen={setSearchOpen} />}
           </div>
         ) : (
