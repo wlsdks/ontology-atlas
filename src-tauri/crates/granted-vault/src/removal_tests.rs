@@ -267,7 +267,11 @@ fn a_store_clear_all_could_not_delete_goes_at_the_next_launch() {
             FaultRun::under(&dir.join("conversations"), 0, Fault::Fails)
         });
         let is_empty = std::cell::Cell::new(false);
-        let why = forget_every_grant(|| is_empty.set(true)).unwrap_err();
+        let why = forget_every_grant(|| {
+            is_empty.set(true);
+            Ok(())
+        })
+        .unwrap_err();
         assert!(is_empty.get(), "no record grants anything any more");
         assert!(why.contains("folder-traces-not-deleted"), "{why}");
         drop(refused);
@@ -298,7 +302,11 @@ fn clearing_everything_takes_permissions_back_beside_a_store_that_cannot_be_mark
         let _no_mark = FaultRun::under(&store, 0, Fault::Fails);
         let _no_deletion = FaultRun::under(&store.join("conversations"), 0, Fault::Fails);
         let is_empty = std::cell::Cell::new(false);
-        let why = forget_every_grant(|| is_empty.set(true)).unwrap_err();
+        let why = forget_every_grant(|| {
+            is_empty.set(true);
+            Ok(())
+        })
+        .unwrap_err();
         assert!(is_empty.get(), "no record grants anything any more");
         assert!(why.contains("folder-traces-not-deleted"), "{why}");
         assert!(store.exists() && !other.exists());
@@ -483,7 +491,7 @@ fn clearing_everything_takes_back_what_no_row_shows() {
         let _launch = desk.launch();
         assert_eq!(told(&[&row], &[&row])["unlisted"], 2);
         take_off(&row, &[]);
-        forget_every_grant(|| {}).unwrap();
+        forget_every_grant(|| Ok(())).unwrap();
         assert_eq!(told(&[], &[])["unlisted"], 0);
     }
     let _next = desk.launch();

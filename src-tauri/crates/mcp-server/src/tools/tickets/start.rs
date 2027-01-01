@@ -61,6 +61,8 @@ struct Answer<'a> {
     from: Vec<LineOfAnother>,
     /// Lines past the first 20.
     from_not_shown: usize,
+    /// The line of Relations a person had it written for.
+    settles: Option<SettledLine<'a>>,
     /// In the order `close` answers them.
     done_when: Vec<&'a str>,
     may_change_the_same: Vec<Sharing<'a>>,
@@ -70,6 +72,13 @@ struct Answer<'a> {
     labels_in_use: Vec<String>,
     /// How many tickets were looked through for the two lists.
     looked_through: usize,
+}
+
+/// Tickets with one place as their scope often changed the other one as well.
+#[derive(Serialize)]
+struct SettledLine<'a> {
+    scope: &'a str,
+    also_changed: &'a str,
 }
 
 #[derive(Serialize)]
@@ -244,6 +253,10 @@ fn answered(
         must_not: &ticket.must_not,
         from: quoted(store, &ticket.from),
         from_not_shown: ticket.from.len().saturating_sub(MOST_LINES_QUOTED),
+        settles: ticket.mends.as_ref().map(|line| SettledLine {
+            scope: line.from.text(),
+            also_changed: line.to.text(),
+        }),
         done_when: ticket.done_when.iter().map(|it| it.text.as_str()).collect(),
         may_change_the_same: sharing.collect(),
         concepts_not_known: not_known.into_inner(),

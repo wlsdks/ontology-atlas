@@ -712,6 +712,35 @@ fn an_agent_that_takes_a_ticket_reads_the_lines_it_was_made_of() {
 }
 
 #[test]
+fn an_agent_that_takes_a_ticket_reads_which_two_places_it_is_to_settle() {
+    let shop = Shop::new();
+    std::fs::create_dir_all(shop.tickets()).expect("the folder");
+    let by_a_person = |number: usize, mends: &str| {
+        let text = format!(
+            "---\nformat: ontology-atlas-ticket/v1\nnumber: {number}\nid: a{number}\nwritten_by: person\nbegan: 2026-12-28T09:12:44Z\nasked_is: their_words\n{mends}---\n\n# Fans\n\n## Asked\n\nsettle it\n"
+        );
+        std::fs::write(shop.tickets().join(format!("T-{number}.md")), text).expect("planted");
+    };
+    let mut agent = shop.agent_in("heat");
+    by_a_person(
+        1,
+        "mends:\n  - capabilities/heat\n  - src/menu/\nseen_in:\n  - T-9\n",
+    );
+    by_a_person(2, "");
+    let line = json!({ "scope": "capabilities/heat", "also_changed": "src/menu/" });
+    assert_eq!(
+        agent.gets("start_ticket", &json!({ "take": "T-1" }))["settles"],
+        line
+    );
+    assert_eq!(
+        agent.gets("start_ticket", &json!({ "take": "T-2" }))["settles"],
+        Value::Null
+    );
+    let take = json!({ "take": "T-1", "may_change": ["src/"], "done_when": ["it says so"] });
+    assert_eq!(agent.gets("start_ticket", &take)["settles"], line);
+}
+
+#[test]
 fn the_files_of_a_concept_are_the_ones_the_map_gives_it() {
     let shop = Shop::new();
     with_a_map(&shop, "heat");

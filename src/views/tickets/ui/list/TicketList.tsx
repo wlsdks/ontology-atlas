@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
+import { useFormatter, useTranslations } from 'use-intl';
 
 import type { RowRead } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
@@ -20,14 +20,14 @@ interface TicketListProps {
   onOpen: (number: string) => void;
 }
 
-/** The list as it goes on by itself: what moves in it is seen to move. `after` is the line under its last row. */
-export function LiveTicketList({ after, ...props }: TicketListProps & { after: string | null }) {
+/** The list as it goes on by itself: what moves in it is seen to move. `after` stands under its last row. */
+export function LiveTicketList({ after, ...props }: TicketListProps & { after: ReactNode }) {
   const list = useRef<HTMLDivElement>(null);
   useRowGlide(list, props.groups.map((group) => `${groupKey(group)}: ${readsOf(group).map(numberOfRead).join(' ')}`).join(', '));
   return (
     <div ref={list}>
       <TicketList {...props} />
-      {after ? <p data-glide="after" className={cn(LIST_SAYS, 'pt-4')}>{after}</p> : null}
+      {after ? <div data-glide="after" className={cn(LIST_SAYS, 'pt-4')}>{after}</div> : null}
     </div>
   );
 }
@@ -36,6 +36,7 @@ const groupKey = (group: TicketGroup) => ('day' in group ? `${group.kind} ${grou
 
 /** Every ticket under what became of it. The arrow keys walk the rows of all groups, inside what holds `ONE_WALK`. */
 export function TicketList({ groups, opened, questionOf, words, onOpen }: TicketListProps) {
+  const format = useFormatter();
   return groups.map((group) => {
     const key = groupKey(group);
     const name = words.group(group);
@@ -43,7 +44,7 @@ export function TicketList({ groups, opened, questionOf, words, onOpen }: Ticket
     const isWhole = group.kind === 'open';
     return (
       <section key={key} data-ticket-group={group.kind}>
-        <GroupHead glide={key} name={name}>{reads.length}</GroupHead>
+        <GroupHead glide={key} name={name}>{format.number(reads.length)}</GroupHead>
         <RowList label={name} className={cn(isWhole && 'gap-1.5')}>
           {reads.map((read) => (
             <li key={numberOfRead(read)} data-glide={numberOfRead(read)} data-glide-group={group.kind} className="min-w-0">
@@ -68,6 +69,7 @@ export function GroupHead({ glide, name, children }: { glide?: string; name: str
 /** What is no ticket, at the list's foot: how much there is of it, and the press that opens it. */
 export function ListFoot({ rows }: { rows: readonly { testId: string; name: string; count: number; isOpened: boolean; onOpen: () => void }[] }) {
   const t = useTranslations('tickets');
+  const format = useFormatter();
   return (
     <RowList label={t('title')} className="flex-none border-t border-[color:var(--color-divider)] pb-2.5 pt-2">
       {rows.map(({ testId, name, count, isOpened, onOpen }) => (
@@ -84,7 +86,7 @@ export function ListFoot({ rows }: { rows: readonly { testId: string; name: stri
             )}
           >
             {name}
-            <span className="font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{count}</span>
+            <span className="font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{format.number(count)}</span>
           </button>
         </li>
       ))}

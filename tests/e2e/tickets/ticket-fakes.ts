@@ -17,6 +17,8 @@ export interface PlantedTickets {
   refusesWrite?: "ticket-not-saved" | "ticket-not-there" | "ticket-has-one" | "ticket-not-nameable" | "ticket-needs-map";
   /** The numbers of the tickets about a concept by its slug, where more than those that name it: only Rust knows its code. */
   about?: Record<string, string[]>;
+  /** The finished tickets `list` only counts. */
+  older?: RowRead[];
   /** What runs in the repository, and what it did in the last quarter of an hour. */
   sessions: AgentSessionsRead;
   steps: StepTrailRead;
@@ -144,8 +146,12 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
     tickets_stamp: () => ({ stamp: planted.list.kind === "read" ? `stamp ${changes}` : null }),
     ticket_open: ({ number }) => planted.opened[number] ?? { kind: "gone" },
     ticket_links: ({ number }) => ({ kind: "read", ...linksOver(planted.opened, number) }),
-    tickets_search: ({ text, part }) => {
+    tickets_search: ({ text, part, among, skip }) => {
       if (planted.list.kind !== "read") return planted.list;
+      if (among === "older") {
+        const older = planted.older ?? [];
+        return { kind: "read", rows: older.slice(skip, skip + 50), hasMore: older.length > skip + 50, isStillReading: false };
+      }
       const isAbout = (read: RowRead) => {
         if (!part) return true;
         const about = part.kind === "concept" ? planted.about?.[part.slug] : undefined;

@@ -288,6 +288,13 @@ fn how_long_a_search_takes() {
         let began = Instant::now();
         shop.look();
         println!("{count}: both looks: {:?}", began.elapsed());
+        for skip in [0, count - 50] {
+            let older = || ask(json!({ "text": "", "skip": skip, "among": "older" }));
+            println!("{count}, older from {skip}: {:?}", older());
+            say(&format!("{count}, older from {skip}"), || {
+                older();
+            });
+        }
         say(&format!("{count}, stamp"), || {
             shop.told::<TicketsStamp>(json!({}));
         });

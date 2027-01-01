@@ -614,10 +614,11 @@ impl Reads {
         };
         let committed = committed.map_or_default(|files| files.to_vec());
         let has = |file: &Changed| committed.iter().any(|one| one.path() == file.path());
+        // The commits of a ticket are not known before the first look at it, and the disk tells its files at once.
         let on_disk: Vec<(Changed, bool)> = on_disk
             .into_iter()
-            .map(|file| {
-                let is_committed = has(&file);
+            .map(|(file, is_as_committed)| {
+                let is_committed = is_as_committed || has(&file);
                 (file, is_committed)
             })
             .collect();
@@ -638,14 +639,15 @@ impl Reads {
         Ok(told.collect())
     }
 
-    /// Every file that differs from `base`, committed or not. `None` where that was not read.
+    /// Every file that differs from `base`, and whether the last commit has it as it is on the disk. `None` where
+    /// that was not read.
     fn on_disk(
         &self,
         asked: &Asked,
         present: &Present,
         folder: &Path,
         base: Option<String>,
-    ) -> Option<Vec<Changed>> {
+    ) -> Option<Vec<(Changed, bool)>> {
         let left = hardened_git::last_moment()?.saturating_duration_since(Instant::now());
         let of_this = task_changes::Asked {
             task: folder.to_string_lossy().into_owned(),
@@ -670,13 +672,16 @@ impl Reads {
         let mut kept = locked(&asked.repository.uncommitted);
         let (_, changes) = read(&request, &mut kept).tasks.pop()?;
         let files = changes.ok()?;
-        let told = files.files.iter().map(|file| Changed {
-            names: file.names().map(str::to_string).collect(),
-            lines: match file.lines {
-                Lines::Counted { added, removed } => Some(LinesChanged { added, removed }),
-                Lines::Binary | Lines::NotCounted { .. } => None,
-            },
-            on_disk_at: file.changed_at.and_then(Moment::at_epoch_ms),
+        let told = files.files.iter().map(|file| {
+            let of_ticket = Changed {
+                names: file.names().map(str::to_string).collect(),
+                lines: match file.lines {
+                    Lines::Counted { added, removed } => Some(LinesChanged { added, removed }),
+                    Lines::Binary | Lines::NotCounted { .. } => None,
+                },
+                on_disk_at: file.changed_at.and_then(Moment::at_epoch_ms),
+            };
+            (of_ticket, file.is_committed)
         });
         Some(told.collect())
     }

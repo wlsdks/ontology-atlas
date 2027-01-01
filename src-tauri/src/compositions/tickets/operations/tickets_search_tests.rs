@@ -1,8 +1,10 @@
+use atlas_contract::Moment;
 use serde_json::{Value, json};
 
 use work_tickets::{Addition, NEWEST, Plan};
 
 use super::*;
+use crate::compositions::tickets::operations::TicketsList;
 use crate::compositions::tickets::shop_tests::{Shop, held_map, scopes};
 
 fn found(shop: &Shop, text: &str, skip: u32) -> (Vec<String>, bool) {
@@ -138,4 +140,52 @@ fn what_is_kept_of_an_old_ticket_goes_with_its_file_and_changes_with_it() {
     assert_eq!(numbers_of(&about(&shop, PAY, 0)), ["T-2"]);
     std::fs::remove_file(shop.store().file_of(second)).unwrap();
     assert_eq!(numbers_of(&about(&shop, PAY, 0)), [""; 0]);
+}
+
+#[test]
+fn what_the_list_counts_as_older_is_told_without_a_word_and_nothing_else_is() {
+    let shop = Shop::new();
+    shop.worktree("old");
+    shop.worktree("open");
+    let first = shop.begin("old", &["src/"]);
+    let commit = shop.git("shop", &["rev-parse", "HEAD"]);
+    let now = Moment::at_epoch_ms(now_ms()).unwrap();
+    let now = serde_json::to_value(now).unwrap();
+    let now = now.as_str().unwrap();
+    let landed = |at: &str| {
+        let lands = format!("landed: {commit}\nlanded_at: {at}\n---\n#");
+        shop.text(first).replacen("---\n#", &lands, 1)
+    };
+    let (long_ago, now) = (landed("2026-01-01T00:00:00Z"), landed(now));
+    let writes = |number: usize, text: &str| {
+        let text = text.replace("number: 1\n", &format!("number: {number}\n"));
+        let file = shop.store().folder().join(format!("T-{number}.md"));
+        std::fs::write(file, text).unwrap();
+    };
+    let last = NEWEST + 60;
+    for number in 1..=last {
+        writes(number, if number == last { &now } else { &long_ago });
+    }
+    shop.begin("open", &["docs/"]);
+    let older = |skip: usize| {
+        let asked = json!({ "text": "", "skip": skip, "among": "older" });
+        shop.told::<TicketsSearch>(asked)
+    };
+    let before_the_look = older(0);
+    assert_eq!(numbers_of(&before_the_look).len(), 50);
+    shop.look();
+    let listed = shop.told::<TicketsList>(json!({}));
+    assert_eq!(listed["older"], last - 1);
+    let mut told = Vec::new();
+    loop {
+        let page = older(told.len());
+        assert_eq!(page["isStillReading"], false);
+        told.extend(numbers_of(&page).into_iter().map(str::to_string));
+        if page["hasMore"] == false {
+            break;
+        }
+    }
+    let every: Vec<String> = (1..last).rev().map(|at| format!("T-{at}")).collect();
+    assert_eq!(told, every);
+    assert_eq!(numbers_of(&before_the_look), every[..50]);
 }

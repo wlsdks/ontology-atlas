@@ -32,7 +32,7 @@
 place = "app-data"
 path = "granted-vault-roots.json"
 owner = "granted_vault::grants"
-written_by = ["Registry::persist", "removal::Registry::forget", "removal::Registry::forget_everything", "removal::Registry::put_back"]
+written_by = ["Registry::persist", "removal::Registry::forget", "removal::Registry::forget_everything", "removal::Registry::put_back", "removal::Registry::put_back_everything"]
 kind = "record"
 consent = true
 cap = "1 MiB"
@@ -42,7 +42,7 @@ newer_case = "a_newer_vault_grants_file_is_kept_as_it_is"
 place = "app-data"
 path = "granted-source-roots.json"
 owner = "granted_vault::grants"
-written_by = ["Registry::persist_sources", "removal::Registry::forget_everything", "removal::Registry::forget_sources"]
+written_by = ["Registry::persist_sources", "removal::Registry::forget_everything", "removal::Registry::forget_sources", "removal::Registry::put_back_everything"]
 kind = "record"
 consent = true
 cap = "1 MiB"
