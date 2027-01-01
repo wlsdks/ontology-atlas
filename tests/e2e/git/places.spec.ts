@@ -88,3 +88,44 @@ test("under a branch of another day the commits of today have their day's name a
   const [branch, day, next] = [await ends(row(90)), await ends(again), await ends(row(2))];
   expect([day.top, next.top]).toEqual([branch.bottom, day.bottom]);
 });
+
+const authors = (page: Page) => page.getByTestId("git-row-author");
+const lefts = (page: Page) => authors(page).evaluateAll((cells) => [...new Set(cells.map((cell) => { const text = document.createRange(); text.selectNodeContents(cell.querySelector("[data-author-name]")!); return Math.round(text.getBoundingClientRect().x * 10) / 10; }))]);
+
+test("in a wide list the authors stand in one column, which a hover moves nowhere and a long sentence gives way to", async ({ page }) => {
+  await openPlaces(page);
+  await place(page, "history").click();
+  await expect(authors(page).first()).toBeVisible();
+  const column = await lefts(page);
+  expect(column).toHaveLength(1);
+  const row = page.locator(`[data-testid="git-tree-row"][data-commit="${hashAt(3)}"]`);
+  const widthOfName = () => row.locator("[data-author-name]").evaluate((name) => name.clientWidth);
+  const whole = await widthOfName();
+  await row.hover();
+  await expect(row.getByTestId("git-row-menu")).toHaveCSS("opacity", "1");
+  expect(await lefts(page)).toEqual(column);
+  expect(await widthOfName(), "the name ends before the menu").toBe(whole - 32);
+  const sentence = (await row.locator("[data-sentence]").boundingBox())!;
+  expect(sentence.x + sentence.width).toBeLessThan(column[0]!);
+  await expect(authors(page).filter({ hasText: /^Me$/ })).toHaveCount(0);
+});
+
+test("beside an open commit no author is drawn, and a title that fits is whole", async ({ page }) => {
+  await openPlaces(page);
+  await place(page, "history").click();
+  await page.locator('[data-testid="git-tree-row"] [data-row-index]').first().click();
+  await expect(page.getByTestId("git-commit-heading")).toBeVisible();
+  await expect(authors(page).filter({ visible: true })).toHaveCount(0);
+  const row = page.locator(`[data-testid="git-tree-row"][data-commit="${hashAt(5)}"]`);
+  await expect(row.locator("[data-row-index]")).toHaveAccessibleDescription(/A person with a name/);
+  const { cut, room } = await row.locator("[data-sentence]").evaluate((sentence) => ({ cut: sentence.scrollWidth > sentence.clientWidth, room: sentence.parentElement!.clientWidth }));
+  expect({ cut, isBeside: room < 300 }).toEqual({ cut: false, isBeside: true });
+});
+
+test("between the two widths the author follows the sentence, as wide as its name", async ({ page }) => {
+  await openPlaces(page, { isPanelOpen: false, width: 700, files: 0 });
+  await expect(authors(page).first()).toBeVisible();
+  const gaps = await authors(page).evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().x - cell.parentElement!.querySelector("[data-sentence]")!.getBoundingClientRect().right)));
+  expect(new Set(gaps)).toEqual(new Set([12]));
+  await expect(authors(page).first().locator("svg")).toBeVisible();
+});

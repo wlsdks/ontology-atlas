@@ -11,10 +11,13 @@ import { foundBeside, namesOfRow } from "../../lib/row-names";
 import { useCommitMarks } from "../github/use-commit-marks";
 import { AFTER_TIME, ALONE_ONLY, BESIDE_ONLY } from "../row-place";
 import { RowNames } from "../RowNames";
-import { TitleMenu, UNDER_TITLE_MENU } from "../TitleMenu";
+import { AUTHOR_UNDER_TITLE_MENU, TitleMenu, WORDS_UNDER_TITLE_MENU } from "../TitleMenu";
 import { Found, Subject } from "./Subject";
 
 const SECONDARY = "text-[color:var(--color-text-secondary)]";
+
+/** In a wide list, after all that the row says of the commit. It stands empty for the person's own commits, so a sentence ends at one edge in every row. */
+const AUTHOR_COLUMN = `@min-[44rem]/list:order-last @min-[44rem]/list:ml-auto @min-[44rem]/list:w-42 @min-[44rem]/list:shrink-0 @min-[44rem]/list:pl-6 ${AUTHOR_UNDER_TITLE_MENU}`;
 
 export interface CommitWords {
   commit: GitPastCommit;
@@ -51,13 +54,15 @@ export function CommitLine({ id, commit, isOffDay, otherAuthor, upstream, found,
     <span className={cn("pointer-events-none relative flex h-7 min-w-0 shrink-0 items-center text-body tracking-body whitespace-nowrap", SECONDARY)}>
       <time dateTime={commit.isoTime} data-testid="git-row-time" className="w-9.5 shrink-0 text-right tabular-nums">{timeOf(commit.isoTime, isOffDay)}</time>
       {state === null ? null : <span className="sr-only">{state}</span>}
-      <span className={cn("ml-3 flex min-w-0 flex-1 items-center pl-[calc(var(--git-lanes)+--spacing(3.5))]", UNDER_TITLE_MENU)}>
+      <span className={cn("ml-3 flex min-w-0 flex-1 items-center pl-[calc(var(--git-lanes)+--spacing(3.5))]", WORDS_UNDER_TITLE_MENU)}>
         {names.shown.length === 0 ? null : <RowNames id={`${id}-beside`} found={found} {...names} />}
         <Subject id={`${id}-title`} prefix={prefix} text={isFoundShort ? short : title} whole={prefix === null ? title : `${prefix} ${title}`} found={found} room={room} />
-        {author === null ? null : (
-          <span id={`${id}-author`} title={author} data-testid="git-row-author" className="ml-3 flex max-w-2/5 shrink-0 items-center gap-1.25">
-            <CircleUser aria-hidden size={ICON_SIZE.md} className="shrink-0" />
-            <span className="min-w-0 truncate"><Found text={author} found={found} /></span>
+        {author === null ? (
+          <span aria-hidden className={cn("hidden @min-[44rem]/list:block", AUTHOR_COLUMN)} />
+        ) : (
+          <span id={`${id}-author`} title={author} data-testid="git-row-author" className={cn("flex shrink-0 items-center gap-1.25 @max-[44rem]/list:ml-3 @max-[44rem]/list:max-w-2/5", beside?.as !== "author" && ALONE_ONLY, AUTHOR_COLUMN)}>
+            <CircleUser aria-hidden size={ICON_SIZE.md} className="shrink-0 @min-[44rem]/list:hidden" />
+            <span data-author-name="" className="min-w-0 truncate @min-[44rem]/list:flex-1"><Found text={author} found={found} /></span>
           </span>
         )}
         {beside === null || beside.as === "author" ? null : <span className={cn("ml-3 shrink-0", beside.as === "kind" && BESIDE_ONLY)}><Found text={beside.text} found={found} /></span>}

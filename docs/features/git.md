@@ -617,7 +617,8 @@ macOS; elsewhere the page shows the file in its folder.
 A row is one line that begins with the time. Then come the lines of the branches with the
 commit's place on them, the names on the commit (where the remote stands, its tags, where it was
 deployed), what it did as it was written, and at the end its short hash. Another person's name
-stands after the sentence; the sentence is cut before it. The pull request's number is on the
+has a column of its own before the hash, where the list is wide, and stands after the sentence
+where it is not; the sentence is cut before it. The pull request's number is on the
 opened commit. At the top no line names today, which stands over the times beside the name of the
 checked-out branch. Each older day has a line of its own over its first commit. A commit out of
 its day's order, as on another branch, says its month and day in place of the time; a hover on
@@ -626,7 +627,8 @@ that says a time has the name of its day over it once more, today too.
 
 The list has the whole page until a commit is opened. A press on a commit
 opens it beside the list; its cross, or Escape, closes it and gives the list the page back.
-Beside it a row leaves out the type and the hash, and one name stands for all that are on a
+Beside it a row leaves out the type, the hash and the author, who stays in what a screen
+reader says and is drawn where a search found the commit by that name; one name stands for all that are on a
 commit, with the number of the others. Nothing else moves.
 Coming back to the screen finds a commit that was open still open.
 
