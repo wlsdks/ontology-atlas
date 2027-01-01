@@ -570,7 +570,7 @@
     "alone": "On one commit, not on a branch",
     "aloneNote": "Commits made here need a branch to be kept.",
     "heldElsewhere": "Can't switch: open in the worktree {folder}",
-    "inside": "All its commits are in {branch}"
+    "inside": "All in {branch}"
   },
   "act": {
     "rowMenu": "What you can do with it",
