@@ -124,6 +124,8 @@ export interface HarnessSetup {
    * is no CLAUDE.md; null when none of them is there.
    */
   claudeSessionBytes: number | null;
+  /** The files those bytes are of. */
+  claudeSessionPaths: readonly string[];
   codexSession: CodexSessionSize | null;
   items: ReadonlyMap<string, SetupItem>;
 }
@@ -384,14 +386,13 @@ function codexSession(report: HarnessReport): CodexSessionSize | null {
   };
 }
 
-function claudeSessionBytes(report: HarnessReport, rules: ReadonlyMap<string, ScopeDeclaration>): number | null {
-  const read = report.analysis.records.filter(
+function claudeSessionRecords(report: HarnessReport, rules: ReadonlyMap<string, ScopeDeclaration>): AgentFileRecord[] {
+  return report.analysis.records.filter(
     (record) =>
       record.ruleId === 'claude-md' ||
       (record.ruleId === 'claude-rules' && !rules.get(record.path)?.declaration) ||
       (record.ruleId === 'agents-md' && claudeAgentsRead(report, record.ruleId) !== undefined),
   );
-  return read.length === 0 ? null : read.reduce((sum, record) => sum + record.bytes, 0);
 }
 
 export function itemHolds(item: SetupItem, key: string | null): boolean {
@@ -491,6 +492,7 @@ export function buildHarnessSetup(
 
   const found = new Set(report.analysis.records.flatMap((record) => record.tools));
   const tools = (Object.keys(AGENT_TOOL_LABELS) as AgentTool[]).filter((tool) => found.has(tool));
+  const claudeReads = visibleTo({ tools: ['claude-code'] }, filter) ? claudeSessionRecords(report, rules) : [];
 
   return {
     tools,
@@ -498,7 +500,8 @@ export function buildHarnessSetup(
     problems: problemsOf(report, items).filter(
       (problem) => items.has(problem.itemKey) && visibleTo({ tools: problem.tools }, filter),
     ),
-    claudeSessionBytes: visibleTo({ tools: ['claude-code'] }, filter) ? claudeSessionBytes(report, rules) : null,
+    claudeSessionBytes: claudeReads.length === 0 ? null : claudeReads.reduce((sum, record) => sum + record.bytes, 0),
+    claudeSessionPaths: claudeReads.map((record) => record.path),
     codexSession: visibleTo({ tools: ['codex'] }, filter) ? codexSession(report) : null,
     items,
   };

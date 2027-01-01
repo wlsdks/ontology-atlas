@@ -32,6 +32,8 @@ import {
   type ScopeHookGroup,
 } from '../model/scope-hook-groups';
 import { eventMoments } from '../lib/hook-sentence';
+import { checksAnswer, contextAnswer, guardrailsAnswer, type AnswerWords } from '../model/answers/section-answers';
+import type { ChecksPath } from '../model/checks-path/checks-path-types';
 import type { RenderDocument } from './FileSheet';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
 import { categorySize, HarnessTableRows, LIST_COLUMNS, moveInPane, optionsOf, TABLE_COLUMNS, type SetupCategory } from './HarnessItemList';
@@ -297,33 +299,40 @@ export function HarnessSectionView({
   /* The lead tells how to read the rows, so it goes where there is none. */
   const listsNothing = everythingAbsent && tab !== 'checks' && !skipShown;
   const nothingUnderFilter = !everythingAbsent && categories.every((entry) => sizeOf(entry) === 0);
-  const groupLines = tab === 'checks' ? null : (
+  const groupLines = (
     <InfoHint label={say('info.label')} align="left" className="align-middle">
-      <p className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('info.groups')}</p>
-      <dl className="mt-2 flex flex-col gap-1.5 text-label">
-        {categories.map((entry) => (
-          <div key={entry.key}>
-            <dt className="text-[color:var(--color-text-secondary)]">{t(`groups.${entry.id}`)}</dt>
-            <dd className="text-[color:var(--color-text-tertiary)]">{t(`loop.groupLine.${entry.id}`)}</dd>
-          </div>
-        ))}
-      </dl>
+      {tab === 'checks' ? (
+        <p className="text-label text-[color:var(--color-text-secondary)]">{say('answers.checksInfo')}</p>
+      ) : (
+        <>
+          <p className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{say('info.groups')}</p>
+          <dl className="mt-2 flex flex-col gap-1.5 text-label">
+            {categories.map((entry) => (
+              <div key={entry.key}>
+                <dt className="text-[color:var(--color-text-secondary)]">{t(`groups.${entry.id}`)}</dt>
+                <dd className="text-[color:var(--color-text-tertiary)]">{t(`loop.groupLine.${entry.id}`)}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
       {tab === 'context' && setup.codexSession ? (
         <p className="mt-3 text-label text-[color:var(--color-text-secondary)]">{say('context.limitInfo')}</p>
       ) : null}
     </InfoHint>
   );
 
-  const header = (
-    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5">
-      <h2 id={titleId} className="flex items-center gap-2 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-        {say(`${tab}.title`)}
-        {groupLines}
+  const headerOf = ({ key, values }: AnswerWords) => (
+    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5">
+      <h2 id={titleId} data-testid="harness-answer" className="text-balance text-title leading-title font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">
+        {say(`answers.${key}`, values)}
+        <span className="ml-2 inline-flex align-middle">{groupLines}</span>
       </h2>
       {headAction}
-      {listsNothing ? null : <p className={cn(LEAD, 'col-span-2')}>{say(`${tab}.lead`)}</p>}
+      <p className={cn(LEAD, 'col-span-2')}>{say(`answers.lead.${tab}`)}</p>
     </header>
   );
+  const header = tab === 'checks' ? null : headerOf((tab === 'context' ? contextAnswer(setup) : guardrailsAnswer(setup, scopes, scopeGroups?.get('blockingHooks') ?? null)).title);
 
   const skipBlock = skipShown ? (
     <SkipAskingGroup
@@ -356,7 +365,7 @@ export function HarnessSectionView({
             <div onKeyDown={(event) => moveInPane(event, setChosenItem)} className="contents">
               {skipBlock}
             </div>
-            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} action={emptyAction} />
+            <p className={LEAD}>{say(EMPTY_KEYS[tab].body)}</p>
           </HarnessListPane>
           <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail @container/guide-detail">
             {skipDetail ?? <p className="px-6 py-4 text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>}
@@ -372,7 +381,8 @@ export function HarnessSectionView({
         <HarnessPanes columns="single">
           <HarnessListPane>
             {prelude}
-            {header}
+            <h2 id={titleId} className="sr-only">{say(EMPTY_KEYS[tab].title)}</h2>
+            {headAction ? <div className="grid justify-items-end">{headAction}</div> : null}
             <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} action={emptyAction} />
           </HarnessListPane>
         </HarnessPanes>
@@ -627,7 +637,7 @@ export function HarnessSectionView({
     return (
       <ChecksPathView
         report={report}
-        header={header}
+        header={(path: ChecksPath) => headerOf(checksAnswer(setup, path, 0).title)}
         prelude={prelude}
         notices={problems}
         titleId={titleId}

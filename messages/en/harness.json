@@ -521,21 +521,15 @@
     "showAll": "Show every tool"
   },
   "context": {
-    "title": "What an agent reads in this repository",
-    "lead": "Largest first in each group.",
     "limitInfo": "Codex reads AGENTS.md files together up to 32 KiB by default; what comes after is not read."
   },
   "guardrails": {
-    "title": "What stops, asks, or skips asking before an action runs",
-    "lead": "Select a setting, rule file or hook to see where it is set.",
     "empty": {
       "title": "No rule or hook stops or asks first",
       "body": "Atlas found no permission rules and no hooks that run before a tool. The settings above still decide what skips asking."
     }
   },
   "checks": {
-    "title": "What checks the work after an agent acts",
-    "lead": "Select a stage to see what runs there. Atlas only reads the hook and workflow files; it runs nothing.",
     "empty": {
       "title": "Nothing checks the work here",
       "body": "No hook after a tool, check script, Git hook or CI workflow was found. A change is checked only when someone runs a check by hand."
@@ -844,5 +838,53 @@
     "readFirst": "What it reads to decide whether to use it",
     "answer": "What this folder answers when asked that way",
     "census": "{domains, plural, one {# domain} other {# domains}}, {capabilities, plural, one {# capability} other {# capabilities}}, {elements, plural, one {# component} other {# components}}"
+  },
+  "answers": {
+    "context": {
+      "claude": "Claude Code starts each session with {count, plural, one {# file} other {# files}}",
+      "codex": "Codex starts each session with AGENTS.md",
+      "noneAtStart": "No file is read when a session starts",
+      "nothing": "No agent files",
+      "byPath": "{count} of {total, plural, one {# rule} other {# rules}} {count, plural, one {is} other {are}} read only when it edits their paths"
+    },
+    "guardrails": {
+      "both": "{deny, plural, one {# deny rule} other {# deny rules}} and {hooks, plural, one {# blocking hook} other {# blocking hooks}} stop it first",
+      "rules": "{deny, plural, one {# deny rule stops} other {# deny rules stop}} it first",
+      "hooks": "{hooks, plural, one {# blocking hook stops} other {# blocking hooks stop}} it first",
+      "ask": "{ask, plural, one {# ask rule asks} other {# ask rules ask}} first",
+      "nothing": "No rule or hook stops or asks first",
+      "skips": "{on} of {count, plural, one {# setting} other {# settings}} {on, plural, one {skips} other {skip}} asking"
+    },
+    "checks": {
+      "someOnlyCi": "{count} of {jobs} CI jobs {count, plural, one {has} other {have}} no check before a push",
+      "allOnlyCi": "{jobs, plural, one {# CI job has no check before a push} other {None of the # CI jobs has a check before a push}}",
+      "allLocal": "{jobs, plural, one {The CI job is also checked before a push} other {All # CI jobs are also checked before a push}}",
+      "jobs": "{jobs, plural, one {# CI job checks} other {# CI jobs check}} each pull request",
+      "noJobs": "No CI job checks a pull request",
+      "noCi": "Checked only on this computer, with no CI",
+      "nothing": "Nothing checks the work here",
+      "missed": "The checks missed {count, plural, one {# kind} other {# kinds}} of problem",
+      "noneLocal": "Nothing runs at commit or push"
+    },
+    "fault": {
+      "guardrails": {
+        "title": "{count, plural, one {# blocking hook stops} other {# blocking hooks stop}} nothing"
+      },
+      "checks": {
+        "title": "{count, plural, one {# check hook never runs} other {# check hooks never run}}"
+      },
+      "context": {
+        "title": "{count, plural, one {# session hook never runs} other {# session hooks never run}}"
+      },
+      "cap": {
+        "title": "Codex does not read all of {file}"
+      }
+    },
+    "lead": {
+      "context": "If a rule is ignored, check here first that it is read. The other files are read only when needed.",
+      "guardrails": "Check what stops an agent before it does something harmful.",
+      "checks": "Shows the checks an agent's work passes on its way to merge."
+    },
+    "checksInfo": "Atlas only reads the hook and workflow files. It runs nothing."
   }
 }

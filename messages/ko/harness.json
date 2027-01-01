@@ -521,21 +521,15 @@
     "showAll": "모든 도구 보기"
   },
   "context": {
-    "title": "이 저장소에서 에이전트가 읽는 것",
-    "lead": "묶음마다 큰 파일부터 보여요.",
     "limitInfo": "Codex는 기본으로 AGENTS.md 파일들을 합쳐 32 KiB까지만 읽어요. 그 뒤는 읽지 않아요."
   },
   "guardrails": {
-    "title": "실행 전에 막거나, 묻거나, 묻지 않게 하는 것",
-    "lead": "설정, 권한 규칙 파일, 훅을 고르면 어디서 정했는지 볼 수 있어요.",
     "empty": {
       "title": "먼저 막거나 묻는 규칙이나 훅이 없어요",
       "body": "권한 규칙도, 도구를 쓰기 전에 실행되는 훅도 찾지 못했어요. 무엇을 묻지 않고 할지는 위의 설정이 정해요."
     }
   },
   "checks": {
-    "title": "에이전트가 일한 뒤 결과를 검사하는 것",
-    "lead": "단계를 고르면 거기서 실행되는 것을 볼 수 있어요. Atlas는 훅과 워크플로 파일을 읽기만 하고, 아무것도 실행하지 않아요.",
     "empty": {
       "title": "여기에는 결과를 검사하는 것이 없어요",
       "body": "도구를 쓴 뒤의 훅, 검사 스크립트, Git 훅, CI 워크플로를 하나도 찾지 못했어요. 누군가 직접 검사를 실행해야만 변경이 검사돼요."
@@ -844,5 +838,53 @@
     "readFirst": "쓸지 정할 때 읽는 설명",
     "answer": "이 안내대로 물으면 이 폴더가 하는 답",
     "census": "도메인 {domains, number}개, 기능 {capabilities, number}개, 컴포넌트 {elements, number}개"
+  },
+  "answers": {
+    "context": {
+      "claude": "Claude Code는 세션마다 파일 {count}개를 읽고 시작해요",
+      "codex": "Codex는 세션마다 AGENTS.md를 읽고 시작해요",
+      "noneAtStart": "세션을 시작할 때 읽는 파일이 없어요",
+      "nothing": "에이전트 파일이 없어요",
+      "byPath": "규칙 {total}개 중 {count}개는 그 경로를 고칠 때만 읽어요"
+    },
+    "guardrails": {
+      "both": "금지 규칙 {deny}개와 차단 훅 {hooks}개가 먼저 막아요",
+      "rules": "금지 규칙 {deny}개가 먼저 막아요",
+      "hooks": "차단 훅 {hooks}개가 먼저 막아요",
+      "ask": "확인 규칙 {ask}개가 먼저 물어요",
+      "nothing": "먼저 막거나 묻는 규칙이나 훅이 없어요",
+      "skips": "묻지 않게 하는 설정은 {count}개 중 {on}개예요"
+    },
+    "checks": {
+      "someOnlyCi": "CI 작업 {jobs}개 중 {count}개는 Push 전에 확인하지 않아요",
+      "allOnlyCi": "{jobs, plural, =1 {CI 작업 1개는 Push 전에 확인하지 않아요} other {CI 작업 #개 모두 Push 전에 확인하지 않아요}}",
+      "allLocal": "CI 작업 {jobs}개를 모두 Push 전에도 확인해요",
+      "jobs": "Pull Request에서 CI 작업 {jobs}개가 검사해요",
+      "noJobs": "Pull Request를 검사하는 CI 작업이 없어요",
+      "noCi": "CI 없이 이 컴퓨터에서만 검사해요",
+      "nothing": "여기에는 결과를 검사하는 것이 없어요",
+      "missed": "검사가 놓친 문제가 {count}가지예요",
+      "noneLocal": "커밋과 Push에서는 아무것도 검사하지 않아요"
+    },
+    "fault": {
+      "guardrails": {
+        "title": "차단 훅 {count}개가 아무것도 막지 못해요"
+      },
+      "checks": {
+        "title": "검사 훅 {count}개가 실행되지 않아요"
+      },
+      "context": {
+        "title": "세션 시작 훅 {count}개가 실행되지 않아요"
+      },
+      "cap": {
+        "title": "Codex가 {file}를 끝까지 읽지 못해요"
+      }
+    },
+    "lead": {
+      "context": "규칙을 안 지키면 여기서 먼저 읽는지 확인해 보세요. 나머지 파일은 필요할 때만 읽어요.",
+      "guardrails": "에이전트가 위험한 일을 하기 전에 무엇이 멈추는지 확인해요.",
+      "checks": "에이전트가 만든 것이 머지되기까지 어떤 검사를 거치는지 보여 줘요."
+    },
+    "checksInfo": "Atlas는 훅과 워크플로 파일을 읽기만 하고, 아무것도 실행하지 않아요."
   }
 }
