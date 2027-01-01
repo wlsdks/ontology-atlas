@@ -107,8 +107,8 @@ export function createLedgeWalk({ mover, figure, strip }: Record<'mover' | 'figu
       if (way || Math.round(next) !== x) stand(next);
     },
     rest(move) {
-      const { run, held } = REST_RUN[move];
-      if (!way) player.play([run], held);
+      const { runs, held } = REST_RUN[move];
+      if (!way) player.play(runs, held);
     },
     stop() {
       leaveTheWay();

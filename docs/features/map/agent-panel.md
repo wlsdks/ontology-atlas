@@ -134,7 +134,12 @@ panel holds the ways to connect one; once an agent is ready the page's own conve
   and a dot for what waits, is unread or stopped.
 - An answer says how many concepts it changed. A turn that failed says why; only a stop of the person's own
   is said as one. A minute without a new step is said for 6 seconds, then only counted under him.
-- A request waiting for an answer stands beside him. A command names the whole folder it runs in, or says
+- What he says stands under him where he is on the title bar, so it covers none of its buttons, and beside him elsewhere.
+- He answers the person. Stroked to and fro with the pointer while he rests, he laughs. After the first
+  **Allow once** of a turn on his card he nods his thanks and types on; after **Deny** he only types on. An answer that
+  changed concepts has him proud before he holds out the letter. At his smallest he is a still face, and with
+  Reduced motion none of it plays.
+- A request waiting for an answer stands with him in the same place. A command names the whole folder it runs in, or says
   that the agent did not name one. **Allow once** is there only when the app read the whole request and all
   of it shows; until it is read the card says so, and after 2 seconds leads to all of it. A request about files says what it would do to which
   file and leads to the panel. The buttons take no press in the first 500 ms they are drawn, and the answer goes the way the panel's own card sends it.

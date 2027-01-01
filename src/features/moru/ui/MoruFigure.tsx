@@ -7,8 +7,9 @@ import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 
 import { clampToWindow } from '../model/kept-place';
 import { MORU_BODY, hitBox, type MoruSize, type Point, type WindowSize } from '../model/body';
-import { FACE, HELD_CELL, LIFTED, NOTICED, PRESSED, type FigureCell } from '../model/figure-clips';
+import { FACE, HELD_CELL, LIFTED, NOTICED, PRESSED, type FigureCell, type MoruReason } from '../model/figure-clips';
 import type { MoruState } from '../model/shown-state';
+import { createStrokes } from '../model/strokes';
 import { MoruFace } from './MoruFace';
 import { MoruSprite } from './MoruSprite';
 
@@ -26,7 +27,7 @@ export const MORU_DOT_INK: Partial<Record<MoruState, string>> = {
   failed: 'bg-[color:var(--color-status-danger)]',
 };
 
-interface MoruFigureProps {
+interface MoruFigureProps extends MoruReason {
   feet: Point;
   size: MoruSize;
   window: WindowSize;
@@ -51,13 +52,15 @@ interface MoruFigureProps {
 
 /** The figure itself, and every hand on it: press, drag, menu and the arrow keys. */
 export function MoruFigure({
-  feet, size, window: view, state, stepKey, name, label, restMoves, isMoving, onMovingEnds, onPress, onPlace, onCarried, onMenu, onNotice, onReachedByKey,
+  feet, size, window: view, state, stepKey, name, label, restMoves, isThankful, isProud, isMoving, onMovingEnds, onPress, onPlace, onCarried, onMenu, onNotice, onReachedByKey,
 }: MoruFigureProps) {
   const [noticed, setNoticed] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [carriedTo, setCarriedTo] = useState<Point | null>(null);
   const grip = useRef<{ pointer: number; x: number; y: number } | null>(null);
   const dragged = useRef(false);
+  const [strokes] = useState(createStrokes);
+  const [laughs, setLaughs] = useState(0);
   const notice = (next: boolean, by: 'pointer' | 'focus') => {
     setNoticed(next);
     onNotice(next, by);
@@ -75,6 +78,7 @@ export function MoruFigure({
   const pointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0 || event.ctrlKey) return;
     dragged.current = false;
+    strokes.end();
     grip.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
     // From the press on: a quick hand has left him by its first move.
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -82,6 +86,7 @@ export function MoruFigure({
   };
   const pointerMove = (event: PointerEvent<HTMLButtonElement>) => {
     const held = grip.current;
+    if (!held && event.buttons === 0 && strokes.areOver(event.clientX, event.timeStamp)) setLaughs((count) => count + 1);
     if (!held || held.pointer !== event.pointerId) return;
     if (!dragged.current) {
       if (Math.hypot(event.clientX - held.x, event.clientY - held.y) <= DRAG_AFTER_PX) return;
@@ -168,7 +173,7 @@ export function MoruFigure({
         </span>
       ) : null}
       <span aria-hidden data-testid="moru-figure" data-over-page="" data-moru-state={state} style={cellCorner(at)} className={cn('pointer-events-none fixed z-20', lifts && '-translate-y-px')}>
-        {size === 32 ? <MoruFace face={FACE[state]} /> : <MoruSprite size={size} state={state} stepKey={stepKey} held={held} restMoves={restMoves} />}
+        {size === 32 ? <MoruFace face={FACE[state]} /> : <MoruSprite size={size} state={state} stepKey={stepKey} held={held} restMoves={restMoves} laughs={laughs} isThankful={isThankful} isProud={isProud} />}
       </span>
       {dot && !isCarried ? (
         <span
@@ -207,6 +212,7 @@ export function MoruFigure({
         onPointerOver={() => notice(true, 'pointer')}
         onPointerLeave={() => {
           notice(false, 'pointer');
+          strokes.end();
           if (!dragged.current) setPressed(false);
         }}
         onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) notice(true, 'focus'); }}

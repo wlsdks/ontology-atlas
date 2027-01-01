@@ -16,13 +16,15 @@ export const NATIVE_ROWS = {
 /** The clips the standing figure and his flight play, each at both sizes he can stand in. */
 const FIGURE_CLIPS = [
   'blink', 'desk-type', 'heads-up', 'await-permission', 'reply-ready', 'cut-off', 'picked-up', 'monitor-read', 'nod-off', 'glide', 'galumph-left',
+  'giggle', 'thanks', 'proud', 'tail', 'stretch',
 ];
 /** What he does on the Mac's screen. The app takes the sheets themselves from the catalogue. */
 const SCREEN_CLIPS = [
-  'picked-up', 'galumph-left', 'call-out', 'knock', 'plead', 'angry', 'sulk', 'tearful', 'proud', 'thanks', 'hop-out',
+  'picked-up', 'galumph-left', 'knock', 'plead', 'angry', 'sulk', 'tearful', 'proud', 'thanks', 'hop-out',
   'look-at-me', 'giggle', 'twirl', 'ball-bounce', 'serenade', 'fish-magic', 'big-sneeze', 'hide-peek',
   'ask-leave', 'puzzled', 'weighed-down', 'overheated', 'racing', 'boxed-in', 'clash', 'low-battery', 'recharged',
   'gear-stuck', 'map-inspect', 'letter', 'parcel', 'sweep', 'startled', 'siren-run', 'hand-fan', 'ice-cube', 'nod-off',
+  'merge-cheer', 'dance', 'flipper-groove',
 ];
 const FIGURE_FACES = ['portrait', 'working', 'waiting', 'done', 'failed'];
 

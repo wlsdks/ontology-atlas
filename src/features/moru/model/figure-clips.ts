@@ -43,15 +43,41 @@ export const FACE: Readonly<Record<MoruState, FigureFace>> = {
   failed: 'failed',
 };
 
-export const ARRIVING_RUNS: Readonly<Record<MoruState, readonly CellRun[]>> = {
+const STARTS_TYPING: CellRun = { clip: 'desk-type', from: 1, to: 6 };
+
+const ARRIVING_RUNS: Readonly<Record<MoruState, readonly CellRun[]>> = {
   resting: [],
-  working: [{ clip: 'desk-type', from: 1, to: 6 }],
+  working: [STARTS_TYPING],
   quiet: [],
   waiting: [{ clip: 'heads-up', from: 0, to: 14 }, { clip: 'await-permission', from: 1, to: 5 }],
   done: [{ clip: 'reply-ready', from: 1, to: 16 }],
   failed: [{ clip: 'cut-off', from: 1, to: 14 }],
 };
 
+const THANKS_RUNS: readonly CellRun[] = [
+  { clip: 'await-permission', from: 19, to: 22 }, { clip: 'thanks', from: 1, to: 8 }, { clip: 'thanks', from: 20, to: 22 }, STARTS_TYPING,
+];
+const PROUD_RUNS: readonly CellRun[] = [
+  { clip: 'desk-type', from: 29, to: 31 }, { clip: 'proud', from: 1, to: 8 }, { clip: 'proud', from: 18, to: 22 },
+];
+
+/** What he has reason for beside his state. */
+export interface MoruReason {
+  /** The person allowed what he asked for, the first time in this turn. */
+  isThankful: boolean;
+  /** The answer that came changed concepts of the map. */
+  isProud: boolean;
+}
+
+/** What he plays as one state follows another, before he holds the new one. */
+export function arrivingRuns(before: MoruState, state: MoruState, { isThankful, isProud }: MoruReason): readonly CellRun[] {
+  if (before === 'quiet' && state === 'working') return [];
+  if (before === 'waiting' && state === 'working' && isThankful) return THANKS_RUNS;
+  if (state === 'done' && isProud && (before === 'working' || before === 'quiet')) return [...PROUD_RUNS, ...ARRIVING_RUNS.done];
+  return ARRIVING_RUNS[state];
+}
+
+export const LAUGH_RUN: CellRun = { clip: 'giggle', from: 1, to: 22 };
 export const NEW_STEP_RUN: CellRun = { clip: 'desk-type', from: 5, to: 24 };
 
 export const NOTICED: FigureCell = { clip: 'heads-up', cell: 20 };
@@ -59,7 +85,7 @@ export const PRESSED: FigureCell = { clip: 'glide', cell: 2 };
 export const LIFTED: FigureCell = { clip: 'picked-up', cell: 6 };
 export const DOZING: FigureCell = { clip: 'nod-off', cell: 11 };
 
-const SHOWN_CLIPS = ['blink', 'desk-type', 'await-permission', 'reply-ready', 'cut-off', 'heads-up', 'picked-up'] as const;
+const SHOWN_CLIPS = ['blink', 'desk-type', 'await-permission', 'reply-ready', 'cut-off', 'heads-up', 'picked-up', 'giggle', 'thanks', 'proud'] as const;
 const FLIGHT_CLIPS = ['glide', 'galumph-left'] as const;
 
 /** Every image the next press could need, so none is decoded in the middle of a movement. */

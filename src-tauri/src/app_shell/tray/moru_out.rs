@@ -19,7 +19,7 @@ use objc2_app_kit::{NSApplication, NSEvent, NSScreen, NSWindowOcclusionState};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect};
 use tauri::AppHandle;
 
-use self::acts::{Feeling, Places, Scene, Shot, Story, Times};
+use self::acts::{Feeling, Parting, Places, Scene, Shot, Story, Times};
 use self::body::{Body, Who};
 use self::calls::{Call, Calls, Matter, Why};
 use self::card::{Card, Says};
@@ -55,6 +55,8 @@ const DOOR_FROM_THE_RIGHT: f64 = 200.0;
 /// Then he only sits there, and says it again to whoever points at him.
 const CARD_STANDS: Duration = Duration::from_secs(20);
 const CARD_AGAIN: Duration = Duration::from_secs(8);
+/// Nobody saw him for so long. A look at another Space is no absence.
+const FALLS_ASLEEP: Duration = Duration::from_mins(1);
 /// The hours in which he yawns.
 const NIGHT_ENDS: u32 = 5;
 /// What asks nothing goes by itself.
@@ -102,8 +104,10 @@ struct Out {
     hidden: Option<Card>,
     /// `None` before he said it.
     card_time: Option<CardTime>,
-    /// On his way back, and whether with thanks. It begins once he stands.
-    leaves: Option<bool>,
+    hidden_since: Option<Instant>,
+    is_asleep: bool,
+    /// On his way back. It begins once he stands.
+    leaves: Option<Parting>,
     is_leaving: bool,
     frames: Option<Timer>,
     _arrangement: Arrangement,
@@ -136,7 +140,7 @@ pub(super) fn follows(app: &AppHandle, shown: &Shown) {
         {
             moru.gives_way();
             if moru.may_come() {
-                moru.comes(Matter::Of(Box::new(failed)), Feeling::Cries);
+                moru.comes(Matter::Of(Box::new(failed)));
             }
         }
         moru.looks();
@@ -161,7 +165,7 @@ pub(super) fn tells(app: &AppHandle, agent: &str, took: Duration) -> bool {
             },
             others: 0,
         };
-        moru.comes(Matter::Of(Box::new(call)), Feeling::IsProud);
+        moru.comes(Matter::Of(Box::new(call)));
         moru.is_seen()
     })
     .unwrap_or(false)
@@ -172,8 +176,7 @@ pub(super) fn brings(news: News) -> bool {
     with_moru(|moru| {
         let may_come = moru.may_come();
         if may_come {
-            let shows = Feeling::Shows(Scene::of(&news));
-            moru.comes(Matter::Is(news), shows);
+            moru.comes(Matter::Is(news));
         }
         may_come && moru.out.is_some()
     })
@@ -241,16 +244,15 @@ fn the_screen_changed() {
 const fn the_look_was_set() {}
 
 fn is_sent_away() {
-    with_moru(|moru| moru.leaves(false));
+    with_moru(|moru| moru.leaves(Parting::Dismissed));
 }
 
 fn is_opened() {
     let opens = with_moru(|moru| {
         let out = moru.out.as_ref().filter(|out| out.leaves.is_none())?;
         let ask = opens_what(&out.matter);
-        let says_thanks = out.matter.waits().is_some();
         let app = moru.app.clone();
-        moru.leaves(says_thanks);
+        moru.leaves(Parting::Opened);
         Some((app, ask))
     });
     // Once he is free again: Atlas comes to the front, of which macOS tells him.
@@ -321,7 +323,7 @@ impl Moru {
         out.is_some_and(|out| out.body.window.isOnActiveSpace())
     }
 
-    fn comes(&mut self, matter: Matter, feeling: Feeling) {
+    fn comes(&mut self, matter: Matter) {
         self.turn += 1;
         if let Some(show) = &mut self.show {
             show.ends();
@@ -332,16 +334,16 @@ impl Moru {
             &self.app,
             &self.times,
             matter,
-            (feeling, (!is_night).then_some(self.turn)),
+            (!is_night).then_some(self.turn),
         );
         self.moves();
     }
 
-    fn leaves(&mut self, says_thanks: bool) {
+    fn leaves(&mut self, parting: Parting) {
         if let Some(out) = &mut self.out
             && out.leaves.is_none()
         {
-            out.leaves = Some(says_thanks);
+            out.leaves = Some(parting);
             if let Some(card) = out.card.take() {
                 card.hides();
                 out.hidden = Some(card);
@@ -364,20 +366,21 @@ impl Moru {
         }
         let mut again = vec![];
         if let Some(out) = self.out.as_mut().filter(|out| out.leaves.is_none()) {
+            out.looks_for_the_person(now, &self.times);
             out.holds_the_card(now);
             let of_a_wait = out.matter.waits();
             let is_for_a_wait = of_a_wait.is_some();
             let still =
                 of_a_wait.and_then(|call| self.calls.still(&self.shown, &call.session.agent));
             let leaves = if is_in_front || (is_for_a_wait && !wants.for_waits) {
-                Some(false)
+                Some(Parting::Dismissed)
             } else if is_for_a_wait && still.is_none() {
-                Some(true)
+                Some(Parting::Answered)
             } else {
-                (!is_for_a_wait && out.has_told(now)).then_some(false)
+                (!is_for_a_wait && out.has_told(now)).then_some(Parting::Dismissed)
             };
-            if let Some(says_thanks) = leaves {
-                self.leaves(says_thanks);
+            if let Some(parting) = leaves {
+                self.leaves(parting);
             } else {
                 if is_for_a_wait {
                     let long_at = still
@@ -399,12 +402,7 @@ impl Moru {
         }
         if self.out.is_none() && wants.for_waits {
             if let Some(call) = self.calls.call(&self.shown, now, is_in_front) {
-                let feeling = match call.why {
-                    Why::Waits(wish) => Feeling::Calls(wish),
-                    Why::Failed => Feeling::Cries,
-                    Why::Ended { .. } => Feeling::IsProud,
-                };
-                self.comes(Matter::Of(Box::new(call)), feeling);
+                self.comes(Matter::Of(Box::new(call)));
             }
             again.extend(self.calls.due_at());
         }
@@ -487,7 +485,7 @@ impl Out {
         app: &AppHandle,
         times: &Times,
         matter: Matter,
-        (feeling, turn): (Feeling, Option<usize>),
+        turn: Option<usize>,
     ) -> Option<Self> {
         let (screen, places) = places(mtm, app)?;
         let language = language(app);
@@ -497,6 +495,7 @@ impl Out {
             Touch::Over { is_inside: true } => is_pointed_at(),
             Touch::Over { .. } | Touch::Began | Touch::Held { .. } => {}
         });
+        let feeling = feeling_of(&matter, false);
         let story = in_motion(Story::of(feeling, times, &places, false, turn));
         let arrangement = Arrangement::watch(mtm, the_screen_changed, the_look_was_set)
             .and_whether_it_is_seen(&body.window, time_passed);
@@ -517,6 +516,8 @@ impl Out {
             card: None,
             hidden: None,
             card_time: None,
+            hidden_since: None,
+            is_asleep: false,
             leaves: None,
             is_leaving: false,
             frames: Some(Timer::every(mtm, FRAME_S, frame_passes)),
@@ -532,12 +533,13 @@ impl Out {
         self.hidden = None;
         let mut since = self.began.elapsed();
         let has_arrived = self.is_leaving || since >= self.story.arrives_after();
-        if let Some(says_thanks) = self.leaves
+        if let Some(parting) = self.leaves
             && has_arrived
             && !self.is_leaving
         {
             self.is_leaving = true;
-            self.story = in_motion(Story::leaves(times, says_thanks));
+            let holds = self.story.holds.filter(|_| self.story.is_over(since));
+            self.story = in_motion(Story::leaves(times, parting, holds));
             self.began = Instant::now();
             since = Duration::ZERO;
         }
@@ -592,7 +594,7 @@ impl Out {
         self.story = self.story.is_stroked(times);
         self.began = now;
         self.fidget_at = None;
-        self.frames = Some(Timer::every(self.mtm, FIDGET_FRAME_S, frame_passes));
+        self.frames = Some(Timer::every(self.mtm, FRAME_S, frame_passes));
     }
 
     fn says_what(&self) -> Says {
@@ -621,6 +623,39 @@ impl Out {
 
     fn is_in_sight(&self) -> bool {
         is_in_sight(&self.body.window)
+    }
+
+    /// He dozes off where nobody is, and starts up once the person is back.
+    fn looks_for_the_person(&mut self, now: Instant, times: &Times) {
+        if self.is_in_sight() {
+            self.hidden_since = None;
+            if self.is_asleep {
+                self.wakes(now, times);
+            }
+            return;
+        }
+        let since = *self.hidden_since.get_or_insert(now);
+        let may_sleep = self.card_time.is_some() && self.frames.is_none() && !wants_no_motion();
+        if self.is_asleep || !may_sleep || now.duration_since(since) < FALLS_ASLEEP {
+            return;
+        }
+        self.is_asleep = true;
+        self.fidget_at = None;
+        self.story = Story::sleeps();
+        if let Some(shot) = self.story.at(times, &self.places, Duration::ZERO) {
+            self.body.stands_at(shot, self.screen);
+        }
+    }
+
+    fn wakes(&mut self, now: Instant, times: &Times) {
+        self.is_asleep = false;
+        self.story = in_motion(Story::wakes(times, feeling_of(&self.matter, self.is_long)));
+        (self.came, self.began, self.fidgets) = (now, now, 0);
+        self.frames = Some(Timer::every(self.mtm, FRAME_S, frame_passes));
+        if self.card.is_none() {
+            self.card_time = Some(CardTime::begins(now, CARD_STANDS));
+            self.says();
+        }
     }
 
     fn holds_the_card(&mut self, now: Instant) {
@@ -655,6 +690,7 @@ impl Out {
         self.matter = matter;
         self.is_long = is_long;
         if gets_long {
+            self.is_asleep = false;
             self.story = in_motion(Story::of(Feeling::Sulks, times, &self.places, true, None));
             (self.came, self.began) = (Instant::now(), Instant::now());
             (self.fidget_at, self.fidgets) = (None, 0);
@@ -689,6 +725,19 @@ impl Out {
         if self.card.is_some() {
             self.says();
         }
+    }
+}
+
+const fn feeling_of(matter: &Matter, is_long: bool) -> Feeling {
+    let call = match matter {
+        Matter::Of(call) => call,
+        Matter::Is(news) => return Feeling::Shows(Scene::of(news)),
+    };
+    match call.why {
+        Why::Waits(_) if is_long => Feeling::Sulks,
+        Why::Waits(wish) => Feeling::Calls(wish),
+        Why::Failed => Feeling::Cries,
+        Why::Ended { .. } => Feeling::IsProud,
     }
 }
 

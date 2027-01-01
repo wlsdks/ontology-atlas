@@ -55,7 +55,6 @@ macro_rules! clips {
 
 clips! {
     PickedUp "picked-up" 64.0,
-    CallOut "call-out" 64.0,
     Knock "knock" 64.0,
     Angry "angry" 64.0,
     LookAtMe "look-at-me" 64.0,
@@ -92,10 +91,13 @@ clips! {
     NodOff "nod-off" 64.0,
     HopOut "hop-out" 64.0,
     Galumph "galumph-left" 73.0,
+    MergeCheer "merge-cheer" 64.0,
+    Dance "dance" 64.0,
+    FlipperGroove "flipper-groove" 64.0,
 }
 
 /// To be looked at he does one of these, another each time. The cells leave out the still pose at both ends.
-const TRICKS: [(Clip, u8, u8); 8] = [
+const TRICKS: [(Clip, u8, u8); 10] = [
     (Clip::LookAtMe, 1, 19),
     (Clip::BallBounce, 1, 30),
     (Clip::HidePeek, 1, 22),
@@ -104,15 +106,13 @@ const TRICKS: [(Clip, u8, u8); 8] = [
     (Clip::BigSneeze, 1, 22),
     (Clip::Serenade, 1, 22),
     (Clip::Giggle, 1, 22),
+    (Clip::Dance, 1, 22),
+    (Clip::FlipperGroove, 1, 30),
 ];
-const DOZES: (Clip, u8, u8) = (Clip::NodOff, 1, 22);
-/// Small things he does while he stands and waits on.
-const FIDGETS: [(Clip, u8, u8); 4] = [
-    (Clip::Plead, 13, 18),
-    (Clip::Knock, 2, 9),
-    (Clip::Plead, 6, 13),
-    (Clip::Knock, 10, 18),
-];
+const DOZES: (Clip, u8, u8) = (Clip::NodOff, 1, 30);
+/// What he does now and then between two times that he shows what it is.
+const FIDGETS: [Clip; 2] = [Clip::Knock, Clip::Plead];
+const SHOWS_BEFORE_A_FIDGET: usize = 3;
 const CROSS_FIDGETS: [(Clip, u8, u8); 3] = [
     (Clip::Sulk, 12, 16),
     (Clip::Sulk, 4, 10),
@@ -128,10 +128,44 @@ pub(super) enum Feeling {
     Shows(Scene),
 }
 
+impl Feeling {
+    /// The cell he stays in once he has shown it.
+    const fn holds(self) -> (Clip, u8) {
+        match self {
+            Self::Calls(wish) => {
+                let Scene { clip, last, .. } = asks(wish);
+                (clip, last)
+            }
+            Self::Shows(Scene { clip, last, .. }) => (clip, last),
+            Self::Sulks => (Clip::Sulk, 12),
+            Self::Cries => (Clip::Tearful, 16),
+            Self::IsProud => (Clip::Proud, 13),
+        }
+    }
+}
+
+const ASLEEP: (Clip, u8) = (Clip::NodOff, 12);
+
 /// Up and down with the siren on, this far to each side and this many times.
 const PATROLS: f64 = 130.0;
 const PATROL_TURNS: f64 = 2.0;
 const PATROL_LASTS: Duration = Duration::from_millis(3_360);
+
+/// The last cell of an act before the still pose, in which nearly all of them meet.
+const MEETS: u8 = 22;
+/// Whatever he holds is away in this time when he has something else to do.
+const PUTS_AWAY: Duration = Duration::from_millis(330);
+
+/// What sends him back, and so how he takes his leave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Parting {
+    /// The person goes to what he told of.
+    Opened,
+    /// Whoever waited has its answer.
+    Answered,
+    /// He is not wanted any more, and does not linger.
+    Dismissed,
+}
 
 /// An act that shows what is the matter: its last cell, which he holds, and where it goes on from a second time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -157,12 +191,12 @@ impl Scene {
         match news {
             News::MemoryRunsOut => scene(Clip::WeighedDown, 13, 16),
             News::Overheats => scene(Clip::IceCube, 6, 17),
-            News::FansRace => scene(Clip::HandFan, 4, 17),
-            News::ProcessorFull => scene(Clip::Racing, 3, 17),
+            News::FansRace => scene(Clip::HandFan, 6, 17),
+            News::ProcessorFull => scene(Clip::Racing, 16, 17),
             News::DiskRunsOut { .. } => scene(Clip::BoxedIn, 13, 16),
             News::MergeStopped { .. } => scene(Clip::Clash, 4, 16),
             News::PlanRunsOut { .. } => scene(Clip::LowBattery, 12, 16),
-            News::PlanStartsAnew { .. } => scene(Clip::Recharged, 11, 18),
+            News::PlanStartsAnew { .. } => scene(Clip::Recharged, 8, 18),
             News::RunFailed { .. } => scene(Clip::GearStuck, 13, 16),
             News::ToCheck { .. } => scene(Clip::MapInspect, 5, 16),
             News::ToRead { .. } => scene(Clip::Letter, 7, 12),
@@ -197,6 +231,16 @@ pub(super) struct Act {
     way: Way,
     pub(super) lasts: Duration,
     faster: f64,
+}
+
+impl Act {
+    fn faster(self, by: f64) -> Self {
+        Self {
+            lasts: self.lasts.div_f64(by),
+            faster: self.faster * by,
+            ..self
+        }
+    }
 }
 
 /// Points from the top left corner of the screen.
@@ -250,6 +294,15 @@ impl Times {
         }
     }
 
+    fn stays(&self, clip: Clip, first: u8, last: u8) -> Act {
+        self.act(clip, (first, last), Way::Stays)
+    }
+
+    fn puts_away(&self, (clip, holds): (Clip, u8)) -> Act {
+        let act = self.stays(clip, holds + 1, MEETS);
+        act.faster(act.lasts.div_duration_f64(PUTS_AWAY).max(1.0))
+    }
+
     pub(super) fn cell(&self, act: &Act, since: Duration) -> u8 {
         let times = self.of(act.clip, act.first, act.last);
         let whole: u64 = times.iter().sum();
@@ -286,13 +339,13 @@ pub(super) fn comes(times: &Times, places: &Places) -> Vec<Act> {
     let mut acts = vec![falls, times.act(Clip::PickedUp, (18, 22), Way::Lands)];
     let far = places.lands - places.stays;
     if far > 0.0 {
-        acts.push(times.act(Clip::Galumph, (3, 5), Way::Lands));
+        acts.push(times.act(Clip::Galumph, (1, 5), Way::Lands));
         acts.push(Act {
             lasts: Duration::from_secs_f64(far / POINTS_A_SECOND),
             faster: RUNS_FASTER,
             ..times.act(Clip::Galumph, (6, 17), Way::Runs)
         });
-        acts.push(times.act(Clip::Galumph, (18, 20), Way::Stays));
+        acts.push(times.stays(Clip::Galumph, 18, MEETS));
     }
     acts
 }
@@ -308,97 +361,149 @@ impl Story {
         turn: Option<usize>,
     ) -> Self {
         let mut acts = if is_out { vec![] } else { comes(times, places) };
-        let stays = |clip, first, last| times.act(clip, (first, last), Way::Stays);
-        let trick = |turn: Option<usize>| {
-            let (clip, first, last) = turn
-                .and_then(|turn| TRICKS.get(turn % TRICKS.len()))
-                .copied()
-                .unwrap_or(DOZES);
-            stays(clip, first, last)
-        };
-        let holds = match feeling {
+        let stays = |clip, first, last| times.stays(clip, first, last);
+        let (clip, first, last) = turn
+            .and_then(|turn| TRICKS.get(turn % TRICKS.len()))
+            .copied()
+            .unwrap_or(DOZES);
+        let trick = stays(clip, first, last);
+        let holds = feeling.holds();
+        match feeling {
             Feeling::Calls(wish) => {
                 let Scene { clip, last, .. } = asks(wish);
-                acts.push(stays(Clip::CallOut, 2, 18));
-                acts.push(trick(turn));
-                acts.push(stays(Clip::Knock, 2, 18));
                 acts.push(stays(clip, 1, last));
-                (clip, last)
+                acts.push(stays(clip, last + 1, MEETS));
+                acts.push(trick);
+                acts.push(stays(clip, 1, last));
             }
             Feeling::Shows(Scene { clip, again, last }) => {
                 match clip {
                     Clip::Racing => {
-                        acts.push(stays(Clip::Startled, 1, 18));
+                        acts.push(stays(Clip::Startled, 1, MEETS));
+                        acts.push(stays(Clip::SirenRun, 1, 2));
                         acts.push(Act {
                             lasts: PATROL_LASTS,
                             ..times.act(Clip::SirenRun, (3, 14), Way::Patrols)
                         });
-                        acts.push(stays(Clip::SirenRun, 15, 20));
+                        acts.push(stays(Clip::SirenRun, 15, MEETS));
                     }
-                    Clip::IceCube => acts.push(stays(Clip::Overheated, 1, 17)),
-                    _ => acts.push(stays(Clip::CallOut, 2, 18)),
+                    Clip::IceCube => acts.push(stays(Clip::Overheated, 1, MEETS)),
+                    _ => {}
                 }
                 acts.push(stays(clip, 1, last));
                 acts.push(stays(clip, again, last));
-                (clip, last)
             }
             Feeling::Sulks => {
                 acts.push(stays(Clip::Angry, 1, 28));
                 acts.push(stays(Clip::Sulk, 2, 17));
-                (Clip::Sulk, 12)
             }
             Feeling::Cries => {
                 acts.push(stays(Clip::Tearful, 2, 13));
                 acts.push(stays(Clip::Tearful, 5, 16));
-                (Clip::Tearful, 16)
             }
             Feeling::IsProud => {
-                acts.push(stays(Clip::Proud, 2, 15));
-                acts.push(trick(turn));
-                acts.push(stays(Clip::Proud, 4, 15));
-                (Clip::Proud, 13)
+                acts.push(stays(Clip::Proud, 1, MEETS));
+                acts.push(trick);
+                acts.push(stays(Clip::Proud, 1, 15));
             }
-        };
+        }
         Self {
             acts,
             holds: Some(holds),
         }
     }
 
+    /// Nobody is there to be told.
+    pub(super) const fn sleeps() -> Self {
+        Self {
+            acts: vec![],
+            holds: Some(ASLEEP),
+        }
+    }
+
+    /// The person is back: they just catch him asleep, and then he tells them.
+    pub(super) fn wakes(times: &Times, feeling: Feeling) -> Self {
+        let (clip, holds) = feeling.holds();
+        let last = match feeling {
+            Feeling::Sulks => 17,
+            Feeling::IsProud => 15,
+            Feeling::Calls(_) | Feeling::Cries | Feeling::Shows(_) => holds,
+        };
+        Self {
+            acts: vec![
+                times.stays(Clip::NodOff, ASLEEP.1, 14),
+                times.stays(Clip::Startled, 1, MEETS),
+                times.stays(clip, 1, last),
+            ],
+            holds: Some((clip, holds)),
+        }
+    }
+
     /// A small thing while he stands, after which he holds what he held.
     pub(super) fn fidgets(times: &Times, wish: Wish, is_cross: bool, turn: usize) -> Self {
-        let scene = asks(wish);
-        let (from, holds) = if is_cross {
-            (&CROSS_FIDGETS[..], (Clip::Sulk, 12))
+        if is_cross {
+            let (clip, first, last) = CROSS_FIDGETS[turn % CROSS_FIDGETS.len()];
+            return Self {
+                acts: vec![times.stays(clip, first, last)],
+                holds: Some(Feeling::Sulks.holds()),
+            };
+        }
+        let Scene { clip, again, last } = asks(wish);
+        let (round, step) = (
+            turn / (SHOWS_BEFORE_A_FIDGET + 1),
+            turn % (SHOWS_BEFORE_A_FIDGET + 1),
+        );
+        let acts = if step < SHOWS_BEFORE_A_FIDGET {
+            vec![times.stays(clip, again, last)]
         } else {
-            (&FIDGETS[..], (scene.clip, scene.last))
+            vec![
+                times.stays(clip, last + 1, MEETS),
+                times.stays(FIDGETS[round % FIDGETS.len()], 1, MEETS),
+                times.stays(clip, 1, last),
+            ]
         };
-        // Every other time he shows again what it is.
-        let shows = !is_cross && turn % 2 == 1;
-        let fidget = from.get((turn / 2) % from.len()).filter(|_| !shows);
-        let again = (scene.clip, scene.again, scene.last);
-        let (clip, first, last) = *fidget.unwrap_or(&again);
         Self {
-            acts: vec![times.act(clip, (first, last), Way::Stays)],
-            holds: Some(holds),
+            acts,
+            holds: Some((clip, last)),
         }
     }
 
     /// He is stroked: he laughs, and then holds what he held.
     pub(super) fn is_stroked(&self, times: &Times) -> Self {
+        let laughs = times.stays(Clip::Giggle, 1, MEETS);
+        let acts = match self.holds {
+            Some((clip, cell)) => vec![
+                times.puts_away((clip, cell)),
+                laughs,
+                times.stays(clip, 1, cell).faster(2.0),
+            ],
+            None => vec![laughs],
+        };
         Self {
-            acts: vec![times.act(Clip::Giggle, (1, 22), Way::Stays)],
+            acts,
             holds: self.holds,
         }
     }
 
-    /// Back into the item, with thanks to whoever answered.
-    pub(super) fn leaves(times: &Times, says_thanks: bool) -> Self {
-        let mut acts = vec![];
-        if says_thanks {
-            acts.push(times.act(Clip::Thanks, (1, 20), Way::Stays));
-        }
-        acts.push(times.act(Clip::HopOut, (1, 4), Way::Stays));
+    /// Back into the item. `holds`: what he has to put away first.
+    pub(super) fn leaves(times: &Times, parting: Parting, holds: Option<(Clip, u8)>) -> Self {
+        let mut acts: Vec<Act> = holds
+            .filter(|holds| *holds != ASLEEP)
+            .map(|holds| times.puts_away(holds))
+            .into_iter()
+            .collect();
+        let sets_off = match parting {
+            Parting::Opened => {
+                acts.push(times.stays(Clip::MergeCheer, 5, 17).faster(1.6));
+                2
+            }
+            Parting::Answered => {
+                acts.push(times.stays(Clip::Thanks, 8, 12));
+                1
+            }
+            Parting::Dismissed => 1,
+        };
+        acts.push(times.stays(Clip::HopOut, sets_off, 4));
         acts.push(Act {
             lasts: Duration::from_millis(RISES_MS),
             ..times.act(Clip::HopOut, (5, 8), Way::Rises)
@@ -562,9 +667,15 @@ pub(super) mod tests {
         news.into_iter()
     }
 
-    fn each_time() -> impl Iterator<Item = (Feeling, Option<usize>)> {
+    const PARTINGS: [Parting; 3] = [Parting::Opened, Parting::Answered, Parting::Dismissed];
+
+    fn each_feeling() -> impl Iterator<Item = Feeling> {
         let shows = each_news().map(|news| Feeling::Shows(Scene::of(&news)));
-        FEELINGS.into_iter().chain(shows).flat_map(|feeling| {
+        FEELINGS.into_iter().chain(shows)
+    }
+
+    fn each_time() -> impl Iterator<Item = (Feeling, Option<usize>)> {
+        each_feeling().flat_map(|feeling| {
             let turns = (0..TRICKS.len()).map(Some).chain([None]);
             turns.map(move |turn| (feeling, turn))
         })
@@ -604,10 +715,35 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn whoever_waits_is_shown_to_wait_as_soon_as_the_card_stands() {
+        let times = Times::read();
+        for wish in [Wish::Leave, Wish::Answer] {
+            let story = Story::of(Feeling::Calls(wish), &times, &places(), false, Some(0));
+            let said = story.arrives_after() + Duration::from_millis(900);
+            let shot = story.at(&times, &places(), said).expect("he stands");
+            assert_eq!(shot.clip, asks(wish).clip);
+        }
+    }
+
+    #[test]
+    fn whoever_sends_him_off_is_rid_of_him_in_two_seconds() {
+        let times = Times::read();
+        for feeling in each_feeling() {
+            for parting in PARTINGS {
+                let story = Story::leaves(&times, parting, Some(feeling.holds()));
+                assert!(
+                    story.is_over(Duration::from_secs(2)),
+                    "{feeling:?} {parting:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn he_goes_back_to_where_he_came_from_and_is_gone() {
         let times = Times::read();
-        for says_thanks in [true, false] {
-            let story = Story::leaves(&times, says_thanks);
+        for parting in PARTINGS {
+            let story = Story::leaves(&times, parting, Some((Clip::AskLeave, 16)));
             let shots = shots(&story, &times);
             let last = shots.last().expect("he moves");
             assert!((last.x - places().door.0).abs() < 15.0 && last.size < 0.45);
@@ -623,7 +759,13 @@ pub(super) mod tests {
             let wide = u32::from_be_bytes(clip.sheet()[16..20].try_into().unwrap());
             assert_eq!(usize::try_from(wide).unwrap(), cells * 128, "{clip:?}");
         }
-        let leaves = [true, false].map(|thanks| Story::leaves(&times, thanks));
+        let held = each_feeling().map(|feeling| Some(feeling.holds()));
+        let leaves = held
+            .chain([None])
+            .flat_map(|holds| PARTINGS.map(|parting| Story::leaves(&times, parting, holds)));
+        let wakes = each_feeling().map(|feeling| Story::wakes(&times, feeling));
+        let strokes =
+            each_feeling().map(|feeling| Story::wakes(&times, feeling).is_stroked(&times));
         let feels =
             each_time().map(|(feeling, turn)| Story::of(feeling, &times, &places(), false, turn));
         let fidgets = [true, false]
@@ -632,7 +774,8 @@ pub(super) mod tests {
             .flat_map(|(is_cross, turn)| {
                 [Wish::Leave, Wish::Answer].map(|wish| Story::fidgets(&times, wish, is_cross, turn))
             });
-        let all: Vec<Story> = leaves.into_iter().chain(feels).chain(fidgets).collect();
+        let of_hands = leaves.chain(wakes).chain(strokes);
+        let all: Vec<Story> = of_hands.chain(feels).chain(fidgets).collect();
         for act in all.iter().flat_map(|story| &story.acts) {
             let named = usize::from(act.last - act.first) + 1;
             assert_eq!(

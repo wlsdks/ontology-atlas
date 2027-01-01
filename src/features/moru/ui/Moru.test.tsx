@@ -260,3 +260,74 @@ describe('a hand on him', () => {
     expect(onOpenTalk).toHaveBeenCalledOnce();
   });
 });
+
+describe('what he does back', () => {
+  const ends: (() => void)[] = [];
+  const shownClip = () => screen.getByTestId('moru-strip').dataset.moruCell;
+  const endOfRun = () => act(() => ends.splice(0).at(-1)?.());
+  const working = (startedAt: number): MoruTalk => ({ ...RESTING, facts: { ...RESTING.facts, working: { startedAt, newestStepAt: null } } });
+  const asksIn = (startedAt: number, key: string): MoruTalk => {
+    const talk = asks('whole');
+    return { ...talk, facts: { ...talk.facts, working: { startedAt, newestStepAt: null } }, request: { ...talk.request!, key } };
+  };
+  const answer = (choice: string) => {
+    act(() => vi.advanceTimersByTime(NO_PRESS_YET_MS));
+    fireEvent.click(screen.getByText(choice));
+  };
+  const stroke = (him: HTMLElement) => {
+    for (const x of [280, 300, 280, 300, 280]) fireEvent.pointerMove(him, { clientX: x, clientY: 390 });
+  };
+
+  beforeEach(() => {
+    ends.length = 0;
+    Element.prototype.animate = vi.fn(() => {
+      const animation = { onfinish: null as (() => void) | null, cancel: () => {} };
+      ends.push(() => animation.onfinish?.());
+      return animation as unknown as Animation;
+    });
+  });
+  afterEach(() => Reflect.deleteProperty(Element.prototype, 'animate'));
+
+  it('laughs when he is stroked, to the end though the hand leaves, and not while he works', () => {
+    const { him, show } = stand(RESTING);
+    fireEvent.pointerOver(him);
+    stroke(him);
+    expect(shownClip()).toBe('giggle:22');
+    fireEvent.pointerLeave(him);
+    expect(shownClip()).toBe('giggle:22');
+    endOfRun();
+    expect(shownClip()).toBe('blink:0');
+    show(working(1));
+    endOfRun();
+    stroke(him);
+    expect(shownClip()).toBe('desk-type:6');
+  });
+
+  it('thanks for the first Allow of a turn, and for no other answer', () => {
+    const { show } = stand(asksIn(1, 's:1'));
+    answer(words.allowOnce);
+    show(working(1));
+    expect(shownClip()).toBe('await-permission:22');
+    endOfRun();
+    expect(shownClip()).toBe('thanks:8');
+    show(asksIn(1, 's:2'));
+    answer(words.allowOnce);
+    show(working(1));
+    expect(shownClip()).toBe('desk-type:6');
+    show(asksIn(2, 's:3'));
+    answer(words.reject);
+    show(working(2));
+    expect(shownClip()).toBe('desk-type:6');
+  });
+
+  it('is proud of an answer that changed the map alone', () => {
+    const done = (changed: number): MoruTalk => ({ ...RESTING, facts: { ...RESTING.facts, doneUnread: true }, ended: { key: `e:${changed}`, stop: null, changed } });
+    const { show } = stand(working(1));
+    show(done(0));
+    expect(shownClip()).toBe('reply-ready:16');
+    show(working(2));
+    show(done(3));
+    endOfRun();
+    expect(shownClip()).toBe('proud:8');
+  });
+});

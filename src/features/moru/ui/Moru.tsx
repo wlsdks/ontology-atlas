@@ -92,6 +92,7 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
     failed: `${t('name')}, ${stoppedWords}`,
   }[state];
 
+  const thanks = useThanks(state === 'waiting' && request ? requestIdOf(request) : null, talk.facts.working?.startedAt ?? null);
   const card = useRequestCard(state === 'waiting' ? request : null, isListedHere || isMenuOpen || isMoving || isCarried);
   const asks = card.isUp ? request : null;
   // Held as last drawn, not as it first came, so a card on its way out keeps its buttons.
@@ -108,7 +109,7 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
 
   const feetOnLedge = useFeetOnLedge(door, isMenuOpen || says !== null || card.isUp);
   const feet = feetOnLedge ?? spot.feet;
-  const besideHim = wordsPlace(feet, door ? LEDGE_SIZE : size, window);
+  const besideHim = wordsPlace(feet, door ? LEDGE_SIZE : size, window, door !== null);
 
   const notice = (next: boolean, by: 'pointer' | 'focus') => {
     if (next) {
@@ -142,8 +143,10 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
             state={state}
             stepKey={talk.stepKey}
             name={stateWords}
-            label={state === 'quiet' ? t('doing.quietShort', { minutes }) : null}
+            label={state === 'quiet' && says === null ? t('doing.quietShort', { minutes }) : null}
             restMoves={restMoves}
+            isThankful={thanks.isThankful}
+            isProud={(talk.ended?.changed ?? 0) > 0}
             isMoving={isMoving}
             onMovingEnds={() => setMoving(false)}
             onPress={onOpenTalk}
@@ -192,6 +195,7 @@ export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onO
               key={requestIdOf(heldRequest)}
               request={heldRequest}
               onAnswer={(key, choice) => {
+                if (choice === 'allow_once') thanks.wasAllowed(requestIdOf(heldRequest));
                 onAnswer(key, choice);
                 card.fold();
               }}
@@ -247,6 +251,19 @@ function useNoticed() {
   const leave = useCallback(() => setNear((was) => (was === 'no' ? 'no' : 'leaving')), []);
   const end = useCallback(() => { setNear('no'); setLong(false); }, []);
   return { isNear: near !== 'no', isLong: near !== 'no' && isLong, begin, leave, stay: begin, end };
+}
+
+/** Whether the request that waited last was allowed on his card, the first one of its turn. */
+function useThanks(waitingId: string | null, turnStartedAt: number | null) {
+  const [allowedId, setAllowedId] = useState<string | null>(null);
+  const [thankedTurn, setThankedTurn] = useState<number | null>(null);
+  if (waitingId !== null && allowedId !== null && waitingId !== allowedId) setAllowedId(null);
+  const wasAllowed = (requestId: string) => {
+    if (turnStartedAt !== null && thankedTurn === turnStartedAt) return;
+    setThankedTurn(turnStartedAt);
+    setAllowedId(requestId);
+  };
+  return { isThankful: allowedId !== null, wasAllowed };
 }
 
 /** True for `ms` after `key` is first seen; a key seen before says nothing again. */
