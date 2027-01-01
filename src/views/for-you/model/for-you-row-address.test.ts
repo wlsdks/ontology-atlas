@@ -26,9 +26,9 @@ describe('forYouRowAddress', () => {
     expect(cutOff('ticket_remove', 'T-12', false)).toBeNull();
   });
 
-  it('opens Git from a cut-off pull only where its repository is the one around the open folder', () => {
+  it.each(['main_forward', 'branches_delete', 'branches_restore'])('opens Git from a cut-off %s only where its repository is the one around the open folder', (act) => {
     const cutOff = (inOpenFolder: boolean) =>
-      cutOffAddress({ kind: 'cutOff', cutOff: { id: 'l', n: 1, act: 'main_forward', atMs: 0, on: null, isOfANewerAtlas: false, inOpenFolder, inCodeFolder: !inOpenFolder } } as unknown as Parameters<typeof cutOffAddress>[0]);
+      cutOffAddress({ kind: 'cutOff', cutOff: { id: 'l', n: 1, act, atMs: 0, on: null, isOfANewerAtlas: false, inOpenFolder, inCodeFolder: !inOpenFolder } } as unknown as Parameters<typeof cutOffAddress>[0]);
     expect(textOfAddress(cutOff(true)!)).toBe('/git/');
     expect(cutOff(false)).toBeNull();
   });

@@ -1251,8 +1251,12 @@
       "open-in": "別のワークツリーで使用中のため残しました：{names}",
       "not-merged": "{branch}にないコミットがあるため残しました：{names}",
       "reserved": "デフォルトブランチか、Atlasが元に戻せない名前のため残しました：{names}",
+      "locked": "Gitがロックしているため残しました：{names}",
       "gone": "すでにないブランチです：{names}"
     },
-    "nameTaken": "同じ名前がすでに使われているため元に戻しませんでした：{names}"
+    "notBack": {
+      "name-taken": "同じ名前がすでに使われているため元に戻しませんでした：{names}",
+      "commit-gone": "コミットがGitに残っていないため元に戻せませんでした：{names}"
+    }
   }
 }

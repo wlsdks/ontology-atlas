@@ -19,6 +19,9 @@ import { useKnownChangedFileCount } from "./use-changed-file-count";
 import { useFailureWords, useRefusalWords, type SaidRefusal } from "./use-refusal-words";
 import type { MergeSource } from "./use-merge";
 
+/** As many branches as one press may bring back. */
+const MOST_AT_ONCE = 1_000;
+
 /** Why a merge did not begin, for the window that asked. */
 export type MergeRefused = { kind: "refused"; why: SaidRefusal } | { kind: "waits"; wait: ActWait } | { kind: "found-aside" };
 
@@ -62,6 +65,7 @@ export interface BranchActs {
   /** Makes those that the notice names again. */
   restoreBranches: () => Promise<void>;
   branchesNotice: BranchesNotice | null;
+  deletedBranches: readonly BranchTip[];
   closeBranchesNotice: () => void;
   /** Closes what a press or the page found of a stash that was cut off. */
   closeFound: () => void;
@@ -112,7 +116,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const { tellFound, wasPressed, closeFound } = useFoundNotice(status?.repoRoot ?? null);
   const folder = vaultPath ?? "";
   const knownFiles = useKnownChangedFileCount(vaultPath);
-  const [{ running, asked, said, dropped, left, toSee, landing, mergeNotice, toDelete, branchesNotice }, change] = branchActs.use(folder);
+  const [{ running, asked, said, dropped, left, toSee, landing, mergeNotice, toDelete, branchesNotice, deletedBranches }, change] = branchActs.use(folder);
   const waits = actWaitOf(here, status, isBusy);
   /** Whether the page the act was pressed on still stands. One that has gone leads nobody anywhere: the person went to another screen, or to another project. */
   const isStanding = useRef(false);
@@ -125,6 +129,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   };
   /** An agent may begin while the question stands. */
   const waitsNow = useLatestRef(waits);
+  const isBusyNow = useLatestRef(isBusy);
   const hasOpenAgent = here.some((session) => session.state === "open");
   const seen: Here = { branch: status?.detached ? null : (status?.branch ?? null), head: status?.headHash ?? null };
 
@@ -134,13 +139,15 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     return refresh();
   };
   /** What the last act said stands until this one is done: one that is refused or asks first changed nothing. */
-  const run = async (kind: BranchAct, work: () => Promise<void>, { mustWait = true, keepsQuestion = false } = {}) => {
-    if (!vaultPath || branchActs.of(folder).running) return;
-    const wait = waitsNow.current;
+  const run = async (kind: BranchAct, work: () => Promise<void>, { mustWait = true, keepsQuestion = false, closes = {} }: { mustWait?: boolean; keepsQuestion?: boolean; closes?: { toDelete?: null } } = {}) => {
+    const under = branchActs.of(folder).running;
+    if (!vaultPath || under === kind) return;
+    const busy = under !== null || isBusyNow.current ? "busy" : null;
+    const wait = (mustWait ? waitsNow.current : null) ?? busy;
     onBegin();
-    if (wait !== null && (mustWait || wait === "busy")) return onRefused(t(`waits.${wait}`));
+    if (wait !== null) return onRefused(t(`waits.${wait}`));
     wasPressed();
-    change({ running: kind, landing: null, ...(keepsQuestion ? {} : { asked: null }) });
+    change({ running: kind, landing: null, ...(keepsQuestion ? {} : { asked: null }), ...closes });
     try {
       await asOwnAct(folder, work);
     } catch (error) {
@@ -375,25 +382,29 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     // Like a stash's, these change a list of names and no file, so they wait for no agent.
     deleteBranches: async (branches) => {
       const against = toDelete?.against ?? "";
-      change({ toDelete: null });
       await run("deleteBranches", async () => {
         const answer = await deleteBranches(folder, branches.map(({ name, hash }) => ({ name, hash })));
         if (answer.kind !== "deleted") return refuse(answer);
+        const { deleted, left } = answer;
+        const before = branchActs.of(folder).deletedBranches.filter(({ name }) => !deleted.some((tip) => tip.name === name));
+        change({ deletedBranches: [...deleted, ...before] });
         await refresh();
-        change({ branchesNotice: { ...answer, against, id: (branchesNotice?.id ?? 0) + 1 } });
-      }, { mustWait: false });
+        change({ branchesNotice: { kind: "deleted", left, against, id: (branchesNotice?.id ?? 0) + 1 } });
+      }, { mustWait: false, closes: { toDelete: null } });
     },
     restoreBranches: async () => {
-      if (branchesNotice?.kind !== "deleted") return;
       await run("restoreBranches", async () => {
-        const answer = await restoreBranches(folder, [...branchesNotice.deleted]);
+        const answer = await restoreBranches(folder, branchActs.of(folder).deletedBranches.slice(0, MOST_AT_ONCE));
         if (answer.kind !== "restored") return refuse(answer);
+        const over = new Set([...answer.restored, ...answer.left.flatMap(({ name, because }) => (because === "commit-gone" ? [name] : []))]);
+        change({ deletedBranches: branchActs.of(folder).deletedBranches.filter(({ name }) => !over.has(name)) });
         await refresh();
-        change({ branchesNotice: { ...answer, id: branchesNotice.id + 1 } });
+        change({ branchesNotice: { ...answer, id: (branchesNotice?.id ?? 0) + 1 } });
       }, { mustWait: false });
     },
     branchesNotice,
-    closeBranchesNotice: useCallback(() => change({ branchesNotice: null }), [change]),
+    deletedBranches,
+    closeBranchesNotice: useCallback(() => change({ branchesNotice: null, deletedBranches: [] }), [change]),
     closeFound,
     forget: useCallback(() => change({ said: null }), [change]),
   };

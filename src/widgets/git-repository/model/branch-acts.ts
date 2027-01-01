@@ -1,5 +1,5 @@
 import type { Stash } from "@/shared/contract/git-history";
-import type { MergeWay, NotSwitched, StashReturned, TextAside } from "@/shared/contract/branch-acts";
+import type { MergeWay, NotBack, NotSwitched, StashReturned, TextAside } from "@/shared/contract/branch-acts";
 import type { AgentHere } from "@/shared/lib/git/use-agents-here";
 import type { BranchRefusal, BranchTip, ChangesGo, Here, LeftBranch, SwitchTo } from "@/shared/lib/git/repository/branch-acts";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
@@ -107,6 +107,8 @@ export interface MergeNotice {
 /** The merged branches a person may delete, as the page showed them. */
 export interface DeleteAsked {
   branches: readonly (BranchTip & { committedAt: string | null })[];
+  /** The names of those a person most likely keeps. */
+  unticked: readonly string[];
   /** What has all their commits. */
   against: string;
   /** Whose branches stay: `GitHub`, or the remote by its name. `null` without one. */
@@ -115,8 +117,8 @@ export interface DeleteAsked {
 
 /** What deleting branches, or the undoing of it, came to. It stands until the person closes it. */
 export type BranchesNotice = { id: number } & (
-  | { kind: "deleted"; deleted: readonly BranchTip[]; left: readonly LeftBranch[]; against: string }
-  | { kind: "restored"; restored: readonly string[]; left: readonly string[] }
+  | { kind: "deleted"; left: readonly LeftBranch[]; against: string }
+  | { kind: "restored"; restored: readonly string[]; left: readonly NotBack[] }
 );
 
 export const placeOfSaid = (said: BranchSaid): GitPlace =>
@@ -149,10 +151,12 @@ interface BranchActsState {
   mergeNotice: MergeNotice | null;
   toDelete: DeleteAsked | null;
   branchesNotice: BranchesNotice | null;
+  /** Every deleted branch that Undo can still bring back, the last deleted first, until the notice is closed. */
+  deletedBranches: readonly BranchTip[];
 }
 
 /** For as long as the app runs, so a deleted stash can be put back until Atlas closes. */
-export const branchActs = folderMemory<BranchActsState>("git-branch-acts", { running: null, asked: null, said: null, dropped: [], left: [], toSee: null, landing: null, mergeNotice: null, toDelete: null, branchesNotice: null });
+export const branchActs = folderMemory<BranchActsState>("git-branch-acts", { running: null, asked: null, said: null, dropped: [], left: [], toSee: null, landing: null, mergeNotice: null, toDelete: null, branchesNotice: null, deletedBranches: [] });
 
 /** Why Switch, Stash and Pop change nothing now. */
 export type ActWait = "agentWorks" | "agentWaits" | "stopped" | "busy";

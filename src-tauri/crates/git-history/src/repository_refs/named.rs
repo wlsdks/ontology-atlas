@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use atlas_contract::{Budget, Count, Moment};
+use shown_changes::held_files::RefNames;
 
 use super::{
     Apart, Asked, CommitTag, ListedNames, ListedWorktree, LocalBranch, MOST_NAMED, RemoteBranch,
@@ -41,16 +42,21 @@ pub(super) fn read(
         broken_branches: 0,
         broken_tags: 0,
     };
-    let open_elsewhere: HashMap<&str, &ListedWorktree> = worktrees
-        .iter()
-        .filter(|worktree| !worktree.is_this)
-        .filter_map(|worktree| Some((worktree.branch.as_deref()?, worktree)))
+    let compared = RefNames::of(git.repo_root);
+    let (here, elsewhere): (Vec<_>, Vec<_>) =
+        worktrees.iter().partition(|worktree| worktree.is_this);
+    let form_of = |worktree: &ListedWorktree| Some(compared.form(worktree.branch.as_deref()?));
+    let open_elsewhere: HashMap<String, &ListedWorktree> = (elsewhere.into_iter())
+        .filter_map(|worktree| Some((form_of(worktree)?, worktree)))
         .collect();
     let ListedNames {
         rows: listed,
         broken,
     } = git.names(&[ROW], &FOLDERS)?;
     let rows: Vec<Row<'_>> = listed.lines().filter_map(Row::read).collect();
+    // Git marks none where `HEAD` names it in other letters.
+    let is_marked = rows.iter().any(|row| row.is_current);
+    let open_here = here.into_iter().find_map(form_of).filter(|_| !is_marked);
     let followed = Followed::read(git, &rows, &broken, counting_limit);
     let mut broken_in: HashMap<String, usize> = HashMap::new();
     for name in &broken {
@@ -66,8 +72,11 @@ pub(super) fn read(
     }
     for row in rows {
         if let Some(name) = row.full_name.strip_prefix("refs/heads/") {
-            let open_in = open_elsewhere.get(name).copied();
-            named.branches.push(row.branch(name, open_in, &followed));
+            let form = compared.form(name);
+            let open_in = open_elsewhere.get(&form).copied();
+            let mut branch = row.branch(name, open_in, &followed);
+            branch.is_current |= open_here.as_ref() == Some(&form);
+            named.branches.push(branch);
         } else if let Some(name) = row.full_name.strip_prefix("refs/tags/") {
             named.tags.extend(row.tag(name));
         } else if let Some(name) = row.full_name.strip_prefix("refs/remotes/") {

@@ -1251,8 +1251,12 @@
       "open-in": "Kept, because another worktree uses them: {names}",
       "not-merged": "Kept, because they have commits that {branch} does not: {names}",
       "reserved": "Kept, as the default branch or a name Atlas could not bring back: {names}",
+      "locked": "Kept, because Git holds a lock on them: {names}",
       "gone": "Already gone: {names}"
     },
-    "nameTaken": "Not brought back, because their names are in use now: {names}"
+    "notBack": {
+      "name-taken": "Not brought back, because their names are in use now: {names}",
+      "commit-gone": "Not brought back, because Git no longer has their commits: {names}"
+    }
   }
 }

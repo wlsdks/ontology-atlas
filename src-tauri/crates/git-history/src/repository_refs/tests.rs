@@ -620,7 +620,8 @@ fn a_default_branch_apart_from_the_remotes_says_which_was_measured_against_and_h
     planted.git(&["branch", "side"]);
     let past = |against: &str, side: u32, theirs: u32| {
         let commits = json!({ "side": side, "theirs": theirs });
-        json!({ "defaultBranch": "main", "against": against, "commits": commits })
+        let kept = if against == "main" { "side" } else { "theirs" };
+        json!({ "defaultBranch": "main", "against": against, "commits": commits, "likelyKept": [kept] })
     };
     assert_eq!(
         past_default(&planted.work)["past"],
@@ -681,4 +682,51 @@ fn a_ref_below_the_stashs_name_is_no_stash() {
     commit(&planted, "first");
     planted.git(&["update-ref", "refs/stash/x", "HEAD"]);
     assert_eq!(refs(&planted.work)["stashes"], json!([]));
+}
+
+#[test]
+fn a_long_lived_name_and_a_branch_just_made_are_likely_kept() {
+    let planted = Planted::new("refs-likely-kept");
+    commit(&planted, "first");
+    for name in ["develop", "done", "release/develop-x"] {
+        planted.git(&["branch", name]);
+    }
+    commit(&planted, "second");
+    planted.git(&["branch", "new"]);
+    let past = past_default(&planted.work);
+    let commits = json!({ "develop": 0, "done": 0, "new": 0, "release/develop-x": 0 });
+    assert_eq!(past["past"]["commits"], commits);
+    assert_eq!(past["past"]["likelyKept"], json!(["develop", "new"]));
+}
+
+/// `HEAD` keeps the letters that were typed, and the branch has others where the disk folds them.
+#[test]
+fn a_branch_open_in_other_letters_is_open_and_the_default_one_is_named_as_listed() {
+    let planted = Planted::new("refs-letters");
+    commit(&planted, "first");
+    if !planted.work.join(".GIT").exists() {
+        return;
+    }
+    for name in ["feature", "held"] {
+        planted.git(&["branch", name]);
+    }
+    planted.git(&["checkout", "-q", "Feature"]);
+    let heads = planted.work.join(".git/refs/heads");
+    fs::rename(heads.join("main"), heads.join("Main")).unwrap();
+    let other = planted.top.join("other");
+    planted.git(&["worktree", "add", "-q", &other.to_string_lossy(), "Held"]);
+    let refs = refs(&planted.work);
+    let other = json!(fs::canonicalize(&other).unwrap());
+    let open = |name: &str, is_current: bool, folder: &Value| json!([name, is_current, folder]);
+    let mut branches = each(&refs["branches"], &["name", "isCurrent", "openIn"]);
+    branches.sort_by_key(|row| row[0].to_string());
+    assert_eq!(
+        branches,
+        [
+            open("Main", false, &Value::Null),
+            open("feature", true, &Value::Null),
+            open("held", false, &other)
+        ]
+    );
+    assert_eq!(past_default(&planted.work)["past"]["defaultBranch"], "Main");
 }

@@ -1251,8 +1251,12 @@
       "open-in": "다른 워크트리에서 쓰고 있어서 남겨 뒀어요: {names}",
       "not-merged": "{branch}에 없는 커밋이 있어서 남겨 뒀어요: {names}",
       "reserved": "기본 브랜치이거나 Atlas가 되살릴 수 없는 이름이라 남겨 뒀어요: {names}",
+      "locked": "Git이 잠가 둔 상태라 남겨 뒀어요: {names}",
       "gone": "이미 없는 브랜치예요: {names}"
     },
-    "nameTaken": "같은 이름이 이미 쓰이고 있어서 되살리지 않았어요: {names}"
+    "notBack": {
+      "name-taken": "같은 이름이 이미 쓰이고 있어서 되살리지 않았어요: {names}",
+      "commit-gone": "커밋이 Git에 남아 있지 않아서 되살리지 못했어요: {names}"
+    }
   }
 }

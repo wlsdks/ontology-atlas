@@ -359,12 +359,19 @@ to stand in the row.
   - *Create in a new worktree…* opens the window of a new worktree with the name and the
     start filled in. While an agent works in this folder it is the panel's own act.
 - **Choose to delete…**, beside *Merged* in the sidebar, asks once: every merged branch
-  is listed and ticked, and the press says how many go. Only names on this computer go,
-  and those on the remote stay. Git looks again at the press: a branch that moved, that a
-  worktree uses, that has commits the default branch lacks, or that is the default branch
-  stays and is named with its reason. A card then says how many went, and its *Undo* makes
-  each again at its commit, with what it followed, unless its name is in use by then. An
-  agent at work in the folder holds neither back, since no file changes.
+  is listed, and the press says how many go. All are ticked but those a person most likely
+  keeps: a long-lived name such as `develop`, and a branch on the newest commit of the
+  default branch, which was most likely just made. The question names what they were
+  measured against: the default branch as last fetched, `origin/main`, or the local `main`
+  where there is no remote or `main` is ahead of it. Only names on this computer go, and
+  those on the remote stay. Git looks again at the press: a branch that moved, that a
+  worktree uses or rebases, that has commits the default branch lacks, that Git holds a
+  lock on, or that is the default branch stays and is named with its reason. On a disk that
+  folds letter case, names are compared without it. A card then says how many can be
+  brought back, those of earlier presses included until it is closed. Its *Undo* makes each
+  again at its commit, with what it followed; one whose name is in use or whose commit Git
+  has thrown away is named, and the others come back. An agent at work in the folder holds
+  neither back, since no file changes; another act of Git does, and the question says so.
 - **Stash** puts every uncommitted file aside, new ones included and ignored ones
   not, under the branch's name. **Pop** brings them back. **Delete** asks first; a
   deleted stash stays in its section, in a quieter ink, and can be put back until

@@ -53,6 +53,8 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   agent_changes_take_back: GIT,
   auto_pull_set: GIT,
   main_forward: GIT,
+  branches_delete: GIT,
+  branches_restore: GIT,
 };
 
 /** The screen of a change without an ending, and whether it was made in what that screen shows of the open project. */

@@ -161,7 +161,7 @@ test("the branch that waits for the person stands first, then those being worked
       head: { kind: "branch", name: "fix/walk-seams", hash },
       branches: [branchLike("fix/walk-seams", hash, { isCurrent: true }), branchLike("main", hash), ...states.map((_, i) => branchLike(`feat/${i}`, hash, { committedAt: at(i), openIn: `/work/w${i}`, openInWorktreeId: `w${i}` })), branchLike("feat/quiet", hash, { committedAt: at(-1) })],
     }),
-    past: { defaultBranch: "main", against: "main", commits: { "fix/walk-seams": 1, "feat/quiet": 2, ...Object.fromEntries(states.map((_, i) => [`feat/${i}`, i])) } },
+    past: { defaultBranch: "main", against: "main", commits: { "fix/walk-seams": 1, "feat/quiet": 2, ...Object.fromEntries(states.map((_, i) => [`feat/${i}`, i])) }, likelyKept: [] },
   });
   await openGit(page);
   const rows = page.locator('[data-side-list="branches"] [data-side]');

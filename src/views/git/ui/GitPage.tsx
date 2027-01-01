@@ -347,6 +347,7 @@ export function GitPage({ search }: { search: GitSearch }) {
     const remotes = (refs?.remotes ?? []).map(({ name }) => name);
     branchActs.askDelete({
       branches: merged.map(({ name, hash, committedAt }) => ({ name, hash, committedAt })),
+      unticked: past?.likelyKept ?? [],
       against: past?.against ?? "",
       remote: github.repository !== null ? "GitHub" : (remotes.find((name) => name === "origin") ?? remotes[0] ?? null),
     });
@@ -358,7 +359,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       {stage === "ready" && standingPull !== null ? <PullNoticeCard notice={standingPull} failureLookup={failureLookup} takesFocus={pressed} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={() => closePullNotice(top)} /> : null}
       {stage === "ready" && standingFound !== null ? <FoundAsideNotice notice={standingFound} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={branchActs.closeFound} /> : null}
       {stage === "ready" && branchActs.mergeNotice !== null ? <MergeNoticeCard notice={branchActs.mergeNotice} onClose={branchActs.closeMergeNotice} /> : null}
-      {stage === "ready" && branchActs.branchesNotice !== null ? <BranchesNoticeCard notice={branchActs.branchesNotice} isBusy={branchActs.running === "restoreBranches"} onUndo={() => void branchActs.restoreBranches()} onClose={branchActs.closeBranchesNotice} /> : null}
+      {stage === "ready" && branchActs.branchesNotice !== null ? <BranchesNoticeCard notice={branchActs.branchesNotice} canComeBack={branchActs.deletedBranches.length} isBusy={branchActs.running === "restoreBranches"} onUndo={() => void branchActs.restoreBranches()} onClose={branchActs.closeBranchesNotice} /> : null}
       {bar && (!bar.presses || origin !== null) && remote.open ? (
         <ConnectRemote
           url={remote.url}
@@ -575,7 +576,7 @@ export function GitPage({ search }: { search: GitSearch }) {
         />
       ) : null}
       <MergeQuestion vaultPath={vaultPath ?? ""} asked={merge.asked} onMerge={() => void merge.go()} onStop={merge.stop} onCancel={merge.cancel} onAgain={merge.again} onSee={branchActs.see} />
-      <DeleteBranchesQuestion asked={branchActs.toDelete} onDelete={(branches) => void branchActs.deleteBranches(branches)} onCancel={() => branchActs.askDelete(null)} />
+      <DeleteBranchesQuestion asked={branchActs.toDelete} isBusy={running !== null || branchActs.running !== null} onDelete={(branches) => void branchActs.deleteBranches(branches)} onCancel={() => branchActs.askDelete(null)} />
       <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={() => {
         const isForNew = branchActs.asked?.goal.kind === "create";
         branchActs.cancel();

@@ -6,9 +6,10 @@ use std::time::Duration;
 use atlas_contract::coded_error::coded;
 use atlas_contract::{Budget, Count, wire};
 use granted_vault::GrantedVault;
+use shown_changes::held_files::RefNames;
 
 use super::{Asked, ListedNames, MOST_NAMED, excluding, refused};
-use crate::base_line::{BaseLine, base_line};
+use crate::base_line::{BaseLine, base_line, is_integration_name};
 use crate::repo::{find_repo_root, valid_hash};
 
 /// The commits that some tips hold and the default branch does not.
@@ -26,6 +27,7 @@ struct PastCommit {
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct PastDefault {
+    /// As `repository_refs` lists it, where it is here.
     default_branch: String,
     /// What its numbers are measured against: `origin/main`, or `main` for the local one.
     against: String,
@@ -33,6 +35,10 @@ pub(crate) struct PastDefault {
     /// it holds that the default branch does not, as `git rev-list --count` tells it. `null` where that
     /// took too long, and for one branch where a shallow clone ends before the default branch.
     commits: Option<BTreeMap<String, Option<Count>>>,
+    /// Those of them a person most likely keeps though the default branch has all their commits: a
+    /// long-lived name such as `develop`, one on the newest commit of `against`, which was most likely
+    /// just made, and two that share a file.
+    likely_kept: Vec<String>,
 }
 
 /// Every number is `null` where Git took too long to count, and where a shallow clone lacks commits it
@@ -100,15 +106,44 @@ pub(crate) fn commits_past_default(
     let is_shallow = git.is_shallow()?;
     let counting = Budget::of(limit);
     let past = Past::read(&git, &tips, &default, limit)?;
+    let mut rows: Vec<&str> = names.lines().collect();
+    rows.sort_by_key(|row| !row.starts_with('*'));
+    let listed: Vec<(&str, &str)> = (rows.into_iter())
+        .filter_map(|row| {
+            let (tip, name) = row.get(1..)?.split_once(' ')?;
+            Some((tip, name.strip_prefix("refs/heads/")?))
+        })
+        .collect();
+    let compared = RefNames::of(&repo_root);
+    let mut by_form: HashMap<String, Vec<&str>> = HashMap::new();
+    for (_, name) in &listed {
+        by_form.entry(compared.form(name)).or_default().push(name);
+    }
+    let default_branch = match by_form
+        .get(&compared.form(&default.branch))
+        .map(Vec::as_slice)
+    {
+        Some([only]) => (*only).to_string(),
+        _ => default.branch.clone(),
+    };
+    let others: Vec<(&str, &str)> = (listed.into_iter())
+        .take(MOST_NAMED)
+        .filter(|(_, name)| *name != default_branch)
+        .collect();
+    let is_likely_kept = |(tip, name): &&(&str, &str)| {
+        is_integration_name(&name.to_ascii_lowercase())
+            || default.tip() == Some(tip)
+            || by_form
+                .get(&compared.form(name))
+                .is_some_and(|all| all.len() > 1)
+    };
+    let likely_kept = others.iter().filter(is_likely_kept);
+    let mut likely_kept: Vec<String> = likely_kept.map(|(_, name)| (*name).to_string()).collect();
+    likely_kept.sort_unstable();
     Ok(Measured::FromDefault(PastDefault {
+        likely_kept,
         commits: past.and_then(|past| {
-            let mut rows: Vec<&str> = names.lines().collect();
-            rows.sort_by_key(|row| !row.starts_with('*'));
-            let tips = rows.into_iter().take(MOST_NAMED).filter_map(|row| {
-                let (tip, name) = row.get(1..)?.split_once(' ')?;
-                Some((tip, name.strip_prefix("refs/heads/")?))
-            });
-            tips.filter(|(_, name)| *name != default.branch)
+            (others.iter())
                 .map(|(tip, name)| {
                     counting.left().ok()?;
                     let held = past.held_by(tip);
@@ -118,7 +153,7 @@ pub(crate) fn commits_past_default(
                 .collect()
         }),
         against: read_name(&default.reference),
-        default_branch: default.branch,
+        default_branch,
     }))
 }
 

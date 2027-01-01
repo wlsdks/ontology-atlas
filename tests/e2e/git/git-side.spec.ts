@@ -39,7 +39,7 @@ async function open(page: Page, answers: Partial<RepositoryAnswers> = {}): Promi
   await answerRepository(page, {
     changes: [{ ...recordedChanges("nothing changed"), head: at(1) }], commits: past(1, "here"), ownName: "Me", refs: REFS,
     histories: { [at(100)]: past(100, "over there"), [at(300)]: past(300, "held"), [at(400)]: past(400, "tagged"), [at(2)]: past(2, "main") },
-    past: { defaultBranch: "main", against: "main", commits: { "fix/one": 2, [LONG]: 119, "docs/held": 0, "docs/done": 0, "feat/part-1": 4 } },
+    past: { defaultBranch: "main", against: "main", commits: { "fix/one": 2, [LONG]: 119, "docs/held": 0, "docs/done": 0, "feat/part-1": 4 }, likelyKept: [] },
     forks: { [at(1)]: forkLike({ commits: 2, hash: at(3) }), [at(100)]: forkLike({ commits: 19, changedFiles: 7, hash: at(102) }), [at(400)]: forkLike({ commits: 0, hash: null }), [at(300)]: forkLike({ commits: 3, hash: null, changedFiles: null }) },
     opened: [commitLike(at(900), { subject: "WIP", paths: manyRows(2).map((row) => ({ path: row.path, oldPath: null, change: "modified", added: 1, removed: 0, secret: false })) } as never)],
     ...answers,
@@ -214,7 +214,7 @@ const MANY = refsWith({
   branches: [day("feat/here", 30, { isCurrent: true }), day("trunk", 40), ...Array.from({ length: 55 }, (_, i) => day(`feat/open-${i}`, i)), ...Array.from({ length: 3 }, (_, i) => day(`fix/done-${i}`, i))],
   head: { kind: "branch", name: "feat/here", hash: at(1_030) },
 });
-const MANY_PAST = { defaultBranch: "trunk", against: "origin/trunk", commits: Object.fromEntries(MANY.branches.filter(({ name }) => name !== "trunk").map(({ name }) => [name, name.startsWith("fix/") ? 0 : 3])) };
+const MANY_PAST = { defaultBranch: "trunk", against: "origin/trunk", commits: Object.fromEntries(MANY.branches.filter(({ name }) => name !== "trunk").map(({ name }) => [name, name.startsWith("fix/") ? 0 : 3])), likelyKept: [] };
 
 for (const [width, height] of [[1728, 1085], [1040, 720]] as const)
   test(`band, places, branches and foot stand in that order, and the foot stays in view whatever is unfolded (${width})`, async ({ page }) => {

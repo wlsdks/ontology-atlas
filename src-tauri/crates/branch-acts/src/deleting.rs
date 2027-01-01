@@ -9,8 +9,10 @@ use act_door::{Became, Claim, Cleared, OfferOf, Performs, Record, Turn};
 use atlas_contract::{Budget, Halt, wire};
 use git_calls::base_line::base_line;
 use git_calls::branch_checkout::branches_in_use;
-use git_calls::runner::{run_git, run_git_with_input, run_git_write_with_input};
+use git_calls::runner::{run_git, run_git_on_true_history, run_git_write_with_input};
+use git_calls::worktree_places::common_dir;
 use granted_vault::AskedVault;
+use shown_changes::held_files::RefNames;
 
 use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
@@ -82,8 +84,11 @@ pub(crate) enum NotDeleted {
     },
     /// The default branch lacks commits of it.
     NotMerged,
-    /// The default branch itself, a name that stands for another ref, or one Atlas could not make again.
+    /// The default branch itself, a name that stands for another ref or shares its file with another
+    /// branch, or one Atlas could not make again at a commit that is here.
     Reserved,
+    /// Git's own lock file is beside it: another program changes it, or stopped while it did.
+    Locked,
     Gone,
 }
 
@@ -96,8 +101,17 @@ pub(crate) struct Branches {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Judged {
     top: PathBuf,
+    /// What the default branch was measured at.
+    base: Option<Base>,
     goes: Vec<BranchTip>,
     left: Vec<LeftBranch>,
+}
+
+/// A full reference and the hash it stood at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Base {
+    reference: String,
+    hash: String,
 }
 
 impl Branches {
@@ -108,28 +122,45 @@ impl Branches {
     fn judge(&self) -> Result<Judged, Halted> {
         let top = top_of(&self.vault)?;
         let tips = Tip::all(&top)?;
-        let in_use = branches_in_use(&top).map_err(|_| BranchActFailure::GitStopped)?;
-        let base = base_line(&|args: &[&str]| {
+        let compared = RefNames::of(&top);
+        let in_use = in_use_by_form(&top, compared).map_err(|_| BranchActFailure::GitStopped)?;
+        let mut sharing: HashMap<String, usize> = HashMap::new();
+        for name in tips.keys() {
+            *sharing.entry(compared.form(name)).or_default() += 1;
+        }
+        let default = base_line(&|args: &[&str]| {
             let out = run_git(&top, args).ok().filter(|out| out.success)?;
             Some(out.stdout)
         });
         let found = self.asked.iter().filter_map(|asked| tips.get(&asked.name));
+        let commits = commits_among(&top, found.map(|tip| &*tip.hash))?;
+        let default_form = (default.as_ref()).map(|default| compared.form(&default.branch));
+        let base = default.and_then(|default| {
+            Some(Base {
+                hash: default.tip()?.to_string(),
+                reference: default.reference,
+            })
+        });
         let unmerged = match &base {
-            Some(base) => Some(not_in(&top, &base.reference, found.map(|tip| &*tip.hash))?),
+            Some(base) => Some(not_in(&top, &base.hash, &commits)?),
             None => None,
         };
         let why_not = |asked: &BranchTip| {
             let Some(tip) = tips.get(&asked.name) else {
                 return Some(NotDeleted::Gone);
             };
-            let is_base = base.as_ref().is_some_and(|base| base.branch == asked.name);
-            if let Some(folder) = in_use.get(&asked.name) {
+            let form = compared.form(&asked.name);
+            let is_default = default_form.as_ref() == Some(&form);
+            let shares_file = sharing.get(&form).is_some_and(|all| *all > 1);
+            if let Some(folder) = in_use.get(&form) {
                 let folder = folder.to_string_lossy().into_owned();
                 Some(NotDeleted::OpenIn { folder })
-            } else if is_base || tip.is_alias || !is_allowed(&asked.name) {
+            } else if is_default || shares_file || tip.is_alias || !is_allowed(&asked.name) {
                 Some(NotDeleted::Reserved)
             } else if tip.hash != asked.hash {
                 Some(NotDeleted::Moved)
+            } else if !commits.contains(&tip.hash) {
+                Some(NotDeleted::Reserved)
             } else if unmerged.as_ref().is_none_or(|not| not.contains(&tip.hash)) {
                 Some(NotDeleted::NotMerged)
             } else {
@@ -146,21 +177,36 @@ impl Branches {
                 }),
             }
         }
-        Ok(Judged { top, goes, left })
+        Ok(Judged {
+            top,
+            base,
+            goes,
+            left,
+        })
     }
 
-    /// One that moved since is judged again, and the others go without it.
+    /// What moved since is judged again, and one that is locked stays while the others go.
     fn delete(&self, turn: &Turn, judged: &Judged) -> Became<BranchesDeleted, BranchActFailure> {
         let mut judged = judged.clone();
         for _ in 0..TRIES {
-            match changed_at_once(turn, &judged.top, &judged.goes, "delete") {
+            match changed_at_once(
+                turn,
+                &judged.top,
+                &judged.goes,
+                Change::Delete(judged.base.as_ref()),
+            ) {
                 AtOnce::All => return Became::Done(judged.ended(turn)),
                 AtOnce::Unknown => return Became::Unknown,
                 AtOnce::Nothing => {}
             }
             match self.judge() {
                 Ok(now) if now != judged => judged = now,
-                Ok(_) => break,
+                Ok(now) => {
+                    judged = now.without_locked();
+                    if judged == now {
+                        break;
+                    }
+                }
                 Err(Halted::Refused(why)) => {
                     return Became::Done(BranchesDeleted::Refused { why });
                 }
@@ -172,6 +218,20 @@ impl Branches {
 }
 
 impl Judged {
+    fn without_locked(&self) -> Self {
+        let mut judged = self.clone();
+        let Some(common) = common_dir(&self.top) else {
+            return judged;
+        };
+        let is_locked = |tip: &BranchTip| common.join(format!("{}.lock", tip.reference())).exists();
+        let locked = judged.goes.extract_if(.., |tip| is_locked(tip));
+        judged.left.extend(locked.map(|tip| LeftBranch {
+            name: tip.name,
+            because: NotDeleted::Locked,
+        }));
+        judged
+    }
+
     /// Git itself asks no worktree before it deletes a ref: one that another program checked out
     /// meanwhile is made again.
     fn ended(self, turn: &Turn) -> BranchesDeleted {
@@ -179,16 +239,21 @@ impl Judged {
             top,
             goes,
             mut left,
+            ..
         } = self;
-        let in_use = branches_in_use(&top).unwrap_or_default();
+        let compared = RefNames::of(&top);
+        let in_use = in_use_by_form(&top, compared).unwrap_or_default();
         let (taken, deleted): (Vec<_>, Vec<_>) =
-            (goes.into_iter()).partition(|tip| in_use.contains_key(&tip.name));
-        if changed_at_once(turn, &top, &taken, "create") != AtOnce::All {
+            (goes.into_iter()).partition(|tip| in_use.contains_key(&compared.form(&tip.name)));
+        if changed_at_once(turn, &top, &taken, Change::Create) != AtOnce::All {
             let deleted = [deleted, taken].concat();
             return BranchesDeleted::Deleted { deleted, left };
         }
         left.extend(taken.into_iter().filter_map(|tip| {
-            let folder = in_use.get(&tip.name)?.to_string_lossy().into_owned();
+            let folder = in_use
+                .get(&compared.form(&tip.name))?
+                .to_string_lossy()
+                .into_owned();
             Some(LeftBranch {
                 name: tip.name,
                 because: NotDeleted::OpenIn { folder },
@@ -198,7 +263,14 @@ impl Judged {
     }
 }
 
-/// How often the branches are judged again, because one moved in between.
+fn in_use_by_form(top: &Path, compared: RefNames) -> Result<HashMap<String, PathBuf>, String> {
+    let in_use = branches_in_use(top)?.into_iter();
+    Ok(in_use
+        .map(|(name, folder)| (compared.form(&name), folder))
+        .collect())
+}
+
+/// How often the branches are judged again, because something moved in between.
 const TRIES: usize = 5;
 
 struct Tip {
@@ -229,17 +301,29 @@ impl Tip {
     }
 }
 
-/// Of `tips` those that `reference` does not reach, among other commits it lacks: Git prints each tip it
-/// walks from, and walks from none that `reference` has.
-fn not_in<'a>(
+/// Those of `hashes` that name a commit which is here. A branch can hold a tag's hash, or one that is gone.
+fn commits_among<'a>(
     top: &Path,
-    reference: &str,
-    tips: impl Iterator<Item = &'a str>,
+    hashes: impl Iterator<Item = &'a str>,
 ) -> Result<HashSet<String>, Halted> {
-    let asked: String = std::iter::once(format!("^{reference}\n"))
-        .chain(tips.map(|tip| format!("{tip}\n")))
+    let asked: String = hashes.map(|hash| format!("{hash}\n")).collect();
+    let args = ["cat-file", "--batch-check=%(objectname) %(objecttype)"];
+    let told = run_git_on_true_history(top, &args, asked.as_bytes())?;
+    if !told.success() {
+        return Err(BranchActFailure::GitStopped.into());
+    }
+    let told = told.stdout_text();
+    let commits = told.lines().filter_map(|row| row.strip_suffix(" commit"));
+    Ok(commits.map(str::to_string).collect())
+}
+
+/// Of `tips` those that `base` does not reach, among other commits it lacks: Git prints each tip it walks
+/// from, and walks from none that `base` has.
+fn not_in(top: &Path, base: &str, tips: &HashSet<String>) -> Result<HashSet<String>, Halted> {
+    let asked: String = std::iter::once(format!("^{base}\n"))
+        .chain(tips.iter().map(|tip| format!("{tip}\n")))
         .collect();
-    let out = run_git_with_input(top, &["rev-list", "--stdin"], asked.as_bytes())?;
+    let out = run_git_on_true_history(top, &["rev-list", "--stdin"], asked.as_bytes())?;
     if !out.success() {
         return Err(BranchActFailure::GitStopped.into());
     }
@@ -253,16 +337,26 @@ enum AtOnce {
     Unknown,
 }
 
-/// `verb` is `delete`, which each tip has to stand at its hash for, or `create`, which no ref may have the
-/// name of one for. Git makes all of these changes or none.
-fn changed_at_once(turn: &Turn, top: &Path, tips: &[BranchTip], verb: &str) -> AtOnce {
+#[derive(Debug, Clone, Copy)]
+enum Change<'a> {
+    /// Each tip has to stand at its hash, and the default branch where it was measured.
+    Delete(Option<&'a Base>),
+    /// No ref may have the name of one.
+    Create,
+}
+
+/// Git makes all of these changes or none.
+fn changed_at_once(turn: &Turn, top: &Path, tips: &[BranchTip], change: Change<'_>) -> AtOnce {
     if tips.is_empty() {
         return AtOnce::All;
     }
-    let changes: String = tips
-        .iter()
-        .map(|tip| format!("{verb} {}\0{}\0", tip.reference(), tip.hash))
-        .collect();
+    let (verb, base) = match change {
+        Change::Delete(base) => ("delete", base),
+        Change::Create => ("create", None),
+    };
+    let stays = base.map(|base| format!("verify {}\0{}\0", base.reference, base.hash));
+    let tip = |tip: &BranchTip| format!("{verb} {}\0{}\0", tip.reference(), tip.hash);
+    let changes: String = stays.into_iter().chain(tips.iter().map(tip)).collect();
     let args = ["update-ref", "--no-deref", "-z", "--stdin"];
     match run_git_write_with_input(turn, top, &args, changes.as_bytes()) {
         Ok(out) if out.success() => return AtOnce::All,
@@ -275,9 +369,9 @@ fn changed_at_once(turn: &Turn, top: &Path, tips: &[BranchTip], verb: &str) -> A
     };
     let stands = |tip: &&BranchTip| now.get(&tip.name).is_some_and(|now| now.hash == tip.hash);
     let standing = tips.iter().filter(stands).count();
-    let (before, after) = match verb {
-        "delete" => (tips.len(), 0),
-        _ => (0, tips.len()),
+    let (before, after) = match change {
+        Change::Delete(_) => (tips.len(), 0),
+        Change::Create => (0, tips.len()),
     };
     if standing == after {
         AtOnce::All

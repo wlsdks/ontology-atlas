@@ -210,11 +210,7 @@ export type BranchesRestored = { "kind": "restored",
 /**
  * Their names.
  */
-restored: Array<string>,
-/**
- * A branch has the name by now, or leaves no room for it.
- */
-left: Array<string>, } | { "kind": "refused", why: BranchRefusal, };
+restored: Array<string>, left: Array<NotBack>, } | { "kind": "refused", why: BranchRefusal, };
 
 /**
  * What becomes of uncommitted changes on the way to another commit.
@@ -386,12 +382,16 @@ notWritten: Array<string> | null, } | { "kind": "refused", why: BranchRefusal, }
 
 export type MergeWay = "forward" | "merge";
 
-export type NotDeleted = { "kind": "moved" } | { "kind": "open-in", folder: string, } | { "kind": "not-merged" } | { "kind": "reserved" } | { "kind": "gone" };
+export type NotBack = { name: string, because: NotRestored, };
+
+export type NotDeleted = { "kind": "moved" } | { "kind": "open-in", folder: string, } | { "kind": "not-merged" } | { "kind": "reserved" } | { "kind": "locked" } | { "kind": "gone" };
 
 /**
  * Why nobody can say what a merge would do.
  */
 export type NotForeseen = { "kind": "setting", setting: string, } | { "kind": "git-too-old" } | { "kind": "too-long" } | { "kind": "not-fetched", files: Array<string>, } | { "kind": "only-forward" } | { "kind": "unrelated" } | { "kind": "no-commit" };
+
+export type NotRestored = "name-taken" | "commit-gone";
 
 export type NotStashable = "hidden-edit" | "only-announced" | "in-place-of-committed";
 

@@ -3,7 +3,7 @@
 use act_door::Became;
 use git_calls::test_git::a_turn;
 
-use super::restoring::BranchesRestored;
+use super::restoring::{BranchesRestored, NotBack, NotRestored};
 use super::{BranchTip, Branches, BranchesDeleted, LeftBranch, NotDeleted};
 use crate::test_support::{Ended, Planted, names};
 
@@ -64,10 +64,14 @@ fn gone(tips: &[BranchTip], left: Vec<LeftBranch>) -> Ended<BranchesDeleted> {
     Became::Done(BranchesDeleted::Deleted { deleted, left })
 }
 
-fn back(restored: &[&str], left: &[&str]) -> Ended<BranchesRestored> {
+fn back(restored: &[&str], left: &[(&str, NotRestored)]) -> Ended<BranchesRestored> {
+    let left = left.iter().map(|(name, because)| NotBack {
+        name: (*name).into(),
+        because: *because,
+    });
     Became::Done(BranchesRestored::Restored {
         restored: names(restored),
-        left: names(left),
+        left: left.collect(),
     })
 }
 
@@ -208,6 +212,200 @@ fn a_name_taken_since_keeps_its_new_branch() {
     repo.delete(&tips);
     let new = repo.branch_with("one", &[("b.md", "b\n")]);
     repo.git(&["branch", "--no-track", "two/below"]);
-    assert_eq!(repo.bring_back(&tips), back(&["three"], &["one", "two"]));
+    assert_eq!(
+        repo.bring_back(&tips),
+        back(
+            &["three"],
+            &[
+                ("one", NotRestored::NameTaken),
+                ("two", NotRestored::NameTaken)
+            ]
+        )
+    );
     assert_eq!(repo.tip("one").hash, new);
+}
+
+/// Whether this disk keeps `a` and `A` in one file.
+fn folds_case(repo: &Planted) -> bool {
+    repo.work.join(".GIT").exists()
+}
+
+fn is_open_in(because: &NotDeleted, end: &str) -> bool {
+    matches!(because, NotDeleted::OpenIn { folder } if folder.ends_with(end))
+}
+
+/// `git switch Feature` opens the branch `feature` there, and `HEAD` keeps the letters that were typed.
+#[test]
+fn a_branch_checked_out_in_other_letters_stays() {
+    let repo = planted("branches-letters");
+    if !folds_case(&repo) {
+        return;
+    }
+    let tips = [repo.merged("feature"), repo.merged("held")];
+    repo.git(&["checkout", "-q", "Feature"]);
+    assert!(is_open_in(&repo.stays(&tips[0]), "work"));
+    let other = repo.dir.join("other");
+    repo.git(&["worktree", "add", "-q", other.to_str().unwrap(), "Held"]);
+    assert!(is_open_in(&repo.stays(&tips[1]), "other"));
+
+    repo.git(&["switch", "-q", "--detach"]);
+    let heads = repo.work.join(".git/refs/heads");
+    std::fs::rename(heads.join("main"), heads.join("Main")).unwrap();
+    assert_eq!(repo.stays(&repo.tip("Main")), NotDeleted::Reserved);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_branch_checked_out_in_other_letters_under_the_press_comes_back() {
+    let repo = planted("branches-letters-race");
+    if !folds_case(&repo) {
+        return;
+    }
+    let tip = repo.merged("feature");
+    let takes = format!("git -C '{}' checkout -q Feature", repo.work.display());
+    let ended = repo.beside("update-ref", &takes, || {
+        repo.delete(std::slice::from_ref(&tip))
+    });
+    let Became::Done(BranchesDeleted::Deleted { deleted, left }) = ended else {
+        panic!("{ended:?}");
+    };
+    assert_eq!((deleted, left.len()), (Vec::new(), 1));
+    assert_eq!(repo.tip("feature"), tip);
+}
+
+/// One file holds both, so either name would take the other along.
+#[test]
+fn two_names_in_one_file_both_stay() {
+    let repo = planted("branches-twins");
+    if !folds_case(&repo) {
+        return;
+    }
+    let packed = repo.merged("feature");
+    repo.git(&["pack-refs", "--all"]);
+    repo.git(&["update-ref", "refs/heads/Feature", &packed.hash]);
+    assert_eq!(repo.branches(), "Feature\nfeature\nmain");
+    for name in ["feature", "Feature"] {
+        assert_eq!(repo.stays(&repo.tip(name)), NotDeleted::Reserved);
+    }
+}
+
+/// A drive that is unplugged takes the folder away and not what Git wrote about it.
+#[test]
+fn a_branch_that_a_worktree_rebases_stays_while_its_folder_is_away() {
+    let repo = planted("branches-away");
+    let tip = repo.merged("held");
+    let folder = repo.dir.join("away");
+    let other = folder.to_str().unwrap();
+    repo.git(&["worktree", "add", "-q", "--detach", other]);
+    let git_dir = repo.git(&["-C", other, "rev-parse", "--absolute-git-dir"]);
+    let rebase = std::path::Path::new(&git_dir).join("rebase-merge");
+    std::fs::create_dir(&rebase).unwrap();
+    std::fs::write(rebase.join("head-name"), "refs/heads/held\n").unwrap();
+    std::fs::rename(&folder, repo.dir.join("moved")).unwrap();
+    assert!(is_open_in(&repo.stays(&tip), "away"));
+}
+
+#[test]
+fn a_name_that_holds_no_commit_stays_and_holds_back_no_other() {
+    let repo = planted("branches-no-commit");
+    let good = repo.merged("good");
+    repo.git(&["tag", "-a", "-m", "v1", "v1"]);
+    let tag = repo.git(&["rev-parse", "refs/tags/v1"]);
+    std::fs::write(repo.work.join(".git/refs/heads/tagged"), format!("{tag}\n")).unwrap();
+    let none = "1".repeat(40);
+    std::fs::write(repo.work.join(".git/refs/heads/none"), format!("{none}\n")).unwrap();
+    let tip = |name: &str, hash: &str| BranchTip {
+        name: name.into(),
+        hash: hash.into(),
+    };
+    let reserved = |name: &str| LeftBranch {
+        name: name.into(),
+        because: NotDeleted::Reserved,
+    };
+    let asked = [good.clone(), tip("tagged", &tag), tip("none", &none)];
+    assert_eq!(
+        repo.delete(&asked),
+        gone(&[good], vec![reserved("tagged"), reserved("none")])
+    );
+}
+
+/// Git would read another commit in place of the one that is there.
+#[test]
+fn neither_a_replacement_nor_a_graft_makes_a_branch_merged() {
+    let repo = planted("branches-replaced");
+    let ahead = repo.branch_with("ahead", &[("b.md", "b\n")]);
+    let empty = repo.git(&[
+        "commit-tree",
+        "-m",
+        "both",
+        "HEAD^{tree}",
+        "-p",
+        "HEAD",
+        "-p",
+        &ahead,
+    ]);
+    let main = repo.commit(&[(NOTE, "on\n")]);
+    repo.git(&["replace", &main, &empty]);
+    assert_eq!(repo.stays(&repo.tip("ahead")), NotDeleted::NotMerged);
+    repo.git(&["replace", "-d", &main]);
+    let graft = format!("{main} {ahead}\n");
+    std::fs::create_dir_all(repo.work.join(".git/info")).unwrap();
+    std::fs::write(repo.work.join(".git/info/grafts"), graft).unwrap();
+    assert_eq!(repo.stays(&repo.tip("ahead")), NotDeleted::NotMerged);
+}
+
+#[test]
+fn one_lost_commit_holds_back_no_other_undo() {
+    let repo = planted("branches-lost");
+    let one = repo.merged("one");
+    let lost = BranchTip {
+        name: "lost".into(),
+        hash: "2".repeat(40),
+    };
+    repo.delete(std::slice::from_ref(&one));
+    assert_eq!(
+        repo.bring_back(&[lost, one]),
+        back(&["one"], &[("lost", NotRestored::CommitGone)])
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_default_branch_that_moves_under_the_press_is_judged_again() {
+    let repo = planted("branches-default-moves");
+    let work = repo.work.display().to_string();
+    let first = repo.head();
+    repo.commit(&[(NOTE, "on\n")]);
+    let tip = repo.merged("one");
+    repo.git(&["switch", "-q", "--detach"]);
+    let forced = format!("git -C '{work}' update-ref refs/heads/main {first}");
+    let ended = repo.beside("update-ref", &forced, || {
+        repo.delete(std::slice::from_ref(&tip))
+    });
+    let left = vec![LeftBranch {
+        name: "one".into(),
+        because: NotDeleted::NotMerged,
+    }];
+    assert_eq!(ended, gone(&[], left));
+    assert_eq!(repo.tip("one"), tip);
+
+    repo.git(&["update-ref", "refs/heads/main", &tip.hash]);
+    let on = repo.git(&["commit-tree", "-m", "on", "HEAD^{tree}", "-p", &tip.hash]);
+    let forward = format!("git -C '{work}' update-ref refs/heads/main {on}");
+    let ended = repo.beside("update-ref", &forward, || {
+        repo.delete(std::slice::from_ref(&tip))
+    });
+    assert_eq!(ended, gone(&[tip], Vec::new()));
+}
+
+#[test]
+fn a_locked_branch_stays_and_the_others_go() {
+    let repo = planted("branches-locked");
+    let tips = [repo.merged("one"), repo.merged("two")];
+    std::fs::write(repo.work.join(".git/refs/heads/one.lock"), "").unwrap();
+    let left = vec![LeftBranch {
+        name: "one".into(),
+        because: NotDeleted::Locked,
+    }];
+    assert_eq!(repo.delete(&tips), gone(&tips[1..], left));
 }

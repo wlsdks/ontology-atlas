@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import type { Acts } from "../../../src/shared/lib/atlas-client/call";
-import type { BranchesDeleted, BranchMerged, BranchRefusal, BranchSwitched, FoundAside, Here, MergeFrom, MergeLooked, MergeToUndo, MergeUndone, StashReturned } from "../../../src/shared/contract/branch-acts";
+import type { BranchesDeleted, BranchesRestored, BranchMerged, BranchRefusal, BranchSwitched, FoundAside, Here, MergeFrom, MergeLooked, MergeToUndo, MergeUndone, StashReturned } from "../../../src/shared/contract/branch-acts";
 import type { ListedRefs, LocalBranch, Stash } from "../../../src/shared/contract/git-history";
 import { fakeOperations } from "../fake-operations";
 import { installGitBridge, type GitAnswers } from "./git-bridge";
@@ -34,6 +34,8 @@ export interface ActingRepository {
   endUndoMerge: (as: MergeUndone) => void;
   /** The next press of Delete leaves these where they stand. */
   leaveBranches: (left: Extract<BranchesDeleted, { kind: "deleted" }>["left"]) => void;
+  /** The next Undo of it does not bring these back, and is answered once `until` is over. */
+  leaveDeleted: (left: Extract<BranchesRestored, { kind: "restored" }>["left"], until?: Promise<void>) => void;
   /** The merge stands without its commit from now on. */
   stopMerge: () => Promise<void>;
   /** Another program goes to that branch. */
@@ -55,6 +57,7 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
   const dropped = new Map<string, Stash>();
   const deleted = new Map<string, LocalBranch>();
   let leaves: Extract<BranchesDeleted, { kind: "deleted" }>["left"] = [];
+  let leavesDeleted: { left: Extract<BranchesRestored, { kind: "restored" }>["left"]; until?: Promise<void> } = { left: [] };
   const refusals = new Map<BranchAct, BranchRefusal>();
   const failures = new Map<BranchAct, Acts[BranchAct]["code"]>();
   let popEnd: Partial<Extract<StashReturned, { kind: "returned" }>> = {};
@@ -174,8 +177,12 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
       return { kind: "deleted", deleted: goes, left };
     }),
     branches_restore: fake("branches_restore", async ({ branches }) => {
-      refs.branches.push(...branches.map(({ name }) => deleted.get(name)!));
-      return { kind: "restored", restored: branches.map(({ name }) => name), left: [] };
+      const { left, until } = leavesDeleted;
+      leavesDeleted = { left: [] };
+      await until;
+      const back = branches.map(({ name }) => name).filter((name) => !left.some((one) => one.name === name));
+      refs.branches.push(...back.map((name) => deleted.get(name)!));
+      return { kind: "restored", restored: back, left };
     }),
     stash_make: fake("stash_make", async ({ message }) => {
       const stash = keep(message ?? null);
@@ -224,6 +231,9 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
     },
     leaveBranches: (left) => {
       leaves = left;
+    },
+    leaveDeleted: (left, until) => {
+      leavesDeleted = { left, until };
     },
     stopMerge: async () => {
       now = { ...now, operation: "merge" };

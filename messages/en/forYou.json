@@ -129,6 +129,14 @@
         "title": "Atlas closed before it recorded your Auto-pull switch",
         "look": "The bar in Git shows whether it is on now."
       },
+      "branches_delete": {
+        "title": "Atlas closed before it recorded whether your merged branches were deleted",
+        "look": "Look at Branches in Git. They go all at once, so either every branch that could go is gone or none is. The default branch has every commit of those that are gone."
+      },
+      "branches_restore": {
+        "title": "Atlas closed before it recorded whether your deleted branches were brought back",
+        "look": "Look at Branches in Git. They come back all at once, so either every branch that could come back is there or none is. The default branch has every commit of those that are not."
+      },
       "main_forward": {
         "title": "Atlas closed before it recorded how bringing new commits into main ended",
         "look": "Look at main in Git. It is either where it was or at the newest commit of origin, and no commit is lost. If files changed there that you did not touch, they came from origin."

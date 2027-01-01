@@ -1251,8 +1251,12 @@
       "open-in": "正在其他工作树中使用，已保留：{names}",
       "not-merged": "有 {branch} 中没有的提交，已保留：{names}",
       "reserved": "是默认分支或 Atlas 无法恢复的名称，已保留：{names}",
+      "locked": "被 Git 锁定，已保留：{names}",
       "gone": "分支已不存在：{names}"
     },
-    "nameTaken": "名称已被使用，未恢复：{names}"
+    "notBack": {
+      "name-taken": "名称已被使用，未恢复：{names}",
+      "commit-gone": "Git 中已没有其提交，无法恢复：{names}"
+    }
   }
 }

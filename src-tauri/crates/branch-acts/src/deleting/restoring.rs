@@ -6,7 +6,10 @@ use act_door::{Became, Claim, Cleared, OfferOf, Performs, Record, Turn};
 use atlas_contract::{Budget, Halt, wire};
 use git_calls::repo::valid_hash;
 
-use super::{AtOnce, BranchTip, Branches, TRIES, changed_at_once, recorded_in, shown_as};
+use super::{
+    AtOnce, BranchTip, Branches, Change, TRIES, changed_at_once, commits_among, recorded_in,
+    shown_as,
+};
 use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
 use crate::branch_names::{TakenNames, is_allowed};
@@ -21,34 +24,58 @@ pub(crate) enum BranchesRestored {
     Restored {
         /// Their names.
         restored: Vec<String>,
-        /// A branch has the name by now, or leaves no room for it.
-        left: Vec<String>,
+        left: Vec<NotBack>,
     },
     Refused {
         why: BranchRefusal,
     },
 }
 
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NotBack {
+    pub(super) name: String,
+    pub(super) because: NotRestored,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NotRestored {
+    /// A branch has the name by now, or leaves no room for it.
+    NameTaken,
+    /// Git has thrown its commit away since.
+    CommitGone,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Restorable {
     top: PathBuf,
     comes: Vec<BranchTip>,
-    left: Vec<String>,
+    left: Vec<NotBack>,
 }
 
 impl Branches {
     pub(super) fn restorable(&self) -> Result<Restorable, Halted> {
         let top = top_of(&self.vault)?;
         let taken = TakenNames::read(&top)?;
-        let is_free = |tip: &BranchTip| {
-            is_allowed(&tip.name) && valid_hash(&tip.hash) && taken.by(&tip.name).is_none()
-        };
-        let (comes, left): (Vec<_>, Vec<_>) = self.asked.iter().cloned().partition(is_free);
-        Ok(Restorable {
-            top,
-            comes,
-            left: left.into_iter().map(|tip| tip.name).collect(),
-        })
+        let hashes = self.asked.iter().map(|tip| &*tip.hash);
+        let commits = commits_among(&top, hashes.filter(|hash| valid_hash(hash)))?;
+        let (mut comes, mut left) = (Vec::new(), Vec::new());
+        for tip in self.asked.iter().cloned() {
+            let because = if !is_allowed(&tip.name) || taken.by(&tip.name).is_some() {
+                NotRestored::NameTaken
+            } else if !commits.contains(&tip.hash) {
+                NotRestored::CommitGone
+            } else {
+                comes.push(tip);
+                continue;
+            };
+            left.push(NotBack {
+                name: tip.name,
+                because,
+            });
+        }
+        Ok(Restorable { top, comes, left })
     }
 
     pub(super) fn restore(
@@ -58,7 +85,7 @@ impl Branches {
     ) -> Became<BranchesRestored, BranchActFailure> {
         let mut restorable = restorable.clone();
         for _ in 0..TRIES {
-            match changed_at_once(turn, &restorable.top, &restorable.comes, "create") {
+            match changed_at_once(turn, &restorable.top, &restorable.comes, Change::Create) {
                 AtOnce::All => {
                     let Restorable { comes, left, .. } = restorable;
                     let restored = comes.into_iter().map(|tip| tip.name).collect();

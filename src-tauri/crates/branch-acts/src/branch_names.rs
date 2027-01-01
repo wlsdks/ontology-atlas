@@ -5,7 +5,7 @@ use std::path::Path;
 
 use confined_files::without_invisible_characters;
 use git_calls::runner::file_names;
-use shown_changes::held_files::alike;
+use shown_changes::held_files::RefNames;
 
 use crate::refusal::{BranchRefusal, Halted};
 
@@ -56,20 +56,20 @@ pub(crate) fn require_free(top: &Path, name: &str) -> Result<(), Halted> {
     }
 }
 
-/// The names the branches have now. A disk that looks past letter case keeps two such names in one file.
+/// The names the branches have now.
 pub(crate) struct TakenNames {
-    folds_case: bool,
+    compared: RefNames,
     /// Each name with the form it is compared in.
     all: Vec<(String, String)>,
 }
 
 impl TakenNames {
     pub(crate) fn read(top: &Path) -> Result<Self, String> {
-        let folds_case = std::fs::symlink_metadata(top.join(".GIT")).is_ok();
+        let compared = RefNames::of(top);
         let all = all(top)?.into_iter();
         Ok(Self {
-            folds_case,
-            all: all.map(|name| (form(&name, folds_case), name)).collect(),
+            compared,
+            all: all.map(|name| (compared.form(&name), name)).collect(),
         })
     }
 
@@ -79,17 +79,9 @@ impl TakenNames {
             let rest = below.strip_prefix(above);
             rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
         };
-        let wanted = form(name, self.folds_case);
+        let wanted = self.compared.form(name);
         let taken = |(there, _): &&(String, String)| holds(there, &wanted) || holds(&wanted, there);
         self.all.iter().find(taken).map(|(_, name)| name.as_str())
-    }
-}
-
-fn form(name: &str, folds_case: bool) -> String {
-    if folds_case {
-        String::from_utf8_lossy(&alike(name.as_bytes())).into_owned()
-    } else {
-        name.to_string()
     }
 }
 

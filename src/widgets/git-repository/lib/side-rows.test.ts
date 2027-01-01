@@ -28,7 +28,7 @@ const said = (row: SideRow): string => {
   return row.key;
 };
 const NOBODY: ReadonlyMap<string, AgentState> = new Map();
-const COUNTED: PastDefault = { defaultBranch: "main", against: "origin/main", commits: { "fix/map": 0, "feat/list": 4, notes: 2, "feat/chat": null, "feat/plan": 7 } };
+const COUNTED: PastDefault = { defaultBranch: "main", against: "origin/main", commits: { "fix/map": 0, "feat/list": 4, notes: 2, "feat/chat": null, "feat/plan": 7 }, likelyKept: [] };
 const read = ({ refs = REFS, past = COUNTED, agents = NOBODY, ...more }: Partial<Parameters<typeof sideRows>[0] & { refs: ListedRefs; agents: ReadonlyMap<string, AgentState> }> = {}) =>
   sideRows({ refs, need: branchesByNeed(refs, past, agents), past, folds: new Map(), typed: "", changes: 0, hasGithub: false, hasOntology: true, ...more });
 /** The rows of the branches alone. */
