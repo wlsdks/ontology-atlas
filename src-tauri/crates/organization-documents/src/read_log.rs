@@ -7,6 +7,9 @@
 //! - sources/2026-11-24-followup.md
 //! - sources/2026-11-24-notes.md
 //! ```
+//!
+//! A `quoted` entry after it names those of them that a claim quoted as the run ended. Once no claim
+//! does, as after the run was undone, such a source counts as not read and is offered again.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,6 +24,7 @@ pub const READ_LOG_PATH: &str = "organization/_log.md";
 const LOG_HEADING: &str = "# Read log\n";
 const ENTRY_OPENING: &str = "## [";
 const READ_EVENT: &str = "] read |";
+const QUOTED_EVENT: &str = "] quoted |";
 
 /// Whether `at` can head an entry: a calendar day, then nothing or `T` and a time written in ASCII
 /// digits, `:`, `.` and a zone (`Z`, `+`, `-`), as ISO-8601 writes it. Anything else could end the
@@ -51,6 +55,21 @@ pub fn append_read_entry(
     sources: &[String],
     writer: &str,
 ) -> String {
+    append_entry(existing, READ_EVENT, at, sources, writer)
+}
+
+/// `existing`, which holds the entry of a run, with one that names the sources that claims quote now.
+pub fn append_quoted_entry(existing: &str, at: &str, sources: &[String], writer: &str) -> String {
+    append_entry(Some(existing), QUOTED_EVENT, at, sources, writer)
+}
+
+fn append_entry(
+    existing: Option<&str>,
+    event: &str,
+    at: &str,
+    sources: &[String],
+    writer: &str,
+) -> String {
     let mut text = existing.map_or_else(|| LOG_HEADING.to_string(), str::to_string);
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
@@ -67,7 +86,7 @@ pub fn append_read_entry(
         .collect();
     text.push('\n');
     text.push_str(&format!(
-        "{ENTRY_OPENING}{at}{READ_EVENT} {count} {noun} | {writer}\n"
+        "{ENTRY_OPENING}{at}{event} {count} {noun} | {writer}\n"
     ));
     for source in sources {
         text.push_str("- ");
@@ -77,18 +96,26 @@ pub fn append_read_entry(
     text
 }
 
-/// Every source path the log's read entries list. Linear in the log's length.
+/// The sources the log says were read and gave no claim as they were last read: the others count by the
+/// claims that quote them. Linear in the log's length.
 pub fn read_log_sources(log: &str) -> BTreeSet<String> {
     let mut sources = BTreeSet::new();
-    let mut in_read_entry = false;
+    let mut event = None;
     for line in log.lines() {
         let line = line.trim_end();
         if line.starts_with(ENTRY_OPENING) {
-            in_read_entry = line.contains(READ_EVENT);
+            event = [READ_EVENT, QUOTED_EVENT]
+                .into_iter()
+                .find(|event| line.contains(event));
         } else if line.starts_with('#') {
-            in_read_entry = false;
-        } else if let Some(path) = line.strip_prefix("- ").filter(|_| in_read_entry) {
-            sources.insert(composed_path(path.trim()).into_owned());
+            event = None;
+        } else if let Some((path, event)) = line.strip_prefix("- ").zip(event) {
+            let source = composed_path(path.trim()).into_owned();
+            if event == READ_EVENT {
+                sources.insert(source);
+            } else {
+                sources.remove(&source);
+            }
         }
     }
     sources
@@ -151,6 +178,20 @@ mod tests {
                 .map(String::from)
                 .into()
         );
+    }
+
+    #[test]
+    fn a_source_that_a_claim_quoted_is_not_told_as_read_by_the_log_until_it_is_read_for_nothing() {
+        let sources = ["sources/a.md".to_owned(), "sources/b.md".to_owned()];
+        let read = append_read_entry(None, "2026-11-25", &sources, "agent:claude");
+        let quoted = append_quoted_entry(&read, "2026-11-25", &sources[..1], "agent:claude");
+        assert_eq!(
+            read_log_sources(&quoted),
+            ["sources/b.md".to_owned()].into()
+        );
+        assert_eq!(read_log_days(&quoted).len(), 2);
+        let again = append_read_entry(Some(&quoted), "2026-11-26", &sources[..1], "agent:claude");
+        assert_eq!(read_log_sources(&again), sources.into());
     }
 
     #[test]

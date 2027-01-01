@@ -1188,8 +1188,11 @@ lists what it changed. While any turn of the folder runs, from any screen, neith
 new sources, Have them corrected nor This is right can start. When the
 turn ends completed, the page appends to `organization/_log.md`
 (`organization_log_read`) only the sources it sent that the turn's own tool
-events show it read; a cancelled or failed turn logs nothing, and a source
-sent and not read stays unread. After the turn, or after its repair turn when
+events show it read; a cancelled or failed turn logs nothing, nor does one
+that left a file unwritten because its write was refused, and a source
+sent and not read stays unread. Those a claim quotes as the turn ends are named
+in a `quoted` entry too: once no claim quotes such a source, as after the turn
+was undone, it is unread again. After the turn, or after its repair turn when
 one was sent, the page says from the read before the press and the read
 after the last turn alone how many claims were added, how many new places
 accounts differ, and how many things are no longer unknown, leaving out each
