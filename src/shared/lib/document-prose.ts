@@ -10,3 +10,8 @@ export function bodyStartOffset(content: string): number {
   const block = FRONTMATTER_BLOCK.exec(content)?.[0].length ?? 0;
   return block + (/^\n*/.exec(content.slice(block))?.[0].length ?? 0);
 }
+
+/** The end of the last property, where another is added; the start of a file that holds none. */
+export function fieldsEndOffset(content: string): number {
+  return Math.max(FRONTMATTER_BLOCK.exec(content)?.[0].lastIndexOf('\n---') ?? 0, 0);
+}

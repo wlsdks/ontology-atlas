@@ -1,5 +1,3 @@
-import { bodyStartOffset } from '@/shared/lib/document-prose';
-
 export interface TextEdit {
   content: string;
   /** Where the textarea selection lands after the edit. */
@@ -33,12 +31,6 @@ export function lineRange(content: string, line: number): { start: number; end: 
 
 /** Where a screen opens the editor: a line of the file, or the properties at its top, where one is missing. */
 export type EditorOpening = number | 'fields';
-
-/** The end of the last property, where another is added; the start of a file that holds none. */
-export function fieldsEndOffset(content: string): number {
-  const bodyStart = bodyStartOffset(content);
-  return bodyStart === 0 || !content.startsWith('---') ? 0 : Math.max(content.lastIndexOf('\n---', bodyStart - 1), 0);
-}
 
 /** Wraps the selection (or the placeholder when nothing is selected) and selects the wrapped text. */
 export function wrapSelectionEdit(
