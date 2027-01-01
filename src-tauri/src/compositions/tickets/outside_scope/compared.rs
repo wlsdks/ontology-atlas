@@ -53,7 +53,6 @@ struct Begin {
 /// A ticket that was merged lately.
 pub(crate) struct Lately<'a> {
     pub(crate) tie: &'a Tie,
-    pub(crate) landed_at: Moment,
     stands: Stands,
     scopes: Vec<ScopeId>,
     begin: Begin,
@@ -657,7 +656,7 @@ impl<'a> Compared<'a> {
 
     fn placed(
         &self,
-        ((tie, landed_at), begin): ((&'a Tie, Moment), Begin),
+        ((tie, _), begin): ((&'a Tie, Moment), Begin),
         ids: Vec<ScopeId>,
         scopes: &[ScopeNow],
         given_up: Option<&GivenUp>,
@@ -669,7 +668,6 @@ impl<'a> Compared<'a> {
         let meant_for = own.iter().filter_map(|now| now.part);
         let mut ticket = Lately {
             tie,
-            landed_at,
             stands,
             begin,
             scopes: ids,

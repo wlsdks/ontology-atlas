@@ -208,7 +208,7 @@ impl Fetches<TicketsOverTime> for Reads {
                 lacks_some: false,
             };
             let tell = |ticket: &Ticket| {
-                in_time(ticket, present.stands(ticket, talks), lines_of(ticket, known.as_ref()))
+                in_time(ticket, &present.stands(ticket, talks), lines_of(ticket, known.as_ref()))
             };
             let tickets = page.iter();
             let tickets = tickets.filter_map(|number| older.told(*number, tell));
@@ -286,7 +286,7 @@ impl Older<'_> {
     }
 }
 
-fn in_time(ticket: &Ticket, stands: Stands, lines: LinesRead) -> TicketInTime {
+fn in_time(ticket: &Ticket, stands: &Stands, lines: LinesRead) -> TicketInTime {
     let for_person = ticket.open_lines().filter(|left| is_for_person(left));
     TicketInTime {
         number: ticket.number.to_string(),
@@ -294,7 +294,7 @@ fn in_time(ticket: &Ticket, stands: Stands, lines: LinesRead) -> TicketInTime {
         state: stands.state,
         agent: ticket.agent.clone(),
         began_at: ticket.began,
-        ended_at: ended_at(ticket, &stands),
+        ended_at: ended_at(ticket, stands),
         waiting_since_at: stands.at_work.waiting_since,
         left_for_person: count(for_person.count()),
         left: count(ticket.open_lines().count()),
@@ -311,9 +311,8 @@ fn lines_of(ticket: &Ticket, known: Option<&KnownRewrites>) -> LinesRead {
         Some(Work::NotInGit) => LinesRead::Gone,
         Some(Work::NoCommits) => LinesRead::None,
         Some(Work::Untold) => LinesRead::Untold,
-        Some(Work::NotReadYet) => LinesRead::Reading,
         None if ticket.base.is_none() || ticket.commit.is_none() => LinesRead::None,
-        None => LinesRead::Reading,
+        Some(Work::NotReadYet) | None => LinesRead::Reading,
     }
 }
 
