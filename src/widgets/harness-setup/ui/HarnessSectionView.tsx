@@ -31,6 +31,7 @@ import {
   type ParityPlace,
   type ScopeHookGroup,
 } from '../model/scope-hook-groups';
+import { eventMoments } from '../lib/hook-sentence';
 import type { RenderDocument } from './FileSheet';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
 import { categorySize, HarnessTableRows, LIST_COLUMNS, moveInPane, optionsOf, TABLE_COLUMNS, type SetupCategory } from './HarnessItemList';
@@ -615,7 +616,7 @@ export function HarnessSectionView({
           id: item.key,
           name: shortLabel(item.label),
           file: item.namedBy ?? item.path,
-          when: item.events ?? '',
+          when: item.events ? eventMoments(item.events, say) : '',
           title: item.path,
           marks: item.hookStatus && item.hookStatus !== 'wired' ? <ItemStatus item={item} oneLine t={t} /> : null,
           detail: () => detailOf(item.key),

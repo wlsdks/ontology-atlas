@@ -405,7 +405,8 @@
         "edit": "修改文件前",
         "bashEdit": "运行命令或修改文件前",
         "any": "使用任何工具前",
-        "named": "使用 {matcher} 前"
+        "named": "使用 {matcher} 前",
+        "unread": "使用工具前"
       },
       "preAsync": {
         "bash": "运行命令前 · 无法阻止",
@@ -419,7 +420,8 @@
         "edit": "修改文件后",
         "bashEdit": "运行命令或修改文件后",
         "any": "使用任何工具后",
-        "named": "使用 {matcher} 后"
+        "named": "使用 {matcher} 后",
+        "unread": "使用工具后"
       },
       "stop": "回答结束时",
       "subagentStop": "子代理完成时",

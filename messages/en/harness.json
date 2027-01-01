@@ -405,7 +405,8 @@
         "edit": "before a file edit",
         "bashEdit": "before a command or file edit",
         "any": "before any tool",
-        "named": "before {matcher}"
+        "named": "before {matcher}",
+        "unread": "before a tool runs"
       },
       "preAsync": {
         "bash": "before a command · cannot block",
@@ -419,7 +420,8 @@
         "edit": "after a file edit",
         "bashEdit": "after a command or file edit",
         "any": "after any tool",
-        "named": "after {matcher}"
+        "named": "after {matcher}",
+        "unread": "after a tool runs"
       },
       "stop": "when the answer ends",
       "subagentStop": "when a subagent finishes",

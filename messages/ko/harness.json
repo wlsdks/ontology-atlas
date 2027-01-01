@@ -405,7 +405,8 @@
         "edit": "파일 수정 전",
         "bashEdit": "명령 실행·파일 수정 전",
         "any": "모든 도구 사용 전",
-        "named": "{matcher} 사용 전"
+        "named": "{matcher} 사용 전",
+        "unread": "도구 사용 전"
       },
       "preAsync": {
         "bash": "명령 실행 전 · 막지 못함",
@@ -419,7 +420,8 @@
         "edit": "파일 수정 후",
         "bashEdit": "명령 실행·파일 수정 후",
         "any": "모든 도구 사용 후",
-        "named": "{matcher} 사용 후"
+        "named": "{matcher} 사용 후",
+        "unread": "도구 사용 후"
       },
       "stop": "답을 마칠 때",
       "subagentStop": "하위 에이전트가 마칠 때",
