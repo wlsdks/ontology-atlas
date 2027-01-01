@@ -4,19 +4,31 @@ import type { ListedTalk } from '@/shared/contract/task-asks';
 import type { TalkSessionSummary } from '../session-summaries';
 import type { TalksHere } from './talk-contract';
 
+/** Why a conversation stays in the panel that has it: nobody can tell whether its agent left something running, or another one works in its folder. */
+export type WhyKept = 'at-work' | 'folder-held' | 'not-known';
+/** `isWanted` is no longer so once the person picked another one meanwhile. */
+export type LetsGo = (isWanted: () => boolean) => Promise<WhyKept | null>;
+
+export const NOTICE_OF_KEPT = {
+  'at-work': 'talk-at-work-elsewhere', 'folder-held': 'talk-folder-held', 'not-known': 'talk-left-not-known',
+} as const satisfies Record<WhyKept, string>;
+
 /**
  * Those that stand open somewhere in this page: each is offered to nobody else. By their ids and by their terminals:
  * one that was cleared in its terminal has another id, which its panel hears of only later.
  */
 export function createOpenTalks() {
-  const open = new Map<string, () => Promise<boolean>>();
-  const keeps = () => Promise.resolve(false);
+  const open = new Map<string, LetsGo>();
+  const keeps: LetsGo = () => Promise.resolve('at-work');
   return {
     isOpen: (id: string) => open.has(id),
-    /** `letsGo` is asked when the person picks it in another panel; `false` while this one is at work on it. */
-    hold: (id: string, letsGo: () => Promise<boolean> = keeps) => void open.set(id, letsGo),
-    /** Whether it is free to be opened, after whoever had it was asked. */
-    letGo: async (id: string): Promise<boolean> => !open.has(id) || (await open.get(id)!()),
+    /** `letsGo` is asked when the person picks it in another panel, and says why where it stays. */
+    hold: (id: string, letsGo: LetsGo = keeps) => void open.set(id, letsGo),
+    /** `null` where it is free to be opened, after whoever had it was asked. */
+    letGo: async (id: string, isWanted: () => boolean = () => true): Promise<WhyKept | null> => {
+      const letsGo = open.get(id);
+      return letsGo ? letsGo(isWanted).catch(() => 'not-known' as const) : null;
+    },
     leave: (id: string) => void open.delete(id),
     /** For tests, whose stand-ins name their terminals alike: one that ended stays noted. */
     reset: () => open.clear(),

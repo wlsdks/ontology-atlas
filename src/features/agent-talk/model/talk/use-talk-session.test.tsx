@@ -1207,6 +1207,57 @@ describe('a conversation of before', () => {
     expect(talk.did.ended).toEqual([]);
   });
 
+  /** A panel whose agent is up and rests in `terminal-1`, and another one beside it. */
+  async function restingBeside() {
+    const { talk, now, sent } = await working();
+    await act(async () => { talk.finish(); await sent; });
+    await waitFor(() => expect(now().status).toBe('ready'));
+    const id = now().sessionId!;
+    talk.keep(id, { turns: [one.turn] });
+    talk.keep('c-6', { turns: [one.turn] });
+    const other = await panel({}, talk);
+    return { talk, id, held: now, other: other.now };
+  }
+
+  it('whose agent left what nobody can tell stays there, and no agent is ended', async () => {
+    const { talk, id, other } = await restingBeside();
+    talk.next.leftRunning = { kind: 'not-known' };
+    await act(async () => other().switchSession(id));
+    expect(talk.did.ended).toEqual([]);
+    expect(notices(other().events)).toEqual(['talk-left-not-known']);
+    expect(other().status).toBe('ready');
+  });
+
+  it('that rests while another works in the folder stays there, and the reason is that one', async () => {
+    const talk = standinTalk();
+    talk.keep('c-5', { turns: [one.turn] });
+    const props = { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, undoableTurns: true, rememberChoices: true, resumeLatest: true } as UseTalkSessionOptions;
+    const held = renderHook((shown: UseTalkSessionOptions) => useTalkSession(shown, talk.wire), { initialProps: props });
+    await act(async () => held.result.current.start());
+    await waitFor(() => expect(held.result.current.sessionId).toBe('c-5'));
+    held.rerender({ ...props, folderHeld: true });
+    const { now } = await panel({}, talk);
+    await act(async () => now().switchSession('c-5'));
+    expect(notices(now().events)).toEqual(['talk-folder-held']);
+  });
+
+  it('takes no words while the other panel is asked for it, and the last pick counts', async () => {
+    const { talk, id, held, other } = await restingBeside();
+    let tell = () => {};
+    const told = new Promise<void>((resolve) => { tell = resolve; });
+    const { leftRunning } = talk.wire;
+    talk.wire.leftRunning = async (terminal) => { if (terminal === 'terminal-1') await told; return leftRunning(terminal); };
+    let first!: Promise<void>;
+    await act(async () => { first = other().switchSession(id); });
+    expect(other().status).toBe('starting');
+    expect(await other().send('To nobody')).toBe(false);
+    await act(async () => other().switchSession('c-6'));
+    await act(async () => { tell(); await first; });
+    expect(other()).toMatchObject({ sessionId: 'c-6', status: 'ready' });
+    expect(held().sessionId).toBe(id);
+    expect(talk.did).toMatchObject({ ended: [], opened: [expect.anything()] });
+  });
+
   it('whose agent runs is ended where the panel leaves it while it is taken up', async () => {
     const talk = standinTalk();
     talk.keep('c-7', { stands: 'works', turns: [turnOf('turn-1', { ended: null })] }, { terminal: 'terminal-of-before' });

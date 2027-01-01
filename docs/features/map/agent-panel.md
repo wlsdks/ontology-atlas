@@ -419,8 +419,11 @@ instructions, tools and write rules, which a running session cannot change.
 One conversation is open in one place. Picked in the past conversations while another
 screen's dock has it, it comes to the dock where it was picked, with its words and its
 undo; the other dock says that it went on elsewhere and that what is written there
-starts a new one. While its agent works, asks or left a command running there, it
-stays: the dock where it was picked keeps its own conversation and says so.
+starts a new one. While its agent works, asks or left a command running there, while
+another conversation works in the folder, or while nobody can tell what it left, it
+stays: the dock where it was picked keeps its own conversation and says which of these
+it is. While the other dock is asked, the box takes no words, and of two picks the last
+one counts.
 
 Over a terminal Atlas reads the programs under it, so the card, the chat at rest and
 New chat's question name what runs, such as `vite`. Before it ends an agent nobody

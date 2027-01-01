@@ -428,6 +428,10 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('talk.notice.unseenEnded', { target })
               : event.text === 'talk-at-work-elsewhere'
                 ? t('talk.notice.atWorkElsewhere')
+              : event.text === 'talk-folder-held'
+                ? t('talk.notice.folderHeld')
+              : event.text === 'talk-left-not-known'
+                ? t('talk.notice.leftNotKnown')
               : event.text === 'talk-went-elsewhere'
                 ? t('talk.notice.wentElsewhere')
               : event.text === 'talk-unheard-past'
