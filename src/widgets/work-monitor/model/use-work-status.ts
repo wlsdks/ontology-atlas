@@ -118,7 +118,10 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
         wait = changed ? WATCH_INTERVAL_MS : Math.min(WATCH_SLOWEST_MS, wait * 2);
       } finally {
         busy = false;
-        if (!cancelled && timer !== undefined) timer = pollAgain(() => void tick(), wait);
+        if (!cancelled && timer !== undefined) {
+          timer();
+          timer = pollAgain(() => void tick(), wait);
+        }
       }
     };
 
@@ -131,7 +134,11 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
     /** A session can end while the screen is hidden; coming back reads everything once. */
     const reappear = async () => {
       schedule();
-      if (timer === undefined || busy) return;
+      if (timer === undefined) return;
+      if (busy) {
+        dueAtMs = Date.now();
+        return;
+      }
       busy = true;
       try {
         await load();

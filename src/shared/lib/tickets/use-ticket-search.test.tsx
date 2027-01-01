@@ -37,6 +37,26 @@ it('asks once the words settle, goes on while old tickets are read, and adds the
   await waitFor(() => expect(result.current.rows).toBeNull());
 });
 
+it('keeps the pages a person opened while old tickets are still read', async () => {
+  let asked = 0;
+  invoke.mockImplementation(invokeOf({
+    tickets_search: ({ skip }) => {
+      asked += 1;
+      return { kind: 'read', rows: found(`row-${skip}`), hasMore: skip < 2, isStillReading: asked < 6 };
+    },
+  }));
+  const { result } = renderHook(() => useTicketSearch('/repo', 'menu', null));
+  await waitFor(() => expect(result.current.rows).toEqual(found('row-0')));
+  act(() => result.current.readMore());
+  await waitFor(() => expect(result.current.rows).toEqual(found('row-0', 'row-1')));
+  const shown = new Set<number | undefined>();
+  await waitFor(() => {
+    shown.add(result.current.rows?.length);
+    expect(result.current.isStillReading).toBe(false);
+  }, { timeout: 4_000 });
+  expect(shown).toEqual(new Set([2]));
+});
+
 it('keeps what it found beside a failure', async () => {
   invoke.mockRejectedValue({ code: 'worker-failed', class: 'outside', retry: { kind: 'never' } });
   const { result } = renderHook(() => useTicketSearch('/repo', 'menu', null));
