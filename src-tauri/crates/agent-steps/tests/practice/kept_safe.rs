@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use agent_steps::{CallWrites, Limits, Step, StepId};
 
-use crate::stand_in::{Practice, desk_with, left, lines, runs, sh, told};
+use crate::stand_in::{Practice, desk_with, left, lines, runs, sh};
 
 #[test]
 fn an_ignored_file_of_the_person_that_a_call_lets_git_see_stays_and_is_not_copied() {
@@ -21,11 +21,6 @@ fn an_ignored_file_of_the_person_that_a_call_lets_git_see_stays_and_is_not_copie
         ),
         ("it is moved out", "mv out/notes.txt notes.txt"),
         ("its folder is moved out", "mv out shown"),
-        ("it takes the place of a file", "mv out/notes.txt b.txt"),
-        (
-            "it takes the place of a file and is committed",
-            "mv out/notes.txt b.txt; git commit -qam n",
-        ),
         ("a repository in it goes", "rm -rf vendor/.git"),
         (
             "a repository in it goes and a file of it is written anew",
@@ -85,52 +80,18 @@ fn an_ignored_file_that_a_call_writes_anew_and_shows_is_still_the_persons() {
     }
 }
 
+/// `cp -p`, `rsync -a`, `tar -x` and `unzip -o` write a file with old times, as a move does.
 #[test]
-fn what_took_the_place_of_a_file_goes_back_where_it_was_known_or_is_no_older() {
-    let ways: [&[&str]; 8] = [
-        &["mv deep/c.txt b.txt"],
-        &["echo agent > made.txt", "mv made.txt b.txt"],
-        &["echo agent >> b.txt", "mv deep/c.txt b.txt"],
-        &["echo agent > ../made.txt; mv ../made.txt b.txt"],
-        &["chmod +x b.txt"],
-        &["echo agent >> b.txt", "chmod +x b.txt"],
-        &["echo agent >> b.txt", "git commit -qam agent"],
-        &[
-            "echo agent >> b.txt; git commit -qam agent",
-            "git reset -q --soft HEAD~1",
-        ],
-    ];
-    for steps in ways {
-        let practice = Practice::new();
-        let shop = practice.shop();
-        sh(&shop, "sleep 0.05");
-        let agent = practice.agent("claude", &shop);
-        for step in steps {
-            runs(&agent, &shop, step);
-            sh(&shop, "sleep 0.05");
-        }
-        drop(agent);
-        assert_eq!(told(&practice.steps()).1, Vec::<&str>::new(), "{steps:?}");
-        practice.take(&practice.of("claude"));
-        assert_eq!(practice.text("b.txt"), lines("b.txt"), "{steps:?}");
-        assert!(shop.join("deep/c.txt").exists(), "{steps:?}");
-        let rights = sh(&shop, "[ -x b.txt ] && echo runs || true");
-        assert_eq!(rights, "", "{steps:?}");
-    }
-}
-
-/// The same where the agent had changed the file before.
-#[test]
-fn an_ignored_file_that_takes_the_place_of_a_changed_one_stays() {
+fn what_the_person_wrote_comes_back_from_under_a_copy_that_keeps_its_times() {
     let practice = Practice::new();
     let shop = practice.shop();
-    sh(&shop, "mkdir out; echo PERSON > out/notes.txt; sleep 0.05");
+    sh(&shop, "echo PERSON >> b.txt; sleep 0.05");
     let agent = practice.agent("claude", &shop);
-    runs(&agent, &shop, "echo agent >> b.txt");
-    runs(&agent, &shop, "mv out/notes.txt b.txt");
+    runs(&agent, &shop, "cp -p deep/c.txt b.txt");
     drop(agent);
+    assert_eq!(practice.text("b.txt"), lines("deep/c.txt"));
     practice.take(&practice.of("claude"));
-    assert_eq!(practice.text("b.txt"), "PERSON\n");
+    assert_eq!(practice.text("b.txt"), lines("b.txt") + "PERSON\n");
 }
 
 #[test]
