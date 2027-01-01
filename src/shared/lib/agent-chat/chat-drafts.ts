@@ -43,8 +43,11 @@ class ChatDraftStore {
 
   private readonly dock: string | null;
 
+  readonly tellsQuit: boolean;
+
   constructor(dock: string | null) {
     this.dock = dock;
+    this.tellsQuit = dock !== null;
     this.current = { ...EMPTY_CHAT_DRAFT, box: dock === null ? EMPTY_BOX : left(dock) };
   }
 
