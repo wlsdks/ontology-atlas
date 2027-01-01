@@ -989,6 +989,11 @@
         },
         "allPassed": "<who>Atlasが見た</who>{names}は成功",
         "allPassedSoFar": "<who>ここまでにAtlasが見た</who>{names}は成功",
+        "countOf": {
+          "test": "テスト{count}件",
+          "browser-test": "ブラウザーテスト{count}件",
+          "rust-test": "Rustテスト{count}件"
+        },
         "passed": "{names}は成功",
         "passedCount": "{first}、{count}件成功",
         "failed": "{first}が失敗",

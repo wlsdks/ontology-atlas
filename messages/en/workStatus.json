@@ -996,6 +996,11 @@
         },
         "allPassed": "<who>Atlas saw</who> {names} pass",
         "allPassedSoFar": "<who>So far Atlas saw</who> {names} pass",
+        "countOf": {
+          "test": "{count, plural, one {# test} other {# tests}}",
+          "browser-test": "{count, plural, one {# browser test} other {# browser tests}}",
+          "rust-test": "{count, plural, one {# Rust test} other {# Rust tests}}"
+        },
         "passed": "{names} passed",
         "passedCount": "{first}, {count} passed",
         "failed": "{first} failed",

@@ -989,6 +989,11 @@
         },
         "allPassed": "<who>Atlas</who> 看到 {names} 已通过",
         "allPassedSoFar": "<who>Atlas</who> 目前看到 {names} 已通过",
+        "countOf": {
+          "test": "{count} 项测试",
+          "browser-test": "{count} 项浏览器测试",
+          "rust-test": "{count} 项 Rust 测试"
+        },
         "passed": "{names} 已通过",
         "passedCount": "{first}，{count} 项通过",
         "failed": "{first} 失败",
