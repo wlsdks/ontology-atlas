@@ -3,7 +3,7 @@ export { PLAIN_ADDRESS, searchWith } from './model/monitor-address';
 export { type AskAnswer, type Monitor, type MonitorActions, type MonitorAddress, type MonitorGo, type MonitorSession, type SessionHue } from './model/monitor-view';
 export { sessionListLine, type SessionListLine } from './model/session-list-line';
 export { stepsKnownFromMs } from './model/steps-known';
-export { goesOnHereOf } from './model/tasks/goes-on-here';
+export { type GoesOnHere, goesOnHereOf } from './model/tasks/goes-on-here';
 export { rowNameOf, taskNamesOf, withNames } from './model/tasks/task-names';
 export { agentTerminalOf, hasEnded, runsAgent, type AgentDoing } from './model/tasks/task-terminals';
 export { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, type SeenDoing, type WorkRow, type WorkRows, waitsForPerson, workRowsOf } from './model/tasks/work-rows';

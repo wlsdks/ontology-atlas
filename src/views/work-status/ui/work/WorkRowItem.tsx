@@ -85,7 +85,10 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   const stands = asksSinceDone(heard, isWaitListed, sessionsReadAtMs, nowMs) ? null : heard;
   const waits = stands ? stands.is === 'waits' : isWaitListed || ask !== null;
   const offersGoOn = task !== null && !waits && !continuesThere && canGoOn(task) && !runsElsewhere(task, session);
-  const cameWords = useRowWords(came?.says ?? null, nowMs);
+  // That Atlas itself cut it off says more than that no end was heard.
+  const isCutOffAtWork = task?.cutOff === 'atWork' && !waits && canGoOn(task) && !runsElsewhere(task, session);
+  const wordsOfEnd = useRowWords(came?.says ?? null, nowMs);
+  const cameWords = isCutOffAtWork ? t('cutOff.row') : wordsOfEnd;
   const isUnread = came?.isUnread === true;
   const isUnseen = task ? isUnseenEnd({ task, session, spell, came }) : isUnread;
   const agentGlyph = came?.glyph ?? glyphOf(task, session, spell, stands);

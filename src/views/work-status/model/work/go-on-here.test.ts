@@ -14,18 +14,22 @@ const { agent } = sessionOf(1);
 const beside = { id: agent.worktreeId, mainCheckout: false, missing: false, branch: 'feat/sample-1' } as WorktreeRow;
 
 it('names the program of a session that can go on here, also after it ended', () => {
-  expect(goesOnHereOf({ ...agent, pid: null }, [beside], true)).toBe(301);
+  expect(goesOnHereOf({ ...agent, pid: null }, [beside], true)).toEqual({ pid: 301, in: 'worktree' });
 });
 
 it.each([
   ['Codex, whose conversation no list names', { tool: 'codex' as const }, [beside], true],
   ['one that only ran a command here', { isVisitor: true }, [beside], true],
-  ['the main checkout', {}, [{ ...beside, mainCheckout: true }], true],
   ['a worktree that is gone', {}, [{ ...beside, missing: true }], true],
-  ['a worktree on no branch', {}, [{ ...beside, branch: null }], true],
   ['a list that is switched off', {}, [beside], false],
 ])('offers nothing for %s', (_, patch, worktrees, isListRead) => {
   expect(goesOnHereOf({ ...agent, ...patch }, worktrees, isListRead)).toBeNull();
+});
+
+it('tells that a worktree on no branch gets one, and that the own folder gets a terminal', () => {
+  const inOf = (patch: Partial<WorktreeRow>) => goesOnHereOf(agent, [{ ...beside, ...patch }], true)?.in;
+  expect(inOf({ branch: null })).toBe('worktreeWithoutBranch');
+  expect(inOf({ mainCheckout: true })).toBe('ownFolder');
 });
 
 /** A desk whose list holds the task once it is read after the press, or never. */
@@ -40,8 +44,14 @@ const runs = { code: 'ended-session-runs', class: 'not-now', retry: { kind: 'nev
 
 it('opens the task that the list tells of, also where the answer of the press was lost', async () => {
   const press = pressing({ kind: 'unknown' });
-  expect(await goOnHere(301, '/code/shop', deskOf(press, true), press)).toEqual({ is: 'opened', task: press.mock.calls[0]![2] });
+  expect(await goOnHere(301, '/code/shop', deskOf(press, true), press)).toEqual({ is: 'task', task: press.mock.calls[0]![2] });
   expect(press.mock.calls.map(([pid, repository]) => [pid, repository])).toEqual([[301, '/code/shop']]);
+});
+
+it('tells the terminal of the own folder, in which no task stands', async () => {
+  const did = { kind: 'in-own-folder', folder: '/code/shop', terminal: 't9' } as const;
+  const press = pressing({ kind: 'ok', value: [{ kind: 'done', did }] });
+  expect(await goOnHere(301, '/code/shop', deskOf(press, false), press)).toEqual({ is: 'ownFolder', folder: '/code/shop', terminal: 't9' });
 });
 
 it.each<[Answer, object]>([

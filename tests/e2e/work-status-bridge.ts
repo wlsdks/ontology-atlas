@@ -133,6 +133,8 @@ export interface BridgeCalls {
   commandLines: string[];
   /** Every argument object the page sent to a Work status command, as JSON. */
   sent: string[];
+  /** Each press that went on with a task, and what its agent was told. */
+  continued: { task: string; message: string }[];
   /** Every command the page invoked, Work status's or another stub's, while recorded. */
   invoked: Invoked[];
   /** Each answer the page gave to a request of an agent, in order. */
@@ -199,6 +201,10 @@ export interface OpenOptions {
   inOtherProject?: { folder: string; session: AgentSessionRow };
   /** The task a session that ended elsewhere goes on as, under the id the page gives it, once `refused` was said to one press each. */
   goesOnAs?: { task: StartedTask; refused: Acts["ended_session_go_on"]["code"][] };
+  /** How many terminals may be open at once, for Continue; no limit by default. */
+  mostTerminals?: number;
+  /** The folder a session that ended in the project's own folder goes on in, in a terminal there and as no task. */
+  goesOnInFolder?: string;
   /** What each task changed, as `started_work_changes` answers it; no file by default. */
   changes?: StartedWorkChangesOutput;
   /** What came of each task, as `task_ends` answers it; nothing by default. */
@@ -259,6 +265,8 @@ interface InitArgs {
   inOwnTerminal: number[];
   inOtherProject: OpenOptions["inOtherProject"] | null;
   goesOnAs: OpenOptions["goesOnAs"] | null;
+  mostTerminals: number | null;
+  goesOnInFolder: string | null;
   changes: StartedWorkChangesOutput;
   ends: TaskEnd[];
   files: Record<string, StartedWorkFileOutput>;
@@ -307,6 +315,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     inOwnTerminal: options.inOwnTerminal ?? [],
     inOtherProject: options.inOtherProject ?? null,
     goesOnAs: options.goesOnAs ?? null,
+    mostTerminals: options.mostTerminals ?? null,
+    goesOnInFolder: options.goesOnInFolder ?? null,
     changes: options.changes ?? noChanges(options.tasks ?? []),
     ends: options.ends ?? [],
     files: options.files ?? {},
@@ -326,14 +336,14 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, inOtherProject, goesOnAs, changes, ends, files, compared, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, pictures, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, inOtherProject, goesOnAs, mostTerminals, goesOnInFolder, changes, ends, files, compared, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, pictures, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
     const calls = {
       asks: 0, forgets: 0, stopsAsked: [] as number[], pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
       namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, stepsOn: null as boolean | null,
-      passes: [] as TalkPassInput[], typed: [] as { id: string; text: string }[], commandLines: [] as string[], sent: [] as string[], invoked: [] as { command: string; args: string; atMs: number; hidden: boolean }[], answers: [] as { ask: string; answer: GivenAnswer }[], sends: [] as { terminal: string; id: string; text: string }[], stops: [] as string[], hiddenFrames: 0,
+      passes: [] as TalkPassInput[], typed: [] as { id: string; text: string }[], commandLines: [] as string[], sent: [] as string[], continued: [] as { task: string; message: string }[], invoked: [] as { command: string; args: string; atMs: number; hidden: boolean }[], answers: [] as { ask: string; answer: GivenAnswer }[], sends: [] as { terminal: string; id: string; text: string }[], stops: [] as string[], hiddenFrames: 0,
     };
     const target = window as unknown as Record<string, unknown>;
     const hidden = () => document.visibilityState !== "visible";
@@ -503,6 +513,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
     const change = (task: string, patch: Partial<StartedTask>) => tasks.splice(tasks.findIndex(({ id }) => id === task), 1, { ...tasks.find(({ id }) => id === task)!, ...patch });
     let wantedTask = "";
+    let letBe: readonly string[] = [];
     const acts: ActFakes = {
       ended_session_go_on: {
         offer: ({ task }) => {
@@ -512,8 +523,23 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         press: () => {
           const code = goesOnAs?.refused.shift();
           if (code !== undefined) return [{ kind: "not-done", failure: { code, class: "not-now", retry: { kind: "ask" } } }];
+          if (goesOnInFolder !== null) {
+            const terminal = `own-folder:${goesOnInFolder}-${ownTerminals.length + 1}`;
+            ownTerminals.push(terminal);
+            return [{ kind: "done", did: { kind: "in-own-folder", folder: goesOnInFolder, terminal } }];
+          }
           tasks.push({ ...goesOnAs!.task, id: wantedTask });
-          return [{ kind: "done", did: "in-a-terminal" }];
+          return [{ kind: "done", did: { kind: "in-a-terminal" } }];
+        },
+      },
+      cut_off_tasks_let_be: {
+        offer: (given) => {
+          letBe = given.tasks;
+          return { shown: null };
+        },
+        press: () => {
+          for (const task of letBe) change(task, { cutOff: null });
+          return letBe.map(() => ({ kind: "done" as const, did: null }));
         },
       },
       task_folder_tidy: {
@@ -837,6 +863,15 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         const { terminals } = tasks.find(({ id }) => id === task)!;
         change(String(task), { terminals: terminals.map((terminal) => ({ ...terminal, isRunning: false, agent: terminal.agent && { is: "ended", status: 0 } })), canContinue: true });
         return { is: "done", value: { is: "over", stillRun: 0 } };
+      },
+      started_work_continue: async ({ task, message }) => {
+        calls.continued.push({ task: String(task), message: String(message) });
+        await target.__workStatusContinueWaits;
+        const open = tasks.flatMap(({ terminals }) => terminals).filter(({ isRunning }) => isRunning).length;
+        if (mostTerminals !== null && open >= mostTerminals) return { is: "refused", why: { is: "tooManyTerminals", most: mostTerminals } };
+        const terminal = `again-${String(task)}`;
+        change(String(task), { terminals: [{ id: terminal, kind: "claude", isRunning: true, agent: { is: "running" } }], canContinue: false, cutOff: null, fromEarlierRun: null });
+        return { is: "done", value: terminal };
       },
       started_work_open_terminal: ({ task }) => {
         const id = `${String(task)}-${ownTerminals.length + 1}`;

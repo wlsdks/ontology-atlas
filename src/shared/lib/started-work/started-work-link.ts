@@ -281,6 +281,11 @@ export interface StartedTask {
   leftBefore: LeftBehind[];
   /** The repository's own set-up did not end well, with its last lines; the folder is good. */
   setUp: { ended: SetUpEnd; said: string[] } | null;
+  /**
+   * Its agent was open as an earlier run of Atlas ended, and nobody went on with the task or let it be since: `atWork`
+   * in the middle of a turn. Null for every other.
+   */
+  cutOff: 'atWork' | 'atRest' | null;
   /** In the order they were opened. A plain shell that ended is gone; an agent's terminal stays, with what it last showed. */
   terminals: TaskTerminal[];
   /**

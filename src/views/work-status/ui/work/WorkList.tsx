@@ -28,6 +28,7 @@ import { ProjectSign } from './ProjectSign';
 import { TakenOffRow } from './TakenOffRow';
 import type { TaskSpell } from './TaskState';
 import { useHandHold } from './use-hand-hold';
+import { CutOffTasks } from './list/cut-off/CutOffTasks';
 import { ListHead } from './list/ListHead';
 import { foldedProjects, hiddenProjects, listGrouping, listShowsOutside, openRestLines, STATE_LINE, taskOrder } from './list/list-view';
 import { OwnBoxes, OwnBoxMenu, useOwnBoxes } from './list/own-boxes';
@@ -322,6 +323,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
           <span aria-hidden className="ml-auto text-label leading-label font-normal text-[color:var(--color-text-tertiary)]">{newWorktreeKeyWords()}</span>
         </button>
       </div>
+      <CutOffTasks rows={list.rows} isRead={isRead} takenOffAtMs={state.takenOffAtMs} nameOf={nameOf} list={ref} onChoose={onChoose} />
       <ListHead projects={allGroups} onAdd={onAddProject} ownOption={isByProject ? own.option : undefined} />
       <p role="status" className="sr-only">{arrangement.said}</p>
       <div ref={pane} data-testid="work-rows" className="relative isolate min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 pt-1 [scrollbar-width:none]">
