@@ -475,7 +475,8 @@ fn how_long_what_keeps_being_left_takes() {
         let now = super::reads::now_ms();
         for at in (0..COUNT).step_by(10) {
             let number = OPEN + 1 + at;
-            let ago = (COUNT - at) as i64 * days * super::keeps_left::DAY_MS / COUNT as i64;
+            let of_all = |tickets: usize| i64::try_from(tickets).unwrap();
+            let ago = of_all(COUNT - at) * days * super::keeps_left::DAY_MS / of_all(COUNT);
             let closed = serde_json::to_value(Moment::at_epoch_ms(now - ago)).unwrap();
             let closed = closed.as_str().unwrap();
             let file = shop.file_of_ticket(number);
@@ -499,9 +500,9 @@ fn how_long_what_keeps_being_left_takes() {
         say(&format!("{days} days, list"), || {
             list();
         });
-        let last = format!("T-{}", OPEN + 1 + COUNT - 10);
+        let newest_left = format!("T-{}", OPEN + 1 + COUNT - 10);
         say(&format!("{days} days, one opened that left a line"), || {
-            let told = shop.told::<TicketOpen>(json!({ "number": last }));
+            let told = shop.told::<TicketOpen>(json!({ "number": newest_left }));
             assert!(told["ticket"].is_object(), "{told}");
         });
     }
