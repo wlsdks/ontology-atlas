@@ -80,7 +80,7 @@ export function useDocumentRows({
   listed: readonly VaultDoc[];
   textHits: TextSearchHits | undefined;
   text: TextSearch;
-}): { matches: DocumentMatch[]; searched: DocumentsSearched; askAgain: () => void } {
+}): { matches: DocumentMatch[]; /** The rows may still answer an earlier query. */ isBehind: boolean; searched: DocumentsSearched; askAgain: () => void } {
   const { insight } = useOntologyInsight();
   const revisionState = useOpenVaultRevisionState(insight);
   const folderScope = useVaultSessionIdentityScope();
@@ -112,5 +112,5 @@ export function useDocumentRows({
     answeredFor(names.held, null) ??
     NO_MATCHES;
   const currentBodies = withBodies.held?.input === bodiesInput ? withBodies.held : null;
-  return { matches, searched: searchedOf(query, names.held, currentBodies, bodiesInput !== null, text), askAgain: names.askAgain };
+  return { matches, isBehind: names.behind, searched: searchedOf(query, names.held, currentBodies, bodiesInput !== null, text), askAgain: names.askAgain };
 }

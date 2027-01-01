@@ -176,10 +176,10 @@ describe("the bar over every place", () => {
   it("says beside the branch only the agents of the open folder's own worktree", async () => {
     const inFix = { state: "working", worktreeId: "fix" };
     const seen = (sessions: unknown[]) => ({ work_status_set_agent_sessions_read: null, git_agents_here: { readSerial: 1, openWorktreeId: "main", sessions } });
-    answerWith(seen([inFix, { state: "open", worktreeId: "main" }]));
+    answerWith(seen([inFix, { state: "waiting", worktreeId: "main" }]));
     const first = await openPage();
     const mark = await screen.findByTestId("git-agent-here");
-    expect(mark).toHaveAttribute("data-agent-here", "open");
+    expect(mark).toHaveAttribute("data-agent-here", "waiting");
     fireEvent.click(mark);
     expect(pressedSession.read(), "Work is told which worktree").toMatchObject({ worktree: "main" });
     pressedSession.write(null);

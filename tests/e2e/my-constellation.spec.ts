@@ -360,17 +360,20 @@ for (const { next, stallMs } of [{ next: "git", stallMs: 0 }, { next: "workStatu
         if (document.documentElement.getAttribute("data-route-crossfade") !== "arriving") return;
         for (const until = performance.now() + stall; performance.now() < until; );
       }).observe(document.documentElement, { attributeFilter: ["data-route-crossfade"] });
-      const strength = (selector: string) => {
-        let shown = 1;
-        let part: Element | null = document.querySelector(selector);
-        if (!part) return 0;
-        for (; part; part = part.parentElement) shown *= Number(getComputedStyle(part).opacity);
-        return shown;
+      const parts = (selector: string) => {
+        const all: Element[] = [];
+        for (let part = document.querySelector(selector); part; part = part.parentElement) all.push(part);
+        return all;
       };
-      const seen: [number, number, number][] = [];
+      const strength = (selector: string) => {
+        const all = parts(selector);
+        return all.length === 0 ? 0 : all.reduce((shown, part) => shown * Number(getComputedStyle(part).opacity), 1);
+      };
+      const corner = ['[data-testid="moru-figure"]', '[data-testid="moru-fades-out"]'];
+      const seen: [number, number, boolean][] = [];
       Object.assign(window, { seenOfHim: seen });
       const look = () => {
-        seen.push([Math.max(strength('[data-testid="moru-figure"]'), strength('[data-testid="moru-fades-out"]')), strength('[data-testid="moru-on-ledge"]'), Number(document.timeline.currentTime)]);
+        seen.push([Math.max(...corner.map(strength)), strength('[data-testid="moru-on-ledge"]'), corner.flatMap(parts).some((part) => part.getAnimations().length > 0)]);
         requestAnimationFrame(look);
       };
       look();
@@ -383,10 +386,10 @@ for (const { next, stallMs } of [{ next: "git", stallMs: 0 }, { next: "workStatu
     await expect(page.getByTestId("my-constellation-page")).toHaveCount(0);
     await expect(page.locator("html[data-route-crossfade]")).toHaveCount(0);
     await framesPass(page, 12);
-    const seen = await page.evaluate(() => (window as unknown as { seenOfHim: [number, number, number][] }).seenOfHim);
+    const seen = await page.evaluate(() => (window as unknown as { seenOfHim: [number, number, boolean][] }).seenOfHim);
     expect(seen.filter(([corner, ledge]) => corner + ledge > 1.35)).toEqual([]);
-    // He comes in with the page, in its short fade: a frame drawn late holds most of it, so only frames that follow at once on the clock of the animations can jump.
-    const jumps = seen.slice(1).filter(([corner, , atMs], at) => atMs - seen[at]![2] < 25 && Math.abs(corner - seen[at]![0]) > 0.7);
+    // A fade may start before the page's own first look at it, so its second look finds any share of it done: a jump is one that no fade explains.
+    const jumps = seen.slice(1).filter(([corner, , fades], at) => !fades && !seen[at]![2] && Math.abs(corner - seen[at]![0]) > 0.7);
     expect(jumps).toEqual([]);
   });
 }

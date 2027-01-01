@@ -20,7 +20,7 @@ interface MovedModule {
   reason?: string;
 }
 
-const sourceRoot = join(import.meta.dirname, '..', '..', '..', '..', 'src');
+const sourceRoot = join(import.meta.dirname, '..', '..', '..', 'src');
 const modules = movedModules.modules as MovedModule[];
 const onDisk = (module: MovedModule) => existsSync(join(sourceRoot, module.path.slice('src/'.length)));
 

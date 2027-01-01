@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
  * reads a note's keys.
  */
 
-const repoRoot = join(import.meta.dirname, '..', '..', '..', '..');
+const repoRoot = join(import.meta.dirname, '..', '..', '..');
 
 const PARSES_A_NOTE: ReadonlyArray<{ what: string; pattern: RegExp }> = [
   { what: "the scripts' frontmatter reader", pattern: /\b(?:from|import)\s*\(?\s*['"][^'"]*frontmatter-codec(?:\.mjs)?['"]/ },
