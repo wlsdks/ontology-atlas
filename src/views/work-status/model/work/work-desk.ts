@@ -3,7 +3,7 @@ import type { LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, TaskTe
 
 import { createOffTheList, type OffListParts, type OffListState } from './off-the-list';
 import { without } from './set-without';
-import { boxOf, createStartBoxes, emptyStartBox, NEW_TASK, type BoxesParts, type BoxesState } from './start-boxes';
+import { boxOf, createStartBoxes, emptyStartBox, NEW_TASK, type BoxesParts, type BoxesState, type StartBox } from './start-boxes';
 import { plainTerminalsOf, shownPlainOf, SIZE_BEFORE_SHOWN, stageTerminalOf } from './task-terminals';
 
 /** What the desk needs of a terminal's page side; the widget's own is one. */
