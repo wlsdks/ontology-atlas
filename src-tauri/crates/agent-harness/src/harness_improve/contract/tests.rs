@@ -350,7 +350,7 @@ fn improve_state_round_trips_with_camel_case_names() {
             changed_at_ms: Some(400),
             chosen: true,
         }],
-        folder_question: Some(FolderQuestion::ChosenNotFound),
+        chosen_folder_missing: true,
         partial: vec![Reason::Denied],
         measured: vec![Measured {
             kind: Kind::WideSubagent,
@@ -384,7 +384,7 @@ fn improve_state_round_trips_with_camel_case_names() {
                 "id": "f1", "path": "~/.claude/projects/x/memory", "notes": 7,
                 "changedAtMs": 400, "chosen": true
             }],
-            "folderQuestion": "chosenNotFound",
+            "chosenFolderMissing": true,
             "partial": ["denied"],
             "measured": [{ "kind": "wideSubagent", "share": 0.5, "unit": "tokens" }]
         }),

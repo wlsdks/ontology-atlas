@@ -337,15 +337,11 @@ fn another_folder_never_stands_in_for_the_one_the_person_chose() {
     check(&world, &runtime);
     assert_eq!(refused(&world, &runtime), WriteError::Held, "a check");
     let state = world.state();
-    assert_eq!(
-        state.folder_question,
-        Some(FolderQuestion::ChosenNotFound),
-        "the person is asked"
-    );
+    assert!(state.chosen_folder_missing, "the person is asked");
     assert_eq!(state.read.memory_path, None);
 
     assert!(actions::choose_memory_folder(&runtime, &world.repo, "b"));
-    assert_eq!(world.state().folder_question, None);
+    assert!(!world.state().chosen_folder_missing);
     actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("keep");
 }
 
@@ -360,8 +356,8 @@ fn the_only_folder_found_waits_for_the_person_where_another_may_be() {
         let (world, runtime) = world_with_folders("memory-unread", ids, Looked::NotEverywhere);
         has_folders(&world, &["m1"]);
         assert_eq!(refused(&world, &runtime), WriteError::Held, "{made}");
-        let question = world.state().folder_question;
-        assert_eq!(question, Some(FolderQuestion::OthersUnread), "{made}");
+        let state = world.state();
+        assert!(!state.memory_folders[0].chosen && !state.chosen_folder_missing);
         assert!(actions::choose_memory_folder(&runtime, &world.repo, "m1"));
         actions::keep(&runtime, &world.repo, Kind::BigOutput, "en").expect("keep");
     }
@@ -373,7 +369,7 @@ fn several_folders_made_after_the_check_wait_for_the_person_s_choice() {
     has_folders(&world, &["m1", "m2"]);
     assert_eq!(refused(&world, &runtime), WriteError::Held);
     assert_eq!(world.state().memory_folders.len(), 2);
-    assert_eq!(world.state().folder_question, Some(FolderQuestion::Several));
+    assert!(!world.state().chosen_folder_missing);
 }
 
 #[test]
@@ -385,6 +381,5 @@ fn the_only_folder_an_older_atlas_marked_in_place_of_the_chosen_one_gets_no_note
     state.chosen_folder = Some("a".into());
     store.save_state(&world.key(), &mut state).expect("saved");
     assert_eq!(refused(&world, &runtime), WriteError::Held);
-    let question = world.state().folder_question;
-    assert_eq!(question, Some(FolderQuestion::ChosenNotFound));
+    assert!(world.state().chosen_folder_missing);
 }

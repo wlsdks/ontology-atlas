@@ -224,9 +224,6 @@ export interface HarnessImproveReadSummary {
   skippedLongCommands: number;
 }
 
-/** Why no memory folder is chosen although there is one, one to one with `folders.*`; nothing is written until the person picks. */
-export type HarnessImproveFolderQuestion = 'several' | 'chosenNotFound' | 'othersUnread';
-
 export interface HarnessImproveMemoryFolder {
   id: string;
   path: string;
@@ -249,7 +246,8 @@ export interface HarnessImproveState {
   load: HarnessImproveSessionStartLoad;
   read: HarnessImproveReadSummary;
   memoryFolders: HarnessImproveMemoryFolder[];
-  folderQuestion: HarnessImproveFolderQuestion | null;
+  /** The folder the person chose was not found, and another was: nothing is written until they press one. */
+  chosenFolderMissing: boolean;
   partial: HarnessImproveReason[];
   /** Every kind's share from the last check; absent before one and in state stored before it was kept. */
   measured?: HarnessImproveMeasured[];
