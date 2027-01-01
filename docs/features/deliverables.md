@@ -95,6 +95,9 @@ rows, the mark in the left margin:
 | Not known yet | a ring holding `?` |
 | Unsupported | an empty ring |
 
+A relation nobody has answered is not known yet, as Today says of it; gone is a
+document or fact that is not there, or an answer that was taken back.
+
 A place that holds several answers at once reads as its weakest answer, each
 answer as the strongest basis behind it: a line may state the one that rests
 only on someone's word. A proposing line with no citation has an empty margin
