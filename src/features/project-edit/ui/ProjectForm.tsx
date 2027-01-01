@@ -598,13 +598,10 @@ export function ProjectForm({
       <ProjectFormPreview
         mode={mode}
         values={values}
-        savedValues={savedValues}
         initialProject={initialProject}
         isDirty={isDirty}
         saveNotice={saveNotice}
         allProjects={allProjects}
-        categoryOptions={categoryOptions}
-        statusOptions={statusOptions}
       />
       ) : null}
     </div>

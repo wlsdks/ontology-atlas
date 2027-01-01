@@ -112,9 +112,6 @@
       "deleteRowCaption": "The document file is deleted, and documents that linked to it are left with a broken-link warning. You will see exactly what disappears before it happens."
     },
     "preview": {
-      "summaryDirty": "Completeness {score}% · {count, plural, one {# change} other {# changes}}",
-      "summaryClean": "Completeness {score}% · same as saved",
-      "toggleEyebrow": "Preview and completeness",
       "previewEyebrow": "Preview",
       "liveHint": "Inputs on the left reflect here and on the detail page immediately.",
       "noChanges": "Same as saved. Move on to compare against the detail page.",
@@ -126,15 +123,6 @@
       "publicStatusDirty": "Editing before save",
       "completenessFraction": "{completed}/{total, plural, one {# item} other {# items}} filled",
       "completenessFractionCreate": "{completed} of the {total, plural, one {# field} other {# fields}} needed to create · the rest can be filled after saving",
-      "changeNameEmpty": "empty",
-      "changeName": "Name changes from \"{from}\" to \"{to}\".",
-      "changeCategoryStatus": "Category and status will look like \"{category} / {status}\".",
-      "changeDescriptionFilled": "The short description reflects on map and list cards immediately.",
-      "changeDescriptionEmpty": "The short description is empty, so card summaries shrink.",
-      "changeDependencies": "Connection count changes from {from} to {to}.",
-      "changeScreenshots": "Screenshot count changes from {from} to {to}.",
-      "changeDetailFilled": "The detail body shows on the detail page.",
-      "changeDetailEmpty": "The detail body is empty, so the detail page reads shorter.",
       "cardHubEyebrow": "Core hub",
       "cardSharedEyebrow": "Shared system"
     }

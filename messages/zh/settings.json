@@ -112,9 +112,6 @@
       "deleteRowCaption": "文档文件会被删除，链接到它的文档会留下断链警告。删除前你会先看到具体会消失什么。"
     },
     "preview": {
-      "summaryDirty": "完整度 {score}% · {count} 处更改",
-      "summaryClean": "完整度 {score}% · 与已保存一致",
-      "toggleEyebrow": "预览与完整度",
       "previewEyebrow": "预览",
       "liveHint": "左侧的输入会立即反映在这里和详情页。",
       "noChanges": "与已保存一致。可以去和详情页对照了。",
@@ -126,15 +123,6 @@
       "publicStatusDirty": "保存前编辑中",
       "completenessFraction": "已填 {completed}/{total} 项",
       "completenessFractionCreate": "创建所需的 {total} 个字段已填 {completed} 个 · 其余可在保存后补充",
-      "changeNameEmpty": "空",
-      "changeName": "名称将从“{from}”改为“{to}”。",
-      "changeCategoryStatus": "分类和状态将显示为“{category} / {status}”。",
-      "changeDescriptionFilled": "简短描述会立即反映在地图和列表卡片上。",
-      "changeDescriptionEmpty": "简短描述为空，卡片摘要会变短。",
-      "changeDependencies": "关联数将从 {from} 变为 {to}。",
-      "changeScreenshots": "截图数将从 {from} 变为 {to}。",
-      "changeDetailFilled": "详情正文会显示在详情页。",
-      "changeDetailEmpty": "详情正文为空，详情页会变短。",
       "cardHubEyebrow": "核心枢纽",
       "cardSharedEyebrow": "共享系统"
     }

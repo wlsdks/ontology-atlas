@@ -179,7 +179,7 @@ export function projectToFormValues(project: Project): ProjectFormValues {
   return {
     slug: project.slug,
     name: project.name,
-    nameEn: project.nameEn ?? "",
+    nameEn: project.displayNames?.en ?? "",
     category: project.category ?? PRESERVE_MISSING_TAXONOMY_VALUE,
     status: project.status ?? PRESERVE_MISSING_TAXONOMY_VALUE,
     description: project.description,
@@ -204,6 +204,8 @@ export function duplicateProjectToFormValues(
 ): ProjectFormValues {
   return {
     ...projectToFormValues(project),
+    // A copy is renamed, and screens in English would go on calling it by the first project's name.
+    nameEn: "",
     slug: nextDuplicateSlug(project.slug, new Set(existingSlugs)),
   };
 }

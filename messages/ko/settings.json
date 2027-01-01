@@ -112,9 +112,6 @@
       "deleteRowCaption": "문서 파일이 지워지고, 이 문서를 가리키던 다른 문서에는 「연결 끊김」 경고가 남아요. 지우기 전에 사라지는 내용을 먼저 보여 줘요."
     },
     "preview": {
-      "summaryDirty": "완성도 {score}% · 바뀌는 내용 {count}건",
-      "summaryClean": "완성도 {score}% · 저장된 내용과 같아요",
-      "toggleEyebrow": "미리보기와 완성도",
       "previewEyebrow": "미리보기",
       "liveHint": "왼쪽 입력이 여기와 상세 화면에 바로 반영돼요.",
       "noChanges": "저장된 내용과 같아요. 바로 상세 화면 비교로 넘어가도 돼요.",
@@ -126,15 +123,6 @@
       "publicStatusDirty": "저장 전 입력 중",
       "completenessFraction": "{completed}/{total}개 항목 입력됨",
       "completenessFractionCreate": "만들기에 필요한 {total}개 중 {completed}개 입력됨 · 나머지는 저장한 뒤 채워요",
-      "changeNameEmpty": "비어 있음",
-      "changeName": "이름이 “{from}”에서 “{to}”으로 바뀌어요.",
-      "changeCategoryStatus": "카테고리와 상태가 “{category} / {status}” 조합으로 보여요.",
-      "changeDescriptionFilled": "짧은 설명이 지도와 목록의 카드에 즉시 반영돼요.",
-      "changeDescriptionEmpty": "짧은 설명이 비어 있어 카드 요약이 줄어들어요.",
-      "changeDependencies": "연결 프로젝트 수가 {from}개에서 {to}개로 바뀌어요.",
-      "changeScreenshots": "대표 화면 자료가 {from}개에서 {to}개로 바뀌어요.",
-      "changeDetailFilled": "상세 문서 본문이 상세 화면에 반영돼요.",
-      "changeDetailEmpty": "상세 문서 본문이 비어 있어 상세 화면 본문이 간단해져요.",
       "cardHubEyebrow": "핵심 허브",
       "cardSharedEyebrow": "공유 시스템"
     }

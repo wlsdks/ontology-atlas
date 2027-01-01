@@ -49,7 +49,7 @@ const DEFAULT_RETURN_TO = "/projects/";
 /** Query keys that put another project, or a blank one, in this editor's place. */
 const REPLACED_BY = ["slug", "mode", "from", "category", "status"] as const;
 
-/** Undo makes a deleted project's file again, so it takes no document away, and this page selects nothing. */
+/** A project whose making is undone says so itself (`useManualWriteUndo`), and this page selects nothing. */
 const NOTHING_LEAVES = () => () => undefined;
 const NOTHING_CHOSEN = () => undefined;
 
@@ -134,10 +134,14 @@ function EditorContent({
   ) => {
     try {
       if (mode === "create") {
-        await projectMutations.createProject(input);
+        await runManualWrite({
+          slug: `projects/${input.slug}`,
+          name: input.name,
+          message: t("createdToast", { name: input.name }),
+          write: () => projectMutations.createProject(input).then(({ text }) => text),
+        });
+        releaseUnsaved();
         if (options.behavior === "stay") {
-          releaseUnsaved();
-          toast.show(t("createdToast", { name: input.name }), "success");
           const detailAddress = projectDetailAddress(input.slug);
           navigateWithCrossfade(screenPathOf(detailAddress), () => void navigate({ ...detailAddress, replace: true }));
           return;
@@ -148,12 +152,12 @@ function EditorContent({
           toast.show(t("savedToast", { name: input.name }), "success");
           return;
         }
+        toast.show(t("savedToast", { name: input.name }), "success", {
+          label: t("openPublicLabel"),
+          onClick: () => void navigate(projectDetailAddress(input.slug)),
+        });
+        releaseUnsaved();
       }
-      toast.show(t(mode === "create" ? "createdToast" : "savedToast", { name: input.name }), "success", {
-        label: t("openPublicLabel"),
-        onClick: () => void navigate(projectDetailAddress(input.slug)),
-      });
-      releaseUnsaved();
       void navigate(returnAddress);
     } catch (error) {
       if (error instanceof VaultConflictError) {

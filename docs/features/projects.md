@@ -117,14 +117,14 @@ Section labels are engraved (mono uppercase caption + hairline), matching the ce
 - One save band, sticky below the title bar (edit only; create has the bottom row only): whether there are changes, then the buttons
 
 #### Companion column (260px, sidebar, collapsible <lg)
-- Live preview `ProjectCard` · completeness % · public status · change summary (max 4 items)
+- Live preview `ProjectCard` · completeness % · public status · "Same as saved" until any field differs
 
 #### Note
 - `screenshots` field exists in schema but no uploader UI (markdown/vault assets only — codex Round 6 finding)
 
 ### `/project/new` — Create (restructured 2026-07-27)
 
-Empty submission focuses the name and leaves the automatic address folded until it can be derived. Create-and-return confirms the saved project by name and offers a direct detail link, even when its list card is below the fold.
+Empty submission focuses the name and leaves the automatic address folded until it can be derived. Creating opens the project's page; its notice names the project and offers Undo, which deletes the file while it holds what was written.
 
 
 Create is a **different screen from edit**, not the same one with fewer values. Creating asks for one thing — make a project — so the screen asks for exactly the four fields that make one, and nothing else is on top of them.

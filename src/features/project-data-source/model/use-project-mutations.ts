@@ -26,7 +26,7 @@ function newProjectRequest(input: ProjectInput): NewNodeRequest {
     title: input.name,
     slug: input.slug,
     createdBy: 'human',
-    displayNames: [],
+    displayNames: input.nameEn?.trim() ? [{ locale: 'en', name: input.nameEn.trim() }] : [],
     keys: keyUpdatesOf(projectStartKeys(input)),
   };
 }
@@ -40,7 +40,8 @@ export interface ProjectFrontmatterPatch {
 }
 
 export interface ProjectMutations {
-  createProject: (input: ProjectInput) => Promise<void>;
+  /** Answers where the note is and the exact text it holds, for an Undo. */
+  createProject: (input: ProjectInput) => Promise<{ slug: string; text: string }>;
   updateProject: (input: ProjectInput) => Promise<void>;
   /** Answers the exact text it wrote, for an Undo; `false` when the note already said it. */
   patchProject: (
@@ -88,7 +89,7 @@ export function useProjectMutations(): ProjectMutations {
       if (existing || vault.fileHandles.has(slug)) {
         throw new Error(`Project slug already exists: "${input.slug}"`);
       }
-      await vault.createNodeDoc(newProjectRequest(input));
+      return vault.createNodeDoc(newProjectRequest(input));
     },
     [mode, vault],
   );
@@ -103,10 +104,12 @@ export function useProjectMutations(): ProjectMutations {
         await vault.createNodeDoc(newProjectRequest(input));
         return;
       }
-      const fm = projectToFrontmatter(input);
+      const fm: Record<string, string | number | boolean | string[] | null> = projectToFrontmatter(input);
       // A full-form rename also refreshes a still-default display_<locale>.
       if (existing) {
         Object.assign(fm, buildStarterDisplaySync(existing.frontmatter, input.name));
+        const englishName = input.nameEn?.trim() ?? '';
+        if (englishName !== (found!.project.displayNames?.en?.trim() ?? '')) fm.display_en = englishName || null;
         if (leavesBorrowedDescription(found!, input.description)) delete fm.description;
       }
       // Keep the existing title-only key shape so no duplicate title/name pair appears.

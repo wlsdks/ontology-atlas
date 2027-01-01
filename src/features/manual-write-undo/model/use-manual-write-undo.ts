@@ -1,5 +1,5 @@
 import { editorHoldsText } from "@/entities/docs-vault";
-import type { LocalVaultActions, LocalVaultState } from "@/entities/vault-session";
+import { fileAt, type LocalVaultActions, type LocalVaultState } from "@/entities/vault-session";
 import { folderPathOnDisk } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { withinAppWriteWindow } from "@/shared/lib/edit-provenance/app-write-windows";
 import { hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
@@ -129,10 +129,12 @@ export function useManualWriteUndo({
 
   /** The file's exact text, `null` when it is gone; one that is not UTF-8 rejects with `not-utf8`. */
   const readText = useCallback(async (slug: string): Promise<string | null> => {
-    const handle = vaultRef.current.fileHandles.get(slug);
-    if (!handle) return null;
+    const { fileHandles, handle: folderHandle } = vaultRef.current;
     let file: File;
     try {
+      // A screen left right after it made the file never listed it, so the folder itself is asked.
+      const handle = fileHandles.get(slug) ?? (folderHandle && (await fileAt(folderHandle, `${slug}.md`)));
+      if (!handle) return null;
       file = await handle.getFile();
     } catch {
       return null;

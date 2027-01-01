@@ -112,9 +112,6 @@
       "deleteRowCaption": "文書のファイルが削除され、それにリンクしていた文書には壊れたリンクの警告が残ります。実行前に、何が消えるかを正確に確認できます。"
     },
     "preview": {
-      "summaryDirty": "完成度{score}%・変更{count}件",
-      "summaryClean": "完成度{score}%・保存済みと同じ",
-      "toggleEyebrow": "プレビューと完成度",
       "previewEyebrow": "プレビュー",
       "liveHint": "左の入力は、ここと詳細ページにすぐ反映されます。",
       "noChanges": "保存済みと同じです。次に詳細ページと見比べてください。",
@@ -126,15 +123,6 @@
       "publicStatusDirty": "保存前の編集中",
       "completenessFraction": "{total}項目中{completed}項目を入力済み",
       "completenessFractionCreate": "作成に必要な{total}項目中{completed}項目を入力済み・残りは保存後に入力できます",
-      "changeNameEmpty": "空",
-      "changeName": "名前が「{from}」から「{to}」に変わります。",
-      "changeCategoryStatus": "カテゴリとステータスは「{category} / {status}」と表示されます。",
-      "changeDescriptionFilled": "短い説明は、マップと一覧のカードにすぐ反映されます。",
-      "changeDescriptionEmpty": "短い説明が空のため、カードの要約が短くなります。",
-      "changeDependencies": "つながりの数が{from}から{to}に変わります。",
-      "changeScreenshots": "スクリーンショットの数が{from}から{to}に変わります。",
-      "changeDetailFilled": "詳細の本文が詳細ページに表示されます。",
-      "changeDetailEmpty": "詳細の本文が空のため、詳細ページが短くなります。",
       "cardHubEyebrow": "中心のハブ",
       "cardSharedEyebrow": "共通基盤"
     }
