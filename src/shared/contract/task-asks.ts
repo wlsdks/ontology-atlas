@@ -121,6 +121,34 @@ export type ByteSize = number;
 
 export type Change = "same" | "added" | "removed";
 
+export type CheckKind = "test" | "browser-test" | "rust-test" | "typecheck" | "lint";
+
+export type CheckOutcome = { "kind": "passed", tests: Count | null, } | { "kind": "failed", tests: Count | null, } | { "kind": "ran-none" } | { "kind": "not-known" };
+
+export type CheckRun = { kind: CheckKind,
+/**
+ * As the agent wrote it, with what may be a secret masked, on one line.
+ */
+command: string, beganAt: Moment, endedAt: Moment, outcome: CheckOutcome, };
+
+export type ChecksSeen = {
+/**
+ * The newest run of each command for each kind of check, the newest first.
+ */
+runs: Array<CheckRun>,
+/**
+ * How many commands the agents ran.
+ */
+commands: Count,
+/**
+ * Whether Atlas heard all that the agents did. Where it did not, a check that is not here may have run.
+ */
+heard: HeardOf,
+/**
+ * When a command last removed or moved files.
+ */
+tookAwayAt: Moment | null, };
+
 /**
  * How many.
  */
@@ -191,6 +219,8 @@ folder: AskedVault, name: string,
  * The digest of what runs, as the page was told it: the file must have that line still.
  */
 line: string, };
+
+export type HeardOf = "all" | "parts";
 
 /**
  * How long ago it was heard says nothing: an agent may think for minutes without a word.
@@ -966,7 +996,11 @@ export type TaskEarlierTalkOutput = {
  */
 terminal: string | null, };
 
-export type TaskEnd = { task: EndedTask, report: ReportAsked, came: WhatCame, };
+export type TaskEnd = { task: EndedTask, report: ReportAsked, came: WhatCame,
+/**
+ * What Atlas saw of the checks. `None` where it did not look, as in an older build.
+ */
+checks: ChecksSeen | null, };
 
 export type TaskEndSettleInput = {
 /**

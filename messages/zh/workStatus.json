@@ -968,6 +968,70 @@
         "failed": "失败，没有报告",
         "left": "在工作中关闭",
         "not-heard": "Atlas 已关闭，没有听到结束"
+      },
+      "checks": {
+        "label": "Atlas 看到的检查",
+        "head": "Atlas 看到的检查",
+        "headSoFar": "Atlas 目前看到的检查",
+        "join": "、",
+        "kind": {
+          "test": "测试",
+          "browser-test": "浏览器测试",
+          "rust-test": "Rust 测试",
+          "typecheck": "类型检查",
+          "lint": "代码规范检查"
+        },
+        "allPassed": "<who>Atlas 看到</who>{names}已通过",
+        "allPassedSoFar": "<who>Atlas 目前看到</who>{names}已通过",
+        "passed": "{names}已通过",
+        "passedCount": "{first}，{count} 项通过",
+        "failed": "{first}失败",
+        "failedCount": {
+          "test": "{count} 项测试失败",
+          "browser-test": "{count} 项浏览器测试失败",
+          "rust-test": "{count} 项 Rust 测试失败",
+          "typecheck": "类型检查失败",
+          "lint": "代码规范检查失败",
+          "none": "{kind}运行了 0 项"
+        },
+        "outdated": {
+          "one": "{kind}之后 {file} 有改动",
+          "many": "{kind}之后有 {count} 个文件改动",
+          "uncounted": "{kind}之后有文件改动"
+        },
+        "outdatedFailed": {
+          "one": "{first}失败后 {file} 有改动",
+          "many": "{first}失败后有 {count} 个文件改动",
+          "uncounted": "{first}失败后有文件改动"
+        },
+        "notKnown": "{first}已运行，没看到结果",
+        "noTests": "没有看到测试",
+        "none": "<who>Atlas 看到的</who> {count} 条命令中没有检查",
+        "noneUncounted": "<who>Atlas 没有看到</who>检查",
+        "noneWhy": "脚本内部运行的检查不会显示在这里。",
+        "heardParts": "Atlas 没有听到这项工作的全部过程。",
+        "row": {
+          "failedMany": "{count} 项检查失败",
+          "outdatedMany": "{count} 项检查之后有文件改动"
+        },
+        "first": {
+          "test": "测试",
+          "browser-test": "浏览器测试",
+          "rust-test": "Rust 测试",
+          "typecheck": "类型检查",
+          "lint": "代码规范检查"
+        },
+        "ask": {
+          "fix": "交代修复",
+          "again": "交代重新检查",
+          "test": "交代运行测试"
+        },
+        "askWords": {
+          "fix": "最近一次运行失败：{names}。请找出原因，修复后重新运行",
+          "again": "需要重新运行：{names}。请用现在的文件运行并告诉我结果",
+          "test": "请运行覆盖改动的测试并告诉我结果"
+        },
+        "justNow": "刚刚"
       }
     },
     "keep": {

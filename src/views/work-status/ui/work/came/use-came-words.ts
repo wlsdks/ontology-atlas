@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { useAge, useRoundAge } from '@/widgets/work-monitor';
+import { useCheckWords } from './use-check-words';
 import type { CameHead, EndedHead, RowSays, RowSection } from './what-came';
 
 /** How it ended and when, for the block's head. */
@@ -25,10 +26,12 @@ export function useRowWords(says: RowSays | null, nowMs: number): string | null 
   const t = useTranslations('workStatus.startWork.came.row');
   const head = useTranslations('workStatus.startWork.came.head');
   const finished = useTranslations('workStatus.row');
+  const ofChecks = useCheckWords();
   const age = useAge(says && 'atMs' in says ? says.atMs : nowMs, nowMs).words;
   if (says === null) return null;
   switch (says.is) {
     case 'report': return reportWords(t, says);
+    case 'checks': return says.report === null ? ofChecks.row(says.checks) : t('both', { first: ofChecks.row(says.checks), second: reportWords(t, says.report) });
     case 'finished-at': return finished('finished', { age });
     case 'failed-at':
     case 'stopped-at': return head(AT_IN_WORDS[says.is], { age });

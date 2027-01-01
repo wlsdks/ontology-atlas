@@ -284,6 +284,14 @@ on the right, under
   bar while the panel is folded. The arrow puts the block away to one line and brings
   it back. A next end is unread again. Where the agent worked on without a new report, the
   report stays, and its first line and the row say how that later turn ended, or that it works now.
+- **What Atlas saw of the checks.** Over what the agent says stands which tests, type checks and lints it ran, as Atlas
+  heard them run: how many tests failed; that files changed after them, by name where it is one; that a run found no test;
+  that no test ran. All that passed after the last edit is one line, and a press shows each command and when it ended. Passed
+  is said only where nothing could hide a failure: the end of the command is the end of the check, or the test program's own sum
+  says so behind a pipe. Otherwise the result was not seen. A check inside a script is not known, and where Atlas was closed
+  for part of the work the card says so. One press has the agent repair the failure, run the check again or run tests. The
+  task's row says a failure until the check runs again or the work is in the main branch, and once that files changed after a
+  check; the worktree board says the same. It is there after a restart, as Atlas keeps it with the end.
 - **Ask for a report.** A switch in Settings › New task, on at first, has
   a start put one sentence behind the message, shown there word for word. An empty message
   and a command such as `/review` get none. The sentence tells the agent to leave the headings out where it did
@@ -414,7 +422,7 @@ on the right, under
 Between runs Atlas keeps one file per task in `started-work/` in its own data
 folder ([what the line holds](../../.claude/rules/surface-exceptions-workshop.md)).
 That file also holds what came of the task when its agent last came to rest: how it
-ended, and its report, or else what it said last.
+ended, and its report, or else what it said last; and the last twelve check commands, masked, with when they ran and how they ended.
 [How a task's end is read](../specs/2026-12-24-start-work.md#what-came-of-a-task) says by what rule.
 The chat panel's agent is no session of another terminal: it is in the list only while it asks,
 once, and by the chat's own row where that one can answer.

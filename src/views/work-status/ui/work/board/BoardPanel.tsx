@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { ArrowRightToLine, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import type { ChecksSeen } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { newestStepOf, pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 import { Button } from '@/shared/ui';
@@ -15,6 +16,8 @@ import { workStoryOf } from '../../../model/board/work-story';
 import { linesOf } from '../../../model/work/changed-parts';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { useLastWords } from '@/widgets/work-monitor';
+import { checksBeside, rowChecksOf } from '../came/checks-seen';
+import { useCheckWords } from '../came/use-check-words';
 import { DoingNow, stepNowOf } from '../elsewhere/DoingNow';
 import { useLettersAcross } from '../elsewhere/use-letters-across';
 import { Lines } from '../Lines';
@@ -53,6 +56,8 @@ interface BoardPanelProps {
   line: BoardLine;
   monitor: Monitor;
   changes: TaskChangesRead | null;
+  /** What Atlas saw of the checks, which tells more than the steps of the last minutes. */
+  checks: ChecksSeen | null;
   onChoose: (key: string) => void;
   /** Lays what this one and the line `key` made of the same files beside each other. */
   onCompare: (key: string) => void;
@@ -60,7 +65,7 @@ interface BoardPanelProps {
 }
 
 /** One worktree: what the person has to do for it, how far it has come, what happened and where it changed files. */
-export function BoardPanel({ line, monitor, changes, onChoose, onCompare, onEnter }: BoardPanelProps) {
+export function BoardPanel({ line, monitor, changes, checks, onChoose, onCompare, onEnter }: BoardPanelProps) {
   const t = useTranslations('workStatus.board');
   const ago = useTranslations('workStatus.age');
   const age = useCommitAge();
@@ -91,7 +96,10 @@ export function BoardPanel({ line, monitor, changes, onChoose, onCompare, onEnte
   const isDoingShown = line.group === 'works' && line.meets.length === 0 && agent !== null && stepNowOf(agent, nowMs) !== null;
   // Said once: the card above already tells what goes on.
   const isNowInStory = isLive && !isDoingShown;
-  const isTestUnknown = line.group === 'left' && !story.some(({ is }) => is === 'tested');
+  const checkWords = useCheckWords();
+  const seen = checksBeside(checks, changes);
+  const badChecks = line.group === 'left' ? rowChecksOf(checks, changes, true) : null;
+  const isTestUnknown = line.group === 'left' && !(seen?.hasTests ?? story.some(({ is }) => is === 'tested'));
   const tone: StepTone = isWaiting ? 'waits' : boardGlyphOf(line) === 'works' ? 'works' : 'rests';
   const startedAtMs = story.find(({ is }) => is === 'started')?.atMs ?? null;
   const commits = line.worktree?.ahead ?? 0;
@@ -132,7 +140,7 @@ export function BoardPanel({ line, monitor, changes, onChoose, onCompare, onEnte
         {steps ? <WorkStepsLine steps={steps} tone={tone} notes={notes} /> : null}
         <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-8 @min-[44rem]/panel:grid-cols-[minmax(0,1fr)_18.25rem]', steps && 'border-t border-[color:var(--color-divider)] pt-6')}>
           <section aria-label={t('story')}>
-            <h3 className={cn(HEADING_CLASS, 'mb-2 flex items-baseline gap-3')}>{t('story')}{isTestUnknown ? <span data-testid="board-tests-unknown" className="text-body leading-body font-normal text-[color:var(--color-text-tertiary)]">{t('testsUnknown')}</span> : null}</h3>
+            <h3 className={cn(HEADING_CLASS, 'mb-2 flex items-baseline gap-3')}>{t('story')}{badChecks ? <span data-testid="board-checks" className={cn('text-body leading-body font-normal', badChecks.stands === 'failed' ? 'text-[color:var(--workshop-act-text)]' : 'text-[color:var(--color-text-secondary)]')}>{checkWords.row(badChecks)}</span> : isTestUnknown ? <span data-testid="board-tests-unknown" className="text-body leading-body font-normal text-[color:var(--color-text-tertiary)]">{t('testsUnknown')}</span> : null}</h3>
             <WorkStory
               now={isNowInStory ? { mark: <StateGlyph glyph={boardGlyphOf(line)} />, words: isWaiting ? t('event.asks') : say(now, nowMs), detail: nowDetail, ink: isWaiting ? nowInkOf(line) : undefined } : null}
               events={story}

@@ -129,6 +129,85 @@ pub(crate) fn read_command(command: &str, description: Option<&str>) -> CommandL
     }
 }
 
+/// What the commands of a chain are, as far as their words make it certain.
+#[derive(Debug, Default)]
+pub(crate) struct KindsRun {
+    pub(crate) kinds: Vec<StepKind>,
+    /// The chain ends well only if each of its commands did.
+    pub(crate) end_is_proof: bool,
+    /// One removes or moves files, which no time of a file on the disk tells.
+    pub(crate) takes_away: bool,
+}
+
+/// With one of these a check lists or explains itself and checks nothing.
+const ONLY_TELLS: &[&str] = &[
+    "--help",
+    "--version",
+    "--list",
+    "--listTests",
+    "--collect-only",
+    "--no-run",
+];
+
+/// O(length of the command).
+pub(crate) fn kinds_run(command: &str) -> KindsRun {
+    let tokens = tokenize(cut_bytes(command, INPUT_MAX_BYTES).trim());
+    let commands = split_commands(&tokens);
+    let first_words = || {
+        commands
+            .iter()
+            .filter_map(|one| one.first().and_then(value_of))
+    };
+    // What a loop or a condition runs, and how often, its words do not say.
+    if first_words().any(|word| LOOPS.contains(&word)) {
+        return KindsRun::default();
+    }
+    let hides_nothing = |token: &Token| {
+        !matches!(token, Token::Newline | Token::Operator(_))
+            || matches!(token, Token::Operator(Operator::And))
+    };
+    let is_proof = command.len() <= INPUT_MAX_BYTES
+        && tokens.iter().all(hides_nothing)
+        && !first_words().any(|word| word == "!");
+    let mut run = KindsRun {
+        kinds: Vec::new(),
+        end_is_proof: is_proof,
+        takes_away: false,
+    };
+    for command in &commands {
+        let after_marks = command
+            .iter()
+            .skip_while(|token| value_of(token).is_some_and(|word| BLOCK_WORDS.contains(&word)));
+        let runs: Vec<Token> = after_marks.cloned().collect();
+        let runs = without_wrappers(&runs);
+        let program = file_name(runs.first().and_then(value_of).unwrap_or_default());
+        let script = inline_script(program, runs.get(1..).unwrap_or_default());
+        if let Some(script) = script.filter(|_| is_shell(program)) {
+            let inner = kinds_run(script);
+            run.kinds.extend(inner.kinds);
+            run.end_is_proof &= inner.end_is_proof;
+            run.takes_away |= inner.takes_away;
+            continue;
+        }
+        let shown = shown_command(runs);
+        let only_tells = shown
+            .values
+            .iter()
+            .any(|word| ONLY_TELLS.contains(&&**word));
+        let kind = kind_of(&shown.values).filter(|_| shown.script_lines.is_none() && !only_tells);
+        run.kinds.extend(kind);
+        run.takes_away |= match program {
+            "rm" | "unlink" | "trash" | "mv" => true,
+            "git" => shown
+                .values
+                .get(1)
+                .is_some_and(|word| word == "rm" || word == "mv"),
+            _ => false,
+        };
+    }
+    run
+}
+
 /// Prose an agent wrote (a description, a question, a task) as one masked line of at most
 /// `max_chars`: a secret it quotes is masked as in a command, before it is cleaned and cut.
 pub(crate) fn masked_line(text: &str, max_chars: usize) -> Option<PlainText> {

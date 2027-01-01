@@ -22,6 +22,7 @@ use crate::answers::{
     TaskAccount, TaskRules, TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{kept_words, proposed, typed};
+use crate::checks_seen::{KeptChecks, ReadsCommands};
 use crate::destination::{Destination, Makes, Occupied, uncommitted_in};
 use crate::git::FindBase;
 use crate::kept_lines::{KeptLine, KeptLines};
@@ -204,6 +205,8 @@ pub struct StartedWork {
     tickets: Arc<OnceLock<Arc<dyn WritesTickets>>>,
     /// The same.
     watch: Arc<OnceLock<Arc<dyn WatchesCalls>>>,
+    /// The same. Without it no check is known.
+    commands: Arc<OnceLock<Arc<dyn ReadsCommands>>>,
 }
 
 #[derive(Default)]
@@ -281,6 +284,8 @@ struct Task {
     opens: Opens,
     last_turn: Option<KeptTurn>,
     came: Option<KeptEnd>,
+    /// `None` for one that no agent ran a turn in, and for one of a build that did not note them.
+    checks: Option<KeptChecks>,
     branch: String,
     folder: PathBuf,
     account: Option<Account>,
@@ -366,6 +371,7 @@ impl StartedWork {
             talks: Arc::default(),
             tickets: Arc::default(),
             watch: Arc::default(),
+            commands: Arc::default(),
         }
     }
 
@@ -382,6 +388,11 @@ impl StartedWork {
     /// Has `watch` hear the calls of every agent that is opened from then on, once for a run of Atlas.
     pub fn watch_calls_with(&self, watch: Arc<dyn WatchesCalls>) {
         let _ = self.watch.set(watch);
+    }
+
+    /// Has `commands` tell the checks of every agent that is opened from then on, once for a run of Atlas.
+    pub fn read_commands_with(&self, commands: Arc<dyn ReadsCommands>) {
+        let _ = self.commands.set(commands);
     }
 
     fn write_ticket(&self, ask: &Ask, folder: &Path) {
@@ -411,6 +422,7 @@ impl StartedWork {
             task,
             folder.to_path_buf(),
             talks,
+            self.commands.get().cloned(),
             Arc::downgrade(&self.held),
         )))
     }
@@ -736,13 +748,11 @@ impl StartedWork {
             work,
             name: held.find(ask.id).and_then(|failed| failed.name.clone()),
             message: (opens == Opens::Agent).then_some(message),
-            report_asked: match request_behind(&ask.message) {
-                Some(_) if opens == Opens::Agent => ask.report,
-                _ => ReportAsked::No,
-            },
+            report_asked: report_asked_by(ask),
             opens,
             last_turn: None,
             came: None,
+            checks: None,
             folder: destination.folder.clone(),
             branch,
             account,
@@ -1120,6 +1130,14 @@ fn chosen_branch(
 fn proposed_in(project: &Project, reserved: &Reserved, message: &str) -> String {
     let prefix = project.wanted.prefix.as_deref().unwrap_or_default();
     project.free_name(prefix, &proposed(message), reserved)
+}
+
+/// A message that gets no request, as a greeting, asks for no report.
+fn report_asked_by(ask: &Ask) -> ReportAsked {
+    match request_behind(&ask.message) {
+        Some(_) if ask.own.opens == Opens::Agent => ask.report,
+        _ => ReportAsked::No,
+    }
 }
 
 /// The conversation to go on with. Claude Code finds it by the folder it ran in, so none goes on in another one.

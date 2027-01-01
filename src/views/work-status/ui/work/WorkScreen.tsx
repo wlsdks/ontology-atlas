@@ -11,7 +11,7 @@ import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
 import { Area } from '@/shared/ui/surfaces/area';
 import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
-import { ComputerPanel, listRowsOf, runsAgent, runsElsewhere, useLowDisk, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
+import { agentTerminalOf, ComputerPanel, hasEnded, listRowsOf, runsAgent, runsElsewhere, useLowDisk, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
 
 import { isSaidMeanwhile } from '../../model/talk/row-standing';
 import { isLeft, leftBy, leftInRow, type LeftTree } from '../../model/work/left-to-do';
@@ -25,6 +25,7 @@ import { boardAgentOf, hasWorktree } from './board/board-agent';
 import { BoardStage } from './board/BoardStage';
 import { useRowWords } from './came/use-came-words';
 import { headOf, isCalm } from './came/what-came';
+import { SeenChecksCard } from './came/SeenChecksCard';
 import { WhatCameBlock } from './came/WhatCameBlock';
 import { projectDesk, workDesk } from './desk';
 import { ElsewhereChanged } from './elsewhere/ElsewhereChanged';
@@ -139,7 +140,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const agent = row && !reading && monitor.sessionList === 'read' ? (row.session?.agent ?? null) : null;
   const middle = useMiddle({ monitor, state, open, front, agent });
   const { agentId, isCovered, isInTalk, record } = middle;
-  const standings = useRowStandings({ monitor, state, rows: work.rows, standings: agentStandings, spellOf, open: { task: task?.id ?? null, says: middle.heardStanding } });
+  const standings = useRowStandings({ monitor, state, rows: work.rows, standings: agentStandings, spellOf, changesOf, open: { task: task?.id ?? null, says: middle.heardStanding } });
   const { standsOf, cameOf } = standings;
   const cameHere = row && cameOf(row);
   const unreadWords = useRowWords(cameHere?.isUnread && !isCalm(cameHere.says) ? cameHere.says : null, nowMs);
@@ -176,6 +177,10 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const isMeanwhile = end !== null && end !== undefined && isSaidMeanwhile(Date.parse(end.came.at), agent?.allSubagents ?? []);
   const agentStands = agentStandings[agentId ?? '']?.stands;
   const came = hasCame && !isMeanwhile ? <WhatCameBlock end={end} isBack={isBack} isSaidBeside={task !== null && taskInTalk === task.id} isWorking={agentStands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void standings.settle(end.task, id, as)} /> : null;
+
+  const isElsewhere = task !== null && runsElsewhere(task, row?.session ?? null);
+  const canAsk = task !== null && !isAtWork && !isAsked && !isElsewhere && !task.holdsMessage && lost === null && (task.canContinue || (agentTerminalOf(task) !== null && !hasEnded(task)));
+  const checks = end?.checks ? <SeenChecksCard key={`checks-${end.task}`} checks={end.checks} changes={changes} isWorking={agentStands === 'works'} nowMs={nowMs} asks={canAsk ? { task, turn: (end.came.lastEnded ?? end.came).at, onContinue: (words) => workDesk.continueTask(task.id, words) } : null} /> : null;
 
   const turnEndedAt = agentStandings[agentId ?? '']?.turnEndedAt ?? null;
   // With no changed file listed there is nothing to read first.
@@ -272,6 +277,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
       conflicts={conflicts}
       notice={notice}
       changesOf={(one) => (one.kind === 'task' ? changesOf(one.task) : null)}
+      checksOf={(one) => standings.ends.get(one.key)?.checks ?? null}
       projectOf={(one) => (one.kind === 'task' && !standsIn(one.task.repository, root) ? projectNameOf(one.task.repository) : null)}
       onEnter={opening.openRow}
       onGoOn={(branch) => {
@@ -361,7 +367,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
             />
           </Area>
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
-          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} notes={notes.notes} isSeeNext={readingOfTask === 'unread' && !isAtWork && notes.notes.length === 0} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={leftOfTask} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
+          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} notes={notes.notes} isSeeNext={readingOfTask === 'unread' && !isAtWork && notes.notes.length === 0} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={leftOfTask} came={<>{checks}{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>}
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>

@@ -37,7 +37,7 @@ export async function openResting(page: Page, projects: Record<string, readonly 
   const [root, ...beside] = Object.keys(projects);
   const world = monitorWorld(nowMs, works.filter((work) => work.root === root).map(sampleOf), root);
   const ends = works.flatMap(({ id, pid, endedAgo, isUnread, failed }): TaskEnd[] => (endedAgo === null ? [] : [{
-    task: id, report: "no",
+    task: id, report: "no", checks: null,
     came: { id: `end-${pid}`, at: new Date(nowMs - endedAgo * MINUTE_MS).toISOString(), how: failed ? { kind: "before-its-end", why: "failed" } : { kind: "at-rest", stillRuns: "nothing" }, told: { kind: "words", text: "Done.", whole: "yes" }, settled: isUnread ? "not" : "read", since: "nothing", lastEnded: null },
   }]));
   const standings = works.map(({ id, pid, endedAgo }): AgentStanding => ({ task: id, terminal: `terminal-${pid}`, hears: "yes", stands: endedAgo === null ? "works" : "answered", turnEndedAt: endedAgo === null ? null : new Date(nowMs - endedAgo * MINUTE_MS).toISOString() }) as AgentStanding);
