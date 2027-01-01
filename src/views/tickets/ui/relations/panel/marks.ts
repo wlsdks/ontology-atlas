@@ -6,7 +6,7 @@ export const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 export const SECONDARY = 'text-[color:var(--color-text-secondary)]';
 export const PRIMARY = 'text-[color:var(--color-text-primary)]';
 /** A heading in what is opened. */
-export const HEAD_IN_OPENED = 'text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]';
+export const HEAD_IN_OPENED = 'text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 
 /** The name of what is opened. It takes the focus where the row that opened it went away. */
 export const OPENED_HEAD = cn(PAGE_TITLE, 'break-words text-title leading-title font-[var(--font-weight-strong)] outline-none');

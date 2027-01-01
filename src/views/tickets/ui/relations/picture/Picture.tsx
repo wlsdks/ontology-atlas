@@ -1,0 +1,153 @@
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
+import { useTranslations } from 'use-intl';
+
+import type { RowRead, TicketInTime } from '@/shared/contract/tickets';
+import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+
+import { slideForPanel } from '../../../model/relations/picture/clear-of-panel';
+import { inView, stretchAt, type Stretch } from '../../../model/relations/picture/in-view';
+import type { PictureLayout } from '../../../model/relations/picture/layout';
+import { UNTAKEN_HEIGHT_PX } from '../../../model/relations/picture/measures';
+import type { RewritesOf } from '../../../model/relations/picture/rewrites-of';
+import { walkTo } from '../../../model/relations/picture/walk';
+import type { TicketWords } from '../../use-ticket-words';
+import { RewriteLines } from './RewriteLines';
+import { DayRules, Ruler } from './Ruler';
+import { TimeTicket, type Emphasis } from './TimeTicket';
+import type { PictureType } from './use-picture-type';
+import { useTicketShown } from './use-ticket-shown';
+
+/** The next older tickets are asked for while so much of the picture is left. */
+const ASK_OLDER_FROM_PX = 600;
+/** A ticket that is brought into view stands so far from the window's edge. */
+const IN_VIEW_MARGIN_PX = 60;
+
+/** The ticket in the picture, wherever it stands. */
+export const ticketInPicture = (number: string): HTMLElement | null => document.querySelector(`[data-in-time="${CSS.escape(number)}"]`);
+
+export interface PictureProps {
+  layout: PictureLayout;
+  /** The window over the picture. */
+  scroller: RefObject<HTMLDivElement | null>;
+  windowPx: { width: number; height: number };
+  type: PictureType;
+  /** It ends now, and not at a day that was chosen. */
+  isNow: boolean;
+  clockNow: string;
+  hasStrip: boolean;
+  /** No line can be told yet, so no ticket says more than another. */
+  isFirstReading: boolean;
+  /** Its lines came while it was looked at. */
+  isArriving: boolean;
+  tickets: ReadonlyMap<string, TicketInTime>;
+  rows: readonly RowRead[];
+  rewritesOf: (number: string) => RewritesOf;
+  words: TicketWords;
+  pressed: string | null;
+  /** What the open panel speaks of; `null` while there is none. */
+  lit: ReadonlySet<string> | null;
+  pointed: string | null;
+  onPress: (number: string) => void;
+  /** The empty ground was pressed. */
+  onGround: () => void;
+  onNearEnd: () => void;
+}
+
+/** The tickets in time, those that ran at once side by side, and lines from later ones into the earlier ones they changed. */
+export function Picture({ layout, scroller, windowPx, type, isNow, clockNow, hasStrip, isFirstReading, isArriving, tickets, rows, rewritesOf, words, pressed, lit, pointed, onPress, onGround, onNearEnd }: PictureProps) {
+  const t = useTranslations('tickets.relations.picture');
+  const { scale, style, measure } = type;
+  const focus = useFocusIntent();
+  const [stretch, setStretch] = useState<Stretch>(() => stretchAt(0, windowPx.height / scale));
+  const [scrolledAside, setScrolledAside] = useState(0);
+  const [focused, setFocused] = useState<string | null>(null);
+  const { shown, untaken } = useTicketShown(tickets, rows, rewritesOf, words, measure);
+  const nearEnd = useRef(onNearEnd);
+  useLayoutEffect(() => {
+    nearEnd.current = onNearEnd;
+  });
+
+  const heightPx = layout.height * scale;
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element) return undefined;
+    const look = () => {
+      const next = stretchAt(element.scrollTop / scale, windowPx.height / scale);
+      setStretch((before) => (before.from === next.from && before.to === next.to ? before : next));
+      setScrolledAside(element.scrollLeft / scale);
+      if (heightPx - element.scrollTop - element.clientHeight < ASK_OLDER_FROM_PX) nearEnd.current();
+    };
+    look();
+    element.addEventListener('scroll', look, { passive: true });
+    return () => element.removeEventListener('scroll', look);
+  }, [scroller, scale, windowPx.height, heightPx]);
+
+  // What was pressed elsewhere, or in an address, comes to stand where it can be seen.
+  const broughtIn = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (pressed === null) broughtIn.current = null;
+    if (pressed === broughtIn.current) return;
+    const place = pressed === null ? undefined : layout.tickets.find(({ ticket }) => ticket.number === pressed);
+    if (!element || !place) return;
+    // Once: from then on the person scrolls where they like, also as older tickets join.
+    broughtIn.current = pressed;
+    const [top, paper] = [place.y * scale, Math.min(place.paperPx * scale, element.clientHeight / 2)];
+    const isSeen = top >= element.scrollTop && top + paper <= element.scrollTop + element.clientHeight;
+    if (!isSeen) element.scrollTo({ top: Math.max(0, top - IN_VIEW_MARGIN_PX), behavior: 'instant' });
+  }, [pressed, layout, scroller, scale]);
+
+  const { tickets: placed, lines } = inView(layout, stretch, focused ?? pressed);
+  const slidePx = lit === null ? 0 : slideForPanel(layout, { widthPx: windowPx.width / scale, scrolledPx: scrolledAside, hasStrip }, pressed, lit);
+  const stop = [focused, pressed].find((number) => number !== null && (layout.tickets.some(({ ticket }) => ticket.number === number) || layout.untaken.some((each) => each.number === number))) ?? layout.untaken[0]?.number ?? layout.tickets[0]?.ticket.number;
+  const joined = pressed === null ? null : rewritesOf(pressed);
+  const linesWith = (number: string): string | null => {
+    const changed = joined?.by.find((each) => each.number === number) ?? joined?.of.find((each) => each.number === number);
+    return changed?.isDrawn ? t('lines', { n: changed.lines }) : null;
+  };
+  const emphasisOf = (number: string, isOpen: boolean): Emphasis => {
+    if (number === pressed) return 'pressed';
+    if (lit !== null) return lit.has(number) ? 'lit' : 'dim';
+    if (isOpen) return 'rest';
+    const { by, of } = rewritesOf(number);
+    return !isFirstReading && [...by, ...of].some(({ isDrawn }) => isDrawn) ? 'rest' : 'quiet';
+  };
+  const numberAt = (target: EventTarget) => (target instanceof Element ? target.closest<HTMLElement>('[data-in-time]')?.dataset.inTime : undefined);
+  const press = ({ target }: MouseEvent) => {
+    const number = numberAt(target);
+    if (number === undefined) return onGround();
+    setFocused(number);
+    onPress(number);
+  };
+  const walk = (event: KeyboardEvent) => {
+    const from = numberAt(event.target);
+    if (from === undefined || event.altKey || event.metaKey || event.ctrlKey) return;
+    const next = walkTo(layout, from, event.key);
+    if (next === undefined) return;
+    event.preventDefault();
+    if (next === null) return;
+    setFocused(next);
+    focus.focus(() => ticketInPicture(next), { scroll: { block: 'nearest', inline: 'nearest' } });
+  };
+  return (
+    // The list's tickets are buttons of their own; the ground around them only closes what they opened.
+    <div data-arriving={isArriving || undefined} data-testid="tickets-picture" onClick={press} className="group/picture relative isolate overflow-y-clip" style={{ ...style, width: layout.width, height: layout.height }}>
+      <DayRules layout={layout} isNow={isNow} />
+      <Ruler layout={layout} isNow={isNow} clockNow={clockNow} isHeld={slidePx > 0 || scrolledAside > 0} />
+      <div className={cn('absolute inset-0 transition-[translate] ease-[var(--motion-ease)]', lit === null ? 'duration-[var(--motion-base)]' : 'duration-[var(--motion-settle)]')} style={{ translate: `${-slidePx}px` }}>
+        <ol aria-label={t('list')} onKeyDown={walk} onFocus={({ target }) => setFocused(numberAt(target) ?? null)}>
+          {layout.untaken.map(({ number, x, y, width }) => {
+            const title = tickets.get(number)?.title ?? '';
+            return <TimeTicket key={number} number={number} title={title} name={untaken(number, title)} form="wide" x={x} y={y} width={width} height={UNTAKEN_HEIGHT_PX} paperPx={UNTAKEN_HEIGHT_PX} stubPx={layout.stubPx} titleLines={1} tabs={0} isVacant isWhole={false} standing="not-begun" since={null} took={null} lines={null} emphasis={emphasisOf(number, true)} isPointed={number === pointed} isStop={number === stop} />;
+          })}
+          {placed.map((place) => {
+            const { ticket: { number, title, isOpen }, form, x, y, width, height, paperPx, titleLines } = place;
+            return <TimeTicket key={number} number={number} title={title} {...shown(place, layout.stubPx)} form={form} x={x} y={y} width={width} height={height} paperPx={paperPx} stubPx={layout.stubPx} titleLines={titleLines} tabs={tickets.get(number)?.leftForPerson ?? 0} isWhole={isOpen} lines={linesWith(number)} emphasis={emphasisOf(number, isOpen && form !== 'slim')} isPointed={number === pointed} isStop={number === stop} />;
+          })}
+        </ol>
+        {isFirstReading ? null : <RewriteLines lines={lines} width={layout.width} height={layout.height} pressed={pressed} isDim={lit !== null} />}
+      </div>
+    </div>
+  );
+}

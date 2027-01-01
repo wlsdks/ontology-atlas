@@ -887,7 +887,7 @@ repositoryPath: string,
 /**
  * Only tickets that ended at this moment or before it; `null` for the newest, open ones and those nobody took included.
  */
-until: Moment | null,
+untilAt: Moment | null,
 /**
  * Where each day of the strip begins on the person's clock, the newest first, at most 91; empty where no strip is asked for.
  */

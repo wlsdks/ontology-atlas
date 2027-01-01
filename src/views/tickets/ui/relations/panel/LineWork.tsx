@@ -10,11 +10,11 @@ import { Button, Textarea } from '@/shared/ui';
 import { TextPress } from '@/shared/ui/controls/text-press';
 import { LooseStub } from '@/shared/ui/paper-ticket/paper-ticket';
 
-import { charactersOver, MOST_CHARACTERS } from '../../model/asked-length';
-import { actsOn, NAMED_BEHIND, type LineAct } from '../../model/relations/line-acts';
+import { charactersOver, MOST_CHARACTERS } from '../../../model/asked-length';
+import { actsOn, NAMED_BEHIND, type LineAct } from '../../../model/relations/line-acts';
 import type { ListedLine } from '@/shared/lib/tickets/relations/listed-lines';
 import { standingOf } from '@/shared/lib/tickets/ticket-standing';
-import { Standing } from '../Standing';
+import { Standing } from '../../Standing';
 import { SECONDARY, TERTIARY } from './marks';
 import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 

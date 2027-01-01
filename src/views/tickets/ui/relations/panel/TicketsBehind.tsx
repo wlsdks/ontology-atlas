@@ -10,7 +10,7 @@ import type { TicketsOfLine } from '@/shared/lib/tickets/use-tickets-of-line';
 import { RowList } from '@/shared/ui/controls/row-list';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
-import { numberOfRead } from '../../model/ticket-groups';
+import { numberOfRead } from '../../../model/ticket-groups';
 import { FOCUS, HEAD_IN_OPENED, PRIMARY, SECONDARY, TERTIARY } from './marks';
 
 const ROWS_AT_ONCE = 50;
@@ -39,7 +39,7 @@ export function useWaitSaid(isWaiting: boolean): boolean {
 export function BeforeTickets({ tickets: { read, unread, readAgain }, isWaitSaid }: { tickets: TicketsOfLine; isWaitSaid: boolean }) {
   const t = useTranslations('tickets');
   if (isWaitSaid) return <p role="status" className={cn('mt-5 text-body leading-body', TERTIARY)}>{t('reading')}</p>;
-  if (read === null && unread !== null) return <p role="status" data-testid="tickets-of-line-unread" className={cn('mt-5 text-body-lg leading-body-lg', SECONDARY)}>{t(`unread.${unread}`)} <TextPress className="ml-1.5" onClick={readAgain}>{t('unread.again')}</TextPress></p>;
+  if (read === null && unread !== null) return <p role="status" data-testid="tickets-of-line-unread" className={cn('mt-5 text-body leading-body', SECONDARY)}>{t(`unread.${unread}`)} <TextPress className="ml-1.5" onClick={readAgain}>{t('unread.again')}</TextPress></p>;
   return null;
 }
 
@@ -57,7 +57,7 @@ export function TicketsBehind({ rows, count, hasMore, names, onOpen, onMore }: {
             <li key={number}>
               <button type="button" data-row onClick={() => onOpen(number)} className={cn(TICKET_GRID, 'w-full items-baseline text-left transition-colors hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]', FOCUS)}>
                 <span className={cn('text-body tabular-nums', SECONDARY)}>{number}</span>
-                <span className={cn('truncate text-body-lg leading-body-lg', PRIMARY)}>{read.kind === 'ticket' ? read.row.title : t(read.kind === 'newer' ? 'row.newer' : 'row.notInForm')}</span>
+                <span className={cn('truncate text-body leading-body', PRIMARY)}>{read.kind === 'ticket' ? read.row.title : t(read.kind === 'newer' ? 'row.newer' : 'row.notInForm')}</span>
                 <span className={cn('whitespace-nowrap pl-4 text-body tabular-nums', TERTIARY)}>{read.kind === 'ticket' && read.row.landedAt ? names.day(read.row.landedAt) : null}</span>
               </button>
             </li>
