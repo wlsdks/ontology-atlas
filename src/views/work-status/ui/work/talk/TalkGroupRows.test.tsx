@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -261,4 +261,21 @@ it('leaves the words standing as their turn ends', async () => {
   rerender(drawnAt({ endedAt: momentAt(5), ended: { kind: 'whole' } }));
   expect(screen.getByTestId('talk-answer-foot')).toBeInTheDocument();
   expect(screen.getByText('Done.')).toBe(words);
+});
+
+it('shows a masked answer as it was written once it is pressed, and copies what it shows', async () => {
+  const copied: string[] = [];
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async (text: string) => { copied.push(text); } } });
+  const [group] = createTalkGroups()({ lines: [lineOf('w', { kind: 'words', text: 'TOKEN=abc123', shown: 'TOKEN=••••', heard: { kind: 'whole' } }, 'one')], turns: [turnOf('one', { ended: { kind: 'whole' } })] });
+  function Answer() {
+    return <TalkGroupRows of={of} group={group!} isNewest isAlone isQueued={false} doing={null} markdown={useTalkMarkdown()} onPress={() => {}} />;
+  }
+  render(<IntlProvider locale="en" timeZone="UTC" messages={en}><Answer /></IntlProvider>);
+  const answer = screen.getByTestId('talk-words');
+  expect(answer).toHaveTextContent('TOKEN=••••');
+  await act(async () => { fireEvent.click(screen.getByTestId('talk-answer-copy')); });
+  fireEvent.click(screen.getByRole('button', { name: 'Show original' }));
+  expect(answer).toHaveTextContent('TOKEN=abc123');
+  await act(async () => { fireEvent.click(screen.getByTestId('talk-answer-copy')); });
+  expect(copied).toEqual(['TOKEN=••••', 'TOKEN=abc123']);
 });

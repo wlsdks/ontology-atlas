@@ -129,8 +129,8 @@ describe('a plan the person was asked about', () => {
 describe('what may be a secret', () => {
   const body: LineBody = { kind: 'words', text: 'TOKEN=abc123', shown: 'TOKEN=••••', heard: { kind: 'whole' } };
 
-  it('is told masked as the head of steps, with what was written beside it', () => {
-    expect(rowsOf(body)).toMatchObject([{ kind: 'steps', said: 'TOKEN=••••', original: 'TOKEN=abc123' }]);
+  it('is told masked as text and heads no steps, with what was written beside it', () => {
+    expect(rowsOf(body)).toEqual([{ kind: 'words', id: 'l0', text: 'TOKEN=••••', original: 'TOKEN=abc123' }]);
   });
 
   it('is told masked as the answer, with what another agent is given beside it', () => {

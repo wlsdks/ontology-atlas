@@ -27,5 +27,7 @@
     "left-to-the-person": "別の作業から渡された文章です。まだ送っていません。"
   },
   "me": "自分",
-  "readsNext": "今の作業の次に読む内容を入力"
+  "readsNext": "今の作業の次に読む内容を入力",
+  "showOriginal": "原文を表示",
+  "originalShown": "原文を表示しています。"
 }

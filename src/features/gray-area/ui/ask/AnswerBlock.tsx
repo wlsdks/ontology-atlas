@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 import { useWordsShown } from '@/shared/lib/agent-chat/talk/use-words-shown';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
+import { MaskedWords } from '@/shared/ui/agent-dock/masked-words';
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { chatMarkdownFrames } from '@/shared/ui/chat-markdown/chat-markdown-frames';
@@ -38,8 +39,9 @@ export function AnswerBlock({ match, agentLabel, onOpenChat, fix, busy }: Props)
   const [whole, setWhole] = useState(false);
   const frames = useMemo(() => chatMarkdownFrames({ copy: t('copyAnswer'), copied: t('copied') }), [t]);
   const [openedAt] = useState(() => Date.now());
-  const answer = useWordsShown([run.answer])(run.answer);
-  const { opening, more } = useMemo(() => answerOpening(answer), [answer]);
+  const masked = useWordsShown([run.answer])(run.answer);
+  const { opening, more } = useMemo(() => answerOpening(masked), [masked]);
+  const openingAsWritten = useMemo(() => answerOpening(run.answer).opening, [run.answer]);
   const isRecent = openedAt - Date.parse(run.createdAt) < JUST_NOW_MS;
   const named = { agent: agentLabel, when: isRecent ? t('answerNow') : moment(run.createdAt) };
   const chat = <button type="button" className={TEXT_ACT} onClick={onOpenChat}>{t('openChat')}</button>;
@@ -56,9 +58,9 @@ export function AnswerBlock({ match, agentLabel, onOpenChat, fix, busy }: Props)
         <div className="flex items-center justify-between gap-3"><p className={NOTE}>{t(proposal ? 'proposal' : 'answer', named)}</p>{chat}</div>
       )}
       {shown ? <>
-        <div className={cn(CHAT_MARKDOWN, 'text-body leading-body text-[color:var(--map-panel-text-primary)] [overflow-wrap:anywhere]')}>
-          <ChatMarkdown text={whole ? answer : opening} components={frames} />
-        </div>
+        <MaskedWords shown={whole ? masked : opening} original={whole ? run.answer : openingAsWritten}>
+          {(text, showOriginal) => <div className={cn(CHAT_MARKDOWN, 'text-body leading-body text-[color:var(--map-panel-text-primary)] [overflow-wrap:anywhere]')}><ChatMarkdown text={text} components={frames} />{showOriginal}</div>}
+        </MaskedWords>
         {more && !whole ? <button type="button" className={TEXT_ACT} onClick={() => setWhole(true)}>{t('moreAnswer')}</button> : null}
         <p className={cn(NOTE, 'break-keep')}>{t(note)}</p>
         {isOlder ? chat : null}

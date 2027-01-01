@@ -85,4 +85,15 @@ describe('what may be a secret', () => {
     fireEvent.click(screen.getByTestId('library-candidate-propose'));
     expect(onPropose).toHaveBeenCalledWith(candidate, '••••');
   });
+
+  it('is shown for the one finding whose press was used', async () => {
+    const other = { ...finding, pages: ['wiki/c', 'wiki/d'] };
+    draw({ findings: [finding, LINKS[0]!, other] });
+    const presses = await screen.findAllByTestId('show-original');
+    expect(presses).toHaveLength(2);
+    fireEvent.click(presses[0]!);
+    const [pressed, , masked] = screen.getAllByTestId('library-finding');
+    expect(pressed).toHaveTextContent('한쪽은 비밀번호가 hunter2x라고 해요');
+    expect(masked).toHaveTextContent('한쪽은 비밀번호가 ••••라고 해요');
+  });
 });

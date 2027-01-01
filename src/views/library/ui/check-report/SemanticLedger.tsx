@@ -3,6 +3,7 @@ import type { useTranslations } from "use-intl";
 import { isMapKind, type LintFinding, type LintNodeCandidate } from "@/features/library";
 import type { WorkRun } from "@/features/work-run";
 import { useWordsShown } from "@/shared/lib/agent-chat/talk/use-words-shown";
+import { MaskedWords } from "@/shared/ui/agent-dock/masked-words";
 import { Button } from "@/shared/ui/controls/button";
 import { Chip, Tooltip } from "@/shared/ui";
 
@@ -131,9 +132,9 @@ export function SemanticLedger({
                 className="flex min-w-0 items-start gap-4 py-3"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all]">
-                    {wordsShown(finding.summary)}
-                  </p>
+                  <MaskedWords shown={wordsShown(finding.summary)} original={finding.summary} about={wordsShown(finding.summary)}>
+                    {(summary, showOriginal) => <><p className="text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all]">{summary}</p>{showOriginal}</>}
+                  </MaskedWords>
                   <PageDoors pages={finding.pages} pageTitle={pageTitle} onOpenPage={onOpenPage} />
                 </div>
                 {fixedKeys?.has(findingKey(finding)) ? (

@@ -42,6 +42,7 @@ const ATLAS_BOUND: ReadonlyArray<readonly [file: string, why: string]> = [
   ["citation/citation-popover.tsx", "the cited passage of a wiki source, read from the opened folder"],
   ["status/frame-meter.tsx", "map frame measurement — an app-only instrument"],
   ["agent-dock/message-pictures.tsx", "the pictures of a message, kept by Rust and named alike in both message boxes and the conversation"],
+  ["agent-dock/masked-words.tsx", "an agent's words masked until they are asked for, worded once for the conversation, a gray area and a wiki check, and masked again by the app's router"],
   ["agent-dock/connect-in-agents.tsx", "the way to the one row that signs an agent in, worded once for every screen that needs it"],
   ["settings/setting-change.tsx", "the settings sheet's changed mark and reset, for its panes and every feature's rows"],
   ["layout/page-list-button.tsx", "what each page's list holds and how it comes back, worded once for every page that folds"],

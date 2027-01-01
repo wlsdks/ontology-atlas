@@ -10,6 +10,7 @@ import type { GrayAreaSnapshot } from '../model/tauri-gray-area';
 import { readArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import en from '../messages/en/grayArea.json';
 import ko from '../messages/ko/grayArea.json';
+import talkBox from '../../../../messages/en/talkBox.json';
 import { buildGrayAreaCandidates } from '../model/candidates';
 import { checkMemoryKey, forgetGrayArea } from '../model/check/forget';
 import { buildGrayAreaInvestigation } from '../model/investigation';
@@ -61,7 +62,7 @@ const calls = (command: string) => runtime.invoke.mock.calls.filter(([name]) => 
 function panel(props: Partial<GrayAreaInspectorProps> = {}, locale = 'en') {
   const nothing = () => {};
   return (
-    <IntlProvider locale={locale} timeZone="UTC" messages={{ grayArea: locale === 'ko' ? ko : en }}>
+    <IntlProvider locale={locale} timeZone="UTC" messages={{ grayArea: locale === 'ko' ? ko : en, talkBox }}>
       <GrayAreaInspector
         open vaultPath="/fixture/vault" selection={selection} revision="1" reviews={noReviews} reviewing={false} history={null}
         agent={{ label: 'Claude', busy: false, run: null, onOpenChat: nothing }} nameOf={(slug) => slug}
@@ -667,6 +668,8 @@ it('shows what may be a secret in an answer masked, and sends the answer as it w
   const block = screen.getByTestId('gray-area-answer');
   await waitFor(() => expect(block).toHaveTextContent('TOKEN=•••• stands in the first line.'));
   expect(block).not.toHaveTextContent('abc123');
+  fireEvent.click(within(block).getByRole('button', { name: talkBox.showOriginal }));
+  expect(block).toHaveTextContent('TOKEN=abc123 stands in the first line.');
   fireEvent.click(within(block).getByRole('button', { name: en.askFix }));
   await waitFor(() => expect(onAnalyze).toHaveBeenCalledWith(expect.stringContaining('abc123'), expect.anything(), expect.anything(), expect.anything(), expect.anything()));
 });
