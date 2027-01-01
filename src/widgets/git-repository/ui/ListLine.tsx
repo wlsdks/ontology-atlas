@@ -26,7 +26,8 @@ export function ListLine({ top, height, className, children, ...rest }: {
   );
 }
 
-const DAY = "min-w-0 truncate font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]";
+/** The word of a day. */
+export const DAY = "min-w-0 truncate font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]";
 
 /** The day that the commits under it are of. */
 export function DayLine({ top, height, text }: { top: number; height: number; text: string }) {

@@ -194,7 +194,8 @@ export function detailFor(row: PathRow): DetailDefinition {
 }
 
 /** Push on arrival, as the last moment the person controls; else the first stage with something. */
-export function initialStageId(stages: readonly { id: PathStageId; empty: boolean }[]): PathStageId {
+export function initialStageId(stages: readonly { id: PathStageId; empty: boolean; onlyCiCount?: number | null }[]): PathStageId {
+  if (stages.some((stage) => stage.id === 'pullRequest' && (stage.onlyCiCount ?? 0) > 0)) return 'pullRequest';
   const push = stages.find((stage) => stage.id === 'push');
   if (push && !push.empty) return 'push';
   return stages.find((stage) => !stage.empty)?.id ?? 'push';

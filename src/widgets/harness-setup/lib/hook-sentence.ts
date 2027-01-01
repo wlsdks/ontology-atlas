@@ -72,3 +72,21 @@ export function hookSentence(event: string, matcher: string | null, runsAlongsid
   const moment = Object.hasOwn(HOOK_MOMENTS, event) ? HOOK_MOMENTS[event as keyof typeof HOOK_MOMENTS] : null;
   return { key: moment ?? 'other', values };
 }
+
+export type MomentWords = (key: string, values?: Record<string, string>) => string;
+
+/**
+ * When the events of a hook fire, for a hook whose matcher was not read: it says "before a tool runs"
+ * and never which tool.
+ */
+export function eventMoments(events: string, say: MomentWords): string {
+  return events
+    .split(' · ')
+    .map((event) => {
+      if (event === 'PreToolUse') return say('scopes.whenShort.pre.unread');
+      if (event === 'PostToolUse') return say('scopes.whenShort.post.unread');
+      const { key, values } = hookSentence(event, null);
+      return say(`scopes.whenShort.${key}`, values);
+    })
+    .join(' · ');
+}

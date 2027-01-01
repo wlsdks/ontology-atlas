@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import koHarness from '../../../../messages/ko/harness.json';
 
-import { hookSentence, hookTarget, joinedMatcher } from './hook-sentence';
+import { eventMoments, hookSentence, hookTarget, joinedMatcher, type MomentWords } from './hook-sentence';
 
 const t = createTranslator({ locale: 'ko', messages: { harness: koHarness }, namespace: 'harness' });
 
@@ -114,5 +114,18 @@ describe('joinedMatcher', () => {
     expect(hookSentence('PreToolUse', 'Bash', true).key).toBe('preAsync.bash');
     expect(hookSentence('PreToolUse', 'Bash').key).toBe('pre.bash');
     expect(hookSentence('PostToolUse', 'Bash', true).key).toBe('post.bash');
+  });
+});
+
+describe('eventMoments', () => {
+  const moments = (events: string) => eventMoments(events, t as unknown as MomentWords);
+
+  it('says when a hook fires without claiming which tool, since its matcher was not read', () => {
+    expect(moments('PreToolUse')).toBe('도구 사용 전');
+    expect(moments('PostToolUse · Stop')).toBe('도구 사용 후 · 답을 마칠 때');
+  });
+
+  it('keeps the name of an event the page has no words for', () => {
+    expect(moments('FileChanged')).toBe('FileChanged');
   });
 });

@@ -23,6 +23,7 @@ export {
   type HookConfigFacts,
   type ScopeDeclaration,
 } from './model/harness-report';
-export { hookEventStep, hookScriptPath, type HookEventStep } from './model/hook-wiring';
+export { CODEX_PROJECT_DOC_CAP_BYTES } from './model/agent-files';
+export { hookEventStep, hookScriptPath, refusesWithoutScript, type HookEventStep } from './model/hook-wiring';
 export { harnessReadClass, type HarnessReadClass } from './model/harness-read-scope';
 export { guideCitation } from './model/guide-citations';

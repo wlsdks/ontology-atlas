@@ -63,7 +63,7 @@ test.describe("harness tab", () => {
 
     await test.step("every step of the hook's path is read whole in the narrow panel", async () => {
       const values = detail.locator("[data-harness-chain-node] dd");
-      await expect(values).toHaveText(["PreToolUse", ".claude/settings.json", ".claude/hooks/block-npm-publish.sh"]);
+      await expect(values).toHaveText([/^도구 사용 전\s*PreToolUse$/, ".claude/settings.json", ".claude/hooks/block-npm-publish.sh"]);
       const cut = await values.evaluateAll((nodes) =>
         nodes.filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.textContent),
       );
@@ -81,6 +81,10 @@ test.describe("harness tab", () => {
       await section(page, "context").locator('[data-harness-item="file:CLAUDE.md"]').click();
       await expect(detail).toHaveAttribute("data-harness-item", "file:CLAUDE.md");
       await expect(detail).toContainText("@AGENTS.md");
+      expect((await axeAudit(page)).violations).toEqual([]);
+
+      await tab(page, "start").click();
+      await expect(page.getByTestId("harness-start-hero")).toBeVisible();
       expect((await axeAudit(page)).violations).toEqual([]);
     });
 

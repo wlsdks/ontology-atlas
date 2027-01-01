@@ -98,7 +98,7 @@ const MAP_NAMESPACES = [
 export const SCREEN_NAMESPACES = {
   '/$locale/_app/agents': ['agentConnect', 'agentSetup', 'agents', 'connectors', 'docsVault', 'gitBriefing', 'metadata', 'openVaultCta', 'pageList', 'termHints'],
   '/$locale/_app/all-projects': ['metadata'],
-  '/$locale/_app/architecture': ['codeFolder', 'conceptSections', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'metadata', 'pageList', 'previewStage', 'ruleVersions', 'vaultWidgets'],
+  '/$locale/_app/architecture': ['codeFolder', 'conceptSections', 'harness', 'harnessConflicts', 'harnessExperiments', 'harnessImprove', 'harnessSkipAsking', 'harnessStart', 'metadata', 'pageList', 'previewStage', 'ruleVersions', 'vaultWidgets'],
   '/$locale/_app/atlas-hand': ['macHand', 'metadata'],
   '/$locale/_app/automations': ['automations', 'changeBriefing', 'codeFolder', 'metadata', 'openVaultCta'],
   '/$locale/_app/changes': ['agentConnect', 'askedDocument', 'branchReview', 'changeBriefing', 'changeDigest', 'codeFolder', 'conceptReach', 'conceptSections', 'docsVault', 'fullDetail', 'gitBriefing', 'metadata', 'openVaultCta', 'pageList', 'prBriefing', 'releases', 'vaultWidgets'],

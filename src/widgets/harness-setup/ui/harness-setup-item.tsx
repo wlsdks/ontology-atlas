@@ -126,7 +126,7 @@ function CodexShare({ report, t }: { report: HarnessReport; t: TranslateFn }) {
 }
 
 interface StatusTag {
-  key: 'missing' | 'wired' | 'approval' | 'always' | 'path' | 'allow' | 'ask' | 'deny' | 'copy' | ClaudeAgentsRead | 'unwired';
+  key: 'missing' | 'empty' | 'wired' | 'approval' | 'always' | 'path' | 'allow' | 'ask' | 'deny' | 'copy' | ClaudeAgentsRead | 'unwired';
   warning: boolean;
 }
 
@@ -146,9 +146,11 @@ const PERMISSION_LABEL = Object.freeze({
 export function statusTags(item: SetupItem): StatusTag[] {
   const tags: StatusTag[] = [];
   if (item.hookStatus === 'missing') tags.push({ key: 'missing', warning: true });
+  if (item.hookStatus === 'empty') tags.push({ key: 'empty', warning: true });
   if (item.hookStatus === 'wired') tags.push({ key: 'wired', warning: false });
   if (item.approvalGate) tags.push({ key: 'approval', warning: false });
-  if (item.loading) tags.push({ key: item.loading, warning: false });
+  const loading = item.loading ?? (item.readAtStart && !item.claudeReadsAs ? 'always' : undefined);
+  if (loading) tags.push({ key: loading, warning: false });
   for (const list of PERMISSION_LISTS) {
     if (item.permissionCounts?.[list]) tags.push({ key: list, warning: false });
   }
@@ -161,7 +163,9 @@ export function statusTags(item: SetupItem): StatusTag[] {
 export function tagText(tag: StatusTag, item: SetupItem, t: TranslateFn): { text: string; hint?: string } {
   switch (tag.key) {
     case 'missing':
-      return { text: t('hookMissing'), hint: t('hookMissingHint') };
+      return { text: t('hookMissing'), hint: t(`withoutScript.${item.withoutScript ?? 'fails'}`) };
+    case 'empty':
+      return { text: t('hookEmpty'), hint: t('hookEmptyHint') };
     case 'wired':
       return { text: t('hookWired'), hint: t('hookWiredHint') };
     case 'approval':
@@ -179,7 +183,7 @@ export function tagText(tag: StatusTag, item: SetupItem, t: TranslateFn): { text
     case 'import':
       return { text: t('importedByClaudeMd') };
     case 'no-claude-md':
-      return { text: t('readWithoutClaudeMd'), hint: t('readWithoutClaudeMdHint') };
+      return { text: t(item.readAtStart ? 'loadingAlways' : 'loadingFolder'), hint: t('readWithoutClaudeMdHint') };
     case 'unwired':
       return { text: t('hookUnwired') };
   }
@@ -240,7 +244,7 @@ function copyTarget(path: string): string {
   return anchor < 0 ? path : path.slice(0, anchor);
 }
 
-function fixRequestText(request: FixRequest, t: TranslateFn): string {
+export function fixRequestText(request: FixRequest, t: TranslateFn): string {
   return request.kind === 'hook-missing'
     ? t('loop.askAgentHookMissing', { script: quotedLine(request.script), config: quotedLine(request.config), event: request.event, line: quotedLine(request.line) })
     : t('loop.askAgentCodexCap', { path: quotedLine(request.path), size: formatBytes(request.bytes) });
@@ -288,10 +292,10 @@ function DetailActions({
   );
 }
 
-export function consequenceOf(problem: SetupProblem | null, t: TranslateFn): string | null {
+export function consequenceOf(item: SetupItem, problem: SetupProblem | null, t: TranslateFn): string | null {
   if (!problem) return null;
   return problem.kind === 'hook-missing'
-    ? t('loop.consequenceMissing')
+    ? t(`withoutScript.${item.withoutScript ?? 'fails'}`)
     : t('problemCodexCap', { size: formatBytes(problem.bytes) });
 }
 
@@ -378,7 +382,7 @@ export function SetupItemDetail({
 }) {
   const chain = causeChain(item);
   const missing = item.hookStatus === 'missing';
-  const consequence = consequenceOf(problem, t);
+  const consequence = consequenceOf(item, problem, t);
   const configText = chain && item.namedBy ? report.contents.get(item.namedBy) : undefined;
   const { namedBy, label, events, hookStatus } = item;
   const preview = useMemo(

@@ -108,5 +108,6 @@
       "held": "A message waits as a notice and does nothing until you approve it.",
       "refused": "A message from another of your sessions is dropped."
     }
-  }
+  },
+  "skips": "Skips asking"
 }

@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState, type ComponentProps } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type ComponentProps } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useTranslations } from "use-intl";
 
@@ -6,6 +6,7 @@ import type { BranchChecks } from "@/shared/contract/git-history";
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-list";
+import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import { Button } from "@/shared/ui";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
@@ -14,9 +15,11 @@ import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
 
 import { asksOnOpen } from "../../lib/github/check-states";
 import { SLIM_UNDER } from "../../lib/github/line-layout";
+import { reachesOf } from "../../lib/github/reaches";
 import type { LaneInk } from "../../lib/tree/inks";
 import type { Github } from "../../model/github/use-github";
 import { NONE_MEANWHILE, useOpenedCommit, type NameCommit } from "../../model/use-opened-commit";
+import type { ListHandle } from "../files/use-file-rows";
 import { useIsSideFolded } from "../HeadLine";
 import { CommitPane } from "../pane/CommitPane";
 import { readingPlace } from "../pane/reading-place";
@@ -26,16 +29,19 @@ import { CommitElsewhere } from "./CommitElsewhere";
 import { GithubHead } from "./GithubHead";
 import { MainLine } from "./MainLine";
 import { GithubLead, NoAnswerStrip, standingFailure, useNoAnswerWords } from "./NoAnswer";
+import { NotDeployed } from "./NotDeployed";
 import { OnGithub } from "./OnGithub";
 import { useBoxWidth } from "./use-box-width";
 import { useCost, useMoment } from "./use-github-words";
 
 /**
  * What GitHub knows of the person's own commits: which of the default branch passed, how far each environment
- * is, and one row a branch. It asks nothing by itself but where the person switched that on.
+ * is and which commits it lacks, and one row a branch. It asks nothing by itself but where the person switched that on.
  */
-export function GithubView({ vaultPath, github, inks, commit: named, nameCommit, listSeat }: {
+export function GithubView({ vaultPath, ownName, github, inks, commit: addressed, nameCommit, listSeat }: {
   vaultPath: string;
+  /** The name this repository commits with. */
+  ownName: string | null;
   github: Github;
   inks: ReadonlyMap<string, LaneInk>;
   /** The commit the address names. */
@@ -49,20 +55,22 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
   const wordsOf = useNoAnswerWords();
   const { place, repository } = github;
   const answer = place?.answer ?? null;
-  const [opened, setOpened] = useOpenedCommit(vaultPath, "github", named, nameCommit, () => {});
+  const [opened, setOpened] = useOpenedCommit(vaultPath, "github", addressed, nameCommit, () => {});
   const commitShown = opened?.hash ?? null;
   const isSideFolded = useIsSideFolded();
   const [columnRef, columnWidth] = useBoxWidth<HTMLDivElement>();
   const isSlim = columnWidth < SLIM_UNDER;
-  const keptScroll = useKeptScroll(`${vaultPath}:git-github-list`);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const keptScroll = useKeptScroll(`${vaultPath}:git-github-list`, scrollRef);
   const list = useFoldedList(commitShown !== null, "[data-row-index], [data-mark-index]");
   const listId = useId();
 
-  /** Which row was pressed: two branches can stand on one commit. */
-  const [pressed, setPressed] = useState<string | null>(null);
+  /** What was pressed for the open commit: two branches can stand on one commit, and it can stand on the line and in the list too. */
+  const [pressed, setPressed] = useState<{ on: "line" | "list" } | { on: "branch"; key: string } | null>(null);
   const rowOpen = useMemo(() => {
     const standing = answer?.branches.filter(({ hash }) => hash === commitShown) ?? [];
-    return standing.find((branch) => rowKey(branch) === pressed) ?? (pressed === null ? standing[0] : undefined) ?? null;
+    if (pressed === null) return standing[0] ?? null;
+    return standing.find((branch) => pressed.on === "branch" && rowKey(branch) === pressed.key) ?? null;
   }, [answer, commitShown, pressed]);
   const open = useCallback(
     (hash: string) => {
@@ -73,15 +81,38 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
   );
   const gravestRunOf = ({ hash, state }: BranchChecks) => answer?.commits[hash]?.runs.find((run) => run.state === state) ?? null;
   const openRow = (branch: BranchChecks) => {
-    setPressed(rowKey(branch));
+    setPressed({ on: "branch", key: rowKey(branch) });
     open(branch.hash);
     const run = asksOnOpen(branch.state) ? gravestRunOf(branch) : null;
     if (run !== null) github.openRun(run);
   };
   const openMark = (hash: string) => {
-    setPressed("");
+    setPressed({ on: "line" });
     open(hash);
   };
+  const openListed = useCallback(
+    (hash: string) => {
+      setPressed({ on: "list" });
+      open(hash);
+    },
+    [open],
+  );
+
+  const line = place?.line ?? null;
+  const ink = (line === null ? undefined : inks.get(line.branch)) ?? "trunk";
+  const reaches = useMemo(() => reachesOf(place?.deployments?.environments ?? []), [place?.deployments]);
+  /** The environment whose missing commits a person asked for, by its name, or that they folded them; until then the first that lacks any. */
+  const [chosen, setChosen] = useArrivalMemory<{ name: string | null } | null>(`${vaultPath}:git-github-lacks`, null);
+  const [isPressed, setIsPressed] = useState(false);
+  const lacksAny = reaches.flatMap((reach) => (reach.behind === null || reach.behind === 0 ? [] : [{ ...reach, behind: reach.behind }]));
+  const named = chosen?.name ?? null;
+  const shown = chosen !== null && named === null ? null : (lacksAny.find(({ names }) => named !== null && names.includes(named)) ?? lacksAny[0] ?? null);
+  const showLacks = (key: string | null) => {
+    setIsPressed(key !== null);
+    setChosen({ name: reaches.find((reach) => reach.key === key)?.names[0] ?? null });
+  };
+  const notDeployedId = useId();
+  const notDeployedRef = useRef<Pick<ListHandle, "focus"> | null>(null);
   const costOf = (branch: BranchChecks) => {
     const run = asksOnOpen(branch.state) && github.limitedUntil === null ? gravestRunOf(branch) : null;
     return run !== null && github.jobsOf(run) === null ? cost : undefined;
@@ -92,6 +123,7 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
     if (commitShown === null) return;
     const row = rowOpen === null ? null : rowKey(rowOpen);
     flushSync(() => setOpened(null));
+    if (pressed?.on === "list" && notDeployedRef.current !== null) return notDeployedRef.current.focus(commitShown);
     const column = columnRef.current;
     intent.focus(
       () =>
@@ -120,7 +152,7 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
     if (repository === null) return <GithubLead title={t("other.title")} />;
     if (answer !== null) {
       if (answer.branches.length === 0 && Object.keys(answer.commits).length === 0) return <GithubLead title={t("noRuns.title")} />;
-      return <BranchCheckRows answer={answer} inks={inks} isSlim={isSlim} opened={rowOpen === null ? null : rowKey(rowOpen)} hintOf={costOf} onOpen={openRow} />;
+      return <BranchCheckRows answer={answer} defaultBranch={line?.branch ?? null} opened={rowOpen === null ? null : rowKey(rowOpen)} hintOf={costOf} onOpen={openRow} />;
     }
     if (words !== null && failure !== null)
       return (
@@ -143,7 +175,7 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
     );
   };
   /** Without an answer and with a reason why, the line would only stand there unknown. */
-  const isLineShown = repository !== null && place?.line != null && place.line.commits.length > 0 && (answer !== null || failure === null || failure.kind === "limited");
+  const isLineShown = repository !== null && line !== null && line.commits.length > 0 && (answer !== null || failure === null || failure.kind === "limited");
   const away = list.isShown ? null : FOLDED_AWAY;
   const elsewhere = rowOpen?.onThisComputer === false ? rowOpen : (answer?.branches.find(({ hash, onThisComputer }) => hash === commitShown && !onThisComputer) ?? null);
 
@@ -163,12 +195,15 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
           onKeyDown={(event) => {
             if (event.key === "Escape") close();
           }}
-          className={cn("relative -ml-(--git-row-out) min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pl-(--git-row-out) [scrollbar-width:none]", away)}
+          className={cn("relative -ml-(--git-row-out) min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pl-(--git-row-out) pb-4 [scrollbar-width:none]", away)}
         >
           <GithubHead github={github} isSwitchKept={isSwitchKept} onFollow={follow} />
           {answer !== null && words !== null && github.limitedUntil === null ? <NoAnswerStrip {...words} /> : null}
-          {isLineShown ? <MainLine line={place.line!} github={github} isSlim={isSlim} opened={commitShown} onOpen={openMark} /> : null}
+          {isLineShown ? <MainLine line={line!} ink={ink} github={github} reaches={reaches} isSlim={isSlim} opened={commitShown} onOpen={openMark} shown={shown?.key ?? null} listId={notDeployedId} onShow={showLacks} /> : null}
           {body()}
+          {isLineShown && shown !== null ? (
+            <NotDeployed id={notDeployedId} ref={notDeployedRef} vaultPath={vaultPath} line={line!} ink={ink} reach={shown} ownName={ownName} opened={commitShown} isPressed={isPressed} scrollRef={scrollRef} onOpen={openListed} />
+          ) : null}
           <Told github={github} />
         </div>
       </div>
