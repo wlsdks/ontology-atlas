@@ -17,6 +17,7 @@ mod commit_message;
 mod config_overrides;
 mod direct_read;
 mod environment;
+mod exact_second;
 mod filter_values;
 mod git_folder;
 mod head_moves;
@@ -60,6 +61,7 @@ pub use config_overrides::{
     setting_changed_on_the_way,
 };
 pub use environment::{environment_with_search_path, git_env};
+pub use exact_second::exact_second;
 pub use head_moves::{HeadMove, head_moves};
 pub use history_state::HistoryState;
 pub use kept_index::KeptIndexes;

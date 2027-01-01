@@ -13,6 +13,7 @@ use std::time::Duration;
 use super::base_line;
 use super::bounded_read::{BoundedOutput, read_bounded_git_within};
 use confined_files::hex_digest;
+use hardened_git::exact_second;
 use machine_calls::command_output::run_up_to;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -615,8 +616,11 @@ fn measure_identity(
         Ok(value) => value,
         Err(refusal) => return ChangeBriefing::refused(&refusal),
     };
-    let since = format!("--since-as-filter=@{}", start.saturating_sub(1));
-    let until = format!("--until=@{}", end - 1);
+    let since = format!(
+        "--since-as-filter={}",
+        exact_second(start.saturating_sub(1))
+    );
+    let until = format!("--until={}", exact_second(end - 1));
     let max = format!("--max-count={}", COMMIT_LIMIT + 1);
     let Ok(out) = read_bounded_git(
         &before.root,
