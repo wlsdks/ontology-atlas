@@ -18,7 +18,6 @@
       "checking": "확인하는 중",
       "cantDetect": "확인 못 함",
       "install": "설치 필요",
-      "needsNode": "Node.js 필요",
       "detecting": "찾는 중",
       "noInAppChatYet": "앱 안 대화 아직 없음"
     },

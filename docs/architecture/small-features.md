@@ -230,9 +230,10 @@ Before the pull request, `pnpm checks:changed -- --run --slice` picks what else 
 | Asked | By |
 |---|---|
 | each folder has its one line in the list, and each line its folder; both lists merge without a hand | `feature-list.contract.test.ts` |
-| no file outside its folders names it or asks its operations, but the one screen that draws it | the same |
+| no file outside its folders names it, asks its operations or reads its words, but the one screen that draws it | the same |
 | its keys start with `atlas.feature.<id>.`, or it takes a former key off the disk | `scope-registry.contract.test.ts` |
 | its words are in every language and in its manner, its rows name only its own words | `pnpm messages:check`, `pnpm test:contracts`, the type check |
 | each failure code has its sentence | `coded-failure-sentences.contract.test.ts` |
 | its operations are listed, typed and tested, and say why they never wait; its Rust names no other feature, uses only what is listed, reads the open folder only through its grant, in a fetch or an act, and changes a file only where an act performs | `pnpm catalogue:check` |
+| no word is left in the catalogue that no code reads | `unread-message-keys.contract.test.ts` |
 | no code and no crate is left that nothing uses | `pnpm knip`, `pnpm catalogue:check` |

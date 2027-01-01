@@ -233,11 +233,8 @@
   },
   "eyebrow": "In this folder",
   "index": {
-    "tab": "Index",
-    "aria": "Which list the index shows",
     "sources": "Sources {count, number}",
-    "wiki": "Wiki {count, number}",
-    "about": "What this folder holds"
+    "wiki": "Wiki {count, number}"
   },
   "start": {
     "title": "Add the documents you already have",

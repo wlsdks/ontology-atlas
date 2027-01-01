@@ -18,7 +18,6 @@
       "checking": "Checking",
       "cantDetect": "Can't detect",
       "install": "Not installed",
-      "needsNode": "Needs Node.js",
       "detecting": "Looking",
       "noInAppChatYet": "No in-app chat yet"
     },

@@ -10,8 +10,9 @@ import { repositoryFiles } from '../../helpers/repository-files';
 /**
  * Blocks a message no code asks for: `used-message-keys-exist` is the other direction. A key is read
  * when a namespace the code names and the rest of the key both stand in it, the rest whole, under a
- * subtree read with `t.raw`, or fitting a composed key whose gaps hold words the code has. What
- * is asked of a translator its own file binds is read in that one's namespace and no other.
+ * subtree read with `t.raw`, or fitting a composed key. What is asked of a translator its own file binds
+ * is read in that one's namespace and no other, and a composed key reads what its type says it can be;
+ * only where the type is any string do its gaps hold every word the code has.
  */
 
 const ROOT = process.cwd();
@@ -64,6 +65,8 @@ interface Words {
   composed: Map<string, Set<string>>;
   /** Composed strings asked of a bound translator, which another one's gap may hold. */
   parts: string[];
+  /** How many composed keys their type told whole. */
+  told: number;
 }
 
 const GAP = '\0';
@@ -100,9 +103,19 @@ function templateOf(node: ts.TemplateExpression): string | null {
   return words.some((word) => word.includes(GAP)) ? null : words.join(GAP);
 }
 
-/** Adds the words of one source. O(nodes). */
-function readWords(file: string, text: string, words: Words): void {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+const parsed = (file: string, text: string) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+
+/** Every text a composed key can be, or null where its type is any string, or a cast says so and not the code. */
+function textsOfType(node: ts.TemplateExpression, types: ts.TypeChecker): string[] | null {
+  if (node.templateSpans.some(({ expression }) => ts.isAsExpression(expression))) return null;
+  const type = types.getTypeAtLocation(node);
+  const members = type.isUnion() ? type.types : [type];
+  return members.every((member) => member.isStringLiteral()) ? members.map(({ value }) => value) : null;
+}
+
+/** Adds the words of one source, whose composed keys `types` tells where it has the source. O(nodes). */
+function readWords(source: ts.SourceFile, words: Words, types: ts.TypeChecker | null = null): void {
+  const { text } = source;
   const namespaces = new Set<string>();
   const here: string[] = [];
   // A file that names no `useTranslations` binds no translator.
@@ -117,6 +130,14 @@ function readWords(file: string, text: string, words: Words): void {
     if (askedOf) {
       for (const key of choicesOf(first)) {
         placed.add(key);
+        const told = types && ts.isTemplateExpression(key) ? textsOfType(key, types) : null;
+        if (told) {
+          words.told += 1;
+          for (const text of told) for (const namespace of askedOf) words.asked.whole.add(`${namespace}.${text}`);
+          const template = templateOf(key as ts.TemplateExpression);
+          if (template !== null) words.parts.push(template);
+          continue;
+        }
         const into = ts.isTemplateExpression(key) ? words.asked.composed : method === 'raw' ? words.asked.raw : words.asked.whole;
         const text = ts.isTemplateExpression(key) ? templateOf(key) : key.text;
         if (text !== null) for (const namespace of askedOf) into.add(`${namespace}.${text}`);
@@ -206,20 +227,26 @@ function unreadKeys(catalog: Record<string, unknown>, words: Words): string[] {
   return unread;
 }
 
-const emptyWords = (): Words => ({ literals: new Set(), loose: new Set(), asked: { whole: new Set(), raw: new Set(), composed: new Set() }, members: new Set(), raw: new Set(), composed: new Map(), parts: [] });
+const emptyWords = (): Words => ({ literals: new Set(), loose: new Set(), asked: { whole: new Set(), raw: new Set(), composed: new Set() }, members: new Set(), raw: new Set(), composed: new Map(), parts: [], told: 0 });
 
 describe('a message no code asks for', () => {
   it('every key of the catalogue is read', () => {
     const catalog = JSON.parse(readFileSync(path.join(ROOT, 'messages/en.json'), 'utf8'));
     const words = emptyWords();
     const sources = [...filesUnder('src', /\.tsx?$/), ...filesUnder('scripts/web', /\.(?:ts|tsx|mjs)$/)];
-    for (const file of sources) readWords(file, readFileSync(file, 'utf8'), words);
+    const { fileNames, options } = ts.getParsedCommandLineOfConfigFile(path.join(ROOT, 'tsconfig.app.json'), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: ({ messageText }) => { throw new Error(ts.flattenDiagnosticMessageText(messageText, '\n')); } })!;
+    const program = ts.createProgram(fileNames.filter((file) => !/\.test\.tsx?$/.test(file)), options);
+    for (const file of sources) {
+      const typed = program.getSourceFile(file);
+      readWords(typed ?? parsed(file, readFileSync(file, 'utf8')), words, typed ? program.getTypeChecker() : null);
+    }
     // A code Rust answers with fills a gap too.
     for (const file of filesUnder('src-tauri', /\.rs$/)) {
       readRustCodes(readFileSync(file, 'utf8'), words);
     }
     expect(sources.length, 'the scan read no source files').toBeGreaterThan(1000);
     expect(words.composed.size + words.asked.composed.size, 'the scan read no composed keys').toBeGreaterThan(200);
+    expect(words.told, 'the types told no composed key').toBeGreaterThan(300);
     expect(words.asked.whole.size, 'the scan placed no key in a namespace').toBeGreaterThan(1000);
     expect(unreadKeys(catalog, words).sort()).toEqual(Object.values(SPECIFIED).flat().sort());
     for (const spec of Object.keys(SPECIFIED)) {
@@ -230,7 +257,7 @@ describe('a message no code asks for', () => {
   it('probe: an unread key is caught, and each way of reading one passes', () => {
     const unread = (source: string, tree: object) => {
       const words = emptyWords();
-      readWords('probe.tsx', source, words);
+      readWords(parsed('probe.tsx', source), words);
       return unreadKeys({ desk: tree }, words);
     };
     const ask = "const t = useTranslations('desk');";
@@ -249,10 +276,27 @@ describe('a message no code asks for', () => {
     for (const id of ['`title\\u0000${label}`', '`title${SEP}${label}`']) expect(unread(`const names = ['desk', 'Label', ${id}];`, { titleLabel: 'a' }), id).toEqual(['desk.titleLabel']);
     // A code Rust composes reads the keys its own words finish, and no other.
     const words = emptyWords();
-    readWords('probe.tsx', "useTranslations('failures');", words);
+    readWords(parsed('probe.tsx', "useTranslations('failures');"), words);
     readRustCodes('coded(\n&format!("job-{}", refusal.code()), ""); "no-name"', words);
     expect(unreadKeys({ failures: { 'job-no-name': 'a', 'job-gone': 'b' } }, words)).toEqual(['failures.job-gone']);
     // A translator handed in, or a key from a table, may be of any namespace.
     for (const asked of ["function row(t) { return t('title'); }", "function row(s) { return s('title'); }", "const KEY = { open: 'title' };"]) expect(unread(`${elsewhere} ${asked}`, LONE), asked).toEqual([]);
+  });
+
+  it('probe: a composed key reads what its type can be, and every word only where the type is any string', () => {
+    const TREE = { list: { going: 'a', folderEmpty: 'b' } };
+    const unread = (key: string) => {
+      const source = `declare function useTranslations(at: string): (key: \`list.\${'going' | 'folderEmpty'}\`) => string; const t = useTranslations('desk');
+        declare const standing: 'going'; declare const any: string; const spare = ['folder', 'empty', 'going']; ${key};`;
+      const host = ts.createCompilerHost({});
+      const file = parsed('probe.ts', source);
+      const program = ts.createProgram(['probe.ts'], { noLib: true, types: [] }, { ...host, getSourceFile: (name) => (name === 'probe.ts' ? file : undefined) });
+      const words = emptyWords();
+      readWords(program.getSourceFile('probe.ts')!, words, program.getTypeChecker());
+      return unreadKeys({ desk: TREE }, words);
+    };
+    expect(unread('t(`list.${standing}`)')).toEqual(['desk.list.folderEmpty']);
+    expect(unread('t(`list.${any}`)')).toEqual([]);
+    expect(unread("t(`list.${any as 'going'}`)")).toEqual([]);
   });
 });

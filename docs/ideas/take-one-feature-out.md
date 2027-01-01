@@ -57,6 +57,8 @@ one of these holds:
   about the agent than about the code;
 - no drill leads to a repair.
 
-The two checks it already asks for: a word no code reads fails, and a listed feature's words are read by
-nobody outside its folder (one screen does). The first is harder than it looks: of 186 words whose name no
-code spells out, up to 164 have a name that is put together at run time, and 16 had no reader we found.
+The two checks it asked for stand since 2027-01-01. A word no code reads was already refused, by
+`unread-message-keys`, but a name put together at run time excused every word of its part of the catalogue: this
+idea first called that check missing. It now reads what the type of such a name can be, and names ten of the
+eleven words that a removal had left. A listed feature's words are read by nobody outside its folder
+(`feature-list.contract.test.ts`); the one screen that did has its own words.

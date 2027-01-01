@@ -18,7 +18,6 @@
       "checking": "確認中",
       "cantDetect": "検出できません",
       "install": "未インストール",
-      "needsNode": "Node.jsが必要",
       "detecting": "検索中",
       "noInAppChatYet": "アプリ内チャットはまだなし"
     },
