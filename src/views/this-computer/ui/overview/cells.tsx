@@ -52,11 +52,16 @@ export function Toggle({ isOpen, onPress, testId, name }: { isOpen: boolean; onP
   const words = own(isOpen ? 'showLess' : 'showAll');
   return (
     <Button size="xs" variant="fill" data-testid={testId} aria-expanded={isOpen} aria-label={`${words}: ${name}`} onClick={onPress}
-      className="justify-self-start [grid-area:fact] @max-[860px]/list:justify-self-end @max-[860px]/list:[grid-column:name] @max-[860px]/list:[grid-row:1/3]">
+      className="shrink-0 justify-self-start [grid-area:fact]">
       {words}
     </Button>
   );
 }
+
+/** On a narrow list one line of both: the press after the name stands on into the empty start of the cores, and the name gives way to it. */
+export const NameAndFact = ({ children }: { children: ReactNode }) => (
+  <div className="contents @max-[860px]/list:-mr-5 @max-[860px]/list:flex @max-[860px]/list:items-center @max-[860px]/list:justify-between @max-[860px]/list:[grid-column:name] @max-[860px]/list:[grid-row:1/-1]">{children}</div>
+);
 
 export const Name = ({ children, className }: { children: ReactNode; className?: string }) => (
   <span title={typeof children === 'string' ? children : undefined} className={cn('min-w-0 truncate pr-1.5 text-body-lg leading-body-lg [grid-area:name]', className)}>{children}</span>
