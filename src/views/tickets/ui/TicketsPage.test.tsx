@@ -340,7 +340,7 @@ describe('finished tickets the list only counts', () => {
     fireEvent.click(screen.getByText(ko.tickets.findMore));
     await waitFor(() => expect(listed()).toHaveLength(3));
     expect(screen.queryByTestId('tickets-older-show')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByTestId('ticket-row-T-1'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('ticket-row-T-1')));
   });
 
   it('can be looked through from the search before a word is typed', async () => {
