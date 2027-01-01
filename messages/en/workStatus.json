@@ -713,8 +713,8 @@
         "unreadable": "The changed files could not be read",
         "late": "The changed files were not read in time. Atlas tries again."
       },
-      "landed": "Its commits are in the main branch.",
-      "partlyLanded": "Some of its commits are in the main branch."
+      "landed": "Its commits are merged into the main branch.",
+      "partlyLanded": "Some of its commits are merged into the main branch."
     },
     "leftBefore": "An earlier try to start this could not be cleared away. What is left is below.",
     "fail": {

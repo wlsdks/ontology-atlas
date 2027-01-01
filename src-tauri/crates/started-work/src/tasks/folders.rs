@@ -69,12 +69,21 @@ impl StartedWork {
         };
         let base = (self.settings.base_line)(&|args| checkout.git.text(args));
         let mut main_line: Vec<String> = Vec::new();
+        let here = |branch: &str| format!("refs/heads/{branch}");
         if let Some(base) = base {
-            let here = format!("refs/heads/{}", base.branch);
+            let here = here(&base.branch);
             main_line.push(base.reference);
             if !main_line.contains(&here) {
                 main_line.push(here);
             }
+        } else if checkout
+            .git
+            .text(&["remote"])
+            .is_some_and(|all| all.trim().is_empty())
+        {
+            // Without a remote no name but that of the main checkout's branch says where work goes.
+            let main = checkout.folders.first().filter(|one| !one.is_bare);
+            main_line.extend(main.and_then(|one| one.branch.as_deref()).map(here));
         }
         let tasks = known.into_iter().map(|task| TaskFolder {
             id: task.id,

@@ -182,9 +182,9 @@ it('says of a file what became of it unless it is new, which its mark tells, the
 it('says which commits are in the main branch, and nothing where Atlas has not seen them there', () => {
   const read = changesIn([{ of: folder('src'), files: [counted('src/a.ts', 1, 0)] }]);
   const { rerender } = render(drawn({ ...read, landed: 'whole' }));
-  expect(screen.getByTestId('work-landed')).toHaveTextContent('Its commits are in the main branch.');
+  expect(screen.getByTestId('work-landed')).toHaveTextContent('Its commits are merged into the main branch.');
   rerender(drawn({ ...read, landed: 'partly' }));
-  expect(screen.getByTestId('work-landed')).toHaveTextContent('Some of its commits are in the main branch.');
+  expect(screen.getByTestId('work-landed')).toHaveTextContent('Some of its commits are merged into the main branch.');
   rerender(drawn(read));
   expect(screen.queryByTestId('work-landed')).toBeNull();
 });
