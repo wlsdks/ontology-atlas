@@ -183,6 +183,7 @@ export const IMPORT_USAGE_VALUES = Object.freeze([
 
 export const VAULT_ISSUE_CODE_VALUES = Object.freeze([
   'unclosed-frontmatter',
+  'not-utf8',
   'parse-zero-keys',
   'malformed-frontmatter-line',
   'malformed-quoted-scalar',
@@ -214,6 +215,11 @@ export const VAULT_ISSUE_CODE_VALUES = Object.freeze([
   'path-without-code',
   'path-shared',
   'not-mapped-line-mismatch',
+  'not-a-graph-node',
+  'orphaned-relation-note',
+  'swallowed-relation-note',
+  'duplicate-file-name',
+  'path-drift',
 ]);
 
 export const NODE_UID_PATTERN =
