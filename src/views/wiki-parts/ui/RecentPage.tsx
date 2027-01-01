@@ -33,12 +33,12 @@ const SHOWN_PARTS = 12;
 /** Where no reason was written there is still a part to open, here and not only in the list, which may be folded. */
 function PartsToOpen({ parts }: { parts: ReadonlyMap<string, WikiPart> }) {
   return (
-    <ul data-testid="wiki-recent-parts" className="-mx-3 mt-4 empty:hidden">
+    <ul data-testid="wiki-recent-parts" className="mt-5 grid gap-1.5 empty:hidden">
       {[...parts.values()].slice(0, SHOWN_PARTS).map(({ key, name, definition }) => (
         <li key={key}>
-          <Link to="/$locale/library/" search={{ part: key }} className="block rounded-chip px-3 py-2 transition-colors hover:bg-[color:var(--color-overlay-2)]">
-            <span className="block text-body-lg leading-body-lg text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{name}</span>
-            {definition ? <span className="block truncate text-body leading-body text-[color:var(--color-text-tertiary)]">{definition}</span> : null}
+          <Link to="/$locale/library/" search={{ part: key }} className={cn(buttonVariants({ variant: 'fill' }), 'h-auto min-h-11 w-full flex-col items-start justify-center gap-0 px-4 py-2 text-left')}>
+            <span className="max-w-full [overflow-wrap:anywhere]">{name}</span>
+            {definition ? <span className="max-w-full truncate text-body leading-body font-normal text-[color:var(--color-text-tertiary)]">{definition}</span> : null}
           </Link>
         </li>
       ))}
