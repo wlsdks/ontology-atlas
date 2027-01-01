@@ -23,6 +23,19 @@ fn uncommitted_files_that_would_be_written_over_are_named_by_kind() {
 
 /// The same where the branch only moves on.
 #[test]
+fn a_move_forward_writes_over_no_ignored_file_either() {
+    let repo = Planted::new("merge-ignored", &[(".gitignore", ".env\n")]);
+    repo.branch_with(FEATURE, &[(".env", "THEIRS")]);
+    repo.write(".env", "SECRET");
+    let in_way = BranchRefusal::InWay {
+        changed: Vec::new(),
+        new: Vec::new(),
+        ignored: names(&[".env"]),
+    };
+    assert_eq!(why_not(&repo, AtConflict::Refuse), in_way);
+}
+
+#[test]
 fn a_deleted_file_that_the_merge_would_write_again_is_named() {
     for forwards in [true, false] {
         let repo = Planted::new("merge-deleted", &[("a.md", "a\n")]);
@@ -39,19 +52,6 @@ fn a_deleted_file_that_the_merge_would_write_again_is_named() {
         assert_eq!(why_not(&repo, AtConflict::Refuse), refused);
         assert!(!repo.work.join("a.md").exists());
     }
-}
-
-#[test]
-fn a_move_forward_writes_over_no_ignored_file_either() {
-    let repo = Planted::new("merge-ignored", &[(".gitignore", ".env\n")]);
-    repo.branch_with(FEATURE, &[(".env", "THEIRS")]);
-    repo.write(".env", "SECRET");
-    let in_way = BranchRefusal::InWay {
-        changed: Vec::new(),
-        new: Vec::new(),
-        ignored: names(&[".env"]),
-    };
-    assert_eq!(why_not(&repo, AtConflict::Refuse), in_way);
 }
 
 /// It stops only a merge that would write that very file.
