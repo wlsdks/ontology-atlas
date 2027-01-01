@@ -2,7 +2,7 @@
 title: "A rename keeps what every name means"
 doc_type: improvement
 status: current
-area: vault
+area: ontology-model
 date: 2027-01-01
 result: "four of four planted renames damaged a relation or a code path before, none after"
 ---
