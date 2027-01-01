@@ -6,12 +6,12 @@ import { useLocalVaultState } from "@/entities/vault-session";
 import {
   DESTINATION_ADDRESS,
   EXAMPLE_RAIL_DESTINATIONS,
-  landingForVaultShape,
   railDestinationsForVaultShape,
   type DestinationId,
 } from "@/shared/config/destinations";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { rememberEnteredFolder } from "@/shared/lib/navigation/entered-folder";
+import { landingOfFolder } from "@/shared/lib/navigation/folder-landing";
 import { isAllProjectsRoute, isMapCanvasRoute, keepsRoute, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
@@ -20,7 +20,7 @@ import { resolveActiveNavRailItem } from "@/widgets/app-nav-rail";
 
 /**
  * Keeps a folder change from leaving the person on a screen the new folder's rail does not draw: it
- * opens that folder's first screen (`landingForVaultShape`) and a notice names it, but for a folder made just now. A screen the new
+ * opens that folder's first screen (`landingOfFolder`) and a notice names it, but for a folder made just now. A screen the new
  * rail draws stays, and so does one opened by a key, a link or a run's door while the folder was
  * already open. The folder is remembered per history entry, so Back to a screen of the last folder
  * is a folder change too.
@@ -45,7 +45,7 @@ export function FolderScreen({ pathname, busy, children }: { pathname: string; b
   // Stays set until the landing is on show, so the screen left behind is not drawn again on the way.
   const [leaving, setLeaving] = useState<string | null>(null);
   const strands = folder !== null && entry !== null && openedIn !== null && openedIn !== folder && !drawn;
-  const landing = landingForVaultShape(shape) ?? "map";
+  const landing = landingOfFolder(folder, shape) ?? "map";
 
   useEffect(() => {
     if (folder !== null && entry !== null && !strands && openedIn !== folder) setOpenedIn(folder);

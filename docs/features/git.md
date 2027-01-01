@@ -670,7 +670,8 @@ has an answer.
 What each request to an agent of a task changed in this repository, whether a tool or a
 command wrote it, kept for 14 days. The list groups the requests by ticket, by task or by
 agent; under it stands what was taken back here. A press on a group or on one request
-opens its files with their changed lines.
+opens its files with their changed lines. In Work the same undo stands under the
+[changed files](./work-status.md#tasks-handed-to-an-agent) of a task, for that task alone.
 
 **Undo** first shows what it would do, file by file: the lines that go, the files that
 are deleted or made again, and those that stay, with the reason. The next press does

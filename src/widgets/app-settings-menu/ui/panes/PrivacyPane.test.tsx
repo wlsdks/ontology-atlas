@@ -159,7 +159,7 @@ describe('Privacy · data says what can leave and what this computer remembers',
     const row = screen.getByTestId('app-settings-recent-folders');
     expect(row).toHaveTextContent("after a restart Atlas cannot read them until you choose them again, except those in ~/Ontology Atlas. The agent's undo history goes too, also for folders no longer listed.");
     fireEvent.click(screen.getByTestId('app-settings-recent-forget-all'));
-    expect(row).toHaveTextContent("Press again to clear the list, permissions, undo history, lists of past chats and Harness history");
+    expect(row).toHaveTextContent("Press again to clear the list, permissions, undo history, lists of past chats, unsent messages to these folders and Harness history");
   });
 
   const clearAll = async () => {

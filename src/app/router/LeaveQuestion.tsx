@@ -15,6 +15,7 @@ import {
   askedEnding,
   dropUnsavedText,
   endingAsks,
+  endingLosesOnlyPictures,
   endingLosesWords,
   endAsking,
   hasUnsavedText,
@@ -44,6 +45,12 @@ const WORDS_WITH_DRAFTS = {
   leave: WORDS.leave,
   quit: { ...WORDS.quit, body: 'quitBodyDrafts' },
   restart: { ...WORDS.restart, body: 'restartBodyDrafts' },
+} as const;
+
+/** The text beside a pasted picture outlives the app, so only the picture is called lost, and nothing is discarded. */
+const WORDS_WITH_PICTURES = {
+  quit: { ...WORDS.quit, body: 'quitBodyPictures', leave: 'quit' },
+  restart: { ...WORDS.restart, body: 'restartBodyPictures', leave: 'restart' },
 } as const;
 
 const TEXT_FIELD = 'textarea, input:not([type="checkbox"], [type="radio"], [type="button"]), [contenteditable="true"]';
@@ -140,12 +147,13 @@ export function LeaveQuestion() {
   const running = useSyncExternalStore(subscribeRunning, runningThings, nothingRunning);
   const stops = useHeldValue(ending ? running : null) ?? nothingRunning();
   const losesWords = useHeldValue(open ? (!ending || endingLosesWords() ? 'some' : 'none') : null) !== 'none';
+  const picturesOnly = useHeldValue(ending ? (endingLosesOnlyPictures() ? 'yes' : 'no') : null) === 'yes';
   const offersWhenDone = canEndWhenDone && asked === 'quit' && !losesWords && stops.agents + stops.chats > 0;
   const quitWhenDone = () => {
     stay();
     answerQuit('whenDone');
   };
-  const words = (withDrafts ? WORDS_WITH_DRAFTS : WORDS)[asked];
+  const words = picturesOnly && asked !== 'leave' ? WORDS_WITH_PICTURES[asked] : (withDrafts ? WORDS_WITH_DRAFTS : WORDS)[asked];
   useEffect(() => {
     if (ending === 'quit') answerQuit('shown');
   }, [ending]);

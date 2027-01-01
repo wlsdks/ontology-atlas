@@ -3,11 +3,14 @@ import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 
 import { useCallback, useEffect, useState } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
+import { firstMapGoesBeside } from "@/shared/lib/vault-folder/project-vault-dir";
 import { readArrivalMemory, writeArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 import { type CreateNodeKind } from "../../ui/create/CreateNodeForm";
 import { createDefaultsFromSelection } from "./create-defaults";
 
 interface Options {
+  /** Asks where the first map of code goes, in place of writing a concept among it. */
+  askForMapIn: (project: string, by: 'hand') => void;
   placeRoot: string | null;
   createNodeIntent: boolean;
   ontologySearchOpen: boolean;
@@ -27,7 +30,7 @@ export interface CreateNodeDefaults {
 }
 
 export function useTopologyCreateIntent({
-  placeRoot, createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
+  askForMapIn, placeRoot, createNodeIntent, ontologySearchOpen, shortcutsOpen, setOntologySearchOpen,
   setShortcutsOpen, setDocsDrawerOpen, setRouteState, topologyAuthoring, topologyCanvasFocus
 }: Options) {
   const { canCreateNode, createNodeOpen, setCreateNodeOpen, createSelection, firstKindToMake } = topologyAuthoring;
@@ -62,7 +65,9 @@ export function useTopologyCreateIntent({
     setFullDetailSlug(null);
     setCreateNodeOpen(true);
   };
-  const openCreateFormRef = useLatestRef(openCreateForm);
+  const askedFor = placeRoot !== null && firstMapGoesBeside(placeRoot) ? placeRoot : null;
+  const beginConcept = (overrides: Partial<Omit<CreateNodeDefaults, "opening">>) => (askedFor === null ? openCreateForm(overrides) : askForMapIn(askedFor, 'hand'));
+  const beginConceptRef = useLatestRef(beginConcept);
   const leaveIntents = useCallback(() => setRouteState((current) => ({
     ...current,
     createNodeIntent: false,
@@ -70,9 +75,9 @@ export function useTopologyCreateIntent({
     meaningEditParam: null,
   }), { replace: true }), [setRouteState]);
   const openCreateNode = useCallback((overrides: Partial<Omit<CreateNodeDefaults, "opening">> = {}) => {
-    openCreateFormRef.current(overrides);
+    beginConceptRef.current(overrides);
     leaveIntents();
-  }, [leaveIntents, openCreateFormRef]);
+  }, [beginConceptRef, leaveIntents]);
   const openCreateNodeWithKind = useCallback(
     (kind: CreateNodeKind) => openCreateNode({ kind, parent: "" }),
     [openCreateNode],
@@ -87,11 +92,13 @@ export function useTopologyCreateIntent({
   const [answeredCreateAsk, setAnsweredCreateAsk] = useState(false);
   if (answeredCreateAsk !== createAsked) {
     setAnsweredCreateAsk(createAsked);
-    if (createAsked && !createNodeOpen) openCreateForm();
+    if (createAsked && !createNodeOpen && askedFor === null) openCreateForm();
   }
   useEffect(() => {
-    if (createAsked) leaveIntents();
-  }, [createAsked, leaveIntents]);
+    if (!createAsked) return;
+    if (askedFor !== null) askForMapIn(askedFor, 'hand');
+    leaveIntents();
+  }, [askForMapIn, askedFor, createAsked, leaveIntents]);
   return {
     topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive, createNodeDefaults,
     topologyCreateNodeBlockingActive, openCreateNodeWithKind, openCreateNode, openSearch,

@@ -51,7 +51,7 @@ export function NewFolderDialog({
           headerEnd={<CloseButton label={t('close')} onClick={onClose} className="-mt-1 -mr-1 flex-none" />}
         />
       </Dialog>
-      <BuildFromCodeConfirmDialog build={flow.codeProject} agent={flow.codeAgent} />
+      <BuildFromCodeConfirmDialog build={flow.codeProject} offerOpenAsIs agent={flow.codeAgent} />
     </>
   );
 }

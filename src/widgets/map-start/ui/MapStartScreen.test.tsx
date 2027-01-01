@@ -14,7 +14,7 @@ function show(change: Partial<MapStartScreenProps> = {}) {
     <IntlProvider locale="en" messages={messages}>
       <MapStartScreen
         project="shop" folders={[{ path: 'src', files: 3 }]} pictureReady holds={{ kind: 'code' }}
-        stage={{ kind: 'ready', agent: 'Codex', provider: 'OpenAI' }} mapPlace="atlas/" read={new Set()} prompt="Build the map"
+        stage={{ kind: 'ready', agent: 'Codex', provider: 'OpenAI' }} mapPlace="atlas/" read={new Set()} prompt="Build the map" onAskWhere={null}
         organizationBusy={false} isOrganizationChosen={false} isConversationOpen={false} {...act} {...change}
       />
     </IntlProvider>,

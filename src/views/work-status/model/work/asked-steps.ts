@@ -13,8 +13,8 @@ export const stepOf = (left: Left): Step | null => {
 /** What became of the words: `null` is that the agent has them. */
 export type NotAsked = Extract<BoxNotice, { is: 'refused' }> | 'not-told' | 'in-terminal' | 'not-opened';
 
-export interface AskedStep {
-  step: Step;
+export interface AskedStep<S extends string = Step> {
+  step: S;
   atMs: number;
   /** What was left as it was asked. */
   left: string;
@@ -36,18 +36,18 @@ export interface AfterAsking {
 const SETTLES_MS = 12_000;
 
 /** Whether the agent still has the step in hand: until its turn ended and Git was asked after that. */
-export function isUnderWay({ is, atMs, turnEndedAtMs }: AskedStep, { isAtRest, readAtMs, nowMs }: AfterAsking): boolean {
+export function isUnderWay({ is, atMs, turnEndedAtMs }: AskedStep<string>, { isAtRest, readAtMs, nowMs }: AfterAsking): boolean {
   if (is !== 'sent') return is === 'sending';
   const endedAtMs = turnEndedAtMs ?? (isAtRest && nowMs - atMs > SETTLES_MS ? atMs + SETTLES_MS : null);
   // A step that changed nothing moves no stamp, so Git may not be asked again.
   return endedAtMs === null || (readAtMs <= endedAtMs && nowMs - endedAtMs < SETTLES_MS);
 }
 
-/** The step last asked of each task's agent. It lives as long as the app, so leaving Work and coming back finds it. */
-export function createAskedSteps(now: () => number) {
-  let steps: Readonly<Record<string, AskedStep>> = {};
+/** The step last asked of each task's agent, or whatever else it was last sent. It lives as long as the app, so leaving Work and coming back finds it. */
+export function createAskedSteps<S extends string = Step>(now: () => number) {
+  let steps: Readonly<Record<string, AskedStep<S>>> = {};
   const listeners = new Set<() => void>();
-  const set = (task: string, step: AskedStep) => {
+  const set = (task: string, step: AskedStep<S>) => {
     steps = { ...steps, [task]: step };
     listeners.forEach((listener) => listener());
   };
@@ -73,9 +73,9 @@ export function createAskedSteps(now: () => number) {
       return undefined;
     },
     /** One press sends once: another waits until this one was answered. */
-    async ask(task: string, step: Step, left: string, send: () => Promise<NotAsked | null>): Promise<void> {
+    async ask(task: string, step: S, left: string, send: () => Promise<NotAsked | null>): Promise<void> {
       if (steps[task]?.is === 'sending') return;
-      const asked: AskedStep = { step, left, atMs: now(), is: 'sending', why: null, turnEndedAtMs: null };
+      const asked: AskedStep<S> = { step, left, atMs: now(), is: 'sending', why: null, turnEndedAtMs: null };
       set(task, asked);
       const why = await send();
       if (steps[task] === asked) set(task, { ...asked, is: why === null ? 'sent' : 'not-asked', why });

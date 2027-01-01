@@ -8,10 +8,12 @@ routes: [/topology]
 
 # Agent panel
 
-Ordinary unsent chat text waits in its dock for as long as the app runs: after
+Ordinary unsent chat text waits in its dock while the app runs: after
 another screen, and after another folder was opened and this one again. Every
 chat dock keeps its own, by the folder's path; another folder with the same name
-does not inherit it. It is held in memory only, so quitting asks first. Sending
+does not inherit it. The folder's own conversation keeps it on this
+computer until it is sent or cleared, also after a quit; any other dock holds it in memory only,
+so quitting asks first. Sending
 or clearing removes the recoverable text. A request the app prepares goes into the box alone: the
 person's own words wait in one line above it, come back once it is sent or cleared, and **Add now**
 puts them after it. The map's coding-agent and built-in panels share that box, and only the open one

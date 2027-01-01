@@ -23,7 +23,7 @@ opens on the one that was left.
 ## The list
 
 What needs the person comes first: **Open tickets**, those whose agent waits
-before those at work and those at rest; then **Not taken yet**, then **State not
+before those at work and those whose agent ended; then **Not taken yet**, then **State not
 known** (the branch is gone, or the file cannot be read), then what was merged,
 by day. An open ticket is a whole slip with its number and state, since when, and
 the question or, in this order, how many changed files lie outside its scope, the
@@ -35,14 +35,14 @@ same in the list and at the head of the opened ticket. Nobody sets it.
 
 | State | When |
 |---|---|
-| Not begun | No agent took it, or the one that did changed nothing yet and is not at work |
+| Not begun | No agent took it |
 | Working | Its agent works |
-| Waits for you | Its agent asked something |
-| At rest | Not closed, and nobody is seen at work on it |
+| Waiting for you | Its agent asked something |
+| Agent ended | Not closed, and nobody is seen at work on it: what Work calls just ended |
 | To merge | Its agent closed it, and main does not have the work; the program may still be open |
 | Merged | Main has it |
 | No branch | The branch is gone and nothing says it was merged |
-| Not known | Git could not tell, or the file cannot be read |
+| Not known | Git could not tell, the file cannot be read, or the agent says nothing of itself, as where the session list is off |
 
 - **It goes on by itself.** While the page is visible it asks every 1.5 seconds
   whether anything changed and reads again only then. A row that moves is seen to

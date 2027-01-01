@@ -15,7 +15,7 @@ import { readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tre
 import type { OutlineFolder } from "@/shared/lib/open-vault/tree-facts-protocol";
 import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
 import { hostPlatformFrom } from "@/shared/lib/desktop-shell/host-platform";
-import { firstMapSource, mapsCode, openedCodeOf } from "@/shared/lib/vault-folder/project-vault-dir";
+import { firstMapGoesBeside, firstMapSource, mapsCode, openedCodeOf, PROJECT_VAULT_DIR } from "@/shared/lib/vault-folder/project-vault-dir";
 import { useIsToBeSent } from "@/widgets/agent-talk-panel";
 import { MapStartScreen, type MapStartHolds, type MapStartStage } from "@/widgets/map-start";
 
@@ -68,6 +68,8 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
   const documents = isCode ? 0 : plainDocumentCount(vault.manifest) - (vault.manifest?.docs.filter((doc) => doc.frontmatter?.kind === "vault-readme").length ?? 0);
   const holds: MapStartHolds = isCode ? { kind: "code" } : documents > 0 ? { kind: "notes", count: documents } : { kind: "nothing" };
   const folders = useOutline(holds.kind === "nothing" ? null : source, isCode ? "source" : "notes");
+  const goesBesideCode = placeRoot !== null && firstMapGoesBeside(placeRoot);
+  const askForMap = goesBesideCode && placeRoot !== null ? () => vault.askForMapIn(placeRoot, 'agent') : null;
   const organizationOffer = useOrganizationOffer(isCode ? null : contents?.shape ?? null, placeRoot);
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent, agentDockOpen, hasEntered, directProvider } = orchestration;
 
@@ -106,10 +108,11 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
       pictureReady={folders !== null}
       holds={holds}
       stage={stage}
-      mapPlace={source !== null && placeRoot !== null && source !== placeRoot ? `${placeRoot.slice(source.length + 1).replaceAll("\\", "/")}/` : null}
+      mapPlace={goesBesideCode ? `${PROJECT_VAULT_DIR}/` : source !== null && placeRoot !== null && source !== placeRoot ? `${placeRoot.slice(source.length + 1).replaceAll("\\", "/")}/` : null}
       read={run?.read ?? NONE_READ}
       prompt={analyzePrompt}
-      onBuild={sendAnalyzeToAgent}
+      onAskWhere={askForMap}
+      onBuild={askForMap ?? sendAnalyzeToAgent}
       onSetUpAgent={setUpAgent}
       onOpenConversation={openVaultAgent}
       isConversationOpen={agentDockOpen && hasEntered}

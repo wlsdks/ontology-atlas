@@ -394,8 +394,8 @@
   "standing": {
     "not-begun": "開始前",
     "works": "作業中",
-    "waits": "回答待ち",
-    "rests": "休止中",
+    "waits": "返事待ち",
+    "rests": "エージェント終了",
     "done": "マージ待ち",
     "merged": "マージ済み",
     "gone": "ブランチなし",

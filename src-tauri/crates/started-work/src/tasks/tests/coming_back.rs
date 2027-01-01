@@ -23,8 +23,35 @@ fn stopped(desk: &mut Desk, message: &str) -> StartedTask {
     desk.wait_for_begin(task.id);
     desk.restart();
     let row = only(desk);
-    assert_eq!(row.session, task.session);
+    assert_eq!((row.id, row.session), (task.id, task.session));
     row
+}
+
+#[test]
+fn a_line_without_an_id_or_with_that_of_another_work_goes_by_its_conversation() {
+    let mut desk = Desk::new();
+    let tasks = ["one", "two"].map(|message| desk.started(message));
+    for task in &tasks {
+        desk.wait_for_begin(task.id);
+    }
+    let [one, two] = tasks;
+    let file = desk.at(&format!("home/kept/{}.json", two.session));
+    for id in [None, Some(one.id)] {
+        let mut line = line_of(&desk, two.session);
+        line.as_object_mut().unwrap().remove("id");
+        if let Some(id) = id {
+            line["id"] = json!(id);
+        }
+        fs::write(&file, line.to_string()).unwrap();
+        desk.restart();
+        let rows = desk.work.list().unwrap();
+        let id_of = |session| rows.iter().find(|row| row.session == session).unwrap().id;
+        let ids = [id_of(one.session), id_of(two.session)];
+        assert_ne!(ids[0], ids[1]);
+        if id.is_none() {
+            assert_eq!(ids, [one.id, two.session]);
+        }
+    }
 }
 
 fn place(desk: &Desk) -> Place {
@@ -43,6 +70,7 @@ fn the_kept_line_holds_the_approved_fields_and_nothing_else_of_the_message() {
     assert_eq!(
         line_of(&desk, task.session),
         json!({
+            "id": task.id,
             "format": 1,
             "repository": desk.at("shop"),
             "worktree": task.folder,

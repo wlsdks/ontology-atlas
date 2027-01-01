@@ -188,7 +188,7 @@ brings the old way back: there closing quits Atlas.
   off in **Settings** or cannot be read, since nothing then tells when Claude Code is done.
 - **Coming back.** The Dock or the panel's Open Atlas opens the window at the place you left; Open on a
   session's row opens it at that session.
-- **What keeps the page.** Unsent words, an agent at work, an open terminal, a running schedule, an update
+- **What keeps the page.** Words that end with Atlas, an agent at work, an open terminal, a running schedule, an update
   being installed, a result of [Teach the AI](teach-ai.md) not copied yet, wiki pages being written by the
   model on this computer or waiting for a yes, and a summary under way in Review. The window is hidden then,
   and its page goes once none of them is left. The idle conversation of the agent that runs on an API key
