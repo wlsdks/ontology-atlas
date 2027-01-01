@@ -33,10 +33,23 @@ const CODE_FOLDERS: [&str; 7] = [
     "src/", "mcp/", "cli/", "app/", "tests/", "scripts/", ".claude/",
 ];
 
+/// The folders of a map: what starts so is a slug.
+pub const ONTOLOGY_SLUG_PREFIXES: [&str; 4] =
+    ["capabilities/", "domains/", "elements/", "documents/"];
+
 /// Whether an entry under `elements:` that names no document is a path to code, so that it is no
 /// reference that leads nowhere.
 pub fn is_code_path(entry: &str) -> bool {
-    CODE_FOLDERS.iter().any(|folder| entry.starts_with(folder)) || entry.contains('.')
+    let starts_in = |folders: &[&str]| folders.iter().any(|folder| entry.starts_with(folder));
+    let has_extension = || {
+        entry.rsplit_once('.').is_some_and(|(_, extension)| {
+            !extension.is_empty() && extension.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        })
+    };
+    !starts_in(&ONTOLOGY_SLUG_PREFIXES)
+        && (starts_in(&CODE_FOLDERS)
+            || has_extension()
+            || (entry.contains('.') && entry.contains('/')))
 }
 
 /// Which of a document's names a reference matched.
@@ -238,16 +251,26 @@ mod tests {
     }
 
     #[test]
-    fn a_code_path_lies_in_a_code_folder_or_holds_a_dot() {
+    fn a_code_path_lies_in_a_code_folder_or_reads_as_a_file_and_never_as_a_slug() {
         for path in [
             "app/page",
             ".claude/rules",
             "lib/pay.ts",
             "lib/pay.rs#charge",
+            "pay.ts",
+            "packages/v1.2/pay",
         ] {
             assert!(is_code_path(path), "{path}");
         }
-        for name in ["pay", "shop/store", "elements/store"] {
+        for name in [
+            "pay",
+            "shop/store",
+            "elements/store",
+            "elements/node.js-runtime",
+            "elements/node.js",
+            "release 1.2 notes",
+            "pay.",
+        ] {
             assert!(!is_code_path(name), "{name}");
         }
     }

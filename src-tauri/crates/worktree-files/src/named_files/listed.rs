@@ -41,13 +41,12 @@ const KEEPS_SECRETS: [&str; 15] = [
 ];
 
 /// Password stores, private keys, and what Terraform keeps secrets in.
-const SECRET_ENDINGS: [&str; 8] = [
+const SECRET_ENDINGS: [&str; 7] = [
     ".gpg",
     ".kdbx",
     ".p8",
     ".ppk",
     ".tfstate",
-    ".tfstate.backup",
     ".tfvars",
     ".tfvars.json",
 ];
@@ -151,9 +150,10 @@ fn keeps_a_secret(name: &str) -> bool {
     folded.starts_with(".env")
         || KEEPS_SECRETS.contains(&folded.as_str())
         || is_service_account_key(&folded)
-        || ["id_dsa", "id_ecdsa"]
+        || ["id_dsa", "id_ecdsa", "id_ed25519", "id_rsa"]
             .iter()
             .any(|start| folded.starts_with(start))
+        || folded.contains(".tfstate.")
         || SECRET_ENDINGS.iter().any(|end| folded.ends_with(end))
         || is_credential_name(name)
 }
@@ -161,7 +161,9 @@ fn keeps_a_secret(name: &str) -> bool {
 /// Code may be called so too, and a key is always JSON.
 fn is_service_account_key(folded: &str) -> bool {
     folded.ends_with(".json")
-        && (folded.starts_with("service-account") || folded.starts_with("service_account"))
+        && ["serviceaccount", "service-account", "service_account"]
+            .iter()
+            .any(|name| folded.contains(name))
 }
 
 /// A quote would end the name where a program reads it, and a break would end its line.

@@ -9,9 +9,8 @@ use answer_format::collation::compare_text;
 use confined_files::SourceFiles;
 use serde::Serialize;
 use source_scan::{IgnoredNames, is_module_extension, list_source_files};
-use vault_document::{LoadedDocument, ReferenceIndex};
+use vault_document::{LoadedDocument, ONTOLOGY_SLUG_PREFIXES, ReferenceIndex};
 
-const ONTOLOGY_SLUG_PREFIXES: [&str; 4] = ["capabilities/", "domains/", "elements/", "documents/"];
 const CODE_EXTENSIONS: [&str; 5] = [".ts", ".js", ".mjs", ".tsx", ".json"];
 const SUGGESTION_WALK_FILES: usize = 4000;
 
