@@ -57,6 +57,12 @@ it.each([[17, 5], [300, 9]])('folds %i files in %i places into rows that still a
   expect(screen.getByTestId('work-newest')).toBeVisible();
 });
 
+it('calls a folder a folder once', () => {
+  render(drawn(changesIn([{ of: folder('docs/old folder'), files: [counted('docs/old folder/a.md', 1, 0)] }, { of: folder('src'), files: [counted('src/a.ts', 1, 0)] }])));
+  expect(screen.getByText('old folder')).toBeVisible();
+  expect(screen.getByText('src folder')).toBeVisible();
+});
+
 it('unfolds the other places and folds them around the one that is pressed', () => {
   render(drawn(manyFiles(300, 9)));
   fireEvent.click(screen.getByTestId('work-parts-rest'));

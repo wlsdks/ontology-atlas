@@ -42,7 +42,10 @@
   "remoteHelp": "可在 GitHub 或 GitLab 仓库页面的 Code 按钮中复制 URL。",
   "remoteRunning": "正在连接…",
   "remoteSaved": "已连接远程仓库。{hasCommits, select, yes {还没有推送任何内容：点“推送”即可推送提交。} other {}}",
-  "remoteReplaced": "已更换远程仓库。{hasCommits, select, yes {还没有推送任何内容：点“推送”即可推送提交。} other {}}原地址：{previous}",
+  "remoteReplaced": "已更改远程地址，没有发送任何内容。原地址：{previous}",
+  "remoteChangeBody": "此仓库推送和拉取都用这个地址。更改时不会发送任何内容。",
+  "remoteChangeHidden": "当前地址含有登录信息，这里已省略。更改后只保留你输入的地址。",
+  "remoteChangeSubmit": "更改地址",
   "remoteFailedSafe": "提交仍在这台电脑上。",
   "historyEmptyHint": "编辑文档后，在 Changes 中提交。",
   "retryButton": "重新检查",
@@ -1090,14 +1093,17 @@
   },
   "account": {
     "press": "账号",
-    "title": "此仓库使用的账号",
+    "title": "此仓库的账号和地址",
     "author": "提交作者",
     "authorUse": "写入在此创建的提交",
     "from": "在 <code>{file}</code> 中设置",
     "change": "更改",
     "unfamiliar": "最近 200 个提交中没有这个邮箱",
     "fromHere": "在此仓库中设置",
-    "hint": "提交作者 {name}"
+    "hint": "提交作者 {name}",
+    "remote": "远程仓库地址",
+    "remoteHidden": "不显示地址中的登录信息",
+    "remoteChange": "更改远程地址"
   },
   "agents": {
     "place": "智能体的更改",

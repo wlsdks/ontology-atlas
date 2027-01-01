@@ -101,6 +101,25 @@ fn status_tells_no_remote_from_a_branch_never_sent_from_a_detached_head() {
     assert_eq!(status.head_short_hash.as_deref(), Some(head.as_str()));
 }
 
+#[test]
+fn status_tells_the_address_of_origin_without_what_signs_in() {
+    let scratch = Scratch::new("status-address");
+    let told = || {
+        let status = serde_json::to_value(git_status(scratch.vault()).unwrap()).unwrap();
+        (
+            status["originAddress"].as_str().map(String::from),
+            status["originHidesSignIn"] == true,
+        )
+    };
+    assert_eq!(told(), (None, false));
+    let url = "https://dana:madeup@host.example/shop.git";
+    scratch.git(&["remote", "add", "origin", url]);
+    assert_eq!(told(), (Some("https://host.example/shop.git".into()), true));
+    // One press could not change both.
+    scratch.git(&["config", "remote.origin.pushurl", "/elsewhere.git"]);
+    assert_eq!(told(), (None, false));
+}
+
 /// Each of these would otherwise be shown as an answer: no branch to follow, nothing to push or pull,
 /// no remote, no merge left open.
 #[cfg(unix)]

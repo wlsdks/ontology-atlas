@@ -116,6 +116,7 @@
     "unreadable": "文件没有改动。Atlas 会继续尝试读取。",
     "choose": "选择代码文件夹",
     "again": "重新读取",
+    "openGit": "打开 Git",
     "folder-gone": "连接到 {project} 的代码文件夹不在原来的位置了。"
   },
   "quote": "“{words}”",

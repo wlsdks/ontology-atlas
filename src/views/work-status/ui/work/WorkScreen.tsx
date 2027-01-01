@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useOpenFolderManifest } from '@/entities/vault-session';
+import { useConceptTitles } from '@/entities/vault-session';
 import { standsIn } from '@/features/projects-folder';
 import { useSavedRules, versionToAskAbout } from '@/shared/lib/started-work/saved-rules';
 import { useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
@@ -102,8 +102,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   useKeepLastTask(task);
   const agentStandings = useStandings(work.rows);
   const changesOf = useTaskChanges(monitor, work.rows, task?.repository ?? (front.isStartShown ? front.project : root), agentStandings);
-  const { docs } = useOpenFolderManifest();
-  const titles = useMemo(() => new Map(docs.map(({ slug, title }) => [slug, title])), [docs]);
+  const titles = useConceptTitles();
   const titleOf = (note: string) => titles.get(note) || note;
   const taskName = (id: string) => {
     const named = work.rows.find(({ key }) => key === id);

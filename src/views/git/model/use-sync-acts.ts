@@ -24,11 +24,16 @@ export interface SyncMessage {
   tone: "said" | "failed";
   place: "bar" | "line";
   text: string;
+  /** The remote was not reached, and its address may be why. */
+  doubtsAddress?: boolean;
 }
 
 const said = (text: string): SyncMessage => ({ tone: "said", place: "bar", text });
 const saidAtLength = (text: string): SyncMessage => ({ tone: "said", place: "line", text });
 const failed = (text: string): SyncMessage => ({ tone: "failed", place: "line", text });
+/** A service asks for a sign-in where nothing is at an address, as where the person may not see what is. */
+const DOUBTS_ADDRESS: ReadonlySet<string> = new Set(["remote-unreachable", "remote-auth"]);
+const failedWith = (error: unknown, failureLookup: FailureLookup): SyncMessage => ({ ...failed(gitErrorMessage(error, failureLookup)), doubtsAddress: DOUBTS_ADDRESS.has(parseNativeError(error).code ?? "") });
 
 /** An act under way. It ends in Rust whatever screen the person is on by then. */
 interface SyncRun {
@@ -120,8 +125,7 @@ export function useSyncActs({
       // The commit the person saw is the one sent: a push after a later commit is refused.
       const answer = await pushBranch(vaultPath, { branch, head: headHash, upstream, isFirst: firstSend });
       if (!answer) return null;
-      const refused = answer.message ? gitErrorMessage(answer.message, failureLookup) : answer.guidance;
-      if (!answer.pushed) return refused ? failed(refused) : null;
+      if (!answer.pushed) return answer.message ? failedWith(answer.message, failureLookup) : answer.guidance ? failed(answer.guidance) : null;
       if (!answer.upstreamSet && answer.message) return failed(gitErrorMessage(answer.message, failureLookup));
       return firstSend ? saidAtLength(t("remoteDoneFirstSend", { branch })) : said(t("remoteDonePush"));
     },
@@ -134,7 +138,7 @@ export function useSyncActs({
       setTold(null);
       const cancelWords = afterRest(() => changeRun({ wordsSinceMs: Date.now() }), WORDS_AFTER_MS);
       // The files in conflict stand under the bar, so what Git printed on the way to them stays out.
-      const inWords = (error: unknown) => failed(gitErrorMessage(parseNativeError(error).code === "pull-conflict" ? "pull-conflict" : error, failureLookup));
+      const inWords = (error: unknown) => failedWith(parseNativeError(error).code === "pull-conflict" ? "pull-conflict" : error, failureLookup);
       const came = await asOwnAct(vaultPath ?? "", () => act(kind).catch(inWords));
       // One that stops in a conflict comes as an error, and has written files too.
       if (kind === "pull") tellFilesMoved(vaultPath ?? "");

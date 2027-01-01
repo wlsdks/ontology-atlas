@@ -83,9 +83,12 @@ function FileRow({ file, name, isNow, isInPart, presses }: { file: ChangedFile; 
 /** A concept by its title, a folder by its last name, or by its whole path where two would read the same. */
 export function usePlaceName(places: readonly PlaceOf[], titleOf: (note: string) => string): (of: PlaceOf) => string {
   const t = useTranslations('workStatus.startWork.pane');
+  // A folder may be called a folder already.
+  const word = t('folderOf', { name: '' }).trim();
+  const inWords = (name: string) => (name.toLowerCase().endsWith(word) ? name : t('folderOf', { name }));
   const plain = (of: PlaceOf) => {
-    if (of.kind === 'folder') return of.folder === '' ? t('top') : t('folderOf', { name: lastNameOf(of.folder) });
-    return of.kind === 'concept' ? titleOf(of.note) : t('folderOf', { name: titleOf(of.note) });
+    if (of.kind === 'folder') return of.folder === '' ? t('top') : inWords(lastNameOf(of.folder));
+    return of.kind === 'concept' ? titleOf(of.note) : inWords(titleOf(of.note));
   };
   const count = new Map<string, number>();
   for (const of of places) count.set(plain(of), (count.get(plain(of)) ?? 0) + 1);

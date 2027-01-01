@@ -15,6 +15,7 @@ import { StepLines } from './StepLines';
 import { TERMINAL_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
 import { useShownCommand } from './use-shown-command';
+import { useToolWord } from './use-tool-word';
 
 const COUNTED = { changed: 'changedFiles', ran: 'ranCommands', read: 'readFiles', used: 'usedTools' } as const;
 
@@ -68,6 +69,7 @@ function useOutcome(): (kinds: readonly StepsOfKind[], isLast: boolean) => { wor
 function useUnsaid(): (steps: readonly StepLine[], kinds: readonly StepsOfKind[]) => { shown: string; whole: string; isProse: boolean } {
   const t = useTranslations('workStatus.conversation');
   const shownOf = useShownCommand();
+  const toolWord = useToolWord();
   return (steps, kinds) => {
     const kind = kinds[0];
     const andMore = (count: number) => (count > 0 ? ` ${t('andMore', { count })}` : '');
@@ -78,7 +80,7 @@ function useUnsaid(): (steps: readonly StepLine[], kinds: readonly StepsOfKind[]
       return { shown: words, whole: words, isProse: true };
     }
     const last = steps.at(-1);
-    const { shown, whole } = shownOf(kind ? kind.names.join(', ') : last ? aboutStep(last.body.step) : '');
+    const { shown, whole } = shownOf(kind ? (kind.act === 'used' ? kind.names.map(toolWord) : kind.names).join(', ') : last ? aboutStep(last.body.step) : '');
     const more = andMore(kind?.more ?? 0);
     return { shown: shown + more, whole: whole + more, isProse: false };
   };

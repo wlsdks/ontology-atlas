@@ -23,6 +23,25 @@ fn uncommitted_files_that_would_be_written_over_are_named_by_kind() {
 
 /// The same where the branch only moves on.
 #[test]
+fn a_deleted_file_that_the_merge_would_write_again_is_named() {
+    for forwards in [true, false] {
+        let repo = Planted::new("merge-deleted", &[("a.md", "a\n")]);
+        repo.branch_with(FEATURE, &[("a.md", "theirs\n")]);
+        if !forwards {
+            repo.commit(&[("mine.md", "mine\n")]);
+        }
+        std::fs::remove_file(repo.work.join("a.md")).unwrap();
+        let refused = BranchRefusal::InWay {
+            changed: names(&["a.md"]),
+            new: Vec::new(),
+            ignored: Vec::new(),
+        };
+        assert_eq!(why_not(&repo, AtConflict::Refuse), refused);
+        assert!(!repo.work.join("a.md").exists());
+    }
+}
+
+#[test]
 fn a_move_forward_writes_over_no_ignored_file_either() {
     let repo = Planted::new("merge-ignored", &[(".gitignore", ".env\n")]);
     repo.branch_with(FEATURE, &[(".env", "THEIRS")]);

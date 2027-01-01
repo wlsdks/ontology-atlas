@@ -673,6 +673,18 @@ describe("a branch and its remote", () => {
     expect(screen.getByTestId("git-push")).toHaveAttribute("aria-disabled", "true");
   });
 
+  it("calls an email unfamiliar only where there are commits to know it from", async () => {
+    const git_identity = { draw: true, name: "Kim", email: "kim@work.example", source: "global", sourceName: ".gitconfig" };
+    const says = koMessages.atlasGit.account.unfamiliar;
+    for (const [headHash, warns] of [["f".repeat(40), true], [null, false]] as const) {
+      answerWith({ git_identity, git_status: { ...NO_REMOTE, headHash } });
+      const page = await openPage();
+      fireEvent.click(await screen.findByTestId("git-account-press"));
+      expect(screen.getByTestId("git-account-panel").textContent!.includes(says), String(headHash)).toBe(warns);
+      page.unmount();
+    }
+  });
+
   it("connects a remote with the address as typed, and sends nothing", async () => {
     let saved = false;
     answerWith({
@@ -697,6 +709,30 @@ describe("a branch and its remote", () => {
     // The branch's first push waits in the same place.
     expect(screen.queryByTestId("git-connect-address")).toBeNull();
     expect(screen.getByTestId("git-push")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it.each(["remote-unreachable", "remote-auth"])("leads from a push that ends with %s to the address, and changes it as it is typed", async (code) => {
+    let address = "https://host.example/shp.git";
+    answerWith({
+      git_status: () => ({ ...NEVER_SENT, originAddress: address }),
+      git_push_only: { pushed: false, upstreamSet: false, message: `${code}: fatal: no`, guidance: null },
+      git_set_remote: () => {
+        address = "https://host.example/shop.git";
+        return { ok: true, remote: "origin", url: address, replaced: "https://host.example/shp.git" };
+      },
+    });
+    await openPage();
+    await press("push");
+    fireEvent.click(await screen.findByTestId("git-answer-address"));
+    const field = await screen.findByTestId("git-connect-address");
+    expect(field).toHaveValue("https://host.example/shp.git");
+    expect(screen.getByTestId("git-connect-submit"), "the same address is no change").toBeDisabled();
+    fireEvent.change(field, { target: { value: "https://host.example/shop.git" } });
+    fireEvent.click(screen.getByTestId("git-connect-submit"));
+    expect(await screen.findByText(/원격 저장소 주소를 바꿨어요/)).toBeInTheDocument();
+    expect(called("git_set_remote")).toEqual([{ vaultPath: "/repo/vault", url: "https://host.example/shop.git" }]);
+    expect(called("git_push_only")).toHaveLength(1);
+    expect(screen.queryByTestId("git-connect-address")).toBeNull();
   });
 
   it("closes the address form on Escape, and says under it why git refused", async () => {
@@ -1030,6 +1066,15 @@ describe("the places of the sidebar", () => {
     const { router } = await arrive(`/ko/git/?tab=history&commit=${"9".repeat(40)}`);
     expect(await screen.findByTestId("git-answer")).toHaveTextContent("이 저장소에 없는 커밋이에요: 99999999");
     expect(addressOf(router)).toBe("/ko/git/?tab=history");
+  });
+
+  it("closes the open commit on Escape after a return, when nothing has the keyboard", async () => {
+    answerWith({ ...NOTHING, git_repository_commit: () => new Promise(() => {}) });
+    const { router } = await arrive(`/ko/git/?tab=history&commit=${"9".repeat(40)}`);
+    await screen.findByTestId("git-repository");
+    expect(document.body).toHaveFocus();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() => expect(addressOf(router)).toBe("/ko/git/?tab=history"));
   });
 
   it("falls back where the address names a branch that is gone", async () => {

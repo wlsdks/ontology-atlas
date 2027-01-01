@@ -361,11 +361,18 @@ describe('finished tickets the list only counts', () => {
 
 it('says of a folder without Git that tickets have no place there, and of a read that failed that it failed', async () => {
   shop([], { unread: 'no-repository' });
-  const { unmount } = await show();
+  const { unmount, router } = await show();
   const says = await screen.findByTestId('tickets-unread');
   expect(within(says).getByRole('heading').textContent).toBe('이 폴더에는 티켓을 둘 곳이 없어요');
   expect(says.textContent).toContain(ko.tickets.unread['no-repository']);
+  fireEvent.click(within(says).getByTestId('tickets-open-git'));
+  await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/ko\/git\/?$/));
   unmount();
+  repository.isShownInGit = false;
+  const elsewhere = await show();
+  await screen.findByTestId('tickets-unread');
+  expect(screen.queryByTestId('tickets-open-git'), 'Git makes one only of the open folder').toBeNull();
+  elsewhere.unmount();
   shop([], { unread: 'unreadable' });
   await show();
   expect(within(await screen.findByTestId('tickets-unread')).getByRole('heading').textContent).toBe(ko.tickets.unread.title);
@@ -416,11 +423,15 @@ describe('the first screen', () => {
     ['the connection where it cannot yet', openFolder('/shop', { mcpJson: false, codexConfig: false, mcpExample: false }), 'Atlas 연결하기', '/ko/agents/?tab=mcp'],
   ])('shows the lines of a rule that is there, and leads to %s', async (_, vault, press, address) => {
     shop([], { rule: { ...RULE, files: [], havingIt: both, linesThere: 'Work begins with start_ticket.' } });
-    await show('/ko/tickets/', vault);
+    const { router } = await show('/ko/tickets/', vault);
     expect((await screen.findByTestId('tickets-rule-says')).textContent).toBe('규칙은 이미 AGENTS.md와 CLAUDE.md에 있어요');
     expect(screen.getByTestId('tickets-rule-there').textContent).toBe('Work begins with start_ticket.');
     expect(screen.getByRole('link', { name: press }).getAttribute('href')).toBe(address);
     expect(screen.queryByTestId('tickets-rule-add')).toBeNull();
+    // The second press of the double click that added the rule.
+    fireEvent.click(screen.getByRole('link', { name: press }), { detail: 2 });
+    await act(async () => undefined);
+    expect(router.state.location.pathname).toMatch(/tickets/);
   });
 
   it.each([

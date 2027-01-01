@@ -219,7 +219,9 @@ function Body({ task, isStopping, nowMs, place, onKeep, onSeeFiles, onRemove }: 
         <Band isRaised>
           {tidied && tidied.files > 0 ? <Fact icon={FileText} name={t('files', { count: tidied.files })} /> : null}
           {branch}
-          {tidied ? <Fact icon={Folder} name={folderName(task.folder)} isCode acts={copyFolder} /> : null}
+          {tidied ? <Fact icon={Folder} name={folderName(task.folder)} isCode acts={copyFolder} />
+            // Where the words lead to a place, it stands here whole.
+            : words.lines.some(({ text }) => text === task.folder) ? <Fact icon={Folder} name={task.folder} isCode acts={copyFolder} /> : null}
           {inList}
         </Band>
         {isRemovable(task) ? <Acts>{remove}</Acts> : null}

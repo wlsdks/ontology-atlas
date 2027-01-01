@@ -94,7 +94,7 @@ describe('boardOf', () => {
   it('leaves the project\'s own folder out unless it holds work, and calls no unread worktree unchanged', () => {
     const main = treeOf(9, { mainCheckout: true, standing: 'base', branch: 'main' });
     expect(shape({ worktrees: [main, treeOf(1)], activity: { 'feat-sample-9': activityOf(), 'feat-sample-1': activityOf([], { uncommitted: null }) } })).toEqual({ left: ['feat/sample-1: unread'] });
-    expect(shape({ worktrees: [main], activity: { 'feat-sample-9': activityOf([file('a.ts')]) } })).toEqual({ left: ['main: left'] });
+    expect(shape({ worktrees: [main], activity: { 'feat-sample-9': activityOf([file('a.ts')]) } })).toEqual({ onBase: ['main: left'] });
   });
 
   it('says that a worktree has nothing to be compared with only where Git named no base', () => {

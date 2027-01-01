@@ -25,7 +25,7 @@ import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import { answerStageOf, canLetGo, isPaired, isQuestionClosed, isResultHeld, isUnderWay, questionStandingOf, rowMarkOf } from '../model/answer-turn';
 import { questionsToMoveTo } from '../model/answered-rows';
-import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouAskRow, type ForYouCutOffRow, type ForYouGroups, type ForYouHead, type ForYouQuestionRow, type ForYouRow, type RequestChoice } from '../model/for-you-row';
+import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouAskRow, type ForYouCutOffRow, type ForYouGroups, type ForYouHead, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type RequestChoice } from '../model/for-you-row';
 import { cutOffAddress } from '../model/for-you-row-address';
 import type { ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
 import { settledAnswerKey } from '../model/settled-answer-key';
@@ -368,6 +368,13 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onAnswer, failed
   const settledAnswerId = settledAnswer && settledAnswerKey(settledAnswer);
   // The open row is the person's from the moment it is shown: only they, or its own leaving, move off it.
   if (selectedKey !== null && (selected?.key !== selectedKey || selected.index !== selectedIndex)) setSelected({ key: selectedKey, index: selectedIndex });
+  // Undo of the mark that decided a document brings its answer back, and the person to it.
+  const [decided, setDecided] = useState<{ key: string; hasLeft: boolean } | null>(null);
+  const decidedRow = decided && groups.kept.find((row) => forYouRowKey(row) === decided.key);
+  if (decided && decided.hasLeft === (decidedRow !== undefined)) {
+    setDecided(decided.hasLeft ? null : { ...decided, hasLeft: true });
+    if (decidedRow?.kind === 'kept' && answers.kept.landedOf(decidedRow)) setSelected({ key: decided.key, index: selectedIndex });
+  }
   useEffect(() => {
     if (selectedKey !== null) onSelect?.({ key: selectedKey, index: selectedIndex });
   }, [onSelect, selectedKey, selectedIndex]);
@@ -554,7 +561,16 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onAnswer, failed
     select(key, index);
   };
   const question = {
-    answers,
+    answers: {
+      ...answers,
+      kept: {
+        ...answers.kept,
+        onDecided: (row: ForYouKeptRow) => {
+          setDecided({ key: forYouRowKey(row), hasLeft: false });
+          answers.kept.onDecided(row);
+        },
+      },
+    },
     onLeaveField: () => focusRow(selectedKey),
     onNext: selectedIndex < keys.length - 1 ? selectNext : null,
     onDone: finishLast,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -94,6 +95,7 @@ function Stage({ isWide = false, children }: { isWide?: boolean; children: React
 function Unread({ body, why, repository, onAgain }: { body: string; why: TicketsUnread | 'folder-gone'; repository: CodeRepository; onAgain?: () => void }) {
   const t = useTranslations('tickets.unread');
   const choose = useTranslations('codeFolder')('pickerTitle');
+  const navigate = useNavigate({ from: '/$locale' });
   const readAgain = () => {
     repository.readAgain();
     onAgain?.();
@@ -101,7 +103,9 @@ function Unread({ body, why, repository, onAgain }: { body: string; why: Tickets
   const again: ReadFailedAction = { label: t('again'), onClick: readAgain, testId: 'tickets-read-again' };
   // Choosing the folder allows Atlas to read it; the folder that is connected stays the same.
   const allow: ReadFailedAction = { label: t('choose'), testId: 'tickets-choose', onClick: () => void pickTauriSourceDirectory(choose).then((picked) => picked && readAgain()) };
-  const action = why === 'not-granted' ? allow : why === 'unreadable' ? again : undefined;
+  // Git makes a repository of the open folder, and of no other.
+  const toGit: ReadFailedAction = { label: t('openGit'), testId: 'tickets-open-git', onClick: () => void navigate({ to: '/$locale/git/' }) };
+  const action = why === 'not-granted' ? allow : why === 'unreadable' ? again : why === 'no-repository' && repository.isShownInGit ? toGit : undefined;
   return <ReadFailedStage data-testid="tickets-unread" data-why={why} title={t(why === 'no-repository' ? 'noPlace' : 'title')} body={body} action={action} />;
 }
 

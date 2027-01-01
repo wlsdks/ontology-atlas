@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-list";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
+import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
 import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
@@ -128,6 +129,8 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
     flushSync(() => setOpened(null));
     commitListRef.current?.focus(commitShown);
   };
+  // From anywhere on the page: after a return the keyboard stands on neither the list nor the commit.
+  useScreenEscape(commitShown !== null, closeCommit);
   const onOpenFirst = () =>
     past.whenFound((found) => {
       const first = found.commits[0];
@@ -180,9 +183,6 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
         <div
           ref={keptScroll}
           data-testid="git-column"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") closeCommit();
-          }}
           className={cn("relative -ml-(--git-row-out) min-h-0 flex-1 @max-fold/page:-mr-3.5 @max-fold/page:pr-3.5 overflow-y-auto overscroll-contain pl-(--git-row-out) [scrollbar-width:none]", away)}
         >
           <div className={LIST_END}>

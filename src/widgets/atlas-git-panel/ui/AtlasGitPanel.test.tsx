@@ -1180,6 +1180,8 @@ describe("AtlasGitPanel single-document revert", () => {
     await waitFor(() => expect(putBackCalls()).toEqual([["git_put_back", { vaultPath: "/repo/kept", putBack: 7 }]]));
     await waitFor(() => expect(screen.getByTestId("atlas-git-restore-notice")).toHaveTextContent("foo.md 파일을 되찾았어요"));
     expect(screen.queryByTestId("atlas-git-put-back")).toBeNull();
+    fireEvent.click(screen.getByTestId("atlas-git-history-item"));
+    await waitFor(() => expect(screen.queryByTestId("atlas-git-restore-notice"), "it is said of the document that was left").toBeNull());
   });
 
   it("says that a staged text stays staged when Git was busy, and that Put back does not stage it again", async () => {

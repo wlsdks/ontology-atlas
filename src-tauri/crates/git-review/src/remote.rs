@@ -698,7 +698,10 @@ pub(super) fn set_remote(
         return Err(classified_error_string(&info));
     }
 
-    let replaced = existing.filter(|prev| prev != &clean);
+    // The answer stands on the screen.
+    let replaced = existing
+        .filter(|prev| prev != &clean)
+        .map(|prev| git_calls::remote_address::without_sign_in(&prev).address);
 
     Ok(GitSetRemoteResult {
         ok: true,

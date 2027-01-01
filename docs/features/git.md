@@ -84,6 +84,11 @@ On a page under 704 the names are only spoken.
   ([below](#auto-pull)).
 - **Connect a remote** appears only when the repository has none. It writes the
   address into the repository's settings and sends nothing.
+- **The remote's address** stands under *Commit author*, in the panel at the end of the bar,
+  with *Change*, which takes another one under the same checks and sends nothing. A Fetch, Pull
+  or Push that could not reach the remote, or was refused a sign-in, leads there too. What signs in with an address, a
+  user name or a token, is never shown, and the panel says so; a changed address keeps only
+  what was typed. Where `origin` has several addresses, or another one to push to, none is offered.
 - **Agents.** When a Claude Code session started in this working copy is open,
   its mark and a word say whether it is working or waiting for the person, and
   a press opens Work. Other tools are not seen, and none seen is not proof of none. It
@@ -91,7 +96,7 @@ On a page under 704 the names are only spoken.
 - **The commit author** ends the bar: the name the next commit here carries. Its press
   opens the name, the email and the file they are set in, and *Change* sets both for this
   repository alone. The mark is amber while none of the last 200 commits carries that
-  email. Settings has the same row under the open folder.
+  email; before the first commit it is not. Settings has the same row under the open folder.
 
 ### Push
 
@@ -289,7 +294,8 @@ to stand in the row.
   *Bring them* leaves them as they are, uncommitted, and *Stash* puts them aside
   first, and *Go back* takes them out again. A remote's branch is made in this folder under its own name.
 - **A file in the way.** Where the other branch would write over uncommitted files
-  they are named and only Stash is offered. Where no stash would keep them as they
+  they are named and only Stash is offered. So is a deleted file that the other branch has
+  with another text, which Git would write again without a word. Where no stash would keep them as they
   are, because Git ignores them for example, nothing is offered and nothing changes; a
   press on a file it names opens that file in Changes, unless Git ignores it.
   Where only a stash would change them, only bringing them is offered. Files that
@@ -309,7 +315,7 @@ to stand in the row.
   - The window names both branches, the commits and files that come in, and the files
     that would conflict. *Merge and fix conflicts* stops at those in Changes. Files that a
     program of the person's Git settings merges are named, since nobody can foresee them.
-    With uncommitted files in the way, a setting Atlas cannot foresee or no name for the
+    With uncommitted files in the way, a deleted one that the merge would write again among them, a setting Atlas cannot foresee or no name for the
     commit, there is no Merge press and the reason stands in its place.
   - While Git works the window has *Stop*, which ends it as a commit is ended.
   - After it the checked-out branch's heading says *Merged*, with *Undo merge*. The press

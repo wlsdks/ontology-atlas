@@ -1244,6 +1244,10 @@
     "ranCommands": "コマンド{count, number}件実行",
     "readFiles": "{count, number}ファイル読取",
     "usedTools": "ツール使用{count, number}回",
+    "tool": {
+      "asked": "あなたに質問",
+      "planned": "計画を提示"
+    },
     "andMore": "ほか{count, number}件",
     "failedCount": "{count, number}件失敗",
     "failedThenPassed": "{count, number}回失敗、その後成功",
@@ -1429,6 +1433,7 @@
       "failed": "失敗",
       "works": "作業中",
       "left": "マージ前",
+      "onBase": "コミット前",
       "unchanged": "変更なし",
       "merged": "マージ済み"
     },

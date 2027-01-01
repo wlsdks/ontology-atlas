@@ -1244,6 +1244,10 @@
     "ranCommands": "运行 {count, number} 条命令",
     "readFiles": "读取 {count, number} 个文件",
     "usedTools": "使用工具 {count, number} 次",
+    "tool": {
+      "asked": "向你提问",
+      "planned": "展示计划"
+    },
     "andMore": "另有 {count, number} 个",
     "failedCount": "{count, number} 个失败",
     "failedThenPassed": "失败 {count, number} 次后通过",
@@ -1429,6 +1433,7 @@
       "failed": "失败",
       "works": "工作中",
       "left": "待合并",
+      "onBase": "待提交",
       "unchanged": "没有改动",
       "merged": "已合并"
     },

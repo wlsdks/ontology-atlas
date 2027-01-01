@@ -132,5 +132,10 @@ export function useGitRestore({
     });
   }, [vaultPath, alone, refresh, restoreSaid, setRestoreSaid, showPending]);
 
-  return { restoreBusy, restoreSaid, unheld, restoreDocument, putBackDocument };
+  /** The person turned to another step or document: a line that offers nothing more is about what they left. */
+  const moveOn = () => {
+    if (restoreSaid && putBackOf(restoreSaid) === null) setRestoreSaid(null);
+  };
+
+  return { moveOn, restoreBusy, restoreSaid, unheld, restoreDocument, putBackDocument };
 }

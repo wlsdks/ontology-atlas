@@ -10,6 +10,7 @@ import { StepOutput } from './StepOutput';
 import { PRESSED_CLASS, TERMINAL_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
 import { useShownCommand } from './use-shown-command';
+import { useToolWord } from './use-tool-word';
 
 /** More steps than this begin folded, with the last ones in sight. */
 const MOST_LINES = 12;
@@ -38,11 +39,12 @@ function StepItem({ of, line, isNamed, hasPassed, isOnly, isShown, onPress }: { 
   const [pressed, setPressed] = useState<'whole' | 'closed' | null>(null);
   const [isMore, setIsMore] = useState(true);
   const act = actOf(step);
+  const toolWord = useToolWord();
   const came = cameTo(state);
   const outcome = came === null ? (hasPassed ? t('passed') : '') : came === 'stopped' ? stopped : t(came);
   const about = act === 'used' ? (step.description ?? step.command ?? step.files.join(', ')) : aboutStep(step);
   const { shown, whole } = useShownCommand()(about);
-  const name = act === 'used' ? spelledOut(step.tool) : isNamed && act !== 'ran' ? t(act) : '';
+  const name = act === 'used' ? spelledOut(toolWord(step.tool)) : isNamed && act !== 'ran' ? t(act) : '';
   const isWholeHere = shown === whole && !shown.includes('\n') && shown.length <= LONGEST_LINE && !step.isCut && (step.command === null || step.command === about);
   const hasMore = state !== 'runs' && (returned === 'kept' || step.isCut || (step.command !== null && (!isWholeHere || returned !== 'nothing')) || (act === 'changed' && returned !== 'let-go'));
   const shows = !hasMore || pressed === 'closed' ? null : (pressed ?? (isShown && returned === 'kept' ? 'end' : null));
