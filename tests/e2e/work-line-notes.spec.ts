@@ -60,6 +60,16 @@ test.describe("notes on the lines of a changed file", () => {
     });
   }
 
+  test("keeps a number of two digits on one line of the list in Korean, where a word too wide for its place breaks", async ({ page }) => {
+    await openShop(page, { width: 1512, height: 945, locale: "ko" });
+    await rowOf(page, "src/total.mjs").click();
+    await line(page, "9:10").click();
+    await page.keyboard.type("Round it once.");
+    await page.keyboard.press("Enter");
+    const number = page.getByTestId("work-file-note").getByText("10", { exact: true });
+    expect(await number.evaluate((cell) => { const digits = document.createRange(); digits.selectNodeContents(cell); return digits.getClientRects().length; })).toBe(1);
+  });
+
   test("leaves a selected piece of a line to be copied", async ({ page }) => {
     await openShop(page, { width: 1512, height: 945 });
     await rowOf(page, "src/total.mjs").click();
