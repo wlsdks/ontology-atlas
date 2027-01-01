@@ -273,6 +273,31 @@ fn a_rename_to_another_folder_moves_the_links_written_from_each_notes_own_folder
 /// Each short name still means the note it meant once a rename or a merge took that name or freed it,
 /// and a folder of code that ends like the note is no name of it.
 #[test]
+fn a_new_kind_keeps_the_domain_it_was_given_and_the_links_of_the_note_to_itself() {
+    let mut vault = Vault::start();
+    for (at, kind, slug, rest) in [
+        (1, "domain", "domains/login", ""),
+        (2, "capability", "capabilities/auth", "domain: login\n"),
+    ] {
+        let body = "See [[capabilities/auth#how]] and [[login]].";
+        vault.plant(
+            &format!("{slug}.md"),
+            &format!("---\nuid: 44444444-4444-4444-8444-44444444444{at}\nkind: {kind}\nslug: {slug}\ntitle: {slug}\n{rest}---\n\n{body}\n"),
+        );
+    }
+    let answer = vault.call_guarded(
+        "rename_concept",
+        "capabilities/auth",
+        r#""oldSlug":"capabilities/auth","newSlug":"elements/login","newKind":"element","domain":"login","confirm":true"#,
+    );
+    assert_eq!(answer["ok"], true, "{answer}");
+    let moved = std::fs::read_to_string(vault.on_disk("elements/login.md")).expect("moved");
+    for line in ["domain: domains/login\n", "[[elements/login#how]]"] {
+        assert!(moved.contains(line), "{line} in {moved}");
+    }
+}
+
+#[test]
 fn a_rename_and_a_merge_leave_every_other_name_meaning_what_it_meant() {
     let mut vault = Vault::start();
     let note = |at: usize, kind: &str, slug: &str, relations: &str| {

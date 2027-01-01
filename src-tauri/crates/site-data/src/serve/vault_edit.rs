@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault, ReferenceIndex};
 use vault_edit::{
     EditorAlongside, EditorIdentityError, EditorNewNode, EditorRelation, FieldPatch, KeyChange,
-    NodeFields, NodeUids, PreviewRefusal, Setting, editor_alongside, editor_as_own_note,
+    NodeFields, NodeUids, PreviewRefusal, Redirect, Setting, editor_alongside, editor_as_own_note,
     editor_check_patch, editor_describe, editor_edit_frontmatter, editor_given_uid,
     editor_identify, editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node,
     editor_new_slug, editor_plan_redirect, editor_replace_body, editor_slug, in_shape_of,
@@ -546,10 +546,12 @@ pub(super) fn rename(asked: RenameAsked) -> Result<Saved, String> {
         None
     };
     let kept = match &read {
-        Some((_folder, documents)) => {
-            keep_relations_of_moved_note(&asked.text, documents, &asked.old_slug, &asked.new_slug)
-                .map_err(|refusal| format!("edit-refused: {refusal}"))?
-        }
+        Some((_folder, documents)) => keep_relations_of_moved_note(
+            &asked.text,
+            documents,
+            &Redirect::of_move(&asked.old_slug, &asked.new_slug),
+        )
+        .map_err(|refusal| format!("edit-refused: {refusal}"))?,
         None => asked.text.clone(),
     };
     let after = editor_moved_self(&kept, &asked.old_slug, &asked.new_slug, &changes);

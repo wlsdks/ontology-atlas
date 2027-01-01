@@ -33,6 +33,18 @@ pub struct Redirect<'a> {
     pub target_kind: Option<&'a str>,
 }
 
+impl<'a> Redirect<'a> {
+    /// A note that moves to a slug no other note has.
+    pub fn of_move(from: &'a str, to: &'a str) -> Self {
+        Self {
+            from,
+            to,
+            exclude: &[],
+            target_kind: None,
+        }
+    }
+}
+
 /// One document that would change.
 #[derive(Debug, Clone)]
 pub struct ReferrerUpdate {
@@ -124,6 +136,14 @@ impl std::fmt::Display for RedirectRefusal {
 
 impl std::error::Error for RedirectRefusal {}
 
+/// What becomes of the document that holds the new slug already, where one does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AtTarget {
+    /// The moved one is merged into it.
+    Stays,
+    IsReplaced,
+}
+
 /// What each name means before and after `from` becomes `to`.
 pub(crate) struct Names<'a> {
     pub(crate) from: &'a str,
@@ -135,14 +155,16 @@ pub(crate) struct Names<'a> {
 }
 
 impl<'a> Names<'a> {
-    pub(crate) fn new(documents: &'a [LoadedDocument], from: &'a str, to: &'a str) -> Self {
-        Self::of(
-            documents
-                .iter()
-                .map(|document| (document.slug(), document.frontmatter().text("slug"))),
-            from,
-            to,
-        )
+    pub(crate) fn new(documents: &'a [LoadedDocument], redirect: &Redirect<'a>) -> Self {
+        let named = documents
+            .iter()
+            .map(|document| (document.slug(), document.frontmatter().text("slug")));
+        let (from, to) = (redirect.from, redirect.to);
+        if redirect.exclude.iter().any(|replaced| replaced == to) {
+            Self::of(named, from, to, AtTarget::IsReplaced)
+        } else {
+            Self::of(named, from, to, AtTarget::Stays)
+        }
     }
 
     /// O(documents). Each is its slug and the `slug:` it declares.
@@ -150,21 +172,27 @@ impl<'a> Names<'a> {
         documents: impl Iterator<Item = (&'a str, Option<&'a str>)> + Clone,
         from: &'a str,
         to: &'a str,
+        at_target: AtTarget,
     ) -> Self {
         let named = |(slug, declared): (&'a str, Option<&'a str>)| vault_document::Names {
-            slug: Cow::Borrowed(slug),
+            slug: nfc(slug),
             declared: declared.map(Cow::Borrowed),
             target: slug,
         };
+        let is_at_target = |slug: &str| slug == nfc(to);
         let declared = documents
             .clone()
             .find(|(slug, _)| *slug == from)
             .and_then(|(_, declared)| declared)
             .map(answer_format::whitespace::trim);
-        let is_merge = from != to && documents.clone().any(|(slug, _)| slug == to);
+        let is_merge = at_target == AtTarget::Stays
+            && from != to
+            && documents.clone().any(|(slug, _)| is_at_target(slug));
         // An alias goes along with a moved file, and goes with a merged one.
         let moved = (!is_merge).then_some((to, declared.filter(|name| nfc(name) != from)));
-        let stays = documents.clone().filter(|(slug, _)| *slug != from);
+        let stays = documents
+            .clone()
+            .filter(|(slug, _)| *slug != from && (is_merge || !is_at_target(slug)));
         let mut last_parts = vec![Cow::Borrowed(tail_of(from))];
         last_parts.extend(declared.map(|name| nfc(tail_of(name))));
         Self {
@@ -212,12 +240,18 @@ impl<'a> Names<'a> {
 
     /// The file the link `(target.md)` in the note `referrer` leads to after the move. A target that
     /// is the moved note's slug names it; any other is read from the referrer's folder, as every
-    /// Markdown reader does, and one that starts with a dot is nothing but a path from there.
+    /// Markdown reader does, and one that leads to another note, or starts with a dot, is nothing but a
+    /// path from there.
     fn moved_file_link(&self, target: &str, referrer: &str) -> Option<String> {
         let is_slug = nfc(target) == self.from;
-        let resolved = resolved_link(target, referrer);
-        if !is_slug && resolved.is_some_and(|slug| nfc(&slug) == self.from) {
-            return Some(relative_link(referrer, self.to));
+        if !is_slug && let Some(leads_to) = resolved_link(target, referrer) {
+            let leads_to = nfc(&leads_to);
+            if leads_to == self.from {
+                return Some(relative_link(referrer, self.to));
+            }
+            if self.before.has_slug(&leads_to) {
+                return None;
+            }
         }
         if target.starts_with('.') {
             return None;
@@ -241,23 +275,24 @@ static FILE_LINK: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\(([^()\s]+)\.md(#[^()\s]*)?\)").expect("the file-link pattern is a valid literal")
 });
 
-/// `body` of the note `referrer` with every link shape to the target moved: `[[slug]]`,
-/// `[[slug#h]]`, `[[slug|alias]]`, `(slug.md)` and `(slug.md#a)`. Bare prose paths are evidence, not
-/// references.
-fn moved_links(body: &str, referrer: &str, names: &Names<'_>) -> Option<String> {
-    let mut changed = false;
-    let after_wiki = WIKI_LINK.replace_all(body, |captures: &Captures<'_>| {
+fn moved_wiki_links<'b>(body: &'b str, names: &Names<'_>) -> Cow<'b, str> {
+    WIKI_LINK.replace_all(body, |captures: &Captures<'_>| {
         let whole = captures.get(0).map_or("", |found| found.as_str());
         let target = captures.get(1).map_or("", |found| found.as_str());
         let rest = captures.get(2).map_or("", |found| found.as_str());
         match names.moved(answer_format::whitespace::trim(target)) {
-            Some(moved) => {
-                changed = true;
-                format!("[[{moved}{rest}]]")
-            }
+            Some(moved) => format!("[[{moved}{rest}]]"),
             None => whole.to_string(),
         }
-    });
+    })
+}
+
+/// `body` of the note `referrer` with every link shape to the target moved: `[[slug]]`,
+/// `[[slug#h]]`, `[[slug|alias]]`, `(slug.md)` and `(slug.md#a)`. Bare prose paths are evidence, not
+/// references.
+fn moved_links(body: &str, referrer: &str, names: &Names<'_>) -> Option<String> {
+    let after_wiki = moved_wiki_links(body, names);
+    let mut changed = after_wiki != body;
     let after_file = FILE_LINK.replace_all(&after_wiki, |captures: &Captures<'_>| {
         let whole = captures.get(0).map_or("", |found| found.as_str());
         let target = captures.get(1).map_or("", |found| found.as_str());
@@ -467,7 +502,7 @@ pub fn plan_redirect(
     if !renaming && redirect.target_kind.is_none() {
         return Ok(plan);
     }
-    let names = Names::new(documents, redirect.from, redirect.to);
+    let names = Names::new(documents, redirect);
     let mut refused: Vec<(String, EditRefusal)> = Vec::new();
     for document in documents {
         let slug = document.slug();
@@ -637,15 +672,14 @@ pub(crate) fn references_anything(
     })
 }
 
-/// `raw`, the text of the note that moves from `from` to `to`, with each relation in it naming what it
-/// named before.
+/// `raw`, the text of the note that moves, with each relation in it naming what it named before and
+/// each `[[link]]` to itself following it.
 pub fn keep_relations_of_moved_note(
     raw: &str,
     documents: &[LoadedDocument],
-    from: &str,
-    to: &str,
+    redirect: &Redirect<'_>,
 ) -> Result<String, EditRefusal> {
-    let names = Names::new(documents, from, to);
+    let names = Names::new(documents, redirect);
     let mut edited = Edited {
         text: raw.to_string(),
         touched: Vec::new(),
@@ -653,7 +687,12 @@ pub fn keep_relations_of_moved_note(
     };
     let fields = NodeFields::from_frontmatter(Document::from_text(raw).frontmatter());
     redirect_references(&fields, &names, false, &mut edited)?;
-    Ok(edited.text)
+    let body_start = Document::from_text(&edited.text).body_range().start;
+    let (head, body) = edited
+        .text
+        .split_at_checked(body_start)
+        .unwrap_or((&edited.text, ""));
+    Ok([head, &moved_wiki_links(body, &names)].concat())
 }
 
 /// The modification time a planned entry expects of a rewritten referrer.
@@ -671,7 +710,56 @@ mod tests {
             .chain(others.iter().copied())
             .map(|slug| (slug, None))
             .collect();
-        Names::of(slugs.into_iter(), from, to)
+        Names::of(slugs.into_iter(), from, to, AtTarget::Stays)
+    }
+
+    #[test]
+    fn a_file_link_that_leads_to_another_note_stays_though_its_name_is_the_moved_ones_too() {
+        let vault = [
+            ("elements/z", Some("pay")),
+            ("capabilities/pay", None),
+            ("elements/w", None),
+        ];
+        let names = Names::of(
+            vault.into_iter(),
+            "elements/z",
+            "elements/w",
+            AtTarget::Stays,
+        );
+        assert_eq!(names.moved_file_link("pay", "capabilities/x"), None);
+        assert_eq!(
+            names.moved_file_link("pay", "domains/x").as_deref(),
+            Some("elements/w.md")
+        );
+    }
+
+    #[test]
+    fn the_declared_name_of_a_replaced_note_is_written_as_its_slug() {
+        let vault = [
+            ("capabilities/auth", None),
+            ("capabilities/login", Some("sign-in")),
+            ("domains/sign-in", None),
+        ];
+        let (from, to) = ("capabilities/auth", "capabilities/login");
+        let replaced = Names::of(vault.into_iter(), from, to, AtTarget::IsReplaced);
+        assert_eq!(
+            replaced.taken_from_another("sign-in").as_deref(),
+            Some("capabilities/login")
+        );
+        let merged = Names::of(vault.into_iter(), from, to, AtTarget::Stays);
+        assert_eq!(merged.taken_from_another("sign-in"), None);
+    }
+
+    #[test]
+    fn a_new_slug_typed_in_parts_takes_a_name_as_its_composed_form_does() {
+        let vault = [("capabilities/pay", None), ("domains/caf\u{e9}", None)];
+        for to in ["capabilities/caf\u{e9}", "capabilities/cafe\u{301}"] {
+            let names = Names::of(vault.into_iter(), "capabilities/pay", to, AtTarget::Stays);
+            assert_eq!(
+                names.taken_from_another("caf\u{e9}").as_deref(),
+                Some("domains/caf\u{e9}")
+            );
+        }
     }
 
     #[test]
@@ -743,7 +831,7 @@ mod tests {
                         .chain(others.map(|(_, slug)| (*slug, None)))
                         .collect();
                     for to in SLUGS.iter().filter(|to| *to != from) {
-                        let names = Names::of(vault.iter().copied(), from, to);
+                        let names = Names::of(vault.iter().copied(), from, to, AtTarget::Stays);
                         for reference in REFERENCES {
                             let Some(before) = names.before.resolve(reference) else {
                                 assert_eq!(names.moved(reference), None);

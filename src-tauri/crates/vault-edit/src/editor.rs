@@ -409,13 +409,13 @@ pub fn editor_plan_redirect(
     if !renaming && target_kind.is_none() {
         return plan;
     }
-    let names = Names::new(documents, from, to);
     let redirect = Redirect {
         from,
         to,
         exclude: &[],
         target_kind,
     };
+    let names = Names::new(documents, &redirect);
     for document in documents {
         let slug = document.slug();
         if slug == from || slug == to {
