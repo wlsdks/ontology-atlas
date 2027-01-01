@@ -907,6 +907,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         calls.typed.push(given as { id: string; text: string });
         return null;
       },
+      // Asked some seconds after a program began, so only a slow run gets here.
+      terminal_runs_program: () => true,
       terminal_detach: () => null,
       terminal_resize: () => null,
       terminal_drawn: () => null,

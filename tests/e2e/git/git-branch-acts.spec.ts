@@ -654,6 +654,8 @@ test("in a narrow window what an act came to stands in view, with the way back",
 test("Back closes the panel of a new branch and the list of branches, and leaves the page where it is", async ({ page }) => {
   await open(page);
   await goToPlace(page, "branch:main");
+  // The mark that brought the keyboard here goes once it has.
+  await expect(page).not.toHaveURL(/focus=main/);
   const address = page.url();
   await branchPress(page).click();
   await expect(finder(page)).toBeVisible();

@@ -82,7 +82,8 @@ interface Opened {
 
 test.describe("three contracts for transient surfaces", () => {
   test("each declared surface keeps its own contract", async ({ page }) => {
-    test.setTimeout(300_000);
+    // It opens the app anew for every trigger, which took 3.3 to over 5 minutes on a runner.
+    test.setTimeout(600_000);
     await page.setViewportSize({ width: 1512, height: 900 });
     await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
     await mountDesktopVault(page, "ko");
