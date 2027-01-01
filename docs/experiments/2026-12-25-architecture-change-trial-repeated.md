@@ -132,3 +132,5 @@ This holds until the next ten features: if they still go round the frame, the fr
 Written with AI agents; edited by the maintainer.
 
 Text CC BY 4.0; code MIT.
+
+Follow-up (2027-01-01): the next 74 feature pull requests all went round the frame. [newer post](2027-01-01-adding-and-taking-out-real-features.md).
