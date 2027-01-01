@@ -694,7 +694,7 @@ screen from the rail gives back the place and the commit that were open last.
 The commits of another branch, a tag or a worktree are read the same way.
 
 An opened commit is a page of its own beside the list: what it did, on one line under it its kind
-and scope, who made it, when, its pull request and its hash, then its reason. Under a line stand
+and scope, who made it and under which email, when, its pull request and its hash, then its reason. Under a line stand
 its files against its first parent, each in a box of its own. A press on a file's heading folds its
 lines away and brings them back, in Changes and in a stash too; one press beside the number of files
 does so for all of them.
