@@ -350,6 +350,19 @@ Built (`docs/specs/2026-12-29-git-auto-pull.md`), off until a person switches Au
 
 Another branch, another Git command or a seventh thing it looks at needs a record.
 
+## Git: GitHub asked with nobody pressing
+
+Off until a person switches it on for a repository:
+
+| | |
+|---|---|
+| Run | one unsigned GET to `api.github.com` at a time: the newest 100 runs, one run's jobs, 100 deployments, one deployment's status. It names `origin`'s owner/name and an id GitHub gave |
+| When | only while the Git page shows that repository in a window that is not hidden, and only what `git-history/src/github_checks/follow/due.rs` calls due; 12 of GitHub's 60 an hour stay for presses |
+| Keep | `<app data>/github-follow.json`: the real path of the shared Git folder and the `owner/name` agreed to. Another origin, a missing, damaged or newer file is off; Off removes the entry. Answers in memory |
+| Never | a branch, commit or folder in a request; a sign-in; a second request beside another; a request the page asks past the switch or the time |
+| Gate | `git-history/src/github_checks/tests/following.rs`, `follow/due.rs` |
+| Record | 2027-01-02, `github-kept-up-to-date`, widening `bff88622` |
+
 ## Git: what agents of tasks changed, kept and taken back
 
 Built (`docs/specs/2026-12-31-undo-by-agent-task-and-ticket.md`):

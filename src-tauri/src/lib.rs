@@ -680,7 +680,7 @@ fn what_codex_told<R: tauri::Runtime>(
 fn new_projects_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_history::reads::Reads {
     let projects = NewProjects::default();
     app.manage(projects.clone());
-    git_history::reads::Reads::beside(projects)
+    git_history::reads::Reads::beside(projects, app.path().app_data_dir().ok().as_deref())
 }
 
 /// The acts that clone or make a project, in a place that a test planted.
@@ -688,7 +688,20 @@ fn new_projects_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_history:
 fn register_new_projects_in(place: &std::path::Path, catalogue: &mut act_door::CatalogueBuilder) {
     let projects = NewProjects::default();
     assert!(projects.take_place(place));
-    git_history::operations::register(catalogue, &git_history::reads::Reads::beside(projects));
+    git_history::operations::register(
+        catalogue,
+        &git_history::reads::Reads::beside(projects, None),
+    );
+}
+
+/// The reads of Git as the app has them, with its switches in a folder that a test planted.
+#[cfg(all(test, unix))]
+fn register_git_reads_beside(
+    app_folder: &std::path::Path,
+    catalogue: &mut act_door::CatalogueBuilder,
+) {
+    let reads = git_history::reads::Reads::beside(NewProjects::default(), Some(app_folder));
+    git_history::operations::register(catalogue, &reads);
 }
 
 fn what_goes_on_here<R: tauri::Runtime>(

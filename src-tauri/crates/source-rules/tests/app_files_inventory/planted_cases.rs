@@ -485,6 +485,7 @@ fn what_the_person_allowed_stays_in_app_data() {
         "build-output-rule.json",
         "git-accepted-keys.json",
         "git-auto-pull.json",
+        "github-follow.json",
         "load-read.json",
         "project-settings.json",
         "rule-versions/versions.json",

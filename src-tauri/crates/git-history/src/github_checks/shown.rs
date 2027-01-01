@@ -289,4 +289,6 @@ pub(crate) struct GithubPlace {
     pub(super) deployments: Option<GithubDeployments>,
     /// `null` before the first answer and once GitHub counts anew.
     pub(super) limit: Option<GithubLimit>,
+    /// A person switched on that Atlas asks by itself while the page shows this repository.
+    pub(super) is_followed: bool,
 }

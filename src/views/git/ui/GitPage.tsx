@@ -422,9 +422,9 @@ export function GitPage({ search }: { search: GitSearch }) {
           ) : null,
         }}
         stash={{ waits: stashWaits, onPress: () => (stashWaits === null ? void makeStash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
+        agent={<AgentHere sessions={here} onOpenWork={openWork} />}
       end={
         <>
-          <AgentHere sessions={here} onOpenWork={openWork} />
           {/* Without an origin the bar says so already. */}
           {pulls === null || (pulls.state.kind === "no-origin" && !pulls.isOn) ? null : (
             <AutoPull
@@ -451,7 +451,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       data-testid="git-page"
       data-stage={stage}
       // Takes the shell's height and scrolls inside, or short content collapses the canvas.
-      className="@container/git flex h-full flex-col overflow-hidden bg-[color:var(--color-canvas)]"
+      className="@container/git flex h-full flex-col overflow-hidden subpixel-antialiased bg-[color:var(--color-canvas)]"
     >
       <PageHeaderBar
         title={t("title")}

@@ -5,6 +5,7 @@ import { RowButton } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 
 import { fileMarkKind, type ProblemKinds } from '../lib/file-marks';
+import { eventMoments, type MomentWords } from '../lib/hook-sentence';
 import { groupTally, type SetupGroupId, type SetupItem, type SetupProblem, type SetupSectionId } from '../model/harness-setup';
 import { HarnessFileMark } from './HarnessFileMarks';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
@@ -184,7 +185,7 @@ export function HarnessTableRows({
       {options.map((option) => {
         const { item, parent } = option;
         const selected = item.key === selectedKey;
-        const note = [...(item.events ? [item.events] : []), ...neutralStatus(item, t, allPermissions).filter((text) => text !== t('hookWired'))];
+        const note = [...(item.events ? [eventMoments(item.events, t as unknown as MomentWords)] : []), ...neutralStatus(item, t, allPermissions).filter((text) => text !== t('hookWired'))];
         const warning = warningOf(item, problemKinds, t);
         const mark = fileMarkKind(item, problemKinds);
         return (

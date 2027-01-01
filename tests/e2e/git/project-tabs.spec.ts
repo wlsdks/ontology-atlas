@@ -42,9 +42,14 @@ async function arrivedIn(page: Page, name: string): Promise<void> {
 test("a person adds, opens, orders and closes projects, and finds them again after a restart", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1085 });
   await openGitOn(page, THREE);
-  // One project: today's chip, then the press that adds another.
-  await expect(page.getByTestId("vault-switch-chip")).toContainText("shop");
-  await expect(tabs(page)).toHaveCount(0);
+  // One project is a tab that cannot be closed, and the press that adds another says so.
+  await arrivedIn(page, "shop");
+  await expect(tabs(page)).toHaveCount(1);
+  await expect(tab(page, SHOP).locator("[data-tab-close]")).toHaveCount(0);
+  await tab(page, SHOP).press("Delete");
+  await tab(page, SHOP).click({ button: "middle" });
+  await expect(tabs(page)).toHaveCount(1);
+  await expect(page.getByTestId("project-tab-add")).toHaveText("Add project");
 
   await page.getByTestId("project-tab-add").click();
   const menu = page.getByTestId("project-tab-add-menu");
@@ -52,6 +57,7 @@ test("a person adds, opens, orders and closes projects, and finds them again aft
   await menu.getByRole("menuitem").first().click();
   await arrivedIn(page, "game");
   expect(await names(page)).toEqual(["shop", "game"]);
+  await expect(page.getByTestId("project-tab-add")).toHaveText("");
   await page.getByTestId("project-tab-add").click();
   await page.keyboard.press("Enter");
   await arrivedIn(page, "quiet-hand");
@@ -89,8 +95,8 @@ test("a person adds, opens, orders and closes projects, and finds them again aft
   await expect(tab(page, SHOP)).toBeFocused();
   await tab(page, HAND).hover();
   await tab(page, HAND).locator("[data-tab-close]").click();
-  await expect(tabs(page)).toHaveCount(0);
-  await expect(page.getByTestId("vault-switch-chip")).toContainText("shop");
+  await expect(tabs(page)).toHaveCount(1);
+  expect(await openName(page)).toBe("shop");
   await page.getByTestId("project-tab-add").click();
   await expect(menu.getByRole("menuitem")).toHaveCount(3);
 });
@@ -136,8 +142,8 @@ test("closing the open project goes back to the one before it, and a middle clic
   await arrivedIn(page, "shop");
   expect(await names(page)).toEqual(["shop", "game"]);
   await tab(page, GAME).click({ button: "middle" });
-  await expect(tabs(page)).toHaveCount(0);
-  await expect(page.getByTestId("vault-switch-chip")).toContainText("shop");
+  await expect(tabs(page)).toHaveCount(1);
+  expect(await openName(page)).toBe("shop");
 });
 
 test("a tab is dragged past its neighbour, and Escape puts it back", async ({ page }) => {

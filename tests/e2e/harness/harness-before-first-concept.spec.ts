@@ -44,12 +44,17 @@ const HOOK = {
 test('the empty Map leads to what agents would read in the project, and nothing asks to be connected', async ({ page }) => {
   await openMapOf(page, { ...GUIDE, ...HOOK, 'src/pay.ts': 'export const pay = 1;\n' });
   await page.getByTestId('map-start-open-harness').click();
-  await expect(page.locator('[data-harness-section="context"]')).toContainText('AGENTS.md');
+  const start = page.getByTestId('harness-start');
+  await expect(start.locator('[data-start-row="context"]')).toContainText('AGENTS.md');
+  await expect(start.locator('[data-start-row="improve"]'), 'what a map adds is named, not left out').toBeVisible();
+  await expect(page.getByTestId('harness-start-build-map')).toBeInViewport();
   await expect(page.getByTestId('harness-unread-stage')).toHaveCount(0);
   await expect(page.locator('#harness-tab-improve'), 'sessions are read only for a connected repository').toHaveCount(0);
 
-  await page.locator('#harness-tab-guardrails').click();
+  await page.getByTestId('harness-start-open-guardrails').click();
   await expect(page.locator('[data-harness-section="guardrails"]')).toContainText('guard.sh');
+  await page.goBack();
+  await expect(start, 'Back returns to where the press was').toBeVisible();
 
   await page.getByTestId('app-nav-rail-item-map').click();
   await expect(page.getByTestId('map-start-open-harness')).toBeVisible();
@@ -58,6 +63,7 @@ test('the empty Map leads to what agents would read in the project, and nothing 
 test('a project with no agent file says so', async ({ page }) => {
   await openMapOf(page, { 'src/pay.ts': 'export const pay = 1;\n' });
   await page.getByTestId('map-start-open-harness').click();
+  await page.getByTestId('harness-start-open-context').click();
   await expect(page.getByTestId('harness-scroll')).toContainText('No agent files');
   await expect(page.getByTestId('harness-unread-stage')).toHaveCount(0);
 });

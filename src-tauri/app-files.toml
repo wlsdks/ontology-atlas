@@ -329,6 +329,16 @@ newer_case = "a_newer_switch_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "github-follow.json"
+owner = "git_history::github_checks::follow::switches"
+written_by = ["Switches::set"]
+kind = "record"
+consent = true
+format = 1
+newer_case = "a_newer_follow_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "harness-improve/settings.json"
 owner = "agent_harness::harness_improve::runtime::store"
 written_by = ["Store::save_settings"]

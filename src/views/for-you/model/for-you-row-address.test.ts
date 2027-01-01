@@ -37,4 +37,9 @@ describe('forYouRowAddress', () => {
     const cutOff = { id: 'l', n: 1, act: 'git_account_save', atMs: 0, on: 'Work', isOfANewerAtlas: false, inOpenFolder: null, inCodeFolder: null } as unknown as Parameters<typeof cutOffWhere>[0];
     expect(cutOffWhere(cutOff)).toEqual({ screen: null, place: 'here' });
   });
+
+  it("opens GitHub's place in Git from a cut-off switch for asking GitHub", () => {
+    const cutOff = { id: 'l', n: 0, act: 'git_github_follow_set', atMs: 0, on: 'shop', isOfANewerAtlas: false, inOpenFolder: true, inCodeFolder: true };
+    expect(textOfAddress(cutOffAddress({ kind: 'cutOff', cutOff } as unknown as Parameters<typeof cutOffAddress>[0])!)).toBe('/git/?tab=github');
+  });
 });

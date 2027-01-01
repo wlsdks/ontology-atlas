@@ -106,7 +106,7 @@ export function usePageTalk({ corner, listsRequests, page, isScreenOnShow }: Pag
   const { codingAgentAnswerers, codingAgentReady, builtInAtWork } = answerer;
   useEffect(() => subscribeAgentChatIntent((runtimeId, prompt, vaultRoot, mode) => {
     if (mode === "draft" && prompt !== null && runtimeId === null && vaultRoot === folder && agentRuntimeId !== null && codingAgentReady && !builtInAtWork && isScreenOnShow()) {
-      setPrefill({ text: prompt, nonce: Date.now(), folder });
+      setPrefill({ text: prompt, nonce: Date.now(), isKept: true, folder });
       chooseAnswerer(`${RUNTIME_VALUE_PREFIX}${agentRuntimeId}`);
       talkOpenPreference.write(true);
       setAnswererFocus(null);

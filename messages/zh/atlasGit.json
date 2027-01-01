@@ -328,15 +328,19 @@
   "agent": {
     "working": "{agent} 正在工作",
     "waiting": "{agent} 在等你回应",
-    "open": "{agent} 已打开",
     "several": "{count, number} 个智能体会话",
     "severalWaiting": "{count, number} 个智能体会话，{waiting, number} 个在等你回应",
+    "holds": "完成之前，此文件夹中无法使用 Switch、New branch、Stash 和 Pop。点击可打开该任务。",
     "hint": "Atlas 只能看到在此文件夹中启动的 Claude Code 会话。其他智能体也可能正在这里工作。",
     "row": {
       "waiting": "等你回应",
       "working": "工作中",
       "open": "已打开",
       "changing": "变化中"
+    },
+    "next": {
+      "working": "完成之前无法 Switch 和 Stash",
+      "waiting": "点击去任务界面回应"
     }
   },
   "files": {
@@ -1010,10 +1014,10 @@
   },
   "github": {
     "place": "GitHub",
-    "placeLead": "查看哪些提交通过了 CI、部署到了哪里",
-    "leaves": "只在你点击时询问。会发送仓库名 {repository}、这台电脑的 IP 地址和 Atlas 版本。不登录，也不把结果存到磁盘。",
-    "ask": "询问 GitHub",
-    "askAgain": "再次询问",
+    "placeLead": "查看哪些提交通过了 CI，哪些还没有部署",
+    "leaves": "会向 GitHub 发送仓库名 {repository}、这台电脑的 IP 地址和 Atlas 版本。不登录，也不把结果存到磁盘。",
+    "ask": "只查看一次",
+    "askAgain": "立即查看",
     "asking": "正在询问 GitHub",
     "costOne": "不登录时每小时可向 GitHub 询问 60 次，这次用 1 次。",
     "costLeft": "{time} 前还剩 {left} 次。",
@@ -1033,11 +1037,17 @@
       "noRun": "没有运行",
       "unknown": "尚未询问",
       "notKnown": "未知",
-      "commit": "{title}，{state}，{when}"
+      "commit": "{title}，{state}，{when}",
+      "recent": "最近 {count} 个提交",
+      "newest": {
+        "passed": "最新提交已通过 CI",
+        "failed": "最新提交未通过 CI",
+        "running": "最新提交的 CI 进行中",
+        "other": "最新提交：{state}"
+      }
     },
     "deploy": {
       "ask": "询问部署到了哪里",
-      "behind": "落后 {count} 个",
       "same": "最新提交",
       "none": "没有部署",
       "sent": "{when} 发送到 {environment}",
@@ -1049,11 +1059,12 @@
       "more": "GitHub 上还有 {count} 个环境",
       "moreAtLeast": "GitHub 上至少还有 {count} 个环境",
       "elsewhere": "不在 {branch} 上",
-      "title": "部署"
+      "title": "部署",
+      "lacks": "还有 {count} 个提交未部署",
+      "lacksHead": "还有 {count} 个提交未部署到 {environment}",
+      "reached": "已部署到最新提交"
     },
     "row": {
-      "othersPassed": "其他 {count} 次运行已通过",
-      "allPassed": "{count} 次运行全部通过",
       "newerHere": "之后的 {count} 个提交未检查",
       "notHere": "这台电脑上没有此提交",
       "more": "再显示 {count} 个已通过的分支"
@@ -1061,18 +1072,26 @@
     "runs": {
       "title": "{count} 次 CI 运行",
       "none": "此提交没有 CI 运行",
-      "seen": "{time} 时的状态"
+      "seen": "{time} 时的状态",
+      "checked": "{when} 查看",
+      "checkedNow": "刚刚查看",
+      "passed": "{count} 个通过",
+      "askFailed": "查看失败的步骤",
+      "askGoing": "查看当前步骤"
     },
     "job": {
       "failedAt": "在第 {at} 步失败，共 {total} 步",
       "runningAt": "第 {at} 步，共 {total} 步",
       "waits": "需要有人在 GitHub 上批准后才会继续",
-      "passed": "{count} 个作业已通过"
+      "count": "{count} 个作业{state, select, passed {通过} skipped {已跳过} cancelled {已取消} queued {排队中} other {为其他状态}}",
+      "countMore": "{count} 个{state, select, passed {通过} skipped {已跳过} cancelled {已取消} queued {排队中} other {为其他状态}}",
+      "between": "，"
     },
     "openOnGitHub": "在 GitHub 上打开",
     "limit": {
       "title": "{time} 起可以再次询问 GitHub",
-      "body": "不登录时，一个 IP 地址每小时最多向 GitHub 询问 60 次。使用同一地址的人和 Atlas 读取 PR 都会占用这个次数。"
+      "body": "不登录时，一个 IP 地址每小时最多向 GitHub 询问 60 次。使用同一地址的人和 Atlas 读取 PR 都会占用这个次数。",
+      "followed": "不登录时每小时可向 GitHub 询问的 60 次已用完。到时 Atlas 会再次查看。"
     },
     "private": {
       "title": "GitHub 上没有公开仓库 {repository}",
@@ -1080,7 +1099,8 @@
     },
     "offline": {
       "title": "无法连接 GitHub",
-      "body": "请检查网络连接后再次询问。Atlas 不会自动重试。"
+      "body": "请检查网络连接后再点一次。",
+      "followed": "请检查网络连接。Atlas 会在几分钟内再次查看。"
     },
     "other": {
       "title": "origin 不在 GitHub 上",
@@ -1091,8 +1111,20 @@
     },
     "openLog": "在 GitHub 上查看日志",
     "run": {
-      "started": "{when} 开始"
-    }
+      "going": "已 {length}"
+    },
+    "follow": {
+      "start": "自动查看",
+      "name": "自动查看",
+      "hint": "你看 Git 界面时，Atlas 每隔几分钟从 GitHub 查看 CI 和部署状态。离开界面就停止。",
+      "notSet": "无法切换，开关保持原样。请再点一次。",
+      "when": "自动查看只在你看这个仓库的 Git 界面时每隔几分钟进行一次，随时可以关闭。",
+      "used": "{when} 从 GitHub 查看过。本小时的 60 次已用完，{time} 会再次查看",
+      "usedOff": "{when} 从 GitHub 查看过。本小时的 60 次已用完，{time} 起可以再次查看",
+      "justNow": "刚刚从 GitHub 查看过",
+      "next": "{time} 查看。"
+    },
+    "branches": "各分支的 CI"
   },
   "account": {
     "press": "账号",

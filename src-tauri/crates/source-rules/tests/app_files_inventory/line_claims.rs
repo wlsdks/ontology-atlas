@@ -13,6 +13,7 @@ const CONSENT: [&str; 11] = [
     "build-output-rule.json",
     "git-accepted-keys.json",
     "git-auto-pull.json",
+    "github-follow.json",
     "granted-source-roots.json",
     "granted-vault-roots.json",
     "hand/turned-off",

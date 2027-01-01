@@ -90,7 +90,8 @@ export async function openGit(page: Page, locale = "en"): Promise<void> {
 }
 
 /** A line of the sidebar by its name in the code: `changes`, `branches/feat`, `branch:feat/a`. */
-export const sideRow = (page: Page, key: string) => page.locator(`[data-side="${key}"] [data-row-index]`);
+/** In the sidebar itself: a screen kept while the map draws has lost its test ids and holds the same rows. */
+export const sideRow = (page: Page, key: string) => page.getByTestId("git-side").locator(`[data-side="${key}"] [data-row-index]`);
 
 /** Presses a line of the sidebar, brought over the list first where the window has no room for it. */
 export async function goToPlace(page: Page, key: string): Promise<void> {

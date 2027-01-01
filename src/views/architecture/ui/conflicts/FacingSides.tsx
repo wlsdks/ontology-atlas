@@ -168,11 +168,12 @@ function Places({ pair, file, hueOf, t }: { pair: ConflictPair; file: ConflictFi
  * The caller keys it by pair, so a copy's answer leaves with the choice. The clipboard is written only on a
  * press; the note is composed then, so it always quotes the lines on screen.
  */
-export function FacingSides({ pair, hues, onOpenWork }: { pair: ConflictPair; hues: ReadonlyMap<string, Hue>; onOpenWork: (worktreePath: string) => void }) {
+export function FacingSides({ pair, isOnly, hues, onOpenWork }: { pair: ConflictPair; /** The drawing above names its one file already. */ isOnly: boolean; hues: ReadonlyMap<string, Hue>; onOpenWork: (worktreePath: string) => void }) {
   const t = useTranslations('harnessConflicts');
   const harness = useTranslations('harness');
   const [copied, setCopied] = useState<Copied>(null);
   const [chosen, setChosen] = useState<string | null>(null);
+  const namesFiles = pair.files.length > 1 || (!isOnly && pair.files.length > 0);
   const file = pair.files.find(({ path }) => path === chosen) ?? pair.files[0];
   const noted = SIDES.filter((side) => !(pair.bIsBase && side === 'b'));
   const noteFor = (side: SideKey) => conflictNote(pair, side, t, harness);
@@ -181,8 +182,9 @@ export function FacingSides({ pair, hues, onOpenWork }: { pair: ConflictPair; hu
   const sentence = file ? fileSentence(t, { a: pair.a.branch, b: pair.b.branch }, file) : null;
   return (
     <>
-      {file ? <FileTabs files={pair.files} chosen={file} onChoose={setChosen} t={t} /> : null}
-      <section data-testid="harness-conflicts-pane" aria-label={t('pair.name', { a: pair.a.branch, b: pair.b.branch })} className={cn('flex grow flex-col border-t bg-[color:var(--color-panel)]', DIVIDER)}>
+      {file && namesFiles ? <FileTabs files={pair.files} chosen={file} onChoose={setChosen} t={t} /> : null}
+      <section data-testid="harness-conflicts-pane" aria-label={t('pair.name', { a: pair.a.branch, b: pair.b.branch })} className={cn('flex grow flex-col border-t bg-[color:var(--color-panel)]', DIVIDER, !namesFiles && 'mt-6')}>
+        <p data-testid="harness-conflicts-how" className={cn('pt-4', SECONDARY, GUTTER.x)}>{pair.bIsBase ? t('copy.howBase', { branch: pair.a.branch }) : t('copy.how')}</p>
         <div data-testid="harness-conflicts-file" data-kind={file?.kind} className={TWO_SIDES}>
           {SIDES.map((side) => (
             <SideHead key={side} pair={pair} side={side} commits={(side === 'a' ? file?.commitsA : file?.commitsB) ?? []} hue={hueOf(pair[side].branch)} copied={copied} onCopy={(pressed) => void copy(pressed)} onOpenWork={onOpenWork} t={t} />

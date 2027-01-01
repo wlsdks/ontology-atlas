@@ -1,4 +1,4 @@
-import { useId, useMemo, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FileText, Plug, Sparkles } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -42,7 +42,6 @@ export function HarnessOwnFiles({
   report,
   mapAnswer,
   renderDocument,
-  codeRepository,
   prelude = null,
   headAction = null,
   scrollScope,
@@ -53,8 +52,6 @@ export function HarnessOwnFiles({
   report: HarnessReport;
   mapAnswer: MapAnswer | null;
   renderDocument: RenderDocument;
-  /** What stands under the list's last heading: the way to connect a code folder. */
-  codeRepository: ReactNode;
   prelude?: ReactNode;
   headAction?: ReactNode;
   scrollScope: string | null;
@@ -67,10 +64,10 @@ export function HarnessOwnFiles({
   const files = groups.flatMap((group) => group.files.map((file) => ({ ...file, group: group.id })));
   const [keptKey, chooseKey] = useArrivalMemory<string | null>(scrollScope && `${scrollScope}:harness-item:context`, null);
   const chosen = files.find((file) => file.item.key === keptKey) ?? files[0] ?? null;
-  const list = useFoldedList(chosen !== null, HARNESS_ROWS);
+  const [opensDetail] = useState(keptKey !== null);
+  const list = useFoldedList(opensDetail && chosen !== null, HARNESS_ROWS, { readsUnchosen: true });
   const listId = `${idPrefix}-list`;
   const titleId = `${idPrefix}-title`;
-  const repositoryId = `${idPrefix}-repository`;
   return (
     <section data-testid="harness-section" data-harness-section="context" data-harness-own="" aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
       {listSeat ? createPortal(<PageListButton list={list} controls={listId} name="files" count={files.length} />, listSeat) : null}
@@ -102,10 +99,6 @@ export function HarnessOwnFiles({
               </div>
             ))}
           </div>
-          <section aria-labelledby={repositoryId} data-testid="harness-code-repository">
-            <GroupHeading id={repositoryId}>{t('ownFiles.repository')}</GroupHeading>
-            <div className="mt-0.5 rounded-panel bg-[color:var(--frame-card)] px-4 py-3.5">{codeRepository}</div>
-          </section>
         </HarnessListPane>
         <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail">
           {chosen ? (

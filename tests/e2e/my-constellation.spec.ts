@@ -358,17 +358,31 @@ for (const { next, stallMs } of [{ next: "git", stallMs: 0 }, { next: "workStatu
         if (document.documentElement.getAttribute("data-route-crossfade") !== "arriving") return;
         for (const until = performance.now() + stall; performance.now() < until; );
       }).observe(document.documentElement, { attributeFilter: ["data-route-crossfade"] });
+      const partsOf = (selector: string) => {
+        const parts: Element[] = [];
+        for (let part = document.querySelector(selector); part; part = part.parentElement) parts.push(part);
+        return parts;
+      };
       const strength = (selector: string) => {
-        let shown = 1;
-        let part: Element | null = document.querySelector(selector);
-        if (!part) return 0;
-        for (; part; part = part.parentElement) shown *= Number(getComputedStyle(part).opacity);
-        return shown;
+        const parts = partsOf(selector);
+        return parts.length ? parts.reduce((shown, part) => shown * Number(getComputedStyle(part).opacity), 1) : 0;
       };
       const seen: [number, number, number][] = [];
       Object.assign(window, { seenOfHim: seen });
+      let lastMs = Number(document.timeline.currentTime);
+      let waiting = new Set<Animation>();
+      // A fade reads as its first value until the page hears that it began, and by then it may have run for frames.
+      const msSinceLastLook = () => {
+        const nowMs = Number(document.timeline.currentTime);
+        const fades = ['[data-testid="moru-figure"]', '[data-testid="moru-fades-out"]'].flatMap(partsOf).flatMap((part) => part.getAnimations());
+        const began = fades.filter((fade) => waiting.has(fade) && fade.startTime !== null).map((fade) => Number(fade.startTime));
+        const tookMs = nowMs - Math.min(lastMs, ...began);
+        waiting = new Set(fades.filter((fade) => fade.pending));
+        lastMs = nowMs;
+        return tookMs;
+      };
       const look = () => {
-        seen.push([Math.max(strength('[data-testid="moru-figure"]'), strength('[data-testid="moru-fades-out"]')), strength('[data-testid="moru-on-ledge"]'), Number(document.timeline.currentTime)]);
+        seen.push([Math.max(strength('[data-testid="moru-figure"]'), strength('[data-testid="moru-fades-out"]')), strength('[data-testid="moru-on-ledge"]'), msSinceLastLook()]);
         requestAnimationFrame(look);
       };
       look();
@@ -383,8 +397,8 @@ for (const { next, stallMs } of [{ next: "git", stallMs: 0 }, { next: "workStatu
     await framesPass(page, 12);
     const seen = await page.evaluate(() => (window as unknown as { seenOfHim: [number, number, number][] }).seenOfHim);
     expect(seen.filter(([corner, ledge]) => corner + ledge > 1.35)).toEqual([]);
-    // He comes in with the page, in its short fade: a frame drawn late holds most of it, so only frames that follow at once on the clock of the animations can jump.
-    const jumps = seen.slice(1).filter(([corner, , atMs], at) => atMs - seen[at]![2] < 25 && Math.abs(corner - seen[at]![0]) > 0.7);
+    // He comes in with the page, in its short fade: a frame drawn late holds most of it, so only frames that follow at once on the clock of his fade can jump.
+    const jumps = seen.slice(1).filter(([corner, , tookMs], at) => tookMs < 25 && Math.abs(corner - seen[at]![0]) > 0.7);
     expect(jumps).toEqual([]);
   });
 }

@@ -31,16 +31,20 @@ import {
   type ParityPlace,
   type ScopeHookGroup,
 } from '../model/scope-hook-groups';
+import { eventMoments } from '../lib/hook-sentence';
+import { checksAnswer, contextAnswer, guardrailsAnswer, type AnswerWords } from '../model/answers/section-answers';
+import type { ChecksPath } from '../model/checks-path/checks-path-types';
 import type { RenderDocument } from './FileSheet';
 import { HarnessToolGlyphs } from './HarnessToolGlyphs';
 import { categorySize, HarnessTableRows, LIST_COLUMNS, moveInPane, optionsOf, TABLE_COLUMNS, type SetupCategory } from './HarnessItemList';
 import { HarnessPermissionBar } from './HarnessPermissionBar';
 import { HarnessSessionLoad } from './HarnessSessionLoad';
 import { formatBytes, shortLabel } from './harness-setup-format';
-import { ItemStatus, SetupItemDetail, type ExperimentLinks, type TranslateFn } from './harness-setup-item';
+import { problemFix } from './fault-words';
+import { AskForFix, ItemStatus, SetupItemDetail, type ExperimentLinks, type TranslateFn } from './harness-setup-item';
 import { leadCell, ScopeFileNotes, ScopeHookDetail, ScopeParityList, scopeRowCells, type ExplainScope } from './scope-hooks';
 import { SkipAskingDetail, SkipAskingGroup } from './HarnessSkipAsking';
-import { skipOptionKey, skipRowOf } from '../model/skip-asking';
+import { skipOptionKey, skipRowOf, skipRowsInOrder } from '../model/skip-asking';
 import { SECTION_OF_TAB, type HarnessSectionTab, type HarnessSetupModel } from './use-harness-setup-model';
 import type { PathStageId } from '../model/checks-path/checks-path-types';
 import { ChecksPathView } from './checks-path/ChecksPathView';
@@ -84,9 +88,9 @@ function sharedReaders(items: readonly SetupItem[]): readonly AgentTool[] | null
   return same ? first.tools : null;
 }
 
-/** Context lists each group's largest file first; the other sections keep the order things run in. */
+/** Context lists what every session reads first, then the largest; the other sections keep the order things run in. */
 function rowsOf(tab: HarnessSectionTab, items: readonly SetupItem[]): readonly SetupItem[] {
-  return tab === 'context' ? [...items].sort((a, b) => (b.bytes ?? -1) - (a.bytes ?? -1)) : items;
+  return tab === 'context' ? [...items].sort((a, b) => Number(b.readAtStart ?? false) - Number(a.readAtStart ?? false) || (b.bytes ?? -1) - (a.bytes ?? -1)) : items;
 }
 
 function problemText(problem: SetupProblem, t: TranslateFn): string {
@@ -187,20 +191,13 @@ export function HarnessSectionView({
   /* The chosen row waits for the person's return, as the scroll does; a file opened from another tab goes before it. */
   const [keptItem, keepItem] = useArrivalMemory<string | null>(scrollScope && `${scrollScope}:harness-item:${tab}`, null);
   const [openedItem, setOpenedItem] = useState(initialItem);
-  const chosenItem = openedItem ?? keptItem;
+  /* A narrow page shows the answer and its list, and the detail only where a row was asked for. */
+  const [opensDetail] = useState(initialItem !== null || keptItem !== null);
   const setChosenItem = (key: string | null) => {
     setOpenedItem(null);
     keepItem(key);
   };
   const listPane = useRef<HTMLDivElement>(null);
-  /* A file opened from another tab is scrolled to, so the row it selected is on screen. */
-  useEffect(() => {
-    if (initialItem === null) return;
-    const rows = listPane.current?.querySelectorAll<HTMLElement>('[data-option-key]') ?? [];
-    const row = Array.from(rows).find((candidate) => candidate.dataset.optionKey === initialItem);
-    /* A DOM without layout (jsdom) has no scrollIntoView. */
-    if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
-  }, [initialItem]);
   /* The hook open under Checks › Edit, which a problem's Show opens from above the stages. */
   const [openHook, setOpenHook] = useState<string | null>(null);
   const [checksStage, setChecksStage] = useArrivalMemory<PathStageId | null>(scrollScope && `${scrollScope}:harness-stage`, null);
@@ -226,7 +223,7 @@ export function HarnessSectionView({
   /* Guardrails opens with Claude Code's settings that skip asking, read by the app only. */
   const skipShown = tab === 'guardrails' && filter !== 'codex' && (Boolean(scopes?.skipAsking) || (scopesReading && !scopes));
   const skipGroup = skipShown ? (scopes?.skipAsking ?? null) : null;
-  const skipKeys = skipGroup ? skipGroup.rows.map(skipOptionKey) : [];
+  const skipKeys = skipGroup ? skipRowsInOrder(skipGroup).map(skipOptionKey) : [];
   const holds = (key: string | null) =>
     key !== null &&
     (skipKeys.includes(key) || scopeOptions.some((option) => option.key === key) || itemOptions.some((option) => option.item.key === key));
@@ -264,13 +261,28 @@ export function HarnessSectionView({
       ? scopeOptionsIn(firstGroup)[0]?.key
       : optionsOf(rowsOf(tab, firstGroup.items))[0]?.item.key
     : undefined;
+  const problemKey = sectionProblems[0] ? optionKeyOf(sectionProblems[0].itemKey) : null;
+  /* A repaired problem keeps its row selected, so what was repaired is what is on show. */
+  const [lastProblemKey, setLastProblemKey] = useState(problemKey);
+  if (problemKey !== null && problemKey !== lastProblemKey) setLastProblemKey(problemKey);
   const fallbackKey =
-    (sectionProblems[0] ? optionKeyOf(sectionProblems[0].itemKey) : null) ??
+    problemKey ??
+    (holds(lastProblemKey) ? lastProblemKey : null) ??
     skipKeys[0] ??
     firstRowKey ??
     scopeOptions[0]?.key ??
     itemOptions[0]?.item.key ??
     null;
+  const openedKey = openedItem === null ? null : optionKeyOf(openedItem);
+  const chosenItem = openedKey ?? keptItem;
+  /* A file opened from another tab is scrolled to, so the row it selected is on screen. */
+  useEffect(() => {
+    if (openedKey === null) return;
+    const rows = listPane.current?.querySelectorAll<HTMLElement>('[data-option-key]') ?? [];
+    const row = Array.from(rows).find((candidate) => candidate.dataset.optionKey === openedKey);
+    /* A DOM without layout (jsdom) has no scrollIntoView. */
+    if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
+  }, [openedKey]);
   /* A re-read keeps the selected row while it still exists, else selects the section's first. */
   const selectedKey = holds(chosenItem) ? chosenItem : fallbackKey;
 
@@ -286,7 +298,7 @@ export function HarnessSectionView({
     );
   };
 
-  const list = useFoldedList(selectedKey !== null, HARNESS_ROWS);
+  const list = useFoldedList(opensDetail && selectedKey !== null, HARNESS_ROWS, { readsUnchosen: true });
   const listId = `${idPrefix}-list`;
   const listButton = listSeat
     ? createPortal(<PageListButton list={list} controls={listId} name="files" count={categories.reduce((sum, entry) => sum + sizeOf(entry), skipKeys.length)} />, listSeat)
@@ -313,16 +325,17 @@ export function HarnessSectionView({
     </InfoHint>
   );
 
-  const header = (
-    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5">
-      <h2 id={titleId} className="flex items-center gap-2 text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
-        {say(`${tab}.title`)}
-        {groupLines}
+  const headerOf = ({ key, values }: AnswerWords) => (
+    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5">
+      <h2 id={titleId} data-testid="harness-answer" className="text-balance text-title leading-title font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">
+        {say(`answers.${key}`, values)}
+        {groupLines ? <span className="ml-2 inline-flex align-middle">{groupLines}</span> : null}
       </h2>
       {headAction}
-      {listsNothing ? null : <p className={cn(LEAD, 'col-span-2')}>{say(`${tab}.lead`)}</p>}
+      <p className={cn(LEAD, 'col-span-2')}>{say(`answers.lead.${tab}`)}</p>
     </header>
   );
+  const header = tab === 'checks' ? null : headerOf((tab === 'context' ? contextAnswer(setup) : guardrailsAnswer(setup, scopes, scopeGroups?.get('blockingHooks') ?? null)).title);
 
   const skipBlock = skipShown ? (
     <SkipAskingGroup
@@ -355,7 +368,7 @@ export function HarnessSectionView({
             <div onKeyDown={(event) => moveInPane(event, setChosenItem)} className="contents">
               {skipBlock}
             </div>
-            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} action={emptyAction} />
+            <p className={LEAD}>{say(EMPTY_KEYS[tab].body)}</p>
           </HarnessListPane>
           <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail @container/guide-detail">
             {skipDetail ?? <p className="px-6 py-4 text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>}
@@ -371,7 +384,8 @@ export function HarnessSectionView({
         <HarnessPanes columns="single">
           <HarnessListPane>
             {prelude}
-            {header}
+            <h2 id={titleId} className="sr-only">{say(EMPTY_KEYS[tab].title)}</h2>
+            {headAction ? <div className="grid justify-items-end">{headAction}</div> : null}
             <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} action={emptyAction} />
           </HarnessListPane>
         </HarnessPanes>
@@ -549,6 +563,8 @@ export function HarnessSectionView({
   const detailOf = (key: string | null) => {
     const scopeOption = key && scopes && findings ? scopeOptions.find((option) => option.key === key) : undefined;
     const scopeLead = scopeOption ? leadCell(scopeOption, reportItemOf) : null;
+    const scopeItem = scopeLead ? reportItemOf(scopeLead) : null;
+    const scopeProblem = scopeItem ? setup.problems.find((problem) => problem.itemKey === scopeItem.key) : undefined;
     const selectedItem = key ? (setup.items.get(key) ?? all.items.get(key) ?? null) : null;
     /* "Largest in its group" only where the group has another file to be larger than. */
     const selectedGroup = selectedItem ? categories.find((entry) => entry.items.some((item) => item.key === selectedItem.key)) : undefined;
@@ -570,7 +586,8 @@ export function HarnessSectionView({
         }
         scopes={scopes}
         findings={findings}
-        reportItem={reportItemOf(scopeLead)}
+        reportItem={scopeItem}
+        action={scopeProblem ? <AskForFix fix={problemFix(scopeProblem, all, report)} onAskAgent={onAskAgent} t={t} /> : undefined}
         headingId={DETAIL_TITLE_ID}
         onExplain={onExplainScope}
         t={t}
@@ -615,7 +632,7 @@ export function HarnessSectionView({
           id: item.key,
           name: shortLabel(item.label),
           file: item.namedBy ?? item.path,
-          when: item.events ?? '',
+          when: item.events ? eventMoments(item.events, say) : '',
           title: item.path,
           marks: item.hookStatus && item.hookStatus !== 'wired' ? <ItemStatus item={item} oneLine t={t} /> : null,
           detail: () => detailOf(item.key),
@@ -626,7 +643,7 @@ export function HarnessSectionView({
     return (
       <ChecksPathView
         report={report}
-        header={header}
+        header={(path: ChecksPath) => headerOf(checksAnswer(setup, path, 0).title)}
         prelude={prelude}
         notices={problems}
         titleId={titleId}
@@ -636,12 +653,19 @@ export function HarnessSectionView({
           reading: scopesReading ? readingLine : null,
           count: hooks ? sizeOf(hooks) : 0,
           empty: everythingAbsent && !scopesReading,
-          openKey: openHook,
-          onOpen: setOpenHook,
+          openKey: openedKey ?? openHook,
+          onOpen: (key) => {
+            setOpenedItem(null);
+            setChecksStage('edit');
+            setOpenHook(key);
+          },
         }}
         everyTool={filter !== null}
-        stage={checksStage}
-        onStage={setChecksStage}
+        stage={openedKey === null ? checksStage : 'edit'}
+        onStage={(stage) => {
+          setOpenedItem(null);
+          setChecksStage(stage);
+        }}
         onAskAgent={onAskAgent}
         pushTimesRead={scopes?.pushTimes}
         missedPlace={missedPlace}

@@ -8,6 +8,7 @@
     "conflictsAria": "{count, plural, =0 {{label}，没有} other {{label} #，有冲突的分支对}}"
   },
   "views": {
+    "start": "先看这里",
     "context": "上下文",
     "guardrails": "护栏",
     "checks": "钩子·CI",
@@ -32,7 +33,13 @@
   "hookWired": "文件存在",
   "hookWiredHint": "设置指向的文件在磁盘上。是否真的运行过无从得知。",
   "hookMissing": "脚本缺失",
-  "hookMissingHint": "配置指向了这个路径，但文件不存在。这既不会报错也不会拦截：你以为在起作用的防护其实悄悄缺失了。",
+  "withoutScript": {
+    "goesOn": "设置调用的脚本文件不存在，智能体不会停下，而是继续执行。",
+    "refused": "设置调用的脚本文件不存在。这种失败会被当作拒绝，所以这个 hook 要检查的操作全部会被拦下。",
+    "fails": "设置调用的脚本文件不存在，所以这个 hook 无法完成它的工作。"
+  },
+  "hookEmpty": "空脚本",
+  "hookEmptyHint": "设置调用的脚本是空的，所以什么也拦不住。",
   "hookUnwired": "未接入",
   "hookApprovalGateHint": "Codex 会对每个钩子条目计算哈希，新增或有改动的条目在有人于 /hooks 中信任之前不会运行。这项批准不记录在任何文件里，所以无法读取。",
   "noSourceBody": "连接代码文件夹后，会找出智能体读取的文件、运行前拦下的内容和运行后检查的内容，并分开显示。",
@@ -106,6 +113,7 @@
   "codexSessionScope": "根目录 + 最大的下级 AGENTS.md",
   "loadingAlways": "始终",
   "loadingPath": "按路径",
+  "loadingFolder": "在该文件夹中工作时",
   "hookApprovalGate": "需在 Codex 中批准",
   "permissionDeny": "拒绝 {count}",
   "permissionAsk": "确认 {count}",
@@ -113,7 +121,6 @@
   "differsFromCodex": "与 Codex 副本不同",
   "differsFromClaude": "与 Claude Code 副本不同",
   "importedByClaudeMd": "由 CLAUDE.md 导入",
-  "readWithoutClaudeMd": "Claude Code 也会读取",
   "readWithoutClaudeMdHint": "没有 CLAUDE.md 时，Claude Code 2.1.277 及更高版本会直接读取 AGENTS.md。如果上级文件夹中有 CLAUDE.md，或存在 CLAUDE.local.md、.claude/CLAUDE.md，则不会读取，而 Atlas 不会查找这些文件。",
   "detailReadBy": "读取工具",
   "detailSize": "大小",
@@ -405,7 +412,8 @@
         "edit": "修改文件前",
         "bashEdit": "运行命令或修改文件前",
         "any": "使用任何工具前",
-        "named": "使用 {matcher} 前"
+        "named": "使用 {matcher} 前",
+        "unread": "使用工具前"
       },
       "preAsync": {
         "bash": "运行命令前 · 无法阻止",
@@ -419,7 +427,8 @@
         "edit": "修改文件后",
         "bashEdit": "运行命令或修改文件后",
         "any": "使用任何工具后",
-        "named": "使用 {matcher} 后"
+        "named": "使用 {matcher} 后",
+        "unread": "使用工具后"
       },
       "stop": "回答结束时",
       "subagentStop": "子代理完成时",
@@ -473,12 +482,12 @@
       "mode": {
         "blocks": "可以阻止",
         "alongside": "并行运行 · 无法阻止"
-      }
+      },
+      "only": "仅 {tool}"
     },
     "settingsFolder": "设置文件夹"
   },
   "loop": {
-    "consequenceMissing": "配置调用了这个脚本，但文件不存在。不会报错，也不会拦截任何操作。",
     "chainAria": "执行路径",
     "chain": {
       "when": "何时",
@@ -510,7 +519,8 @@
       "contextHooks": "会话或请求开始时运行",
       "permissions": "决定哪些操作直接执行、先询问或禁止",
       "blockingHooks": "在使用工具之前运行"
-    }
+    },
+    "askAgentWhere": "仓库文件夹是 {repository}。下面的路径都以它为基准。"
   },
   "stageTitle": "查看智能体经过的三个阶段",
   "chip": {
@@ -519,21 +529,15 @@
     "showAll": "显示所有工具"
   },
   "context": {
-    "title": "智能体在此仓库中读取的内容",
-    "lead": "每组从最大的文件开始。",
     "limitInfo": "Codex 默认将 AGENTS.md 文件合并读取至 32 KiB，超出部分不会读取。"
   },
   "guardrails": {
-    "title": "操作运行前阻止、询问或跳过询问的内容",
-    "lead": "选择一项设置、规则文件或钩子，查看它在哪里设定。",
     "empty": {
       "title": "没有先阻止或询问的规则或钩子",
       "body": "没有找到权限规则，也没有在工具运行前执行的钩子。上面的设置仍决定哪些操作跳过询问。"
     }
   },
   "checks": {
-    "title": "在智能体操作后检查结果的内容",
-    "lead": "选择一个阶段，即可查看在那里运行的内容。Atlas 只读取钩子和工作流文件，不运行任何内容。",
     "empty": {
       "title": "这里没有检查结果的内容",
       "body": "没有找到工具运行后的钩子、检查脚本、Git 钩子或 CI 工作流。只有有人手动运行检查时，变更才会被检查。"
@@ -832,9 +836,7 @@
     "sendsToAgentsMd": "把 Claude Code 引到 AGENTS.md",
     "connectsClaude": "将此地图连接到 Claude Code",
     "connectsCodex": "将此地图连接到 Codex",
-    "repository": "代码仓库",
     "repositoryLooking": "正在查找包含此文件夹的代码仓库…",
-    "repositoryBody": "还没有连接代码文件夹。连接后，该仓库的说明、规则、钩子和检查也会出现在此列表中。",
     "readers": "读取它的智能体",
     "readsDirectly": "直接读取",
     "readsThroughClaudeMd": "通过 CLAUDE.md 读取",
@@ -842,5 +844,53 @@
     "readFirst": "决定是否使用时读取的说明",
     "answer": "按此说明提问时，这个文件夹给出的回答",
     "census": "领域 {domains, number} 个、能力 {capabilities, number} 个、组件 {elements, number} 个"
+  },
+  "answers": {
+    "context": {
+      "claude": "Claude Code 每次会话开始时读取 {count} 个文件",
+      "codex": "Codex 每次会话开始时读取 AGENTS.md",
+      "noneAtStart": "Claude Code 和 Codex 在会话开始时不读取任何文件",
+      "nothing": "没有智能体文件",
+      "byPath": "{total} 条规则中有 {count} 条只在编辑对应路径时读取"
+    },
+    "guardrails": {
+      "both": "{deny} 条拒绝规则和 {hooks} 个拦截 hook 会先阻止",
+      "rules": "{deny} 条拒绝规则会先阻止",
+      "hooks": "{hooks} 个拦截 hook 会先阻止",
+      "ask": "{ask} 条询问规则会先询问",
+      "nothing": "没有先阻止或询问的规则或钩子",
+      "skips": "{count} 项设置中有 {on} 项跳过询问"
+    },
+    "checks": {
+      "someOnlyCi": "{jobs} 项 CI 作业中有 {count} 项在推送前不检查",
+      "allOnlyCi": "{jobs, plural, =1 {1 项 CI 作业在推送前不检查} other {# 项 CI 作业在推送前都不检查}}",
+      "allLocal": "{jobs} 项 CI 作业在推送前也都会检查",
+      "jobs": "{jobs} 项 CI 作业检查每个拉取请求",
+      "noJobs": "没有检查拉取请求的 CI 作业",
+      "noCi": "没有 CI，只在这台电脑上检查",
+      "nothing": "这里没有检查结果的内容",
+      "missed": "检查漏掉了 {count} 类问题",
+      "noneLocal": "提交和推送时不做任何检查"
+    },
+    "fault": {
+      "guardrails": {
+        "title": "{count} 个拦截 hook 什么都拦不住",
+        "refused": "{count} 个拦截 hook 把要检查的操作全部拦下"
+      },
+      "checks": {
+        "title": "{count} 个检查 hook 不会运行"
+      },
+      "context": {
+        "title": "{count} 个会话开始 hook 不会运行"
+      },
+      "cap": {
+        "title": "Codex 读不完 {file}"
+      }
+    },
+    "lead": {
+      "context": "如果规则没被遵守，先在这里确认它是否会被读取。其他文件只在需要时读取。",
+      "guardrails": "确认智能体做危险操作之前会被什么拦下。对于钩子，Atlas 只看脚本文件是否存在，不会运行它来确认是否真的拦截。",
+      "checks": "显示智能体的成果在合并前要通过哪些检查。Atlas 只读取钩子和工作流文件，不运行任何内容。"
+    }
   }
 }

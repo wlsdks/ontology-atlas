@@ -23,13 +23,14 @@ export function useMoment(): (moment: string) => string {
   };
 }
 
-/** A length in its two weightiest units. */
-export function useLength(): (lengthMs: number) => string {
+/** A length in its two weightiest units; `isWhole` leaves the seconds out. */
+export function useLength(): (lengthMs: number, isWhole?: boolean) => string {
   const format = useFormatter();
-  return (lengthMs) => {
+  return (lengthMs, isWhole = false) => {
     const { hours, minutes, seconds } = elapsedParts(lengthMs);
     const say = (value: number, unit: "hour" | "minute" | "second") => format.number(value, { style: "unit", unit, unitDisplay: "narrow" });
     if (hours > 0) return `${say(hours, "hour")} ${say(minutes, "minute")}`;
+    if (minutes > 0 && isWhole) return say(minutes, "minute");
     return minutes > 0 ? `${say(minutes, "minute")} ${say(seconds, "second")}` : say(seconds, "second");
   };
 }
