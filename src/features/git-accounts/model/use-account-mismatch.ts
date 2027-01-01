@@ -1,9 +1,16 @@
 import { useState } from 'react';
 
+import type { GitAccountRow } from '@/shared/lib/git/accounts';
+import type { GitIdentity } from '@/shared/lib/git/repository/identity';
+
 import { useGitAccountsHere, type AccountSaid } from './use-git-accounts-here';
 
+/** The sentence of a mismatch: a wrong name on the next commit comes before a wrong sign-in. */
+export const mismatchKey = ({ name, email }: Pick<GitAccountRow, 'name' | 'email'>, next: GitIdentity) =>
+  next.name === name && next.email === email ? 'mismatchSignIn' : 'mismatch';
+
 export interface AccountMismatch {
-  label: string;
+  account: GitAccountRow;
   isPressed: boolean;
   /** What this line's own press came to, where the account is still not in use. */
   said: AccountSaid | null;
@@ -20,7 +27,7 @@ export function useAccountMismatch(vaultPath: string, head: string | null | unde
   if (!account) return null;
   const { id, label, signsIn } = account;
   return {
-    label,
+    account,
     isPressed: accounts.isPressed,
     said: hasPressed ? accounts.said : null,
     useAgain: () => {

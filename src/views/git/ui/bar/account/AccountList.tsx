@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
 import { FormSentence, SentencePress } from "@/features/commit-author";
-import { signInKey, type GitAccountsHere } from "@/features/git-accounts";
+import { mismatchKey, signInKey, type GitAccountsHere } from "@/features/git-accounts";
 import { cn } from "@/shared/lib/cn";
 import type { AccountSignIn, ComesTo } from "@/shared/lib/git/accounts";
 import type { GitIdentity } from "@/shared/lib/git/repository/identity";
@@ -139,7 +139,7 @@ export function AccountList({ accounts, identity }: { accounts: GitAccountsHere;
       onChoose: (address: string | null) => void accounts.choose(account.id, account.label, account.signsIn.kind === "key", address),
     })),
   ];
-  const isMismatch = chosen.kind === "account" && !chosen.matches;
+  const astray = chosen.kind === "account" && !chosen.matches ? now.accounts.find(({ account }) => account.id === chosen.id)?.account : undefined;
   const toggle = now.accounts.length === 0 ? null : (
     <div><SentencePress data-testid="git-account-show-lines" aria-expanded={areLinesShown} onClick={() => setLinesShown(!areLinesShown)}>{t(areLinesShown ? "hideLines" : "showLines")}</SentencePress></div>
   );
@@ -162,10 +162,10 @@ export function AccountList({ accounts, identity }: { accounts: GitAccountsHere;
         <AccountRow key={row.id ?? "default"} row={row} areLinesShown={areLinesShown} isBusy={isPressed} host={now.remoteHost}>
           {row.isOn ? (
             <>
-              {isMismatch ? (
+              {astray ? (
                 <div data-testid="git-account-mismatch">
                   <FormSentence ink="warning" press={<SentencePress data-testid="git-account-use-again" onClick={() => row.onChoose(null)}>{t("useAgain", { label: row.label })}</SentencePress>}>
-                    {t("mismatch", { label: row.label, name: identity.name ?? "", email: identity.email ?? "" })}
+                    {t(mismatchKey(astray, identity), { label: row.label, name: identity.name ?? "", email: identity.email ?? "" })}
                   </FormSentence>
                 </div>
               ) : null}

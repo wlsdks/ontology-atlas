@@ -3,7 +3,7 @@ import { CircleUser, Plus } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { FormSentence, isAuthorUnfamiliar, SentencePress, useCommitName } from "@/features/commit-author";
-import { isDraftTouched, NEW_DRAFT, useGitAccountsHere, type AccountDraft } from "@/features/git-accounts";
+import { isDraftTouched, mismatchKey, NEW_DRAFT, useGitAccountsHere, type AccountDraft } from "@/features/git-accounts";
 import { cn } from "@/shared/lib/cn";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
@@ -76,7 +76,7 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
   const label = account !== null && !isMismatch ? account.label : identity.name;
   const hasAccounts = now !== null && now.accounts.length > 0;
   const isAdding = form === null ? isDraftTouched(draft) || (isMissing && !hasAccounts) : form === "open";
-  const warning = isMismatch && account !== null ? t("mismatch", { label: account.label, name: identity.name ?? "", email: identity.email ?? "" }) : isUnfamiliar ? t("unfamiliar") : null;
+  const warning = isMismatch && account !== null ? t(mismatchKey(account, identity), { label: account.label, name: identity.name ?? "", email: identity.email ?? "" }) : isUnfamiliar ? t("unfamiliar") : null;
   return (
     <div ref={ref} data-testid="git-account" className="relative ml-3 flex shrink-0 items-center @max-[76rem]/git:ml-1">
       <BarPress
