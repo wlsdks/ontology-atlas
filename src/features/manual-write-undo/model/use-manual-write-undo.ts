@@ -195,7 +195,8 @@ export function useManualWriteUndo({
         kept.write = null;
         withdrawUndoToast();
         if (write.chosen !== undefined && onScreen.current) chooseAgain(write.chosen);
-        toast.show(t(gotUid ? "manualWrite.undoneWithUid" : "manualWrite.undone", { name: write.name }), "info", undefined, about);
+        const wasNew = steps.some(({ slug, step }) => slug === write.slug && step.action === "delete");
+        toast.show(t(wasNew ? "manualWrite.undoneNewFile" : gotUid ? "manualWrite.undoneWithUid" : "manualWrite.undone", { name: write.name }), "info", undefined, about);
       } catch {
         // A file already put back is out of `write`, so another Undo tries only what is left.
         toast.show(t(write.files.length < steps.length ? "manualWrite.undoPartly" : "manualWrite.undoFailed"), "error", undefined, about);

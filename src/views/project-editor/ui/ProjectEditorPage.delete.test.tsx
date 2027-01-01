@@ -1,18 +1,14 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useLocation } from "@tanstack/react-router";
 import { IntlProvider } from "use-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { useVaultDocWrites } from "@/entities/vault-session/model/local-vault/use-vault-doc-writes";
-import type { VaultSessionCore } from "@/entities/vault-session/model/local-vault/vault-state";
 import { TaxonomyProvider } from "@/features/taxonomy";
 import { ToastProvider } from "@/shared/ui";
 import { openAppDisk, type AppDisk } from "@/tests/helpers/app-disk";
 import { renderInAppRouter } from "@/tests/helpers/app-router";
-import { FixedLocalVault } from "@/tests/helpers/fixed-local-vault";
-import { heldVaultThroughRust } from "@/tests/helpers/held-vault-through-rust";
+import { DiskVault, readDiskVault, readDiskVaultAgain } from "@/tests/helpers/disk-vault";
 import { checkNoteTextIn } from "@/tests/helpers/text-commands";
 import enMessages from "../../../../messages/en.json";
 import { ProjectEditorPage } from "./ProjectEditorPage";
@@ -24,43 +20,6 @@ const EDITOR = "/en/project/edit/";
 const MADE_PATH = "projects/depot.md";
 const MADE = "---\nkind: project\nslug: depot\ntitle: Depot\nuid: 7c9e6679-7425-40de-944b-e07fc1f90ae7\n---\n\n# Depot\n";
 const CREATOR = "/en/project/new/";
-
-/** The folder on `disk` as the app holds it: Rust's manifest, with the times and the handles of the disk. */
-async function readFolder(disk: AppDisk) {
-  const files = Object.fromEntries(disk.paths().map((path) => [path, disk.text(path)!]));
-  const { manifest } = (await heldVaultThroughRust(files)).vault();
-  const projects = await disk.folder.getDirectoryHandle("projects");
-  const fileHandles = new Map<string, FileSystemFileHandle>();
-  for (const doc of manifest!.docs) {
-    const file = await projects.getFileHandle(doc.path.replace("projects/", ""));
-    fileHandles.set(doc.slug, file);
-    // In place: the projects are looked up by the manifest object Rust's answer made.
-    Object.assign(doc, { mtime: (await file.getFile()).lastModified });
-  }
-  return { status: "loaded" as const, example: false, handle: disk.folder, manifestHandle: disk.folder, manifest: manifest!, fileHandles };
-}
-
-/** Reads the folder again, as the session does after a change from outside. */
-let readAgain: () => Promise<void> = async () => {};
-
-/** The app's own writer over `disk`, reading the folder again after each write as the session does. */
-function DiskVault({ disk, first, children }: { disk: AppDisk; first: Awaited<ReturnType<typeof readFolder>>; children: ReactNode }) {
-  const [folder, setFolder] = useState(first);
-  const stateRef = useRef(first);
-  const load = async () => {
-    stateRef.current = await readFolder(disk);
-    setFolder(stateRef.current);
-  };
-  useEffect(() => { readAgain = load; });
-  const core = {
-    stateRef,
-    setState: () => undefined,
-    heldIdentity: () => null,
-    load,
-  } as unknown as VaultSessionCore;
-  const writes = useVaultDocWrites(core, disk.folder, async () => false);
-  return <FixedLocalVault vault={{ ...folder, ...writes }}>{children}</FixedLocalVault>;
-}
 
 function Screen() {
   const { pathname } = useLocation();
@@ -85,7 +44,7 @@ async function openEditor(shop: string, address = EDITOR) {
   const { router } = await renderInAppRouter(
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <ToastProvider>
-        <DiskVault disk={disk} first={await readFolder(disk)}><TaxonomyProvider><Screen /></TaxonomyProvider></DiskVault>
+        <DiskVault disk={disk} first={await readDiskVault(disk)}><TaxonomyProvider><Screen /></TaxonomyProvider></DiskVault>
       </ToastProvider>
     </IntlProvider>,
     { address },
@@ -173,7 +132,7 @@ it("refuses to delete a project that an agent changed while the question stood o
   fireEvent.click(await screen.findByTestId("project-delete"));
   const confirm = await screen.findByTestId("project-delete-confirm");
   disk.write(PATH, `${SHOP}an agent's line\r\n`);
-  await act(() => readAgain());
+  await act(() => readDiskVaultAgain());
   fireEvent.click(confirm);
   await screen.findByText(/^Not deleted: the file changed/);
   expect(disk.text(PATH)).toBe(`${SHOP}an agent's line\r\n`);
@@ -194,7 +153,7 @@ async function createDepot() {
 it("takes a project just made away again from its notice, after the page that made it is gone", async () => {
   const { disk } = await createDepot();
   await pressUndo();
-  await screen.findByText(/^Undid the change to “Depot”/);
+  await screen.findByText("Removed the new file of “Depot”.");
   expect(disk.text(MADE_PATH)).toBeUndefined();
 });
 

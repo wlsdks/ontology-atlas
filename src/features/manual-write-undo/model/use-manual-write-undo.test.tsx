@@ -130,7 +130,7 @@ describe("undo of a manual write from the keyboard", () => {
     expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoPartly", "error", undefined, ABOUT);
     await act(async () => void hook.result.current.undoLastManualWrite());
     expect(files.has("domains/b")).toBe(false);
-    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info", undefined, ABOUT);
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoneNewFile", "info", undefined, ABOUT);
   });
 
   it("writes nothing once another folder is open", async () => {
@@ -325,7 +325,7 @@ describe("an Undo pressed while a hand edit is on its way", () => {
 
     Object.defineProperty(vault, "fileHandles", { configurable: true, get: shown });
     hook.rerender({ folder: "local:a" });
-    await waitFor(() => expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info", undefined, ABOUT));
+    await waitFor(() => expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoneNewFile", "info", undefined, ABOUT));
     expect(files.has("domains/b")).toBe(false);
   });
 });
