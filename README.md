@@ -22,29 +22,34 @@
 
 <p align="center"><a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5e6ad2.svg" /></a> <a href="https://github.com/wlsdks/ontology-atlas/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/wlsdks/ontology-atlas?color=5e6ad2" /></a> <a href="https://mcpservers.org/servers/wlsdks/ontology-atlas"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org" height="20" /></a> <a href="https://stackmap.shipwithai.xyz/repos/wlsdks/ontology-atlas"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fstackmap.shipwithai.xyz%2Fapi%2Fbadge%2Fontology-atlas.json" alt="On StackMap" height="20" /></a> <a href="https://glama.ai/mcp/servers/wlsdks/ontology-atlas"><img src="https://glama.ai/mcp/servers/wlsdks/ontology-atlas/badges/score.svg" alt="wlsdks/ontology-atlas MCP server on Glama" height="20" /></a></p>
 
-![Work in Atlas, on the example code of an online shop. On the left four tasks, one of them waiting for an answer. In the middle the conversation of a finished task. On the right Claude Code's report: one thing left out, two not checked, one decided, and below it the changed files](docs/assets/readme/work-report.webp)
+![Work in Atlas, on the example code of an online shop. On the left a finished task and three that still run. In the middle the terminal of Claude Code, with the lines it changed and its tests. On the right its report: one thing left out, one not checked, and below it the two changed files](public/gateway/overview/wide-report.en.webp)
 
 <p align="center"><sub>The example is an online shop. The report is written by the agent; Atlas asks for it and shows it, and does not check it.</sub></p>
 
 ## Quick start
 
-1. **Install** the app from the [download page](https://ontologyatlas.com/en/download/). You need [Claude Code](https://code.claude.com/docs/en/overview), installed and signed in. Tasks need version 2.18.0 or later.
-2. **Open your repository.** It needs no map and no setup.
+1. **Install** the app from the [download page](https://ontologyatlas.com/en/download/). You need [Claude Code](https://code.claude.com/docs/en/overview), installed and signed in, and a Git repository.
+2. **Open your repository.** Press **Browse** and choose it. It needs no map: if Atlas offers to create an `atlas` folder, choose **Open … as it is**.
 3. **Open Work, type a task and press Start.** Atlas makes a branch and a folder beside your repository, and starts Claude Code there. The files you have open stay as they are.
 4. **Read what came of it.** What it left out comes first, then the changed files. A press on a file shows its changed lines.
 
-Tasks and the chat run on macOS, Linux and Windows. On Windows they are new: automated tests have run them with a stand-in for Claude Code, and a whole chat with Codex has not been tried there yet. See [what works where](#what-works-where).
+Tasks and the chat run on macOS, Linux and Windows. On Windows neither has been tried with a real agent yet: automated tests have run them with a stand-in. See [what works where](#what-works-where).
 
-Tools like this are often called agentic development environments (ADEs). Atlas starts tasks with Claude Code only; Codex runs in its chat, and other agents reach the map over MCP.
+Tools like this are often called agentic development environments (ADEs). Atlas gives tasks to Claude Code only. Codex also runs in its chat, the other agents you have installed start in a terminal inside Work, and any agent can reach the map over MCP.
 
 ## What you do with it
 
 ### Hand over several tasks, and see which one waits
 
-- **Work** gives every task its own branch and folder, and lists them with what each agent does now. One that needs you turns amber and moves to the top with the command it wants to run; you allow it once, deny it, or say what to do instead. The changed files stand under the part of your map they belong to, or their folder, and say when another task changed the same part. [Work](docs/features/work-status.md)
+![A task that waits: above its terminal stands the command it wants to run, with Allow once, Deny and a field for what it should do instead](public/gateway/overview/wide-asks.en.webp)
+
+- **Work** gives every task its own branch and folder, and lists them with what each agent does now. One that needs you turns amber and moves to the top with the command it wants to run; you allow it once, deny it, or say what to do instead. The changed files stand under the part of your map they belong to, or their folder, and say when another task changed the same part. Terminals and a board of every worktree stand beside the tasks. [Work](docs/features/work-status.md)
+- **Tickets** keeps what each agent set out to do beside what it changed, checked and left. Agents write them, and Git says where each one stands. [Tickets](docs/features/tickets.md)
 - **The menu bar**, on a Mac, shows whether a Claude Code session waits for you, also with the Atlas window closed. A command a task asks to run can be answered there. Its panel also shows what the Mac spends and how much of their plans Claude Code and Codex have used. [Menu bar](docs/features/menu-bar.md)
 - **Needs you** gathers what only you can decide in the open folder: stopped agents and open questions in your documents. You write the answer under the question, and your agent records it. [Needs you](docs/features/for-you.md)
 - **Several projects** open together: pick a folder that holds them, and one screen shows each project and which one waits. [All projects](docs/features/all-projects.md)
+- **This computer**, on a Mac, shows which session or program uses the processor, the memory and the ports, and clears merged worktrees and build cache. [This computer](docs/features/this-computer.md)
+- **Atlas Hand**, on a Mac, lets an agent use the Mac apps you pick, once macOS allows it. [Atlas Hand](docs/features/atlas-hand.md)
 
 ### Check the work before you keep it
 
@@ -66,9 +71,10 @@ Ask your agent to build the map once, and it writes one Markdown file for each p
 - **Map** — select a part to see what it depends on and what uses it. A line is a relationship somebody wrote down, not proof of what happens at run time. [Map](docs/features/map/README.md)
 - **The chat** beside the map runs the Claude Code or Codex on your computer, with your own settings and sign-in. What it changed in the folder is listed with Undo. [Chat](docs/features/map/agent-panel.md)
 - **Wiki** shows why each part of the code is as it is, from what the commits behind today's lines said; nobody writes it. It also turns documents you add into pages that cite them, line by line. [Wiki](docs/features/library/reasons-in-the-code.md)
-- **Harness** shows what an agent reads in your repository, what stops it before it acts, and what checks its work; on macOS also which branches will collide. [Harness](docs/features/harness.md)
-- **Automations** checks the map on a schedule and says what it found. Open it in **Settings** › **Folder** › **Automations**. [Automations](docs/features/automations.md)
+- **Harness** shows what an agent reads in your repository, what stops it before it acts, and what checks its work; on macOS and Linux also which branches will collide. [Harness](docs/features/harness.md)
+- **Automations** checks the map and the wiki on a schedule and says what it found. Open it in **Settings** › **Ontology folder** › **Automations**. [Automations](docs/features/automations.md)
 - **Agent setup** lists the coding agents on your computer, connects them over MCP, and shows how much of each Claude account's plan is used. [Agent setup](docs/features/agents.md)
+- **My constellation** shows the days you worked with agents over a year, and how far you got beyond your own first record. [My constellation](docs/features/my-constellation.md)
 
 How is this different from a code graph, a wiki, Obsidian or `CLAUDE.md`? [Atlas compared](docs/guide/atlas-compared.md) also says when those are the better choice.
 
@@ -98,16 +104,18 @@ For a forward deployed engineer, or anyone placed in a customer's organization. 
 
 | | macOS (Apple Silicon) | Linux (x64) | Windows (x64, beta) |
 |---|---|---|---|
+| Needs | macOS 14 or later, M1 or later | glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora) | Windows 10 or later |
 | Tasks in Work, with Claude Code | Yes | Yes | Yes, but not tried with the real one yet |
 | Chat with your Claude Code or Codex | Yes | Yes | Yes, but not tried with the real ones yet |
 | Status in the menu bar, and waiting Claude Code sessions from outside Atlas | Yes | No | No |
-| Map, Git, and your agent over MCP | Yes | Yes | Yes |
+| Map, Wiki, Tickets, Git, and your agent over MCP | Yes | Yes | Yes |
 | Review and Map reading a connected code folder | Yes | Yes | No |
 | Several Claude accounts, plan use, and rule versions | Yes | Yes | No |
-| Signed | Signed and notarized by Apple | Checksums and an update signature | Unsigned |
+| This computer, Atlas Hand | Yes | No | No |
+| Signed | Signed and notarized by Apple | Checksums and an update signature | Not yet: SmartScreen may warn you, and a work PC or Smart App Control may block it |
 | Updates itself | Yes | AppImage yes; `.deb` and `.rpm` show one command | No |
 
-The [download page](https://ontologyatlas.com/en/download/) compares every part. Linux needs glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora). There is no app for an Intel Mac or Arm Linux: [run the MCP server from source](mcp/README.md#1-register-with-an-agent) to connect a coding agent. [Releases](https://github.com/wlsdks/ontology-atlas/releases) lists every file and checksum; a release marked **Pre-release** is a beta that the app never offers by itself.
+The [download page](https://ontologyatlas.com/en/download/) compares every part. On a Mac, Atlas adds itself to your login items; Settings › General turns that off. The AppImage also needs libfuse2 (libfuse2t64 on Ubuntu 24.04) and adds no menu entry. There is no app for an Intel Mac or Arm Linux: [run the MCP server from source](mcp/README.md#1-register-with-an-agent) to connect a coding agent. [Releases](https://github.com/wlsdks/ontology-atlas/releases) lists every file and checksum; a release marked **Pre-release** is a beta that the app never offers by itself.
 
 ## How it works
 
@@ -125,7 +133,8 @@ An FDE folder keeps its records under `organization/`, the originals under `sour
 
 A Markdown file whose frontmatter has `kind:` is one concept: a **project**, a
 **domain** (a lasting responsibility), a **capability** (something the system
-does) or an **element** (a part two or more capabilities share). Its `uid` never
+does), an **element** (a part two or more capabilities share) or a **document**
+(a written account). Its `uid` never
 changes, its `slug` is its current address, and its `path` names the code it
 describes. This one is abridged from this repository's own map, in
 [`docs/ontology/`](docs/ontology/capabilities/vault-graph-query.md):
@@ -178,16 +187,17 @@ Your agent reaches the folder two ways:
 
 - **Atlas has no server, account or telemetry.** The map is Markdown in a folder you choose, and Atlas does not upload it.
 - **Your agent talks to its own provider.** What Claude Code or Codex reads, and what you write to it, goes there, as it does in a terminal. Atlas's log does not cover it.
-- **One request goes out unasked:** the app reads a public file on ontologyatlas.com to see whether a newer version exists. It carries no file, folder name or account, and Settings › About turns it off.
-- **Everything else waits for a press or for your agent:** downloads, Git push and pull, a model on your own API key, a connector you added. Calls to a model are written to `.ontology-atlas/llm-audit.jsonl`.
+- **One request goes out by itself:** the app reads a public file on ontologyatlas.com to see whether a newer version exists. It carries no file, folder name or account, and Settings › About turns it off.
+- **Auto-pull asks your Git remote by itself too, once you turn it on** for a repository: every ten minutes, for new commits. It is off until then.
+- **Everything else waits for a press or for your agent:** downloads, Git push and pull, a model on your own API key, a connector you added. Opening Usage or the menu bar panel has Codex ask OpenAI how much of your plan is used. Calls to a model are written to `.ontology-atlas/llm-audit.jsonl`.
 
 [Data, privacy and safety](docs/guide/trust.md) · [Security](SECURITY.md)
 
 ## Limits
 
 - **The report is the agent's own account.** An agent that does not notice what it missed cannot report it. Read the changed lines of anything that matters.
-- **An agent writes as far as your settings of it allow.** Turn on **Ask before every write** in Settings to be asked each time in the chat. Undo takes back the Markdown files it changed in the open folder and most other files it wrote there with its file tools; a file of another kind that only a command changed stays. [Agents](docs/features/agents.md)
-- **A task you end leaves its folder and branch.** You remove them yourself; on a Mac, Work can clear the merged ones when you ask.
+- **An agent writes as far as your settings of it allow.** Turn on **Ask before every write** in Settings to be asked in the chat before it writes; work tickets and commands you already allowed are not asked about. Undo takes back the Markdown files it changed in the open folder and most other files it wrote there with its file tools; a file of another kind that only a command changed stays. [Agents](docs/features/agents.md)
+- **A task you end leaves its folder and branch.** **Delete task** removes both: it names first what goes, and **Put back** stands for ten seconds after. On Windows you remove them yourself.
 - **Git's Pull can change files anywhere in the repository,** not only in the open folder. [Git](docs/features/git.md)
 - **Atlas opens folders only in the installed app.** The website opens none.
 
@@ -223,7 +233,7 @@ pre-push and CI, merging, lane budgets, and every repository command.
 ## Moru
 
 Moru is Atlas's pixel seal companion; the compass is the app identity. The
-repository includes [73 motions, 16 poses and their sources](assets/brand/moru/README.md),
+repository includes [76 motions, 16 poses and their sources](assets/brand/moru/README.md),
 with where Moru appears in the app and every drawn motion.
 
 <p>

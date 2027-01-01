@@ -18,6 +18,8 @@ import {
   lastChange,
 } from "./repo-history.mjs";
 
+/** A made-up Mac's figures, for the bar at the foot: those of the website's pictures (`work/shop-work.ts`). */
+const THIS_COMPUTER = { kind: "read", cpuCores: 5.2, coreCount: 12, memoryUsedBytes: 21 * 1024 ** 3, memoryTotalBytes: 36 * 1024 ** 3, isMemoryShort: false, ports: null };
 const BUNDLED_MCP_SERVER = "/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp";
 
 /**
@@ -276,10 +278,15 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
       case "projects_folder_stop":
       case "projects_folder_reopen":
         return null;
+      case "hand_is_offered":
+        return true;
+      case "work_status_this_computer":
+        return THIS_COMPUTER;
       case "build_output_rule_news":
         return { runs: 0, gainedBytes: 0 };
       case "open_vault_part_taken":
       case "work_status_set_agent_sessions_read":
+      case "work_status_set_load":
       case "quit_words_held":
       case "take_install_link":
       case "plugin:updater|check":
