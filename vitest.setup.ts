@@ -54,6 +54,9 @@ if (!(globalThis as { ResizeObserver?: unknown }).ResizeObserver) {
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = ResizeObserverStub;
 }
 
+/** jsdom gives every element an empty box and a `Range` none at all: a range of words gets the same empty box. */
+if (typeof Range !== 'undefined') Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
 /**
  * `window.matchMedia` — **a browser API missing in jsdom**. Same category as the ResizeObserver stub above.
  *
