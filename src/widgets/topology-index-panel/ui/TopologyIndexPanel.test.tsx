@@ -433,6 +433,11 @@ describe("TopologyIndexPanel", () => {
       expect(set.map((row) => row.pos), `positions at level ${level}`).toEqual(set.map((_, index) => index + 1));
       expect(set.map((row) => row.size), `set sizes at level ${level}`).toEqual(set.map(() => set.length));
     }
+
+    // Escape leaves the name field for the button that opened it, where the keys still are.
+    fireEvent.click(screen.getAllByTestId("topology-index-add")[0]!);
+    fireEvent.keyDown(screen.getByTestId("topology-index-add-field"), { key: "Escape" });
+    expect(screen.getAllByTestId("topology-index-add")[0]).toHaveFocus();
   });
 
   it("INDEX tree is a single Tab stop — roving tabindex + Arrow/Home/End move the roving focus (P0)", () => {
