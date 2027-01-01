@@ -14,6 +14,7 @@ import { Button, PageHeaderBar, RouteLoadingFallback } from '@/shared/ui';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
+import { isCodeWithoutMap } from '@/shared/lib/vault-folder/project-vault-dir';
 
 import { ComputerPanel, forgetPorts, type MonitorRead, PLAIN_ADDRESS, searchWith, sessionListLine, useAge, useArrivingSession, useMonitor, useWorkRepository, useWorkStatus } from '@/widgets/work-monitor';
 import { useKeptSession } from '../model/use-kept-session';
@@ -133,7 +134,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
     return beside(stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')} action={againAction} />, chooseButton), t('startWork.cannot.unread', { folder }));
   }
   // Nothing was connected or picked, and the open folder holds no repository: the first connection is made here.
-  if (status === 'not-repository' && chosen === null && bound.root === null) {
+  if (status === 'not-repository' && chosen === null && bound.root === null && !(vaultRoot !== null && isCodeWithoutMap(vaultRoot))) {
     return beside(stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} onChoose={() => void choose()} onChooseOther={() => void choose()} onConnected={readAgain} />), t('startWork.cannot.none'));
   }
   if (status === 'not-repository') {

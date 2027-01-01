@@ -25,11 +25,30 @@ export function openedProjectOf(mapPath: string): string | null {
   return openedProjects.get(withoutTrailingSlash(mapPath.trim())) ?? null;
 }
 
-const codeFolders = new Set<string>();
+/** The project a first map was asked for, and who fills it: an agent that reads the code, or the person by hand. */
+export interface FirstMapAsked {
+  project: string;
+  by: 'agent' | 'hand';
+}
+
+/** Where the first map of an opened code folder goes: `beside` the code after a question, or `inside` where other files hold that name. `made`: it holds one. */
+type FirstMapOfCode = 'beside' | 'inside' | 'made';
+
+const codeFolders = new Map<string, FirstMapOfCode>();
 
 /** Notes an opened folder that Rust found to be code itself, so a repository called `atlas` is never taken for the map of the folder above it. */
-export function noteCodeFolder(path: string): void {
-  codeFolders.add(withoutTrailingSlash(path));
+export function noteCodeFolder(path: string, firstMap: FirstMapOfCode = 'made'): void {
+  codeFolders.set(withoutTrailingSlash(path), firstMap);
+}
+
+/** What Rust answered of the folder as it opened: code whose notes, if any, are samples and no map of it. */
+export function isCodeWithoutMap(path: string): boolean {
+  return (codeFolders.get(withoutTrailingSlash(path)) ?? 'made') !== 'made';
+}
+
+/** Whether a press that begins a map in the open folder asks first, and makes it in a folder of its own. */
+export function firstMapGoesBeside(path: string): boolean {
+  return codeFolders.get(withoutTrailingSlash(path)) === 'beside';
 }
 
 export function isNotedCodeFolder(path: string): boolean {

@@ -50,12 +50,13 @@ export function savedNameOf({ handle, redirectedFrom }: ResolvedVaultHandle, nam
 
 /**
  * Opens the map a picked project holds, by what Rust read in it (`picked_folder.rs`).
- * `detectCodeProject`: only the folder picker asks, since a recent or restored folder was already chosen as a map.
+ * `asksForMap`: a door that was to make a map in the folder always asks; opened for its code, the folder asks only
+ * where a map stands under another name, which may be a sample.
  * `followHeldMap`: a door that writes something else than a map (a wiki, an organization) writes in the folder picked.
  */
 export async function resolveVaultHandle(
   handle: FileSystemDirectoryHandle,
-  { detectCodeProject = false, followHeldMap = true }: { detectCodeProject?: boolean; followHeldMap?: boolean } = {},
+  { asksForMap = 'never', followHeldMap = true }: { asksForMap?: 'never' | 'whereOneStands' | 'always'; followHeldMap?: boolean } = {},
 ): Promise<ResolvedVaultHandle> {
   const asPicked: ResolvedVaultHandle = { handle, redirectedFrom: null, codeProjectRoot: null };
   const pickedPath = getTauriVaultRootPath(handle);
@@ -76,8 +77,9 @@ export async function resolveVaultHandle(
   // The answer is about the map that opens; a map left unopened inside says nothing of this folder.
   noteOpenedProject(pickedPath, folder.map ? null : folder.projectRoot);
   if (folder.isCode) {
-    if (detectCodeProject && folder.map === null) return { ...asPicked, codeProjectRoot: pickedPath };
-    noteCodeFolder(pickedPath);
+    const isAsked = asksForMap === 'always' || (asksForMap === 'whereOneStands' && folder.mapElsewhere !== null);
+    if (isAsked && folder.map === null) return { ...asPicked, codeProjectRoot: pickedPath };
+    noteCodeFolder(pickedPath, folder.map !== null ? 'made' : folder.atlasTaken && folder.mapElsewhere === null ? 'inside' : 'beside');
     return asPicked;
   }
   const project = folder.map === '' ? projectAroundMap(pickedPath) : null;

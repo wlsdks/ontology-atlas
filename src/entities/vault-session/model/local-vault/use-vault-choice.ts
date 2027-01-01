@@ -49,6 +49,7 @@ import { readListedFolderPictures, waitForPageIdle } from '../listed-folder-pict
 import { hasUnsavedText, leaveUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { ABSENT_AGENT_ACTIVITY_LOG } from '@/shared/lib/agent-activity/agent-activity-log';
+import { type FirstMapAsked, projectAroundMap } from '@/shared/lib/vault-folder/project-vault-dir';
 
 /** What the door hands the idle read of its listed folders. */
 export interface ListedFolderPictureRequest {
@@ -87,8 +88,9 @@ export function useVaultChoice({
    */
   const [openedInsidePickedFolder, setOpenedInsidePickedFolder] = useState<string | null>(null);
   /** A picked code folder with no map, waiting for the person to confirm `<project>/atlas`. */
-  const [pickedCodeProject, setPickedCodeProject] = useState<string | null>(null);
+  const [pickedCodeProject, setPickedCodeProject] = useState<FirstMapAsked | null>(null);
   const dismissPickedCodeProject = useCallback(() => setPickedCodeProject(null), []);
+  const askForMapIn = useCallback((project: string, by: FirstMapAsked['by']) => setPickedCodeProject({ project, by }), []);
   /** A picked folder that may hold several projects, with the number of its pick: the window asks which to open. */
   const [pickedProjects, setPickedProjects] = useState<(PickedProjects & { pick: number }) | null>(null);
   const dismissPickedProjects = useCallback(() => setPickedProjects(null), []);
@@ -149,15 +151,16 @@ export function useVaultChoice({
       const { handle, picked } = chosen;
       /*
        * Picking the project means its map (`resolveVaultHandle`), and the screen says when that is
-       * another folder than the picked one. Code with no map is handed to the create confirm.
+       * another folder than the picked one. Code with no map opens as it is, but one with a map under another name
+       * is asked about first, as it may be a sample; a door that was to make a map in it
+       * hands it to the create confirm.
        */
-      // A map is asked about whichever door picked the code; a wiki or an organization folder is another thing to make.
       const wanted = options.starter?.shape ?? FULL_STARTER_SHAPE;
       const forMap = wanted.map && !wanted.organization;
-      const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: forMap, followHeldMap: forMap });
+      const resolvedHandle = await resolveVaultHandle(handle, { asksForMap: !forMap ? 'never' : options.starter ? 'always' : 'whereOneStands', followHeldMap: forMap });
       if (!isCurrent()) return NOT_OPENED;
       if (resolvedHandle.codeProjectRoot !== null) {
-        setPickedCodeProject(resolvedHandle.codeProjectRoot);
+        setPickedCodeProject({ project: resolvedHandle.codeProjectRoot, by: 'agent' });
         return NOT_OPENED;
       }
       // Another folder replaces every screen, so text nothing else keeps is asked about first.
@@ -445,7 +448,8 @@ export function useVaultChoice({
        */
       const resolutions = await Promise.all(recent.map(tauriVaultRecordResolves));
       if (!isCurrent()) return;
-      const existing = resolutions.filter((resolution) => resolution !== 'missing').length;
+      // A project and the map made in it later are two rows and one place to go on.
+      const existing = new Set(recent.flatMap(({ id, desktopRootPath: path }, at) => (resolutions[at] === 'missing' ? [] : [path ? (projectAroundMap(path) ?? path) : id]))).size;
       if (!windowReturns()?.hadFolder && !leftOpen.read() && launchStopsAtChooser(launchFolderPreference.read(), existing)) {
         setAwaitingVaultChoice(true);
         return;
@@ -598,6 +602,7 @@ export function useVaultChoice({
     openedInsidePickedFolder,
     pickedCodeProject,
     dismissPickedCodeProject,
+    askForMapIn,
     pickedProjects,
     dismissPickedProjects,
     chooseProjects,

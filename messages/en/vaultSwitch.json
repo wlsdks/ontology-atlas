@@ -44,7 +44,6 @@
   },
   "choose": {
     "openOntology": "Open an ontology folder",
-    "openAction": "Browse…",
     "eyebrow": "WHICH FOLDER",
     "title": "Choose the folder to work in",
     "bodyDesktop": "Pick up where you left off in a recent folder, or open another.",

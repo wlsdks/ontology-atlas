@@ -18,12 +18,15 @@ export function BuildFromCodeConfirmDialog({
   build,
   offerOpenAsIs = false,
   agent = null,
+  endsTalk = false,
 }: {
   build: ReturnType<typeof useBuildFromCode>;
   /** A folder picked to open may still be opened as it is, such as a docs site with a manifest. */
   offerOpenAsIs?: boolean;
   /** The agent that reads the code as soon as the folder is made; null when none starts by itself. */
   agent?: { id: string; label: string } | null;
+  /** An agent is at work in the conversation of the folder that is open now, which ends as the map opens. */
+  endsTalk?: boolean;
 }) {
   const t = useTranslations('firstRunStarter');
   const failureSentence = useFailureSentence();
@@ -82,6 +85,12 @@ export function BuildFromCodeConfirmDialog({
             agent: readsNow.label,
             provider: agentProvider(readsNow.id) ?? t('buildFromCodeUnknownProvider', { agent: readsNow.label }),
           })}
+        </p>
+      ) : null}
+
+      {endsTalk ? (
+        <p data-testid="build-from-code-ends-talk" className="mt-3 break-keep text-body text-[color:var(--color-text-primary)]">
+          {t('buildFromCodeEndsTalk')}
         </p>
       ) : null}
 
