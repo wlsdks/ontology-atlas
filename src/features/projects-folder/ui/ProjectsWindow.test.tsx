@@ -79,6 +79,12 @@ describe('a folder of several projects', () => {
     expect(runtime.invoke.mock.calls.map(([name]) => name)).toContain('projects_folder_stop');
   });
 
+  it('says of the ticks of a folder that is open that those are open, not worked on lately', async () => {
+    openWindow({ kind: 'several', found: found({ projects: [shop] }) }, { picked: { folder: FOLDER, isOpen: false, isAnew: true } });
+    expect(await window()).toHaveTextContent('The one open now is ticked.');
+    expect(await window()).not.toHaveTextContent('lately');
+  });
+
   it('asks nothing more once it is closed', async () => {
     vi.useFakeTimers();
     try {

@@ -4,6 +4,7 @@
     "title": "{folder} 中有 {count, number} 个项目",
     "soFar": "目前在 {folder} 中找到 {count, number} 个",
     "lead": "请选择要打开的项目。最近处理过的 {recent, number} 个已选中。",
+    "leadOpen": "请选择要打开的项目。现在打开着的 {count, number} 个已选中。",
     "leadNone": "请选择要打开的项目。",
     "leadNames": "已查看 {count, number} 个文件夹。现在就可以选择。",
     "leadSlow": "磁盘较慢，仍在查看。无需等待，现在就可以选择。",
