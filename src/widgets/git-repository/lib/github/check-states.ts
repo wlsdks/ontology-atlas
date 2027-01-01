@@ -1,4 +1,4 @@
-import type { ArrivalState, CheckJob, CheckState, CommitChecks, DeployedEnvironment, GithubRuns } from "@/shared/contract/git-history";
+import type { ArrivalState, CheckJob, CheckState, CommitChecks, GithubRuns } from "@/shared/contract/git-history";
 
 /** What Atlas shows of a commit: a state GitHub answered, that it ran nothing, or that it is not known. */
 export type MarkState = Exclude<CheckState, "unrecognized"> | "none";
@@ -31,6 +31,3 @@ export function foldPassed(jobs: readonly CheckJob[], isUnfolded: boolean): Fold
 }
 
 export const ARRIVAL_MARK: Readonly<Record<ArrivalState, MarkState>> = { success: "passed", failure: "failed", pending: "running", inactive: "cancelled", unrecognized: "none" };
-
-/** The oldest first, as the line goes; one off the line leads. */
-export const byPlaceOnLine = (environments: readonly DeployedEnvironment[]): DeployedEnvironment[] => [...environments].sort((a, b) => (b.behind ?? Infinity) - (a.behind ?? Infinity) || 0);

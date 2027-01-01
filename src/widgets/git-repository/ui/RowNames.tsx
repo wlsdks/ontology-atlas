@@ -3,7 +3,7 @@ import { useTranslations } from "use-intl";
 import { cn } from "@/shared/lib/cn";
 
 import { namesOfRow, type RowName } from "../lib/row-names";
-import { EnvironmentMark } from "./github/DeploymentFlags";
+import { EnvironmentMark } from "./github/EnvironmentMark";
 import { Found } from "./history/Subject";
 import { ALONE_ONLY, BESIDE_ONLY } from "./row-place";
 import { TagMark } from "./TagMark";

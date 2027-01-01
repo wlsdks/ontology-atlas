@@ -1033,11 +1033,17 @@
       "noRun": "没有运行",
       "unknown": "尚未询问",
       "notKnown": "未知",
-      "commit": "{title}，{state}，{when}"
+      "commit": "{title}，{state}，{when}",
+      "recent": "最近 {count} 个提交",
+      "newest": {
+        "passed": "最新提交已通过 CI",
+        "failed": "最新提交未通过 CI",
+        "running": "最新提交的 CI 进行中",
+        "other": "最新提交：{state}"
+      }
     },
     "deploy": {
       "ask": "询问部署到了哪里",
-      "behind": "落后 {count} 个",
       "same": "最新提交",
       "none": "没有部署",
       "sent": "{when} 发送到 {environment}",
@@ -1049,11 +1055,12 @@
       "more": "GitHub 上还有 {count} 个环境",
       "moreAtLeast": "GitHub 上至少还有 {count} 个环境",
       "elsewhere": "不在 {branch} 上",
-      "title": "部署"
+      "title": "部署",
+      "lacks": "还有 {count} 个提交未部署",
+      "lacksHead": "还有 {count} 个提交未部署到 {environment}",
+      "reached": "已部署到最新提交"
     },
     "row": {
-      "othersPassed": "其他 {count} 次运行已通过",
-      "allPassed": "{count} 次运行全部通过",
       "newerHere": "之后的 {count} 个提交未检查",
       "notHere": "这台电脑上没有此提交",
       "more": "再显示 {count} 个已通过的分支"
@@ -1105,7 +1112,8 @@
       "usedOff": "{when} 从 GitHub 查看过。本小时的 60 次已用完，{time} 起可以再次查看",
       "justNow": "刚刚从 GitHub 查看过",
       "next": "{time} 查看。"
-    }
+    },
+    "branches": "各分支的 CI"
   },
   "account": {
     "press": "账号",

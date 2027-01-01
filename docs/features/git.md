@@ -660,17 +660,21 @@ has an answer.
   passed ask nothing. A request sends the repository's name, this computer's internet
   address and the Atlas version. The answers stand until Atlas quits and are never written
   to disk.
-- **The line** holds the newest commits of the default branch, as many as fit, at most 36,
-  the newest at the right. Each wears its state by shape and ink. A ring is a commit that
-  GitHub ran nothing for; a grey dot is one that was not asked for, or that the answer says
-  too little of.
-- **Environments** stand under the commit each was sent to, with how many commits came
-  after it. An older one stands at the left without a stem, and one outside the branch
-  says so. That a deployment was sent does not say that it arrived: its commit offers to ask.
-- **Rows**: one a branch, by the commit of its newest run, what waits for a person first,
-  then what failed. A row says when newer commits here were not checked, and names the owner
-  of a fork, which never counts for the line. Five that passed are shown, the others behind
-  a press.
+- **The figure** says first whether the newest commit of the default branch passed CI. Beside
+  that stand its newest commits, as many as fit, at most 36, the newest at the right, each
+  with its state by shape and ink. A dot is a commit that GitHub ran nothing for, that was not
+  asked for, or that the answer says too little of; a hover says which.
+- **Environments** have a row each under it, on the same axis: a line to the commit that was
+  sent there, and after it a press that says how many commits are not deployed yet. Those on one
+  commit share a row, and the one that lacks most is first. The press lists exactly those commits
+  at the end of the page, in the rows of [History](#history), read from Git on this computer. The
+  first such list stands open at arrival. Where the commit is older than the line, the press
+  takes the whole axis. One outside the branch says so, and one whose deployment goes on or
+  failed says that.
+- **CI by branch**: a row a branch under the days, by the start of its newest run, without the
+  default branch. A row says its state where that is not *passed* and when newer commits here were
+  not checked, and names the owner of a fork, which never counts for the figure. Five that passed
+  are shown, the others behind a press.
 - **An opened commit** shows its deployments and its runs over its files, here and in
   History. A run opens to its jobs on one scale of time, with the step that failed. The log
   is on GitHub, where a link leads. A run that had not ended is drawn as of the moment it

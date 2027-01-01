@@ -1033,11 +1033,17 @@
       "noRun": "実行なし",
       "unknown": "未確認",
       "notKnown": "不明",
-      "commit": "{title}、{state}、{when}"
+      "commit": "{title}、{state}、{when}",
+      "recent": "最新{count}コミット",
+      "newest": {
+        "passed": "最新のコミットはCI成功",
+        "failed": "最新のコミットはCI失敗",
+        "running": "最新のコミットはCI実行中",
+        "other": "最新のコミット：{state}"
+      }
     },
     "deploy": {
       "ask": "どこまでデプロイされたか問い合わせる",
-      "behind": "{count}個前",
       "same": "最新のコミット",
       "none": "デプロイなし",
       "sent": "{when}に{environment}へ送信",
@@ -1049,11 +1055,12 @@
       "more": "GitHubにほかの環境が{count}件",
       "moreAtLeast": "GitHubにほかの環境が{count}件以上",
       "elsewhere": "{branch}にないコミット",
-      "title": "デプロイ"
+      "title": "デプロイ",
+      "lacks": "未デプロイのコミット{count}件",
+      "lacksHead": "{environment}に未デプロイのコミット{count}件",
+      "reached": "最新のコミットまでデプロイ済み"
     },
     "row": {
-      "othersPassed": "ほかの実行{count}件は成功",
-      "allPassed": "{count}件の実行がすべて成功",
       "newerHere": "その後の{count}コミットは未確認",
       "notHere": "このコンピューターにないコミット",
       "more": "成功したブランチをあと{count}件表示"
@@ -1105,7 +1112,8 @@
       "usedOff": "{when}にGitHubで確認。1時間に60回を使い切ったため、{time}からまた確認できます",
       "justNow": "GitHubでたった今確認",
       "next": "{time}に確認します。"
-    }
+    },
+    "branches": "ブランチ別のCI"
   },
   "account": {
     "press": "アカウント",
