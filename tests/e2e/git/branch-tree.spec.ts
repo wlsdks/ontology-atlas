@@ -216,8 +216,9 @@ test("a search keeps the plain list, and clearing it brings the tree back", asyn
 });
 
 test("the first commit of each day on a line says the day, unless its heading does", async ({ page }) => {
-  const on = (n: number, day: string) => treeCommit(n, { isoTime: `${day}T03:00:00.000Z` });
-  await open(page, () => treeWith({ ...TREE, commits: [on(10, "2026-10-09"), on(11, "2026-10-09"), on(12, "2026-10-07")] }));
+  const thisYear = new Date().getFullYear();
+  const on = (n: number, day: string) => treeCommit(n, { isoTime: `${thisYear}-${day}T03:00:00.000Z` });
+  await open(page, () => treeWith({ ...TREE, commits: [on(10, "10-09"), on(11, "10-09"), on(12, "10-07")] }));
   const day = (n: number) => rowOf(page, n).getByTestId("git-tree-day");
   await expect(day(10)).toHaveText("October 9");
   await expect(day(11)).toHaveCount(0);
