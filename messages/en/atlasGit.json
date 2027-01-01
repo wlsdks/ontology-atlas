@@ -1183,7 +1183,7 @@
     "added": "Added {label}. Choose it in a repository from the end of the Git bar.",
     "saved": "Saved {label}. Repositories that use it keep their earlier settings until you choose it there again.",
     "editKeeps": "Repositories that use this account keep their settings until you choose it there again.",
-    "keywords": "git account identity name email ssh key sign-in login work personal"
+    "keywords": "git account identity name ssh key sign-in login work personal"
   },
   "agents": {
     "place": "Agent changes",
