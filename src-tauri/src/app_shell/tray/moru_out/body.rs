@@ -157,7 +157,7 @@ fn draw(drawn: &Drawn, scale: f64) {
         turn.concat();
     }
     let left = shot.clip.middle().mul_add(-shot.size, CELL / 2.0);
-    let top = FEET.mul_add(-shot.size, FEET);
+    let top = (FEET + shot.clip.feet_lower()).mul_add(-shot.size, FEET);
     let cell = rect(left, top, CELL * shot.size, CELL * shot.size);
     let from = NSRect::new(
         NSPoint::new(f64::from(shot.cell) * CELL, 0.0),

@@ -24,7 +24,7 @@ const SCREEN_CLIPS = [
   'look-at-me', 'giggle', 'twirl', 'ball-bounce', 'serenade', 'fish-magic', 'big-sneeze', 'hide-peek',
   'ask-leave', 'puzzled', 'weighed-down', 'overheated', 'racing', 'boxed-in', 'clash', 'low-battery', 'recharged',
   'gear-stuck', 'map-inspect', 'letter', 'parcel', 'sweep', 'startled', 'siren-run', 'hand-fan', 'ice-cube', 'nod-off',
-  'merge-cheer', 'dance', 'flipper-groove',
+  'merge-cheer', 'dance', 'flipper-groove', 'somersault',
 ];
 const FIGURE_FACES = ['portrait', 'working', 'waiting', 'done', 'failed'];
 

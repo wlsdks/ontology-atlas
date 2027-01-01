@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use objc2_foundation::{MainThreadMarker, NSRect};
 
-use super::acts::{Clip, Parting, Places, Shot, Story, Times, Way, comes};
+use super::acts::{Clip, Gait, Parting, Places, Shot, Story, Times, Way, comes};
 use super::body::{Body, Who};
 use super::{FROM_THE_EDGE, is_tickled, show_goes_on, shows};
 use crate::app_shell::system_calls::macos::panel::{Timer, Touch};
@@ -213,7 +213,7 @@ fn parts(times: &Times, on: Places, programme: &Programme, himself: Who) -> Opti
             places,
             starts: ONE_AFTER_ANOTHER * turn + member.late,
             story: Story {
-                acts: comes(times, &places),
+                acts: comes(times, &places, Gait::Runs),
                 holds: None,
             },
         });
@@ -250,7 +250,7 @@ fn parts(times: &Times, on: Places, programme: &Programme, himself: Who) -> Opti
         part.waits(times, (0.0, 0.0), begins + GO_ONE_AFTER_ANOTHER * turn);
         part.story
             .acts
-            .extend(Story::leaves(times, Parting::Dismissed, None).acts);
+            .extend(Story::leaves(times, Parting::Dismissed, vec![]).acts);
     }
     Some(parts)
 }
@@ -384,7 +384,7 @@ impl Dancer {
         if has_ended && shot.stands && !self.goes {
             self.goes = true;
             self.laughs = None;
-            self.part.story = Story::leaves(times, Parting::Dismissed, None);
+            self.part.story = Story::leaves(times, Parting::Dismissed, vec![]);
             self.part.starts = since;
             (self.part.places.stays, self.part.places.floor) = (shot.x, shot.y);
         }

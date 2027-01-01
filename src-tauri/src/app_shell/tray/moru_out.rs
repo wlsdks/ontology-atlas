@@ -47,8 +47,6 @@ const LIVELY: Duration = Duration::from_secs(120);
 /// What asks nothing he shows again between, and not as he is about to go.
 const SHOWS_AGAIN_EVERY: Duration = Duration::from_secs(3);
 const LEAST_TO_SHOW_AGAIN: Duration = Duration::from_secs(2);
-/// His head stands this high over the floor, and the tip of the card over that.
-const CARD_OVER: f64 = 98.0;
 const FLOOR_OVER_DOCK: f64 = 6.0;
 const FROM_THE_EDGE: f64 = 148.0;
 const LEFT_OF_THE_ITEM: f64 = 80.0;
@@ -254,8 +252,13 @@ fn is_opened() {
     let opens = with_moru(|moru| {
         let out = moru.out.as_ref().filter(|out| out.leaves.is_none())?;
         let ask = opens_what(&out.matter);
+        let is_glad = feeling_of(&out.matter, out.is_long).is_glad();
         let app = moru.app.clone();
-        moru.leaves(Parting::Opened);
+        moru.leaves(if is_glad {
+            Parting::Cheered
+        } else {
+            Parting::Dismissed
+        });
         Some((app, ask))
     });
     // Once he is free again: Atlas comes to the front, of which macOS tells him.
@@ -541,8 +544,8 @@ impl Out {
             && !self.is_leaving
         {
             self.is_leaving = true;
-            let holds = self.story.holds_by(times, &self.places, since);
-            self.story = in_motion(Story::leaves(times, parting, holds));
+            let ends = self.story.breaks_off(times, &self.places, since);
+            self.story = in_motion(Story::leaves(times, parting, ends));
             self.began = Instant::now();
             since = Duration::ZERO;
         }
@@ -610,7 +613,8 @@ impl Out {
 
     fn says(&mut self) {
         let NSRect { origin, size } = self.screen;
-        let over_his_head = origin.y + size.height - self.places.floor + CARD_OVER;
+        let over_his_head = origin.y + size.height - self.places.floor
+            + feeling_of(&self.matter, self.is_long).card_over();
         let tip = NSPoint::new(origin.x + self.places.stays, over_his_head);
         let says = self.says_what();
         self.body.view.is_read(ReadAs::Button, &says.spoken(), None);
