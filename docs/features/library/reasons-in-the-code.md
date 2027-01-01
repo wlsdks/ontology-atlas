@@ -80,7 +80,9 @@ the computer.
 
 The written pages and the sources they cite keep their screen
 ([Library](workspace.md)), reached from the row at the foot of the list; **Back to parts** in
-its title bar returns. The Wiki gives back what this folder had open last. Where Git
+its title bar returns. The Wiki gives back what this folder had open last, each part and the first
+screen at its own place, and the words in the search. Another folder opens without the
+part the address names. Where Git
 has nothing to tell and the folder has pages or sources, as in an organization's
 folder, it opens on those.
 
