@@ -5,9 +5,10 @@ import { LibraryPage, searchOfOpened, type LibraryGoTo } from '@/views/library';
 import { useWikiParts, WikiParts } from '@/views/wiki-parts';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { countWikiPages, isListedWikiPage } from '@/entities/docs-vault';
-import { useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useKeepsOwnTalk } from '@/shared/lib/agent-chat/own-talk';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import {
@@ -29,13 +30,6 @@ function placeOf({ tab, part, page, source, view }: LibrarySearch): 'parts' | 'd
   return tab || page || source || view ? 'documents' : null;
 }
 
-/** The address on show and the folder it was opened in. Once another folder is open, it names a part of the one before. */
-interface Written {
-  root: string | null;
-  search: LibrarySearch;
-  isOfOther: boolean;
-}
-
 interface Arrival {
   root: string | null;
   /** What this folder had open last, until the address names a place. */
@@ -46,17 +40,27 @@ interface Arrival {
 
 const NO_FILES: never[] = [];
 
+/**
+ * Whether the address on show was opened in another folder, whose part it then names. Known by its place in
+ * the history, outside the screen: a change of folder draws the screen anew.
+ */
+function useIsOfOtherFolder(root: string | null): boolean {
+  const entry = useLocation({ select: ({ state }) => `wiki:opened-in:${state.__TSR_key ?? ''}` });
+  const openedIn = readArrivalMemory<string>(entry);
+  useEffect(() => {
+    if (root !== null && openedIn === undefined) writeArrivalMemory(entry, root);
+  }, [entry, root, openedIn]);
+  return root !== null && openedIn !== undefined && openedIn !== root;
+}
+
 /** The Wiki: the reasons behind the code of the open folder, and behind them its written pages and its sources. */
 export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const { handle, manifest, partialTotal, status } = useLocalVaultState('handle', 'manifest', 'partialTotal', 'status');
   const isWhole = status === 'loaded' && manifest !== null && partialTotal === 0;
   const root = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
   const [last, keepLast] = useArrivalMemory<Pick<LibrarySearch, 'part' | 'change'> | 'documents' | null>(root && `wiki:last:${root}`, null);
-  const [written, setWritten] = useState<Written>({ root, search, isOfOther: false });
-  if (written.search !== search) setWritten({ root, search, isOfOther: false });
-  else if (root !== null && written.root !== root) setWritten({ root, search, isOfOther: written.root !== null });
   const named = placeOf(search);
-  const isOfOther = named === 'parts' && written.isOfOther;
+  const isOfOther = useIsOfOtherFolder(root) && named === 'parts';
   const asked = isOfOther ? null : named;
   // What a bare address opens is settled as the person arrives: Back to one returns to the first screen, not to the part just left.
   const [arrival, setArrival] = useState<Arrival>({ root, last, opensOn: null });
