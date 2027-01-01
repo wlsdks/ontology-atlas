@@ -131,7 +131,7 @@
       },
       "git_github_follow_set": {
         "title": "Atlas closed before it recorded your Keep up to date switch",
-        "look": "CI in Git shows whether it is on now."
+        "look": "GitHub in Git shows whether it is on now."
       },
       "main_forward": {
         "title": "Atlas closed before it recorded how bringing new commits into main ended",

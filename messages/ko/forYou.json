@@ -131,7 +131,7 @@
       },
       "git_github_follow_set": {
         "title": "자동 확인 스위치를 기록하기 전에 Atlas가 닫혔어요",
-        "look": "지금 켜져 있는지는 Git 화면의 CI에 보여요."
+        "look": "지금 켜져 있는지는 Git 화면의 GitHub에 보여요."
       },
       "main_forward": {
         "title": "새 커밋을 main에 받은 결과를 기록하기 전에 Atlas가 닫혔어요",

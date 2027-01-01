@@ -131,7 +131,7 @@
       },
       "git_github_follow_set": {
         "title": "Atlas 在记录自动查看的开关之前就关闭了",
-        "look": "Git 界面的 CI 中会显示现在是否已打开。"
+        "look": "Git 界面的 GitHub 中会显示现在是否已打开。"
       },
       "main_forward": {
         "title": "Atlas 在记录把新提交拉取到 main 的结果之前就关闭了",
