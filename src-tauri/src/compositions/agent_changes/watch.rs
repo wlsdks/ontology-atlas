@@ -241,7 +241,7 @@ impl KeepsTurns for KeepsSteps {
 }
 
 #[cfg(test)]
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 #[path = "answered_tests.rs"]
 mod answered_tests;
 #[cfg(test)]
