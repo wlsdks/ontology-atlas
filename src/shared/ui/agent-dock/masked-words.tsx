@@ -9,8 +9,12 @@ function useOriginalAsked(): [boolean, () => void] {
   const [isAsked, setIsAsked] = useState(false);
   const router = useRouter({ warn: false });
   useEffect(() => {
-    if (!isAsked) return;
-    return router?.subscribe('onBeforeNavigate', ({ pathChanged }) => { if (pathChanged) setIsAsked(false); });
+    if (!isAsked || !router) return;
+    const maskOnLeaving = ({ pathChanged }: { pathChanged: boolean }) => { if (pathChanged) setIsAsked(false); };
+    const stopLeaving = router.subscribe('onBeforeNavigate', maskOnLeaving);
+    // A press can still come while the next screen loads.
+    const stopArriving = router.subscribe('onResolved', maskOnLeaving);
+    return () => { stopLeaving(); stopArriving(); };
   }, [isAsked, router]);
   return [isAsked, () => setIsAsked(true)];
 }
