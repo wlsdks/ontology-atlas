@@ -56,6 +56,9 @@ pub(crate) struct KeptLine {
     /// The work's first conversation, which names its file.
     #[serde(skip)]
     pub(crate) first: Uuid,
+    /// The id the task went by, so that what is kept for it finds it again. A build before this field wrote none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) id: Option<Uuid>,
     format: u32,
     pub(crate) repository: PathBuf,
     pub(crate) worktree: PathBuf,
@@ -118,6 +121,7 @@ impl KeptLine {
     pub(crate) fn new(first: Uuid, repository: PathBuf, worktree: PathBuf, branch: String) -> Self {
         Self {
             first,
+            id: None,
             format: FORMAT,
             repository,
             worktree,

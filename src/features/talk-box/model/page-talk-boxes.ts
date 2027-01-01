@@ -1,6 +1,7 @@
 import type { TalkSendInput } from '@/shared/contract/task-asks';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
+import { keepUnsentWords, unsentWords } from '@/shared/lib/agent-chat/unsent-words';
 
 import { createTalkBoxes, type SendBecame, type StopBecame } from './talk-boxes';
 
@@ -27,5 +28,17 @@ export async function enterCommand(terminal: string, command: string): Promise<'
   return became.kind === 'refused' || became.kind === 'needs-new-start' ? 'refused' : 'unsure';
 }
 
-/** This page's boxes: leaving a conversation, a task or the screen and coming back finds what was written. */
-export const talkBoxes = createTalkBoxes({ send, stop, newId: () => crypto.randomUUID(), now: Date.now, hold: (key, holds) => holdWords(`talk-box:${key}`, holds) });
+/** How the name of a panel's box begins. */
+export const PANEL_BOX = 'panel:';
+
+const placeOf = (key: string) => `talk-box:${key}`;
+
+/** The box of a panel is named by its terminal, which the next run does not have. */
+const standsAgain = (key: string) => !key.startsWith(PANEL_BOX);
+const unsent = {
+  read: (key: string) => (standsAgain(key) ? unsentWords(placeOf(key)) : ''),
+  keep: (key: string, words: string) => (standsAgain(key) ? keepUnsentWords(placeOf(key), words) : holdWords(placeOf(key), words.trim() !== '')),
+};
+
+/** This page's boxes: leaving a conversation, a task or the screen and coming back finds what was written, and so does opening Atlas again. */
+export const talkBoxes = createTalkBoxes({ send, stop, newId: () => crypto.randomUUID(), now: Date.now, hold: (key, holds) => holdWords(`${placeOf(key)}:left`, holds), unsent });

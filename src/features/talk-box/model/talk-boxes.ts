@@ -50,8 +50,10 @@ export interface TalkBoxesParts {
   stop: (terminal: string) => Promise<StopBecame>;
   newId: () => string;
   now: () => number;
-  /** Says whether the box `key` names holds words that end with the app. */
+  /** Says whether the box `key` names has a message in its terminal, which ends with the app. */
   hold: (key: string, holds: boolean) => void;
+  /** The words of each box that nobody was sent, through the end of the app. */
+  unsent: { read: (key: string) => string; keep: (key: string, words: string) => void };
 }
 
 const EMPTY: TalkBoxState = { draft: '', outgoing: null, left: null, returned: null, notice: null, isStopping: false };
@@ -111,17 +113,28 @@ function afterSending(sent: { id: string; text: string; sentAtMs: number }, beca
   }
 }
 
-/** The boxes of every conversation, by what each belongs to. They hold what is not sent for as long as the app runs, and nothing on the disk. */
-export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBoxesParts) {
+/** The boxes of every conversation, by what each belongs to. Words that were not sent outlive the app, the rest ends with it. */
+export function createTalkBoxes({ send, stop, newId, now: clock, hold, unsent }: TalkBoxesParts) {
   let boxes: Readonly<Record<string, TalkBoxState>> = {};
   /** By box, the terminal whose conversation was heard last. */
   const heardIn = new Map<string, string>();
   const listeners = new Set<() => void>();
-  const read = (key: string): TalkBoxState => boxes[key] ?? EMPTY;
+  /** One state a box that was not touched yet, as its readers compare by identity. */
+  const before = new Map<string, TalkBoxState>();
+  const read = (key: string): TalkBoxState => {
+    const here = boxes[key] ?? before.get(key);
+    if (here) return here;
+    const draft = unsent.read(key);
+    const state = draft === '' ? EMPTY : { ...EMPTY, draft };
+    before.set(key, state);
+    return state;
+  };
   const set = (key: string, change: Partial<TalkBoxState>) => {
-    const next = { ...read(key), ...change };
+    const last = read(key);
+    const next = { ...last, ...change };
     boxes = { ...boxes, [key]: next };
-    hold(key, next.draft.trim() !== '' || next.left?.isGone === false);
+    if (next.draft !== last.draft) unsent.keep(key, next.draft);
+    hold(key, next.left?.isGone === false);
     listeners.forEach((listener) => listener());
   };
 
@@ -220,8 +233,9 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
     /** What the box belonged to is gone for good. */
     forget(key: string) {
       heardIn.delete(key);
-      if (!(key in boxes)) return;
+      if (read(key) === EMPTY) return;
       set(key, EMPTY);
+      before.delete(key);
       boxes = Object.fromEntries(Object.entries(boxes).filter(([each]) => each !== key));
     },
   };

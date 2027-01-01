@@ -8,7 +8,9 @@ import { openTerminal, type OpenTerminal } from '@/features/terminal';
 
 import { reportPreference } from '@/shared/lib/preferences/report-preference';
 import { ticketPreference } from '@/shared/lib/preferences/ticket-preference';
+import { keepStart, readKeptStart } from '../../model/work/kept-start';
 import { createProjectDesk } from '../../model/work/project-desk';
+import { NEW_TASK } from '../../model/work/start-boxes';
 import { createStartedPrograms } from '../../model/work/started-programs';
 import { createTaskFolders, pressFolder } from '../../model/work/task-folders';
 import { createWorkDesk, endsWithAtlas } from '../../model/work/work-desk';
@@ -33,6 +35,7 @@ const tasksDesk = createWorkDesk<OpenTerminal>({
     taskNotes.forget(task);
   },
   onAnswered: readSavedRulesAgain,
+  written: readKeptStart(),
 });
 
 /** This page's one desk: leaving Work and coming back finds every terminal as it was. */
@@ -82,14 +85,20 @@ export const projectDesk: typeof foldersDesk = {
   },
 };
 
-// Atlas ends every terminal and forgets every sentence that no agent was given, so quitting asks first.
+// Atlas ends every terminal and forgets the sentence of a listed task that no agent was given, so quitting asks first.
 function tellWhatEnds() {
   const { terminals, agents, holdsWords, notKept } = endsWithAtlas(workDesk.read());
   holdRunning('terminals', terminals + projectDesk.running().length);
   holdRunning('agents', agents + [...startedPrograms.read().values()].filter(({ program }) => program.agent !== null).length);
   holdRunning('notKept', notKept);
-  holdWords('start-work', holdsWords);
+  holdWords('task-sentences', holdsWords);
 }
+let kept = workDesk.read().boxes[NEW_TASK];
+workDesk.subscribe(() => {
+  const box = workDesk.read().boxes[NEW_TASK];
+  if (box && (box.text !== kept?.text || box.takes !== kept.takes)) keepStart(box);
+  kept = box;
+});
 for (const { subscribe } of [workDesk, projectDesk, startedPrograms]) subscribe(tellWhatEnds);
 followRunning(async () => void (await workDesk.refresh()));
 followRunning(startedPrograms.look);

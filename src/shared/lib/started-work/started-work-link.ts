@@ -233,7 +233,7 @@ export interface TaskAccount {
 }
 
 export interface StartedTask {
-  /** The id its box was opened with; after a restart of Atlas that of its first conversation. */
+  /** The id its box was opened with. Where an older build kept none of it, a restart of Atlas names the work by its first conversation. */
   id: string;
   /** The id of its Claude Code session. Continue may go over to a second one, and back once the first is found. */
   session: string;
