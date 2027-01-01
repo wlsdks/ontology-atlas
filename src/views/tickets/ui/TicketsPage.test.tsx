@@ -39,7 +39,7 @@ let stamp = 0;
 const asked = { settled: [] as string[], opened: [] as string[], written: [] as unknown[] };
 
 /** One repository's tickets as Rust keeps them: a removed one is gone from the list until it is put back. */
-function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, groups = [], older = [], settles = true, about = {}, isAboutUnread = false, written = Promise.resolve(), withoutTicket = [] }: { withoutTicket?: BranchWithoutTicket[]; rule?: TicketsRuleOutput; unread?: TicketsUnread | null; opened?: Partial<OpenedTicket>; groups?: LeftGroup[]; /** Finished ones the list leaves out. */ older?: TicketRow[]; settles?: boolean; /** The numbers Rust finds about a concept, by its slug. */ about?: Record<string, string[]>; isAboutUnread?: boolean; /** Until this, a ticket is still being written. */ written?: Promise<void> } = {}) {
+function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, groups = [], older = [], settles = true, about = {}, isAboutUnread = false, written = Promise.resolve(), searched = Promise.resolve(), withoutTicket = [] }: { searched?: Promise<void>; withoutTicket?: BranchWithoutTicket[]; rule?: TicketsRuleOutput; unread?: TicketsUnread | null; opened?: Partial<OpenedTicket>; groups?: LeftGroup[]; /** Finished ones the list leaves out. */ older?: TicketRow[]; settles?: boolean; /** The numbers Rust finds about a concept, by its slug. */ about?: Record<string, string[]>; isAboutUnread?: boolean; /** Until this, a ticket is still being written. */ written?: Promise<void> } = {}) {
   stamp += 1;
   const removed = new Set<string>();
   const listed = () => rows.filter(({ number }) => !removed.has(number));
@@ -52,7 +52,8 @@ function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, grou
       return row ? { kind: 'open', ticket: openedOf({ row, asked: row.title, ...opened }) } : { kind: 'gone' };
     },
     ticket_links: () => ({ kind: 'read', tickets: [], notLinked: [], goesOn: false }),
-    tickets_search: ({ part, among, skip }) => {
+    tickets_search: async ({ part, among, skip }) => {
+      await searched;
       if (among === 'older') return { kind: 'read', rows: older.slice(skip, skip + 2).map((row) => ({ kind: 'ticket', row })), hasMore: older.length > skip + 2, isStillReading: false };
       if (isAboutUnread) return { kind: 'unread', why: 'unreadable' };
       const numbers = part?.kind === 'concept' ? (about[part.slug] ?? []) : [];
@@ -349,9 +350,7 @@ describe('finished tickets the list only counts', () => {
   });
 
   it('are said to be read while the first search waits for them', async () => {
-    shop([], { older });
-    const { now } = invoke;
-    invoke.now = (command, input) => (command === 'tickets_search' ? new Promise(() => {}) : now(command, input));
+    shop([], { older, searched: new Promise(() => {}) });
     await show();
     fireEvent.click(await screen.findByTestId('tickets-find'));
     fireEvent.change(screen.getByTestId('tickets-find-words'), { target: { value: 'pay' } });
