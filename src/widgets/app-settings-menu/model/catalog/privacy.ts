@@ -1,3 +1,6 @@
+import { harnessPreference } from '@/shared/lib/harness-improve/harness-settings';
+import { harnessImproveAvailable } from '@/shared/lib/harness-improve/tauri-harness-improve';
+import { vaultIndexPreference } from '@/shared/lib/preferences/vault-index-preference';
 import {
   filePulseRead,
   loadRead,
@@ -6,7 +9,7 @@ import {
 } from '@/shared/lib/preferences/work-status-preferences';
 import { definedSettingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
-import { switchName } from '@/shared/lib/settings/value-names';
+import { switchName, tableName } from '@/shared/lib/settings/value-names';
 import { stepsRead } from '@/shared/lib/work-status/use-steps-read';
 import { wordsRead } from '@/shared/lib/work-status/use-words-read';
 
@@ -78,6 +81,40 @@ export const PRIVACY_CATALOG: readonly SettingsCatalogEntry[] = [
     section: 'privacy',
     labelKey: 'settingsPrivacy.storedHere.title',
     keywordsKey: 'settingsPrivacy.storedHere.keywords',
+  },
+  {
+    id: 'vault-index',
+    section: 'privacy',
+    labelKey: 'settingsPrivacy.storedHere.switchLabel',
+    keywordsKey: 'settingsPrivacy.storedHere.keywords',
+    preference: definedSettingPreference(vaultIndexPreference),
+    valueName: tableName({ on: 'settingsPrivacy.storedHere.on', off: 'settingsPrivacy.storedHere.off' }),
+    resetsAlone: true,
+  },
+  {
+    id: 'harness-check',
+    section: 'privacy',
+    labelKey: 'settingsPrivacy.storedHere.harnessSwitch',
+    keywordsKey: 'settingsPrivacy.storedHere.keywords',
+    preference: harnessPreference('enabled'),
+    valueName: switchName('settingsPrivacy.storedHere.on', 'settingsPrivacy.storedHere.off'),
+    resetsAlone: true,
+    available: harnessImproveAvailable,
+  },
+  {
+    id: 'harness-retention',
+    section: 'privacy',
+    labelKey: 'settingsPrivacy.storedHere.harnessRetention',
+    keywordsKey: 'settingsPrivacy.storedHere.keywords',
+    preference: harnessPreference('retention'),
+    valueName: tableName({
+      d30: 'settingsPrivacy.storedHere.harnessRetention30',
+      d120: 'settingsPrivacy.storedHere.harnessRetention120',
+      d365: 'settingsPrivacy.storedHere.harnessRetention365',
+      off: 'settingsPrivacy.storedHere.harnessRetentionOff',
+    }),
+    resetsAlone: true,
+    available: harnessImproveAvailable,
   },
   {
     id: 'recent-folders',

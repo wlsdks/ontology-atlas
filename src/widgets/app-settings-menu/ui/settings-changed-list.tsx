@@ -18,6 +18,8 @@ function changedValues(entry: SettingsCatalogEntry | undefined): { from: Setting
   return { from: entry.valueName(value.fallback), to: entry.valueName(value.read()) };
 }
 
+const resetsAlone = ({ id }: SettingsSearchItem) => settingsEntryOf(id)?.resetsAlone === true;
+
 /**
  * The settings whose value differs from its default, each as "default → now" with its own reset,
  * then the one bulk reset. A row's name opens the setting in its pane.
@@ -137,7 +139,10 @@ export function SettingsChangedList({
             })}
           </ul>
           {notKept ? <p role="alert" className="text-body text-[color:var(--color-text-primary)]">{gathered('notSaved')}</p> : null}
-          <SettingsResetAllChanged onReset={onResetAll} />
+          <SettingsResetAllChanged
+            onReset={items.every(resetsAlone) ? undefined : onResetAll}
+            leavesSome={items.some(resetsAlone)}
+          />
         </>
       )}
     </section>

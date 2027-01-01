@@ -7,6 +7,7 @@ import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import en from '../../../../messages/en.json';
+import { addedProjects } from '../model/work/added-projects';
 import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 
 const env = vi.hoisted(() => ({
@@ -119,4 +120,17 @@ it('uses it up where the open folder is read by itself, whose path is not that o
   await press('pressed', '/work/shop', true);
   await isOpen('pressed');
   expect(arrivingSession.read()).toBeNull();
+});
+
+it('keeps the open folder among the projects, and a new task for it, while the work of another is on show', async () => {
+  const openProjects = () => screen.getAllByTestId('work-project-row').map((row) => row.title);
+  addedProjects.add('/work/blog');
+  mount();
+  await isOpen('shop');
+  const before = openProjects();
+  expect(before).toHaveLength(2);
+  await press('pressed', '/work/blog');
+  await isOpen('pressed');
+  expect(openProjects()).toEqual(before);
+  expect(screen.getAllByTestId('work-project-new')).toHaveLength(2);
 });

@@ -83,7 +83,7 @@ export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, sk
   };
   return (
     <TooltipProvider delayDuration={300}>
-      <div data-testid="git-bar" className={cn("relative flex h-16 shrink-0 items-center pr-5 @max-[30rem]/git:pr-2", GIT_EDGE, GIT_PAGE_GROUND)}>
+      <div data-testid="git-bar" className={cn("relative flex h-16 shrink-0 items-center pr-5 @max-[44rem]/git:pr-2", GIT_EDGE, GIT_PAGE_GROUND)}>
         {band}
         <div data-side-glides="" className="flex shrink-0 items-center pl-3">
           {presses ? (
@@ -95,7 +95,7 @@ export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, sk
           ) : (
             <BarPress ref={connectRef} data-testid="git-connect" icon={Cloud} label={t("remoteToggle")} isDue isOpen={connecting} aria-expanded={connecting} aria-controls="git-connect-remote" onClick={onConnect} className="w-auto px-4" />
           )}
-          <span aria-hidden data-bar-divider="" className="mx-2 h-6 w-px @max-[30rem]/git:mx-0.5 bg-[color:var(--color-divider)]" />
+          <span aria-hidden data-bar-divider="" className="mx-2 h-6 w-px @max-[44rem]/git:mx-0.5 bg-[color:var(--color-divider)]" />
           <div role="group" aria-label={t("act.branchAndStash")} data-testid="git-branch-acts" className="flex items-center">
             <div ref={newBranchRef} className="relative">
               <BarPress data-testid="git-new-branch" icon={GitBranchPlus} label={t("act.newBranch")} hint={t("bar.hint.newBranch")} isOpen={newBranch.isOpen} aria-expanded={newBranch.isOpen} onClick={newBranch.onPress} className="w-25" />
@@ -104,7 +104,7 @@ export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, sk
             <BarPress data-testid="git-stash-press" icon={Archive} label={t("act.stash")} hint={stash.waits ?? t("bar.hint.stash")} isWaiting={stash.waits !== null} onClick={stash.onPress} className={WIDTH} />
           </div>
         </div>
-        <div className="flex min-w-0 flex-1 items-center gap-4 pl-3">
+        <div className="flex min-w-0 flex-1 items-center gap-4 pl-3 @max-[44rem]/git:pl-0">
           <p role="status" data-testid="git-bar-told" title={message?.text} className={cn("min-w-0 truncate text-body leading-body text-[color:var(--color-text-secondary)]", !message && "sr-only")}>
             {message?.text ?? words}
           </p>

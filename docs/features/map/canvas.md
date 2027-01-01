@@ -246,8 +246,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
     yet the menu is the three views alone, and Search is hidden. Then the **recheck
     line** (`MapRecheckLine`), which sits where the Recent toggle sat. The line
     counts the concepts to review ("3 to review", each concept once; how many
-    changed after review and how many need a decision are in its tooltip), the
-    word and the count every legend and domain title on the map uses, and opens
+    changed after review are in its tooltip), the
+    word and the count every mark, legend and domain title on the map uses, and opens
     Review on To review; while no code was compared it reads "Connect code
     folder" and selects the project whose code folder is not connected, where the source
     picker sits. With nothing due but concepts that could not be compared (a

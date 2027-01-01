@@ -4,10 +4,12 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use atlas_contract::Moment;
 use work_tickets::{TicketNumber, TicketStore};
 
 use super::about_a_part::Places;
 use super::held::Read;
+use super::keeps_left::{is_lately, leaves_from};
 use super::marks::FileMark;
 
 /// About a hundred thousand tickets. Those past it are read from their files each time.
@@ -19,7 +21,8 @@ const ONE: usize = 128;
 pub(super) struct KeptOne {
     mark: FileMark,
     pub(super) places: Arc<Places>,
-    pub(super) is_unfinished: bool,
+    is_unfinished: bool,
+    leaves_from: Option<Moment>,
 }
 
 impl KeptOne {
@@ -30,7 +33,13 @@ impl KeptOne {
             mark,
             places: Arc::new(places.unwrap_or_default()),
             is_unfinished: read.is_unfinished(),
+            leaves_from: read.ticket().and_then(|ticket| leaves_from(ticket)),
         }
+    }
+
+    /// Whether the ticket is to be held whole though it is past the newest.
+    pub(super) fn is_held(&self, now_ms: i64) -> bool {
+        self.is_unfinished || self.leaves_from.is_some_and(|at| is_lately(at, now_ms))
     }
 
     fn bytes(&self) -> usize {

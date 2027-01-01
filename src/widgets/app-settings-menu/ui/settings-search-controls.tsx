@@ -152,19 +152,21 @@ export function SettingsChangedOnlyToggle({
 }
 
 /** The one bulk action of the changed list, with the sentence that says what it leaves alone. */
-export function SettingsResetAllChanged({ onReset }: { onReset: () => void }) {
+export function SettingsResetAllChanged({ onReset, leavesSome }: { onReset: (() => void) | undefined; leavesSome: boolean }) {
   const t = useTranslations('settingsSheet');
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2" data-testid="app-settings-reset-all">
       <p className="min-w-0 flex-1 basis-64 text-body leading-body text-pretty text-[color:var(--color-text-tertiary)]">
-        {t('resetAllCaption')}
+        {onReset ? t('resetAllCaption') : null}{onReset && leavesSome ? ' ' : null}{leavesSome ? t('resetAllLeaves') : null}
       </p>
-      <ArmedChip
-        label={t('resetAll')}
-        armedLabel={t('resetAllArmed')}
-        onConfirm={onReset}
-        testId="app-settings-reset-all-action"
-      />
+      {onReset ? (
+        <ArmedChip
+          label={t('resetAll')}
+          armedLabel={t('resetAllArmed')}
+          onConfirm={onReset}
+          testId="app-settings-reset-all-action"
+        />
+      ) : null}
     </div>
   );
 }

@@ -52,7 +52,7 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
       </span>
     </>
   );
-  const seat = cn("h-full w-full pb-0 pl-(--git-name)", isAlone ? "items-center pt-0" : "items-start pt-2.75", fold === null ? "pr-5 @max-[30rem]/git:pr-1" : "pr-12 @max-[30rem]/git:pr-10");
+  const seat = cn("h-full w-full pb-0 pl-(--git-name)", isAlone ? "items-center pt-0" : "items-start pt-2.75", fold === null ? "pr-5 @max-[30rem]/git:pr-1" : "pr-12 @max-[44rem]/git:pr-10");
   return (
     <div ref={ref} data-testid="git-band" className={cn("relative h-16", isInBar ? cn("min-w-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5", SIDE_INSET) : "shrink-0")}>
       {picker === null ? (
@@ -75,7 +75,7 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
           </Tooltip>
         </span>
       )}
-      {fold === null ? null : <IconButton ref={foldRef} label={t(isInBar ? "unfold" : "fold")} size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid={isInBar ? "git-side-open" : "git-side-fold"} aria-controls="git-side" aria-expanded={!isInBar} onClick={fold.toggle} className={cn("absolute right-3 size-7 @max-[30rem]/git:right-1", isAlone ? "top-4.5" : "top-2")}>
+      {fold === null ? null : <IconButton ref={foldRef} label={t(isInBar ? "unfold" : "fold")} size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid={isInBar ? "git-side-open" : "git-side-fold"} aria-controls="git-side" aria-expanded={!isInBar} onClick={fold.toggle} className={cn("absolute right-3 size-7 @max-[44rem]/git:right-1", isAlone ? "top-4.5" : "top-2")}>
         <PanelLeft aria-hidden size={ICON_SIZE.md} />
       </IconButton>}
       {open && isReady && picker !== null ? <div className="absolute top-full left-(--side-inset)">{picker({ id: listId, close: () => setOpen(false) })}</div> : null}

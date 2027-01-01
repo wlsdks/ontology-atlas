@@ -69,6 +69,7 @@ export function useSettingChanged(preference: SettingPreference | undefined): bo
 interface WithPreference {
   id: SettingId;
   preference?: SettingPreference;
+  resetsAlone?: true;
 }
 
 /** The ids among `entries` whose value differs from its default, in `entries` order. */
@@ -76,9 +77,9 @@ export function changedSettingIds(entries: readonly WithPreference[]): SettingId
   return entries.filter((entry) => entry.preference?.isChanged() === true).map((entry) => entry.id);
 }
 
-/** Puts every changed entry back to its default; returns the ids it reset. */
+/** Puts every changed entry back to its default but those reset one at a time; returns the ids it reset. */
 export function resetChangedSettings(entries: readonly WithPreference[]): SettingId[] {
-  const changed = entries.filter((entry) => entry.preference?.isChanged() === true);
+  const changed = entries.filter((entry) => !entry.resetsAlone && entry.preference?.isChanged() === true);
   for (const entry of changed) entry.preference?.reset();
   return changed.map((entry) => entry.id);
 }

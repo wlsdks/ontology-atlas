@@ -10,16 +10,18 @@ import {
   type AgentDefaults,
 } from '@/shared/lib/preferences/agent-default-preferences';
 import { chatSendKey } from '@/shared/lib/preferences/agent-default-preferences';
+import { askBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import {
   DEFAULT_COMPILE_BRAIN,
   forgetCompileBrain,
   readCompileBrain,
 } from '@/shared/lib/preferences/compile-brain-preference';
+import { DEFAULT_WIKI_WRITE_MODE, readWikiWriteMode, writeWikiWriteMode } from '@/shared/lib/preferences/library-preferences';
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
 import { chatTextSize } from '@/shared/lib/preferences/text-size';
 import { definedSettingPreference, settingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
-import { choiceName, tableName } from '@/shared/lib/settings/value-names';
+import { choiceName, switchName, tableName } from '@/shared/lib/settings/value-names';
 
 /** One field of the stored agent defaults; `Automatic` is every field's default. */
 function agentDefaultPreference(read: (defaults: AgentDefaults) => string, reset: () => void) {
@@ -53,12 +55,23 @@ export const AGENTS_CATALOG: readonly SettingsCatalogEntry[] = [
     section: 'agents',
     labelKey: 'settings.askBeforeEveryWriteLabel',
     keywordsKey: 'settingsAgents.askBeforeEveryWriteKeywords',
+    preference: settingPreference(askBeforeEveryWrite),
+    valueName: switchName('settings.askBeforeEveryWriteOn', 'settings.askBeforeEveryWriteOff'),
+    resetsAlone: true,
   },
   {
     id: 'wiki-write-mode',
     section: 'agents',
     labelKey: 'settings.wikiWriteModeLabel',
     keywordsKey: 'settingsAgents.wikiWriteModeKeywords',
+    preference: settingPreference({
+      read: readWikiWriteMode,
+      fallback: DEFAULT_WIKI_WRITE_MODE,
+      reset: () => writeWikiWriteMode(DEFAULT_WIKI_WRITE_MODE),
+      subscribe: subscribeToPreferenceChange,
+    }),
+    valueName: tableName({ auto: 'settings.wikiWriteModeAuto', ask: 'settings.wikiWriteModeAsk' }),
+    resetsAlone: true,
   },
   {
     id: 'compile-brain',

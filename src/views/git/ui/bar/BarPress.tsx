@@ -11,8 +11,8 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 const BUSY_AFTER_MS = 200;
 
 const FOCUS = "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]";
-/** Every press of the bar has this one box; on a narrow page its word is only spoken. */
-export const BAR_BOX = `flex h-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-chip border border-transparent text-body leading-body whitespace-nowrap transition-colors duration-[var(--motion-fast)] @max-[44rem]/git:w-11 ${FOCUS}`;
+/** Every press of the bar has this one box. Its word is only spoken where the page is too narrow for the words and the name of the branch. */
+export const BAR_BOX = `flex h-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-chip border border-transparent text-body leading-body whitespace-nowrap transition-colors duration-[var(--motion-fast)] @max-[54rem]/git:w-11 @max-[38rem]/git:w-9 ${FOCUS}`;
 export const BAR_REST = "text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]";
 const OPEN = "bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]";
 /** Only what is due wears a box, so the bar says at a look what there is to do. */
@@ -49,8 +49,8 @@ export function BarPress({ icon: Icon, value, label, narrowLabel, spoken, hint, 
         {value === null || value === undefined ? null : <span className="absolute left-full pl-1">{value}</span>}
       </span>
       <span className="sr-only">{spoken ? `${label}, ${spoken}` : label}</span>
-      <span aria-hidden data-press-label="" className={cn("max-w-full truncate @max-[44rem]/git:hidden", isDue && !isWaiting && "font-[var(--font-weight-strong)]", narrowLabel !== undefined && "@max-[76rem]/git:hidden")}>{label}</span>
-      {narrowLabel === undefined ? null : <span aria-hidden className="hidden max-w-full truncate @max-[76rem]/git:inline @max-[44rem]/git:hidden">{narrowLabel}</span>}
+      <span aria-hidden data-press-label="" className={cn("max-w-full truncate @max-[54rem]/git:hidden", isDue && !isWaiting && "font-[var(--font-weight-strong)]", narrowLabel !== undefined && "@max-[76rem]/git:hidden")}>{label}</span>
+      {narrowLabel === undefined ? null : <span aria-hidden className="hidden max-w-full truncate @max-[76rem]/git:inline @max-[54rem]/git:hidden">{narrowLabel}</span>}
     </button>
   );
   return (

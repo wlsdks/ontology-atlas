@@ -225,7 +225,7 @@ export function ToastProvider({
             title:
               'min-w-0 font-[var(--font-weight-signature)] line-clamp-2 group-data-[type=error]:line-clamp-none [overflow-wrap:anywhere] [word-break:keep-all]',
             description:
-              'min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]',
+              'min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)] group-data-[type=error]:whitespace-normal group-data-[type=error]:[overflow-wrap:anywhere] group-data-[type=error]:[word-break:keep-all] group-data-[type=warning]:whitespace-normal group-data-[type=warning]:[overflow-wrap:anywhere] group-data-[type=warning]:[word-break:keep-all]',
             icon: 'flex shrink-0 items-center justify-center self-start pt-[calc((var(--leading-body)-var(--icon-md))/2)] [&>svg]:block',
             success: '[&_[data-icon]]:text-[color:var(--color-status-success)]',
             info: '[&_[data-icon]]:text-[color:var(--color-text-tertiary)]',

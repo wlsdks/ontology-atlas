@@ -7,7 +7,7 @@ import { useHexRelief, writeHexRelief } from "@/shared/lib/preferences/map-view-
 import { OntologyHexBoardMap, type HexBoardLabels, type OntologyMapEdge, type OntologyMapNode } from "@/widgets/ontology-map";
 import { markedEvidence } from "../map-readouts/marked-evidence";
 import { useHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
-import { markedOf, useMapEvidenceStates, useRecheckedConcepts, useToReviewCounts, type MapEvidenceAvailability } from "@/features/vault-ontology";
+import { dueOf, useMapEvidenceStates, useRecheckedConcepts, useToReviewCounts, type MapEvidenceAvailability } from "@/features/vault-ontology";
 
 const HEX_SWATCH = "15,7 11.5,13 4.5,13 1,7 4.5,1 11.5,1";
 
@@ -58,7 +58,7 @@ export function TopologyHexBoardSurface({
   const review = useToReviewCounts(insightNodes, evidence);
   const toReview = review?.kind === "due" ? review.total : 0;
   // The tiles mark what the toolbar counts, as Flat and Neural do; with nothing compared, the rest stays not compared.
-  const marked = useMemo(() => markedEvidence(evidence, markedOf(review)), [evidence, review]);
+  const marked = useMemo(() => markedEvidence(evidence, dueOf(review)), [evidence, review]);
   const { placement, onPlacement } = useHexPlacement(vaultKey);
   const staleFiles = useMemo(() => {
     const m = new Map<string, string>();

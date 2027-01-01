@@ -35,7 +35,7 @@ export function AgentHere({ sessions, onOpenWork }: { sessions: readonly Session
           {count > 1 ? <span className="absolute left-full pl-1 font-[var(--font-weight-strong)]">{count}</span> : null}
         </span>
         <span aria-hidden data-press-label="" className="@max-[88rem]/git:hidden">{whole}</span>
-        <span aria-hidden data-press-label="" className="hidden @max-[88rem]/git:inline @max-[44rem]/git:hidden">{t(`row.${state}`)}</span>
+        <span aria-hidden data-press-label="" className="hidden @max-[88rem]/git:inline @max-[60rem]/git:hidden">{t(`row.${state}`)}</span>
       </button>
     </Tooltip>
   );

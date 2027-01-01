@@ -76,7 +76,7 @@ export interface UnusableFolder {
 }
 
 /** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. The worktrees open in the task's place, so the list is never left. */
-export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, onChooseFolder, unusable, isWhereArrived, ticketsOf = null, isInGit = false }: { /** The folder whose tickets the screen Tickets shows. */ ticketsOf?: string | null; /** Whether Git shows the repository whose worktrees these are. */ isInGit?: boolean; monitor: Monitor; notice: ReactNode; /** Worktrees that change the same lines. */ conflicts?: number; /** What is said of the reads of sessions, beside their switches; none where no repository is read. */ readsLine?: SessionListLine; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
+export default function WorkScreen({ monitor, home = null, notice, conflicts = 0, readsLine, onChooseFolder, unusable, isWhereArrived, ticketsOf = null, isInGit = false }: { /** The folder whose tickets the screen Tickets shows. */ ticketsOf?: string | null; /** Whether Git shows the repository whose worktrees these are. */ isInGit?: boolean; monitor: Monitor; /** The repository of the open folder, where another one's work is on show. */ home?: string | null; notice: ReactNode; /** Worktrees that change the same lines. */ conflicts?: number; /** What is said of the reads of sessions, beside their switches; none where no repository is read. */ readsLine?: SessionListLine; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
   const t = useTranslations('workStatus.startWork');
   const placeWords = usePlaceWords();
   const state = useSyncExternalStore(workDesk.subscribe, workDesk.read, workDesk.read);
@@ -84,7 +84,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const { nowMs, reading, go } = monitor;
 
   const { work, root, spellOf, nameOf, renamed } = useWorkRows(monitor, state);
-  const projects = useTaskProjects(monitor.root);
+  const projects = useTaskProjects(monitor.root, home);
   const projectNameOf = (path: string) => projects?.nameOf(path) ?? folderName(path);
   const open = useWhatIsOpen({ monitor, state, work });
   const { place, elsewhere, row, task, chosen } = open;

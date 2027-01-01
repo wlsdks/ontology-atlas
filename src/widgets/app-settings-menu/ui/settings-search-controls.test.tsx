@@ -84,7 +84,7 @@ describe('Changed only', () => {
   it('reset all says what it keeps and resets only on the second press', () => {
     vi.useFakeTimers();
     const onReset = vi.fn();
-    wrap(<SettingsResetAllChanged onReset={onReset} />);
+    wrap(<SettingsResetAllChanged onReset={onReset} leavesSome={false} />);
     expect(screen.getByTestId('app-settings-reset-all')).toHaveTextContent(
       'your ontology folder, keys and approvals stay as they are',
     );

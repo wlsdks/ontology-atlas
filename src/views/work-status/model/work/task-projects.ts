@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { namesApart, projectAround, standsIn, useIsOverAllProjects, useOpenChoice } from '@/features/projects-folder';
 import type { OpenProject } from '@/shared/contract/projects-folder';
+import { projectAroundMap } from '@/shared/lib/vault-folder/project-vault-dir';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
@@ -26,21 +27,28 @@ export interface TaskProjects {
 
 const aloneAt = (path: string): OpenProject => ({ path, name: folderName(path), above: folderName(path.slice(0, -folderName(path).length - 1)), isGone: false });
 
-/** Those that are open and those the person added; `null` where there is one, as no other could be meant. `repository` is the one this screen reads, which may be another than the project in front. */
-export function useTaskProjects(repository: string): TaskProjects | null {
+/** The project that `home` is or is the map of: where it stands in the repository on show, that one. */
+const projectOfHome = (home: string, repository: string): string =>
+  repository !== '' && standsIn(home, repository) ? repository : projectAroundMap(home) ?? home;
+
+/** Those that are open and those the person added; `null` where there is one, as no other could be meant. `repository` is the one this screen reads, which may be another than the project in front; `home` is that one's own. */
+export function useTaskProjects(repository: string, home: string | null): TaskProjects | null {
   const opened = useOpenChoice();
   const { handle } = useLocalVaultState('handle');
   const inFront = (handle && getTauriVaultRootPath(handle)) ?? null;
   const isOverAll = useIsOverAllProjects();
   const added = addedProjects.use();
   return useMemo(() => {
-    const together = opened?.projects.length ? opened.projects : repository === '' ? [] : [aloneAt(repository)];
+    const own = home === null ? null : projectOfHome(home, repository);
+    const isListed = own !== null && [own, ...added].some((path) => isSameProject(path, repository));
+    const alone = [own, isListed ? null : repository].filter((path) => path !== null && path !== '') as string[];
+    const together = opened?.projects.length ? opened.projects : alone.map(aloneAt);
     const beside = added.filter((path) => !together.some((one) => isSameProject(one.path, path)));
     if (beside.length === 0 && together.length < 2) return null;
     const projects = [...together, ...beside.map(aloneAt)];
     const names = namesApart(projects);
     const open = projects.filter(({ isGone }) => !isGone).map(({ path }) => ({ path, name: names.get(path)! }));
-    const front = projectAround({ projects }, inFront) ?? projectAround({ projects }, repository);
+    const front = projectAround({ projects }, inFront) ?? projectAround({ projects }, own) ?? projectAround({ projects }, repository);
     return {
       open,
       meant: isOverAll || front === null || front.isGone ? null : front.path,
@@ -49,5 +57,5 @@ export function useTaskProjects(repository: string): TaskProjects | null {
         return names.get(of) ?? (inside ? names.get(inside.path)! : folderName(of));
       },
     };
-  }, [opened, isOverAll, inFront, repository, added]);
+  }, [opened, isOverAll, inFront, repository, home, added]);
 }

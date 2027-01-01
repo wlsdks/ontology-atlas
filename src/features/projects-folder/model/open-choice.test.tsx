@@ -4,10 +4,11 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Opened, OpenProject } from '@/shared/contract/projects-folder';
 import { waitFor } from '@/tests/helpers/wait-for';
 
-import { projectAround, readOpenChoice, useFollowOpenChoice, useOpenChoice } from './open-choice';
+import { projectAround, readOpenChoice, useFollowOpenChoice, useFollowPlaces, useOpenChoice } from './open-choice';
 
-const app = vi.hoisted(() => ({ opened: vi.fn(), reopen: vi.fn() }));
+const app = vi.hoisted(() => ({ opened: vi.fn(), reopen: vi.fn(), exists: vi.fn() }));
 vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({ projectsOpened: app.opened, reopenProjectsOf: app.reopen }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultPathExists: app.exists }));
 
 const project = (path: string): OpenProject => ({ name: path.split(/[\\/]/).at(-1)!, path, above: '', isGone: false });
 const choice = (paths: string[], isLooking = false): Opened => ({ folder: '/dev', projects: paths.map(project), moved: [], new: [], isLooking, isKept: true });
@@ -75,4 +76,26 @@ it('reads it again when the person comes back to the window', async () => {
   tell(choice(['/dev/a']));
   await act(async () => void window.dispatchEvent(new Event('focus')));
   expect(result.current?.projects).toHaveLength(1);
+});
+
+it('looks again as the window is come back to only where a project left its place, and tells it once the look is over', async () => {
+  const there = new Set(['/dev/a', '/dev/b']);
+  app.exists.mockReset().mockImplementation(async (path: string) => there.has(path) ? true : Promise.reject('No such file or directory (os error 2)'));
+  tell(choice(['/dev/a', '/dev/b']));
+  const { result } = renderHook(() => {
+    useFollowPlaces();
+    return useOpenChoice();
+  });
+  await waitFor(() => expect(app.exists).toHaveBeenCalledTimes(2));
+  await act(async () => void window.dispatchEvent(new Event('focus')));
+  expect(app.reopen, 'each is where it was').not.toHaveBeenCalled();
+  there.delete('/dev/b');
+  app.reopen.mockImplementation(async () => {
+    tell({ ...choice(['/dev/a']), projects: [project('/dev/a'), { ...project('/dev/b'), isGone: true }] });
+    return { kind: 'ok', value: null };
+  });
+  await act(async () => void window.dispatchEvent(new Event('focus')));
+  await waitFor(() => expect(result.current?.projects[1]?.isGone).toBe(true));
+  await act(async () => void window.dispatchEvent(new Event('focus')));
+  expect(app.reopen, 'one that stays away is looked for once').toHaveBeenCalledExactlyOnceWith('/dev/b');
 });

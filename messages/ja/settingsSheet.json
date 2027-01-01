@@ -7,6 +7,7 @@
   "resetAll": "変更した設定をすべて戻す",
   "resetAllArmed": "もう一度押すと戻します",
   "resetAllCaption": "ここに並ぶ設定だけを既定値に戻し、オントロジーフォルダ、キー、許可はそのまま残します。",
+  "resetAllLeaves": "既定値に戻すとエージェントの確認が減る、バックグラウンドで読み取りが始まる、または履歴が早く消える設定は、それぞれの行で一つずつだけ戻します。",
   "changedHeading": "変更",
   "changedDefault": "既定",
   "changedValueAria": "元は{from}、今は{to}",

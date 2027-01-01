@@ -111,7 +111,7 @@ export function AutoPull({ now, isUnread, isSetting, onSet, onSee, onAsk, onOpen
         onClick={() => (open ? setOpen(false) : show())}
         // With no room for the words the mark alone stands here, level with the other icons. Off says nothing: the switch does.
         narrowLabel={"\u00a0"}
-        className={cn("w-42 px-1 @max-[76rem]/git:w-7", words.tone === "off" && "invisible @max-[30rem]/git:hidden", words.tone === "needs-person" && WARNS)}
+        className={cn("w-42 px-1 @max-[76rem]/git:w-7", words.tone === "off" && "invisible @max-[44rem]/git:hidden", words.tone === "needs-person" && WARNS)}
       />
       <BarPress
         data-testid="git-auto-pull-switch"

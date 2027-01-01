@@ -20,9 +20,9 @@ const show = (toReview: ToReviewCounts | null) => {
 
 it("draws nothing only when nothing is due and every concept could be compared", () => {
   expect(show(null)).toBeNull();
-  expect(show({ kind: "none", raised: new Set(["capability:refund"]) })).toBeNull();
-  expect(show({ kind: "untold", raised: new Set(), untold: 65 })).toEqual({ text: "65 not compared with code", title: "65 not compared with code", href: "/changes/" });
-  expect(show({ kind: "due", total: 13, changed: 0, raised: new Set(), due: new Set(), untold: 46 })).toEqual({
+  expect(show({ kind: "none" })).toBeNull();
+  expect(show({ kind: "untold", untold: 65 })).toEqual({ text: "65 not compared with code", title: "65 not compared with code", href: "/changes/" });
+  expect(show({ kind: "due", total: 13, changed: 0, due: new Set(), untold: 46 })).toEqual({
     text: "13 to review · open in Review", title: "13 to review · open in Review. 46 not compared with code", href: "/changes/",
   });
 });
