@@ -17,7 +17,6 @@ import { PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 import { openedRelation, type OpenedRelation, type OpenedAddress } from '../../model/relations/opened-relation';
 import type { TicketWords } from '../use-ticket-words';
 import { AllParts } from './AllParts';
-import { FewTickets } from './FewTickets';
 import { LeftAgain, LeftAgainRows } from './LeftAgain';
 import { CalmerRows, LineRows } from './LineRows';
 import { OpenedLine } from './OpenedLine';
@@ -30,10 +29,10 @@ import { PointedLine } from './Wires';
 const PANEL = { role: 'tabpanel', id: 'tickets-tabpanel-relations', 'aria-labelledby': 'tickets-tab-relations' } as const;
 const IN_PANEL = '[data-testid="tickets-relations"]';
 
-/** What the way back to this tab leads to: the row of what is open, else its name, else the ticket that was pressed. */
-export function focusOfRelations(ticket: string | undefined): HTMLElement | null {
+/** What the way back to this tab leads to: the row of what is open or its name. */
+export function focusOfRelations(): HTMLElement | null {
   const found = (selector: string) => document.querySelector<HTMLElement>(`${IN_PANEL} ${selector}`);
-  return found('[data-relation][data-opened]') ?? found('[data-opened-head]') ?? (ticket === undefined ? null : found(`[data-few-row="${ticket}"]`));
+  return found('[data-relation][data-opened]') ?? found('[data-opened-head]');
 }
 
 interface RelationsProps {
@@ -106,7 +105,6 @@ export function Relations({ root, map, stamp, keeps, asked, words, unread, onSho
                     : told === null ? null
                     : opened?.kind === 'line' ? <OpenedLine key={opened.key} line={opened.line} root={root} map={last?.map ?? null} hasMap={told.map === 'read'} tickets={behind} names={names} onOpen={onOpen} onWritten={outside.askAgain} onMap={isMapRead && numbered.length > 0 && opened.line.from.kind === 'concept' ? onMap : undefined} />
                     : opened?.kind === 'part' ? <OpenedPart key={opened.key} part={opened.part} lines={all} isJudged={kind !== 'too-many-without-scope'} fewestTickets={told.fewestTickets} tickets={behind} names={names} onLine={pressLine} onOpen={onOpen} />
-                    : told.standing.kind === 'few' ? <FewTickets tickets={told.standing.tickets} names={names} onOpen={onOpen} />
                     : <AllParts parts={told.parts} numbered={numbered} names={names} text={text} onText={setText} onPart={pressPart} />}
                   </div>
                 </div>

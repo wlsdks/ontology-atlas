@@ -200,8 +200,7 @@ The ticket says under *What this ticket is to settle* which two places it is abo
 An agent that takes it is told the two places as well.
 
 Under the heading stands how many tickets this rests on, and how many could not be compared
-and why. Where there are too few to tell, the tab shows the merged tickets one by one, each
-with its scope and what it changed outside. It also says so where nothing stands out, where
+and why. It says so where there are too few to tell, where nothing stands out, where
 too many tickets have no scope to compare with, and where none was merged,
 with a way to the list. Without an open map
 the parts are folders. The first reading of a repository shows how far it is; after that

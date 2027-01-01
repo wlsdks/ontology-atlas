@@ -120,11 +120,7 @@ test("a first reading and a few tickets turn into lines while the tab is open", 
   const { planted, changed } = await openAt(page, "?tab=relations", "reading");
   await expect(page.getByTestId("tickets-relations-page")).toContainText("1,200 of 30,000");
   planted.outside = answers.few;
-  await expect(page.locator("[data-few-row]")).toHaveCount(5);
-  await page.locator('[data-few-row="T-19"]').click();
-  await expect(openedTicket(page)).toHaveAttribute("data-ticket", "T-19");
-  await page.goBack();
-  await expect(page.locator('[data-few-row="T-19"]')).toBeFocused();
+  await expect(page.getByTestId("tickets-relations-parts")).toBeVisible();
   planted.outside = answers.lines;
   changed();
   await expect(line(page, 5)).toBeVisible();

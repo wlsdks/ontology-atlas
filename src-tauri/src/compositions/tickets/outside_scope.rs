@@ -11,4 +11,3 @@ pub(super) mod often;
 pub(super) mod planted_tests;
 pub(super) mod settled;
 pub(super) mod ties_read;
-mod together;

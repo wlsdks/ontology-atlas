@@ -50,7 +50,7 @@ describe('what the map draws of the lines', () => {
       expect(placedLines({ ...answer, ...by }, nodes)).toBeNull();
       expect(otherStand({ last: { ...answer, ...by }, unread: null, progress: null }, null).kind).toBe('map-unread');
     }
-    expect(otherStand({ last: last({ kind: 'few', tickets: [] }, { map: null }), unread: null, progress: null }, null).kind, 'few tickets are few without a map too').toBe('told');
+    expect(otherStand({ last: last({ kind: 'few' }, { map: null }), unread: null, progress: null }, null).kind, 'few tickets are few without a map too').toBe('told');
   });
 });
 

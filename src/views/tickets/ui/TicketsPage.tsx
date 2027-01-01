@@ -195,7 +195,7 @@ function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root:
       isTabPressed.current = false;
       return;
     }
-    const row = isRelations ? focusOfRelations(last.ticket) : document.querySelector<HTMLElement>(OPENED_TICKET_ROW);
+    const row = isRelations ? focusOfRelations() : document.querySelector<HTMLElement>(OPENED_TICKET_ROW);
     focusWithoutTooltip(row);
     // On a narrow page the row is folded away with its list, and takes no focus.
     if (row === null || document.activeElement !== row) document.getElementById('main')?.focus({ preventScroll: true });
