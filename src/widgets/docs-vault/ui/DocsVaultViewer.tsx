@@ -22,7 +22,7 @@ import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
 import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { readerTree, type WikiSectionWords } from '../lib/viewer/reader-tree';
 import { wikiSectionLabels } from '@/shared/lib/library/wiki-sections';
-import { remarkHeadingAnchors, remarkWithoutTitle } from '../lib/viewer/remark-heading-anchors';
+import { remarkHeadingAnchors, remarkWithoutComments, remarkWithoutTitle } from '../lib/viewer/remark-heading-anchors';
 import { remarkAnswers, type DocumentAnswerMarks } from '../lib/viewer/remark-answers';
 import { remarkInset, type InsetPlace } from '../lib/viewer/remark-inset';
 import { isRetainedAnswerPath } from '@/features/library';
@@ -240,7 +240,7 @@ export function DocsVaultViewer({
       remarkGfm,
       remarkHeadingAnchors,
       ...(isLibraryReader ? [() => readerTree((counts) => { drawnCitations.current = counts; }, sectionWords)] : []),
-      ...(isPlainText ? [] : [() => remarkSectionHeadings(sectionHeading)]),
+      ...(isPlainText ? [] : [remarkWithoutComments, () => remarkSectionHeadings(sectionHeading)]),
       // The anchors are counted before the title goes, so the other headings keep theirs.
       ...(titleDrawnAbove ? [[remarkWithoutTitle, isLibraryReader ? doc.title : undefined] as [typeof remarkWithoutTitle, string | undefined]] : []),
       ...(answers ? [() => remarkAnswers(answers)] : []),

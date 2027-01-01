@@ -5806,10 +5806,7 @@
   "runtime": {
     "greeting": "wave",
     "waiting": "blink",
-    "compile": "source-read",
-    "walk": "wave",
-    "read": "source-read",
-    "success": "dance"
+    "compile": "source-read"
   },
   "scope": "Local design catalogue. Only explicitly mapped and observed runtime states play in the app; no animation grants approval or accepts meaning."
 }

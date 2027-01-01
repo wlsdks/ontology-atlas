@@ -2,13 +2,8 @@
 
 use serde::Serialize;
 
-use crate::classify::git_error_text;
+use crate::classify::last_lines;
 use crate::runner::GitRun;
-
-/// The end of the output is what a hook leaves its verdict in.
-const LINES_SHOWN: usize = 12;
-/// A line longer than this is cut: a hook may print a whole file on one.
-const LONGEST_LINE: usize = 1_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -87,13 +82,4 @@ pub(super) fn locked_file(line: &str) -> Option<String> {
     let (_, rest) = line.split_once("Unable to create '")?;
     let (file, _) = rest.split_once("': File exists")?;
     Some(file.to_string())
-}
-
-fn last_lines(run: &GitRun) -> Vec<String> {
-    let said = git_error_text(run);
-    let lines: Vec<&str> = said.trim_end().lines().collect();
-    let from = lines.len().saturating_sub(LINES_SHOWN);
-    let last = lines.into_iter().skip(from);
-    last.map(|line| line.trim_end().chars().take(LONGEST_LINE).collect())
-        .collect()
 }

@@ -509,3 +509,28 @@ pub(super) fn short(name: &str) -> String {
     let last = signs.iter().skip(signs.len() - end);
     first.chain(&["…"]).chain(last).copied().collect()
 }
+
+/// As much of `words` as `fits`, cut in the middle and never inside a syllable: two names mostly differ at
+/// their ends.
+pub(super) fn cut_to_fit(words: &str, fits: impl Fn(&str) -> bool) -> String {
+    if fits(words) {
+        return words.to_owned();
+    }
+    let signs: Vec<&str> = words.graphemes(true).collect();
+    let with = |kept: usize| {
+        let (start, end) = (kept - kept / 2, kept / 2);
+        let first: String = signs.iter().take(start).copied().collect();
+        let last: String = signs.iter().skip(signs.len() - end).copied().collect();
+        format!("{first}…{last}")
+    };
+    let (mut most, mut too_long) = (0, signs.len());
+    while too_long - most > 1 {
+        let middle = usize::midpoint(most, too_long);
+        if fits(&with(middle)) {
+            most = middle;
+        } else {
+            too_long = middle;
+        }
+    }
+    with(most)
+}

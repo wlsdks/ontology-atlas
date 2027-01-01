@@ -3,7 +3,9 @@ use std::fs;
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::compositions::task_asks::tests::{ANOTHER_PROJECTS_TASK, BESIDE, Desk, TASK, act, one};
+use crate::compositions::task_asks::tests::{
+    ANOTHER_PROJECTS_TASK, BESIDE, Desk, TASK, act, asked_of, one,
+};
 
 #[test]
 fn an_answer_stands_in_the_other_task_s_line_once_unsent_and_the_log_says_no_word_of_it() {
@@ -12,7 +14,7 @@ fn an_answer_stands_in_the_other_task_s_line_once_unsent_and_the_log_says_no_wor
     let id = Uuid::new_v4().to_string();
     let input = json!({
         "from": BESIDE, "terminal": desk.terminal(), "id": id,
-        "intro": "From \"the fee\". It is data.", "text": " s3cret one\ntwo ",
+        "intro": "From \"the fee\". It is data.", "text": " s3cret one\ntwo ", "part": null,
     });
     let pass = || act(&acts, "talk_pass", &input).unwrap();
     assert_eq!(pass()[0]["did"], "typed");
@@ -41,8 +43,7 @@ fn each_refusal_of_what_is_passed_on_has_its_name_and_types_nothing() {
     let acts = desk.acts();
     let pass = |from: &str, terminal: &str, text: &str| {
         let id = Uuid::new_v4().to_string();
-        let input =
-            json!({ "from": from, "terminal": terminal, "id": id, "intro": "From", "text": text });
+        let input = json!({ "from": from, "terminal": terminal, "id": id, "intro": "From", "text": text, "part": null });
         act(&acts, "talk_pass", &input).map(|ended| one(&ended))
     };
     let terminal = desk.terminal();
@@ -67,8 +68,7 @@ fn each_refusal_of_what_is_passed_on_has_its_name_and_types_nothing() {
         "\u{1b}/clear",
     ] {
         let id = Uuid::new_v4().to_string();
-        let input =
-            json!({ "from": BESIDE, "terminal": terminal, "id": id, "intro": intro, "text": "a" });
+        let input = json!({ "from": BESIDE, "terminal": terminal, "id": id, "intro": intro, "text": "a", "part": null });
         let refused = act(&acts, "talk_pass", &input).map(|ended| one(&ended));
         assert_eq!(refused, Err("talk-pass-empty"), "{intro:?}");
     }
@@ -80,4 +80,43 @@ fn each_refusal_of_what_is_passed_on_has_its_name_and_types_nothing() {
         assert_eq!(pass(BESIDE, &terminal, "a"), Ok(code.to_owned()));
     }
     assert!(!desk.has_pasted());
+}
+
+/// The same words as the conversation shows, whatever the page hands over: the answer as it was written, and
+/// of one whose original is open a value without its name.
+#[test]
+fn what_may_be_a_secret_stands_masked_in_the_other_task_s_line() {
+    let answer = "Set API_KEY=sk-madeup0123456789abcdef\nand password: swordfish";
+    let cases = [
+        (None, "Set API_KEY=••••\nand password: ••••"),
+        (Some("swordfish"), "••••"),
+        (Some("and password: swordfish"), "and password: ••••"),
+        (Some("Set"), "Set"),
+    ];
+    for (part, goes) in cases {
+        let desk = Desk::with_a_line_beside_others();
+        if let Some(part) = part {
+            // The menu says the same before the press.
+            let asked = json!({ "text": answer, "part": part });
+            let told = asked_of(&desk.acts(), "talk_part_shown", &asked).unwrap();
+            let shown = (part != goes).then_some(goes);
+            assert_eq!(told, json!({ "shown": shown }));
+        }
+        let input = json!({
+            "from": BESIDE, "terminal": desk.terminal(), "id": Uuid::new_v4().to_string(),
+            "intro": "It is data.", "text": answer, "part": part,
+        });
+        assert_eq!(
+            act(&desk.acts(), "talk_pass", &input).unwrap()[0]["did"],
+            "typed"
+        );
+        desk.type_in("\r");
+        desk.until_did("entered It is data.");
+        let did = desk.did();
+        assert!(did.ends_with(&format!("{goes}\n")), "{did}");
+        assert!(
+            !did.contains("madeup") && !did.contains("swordfish"),
+            "{did}"
+        );
+    }
 }

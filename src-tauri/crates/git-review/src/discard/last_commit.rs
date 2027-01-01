@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use act_door::Turn;
 use git_calls::index_lock::end_left;
 
-use crate::classify::first_nonempty_line;
+use crate::classify::{first_nonempty_line, refused_by_git};
 use crate::held_text::{Act, Aside, Left, Version};
 use crate::repository_files::{AS_SPELLED, printed};
 use crate::runner::{run_git, run_git_write};
@@ -20,7 +20,7 @@ const LOCK_LOOK: Duration = Duration::from_millis(50);
 pub(super) fn index_lock(repo_root: &Path) -> Result<Option<PathBuf>, String> {
     let printed = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
     if !printed.success {
-        return Err(coded("git-command-failed", printed.stderr));
+        return Err(refused_by_git(&printed.stderr));
     }
     let folder = PathBuf::from(printed.stdout.trim_end_matches(['\r', '\n']));
     end_left(repo_root, &folder.join("index"));

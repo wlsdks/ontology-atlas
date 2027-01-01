@@ -89,7 +89,7 @@
   }
 
   /*
-   * Pixel mascot — one truthful finite sequence, never an ambient loop.
+   * Pixel mascot: one finite sequence, never an ambient loop.
    *
    * Twenty-four native poses use sixteen fast beats and twenty-three steps.
    * The final cell stays visible at -1472px.
@@ -102,11 +102,6 @@
     to {
       background-position-x: -1472px;
     }
-  }
-
-  .atlas-mascot-presence,
-  .atlas-moru-greeting {
-    --atlas-mascot-sequence-duration: calc(var(--motion-fast) * 16);
   }
 
   .atlas-mascot-sprite {

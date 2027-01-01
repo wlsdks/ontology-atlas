@@ -541,6 +541,9 @@ fn names_arrive_as_typed_and_unusable_ones_are_refused() {
         ("K\nim", "x@y"),
         (",;", "x@y"),
         ("Kim", ",;"),
+        ("Kim", "bad email"),
+        ("Kim", "kim"),
+        ("Kim", "kim@"),
     ] {
         let refused = set_identity(&a_turn(), &top, &planted.surroundings(), name, email);
         assert_eq!(refused.unwrap_err(), "git-identity-invalid", "{name:?}");

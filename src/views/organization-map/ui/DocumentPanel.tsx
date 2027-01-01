@@ -387,7 +387,7 @@ function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { 
         <dd className={cn('col-start-2', ANSWER_LINE, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{earlier}</dd>
       ) : (
         row.answers.map((answer, index) => {
-          const askLabel = t('map.hand.notSo.label', { relation: label, answer: answer.text });
+          const askLabel = t('map.hand.notSo.label', { relation: label, answer: answerWords(t, row.says, answer.text) });
           return (
           <Fragment key={`${answer.neighbour?.slug ?? answer.text}\u0000${index}`}>
           <dd data-testid="organization-map-panel-answer" className={cn('col-start-2', ANSWER_LINE)}>
@@ -423,9 +423,12 @@ function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { 
 }
 
 /** A literal answer: a state in the locale's words, a day in even figures, at most two lines (one beside another answer). */
+/** A promise's state in words; any other answer as it is written. */
+const answerWords = (t: ReturnType<typeof useTranslations<'organization'>>, says: string, text: string) => (says === 'state' && t.has(`states.${text}`) ? t(`states.${text}`) : text);
+
 function AnswerText({ answer, says, oneLine }: { answer: PanelAnswer; says: string; oneLine: boolean }) {
   const t = useTranslations('organization');
-  const text = says === 'state' && t.has(`states.${answer.text}`) ? t(`states.${answer.text}`) : answer.text;
+  const text = answerWords(t, says, answer.text);
   return (
     <span
       title={text}

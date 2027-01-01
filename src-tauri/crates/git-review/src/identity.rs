@@ -246,6 +246,14 @@ fn is_in_last_commits(repo_root: &Path, email: &str) -> bool {
         .is_ok_and(|out| out.success && out.stdout.lines().any(|line| line == email))
 }
 
+/// Git takes any words for an email, and no service then knows whose commit it is. A computer's own
+/// name is a host too.
+fn is_address(email: &str) -> bool {
+    let parts = email.rsplit_once('@');
+    parts.is_some_and(|(person, host)| !person.is_empty() && !host.is_empty())
+        && !email.contains(char::is_whitespace)
+}
+
 fn set_identity(
     turn: &Turn,
     repo_root: &Path,
@@ -257,6 +265,7 @@ fn set_identity(
     if wanted
         .iter()
         .any(|(_, value)| value.is_empty() || value.contains(char::is_control))
+        || !is_address(email.trim())
     {
         return Err(coded("git-identity-invalid", ""));
     }

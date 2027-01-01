@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
 import { useAgentActivityFeed } from '../model/use-agent-activity-feed';
 import { AgentActivityChip as Chip } from './AgentActivityChip';
+import { AgentWorkSpoken } from './AgentWorkSpoken';
 
 const session = vi.hoisted(() => ({ log: { kind: 'absent' } as { kind: string; entries?: [] }, work: { kind: 'absent' } as { kind: string; [told: string]: unknown }, heartbeat: 'absent', beat: null as Record<string, unknown> | null }));
 vi.mock('@/entities/vault-session', () => ({
@@ -71,5 +72,47 @@ describe('the status of an agent another place on the screen tells of', () => {
     session.beat = beat;
     expect(isStatusDrawn(told, liveWork)).toBe(drawn);
     session.beat = null;
+  });
+});
+
+describe('what a screen reader is told of the work', () => {
+  const beat = (lastTool: string | null) => ({ agent: 'codex', state: 'planning', summary: 'Outside', concept: null, files: [], nextStep: null, lastTool, updatedAt: new Date().toISOString() });
+  const chip = (work: Partial<Parameters<typeof AgentWorkSpoken>[0]['feed']['work']>, showStatus = true) => (
+    <IntlProvider locale="en" messages={en} timeZone="UTC">
+      <AgentWorkSpoken feed={{ showStatus, work: { mode: 'live', agentName: null, rawAgentName: 'codex', phase: null, summary: null, targetSlug: null, files: [], nextStep: null, lastTool: null, updatedAt: 1, ...work } }} />
+    </IntlProvider>
+  );
+
+  it('tells a read and its end, and no end that no read came before', () => {
+    const { rerender } = render(chip({ mode: 'completed' }));
+    const spoken = screen.getByRole('status');
+    expect(spoken).toBeEmptyDOMElement();
+    rerender(chip({ lastTool: 'list_concepts' }));
+    expect(spoken).toHaveTextContent(en.agentActivity.spoken.reading);
+    rerender(chip({ mode: 'completed' }));
+    expect(spoken).toHaveTextContent(en.agentActivity.spoken.ended);
+    rerender(chip({ mode: 'idle' }));
+    expect(spoken).toBeEmptyDOMElement();
+  });
+
+  it('forgets the read once the agent writes, and says nothing with the status off', () => {
+    const { rerender } = render(chip({ lastTool: 'list_concepts' }));
+    rerender(chip({ lastTool: 'patch_concept' }));
+    rerender(chip({ mode: 'completed' }));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    rerender(chip({ lastTool: 'list_concepts' }, false));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('is told of an agent outside the app too', () => {
+    session.beat = beat('list_concepts');
+    render(
+      <IntlProvider locale="en" messages={en} timeZone="UTC">
+        <AgentActivityChip toldElsewhere={{ isAtWork: false, agent: null, lastEndMs: null }} />
+      </IntlProvider>,
+    );
+    session.beat = null;
+    expect(screen.getByRole('status')).toHaveTextContent(en.agentActivity.spoken.reading);
+    expect(screen.getByTestId('agent-activity-status-trigger')).toHaveAccessibleName(/Codex/);
   });
 });

@@ -203,7 +203,7 @@ on the right, under
   the folder is answered, and where its conversation cannot be heard, the
   terminal stands there with one line that says so.
   A program that ended before a word leaves its terminal in front, which alone
-  can say why, but where Continue was pressed in the conversation that one stays. A message the person writes brings the view back to the end. A
+  can say why, but where Continue was pressed in the conversation that one stays. A message the person writes brings the view back to the end. A turn the person stopped goes on saying **Stopped** once more was said. A
   plan stays as a row that says whether it was agreed to, and opens to its text.
 - **Pass an answer on.** Under the answer a turn ended with stand **Copy** and
   **Pass to another task**, as icons; under an older one they come with the pointer or the
@@ -223,7 +223,11 @@ on the right, under
   closed the list before the text stood there, no other task opens. Nothing is typed where
   the agent asks, a menu stands, words are half written or the input line is not
   known, and the menu says which. 2,000 characters go at once; of a longer
-  answer the part that is selected goes. A task that Codex runs is not listed,
+  answer the part that is selected goes. What may be a secret goes as `••••`, also
+  while the original stands open: Rust masks it on its way into the line
+  (`talk_pass`). Of a selected part a word goes as it is only where the masked answer shows it in as many
+  places as the answer has it. The list says it wherever something of what goes is masked
+  (`talk_part_shown`), and the strip shows what went. A task that Codex runs is not listed,
   and no agent can pass anything on.
 - **Write and stop.** A box at the foot takes the next message: `Enter` sends it,
   `⇧Enter` breaks a line. The message stands pale at the end until Claude Code
@@ -896,8 +900,9 @@ Atlas stays on disk unread. Why:
 ## Worktrees
 
 **Worktree board** shows ten or twenty worktrees at once (`src/views/work-status/model/board/`). Its list has one line for each
-agent and for each worktree without one, by who needs the person first: Waiting for you, Failed, Working, To merge, and
-folded No changes and Merged. The main checkout has a line only while something is left in it. A line says who, what now
+agent and for each worktree without one, by who needs the person first: Waiting for you, Failed, Working, To merge, To commit, and
+folded No changes and Merged. The main checkout has a line only while something is left in it; on the branch the others
+merge into, that stands under To commit. A line says who, what now
 and, in a wide window, how busy the last hour was: thirty bars of two minutes, of the agent's steps, or of changed files
 where no steps are read. An agent that ended its last step five minutes ago, or runs a command that uses no processor
 time, reads **no change for 14 min**, also where it shares a file; a long build that works does not. Two worktrees

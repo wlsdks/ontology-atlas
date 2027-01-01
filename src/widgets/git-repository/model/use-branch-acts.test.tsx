@@ -63,6 +63,7 @@ it("asks about a file that came since the last count, and leaves what was looked
   const result = await pressSwitch(0, [row]);
   expect(order).toEqual(["look", "files", "files answer"]);
   expect(result.current.asked).toMatchObject({ total: 1, files: [row] });
+  git.changes.mockResolvedValue({ rows: [row], total: 1 });
   await act(() => result.current.go("bring"));
   // The answer is given a look of its own, at the files as they are by then.
   expect(order).toEqual(["look", "files", "files answer", "look", "press", "read again"]);
@@ -76,4 +77,20 @@ it.each<[string, number | null, AgentHere[]]>([
   const result = await pressSwitch(known, [row], here);
   expect(order).toEqual(["files", "files answer"]);
   expect(result.current.asked).not.toBeNull();
+});
+
+it("counts the files that came along as they are after the switch", async () => {
+  const result = await pressSwitch(2, [row, { ...row, path: "src/alike.ts" }]);
+  expect(result.current.asked).toMatchObject({ total: 2 });
+  // The other branch has one of them alike, so only the other is uncommitted there.
+  git.changes.mockResolvedValue({ rows: [row], total: 1 });
+  await act(() => result.current.go("bring"));
+  expect(result.current.said).toMatchObject({ kind: "switched", files: 1 });
+});
+
+it("says the switch happened though the files could not be counted after it", async () => {
+  const result = await pressSwitch(1, [row]);
+  git.changes.mockRejectedValue(new Error("git-timed-out: git status"));
+  await act(() => result.current.go("bring"));
+  expect(result.current.said).toMatchObject({ kind: "switched", files: 1 });
 });

@@ -15,6 +15,7 @@ use machine_calls::program_search::{
 };
 
 use super::kept_indexes::PageIndexes;
+use crate::classify::refused_by_git;
 use atlas_contract::coded_error::coded;
 use machine_calls::command_output::{self, CaptureError};
 
@@ -980,10 +981,7 @@ pub fn file_names(cwd: &Path, args: &[&str]) -> Result<Vec<Vec<u8>>, String> {
     let output = run_local(cwd, LocalRun::Read, args)?;
     if !output.success() {
         let said = output.stderr_text();
-        return Err(coded(
-            "git-command-failed",
-            said.lines().next().unwrap_or_default(),
-        ));
+        return Err(refused_by_git(said.lines().next().unwrap_or_default()));
     }
     let names = output.stdout.split(|byte| *byte == 0);
     Ok(names

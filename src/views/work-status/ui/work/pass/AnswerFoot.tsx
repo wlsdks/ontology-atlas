@@ -28,7 +28,7 @@ function Ended({ at, tookMs }: NonNullable<TalkGroup['end']>) {
 }
 
 /** When the answer came, and at the right what a person does with it. Under an older one that comes with the pointer or the keyboard. */
-export function AnswerFoot({ text, original = text, end, isNewest }: { text: string; /** What another agent is given, every letter of it. */ original?: string; end: TalkGroup['end']; isNewest: boolean }) {
+export function AnswerFoot({ text, masked, original = masked, end, isNewest }: { /** As it stands on the screen, where a person may have asked for the original. */ text: string; /** As another agent is given it. */ masked: string; original?: string; end: TalkGroup['end']; isNewest: boolean }) {
   const t = useTranslations('workStatus.pass');
   const passing = useContext(PassingContext);
   const { state, copy } = useCopyFeedback();
@@ -41,7 +41,7 @@ export function AnswerFoot({ text, original = text, end, isNewest }: { text: str
         <IconButton size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid="talk-answer-copy" label={t(state === 'copied' ? 'copied' : state === 'failed' ? 'copyFailed' : 'copy')} onClick={() => void copy(text)}>
           {state === 'copied' ? <Check size={ICON_SIZE.md} aria-hidden /> : <Copy size={ICON_SIZE.md} aria-hidden />}
         </IconButton>
-        {passing ? <PassMenu passing={passing} text={original} /> : null}
+        {passing ? <PassMenu passing={passing} text={masked} original={original} /> : null}
       </span>
     </div>
   );

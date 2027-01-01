@@ -353,6 +353,7 @@
     "tocHeading": "Contents",
     "noHeadings": "This document has no h2/h3 headings.",
     "notLocalFile": "This document is not a local folder file.",
+    "tocInserted": "Added a table of contents to “{name}”.",
     "tocFailed": "Could not insert the table of contents. Try again.",
     "vaultConflict": "Not saved: this file was changed elsewhere (another editor or an agent) first. Check the change, then try again.",
     "moveFailed": "Could not move the file. Try again.",

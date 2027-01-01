@@ -17,7 +17,7 @@ import type { LocalBranch } from "@/shared/contract/git-history";
 import { newWorktreeWindow } from "@/shared/lib/work-status/new-worktree-window";
 import { isWorkStatusAvailable } from "@/shared/lib/work-status/tauri-work-status";
 import { useGitLook } from "@/shared/lib/open-vault/git-look";
-import { PageHeaderBar, WaitStage } from "@/shared/ui";
+import { Button, PageHeaderBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
@@ -26,6 +26,7 @@ import { agentsOnBranches, CHANGES, GitSidebar, GithubProvider, HereBand, HeadLi
 
 import { closePullNotice, pullNotices, standingOfPull } from "../model/pull-notice";
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
+import { typeableAddress, type OriginAddress } from "../model/origin-address";
 import { useAutoPull } from "../model/use-auto-pull";
 import { useConnectRemote } from "../model/use-connect-remote";
 import { useGitInit } from "../model/use-git-init";
@@ -211,12 +212,19 @@ export function GitPage({ search }: { search: GitSearch }) {
   /** A press was made since the person arrived, so its answer may take the focus the press leaves behind. */
   const [pressed, setPressed] = useState(false);
   const connectPress = useRef<HTMLButtonElement>(null);
+  const origin: OriginAddress | null = !status || (status.originAddress === undefined && !status.originHidesSignIn) ? null : { address: status.originAddress ?? null, hidesSignIn: status.originHidesSignIn === true, isOfBranch: !status.upstream || status.upstream.startsWith("origin/") };
   const remote = useConnectRemote({
+    hasAddress: origin !== null,
     vaultPath,
     refresh: refreshAll,
     failureLookup,
     onConnected: (text, now) => tell({ tone: "said", place: "line", text }, now),
   });
+  const changeRemote = () => {
+    if (origin === null) return;
+    setPressed(true);
+    remote.change(typeableAddress(origin));
+  };
   const init = useGitInit({ vaultPath, refresh: refreshAll, failureLookup });
   useFollowVaultChanges({ vaultPath, refresh: refreshAll, followBusy: running !== null || branchActs.running !== null || remote.running || init.initRunning });
 
@@ -338,18 +346,20 @@ export function GitPage({ search }: { search: GitSearch }) {
   const notes = (
     <>
       {turnWait ? <SyncAnswer message={{ tone: "said", place: "line", text: t("turnWait", { behind: turnWait.behind }) }} takesFocus={false} /> : null}
-      {message && answersOnLine ? <SyncAnswer message={message} takesFocus={pressed} /> : null}
+      {message && answersOnLine ? <SyncAnswer message={message} takesFocus={pressed} door={message.doubtsAddress && origin?.isOfBranch && !remote.open ? <Button size="sm" variant="outline" data-testid="git-answer-address" onClick={changeRemote}>{t("account.remoteChange")}</Button> : null} /> : null}
       {stage === "ready" && standingPull !== null ? <PullNoticeCard notice={standingPull} failureLookup={failureLookup} takesFocus={pressed} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={() => closePullNotice(top)} /> : null}
       {stage === "ready" && standingFound !== null ? <FoundAsideNotice notice={standingFound} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={branchActs.closeFound} /> : null}
       {stage === "ready" && branchActs.mergeNotice !== null ? <MergeNoticeCard notice={branchActs.mergeNotice} onClose={branchActs.closeMergeNotice} /> : null}
-      {bar && !bar.presses && remote.open ? (
+      {bar && (!bar.presses || origin !== null) && remote.open ? (
         <ConnectRemote
           url={remote.url}
           setUrl={remote.setUrl}
           running={remote.running}
           error={remote.error}
           onSubmit={() => void remote.submit()}
+          changes={bar.presses ? origin : null}
           onClose={() => {
+            if (bar.presses) return remote.cancelChange();
             remote.setOpen(false);
             connectPress.current?.focus({ preventScroll: true });
           }}
@@ -427,7 +437,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               onOpenMove={(move) => openInHistory({ hash: move.before, changedMeanwhile: [] })}
             />
           )}
-          <Account key={vaultPath} vaultPath={vaultPath ?? ""} head={status?.headHash} asksName={asksName} />
+          <Account key={vaultPath} vaultPath={vaultPath ?? ""} head={status?.headHash} remote={origin} onChangeRemote={changeRemote} asksName={asksName} />
         </>
       }
     />

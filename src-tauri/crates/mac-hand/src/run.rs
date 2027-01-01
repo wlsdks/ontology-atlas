@@ -6,6 +6,7 @@ use hand_rules::seen::{ActSeen, LookSeen, Outcome, PartSeen};
 use uuid::Uuid;
 
 use crate::atlas_hand::Life;
+use crate::kept_words::KeptWords;
 use crate::state::{SeenRow, SeenRows};
 
 const LONGEST_TEXT: usize = 80;
@@ -27,6 +28,7 @@ pub(crate) struct Run {
     /// The most parts that read as each text in one look so far.
     shown: HashMap<String, usize>,
     written: Option<(Life, Written)>,
+    words: KeptWords,
     /// The act that was on its way as the person pressed Stop.
     stopped_at: Option<u32>,
     pub(crate) read_at_ms: Option<i64>,
@@ -39,7 +41,8 @@ pub(crate) struct RunEnded {
 }
 
 impl Run {
-    pub(crate) fn begin(at_ms: i64) -> Self {
+    /// `words` are those of its conversation.
+    pub(crate) fn begin(at_ms: i64, words: KeptWords) -> Self {
         Self {
             id: Uuid::new_v4(),
             began_ms: at_ms,
@@ -50,6 +53,7 @@ impl Run {
             after_last: None,
             shown: HashMap::new(),
             written: None,
+            words,
             stopped_at: None,
             read_at_ms: None,
         }
@@ -75,7 +79,11 @@ impl Run {
         self.looked = None;
     }
 
+    /// What it is to write is known from here on: nobody may hear what became of it.
     pub(crate) fn next(&self, act: &HandAct) -> HandStep {
+        if let HandAct::Write { part, text } = act {
+            self.words.written(&part.name, text);
+        }
         let (act, part) = match act {
             HandAct::Press { part } => (ActKind::Press, part.name.as_str()),
             HandAct::Write { part, .. } => (ActKind::Write, part.name.as_str()),
@@ -94,7 +102,7 @@ impl Run {
         HandStep {
             n: self.steps.last().map_or(1, |last| last.n.saturating_add(1)),
             act,
-            part: shortened(part),
+            part: shortened(self.words.told(part)),
             // Until the helper took it, it may be meant for a password's field.
             text: None,
             became: Became::Sent,
@@ -157,6 +165,14 @@ impl Run {
         let Some(step) = self.steps.last_mut() else {
             return;
         };
+        if let (HandAct::Write { part, text }, Some(seen)) = (act, &seen) {
+            // The app may name the field otherwise than the agent did.
+            let after = seen.after.iter().flat_map(|look| &look.parts);
+            for field in after.filter(|one| Some(one.id) == seen.part) {
+                self.words.written(&field.name, text);
+            }
+            step.text = Some(shortened(self.words.written(&part.name, text)));
+        }
         let Some(seen) = seen else {
             step.became = Became::Unknown;
             self.after_last = None;
@@ -168,9 +184,9 @@ impl Run {
             Outcome::NothingChanged => Became::Nothing,
             Outcome::Unknown => Became::Unknown,
         };
-        step.what = seen.new.iter().find_map(named).map(shortened);
+        let new = seen.new.iter().find_map(named);
+        step.what = new.map(|new| shortened(self.words.told(new)));
         if let HandAct::Write { text, .. } = act {
-            step.text = Some(shortened(text));
             self.written = seen.part.map(|field| {
                 let text = text.clone();
                 (
@@ -211,6 +227,14 @@ impl Run {
         }
         let ending = ending(&steps, written, self.after_last.as_ref(), look, how);
         let seen = look.map(|look| self.rows(look, &ending));
+        let ending = match ending {
+            Ending::Shown { what, within } => Ending::Shown {
+                what: self.words.told(&what),
+                within: within.map(|within| self.words.told(&within)),
+            },
+            // The others say what a step does, which is masked.
+            other => other,
+        };
         RunEnded { ending, seen }
     }
 
@@ -229,6 +253,10 @@ impl Run {
             let Some(text) = value.or_else(|| named(part)) else {
                 continue;
             };
+            let told = match value {
+                Some(value) => self.words.held(&part.name, value),
+                None => self.words.told(text),
+            };
             let left = at_first.get_mut(text.trim());
             let is_new = left.is_none_or(|left| {
                 let was_there = *left > 0;
@@ -237,14 +265,17 @@ impl Run {
             });
             if is_new || within.is_some() {
                 rows.push(SeenRow {
-                    text: shortened(text),
+                    text: shortened(told),
                     is_new,
                 });
             }
         }
         let over = rows.len().saturating_sub(MOST_ROWS);
         rows.drain(..over);
-        SeenRows { within, rows }
+        SeenRows {
+            within: within.map(|within| self.words.told(&within)),
+            rows,
+        }
     }
 }
 
@@ -316,7 +347,7 @@ mod tests {
 
     #[test]
     fn a_step_takes_its_number_from_the_last_and_eighty_letters_of_its_part() {
-        let mut run = Run::begin(0);
+        let mut run = Run::begin(0, KeptWords::default());
         let act = press(&"가".repeat(100));
         let first = run.next(&act);
         assert_eq!((first.n, first.part.chars().count()), (1, 80));
@@ -329,7 +360,7 @@ mod tests {
 
     #[test]
     fn a_look_counts_only_for_the_helper_that_made_it() {
-        let mut run = Run::begin(0);
+        let mut run = Run::begin(0, KeptWords::default());
         run.saw(Life(1), look(&["Send"]), 1);
         assert!(run.has_looked(Life(1)) && !run.has_looked(Life(2)));
         run.forget_the_look();
@@ -338,7 +369,7 @@ mod tests {
 
     #[test]
     fn an_act_that_is_kept_back_takes_the_name_a_stop_gave_it_away() {
-        let mut run = Run::begin(0);
+        let mut run = Run::begin(0, KeptWords::default());
         run.sent(run.next(&press("Send")));
         assert_eq!(run.is_stopped().as_deref(), Some("Send"));
         assert_eq!(run.was_not_sent(), Some(1));
@@ -352,7 +383,7 @@ mod tests {
 
     #[test]
     fn the_rows_of_the_last_look_are_what_the_first_had_not() {
-        let mut run = Run::begin(0);
+        let mut run = Run::begin(0, KeptWords::default());
         run.saw(Life(1), look(&["Send", "Cancel"]), 1);
         run.sent(run.next(&press("Send")));
         run.became(&press("Send"), Life(1), Some(seen(Outcome::Changed)), 2);

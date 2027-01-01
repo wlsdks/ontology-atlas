@@ -18,6 +18,7 @@
       "headShortHash": "2b82a16",
       "initialized": true,
       "operation": null,
+      "originAddress": "/planted/origin.git",
       "repoRoot": "/planted",
       "stagedOutsideVault": [],
       "uncompared": [],

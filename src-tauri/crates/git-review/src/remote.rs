@@ -637,7 +637,11 @@ fn validate_remote_url(url: &str) -> Result<String, String> {
         return Err(coded("remote-url-has-whitespace", ""));
     }
     // Only scp-like, https, ssh and file paths.
-    let looks_scp = trimmed.contains('@') && trimmed.contains(':');
+    // `https:/name:password@host` is no host called `https`.
+    let looks_scp = trimmed
+        .split_once(':')
+        .and_then(|(place, _)| place.split_once('@'))
+        .is_some_and(|(user, host)| !user.contains('/') && !host.is_empty());
     let looks_url = trimmed.starts_with("https://")
         || trimmed.starts_with("http://")
         || trimmed.starts_with("ssh://")
@@ -662,6 +666,7 @@ pub struct GitSetRemoteResult {
     /// Always "origin".
     remote: String,
     url: String,
+    /// The address before, where there was another one that may be shown.
     replaced: Option<String>,
 }
 
@@ -698,7 +703,10 @@ pub(super) fn set_remote(
         return Err(classified_error_string(&info));
     }
 
-    let replaced = existing.filter(|prev| prev != &clean);
+    // The answer stands on the screen.
+    let replaced = existing
+        .filter(|prev| prev != &clean)
+        .and_then(|prev| git_calls::remote_address::without_sign_in(&prev).address);
 
     Ok(GitSetRemoteResult {
         ok: true,

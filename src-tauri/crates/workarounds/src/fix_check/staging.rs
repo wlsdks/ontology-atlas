@@ -8,6 +8,8 @@
 use std::io::Read;
 use std::path::{Component, Path};
 
+use organization_documents::{has_organization_map, is_among_the_rules};
+
 /// Names that configure an agent, an editor or Git itself wherever they sit. A fix never commits a
 /// change under one: each agent's sandbox guards only its own settings, so one agent could write
 /// another's, and once merged they would set up the next run outside any sandbox.
@@ -42,10 +44,24 @@ pub(crate) fn is_settings_path(path: &str) -> bool {
     })
 }
 
+/// Whether `path` lies among the jobs a person taught in an organization folder, as one of `tops`, the
+/// checkout and the worktree, has it: no agent writes those, so a fix never carries one in.
+fn is_a_taught_job(tops: [&Path; 2], path: &str) -> bool {
+    path.match_indices('/')
+        .map(|(at, _)| at + 1)
+        .chain([0])
+        .filter_map(|at| path.split_at_checked(at))
+        .filter(|(_, below)| is_among_the_rules(&format!("{below}/")))
+        .any(|(folder, _)| {
+            tops.iter()
+                .any(|top| has_organization_map(&top.join(folder)))
+        })
+}
+
 /// The changed paths `git status --porcelain=v1 -z` lists: those a fix's commit may hold, and those
-/// it leaves out, named as a person reads them: settings (`is_settings_path`), a nested repository
-/// (listed with a trailing `/`) and a name that is not UTF-8.
-pub(super) fn changed_paths(status: &[u8]) -> (Vec<String>, Vec<String>) {
+/// it leaves out, named as a person reads them: settings (`is_settings_path`), a taught job
+/// (`is_a_taught_job`), a nested repository (listed with a trailing `/`) and a name that is not UTF-8.
+pub(super) fn changed_paths(tops: [&Path; 2], status: &[u8]) -> (Vec<String>, Vec<String>) {
     let mut kept = Vec::new();
     let mut left_out = Vec::new();
     // Each entry is two status letters, a space, then the path.
@@ -55,7 +71,11 @@ pub(super) fn changed_paths(status: &[u8]) -> (Vec<String>, Vec<String>) {
         .filter(|path| !path.is_empty())
     {
         match std::str::from_utf8(path) {
-            Ok(path) if !path.ends_with('/') && !is_settings_path(path) => {
+            Ok(path)
+                if !path.ends_with('/')
+                    && !is_settings_path(path)
+                    && !is_a_taught_job(tops, path) =>
+            {
                 kept.push(path.to_string());
             }
             _ => left_out.push(String::from_utf8_lossy(path).into_owned()),
@@ -211,6 +231,8 @@ pub(super) fn read_entry(root: &Path, path: &str, largest: u64) -> Result<Entry,
 
 #[cfg(all(test, unix))]
 mod tests {
+    use std::path::Path;
+
     use super::{Entry, changed_paths, is_settings_path, read_entry};
 
     /// A folder on the way swapped for a link to a folder holding a file of the same name: the
@@ -238,7 +260,7 @@ mod tests {
     #[test]
     fn what_a_commit_leaves_out_is_named() {
         let status = b"?? src/a.ts\0?? caf\xe9.ts\0?? vendor/inner/\0 M .Codex/config.toml\0";
-        let (kept, left_out) = changed_paths(status);
+        let (kept, left_out) = changed_paths([Path::new("/none"); 2], status);
         assert_eq!(kept, ["src/a.ts"]);
         assert_eq!(
             left_out,

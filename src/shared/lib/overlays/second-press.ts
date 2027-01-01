@@ -15,10 +15,18 @@ let answered: Press | null = null;
 /** The press now held down began as such a second one, so it ends as one too. */
 let isDropped = false;
 
+const grounds = new Set<Element>();
+/** A panel over the ground can shrink at the first press, and the second then lands on the ground it stood over. */
+const fellThrough = (event: MouseEvent): boolean => {
+  if (event.type !== 'pointerdown' || !isSecondOf(latest, event)) return false;
+  const path = event.composedPath();
+  return [...grounds].some((ground) => path.includes(ground) && !latest!.path.includes(ground));
+};
+
 const dropSecond = (event: MouseEvent) => {
   if (event.type === 'click' && event.detail === 0) return;
   if (event.type === 'pointerdown') isDropped = false;
-  isDropped ||= isSecondOf(answered, event);
+  isDropped ||= isSecondOf(answered, event) || fellThrough(event);
   if (!isDropped) return;
   event.preventDefault();
   event.stopImmediatePropagation();
@@ -44,6 +52,12 @@ export function stopSecondPress(surface: Element | null): void {
 
 /** `stopSecondPress` as a `ref`, for a surface that goes without an exit. */
 export const stopsSecondPress = (surface: Element | null) => () => stopSecondPress(surface);
+
+/** Call with a ground panels stand over, as the map: it takes no second press begun on one of them. Returns the undo. */
+export function takesNoFallenPress(ground: Element): () => void {
+  grounds.add(ground);
+  return () => void grounds.delete(ground);
+}
 
 if (typeof document !== 'undefined') {
   document.addEventListener('click', (event) => {

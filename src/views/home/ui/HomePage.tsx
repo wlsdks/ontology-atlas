@@ -55,7 +55,7 @@ import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { MapEntryLoadingVisual } from "@/shared/ui/fallbacks/map-entry-loading-visual";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { TITLE_BAR_END_ROOM_VAR } from "@/shared/lib/overlays/right-dock-reserve";
-import { ROOM_ON_THE_TITLE_BAR } from "@/features/moru";
+import { hisRoomOnTheTitleBar, moruSizePreference } from "@/features/moru";
 import { useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { useTranslations } from "use-intl";
 import { lazy, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -216,13 +216,15 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     realmSlug,
     recentWindow,
   } = routeState;
-  const [expandAllActive, setExpandAllActive] = useState(false);
+  // Expand all belongs to the inside of one concept: leaving it, however it is left, ends it.
+  const [isAllExpanded, setExpandAllActive] = useState(false);
+  const expandAllActive = isAllExpanded && realmSlug !== null;
   const renderProjects = projects;
   const topologyRouteControls = useTopologyRouteControls({
     expandedParentSlugs, expandAllActive, setExpandAllActive, setRouteState, setFitViewToken, indexState,
     selectedSlug, renderProjects
   });
-  const { selectedProject, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
+  const { selectedProject } = topologyRouteControls;
   const topologyVaultReadModel = useTopologyVaultReadModel({
     recentWindow, pathSourceSlug, pathTargetSlug, expandedParents: expandedParentSlugs, realmSlug, expandAllActive, setRouteState,
     selectedSlug, projectsQuery, toast, topologyRouteControls, topologyPreferences
@@ -243,17 +245,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       <AppSettingsMenu
         mode={vaultStatus === 'loaded' ? 'local' : 'no-folder'}
         triggerVariant="rail-tile"
-        screenControls={{
-          indexCollapsed: indexPanelCollapsedStored,
-          onIndexCollapsedChange: handleChangeIndexDefaultCollapsed,
-        }}
       />
     ),
-    [
-      indexPanelCollapsedStored,
-      handleChangeIndexDefaultCollapsed,
-      vaultStatus,
-    ],
+    [vaultStatus],
   );
   useNavRailSettingsSlot(navRailSettingsSlot);
   // With no folder open a quiet "switch to my data ⌘O" pill stays in the top row until a vault
@@ -581,6 +575,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     [cardOwnsRightRail, topologyInspectorState, visits.isOpen],
   );
   const { pageRef, ...moru } = useMoruOfMap({ isPanelOpen: agentDockOpen, restoreKnown, vaultStatus: topologyVaultReadModel.vault.status, topologyAgentOrchestration, agentDockTouchedRef });
+  const moruSize = moruSizePreference.use();
   const agentChanges = useAgentChanges({
     panel: agentChangesPanel, folder: gitVaultPath, liveWork: topologyAgentActivity.agentLiveWork, moru,
     nodes: ontologyInsight?.nodes ?? NO_NODES, openConceptId: topologyVaultReadModel.selectedOntologyNode?.id ?? null,
@@ -629,7 +624,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       style={
         agentDockOpen || runtimeChatOpen
           ? ({ '--agent-panel-width': talkRoom, '--agent-dock-reach': talkRoom, [TITLE_BAR_END_ROOM_VAR]: `calc(${talkRoom} + ${BAR_END_BESIDE_THE_PANEL}px)` } as CSSProperties)
-          : ({ [TITLE_BAR_END_ROOM_VAR]: `${moru.isInApp && !moru.isOff ? ROOM_ON_THE_TITLE_BAR.him : BAR_END_BESIDE_THE_PANEL}px` } as CSSProperties)
+          : ({ [TITLE_BAR_END_ROOM_VAR]: `${moru.isInApp && !moru.isOff ? hisRoomOnTheTitleBar(moruSize) : BAR_END_BESIDE_THE_PANEL}px` } as CSSProperties)
       }
       className="relative flex h-full w-full flex-col overflow-clip bg-[color:var(--frame-canvas)]"
     >

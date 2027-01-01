@@ -56,29 +56,8 @@ export function readMascotPortraits(root = process.cwd()) {
   }));
 }
 
-export const MASCOT_MOTION_ROWS = Object.freeze({
-  walk: Object.freeze({
-    path: 'assets/brand/mascot/mascot-walk-row-64.png',
-    width: 1536,
-    height: 64,
-    frames: 24,
-  }),
-  read: Object.freeze({
-    path: 'assets/brand/mascot/mascot-read-row-64.png',
-    width: 1536,
-    height: 64,
-    frames: 24,
-  }),
-  success: Object.freeze({
-    path: 'assets/brand/mascot/mascot-success-row-64.png',
-    width: 1536,
-    height: 64,
-    frames: 24,
-  }),
-});
-
-/** Decorative context is selected by the existing operation, independently of verified work. */
-const MASCOT_CONTEXT_ROWS = Object.freeze(Object.fromEntries(
+/** Decorative context, selected by the operation that runs. */
+export const MASCOT_MOTION_ROWS = Object.freeze(Object.fromEntries(
   ['waiting', 'compile', 'greeting'].map(state => [state, Object.freeze({
     path: `assets/brand/mascot/mascot-${state}-row-64.png`, width: 1536, height: 64, frames: 24,
   })]),
@@ -121,9 +100,9 @@ export function readMascotMasters(root = process.cwd()) {
   );
 }
 
-export function readMascotMotionRows(root = process.cwd(), includeContext = false) {
+export function readMascotMotionRows(root = process.cwd()) {
   return Object.fromEntries(
-    Object.entries(includeContext ? { ...MASCOT_MOTION_ROWS, ...MASCOT_CONTEXT_ROWS } : MASCOT_MOTION_ROWS).map(([state, spec]) => {
+    Object.entries(MASCOT_MOTION_ROWS).map(([state, spec]) => {
       const bytes = readFileSync(join(root, spec.path));
       const dimensions = pngDimensions(bytes);
       if (dimensions.width !== spec.width || dimensions.height !== spec.height) {

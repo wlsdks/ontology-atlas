@@ -186,6 +186,40 @@ describe('an answer to a document kept for the person', () => {
       await vi.waitFor(() => expect(hook.result.current.landedOf(row)).toBeNull());
     });
 
+    it('keeps it, and refuses its Undo, where another edit leaves the answer in the document', async () => {
+      const { hook, show, written } = await landed();
+      const edited = `${written}\nMore.\n`;
+      disk = edited;
+      await show(edited);
+      await readsEnd();
+      expect(hook.result.current.landedOf(row)?.typed).toBe('The lead.');
+      await press(hook, 'onUndo');
+      expect(disk).toBe(edited);
+      expect(hook.result.current.refusedOf(row)).toBe('undoChanged');
+    });
+
+    it('lets it go once an edit takes the answer out of the document', async () => {
+      const { hook, show } = await landed();
+      readBack = () => ({ questions: row.questions, passages: [] });
+      await show(`${NOTE}\nMore.\n`);
+      await vi.waitFor(() => expect(hook.result.current.landedOf(row)).toBeNull());
+    });
+
+    it('keeps an edited answer over Mark as decided and its undo', async () => {
+      const { hook, show, written } = await landed();
+      const edited = `${written}\nMore.\n`;
+      await show(edited);
+      await readsEnd();
+      const marked = edited.replace('review_state: human_decides\n', '');
+      await show(marked);
+      await show(edited);
+      await readsEnd();
+      expect(hook.result.current.landedOf(row)?.typed).toBe('The lead.');
+      await show(marked);
+      await show(`${edited}Else.\n`);
+      await vi.waitFor(() => expect(hook.result.current.landedOf(row)).toBeNull());
+    });
+
     it('neither judges nor writes while another folder opens over the documents of the one before', async () => {
       const { hook, written } = await landed();
       vault.shownHandle = handleOf('/worktree');

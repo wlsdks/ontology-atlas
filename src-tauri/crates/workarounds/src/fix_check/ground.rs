@@ -38,8 +38,8 @@ fn printed(output: GitOutput) -> Result<Vec<u8>, String> {
     if output.success() {
         Ok(output.stdout)
     } else {
-        let said = output.stderr_text();
-        Err(failed(said.lines().next().unwrap_or("git").trim()))
+        let said = git_calls::classify::first_nonempty_line(&output.stderr_text());
+        Err(failed(said.as_deref().unwrap_or("git")))
     }
 }
 
@@ -88,8 +88,8 @@ fn not_committed(why: &str, path: &str) -> String {
 /// its type and size came from, a link as its target's name. Anything else, a file over
 /// `LARGEST_FILE`, a change over `LARGEST_CHANGE`, a file Git would pass through a filter or no name
 /// and email to commit under refuses the commit, and nothing is staged.
-/// A change to an agent's or a tool's settings (`staging::is_settings_path`) stays out and is
-/// answered beside the commit. The app's hardened Git runs no hook or monitor the worktree could
+/// A change to an agent's or a tool's settings or to a taught job (`staging::changed_paths`) stays out
+/// and is answered beside the commit. The app's hardened Git runs no hook or monitor the worktree could
 /// name.
 pub(super) fn commit(turn: &Turn, fix: &FixGround) -> Result<(String, Vec<String>), String> {
     let pinned = Pinned::at(&fix.repo_root, &fix.worktree)?;
@@ -97,7 +97,8 @@ pub(super) fn commit(turn: &Turn, fix: &FixGround) -> Result<(String, Vec<String
     if !pinned.has_index()? {
         return Err(not_committed("no-index", ""));
     }
-    let (paths, left_out) = staging::changed_paths(&pinned.git(LocalRun::Read, &STATUS)?);
+    let status = pinned.git(LocalRun::Read, &STATUS)?;
+    let (paths, left_out) = staging::changed_paths([&fix.repo_root, &fix.worktree], &status);
     if !paths.is_empty() && !pinned.has_identity()? {
         return Err(not_committed("no-identity", ""));
     }

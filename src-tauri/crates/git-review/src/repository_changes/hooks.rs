@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use crate::classify::refused_by_git;
 use crate::runner::{run_git, run_git_with_input};
-use atlas_contract::coded_error::coded;
 use shown_changes::held_files::readable;
 
 /// Those Git runs for `git commit`, in their order.
@@ -96,7 +96,7 @@ fn folder(repo_root: &Path, settings: &[(String, String)]) -> Result<PathBuf, St
     }
     let common = run_git(repo_root, &["rev-parse", "--git-common-dir"])?;
     if !common.success {
-        return Err(coded("git-command-failed", common.stderr));
+        return Err(refused_by_git(&common.stderr));
     }
     let common = common.stdout.trim_end_matches(['\r', '\n']);
     Ok(repo_root.join(common).join("hooks"))

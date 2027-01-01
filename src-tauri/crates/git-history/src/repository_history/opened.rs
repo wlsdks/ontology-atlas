@@ -12,6 +12,7 @@ use serde::Serialize;
 use super::super::repo::{find_repo_root, valid_hash};
 use super::super::runner::{run_git, run_git_with_input};
 use super::{COMMIT_FORMAT, GitPastCommit, ReadCommit, read_records};
+use crate::classify::refused_by_git;
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
 use hardened_git::MessageBody;
@@ -204,7 +205,7 @@ fn only_message_merged(repo_root: &Path, merge: &GitPastCommit) -> Result<Messag
 fn names_a_parent(repo_root: &Path, commit: &NamedCommit) -> Result<bool, String> {
     let read = run_git(repo_root, &["cat-file", "commit", &commit.hash])?;
     if !read.success {
-        return Err(coded("git-command-failed", read.stderr));
+        return Err(refused_by_git(&read.stderr));
     }
     let mut header = read.stdout.lines().take_while(|line| !line.is_empty());
     Ok(header.any(|line| line.starts_with("parent ")))

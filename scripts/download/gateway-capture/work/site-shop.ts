@@ -13,7 +13,7 @@ import type { CaptureLocale } from "./words";
 const SAMPLES = path.resolve(import.meta.dirname, "../../../../samples");
 
 /** The sample shop's notes by path, in the page's language. */
-function shopNotes(locale: CaptureLocale): Record<string, string> {
+export function shopNotes(locale: CaptureLocale): Record<string, string> {
   const root = path.join(SAMPLES, locale === "en" ? "storefront" : `storefront.${locale}`);
   return Object.fromEntries((readdirSync(root, { recursive: true }) as string[]).filter((file) => file.endsWith(".md")).map((file) => [file, readFileSync(path.join(root, file), "utf8")]));
 }

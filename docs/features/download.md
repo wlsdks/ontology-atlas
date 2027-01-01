@@ -32,7 +32,7 @@ reduced motion, shows the new page at once.
   one of four openings with its own headline, two lines of what the app is, the
   visitor's own file as the one filled button and what it needs; the app's own
   window, where a task ends, with a link to the same step of the Overview's
-  window (`/overview#step-3`); every file as a button, under the release line (the tag,
+  window (`/overview#step-3`); five parts of the app at work (below); every file as a button, under the release line (the tag,
   linked to the GitHub release, its day in UTC and *What changed*, which links
   to that release's changelog entry); three steps after the download; what
   differs per system; the file check, folded. Every name, size, hash and date
@@ -61,6 +61,18 @@ reduced motion, shows the new page at once.
   forward in the amber light of the scenes, which rests on what was left out. It
   plays once, rests there and offers *Play again*. Under reduced motion it stands at the report;
   with scripts off the report's picture stands there.
+- **Five parts of the app** (`ui/core/CoreParts.tsx`): tickets, the harness, This
+  computer, the menu bar and My constellation, each with what it is for and a picture
+  of the app with the example shop. A scene has two pictures, whole and without what
+  comes in, and the capture measures where each of those pieces stands
+  (`lib/core/places.<ko|en>.json`); `lib/core/scenes.ts` says in which order and how
+  they come. From 48rem up each plays once when 55% of it is seen, one at a time, and
+  offers *Play again*. Under 48rem the five are one picture that stays: the finger
+  brings each part in and then its pieces (`lib/core/deck.ts`), a picture higher than
+  its place moves up, and once the page rests the picture goes on to a moment at which
+  nothing is half in. Under reduced motion, on a phone on its side and with scripts off
+  each stands whole. The menu bar's panel is drawn by macOS, so its pictures come from
+  a hidden app on made-up data (`pnpm gateway:panel`).
 - **On a phone** (under 48rem; `ui/phone/`) one picture stays while the finger moves
   the page under it (`lib/phone/story.ts`): the receipt is pulled out of its
   machine, what was left out burns amber, and the slip flies to a computer and

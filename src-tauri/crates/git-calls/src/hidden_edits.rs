@@ -2,6 +2,7 @@
 //! (`git update-index --assume-unchanged`, `--skip-worktree`). `git worktree remove` trusts the same
 //! status, so a folder that looks clean by it can still hold a person's work.
 
+use crate::classify::first_nonempty_line;
 use std::borrow::Cow;
 use std::fs;
 use std::io;
@@ -98,6 +99,6 @@ fn stdout_of(output: GitOutput) -> Result<Vec<u8>, String> {
     if output.success() {
         return Ok(output.stdout);
     }
-    let said = output.stderr_text();
-    Err(said.lines().next().unwrap_or("git").trim().to_string())
+    let said = first_nonempty_line(&output.stderr_text());
+    Err(said.unwrap_or_else(|| "git".into()))
 }

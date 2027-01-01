@@ -1,6 +1,7 @@
 use std::fs;
 
 use hand_rules::ending::{ActKind, Became};
+use serde_json::json;
 use tempfile::TempDir;
 
 use super::*;
@@ -192,4 +193,68 @@ fn only_this_account_can_read_the_record() {
     let hand = folder.path().join("hand");
     assert_eq!(mode(&hand), 0o700);
     assert_eq!(mode(&hand.join(FILE)), 0o600);
+}
+
+#[test]
+fn a_secret_that_an_older_atlas_wrote_down_is_masked_as_the_file_is_opened() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let id = Uuid::new_v4();
+    let (mut file, _) = opened(&folder, NOW);
+    for id in [id, Uuid::new_v4()] {
+        file.began(id, &began(NOW)).expect("writes");
+        let written = HandStep {
+            act: ActKind::Write,
+            part: "Password".into(),
+            text: Some("swordfish".into()),
+            what: Some("swordfish".into()),
+            ..step(1, Became::Changed)
+        };
+        file.step(id, &written).expect("writes");
+        let ending = Ending::Shown {
+            what: "swordfish".into(),
+            within: None,
+        };
+        let ended = Ended {
+            ending,
+            at_ms: NOW + 9,
+            read_at_ms: None,
+        };
+        file.ended(id, &ended).expect("writes");
+    }
+    drop(file);
+    let before = text(&folder);
+    assert!(before.contains("swordfish"));
+    let (file, runs) = opened(&folder, NOW);
+    drop(file);
+    assert_eq!(runs.len(), 2);
+    for run in &runs {
+        assert_eq!(run.steps[0].text.as_deref(), Some("••••"));
+    }
+    assert!(!text(&folder).contains("swordfish"), "{}", text(&folder));
+    assert_eq!(opened(&folder, NOW).1, runs);
+
+    let newer = before.replace("{\"v\":1,", "{\"v\":2,") + &before;
+    plant(&folder, &newer);
+    let (_, runs) = opened(&folder, NOW);
+    assert_eq!(text(&folder), newer);
+    assert!(!format!("{runs:?}").contains("swordfish"));
+}
+
+/// The one was torn as it was written, the other lost the line its run begins with.
+#[test]
+fn a_line_that_cannot_be_read_or_is_of_no_run_goes_with_its_secret() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let id = Uuid::new_v4();
+    let (mut file, _) = opened(&folder, NOW);
+    file.began(id, &began(NOW)).expect("writes");
+    file.step(id, &step(1, Became::Changed)).expect("writes");
+    drop(file);
+    let whole = text(&folder);
+    let torn = r#"{"r":"x","step":{"text":"sk-madeup0123456789abcdef"#;
+    let lost = json!({ "r": Uuid::new_v4(), "step": {
+        "n": 1, "act": "write", "part": "Password", "text": "swordfish", "became": "changed", "what": null,
+    } });
+    plant(&folder, &format!("{whole}{torn}\n{lost}\n"));
+    let (_, runs) = opened(&folder, NOW);
+    assert_eq!((runs.len(), text(&folder)), (1, whole));
 }

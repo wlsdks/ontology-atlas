@@ -70,11 +70,13 @@ pub(super) fn validate_model_id(
         return Err(RequestRefusal::ModelEmpty);
     }
     let allowed = |ch: char| {
+        // A runner's own list may name a model in any script; only an address is held to ASCII.
         ch.is_ascii_alphanumeric()
             || matches!(ch, '.' | '_' | '-')
-            || (placement == ModelPlacement::Body && matches!(ch, ':' | '/'))
+            || (placement == ModelPlacement::Body
+                && (ch.is_alphanumeric() || matches!(ch, ':' | '/')))
     };
-    if trimmed.len() > 100 || !trimmed.chars().all(allowed) {
+    if trimmed.chars().count() > 100 || !trimmed.chars().all(allowed) {
         return Err(RequestRefusal::ModelInvalid(trimmed.to_string()));
     }
     Ok(trimmed)

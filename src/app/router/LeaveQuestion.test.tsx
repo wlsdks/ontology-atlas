@@ -27,7 +27,7 @@ import { InstallLinkArrivals } from './InstallLinkArrivals';
 import { LeaveQuestion } from './LeaveQuestion';
 
 const project = vi.hoisted(() => ({
-  update: vi.fn(async () => {}),
+  update: vi.fn(async () => 'title: Shop'),
   // One list for every render: a new one each time would load the project again without end.
   list: [{ slug: 'shop', name: 'Shop', tags: [], stack: [], links: [], dependencies: [] }],
 }));

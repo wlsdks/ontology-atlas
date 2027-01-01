@@ -175,6 +175,43 @@ fn changes_that_clash_are_named_and_a_stash_makes_way() {
 }
 
 #[test]
+fn a_deleted_file_is_not_written_again_without_a_word() {
+    let repo = Planted::new(
+        "deleted",
+        &[("a.md", "a\n"), ("gone.md", "g\n"), ("c.md", "c\n")],
+    );
+    repo.branch_with("other", &[("a.md", "theirs\n")]);
+    repo.git(&["switch", "-q", "other"]);
+    repo.git(&["rm", "-q", "gone.md"]);
+    repo.commit(&[]);
+    repo.git(&["switch", "-q", "main"]);
+    for name in ["a.md", "gone.md", "c.md"] {
+        fs::remove_file(repo.work.join(name)).unwrap();
+    }
+    let way = || Goal::Branch("other".into());
+    assert_eq!(
+        repo.no_way(way(), ChangesGo::Bring),
+        in_way(&["a.md"], &[], &[])
+    );
+    assert!(!repo.work.join("a.md").exists());
+
+    // One that the branch has as it was, or deletes too, stays deleted.
+    repo.git(&["restore", "a.md"]);
+    assert_eq!(repo.switch("other", ChangesGo::Bring), switched("other"));
+    assert!(!repo.work.join("c.md").exists() && !repo.work.join("gone.md").exists());
+    repo.git(&["restore", "c.md"]);
+    repo.git(&["switch", "-q", "main"]);
+
+    // A stash keeps the deletion, and gives it back.
+    fs::remove_file(repo.work.join("a.md")).unwrap();
+    let stash = stashed_on_the_way(repo.switch("other", ChangesGo::Stash));
+    assert_eq!(repo.text("a.md"), "theirs\n");
+    repo.git(&["switch", "-q", "main"]);
+    repo.give_back(&stash);
+    assert!(!repo.work.join("a.md").exists());
+}
+
+#[test]
 fn a_stash_is_made_only_where_there_is_something_for_it() {
     let repo = Planted::new("switch-clean", &[(NOTE, "one\n")]);
     repo.branch_with(FEATURE, &[(NOTE, "theirs\n")]);

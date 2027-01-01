@@ -726,6 +726,7 @@
     "unreadableNext": "它可能已离开文件夹，或磁盘已断开。",
     "empty": "这个文件没有文字。",
     "noReader": "Atlas 无法读取这种格式的文字。请在{fileManager, select, finder {访达} explorer {文件资源管理器} other {文件管理器}}中打开。",
+    "notUtf8": "此文件不是 UTF-8 文本，部分字符无法读取，写成的页面也不会包含这些部分。请将文件另存为 UTF-8。",
     "stopped": "Atlas 只能读取这个文件的一部分，其后的文字没有显示。",
     "partLines": "仅显示前 {shown} 行，共 {total} 行",
     "partFrom": "从第 {from} 行起显示 {shown} 行，共 {total} 行",

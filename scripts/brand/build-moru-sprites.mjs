@@ -708,13 +708,13 @@ export async function buildMoru() {
   const canonical = 'assets/brand/mascot';
   for (const [name, source] of Object.entries({ 'full-64': 'moru-full-64.png', 'compact-32': poses['compact-portrait'].path, 'micro-16': poses['micro-portrait'].path })) await put(`${canonical}/mascot-${name}.png`, await readFile(join(ROOT, source)));
   await put(`${canonical}/mascot-welcome-32.png`, await readFile(join(ROOT, poses['compact-portrait'].path)));
-  for (const [state, id] of Object.entries({ walk: 'wave', read: 'source-read', success: 'dance', waiting: 'blink', compile: 'source-read', greeting: 'wave' })) {
+  for (const [state, id] of Object.entries({ waiting: 'blink', compile: 'source-read', greeting: 'wave' })) {
     const row = await strip(framesBySize[64][id], 64);
     // The app plays the public copy, so it is written with its master rather than left to the icon installer.
     for (const file of [`${canonical}/mascot-${state}-row-64.png`, `public/brand/mascot-${state}-row.png`]) await put(file, row);
   }
   for (const size of [16, 24, 32, 48, 64, 128, 256, 512, 1024]) await put(join(ROOT, `icons/atlas-compass-${size}.png`), await sharp(join(ROOT, spec.compass)).resize(size, size).png().toBuffer());
-  const manifest = { name: 'Moru', version: spec.version, nativeCell: 128, palette: [...new Set([...COLORS, ...spec.authored.flatMap(c => c.accents ?? [])])].map(x => `#${x}`), clips, poses, compass: 'icons/atlas-compass-1024.png', runtime: { greeting: 'wave', waiting: 'blink', compile: 'source-read', walk: 'wave', read: 'source-read', success: 'dance' }, scope: 'Local design catalogue. Only explicitly mapped and observed runtime states play in the app; no animation grants approval or accepts meaning.' };
+  const manifest = { name: 'Moru', version: spec.version, nativeCell: 128, palette: [...new Set([...COLORS, ...spec.authored.flatMap(c => c.accents ?? [])])].map(x => `#${x}`), clips, poses, compass: 'icons/atlas-compass-1024.png', runtime: { greeting: 'wave', waiting: 'blink', compile: 'source-read' }, scope: 'Local design catalogue. Only explicitly mapped and observed runtime states play in the app; no animation grants approval or accepts meaning.' };
   await put(join(ROOT, 'moru.json'), JSON.stringify(manifest, null, 2) + '\n');
   await put(join(ROOT, 'preview-data.js'), `globalThis.moruManifest = ${JSON.stringify(manifest)};\n`);
   await buildMoruCompanion();

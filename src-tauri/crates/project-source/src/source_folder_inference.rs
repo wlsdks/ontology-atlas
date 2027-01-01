@@ -70,16 +70,21 @@ fn home_folders() -> Vec<PathBuf> {
         .collect()
 }
 
+/// The disk of a Mac once more, below its own root: every home folder lies here too.
+const DATA_VOLUME: &str = "/System/Volumes/Data";
+
 /// Whether `path` is the filesystem root, a home folder or a folder that holds one.
 fn too_wide(path: &Path, homes: &[PathBuf]) -> bool {
     path.parent().is_none()
         || homes
             .iter()
-            .flat_map(|home| home.ancestors())
+            .map(PathBuf::as_path)
+            .chain([Path::new(DATA_VOLUME)])
+            .flat_map(Path::ancestors)
             .any(|above| is_same_folder(above, path))
 }
 
-/// Whether `folder` is too wide to stand for code that nobody named: the filesystem root, the home
+/// Whether `folder` is too wide to stand for what nobody named: the filesystem root, the home
 /// folder or one that holds it, by where the path leads. One that cannot be opened counts too.
 pub fn is_too_wide_to_infer(folder: &Path) -> bool {
     real_folder(folder).is_none_or(|real| too_wide(&real, &home_folders()))
@@ -144,7 +149,13 @@ mod tests {
     #[test]
     fn a_home_folder_and_a_folder_that_holds_one_are_too_wide_and_a_project_in_it_is_not() {
         let homes = [PathBuf::from("/people/dana"), PathBuf::from("/people/kim")];
-        for wide in ["/", "/people", "/people/dana", "/people/kim"] {
+        for wide in [
+            "/",
+            "/people",
+            "/people/dana",
+            "/people/kim",
+            "/System/Volumes/Data",
+        ] {
             assert!(too_wide(Path::new(wide), &homes), "{wide}");
         }
         for project in ["/people/dana/shop", "/people/dan", "/srv/shop"] {

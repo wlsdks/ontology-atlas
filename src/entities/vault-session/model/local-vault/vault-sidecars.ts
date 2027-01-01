@@ -35,6 +35,9 @@ export interface AgentConfigStatus {
   mcpJsonLacksEntry?: boolean;
   /** This folder's entry as it stands in `.mcp.json`; `null` without one. */
   mcpJsonEntry?: McpEntryOnDisk | null;
+  /** The file, or the folder it lies in, is a link, which Atlas neither follows nor writes over. */
+  mcpJsonLinked?: boolean;
+  codexConfigLinked?: boolean;
   codexConfigValid?: boolean;
   /** `.codex/config.toml` names no `ontology-atlas` server: another tool's settings, not a broken file. */
   codexConfigLacksEntry?: boolean;
@@ -128,9 +131,28 @@ export function readOmotCodexCommand(raw: string | null): string | null {
   return configTomlString(configTomlSection(raw, 'mcp_servers.ontology-atlas'), 'command');
 }
 
+/** Whether a line outside a list or a long text is neither a table's name nor a setting. Atlas reads no TOML whole, so a fault inside a value is not seen. */
+function isBrokenToml(raw: string): boolean {
+  let depth = 0;
+  let isLongText = false;
+  for (const line of raw.split('\n')) {
+    const quotes = line.match(/"""|'''/g)?.length ?? 0;
+    if (isLongText || quotes > 0) {
+      isLongText = quotes % 2 === 1 ? !isLongText : isLongText;
+      continue;
+    }
+    const plain = line.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, '""').replace(/#.*/, '').trim();
+    if (plain === '') continue;
+    const opens = plain.split('[').length - plain.split(']').length;
+    if (depth === 0 && (plain.startsWith('[') ? opens !== 0 : !plain.includes('='))) return true;
+    depth = Math.max(0, depth + opens);
+  }
+  return depth > 0 || isLongText;
+}
+
 /** Whether no line but a comment names this folder's server, however its table is spelled. */
 export function codexTomlLacksEntry(raw: string | null): boolean {
-  return raw !== null && !raw.split('\n').some((line) => !line.trimStart().startsWith('#') && line.includes('ontology-atlas'));
+  return raw !== null && !isBrokenToml(raw) && !raw.split('\n').some((line) => !line.trimStart().startsWith('#') && line.includes('ontology-atlas'));
 }
 
 export function looksLikeOmotCodexToml(
@@ -153,9 +175,9 @@ export function looksLikeOmotCodexToml(
 }
 
 /** Whether the folder's own name `name` is a link to a file elsewhere. Asked of the app; a browser shows none. */
-async function isLink(handle: FileSystemDirectoryHandle, name: string): Promise<boolean> {
+async function isLink(handle: FileSystemDirectoryHandle, name: string, folder = ''): Promise<boolean> {
   const rootPath = getTauriVaultRootPath(handle);
-  return rootPath !== undefined && (await listTauriVaultLinks(rootPath, '')).includes(name);
+  return rootPath !== undefined && (await listTauriVaultLinks(rootPath, folder)).includes(name);
 }
 
 async function readAgentConfigStatus(
@@ -166,7 +188,10 @@ async function readAgentConfigStatus(
   const codexConfigText = await readTextFileIfPresent(handle, CODEX_CONFIG_PATH);
   const { empty, lacksEntry, entry } = readMcpJson(mcpJsonText);
   // A listing that fails must not keep the folder from opening; the removal asks again and then refuses.
-  const linked = entry !== null && (await isLink(handle, MCP_CONFIG_PATH).catch(() => false));
+  const isShownAsLink = (name: string, folder?: string) => isLink(handle, name, folder).catch(() => false);
+  const linked = (entry !== null || mcpJsonText === null) && (await isShownAsLink(MCP_CONFIG_PATH));
+  const [codexFolder, codexFile] = CODEX_CONFIG_PATH.split('/') as [string, string];
+  const codexLinked = codexConfigText === null && ((await isShownAsLink(codexFolder)) || (await isShownAsLink(codexFile, codexFolder)));
   return {
     // One that holds nothing is as good as none: Connect writes it.
     mcpJson: mcpJsonText !== null && !empty,
@@ -175,6 +200,8 @@ async function readAgentConfigStatus(
     mcpJsonValid: looksLikeOmotMcpJson(mcpJsonText, { expectedVault: '.' }),
     mcpJsonLacksEntry: lacksEntry,
     mcpJsonEntry: entry && linked ? { ...entry, blocked: 'mcp-file-linked' } : entry,
+    mcpJsonLinked: linked && entry === null,
+    codexConfigLinked: codexLinked,
     codexConfigValid: looksLikeOmotCodexToml(codexConfigText, { expectedVault: '.' }),
     codexConfigLacksEntry: codexTomlLacksEntry(codexConfigText),
     codexRegisteredCommand: readOmotCodexCommand(codexConfigText),

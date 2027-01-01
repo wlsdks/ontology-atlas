@@ -147,3 +147,24 @@ fn a_question_in_an_unknown_form_is_not_taken() {
     }
     assert!(!is_taken("ExitPlanMode", json!({})));
 }
+
+/// The person reads what will be typed, and a secret in it stays one.
+#[test]
+fn what_the_hand_is_to_type_is_told_without_its_secret() {
+    let input = json!({ "app": "Notes", "part": "API token", "text": "swordfish" });
+    let fields = |tool: &str| wanted(tool, &input)["fields"].clone();
+    let told = fields("mcp__atlas-hand__write");
+    let value = |of: &str| {
+        let mut told = told.as_array().unwrap().iter();
+        told.find(|field| field["name"] == of).unwrap()["value"].clone()
+    };
+    assert_eq!(
+        (value("app"), value("part"), value("text")),
+        (json!("Notes"), json!("API token"), json!("••••"))
+    );
+    assert!(fields("mcp__shop__order").to_string().contains("swordfish"));
+    let phrase =
+        json!({ "app": "Notes", "part": "Recovery phrase", "text": "abandon ability able" });
+    let told = wanted("mcp__atlas-hand__write", &phrase);
+    assert!(!told.to_string().contains("ability"), "{told}");
+}

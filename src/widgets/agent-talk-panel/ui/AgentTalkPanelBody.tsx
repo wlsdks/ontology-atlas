@@ -1176,7 +1176,7 @@ export function AgentTalkPanelBody({
         <TranscriptRows
           items={transcriptItems}
           busy={busy}
-          seen={!putAway}
+          seen={!putAway && shownTerminal === null && !presentationVisible}
           knownSlugs={knownSlugs}
           onHoverSlug={onHoverSlug}
           markdownComponents={markdownComponents}

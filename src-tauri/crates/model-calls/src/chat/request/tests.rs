@@ -150,6 +150,8 @@ fn a_local_model_name_may_carry_a_colon_but_a_gemini_one_may_not() {
         "qwen3:8b"
     );
     assert!(validate_model_id("hf.co/user/repo:Q4", ModelPlacement::Body).is_ok());
+    assert!(validate_model_id("한국어-모델:8b", ModelPlacement::Body).is_ok());
+    assert!(validate_model_id("한국어-모델", ModelPlacement::UrlPath).is_err());
     assert!(validate_model_id("qwen3:8b", ModelPlacement::UrlPath).is_err());
     for bad in ["", "a b", "m#frag", "x?key=leak"] {
         assert!(

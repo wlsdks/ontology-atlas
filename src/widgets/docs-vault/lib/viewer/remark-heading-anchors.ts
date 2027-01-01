@@ -40,6 +40,15 @@ export function remarkHeadingAnchors() {
   };
 }
 
+/** Leaves out the notes written between `<!--` and `-->`, which are for whoever edits the file. */
+export function remarkWithoutComments() {
+  const strip = (node: MarkdownNode): void => {
+    node.children = node.children?.filter((child) => !(child.type === 'html' && /^\s*<!--[\s\S]*-->\s*$/.test(child.value ?? '')));
+    node.children?.forEach(strip);
+  };
+  return strip;
+}
+
 /**
  * Takes the first top-level heading out of the body, for a page that draws it as its own title; given
  * the page's `title`, only a heading that says the same.

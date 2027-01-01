@@ -1,7 +1,8 @@
-import { type ReactNode, useState } from 'react';
+import { type MouseEvent, type ReactNode, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { TicketsRuleOutput } from '@/shared/contract/tickets';
+import { firstPress } from '@/shared/lib/first-press';
 import { useTicketsRule } from '@/shared/lib/tickets/use-tickets-rule';
 import { Button, buttonVariants } from '@/shared/ui';
 import { textPressClass, TextPress } from '@/shared/ui/controls/text-press';
@@ -16,6 +17,11 @@ const HOLDS = ['asked', 'scope', 'mustNot', 'doneWhen', 'left'] as const;
 const CAP = 'text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]';
 const LINES = 'atlas-scroll-quiet max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-code leading-code outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 const SECONDARY = 'text-[color:var(--color-text-secondary)]';
+
+/** These stand where the press that added the rule was: the second press of a double click is not for them. */
+const notOnSecondPress = (event: MouseEvent) => {
+  if (event.detail > 1) event.preventDefault();
+};
 
 /** The names of one or two files: AGENTS.md, and CLAUDE.md where it does not import that one. */
 function useFileNames() {
@@ -70,9 +76,9 @@ function RuleThere({ root, rule, onWrite }: { root: string; rule: Extract<Ticket
       {rule.linesThere === null ? null : <pre data-testid="tickets-rule-there" tabIndex={0} aria-label={t('there.text')} className={LINES}>{rule.linesThere}</pre>}
       {connected === null ? null : <p data-testid={connected ? undefined : 'tickets-needs-atlas'} className={`mt-3.5 text-body-lg leading-body-lg ${SECONDARY}`}>{t(connected ? 'there.ready' : 'there.unconnected')}</p>}
       <div className="mt-auto flex flex-wrap gap-2 pt-5">
-        {connected === true ? <Link to="/$locale/work-status/" search={{ task: 'new' }} className={buttonVariants()}>{t('there.start')}</Link> : null}
-        {connected === false ? <Link to="/$locale/agents/" search={{ tab: 'mcp' }} className={buttonVariants()}>{t('there.connect')}</Link> : null}
-        <Button variant="ghost" data-testid="tickets-first-write" onClick={onWrite}>{t('write')}</Button>
+        {connected === true ? <Link to="/$locale/work-status/" search={{ task: 'new' }} onClick={notOnSecondPress} className={buttonVariants()}>{t('there.start')}</Link> : null}
+        {connected === false ? <Link to="/$locale/agents/" search={{ tab: 'mcp' }} onClick={notOnSecondPress} className={buttonVariants()}>{t('there.connect')}</Link> : null}
+        <Button variant="ghost" data-testid="tickets-first-write" onClick={firstPress(onWrite)}>{t('write')}</Button>
       </div>
     </div>
   );

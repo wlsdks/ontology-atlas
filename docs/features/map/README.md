@@ -229,7 +229,9 @@ Three things answer a finding:
 - **Edit** opens the document in its editor. Back returns to the same page of
   the panel.
 - **Still right** writes the person's review and its time into the document,
-  with no commit. The row leaves the list, and Undo restores the file byte for
+  with no commit. Where the document names who reviewed it last, it names the
+  person the next commit here would carry instead, or nobody where Git knows no
+  name. The row leaves the list, and Undo restores the file byte for
   byte and brings the row back at the press; the panel reads the result again by
   itself. A review holds until the code changes again.
 - **Ask** offers the exact text and sends it once to the guarded agent. The

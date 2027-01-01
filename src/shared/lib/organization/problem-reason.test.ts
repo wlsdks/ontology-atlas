@@ -13,7 +13,7 @@ const MEASURE_CODES = [
   'unit-not-on-measure', 'sample-not-on-reading', 'judged-not-on-target', 'bad-sample', 'bad-date:judged',
 ];
 /** Why an agent's write is refused; the conversation says these, a folder's read never finds them. */
-const REFUSAL_CODES = ['ruling-changed', 'reading-changed', 'mine-changed', 'current-unreadable', 'outside-organization', 'deliverable-kind-key'];
+const REFUSAL_CODES = ['ruling-changed', 'reading-changed', 'mine-changed', 'job-changed', 'current-unreadable', 'outside-organization', 'deliverable-kind-key'];
 const ORDER_CODES = ['then-across-processes', 'then-with-own-process', 'part-of-ring', 'then-to-itself', 'part-of-itself', 'if-not-on-then', 'bad-if'];
 
 describe('a problem code in words', () => {

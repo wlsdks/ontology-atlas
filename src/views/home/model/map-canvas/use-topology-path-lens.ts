@@ -15,6 +15,12 @@ import { holdFor } from "@/shared/lib/scheduling/delays";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
+/** The concept `rootId` and everything it holds. */
+export function idsInside(rootId: string, mapNodes: readonly OntologyMapNode[], mapEdges: readonly OntologyMapEdge[]): ReadonlySet<string> {
+  const parentOf = resolveContainsParents(mapEdges);
+  return new Set(mapNodes.flatMap(({ id }) => (id === rootId || deriveDeeplinkAncestorExpansion(id, parentOf, []).includes(rootId) ? [id] : [])));
+}
+
 export function useTopologyPathLens({
   sourceSlug,
   targetSlug,
@@ -23,6 +29,7 @@ export function useTopologyPathLens({
   mapNodes,
   mapEdges,
   expandedParentSet,
+  realmRootId,
   locale,
   t,
 }: {
@@ -33,6 +40,8 @@ export function useTopologyPathLens({
   mapNodes: readonly OntologyMapNode[];
   mapEdges: readonly OntologyMapEdge[];
   expandedParentSet: ReadonlySet<string>;
+  /** The concept whose inside alone is shown. */
+  realmRootId: string | null;
   locale: string;
   t: Translate;
 }) {
@@ -56,7 +65,7 @@ export function useTopologyPathLens({
   const hopCount = answer?.pair === pair ? (way?.relations.length ?? null) : undefined;
   const nodeIds = useMemo(() => (way ? new Set(way.concepts) : null), [way]);
   const edgeIds = useMemo(() => (way ? new Set(way.relations) : null), [way]);
-  const allMapNodeIds = useMemo(() => new Set(mapNodes.map((node) => node.id)), [mapNodes]);
+  const realmNodeIds = useMemo(() => (realmRootId === null ? null : idsInside(realmRootId, mapNodes, mapEdges)), [realmRootId, mapNodes, mapEdges]);
   const allExpandedParentIds = useMemo(
     () => new Set(mapEdges.filter((edge) => edge.kind === "contains").map((edge) => edge.source)),
     [mapEdges],
@@ -128,7 +137,7 @@ export function useTopologyPathLens({
     pathTargetTitle: targetTitle,
     pathLensNodeIds: nodeIds,
     pathLensEdgeIds: edgeIds,
-    allMapNodeIds,
+    realmNodeIds,
     allExpandedParentIds,
     pathExpandedParents: expandedParents,
     pathChipState: chipState,

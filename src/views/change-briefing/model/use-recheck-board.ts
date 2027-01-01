@@ -57,6 +57,8 @@ export interface RecheckBoard {
   hold: RecheckGitState['hold'];
   /** Where marks go while the default branch is checked out, and the documents answered there. */
   aside: NonNullable<RecheckGitState['aside']> | null;
+  /** What waits on that branch to be merged, whatever branch is checked out. */
+  unmerged: RecheckBoard['aside'];
   /** The documents, by slug, with an edit Git has not committed: a mark cannot be committed beside it. */
   uncommitted: ReadonlySet<string>;
   /** The rows have stood as they are for long enough to be read. Until then `settle` and `check` do nothing. */
@@ -229,7 +231,15 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
 
   /** The rows Git last said nothing of; a press asks again. */
   const [unanswered, setUnanswered] = useState<ReadonlySet<string>>(new Set());
-  const asked = useMemo(() => recheck.groups.flatMap((group) => group.rows).filter((row) => canMarkStillTrue(row) && !listedParts.has(rowStand(row)) && !unanswered.has(rowStand(row))), [listedParts, recheck, unanswered]);
+  /** The documents with an edit nobody committed; `null` until Git told. */
+  const [edited, setEdited] = useState<ReadonlySet<string> | null>(null);
+  const uncommitted = edited ?? NO_SLUGS;
+  /** What Git said of the row last, unless its document was committed or edited since: the commits behind it are others then. */
+  const standingIn = useCallback((row: RecheckRow) => {
+    const standing = listedParts.get(rowStand(row));
+    return standing && edited !== null && edited.has(row.docSlug ?? '') !== (standing.wasEdited ?? false) ? undefined : standing;
+  }, [edited, listedParts]);
+  const asked = useMemo(() => recheck.groups.flatMap((group) => group.rows).filter((row) => canMarkStillTrue(row) && standingIn(row) === undefined && !unanswered.has(rowStand(row))), [recheck, standingIn, unanswered]);
   const readingStanding = bridge !== null && asked.length > 0;
   const awaiting = useMemo(() => new Set(readingStanding ? asked.map(rowKey) : []), [asked, readingStanding]);
   /** On its way to Git. An equal list comes again while the page fills, and waits for the same answer. */
@@ -237,7 +247,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   useEffect(() => {
     if (!bridge || asked.length === 0) return;
     let live = true;
-    const names = JSON.stringify([namedToGit(asked), asked.map(rowStand)]);
+    const names = JSON.stringify([namedToGit(asked), asked.map((row) => [rowStand(row), edited?.has(row.docSlug ?? '') ?? false])]);
     const held = outstanding.current;
     const question = held?.bridge === bridge && held.names === names ? held : { bridge, names, answer: standingOf(bridge, asked) };
     outstanding.current = question;
@@ -246,8 +256,10 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     };
     question.answer.then(arrived, arrived);
     const missed = (found: ReadonlyMap<string, StandingRow>) => setUnanswered((before) => new Set([...before, ...asked.map(rowStand).filter((stand) => !found.has(stand))]));
-    question.answer.then((found) => {
+    question.answer.then((answered) => {
       if (!live) return;
+      const isEdited = new Map(asked.map((row) => [rowStand(row), edited?.has(row.docSlug ?? '') ?? false]));
+      const found = new Map([...answered].map(([stand, standing]) => [stand, { ...standing, wasEdited: isEdited.get(stand) }]));
       const shown = new Set([...recheck.groups.flatMap((group) => group.rows), ...settledRowsOf(desk.read().presses)].map(rowStand));
       desk.change(({ listed }) => ({ listed: new Map([...listed, ...found].filter(([stand]) => shown.has(stand))) }));
       if (found.size < asked.length) missed(found);
@@ -258,23 +270,23 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     return () => {
       live = false;
     };
-  }, [asked, bridge, desk, recheck]);
+  }, [asked, bridge, desk, edited, recheck]);
 
   const listsMovedCode = useMemo(() => recheck.groups.some((group) => group.rows.some((row) => movedPartOf(row) !== null)), [recheck]);
   const { notes, isRead: areNotesRead } = useStaleNotes(bridge !== null && listsMovedCode);
   const changesOf = useCallback((row: RecheckRow) => {
     const part = movedPartOf(row);
     if (!part) return null;
-    const stand = rowStand(part);
-    const standing = listedParts.get(stand);
+    const standing = standingIn(part);
     return rowChanges(part,
-      { read: standing !== undefined || unanswered.has(stand) || !canMarkStillTrue(part), list: standing?.commits ?? null },
+      { read: standing !== undefined || unanswered.has(rowStand(part)) || !canMarkStillTrue(part), list: standing?.commits ?? null },
       { read: areNotesRead, found: part.docSlug === null ? undefined : notes?.get(part.docSlug) });
-  }, [areNotesRead, listedParts, notes, unanswered]);
+  }, [areNotesRead, standingIn, notes, unanswered]);
 
   const look = useGitLook();
   const [hold, setHold] = useArrivalMemory<RecheckGitState['hold']>(`${rootPath ?? identity}:recheck-hold`, null);
   const [aside, setAside] = useArrivalMemory<RecheckBoard['aside']>(`${rootPath ?? identity}:recheck-aside`, null);
+  const [unmerged, setUnmerged] = useArrivalMemory<RecheckBoard['aside']>(`${rootPath ?? identity}:recheck-unmerged`, null);
   // A branch switched outside Atlas is found by the next look at Git, which the window's return makes.
   useEffect(() => {
     if (!bridge || isPastLook(look)) return;
@@ -284,22 +296,22 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (!live || !state) return;
       setHold(state.hold);
       setAside(state.aside ?? null);
+      setUnmerged(state.aside ?? state.waiting ?? null);
     }, () => undefined);
     return () => {
       live = false;
     };
-  }, [bridge, look, setAside, setHold]);
+  }, [bridge, look, setAside, setHold, setUnmerged]);
   // By its names: a running correction is told of at each step, and Git need not be asked at each.
   const markableNames = useMemo(() => [...new Set([...recheck.groups.flatMap((group) => group.rows), ...corrected].filter(canMarkStillTrue).map((row) => row.docSlug!))].sort().join('\0'), [corrected, recheck]);
   const markable = useMemo(() => (markableNames === '' ? [] : markableNames.split('\0')), [markableNames]);
-  const [uncommitted, setUncommitted] = useState(NO_SLUGS);
   useEffect(() => {
     if (!bridge || markable.length === 0 || isPastLook(look)) return;
     let live = true;
     // Unanswered, the last answer stands, and a press asks Git again before it commits.
     bridge.uncommitted(markable.map(documentPath)).then((paths) => {
       const changed = new Set(paths);
-      if (live) setUncommitted(new Set(markable.filter((slug) => changed.has(documentPath(slug)))));
+      if (live) setEdited(new Set(markable.filter((slug) => changed.has(documentPath(slug)))));
     }, () => undefined);
     return () => {
       live = false;
@@ -374,7 +386,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (outcome.kind === 'settled' || outcome.kind === 'edited') {
         const unread = named(outcome.unread);
         tell(desk, scope, outcome.edited.length + unread.length > 0 ? { kind: 'edited', keys: outcome.edited, unread } : null);
-        if (outcome.uncommitted.length > 0) setUncommitted((before) => new Set([...before, ...rowsBy(outcome.uncommitted).map((row) => row.docSlug!)]));
+        if (outcome.uncommitted.length > 0) setEdited((before) => new Set([...(before ?? []), ...rowsBy(outcome.uncommitted).map((row) => row.docSlug!)]));
         for (const kind of ['uncommitted', 'unmarkable'] as const) for (const row of rowsBy(outcome[kind])) tell(desk, rowScope(row), { kind, name: row.name });
         for (const row of rowsBy(outcome.awaitsMerge)) tell(desk, rowScope(row), { kind: 'awaits-merge', name: row.name });
         for (const row of rowsBy(outcome.moved)) tell(desk, rowScope(row), { kind: 'code-moved', name: row.name });
@@ -446,5 +458,5 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     return { ...notices, ...Object.fromEntries([...busy].map((scope) => [scope, { kind: 'waits', behind: wait.behind } as const])) };
   }, [busy, notices, wait]);
 
-  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, changesOf, presses, notices: shownNotices, busy, awaiting, canWrite: bridge !== null, hold, aside, uncommitted, steady, settle, correct, undo };
+  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, changesOf, presses, notices: shownNotices, busy, awaiting, canWrite: bridge !== null, hold, aside, unmerged, uncommitted, steady, settle, correct, undo };
 }

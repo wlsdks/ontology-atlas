@@ -11,7 +11,7 @@ use act_door::Turn;
 use hardened_git::GitOutput;
 
 use super::runner::{run_git_with_input, run_git_write_with_input};
-use atlas_contract::coded_error::coded;
+use crate::classify::{first_nonempty_line, refused_by_git};
 use shown_changes::scoped_reads::joined;
 
 mod attributes;
@@ -66,9 +66,8 @@ fn said(output: GitOutput) -> Result<Vec<u8>, String> {
     if output.success() {
         return Ok(output.stdout);
     }
-    let said = String::from_utf8_lossy(&output.stderr).into_owned();
-    let first = said.lines().find(|line| !line.trim().is_empty());
-    Err(coded("git-command-failed", first.unwrap_or_default()))
+    let first = first_nonempty_line(&output.stderr_text());
+    Err(refused_by_git(&first.unwrap_or_default()))
 }
 
 /// `names` as Git reads them from its input.

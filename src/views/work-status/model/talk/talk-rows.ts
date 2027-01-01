@@ -64,6 +64,8 @@ export interface TalkGroup {
   end: { at: string; tookMs: number | null } | null;
   /** Its turn runs, or waits for the person. */
   isOpen: boolean;
+  /** The person stopped its turn. */
+  isStopped: boolean;
 }
 
 const ACT_OF: Record<Does, Act> = { change: 'changed', run: 'ran', read: 'read', search: 'used', agent: 'used', other: 'used' };
@@ -310,7 +312,7 @@ export function createTalkGroups(): (talk: Pick<TalkView, 'lines' | 'turns'>) =>
       const rows = kept(before?.group.rows ?? [], rowsOf(part, turn));
       const last = rows.at(-1);
       const answer = turn?.ended?.kind === 'whole' && last?.kind === 'words' ? last.id : null;
-      next.set(first.id, { lines: part, turn, group: { id: first.id, opening, rows, answer, end: answer === null ? null : endOf(turn), isOpen: turn !== undefined && turn.ended === null } });
+      next.set(first.id, { lines: part, turn, group: { id: first.id, opening, rows, answer, end: answer === null ? null : endOf(turn), isOpen: turn !== undefined && turn.ended === null, isStopped: turn?.ended?.kind === 'stopped' } });
     }
     held = next;
     return [...next.values()].map(({ group }) => group);

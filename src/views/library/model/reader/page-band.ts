@@ -45,6 +45,9 @@ export function problemNote(problem: WikiTemplateProblem, t: Translate): string 
   return action === null ? sentence : t("wikiReader.band.note", { sentence, action });
 }
 
+/** A finding about the properties at the top of the file, which names no line: what is wrong is missing, or is a whole property. */
+export const isAboutProperties = ({ code }: WikiTemplateProblem) => code.startsWith("missing-field") || code === "kind-present" || code === "bad-describes";
+
 /** A finding of how this page sits among the others has nothing in its text to mend, unless it names a line. */
 const isMendedHere = (problem: WikiTemplateProblem) => problem.line !== undefined || !isWikiFolderCode(problem.code);
 

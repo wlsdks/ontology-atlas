@@ -89,6 +89,17 @@ it('asks nothing itself for a task of the open project, and nothing while the wi
   expect(git.readWorkStatus).not.toHaveBeenCalled();
 });
 
+it('reads a task of the open project itself where Monitor did not read its worktree, as after a restart', async () => {
+  const here = taskIn('/dev/atlas', 'cart');
+  answers([here]);
+  git.readWorktreeActivity.mockResolvedValue(holds(3));
+  const worktrees = [{ ...row, path: here.folder }] as unknown as Of['worktrees'];
+  const { result, rerender } = renderHook((monitor: Of) => useLeftOfTasks(read([here]), monitor, noChanges), { initialProps: openProject });
+  await waitFor(() => expect(result.current(here).trees[0]?.left).toEqual({ is: 'uncommitted', count: 3 }));
+  rerender({ ...openProject, worktrees });
+  expect(result.current(here).trees[0]?.left).toEqual({ is: 'uncommitted', count: 3 });
+});
+
 it('takes the one program in a worktree for its own agent where that one runs in another app, and reads again as it comes to rest', async () => {
   const pay = { ...taskIn('/dev/bank', 'pay'), terminals: [] };
   answers([pay], { agentProcesses: [{}] });

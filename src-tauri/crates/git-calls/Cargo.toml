@@ -30,6 +30,9 @@ hardened-git = { path = "../hardened-git" }
 machine-calls = { path = "../machine-calls" }
 # Which branch is main, by the rule the tickets of an MCP server use too.
 main-line = { path = "../main-line" }
+# A hook prints what it likes, a token too, and its words are told to the person.
+masked-words = { path = "../masked-words" }
+secret-text = { path = "../secret-text" }
 project-source = { path = "../project-source" }
 source-scan = { path = "../source-scan" }
 # The app holds the kept indexes, and the page's Stop of a commit is a command.

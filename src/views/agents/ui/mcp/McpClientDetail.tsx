@@ -14,6 +14,9 @@ import { EntryText, ExternalLink, markOf, McpPress, PathMark } from '../agent-ac
 
 const LARGE_MARK = '[&_[data-vendor-mark]]:size-14 [&_[data-vendor-mark]]:rounded-card [&_[data-vendor-mark-ink]]:size-8';
 
+/** Atlas would write this file, and another hand has to: the entry names the folder as `.` and not by its path. */
+const TO_ADD_BY_HAND: ReadonlySet<AgentRow['mcp']['reason']> = new Set(['noEntry', 'linked', 'invalid', 'different']);
+
 /** The entry's text as the one card in the area. */
 const ENTRY_CARD = 'rounded-card border-0';
 
@@ -138,7 +141,7 @@ export function McpClientDetail({
           </div>
           <div className="grid min-w-0 gap-4 pt-5">
             <p className="max-w-[var(--measure-prose)] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-              {lane.reason === 'noEntry' ? t(client.id === 'codex' ? 'mcp.fileOthersToml' : 'mcp.fileOthers') : !writable ? t('mcp.fileByHand') : held ? t('mcp.fileWritten') : t('mcp.fileWritable')}
+              {lane.reason === 'linked' ? t('mcp.fileLinked') : lane.reason === 'invalid' ? t('mcp.fileInvalid') : lane.reason === 'noEntry' ? t(client.id === 'codex' ? 'mcp.fileOthersToml' : 'mcp.fileOthers') : !writable ? t('mcp.fileByHand') : held ? t('mcp.fileWritten') : t('mcp.fileWritable')}
               {held && !held.blocked ? ` ${t(held.alone ? 'mcp.disconnectTakesFile' : 'mcp.disconnectTakesEntry')}` : null}
             </p>
             {held?.blocked || held?.edited ? (
@@ -182,7 +185,7 @@ export function McpClientDetail({
             {configText ? (
               <figure className="grid min-w-0 gap-2">
                 <figcaption className="text-label leading-label text-[color:var(--color-text-tertiary)]">
-                  {lane.reason === 'noEntry' ? t('mcp.entryToAdd') : held ? t('mcp.entryOnDisk') : writable ? t('mcp.entryToWrite') : t('mcp.entryToPaste')}
+                  {TO_ADD_BY_HAND.has(lane.reason) ? t('mcp.entryToAdd') : held ? t('mcp.entryOnDisk') : writable ? t('mcp.entryToWrite') : t('mcp.entryToPaste')}
                 </figcaption>
                 <EntryText className={ENTRY_CARD}>{held?.shown ?? configText}</EntryText>
               </figure>

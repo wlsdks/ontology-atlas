@@ -159,23 +159,36 @@ fn each_kind_of_server_reads_apart() {
 }
 
 #[test]
-fn control_center_is_airplay_only_on_the_ports_of_its_receiver() {
-    let mut mac = FakeMac::with_cpu();
-    let center = PathBuf::from("/System/Library/CoreServices/ControlCenter.app");
-    mac.apps
-        .insert(center.clone(), "com.apple.controlcenter".into());
-    for (pid, ports) in [(51, &[5000, 7000][..]), (52, &[50_279])] {
-        outside(&mut mac, pid, "ControlCenter", "/", ports);
-        mac.executables
-            .insert(pid, center.join("Contents/MacOS/ControlCenter"));
+fn the_receiver_is_airplay_only_on_its_own_ports_whichever_program_macos_gives_it() {
+    for (app, name, bundle) in [
+        (
+            "ControlCenter.app",
+            "ControlCenter",
+            "com.apple.controlcenter",
+        ),
+        (
+            "AirPlay Receiver.app",
+            "AirPlayReceiver",
+            "com.apple.airplay.receiver",
+        ),
+    ] {
+        let mut mac = FakeMac::with_cpu();
+        let app = PathBuf::from("/System/Library/CoreServices").join(app);
+        mac.apps.insert(app.clone(), bundle.into());
+        for (pid, ports) in [(51, &[5000, 7000][..]), (52, &[50_279])] {
+            outside(&mut mac, pid, name, "/", ports);
+            mac.executables
+                .insert(pid, app.join("Contents/MacOS").join(name));
+        }
+        outside(&mut mac, 53, "node", "/repo", &[5000]);
+        let rows = rows(&mut mac, &[]);
+        let airplay = rows.iter().filter(|row| row.is_airplay);
+        assert_eq!(
+            airplay.map(|row| &row.ports[..]).collect::<Vec<_>>(),
+            [[5000, 7000]],
+            "{bundle}"
+        );
     }
-    outside(&mut mac, 53, "node", "/repo", &[5000]);
-    let rows = rows(&mut mac, &[]);
-    let airplay = rows.iter().filter(|row| row.is_airplay);
-    assert_eq!(
-        airplay.map(|row| &row.ports[..]).collect::<Vec<_>>(),
-        [[5000, 7000]]
-    );
 }
 
 #[test]

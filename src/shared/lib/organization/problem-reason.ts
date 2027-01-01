@@ -50,6 +50,7 @@ const REASON_KEY: Record<string, string> = {
   'ruling-changed': 'rulingChanged',
   'reading-changed': 'readingChanged',
   'mine-changed': 'mineChanged',
+  'job-changed': 'jobChanged',
   'current-unreadable': 'currentUnreadable',
   'outside-organization': 'outsideOrganization',
   'deliverable-kind-key': 'deliverableKindKey',

@@ -365,6 +365,7 @@ fn error_notice(code: TurnErrorCode, detail: Option<&str>) -> Json {
         }
         TurnErrorCode::ProviderRefused => ("provider-refused", "providerRefused"),
         TurnErrorCode::ModelStopped => ("model-stopped", "modelStopped"),
+        TurnErrorCode::ModelWithoutTools => ("model-without-tools", "modelWithoutTools"),
         TurnErrorCode::Failed => ("failed", "failed"),
     };
     let text = match detail {

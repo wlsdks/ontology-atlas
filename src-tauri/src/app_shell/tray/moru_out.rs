@@ -7,21 +7,25 @@ mod acts;
 mod body;
 mod calls;
 mod card;
+mod card_time;
 mod show;
+mod strokes;
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
-use objc2_app_kit::{NSApplication, NSScreen};
+use objc2_app_kit::{NSApplication, NSEvent, NSScreen, NSWindowOcclusionState};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect};
 use tauri::AppHandle;
 
-use self::acts::{Feeling, Places, Scene, Shot, Story, Times};
+use self::acts::{Feeling, Parting, Places, Scene, Shot, Story, Times};
 use self::body::{Body, Who};
 use self::calls::{Call, Calls, Matter, Why};
 use self::card::{Card, Says};
+use self::card_time::{Before, CardTime};
 use self::show::Show;
+use self::strokes::Strokes;
 use super::clock;
 use super::panel::Ask;
 use super::rows::Shown;
@@ -40,8 +44,9 @@ const FIDGET_FRAME_S: f64 = 1.0 / 20.0;
 const FIDGETS_EVERY: Duration = Duration::from_secs(9);
 const FIDGETS_LATER: Duration = Duration::from_secs(45);
 const LIVELY: Duration = Duration::from_secs(120);
-/// His head stands this high over the floor, and the tip of the card over that.
-const CARD_OVER: f64 = 93.0;
+/// What asks nothing he shows again between, and not as he is about to go.
+const SHOWS_AGAIN_EVERY: Duration = Duration::from_secs(3);
+const LEAST_TO_SHOW_AGAIN: Duration = Duration::from_secs(2);
 const FLOOR_OVER_DOCK: f64 = 6.0;
 const FROM_THE_EDGE: f64 = 148.0;
 const LEFT_OF_THE_ITEM: f64 = 80.0;
@@ -51,9 +56,8 @@ const DOOR_FROM_THE_RIGHT: f64 = 200.0;
 /// Then he only sits there, and says it again to whoever points at him.
 const CARD_STANDS: Duration = Duration::from_secs(20);
 const CARD_AGAIN: Duration = Duration::from_secs(8);
-/// So often within so long a pointer goes over him that it strokes him.
-const STROKES: usize = 4;
-const STROKED_WITHIN: Duration = Duration::from_secs(3);
+/// Nobody saw him for so long. A look at another Space is no absence.
+const FALLS_ASLEEP: Duration = Duration::from_mins(1);
 /// The hours in which he yawns.
 const NIGHT_ENDS: u32 = 5;
 /// What asks nothing goes by itself.
@@ -95,15 +99,16 @@ struct Out {
     places: Places,
     screen: NSRect,
     body: Body,
-    /// When a pointer went over him of late.
-    strokes: Vec<Instant>,
+    strokes: Strokes,
     card: Option<Card>,
     /// Hidden by a press on it, which has to end before it goes.
     hidden: Option<Card>,
-    /// When the card has stood long enough. `None` before he said it.
-    card_until: Option<Instant>,
-    /// On his way back, and whether with thanks. It begins once he stands.
-    leaves: Option<bool>,
+    /// `None` before he said it.
+    card_time: Option<CardTime>,
+    hidden_since: Option<Instant>,
+    is_asleep: bool,
+    /// On his way back. It begins once he stands.
+    leaves: Option<Parting>,
     is_leaving: bool,
     frames: Option<Timer>,
     _arrangement: Arrangement,
@@ -133,9 +138,11 @@ pub(super) fn follows(app: &AppHandle, shown: &Shown) {
         let failed = moru.calls.follow(shown, Instant::now());
         if let Some(failed) = failed
             && comes_out(app).for_failures
-            && moru.may_come()
         {
-            moru.comes(Matter::Of(Box::new(failed)), Feeling::Cries);
+            moru.gives_way();
+            if moru.may_come() {
+                moru.comes(Matter::Of(Box::new(failed)));
+            }
         }
         moru.looks();
     });
@@ -159,7 +166,7 @@ pub(super) fn tells(app: &AppHandle, agent: &str, took: Duration) -> bool {
             },
             others: 0,
         };
-        moru.comes(Matter::Of(Box::new(call)), Feeling::IsProud);
+        moru.comes(Matter::Of(Box::new(call)));
         moru.is_seen()
     })
     .unwrap_or(false)
@@ -170,8 +177,7 @@ pub(super) fn brings(news: News) -> bool {
     with_moru(|moru| {
         let may_come = moru.may_come();
         if may_come {
-            let shows = Feeling::Shows(Scene::of(&news));
-            moru.comes(Matter::Is(news), shows);
+            moru.comes(Matter::Is(news));
         }
         may_come && moru.out.is_some()
     })
@@ -239,16 +245,20 @@ fn the_screen_changed() {
 const fn the_look_was_set() {}
 
 fn is_sent_away() {
-    with_moru(|moru| moru.leaves(false));
+    with_moru(|moru| moru.leaves(Parting::Dismissed));
 }
 
 fn is_opened() {
     let opens = with_moru(|moru| {
         let out = moru.out.as_ref().filter(|out| out.leaves.is_none())?;
         let ask = opens_what(&out.matter);
-        let says_thanks = out.matter.waits().is_some();
+        let is_glad = feeling_of(&out.matter, out.is_long).is_glad();
         let app = moru.app.clone();
-        moru.leaves(says_thanks);
+        moru.leaves(if is_glad {
+            Parting::Cheered
+        } else {
+            Parting::Dismissed
+        });
         Some((app, ask))
     });
     // Once he is free again: Atlas comes to the front, of which macOS tells him.
@@ -303,12 +313,23 @@ impl Moru {
         self.out.is_none() && !self.is_atlas_in_front()
     }
 
+    /// What asks for nothing is not held for a person who is away while somebody needs them.
+    fn gives_way(&mut self) {
+        let holds_news = |out: &Out| out.matter.waits().is_none() && out.card_time.is_some();
+        if let Some(out) = self
+            .out
+            .take_if(|out| holds_news(out) && !out.is_in_sight())
+        {
+            out.body.window.orderOut(None);
+        }
+    }
+
     fn is_seen(&self) -> bool {
         let out = self.out.as_ref();
         out.is_some_and(|out| out.body.window.isOnActiveSpace())
     }
 
-    fn comes(&mut self, matter: Matter, feeling: Feeling) {
+    fn comes(&mut self, matter: Matter) {
         self.turn += 1;
         if let Some(show) = &mut self.show {
             show.ends();
@@ -319,16 +340,16 @@ impl Moru {
             &self.app,
             &self.times,
             matter,
-            (feeling, (!is_night).then_some(self.turn)),
+            (!is_night).then_some(self.turn),
         );
         self.moves();
     }
 
-    fn leaves(&mut self, says_thanks: bool) {
+    fn leaves(&mut self, parting: Parting) {
         if let Some(out) = &mut self.out
             && out.leaves.is_none()
         {
-            out.leaves = Some(says_thanks);
+            out.leaves = Some(parting);
             if let Some(card) = out.card.take() {
                 card.hides();
                 out.hidden = Some(card);
@@ -346,22 +367,26 @@ impl Moru {
         if let Some(show) = self.show.as_mut().filter(|_| is_in_front) {
             show.ends();
         }
+        if wants.for_waits && !is_in_front && self.calls.is_due(now) {
+            self.gives_way();
+        }
         let mut again = vec![];
         if let Some(out) = self.out.as_mut().filter(|out| out.leaves.is_none()) {
+            out.looks_for_the_person(now, &self.times);
+            out.holds_the_card(now);
             let of_a_wait = out.matter.waits();
             let is_for_a_wait = of_a_wait.is_some();
             let still =
                 of_a_wait.and_then(|call| self.calls.still(&self.shown, &call.session.agent));
             let leaves = if is_in_front || (is_for_a_wait && !wants.for_waits) {
-                Some(false)
+                Some(Parting::Dismissed)
             } else if is_for_a_wait && still.is_none() {
-                Some(true)
+                Some(Parting::Answered)
             } else {
-                let is_told = out.card_until.is_some_and(|until| until <= now);
-                (!is_for_a_wait && is_told).then_some(false)
+                (!is_for_a_wait && out.has_told(now)).then_some(Parting::Dismissed)
             };
-            if let Some(says_thanks) = leaves {
-                self.leaves(says_thanks);
+            if let Some(parting) = leaves {
+                self.leaves(parting);
             } else {
                 if is_for_a_wait {
                     let long_at = still
@@ -374,17 +399,16 @@ impl Moru {
                 out.folds_the_card(now);
                 out.fidgets(now, &self.times);
                 again.extend(out.fidget_at);
-                again.extend(out.card_until.filter(|until| *until > now));
+                if !is_for_a_wait && wants.for_waits {
+                    again.extend(self.calls.due_at().filter(|due| *due > now));
+                }
+                let card_until = out.card_time.map(|time| time.until());
+                again.extend(card_until.filter(|until| *until > now));
             }
         }
         if self.out.is_none() && wants.for_waits {
             if let Some(call) = self.calls.call(&self.shown, now, is_in_front) {
-                let feeling = match call.why {
-                    Why::Waits(wish) => Feeling::Calls(wish),
-                    Why::Failed => Feeling::Cries,
-                    Why::Ended { .. } => Feeling::IsProud,
-                };
-                self.comes(Matter::Of(Box::new(call)), feeling);
+                self.comes(Matter::Of(Box::new(call)));
             }
             again.extend(self.calls.due_at());
         }
@@ -467,7 +491,7 @@ impl Out {
         app: &AppHandle,
         times: &Times,
         matter: Matter,
-        (feeling, turn): (Feeling, Option<usize>),
+        turn: Option<usize>,
     ) -> Option<Self> {
         let (screen, places) = places(mtm, app)?;
         let language = language(app);
@@ -477,7 +501,10 @@ impl Out {
             Touch::Over { is_inside: true } => is_pointed_at(),
             Touch::Over { .. } | Touch::Began | Touch::Held { .. } => {}
         });
+        let feeling = feeling_of(&matter, false);
         let story = in_motion(Story::of(feeling, times, &places, false, turn));
+        let arrangement = Arrangement::watch(mtm, the_screen_changed, the_look_was_set)
+            .and_whether_it_is_seen(&body.window, time_passed);
         let mut out = Self {
             mtm,
             language,
@@ -491,14 +518,16 @@ impl Out {
             places,
             screen,
             body,
-            strokes: vec![],
+            strokes: Strokes::default(),
             card: None,
             hidden: None,
-            card_until: None,
+            card_time: None,
+            hidden_since: None,
+            is_asleep: false,
             leaves: None,
             is_leaving: false,
             frames: Some(Timer::every(mtm, FRAME_S, frame_passes)),
-            _arrangement: Arrangement::watch(mtm, the_screen_changed, the_look_was_set),
+            _arrangement: arrangement,
         };
         out.moves(times);
         shows(&out.body.window);
@@ -510,12 +539,13 @@ impl Out {
         self.hidden = None;
         let mut since = self.began.elapsed();
         let has_arrived = self.is_leaving || since >= self.story.arrives_after();
-        if let Some(says_thanks) = self.leaves
+        if let Some(parting) = self.leaves
             && has_arrived
             && !self.is_leaving
         {
             self.is_leaving = true;
-            self.story = in_motion(Story::leaves(times, says_thanks));
+            let ends = self.story.breaks_off(times, &self.places, since);
+            self.story = in_motion(Story::leaves(times, parting, ends));
             self.began = Instant::now();
             since = Duration::ZERO;
         }
@@ -524,23 +554,22 @@ impl Out {
             return true;
         };
         self.body.stands_at(shot, self.screen);
-        if self.leaves.is_none() && has_arrived && self.card_until.is_none() {
+        if self.leaves.is_none() && has_arrived && self.card_time.is_none() {
             let waits = self.matter.waits().is_some();
             let stands = if waits { CARD_STANDS } else { NEWS_STANDS };
-            self.card_until = Some(Instant::now() + stands);
+            self.card_time = Some(CardTime::begins(Instant::now(), stands));
             self.says();
             announce(self.mtm, &self.says_what().spoken());
         }
         if self.story.is_over(since) && self.leaves.is_none() {
             self.frames = None;
             let is_lively = self.came.elapsed() < LIVELY;
-            let after = if is_lively {
-                FIDGETS_EVERY
-            } else {
-                FIDGETS_LATER
+            let after = match self.matter.waits() {
+                None => SHOWS_AGAIN_EVERY,
+                Some(_) if is_lively => FIDGETS_EVERY,
+                Some(_) => FIDGETS_LATER,
             };
-            let waits_on = self.matter.waits().is_some() && !wants_no_motion();
-            self.fidget_at = waits_on.then(|| Instant::now() + after);
+            self.fidget_at = (!wants_no_motion()).then(|| Instant::now() + after);
         }
         false
     }
@@ -550,10 +579,15 @@ impl Out {
             return;
         }
         self.fidget_at = None;
-        let Some(Why::Waits(wish)) = self.matter.waits().map(|call| call.why) else {
-            return;
+        self.story = if let Some(Why::Waits(wish)) = self.matter.waits().map(|call| call.why) {
+            Story::fidgets(times, wish, self.is_long, self.fidgets)
+        } else {
+            let goes_at = self.card_time.map(|time| time.until());
+            if goes_at.is_some_and(|at| at < now + LEAST_TO_SHOW_AGAIN) {
+                return;
+            }
+            Story::shows_again(times, feeling_of(&self.matter, false))
         };
-        self.story = Story::fidgets(times, wish, self.is_long, self.fidgets);
         self.fidgets += 1;
         self.began = now;
         self.frames = Some(Timer::every(self.mtm, FIDGET_FRAME_S, frame_passes));
@@ -562,17 +596,15 @@ impl Out {
     /// A pointer that goes to and fro over him, and not only past him.
     fn may_be_stroked(&mut self, times: &Times) {
         let now = Instant::now();
-        self.strokes.retain(|at| now - *at < STROKED_WITHIN);
-        self.strokes.push(now);
+        let has_stroked = self.strokes.are_over(NSEvent::mouseLocation().x, now);
         let stands_still = self.story.is_over(self.began.elapsed()) && self.leaves.is_none();
-        if self.strokes.len() < STROKES || !stands_still || wants_no_motion() {
+        if !has_stroked || !stands_still || wants_no_motion() {
             return;
         }
-        self.strokes.clear();
         self.story = self.story.is_stroked(times);
         self.began = now;
         self.fidget_at = None;
-        self.frames = Some(Timer::every(self.mtm, FIDGET_FRAME_S, frame_passes));
+        self.frames = Some(Timer::every(self.mtm, FRAME_S, frame_passes));
     }
 
     fn says_what(&self) -> Says {
@@ -581,7 +613,8 @@ impl Out {
 
     fn says(&mut self) {
         let NSRect { origin, size } = self.screen;
-        let over_his_head = origin.y + size.height - self.places.floor + CARD_OVER;
+        let over_his_head = origin.y + size.height - self.places.floor
+            + feeling_of(&self.matter, self.is_long).card_over();
         let tip = NSPoint::new(origin.x + self.places.stays, over_his_head);
         let says = self.says_what();
         self.body.view.is_read(ReadAs::Button, &says.spoken(), None);
@@ -590,18 +623,69 @@ impl Out {
 
     fn says_again(&mut self) {
         // Not before he said it first, nor on his way out.
-        if self.leaves.is_some() || self.card_until.is_none() {
+        let Some(time) = self.card_time.as_mut().filter(|_| self.leaves.is_none()) else {
             return;
-        }
-        let until = Instant::now() + CARD_AGAIN;
-        self.card_until = self.card_until.max(Some(until));
+        };
+        time.lasts_at_least(Instant::now() + CARD_AGAIN);
         if self.card.is_none() {
             self.says();
         }
     }
 
+    fn is_in_sight(&self) -> bool {
+        is_in_sight(&self.body.window)
+    }
+
+    /// He dozes off where nobody is, and starts up once the person is back.
+    fn looks_for_the_person(&mut self, now: Instant, times: &Times) {
+        if self.is_in_sight() {
+            self.hidden_since = None;
+            if self.is_asleep {
+                self.wakes(now, times);
+            }
+            return;
+        }
+        let since = *self.hidden_since.get_or_insert(now);
+        let may_sleep = self.card_time.is_some() && self.frames.is_none() && !wants_no_motion();
+        if self.is_asleep || !may_sleep || now.duration_since(since) < FALLS_ASLEEP {
+            return;
+        }
+        self.is_asleep = true;
+        self.fidget_at = None;
+        self.story = Story::sleeps();
+        if let Some(shot) = self.story.at(times, &self.places, Duration::ZERO) {
+            self.body.stands_at(shot, self.screen);
+        }
+    }
+
+    fn wakes(&mut self, now: Instant, times: &Times) {
+        self.is_asleep = false;
+        self.story = in_motion(Story::wakes(times, feeling_of(&self.matter, self.is_long)));
+        (self.came, self.began, self.fidgets) = (now, now, 0);
+        self.frames = Some(Timer::every(self.mtm, FRAME_S, frame_passes));
+        if self.card.is_none() {
+            self.card_time = Some(CardTime::begins(now, CARD_STANDS));
+            self.says();
+        }
+    }
+
+    fn holds_the_card(&mut self, now: Instant) {
+        let (Some(time), Some(card)) = (&mut self.card_time, &self.card) else {
+            return;
+        };
+        let before = Before {
+            is_in_sight: is_in_sight(&self.body.window),
+            is_under_the_pointer: card.is_under_the_pointer() || self.body.is_under_the_pointer(),
+        };
+        time.goes_on(now, before);
+    }
+
+    fn has_told(&self, now: Instant) -> bool {
+        self.card_time.is_some_and(|time| time.is_over(now))
+    }
+
     fn folds_the_card(&mut self, now: Instant) {
-        if self.card_until.is_some_and(|until| until <= now) {
+        if self.has_told(now) {
             self.card = None;
         }
     }
@@ -617,12 +701,13 @@ impl Out {
         self.matter = matter;
         self.is_long = is_long;
         if gets_long {
+            self.is_asleep = false;
             self.story = in_motion(Story::of(Feeling::Sulks, times, &self.places, true, None));
             (self.came, self.began) = (Instant::now(), Instant::now());
             (self.fidget_at, self.fidgets) = (None, 0);
             self.frames = Some(Timer::every(self.mtm, FRAME_S, frame_passes));
         }
-        if self.card_until.is_some() && (is_another || gets_long) {
+        if self.card_time.is_some() && (is_another || gets_long) {
             self.card = None;
             self.says_again();
             self.body
@@ -654,12 +739,40 @@ impl Out {
     }
 }
 
+const fn feeling_of(matter: &Matter, is_long: bool) -> Feeling {
+    let call = match matter {
+        Matter::Of(call) => call,
+        Matter::Is(news) => return Feeling::Shows(Scene::of(news)),
+    };
+    match call.why {
+        Why::Waits(_) if is_long => Feeling::Sulks,
+        Why::Waits(wish) => Feeling::Calls(wish),
+        Why::Failed => Feeling::Cries,
+        Why::Ended { .. } => Feeling::IsProud,
+    }
+}
+
 fn in_motion(story: Story) -> Story {
     if wants_no_motion() {
         story.still()
     } else {
         story
     }
+}
+
+/// Nothing hides it: no app in full screen, no locked screen, no screen that sleeps.
+fn is_in_sight(window: &KeyPanel) -> bool {
+    window.isOnActiveSpace()
+        && window
+            .occlusionState()
+            .contains(NSWindowOcclusionState::Visible)
+}
+
+fn is_under_the_pointer(window: &KeyPanel) -> bool {
+    let NSRect { origin, size } = window.frame();
+    let at = NSEvent::mouseLocation();
+    (origin.x..origin.x + size.width).contains(&at.x)
+        && (origin.y..origin.y + size.height).contains(&at.y)
 }
 
 /// The one way onto the screen for him and his card.

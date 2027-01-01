@@ -24,6 +24,7 @@ use hardened_git::{BlobAt, CommitId, RepoPath};
 use serde::Serialize;
 
 use crate::changes::{PorcelainRow, get_porcelain_status};
+use crate::classify::refused_by_git;
 use crate::named_commit::{NamedCommit, is_inside};
 use crate::repo::{read_head, valid_hash};
 use crate::runner::{hardened_repository, run_git};
@@ -522,7 +523,7 @@ pub fn moved_by_commits(
 fn branches_being_merged(repo_root: &Path) -> Result<Vec<String>, String> {
     let place = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
     if !place.success {
-        return Err(coded("git-command-failed", place.stderr));
+        return Err(refused_by_git(&place.stderr));
     }
     let git_dir = Path::new(place.stdout.trim_end_matches(['\r', '\n']));
     match fs::read_to_string(git_dir.join("MERGE_HEAD")) {
