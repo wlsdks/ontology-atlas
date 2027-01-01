@@ -9,10 +9,14 @@ import type { TalksHere } from './talk-contract';
  * one that was cleared in its terminal has another id, which its panel hears of only later.
  */
 export function createOpenTalks() {
-  const open = new Set<string>();
+  const open = new Map<string, () => Promise<boolean>>();
+  const keeps = () => Promise.resolve(false);
   return {
     isOpen: (id: string) => open.has(id),
-    hold: (id: string) => void open.add(id),
+    /** `letsGo` is asked when the person picks it in another panel; `false` while this one is at work on it. */
+    hold: (id: string, letsGo: () => Promise<boolean> = keeps) => void open.set(id, letsGo),
+    /** Whether it is free to be opened, after whoever had it was asked. */
+    letGo: async (id: string): Promise<boolean> => !open.has(id) || (await open.get(id)!()),
     leave: (id: string) => void open.delete(id),
     /** For tests, whose stand-ins name their terminals alike: one that ended stays noted. */
     reset: () => open.clear(),

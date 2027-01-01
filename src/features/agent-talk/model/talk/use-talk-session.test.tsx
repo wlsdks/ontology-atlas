@@ -1180,6 +1180,33 @@ describe('a conversation of before', () => {
     await waitFor(() => expect(talk.did.opened).toMatchObject([{ panel: { kind: 'of-a-job', job: 'jobs/refunds.md' } }]));
   });
 
+  it('that another panel has open comes with its words where the person picks it, and that one says so', async () => {
+    const talk = standinTalk();
+    talk.keep('c-5', { lines: [one.line], turns: [one.turn] });
+    const held = await panel({ resumeLatest: true }, talk);
+    await waitFor(() => expect(held.now().sessionId).toBe('c-5'));
+    const other = await panel({}, talk);
+    await act(async () => other.now().switchSession('c-5'));
+    expect(other.now().sessionId).toBe('c-5');
+    expect(users(other.now().events)).toHaveLength(1);
+    await waitFor(() => expect(held.now()).toMatchObject({ status: 'ready', events: [{ kind: 'notice', text: 'talk-went-elsewhere' }] }));
+    expect(held.now().sessionId).not.toBe('c-5');
+  });
+
+  it('that another panel works on stays there, and the panel that asked keeps its own and says why', async () => {
+    const talk = standinTalk();
+    talk.keep('c-5', { stands: 'works', turns: [turnOf('turn-1', { ended: null })] }, { terminal: 'terminal-5' });
+    const held = await panel({ resumeLatest: true }, talk);
+    await waitFor(() => expect(held.now().sessionId).toBe('c-5'));
+    const other = await panel({}, talk);
+    const own = other.now().sessionId;
+    await act(async () => other.now().switchSession('c-5'));
+    expect(other.now().sessionId).toBe(own);
+    expect(notices(other.now().events)).toEqual(['talk-at-work-elsewhere']);
+    expect(held.now().sessionId).toBe('c-5');
+    expect(talk.did.ended).toEqual([]);
+  });
+
   it('whose agent runs is ended where the panel leaves it while it is taken up', async () => {
     const talk = standinTalk();
     talk.keep('c-7', { stands: 'works', turns: [turnOf('turn-1', { ended: null })] }, { terminal: 'terminal-of-before' });
