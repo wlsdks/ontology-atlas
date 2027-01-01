@@ -155,6 +155,10 @@ export function MeaningEditorPanel({
   const whyRef = useRef<HTMLTextAreaElement>(null);
   const emptyDraft = (): Draft => ({ key: NEW_RELATION, declaredBy: null, relation: relationsAllowedFor(source.kind)[0] ?? 'dependsOn', targetId: '', why: '', openedWhy: '', from: null });
   const opening = () => {
+    // Opened for a relation nobody has written yet, the form adds it: there is nothing to cut or to change.
+    if (initialTargetId && !relations.some((row) => row.direction === 'out' && row.relation === initialRelation && row.otherId === initialTargetId)) {
+      return { draft: { ...emptyDraft(), relation: initialRelation, targetId: initialTargetId, why: initialWhy }, alone: true };
+    }
     if (initialTargetId) {
       const draft: Draft = {
         key: `out:${initialRelation}:${initialTargetId}`,
