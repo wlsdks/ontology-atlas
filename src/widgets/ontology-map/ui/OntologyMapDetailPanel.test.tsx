@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render as renderUi, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderUi, screen, within } from "@testing-library/react";
 import { answerAskedClose } from "@/shared/lib/navigation/unsaved-text";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
@@ -86,6 +86,7 @@ function renderPanel(
   onOpenFullDetail?: () => void,
   overrides: {
     documentAddress?: AppAddress | null;
+    meaningEditAddress?: AppAddress | null;
     onCopyHandoff?: () => void;
     owner?: { id: string; title: string } | null;
     title?: string;
@@ -159,7 +160,7 @@ function panelElement(
           ? overrides.documentAddress
           : docsVaultAddress({ slug: "domains/views" })
       }
-      meaningEditAddress={topologyMeaningEditorNodeAddress("domain:views")}
+      meaningEditAddress={overrides.meaningEditAddress !== undefined ? overrides.meaningEditAddress : topologyMeaningEditorNodeAddress("domain:views")}
       labels={labels}
       mtimeConflict={overrides.mtimeConflict ?? false}
       untoldSummary={overrides.untoldSummary}
@@ -1061,13 +1062,20 @@ describe("OntologyMapDetailPanel — footer menus", () => {
 
   it.each([
     ["edit", {}, "map-detail-panel-action-edit", labels.actionEditRelations],
-    ["more", { documentAddress: null }, "map-detail-panel-action-handoff", labels.actionCopyHandoff],
+    ["more", { documentAddress: null, meaningEditAddress: null }, "map-detail-panel-action-handoff", labels.actionCopyHandoff],
   ] as const)("a %s menu holding one action is that action, named by its own label, with no menu trigger", (menu, overrides, testId, label) => {
     renderPanel(undefined, overrides);
     expect(screen.queryByTestId(`map-detail-panel-${menu}-menu-trigger`)).not.toBeInTheDocument();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(screen.getByTestId(testId)).toHaveTextContent(label);
     expect(screen.getByTestId(testId)).not.toHaveAttribute("aria-haspopup");
+  });
+
+  it("gathers two menus of one action each behind one sign, since two long names are wider than the panel", () => {
+    renderPanel(undefined, { documentAddress: null });
+    expect(screen.queryByTestId("map-detail-panel-action-edit")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("map-detail-panel-more-menu-trigger"));
+    expect(within(screen.getByTestId("map-detail-panel-more-menu")).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([labels.actionEditRelations, labels.actionCopyHandoff]);
   });
 
   it("links a lone edit-relations action to the studio deep link", () => {
