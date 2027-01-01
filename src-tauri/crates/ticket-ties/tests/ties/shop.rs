@@ -2,6 +2,8 @@ use std::cell::Cell;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, UNIX_EPOCH};
 
 use ticket_ties::{Changed, NotRead, Progress, Tie, Ties, Watch, read};
 use work_tickets::TicketStore;
@@ -60,8 +62,18 @@ impl Shop {
     }
 
     pub fn ticket(&self, number: u32, may_change: &[&str], commits: Commits<'_>) {
+        self.writes_ticket(number, &text_of(number, may_change, commits));
+    }
+
+    /// Each write is a second later than the one before, and long ago: one of just now is read twice.
+    pub fn writes_ticket(&self, number: u32, text: &str) {
+        static SECONDS: AtomicU64 = AtomicU64::new(1_700_000_000);
         std::fs::create_dir_all(self.store().folder()).unwrap();
-        std::fs::write(self.file_of(number), text_of(number, may_change, commits)).unwrap();
+        let file = self.file_of(number);
+        std::fs::write(&file, text).unwrap();
+        let written = UNIX_EPOCH + Duration::from_secs(SECONDS.fetch_add(1, Ordering::Relaxed));
+        let file = std::fs::File::options().write(true).open(file).unwrap();
+        file.set_modified(written).unwrap();
     }
 
     pub fn ties(&self) -> Ties {

@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_contract::Moment;
 use confined_files::ProbeFolder;
@@ -150,6 +151,13 @@ pub fn read(store: &TicketStore, cache: &Path, watch: &Watch<'_>) -> Result<Ties
     read.map(|()| ties_of(reading.book, not_kept, reading.git_failed))
 }
 
+fn now_ms() -> i64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.map_or(0, |since| {
+        i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
+    })
+}
+
 struct Reading<'a> {
     store: &'a TicketStore,
     watch: &'a Watch<'a>,
@@ -162,6 +170,7 @@ struct Reading<'a> {
 
 impl Reading<'_> {
     fn catch_up(&mut self) -> Result<(), NotRead> {
+        let looked_at_ms = now_ms();
         let stamps = self.stamps()?;
         let known = self.book.tickets.len();
         self.book
@@ -185,7 +194,7 @@ impl Reading<'_> {
             if (self.watch.stop)() {
                 return Err(NotRead::Stopped);
             }
-            self.read_one(number, stamp);
+            self.read_one(number, stamp.to_keep(looked_at_ms));
             progress.read += 1;
             (self.watch.progress)(progress);
         }
