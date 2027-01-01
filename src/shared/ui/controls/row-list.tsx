@@ -1,6 +1,7 @@
-import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode, Ref } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { focusWithoutTooltip } from '@/shared/lib/focus-intent/focus-without-tooltip';
 import { nextRowIndex } from '@/shared/lib/list-rows/next-row-index';
 
 /**
@@ -13,7 +14,16 @@ export const ROW = cn(
   'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
 );
 
-/** Rows walked by the arrow keys, Home and End. The focus moves; what else a walk does, `onWalk` says. */
+/** On what holds several lists that are read as one: the keys walk from the end of one into the next. */
+export const ONE_WALK = { 'data-one-walk': '' } as const;
+
+/** WebKit gives a pressed button no focus, and the keys would then walk nothing. */
+const focusPressed = ({ target }: MouseEvent) => {
+  const row = target instanceof Element ? target.closest<HTMLElement>('[data-row]') : null;
+  if (row && !row.contains(document.activeElement)) focusWithoutTooltip(row, { preventScroll: true });
+};
+
+/** Rows walked by the arrow keys, Home and End, from the one that was pressed too. The focus moves; what else a walk does, `onWalk` says. */
 export function RowList({ label, children, className, testId, onWalk, ref }: {
   label: string;
   children: ReactNode;
@@ -24,7 +34,7 @@ export function RowList({ label, children, className, testId, onWalk, ref }: {
   ref?: Ref<HTMLUListElement>;
 }) {
   const walk = (event: KeyboardEvent<HTMLUListElement>) => {
-    const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-row]')];
+    const rows = [...(event.currentTarget.closest('[data-one-walk]') ?? event.currentTarget).querySelectorAll<HTMLElement>('[data-row]')];
     const at = rows.findIndex((row) => row === document.activeElement);
     if (at < 0) return;
     const next = nextRowIndex(at, event.key, rows.length);
@@ -35,7 +45,7 @@ export function RowList({ label, children, className, testId, onWalk, ref }: {
     if (next !== at) onWalk?.(row);
   };
   return (
-    <ul ref={ref} aria-label={label} data-testid={testId} onKeyDown={walk} className={cn('flex min-w-0 flex-col', className)}>
+    <ul ref={ref} aria-label={label} data-testid={testId} onClickCapture={focusPressed} onKeyDown={walk} className={cn('flex min-w-0 flex-col', className)}>
       {children}
     </ul>
   );

@@ -62,7 +62,8 @@ same in the list and at the head of the opened ticket. Nobody sets it.
   list stands first until one is chosen, and the button that brings it back says **This
   concept's tickets** with their number. A read that fails is said there and tried again.
 - At its foot stands **Work without a ticket** with its number, where there is any.
-- `↑` and `↓` walk the rows, `Enter` opens one, `Esc` ends the search.
+- `↑` and `↓` walk the rows, from one group into the next and on from a row that was
+  pressed, `Enter` opens one, `Esc` ends the search.
 
 ## An opened ticket
 

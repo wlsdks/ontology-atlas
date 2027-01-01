@@ -12,6 +12,7 @@ import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll
 import { useTicketSearch, type TicketSearch } from '@/shared/lib/tickets/use-ticket-search';
 import { CloseButton, IconButton } from '@/shared/ui';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
+import { ONE_WALK } from '@/shared/ui/controls/row-list';
 import { TextPress, textPressClass } from '@/shared/ui/controls/text-press';
 import { Input } from '@/shared/ui/fields/input';
 import { Tooltip } from '@/shared/ui/hints/tooltip';
@@ -115,7 +116,7 @@ export function TicketsSide({ place, root, map, list, groups, opened, view, isSt
           </div>
         )}
       </div>
-      <div ref={listRef} data-testid="tickets-rows" style={scrollEdgeMask(edges)} className="min-h-0 flex-1 scroll-py-9 overflow-y-auto overscroll-contain pb-5 [scrollbar-width:none]">
+      <div ref={listRef} {...ONE_WALK} data-testid="tickets-rows" style={scrollEdgeMask(edges)} className="min-h-0 flex-1 scroll-py-9 overflow-y-auto overscroll-contain pb-5 [scrollbar-width:none]">
         {isStale ? <p role="status" data-testid="tickets-stale" className={cn(LIST_SAYS, 'pt-3')}>{t('stale')}</p> : null}
         {!isSearching ? <LiveTicketList groups={groups} {...rows} after={list.older > 0 ? t('older', { count: list.older }) : null} /> : found ? <TicketList groups={found} {...rows} /> : null}
         {isSearching ? (

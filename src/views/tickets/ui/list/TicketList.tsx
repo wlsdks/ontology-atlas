@@ -34,7 +34,7 @@ export function LiveTicketList({ after, ...props }: TicketListProps & { after: s
 
 const groupKey = (group: TicketGroup) => ('day' in group ? `${group.kind} ${group.day}` : group.kind);
 
-/** Every ticket under what became of it. The arrow keys walk the rows of a group. */
+/** Every ticket under what became of it. The arrow keys walk the rows of all groups, inside what holds `ONE_WALK`. */
 export function TicketList({ groups, opened, questionOf, words, onOpen }: TicketListProps) {
   return groups.map((group) => {
     const key = groupKey(group);

@@ -269,6 +269,23 @@ test("the list is walked and searched from the keyboard, and coming back opens w
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-23");
 });
 
+test("the arrow keys go on from one group into the next, and no hint stands over a ticket that opened by itself", async ({ page }) => {
+  await openTickets(page, "?ticket=T-21");
+  const lastOpen = page.locator('[data-ticket-group="open"] [data-row]').last();
+  await lastOpen.click();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('[data-ticket-group="open"] + section [data-row]').first()).toBeFocused();
+  await row(page, "T-21").click();
+  await page.getByTestId("ticket-remove").focus();
+  await page.keyboard.press("Enter");
+  await expect(row(page, "T-24")).toBeFocused();
+  expect(await row(page, "T-24").locator("[data-row-title]").evaluate((title) => title.scrollWidth > title.clientWidth), "its title is cut, so it has a hint").toBe(true);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("tooltip")).toHaveCount(1);
+});
+
 test("the first screen shows the rule word for word before it is added", async ({ page }) => {
   await openTickets(page, "", (planted) => {
     if (planted.list.kind === "read") Object.assign(planted.list, { rows: [], older: 0 });
