@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { EMPTY_BOX, ownWords, seatRequest, takeWordsBack, writeIn, type SeatedRequest } from './message-box';
+import { EMPTY_BOX, outlivesScreen, ownWords, seatRequest, takeWordsBack, writeIn, type SeatedRequest } from './message-box';
 
 const HALF = 'half of my own message';
 const asked = (lead: string, detail: string | null = null): SeatedRequest => ({ lead, detail, full: detail ? `${lead}\n\n${detail}` : lead });
@@ -36,6 +36,14 @@ describe('a request in a message box', () => {
     expect(seatRequest(typed(FIND_X.lead), FIND_X).aside, 'the same words are not two').toBe('');
   });
 
+  it('that the person rewrote is set aside whole for the next one, and outlives its screen so', () => {
+    const edited = 'Find x and y.\nAnswer in one line.';
+    const box = writeIn(seatRequest(typed(HALF), FIND_X), edited);
+    expect(outlivesScreen(box)).toEqual(typed(`${HALF}\n\n${edited}`));
+    expect(seatRequest(box, asked('Find z.')).aside).toBe(`${HALF}\n\n${edited}`);
+    expect(outlivesScreen(writeIn(box, FIND_X.lead)), 'put back as it was, it goes as it came').toEqual(typed(HALF));
+  });
+
   it('keeps the words after it when the person takes them back, and none are then left aside', () => {
     const both = takeWordsBack(seatRequest(typed(HALF), FIND_X));
     expect(both).toEqual({ ...EMPTY_BOX, draft: `${FIND_X.lead}\n\n${HALF}`, request: FIND_X });
@@ -50,7 +58,8 @@ describe('the words of a box that are the person’s own', () => {
     ['nothing of an untouched request', FIND_X.lead, ''],
     ['what follows its last line', `${FIND_X.lead} And test it.`, 'And test it.'],
     ['paragraphs around it', `Hello.\n\n${FIND_X.lead}\n\nAnd\n\ntest it.`, 'Hello.\n\nAnd\n\ntest it.'],
-    ['a line they rewrote, whole', 'Find x and y.\nAnswer in one line.', 'Find x and y.'],
+    ['the whole text once they rewrote a line', 'Find x and y.\nAnswer in one line.', 'Find x and y.\nAnswer in one line.'],
+    ['the whole text once they took a line out', 'Find x.\n\nAnd test it.', 'Find x.\n\nAnd test it.'],
     ['all of it, once they wrote another', 'Something else.', 'Something else.'],
   ])('are %s', (_what, draft, own) => {
     expect(inBox(draft)).toBe(own);
