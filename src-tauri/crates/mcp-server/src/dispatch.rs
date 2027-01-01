@@ -28,6 +28,8 @@ use crate::write_checkpoint::{self, Permit};
 use crate::write_receipts::{self, EachWrite};
 use crate::write_tool::WriteTool;
 
+const CONNECTION_INFO: &str = "connection_info";
+
 /// What a handler can see of the call it answers.
 pub struct CallContext<'a> {
     session: &'a Arc<Session>,
@@ -232,6 +234,18 @@ fn run_checked(
     // with the call that does its job now.
     if let Some(replacement) = surface.retired_and_gone(name) {
         return Err(ToolError::tool_retired(name, replacement));
+    }
+    // Before any tool, known or not, so that none added later reads the folder. Only the tool that
+    // says which folder this is, and reads none, still answers.
+    if name != CONNECTION_INFO {
+        let refused = context.config().refuse_unnamed_wide_vault();
+        refused.map_err(|error| {
+            if surface.is_ticket_tool(name) {
+                tools::tickets::told_to_go_on(error)
+            } else {
+                error.ending_in("Until then go on with the work without this server.")
+            }
+        })?;
     }
     if surface.is_ticket_tool(name) {
         return run_ticket_tool(context, surface, name, arguments)

@@ -22,6 +22,7 @@ mod organization_graph;
 pub mod organization_map;
 pub mod organization_report;
 mod overview;
+mod place_of_jobs;
 mod process_flow;
 mod read_log;
 mod risks;
@@ -91,13 +92,14 @@ pub use overview::{
     Overview, OverviewAnswer, OverviewClaim, OverviewDocument, OverviewRelation, folder_signals,
     overview,
 };
+pub use place_of_jobs::{PlaceOfJobs, has_organization_map};
 pub use process_flow::{
     BasisCount, FlowArrow, FlowCommitment, FlowCondition, FlowCount, FlowGate, FlowGoal, FlowLink,
     FlowMeasure, FlowStep, FlowTarget, FlowValue, OrganizationFlow, ProcessFlow, organization_flow,
 };
 pub use read_log::{
-    READ_LOG_PATH, READ_LOG_SLUG, append_read_entry, is_read_time, read_log_days, read_log_sources,
-    reads_back_as_written,
+    READ_LOG_PATH, READ_LOG_SLUG, append_quoted_entry, append_read_entry, is_read_time,
+    read_log_days, read_log_sources, reads_back_as_written,
 };
 pub use risks::{
     DUE_SOON_DAYS, LOAD_BEARING_LINKS, LOAD_BEARING_RELATIONS, ONE_SEAT_DECISIONS, Risk, RiskKind,
@@ -105,8 +107,8 @@ pub use risks::{
 };
 pub use rules_file::{
     CopyNames, JobEntry, JobFileProblem, KeepRefusal, KeptAnswer, NotRead, NotReadReason,
-    RenameRefusal, RenamedJob, RulesDocument, RulesFile, RulesFolder, SaidWords, Signature, ToKeep,
-    is_taught_job, keep_answer, rename_job,
+    RULES_DIR, RenameRefusal, RenamedJob, RulesDocument, RulesFile, RulesFolder, SaidWords,
+    Signature, ToKeep, is_among_the_rules, is_taught_job, keep_answer, rename_job,
 };
 pub use ruling::{
     RuleOutAsk, Ruled, RulingRefusal, ask_rule_out, refuse_outside_organization, restore_ruled_out,

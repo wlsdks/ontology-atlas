@@ -29,6 +29,9 @@ export function lineRange(content: string, line: number): { start: number; end: 
   return { start, end: end === -1 ? content.length : end };
 }
 
+/** Where a screen opens the editor: a line of the file, or the properties at its top, where one is missing. */
+export type EditorOpening = number | 'fields';
+
 /** Wraps the selection (or the placeholder when nothing is selected) and selects the wrapped text. */
 export function wrapSelectionEdit(
   content: string,

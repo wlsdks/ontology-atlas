@@ -404,9 +404,15 @@ pub(crate) fn by_work(overview: &Overview) -> ByWork {
         })
         .collect();
     bands.sort_by(|(a, one), (b, other)| {
-        (a.place(), one.work.as_str()).cmp(&(b.place(), other.work.as_str()))
+        (a.place())
+            .cmp(&b.place())
+            .then_with(|| in_counting_order(&one.work, &other.work))
     });
-    unattached.sort_by_key(|(findings, at)| (findings.place(), folder.slug(*at)));
+    unattached.sort_by(|(a, one), (b, other)| {
+        (a.place())
+            .cmp(&b.place())
+            .then_with(|| in_counting_order(folder.slug(*one), folder.slug(*other)))
+    });
     ByWork {
         bands: bands.into_iter().map(|(_, band)| band).collect(),
         unattached: unattached
@@ -414,6 +420,30 @@ pub(crate) fn by_work(overview: &Overview) -> ByWork {
             .map(|(_, at)| folder.slug(at).to_string())
             .collect(),
     }
+}
+
+/// Two names as a person files them: a run of digits by its number, so 11 comes before 100.
+fn in_counting_order(one: &str, other: &str) -> std::cmp::Ordering {
+    let digits =
+        |text: &str| text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let (mut left, mut right) = (one, other);
+    while let (Some(a), Some(b)) = (left.chars().next(), right.chars().next()) {
+        let (number, its) = (digits(left), digits(right));
+        let (taken, its, order) = if number > 0 && its > 0 {
+            let (a, b) = (
+                left[..number].trim_start_matches('0'),
+                right[..its].trim_start_matches('0'),
+            );
+            (number, its, a.len().cmp(&b.len()).then_with(|| a.cmp(b)))
+        } else {
+            (a.len_utf8(), b.len_utf8(), a.cmp(&b))
+        };
+        if order.is_ne() {
+            return order;
+        }
+        (left, right) = (&left[taken..], &right[its..]);
+    }
+    left.len().cmp(&right.len()).then_with(|| one.cmp(other))
 }
 
 /// One band of `work`, whose `documents` are in slug order.
@@ -455,6 +485,32 @@ mod tests {
     use crate::organization_document::OpenQuestion;
     use crate::overview::OverviewRelation;
     use crate::signals::{AccountsDiffer, NotKnown, PastDue};
+
+    #[test]
+    fn numbered_works_stand_in_counting_order() {
+        let mut names = [
+            "work/100",
+            "work/11",
+            "work/10",
+            "work/2",
+            "work/02-b",
+            "입고-9",
+            "입고-10",
+        ];
+        names.sort_by(|a, b| in_counting_order(a, b));
+        assert_eq!(
+            names,
+            [
+                "work/2",
+                "work/02-b",
+                "work/10",
+                "work/11",
+                "work/100",
+                "입고-9",
+                "입고-10"
+            ]
+        );
+    }
 
     fn kind_of(slug: &str) -> DocumentType {
         crate::shape::type_of_document_slug(&full(slug)).unwrap()

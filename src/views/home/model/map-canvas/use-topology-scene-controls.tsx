@@ -77,13 +77,13 @@ export function useTopologySceneControls({
   const drawerOpen = drawerProject !== null || selectedOntologyNode !== null;
   const {
     pathLensNodeIds, pathLensEdgeIds,
-    allMapNodeIds, allExpandedParentIds, pathExpandedParents, pathChipState, pathChipLabel, pathChipOutcome,
+    realmNodeIds, allExpandedParentIds, pathExpandedParents, pathChipState, pathChipLabel, pathChipOutcome,
     pathPacketCopied, copyPathPacket,
   } = useTopologyPathLens({
     sourceSlug: pathSourceSlug, targetSlug: pathTargetSlug, projectBySlug,
     ontologyNodes: ontologyInsight?.nodes,
     mapNodes: ontologyMapGraph.nodes, mapEdges: ontologyMapGraph.edges,
-    expandedParentSet, locale: activeLocale, t,
+    expandedParentSet, realmRootId: resolvedRealmSlug, locale: activeLocale, t,
   });
   const mapLensIds =
     analysisMode === "path"
@@ -91,7 +91,7 @@ export function useTopologySceneControls({
       : routedConstellation
         ? routedConstellation.memberSlugs
         : expandAllActive
-          ? allMapNodeIds
+          ? realmNodeIds
           : spotlightLitIds;
   const mapLensKind =
     analysisMode === "path"
@@ -121,7 +121,6 @@ export function useTopologySceneControls({
       focusedHubSlug: null,
       pathSourceSlug: null,
       pathTargetSlug: null,
-      realmSlug: null,
       expandedParents: [],
       meaningEditorIntent: false,
       meaningEditParam: null,

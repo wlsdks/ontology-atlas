@@ -200,7 +200,7 @@ export function AtlasGitPanel({
     hasRemoteOnly: remoteState === "tracking" && (status?.behind ?? 0) > 0,
   });
 
-  const { restoreBusy, restoreSaid, unheld, restoreDocument, putBackDocument } = useGitRestore({
+  const { moveOn, restoreBusy, restoreSaid, unheld, restoreDocument, putBackDocument } = useGitRestore({
     vaultPath,
     refresh: async () => {
       await refresh();
@@ -260,7 +260,10 @@ export function AtlasGitPanel({
           statusCounts={statusCounts}
           changeCount={changes.length}
           selection={selection}
-          setSelection={selectStep}
+          setSelection={(next) => {
+            moveOn();
+            selectStep(next);
+          }}
           diffFiles={diffFiles}
           diffTooLarge={diffTooLarge}
           history={localizedHistory}
@@ -285,7 +288,10 @@ export function AtlasGitPanel({
           unheld={unheld}
           onPutBack={() => void putBackDocument()}
           selectedPath={selectedPath}
-          setSelectedPath={setSelectedPath}
+          setSelectedPath={(path) => {
+            moveOn();
+            setSelectedPath(path);
+          }}
           remoteState={remoteState}
           remoteBusy={remoteBusy}
           lastFetchMs={lastFetchMs}

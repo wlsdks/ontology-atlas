@@ -116,6 +116,7 @@
     "unreadable": "파일은 그대로예요. Atlas가 계속 다시 읽어 볼게요.",
     "choose": "코드 폴더 고르기",
     "again": "다시 읽기",
+    "openGit": "Git 화면 열기",
     "folder-gone": "{project}에 연결한 코드 폴더가 원래 자리에 없어요."
   },
   "quote": "“{words}”",

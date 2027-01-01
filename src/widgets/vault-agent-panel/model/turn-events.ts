@@ -25,6 +25,7 @@ export interface VaultAgentNotices {
   cloudModelUnconfirmed: string;
   providerRefused: string;
   modelStopped: string;
+  modelWithoutTools: string;
   failed: string;
 }
 
@@ -43,6 +44,7 @@ const ERROR_NOTICE: Record<TurnErrorCode, keyof Omit<VaultAgentNotices, 'noToolC
   'cloud-model-unconfirmed': 'cloudModelUnconfirmed',
   'provider-refused': 'providerRefused',
   'model-stopped': 'modelStopped',
+  'model-without-tools': 'modelWithoutTools',
   failed: 'failed',
 };
 

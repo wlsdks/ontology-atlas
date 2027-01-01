@@ -70,6 +70,8 @@ export interface StandingRow extends ChangesBehind {
   part: ListedPart;
   /** Every change behind the part, newest first; `null` when Git could not say. */
   commits: readonly ChangeSince[] | null;
+  /** The document had an edit nobody committed then, which puts the commit it is compared from further back. */
+  wasEdited?: boolean;
 }
 
 export interface RecheckDesk {

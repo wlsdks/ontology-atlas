@@ -1,7 +1,9 @@
 import {
   useEffect,
+  useRef,
   type RefObject
 } from "react";
+import { keepEqualSet } from "@/shared/lib/identity/keep-if-equal";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { DomeRuntime } from "../../../model/dome-view/runtime";
 import type { TopologyMapLensKind } from "../../../model/visibility/path-lens";
@@ -27,6 +29,8 @@ interface Dependencies {
   beginCameraTween: (target: CameraTarget, durationOverrideMs?: number) => void;
   domeRuntimeRef: RefObject<DomeRuntime | null>;
   mapLensKindRef: RefObject<TopologyMapLensKind>;
+  /** What the recent-changes lens lights, null while it is off. */
+  recentLensIds: ReadonlySet<string> | null;
 }
 
 /** Apply expansion changes to the visibility and appearance clocks. */
@@ -47,12 +51,17 @@ export function useTopologyClusterExpansion({
   beginCameraTween,
   domeRuntimeRef,
   mapLensKindRef,
+  recentLensIds,
 }: Dependencies) {
+  const previousRecentLensRef = useRef(recentLensIds);
 
   useEffect(() => {
     const previous = previousExpandedParentsRef.current;
     previousExpandedParentsRef.current = expandedParents;
     expandedParentsRef.current = expandedParents;
+    const lensBefore = previousRecentLensRef.current;
+    previousRecentLensRef.current = recentLensIds;
+    const openedByLens = recentLensIds !== null && (lensBefore === null || keepEqualSet(lensBefore, recentLensIds) !== lensBefore);
     // An expansion toggle is a static state transition: wake even while idle
     // skipping so the collapsed children appearing or disappearing is drawn at
     // once.
@@ -68,6 +77,8 @@ export function useTopologyClusterExpansion({
       }
     }
     if (newlyExpanded === null) return;
+    // The lens opens what holds its concepts so they can be lit; it moves the map for nobody.
+    if (openedByLens) return;
     /*
      * 3D draws every node and frames with its own projection, so a dive from 2D coordinates would aim at
      * nothing; a selection opening its ancestors must not move the 3D view.
@@ -118,6 +129,6 @@ export function useTopologyClusterExpansion({
     // with once the tween ends or is interrupted.
     cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
     beginCameraTween(target);
-  }, [expandedParents, beginCameraTween, cameraTokens, domeRuntimeRef, previousExpandedParentsRef, expandedParentsRef, lastActiveMsRef, worldRef, viewportRef, hasInitializedRef, overviewScaleRef, dampingRef, cameraTargetRef, userDrivenCameraRef, cameraAngularFreqRef, mapLensKindRef]);
+  }, [expandedParents, beginCameraTween, cameraTokens, domeRuntimeRef, previousExpandedParentsRef, expandedParentsRef, recentLensIds, lastActiveMsRef, worldRef, viewportRef, hasInitializedRef, overviewScaleRef, dampingRef, cameraTargetRef, userDrivenCameraRef, cameraAngularFreqRef, mapLensKindRef]);
 
 }

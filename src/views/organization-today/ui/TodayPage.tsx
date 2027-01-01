@@ -7,6 +7,7 @@ import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { folderRoles } from '@/shared/lib/organization/folder-roles';
 import { holderUnread } from '@/shared/lib/organization/unread-files';
@@ -116,6 +117,8 @@ export function TodayPage() {
   }, [t, toast, words]);
 
   // The folder is kept with the promise: one switched under the form closes it.
+  /** What Deliverables reads as the document the person left open, so the press arrives on this one. */
+  const openDraft = (path: string) => writeArrivalMemory(`${rootPath}:deliverables-document`, { kind: 'deliverable', path });
   const [ending, setEnding] = useState<{ rootPath: string; promise: OpenPromise } | null>(null);
   const recordingOf = (risk: OrganizationRisk) => {
     const promise = today && rootPath ? promiseOf(risk, today) : null;
@@ -201,7 +204,7 @@ export function TodayPage() {
           ) : today ? (
             <>
             {today.sourcesUnread.length > 0 ? <UnreadHeadline sources={today.sourcesUnread} rootPath={rootPath} words={words} /> : null}
-            <TodayDay today={today} words={words} leadOpenRef={leadOpenRef} rowsRef={rowsRef} onOpen={open} onCopy={(risk) => void copyAsk(risk)} recordingOf={recordingOf} />
+            <TodayDay today={today} words={words} leadOpenRef={leadOpenRef} rowsRef={rowsRef} onOpenDraft={openDraft} onOpen={open} onCopy={(risk) => void copyAsk(risk)} recordingOf={recordingOf} />
             </>
           ) : null}
         </div>
@@ -230,11 +233,12 @@ function TodayStart({ rootPath, title }: { rootPath: string | null; title: strin
  * The day at rest: the two columns; on a day with nothing, one column of the sentence, the next five
  * days, and one line each for what might break and whom to ask.
  */
-function TodayDay({ today, words, leadOpenRef, rowsRef, onOpen, onCopy, recordingOf }: {
+function TodayDay({ today, words, leadOpenRef, rowsRef, onOpen, onOpenDraft, onCopy, recordingOf }: {
   today: OrganizationToday;
   words: TodayWords;
   leadOpenRef: Ref<HTMLButtonElement>;
   rowsRef: Ref<HTMLElement>;
+  onOpenDraft: (path: string) => void;
   onOpen: (index: number) => void;
   onCopy: (risk: OrganizationRisk) => void;
   recordingOf: (risk: OrganizationRisk) => (() => void) | null;
@@ -265,7 +269,7 @@ function TodayDay({ today, words, leadOpenRef, rowsRef, onOpen, onCopy, recordin
               </button>
             ) : null}
             <AskSection today={today} words={words} questionsShown={false} />
-            <DraftsSection today={today} words={words} />
+            <DraftsSection today={today} words={words} onOpen={onOpenDraft} />
           </div>
         </div>
       </div>
@@ -288,7 +292,7 @@ function TodayDay({ today, words, leadOpenRef, rowsRef, onOpen, onCopy, recordin
       <div className="flex min-w-0 flex-col gap-12 [grid-area:side]">
         <PromisesSection today={today.today} promises={today.promises} seat={today.seat} words={words} />
         <AskSection today={today} words={words} />
-        <DraftsSection today={today} words={words} />
+        <DraftsSection today={today} words={words} onOpen={onOpenDraft} />
       </div>
       <div className="flex min-w-0 flex-col gap-12 [grid-area:rest]">
         <NewSection today={today} words={words} />

@@ -54,9 +54,9 @@ export function useFolderMcp() {
       file: !status
         ? null
         : client.id === 'claude-code'
-          ? fileState(status.mcpJson, status.mcpJsonValid, status.mcpJsonLacksEntry, Boolean(status.mcpJsonEntry))
+          ? status.mcpJsonLinked ? 'linked' : fileState(status.mcpJson, status.mcpJsonValid, status.mcpJsonLacksEntry, Boolean(status.mcpJsonEntry))
           : client.id === 'codex'
-            ? fileState(status.codexConfig, status.codexConfigValid, status.codexConfigLacksEntry, Boolean(status.codexRegisteredCommand))
+            ? status.codexConfigLinked ? 'linked' : fileState(status.codexConfig, status.codexConfigValid, status.codexConfigLacksEntry, Boolean(status.codexRegisteredCommand))
             : null,
       folderOpen,
       server: server.pending ? 'pending' : server.launch ? 'ready' : 'missing',

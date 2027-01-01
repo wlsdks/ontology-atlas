@@ -11,7 +11,7 @@ import { Surface } from '@/shared/ui/surfaces/surface';
 import { cn } from '@/shared/lib/cn';
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { AgentWorkFact } from './AgentWorkFact';
-import { AgentMascotPresence } from './AgentMascotPresence';
+import { AgentWorkSpoken } from './AgentWorkSpoken';
 import type { AgentActivityFeed } from '../model/use-agent-activity-feed';
 import type { AgentLiveWorkInput } from '../model/agent-work-projection';
 
@@ -193,8 +193,8 @@ export function AgentActivityChip({
       data-testid="agent-activity-chip"
       data-work-mode={feed.work.mode}
     >
-      {/* Mounted through the end of the work, so he can show that it ended well. */}
-      <AgentMascotPresence feed={feed} />
+      {/* Mounted through the end of the work, so that the end is told too. */}
+      <AgentWorkSpoken feed={feed} />
       {showStatus ? (
       <ChromeGroup
         aria-label={groupLabel}

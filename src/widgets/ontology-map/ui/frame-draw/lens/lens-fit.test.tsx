@@ -40,7 +40,7 @@ function lens(initial: readonly MapLensMark[] | null, fits: () => boolean = () =
     lensFitIdsRef: ref<ReadonlySet<string> | null>(null),
     lensLitIdsRef: ref<ReadonlySet<string> | null>(null),
     userDrivenCameraRef: ref(false),
-    cameraGestureRevisionRef: ref(0),
+    cameraGestureRevisionRef: ref(0), heldCamera: { target: () => null },
     lastActiveMsRef: ref(0),
     reducedMotionRef: ref(false),
     runSpotlightFitRef: ref<(() => boolean) | null>(vi.fn(fits)),

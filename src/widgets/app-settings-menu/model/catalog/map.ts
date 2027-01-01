@@ -13,6 +13,7 @@ import {
   writeHexRelief,
   writeMapView,
 } from '@/shared/lib/preferences/map-view-preferences';
+import { indexCollapsedPreference } from '@/shared/lib/preferences/index-panel-preference';
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
 import { walkedPathPreference } from '@/shared/lib/preferences/walked-path-preference';
 import { definedSettingPreference, settingPreference, type SettingPreference } from '@/shared/lib/settings/setting-preference';
@@ -95,7 +96,13 @@ export const MAP_CATALOG: readonly SettingsCatalogEntry[] = [
     }),
     valueName: speedName,
   },
-  { id: 'index-default', section: 'map', labelKey: 'nav.settingsMenu.indexDefaultLabel' },
+  {
+    id: 'index-default',
+    section: 'map',
+    labelKey: 'nav.settingsMenu.indexDefaultLabel',
+    preference: settingPreference(indexCollapsedPreference),
+    valueName: switchName('nav.settingsMenu.indexDefaultCollapsed', 'nav.settingsMenu.indexDefaultExpanded'),
+  },
   {
     id: 'walked-path',
     section: 'map',

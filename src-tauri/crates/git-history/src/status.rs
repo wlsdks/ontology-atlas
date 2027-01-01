@@ -13,6 +13,7 @@ use super::repo::{
     vault_pathspec,
 };
 use super::runner::run_git;
+use git_calls::remote_address::origin_address;
 use granted_vault::GrantedVault;
 use shown_changes::changes::{get_folder_changes, staged_outside_vault};
 
@@ -69,6 +70,13 @@ pub struct GitStatusResult {
     /// Read locally, never contacting the remote. "No remote", "never pushed" and
     /// "no branch" need different next steps, or connecting a remote overwrites origin.
     pub has_origin: bool,
+    /// Absent where a press could not change it as one address (`origin_address`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    origin_address: Option<String>,
+    /// The address holds a user name or a token, which stays out of `origin_address`. Alone, it may
+    /// hold one anywhere, and none of it is told.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    origin_hides_sign_in: bool,
     /// Nothing can be sent until a branch is checked out.
     detached: bool,
     /// `None` before the first commit.
@@ -104,6 +112,8 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
                 ahead_without_merges: None,
                 ahead_in_folder: None,
                 has_origin: false,
+                origin_address: None,
+                origin_hides_sign_in: false,
                 detached: false,
                 head_short_hash: None,
                 head_hash: None,
@@ -141,6 +151,13 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             None => None,
         };
 
+        let has_origin = get_remote_url(&repo_root, "origin")?.is_some();
+        let origin = if has_origin {
+            origin_address(&repo_root)?
+        } else {
+            None
+        };
+
         Ok(GitStatusResult {
             initialized: true,
             holds_git_data: false,
@@ -157,7 +174,9 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             ahead_ids_cut: only_here.cut,
             ahead_without_merges: only_here.without_merges,
             ahead_in_folder: only_here.in_folder,
-            has_origin: get_remote_url(&repo_root, "origin")?.is_some(),
+            has_origin,
+            origin_hides_sign_in: origin.as_ref().is_some_and(|it| it.hides_sign_in),
+            origin_address: origin.and_then(|it| it.address),
             detached: checked_out.is_none(),
             head_short_hash,
             head_hash,

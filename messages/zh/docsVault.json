@@ -353,6 +353,7 @@
     "tocHeading": "目录",
     "noHeadings": "这篇文档没有 h2/h3 标题。",
     "notLocalFile": "这篇文档不是本地文件夹里的文件。",
+    "tocInserted": "已在“{name}”中插入目录。",
     "tocFailed": "无法插入目录，请重试。",
     "vaultConflict": "未保存：此文件已先在外部被修改（其他编辑器或智能体）。请查看更改后再试。",
     "moveFailed": "无法移动文件，请重试。",

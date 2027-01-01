@@ -102,6 +102,14 @@ describe('removeMcpJsonEntry', () => {
     expect(files['.mcp.json']).toBe(mine);
   });
 
+  it('tells a link, which the folder shows no file for, from a file that is not there', async () => {
+    const { root } = folder({});
+    const status = async () => (await readVaultSidecars(root, ['agentConfigStatus'])).agentConfigStatus;
+    expect(await status()).toMatchObject({ mcpJson: false, mcpJsonLinked: false, codexConfigLinked: false });
+    links.names = ['.mcp.json', '.codex'];
+    expect(await status()).toMatchObject({ mcpJsonLinked: true, codexConfigLinked: true });
+  });
+
   it('refuses a file that is a link, and says so before the press', async () => {
     const text = '{"mcpServers":{"ontology-atlas":{"command":"y"}}}';
     const { root, files } = folder({ '.mcp.json': text });

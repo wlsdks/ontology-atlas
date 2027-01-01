@@ -1,6 +1,8 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
+
 import { addedProjects } from './added-projects';
 import { useTaskProjects } from './task-projects';
 
@@ -29,6 +31,17 @@ it('calls the open folder by its project, not by its map, whichever work is on s
     expect(result.current?.open.map(({ name }) => name)).toEqual(['shop', 'blog']);
     expect(result.current?.meant).toBe('/code/shop');
   }
+});
+
+it('calls a project without Git by its folder, where the map is all that Work could look at', () => {
+  addedProjects.add('/work/blog');
+  noteOpenedProject('/people/calm/atlas', '/people/calm');
+  const { result } = renderHook(() => useTaskProjects('/people/calm/atlas', '/people/calm/atlas'));
+  expect(result.current?.open).toEqual([{ path: '/people/calm', name: 'calm' }, { path: '/work/blog', name: 'blog' }]);
+  expect(result.current?.meant).toBe('/people/calm');
+  // A repository that is called `atlas` itself.
+  const own = renderHook(() => useTaskProjects('/people/dana/atlas', '/people/dana/atlas'));
+  expect(own.result.current?.meant).toBe('/people/dana/atlas');
 });
 
 it('lists the open folder beside the projects that were opened together, and means it', () => {

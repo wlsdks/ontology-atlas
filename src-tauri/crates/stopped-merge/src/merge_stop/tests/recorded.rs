@@ -93,7 +93,11 @@ fn steady(value: &mut Value) {
                     }
                     "file" => *field = json!("/work/shop/.git/index.lock"),
                     "question" => *field = json!("question"),
-                    "reason" if field.as_str().is_some_and(|it| it.contains("index.lock")) => {
+                    "reason"
+                        if field
+                            .as_str()
+                            .is_some_and(crate::classify::is_over_the_index_lock) =>
+                    {
                         let lock = "/work/shop/.git/index.lock";
                         *field = json!(format!("fatal: Unable to create '{lock}': File exists."));
                     }

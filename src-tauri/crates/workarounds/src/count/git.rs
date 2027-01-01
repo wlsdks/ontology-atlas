@@ -6,13 +6,14 @@ use std::path::Path;
 use hardened_git::{BlobAt, CommitId, RepoPath};
 
 use atlas_contract::coded_error::coded;
+use git_calls::classify::refused_by_git;
 use git_calls::runner::LocalRun;
 
 /// One read's standard output; a refusal is `git-command-failed` with what Git said.
 fn git_bytes(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     let output = git_calls::runner::run_local(root, LocalRun::Read, args)?;
     if !output.success() {
-        return Err(coded("git-command-failed", output.stderr_text().trim()));
+        return Err(refused_by_git(&output.stderr_text()));
     }
     Ok(output.stdout)
 }

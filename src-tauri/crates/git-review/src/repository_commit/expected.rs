@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::ended_by_nul;
 use super::entries::{self, Entry, Index, changes, index_against};
-use crate::classify::first_nonempty_line;
+use crate::classify::{first_nonempty_line, refused_by_git};
 use crate::repository_files::printed;
 use crate::runner::{run_git, run_git_on_index};
 use atlas_contract::coded_error::coded;
@@ -78,7 +78,7 @@ impl Expected {
         static MADE: AtomicU32 = AtomicU32::new(0);
         let index = run_git(repo_root, &["rev-parse", "--git-path", "index"])?;
         if !index.success {
-            return Err(coded("git-command-failed", index.stderr));
+            return Err(refused_by_git(&index.stderr));
         }
         let made = MADE.fetch_add(1, Ordering::Relaxed);
         let name = format!("index.atlas-commit-{}-{made}", std::process::id());

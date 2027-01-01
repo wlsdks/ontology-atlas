@@ -50,6 +50,10 @@ export function landedPassage(before: DocumentAnswers, after: DocumentAnswers, q
   return fresh.findLast(({ text }) => lettersOf(text).endsWith(words)) ?? null;
 }
 
+/** Whether the document has the answer as it was written, and asks its question no more. */
+const holdsAnswer = (now: DocumentAnswers | null, { question, passage }: LandedAnswer) =>
+  now !== null && passage !== null && now.passages.some(({ stamp, text }) => stamp === passage.stamp && text === passage.text) && !now.questions.some(({ statement }) => statement === question);
+
 /**
  * A person's answer in a document kept for them. No agent may write there (`write_gates`), so Atlas
  * puts the words in as typed, with the dated mark every answer carries, and nothing leaves the Mac.
@@ -77,20 +81,37 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
 
   // A document that waits again with another text holds another decision. While it does not wait its
   // answer stays: Undo of the mark that decided it puts the written text back, and the answer with it.
+  // One edited while it waits keeps its answer for as long as the document does.
   useEffect(() => {
-    if (!isFolderShown) return;
+    if (!isFolderShown || rootPath === null) return;
     let isOver = false;
-    for (const [slug, { after }] of Object.entries(landed)) {
-      if (busy.has(slug) || !isReserved(slug)) continue;
-      const listed = manifest?.docs.find((doc) => doc.slug === slug)?.mtime;
-      void readOf(slug).then(({ text, mtime }) => {
+    const keep = (slug: string, { after }: LandedAnswer, next: Partial<LandedAnswer> | null) =>
+      keptAnswers.change(folder, ({ landed: now }) => {
+        const held = heldOf(now, slug);
+        if (held?.after !== after) return {};
+        return { landed: next === null ? without(now, slug) : { ...now, [slug]: { ...held, ...next } } };
+      });
+    for (const [slug, answer] of Object.entries(landed)) {
+      if (busy.has(slug)) continue;
+      const doc = manifest?.docs.find((each) => each.slug === slug);
+      if (!isReserved(slug)) {
+        if (doc && !answer.isDecided) keep(slug, answer, { isDecided: true });
+        continue;
+      }
+      void readOf(slug).then(async ({ text, mtime }) => {
         // A file newer than the list is judged once the list has it.
-        if (isOver || mtime !== listed || withoutByteOrderMark(text) === withoutByteOrderMark(after)) return;
-        keptAnswers.change(folder, (now) => (heldOf(now.landed, slug)?.after === after ? { landed: without(now.landed, slug) } : {}));
+        if (isOver || mtime !== doc?.mtime) return;
+        const isText = (known: string | undefined) => known !== undefined && withoutByteOrderMark(text) === withoutByteOrderMark(known);
+        if (isText(answer.after) || isText(answer.waited)) {
+          if (answer.isDecided) keep(slug, answer, { isDecided: false });
+          return;
+        }
+        const isThere = !answer.isDecided && holdsAnswer(await readDocumentAnswers(rootPath, slug), answer);
+        if (!isOver) keep(slug, answer, isThere ? { waited: text } : null);
       }).catch((error: unknown) => console.error('[kept-answer] read failed', error));
     }
     return () => { isOver = true; };
-  }, [busy, folder, isFolderShown, isReserved, landed, manifest, readOf]);
+  }, [busy, folder, isFolderShown, isReserved, landed, manifest, readOf, rootPath]);
 
   const pressing = async (slug: string, work: () => Promise<KeptRefusal | null>, isUndo = false) => {
     if (!isFolderShown || keptAnswers.read(folder).busy.has(slug)) return;

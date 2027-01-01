@@ -42,7 +42,7 @@
   },
   "loadingTitle": "자동화를 불러오는 중",
   "malformedTitle": "예약 파일을 확인해야 해요",
-  "malformedDescription": "로컬 예약 파일을 읽지 못해 그대로 두었어요. 고친 뒤 새로고침하세요.",
+  "malformedDescription": ".ontology-atlas/rounds.json 파일의 형식이 깨져 있어 읽지 못했고, 그대로 두었어요. 파일을 고친 뒤 새로고침하세요.",
   "unavailableTitle": "이 폴더의 예약을 읽지 못했어요",
   "unavailableDescription": "Atlas가 이 폴더의 .ontology-atlas/rounds.json을 읽지 못해 예약을 보여 주거나 실행할 수 없어요. 폴더가 Atlas에서 연 위치에 그대로 있는지 확인한 뒤 새로고침하세요.",
   "unrecorded": {
@@ -318,7 +318,7 @@
     "nothingFound": "개념 {checked, number}개를 비교했어요. 이번 점검에서 찾은 리뷰할 것이 없어요.",
     "notDated": "개념 {count, number}개는 비교할 수 없었어요.",
     "partlyListed": "읽지 않은 폴더가 있어서, 그 안의 개념은 비교하지 않았어요.",
-    "noCode": "이 폴더는 코드와 연결되어 있지 않아서, 도메인마다 설명과 그 안의 개념 목록만 비교했어요.",
+    "noCode": "코드 파일을 적은 개념이 없어서, 도메인마다 설명과 그 안의 개념 목록만 비교했어요.",
     "noGit": "이 폴더는 Git 저장소 안에 있지 않아서 아무것도 비교할 수 없었어요.",
     "otherBranch": "지난 점검은 {branch} 브랜치에서 했어요. 그래서 새로 생긴 것은 그 브랜치와 지금 브랜치를 비교한 결과예요.",
     "tooMany": "찾은 것이 {limit, number}개를 넘어서, 어느 것이 새로 생겼는지는 표시하지 않고 개수만 셌어요.",

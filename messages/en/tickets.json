@@ -116,6 +116,7 @@
     "unreadable": "The files are untouched. Atlas keeps trying.",
     "choose": "Choose the code folder",
     "again": "Read again",
+    "openGit": "Open Git",
     "folder-gone": "The code folder connected to {project} is not where it was."
   },
   "quote": "“{words}”",

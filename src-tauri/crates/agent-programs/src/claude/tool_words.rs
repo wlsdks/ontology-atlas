@@ -5,7 +5,11 @@
 use agent_talk::program::{Places, ToolGiven};
 use agent_talk::{AskedOption, AskedQuestion, Field, Wanted};
 use atlas_contract::Millis;
+use masked_words::masked_value;
 use serde_json::{Map, Value};
+
+/// The tools of Atlas Hand, as Claude Code names them.
+pub const TOOLS_OF_THE_HAND: &str = "mcp__atlas-hand__";
 
 /// A longer value is told as JSON without rows of its own, which can be a hundred times as long with them.
 const LONGEST_IN_ROWS: usize = 64 * 1024;
@@ -87,12 +91,29 @@ fn leave(tool: &str, mut input: Map<String, Value>, places: Places<'_>) -> Wante
             {
                 *file = places(file);
             }
+            if tool.starts_with(TOOLS_OF_THE_HAND) {
+                input = as_the_person_reads(input);
+            }
             Wanted::Tool {
                 name: tool.to_owned(),
                 fields: fields(input),
             }
         }
     }
+}
+
+/// What the hand is to do in an app, with what may be a secret masked. The hand itself takes the call as the
+/// agent wrote it.
+fn as_the_person_reads(mut input: Map<String, Value>) -> Map<String, Value> {
+    let part = input.get("part").and_then(Value::as_str);
+    let part = part.unwrap_or_default().to_owned();
+    for (name, value) in &mut input {
+        if let Value::String(text) = value {
+            let field = if name == "text" { part.as_str() } else { "" };
+            *text = masked_value(field, text);
+        }
+    }
+    input
 }
 
 /// Each takes a value out only where it has the form asked for: any other stays among the fields.

@@ -1,6 +1,8 @@
 import { statementKey } from '@/features/question-answer';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
+import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
+import { answerStageOf, canLetGo } from './answer-turn';
 import type { ForYouKeptRow, ForYouQuestionRow, ForYouRow } from './for-you-row';
 
 /** Questions by `statementKey`, each as it stood when its answer was sent. */
@@ -28,6 +30,16 @@ export function withAnsweredRows(
     asked.has(key) ? [] : [{ ...asSent, asSent, left: true, document: documents.get(asSent.slug) ?? asSent.document }],
   );
   return [...merged, ...left];
+}
+
+/**
+ * The turns whose answer was written and whose question the document asks again: somebody took the
+ * answer out since, and its result says what is no longer so. With copies of one question in a
+ * document, another one may be what it asks. `rows` are read after the answers settled. O(rows).
+ */
+export function askedAgain(rows: readonly (ForYouKeptRow | ForYouQuestionRow)[], turns: ReadonlyMap<string, AnswerTurn>): string[] {
+  const again = new Set(rows.flatMap((row) => (row.kind === 'question' && row.asSent && !row.left && !row.copy && !row.asSent.copy ? [statementKey(row)] : [])));
+  return [...turns.values()].filter((turn) => answerStageOf(turn) === 'written' && canLetGo(turn) && again.has(statementKey(turn))).map(({ key }) => key);
 }
 
 /**

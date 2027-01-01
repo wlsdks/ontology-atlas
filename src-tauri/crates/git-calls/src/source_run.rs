@@ -32,13 +32,8 @@ fn run_source_git_within(
     let output = hardened_git::run_git(invocation)
         .map_err(|err| format!("git source inspection failed: {err}"))?;
     if !output.success() {
-        let detail = output
-            .stderr_text()
-            .lines()
-            .find(|line| !line.trim().is_empty())
-            .unwrap_or("unknown git error")
-            .trim()
-            .to_string();
+        let detail = crate::classify::first_nonempty_line(&output.stderr_text());
+        let detail = detail.as_deref().unwrap_or("unknown git error");
         return Err(format!("git source inspection failed: {detail}"));
     }
     Ok(output.stdout)

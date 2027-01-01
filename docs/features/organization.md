@@ -118,7 +118,7 @@ plan, the answer's shape and the hand test that set its order live in
 - **To check first** (the risks). Each kind has a plain name: Promise past
   due (Promise due soon while it is not yet late), Work relies on it, no
   clear answer, Goals that clash, Work piled on one seat, Much rests on
-  something heard once. Each risk says in one sentence why it matters, built
+  one weak source (secondhand, or old, a written one included). Each risk says in one sentence why it matters, built
   from the answer's own facts with one message per shape and locale: a
   promise's days late or until; the work that rests on a decision or system
   and the relation nobody answers ("Order entry rests on ERP, and nobody has
@@ -167,7 +167,7 @@ plan, the answer's shape and the hand test that set its order live in
   headline says how many wait ("3 sources are waiting to be read"), each opens
   in place to be read, and Read them in Organization goes where an agent reads
   them. Five show, then Show all.
-- **Drafts waiting** open Deliverables, as short rows.
+- **Drafts waiting** are short rows; each opens its own document in Deliverables.
 - **A calm day**, with nothing new and nothing past due, is one column: one
   sentence (left out while sources wait to be read), today with the five days after it and each promise named under
   its day, then one line for what to check first (it opens the
@@ -1188,8 +1188,11 @@ lists what it changed. While any turn of the folder runs, from any screen, neith
 new sources, Have them corrected nor This is right can start. When the
 turn ends completed, the page appends to `organization/_log.md`
 (`organization_log_read`) only the sources it sent that the turn's own tool
-events show it read; a cancelled or failed turn logs nothing, and a source
-sent and not read stays unread. After the turn, or after its repair turn when
+events show it read; a cancelled or failed turn logs nothing, nor does one
+that left a file unwritten because its write was refused, and a source
+sent and not read stays unread. Those a claim quotes as the turn ends are named
+in a `quoted` entry too: once no claim quotes such a source, as after the turn
+was undone, it is unread again. After the turn, or after its repair turn when
 one was sent, the page says from the read before the press and the read
 after the last turn alone how many claims were added, how many new places
 accounts differ, and how many things are no longer unknown, leaving out each

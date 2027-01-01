@@ -35,6 +35,25 @@ fn a_move_forward_writes_over_no_ignored_file_either() {
     assert_eq!(why_not(&repo, AtConflict::Refuse), in_way);
 }
 
+#[test]
+fn a_deleted_file_that_the_merge_would_write_again_is_named() {
+    for forwards in [true, false] {
+        let repo = Planted::new("merge-deleted", &[("a.md", "a\n")]);
+        repo.branch_with(FEATURE, &[("a.md", "theirs\n")]);
+        if !forwards {
+            repo.commit(&[("mine.md", "mine\n")]);
+        }
+        std::fs::remove_file(repo.work.join("a.md")).unwrap();
+        let refused = BranchRefusal::InWay {
+            changed: names(&["a.md"]),
+            new: Vec::new(),
+            ignored: Vec::new(),
+        };
+        assert_eq!(why_not(&repo, AtConflict::Refuse), refused);
+        assert!(!repo.work.join("a.md").exists());
+    }
+}
+
 /// It stops only a merge that would write that very file.
 #[test]
 fn an_edit_git_was_told_not_to_show_is_named_where_the_merge_writes() {

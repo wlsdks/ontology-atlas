@@ -56,6 +56,7 @@ export function SourceReader({ row, anchor, rootPath, asked, writeUps, writing, 
   const failure = state.phase === "failed" ? parseNativeError(state.error).code : null;
   const isDamaged = failure === "source-damaged" || failure === "source-damaged-pdf";
   const isEmpty = row.isBlank === true || (state.text !== null && lines.length === 0 && state.text.format !== "pdf" && state.text.format !== "binary" && !state.text.stopped);
+  const isPartlyRead = lines.length > 0 && (state.text?.units.some(({ text }) => text.includes(NOT_READ)) ?? false);
   const isAnchorHere = anchor !== null && lines.some((line) => line.anchor === anchor);
   const count = lineCount(lines);
 
@@ -104,6 +105,9 @@ export function SourceReader({ row, anchor, rootPath, asked, writeUps, writing, 
         {state.text && lines.length === 0 ? (
           <Unreadable what={isEmpty ? t("source.empty") : t("source.noReader", { fileManager: writing.fileManager })} next={null} />
         ) : null}
+        {isPartlyRead ? (
+          <p role="note" data-testid="library-source-not-utf8" className="mb-4 text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">{t("source.notUtf8")}</p>
+        ) : null}
         {lines.length > 0 ? (
           <SourceText key={row.path} lines={lines} count={count} anchor={isAnchorHere ? anchor : null} places={places} onOpenWiki={onOpenWiki} locale={locale} t={t} />
         ) : null}
@@ -114,6 +118,9 @@ export function SourceReader({ row, anchor, rootPath, asked, writeUps, writing, 
     </article>
   );
 }
+
+/** What the reader puts for bytes that are no UTF-8 text. */
+const NOT_READ = "\uFFFD";
 
 const NO_PLACES: never[] = [];
 

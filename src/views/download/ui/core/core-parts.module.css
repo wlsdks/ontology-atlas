@@ -1,0 +1,502 @@
+/* Five parts of the app: on a wide page one under the other, on a phone one picture that stays while the finger moves the page. */
+
+.core {
+  --warm: rgba(248, 172, 70, .5);
+  --warm-far: rgba(206, 126, 38, .18);
+  --blue: rgba(140, 178, 246, .46);
+  --blue-far: rgba(84, 120, 196, .17);
+  width: min(1240px, calc(100vw - 64px));
+  margin: 0 auto;
+  padding-top: 176px;
+  word-break: keep-all;
+}
+
+.core:lang(ja) {
+  word-break: normal;
+  word-break: auto-phrase;
+}
+
+.title {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.legend {
+  margin-top: 12px;
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 24px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.scene {
+  --light: var(--warm);
+  --light-far: var(--warm-far);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 292px) minmax(0, 900px);
+  gap: 48px;
+  justify-content: space-between;
+  margin-top: 132px;
+}
+
+.scene[data-scene='constellation'] {
+  --light: var(--blue);
+  --light-far: var(--blue-far);
+}
+
+/* The light comes on behind the picture as it plays. */
+.glow {
+  position: absolute;
+  z-index: -1;
+  inset: -90px -120px -90px 200px;
+  background: radial-gradient(49% 50% at 51% 50%, var(--light), var(--light-far) 52%, transparent);
+  transition: opacity 1.4s cubic-bezier(.32, .02, .16, 1);
+  pointer-events: none;
+}
+
+.words {
+  position: sticky;
+  top: 132px;
+  align-self: start;
+  padding-top: 20px;
+}
+
+.name {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  color: #d2d0c8;
+  font-size: 16px;
+  font-weight: 590;
+  line-height: 24px;
+}
+
+.name small {
+  color: var(--quiet);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.words h3 {
+  margin-top: 10px;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 35px;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+}
+
+.words h3 + p {
+  margin-top: 14px;
+  color: #d2d0c8;
+  font-size: 16px;
+  line-height: 26px;
+  text-wrap: pretty;
+}
+
+.replay {
+  margin: 16px 0 0 -10px;
+}
+
+.off {
+  visibility: hidden;
+}
+
+.place {
+  perspective: 1900px;
+}
+
+.stage {
+  position: relative;
+  border-radius: 13px;
+  box-shadow: 0 60px 70px -44px #000, 0 26px 50px -18px rgba(0, 0, 0, .72), 0 2px 5px rgba(0, 0, 0, .5);
+  transform-origin: 50% 100%;
+  transition: transform .95s cubic-bezier(.22, .7, .16, 1), filter .95s cubic-bezier(.22, .7, .16, 1);
+}
+
+/* The light's edge on the glass, brighter above. */
+.stage::after {
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, .1) 16px, rgba(255, 255, 255, .07));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  content: '';
+  pointer-events: none;
+}
+
+.bare {
+  box-shadow: none;
+}
+
+.bare::after {
+  display: none;
+}
+
+.sheet {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.picture {
+  position: relative;
+}
+
+@media (width >= 48rem) {
+  [data-stage='computer'] .sheet {
+    padding-block: 10px;
+  }
+}
+
+.picture > img {
+  width: 100%;
+  height: 100%;
+}
+
+.piece {
+  position: absolute;
+  overflow: hidden;
+}
+
+.piece img {
+  position: absolute;
+  max-width: none;
+}
+
+.desk {
+  position: relative;
+  height: 100%;
+}
+
+.deskIn {
+  position: relative;
+  container-type: inline-size;
+}
+
+/* Its rows end where the picture does. */
+[data-stage='computer'] .sheet {
+  padding-inline: 10px;
+}
+
+/* What is cut off where a picture goes on fades into its ground. */
+.above,
+.below {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: 0;
+  height: 56px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.above {
+  top: 0;
+  background: linear-gradient(currentcolor 20%, transparent);
+}
+
+.below {
+  bottom: 0;
+  background: linear-gradient(transparent, currentcolor 85%);
+}
+
+.desk .below {
+  color: #0b0a09;
+}
+
+/* As a page without its code leaves it, the window is closed. */
+.appWindow {
+  position: absolute;
+  top: calc(64 / var(--across) * 100cqw);
+  left: 10%;
+  width: 80%;
+  padding-top: calc(30 / var(--across) * 100cqw);
+  overflow: hidden;
+  border-radius: 12px;
+  background: #292827;
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .8), inset 0 0 0 1px rgba(255, 255, 255, .1);
+  opacity: 0;
+  transform-origin: 50% 0;
+}
+
+.appWindow > span {
+  position: absolute;
+  top: calc(10 / var(--across) * 100cqw);
+  left: calc(12 / var(--across) * 100cqw);
+  display: flex;
+  gap: calc(7 / var(--across) * 100cqw);
+}
+
+.appWindow i {
+  width: calc(11 / var(--across) * 100cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #5d5b57;
+}
+
+.appWindow img {
+  width: 100%;
+  height: auto;
+}
+
+/* Lengths in it are the Mac's points, `--across` of them wide. */
+.bar {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(34 / var(--across) * 100cqw);
+  background: linear-gradient(90deg, #0b0a09, #33322f 22% 78%, #0b0a09);
+}
+
+.mark {
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  height: 72%;
+  aspect-ratio: 1;
+  margin-left: calc(-12 / var(--across) * 100cqw);
+  background: #f3f2ee;
+  mask: var(--mark) center / contain no-repeat;
+}
+
+.mark[data-part='mark-asks'] {
+  opacity: 0;
+}
+
+.panel {
+  position: absolute;
+  border-radius: 3.1cqw;
+  transform-origin: 50% 0;
+}
+
+.panel > img {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 24px 34px rgba(0, 0, 0, .6));
+}
+
+.pressed {
+  position: absolute;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .34);
+  opacity: 0;
+}
+
+.pointer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.pointer svg {
+  width: calc(20 / var(--across) * 100cqw);
+  fill: #0c0c0b;
+  stroke: #fff;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5));
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (width >= 48rem) {
+  /* It lies back in the dark until it is reached. */
+  .scene[data-played='waits'] .stage {
+    filter: brightness(.5);
+    transform: translateY(30px) rotateX(18deg) scale(.95);
+  }
+
+  .scene[data-played='waits'] .glow {
+    opacity: 0;
+  }
+
+  /* Nothing stands before the light until the panel opens. */
+  .scene[data-scene='menuBar'][data-played='plays'] .glow {
+    transition-delay: 1.8s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow,
+  .stage {
+    transition: none;
+  }
+
+  .replay {
+    display: none;
+  }
+}
+
+@media (scripting: none) {
+  .replay {
+    display: none;
+  }
+}
+
+@media (48rem <= width < 1240px) {
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    margin-top: 104px;
+  }
+
+  .glow {
+    inset: 60px -32px -60px;
+  }
+
+  .words {
+    position: static;
+    max-width: 40rem;
+  }
+
+  .core {
+    padding-top: 120px;
+  }
+}
+
+@media (width < 48rem) {
+  .core {
+    width: 100%;
+    padding-top: 96px;
+  }
+
+  .title,
+  .legend {
+    padding-inline: 20px;
+  }
+
+  .way {
+    --button-room: 98px;
+
+    position: relative;
+    /* One screen, and most of another for each of the five. */
+    height: 580dvh;
+  }
+
+  .pinned {
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100dvh;
+    padding: clamp(60px, 10dvh, 78px) 0 var(--button-room);
+    overflow: clip;
+    isolation: isolate;
+  }
+
+  .scene {
+    grid-area: 1 / 1 / 3 / 2;
+    grid-template: subgrid / minmax(0, 1fr);
+    gap: 0;
+    margin: 0;
+  }
+
+  /* Until the page's code tells them, the first stands. */
+  .scene:not(:first-child) {
+    visibility: hidden;
+  }
+
+  .glow {
+    inset: 22% 0 0;
+    background: radial-gradient(110% 46% at 50% 44%, var(--light), var(--light-far) 48%, transparent);
+    transition: none;
+  }
+
+  .words {
+    position: static;
+    padding: 0 20px;
+    text-align: center;
+  }
+
+  .name {
+    justify-content: center;
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .words h3 {
+    margin-top: 4px;
+    font-size: clamp(22px, 6.6vw, 28px);
+    font-weight: 640;
+    line-height: 1.28;
+    letter-spacing: -.03em;
+  }
+
+  .words h3 + p {
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 23px;
+    text-wrap: balance;
+  }
+
+  .replay {
+    display: none;
+  }
+
+  .place {
+    display: grid;
+    place-items: center;
+    margin-top: 18px;
+    container-type: size;
+    perspective: none;
+  }
+
+  /* As wide as a phone lets it be; what is higher than the place moves up under the finger. */
+  .stage {
+    width: min(400px, 92cqw);
+    max-height: calc(100cqh - 10px);
+    overflow: hidden;
+    border-radius: 14px;
+    transition: none;
+  }
+
+  .bare {
+    overflow: visible;
+    border-radius: 0;
+  }
+
+  .desk {
+    max-height: calc(100cqh - 10px);
+    overflow: hidden;
+  }
+
+  .sheet {
+    max-height: calc(100cqh - 10px);
+  }
+}
+
+/* Nothing moves: each part stands whole, one under the other. */
+@media (width < 48rem) and (prefers-reduced-motion: reduce), (width < 48rem) and (height < 30rem), (width < 48rem) and (scripting: none) {
+  .way,
+  .pinned {
+    height: auto;
+  }
+
+  .pinned {
+    position: relative;
+    display: block;
+    padding: 0;
+  }
+
+  .scene {
+    display: block;
+    margin-top: 72px;
+  }
+
+  .scene:not(:first-child) {
+    visibility: visible;
+  }
+
+  .place {
+    container-type: inline-size;
+  }
+
+  .stage,
+  .sheet,
+  .desk {
+    max-height: none;
+  }
+}

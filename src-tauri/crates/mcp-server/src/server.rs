@@ -36,6 +36,9 @@ pub fn run_stdio() -> i32 {
         "[ontology-atlas-mcp] connected. vault={}\n",
         config.vault_root.display()
     ));
+    if let Err(refusal) = config.refuse_unnamed_wide_vault() {
+        write_stderr(&format!("[ontology-atlas-mcp] {}\n", refusal.message()));
+    }
     let session = Session::new(config, Box::new(std::io::stdout()));
     session.run(std::io::stdin());
     0

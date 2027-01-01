@@ -262,6 +262,16 @@ describe('DocsVaultEditor', () => {
     expect(within(screen.getByTestId('docs-editor-note')).queryByRole('button')).toBeNull();
   });
 
+  it.each([
+    ['---\ntitle: Plan\n---\n\n# Plan\n\n---\n\nMore', '\n---\n\n# Plan\n\n---\n\nMore'],
+    ['# Plan', '# Plan'],
+  ])('stands where a missing property is added', async (text, after) => {
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => text} onSave={vi.fn()} onClose={vi.fn()} openAtLine="fields" />);
+    const field = await screen.findByLabelText<HTMLTextAreaElement>('마크다운 편집기');
+    await waitFor(() => expect(text.slice(field.selectionStart)).toBe(after));
+    expect(field.selectionEnd).toBe(field.selectionStart);
+  });
+
   it('saves edited content and shows saved feedback', async () => {
     const onSave = saves();
     render(

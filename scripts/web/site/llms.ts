@@ -29,6 +29,10 @@ export function llmsTxt(): string {
 - Changed files stand under the part of your map they belong to, or their folder, and say when another task changed the same part.
 - The map is one Markdown file per concept in your repository, versioned and reviewed in Git like the code. Claude Code, Codex, Cursor and Antigravity read and write it over MCP. Tasks work without a map.
 - A line on the map is a declared relationship, not proof of runtime impact; missing evidence shows as unknown.
+- Tickets: the agent first writes when the work is done; a change in a place outside its plan stands out beside it.
+- Harness (macOS, Linux): the files agents read, the hooks that block a command and the checks at commit and in CI, with a hook whose script is missing.
+- This computer (macOS): CPU and memory per agent session, and which Claude Code session waits for an answer. The menu bar panel allows or denies a command of a started task with the window closed.
+- My constellation: the days you worked with agents, from commits that name one and, on macOS, Claude Code conversations.
 - FDE folder: a map of a customer's organization from your notes and their documents; every record keeps whether it was written, said or seen, by whom, when, and the exact words, and you rule which account stands.
 - Free and MIT licensed. No account, no Atlas server and no telemetry; a coding agent you connect talks to its own provider.
 - Desktop app for macOS (Apple Silicon, notarized), Linux x64 and, as a beta, Windows x64. Elsewhere, the MCP server runs from the source code.

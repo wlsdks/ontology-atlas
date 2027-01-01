@@ -202,7 +202,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
   date when Git shows it edited or new since (the rule the bundled manifest is built
   with). A clone, checkout or restored backup stamps every file with the moment it
   landed, so the file dates alone called 98 of 98 concepts changed today. Until Git
-  answers the lens counts nothing and the date slot stays empty.
+  answers the lens counts nothing and the date slot stays empty. Words typed in the
+  concept list look inside the lens while it is on, and its tab stays pressed.
 
 - **The chrome may not eat the map** (2026-09-20) → the camera's side insets are
   absolute pixels (350 for the INDEX panel, 120 for the tool rail), so they did
@@ -213,8 +214,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
   so the graph still clears the panel. Measured drawn width as a share of the
   canvas: 1512, 1280 and 1024 unchanged; 820 31%→37%, 640 19%→37%, 390 30%→37%.
 - **Expand all** → the top action opens every containment parent in one step and
-  fits every rendered node inside the map. It is a temporary overview, not a
-  saved default; pressing it again collapses the batch. A route arriving with
+  fits every rendered node inside the map. It stands inside one concept (**Expand realm**)
+  and opens only what that concept holds. It is a temporary overview, not a
+  saved default; pressing it again collapses the batch, and leaving the inside ends it. A route arriving with
   existing `?open=` parents also uses full-bounds fitting on its first frame so
   already-open nodes do not begin off screen.
 - **How a folded parent opens** (one form since 2026-12-27) → a bar docked directly above the **selected** node: nothing shows until you select a node, and the folded count keeps living on the node body. Its words are its own: the bare verb `Expand` (and its Korean equivalent) when one press opens everything left, `Expand {count}` when more than 24 are left, and `Collapse` to reverse it. One press opens 24, up to 8 of them are tried for a name, and a fourth parent opened closes the one open longest. The children fan out in arcs 34px apart: of 60 children none covers another after any press (`crowd-of-sixty.test.ts`). "Expand all" belongs to the toolbar button, which opens every folded group on the map — until 2026-09-20 both controls said those same words for the two different scopes (`docs/records/decisions/`, "The expand bar names its own scope"). Until 2026-12-27 the control, the layout and the three counts were settings; `docs/records/decisions/` says why they left and what would bring one back.

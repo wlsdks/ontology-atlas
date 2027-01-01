@@ -164,6 +164,21 @@ it('names the file it could not read on the chart, and never calls work held by 
   overview.problems = before;
 });
 
+it('leaves the set-aside records once none is left, and names them by their document', () => {
+  const before = overview.problems;
+  overview.problems = [{ where: 'organization/decisions/vendor-choice claim 2', code: 'target-missing', detail: 'x' }];
+  const first = visit({ view: 'list' });
+  fireEvent.click(screen.getByTestId('organization-set-aside'));
+  expect(screen.getByText('Vendor choice · statement 2')).toBeInTheDocument();
+  first.unmount();
+  overview.problems = [];
+  visit({ view: 'list' });
+  expect(screen.queryByTestId('organization-set-aside')).toBeNull();
+  expect(screen.queryByTestId('organization-list-heading')).toBeNull();
+  expect(screen.getByTestId('organization-work')).toHaveAttribute('aria-pressed', 'true');
+  overview.problems = before;
+});
+
 it('keeps the form of a promise with what was typed when a new read moves the detail to another document', () => {
   const page = visit({ view: 'list' });
   fireEvent.click(screen.getByTestId('organization-everything'));

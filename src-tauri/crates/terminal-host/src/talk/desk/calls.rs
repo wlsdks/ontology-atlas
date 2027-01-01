@@ -216,11 +216,20 @@ fn for_the_agent(why: &WhyHeldBack) -> String {
             "The person limited this to reading, so nothing is written or run. Tell them what you would change."
                 .to_owned()
         }
+        WhyHeldBack::PersonsWords {
+            file,
+            words: PersonsWords::Job,
+        } => format!(
+            "Only the person writes in {file}, where the jobs they taught are kept, and this would change what \
+             stands there. Do not write, move or remove anything there in any other way either. Tell them the rule \
+             you would add or change, and they keep it themselves in Teach the AI."
+        ),
         WhyHeldBack::PersonsWords { file, words } => {
             let what = match words {
                 PersonsWords::Ruling => "`ruled_out`, which only the person adds or removes",
                 PersonsWords::Reading => "what stands under `## My reading`, which is the person's",
                 PersonsWords::Mine => "what stands under `## Mine`, which is the person's",
+                PersonsWords::Job => "a job the person taught",
             };
             format!("This would change {what}, in {file}. Write it again and leave that as it is.")
         }

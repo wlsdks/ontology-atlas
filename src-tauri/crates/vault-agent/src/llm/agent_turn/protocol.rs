@@ -190,6 +190,9 @@ pub enum TurnErrorCode {
     /// The model stopped for a reason that is neither an answer nor a tool call, with nothing to
     /// show; the detail is the provider's stop reason.
     ModelStopped,
+    /// The model answered in words and called no tool in the whole turn, though it was asked to twice: it
+    /// cannot read the map.
+    ModelWithoutTools,
     Failed,
 }
 

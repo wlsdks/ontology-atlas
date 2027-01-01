@@ -191,6 +191,13 @@ it('brings back what was cleared away, and says what is held while others stand 
   expect(read).not.toHaveBeenCalled();
 });
 
+it('shows the path that the words of a lost worktree name', () => {
+  show({ ...rests, place: { is: 'gone', branchIsThere: true } });
+  expect(card()).toHaveTextContent(rests.folder);
+  fireEvent.click(screen.getByTestId('worktree-card-copy-folder'));
+  expect(told.copy).toHaveBeenCalledWith(rests.folder);
+});
+
 it('says that something else stands at its place, with what is kept and where', () => {
   show({ ...rests, place: { is: 'notItsCheckout' }, tidied: { at: Date.now(), files: 2, name: HELD } });
   expect(card()).toHaveTextContent('Something else is at its place');

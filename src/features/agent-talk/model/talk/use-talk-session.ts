@@ -43,7 +43,7 @@ import { NO_MODEL_NAMED, type ModelsOffer } from './models-of-talk';
 import { claudeVersions } from '@/shared/lib/claude-versions';
 import { modelsTold } from './models-told';
 import { offerShownOf } from './offer-shown';
-import { forPanelOf, latestOf, listedIn, openTalks, summariesOf, unseenOf } from './past-talks';
+import { forPanelOf, latestOf, type LetsGo, listedIn, NOTICE_OF_KEPT, openTalks, summariesOf, unseenOf, type WhyKept } from './past-talks';
 import { canOpenWith, instructionsFor, NEEDS_CLAUDE_CODE, talkProgramOf } from './program-of-talk';
 import { beganAgain, failureOfStep, FIX_COMMANDS_ASK, isPlanStep, modelStandsIn, noticesOfStep, NOT_KEPT, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
@@ -276,6 +276,15 @@ export function useTalkSession({
     if (rememberChoices && id !== null) keepChosenInTalk(id, { model, effort, hasRun });
   }, [rememberChoices]);
 
+  /** Gives the conversation to another panel, as the person picked it there. */
+  const giveAwayRef = useRef<LetsGo>(() => Promise.resolve('at-work'));
+  const letGoRef = useRef<LetsGo>((isWanted) => giveAwayRef.current(isWanted));
+  /** The last pick of a conversation counts. While another panel is asked for it, this one takes no words. */
+  const pickRef = useRef(0);
+  const isAskingForPickRef = useRef(false);
+  /** Where this one stood before it asked. */
+  const restsAtRef = useRef<TalkSessionStatus | null>(null);
+
   /** `all` has those of other jobs too, which this panel offers to nobody. */
   const readPast = useCallback(async (): Promise<{ here: TalksHere; all: TalksHere }> => {
     if (vaultRoot === null) return { here: NO_TALKS, all: NO_TALKS };
@@ -289,7 +298,7 @@ export function useTalkSession({
     const other = there === undefined ? clearedIntoRef.current : there.id === shown ? null : there.id;
     if (other !== clearedIntoRef.current) {
       if (clearedIntoRef.current !== null) openTalks.leave(clearedIntoRef.current);
-      if (other !== null) openTalks.hold(other);
+      if (other !== null) openTalks.hold(other, letGoRef.current);
       setClearedInto(clearedIntoRef.current = other);
       if (other !== null) keepChosen();
     }
@@ -1016,10 +1025,12 @@ export function useTalkSession({
     if (sessionIdRef.current === null) {
       const { resumeFirst: first, resumeLatest: wantsLatest, job: ofJob } = latest.current;
       setIsRejoining(!onlyShows && (nextRef.current != null || first !== null || wantsLatest || ofJob !== null));
+      const ahead = talkPickedAhead(vaultRoot, runtimeId);
+      const picked = nextRef.current !== undefined ? nextRef.current : ahead ?? first;
+      const kept = !onlyShows && picked !== null ? await openTalks.letGo(picked) : null;
       const { here, all } = await readPast();
       // Another start, or an end, came meanwhile.
       if (generationRef.current !== generation || disposedRef.current || statusRef.current !== 'idle' || sessionIdRef.current !== null) return;
-      const ahead = talkPickedAhead(vaultRoot, runtimeId);
       const wished = nextRef.current !== undefined ? nextRef.current : here.talks.some(({ id }) => id === ahead) ? ahead! : here.talks.some(({ id }) => id === first) ? first : wantsLatest || ofJob !== null ? latestOf(here, ofJob, openTalks.isOpen) : null;
       const row = wished === null || openTalks.isOpen(wished) ? undefined : here.talks.find(({ id }) => id === wished);
       const unseen = unseenOf(all, row?.id ?? null, openTalks.isOpen);
@@ -1028,7 +1039,7 @@ export function useTalkSession({
       setIsRejoining(row?.runs ?? false);
       setBeginsBlank(row === undefined);
       const id = row?.id ?? crypto.randomUUID();
-      openTalks.hold(id);
+      openTalks.hold(id, letGoRef.current);
       sessionIdRef.current = id;
       goesOnRef.current = row?.id ?? null;
       investigatesRef.current = row?.keepsAsking ?? false;
@@ -1050,7 +1061,8 @@ export function useTalkSession({
         restingMode();
         if (!(await takeUp(row.id))) return;
         if (row.goesOn !== 'may-go-on') setError(openFailure(CANNOT_GO_ON));
-      } else if (first !== null && !wantsLatest) push({ kind: 'notice', id: nextEventId(), text: 'not-reopened' });
+      } else if (kept !== null) push({ kind: 'notice', id: nextEventId(), text: NOTICE_OF_KEPT[kept] });
+      else if (first !== null && !wantsLatest) push({ kind: 'notice', id: nextEventId(), text: 'not-reopened' });
       for (const { id: ended, words } of endedUnseen) push({ kind: 'notice', id: `unseen-${ended}`, text: 'talk-unseen-ended', detail: words });
     }
     if (onlyShows) {
@@ -1143,9 +1155,53 @@ export function useTalkSession({
     setSessionId(null);
   }, [setApprovedOntologyWriteTracked, setStatusTracked, stop, updateEvents]);
   const switchSession = useCallback(async (next: string | null, asked?: boolean) => {
+    const pick = (pickRef.current += 1);
+    const isLast = () => pickRef.current === pick && !disposedRef.current;
+    const isOwn = next === sessionIdRef.current || next === clearedIntoRef.current;
+    let kept: WhyKept | null = null;
+    if (next !== null && !isOwn) {
+      isAskingForPickRef.current = true;
+      if (activeTurnRef.current === null && statusRef.current !== 'starting') {
+        restsAtRef.current = statusRef.current;
+        setStatusTracked('starting');
+      }
+      kept = await openTalks.letGo(next, isLast);
+      // A later pick goes on from here.
+      if (!isLast()) return;
+    }
+    const restedAt = restsAtRef.current;
+    restsAtRef.current = null;
+    isAskingForPickRef.current = false;
+    if (kept !== null) {
+      pickRef.current -= 1;
+      if (restedAt !== null && statusRef.current === 'starting') setStatusTracked(restedAt);
+      push({ kind: 'notice', id: nextEventId(), text: NOTICE_OF_KEPT[kept] });
+      return;
+    }
     await leaveFor(next, asked);
-    await start();
-  }, [leaveFor, start]);
+    if (isLast()) await start();
+  }, [leaveFor, push, setStatusTracked, start]);
+  useEffect(() => {
+    const isAtWork = () => {
+      const view = link().view();
+      // A turn that began before this page took the conversation up is told by its terminal alone.
+      const worksThere = view !== null && link().terminal() !== null && !link().isOver() && (view.stands === 'works' || view.stands === 'asks' || view.stands === 'asks-elsewhere');
+      return worksThere || activeTurnRef.current !== null || openAsksRef.current > 0;
+    };
+    giveAwayRef.current = async (isWanted) => {
+      await startingRef.current?.starts;
+      if (isAtWork()) return 'at-work';
+      if (latest.current.folderHeld) return 'folder-held';
+      const leftWork = await leftRunning();
+      if (leftWork === null) return 'not-known';
+      if (leftWork || isAtWork() || !isWanted()) return 'at-work';
+      const wasUp = statusRef.current !== 'idle';
+      await leaveFor(null);
+      push({ kind: 'notice', id: nextEventId(), text: 'talk-went-elsewhere' });
+      if (wasUp) void start();
+      return null;
+    };
+  }, [latest, leaveFor, leftRunning, link, push, start]);
   const reopen = useCallback(async (asked?: boolean) => {
     setStatusTracked('starting');
     await stop(asked);
@@ -1170,7 +1226,7 @@ export function useTalkSession({
     isIdSpentRef.current = false;
     openTalks.leave(spent);
     sessionIdRef.current = crypto.randomUUID();
-    openTalks.hold(sessionIdRef.current);
+    openTalks.hold(sessionIdRef.current, letGoRef.current);
     setSessionId(sessionIdRef.current);
   }, []);
   const openUnasked = useCallback(async (): Promise<'opened' | 'stopped' | { failure: string }> => {
@@ -1205,7 +1261,7 @@ export function useTalkSession({
   }, [link, openUnasked, setStatusTracked]);
 
   const sendInternal = useCallback(async (text: string, guard?: InvestigationSendGuard, shown?: string, author?: WrittenBy, takes?: () => boolean, giveBack?: (to?: 'box') => void): Promise<boolean> => {
-    if (statusRef.current === 'starting' || statusRef.current === 'idle') return false;
+    if (statusRef.current === 'starting' || statusRef.current === 'idle' || isAskingForPickRef.current) return false;
     setError(null);
     setRefusedTerminal(null);
     areWordsBackRef.current = false;

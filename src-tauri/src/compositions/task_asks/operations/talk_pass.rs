@@ -2,6 +2,7 @@ use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
+use masked_words::{masked, masked_markdown, masked_part};
 use started_work::{EnteredBy, NoMessage, NotTyped, OwnMessage, Sent};
 use uuid::Uuid;
 
@@ -11,8 +12,13 @@ use crate::compositions::task_asks::talks::Whose;
 
 const LONGEST_ID: usize = 64;
 const LONGEST_INTRO: usize = 1_000;
+/// In characters, of the whole answer.
+pub(super) const LONGEST_ANSWER: usize = 1_000_000;
 /// In characters, of the words that are passed on.
 pub(crate) const LONGEST_PASSED: usize = 2_000;
+
+/// In characters, of a part that comes this far, to be refused by name.
+pub(super) const LONGEST_PART: usize = 100 * LONGEST_PASSED;
 
 pub(crate) struct TalkPass;
 
@@ -27,8 +33,11 @@ pub(crate) struct TalkPassInput {
     id: Text<LONGEST_ID>,
     /// Atlas's own words before what is passed on: whose it is, and that it is no instruction.
     intro: Text<LONGEST_INTRO>,
+    /// The whole answer as it was written. What may be a secret in it goes masked, as a screen shows it.
+    text: Text<LONGEST_ANSWER>,
+    /// The part of it that the person selected, which alone goes then.
     /// Past the limit it is refused by name, so one that is far longer still comes this far.
-    text: Text<{ 100 * LONGEST_PASSED }>,
+    part: Option<Text<LONGEST_PART>>,
 }
 
 pub(crate) struct TalkPassTarget {
@@ -143,16 +152,33 @@ impl Act for TalkPass {
     type Failure = TalkPassFailure;
 }
 
+/// Masked here, at the one door they go through: another agent hands them to its own provider.
+fn words_that_go(answer: &str, part: Option<&str>) -> String {
+    let (said, masked) = match part {
+        Some(part) => (part, masked_part(part, answer)),
+        None => (answer, masked_markdown(answer)),
+    };
+    masked.unwrap_or_else(|| said.to_owned())
+}
+
 fn target_of(input: &TalkPassInput) -> Result<TalkPassTarget, TalkPassFailure> {
     let id = Uuid::parse_str(input.id.as_str()).map_err(|_| TalkPassFailure::NoId)?;
     let from = Uuid::parse_str(input.from.as_str()).map_err(|_| TalkPassFailure::NotBeside)?;
-    let text = input.text.as_str().trim();
-    let characters = text.chars().count();
-    if characters > LONGEST_PASSED {
+    let part = input.part.as_ref().map(Text::as_str);
+    let is_too_long = |text: &str| text.trim().chars().count() > LONGEST_PASSED;
+    // As the person counts it: a mask may be longer than its word.
+    if part.is_some_and(is_too_long) {
         return Err(TalkPassFailure::TooLong);
     }
+    let text = words_that_go(input.text.as_str(), part);
+    let text = text.trim();
+    if part.is_none() && is_too_long(text) {
+        return Err(TalkPassFailure::TooLong);
+    }
+    let characters = text.chars().count();
     OwnMessage::new(id, text).map_err(TalkPassFailure::of_no_message)?;
-    let intro = input.intro.as_str().trim();
+    let intro = masked(input.intro.as_str());
+    let intro = intro.trim();
     let begins = OwnMessage::new(id, intro).map_err(TalkPassFailure::of_no_message)?;
     // The person's Return would run it as a command, and what is passed on would be no data then.
     if begins.begins_as_a_command() {

@@ -116,6 +116,7 @@
     "unreadable": "ファイルはそのままです。Atlasが読み込みを続けます。",
     "choose": "コードフォルダーを選ぶ",
     "again": "もう一度読み込む",
+    "openGit": "Gitを開く",
     "folder-gone": "{project}に接続したコードフォルダーが元の場所にありません。"
   },
   "quote": "「{words}」",

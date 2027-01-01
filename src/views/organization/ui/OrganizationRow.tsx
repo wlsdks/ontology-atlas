@@ -32,6 +32,14 @@ function DocumentLine({ document, fallback }: { document: OverviewDocument | und
   );
 }
 
+/** The document a record was set aside in and which of its statements it is; a file that is no document keeps its path. */
+function ProblemPlace({ where, document }: { where: string; document: OverviewDocument | undefined }) {
+  const t = useTranslations('organization');
+  if (!document?.title) return <span className={`break-all font-mono ${DIM}`}>{where}</span>;
+  const claim = / claim (\d+)$/.exec(where)?.[1];
+  return <span title={where} className={`break-words ${DIM}`}>{claim ? t('setAsideClaim', { title: document.title, n: claim }) : document.title}</span>;
+}
+
 /** One list row in words: what the selection is about, short; the detail beside it has the rest. */
 export function OrganizationRow({
   row,
@@ -136,7 +144,7 @@ export function OrganizationRow({
       return (
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="break-words">{t(problemReasonKey(row.problem.code), { key: row.problem.code.split(':')[1] ?? '' })}</span>
-          <span className={`break-all font-mono ${DIM}`}>{row.problem.where}</span>
+          <ProblemPlace where={row.problem.where} document={row.slug ? documents.get(row.slug) : undefined} />
         </span>
       );
     default:

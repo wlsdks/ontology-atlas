@@ -39,7 +39,8 @@
       "written": "已写入 · 安装 {agent} 后即可连接",
       "byHand": "手动粘贴",
       "byCommand": "用命令连接",
-      "noEntry": "没有这个文件夹的条目"
+      "noEntry": "没有这个文件夹的条目",
+      "linked": "是链接，保持原样"
     },
     "mcpAction": {
       "connect": "连接",
@@ -128,7 +129,7 @@
     "auditReadFailed": "无法读取 .ontology-atlas/llm-audit.jsonl。请检查此文件夹的访问权限，然后重试。",
     "auditReadExpired": "读取传输日志超时。重试以开始新的读取。",
     "auditRetry": "重试",
-    "auditPathNote": "纯文本，Git 可以读取；是否提交由你决定",
+    "auditPathNote": "纯文本，不会进入 Git",
     "auditOpen": "在访达中显示",
     "auditPurposeVerify": "连接检查",
     "auditPurposeAsk": "提问",
@@ -327,6 +328,8 @@
     "entryOnDisk": "文件中这个文件夹的条目 · env 的值已隐藏",
     "fileOthers": "此文件中有其他设置，因此 Atlas 不会覆盖它。请把下面的条目加入 \"mcpServers\" 中。",
     "fileOthersToml": "此文件中有其他设置，因此 Atlas 不会覆盖它。请把下面的条目加到文件末尾。",
+    "fileLinked": "此文件是指向另一个文件的链接，因此 Atlas 不会读取或更改它。请把下面的条目加入链接指向的文件。",
+    "fileInvalid": "此文件的格式已损坏，因此 Atlas 不会读取或更改它。请先修复文件，再加入下面的条目。",
     "entryToAdd": "要加入的条目",
     "disconnect": "断开连接",
     "disconnected": "已断开连接：已从 .mcp.json 中取出这个文件夹的条目",

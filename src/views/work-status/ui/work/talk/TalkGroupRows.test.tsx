@@ -50,6 +50,16 @@ it('spells out a character that would turn a name or a command round, wherever o
   expect(container.textContent!.split(SPELLED).length, 'each place shows the character').toBeGreaterThan(8);
 });
 
+it('names a question to the person in their words, not by the tool it was asked with', () => {
+  show(did({ tool: 'AskUserQuestion', does: 'other' }), did({ tool: 'WebSearch', does: 'other', description: 'prices' }));
+  openRow();
+  expect(screen.getAllByTestId('talk-step')[0]).toHaveTextContent(en.workStatus.conversation.tool.asked);
+  expect(document.body.innerHTML).not.toContain('AskUserQuestion');
+  cleanup();
+  show(did({ tool: 'AskUserQuestion', does: 'other' }));
+  expect(screen.getByTestId('talk-steps'), 'alone it is the name of its row').toHaveTextContent(en.workStatus.conversation.tool.asked);
+});
+
 it('shows the person their own words, and what Atlas put behind them only when it is opened', () => {
   const added = 'When the work is over, say what you left out.';
   show({ kind: 'person', text: `Fix the login.\n\n${added}\n`, added, written: 'at-the-start' }, saidOf('Fixed.'));
@@ -247,6 +257,16 @@ it('stands open at work only where it shows more than its own name', () => {
     return within(screen.getByTestId('talk-steps')).getAllByRole('button')[0]!.getAttribute('aria-expanded');
   };
   expect([at(ran('pnpm test', 'runs')), at(saidOf('I will test it.'), ran('pnpm test', 'runs')), at(ran('ls'), ran('pnpm test', 'runs'))]).toEqual(['false', 'true', 'true']);
+});
+
+it('goes on saying of a turn that it was stopped once another one came after it', () => {
+  const groups = createTalkGroups()({
+    lines: [{ ...lineOf('a', { kind: 'person', text: 'Slow', added: null, written: 'elsewhere' }), turn: 'one' }, { ...lineOf('b', { kind: 'person', text: 'Next', added: null, written: 'elsewhere' }), turn: 'two' }],
+    turns: [turnOf('one', { endedAt: momentAt(5), ended: { kind: 'stopped' } }), turnOf('two', { endedAt: momentAt(9), ended: { kind: 'stopped' } })],
+  });
+  render(<IntlProvider locale="en" timeZone="UTC" messages={en}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === groups.at(-1)} isAlone={false} isQueued={false} doing={null} markdown={{}} onPress={() => {}} />)}</IntlProvider>);
+  expect(groups).toHaveLength(2);
+  expect(screen.getAllByTestId('talk-was-stopped').map(({ textContent }) => textContent)).toEqual([en.workStatus.startWork.stopped]);
 });
 
 it('leaves the words standing as their turn ends', async () => {

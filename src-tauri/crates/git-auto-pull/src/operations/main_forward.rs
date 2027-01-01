@@ -3,7 +3,6 @@ use std::path::Path;
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, wire};
 use git_calls::changed::{Changed, changed_and_said};
-use git_calls::classify::first_nonempty_line;
 use git_calls::repo::checked_out_ref;
 use git_calls::running::Part;
 use git_calls::turn::claims_of;
@@ -72,13 +71,13 @@ impl AutoPull {
     }
 }
 
-/// The line of Git that names the error, where it warned of something else before.
+/// The line of Git that names the error, where it warned of something else before. As Git wrote it: a lock
+/// is read from it, and `after_git_refused` masks what a person is told.
 fn why(said: &str) -> Option<String> {
     let is_error = |line: &&str| line.starts_with("fatal: ") || line.starts_with("error: ");
     let error = said.lines().map(str::trim).find(is_error);
-    error
-        .map(String::from)
-        .or_else(|| first_nonempty_line(said))
+    let first = || said.lines().map(str::trim).find(|line| !line.is_empty());
+    error.or_else(first).map(str::to_owned)
 }
 
 /// Whether the branch `name` holds `commit`, also where somebody added to it since.

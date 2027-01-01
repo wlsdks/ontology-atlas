@@ -205,6 +205,11 @@
       "only": "Mac",
       "line": "작업마다 쓰는 CPU와 메모리를 보고, 켜 두고 잊은 서버는 직접 꺼요."
     },
+    "menuBar": {
+      "name": "메뉴 막대",
+      "only": "Mac",
+      "line": "창을 닫아도 Atlas에서 맡긴 작업이 묻는 명령을 허용하거나 거절하고, 구독 사용량과 Mac 상태를 봐요."
+    },
     "atlasHand": {
       "name": "Atlas Hand",
       "only": "Mac",

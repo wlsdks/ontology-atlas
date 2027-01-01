@@ -82,7 +82,7 @@ describe("useProjectMutations path-agnostic project source", () => {
         slug: "project",
         title: "Updated project",
       }),
-      { expectedMtime: SEEN },
+      { expectedMtime: SEEN, heading: { previous: "My project", next: "Updated project" } },
     );
     expect(
       mocks.vault.updateFrontmatter.mock.calls[0]?.[1],
@@ -99,7 +99,7 @@ describe("useProjectMutations path-agnostic project source", () => {
 
     await act(() => result.current.updateProject({ ...makeInput(), nameEn }));
 
-    expect(mocks.vault.updateFrontmatter).toHaveBeenCalledWith("project", expect.objectContaining(written), { expectedMtime: SEEN });
+    expect(mocks.vault.updateFrontmatter).toHaveBeenCalledWith("project", expect.objectContaining(written), { expectedMtime: SEEN, heading: { previous: "My project", next: "Updated project" } });
   });
 
   it("leaves an English name nobody changed out of the save", async () => {
@@ -123,7 +123,7 @@ describe("useProjectMutations path-agnostic project source", () => {
     expect(mocks.vault.updateFrontmatter).toHaveBeenCalledWith(
       "project",
       { title: "Renamed project" },
-      { expectedMtime: SEEN },
+      { expectedMtime: SEEN, heading: { previous: "My project", next: "Renamed project" } },
     );
   });
 
@@ -144,7 +144,7 @@ describe("useProjectMutations path-agnostic project source", () => {
     expect(mocks.vault.updateFrontmatter).toHaveBeenCalledWith(
       "project",
       { title: "아크메 콘솔", display_ko: "아크메 콘솔", display_en: "아크메 콘솔" },
-      { expectedMtime: SEEN },
+      { expectedMtime: SEEN, heading: { previous: "My project", next: "아크메 콘솔" } },
     );
   });
 
@@ -172,7 +172,7 @@ describe("useProjectMutations path-agnostic project source", () => {
     expect(mocks.vault.updateFrontmatter).toHaveBeenCalledWith(
       "project",
       { title: "Renamed" },
-      { expectedMtime: SEEN },
+      { expectedMtime: SEEN, heading: { previous: "My project", next: "Renamed" } },
     );
   });
 

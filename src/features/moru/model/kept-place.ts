@@ -74,6 +74,8 @@ export const onTheTitleBar = (place: MoruPlace): MoruCorner => ({ right: 24, lin
 /** The room the bar's end keeps for his body, the largest of him or, while he is off, his door: 24 from the edge and 12 from what the bar holds. */
 export const ROOM_ON_THE_TITLE_BAR = { him: 88, hisLargest: 140, hisDoor: 128 } as const;
 
+export const hisRoomOnTheTitleBar = (size: 'small' | 'medium' | 'large') => (size === 'large' ? ROOM_ON_THE_TITLE_BAR.hisLargest : ROOM_ON_THE_TITLE_BAR.him);
+
 /** Constant time. */
 export function placeInCorner({ right, line }: CornerSpot, size: MoruSize, window: WindowSize): Point {
   return clampToWindow({ x: window.width - right - MORU_BODY[size].width / 2, y: line }, size, window);

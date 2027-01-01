@@ -500,8 +500,8 @@ fn changed_files_that_stop_the_pull_are_named_and_no_other() {
     fs::remove_file(pair.here().join("gone.md")).unwrap();
     write(pair.here(), "same.md", "theirs\n");
     pair.scratch.git(&["add", "same.md"]);
-    // A branch that only moves on merges over a file that is missing or already what comes.
-    pair.stops_for_changes(&["a b.md", "메모.md"]);
+    // A branch that only moves on merges over a file that is already what comes.
+    pair.stops_for_changes(&["a b.md", "gone.md", "메모.md"]);
 
     // A merge of two sides takes no staged change, wherever it is.
     write(pair.here(), "quiet.md", "one\n");
@@ -514,6 +514,29 @@ fn changed_files_that_stop_the_pull_are_named_and_no_other() {
     pair.stops_for_changes(&["a b.md", "quiet.md", "메모.md"]);
     pair.scratch.git(&["reset", "-q", "quiet.md"]);
     pair.stops_for_changes(&["a b.md", "메모.md"]);
+}
+
+/// Git itself would write it again without a word, and the deletion would be lost.
+#[test]
+fn a_deleted_file_alone_stops_the_pull_that_would_write_it_again() {
+    for diverges in [false, true] {
+        let files = [("gone.md", "one\n"), ("both.md", "one\n")];
+        let pair = Pair::new("in-way-deleted", &files);
+        pair.arrives(|other| {
+            write(other, "gone.md", "theirs\n");
+            fs::remove_file(other.join("both.md")).unwrap();
+        });
+        if diverges {
+            pair.diverge();
+        }
+        for name in ["gone.md", "both.md"] {
+            fs::remove_file(pair.here().join(name)).unwrap();
+        }
+        pair.stops_for_changes(&["gone.md"]);
+        pair.scratch.git(&["checkout", "-q", "--", "gone.md"]);
+        assert_eq!(pair.pull().unwrap()["ok"], true);
+        assert!(!pair.here().join("both.md").exists());
+    }
 }
 
 /// The merge beside a replaced filter is another command, and Git refuses it alike.

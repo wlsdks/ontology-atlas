@@ -207,7 +207,7 @@ export function QuestionStage({ row, answers, onLeaveField, onNext, onDone, onDi
         </div>
         <div className={FOOT}>
           <AgentActs row={row} stage={stage} turn={turn} folder={answers.folder} {...actions} />
-          {stage === 'written' ? <Says>{t('turn.leaves')}{turn.undo === 'none' ? null : ` ${t(last ? 'turn.undoUntilDone' : 'turn.undoHere')}`}</Says> : null}
+          {stage === 'written' ? <Says>{t('turn.leaves')}{turn.undo === 'none' || typeof turn.undo === 'object' ? null : ` ${t(last ? 'turn.undoUntilDone' : 'turn.undoHere')}`}</Says> : null}
           {wayOn}
         </div>
       </>,

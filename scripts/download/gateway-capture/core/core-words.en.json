@@ -1,0 +1,25 @@
+{
+  "ticket": {
+    "title": "Fix the free shipping bug",
+    "asked": "Orders over $50 are still charged for shipping. Fix it.",
+    "doneWhen": [
+      "Shipping is $0 over $50",
+      "The price before the coupon decides it",
+      "The real payment page shows $0 too"
+    ],
+    "how": [
+      "`shipping.test.mjs` passes",
+      "`coupon.test.mjs` passes"
+    ],
+    "left": "The order history still shows $3 for shipping",
+    "unsure": "Not seen on the real payment page"
+  },
+  "sessions": [
+    "Fix the free shipping bug",
+    "Find orders by phone",
+    "Order number in refund mail",
+    "Alert on low stock"
+  ],
+  "outside": "Checkout",
+  "allowOnce": "Allow once"
+}

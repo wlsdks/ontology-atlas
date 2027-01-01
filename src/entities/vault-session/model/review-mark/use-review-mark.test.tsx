@@ -115,6 +115,21 @@ describe('useReviewMark', () => {
     expect(Date.parse(written)).toBeLessThanOrEqual(Date.now());
   });
 
+  it.each([
+    ['names who pressed where another person is named', "reviewed_by: dana\nreview_state: 'confirmed'", 'Min Walker', 'Min Walker'],
+    ['names nobody where Git knows no name', "reviewed_by: dana\nreview_state: 'confirmed'", null, null],
+    ['adds no name to a document that names nobody', "review_state: 'confirmed'", 'Min Walker', null],
+  ])('%s', async (_what, state, author, written) => {
+    await open(note(state));
+    vault.handle = { rootPath: '/v' } as never;
+    const answer = api.invoke.getMockImplementation()!;
+    api.invoke.mockImplementation((command: string, args: Record<string, unknown>) => (command === 'git_identity' ? Promise.resolve({ name: author }) : answer(command, args)));
+    const { result } = renderHook(() => useReviewMark(), { wrapper });
+    await act(() => result.current.confirm(doc(), { waited: true }));
+    expect(/^reviewed_by: "?([^"\n]*)"?$/m.exec(disk)?.[1] ?? null).toBe(written);
+    expect(disk).toMatch(/^reviewed_digest: /m);
+  });
+
   it('says which review is being taken back until the file is, and brings it back when that fails', async () => {
     const { result } = renderHook(() => useReviewMark(), { wrapper });
     await act(() => result.current.confirm(doc(), { waited: true }));

@@ -30,6 +30,8 @@ use serde_json::{Map, Value, json};
 use crate::shell_word::ShellWord;
 use crate::{ModeNews, OpensIn, Program, RunningTurn};
 
+pub use tool_words::TOOLS_OF_THE_HAND;
+
 const COMMAND: &str = "claude";
 /// Which folder Claude Code keeps an account in.
 const ACCOUNT_FOLDER: &str = "CLAUDE_CONFIG_DIR";

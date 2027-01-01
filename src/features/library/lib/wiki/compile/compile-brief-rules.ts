@@ -60,7 +60,7 @@ export function compileRuleLines(
   const local = execution === "local";
   const common = locale === "ko"
     ? [
-        `a. 프레임matter 에 \`kind:\` 를 절대 넣지 마. 그 키가 문서를 그래프 노드로 만들고, 위키 문서는 노드가 아니야.`,
+        `a. frontmatter 에 \`kind:\` 를 절대 넣지 마. 그 키가 문서를 그래프 노드로 만들고, 위키 문서는 노드가 아니야.`,
         local
           ? `b. Atlas가 읽은 바이트와 실행 정보로 \`created_by: ${writerId}\`, \`compiled_at\`, \`sources\`, \`source_hash\` 를 채워. 제안에는 이 메타데이터를 넣지 마.`
           : `b. \`created_by: ${writerId}\`, \`sources: [${WIKI_SOURCES_DIR}/<파일>, …]\`, \`source_hash: {<경로>: <읽은 바이트의 sha256>}\`, \`compiled_at\` 을 반드시 채워. \`sources:\` 의 첫 줄은 이 문서가 다루는 자료이고, 함께 인용한 자료는 그 뒤에 적어. Atlas 는 첫 줄의 자료만 자기 문서가 있는 것으로 세.`,

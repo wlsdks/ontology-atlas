@@ -4,6 +4,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { GatewayNav } from '@/widgets/gateway-chrome';
 import { filesFor, publishedDayUtc, RELEASE_FILES, type ReleaseFiles } from '../../lib/release/release-files';
 import { noFileReason, useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
+import { CoreParts } from '../core/CoreParts';
 import look from '../look.module.css';
 import { OpeningSection } from '../opening/OpeningSection';
 import { Fold } from '../phone/Fold';
@@ -61,12 +62,15 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
           <OwnFile release={release} thisComputer={thisComputer} noFile={noFile} testId="download-hero" needsId={NEEDS_ID} />
         </OpeningSection>
         <ShownWindow />
-        {/* The light beside the steps reaches past a narrow window, which must not scroll sideways for it. */}
-        <div className={cn('overflow-x-clip px-4 md:px-6', phone.parts)}>
+        <div className={phone.parts}>
           <p className={phone.only}>
             {tDownload('window.legend')}
             {noFile && !isHandheld ? <span className="mt-3 block">{t(noFile)}</span> : null}
           </p>
+        </div>
+        <CoreParts />
+        {/* The light beside the steps reaches past a narrow window, which must not scroll sideways for it. */}
+        <div className={cn('overflow-x-clip px-4 md:px-6', phone.parts)}>
           <section id="files" aria-labelledby={FILES_TITLE_ID} className={cn(COLUMN, 'scroll-mt-16 md:scroll-mt-0 md:pt-24')}>
             <Fold titleId={FILES_TITLE_ID} title={t('filesTitle')}>
               <ReleaseLine release={release} releaseNote={releaseNote} />

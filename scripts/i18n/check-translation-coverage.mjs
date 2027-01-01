@@ -115,6 +115,7 @@ export const ACCEPTED = {
       'overview.rest.browser.only': 'a system name, the same in every language',
       'overview.rest.atlasHand.only': 'a system name, the same in every language',
       'overview.rest.thisComputer.only': 'a system name, the same in every language',
+      'overview.rest.menuBar.only': 'a system name, the same in every language',
       'macHand.name': "the hand's own name, as macOS lists it",
       'navRail.atlasHand': "the hand's own name",
       'settingsAgents.handLabel': "the hand's own name, as macOS lists it",

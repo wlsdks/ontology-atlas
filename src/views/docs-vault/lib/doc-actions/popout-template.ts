@@ -21,6 +21,22 @@ const POPOUT_TOKENS = {
   indigoAlphaSurface: "rgba(139,151,255,0.08)",
 } as const;
 
+const LEADS_OUT = /^(?:https?:|mailto:|#)/i;
+
+/** The page's text as a file of its own: under its name, and with only the links that lead somewhere outside the app. */
+export function standaloneArticle(article: Element, title: string): string {
+  const copy = article.cloneNode(true) as Element;
+  for (const link of copy.querySelectorAll("a")) {
+    if (!LEADS_OUT.test(link.getAttribute("href") ?? "")) link.replaceWith(...link.childNodes);
+  }
+  if (!copy.querySelector("h1")) {
+    const heading = copy.ownerDocument.createElement("h1");
+    heading.textContent = title;
+    copy.prepend(heading);
+  }
+  return copy.outerHTML;
+}
+
 export function buildDocsVaultPopoutHtml(
   title: string,
   htmlBody: string,

@@ -310,6 +310,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     beginCameraTween,
     domeRuntimeRef,
     mapLensKindRef,
+    recentLensIds: mapLensKind === "recent" ? spotlightIds : null,
   });
   useTopologyTrailInputs({
     panelEmphasisNodeIdRef,
@@ -548,6 +549,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     talkReachRef,
     cameraGestureRevisionRef,
     focusLeashPxRef,
+    heldCamera,
   });
   useTopologyLayoutCommands({
     relayoutToken,

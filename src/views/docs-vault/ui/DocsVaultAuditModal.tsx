@@ -160,6 +160,8 @@ export function DocsVaultAuditModal({
                       <li key={slug} className="min-w-0">
                         <Link
                           {...documentAddress(slug)}
+                          // Else the router puts the list back where it stood before the document opened.
+                          resetScroll={false}
                           onClick={onClose}
                           className={controlClass({ shape: "link", tone: "secondary", className: "max-w-full text-label" })}
                         >

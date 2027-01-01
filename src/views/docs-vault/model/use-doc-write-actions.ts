@@ -39,7 +39,7 @@ import { TimeoutError, withTimeout } from '@/shared/lib/scheduling/with-timeout'
 import { bodyStartOffset } from '@/shared/lib/document-prose';
 import { kindChangeReceipt } from '../lib/doc-actions/kind-change-receipt';
 import { reclassifyMoveTarget } from '../lib/doc-actions/kind-folder-move';
-import { buildDocsVaultPopoutHtml } from '../lib/doc-actions/popout-template';
+import { buildDocsVaultPopoutHtml, standaloneArticle } from '../lib/doc-actions/popout-template';
 import type { useDocAccess } from './use-doc-access';
 import type { useDocsVaultAddress } from './use-docs-vault-url';
 import type { useDocsVaultFolder } from './use-docs-vault-folder';
@@ -62,6 +62,8 @@ export interface RenameDocTarget {
 }
 
 /** A table of contents made before, with the blank line that follows it. */
+/** The `#` line a document opens with, and the blank lines after it: the contents list goes under it. */
+const TITLE_LINE = /^\s*# [^\n]*(?:\n[ \t\r]*)*(?:\n|$)/;
 const OLD_TOC = /<!-- toc:start -->[\s\S]*?<!-- toc:end -->(?:\r?\n){0,2}/;
 
 export const NEW_DOC_KINDS = ['domain', 'capability', 'element', 'document'] as const;
@@ -372,7 +374,7 @@ export function useDocWriteActions({
       });
       rememberRecent(slug);
       setWriteOnOpen(slug);
-      writeAddress({ slug });
+      writeAddress({ slug }, { addsHistoryEntry: true });
     },
     [localVault, writeAddress, rememberRecent, setWriteOnOpen, runManualWrite, tMap],
   );
@@ -408,7 +410,7 @@ export function useDocWriteActions({
     if (!pendingSimilarDoc) return;
     const targetSlug = pendingSimilarDoc.match.slug;
     setPendingSimilarDoc(null);
-    writeAddress({ slug: targetSlug });
+    writeAddress({ slug: targetSlug }, { addsHistoryEntry: true });
   }, [pendingSimilarDoc, writeAddress]);
   const createPendingDocAnyway = useCallback(() => {
     if (!pendingSimilarDoc) return;
@@ -455,13 +457,22 @@ export function useDocWriteActions({
         ...tocLines,
         '<!-- toc:end -->',
       ].join('\n');
-      const insertAfter = bodyStartOffset(raw);
       const stripped = raw.replace(oldToc, '');
-      // `insertAfter` is not adjusted for the stripped block; safe while the toc sits at the top.
+      const bodyAt = bodyStartOffset(stripped);
+      const insertAfter = bodyAt + (TITLE_LINE.exec(stripped.slice(bodyAt))?.[0].length ?? 0);
       const head = stripped.slice(0, insertAfter);
       const body = stripped.slice(insertAfter);
       const next = `${head}${tocBlock}\n\n${body}`;
-      await localVault.saveDoc(selectedSlug, next, { expectedText: raw });
+      const name = resolveLocaleDisplayName(doc.frontmatter, locale, doc.title);
+      await runManualWrite({
+        slug: selectedSlug,
+        name,
+        write: async () => {
+          const left = await localVault.saveDoc(selectedSlug, next, { expectedText: raw });
+          return left === raw ? false : left;
+        },
+        message: t('dialog.tocInserted', { name }),
+      });
     } catch (error) {
       toast.show(
         error instanceof VaultConflictError
@@ -470,7 +481,7 @@ export function useDocWriteActions({
         'error',
       );
     }
-  }, [askOpenFolder, canEditCurrent, selectedSlug, manifest, localVault, t, toast, failureSentence]);
+  }, [askOpenFolder, canEditCurrent, selectedSlug, manifest, localVault, locale, runManualWrite, t, toast, failureSentence]);
 
   const handleExportDocHtml = useCallback(() => {
     if (!selectedSlug || typeof window === 'undefined') return;
@@ -481,11 +492,12 @@ export function useDocWriteActions({
       toast.show(t('dialog.notRendered'), 'info');
       return;
     }
+    const title = resolveLocaleDisplayName(doc.frontmatter, locale, doc.title);
     void saveTextFile({
       fileName: `${doc.slug.replace(/\//g, '-')}.html`,
-      text: buildDocsVaultPopoutHtml(doc.title, article.outerHTML),
+      text: buildDocsVaultPopoutHtml(title, standaloneArticle(article, title)),
     });
-  }, [selectedSlug, manifest, saveTextFile, t, toast]);
+  }, [selectedSlug, manifest, locale, saveTextFile, t, toast]);
 
   const domainOptions = useMemo(
     () =>

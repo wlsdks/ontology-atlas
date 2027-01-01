@@ -28,6 +28,7 @@ confined-files = { path = "../confined-files" }
 git-calls = { path = "../git-calls" }
 hardened-git = { path = "../hardened-git" }
 name-match = { path = "../name-match" }
+organization-documents = { path = "../organization-documents" }
 repository-survey = { path = "../repository-survey" }
 turn-judge = { path = "../turn-judge" }
 vault-document = { path = "../vault-document" }

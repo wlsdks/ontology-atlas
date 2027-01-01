@@ -414,10 +414,20 @@ pub(crate) fn run_turn<O: Outbound, S: Server, G: Gate, K: Sink>(
                 });
                 continue;
             }
-            Review::Fail { message, .. } => finish!(AgentTurnEventBody::Error {
-                code: TurnErrorCode::Failed,
-                detail: Some(message),
-            }),
+            Review::Fail { message, .. } => {
+                let called_none = parsed.tool_calls.is_empty()
+                    && exchanges
+                        .iter()
+                        .all(|exchange| exchange.tool_results.is_empty());
+                finish!(AgentTurnEventBody::Error {
+                    code: if called_none {
+                        TurnErrorCode::ModelWithoutTools
+                    } else {
+                        TurnErrorCode::Failed
+                    },
+                    detail: Some(message),
+                })
+            }
         }
 
         // A reply cut at the output limit is shown as cut, and a call it holds never runs: its

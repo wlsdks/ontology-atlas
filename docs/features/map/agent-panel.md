@@ -87,8 +87,9 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   by `talk_words_shown` (`useWordsShown`), and nothing is drawn of them until it has answered. The prompt under a
   gray area's answer is drawn with the masked answer and says that the agent gets every letter.
   Where something is masked, *Show original* under the answer shows that one answer, or the one finding, as it was
-  written (`MaskedWords`); the prompt stays masked. Nothing keeps the press: another screen, a closed panel or the
-  terminal in its place masks it again. A command, its output, a question and the person's own message show as they are.
+  written (`MaskedWords`); the prompt stays masked. Nothing keeps the press: another screen, a closed panel, the
+  terminal in its place, and in Work a changed file or a subagent's record over it mask it again. A command, its output, a question and the person's own message show as they are; of a
+  question about Atlas Hand, what may be a secret in the text to type is masked.
 - What the agent asks stands right under the work it came from. A warning dot stands before it only where the
   request can reach outside the project. A stop is one quiet line, live and kept alike; a failure keeps its box.
 - A trouble the person can mend (a sign-in, a limit, a model the account lacks, a chat open elsewhere) is a quiet card
@@ -136,7 +137,12 @@ panel holds the ways to connect one; once an agent is ready the page's own conve
   and a dot for what waits, is unread or stopped.
 - An answer says how many concepts it changed. A turn that failed says why; only a stop of the person's own
   is said as one. A minute without a new step is said for 6 seconds, then only counted under him.
-- A request waiting for an answer stands beside him. A command names the whole folder it runs in, or says
+- What he says stands under him where he is on the title bar, so it covers none of its buttons, and beside him elsewhere.
+- He answers the person. Stroked to and fro with the pointer while he rests, he laughs. After the first
+  **Allow once** of a turn on his card he nods his thanks and types on; after **Deny** he only types on. An answer that
+  changed concepts has him proud before he holds out the letter. At his smallest he is a still face, and with
+  Reduced motion none of it plays.
+- A request waiting for an answer stands with him in the same place. A command names the whole folder it runs in, or says
   that the agent did not name one. **Allow once** is there only when the app read the whole request and all
   of it shows; until it is read the card says so, and after 2 seconds leads to all of it. A request about files says what it would do to which
   file and leads to the panel. The buttons take no press in the first 500 ms they are drawn, and the answer goes the way the panel's own card sends it.
@@ -417,6 +423,15 @@ looks as each answer ends and then as often while it does, and at once when the
 window is seen again. The two
 docks do not share one live conversation: each starts its agent with its own
 instructions, tools and write rules, which a running session cannot change.
+
+One conversation is open in one place. Picked in the past conversations while another
+screen's dock has it, it comes to the dock where it was picked, with its words and its
+undo; the other dock says that it went on elsewhere and that what is written there
+starts a new one. While its agent works, asks or left a command running there, while
+another conversation works in the folder, or while nobody can tell what it left, it
+stays: the dock where it was picked keeps its own conversation and says which of these
+it is. While the other dock is asked, the box takes no words, and of two picks the last
+one counts.
 
 Over a terminal Atlas reads the programs under it, so the card, the chat at rest and
 New chat's question name what runs, such as `vite`. Before it ends an agent nobody
