@@ -12,6 +12,8 @@
 //! - [`repo`], [`worktree_places`], [`code_sources`] and [`base_line`]: which repository a folder is in,
 //!   where its worktrees lie, where the code of a vault is and which branch work lands on.
 //! - [`remote_address`]: where `origin` is, without what signs in with the address.
+//! - [`key_command`] and [`accepted_keys`]: the one form in which a repository may name a key to sign in
+//!   with, and where the person chose it.
 //! - [`branch_checkout`]: which worktree has a branch.
 //! - [`in_base`]: whether that branch has the work of a commit.
 //! - [`classify`]: what Git's own words say went wrong.
@@ -33,6 +35,7 @@ use ::test_folder;
 #[cfg(test)]
 use test_git_settings as _;
 
+pub mod accepted_keys;
 pub mod base_line;
 pub mod bounded_read;
 pub mod branch_checkout;
@@ -43,6 +46,7 @@ pub mod hidden_edits;
 pub mod in_base;
 pub mod index_lock;
 pub mod kept_indexes;
+pub mod key_command;
 pub mod own_commit;
 pub mod remote_address;
 pub mod repo;

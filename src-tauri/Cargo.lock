@@ -2788,6 +2788,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "git-accounts"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "dunce",
+ "git-calls",
+ "granted-vault",
+ "hardened-git",
+ "log",
+ "machine-calls",
+ "model-calls",
+ "serde",
+ "serde_json",
+ "shown-changes",
+ "tauri",
+ "test-acts",
+ "test-folder",
+ "test-git-settings",
+ "tokio",
+ "ts-rs",
+ "uuid",
+ "vault-index",
+]
+
+[[package]]
 name = "git-auto-pull"
 version = "0.1.0"
 dependencies = [
@@ -2832,7 +2860,9 @@ dependencies = [
  "masked-words",
  "model-calls",
  "project-source",
+ "rustix",
  "secret-text",
+ "serde",
  "serde_json",
  "source-scan",
  "tauri",
@@ -2885,7 +2915,6 @@ dependencies = [
  "actor-kit",
  "atlas-contract",
  "confined-files",
- "dunce",
  "git-calls",
  "git-history",
  "granted-vault",
@@ -4978,6 +5007,7 @@ dependencies = [
  "folder-answers",
  "folder-projects",
  "futures-util",
+ "git-accounts",
  "git-auto-pull",
  "git-calls",
  "git-history",

@@ -21,8 +21,12 @@ use machine_calls::command_output::{self, CaptureError};
 
 use crate::stand_in;
 
+mod sign_in;
 #[cfg(test)]
 mod tests;
+
+use sign_in::{SignIn, accepted_sign_in};
+pub use sign_in::{acceptable_key, refuse_named_program, refused_programs};
 
 /// What a read Git refused says of its folder. Neither says that a repository is empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -368,15 +372,17 @@ pub fn run_local_with_input(
 }
 
 /// [`run_local`] with these variables in place of the ones Atlas was started with; `None` is one that
-/// is not set.
+/// is not set. A run that prints more than `most` bytes is refused.
 pub fn run_local_with_variables(
     cwd: &Path,
     kind: LocalRun<'_>,
     args: &[&str],
     variables: &[(&str, Option<OsString>)],
+    most: usize,
 ) -> Result<GitOutput, String> {
     let terms = RunTerms {
         variables,
+        max_output: most,
         ..kind.terms()
     };
     run_own(cwd, kind, args, terms)
@@ -447,19 +453,6 @@ const NETWORK_GIT_DEADLINE: Duration = Duration::from_secs(120);
 /// or push answer, and any report a hook prints.
 const DEADLINE_RUN_MAX_OUTPUT: usize = 64 * 1024 * 1024;
 
-/// Refuses when the repository's own config, or a submodule's, would start a program in the network
-/// run `args`: one to connect, sign in, sign or move large files with, or one that a pull itself
-/// could name on the way. A folder received with its `.git` would choose what runs. The person's own
-/// config keeps working.
-pub fn refuse_named_program(cwd: &Path, args: &[&str]) -> Result<(), String> {
-    let named =
-        hardened_git::repository_network_program(cwd, args, app_environment()).map_err(refused)?;
-    match named {
-        Some(setting) => Err(coded("network-local-command-config", setting)),
-        None => Ok(()),
-    }
-}
-
 /// [`refuse_named_program`] for a merge that asks no remote: only what a commit could change on the way.
 pub fn refuse_setting_changed_on_the_way(cwd: &Path) -> Result<(), String> {
     match hardened_git::setting_changed_on_the_way(cwd, app_environment()).map_err(refused)? {
@@ -483,7 +476,7 @@ pub fn run_network_git_until(
     longest: Duration,
     stop: &dyn Fn() -> bool,
 ) -> Result<StoppableRun, String> {
-    refuse_named_program(cwd, args)?;
+    let sign_in = accepted_sign_in(cwd, args)?;
     let began = Instant::now();
     // The group is ended at its own clock; this one is for a start or an end the system holds.
     let is_held = || began.elapsed() > longest.saturating_add(ENDING);
@@ -492,7 +485,9 @@ pub fn run_network_git_until(
         stop: Some(&|| stop() || is_held()),
         ..RunTerms::within(Purpose::change(turn), longest)
     };
-    match run_in_own_group(cwd, args, terms) {
+    let signed = sign_in.before(args);
+    let signed: Vec<&str> = signed.iter().map(String::as_str).collect();
+    match run_in_own_group(cwd, &signed, terms) {
         Ok(output) => Ok(StoppableRun::Finished(output.into())),
         Err(FailedRun(GitRunError::Stopped, _)) if !is_held() => Ok(StoppableRun::Stopped),
         Err(failed) => Err(failed.into_code(args, "git-network-timeout")),
@@ -524,26 +519,33 @@ pub fn ask_with_network(
 }
 
 fn run_network_git_bytes(cwd: &Path, purpose: Purpose, args: &[&str]) -> Result<GitOutput, String> {
-    refuse_named_program(cwd, args)?;
-    run_with_network(cwd, purpose, args)
+    let sign_in = accepted_sign_in(cwd, args)?;
+    run_with_network(cwd, purpose, sign_in, args)
 }
 
 /// Runs `git merge` as the second half of a pull: past every refusal a pull itself meets, since it
 /// writes the same files, and with a network, which a clone without all its content fetches from.
 pub fn run_merge_half_of_pull(turn: &Turn, cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
-    refuse_named_program(cwd, &["pull"])?;
-    run_with_network(cwd, Purpose::change(turn), args).map(GitRun::from)
+    let sign_in = accepted_sign_in(cwd, &["pull"])?;
+    run_with_network(cwd, Purpose::change(turn), sign_in, args).map(GitRun::from)
 }
 
 /// Network verbs are fetch/pull, never commit, so hooks stay off (a `pull` must not run a hostile
 /// `post-merge`/`post-checkout` hook just because the user clicked it); they keep transports and
 /// lose only `ext::`. The `ssh` or `remote-https` git starts is ended with it.
-fn run_with_network(cwd: &Path, purpose: Purpose, args: &[&str]) -> Result<GitOutput, String> {
+fn run_with_network(
+    cwd: &Path,
+    purpose: Purpose,
+    sign_in: SignIn,
+    args: &[&str],
+) -> Result<GitOutput, String> {
     let terms = RunTerms {
         network: true,
         ..RunTerms::within(purpose, NETWORK_GIT_DEADLINE)
     };
-    run_in_own_group(cwd, args, terms)
+    let signed = sign_in.before(args);
+    let signed: Vec<&str> = signed.iter().map(String::as_str).collect();
+    run_in_own_group(cwd, &signed, terms)
         .map_err(|failed| failed.into_code(args, "git-network-timeout"))
 }
 
@@ -739,10 +741,7 @@ impl FailedRun {
             }
             GitRunError::OutputTooLarge => coded(
                 "git-command-failed",
-                format!(
-                    "git {label} printed more than {} MiB",
-                    DEADLINE_RUN_MAX_OUTPUT >> 20
-                ),
+                format!("git {label} printed more than Atlas reads"),
             ),
         }
     }

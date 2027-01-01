@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 
+import { followGitAccounts } from "@/shared/lib/git/accounts";
 import { gitIdentity, gitIdentitySet, gitIdentityUndo, type GitIdentity, type GitSettingsElsewhere } from "@/shared/lib/git/repository/identity";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
@@ -46,7 +47,12 @@ export function useCommitName(vaultPath: string, head: string | null | undefined
     readNow();
     const inFront = () => readNow();
     window.addEventListener("focus", inFront);
-    return () => window.removeEventListener("focus", inFront);
+    // Another account chosen for the repository is another name on its commits.
+    const stop = followGitAccounts(inFront);
+    return () => {
+      window.removeEventListener("focus", inFront);
+      stop();
+    };
   }, [vaultPath, head]);
 
   useEffect(() => {

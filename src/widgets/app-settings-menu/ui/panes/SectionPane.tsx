@@ -7,6 +7,7 @@ import { FeatureSettings } from '../FeatureSettings';
 import { SettingsPaneHead } from '../settings-primitives';
 import { AboutPane } from './AboutPane';
 import { AgentsPane } from './AgentsPane';
+import { GitAccountsPane } from './GitAccountsPane';
 import { MapPane } from './MapPane';
 import { NewTaskFileNote, NewTaskPane } from './NewTaskPane';
 import { PrivacyLead, PrivacyPane } from './PrivacyPane';
@@ -30,6 +31,7 @@ function Rows({ section, mode, onArrive, onClose, onLeave, onLocaleSwitchStart, 
     case 'map': return <MapPane onClose={onClose} />;
     case 'shortcuts': return <ShortcutsPane />;
     case 'newTask': return <NewTaskPane onArrive={onArrive} />;
+    case 'gitAccounts': return <GitAccountsPane />;
     case 'notify': return <AgentActivitySettings />;
     case 'agents': return <AgentsPane onClose={onLeave} />;
     case 'privacy': return <PrivacyPane onShowSection={onShowSection} onClose={onLeave} />;

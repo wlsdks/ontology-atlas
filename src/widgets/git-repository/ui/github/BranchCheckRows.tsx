@@ -29,6 +29,10 @@ const SECONDARY = "text-[color:var(--color-text-secondary)]";
 /** A row names its branch; two forks can have one of the same name. */
 export const rowKey = ({ owner, name }: Pick<BranchChecks, "owner" | "name">): string => (owner === null ? name : `${owner}:${name}`);
 
+/** GitHub names some runs by the ref of their pull request, `refs/pull/7/head`. */
+const PULL_REQUEST_REF = /refs\/pull\/(\d+)\/(?:head|merge)$/;
+const shownName = (branch: BranchChecks) => rowKey(branch).replace(PULL_REQUEST_REF, "PR #$1");
+
 const startMs = ({ startedAt }: BranchChecks) => (startedAt === null ? -Infinity : Date.parse(startedAt));
 
 /** One row a branch, for the commit of its newest run, in the rows of History. The default branch stands in the figure over them. */
@@ -95,7 +99,7 @@ function BranchRow({ id, branch, isOffDay }: { id: string; branch: BranchChecks;
     <span id={id} className="pointer-events-none relative flex h-full min-w-0 items-center tracking-body whitespace-nowrap">
       <span title={startedAt === null ? undefined : momentOf(startedAt)} className={cn("w-9.5 shrink-0 text-right tabular-nums", SECONDARY)}>{startedAt === null ? null : timeOf(startedAt, isOffDay)}</span>
       <span className="ml-3 grid w-3.5 shrink-0 place-items-center"><CheckGlyph state={mark} size={ICON_SIZE.lg} /></span>
-      <span className="ml-3.5 flex max-w-3/5 min-w-0 shrink-0 font-[var(--font-weight-emphasis)]"><SideName name={rowKey(branch)} hasPrefix={false} className={PRIMARY} /></span>
+      <span className="ml-3.5 flex max-w-3/5 min-w-0 shrink-0 font-[var(--font-weight-emphasis)]"><SideName name={shownName(branch)} hasPrefix={false} className={PRIMARY} /></span>
       <span className={state === "passed" ? "sr-only" : cn("ml-2.5 shrink-0", state === "failed" || state === "waiting" ? CHECK_WORD[mark] : PRIMARY)}>{word}</span>
       <span className={cn("ml-2.5 min-w-0 flex-1 truncate", SECONDARY)}>{[title ?? t("row.notHere"), newer].filter((words) => words !== null).join(". ")}</span>
       <span className={cn("ml-6 shrink-0 font-mono text-label", SECONDARY, ALONE_ONLY)}>{shortHash}</span>

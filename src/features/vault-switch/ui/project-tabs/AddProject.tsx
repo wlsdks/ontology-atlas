@@ -16,7 +16,7 @@ import type { ProjectTabsState } from '../../model/ProjectTabsProvider';
 import { ProjectLines, projectRow } from './ProjectLines';
 import { useBarPopover } from './use-bar-popover';
 
-/** The `+` after the tabs: the projects Atlas knows that have none, then the system's folder panel. */
+/** The `+` after the tabs: the projects Atlas knows that have none, then the system's folder panel; that panel at once where it knows no other. */
 export function AddProject({ projects, isNamed }: {
   projects: Pick<ProjectTabsState, 'others' | 'open' | 'pickFolder'>;
   /** Its words stand beside the plus, for a person who has not met a second tab yet. */
@@ -24,6 +24,7 @@ export function AddProject({ projects, isNamed }: {
 }) {
   const t = useTranslations('atlasGit.projectTabs');
   const { isOpen, toggle, close, ref, surfaceRef, style } = useBarPopover();
+  const hasOthers = projects.others.length > 0;
   const focusFirst = useCallback((item: HTMLButtonElement | null) => item?.focus({ preventScroll: true }), []);
   const choose = (then: () => void) => {
     ref.current?.querySelector('button')?.focus({ preventScroll: true });
@@ -45,10 +46,10 @@ export function AddProject({ projects, isNamed }: {
           size="md"
           hoverSurface="lift"
           active={isOpen}
-          aria-haspopup="menu"
-          aria-expanded={isOpen}
+          aria-haspopup={hasOthers ? 'menu' : undefined}
+          aria-expanded={hasOthers ? isOpen : undefined}
           data-testid="project-tab-add"
-          onClick={(event) => toggle(event.currentTarget)}
+          onClick={(event) => (hasOthers || isOpen ? toggle(event.currentTarget) : projects.pickFolder())}
           className={cn(isNamed && 'w-auto gap-2 px-2.5 text-body')}
         >
           <Plus size={ICON_SIZE.md} aria-hidden />
@@ -68,7 +69,7 @@ export function AddProject({ projects, isNamed }: {
           className={cn('fixed z-50 flex flex-col', menuSurface('app'))}
         >
           <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
-            {projects.others.length > 0 ? (
+            {hasOthers ? (
               <>
                 <div className="min-h-0 overflow-y-auto [scrollbar-width:thin]">
                   {projects.others.map((project, index) => (
@@ -91,7 +92,7 @@ export function AddProject({ projects, isNamed }: {
               </>
             ) : null}
             <button
-              ref={projects.others.length === 0 ? focusFirst : undefined}
+              ref={hasOthers ? undefined : focusFirst}
               type="button"
               role="menuitem"
               tabIndex={-1}

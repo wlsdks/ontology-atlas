@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import type { CommitName } from "@/features/commit-author";
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
@@ -20,12 +20,13 @@ import { StoppedMerge, type MergeCame } from "./StoppedMerge";
 const ABORT = '[data-testid="git-merge-abort"]';
 
 /** What stands in the form's place while Git is stopped, and what an abort leaves there. */
-export function useStoppedMerge({ vaultPath, came, stopped, shown, name, next, placeRef, isActing, readAgain, onFirstOpen, onPutBack }: {
+export function useStoppedMerge({ vaultPath, came, stopped, shown, name, mismatch, next, placeRef, isActing, readAgain, onFirstOpen, onPutBack }: {
   vaultPath: string;
   came: MergeCame | null;
   stopped: GitStopped | null;
   shown: RepositoryRead | null;
   name: CommitName;
+  mismatch: ReactNode;
   next: NextCommit;
   placeRef: RefObject<HTMLElement | null>;
   /** A file of the merge is being settled. */
@@ -82,6 +83,7 @@ export function useStoppedMerge({ vaultPath, came, stopped, shown, name, next, p
         takes={takes}
         branch={branch}
         name={name}
+        mismatch={mismatch}
         run={run}
         isWaiting={isWaiting}
         notFinished={notFinished}

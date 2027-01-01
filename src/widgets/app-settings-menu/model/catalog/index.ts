@@ -7,6 +7,7 @@ import { switchName } from '@/shared/lib/settings/value-names';
 import { SETTINGS_SECTIONS } from '../settings-sections';
 import { ABOUT_CATALOG } from './about';
 import { AGENTS_CATALOG } from './agents';
+import { GIT_ACCOUNTS_CATALOG } from './git-accounts';
 import { MAP_CATALOG } from './map';
 import { NEW_TASK_CATALOG } from './new-task';
 import { NOTIFY_CATALOG } from './notify';
@@ -20,6 +21,7 @@ const BUILT_IN: Readonly<Record<SettingsSectionId, readonly SettingsCatalogEntry
   screen: SCREEN_CATALOG,
   agents: AGENTS_CATALOG,
   newTask: NEW_TASK_CATALOG,
+  gitAccounts: GIT_ACCOUNTS_CATALOG,
   terminal: TERMINAL_CATALOG,
   notify: NOTIFY_CATALOG,
   map: MAP_CATALOG,
