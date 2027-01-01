@@ -115,6 +115,13 @@ fn a_later_ticket_that_replaces_and_removes_lines_is_told_with_just_those() {
     assert_eq!(pairs(&told), [(1, 2, 5)]);
 }
 
+/// Windows takes no quotation mark in a name.
+const A_NAME_GIT_QUOTES: &str = if cfg!(windows) {
+    "src/a p\u{e1}id file.ts"
+} else {
+    "src/a \"paid\" file.ts"
+};
+
 #[test]
 fn a_move_blanks_tests_and_documents_rewrite_nothing() {
     let shop = Shop::new();
@@ -122,14 +129,14 @@ fn a_move_blanks_tests_and_documents_rewrite_nothing() {
     shop.commit("docs/pay.md", &lines("text", 1..=9));
     shop.commit("src/pay.test.ts", &lines("test", 1..=9));
     let first = shop.commit("src/pay.ts", &lines("first", 1..=20));
-    shop.git(&["mv", "src/pay.ts", "src/a \"paid\" file.ts"]);
+    shop.git(&["mv", "src/pay.ts", A_NAME_GIT_QUOTES]);
     shop.git(&["commit", "-qm", "move"]);
     let moved = shop.head();
     let indented = lines("first", 1..=20).replace("first", "    first");
-    let blanks = shop.commit("src/a \"paid\" file.ts", &indented);
+    let blanks = shop.commit(A_NAME_GIT_QUOTES, &indented);
     shop.commit("docs/pay.md", "other text\n");
     let others = shop.commit("src/pay.test.ts", "another test\n");
-    let last = shop.commit("src/a \"paid\" file.ts", &lines("first", 1..=17));
+    let last = shop.commit(A_NAME_GIT_QUOTES, &lines("first", 1..=17));
     shop.plant_in_a_row(&[start, first, moved, blanks, others, last]);
     let told = shop.rewrites();
     let none = Work::Added(0);
