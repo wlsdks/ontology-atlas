@@ -84,7 +84,8 @@ function OneFolder({ folder: { folder, goes, stays, asTheyAre }, isNamed, reques
     if (why.kind === "holds-a-secret") return t("ask.holdsASecret");
     if (why.kind === "has-another-name") return t("ask.hasAnotherName");
     const by = requests.find(({ id }) => why.by.includes(id));
-    return by ? t("ask.changedSinceBy", { agent: words.agent(by.agent), when: words.askedAt(by) }) : t("ask.changedSince");
+    const key = why.kind === "also-written" ? "alsoWritten" : "changedSince";
+    return by ? t(`ask.${key}By`, { agent: words.agent(by.agent), when: words.askedAt(by) }) : t(`ask.${key}`);
   };
   return (
     <section data-testid="git-take-back-folder" className="mt-5">

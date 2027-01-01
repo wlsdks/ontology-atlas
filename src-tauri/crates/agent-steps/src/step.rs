@@ -74,10 +74,15 @@ pub struct StepFile {
     /// The topmost folder that came with the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made_folder: Option<String>,
-    /// The call named the file, and the same text stood in it in another worktree already, as somebody else
-    /// left it there.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub is_elsewhere_too: bool,
+}
+
+/// A file of a step that is not taken back with it, as the step left it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextLeft {
+    pub path: String,
+    /// The SHA-256 of its bytes. No copy is kept for it.
+    pub hash: String,
 }
 
 /// What changed during a step and is not taken back with it.
@@ -88,6 +93,9 @@ pub struct Untold {
     pub of_others_too: Vec<String>,
     /// The person may have written them: the call waited for an answer, or the look came too late.
     pub unsure: Vec<String>,
+    /// What those of both lists held then, as far as it was read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub texts: Vec<TextLeft>,
     /// They stood in the folder before, where Git did not show them. Nothing of them is copied.
     pub was_there: Vec<String>,
     /// Calls that nobody could look at in time, so what they changed is not known.
@@ -99,6 +107,29 @@ pub struct Untold {
 }
 
 impl Untold {
+    pub(crate) fn is_unsure_of(&mut self, file: &StepFile) {
+        self.unsure.push(file.path.clone());
+        self.keeps_text_of(file);
+    }
+
+    pub(crate) fn is_of_others_too(&mut self, file: &StepFile) {
+        self.of_others_too.push(file.path.clone());
+        self.keeps_text_of(file);
+    }
+
+    fn keeps_text_of(&mut self, file: &StepFile) {
+        let hash = file.after.as_ref().and_then(|copy| copy.hash.clone());
+        self.texts.extend(hash.map(|hash| TextLeft {
+            path: file.path.clone(),
+            hash,
+        }));
+    }
+
+    pub(crate) fn is_sure_of(&mut self, path: &str) {
+        self.unsure.retain(|one| one != path);
+        self.texts.retain(|text| text.path != path);
+    }
+
     pub(crate) fn is_nothing(&self) -> bool {
         *self == Self::default()
     }
@@ -130,15 +161,25 @@ impl Step {
     /// The same, with every file named and none that can be taken back.
     pub(crate) fn without_a_way_back(mut self) -> Self {
         let files = std::mem::take(&mut self.files);
-        self.untold
-            .unsure
-            .extend(files.into_iter().map(|file| file.path));
+        for file in &files {
+            self.untold.is_unsure_of(file);
+        }
         self
     }
 
     /// It tells of nothing, as a taking back that wrote no file.
     pub(crate) fn is_nothing(&self) -> bool {
         self.files.is_empty() && self.untold.is_nothing()
+    }
+
+    /// By path and hash, also of the files that are not surely of its agent.
+    pub(crate) fn texts_left(&self) -> impl Iterator<Item = (&str, &str)> {
+        let files = self.files.iter().filter_map(|file| {
+            let hash = file.after.as_ref()?.hash.as_deref()?;
+            Some((&*file.path, hash))
+        });
+        let texts = self.untold.texts.iter();
+        files.chain(texts.map(|text| (&*text.path, &*text.hash)))
     }
 
     pub(crate) fn hashes(&self) -> impl Iterator<Item = &str> {

@@ -12,13 +12,14 @@ use std::time::SystemTime;
 use confined_files::{Durable, FileStamp, remove_left_temporaries};
 use hardened_git::{OperationInProgress, each_at_once};
 
-use crate::desk::{Folder, StepDesk, hash_of, locked};
+use crate::desk::{Folder, StepDesk, locked};
 use crate::files::{
     Around, FileKind, Stands, folder_missing, is_spelled_otherwise, is_there, put, rights, stamp,
     stands,
 };
 use crate::merge::{Merged, merged};
-use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
+use crate::same_text::Writers;
+use crate::step::{FileCopy, Step, StepFile, StepId, Untold, What};
 use crate::step_log::{MERGES, StepLog, now_ms};
 
 /// Files that are merged or written at the same time.
@@ -72,6 +73,9 @@ pub enum WhyLeft {
     /// The same lines, or a binary file, were changed again. By these steps as far as that is known; where
     /// there is none, by the person or by another program.
     ChangedSince { by: Vec<StepId> },
+    /// Another agent or task left it with the same text, here or in another worktree. Where it came from in
+    /// this folder nobody can tell, so an undo could take out the work of the other.
+    AlsoWritten { by: Vec<StepId> },
     /// It was too large, or could not be read then.
     NotCopied,
     /// It holds the text of a file whose name says that it is secret, of which no copy is made. So nobody could
@@ -229,13 +233,18 @@ impl StepDesk {
         };
         let log = locked(&log);
         let standing = self.standing_in(&top, &log, &log.steps);
+        let writers = Writers::of(&log.steps);
         let mut of_files: BTreeMap<&str, Vec<(&Step, &StepFile)>> = BTreeMap::new();
+        let mut also_written: BTreeMap<&str, BTreeSet<StepId>> = BTreeMap::new();
         for step in log
             .steps
             .iter()
             .rev()
             .filter(|step| picked.contains(&step.id))
         {
+            for (path, others) in writers.others(step) {
+                also_written.entry(path).or_default().extend(others);
+            }
             for file in &step.files {
                 if !standing.is_taken_back(step.id, &file.path) {
                     let of_file = of_files.entry(&file.path).or_default();
@@ -248,6 +257,7 @@ impl StepDesk {
             self.of_file(&top, &log, &standing, picked, path, steps)
         });
         let mut files: Vec<PlannedFile> = files.into_iter().collect::<Result<_, _>>()?;
+        leaves_what_others_wrote(&top, &mut files, also_written);
         leaves_files_of_two_names(&top, &mut files);
         drop(log);
         self.leaves_secret_text(&mut locked(&folder), &mut files)?;
@@ -335,15 +345,9 @@ impl StepDesk {
                 }
             }
             if left.is_some() {
+                next.clone_from(&now);
                 break;
             }
-        }
-        if left.is_none() && next != now {
-            let by = self.others_who_wrote_it(top, log, standing, picked, steps);
-            left = (!by.is_empty()).then_some(WhyLeft::ChangedSince { by });
-        }
-        if left.is_some() {
-            next.clone_from(&now);
         }
         let oldest = steps.last().map(|(_, file)| *file);
         Ok(PlannedFile {
@@ -361,56 +365,6 @@ impl StepDesk {
             now,
             next,
         })
-    }
-
-    /// The steps of others that left the very text of `steps` in another worktree, where the work of both may
-    /// have come to `top`. To take the one out there would take out the other.
-    fn others_who_wrote_it(
-        &self,
-        top: &Path,
-        log: &StepLog,
-        standing: &Standing,
-        picked: &HashSet<StepId>,
-        steps: &[(&Step, &StepFile)],
-    ) -> Vec<StepId> {
-        let mut others = BTreeSet::new();
-        for (step, file) in steps {
-            let (hash, whose) = (
-                hash_of(file.after.as_ref()),
-                step.of().map(OfRequest::whose),
-            );
-            let is_same = |one: &&StepFile| one.path == file.path;
-            let is_told_twice = || {
-                let own = log.steps.iter().filter(|one| {
-                    one.folder == step.folder && one.of().map(OfRequest::whose) == whose
-                });
-                let mut own = own.flat_map(|one| one.files.iter().filter(is_same));
-                own.any(|one| one.is_elsewhere_too && hash_of(one.after.as_ref()) == hash)
-            };
-            if step.folder == top || hash.is_none() || !is_told_twice() {
-                continue;
-            }
-            let is_other = |one: &&Step| {
-                let holds_it = |file: &StepFile| {
-                    hash_of(file.after.as_ref()) == hash || hash_of(file.before.as_ref()) == hash
-                };
-                one.folder != step.folder
-                    && one.of().is_some_and(|of| Some(of.whose()) != whose)
-                    && !picked.contains(&one.id)
-                    && !standing.is_taken_back(one.id, &file.path)
-                    && one.files.iter().filter(is_same).any(holds_it)
-            };
-            for other in log.steps.iter().filter(is_other) {
-                let is_out = is_there(&other.folder)
-                    && self
-                        .standing_in(&other.folder, log, &log.steps)
-                        .is_taken_back(other.id, &file.path);
-                if !is_out {
-                    others.insert(other.id);
-                }
-            }
-        }
-        others.into_iter().collect()
     }
 
     /// Whether the change `other` is why `step` cannot be taken back: that would have gone before it, and does
@@ -494,6 +448,46 @@ impl StepDesk {
     }
 }
 
+/// Leaves each file that others left with the same text, and names those that the steps were not sure of.
+fn leaves_what_others_wrote(
+    top: &Path,
+    files: &mut Vec<PlannedFile>,
+    also_written: BTreeMap<&str, BTreeSet<StepId>>,
+) {
+    let known: HashMap<String, usize> = files
+        .iter()
+        .enumerate()
+        .map(|(at, file)| (file.path.clone(), at))
+        .collect();
+    for (path, by) in also_written {
+        let why = WhyLeft::AlsoWritten {
+            by: by.into_iter().collect(),
+        };
+        if let Some(file) = known.get(path).and_then(|at| files.get_mut(*at)) {
+            if file.becomes != Becomes::AsItIs {
+                file.next.clone_from(&file.now);
+                file.becomes = Becomes::Left(why);
+            }
+            continue;
+        }
+        let now = stands(top, path);
+        if now != Stands::NoFile {
+            files.push(PlannedFile {
+                path: path.to_owned(),
+                becomes: Becomes::Left(why),
+                steps: Vec::new(),
+                next: now.clone(),
+                now,
+                around: Around {
+                    rights: None,
+                    made_folder: None,
+                },
+            });
+        }
+    }
+    files.sort_by(|one, other| one.path.cmp(&other.path));
+}
+
 /// Leaves each file whose name is not the only one the disk has for it.
 fn leaves_files_of_two_names(top: &Path, files: &mut [PlannedFile]) {
     let mut names: HashMap<(u64, u64), usize> = HashMap::new();
@@ -541,7 +535,6 @@ fn write(folder: &Folder, plan: &Plan, branch: Option<String>) -> io::Result<Tak
             after: copy(&file.next)?,
             rights: rights(&folder.top, &file.path),
             made_folder: folder_missing(&folder.top, &file.path),
-            is_elsewhere_too: false,
         });
     }
     let of = |files: &[&PlannedFile]| {

@@ -665,6 +665,10 @@ that and no more:
 - What the person or another agent wrote since stays. Where they changed the same lines,
   the whole file is left as it is and names the request that is in the way; undoing that
   one's group too takes both back.
+- A file that another agent or task left with the same text stays, here and in every other
+  folder of the repository, whichever of them is undone and even when both are. Once their
+  branches are merged nobody can tell whose text stands there. The window names the other
+  agent and its request; whoever does not need the text changes or deletes the file by hand.
 - Nothing is committed and no history is rewritten. What was undone stands uncommitted in the folder it was undone
   in: in Changes for the open one, else the answer names the folder and leads to its task in Work.
 - It works in the folder the agent worked in or, once that is gone or on a tick, in the
@@ -688,11 +692,12 @@ What is left out is named under the request, and stays as it is:
   key in the terminal while it asked, before Atlas had looked, while a command was announced
   that Atlas never heard to end (a rule or a hook stopped it, or the turn was interrupted), or
   as the agent brought it back from a stash;
+- a file that another agent or task had left with the same text before, with the name of that
+  agent and its request. Once the earlier request is past its 14 days the file is named
+  without them, and stays all the same. A request is taken for the only writer of a text
+  where nothing that is kept tells of another: one that is past its days, or one that an
+  Atlas before this rule had already named as not told apart;
 - a file that the agent fetched from a stash or a branch, once that is dropped or deleted;
-- a file that somebody else was seen to have with the very same text before, in this folder or
-  in another worktree, as a command may only have brought it here. Where a tool that names the
-  file wrote it, and no command ran beside it, the same text in another worktree is no doubt.
-  Once both are merged, that text leaves the project only with the requests of both;
 - a file that was in the folder before and only now shows in Git, as when the agent
   rewrites `.gitignore`. It is not copied;
 - how many commands Atlas could not look at in time, whose changes may be missing;

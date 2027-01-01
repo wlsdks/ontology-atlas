@@ -176,35 +176,25 @@ impl Folder {
     }
 
     /// Whether `file` stands again as it stood before this agent touched it, as somebody else wrote it.
-    fn stood_so(&self, steps: &[Step], of: Option<&OfRequest>, file: &StepFile) -> StoodSo {
+    fn is_brought_back(&self, steps: &[Step], of: Option<&OfRequest>, file: &StepFile) -> bool {
         let Some(now) = hash_of(file.after.as_ref()) else {
-            return StoodSo::Never;
+            return false;
         };
         if let Some(first) = self.first_left_by.get(&(file.path.clone(), now.clone())) {
-            return if *first == whose(of) {
-                StoodSo::Never
-            } else {
-                StoodSo::Here
-            };
+            return *first != whose(of);
         }
-        // From before the app was opened, and of the other worktrees.
-        let mut stood = StoodSo::Never;
+        // From before the app was opened.
         for step in steps {
             for one in step.files.iter().filter(|one| one.path == file.path) {
-                let is_of_before = hash_of(one.before.as_ref()) == Some(now);
-                if !is_of_before && hash_of(one.after.as_ref()) != Some(now) {
-                    continue;
+                if hash_of(one.before.as_ref()) == Some(now) {
+                    return true;
                 }
-                if !is_of_before && whose(step.of()) == whose(of) {
-                    return stood;
+                if hash_of(one.after.as_ref()) == Some(now) {
+                    return whose(step.of()) != whose(of);
                 }
-                if step.folder == self.top {
-                    return StoodSo::Here;
-                }
-                stood = StoodSo::Elsewhere;
             }
         }
-        stood
+        false
     }
 
     /// `ours` are what calls left for sure, by whose they are. All else that a look found is of others.
@@ -259,15 +249,6 @@ impl Folder {
         let log = Arc::clone(&self.log);
         self.hears_of(key, heard, &mut locked(&log));
     }
-}
-
-/// Where somebody else was seen to have a file as it stands now.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum StoodSo {
-    Never,
-    Here,
-    /// Only in other worktrees. They share the stashes and branches, so a command may have fetched it.
-    Elsewhere,
 }
 
 /// Why a span ends.
@@ -605,9 +586,8 @@ pub(crate) fn only_takes_out(log: &StepLog, file: &StepFile) -> bool {
     })
 }
 
-/// What is written down of a step now, what of it waits for the end of a call, and the files that no call but
-/// one that named them may have written.
-type StepSoFar = (Step, Vec<(StepFile, MayBeOf)>, BTreeSet<String>);
+/// What is written down of a step now, and what of it waits for the end of a call.
+type StepSoFar = (Step, Vec<(StepFile, MayBeOf)>);
 
 fn writes_down(
     folder: &mut Folder,
@@ -618,29 +598,19 @@ fn writes_down(
     let log = Arc::clone(&folder.log);
     let mut log = locked(&log);
     let mut wait = Vec::new();
-    // A call that names a file is given its text by the agent, and fetches it from nowhere.
-    let is_back =
-        |log: &StepLog, of: Option<&OfRequest>, file: &mut StepFile, named: &BTreeSet<String>| {
-            let stood = folder.stood_so(&log.steps, of, file);
-            if stood == StoodSo::Never || only_takes_out(log, file) {
-                return false;
-            }
-            file.is_elsewhere_too = stood == StoodSo::Elsewhere && named.contains(&file.path);
-            !file.is_elsewhere_too
-        };
-    for (step, waiting, named) in &mut steps {
-        let mut back = Vec::new();
-        for mut file in std::mem::take(&mut step.files) {
-            if is_back(&log, step.of(), &mut file, named) {
-                back.push(file);
-            } else {
-                step.files.push(file);
-            }
+    let is_back = |log: &StepLog, of: Option<&OfRequest>, file: &StepFile| {
+        folder.is_brought_back(&log.steps, of, file) && !only_takes_out(log, file)
+    };
+    for (step, waiting) in &mut steps {
+        let files = std::mem::take(&mut step.files).into_iter();
+        let (back, ours): (Vec<StepFile>, Vec<StepFile>) =
+            files.partition(|file| is_back(&log, step.of(), file));
+        step.files = ours;
+        for file in &back {
+            step.untold.is_unsure_of(file);
         }
-        let back = back.into_iter().map(|file| file.path);
-        step.untold.unsure.extend(back);
-        for (mut file, by) in std::mem::take(waiting) {
-            if is_back(&log, step.of(), &mut file, named) {
+        for (file, by) in std::mem::take(waiting) {
+            if is_back(&log, step.of(), &file) {
                 continue;
             }
             let hash = hash_of(file.after.as_ref()).cloned();
@@ -650,7 +620,7 @@ fn writes_down(
             wait.push(Waits::new(step.id, file, by, changed_at, is_first));
         }
     }
-    let steps: Vec<Step> = steps.into_iter().map(|(step, ..)| step).collect();
+    let steps: Vec<Step> = steps.into_iter().map(|(step, _)| step).collect();
     folder.remembers_states(look, changed, &steps);
     folder.waiting.extend(wait);
     for step in steps {
@@ -690,7 +660,6 @@ fn steps_of(
         let Share {
             files,
             waiting,
-            named_alone,
             mut untold,
         } = changed.map_or_else(Share::default, |changed| span.share_of(of, changed));
         if changed.is_none() || since.is_late {
@@ -705,9 +674,9 @@ fn steps_of(
             files,
             untold,
         };
-        (step, waiting, named_alone)
+        (step, waiting)
     });
-    steps.filter(|(step, ..)| !step.is_nothing()).collect()
+    steps.filter(|(step, _)| !step.is_nothing()).collect()
 }
 
 /// The names that calls gave in letters of another case or in other pieces, by how Git spells them.
@@ -737,8 +706,6 @@ struct Share {
     files: Vec<StepFile>,
     /// Named as unsure until the calls that may have written them end.
     waiting: Vec<(StepFile, MayBeOf)>,
-    /// Those that no call but one that named them may have written.
-    named_alone: BTreeSet<String>,
     untold: Untold,
 }
 
@@ -761,10 +728,6 @@ impl Span<'_> {
         call.writes.contains(path) || call.writes.iter().any(as_git)
     }
 
-    fn has_a_command(&self) -> bool {
-        self.calls.iter().any(|(_, call)| call.may_write_anything)
-    }
-
     fn may_write(&self, call: &OpenCall, path: &str) -> bool {
         call.may_write_anything || self.names(call, path)
     }
@@ -774,7 +737,6 @@ impl Span<'_> {
         let Share {
             mut files,
             mut waiting,
-            mut named_alone,
             mut untold,
         } = Share::default();
         for file in &changed.files {
@@ -789,9 +751,6 @@ impl Span<'_> {
                 continue;
             }
             let is_named = self.of(of, true).any(|call| self.names(call, path));
-            if is_named && !self.has_a_command() {
-                named_alone.insert(path.to_owned());
-            }
             let others_too = self
                 .of(of, false)
                 .any(|call| self.names(call, path) || (call.may_write_anything && !is_named));
@@ -809,13 +768,13 @@ impl Span<'_> {
             let may_be_of: MayBeOf = may_be_of.collect();
             let since = self.since;
             if others_too {
-                untold.of_others_too.push(path.to_owned());
+                untold.is_of_others_too(file);
             } else if since.is_late || since.is_unsure || since.unsure.contains(path) {
-                untold.unsure.push(path.to_owned());
+                untold.is_unsure_of(file);
             } else if is_written {
                 files.push(file.clone());
             } else {
-                untold.unsure.push(path.to_owned());
+                untold.is_unsure_of(file);
                 if !may_be_of.is_empty() {
                     waiting.push((file.clone(), may_be_of));
                 }
@@ -838,7 +797,6 @@ impl Span<'_> {
         Share {
             files,
             waiting,
-            named_alone,
             untold,
         }
     }

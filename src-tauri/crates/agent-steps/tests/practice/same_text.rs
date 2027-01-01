@@ -1,202 +1,195 @@
-//! Two agents write the very same text, each in a worktree of its own.
+//! Two agents write the very same text, each in a worktree of its own. To take the one out where the work of
+//! both may have come together would take out the other.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 
-use agent_steps::{CallWrites, WatchedTalk, WhyLeft};
+use agent_steps::{Becomes, CallWrites, StepId, WatchedTalk, WhyLeft};
 
-use crate::stand_in::{Practice, left, now, over, runs, sh, told};
+use crate::stand_in::{Practice, desk_in, left, sh, step_file};
 
 const PAGE: &str = "echo SAME > page.txt";
 
-/// The one agent has written the page in `one`, and the other begins in `two`.
+/// As a tool does that names the file and is given its text.
+fn writes(agent: &WatchedTalk, folder: &Path, script: &str) {
+    let files = ["page.txt", "a.txt"].map(|name| folder.join(name));
+    agent.before("writes", &CallWrites::These(files.to_vec()));
+    sh(folder, script);
+    agent.ended("writes");
+}
+
+/// Claude Code wrote the page in `one`, and then Codex the same in `two`.
 fn two_worktrees() -> (Practice, PathBuf, PathBuf) {
     let practice = Practice::new();
     sh(
         &practice.shop(),
         "git worktree add -q -b one ../one; git worktree add -q -b two ../two",
     );
-    let (one, two) = (
-        practice.root.path().join("one"),
-        practice.root.path().join("two"),
-    );
-    writes(&practice.agent("claude", &one), &one, "page.txt", PAGE);
+    let at = |name: &str| practice.root.path().join(name);
+    let (one, two) = (at("one"), at("two"));
+    writes(&practice.agent("claude", &one), &one, PAGE);
+    writes(&practice.agent("codex", &two), &two, PAGE);
     (practice, one, two)
 }
 
-/// As a tool does that names the file and is given its text.
-fn writes(agent: &WatchedTalk, folder: &Path, file: &str, script: &str) {
-    agent.before("writes", &CallWrites::These(vec![folder.join(file)]));
-    sh(folder, script);
-    agent.ended("writes");
-}
-
-/// What the steps of the other one tell of the page: whether it can be taken back.
-fn is_its_own(practice: &Practice) -> bool {
-    let steps = practice.steps();
-    let other = steps.into_iter();
-    let other = other.filter(|step| step.of().is_some_and(|of| of.agent == "codex"));
-    let other: Vec<_> = other.collect();
-    let (files, unsure) = told(&other);
-    let stood = other.iter().flat_map(|step| &step.untold.was_there);
-    let in_doubt = unsure.iter().copied().chain(stood.map(String::as_str));
-    let (is_own, is_in_doubt) = (
-        files.contains(&"page.txt"),
-        in_doubt.into_iter().any(|path| path == "page.txt"),
-    );
-    assert_ne!(is_own, is_in_doubt, "{files:?} {unsure:?}");
-    is_own
-}
-
 #[test]
-fn what_an_agent_wrote_by_name_is_its_own_whatever_stands_in_another_worktree() {
-    for is_opened_again in [false, true] {
-        let (mut practice, one, two) = two_worktrees();
-        if is_opened_again {
-            practice = practice.opened_again();
-        }
-        writes(&practice.agent("codex", &two), &two, "page.txt", PAGE);
-        assert!(is_its_own(&practice));
-        let plan = practice.desk.plan(&two, &practice.of("codex")).unwrap();
+fn the_page_stays_in_the_worktree_that_took_in_the_others_work() {
+    let (practice, one, two) = two_worktrees();
+    for folder in [&one, &two] {
+        sh(folder, "git add -A; git commit -qm page");
+    }
+    sh(&two, "git merge -q --no-edit one");
+    for agent in ["codex", "claude"] {
+        let plan = practice.desk.plan(&two, &practice.of(agent)).unwrap();
         practice.desk.take_back(&plan).unwrap();
-        assert!(!two.join("page.txt").exists());
-        assert_eq!(sh(&one, "cat page.txt"), "SAME\n");
+        assert_eq!(sh(&two, "cat page.txt"), "SAME\n", "{agent} was taken back");
     }
 }
 
 #[test]
-fn an_edit_that_led_to_the_same_text_goes_and_leaves_what_the_person_had_there() {
-    let practice = Practice::new();
-    sh(
-        &practice.shop(),
-        &format!(
-            "{}; git commit -qam mine; git worktree add -q ../one; git worktree add -q ../two",
-            over("a.txt", 5, "PERSON")
-        ),
-    );
-    for (agent, name) in [("claude", "one"), ("codex", "two")] {
-        let folder = practice.root.path().join(name);
-        let edit = over("a.txt", 20, "AGENT");
-        writes(&practice.agent(agent, &folder), &folder, "a.txt", &edit);
-    }
-    let two = practice.root.path().join("two");
-    let plan = practice.desk.plan(&two, &practice.of("codex")).unwrap();
-    practice.desk.take_back(&plan).unwrap();
-    assert_eq!(
-        sh(&two, "git status --porcelain; grep -c PERSON a.txt"),
-        "1\n"
-    );
-}
-
-/// The worktrees share the stashes, the branches and the disk.
-#[test]
-fn what_a_command_may_have_fetched_from_another_worktree_stays() {
-    let commit = "git add page.txt; git commit -qm page";
-    let ways = [
-        ("git stash -qu", "git stash pop -q"),
-        (commit, "git checkout -q one -- page.txt"),
-        (commit, "git merge -q --squash one"),
-        ("true", "cp ../one/page.txt ."),
-        ("true", "mv ../one/page.txt ."),
-        ("true", PAGE),
-    ];
-    for (there, here) in ways {
-        let (practice, one, two) = two_worktrees();
-        sh(&one, there);
-        runs(&practice.agent("codex", &two), &two, here);
-        assert!(!is_its_own(&practice), "{there}, {here}");
-        let plan = practice.desk.plan(&two, &practice.of("codex")).unwrap();
-        practice.desk.take_back(&plan).unwrap();
-        assert_eq!(sh(&two, "cat page.txt"), "SAME\n", "{there}, {here}");
-    }
-}
-
-/// Which of the two wrote it, nobody can say.
-#[test]
-fn a_command_beside_the_call_that_names_the_file_leaves_it_in_doubt() {
-    for of_another_agent in [false, true] {
-        let (practice, one, two) = two_worktrees();
-        sh(&one, "git add page.txt; git commit -qm page");
-        let agent = practice.agent("codex", &two);
-        let other = practice.agent("claude", &two);
-        let runs_beside = if of_another_agent { &other } else { &agent };
-        runs_beside.before("fetches", &CallWrites::Anything);
-        writes(&agent, &two, "page.txt", "git checkout -q one -- page.txt");
-        runs_beside.ended("fetches");
-        assert!(!is_its_own(&practice), "of another: {of_another_agent}");
-    }
-}
-
-#[test]
-fn what_the_person_had_in_the_same_worktree_stays_in_doubt() {
-    for is_opened_again in [false, true] {
-        let (mut practice, _, two) = two_worktrees();
-        sh(&two, PAGE);
-        let mut agent = practice.agent("codex", &two);
-        writes(&agent, &two, "page.txt", "echo OTHER > page.txt");
-        if is_opened_again {
-            drop(agent);
-            practice = practice.opened_again();
-            agent = practice.agent("codex", &two);
-        }
-        let last = agent.asked(1);
-        writes(&agent, &two, "page.txt", PAGE);
-        let steps = practice.steps().into_iter();
-        let steps = steps.filter(|step| step.of().is_some_and(|of| of.request == last));
-        let steps: Vec<_> = steps.collect();
-        assert_eq!(told(&steps), (vec![], vec!["page.txt"]));
-    }
-}
-
-#[test]
-fn what_the_person_may_have_written_while_a_call_waited_stays() {
-    let names_it = |two: &Path| CallWrites::These(vec![two.join("page.txt")]);
-
-    let (practice, _, two) = two_worktrees();
-    let agent = practice.agent("codex", &two);
-    agent.before("asked", &names_it(&two));
-    agent.asks(Some("asked"));
-    sh(&two, PAGE);
-    agent.may_go_on(Some("asked"), now());
-    agent.ended("asked");
-    assert!(!is_its_own(&practice), "it waited for an answer");
-
-    let (practice, _, two) = two_worktrees();
-    let agent = practice.agent("codex", &two);
-    agent.before("stopped", &names_it(&two));
-    sh(&two, PAGE);
-    agent.ends();
-    assert!(!is_its_own(&practice), "it was never heard to end");
-
-    let (practice, _, two) = two_worktrees();
-    let agent = practice.agent("codex", &two);
-    agent.before("late", &names_it(&two));
-    agent.went_without("late");
-    sh(&two, PAGE);
-    agent.ended("late");
-    assert!(!is_its_own(&practice), "nobody had looked before");
-}
-
-/// The project has the page once, from both.
-#[test]
-fn the_page_of_two_merged_tasks_goes_from_the_project_only_with_both() {
-    for is_gone in [false, true] {
-        let (practice, one, two) = two_worktrees();
-        writes(&practice.agent("codex", &two), &two, "page.txt", PAGE);
-        for (name, folder) in [("one", &one), ("two", &two)] {
-            sh(folder, "git add -A; git commit -qm page");
-            sh(&practice.shop(), &format!("git merge -q --no-edit {name}"));
-            if is_gone {
-                sh(&practice.shop(), &format!("git worktree remove ../{name}"));
+fn the_page_of_two_merged_tasks_stays_in_the_project_whichever_is_taken_back() {
+    for order in [["claude", "codex"], ["codex", "claude"]] {
+        for is_gone in [false, true] {
+            let (practice, one, two) = two_worktrees();
+            for (name, folder) in [("one", &one), ("two", &two)] {
+                sh(folder, "git add -A; git commit -qm page");
+                sh(&practice.shop(), &format!("git merge -q --no-edit {name}"));
+                if is_gone {
+                    sh(&practice.shop(), &format!("git worktree remove ../{name}"));
+                }
             }
+            for agent in order {
+                practice.take(&practice.of(agent));
+                let page = practice.shop().join("page.txt");
+                assert!(page.exists(), "{agent} first of {order:?}, gone: {is_gone}");
+            }
+            practice.take(&(&practice.of("claude") | &practice.of("codex")));
+            assert_eq!(practice.text("page.txt"), "SAME\n");
         }
-        let first = practice.of("claude").into_iter().collect();
-        let plan = practice.plan(&practice.of("codex"));
-        let why = WhyLeft::ChangedSince { by: first };
-        assert_eq!(left(&plan), [("page.txt", &why)], "gone: {is_gone}");
-        practice.desk.take_back(&plan).unwrap();
-        assert_eq!(practice.text("page.txt"), "SAME\n");
-
-        practice.take(&(&practice.of("claude") | &practice.of("codex")));
-        assert!(!practice.shop().join("page.txt").exists());
     }
+}
+
+/// It is refused in its own worktree too: nothing but the log tells where the text has gone since.
+#[test]
+fn the_page_stays_where_the_first_of_the_two_wrote_it_and_says_who_else_did() {
+    let (practice, one, _) = two_worktrees();
+    let practice = practice.opened_again();
+    let plan = practice.desk.plan(&one, &practice.of("claude")).unwrap();
+    let by: Vec<StepId> = practice.of("codex").into_iter().collect();
+    assert_eq!(left(&plan), [("page.txt", &WhyLeft::AlsoWritten { by })]);
+}
+
+#[test]
+fn one_step_of_several_stays_where_another_wrote_what_they_led_to() {
+    let practice = Practice::new();
+    sh(&practice.shop(), "git worktree add -q -b two ../two");
+    let (shop, two) = (practice.shop(), practice.root.path().join("two"));
+    let mut claude = practice.agent("claude", &shop);
+    writes(&claude, &shop, "(echo top; cat a.txt) > b; mv b a.txt");
+    let second = claude.asked(1);
+    writes(&claude, &shop, "echo end >> a.txt");
+    let codex = practice.agent("codex", &two);
+    writes(
+        &codex,
+        &two,
+        "(echo top; cat a.txt; echo end) > b; mv b a.txt",
+    );
+    let both = practice.text("a.txt");
+    let steps = practice.steps().into_iter();
+    let first = steps.filter(|step| {
+        step.of()
+            .is_some_and(|of| of.agent == "claude" && of.request != second)
+    });
+    practice.take(&first.map(|step| step.id).collect());
+    assert_eq!(practice.text("a.txt"), both);
+}
+
+#[test]
+fn what_was_brought_back_stays_once_another_wrote_it_too() {
+    let practice = Practice::new();
+    sh(&practice.shop(), "git worktree add -q -b two ../two");
+    let (shop, two) = (practice.shop(), practice.root.path().join("two"));
+    writes(&practice.agent("claude", &shop), &shop, PAGE);
+    let undone = practice.take(&practice.of("claude")).step.unwrap();
+    let brought = practice.take(&[undone].into()).step.unwrap();
+    writes(&practice.agent("codex", &two), &two, PAGE);
+    practice.take(&[brought].into());
+    assert_eq!(practice.text("page.txt"), "SAME\n");
+}
+
+#[test]
+fn what_others_wrote_otherwise_or_only_had_before_is_no_reason_to_stay() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    writes(&practice.agent("claude", &shop), &shop, PAGE);
+    sh(
+        &shop,
+        "git add -A; git commit -qm page; git worktree add -q -b two ../two",
+    );
+    let two = practice.root.path().join("two");
+    writes(
+        &practice.agent("codex", &two),
+        &two,
+        "echo MORE >> page.txt",
+    );
+    // Claude Code again, in another worktree.
+    let steps = practice.steps();
+    let task = steps[0].of().unwrap().task;
+    let again = practice.desk.watches(task, "claude", &two);
+    writes(&again, &two, PAGE);
+    practice.take(&[steps[0].id].into());
+    assert!(!shop.join("page.txt").exists());
+}
+
+#[test]
+fn what_a_look_could_not_tell_apart_may_be_the_others() {
+    let practice = Practice::new();
+    sh(&practice.shop(), "git worktree add -q -b two ../two");
+    let (shop, two) = (practice.shop(), practice.root.path().join("two"));
+    writes(&practice.agent("claude", &shop), &shop, PAGE);
+    let codex = practice.agent("codex", &two);
+    codex.before("first", &CallWrites::These(vec![two.join("page.txt")]));
+    sh(&two, PAGE);
+    codex.went_without("first");
+    codex.ended("first");
+    practice.take(&practice.of("claude"));
+    assert_eq!(practice.text("page.txt"), "SAME\n");
+}
+
+/// The step that was written first goes first, so what tells of another writer outlives the one it protects. Only
+/// one that begins once nothing tells of the other any more is taken for the only writer.
+#[test]
+fn once_nothing_tells_of_the_other_the_page_goes() {
+    let (practice, one, two) = two_worktrees();
+    let file = step_file(&practice);
+    let steps = fs::read_to_string(&file).unwrap();
+    let past_its_days = |agent: &str| {
+        let lines = steps.lines().map(|line| {
+            if line.contains(agent) {
+                line.replace("\"endedAt\":", "\"endedAt\":1,\"was\":")
+            } else {
+                line.to_owned()
+            }
+        });
+        lines.map(|line| line + "\n").collect::<String>()
+    };
+    let Practice { root, desk } = practice;
+    drop(desk);
+    fs::write(&file, past_its_days("claude")).unwrap();
+    let practice = Practice {
+        desk: desk_in(root.path()),
+        root,
+    };
+    let plan = practice.desk.plan(&two, &practice.of("codex")).unwrap();
+    assert!(plan.files.is_empty(), "what was in doubt stays in doubt");
+
+    let Practice { root, desk } = practice;
+    drop(desk);
+    fs::write(&file, past_its_days("codex").replace("claude", "late")).unwrap();
+    let practice = Practice {
+        desk: desk_in(root.path()),
+        root,
+    };
+    let plan = practice.desk.plan(&one, &practice.of("late")).unwrap();
+    assert_eq!(plan.files[0].becomes, Becomes::TakenBack);
 }

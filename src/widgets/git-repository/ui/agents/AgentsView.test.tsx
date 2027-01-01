@@ -90,7 +90,7 @@ it("shows every file with what becomes of it before anything is taken back", asy
   expect(within(asks).getByRole("heading", { level: 2 }).textContent).toBe("Undo 2 files?");
   expect(within(asks).getByTestId("git-take-back-folder").textContent).toContain("In /work/shop-tax");
   expect(asks.querySelector('[data-path="src/tax.ts"]')!.textContent).toContain("Will be deleted");
-  expect(asks.querySelector('[data-becomes="stays"]')!.textContent).toMatch(/README.md.*Claude Code changed the same lines too/);
+  expect(asks.querySelector('[data-becomes="stays"]')!.textContent).toMatch(/README.md.*Claude Code changed the same lines again/);
   expect(onActed).not.toHaveBeenCalled();
   await act(async () => void fireEvent.click(within(asks).getByRole("checkbox")));
   expect(asked.at(-1)!.place).toBe("here");
@@ -159,6 +159,20 @@ it("names what cannot be told apart, with the limit that stays", async () => {
   expect(request.textContent).toContain("It stays, and Atlas keeps no copy: out/plan.md");
   expect(request.textContent).toContain("for 2 commands");
   expect(screen.getByTestId("git-agents-limits").textContent).toContain("while its command runs counts as its change");
+});
+
+it("names who else left the same text, and what the person can do", async () => {
+  const notToldApart = { ...NONE_LEFT_OUT, alsoWritten: [{ path: "page.txt", by: ["first"] }] };
+  shown({
+    requests: [requestOf("second", { notToldApart }), requestOf("first")],
+    shows: { folders: [{ folder: SHOP, isHere: true, files: [{ path: "page.txt", becomes: { kind: "stays", why: { kind: "also-written", by: ["second"] } } }] }] },
+  });
+  const requests = await screen.findAllByTestId("git-agent-request");
+  expect(requests[0]!.textContent).toMatch(/1 file stays, as Claude Code left the same text in it.*: page.txt\. .*delete the file yourself/);
+  await press("Undo");
+  const asks = await question();
+  expect(asks.querySelector('[data-becomes="stays"]')!.textContent).toMatch(/Claude Code left the same text in this file.*delete the file yourself/);
+  expect(within(asks).queryByTestId("git-take-back-go")).toBeNull();
 });
 
 it("tells two requests of one minute apart by their seconds", async () => {
