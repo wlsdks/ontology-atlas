@@ -5,7 +5,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 const KEY = 'work-last-task';
 
-/** The task last in front, by its conversation: a restart of Atlas gives the task an id of its own, and keeps that. */
+/** The task last in front, by its conversation, which a work kept by an older build still has after a restart of Atlas. */
 const keepLastTask = ({ session }: StartedTask): void => void writeStoredJson(KEY, session);
 
 export function lastTaskOf(kept: unknown, tasks: readonly StartedTask[]): StartedTask | null {

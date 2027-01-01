@@ -39,6 +39,8 @@ export interface MapStartScreenProps {
   /** The files the agent has read in this first map, below the project. */
   read: ReadonlySet<string>;
   prompt: string;
+  /** Asks where the map goes before its words may be copied, since they name that folder; `null` once that is known. */
+  onAskWhere: (() => void) | null;
   onBuild: () => void;
   onSetUpAgent: () => void;
   /** Where the setup that runs is shown. */
@@ -151,7 +153,7 @@ function Column({ title, body, note, children }: { title: ReactNode; body: React
   </>;
 }
 
-function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onCreateByHand, onOpenDocuments, onOpenMcp, onOpenHarness, onUseAsOrganization, organizationBusy }: MapStartScreenProps) {
+function Offer({ holds, stage, mapPlace, prompt, onAskWhere, onBuild, onSetUpAgent, onCreateByHand, onOpenDocuments, onOpenMcp, onOpenHarness, onUseAsOrganization, organizationBusy }: MapStartScreenProps) {
   const t = useTranslations('mapStart');
   const { state: copyState, copy } = useCopyFeedback();
   const checkingShown = useDelayedVisible(stage.kind === 'checking');
@@ -205,7 +207,7 @@ function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onCreate
         <Button size="lg" data-testid="map-start-build" busyLabel={t('connecting', { agent: stage.agent })} onClick={onBuild}>{t('build')}</Button>
       ) : null}
       {stage.kind === 'no-agent' ? (
-        <Quiet testId="map-start-copy" onClick={() => void copy(prompt)}>{copyState === 'failed' ? t('noAgent.copyFailed') : t('noAgent.copy')}</Quiet>
+        <Quiet testId="map-start-copy" onClick={() => (onAskWhere ? onAskWhere() : void copy(prompt))}>{copyState === 'failed' ? t('noAgent.copyFailed') : t('noAgent.copy')}</Quiet>
       ) : null}
       {notes && !noAgent ? <Quiet testId="map-start-documents" onClick={onOpenDocuments}>{t('openDocuments')}</Quiet> : null}
       <Quiet testId="map-start-by-hand" onClick={onCreateByHand}>{t('byHand')}</Quiet>

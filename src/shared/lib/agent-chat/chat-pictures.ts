@@ -74,6 +74,9 @@ export function withMarks({ value, selectionStart, selectionEnd }: HTMLTextAreaE
 /** `text` without the marks of a picture. */
 export const withoutPicture = (text: string, number: number) => text.replaceAll(`${markOf(number)} `, '').replaceAll(markOf(number), '');
 
+/** `text` without the marks of pictures that end with Atlas; a mark a person typed for no picture is a word of theirs. */
+export const withoutPictures = (text: string) => picturesIn(text, kept).reduce((words, { number }) => withoutPicture(words, number), text);
+
 /** What an agent is told of the pictures in a message: the file each mark means. */
 export const pictureLines = (text: string): string | null =>
   picturesIn(text, kept).map(({ number, file }) => `${markOf(number)}: @"${file}"`).join('\n') || null;

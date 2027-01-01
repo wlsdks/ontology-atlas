@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, ChevronUp } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -7,6 +7,7 @@ import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui';
 
 import { shortNamesOf } from '../../../model/work/file-names';
+import { FadingScroller } from '../FadingScroller';
 import { FOCUS_CLASS, RAISED_CLASS } from '../work-classes';
 import { blocksOfWords, listedPathOf, piecesOf, piecesOfWords, type SaidPiece } from './said-pieces';
 import { plain, SaidText, type NamedFiles } from './SaidText';
@@ -75,43 +76,14 @@ function OneEnd({ end: { came, report: asked }, isBack = false, isWorking = fals
         ) : null}
       </div>
       {(isOpen && hasMore) || (isRepeated && lines.length > 0) ? (
-        <Scroller>
+        <FadingScroller testId="work-came-text" className="select-text break-keep px-4 pb-3.5 text-body leading-body wrap-anywhere">
           {/* What Atlas adds, such as that it did not finish, is said nowhere else: it stands while the words are folded. */}
           {lines.length > 0 ? <div data-testid="work-came-lines" className={cn('text-[color:var(--color-text-primary)]', isOpen && told.kind !== 'nothing' && 'pb-2.5')}>{lines.map((line) => <p key={line}>{line === 'went-on' ? (isWorking ? t('line.works-on') : wentOnWords) : t(`line.${line}`)}</p>)}</div> : null}
           {told.kind === 'report' ? <Sections report={told.report} files={files} titleOf={titleOf} /> : null}
           {isOpen && told.kind === 'words' ? <Words text={told.text} files={files} titleOf={titleOf} /> : null}
-        </Scroller>
+        </FadingScroller>
       ) : null}
     </section>
-  );
-}
-
-/** What does not fit scrolls, and fades out below as long as more of it stands there. */
-function Scroller({ children }: { children: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const [hasMoreBelow, setHasMoreBelow] = useState(false);
-  const [canScroll, setCanScroll] = useState(false);
-  useLayoutEffect(() => {
-    const [outer, inner] = [box.current, content.current];
-    if (!outer || !inner) return undefined;
-    const measure = () => {
-      setCanScroll(outer.scrollHeight > outer.clientHeight);
-      setHasMoreBelow(outer.scrollHeight - outer.scrollTop - outer.clientHeight > 1);
-    };
-    const sizes = new ResizeObserver(measure);
-    sizes.observe(outer);
-    sizes.observe(inner);
-    outer.addEventListener('scroll', measure, { passive: true });
-    return () => {
-      sizes.disconnect();
-      outer.removeEventListener('scroll', measure);
-    };
-  }, []);
-  return (
-    <div ref={box} data-testid="work-came-text" tabIndex={canScroll ? 0 : undefined} className={cn('min-h-0 overflow-y-auto overscroll-contain', hasMoreBelow && '[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]', FOCUS_CLASS)}>
-      <div ref={content} className="select-text break-keep px-4 pb-3.5 text-body leading-body wrap-anywhere">{children}</div>
-    </div>
   );
 }
 

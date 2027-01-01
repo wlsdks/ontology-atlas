@@ -103,6 +103,7 @@ vi.mock('./work/WorkScreen', () => ({
     unusable && !env.hasTasks ? unusable.withoutTasks : <div data-testid="work-screen" data-in-git={isInGit} data-place={monitor.address.tab}><button data-testid="work-status-choose" onClick={onChooseFolder} />{notice}</div>,
 }));
 
+const { noteCodeFolder } = await import('@/shared/lib/vault-folder/project-vault-dir');
 const { WorkStatusPage } = await import('./WorkStatusPage');
 const { lookAtGitAgain } = await import('@/shared/lib/open-vault/git-look');
 
@@ -122,6 +123,14 @@ describe('Monitor and the connected code folder', () => {
     expect(stage.querySelector('[data-testid="work-status-choose"]')).toBeNull();
     // The way out of a folder on a disk that no longer answers.
     expect(screen.getByTestId('work-status-choose')).toHaveTextContent(en.codeFolder.chooseOtherCode);
+  });
+
+  it('names code without Git that was just opened, and does not ask for a folder again', async () => {
+    Object.assign(env, { vaultRoot: '/work/loose', status: 'not-repository' });
+    noteCodeFolder('/work/loose', 'beside');
+    mount();
+    expect(await screen.findByTestId('work-status-stage')).toHaveTextContent('loose is not a Git repository');
+    expect(env.stage).toBeNull();
   });
 
   it('keeps a board whose later read was late, and says how old it is', async () => {

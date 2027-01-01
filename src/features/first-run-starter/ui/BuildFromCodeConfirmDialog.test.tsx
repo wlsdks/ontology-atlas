@@ -53,6 +53,14 @@ describe('the confirm for a map beside the code', () => {
     expect(screen.getByTestId('build-from-code-agent-reads')).toHaveTextContent('Claude Code');
   });
 
+  it('tells that the agent at work here stops, and only then', () => {
+    renderConfirm(false);
+    expect(screen.queryByTestId('build-from-code-ends-talk')).toBeNull();
+    cleanup();
+    render(<IntlProvider locale="ko" messages={koMessages}><BuildFromCodeConfirmDialog build={confirmFor(false)} endsTalk /></IntlProvider>);
+    expect(screen.getByTestId('build-from-code-ends-talk')).toHaveTextContent('멈춰요');
+  });
+
   it('neither asks nor offers to create when the atlas folder already holds other files', () => {
     renderConfirm(true);
     expect(screen.getByTestId('build-from-code-sentence')).toHaveTextContent(koMessages.firstRunStarter.buildFromCodeAtlasTaken);

@@ -16,8 +16,15 @@ import { useAgentsWords } from "./use-agents-words";
 /** An answer this quick is shown at once, without the look before it. */
 const QUICK_ANSWER_MS = 200;
 
+/** Asked beside one task, whose folder goes without saying. */
+export interface OfTask {
+  folder: string;
+  /** What to say of the task's files that are not among `named`. */
+  saysOfOthers: (named: ReadonlySet<string>) => string | null;
+}
+
 /** Asked before what agents changed is taken back: each file with the very lines that would change. */
-export function TakeBackQuestion({ takeBack, requests }: { takeBack: TakeBack; requests: readonly ChangedByRequest[] }) {
+export function TakeBackQuestion({ takeBack, requests, ofTask }: { takeBack: TakeBack; requests: readonly ChangedByRequest[]; ofTask?: OfTask }) {
   const id = useId();
   const { asked } = takeBack;
   /** Its words stay while it closes. */
@@ -30,12 +37,12 @@ export function TakeBackQuestion({ takeBack, requests }: { takeBack: TakeBack; r
   if (stands !== isOpen) setStands(isOpen);
   return (
     <QuestionWindow open={isOpen} onClose={takeBack.cancel} titleId={id} testId="git-take-back-question">
-      {last ? <Asked titleId={id} asked={last} takeBack={takeBack} requests={requests} /> : null}
+      {last ? <Asked titleId={id} asked={last} takeBack={takeBack} requests={requests} ofTask={ofTask} /> : null}
     </QuestionWindow>
   );
 }
 
-function Asked({ titleId, asked, takeBack, requests }: { titleId: string; asked: AskedBack; takeBack: TakeBack; requests: readonly ChangedByRequest[] }) {
+function Asked({ titleId, asked, takeBack, requests, ofTask }: { titleId: string; asked: AskedBack; takeBack: TakeBack; requests: readonly ChangedByRequest[]; ofTask?: OfTask }) {
   const { t } = useAgentsWords();
   const failureOf = useFailureLookup();
   const root = useRef<HTMLDivElement>(null);
@@ -44,6 +51,8 @@ function Asked({ titleId, asked, takeBack, requests }: { titleId: string; asked:
   const folders = answer?.kind === "planned" ? answer.folders : [];
   const goes = folders.reduce((sum, { goes: files }) => sum + files.length, 0);
   const stays = folders.reduce((sum, { stays: files }) => sum + files.length, 0);
+  const named = new Set(folders.flatMap((folder) => [...folder.goes, ...folder.stays].map(({ path }) => path)));
+  const others = ofTask && goes > 0 && !bringsBack ? ofTask.saysOfOthers(named) : null;
   const key = bringsBack ? "bringBack" : "takeBack";
   const title = answer === null ? t("ask.looking") : answer.kind === "refused" ? t("ask.refused") : goes === 0 ? t("ask.nothing") : t(`ask.${key}`, { count: goes });
   const sentence = answer === null ? null : answer.kind === "refused" ? (failureOf(answer.failure.code) ?? t("ask.refusedBody")) : goes === 0 ? (stays === 0 ? t("ask.nothingBody") : null) : t(`ask.${key}Body`);
@@ -54,8 +63,9 @@ function Asked({ titleId, asked, takeBack, requests }: { titleId: string; asked:
         {sentence === null ? null : <p className={QUESTION.sentence}>{sentence}</p>}
       </div>
       {folders.map((folder) => (
-        <OneFolder key={folder.folder} folder={folder} isNamed={folders.length > 1 || !folder.isHere} requests={requests} />
+        <OneFolder key={folder.folder} folder={folder} isNamed={folders.length > 1 || (ofTask ? folder.folder !== ofTask.folder : !folder.isHere)} requests={requests} />
       ))}
+      {others === null ? null : <p data-testid="git-take-back-others" className="pt-3 text-body text-[color:var(--color-text-tertiary)]">{others}</p>}
       {asked.hasOwnFolder ? (
         <Checkbox
           className="mt-5"

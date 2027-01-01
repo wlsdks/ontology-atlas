@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   cancel: vi.fn(),
   pathname: "/en/topology/",
+  state: { __TSR_key: "first" },
   vault: { status: "loaded", manifest: null } as { status: string; manifest: object | null; handle?: { name: string } },
   arriving: null as object | null,
 }));
@@ -17,7 +18,7 @@ vi.mock("@/entities/vault-session", () => ({
 }));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
-  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useLocation: ({ select }: { select: (at: { pathname: string }) => unknown }) => select(mocks), useNavigate: () => navigateRecorder({ replace: mocks.replace }) };
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useLocation: ({ select }: { select: (at: { pathname: string; state: { __TSR_key: string } }) => unknown }) => select(mocks), useNavigate: () => navigateRecorder({ replace: mocks.replace }) };
 });
 vi.mock("@/shared/lib/navigation/map-navigation-pending", () => ({ cancelMapNavigation: mocks.cancel }));
 
@@ -45,6 +46,7 @@ describe("useMapWaitsForFolder", () => {
     mocks.cancel.mockClear();
     mocks.arriving = null;
     mocks.pathname = "/en/topology/";
+    mocks.state = { __TSR_key: "first" };
     clearArrivalMemory();
   });
 
@@ -54,6 +56,15 @@ describe("useMapWaitsForFolder", () => {
     const { result } = renderHook(() => useMapWaitsForFolder(null));
     expect(result.current).toBe(false);
     expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it("keeps the map for a person who presses Map again before the other screen is drawn", () => {
+    mocks.vault = { status: "loaded", manifest: PAGE, handle: { name: "notes" } };
+    const { result, rerender } = renderHook(() => useMapWaitsForFolder(null));
+    expect(mocks.replace).toHaveBeenCalledWith("/library/");
+    mocks.state = { __TSR_key: "pressed" };
+    rerender();
+    expect(result.current).toBe(false);
   });
 
   it.each([

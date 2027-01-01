@@ -273,7 +273,7 @@ describe('FirstRunPage', () => {
     list.mockRestore();
   });
 
-  it('on a true first run offers the three starters above Browse and the empty recent slot, and no download', () => {
+  it('on a true first run offers to open a repository above the three starters, and no download', () => {
     render(<FirstRunPage />);
 
     const starters = screen.getByTestId('door-starters').querySelectorAll('button[data-testid^="first-run-"]');
@@ -282,10 +282,9 @@ describe('FirstRunPage', () => {
       'first-run-organization',
       'first-run-empty',
     ]);
-    expect(screen.getByTestId('door-recent-slot').contains(screen.getByTestId('first-run-open'))).toBe(true);
     expect(screen.getByTestId('first-run-merged').closest('footer')).not.toBeNull();
     expect(
-      screen.getByTestId('door-starters').compareDocumentPosition(screen.getByTestId('first-run-open')) &
+      screen.getByTestId('first-run-open').compareDocumentPosition(screen.getByTestId('door-starters')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-state', 'example');
@@ -301,16 +300,9 @@ describe('FirstRunPage', () => {
     expect(stage()).toHaveAttribute('data-stage-preview', 'organization');
   });
 
-  it('shows one line where folders will gather, and no empty rows standing in for them', () => {
+  it('says what opening does, and that it makes nothing in the folder', () => {
     render(<FirstRunPage />);
-    const slot = screen.getByTestId('door-recent-slot');
-    expect(slot).toHaveTextContent('recentNote');
-    // The line, then the actions past their divider: Browse alone when there is no example.
-    expect(slot.children).toHaveLength(2);
-    const actions = screen.getByTestId('door-actions');
-    expect(slot.children[1]).toBe(actions);
-    expect(actions.children).toHaveLength(1);
-    expect(actions.firstElementChild).toBe(screen.getByTestId('first-run-open'));
+    expect(screen.getByTestId('door-actions')).toHaveTextContent('openNote');
     expect(screen.getByTestId('first-run-open')).toHaveAttribute('data-door-action', 'browse');
   });
 

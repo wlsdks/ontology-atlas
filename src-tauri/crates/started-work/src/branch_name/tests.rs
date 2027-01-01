@@ -27,17 +27,16 @@ fn a_name_reads_as_the_sentence_or_its_first_noun_phrase() {
             "답하지-못한-질문",
         ),
         ("고양이 사진을 지워", "고양이-사진을-지워"),
-        ("로그인 버튼이 안 눌려", "로그인-버튼이-안-눌려"),
-        ("/ontology-sync 결제", "ontology-sync-결제"),
+        ("/ontology-sync 결제", "ontology-sync-payment"),
         (
             "Fix the flaky login test on Windows please",
             "Fix-the-flaky-login",
         ),
         ("サーバーが黙って終わる", "サーバーが黙って終わる"),
         ("Fix README.md, then stop.", "Fix-README.md-then-stop"),
-        ("안녕하세요! 지금 결제 화면 고쳐 줘", "결제-화면-고쳐-줘"),
+        ("안녕하세요! 지금 결제 화면 고쳐 줘", "fix-payment-screen"),
         ("네 번째 단계", "네-번째-단계"),
-        ("네, 결제 화면 고쳐 줘", "결제-화면-고쳐-줘"),
+        ("네, 결제 화면 고쳐 줘", "fix-payment-screen"),
         ("[Image #1] 이 화면처럼", "이-화면처럼"),
         ("--help", "help"),
         ("...\n둘째 줄", "둘째-줄"),
@@ -59,6 +58,30 @@ fn a_name_reads_as_the_sentence_or_its_first_noun_phrase() {
         proposed(&format!("fix it. {}", "x ".repeat(50_000))),
         "fix-it"
     );
+}
+
+#[test]
+fn a_korean_sentence_of_everyday_words_gets_a_short_english_name() {
+    for (message, name) in [
+        ("결제 화면 고쳐 줘", "fix-payment-screen"),
+        ("로그인 버튼 색상을 바꿔줘", "change-login-button"),
+        ("장바구니 합계가 틀려. 고쳐 줘", "cart-total"),
+        ("README에 설치 방법 추가해줘", "add-README-install-guide"),
+        ("다크모드를 추가해 주세요", "add-dark-mode"),
+        ("로그인버튼을 지워", "remove-login-button"),
+        ("테스트 정리", "clean-up-test"),
+        // A word it does not know ends the name, and what was to be done with it goes too.
+        ("화면 고양이를 지워", "화면-고양이를-지워"),
+        ("로그인 버튼이 안 눌려", "login-button"),
+        ("결제 테스트는 삭제하지 마", "payment-test"),
+        ("고양이 사진을 지워", "고양이-사진을-지워"),
+        ("표시가 이상해", "표시가-이상해"),
+        // Nothing of it was turned into English.
+        ("A를 .lock", "A를-lock"),
+        ("README를 고쳐줘", "fix-README"),
+    ] {
+        assert_eq!(proposed(message), name, "{message:?}");
+    }
 }
 
 #[test]
@@ -145,7 +168,8 @@ proptest! {
         prop_assert!(is_taken_by_git(&name), "{name:?}");
         prop_assert_eq!(&name, &proposed(&confined_files::decomposed_name(&message)));
         prop_assert_eq!(&name, &composed_name(&name));
-        if name != NOTHING_LEFT {
+        let is_english = first_said(&beginning_of(&message)).is_some_and(|(sentence, _)| in_english::in_english(sentence).is_some());
+        if name != NOTHING_LEFT && !is_english {
             // Every word stands whole in the masked message, its particle aside.
             let said = words(&without_secrets(&without_pictures(&message)));
             let parts: Vec<&str> = said.iter().flat_map(|word| [Some(word.as_str()), without_particle(word)]).flatten().flat_map(|word| word.split('-')).collect();
