@@ -2,10 +2,10 @@ use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, wire};
 use uuid::Uuid;
 
-use crate::git_accounts::GitAccounts;
-use crate::git_accounts::account::{GitAccount, GitAccountId, GitAccountTyped};
-use crate::git_accounts::failure::GitAccountFailure;
-use crate::git_accounts::kept::{Damaged, MOST_ACCOUNTS};
+use crate::GitAccounts;
+use crate::account::{GitAccount, GitAccountId, GitAccountTyped};
+use crate::failure::GitAccountFailure;
+use crate::kept::{Damaged, MOST_ACCOUNTS};
 
 /// It changes the list alone. A repository keeps its lines until the account is chosen there again.
 pub(crate) struct GitAccountSave;

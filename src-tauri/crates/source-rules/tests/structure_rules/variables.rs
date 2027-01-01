@@ -182,7 +182,7 @@ pub const LISTED: [(&str, &str); 65] = [
         "the variables an agent program may inherit",
     ),
     (
-        "git_review::identity::settings",
+        "git_accounts::identity::settings",
         "whose name a commit carries and where the person's Git settings are, as Git reads them",
     ),
     (

@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-steps,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-auto-pull,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,standing-reasons,started-work,stopped-merge,task-changes,ticket-ties,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-steps,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-accounts,git-auto-pull,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,standing-reasons,started-work,stopped-merge,task-changes,ticket-ties,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -327,7 +327,7 @@ Built (`docs/specs/2026-12-22-a-git-account-per-project.md`, first slice):
 | Write | the repository's own config, a plain file inside its common Git folder, whole or not at all: `user.name`, `user.email`, `core.sshCommand`, `credential.https://<host>.username`, `remote.origin.url` |
 | Keep | `<app data>/git-accounts.json`: label, name, email (typed, or a repository's own that a choice replaces), a key's path or a user name and host, and per repository the chosen account with the address `origin` had, four digits of a hash of the sign-in it left and the user name it wrote; `<app data>/git-accepted-keys.json`: the accepted line per repository. What a choice replaced in memory, until Atlas closes |
 | Never | a key's content, public or private; `~/.ssh` written or listed; a password or token read, kept or logged; an address that holds or may hold a sign-in, changed or kept; the person's own Git settings; a repository changed by editing or removing an account; what the page says of an acceptance |
-| Gate | `src-tauri/crates/git-review/src/git_accounts/tests/`, `git-calls/src/{accepted_keys,key_command}.rs` |
+| Gate | `src-tauri/crates/git-accounts/src/tests/`, `git-calls/src/{accepted_keys,key_command}.rs` |
 | Record | `6127df66` |
 
 Making a key, a `known_hosts` line or a question to a host needs a record.

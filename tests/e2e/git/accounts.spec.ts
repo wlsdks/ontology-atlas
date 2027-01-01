@@ -5,7 +5,7 @@ import { openGit } from "./git-bridge";
 import { answerMerge, conflictLines, stoppedAt } from "./merge-answers";
 import { answerRepository, changesWith, rowLike } from "./repository-answers";
 
-/** The accounts of this computer, at the end of Git's bar and in Settings. What each press writes is `git-review`'s own tests. */
+/** The accounts of this computer, at the end of Git's bar and in Settings. What each press writes is `git-accounts`'s own tests. */
 
 const WORK = { label: "Work", email: "kim@work.example", signsIn: KEY };
 const CLIENT = { label: "Client", email: "kim@client.example", signsIn: SAVED };

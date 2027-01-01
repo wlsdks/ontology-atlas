@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use hardened_git::GitOutput;
 use serde::Serialize;
 
-use super::super::runner::{LocalRun, run_local_with_variables};
-use crate::classify::refused_by_git;
+use git_calls::classify::refused_by_git;
+use git_calls::runner::{LocalRun, run_local_with_variables};
 
 /// The settings read, as `git config --get-regexp` matches them: section and last part in lower
 /// case. An address of `origin` may hold a token, and so may a rule that rewrites one: both are told to

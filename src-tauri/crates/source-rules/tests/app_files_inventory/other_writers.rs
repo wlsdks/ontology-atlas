@@ -65,7 +65,7 @@ pub const PASSES_ON: [&str; 91] = [
     "git_review::held_text::aside::make_link",
     "git_review::held_text::aside::move_exclusively",
     "git_review::held_text::aside::move_where_nothing_stands",
-    "git_review::identity::own_config::create_with",
+    "git_accounts::identity::own_config::create_with",
     "document_recheck::recheck::Vault::keep_undone",
     "document_recheck::recheck::Vault::write_over",
     "agent_harness::harness_improve::runtime::store::save",
@@ -277,15 +277,15 @@ pub const NO_APP_FILE: [(&str, &str); 83] = [
         "Git's own note of the last fetch, after a pull from the repository itself wrote over it",
     ),
     (
-        "git_review::identity::own_config::LockedConfig::of",
+        "git_accounts::identity::own_config::LockedConfig::of",
         "the lock Git itself takes to write the repository's settings, removed or put in their place",
     ),
     (
-        "git_review::identity::own_config::LockedConfig::take_place",
+        "git_accounts::identity::own_config::LockedConfig::take_place",
         "the name and email in the repository's own Git settings, on a press",
     ),
     (
-        "git_review::identity::own_config::LockedConfig::write_whole",
+        "git_accounts::identity::own_config::LockedConfig::write_whole",
         "the text those settings had, in that lock, on Undo",
     ),
     (
@@ -476,7 +476,7 @@ pub const NAMED_ONLY: [(&str, &str, &str); 14] = [
         "writes one into the folder of a file aside, in no place of the app's own",
     ),
     (
-        "git_review::identity::own_config::LockedConfig::of",
+        "git_accounts::identity::own_config::LockedConfig::of",
         "config.lock",
         "creates it as Git does, beside the repository's own settings: Git's file, not the app's",
     ),

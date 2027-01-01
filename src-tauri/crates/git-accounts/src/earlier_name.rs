@@ -10,7 +10,7 @@ use super::kept::{Kept, MOST_ACCOUNTS};
 
 /// Where a mailbox says nothing of whose work it is for. The page's form reads the same file.
 const SHARED_MAIL_HOSTS: &str =
-    include_str!("../../../../../src/features/git-accounts/model/shared-mail-hosts.json");
+    include_str!("../../../../src/features/git-accounts/model/shared-mail-hosts.json");
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct EarlierName {

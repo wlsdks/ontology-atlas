@@ -7,8 +7,7 @@ use tokio::runtime::Builder;
 
 use super::branch_scenes::git;
 use super::{MINT, Scene};
-use crate::git_review::git_accounts::GitAccounts;
-use crate::git_review::git_accounts::operations::register;
+use crate::git_accounts::{GitAccounts, register};
 use crate::test_folder::TestFolder;
 
 const ACCOUNT: &str = "6f3d1f0e-52a7-4a53-9b0a-0d1f7c6f2a11";

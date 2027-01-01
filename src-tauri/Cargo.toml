@@ -94,6 +94,7 @@ members = [
   "crates/granted-vault",
   "crates/vault-search",
   "crates/connected-code",
+  "crates/git-accounts",
   "crates/git-auto-pull",
   "crates/git-calls",
   "crates/git-review",
@@ -384,6 +385,8 @@ shown-changes = { path = "crates/shown-changes" }
 document-recheck = { path = "crates/document-recheck" }
 git-history = { path = "crates/git-history" }
 branch-acts = { path = "crates/branch-acts" }
+# Whose name and sign-in a repository works under.
+git-accounts = { path = "crates/git-accounts" }
 # New commits of origin's main brought into main by themselves: `lib.rs` names it.
 git-auto-pull = { path = "crates/git-auto-pull" }
 stopped-merge = { path = "crates/stopped-merge" }
