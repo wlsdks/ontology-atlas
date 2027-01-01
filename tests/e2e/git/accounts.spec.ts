@@ -107,10 +107,14 @@ test("with the exact lines open the panel scrolls as one and hides no line in a 
   const panel = await openAccounts(page);
   await panel.getByTestId("git-account-show-lines").click();
   const rooms = await panel.evaluate((section) => [section, ...section.querySelectorAll("*")].filter((part) => part.scrollHeight > part.clientHeight + 1 && getComputedStyle(part).overflowY !== "visible").map((part) => (part as HTMLElement).dataset.testid));
-  expect(rooms).toEqual(["git-account-panel"]);
+  expect(rooms).toEqual(["git-account-scroller"]);
+  const fade = () => panel.getByTestId("git-account-scroller").evaluate((room) => getComputedStyle(room).maskImage);
+  await expect.poll(fade, { message: "more stands below" }).toContain("linear-gradient");
   const last = panel.getByTestId("git-account-lines").last().locator("li").last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 1 });
+  await panel.getByTestId("git-account-scroller").evaluate((room) => room.scrollTo(0, room.scrollHeight));
+  await expect.poll(fade, { message: "nothing more stands below" }).toBe("none");
 });
 
 test("a saved account that could not be chosen is not added again by the next try", async ({ page }) => {
