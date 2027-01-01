@@ -75,6 +75,23 @@ describe('useWorkStatus', () => {
     expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
   });
 
+  it('reads once more when the screen returned during a read, which may have looked before', async () => {
+    let answer = () => {};
+    bridge.readWorkStatus.mockImplementationOnce(() => new Promise((resolve) => {
+      answer = () => resolve(boardAnswer());
+    }));
+    renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    act(() => setVisibility('hidden'));
+    act(() => setVisibility('visible'));
+    answer();
+    await flush();
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(1);
+
+    await act(() => vi.advanceTimersByTimeAsync(WATCH_INTERVAL_MS * 4));
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+  });
+
   it('asks nothing after unmount', async () => {
     const { unmount } = renderHook(() => useWorkStatus('/repo'));
     await flush();
