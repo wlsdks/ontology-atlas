@@ -74,7 +74,7 @@ export function TranscriptRows({
   const openId = busy && last?.kind === 'toolRun'
     ? last.rows.findLast(({ step, event }) => step?.object === 'file' && step.act !== 'read' && event.status === 'completed')?.id ?? null
     : null;
-  const rows = items.flatMap((item, index) => {
+  return items.flatMap((item, index) => {
     turnId = turnIdOf(item) ?? turnId;
     const row = framedRow(item, index);
     const next = items[index + 1];
@@ -82,7 +82,6 @@ export function TranscriptRows({
     // Beside the row, not around it: what comes under a turn later must not mount its rows again.
     return under ? [row, <Fragment key={`${turnId}-under`}>{under}</Fragment>] : [row];
   });
-  return <WordsOnShow value={seen}>{rows}</WordsOnShow>;
 
   function framedRow(item: TranscriptRowsProps['items'][number], index: number) {
     const turnThoughts = thoughts.byTurnEnd.get(index);
@@ -144,21 +143,23 @@ export function TranscriptRows({
         data-turn-start={turnStart ? 'true' : undefined}
         className={cn('flex flex-col', turnStart && CHAT_TURN_START_CLASS)}
       >
-        <TranscriptEntry
-          event={item.event}
-          knownSlugs={knownSlugs}
-          onHoverSlug={onHoverSlug}
-          markdownComponents={markdownComponents}
-          noticeActions={noticeActions}
-          isJoined={beside(index, 1)?.kind === 'toolRun'}
-          fold={answerFold && foldedAnswerIds.has(item.event.id) ? answerFold : null}
+        <WordsOnShow value={seen}>
+          <TranscriptEntry
+            event={item.event}
+            knownSlugs={knownSlugs}
+            onHoverSlug={onHoverSlug}
+            markdownComponents={markdownComponents}
+            noticeActions={noticeActions}
+            isJoined={beside(index, 1)?.kind === 'toolRun'}
+            fold={answerFold && foldedAnswerIds.has(item.event.id) ? answerFold : null}
 
-          streaming={busy && index === items.length - 1}
-          seen={seen}
-          live={false}
-          awaiting={false}
-          declined={false}
-        />
+            streaming={busy && index === items.length - 1}
+            seen={seen}
+            live={false}
+            awaiting={false}
+            declined={false}
+          />
+        </WordsOnShow>
       </div>
     );
   }
