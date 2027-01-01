@@ -222,7 +222,8 @@ fn map_place(root: &VaultRoot, top: &[ListedName], allowance: &Allowance) -> Opt
             holds_map_notes(root, below, allowance, &ANY_MAP_NOTE) || holds_records(root, place)
         })
         .copied()
-        .or_else(|| holds_records(root, "").then_some(""))
+        // A talk about code leaves its records beside the code, and that makes no map of it.
+        .or_else(|| (holds_records(root, "") && !is_code(root, top)).then_some(""))
         .map(str::to_string)
 }
 
@@ -423,8 +424,9 @@ fn is_code(root: &VaultRoot, top: &[ListedName]) -> bool {
             let name = entry.name.as_str();
             if !entry.is_folder {
                 sources += usize::from(name == PACKAGE_LIST || is_source_file(name));
-                // A README tells of the files beside it, so a repository of one script is code.
-                notes += usize::from(is_note_file(name) && !name.eq_ignore_ascii_case("README.md"));
+                // The README on top tells of the repository, so one of a single script is code.
+                let is_its_readme = folder.is_empty() && name.eq_ignore_ascii_case("README.md");
+                notes += usize::from(is_note_file(name) && !is_its_readme);
                 continue;
             }
             if holds_own_work(&folder, name) {
@@ -604,6 +606,8 @@ mod tests {
             own
         );
         for no_map in [
+            // What a talk about code leaves beside it.
+            [shop, (".ontology-atlas/.gitignore", "*")],
             [shop, ("atlas/README.md", PROSE)],
             [shop, ("atlas/index.ts", "")],
             [shop, ("docs/ontology/what-is-an-ontology.md", PROSE)],
@@ -641,6 +645,15 @@ mod tests {
         assert_eq!(
             elsewhere(&[shop, ("docs/meaning/capabilities/a/pay.md", CONCEPT)]),
             named("docs/meaning")
+        );
+        assert_eq!(
+            elsewhere(&[
+                shop,
+                (".ontology-atlas/.gitignore", "*"),
+                ("docs-map/domains/pay.md", CONCEPT)
+            ]),
+            named("docs-map"),
+            "after a talk about the code"
         );
         for none in [
             [shop, ("samples/shop/domains/pay.md", CONCEPT)],
@@ -700,6 +713,11 @@ mod tests {
         assert!(!code(&[("README.md", PROSE)]));
         assert!(code(&[("README.md", PROSE), ("src/cart.js", "")]));
         assert!(!code(&[("plan.md", PROSE), ("src/cart.js", "")]));
+        assert!(!code(&[
+            ("a/README.md", PROSE),
+            ("b/README.md", PROSE),
+            ("publish.sh", "")
+        ]));
         assert!(!code(&[("a.md", PROSE), ("requirements.txt", "")]));
         assert!(code(&[
             ("a.md", PROSE),
