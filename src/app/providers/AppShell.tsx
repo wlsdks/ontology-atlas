@@ -157,11 +157,12 @@ function ShellColumn({ children }: { children: ReactNode }) {
   const automationsBusy = useRailWorkRuns().rail.some((run) => run.destination === "automations");
   const shownSlug = useCommittedSearchText('slug');
   const mapPending = useMapNavigationPending();
-  const busy = mapPending !== null;
-  // The commit that drops `busy` has lifted `inert` off the page: the canvas can take focus now.
+  const isMapPending = mapPending !== null;
+  const busy = mapPending !== null && !mapPending.isPageLive;
+  // The commit that ends the wait has lifted `inert` off the page: the canvas can take focus now.
   useLayoutEffect(() => {
-    if (!busy) landMapNavigationFocus();
-  }, [busy]);
+    if (!isMapPending) landMapNavigationFocus();
+  }, [isMapPending]);
   const paneNavigation = useMemo<PaneNavigation>(() => ({
     pathname,
     crossfadeTo: (href, navigatePane) => {

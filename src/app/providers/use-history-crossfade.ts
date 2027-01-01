@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useEffect, useEffectEvent } from 'react';
 
 import { useLocalVault } from '@/entities/vault-session';
-import { beginMapNavigation, cancelMapNavigation } from '@/shared/lib/navigation/map-navigation-pending';
+import { cancelMapNavigation, holdScreenForMap } from '@/shared/lib/navigation/map-navigation-pending';
 import { isMapCanvasRoute, keepsRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { navigateWithCrossfade } from '@/shared/lib/navigation/route-crossfade';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
@@ -24,7 +24,7 @@ export function useHistoryCrossfade(): void {
     // The root shows the start screen where no folder is open, and Back to it closes the example.
     const showsMap = isMapCanvasRoute(path) && vault.manifest !== null && !(vault.example && path === '/');
     if (showsMap && !keepsRoute(next, pathname)) {
-      beginMapNavigation(alreadyUnderWay, `${stripLocalePrefix(pathname)}${searchString}`);
+      holdScreenForMap(`${stripLocalePrefix(pathname)}${searchString}`);
       return;
     }
     if (!isStep) return;
