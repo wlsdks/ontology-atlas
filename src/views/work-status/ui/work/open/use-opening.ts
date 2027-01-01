@@ -31,7 +31,7 @@ export interface OpeningParts {
 
 /** Each way something comes to be open: a press on a row or a project, a new task, and what another screen or the menu bar sent here. */
 export function useOpening({ monitor, state, rows, root, projects, open: { place, chosen, elsewhere, task, selectedKey, opened }, front: { box, meant, tabOf }, isWhereArrived, onTerminal }: OpeningParts) {
-  const { go } = monitor;
+  const { go, address } = monitor;
   // Of the form on the page; `null` until something was chosen, so a first arrival is told from a pane that emptied by itself.
   const [presses, setPresses] = useState<number | null>(null);
   const countPress = () => setPresses((before) => (before ?? 0) + 1);
@@ -42,17 +42,20 @@ export function useOpening({ monitor, state, rows, root, projects, open: { place
     if (chosen !== null) setPresses(0);
   }
 
-  /** The session that is open now, for a press that ends later. */
+  /**
+   * The session the person opened last, for a press that ends later. Told by the address: one that goes on in a task
+   * leaves the list with a read of its own, which may come before the press ends.
+   */
   const onShow = useRef<string | null>(null);
   useLayoutEffect(() => {
-    onShow.current = place ? null : selectedKey;
+    onShow.current = place ? null : address.session;
     return () => void (onShow.current = null);
-  }, [place, selectedKey]);
+  }, [place, address.session]);
 
   const select = (session: ListRow | null) => {
     const key = session?.key ?? null;
     if (place) go.openTab('sessions', { session: key });
-    else if (key !== selectedKey) go.select(key);
+    else if (key !== selectedKey || key !== address.session) go.select(key);
   };
   /** Before `next` opens: what is on show stays behind for Back. The page of a new task is only passed through, and a place makes its own entry. */
   const stepTo = (next: string) => {
