@@ -154,7 +154,7 @@
   "push-other-branch": "Nothing was pushed. Atlas pushes a branch only to the remote branch of the same name, and this one follows a branch with another name. Run git push -u origin HEAD in a terminal (with your remote's name if it is not origin). After that you can push from here.",
   "push-into-this-folder": "Nothing was pushed. This remote is a folder inside this repository, or one written without its full path, and pushing there could start a program from it. Push in a terminal, or set the remote to the full path of a folder outside this repository.",
   "network-local-command-config": "Nothing was sent or received. This repository's own Git settings can start a program during this step, and Atlas does not let them. Run this step in your own terminal, or move the setting to your global Git config.",
-  "remote-unreachable": "Could not reach the remote repository. Check that the address is right and that you have access to it.",
+  "remote-unreachable": "Could not reach the remote repository. Check the internet connection, the address and your access to it.",
   "remote-auth": "The remote turned down the sign-in. Check the credentials this computer is using.",
   "commit-made-not-compared": "The commit was made, but Atlas could not check what it holds. Look at it in Commit history before you push.",
   "remote-url-empty": "Type the repository address to send to.",
