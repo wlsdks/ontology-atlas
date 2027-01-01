@@ -283,13 +283,15 @@ test("the Moru on the ledge is the one door to the talk, by a press as he walks 
   await page.locator('[data-date="2026-08-05"]').hover();
   await expect.poll(async () => (await farFrom(page, page.locator(`[data-date="${TODAY}"]`))) > 60).toBe(true);
   expect(await drawnMorus(page)).toEqual(["ledge"]);
-  // He walks on between the look and the move, so the pointer goes after him until it is on him.
+  // He walks left and goes on between the look and the press, so the pointer stands ahead of his middle; a press that missed him is made again.
   await expect(async () => {
     const him = (await door(page).boundingBox())!;
-    await page.mouse.move(him.x + him.width / 2, him.y + him.height / 2);
-    expect(await door(page).evaluate((button) => button.matches(":hover"))).toBe(true);
+    await page.mouse.move(him.x + him.width / 8, him.y + him.height / 2);
+    await page.mouse.down();
+    const isHeld = await door(page).evaluate((button) => button.matches(":active"));
+    if (!isHeld) await page.mouse.up();
+    expect(isHeld, "the press is on him").toBe(true);
   }).toPass({ intervals: [20] });
-  await page.mouse.down();
   await framesPass(page, 5);
   await page.mouse.up();
   await expect(openTalk(page)).toBeVisible();
