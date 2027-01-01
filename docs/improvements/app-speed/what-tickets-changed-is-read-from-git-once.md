@@ -86,7 +86,9 @@ the 30,000 pairs, with 63,544 moved files, both ways named the same files.
 
 ## What it can miss, and when to go back
 
-A ticket edited by hand within one millisecond of the last write and to the same length is not read again. A
+A ticket written again in the same tick of the file system's clock and to the same length looks unchanged. Windows
+gives writes within about 16 ms the same time, and a test failed there once for it. So a ticket written within 50 ms
+of a look is read again at the next one (2027-01-02); a file system with a coarser clock can still hide a write. A
 ticket that Git lacks the commits of is asked for again at each look, since a fetch may bring them. In a
 repository with lost folder lists Git has a commit and cannot compare it. A look ends after five such pairs and the
 next goes on behind them: with 200 of them a look took 0.17 s, and 2 s when it went through all. A ticket without a
