@@ -18,6 +18,7 @@ it.each([
   [null, '/work/shop/docs/ontology', 'shop'],
   [null, '/work/notes', 'notes'],
   ['/work/code', '/work/notes', 'code'],
+  ['/work/atlas', '/work/atlas/docs/ontology', 'atlas'],
 ])('names the project of code %s and folder %s as every other screen does', (root, open, name) => {
   Object.assign(folder, { root, open });
   renderHook(() => useFollowNewTaskProjects());
