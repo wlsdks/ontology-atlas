@@ -187,13 +187,20 @@ test.describe("the download page", () => {
         const answer = { sent: async (what: unknown) => void shared.push(what), closed: async () => { throw new DOMException("", "AbortError"); }, none: undefined }[how];
         Object.defineProperty(navigator, "share", { value: answer, configurable: true });
       }, share);
-      await page.goto("/en/download/?scene=map#files", { waitUntil: "load" });
+      let codeComes = () => {};
+      const code = new Promise<void>((resolve) => (codeComes = resolve));
+      await page.route("**/assets/*.js", async (route) => { await code; await route.continue(); });
+      await page.goto("/en/download/?scene=map#files", { waitUntil: "commit" });
       const send = page.getByTestId("download-dock-send");
       const address = new URL("/en/download/", page.url()).href;
+      const shared = () => page.evaluate(() => (window as unknown as { shared: { url: string }[] }).shared.map(({ url }) => url));
 
       await shareWith("sent");
       await send.click();
-      expect(await page.evaluate(() => (window as unknown as { shared: { url: string }[] }).shared.map(({ url }) => url))).toEqual([address]);
+      codeComes();
+      await expect.poll(shared, "a press that came before the page's code").toEqual([address]);
+      await send.click();
+      await expect.poll(shared).toEqual([address, address]);
       await shareWith("closed");
       await send.click();
       await expect(send).toHaveText(enDownload.phone.send);
@@ -298,8 +305,11 @@ test.describe("the download page", () => {
     await page.goto("/en/download/", { waitUntil: "load" });
     const shown = page.getByTestId("download-window");
     await expect(shown).toHaveAttribute("data-played", "waits");
-    await shown.scrollIntoViewIfNeeded();
-    await expect(shown).toHaveAttribute("data-played", "plays");
+    // The page's code may still change what stands above it, and move it off the screen again.
+    await expect(async () => {
+      await shown.scrollIntoViewIfNeeded();
+      await expect(shown).not.toHaveAttribute("data-played", "waits", { timeout: 500 });
+    }).toPass();
     await expect(shown).toHaveAttribute("data-played", "over", { timeout: 15_000 });
     await page.getByTestId("download-window-replay").click();
     await expect(shown).toHaveAttribute("data-played", "plays");
