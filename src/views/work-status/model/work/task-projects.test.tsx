@@ -16,3 +16,12 @@ it('means a new task for the open folder while the work of another is on show, a
   expect(result.current?.open.map(({ path }) => path)).toEqual(['/code/shop', '/work/blog']);
   expect(result.current?.meant).toBe('/code/shop');
 });
+
+it('calls the open folder by its project, not by its map, whichever work is on show', () => {
+  addedProjects.add('/work/blog');
+  for (const repository of ['/code/shop', '/work/blog']) {
+    const { result } = renderHook(() => useTaskProjects(repository, '/code/shop/docs/ontology'));
+    expect(result.current?.open.map(({ name }) => name)).toEqual(['shop', 'blog']);
+    expect(result.current?.meant).toBe('/code/shop');
+  }
+});
