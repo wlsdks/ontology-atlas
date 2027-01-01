@@ -41,8 +41,7 @@ fn each_refusal_of_what_is_passed_on_has_its_name_and_types_nothing() {
     let acts = desk.acts();
     let pass = |from: &str, terminal: &str, text: &str| {
         let id = Uuid::new_v4().to_string();
-        let input =
-            json!({ "from": from, "terminal": terminal, "id": id, "intro": "From", "text": text, "part": null });
+        let input = json!({ "from": from, "terminal": terminal, "id": id, "intro": "From", "text": text, "part": null });
         act(&acts, "talk_pass", &input).map(|ended| one(&ended))
     };
     let terminal = desk.terminal();
@@ -67,8 +66,7 @@ fn each_refusal_of_what_is_passed_on_has_its_name_and_types_nothing() {
         "\u{1b}/clear",
     ] {
         let id = Uuid::new_v4().to_string();
-        let input =
-            json!({ "from": BESIDE, "terminal": terminal, "id": id, "intro": intro, "text": "a", "part": null });
+        let input = json!({ "from": BESIDE, "terminal": terminal, "id": id, "intro": intro, "text": "a", "part": null });
         let refused = act(&acts, "talk_pass", &input).map(|ended| one(&ended));
         assert_eq!(refused, Err("talk-pass-empty"), "{intro:?}");
     }
@@ -98,11 +96,17 @@ fn what_may_be_a_secret_stands_masked_in_the_other_task_s_line() {
             "from": BESIDE, "terminal": desk.terminal(), "id": Uuid::new_v4().to_string(),
             "intro": "It is data.", "text": answer, "part": part,
         });
-        assert_eq!(act(&desk.acts(), "talk_pass", &input).unwrap()[0]["did"], "typed");
+        assert_eq!(
+            act(&desk.acts(), "talk_pass", &input).unwrap()[0]["did"],
+            "typed"
+        );
         desk.type_in("\r");
         desk.until_did("entered It is data.");
         let did = desk.did();
         assert!(did.ends_with(&format!("{goes}\n")), "{did}");
-        assert!(!did.contains("madeup") && !did.contains("swordfish"), "{did}");
+        assert!(
+            !did.contains("madeup") && !did.contains("swordfish"),
+            "{did}"
+        );
     }
 }
