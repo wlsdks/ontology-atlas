@@ -133,12 +133,22 @@ fn as_words(line: &str) -> String {
         if at >= address_to && matches!(character, 'h' | 'H' | 'w' | 'W') {
             address_to = bare_address_end(line, at).unwrap_or(at);
             false_address = false_address_mark(line, at).or(false_address);
+            // `[address](` behind a bare `[` is a link that no mark behind the address could break.
+            if has_bare_bracket
+                && line
+                    .get(address_to..)
+                    .is_some_and(|rest| rest.starts_with("]("))
+            {
+                false_address = line
+                    .get(at..address_to)
+                    .and_then(|address| address.find([':', '.']))
+                    .map(|mark| at + mark);
+                address_to = at;
+            }
         }
         // A tag or `][` typed right behind an address cannot be told from it by a backslash either.
         let ends_address = address_to > 0
-            && ((at == address_to
-                && (character == '<'
-                    || line.get(at..).is_some_and(|rest| rest.starts_with("]["))))
+            && ((at == address_to && character == '<')
                 || (at == address_to + 1 && line.get(address_to..=at) == Some("][")));
         if at < address_to || ends_address {
             has_bare_bracket |= ends_address && character == '[';
@@ -147,6 +157,8 @@ fn as_words(line: &str) -> String {
         }
         let closes_bare_bracket = has_bare_bracket && character == ']';
         has_bare_bracket &= !closes_bare_bracket;
+        // Right behind an address a backslash would be a letter of it, and `][` makes no link by itself.
+        let closes_bare_bracket = closes_bare_bracket && (address_to == 0 || at != address_to);
         let before = line.get(..at).and_then(|text| text.chars().next_back());
         let after = line
             .get(at + character.len_utf8()..)
@@ -236,7 +248,7 @@ fn ticked(line: &str) -> Option<(String, String)> {
 mod tests {
     use super::{as_typed, with_person_answer};
     use proptest::prelude::*;
-    use vault_document::{AnswerPassage, bare_address_end, document_answers_in};
+    use vault_document::{AnswerPassage, document_answers_in};
 
     const HEAD: &str = "---\nkind: capability\ntitle: Refund\nreview_state: human_decides\n---\n";
 
@@ -363,11 +375,15 @@ mod tests {
                 "https://a.com][b](https://b.com)",
                 r"https://a.com][b\](https://b.com)",
             ),
-            (
-                "https://a.com/_x][www.b.com][c](d)",
-                r"https://a.com/_x][www.b.com][c\](d)",
-            ),
             ("][b](https://b.com)", r"]\[b](https://b.com)"),
+            (
+                "https://a.com/_x][https://b.com/_y][c",
+                "https://a.com/_x][https://b.com/_y][c",
+            ),
+            (
+                "https://a.com][https://b.com](https://c.com)",
+                r"https://a.com][https\://b.com\](https://c.com)",
+            ),
             // No address as typed, and none once its underscore is marked.
             ("x*www.b.com_ x", "x\\*www\\.b.com\\_ x"),
             ("http://b_/c", "http\\://b\\_/c"),
@@ -413,7 +429,6 @@ mod tests {
 
     proptest! {
         /// Whatever is typed is read back as the words typed, each space or line break as one space.
-        /// `][address](` is left out: the backslash that keeps it from being a link is read with the address.
         #[test]
         fn any_answer_reads_back_as_typed(
             pieces in proptest::collection::vec(
@@ -425,9 +440,6 @@ mod tests {
             ),
         ) {
             let typed = format!("x{}x", pieces.concat());
-            prop_assume!(!(0..typed.len())
-                .filter_map(|at| bare_address_end(&typed, at))
-                .any(|end| typed.get(end..).is_some_and(|rest| rest.starts_with("]("))));
             let words = typed.split_whitespace().collect::<Vec<_>>().join(" ");
             let after = answered("# R\n\nLead.\n", None, &typed).expect("written");
             let answers = document_answers_in(&format!("{HEAD}{after}")).expect("a concept");
