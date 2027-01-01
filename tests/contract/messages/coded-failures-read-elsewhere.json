@@ -661,6 +661,26 @@
     ],
     "why": "The page says that the rule was not added, whichever of them it is, reads the files again and shows what it may do next. A rule that is there already, and a file that changed, are told by their code in use-tickets-rule.ts."
   },
+  "github-follow-no-github": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/git-repository/ui/github/GithubView.tsx",
+        "sentence": "atlasGit.github.follow.notSet"
+      }
+    ],
+    "why": "The place says that the switch stayed as it was, with the switch over it to press again. Without an origin on GitHub there is no switch."
+  },
+  "github-follow-not-kept": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/git-repository/ui/github/GithubView.tsx",
+        "sentence": "atlasGit.github.follow.notSet"
+      }
+    ],
+    "why": "The place says that the switch stayed as it was, with the switch over it to press again. Without an origin on GitHub there is no switch."
+  },
   "auto-pull-no-branch": {
     "reader": "screen",
     "read": [

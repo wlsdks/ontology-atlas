@@ -10,7 +10,7 @@
    only the user's files hold it. Atlas keeps beside them only:
    - what it can rebuild or ask again: folder records, grants,
      preferences, index;
-   - where Auto-pull is on;
+   - where Auto-pull and CI upkeep are on;
    - each folder's last place: map, screen, Merged;
    - words not sent or saved;
    - agent chats or their lines, kept by Remove and Reconnect;
@@ -34,9 +34,9 @@
 
 - Each outbound path is a row of
   `src/widgets/app-settings-menu/model/outbound-paths.ts`, which Settings
-  lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Two
-  run unasked: the update check, until turned off, and Auto-pull, once
-  turned on for a repository. A third needs a decision record.
+  lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Three
+  run unasked: the update check, until turned off; Auto-pull and CI
+  state, where switched on. A fourth needs a record.
 - An LLM connection (own key or local model) is opt-in, says what leaves,
   and logs each transfer locally.
 - External MCP and agents in terminals talk to their own provider; never claim

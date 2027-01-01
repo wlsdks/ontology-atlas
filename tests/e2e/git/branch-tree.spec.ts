@@ -84,11 +84,11 @@ test("the list has the page to itself until a commit is opened, and again once i
   await open(page);
   const widthOf = async () => (await column(page).boundingBox())!.width;
   const whole = await widthOf();
-  await expect(rowOf(page, 10).getByTestId("git-row-facts")).toBeVisible();
+  await expect(rowOf(page, 10).getByTestId("git-row-hash")).toBeVisible();
   await press(page, 10).click();
   await expect(page.getByTestId("git-commit-facts")).toBeVisible();
   expect(await widthOf()).toBeLessThan(whole / 2);
-  await expect(rowOf(page, 10).getByTestId("git-row-facts")).toBeHidden();
+  await expect(rowOf(page, 10).getByTestId("git-row-hash")).toBeHidden();
   await page.getByTestId("git-commit-close").click();
   await expect.poll(widthOf).toBe(whole);
   await expect.poll(() => focusedCommit(page)).toBe(10);
@@ -185,7 +185,7 @@ test("a new branch above does not move the row being read", async ({ page }) => 
   const before = await rowOf(page, main(8)).boundingBox();
   tree = treeWith({ ...TREE, places: [[{ kind: "mine", hash: hashAt(11) }, [twigAt("feat/new", 400)]], ...TREE.places] });
   await comeBackFromTerminal(page);
-  await expect.poll(() => column(page).evaluate((el) => el.scrollTop)).toBe(562);
+  await expect.poll(() => column(page).evaluate((el) => el.scrollTop)).toBe(556);
   expect((await rowOf(page, main(8)).boundingBox())!.y).toBeCloseTo(before!.y, 0);
 });
 
@@ -215,16 +215,17 @@ test("a search keeps the plain list, and clearing it brings the tree back", asyn
   await expect(list(page)).toBeVisible();
 });
 
-test("the first commit of each day on a line says the day, unless its heading does", async ({ page }) => {
+test("an older day stands once over its commits on each line, and a branch of another day says its own date", async ({ page }) => {
   const on = (n: number, day: string) => treeCommit(n, { isoTime: `${day}T03:00:00.000Z` });
   // A day of another year says its year too.
   await page.clock.setFixedTime("2026-10-12T12:00:00Z");
-  await open(page, () => treeWith({ ...TREE, commits: [on(10, "2026-10-09"), on(11, "2026-10-09"), on(12, "2026-10-07")] }));
-  const day = (n: number) => rowOf(page, n).getByTestId("git-tree-day");
-  await expect(day(10)).toHaveText("October 9");
-  await expect(day(11)).toHaveCount(0);
-  await expect(day(12)).toHaveText("October 7");
-  await expect(day(main(1))).toHaveCount(0);
+  await open(page, () => treeWith({ ...TREE, trunk: [main(1), main(2)], places: [[{ kind: "mine", hash: hashAt(12) }, [twigAt("feat/old", 100)]]], commits: [on(10, "2026-10-12"), on(11, "2026-10-09"), on(12, "2026-10-07"), on(100, "2026-10-01"), on(main(1), "2026-10-12"), on(main(2), "2026-10-11")] }));
+  await expect(list(page).getByTestId("git-day")).toHaveText(["October 9", "October 7", "Yesterday"]);
+  await expect(list(page).getByTestId("git-tree-today"), "today has no line of its own").toHaveText("Today");
+  const time = (n: number) => rowOf(page, n).getByTestId("git-row-time");
+  await expect(time(12)).toHaveText(/^\d\d:\d\d$/);
+  await expect(time(100)).toHaveText("10/1");
+  await expect(rowOf(page, 100).getByTestId("git-row-date")).toHaveAttribute("title", /October 1, 2026/);
 });
 
 test("a branch inside another says which one holds it", async ({ page }) => {
@@ -246,7 +247,7 @@ test("sixty branches draw no more rows than are in view", async ({ page }) => {
   const trunk = Array.from({ length: 30 }, (_, i) => main(i + 1));
   await open(page, () => treeWith({ mine: [100], meets: main(1), trunk, places: trunk.slice(0, 20).map((n) => [{ kind: "trunk", hash: hashAt(n) }, [0, 1, 2].map((k) => twigAt(`feat/b-${n}-${k}`, n * 3 + k))]) }));
   const { drawn, room } = await column(page).evaluate((el) => ({ drawn: el.querySelectorAll('[data-testid="git-tree-row"]').length, room: el.clientHeight }));
-  expect(drawn).toBeLessThan(room / 32 + 45);
+  expect(drawn).toBeLessThan(room / 28 + 45);
   expect(drawn).toBeLessThan(91);
 });
 

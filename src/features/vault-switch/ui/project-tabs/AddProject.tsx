@@ -17,7 +17,11 @@ import { ProjectLines, projectRow } from './ProjectLines';
 import { useBarPopover } from './use-bar-popover';
 
 /** The `+` after the tabs: the projects Atlas knows that have none, then the system's folder panel. */
-export function AddProject({ projects }: { projects: Pick<ProjectTabsState, 'others' | 'open' | 'pickFolder'> }) {
+export function AddProject({ projects, isNamed }: {
+  projects: Pick<ProjectTabsState, 'others' | 'open' | 'pickFolder'>;
+  /** Its words stand beside the plus, for a person who has not met a second tab yet. */
+  isNamed: boolean;
+}) {
   const t = useTranslations('atlasGit.projectTabs');
   const { isOpen, toggle, close, ref, surfaceRef, style } = useBarPopover();
   const focusFirst = useCallback((item: HTMLButtonElement | null) => item?.focus({ preventScroll: true }), []);
@@ -35,7 +39,7 @@ export function AddProject({ projects }: { projects: Pick<ProjectTabsState, 'oth
   };
   return (
     <div ref={ref} className="flex shrink-0">
-      <Tooltip content={t('add')} side="bottom" description={null}>
+      <Tooltip content={t('add')} side="bottom" description={null} showsWhen={() => !isNamed}>
         <IconButton
           label={t('add')}
           size="md"
@@ -45,8 +49,10 @@ export function AddProject({ projects }: { projects: Pick<ProjectTabsState, 'oth
           aria-expanded={isOpen}
           data-testid="project-tab-add"
           onClick={(event) => toggle(event.currentTarget)}
+          className={cn(isNamed && 'w-auto gap-2 px-2.5 text-body')}
         >
           <Plus size={ICON_SIZE.md} aria-hidden />
+          {isNamed ? <span aria-hidden>{t('add')}</span> : null}
         </IconButton>
       </Tooltip>
       {style ? createPortal(

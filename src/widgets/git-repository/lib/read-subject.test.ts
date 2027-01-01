@@ -13,6 +13,11 @@ it("takes a conventional subject apart", () => {
   expect(read("Fold the list (#12)")).toEqual([null, null, "Fold the list", 12]);
 });
 
+it("keeps the type and the scope as they are written, up to the colon", () => {
+  const prefixOf = (subject: string) => readSubject({ subject, pullRequestTitle: null }).prefix;
+  expect(["fix(undo): keep it (#3)", "feat(api)!: drop it", "chore: cut it", "Fold the list"].map(prefixOf)).toEqual(["fix(undo):", "feat(api)!:", "chore:", null]);
+});
+
 it("reads GitHub's merge by the title of its pull request", () => {
   expect(read("Merge pull request #7 from jun/whole", "feat(shop): sell the whole shop")).toEqual(["feat", "shop", "sell the whole shop", 7]);
   expect(read("Merge pull request #7 from jun/whole")).toEqual([null, null, "Merge pull request #7 from jun/whole", null]);
