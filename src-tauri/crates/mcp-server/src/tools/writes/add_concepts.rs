@@ -375,6 +375,16 @@ fn batch_row<'p>(
     result.map_err(|error| (slug.clone(), error))
 }
 
+fn locales_of_labels(row: &Setting) -> Vec<String> {
+    let Setting::Map(members) = row else {
+        return Vec::new();
+    };
+    locale_labels(member(members, "labels"))
+        .into_iter()
+        .filter_map(|(key, _)| key.strip_prefix("display_").map(str::to_string))
+        .collect()
+}
+
 pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, ToolError> {
     let Some(raw_rows) = arguments
         .elements("concepts")
@@ -408,15 +418,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     );
     let mut known = known_titles(&before_view);
     let mut vault_locales = locale_codes_of_vault(&before_view);
-    for row in &rows {
-        if let Setting::Map(members) = row {
-            for (key, _) in locale_labels(member(members, "labels")) {
-                if let Some(code) = key.strip_prefix("display_") {
-                    vault_locales.insert(code.to_string());
-                }
-            }
-        }
-    }
+    vault_locales.extend(rows.iter().flat_map(locales_of_labels));
     drop(before_view);
     let mut seen: Vec<(String, usize)> = Vec::new();
     let mut results: Vec<Setting> = Vec::new();

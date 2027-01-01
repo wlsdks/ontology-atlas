@@ -142,12 +142,11 @@ impl<'a, 'p> KnownVault<'a, 'p> {
 
     /// A read that failed refuses its own row, and the next row reads again.
     fn read(&self) -> Result<(&'a VaultView<'p>, &ReferenceNames<'a>), ToolError> {
-        let view = match self.view.get() {
-            Some(view) => view,
-            None => {
-                let read = VaultView::read(self.permit)?;
-                self.view.get_or_init(|| read)
-            }
+        let view = if let Some(view) = self.view.get() {
+            view
+        } else {
+            let read = VaultView::read(self.permit)?;
+            self.view.get_or_init(|| read)
         };
         Ok((view, self.references.get_or_init(|| view.references())))
     }
