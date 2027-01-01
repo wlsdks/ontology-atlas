@@ -93,7 +93,9 @@ pub(crate) struct TicketInTime {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LinesRead {
     /// Code lines its own commits added, tests, documents and translations not counted.
-    Read { added: Count },
+    Read {
+        added: Count,
+    },
     Reading,
     /// It names no two commits yet: nothing was committed, or nobody took it.
     None,
@@ -208,16 +210,19 @@ impl Fetches<TicketsOverTime> for Reads {
                 lacks_some: false,
             };
             let tell = |ticket: &Ticket| {
-                in_time(ticket, &present.stands(ticket, talks), lines_of(ticket, known.as_ref()))
+                in_time(
+                    ticket,
+                    &present.stands(ticket, talks),
+                    lines_of(ticket, known.as_ref()),
+                )
             };
             let tickets = page.iter();
             let tickets = tickets.filter_map(|number| older.told(*number, tell));
             let tickets: Vec<TicketInTime> = tickets.collect();
             let page: HashSet<TicketNumber> = page.into_iter().collect();
             let pairs = known.as_ref().map_or(&[][..], |known| &known.rewrites);
-            let is_of_page = |pair: &&ticket_ties::Rewrite| {
-                page.contains(&pair.of) || page.contains(&pair.by)
-            };
+            let is_of_page =
+                |pair: &&ticket_ties::Rewrite| page.contains(&pair.of) || page.contains(&pair.by);
             let pairs = pairs.iter().filter(is_of_page);
             let ends = pairs.clone().flat_map(|pair| [pair.of, pair.by]);
             let others: BTreeSet<TicketNumber> = ends.filter(|end| !page.contains(end)).collect();
@@ -231,7 +236,9 @@ impl Fetches<TicketsOverTime> for Reads {
             let is_reading = |ticket: &&TicketInTime| ticket.lines == LinesRead::Reading;
             let unread_of = |later: &[TicketNumber]| {
                 let known = known.as_ref();
-                known.map_or(0, |known| later.iter().filter(|one| known.lacks(**one)).count())
+                known.map_or(0, |known| {
+                    later.iter().filter(|one| known.lacks(**one)).count()
+                })
             };
             let unread = tickets.iter().filter(is_reading).count() + unread_of(next_later);
             let reading = match missing {
@@ -331,12 +338,15 @@ fn rewrite(known: Option<&KnownRewrites>, pair: &ticket_ties::Rewrite) -> Rewrit
 
 fn for_person(tickets: &[&Ticket]) -> LeftForPerson {
     let left = left_for_person(tickets, now_ms());
-    let lines = left.iter().take(MOST_LINES).map(|(ticket, left)| PersonLine {
-        ticket: ticket.number.to_string(),
-        title: ticket.title.clone(),
-        line: left.line.to_string(),
-        text: left.text.clone(),
-    });
+    let lines = left
+        .iter()
+        .take(MOST_LINES)
+        .map(|(ticket, left)| PersonLine {
+            ticket: ticket.number.to_string(),
+            title: ticket.title.clone(),
+            line: left.line.to_string(),
+            text: left.text.clone(),
+        });
     LeftForPerson {
         count: count(left.len()),
         lines: lines.collect(),

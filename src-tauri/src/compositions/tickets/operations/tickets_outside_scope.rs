@@ -13,8 +13,7 @@ use work_tickets::{Ticket, TicketNumber, TicketStore};
 use crate::compositions::tickets::outside_scope::compared::Compared;
 use crate::compositions::tickets::outside_scope::files_now::FilesNow;
 use crate::compositions::tickets::outside_scope::often::{
-    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, MOST_WEAKER, PartId, Standing, is_lately,
-    standing,
+    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, MOST_WEAKER, PartId, Standing, is_lately, standing,
 };
 use crate::compositions::tickets::outside_scope::settled::{self, Barred, Unmerged, Work};
 use crate::compositions::tickets::outside_scope::ties_read::NotYet;

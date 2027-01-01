@@ -104,23 +104,49 @@ fn what_nobody_took_comes_first_then_what_is_open_then_what_ended_by_its_end() {
     shop.begin("later", &["src/"]);
     let gone = shop.begin("gone", &["src/"]);
     shop.remove_worktree("gone");
-    let asked = shop.press("ticket_write", json!({ "asked": "pay by card", "from": [] }));
+    let asked = shop.press(
+        "ticket_write",
+        json!({ "asked": "pay by card", "from": [] }),
+    );
     assert_eq!(asked.unwrap()["kind"], "done");
     shop.look();
 
     let told = shop.over_time_whole(&Value::Null);
-    let states = ["not-taken", "not-begun", "not-begun", "merged", "gone", "merged", "merged"];
-    assert_eq!(numbers(&told), ["T-7", "T-5", "T-4", "T-2", "T-6", "T-1", "T-3"]);
+    let states = [
+        "not-taken",
+        "not-begun",
+        "not-begun",
+        "merged",
+        "gone",
+        "merged",
+        "merged",
+    ];
+    assert_eq!(
+        numbers(&told),
+        ["T-7", "T-5", "T-4", "T-2", "T-6", "T-1", "T-3"]
+    );
     for (ticket, state) in told["tickets"].as_array().unwrap().iter().zip(states) {
         assert_eq!(ticket["state"], state, "{ticket}");
     }
     let card = of(&told, "T-7");
-    assert_eq!((&card["title"], &card["agent"]), (&json!("pay by card"), &Value::Null));
-    assert_eq!((&card["beganAt"], &card["endedAt"]), (&Value::Null, &Value::Null));
+    assert_eq!(
+        (&card["title"], &card["agent"]),
+        (&json!("pay by card"), &Value::Null)
+    );
+    assert_eq!(
+        (&card["beganAt"], &card["endedAt"]),
+        (&Value::Null, &Value::Null)
+    );
     let open = of(&told, "T-5");
-    assert!(open["beganAt"].is_string() && open["endedAt"].is_null(), "{open}");
+    assert!(
+        open["beganAt"].is_string() && open["endedAt"].is_null(),
+        "{open}"
+    );
     assert_eq!(of(&told, "T-2")["endedAt"], "2099-01-01T00:00:00.000Z");
-    assert!(of(&told, "T-6")["endedAt"].is_string(), "work that is gone goes on no more");
+    assert!(
+        of(&told, "T-6")["endedAt"].is_string(),
+        "work that is gone goes on no more"
+    );
     assert_eq!(shop.ticket(gone).closed, None);
     for number in ["T-7", "T-5"] {
         assert_eq!(of(&told, number)["lines"], json!({ "kind": "none" }));
@@ -154,11 +180,19 @@ fn an_older_page_begins_with_the_last_end_of_the_one_before() {
     shop.begin("open", &["src/"]);
     let newest = shop.over_time_whole(&Value::Null);
     let listed = numbers(&newest);
-    assert_eq!((listed.len(), newest["hasOlder"].as_bool()), (300, Some(true)));
+    assert_eq!(
+        (listed.len(), newest["hasOlder"].as_bool()),
+        (300, Some(true))
+    );
     assert_eq!((listed[0].as_str(), listed[1].as_str()), ("T-306", "T-1"));
     let last = &of(&newest, "T-299")["endedAt"];
     let older = shop.over_time_whole(last);
-    assert_eq!(numbers(&older), ["T-299", "T-300", "T-301", "T-302", "T-303", "T-304", "T-305"]);
+    assert_eq!(
+        numbers(&older),
+        [
+            "T-299", "T-300", "T-301", "T-302", "T-303", "T-304", "T-305"
+        ]
+    );
     assert_eq!(older["hasOlder"], false);
 }
 
@@ -177,9 +211,15 @@ fn an_older_page_counts_what_it_waits_for_and_what_it_will_not_ask_about() {
     shop.does_what_is_held();
     let told = shop.over_time(&old);
     assert_eq!(numbers(&told), ["T-1"]);
-    assert_eq!((&told["reading"], &told["laterNotAsked"]), (&json!(301), &json!(3)));
+    assert_eq!(
+        (&told["reading"], &told["laterNotAsked"]),
+        (&json!(301), &json!(3))
+    );
     let newest = shop.over_time(&Value::Null);
-    assert_eq!((&newest["reading"], &newest["laterNotAsked"]), (&json!(300), &json!(0)));
+    assert_eq!(
+        (&newest["reading"], &newest["laterNotAsked"]),
+        (&json!(300), &json!(0))
+    );
 }
 
 #[test]
@@ -189,7 +229,10 @@ fn what_ended_is_paged_over_alone_where_open_tickets_fill_the_newest_page() {
     for number in 1..=302 {
         shop.landed(number, &change, i64::try_from(number).unwrap());
     }
-    let asked = shop.press("ticket_write", json!({ "asked": "pay by card", "from": [] }));
+    let asked = shop.press(
+        "ticket_write",
+        json!({ "asked": "pay by card", "from": [] }),
+    );
     assert_eq!(asked.unwrap()["kind"], "done");
     let text = std::fs::read_to_string(shop.file_of_ticket(303)).unwrap();
     for number in 304..=602 {
@@ -199,14 +242,21 @@ fn what_ended_is_paged_over_alone_where_open_tickets_fill_the_newest_page() {
     shop.look();
     let newest = shop.over_time_whole(&Value::Null);
     let tickets = newest["tickets"].as_array().unwrap();
-    assert!(tickets.iter().all(|one| one["state"] == "not-taken"), "{}", tickets[0]);
+    assert!(
+        tickets.iter().all(|one| one["state"] == "not-taken"),
+        "{}",
+        tickets[0]
+    );
     assert_eq!((tickets.len(), &newest["hasOlder"]), (300, &json!(true)));
     let ended = shop.over_time_whole(&days_ago(0));
     let listed = numbers(&ended);
     assert_eq!((listed[0].as_str(), listed.len()), ("T-1", 300));
     assert_eq!(ended["hasOlder"], true);
     let last = &of(&ended, "T-300")["endedAt"];
-    assert_eq!(numbers(&shop.over_time_whole(last)), ["T-300", "T-301", "T-302"]);
+    assert_eq!(
+        numbers(&shop.over_time_whole(last)),
+        ["T-300", "T-301", "T-302"]
+    );
 }
 
 #[test]
@@ -241,9 +291,15 @@ fn a_rewrite_is_drawn_or_slight_and_the_lines_of_each_ticket_are_told() {
     let told = shop.over_time_whole(&Value::Null);
     let added = |number: &str| of(&told, number)["lines"].clone();
     let read = |added: usize| json!({ "kind": "read", "added": added });
-    assert_eq!([added("T-1"), added("T-2"), added("T-3")], [read(100), read(20), read(2)]);
+    assert_eq!(
+        [added("T-1"), added("T-2"), added("T-3")],
+        [read(100), read(20), read(2)]
+    );
     let pair = |later: &str, lines: usize, is_drawn: bool| json!({ "later": later, "earlier": "T-1", "lines": lines, "isDrawn": is_drawn });
-    assert_eq!(told["rewrites"], json!([pair("T-2", 20, true), pair("T-3", 2, false)]));
+    assert_eq!(
+        told["rewrites"],
+        json!([pair("T-2", 20, true), pair("T-3", 2, false)])
+    );
     assert_eq!(told["others"], json!([]));
 }
 
@@ -255,12 +311,23 @@ fn an_older_page_names_the_later_tickets_that_rewrote_it() {
     assert_eq!(numbers(&alone), ["T-1"]);
     let pairs = alone["rewrites"].as_array().unwrap().iter();
     let later: Vec<&Value> = pairs.map(|it| &it["later"]).collect();
-    assert_eq!((later, &alone["laterNotAsked"]), (vec![&json!("T-2"), &json!("T-3")], &json!(0)));
+    assert_eq!(
+        (later, &alone["laterNotAsked"]),
+        (vec![&json!("T-2"), &json!("T-3")], &json!(0))
+    );
     let older = shop.over_time_whole(&days_ago(5));
     assert_eq!(numbers(&older), ["T-2", "T-1"]);
-    let later: Vec<&Value> = older["rewrites"].as_array().unwrap().iter().map(|it| &it["later"]).collect();
+    let later: Vec<&Value> = older["rewrites"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|it| &it["later"])
+        .collect();
     assert_eq!(later, ["T-2", "T-3"]);
-    assert_eq!(older["others"], json!([{ "number": "T-3", "title": "Work 3" }]));
+    assert_eq!(
+        older["others"],
+        json!([{ "number": "T-3", "title": "Work 3" }])
+    );
 }
 
 #[test]
@@ -282,7 +349,10 @@ fn the_page_stands_while_git_is_asked_and_each_later_question_tells_more() {
     }
     shop.plays(|played| played.background = Background::Runs);
     let told = shop.over_time(&Value::Null);
-    assert_eq!((&told["reading"], told["rewrites"].as_array().unwrap().len()), (&json!(0), 2));
+    assert_eq!(
+        (&told["reading"], told["rewrites"].as_array().unwrap().len()),
+        (&json!(0), 2)
+    );
 }
 
 #[test]
@@ -294,13 +364,18 @@ fn a_ticket_whose_commits_git_has_no_more_is_gone_and_git_is_not_asked_again_and
     shop.landed(2, &Change(base.clone(), "a".repeat(40)), 1);
     let told = shop.over_time_whole(&Value::Null);
     assert_eq!(of(&told, "T-2")["lines"], json!({ "kind": "gone" }));
-    assert_eq!(of(&told, "T-1")["lines"], json!({ "kind": "read", "added": 1 }));
+    assert_eq!(
+        of(&told, "T-1")["lines"],
+        json!({ "kind": "read", "added": 1 })
+    );
     shop.plays(|played| played.background = Background::Holds(Vec::new()));
     let gone = |told: &Value| of(told, "T-2")["lines"]["kind"] == "gone" && told["reading"] == 0;
     shop.over_time(&Value::Null);
     shop.does_what_is_held();
     assert!(gone(&shop.over_time(&Value::Null)));
-    shop.plays(|played| assert!(matches!(&played.background, Background::Holds(held) if held.is_empty())));
+    shop.plays(|played| {
+        assert!(matches!(&played.background, Background::Holds(held) if held.is_empty()))
+    });
 }
 
 #[test]
@@ -333,11 +408,20 @@ fn a_line_waits_for_a_person_until_it_is_settled_or_a_month_has_gone() {
     for (number, days) in [(1, 1), (2, 3), (3, 31)] {
         shop.landed(number, &change, 40);
         let closed = days_ago(days);
-        shop.says_more(number, &format!("closed: {}\n", closed.as_str().unwrap()), left);
+        shop.says_more(
+            number,
+            &format!("closed: {}\n", closed.as_str().unwrap()),
+            left,
+        );
     }
     let line = |ticket: usize, line: &str, text: &str| json!({ "ticket": format!("T-{ticket}"), "title": format!("Work {ticket}"), "line": line, "text": text });
     let (name, windows) = ("Is the name right", "on Windows");
-    let all = [line(1, "L1", name), line(1, "L4", windows), line(2, "L1", name), line(2, "L4", windows)];
+    let all = [
+        line(1, "L1", name),
+        line(1, "L4", windows),
+        line(2, "L1", name),
+        line(2, "L4", windows),
+    ];
     let told = shop.over_time(&Value::Null);
     assert_eq!(told["forPerson"], json!({ "count": 4, "lines": all }));
     let counts = |told: &Value, number: &str| {
@@ -346,7 +430,10 @@ fn a_line_waits_for_a_person_until_it_is_settled_or_a_month_has_gone() {
     };
     assert_eq!(counts(&told, "T-3"), (json!(2), json!(4)));
     let settles = json!({ "lines": [{ "ticket": "T-1", "line": "L1" }], "how": "not-needed" });
-    assert_eq!(shop.press("ticket_settle", settles).unwrap()["kind"], "done");
+    assert_eq!(
+        shop.press("ticket_settle", settles).unwrap()["kind"],
+        "done"
+    );
     let told = shop.over_time(&Value::Null);
     assert_eq!(told["forPerson"], json!({ "count": 3, "lines": all[1..] }));
     assert_eq!(counts(&told, "T-1"), (json!(1), json!(3)));
