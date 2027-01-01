@@ -679,7 +679,7 @@ fn register_new_projects_in(place: &std::path::Path, catalogue: &mut act_door::C
 }
 
 /// The reads of Git as the app has them, with its switches in a folder that a test planted.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 fn register_git_reads_beside(
     app_folder: &std::path::Path,
     catalogue: &mut act_door::CatalogueBuilder,
