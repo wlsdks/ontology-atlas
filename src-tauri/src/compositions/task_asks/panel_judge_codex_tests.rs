@@ -359,6 +359,27 @@ fn words_that_only_the_person_writes_are_guarded_in_each_file_of_a_patch() {
 }
 
 #[test]
+fn no_file_of_a_patch_is_written_over_moved_onto_or_taken_from_the_taught_jobs() {
+    let run = Run::opened();
+    fs::create_dir_all(run.desk.vault().join("organization/rules")).unwrap();
+    run.saves("organization/rules/quotes.md", "x\n");
+    run.saves("a.md", "one\n");
+    for body in [
+        "*** Add File: organization/rules/new.md\n+b",
+        "*** Delete File: organization/rules/quotes.md",
+        "*** Update File: organization/rules/quotes.md\n*** Move to: a2.md\n@@\n-x\n+y",
+        "*** Update File: a.md\n*** Move to: organization/rules/quotes.md\n@@\n-one\n+y",
+    ] {
+        let input = json!({ "command": format!("*** Begin Patch\n{body}\n*** End Patch") });
+        let goes = run.goes("apply_patch", &input, TurnLimit::Follows);
+        assert!(
+            matches!(goes, Goes::No(WhyHeldBack::PersonsWords { .. })),
+            "{body}"
+        );
+    }
+}
+
+#[test]
 fn a_patch_over_a_source_is_refused() {
     let run = Run::opened();
     fs::create_dir_all(run.desk.vault().join("sources")).unwrap();

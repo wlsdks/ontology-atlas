@@ -105,8 +105,8 @@ pub use risks::{
 };
 pub use rules_file::{
     CopyNames, JobEntry, JobFileProblem, KeepRefusal, KeptAnswer, NotRead, NotReadReason,
-    RenameRefusal, RenamedJob, RulesDocument, RulesFile, RulesFolder, SaidWords, Signature, ToKeep,
-    is_taught_job, keep_answer, rename_job,
+    RULES_DIR, RenameRefusal, RenamedJob, RulesDocument, RulesFile, RulesFolder, SaidWords,
+    Signature, ToKeep, is_among_the_rules, is_taught_job, keep_answer, rename_job,
 };
 pub use ruling::{
     RuleOutAsk, Ruled, RulingRefusal, ask_rule_out, refuse_outside_organization, restore_ruled_out,

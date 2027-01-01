@@ -297,6 +297,7 @@
     "rulingChanged": "Only a person rules an answer out or takes that back",
     "readingChanged": "Only a person writes under My reading",
     "mineChanged": "Only a person writes under Mine",
+    "jobChanged": "Only a person writes the rules of a taught job",
     "currentUnreadable": "The file on disk cannot be read, so Atlas cannot tell whether the person’s own words would be lost",
     "outsideOrganization": "An agent writes only documents inside the folder of their type",
     "deliverableKindKey": "A deliverable names its kind under type, never under kind",

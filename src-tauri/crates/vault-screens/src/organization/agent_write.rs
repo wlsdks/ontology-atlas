@@ -8,11 +8,15 @@ use confined_files::{composed_name, folded_name, verbatim};
 use granted_vault::{GrantedVault, may_look_at};
 use organization_documents::{DELIVERABLES_DIR, ORGANIZATION_DIR, WriteJudgement};
 
+pub use organization_documents::{RULES_DIR, is_among_the_rules};
+
 use super::{CurrentText, judged};
 
 pub enum AgentWrite {
     /// It lands outside both folders the person's words are in.
     OfAnotherPlace,
+    /// It lands among the jobs a person taught, or takes one's place: no agent writes there, whatever it writes.
+    OfATaughtJob { file: String },
     /// What stands in the document afterwards cannot be told, nor what becomes of the person's words.
     NotTold { file: String },
     Judged {
@@ -29,6 +33,9 @@ pub fn judge_agent_write(
     text_after: impl FnOnce(Option<&str>) -> Option<String>,
 ) -> Result<AgentWrite, String> {
     let root = GrantedVault::named(root_path)?;
+    if let Some(file) = place_of_a_taught_job(&root, file) {
+        return Ok(AgentWrite::OfATaughtJob { file });
+    }
     let Some(file) = place_in_the_organization(&root, file) else {
         return Ok(AgentWrite::OfAnotherPlace);
     };
@@ -49,13 +56,27 @@ pub fn judge_agent_write(
     Ok(AgentWrite::Judged { file, judgement })
 }
 
+/// Where the file lands, or where its own name stands when that is a link out of the folder.
+fn place_of_a_taught_job(root: &Path, file: &Path) -> Option<String> {
+    let as_named = || {
+        let folder = resolved(file.parent()?)?;
+        below_the_vault(root, &folder.join(file.file_name()?))
+    };
+    place_in_the_organization(root, file)
+        .filter(|place| is_among_the_rules(place))
+        .or_else(|| as_named().filter(|place| is_among_the_rules(place)))
+}
+
 /// The path below the vault as the disk spells it, past every link on the way.
 fn place_in_the_organization(root: &Path, file: &Path) -> Option<String> {
     if !may_look_at(file) {
         return None;
     }
-    let below = resolved(file)?;
-    let below = below
+    below_the_vault(root, &resolved(file)?)
+}
+
+fn below_the_vault(root: &Path, resolved: &Path) -> Option<String> {
+    let below = resolved
         .strip_prefix(verbatim::canonicalize(root).ok()?)
         .ok()?;
     let mut names = below.components().map(|part| match part {
@@ -127,6 +148,7 @@ mod tests {
                     Some(judgement.refused.into_iter().map(|one| one.code).collect())
                 }
                 AgentWrite::OfAnotherPlace => None,
+                AgentWrite::OfATaughtJob { file } => panic!("{file} is no job"),
                 AgentWrite::NotTold { .. } => panic!("it can be told"),
             }
         }
@@ -188,5 +210,38 @@ mod tests {
             judge("organization/roles/new.md"),
             AgentWrite::OfAnotherPlace
         ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_taught_job_is_told_before_what_is_written_however_it_is_named() {
+        let folder = Folder::new();
+        let root = &folder.root;
+        std::fs::create_dir_all(root.join("organization/rules")).unwrap();
+        std::fs::write(root.join("organization/rules/quotes.md"), "x").unwrap();
+        let link = std::os::unix::fs::symlink::<PathBuf, PathBuf>;
+        link(
+            root.join("notes/a.md"),
+            root.join("organization/rules/linked.md"),
+        )
+        .unwrap();
+        link(root.join("organization/rules"), root.join("notes/jobs")).unwrap();
+        let judge = |file: &str| {
+            let read = |_: Option<&str>| panic!("{file} is not read");
+            judge_agent_write(root.to_str().unwrap(), &root.join(file), read).unwrap()
+        };
+        for file in [
+            "organization/rules/quotes.md",
+            "organization/rules/new.md",
+            "organization/rules/linked.md",
+            "organization/Rules/New.MD",
+            "notes/jobs/quotes.md",
+            "notes/../organization/rules/quotes.md",
+        ] {
+            assert!(
+                matches!(judge(file), AgentWrite::OfATaughtJob { .. }),
+                "{file}"
+            );
+        }
     }
 }

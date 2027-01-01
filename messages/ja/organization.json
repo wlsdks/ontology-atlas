@@ -297,6 +297,7 @@
     "rulingChanged": "答えの除外とその取り消しは、人だけができます",
     "readingChanged": "My readingの下には人だけが書けます",
     "mineChanged": "Mineの下には人だけが書けます",
+    "jobChanged": "教えた業務のルールは人だけが書けます",
     "currentUnreadable": "今あるファイルを読めないため、人が書いた内容が失われるかどうかを確認できません",
     "outsideOrganization": "エージェントは種類ごとのフォルダ内の文書だけを書けます",
     "deliverableKindKey": "成果物の種類はkindではなくtypeに書きます",
