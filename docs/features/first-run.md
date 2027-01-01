@@ -18,7 +18,8 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   stands here yet), then the headline, "Start with a folder", and a sub that says
   what Atlas is for before what a folder becomes: work handed to AI agents and its result to check,
   then your code or a customer's organization as a map shared with them. It keeps to two lines in the
-  smallest window in all four languages, and names no file format;
+  smallest window in all four languages, and names no file format; with known folders a window up to
+  800px high leaves the sub out, and its lines go to the folders;
 - **Open**: help over the first five recent folders, then "Show all (7)", which opens the rest in
   place: the list keeps its height and scrolls inside, so nothing under it moves, and the row then
   says "Show fewer". Atlas remembers the 20 folders last opened; a folder gone from its path takes
@@ -66,8 +67,8 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
 On a first run Browse is whole in the smallest window at every text size: a window short for its
 text drops the line under it, and the pane's foot stands after the rest
 instead of being held over it. With known folders the foot stands still and only their rows give way to a short
-window: they scroll and fade at the edge that hides more, two of them always stay, and New stays in sight under
-them. Where even that is too tall, the pane scrolls above the foot and fades too.
+window: they scroll and fade at the edge that hides more, but three of them, or all where there are fewer, always
+stay whole in a window up to 800px high, and New stays in sight under them. Where even that is too tall, the pane scrolls above the foot and fades too.
 
 **The right stage** draws the active row's last map as domain islands: the
 project hexagon at the centre, each domain on a disc sized by how many concepts

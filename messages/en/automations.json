@@ -42,7 +42,7 @@
   },
   "loadingTitle": "Loading automations",
   "malformedTitle": "The schedules file needs attention",
-  "malformedDescription": "Atlas could not read the local schedule file and left it unchanged. Fix it, then refresh.",
+  "malformedDescription": "The file .ontology-atlas/rounds.json is malformed, so Atlas could not read it and left it unchanged. Repair it, then refresh.",
   "unavailableTitle": "Atlas could not read this folder's schedules",
   "unavailableDescription": "Atlas could not read .ontology-atlas/rounds.json in this folder, so its schedules cannot be shown or run. Check the folder is where Atlas opened it, then refresh.",
   "unrecorded": {
@@ -318,7 +318,7 @@
     "nothingFound": "{checked, plural, one {# concept compared} other {# concepts compared}}. This check found nothing to review.",
     "notDated": "{count, plural, one {# concept could not be compared.} other {# concepts could not be compared.}}",
     "partlyListed": "Some folders were not read, so any concepts in them were not compared.",
-    "noCode": "This folder is not connected to code, so Atlas compared only each area's description with its list of concepts.",
+    "noCode": "No concept here names a code file, so Atlas compared only each area's description with its list of concepts.",
     "noGit": "This folder is not in a Git repository, so nothing could be compared.",
     "otherBranch": "The last check ran on {branch}, so “new” compares that branch with this one.",
     "tooMany": "More than {limit, number} things were found, so Atlas counted them without marking which are new.",

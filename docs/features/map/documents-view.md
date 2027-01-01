@@ -80,6 +80,7 @@ On every screen (`src/app/providers/FolderGoneNotice.tsx`): once nothing stands 
 - **List order** (2026-07-26, icon-row menu next to search) — two independent axes, both carried in the URL so a link and an agent handoff reproduce the same list:
   - `?sort=` — `name` (default, omitted) · `recent` (most recently edited first; a folder inherits the newest edit inside it)
   - `?group=` — `folders` (default, omitted; folders before documents, as in Finder / VS Code / Obsidian) · `docs` (documents before folders)
+  - Changing either writes the address in place; opening a document adds a step, so Back returns to the document read before it. A closed tab, a rename and a restored tab add none
   - Unknown values fall back to the default instead of erroring — shared links get edited by other hands
 - Tag filter stays its own collapsible disclosure (not this screen's primary purpose); active tag keeps it open
 
@@ -114,7 +115,6 @@ On every screen (`src/app/providers/FolderGoneNotice.tsx`): once nothing stands 
 - The editor's head says **Saved** or **Not saved**: whether the file on disk still needs Save (`⌘S`)
 - Format toolbar: Bold / Italic / Code / H1-3 / Bullet / Numbered / Checkbox / Quote / Link
 - Editor: textarea, monospace, optional 50/50 live preview (200 ms debounce)
-- Wikilink autocomplete (`[[…`): top 8 matching docs, `↑↓ Tab Enter`
 - Mention list (`@…`): finds a document by its title or by its name in the screen's language; after `Esc` or a pick it stays closed until the caret leaves that word
 - Inline error red banner on save failure; when the operating system refuses the write it names the file that was not saved (the map says why beside its description editor, until the next save)
 - When the saved file's kind or head cannot be read, that line above the text says so and stays until a save mends it
@@ -123,6 +123,8 @@ On every screen (`src/app/providers/FolderGoneNotice.tsx`): once nothing stands 
 
 #### Commands (~14 in palette, P5a cut 6 — daily note / folder-topology view / scaffold topology / create project / export vault / import vault)
 view-doc · pin · unpin · copy file path · print · edit · new doc · rename · delete · insert TOC · export doc HTML · source-server · source-local · find tags
+
+Insert TOC puts the contents list under the title, between two comments no reader sees, and its notice offers Undo. Export doc HTML saves the text under its name; a link that leads only inside the app is plain text there.
 
 #### A folder without a document
 The screen says the folder has no documents yet, that what is written stays in it as Markdown, and offers one button, New document, which is the "+". A quieter line makes the starter documents (`handleScaffoldOntologyStarter`); a failed try says so on that line, with Try again. The list column and its tools appear with the first document. The read-only example shows the title alone. A document made by hand opens in the editor.

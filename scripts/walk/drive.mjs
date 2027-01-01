@@ -265,7 +265,7 @@ export const STEPS = {
     const looks = path.join(drive.control, "menu-bar");
     return existsSync(looks) ? readFileSync(looks, "utf8") : "nothing yet";
   },
-  /** The panel under the item: `open` (again: closes), `key:down`, `press:<words>`, `poke:<times>` on Moru in it, `look:light`, `say:en`, `trouble` or `shot:<name>`, then what stands there. `moru:wait`, `long`, `question`, `news:<what>`, `show:<0 to 4>`, `tickle:<which>`, `answer`, `fail`, `done`, `open`, `later`, `point` or `shot:<name>` drives Moru on the screen. */
+  /** The panel under the item: `open` (again: closes), `key:down`, `press:<words>`, `poke:<times>` on Moru in it, `look:light`, `say:en`, `trouble`, `example:<JSON file>` (a panel on made-up data alone), `example-later:<JSON file>` or `shot:<name>`, then what stands there. `moru:wait`, `long`, `question`, `news:<what>`, `show:<0 to 4>`, `tickle:<which>`, `answer`, `fail`, `done`, `open`, `later`, `point` or `shot:<name>` drives Moru on the screen. */
   panel: async (drive, act) => {
     const [, shoots, name] = /^((?:moru:)?shot:)(.*)$/.exec(act) ?? [];
     await drive.send("panel", { chars: shoots ? `${shoots}${path.join(drive.shots, `${name}.png`)}` : act });

@@ -467,7 +467,7 @@
       "stop": "Stop"
     },
     "commandsAsk": "This agent can't run the fix's commands in its own sandbox, so each command asks you first.",
-    "leftOut": "Atlas left these out of the fix: agent and tool settings, repositories inside it, and names it cannot read. They stay only in the fix's worktree, and removing the worktree deletes them: {paths}",
+    "leftOut": "Atlas left these out of the fix: agent and tool settings, jobs you taught, repositories inside it, and names it cannot read. They stay only in the fix's worktree, and removing the worktree deletes them: {paths}",
     "result": {
       "fixed": "{count, plural, one {# workaround gone} other {# workarounds gone}}",
       "beforeAfter": "{before, number} → {after, number}",

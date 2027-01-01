@@ -1,5 +1,7 @@
 use super::runner::GitRun;
 use atlas_contract::coded_error::coded;
+use masked_words::masked;
+use secret_text::MASK;
 
 #[cfg(test)]
 mod tests;
@@ -136,6 +138,9 @@ pub fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     if text.contains("repository not found")
         || text.contains("could not read from remote")
         || text.contains("does not appear to be a git repository")
+        // No host of that name, or none that answers: offline, or a wrong address.
+        || text.contains("could not resolve host")
+        || text.contains("failed to connect to")
     {
         return GitErrorInfo {
             code: "remote-unreachable",
@@ -186,9 +191,45 @@ fn remotes_refusal(raw: &str) -> Option<String> {
     Some(words.join(" "))
 }
 
-/// `<code>: <git's words>`.
+/// `<code>: <git's words>`, without what may be a secret in them.
 pub fn classified_error_string(info: &GitErrorInfo) -> String {
-    coded(info.code, info.note.clone().unwrap_or_default())
+    coded(info.code, masked(info.note.as_deref().unwrap_or_default()))
+}
+
+/// The refusal of a run nobody classifies, with what Git said but for what may be a secret.
+pub fn refused_by_git(said: &str) -> String {
+    coded("git-command-failed", masked(said))
+}
+
+/// Whether a refusal is over the index's lock. Its path may be masked, where a folder's name reads as a secret;
+/// the sentence Git puts it in stays.
+pub fn is_over_the_index_lock(said: &str) -> bool {
+    let file = || {
+        let (_, rest) = said.split_once("Unable to create '")?;
+        rest.split_once("': File exists").map(|(file, _)| file)
+    };
+    said.contains("index.lock") || file().is_some_and(|file| file.contains(MASK))
+}
+
+/// The end of what Git and the hooks wrote, where a hook leaves its verdict, as a person may read it: without
+/// what may be a secret, and without a terminal's colours.
+pub fn last_lines(run: &GitRun) -> Vec<String> {
+    const SHOWN: usize = 12;
+    /// A hook may print a whole file on one line.
+    const LONGEST: usize = 1_000;
+    /// A secret is known by the lines around it, and a private key is longer than what is shown.
+    const READ: usize = 200;
+    let said = git_error_text(run);
+    let lines: Vec<&str> = said.trim_end().lines().collect();
+    let read = lines.iter().skip(lines.len().saturating_sub(READ));
+    let read: Vec<String> = read
+        .map(|line| line.chars().take(2 * LONGEST).collect())
+        .collect();
+    let told = masked(&read.join("\n"));
+    let told: Vec<&str> = told.trim_end().lines().collect();
+    let last = told.iter().skip(told.len().saturating_sub(SHOWN));
+    last.map(|line| line.trim_end().chars().take(LONGEST).collect())
+        .collect()
 }
 
 pub fn git_error_text(run: &GitRun) -> String {
@@ -202,11 +243,10 @@ pub fn git_error_text(run: &GitRun) -> String {
     parts.join("\n")
 }
 
+/// For a person: without what may be a secret.
 pub fn first_nonempty_line(text: &str) -> Option<String> {
-    text.lines()
-        .map(str::trim)
-        .find(|l| !l.is_empty())
-        .map(ToString::to_string)
+    let line = text.lines().map(str::trim).find(|line| !line.is_empty());
+    line.map(masked)
 }
 
 /// The first line that says more than where Git was sending or reading, with `…` for each address.

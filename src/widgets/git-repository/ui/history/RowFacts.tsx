@@ -26,7 +26,7 @@ export function RowFacts({ commit, otherAuthor }: { commit: GitPastCommit; other
     <span data-testid="git-row-facts" className={cn("hidden shrink-0 items-center gap-4 text-label text-[color:var(--color-text-tertiary)] @min-[52rem]/list:flex")}>
       <span title={about} className="w-32 truncate">{about}</span>
       <span title={otherAuthor ?? undefined} className="w-28 truncate">{otherAuthor}</span>
-      <time dateTime={commit.isoTime} className="w-28 truncate tabular-nums">{when}</time>
+      <time dateTime={commit.isoTime} className="w-36 truncate tabular-nums">{when}</time>
       <span className="w-20 truncate font-mono">{commit.shortHash}</span>
     </span>
   );

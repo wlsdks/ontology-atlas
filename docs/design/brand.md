@@ -300,23 +300,18 @@ script.
 | In-app update notice | `wave` / greeting row, `flipper-groove`, `dance` / success row, `pondering`; `blink` / waiting row between them; native 128px rows, drawn at 64px on a narrow window | A new version greets once and rests on the waiting loop; the download dances for as long as it runs beside the real progress bar; a finished install celebrates once and rests; a failed install ponders. A clip changes on the shared neutral pose, and reduced motion holds the first frame |
 | Automations empty stage | `blink` / waiting row, `source-read` / read row on each pass of the dial hand; `tilt` / curious row when the action is hovered or focused | Native 128px rows. Moru reads once per example run as a proposal lands in the tray; same pause and reduced-motion rest. The schedule is marked as an example in words, so he claims no real run |
 | The year on My constellation: Moru on the ledge over the weeks | `monitor-read` while the year is read; `glide` once as it comes in; `galumph-left`, mirrored to the right, to the week of a pointed day and home; at rest `blink` and `nod-off` | Drawn at 64px. Each way is finite and ends standing; the rest moves follow Rest movements; reduced motion stands at the week at once and holds one reading cell. He is the button that opens the conversation there, so none is drawn on the title bar, and none on the ledge while he sits in the open panel. His walk claims no work: a dot and his name tell the agent's state |
-| Verified entrance (`walk`) | `wave` | Existing finite entrance |
-| Verified read (`read`) | `source-read` | Existing finite cycle, then still |
-| Verified completion (`success`) | `dance` | One finite celebration, then existing hide timer |
+| Moru standing in the app (`src/features/moru/`) | `giggle` when he is stroked at rest; `thanks` after the first Allow of a turn on his card; `proud` before `reply-ready` when the answer changed concepts; at rest `blink`, by turns `monitor-read` and `tail` every ten minutes, `nod-off` and then `stretch` | Each is finite and ends on the held cell of his state; none repeats by itself. At 32px he is a still face; reduced motion holds the cell |
+| Moru on the Mac's screen (`src-tauri/src/app_shell/tray/moru_out/`) | In by `somersault` or one of the entrances of `assets/brand/moru/entrances/`, by turns, or by `galumph-left` for a fault and at night; what is the matter first (`ask-leave`, `puzzled` or the act of the news), then a trick; `nod-off` held while nobody sees him and `startled` as the person returns; the quick end of what he does and then `merge-cheer`, `thanks` or a plain `hop-out` as he goes | Clips meet on the shared pose, cell 22, or on cells compared pixel by pixel; reduced motion stands still and never sleeps |
 | Dead end: missing page, route error, missing project, unread harness, schedule or Git status | `tilt` / curious row | One tilt per 7.2 s cycle while visible, slower than the waiting loop; the held tilt under reduced motion. It sits beside the recovery text and claims no pending work or success |
 | Startup failure (`app/global-error.tsx`) | `tilt` / curious row, held | The held tilt only, with no hook or observer: the screen reports that the runtime failed, so its figure reads nothing from it |
 | Permission / quiet | Existing recovery text; no mark | No pending loop or invented success |
 
-`src/features/agent-activity/model/mascot-state.ts` remains the authority for
-verified read/completion. Planning alone cannot claim READ; SUCCESS requires a
-timestamped terminal projection of the observed sequence. Status text and
-`data-mascot-state` keep the same mapping. Animation does not approve writes or
-accept meaning.
+No Moru stands for an agent that reads or has finished: the map's live status names it, and
+`src/features/agent-activity/model/verified-work.ts` decides what a screen reader is told of it.
+Planning alone cannot claim a read, and an end is told only after a read, from a timestamped end.
 
 Runtime rows contain twenty-four 64px cells. Their first/last pixels share a neutral
-pose, including WALK→READ and READ→SUCCESS boundaries. The verified sequence
-uses twenty-three steps over sixteen fast beats (1920ms), with a 2520ms
-completion hold. Pending loops take 4320ms with
+pose. Pending loops take 4320ms with
 a quiet neutral hold. Catalogue timing is independent; compositions use 47
 poses with a shared neutral handoff between gestures.
 
@@ -429,7 +424,7 @@ The repository [license](../../LICENSE) remains unchanged.
   identical level eyes at both sizes, the floor line of every grounded clip,
   the cleaning, reduction, facial-mark, resting-body and free-ink rules, a
   nonempty clip inventory, frame count, hard alpha, margins and loop seams.
-- `mascot-state.test.ts` and waiting-mark tests
+- `verified-work.test.ts` and waiting-mark tests
   cover evidence, Stop, visibility, reduced motion and finite work behavior. Companion tests cover independent decorative play and pause/resume.
 - Motion approval additionally requires a real recording through
   [the motion procedure](../engineering/motion-recording.md); still captures alone

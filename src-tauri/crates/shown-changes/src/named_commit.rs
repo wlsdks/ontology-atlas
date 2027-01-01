@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use crate::classify::refused_by_git;
 use atlas_contract::coded_error::coded;
 
 use super::runner::run_git;
@@ -54,7 +55,7 @@ impl NamedCommit {
             &[&args[..], &["--end-of-options", &parents, "--"]].concat(),
         )?;
         if !out.success {
-            return Err(coded("git-command-failed", out.stderr));
+            return Err(refused_by_git(&out.stderr));
         }
         let rows: Vec<Vec<&str>> = out
             .stdout
@@ -103,7 +104,7 @@ pub fn is_file_at(repo_root: &Path, commit: &str, path: &str) -> Result<Option<b
     let list = ["ls-tree", "--full-tree", "-z", commit, "--", path];
     let listed = run_git(repo_root, &list)?;
     if !listed.success {
-        return Err(coded("git-command-failed", listed.stderr));
+        return Err(refused_by_git(&listed.stderr));
     }
     Ok((!listed.stdout.is_empty()).then(|| listed.stdout.starts_with("100")))
 }

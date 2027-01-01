@@ -42,7 +42,13 @@
   "remoteHelp": "You can copy the URL from the Code button on the GitHub/GitLab repository page.",
   "remoteRunning": "Connecting…",
   "remoteSaved": "Connected the remote repository.{hasCommits, select, yes { Nothing was sent yet: press Push to send your commits.} other {}}",
-  "remoteReplaced": "Changed the remote repository.{hasCommits, select, yes { Nothing was sent yet: press Push to send your commits.} other {}} Previous: {previous}",
+  "remoteReplaced": "Changed the remote address. Nothing was sent. Previous: {previous}",
+  "remoteReplacedUnread": "Changed the remote address. Nothing was sent.",
+  "remoteChangeBody": "This repository pushes to and pulls from this address. Changing it sends nothing.",
+  "remoteChangeHidden": "The address holds a sign-in, which is left out here. Changing it keeps only what you type.",
+  "remoteChangeUnread": "The address may hold a sign-in, so it is not filled in here. Type the whole new address.",
+  "remoteChangeAside": "This is the address of origin. This branch pushes to and pulls from another remote. Changing it sends nothing.",
+  "remoteChangeSubmit": "Change address",
   "remoteFailedSafe": "Your commits are still on this computer.",
   "historyEmptyHint": "Edit a document, then commit it in Changes.",
   "retryButton": "Check again",
@@ -564,7 +570,7 @@
     "alone": "On one commit, not on a branch",
     "aloneNote": "Commits made here need a branch to be kept.",
     "heldElsewhere": "Can't switch: open in the worktree {folder}",
-    "inside": "All its commits are in {branch}"
+    "inside": "All in {branch}"
   },
   "act": {
     "rowMenu": "What you can do with it",
@@ -1090,14 +1096,18 @@
   },
   "account": {
     "press": "Account",
-    "title": "Account for this repository",
+    "title": "Account and address of this repository",
     "author": "Commit author",
     "authorUse": "Written on every commit made here",
     "from": "Set in <code>{file}</code>",
     "change": "Change",
     "unfamiliar": "None of the last 200 commits carries this email",
     "fromHere": "Set for this repository",
-    "hint": "Commits as {name}"
+    "hint": "Commits as {name}",
+    "remote": "Remote address",
+    "remoteHidden": "The sign-in in the address is not shown",
+    "remoteUnread": "Not shown, because the address may hold a sign-in",
+    "remoteChange": "Change remote address"
   },
   "agents": {
     "place": "Agent changes",

@@ -676,6 +676,25 @@ fn an_agents_settings_never_reach_the_fix_branch() {
     assert!(!objects.contains("SETTINGS-CASE"));
 }
 
+/// No agent writes a job a person taught, and a fix does not carry one in either. Code in a folder of that
+/// name is code.
+#[test]
+fn a_taught_job_never_reaches_the_fix_branch_and_code_in_a_folder_of_that_name_does() {
+    let fixture = Fixture::new();
+    fixture.add_test();
+    let (role, job) = ("map/organization/roles/a.md", "map/organization/rules/a.md");
+    write(&fixture.worktree, role, "---\ntype: role\n---\n");
+    write(&fixture.worktree, job, "---\ntype: rules\n---\n");
+    write(&fixture.worktree, "src/organization/rules/a.ts", "a\n");
+    assert_eq!(fixture.prepare().unwrap().left_out, [job]);
+    let committed = git(
+        &fixture.repo,
+        &["ls-tree", "-r", "--name-only", &fixture.fix_id],
+    );
+    assert!(committed.contains(role) && committed.contains("src/organization/rules/a.ts"));
+    assert!(!committed.contains(job), "{committed}");
+}
+
 /// A job a conversation left running could move the fix worktree away and leave a link to the
 /// person's checkout in its place, where something is staged. Atlas's Git is pinned to the fix
 /// worktree's own records, so it commits nothing in the checkout.

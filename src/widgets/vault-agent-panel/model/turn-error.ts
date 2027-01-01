@@ -18,6 +18,7 @@ export const ERROR_COPY_KEY: Record<TurnErrorCode, string> = {
   'cloud-model-unconfirmed': 'cloudModelUnconfirmed',
   'provider-refused': 'providerRefused',
   'model-stopped': 'modelStopped',
+  'model-without-tools': 'modelWithoutTools',
   failed: 'failed',
 };
 
@@ -28,6 +29,7 @@ const REPAIRED_IN_MODELS: ReadonlySet<TurnErrorCode> = new Set<TurnErrorCode>([
   'key-unreadable',
   'model-invalid',
   'model-unknown',
+  'model-without-tools',
 ]);
 
 export function isTurnErrorCode(code: string): code is TurnErrorCode {

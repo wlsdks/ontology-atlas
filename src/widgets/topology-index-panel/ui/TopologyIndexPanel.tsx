@@ -254,8 +254,8 @@ export function TopologyIndexPanel({
   }
   // Only the person opens rows: a selection marks the closed row holding it instead.
   const openIds = treeOpenState.openIds;
-  // The lens narrows the tree only while search is empty; with `lensProp` it is controlled by
-  // `?recent=`.
+  // The lens is controlled by `?recent=` with `lensProp`. A search looks inside it, so the tab, the
+  // map and the rows always tell the same lens.
   const [lensLocal, setLensLocal] = useState<IndexLens>("all");
   const lens = lensProp ?? lensLocal;
   const setLens = (next: IndexLens) => {
@@ -267,15 +267,20 @@ export function TopologyIndexPanel({
   // Until a search is answered, and after it fails, the tree is the list without a search.
   const matches = isFiltering && search.held?.status === "answered" ? search.held.value : null;
   const isSearchApplied = matches !== null;
-  const lensActive = !isSearchApplied && lens === "recent" && recentChanges !== null;
+  const lensActive = lens === "recent" && recentChanges !== null;
+  const lensIds = lensActive ? recentChanges.ids : null;
+  const matchedIds = useMemo(() => {
+    if (!matches || !lensIds) return matches?.ids ?? null;
+    return new Set([...matches.ids].filter((id) => lensIds.has(id)));
+  }, [matches, lensIds]);
   const visibleRoots = useMemo(() => {
-    if (matches) return filterTreeByMatches(roots, matches.ids);
-    if (lensActive && recentChanges) return filterTreeByNodeIds(roots, recentChanges.ids);
+    if (matchedIds) return filterTreeByMatches(roots, matchedIds);
+    if (lensIds) return filterTreeByNodeIds(roots, lensIds);
     return roots;
-  }, [roots, matches, lensActive, recentChanges]);
+  }, [roots, matchedIds, lensIds]);
   const matchCount = useMemo(
-    () => (matches ? countMatchedTreeNodes(roots, matches.ids) : 0),
-    [roots, matches],
+    () => (matchedIds ? countMatchedTreeNodes(roots, matchedIds) : 0),
+    [roots, matchedIds],
   );
 
   // Search and the lens show every narrowed row open; a toggle there would silently change the
@@ -565,7 +570,7 @@ export function TopologyIndexPanel({
       >
         {treeResult === null ? null : visibleRoots.length === 0 ? (
           <p className="py-2 text-label text-[color:var(--map-panel-text-quaternary)]">
-            {lensActive ? labels.recentEmptyHint : labels.emptyHint}
+            {lensActive && !isSearchApplied ? labels.recentEmptyHint : labels.emptyHint}
           </p>
         ) : (
           <div

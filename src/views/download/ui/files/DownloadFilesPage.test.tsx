@@ -9,6 +9,7 @@ import { DownloadFilesPage } from './DownloadFilesPage';
 // The pictures have tests of their own; jsdom paints no canvas and sees nothing come into view.
 vi.mock('../opening/scenes', () => ({ fetchScene: () => new Promise(() => {}) }));
 vi.mock('../window/ShownWindow', () => ({ ShownWindow: () => null }));
+vi.mock('../core/CoreParts', () => ({ CoreParts: () => null }));
 vi.mock('@/features/locale-switch', () => ({ LocaleSwitch: () => <div data-testid="locale-switch" /> }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 vi.mock('@/shared/lib/navigation/use-committed-address', async (importOriginal) => ({

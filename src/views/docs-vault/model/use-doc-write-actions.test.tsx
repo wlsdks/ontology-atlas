@@ -131,6 +131,24 @@ describe('inserting a table of contents', () => {
     expect(options).toEqual({ expectedText: raw });
   });
 
+  it('puts the list under the title, and offers to take it back', async () => {
+    localVault.saveDoc.mockClear();
+    localVault.saveDoc.mockImplementationOnce((async (_slug: string, next: string) => next) as never);
+    toast.show.mockClear();
+    const raw = '---\ntitle: Legacy\n---\n\n# Legacy\n\nIntro.\n\n## Part\n';
+    held.text = raw;
+    localVault.fileHandles.set(SLUG, { getFile: async () => new File([raw], 'legacy.md', { lastModified: 1000 }) });
+    const { result } = renderActions();
+
+    await act(async () => {
+      await result.current.handleInsertToc();
+    });
+
+    const [, next] = localVault.saveDoc.mock.calls[0] as unknown as [string, string];
+    expect(next).toMatch(/^---\ntitle: Legacy\n---\n\n# Legacy\n\n<!-- toc:start -->[\s\S]*<!-- toc:end -->\n\nIntro\./);
+    expect(toast.show).toHaveBeenCalledWith('dialog.tocInserted', 'success', expect.objectContaining({ label: 'manualWrite.undo' }), expect.anything());
+  });
+
   it('writes the same text when it is refreshed over a table it made', async () => {
     const insertInto = async (raw: string): Promise<string> => {
       localVault.saveDoc.mockClear();

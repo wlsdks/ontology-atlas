@@ -48,6 +48,7 @@
     "cloudModel": "Nothing was sent: this model runs on Ollama's servers, not on this computer. Choose a model installed here in Agent setup › Models.",
     "cloudModelUnconfirmed": "Nothing was sent: the runner did not confirm that this model runs on this computer. Try again, or choose another model.",
     "providerRefused": "This request was declined.",
+    "modelWithoutTools": "This model cannot use the tools that read the map, so it has no answer.",
     "modelStopped": "The model stopped without an answer.",
     "failed": "Something went wrong.",
     "noToolCall": "The agent stopped at attempt {round} of {cap} without reading this folder even once. Try asking again.",
@@ -205,6 +206,10 @@
     "modelStopped": {
       "title": "{destination} stopped without an answer",
       "hint": "Nothing was changed. Ask again, or reword the question. The reason it gave is under Details."
+    },
+    "modelWithoutTools": {
+      "title": "This model cannot use the tools that read the map, so it has no answer",
+      "hint": "Asking again ends the same way. Choose another model that can use tools in Agent setup › Models."
     },
     "failed": {
       "title": "The turn ended on an error",

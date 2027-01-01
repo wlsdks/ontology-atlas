@@ -44,7 +44,11 @@ export function BranchFacts({ agent, commits, against, quiet = INK.quiet }: { ag
     return (
       <>
         <span data-side-count="" className={cn("mr-2 max-w-full shrink-0 truncate", quiet)}>{count}</span>
-        <span data-side-agent={agent} className={cn("min-w-0 truncate font-[var(--font-weight-emphasis)]", INK.strong)}>{t("agent.row.changing")}</span>
+        {/* Whole or not at all: after the empty item a word without room goes to a second line, which is not drawn. */}
+        <span className="flex h-[1lh] min-w-0 flex-1 flex-wrap overflow-hidden">
+          <span aria-hidden className="h-full w-px" />
+          <span data-side-agent={agent} className={cn("shrink-0 font-[var(--font-weight-emphasis)] whitespace-nowrap", INK.strong)}>{t("agent.row.changing")}</span>
+        </span>
       </>
     );
   return (

@@ -15,6 +15,7 @@
   "secondhand": "Secondhand stances",
   "notKnown": "Not known yet",
   "pastDue": "Past due",
+  "setAsideClaim": "{title} · statement {n}",
   "setAsideList": "Set aside",
   "readSources": "Read the new sources",
   "readSourcesLine": "{count, plural, one {Read # new source} other {Read # new sources}}",
@@ -297,6 +298,7 @@
     "rulingChanged": "Only a person rules an answer out or takes that back",
     "readingChanged": "Only a person writes under My reading",
     "mineChanged": "Only a person writes under Mine",
+    "jobChanged": "Only a person writes the rules of a taught job",
     "currentUnreadable": "The file on disk cannot be read, so Atlas cannot tell whether the person’s own words would be lost",
     "outsideOrganization": "An agent writes only documents inside the folder of their type",
     "deliverableKindKey": "A deliverable names its kind under type, never under kind",
@@ -774,7 +776,7 @@
         "differingOnPath": "Work relies on it, no clear answer",
         "opposed": "Goals that clash",
         "oneSeat": "Work piled on one seat",
-        "thinLoadBearing": "Much rests on something heard once"
+        "thinLoadBearing": "Much rests on one weak source"
       },
       "askTo": "Ask: {seats}"
     },
@@ -835,7 +837,7 @@
       "opposedBy": "{opposers} {count, plural, one {opposes} other {oppose}} {subject}, so work toward it may stall.",
       "pulls": "{subject} and {other} pull against each other, so progress on one can undo the other.",
       "oneSeat": "Only {subject} decides or grants {count, plural, one {# thing} other {# things}}, so {count, plural, one {it waits} other {they all wait}} whenever that seat is empty.",
-      "thin": "{count, plural, one {# record rests} other {# records rest}} on {subject}, but this answer was heard only once ({relation}: {answer}).",
+      "thin": "{count, plural, one {# record rests} other {# records rest}} on {subject}, but this answer has one source, which is secondhand or old ({relation}: {answer}).",
       "ask": "Ask {seats}.",
       "yours": "This one is yours to move.",
       "withNext": "{why} {next}"
@@ -844,7 +846,7 @@
       "label": "How sure",
       "firm": "seen, or heard from two or more",
       "stated": "from one document or the seat itself",
-      "thin": "heard once about another seat, or old",
+      "thin": "one secondhand answer, or an old one",
       "differ": "two or more different answers",
       "notKnown": "nobody has said"
     }

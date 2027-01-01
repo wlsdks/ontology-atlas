@@ -25,6 +25,13 @@ describe('sourcesReadInTurn', () => {
     expect(sourcesReadInTurn({ outcome, events: EVENTS }, SENT, ROOT)).toEqual([]);
   });
 
+  it('logs nothing where a write was refused and the file was not written after all', () => {
+    const write = (status: string) => read({ file_path: `${ROOT}/organization/roles/lead.md` }, status, 'edit');
+    const first = read({ file_path: `${ROOT}/sources/a.md` });
+    expect(sourcesReadInTurn({ outcome: 'completed', events: [first, write('failed')] }, SENT, ROOT)).toEqual([]);
+    expect(sourcesReadInTurn({ outcome: 'completed', events: [first, write('failed'), write('completed')] }, SENT, ROOT)).toEqual(['sources/a.md']);
+  });
+
   it('never logs a file outside the folder or one that was not sent', () => {
     const events = [read({ file_path: '/elsewhere/sources/a.md' }), read({ file_path: `${ROOT}/sources/d.md` }), read({ file_path: `${ROOT}/sources/../sources/b.md` })];
     expect(sourcesReadInTurn({ outcome: 'completed', events }, SENT, ROOT)).toEqual([]);

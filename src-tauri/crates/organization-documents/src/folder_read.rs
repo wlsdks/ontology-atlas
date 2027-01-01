@@ -17,7 +17,7 @@ use crate::organization_document::OrganizationDocument;
 use crate::read_log::{READ_LOG_SLUG, read_log_days, read_log_sources};
 use crate::rules_file::RULES_DIR;
 use crate::shape::{DocumentType, ORGANIZATION_DIR};
-use crate::source_text::{SourceText, read_sources};
+use crate::source_text::{SourceText, composed_path, read_sources};
 
 /// A document that was read, with what the judge found in it.
 #[derive(Debug, Clone)]
@@ -36,7 +36,7 @@ pub struct FolderRead {
     pub unreadable: Vec<Problem>,
     /// Every file under `sources/`, in name order.
     pub source_files: Vec<String>,
-    /// The sources the read log names.
+    /// The sources the read log names as read for nothing ([`read_log_sources`]).
     pub logged_sources: BTreeSet<String>,
     /// The first day the read log's entries name each source, where the entry carries a day.
     pub logged_on: BTreeMap<String, String>,
@@ -244,6 +244,15 @@ fn judge_order(documents: &mut [ReadDocument]) {
 }
 
 impl FolderRead {
+    /// The sources under `sources/` that the documents quote.
+    pub fn quoted_sources(&self) -> BTreeSet<String> {
+        self.documents
+            .iter()
+            .flat_map(|read| cited_sources(&read.document))
+            .map(|source| composed_path(source).into_owned())
+            .collect()
+    }
+
     pub fn document(&self, slug: &str) -> Option<&ReadDocument> {
         self.documents
             .binary_search_by(|document| document.slug.as_str().cmp(slug))

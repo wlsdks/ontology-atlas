@@ -6,10 +6,8 @@ use std::path::Path;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turn};
 use atlas_contract::{Budget, Count, Halt, wire};
-use git_calls::classify::git_error_text;
-use git_calls::runner::{
-    GitRun, StoppableRun, file_names, run_git_until_stopped, run_git_with_input,
-};
+use git_calls::classify::last_lines;
+use git_calls::runner::{StoppableRun, file_names, run_git_until_stopped, run_git_with_input};
 use git_calls::running::{Doing, Part, Running};
 use git_review::arriving::in_place_of_committed;
 use git_review::seen_edits::{LeftBefore, SeenEdits, Settled, left_before};
@@ -581,15 +579,6 @@ fn said_by(run: &StoppableRun) -> Vec<String> {
         StoppableRun::Finished(run) => last_lines(run),
         StoppableRun::Stopped => Vec::new(),
     }
-}
-
-/// The end of the output is what a hook leaves its verdict in, and a hook may print a whole file.
-fn last_lines(run: &GitRun) -> Vec<String> {
-    let said = git_error_text(run);
-    let lines: Vec<&str> = said.trim_end().lines().collect();
-    let last = lines.iter().skip(lines.len().saturating_sub(12));
-    last.map(|line| line.trim_end().chars().take(1_000).collect())
-        .collect()
 }
 
 impl Performs<BranchMerge> for BranchActs {

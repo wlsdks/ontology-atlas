@@ -433,6 +433,11 @@ describe("TopologyIndexPanel", () => {
       expect(set.map((row) => row.pos), `positions at level ${level}`).toEqual(set.map((_, index) => index + 1));
       expect(set.map((row) => row.size), `set sizes at level ${level}`).toEqual(set.map(() => set.length));
     }
+
+    // Escape leaves the name field for the button that opened it, where the keys still are.
+    fireEvent.click(screen.getAllByTestId("topology-index-add")[0]!);
+    fireEvent.keyDown(screen.getByTestId("topology-index-add-field"), { key: "Escape" });
+    expect(screen.getAllByTestId("topology-index-add")[0]).toHaveFocus();
   });
 
   it("INDEX tree is a single Tab stop — roving tabindex + Arrow/Home/End move the roving focus (P0)", () => {
@@ -877,6 +882,34 @@ describe("TopologyIndexPanel", () => {
     const domainRow = screen.getByText("Onboarding & UX").closest('[data-index-row]')!;
     fireEvent.click(domainRow.querySelector("button")!);
     expect(screen.getByText("CLI Developer Entry")).toBeInTheDocument();
+  });
+
+  it("says and turns off the recent lens while a search stands, and searches inside it", async () => {
+    const onLensChange = vi.fn();
+    render(
+      <TopologyIndexPanel
+        treeResult={buildFixtureTree()}
+        totalConcepts={4}
+        totalRelations={3}
+        domainCount={1}
+        changedSlugs={new Set()}
+        selectedId={null}
+        onSelect={() => {}}
+        onCollapse={() => {}}
+        labels={labels}
+        recentChanges={{ ids: new Set(["element:agent-brief"]), agentAttributedNodeId: null }}
+        lens="recent"
+        onLensChange={onLensChange}
+      />,
+    );
+    const search = screen.getByRole("textbox", { name: labels.searchPlaceholder });
+    fireEvent.change(search, { target: { value: "agent brief" } });
+    await waitFor(() => expect(searchStatus()).toHaveTextContent("Matching concepts: 1"));
+    expect(screen.getByTestId("topology-index-segment-recent")).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByTestId("topology-index-segment-all"));
+    expect(onLensChange).toHaveBeenCalledWith("all");
+    fireEvent.change(search, { target: { value: "cli developer entry" } });
+    await waitFor(() => expect(searchStatus()).toHaveTextContent(labels.emptyHint));
   });
 
   it("an empty recent-changes lens shows the dedicated empty hint, not the search one", () => {

@@ -176,6 +176,18 @@ describe('the list and one relation', () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('adds the relation it was opened for when nobody has written it, with nothing to cut', async () => {
+    const props = renderPanel({ relations: WRITTEN.slice(0, 0), initialRelation: 'relates', initialTargetId: 'capability:mcp-server' });
+    expect(screen.getByRole('heading', { name: 'Add a relation' })).toBeInTheDocument();
+    expect(screen.queryByTestId('meaning-editor-remove')).toBeNull();
+    fireEvent.click(screen.getByTestId('meaning-editor-apply'));
+    await waitFor(() => expect(props.onApply).toHaveBeenCalled());
+    expect(vi.mocked(props.onApply).mock.calls[0]!.slice(0, 2)).toEqual([
+      { to: { relation: 'relates', target: 'capabilities/mcp-server', targetKind: 'capability' }, why: '' },
+      'added',
+    ]);
+  });
+
   it('takes a relation away and goes back to the list', async () => {
     const props = renderPanel({ relations: WRITTEN });
     fireEvent.click(rows()[1]!);

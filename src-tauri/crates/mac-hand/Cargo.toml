@@ -38,6 +38,9 @@ base64 = "0.23"
 # newly stand on. MIT OR Apache-2.0.
 keyring-core = "1.1"
 log = "0.4"
+# What was written into an app may be a secret, which neither the record nor a screen shows.
+masked-words = { path = "../masked-words" }
+secret-text = { path = "../secret-text" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 # The folder of the helper's socket, which only this account can open. MIT OR Apache-2.0.

@@ -10,7 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "agent-setup"
-stands_on = ["name-match", "turn-judge", "wiki-pages"]
+stands_on = ["masked-words", "name-match", "turn-judge", "wiki-pages"]
 
 [lib]
 doctest = false
@@ -27,6 +27,8 @@ atlas-contract = { path = "../atlas-contract" }
 # the graph.
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 serde = { version = "1", features = ["derive"] }
+# What the hand is to type into an app may be a secret.
+masked-words = { path = "../masked-words" }
 # The words that name a secret in other languages, as patterns.
 name-match = { path = "../name-match" }
 # What an option may not show is told as wherever else a secret is masked; already in the graph.

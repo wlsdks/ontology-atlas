@@ -7,7 +7,7 @@ use hardened_git::GitOutput;
 use serde::Serialize;
 
 use super::super::runner::{LocalRun, run_local_with_variables};
-use atlas_contract::coded_error::coded;
+use crate::classify::refused_by_git;
 
 /// The settings read, as `git config --get-regexp` matches them: section and last part in lower
 /// case.
@@ -78,7 +78,7 @@ impl Surroundings {
         match output.code {
             Some(0) => Ok(fields_of(&output.stdout)),
             Some(NO_MATCH) => Ok(Vec::new()),
-            _ => Err(coded("git-command-failed", output.stderr_text())),
+            _ => Err(refused_by_git(&output.stderr_text())),
         }
     }
 }

@@ -11,6 +11,7 @@
 //! - [`changed`] and [`own_commit`]: a change Atlas makes by itself, and whether Git knows a name for it.
 //! - [`repo`], [`worktree_places`], [`code_sources`] and [`base_line`]: which repository a folder is in,
 //!   where its worktrees lie, where the code of a vault is and which branch work lands on.
+//! - [`remote_address`]: where `origin` is, without what signs in with the address.
 //! - [`branch_checkout`]: which worktree has a branch.
 //! - [`in_base`]: whether that branch has the work of a commit.
 //! - [`classify`]: what Git's own words say went wrong.
@@ -43,6 +44,7 @@ pub mod in_base;
 pub mod index_lock;
 pub mod kept_indexes;
 pub mod own_commit;
+pub mod remote_address;
 pub mod repo;
 #[expect(
     clippy::disallowed_types,

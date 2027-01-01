@@ -699,10 +699,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       },
       press: async () => {
         await passHeld;
-        const { terminal, id, intro, text } = calls.passes.at(-1)!;
+        const { terminal, id, intro, text, part } = calls.passes.at(-1)!;
         const talk = talks[terminal];
         if (talk && talkEnds.pass.kind === "done" && talk.sending?.id !== id) {
-          const message = { id, text: `${intro}\n${text}`, state: { kind: "not-entered", why: "left-to-the-person" } } as const;
+          const message = { id, text: `${intro}\n${part ?? text}`, state: { kind: "not-entered", why: "left-to-the-person" } } as const;
           becameTalk(terminal, { ...talk, sending: message }, [{ kind: "sending", message }]);
           output[terminal] = `${output[terminal] ?? ""}\r\n\u276f ${message.text.replaceAll("\n", "\r\n  ")}`;
         }
@@ -727,6 +727,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const operations: OperationFakes = {
       task_ends: () => ({ ends: structuredClone(told.ends) }),
       task_earlier_talk: ({ task }) => ({ terminal: earlierTalks[task] ?? null }),
+      // The masking itself is proven in Rust; here one made-up value stands for what it takes out.
+      talk_part_shown: ({ part }) => ({ shown: part.includes("swordfish") ? part.replaceAll("swordfish", "••••") : null }),
       task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
       project_start: ({ folder }) => ({ kind: "read", project: { id: `own-folder:${String(folder)}`, folder, branch: "main", commands: [{ line: "pnpm dev", text: "vite" }], terminals: ownTerminals.filter((terminal) => terminal.startsWith(`own-folder:${String(folder)}-`)).map((terminal) => ({ terminal, isOnAccount: true })), isAccountUnknown: false } }),

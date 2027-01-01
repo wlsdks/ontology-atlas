@@ -160,6 +160,13 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   // eslint-disable-next-line no-restricted-syntax -- only a number or a title in a sentence, which stands without it too
   const commitOf = (hash: string) => gitRepositoryCommit(folder, hash).catch(() => null);
   const countFiles = async () => (await gitRepositoryChanges(folder))?.total ?? 0;
+  /** Of `files` that came along, those uncommitted now: one the other branch has alike is no change there. */
+  const cameAlong = async (files: number, notWritten: readonly string[] | null) => {
+    if (files === 0) return 0;
+    // eslint-disable-next-line no-restricted-syntax -- the branch is switched by now, and the earlier number stands in
+    const now = await countFiles().catch(() => null);
+    return now === null ? files : Math.min(files, Math.max(0, now - (notWritten?.length ?? 0)));
+  };
 
   /** `before` is what the question offered as the person answered it; `null` where none can be asked. */
   const landSwitch = async (answer: BranchAnswer<BranchSwitched>, { goal, from, way, files, before, isNew = goal?.kind === "create" }: SwitchTry): Promise<void> => {
@@ -169,7 +176,8 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
       const others = branchActs.of(folder).left.filter(({ hash }) => hash !== leftCommit?.hash && hash !== madeAt);
       change({ left: leftCommit === null ? others : [leftCommit, ...others] });
       const { notWritten } = answer;
-      await open({ kind: "switched", branch: answer.branch, isNew, from: from.branch, files: files.total, stash: answer.stash, isHookLeftOut: answer.isHookLeftOut, isUnseen: notWritten === null, leftCommit });
+      const came = answer.stash === null ? await cameAlong(files.total, notWritten) : files.total;
+      await open({ kind: "switched", branch: answer.branch, isNew, from: from.branch, files: came, stash: answer.stash, isHookLeftOut: answer.isHookLeftOut, isUnseen: notWritten === null, leftCommit });
       if (notWritten !== null && notWritten.length > 0) onRefused(t("notWritten", { name: notWritten.slice(0, FILES_NAMED).join(", "), more: Math.max(0, notWritten.length - FILES_NAMED) }));
       return;
     }
@@ -233,7 +241,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
       await run("switch", async () => {
         const answer = await switchBranch(folder, { to: { kind: "local", branch: from }, changes: "bring", seen });
         if (answer.kind !== "switched") return landSwitch(answer, { goal: null, from: seen, way: "bring", files: { files: [], total: files }, before: null });
-        if (stash === null) return open({ kind: "back", branch: from, files, returned: null });
+        if (stash === null) return open({ kind: "back", branch: from, files: await cameAlong(files, answer.notWritten), returned: null });
         const returned = await returnStash(folder, stash);
         if (returned.kind !== "returned") {
           await refuse(returned);

@@ -85,6 +85,32 @@ test('the door holds still while its pane scrolls, and every action remains reac
   expect(measurements.some(row => row.paneScrollHeight > row.paneHeight + 1), 'the fixture must exercise the pane scrolling').toBe(true);
 });
 
+test('three known folders, or both of two, stay whole in the smallest window in every language', async ({ browser }) => {
+  for (const total of [2, 5]) {
+    const context = await browser.newContext({ baseURL: String(test.info().project.use.baseURL), reducedMotion: 'reduce', viewport: { width: 1040, height: 720 } });
+    const page = await context.newPage();
+    const paths = Array.from({ length: total }, (_, index) => `/Users/probe/project-${index + 1}`);
+    await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, folders: Object.fromEntries(paths.map((path) => [path, {}])) });
+    await seedKnownDesktopFolders(page, paths.map((path, index) => ({ path, hoursAgo: index, counts: { documents: 12, concepts: 7 } })));
+    for (const locale of ['ko', 'en', 'ja', 'zh']) {
+      await page.goto(`/${locale}/?guides=off`);
+      const rows = page.getByTestId('recent-vault-row');
+      await expect(rows).toHaveCount(total);
+      await page.evaluate(() => document.fonts.ready);
+      const whole = await rows.evaluateAll((all) => {
+        const pane = document.querySelector('[data-testid="door-pane"]')!.getBoundingClientRect();
+        const list = all[0].parentElement!.getBoundingClientRect();
+        return all.filter((row) => {
+          const { top, bottom } = row.getBoundingClientRect();
+          return top >= list.top - 1 && bottom <= Math.min(list.bottom, pane.bottom) + 1;
+        }).length;
+      });
+      expect(whole, `${locale} with ${total} folders`).toBeGreaterThanOrEqual(Math.min(3, total));
+    }
+    await context.close();
+  }
+});
+
 test('a first run shows Browse whole in the smallest window, at every text size and language', async ({ browser }) => {
   const seen = await Promise.all(['normal', 'large', 'larger'].map(async (textSize) => {
     const context = await browser.newContext({ baseURL: String(test.info().project.use.baseURL), reducedMotion: 'reduce', viewport: { width: 1040, height: 720 } });

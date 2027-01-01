@@ -24,12 +24,19 @@ export interface Receiver {
 /** Why the words do not stand there. `unknown`: nobody can tell whether they do. */
 export type NotPassed = 'asks' | 'menu' | 'halfTyped' | 'busy' | 'ended' | 'line' | 'failed' | 'unknown';
 
+/** An answer, or the part of it that is selected. */
+export interface Passed {
+  /** All of the answer as it was written, by which Rust knows what of a part is a secret. */
+  text: string;
+  part: string | null;
+}
+
 export interface Passing {
   project: string;
   /** Those that can take words first. */
   receivers: readonly Receiver[];
-  /** `null` once the words stand in the receiver's line. The same `id` is typed once. */
-  pass: (receiver: Receiver, words: { id: string; text: string }) => Promise<NotPassed | null>;
+  /** `null` once the words stand in the receiver's line. The same `id` is typed once. Rust masks what may be a secret. */
+  pass: (receiver: Receiver, words: { id: string } & Passed) => Promise<NotPassed | null>;
   openTask: (receiver: Receiver) => void;
 }
 

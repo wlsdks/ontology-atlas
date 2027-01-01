@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 
 use atlas_contract::{Count, wire};
-use confined_files::VaultRoot;
+use confined_files::{VaultRoot, folded_name};
 use vault_document::Document;
 use vault_document::nfc;
 
@@ -24,7 +24,7 @@ use crate::shape::{Day, fact_name_key, visible_text};
 use crate::source_text::composed_path;
 
 /// The folder of the rules files. The organization reader skips it.
-pub(crate) const RULES_DIR: &str = "organization/rules";
+pub const RULES_DIR: &str = "organization/rules";
 /// The `type:` of a rules file.
 const RULES_TYPE: &str = "rules";
 /// The file name of a job whose name has no letter or digit.
@@ -52,6 +52,14 @@ pub(crate) fn is_rules_path(path: &str) -> bool {
         .is_some_and(|name| {
             !name.is_empty() && !name.contains(['/', '\\']) && !name.starts_with(['_', '.'])
         })
+}
+
+/// Whether the vault path `path` lies in the folder of the rules files, in any letter case: only a
+/// person's press writes there, whatever the file is named.
+pub fn is_among_the_rules(path: &str) -> bool {
+    folded_name(path)
+        .strip_prefix(RULES_DIR)
+        .is_some_and(|rest| rest.starts_with('/'))
 }
 
 /// Whether the note at `slug` is a taught job, by the `type:` and `title:` its frontmatter gives: what

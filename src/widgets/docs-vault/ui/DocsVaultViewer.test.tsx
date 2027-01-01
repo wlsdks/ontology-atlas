@@ -425,6 +425,17 @@ describe("DocsVaultViewer in the Library reader", () => {
     expect(onSourceNavigate).not.toHaveBeenCalled();
   });
 
+  it("leaves out a comment, which is for whoever edits the file, and shows it in a file read as written", async () => {
+    const text = "<!-- toc:start -->\n\nA fact.\n\n<!-- toc:end -->";
+    const view = renderViewer(text);
+    await screen.findByText("A fact.");
+    expect(view.container.textContent).not.toContain("toc:");
+    view.unmount();
+    const written = renderViewer(text, { isPlainText: true });
+    await screen.findByText("A fact.");
+    expect(written.container.textContent).toContain("toc:start");
+  });
+
   it("counts only the citations it drew: none from a comment or a code block", async () => {
     const onBodyPainted = vi.fn();
     renderViewer([

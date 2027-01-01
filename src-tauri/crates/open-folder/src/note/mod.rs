@@ -34,6 +34,20 @@ fn title_line_is_broken(document: &Document) -> bool {
     })
 }
 
+/// Whether a name out of a file that is not UTF-8 still says something: `caf\u{fffd}` does, and one
+/// with more marks for unreadable bytes than letters names nothing.
+fn reads_as_a_name(name: &str) -> bool {
+    let unreadable = name
+        .chars()
+        .filter(|&character| character == '\u{fffd}')
+        .count();
+    let readable = name
+        .chars()
+        .filter(|character| character.is_alphanumeric())
+        .count();
+    unreadable <= readable
+}
+
 /// The row of the note at `path` (spelled NFC, ending `.md`), O(bytes).
 pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
     let document = Document::from_bytes(bytes);
@@ -41,16 +55,17 @@ pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
     let frontmatter = document.frontmatter();
     let slug: Arc<str> = path.strip_suffix(".md").unwrap_or(path).into();
 
+    let is_readable =
+        |name: &&str| !name.is_empty() && (document.is_exact() || reads_as_a_name(name));
     let title: Arc<str> = if title_line_is_broken(&document) {
         tail_of(&slug).into()
     } else {
-        match frontmatter.text("title").filter(|title| !title.is_empty()) {
-            Some(title) => title.into(),
-            None => first_heading(&body)
-                .filter(|heading| !heading.is_empty())
-                .unwrap_or_else(|| tail_of(&slug))
-                .into(),
-        }
+        frontmatter
+            .text("title")
+            .filter(is_readable)
+            .or_else(|| first_heading(&body).filter(is_readable))
+            .unwrap_or_else(|| tail_of(&slug))
+            .into()
     };
     let kind = trim(frontmatter.text("kind").unwrap_or_default());
     let definition_preview = lead_paragraph(&body, &recorded_titles(frontmatter))
@@ -148,6 +163,19 @@ mod tests {
                 "broken-holder"
             );
         }
+    }
+
+    #[test]
+    fn a_note_in_another_encoding_goes_by_its_file_name_unless_its_name_reads() {
+        let named = |title: &[u8]| {
+            let bytes = [b"---\ntitle: ", title, b"\n---\n\n\xb0\xe1\n"].concat();
+            document_row("capabilities/checkout.md", bytes, 0).title
+        };
+        assert_eq!(&*named(b"\xb0\xe1\xc1\xa6"), "checkout");
+        // Two bytes of a Korean word can read as one Latin letter.
+        assert_eq!(&*named(b"\xc8\xb8\xbf\xf8"), "checkout");
+        assert_eq!(&*named(b"Checkout flow"), "Checkout flow");
+        assert_eq!(&*named(b"caf\xe9"), "caf\u{fffd}");
     }
 
     #[test]

@@ -126,6 +126,25 @@ describe('useRecheckBoard', () => {
     await waitFor(() => expect(result.current.uncommitted.size).toBe(0));
   });
 
+  it('asks for the commits behind a row again once its document holds an edit, and again once that is committed', async () => {
+    git.causes.mockResolvedValue([]);
+    const commits = (...subjects: string[]) => git.state.mockImplementation(async (_root: string, listed?: readonly ListedRow[]) => stateAt('d'.repeat(40), listed, subjects.map((subject) => ({ subject }))));
+    commits('feat: one');
+    const { result, rerender } = renderHook(() => useRecheckBoard(recheck, reviews, true));
+    const told = () => result.current.changesOf(recheck.groups[0]!.rows[0]!)?.commits?.map(({ subject }) => subject);
+    await waitFor(() => expect(told()).toEqual(['feat: one']));
+    commits('feat: one', 'fix: older');
+    git.uncommitted.mockResolvedValue({ changed: ['capabilities/parser.md'], unchecked: [] });
+    branch.look += 1;
+    rerender();
+    await waitFor(() => expect(told()).toEqual(['feat: one', 'fix: older']));
+    commits('feat: one');
+    git.uncommitted.mockResolvedValue({ changed: [], unchecked: [] });
+    branch.look += 1;
+    rerender();
+    await waitFor(() => expect(told()).toEqual(['feat: one']));
+  });
+
   it('reads as known once Git answers', async () => {
     git.causes.mockResolvedValue([{ commit: SHA, subject: 'feat: parse', committedAt: '2026-12-16T05:02:00Z' }]);
     const { result } = renderHook(() => useRecheckBoard(recheck, reviews, true));

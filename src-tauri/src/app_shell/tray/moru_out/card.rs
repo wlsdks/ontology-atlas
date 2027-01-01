@@ -2,11 +2,11 @@
 //! and two buttons. It takes no keyboard.
 
 use objc2::rc::Retained;
-use objc2_app_kit::NSBezierPath;
+use objc2_app_kit::{NSBezierPath, NSFont};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
 
 use super::calls::{Call, Matter, Why};
-use super::shows;
+use super::{is_under_the_pointer, shows};
 use crate::app_shell::dark_panel::{
     FIRST, GROUND, IVORY, ON_IVORY, Palette, SECOND, floating_window, in_each_space, part_view,
     wash,
@@ -16,7 +16,8 @@ use crate::app_shell::paint::{black, fill, rect, rounded, stroke, white};
 use crate::app_shell::system_calls::macos::panel::{
     KeyPanel, PartView, ReadAs, draw_words, system_font, words_size,
 };
-use crate::app_shell::tray::rows::{Wish, short};
+use crate::app_shell::tray::rows::{Wish, cut_to_fit, short};
+use crate::app_shell::tray::spelled_out::on_one_line;
 use crate::app_shell::tray::words::{Language, Phrase};
 
 const WIDE: f64 = 272.0;
@@ -24,6 +25,8 @@ const HIGH: f64 = 112.0;
 const TIP: f64 = 9.0;
 const CORNER: f64 = 12.0;
 const MARGIN: f64 = 16.0;
+/// For a line of words.
+const ROOM: f64 = WIDE - 2.0 * MARGIN;
 const BUTTON: NSSize = NSSize::new(116.0, 32.0);
 const BUTTON_CORNER: f64 = 8.0;
 const NAME: f64 = 14.0;
@@ -50,7 +53,7 @@ impl Says {
             Phrase::Close
         };
         Self {
-            name: short(&name),
+            name: on_one_line(&name),
             what,
             opens: Phrase::Open.say(language),
             leaves: leaves.say(language),
@@ -58,7 +61,12 @@ impl Says {
     }
 
     pub(super) fn spoken(&self) -> String {
-        format!("{}. {}", self.name, self.what)
+        format!("{}. {}", short(&self.name), self.what)
+    }
+
+    /// As much of the name as one line of the card has room for.
+    fn name_on_the_card(&self, font: &NSFont) -> String {
+        cut_to_fit(&self.name, |name| words_size(name, font).width <= ROOM)
     }
 }
 
@@ -147,6 +155,10 @@ impl Card {
         Self { window }
     }
 
+    pub(super) fn is_under_the_pointer(&self) -> bool {
+        is_under_the_pointer(&self.window)
+    }
+
     /// Off the screen. It may still be handling the press that sent it off.
     pub(super) fn hides(&self) {
         self.window.orderOut(None);
@@ -217,17 +229,16 @@ fn draw(says: &Says, palette: Palette) {
         let edge = rounded(rect(0.5, 0.5, WIDE - 1.0, HIGH - 1.0), CORNER - 0.5);
         stroke(&edge, 1.0, palette.edge);
     }
-    let room = WIDE - 2.0 * MARGIN;
     let name = system_font(NAME, true, false);
     draw_words(
-        &says.name,
-        rect(MARGIN, 14.0, room, 20.0),
+        &says.name_on_the_card(&name),
+        rect(MARGIN, 14.0, ROOM, 20.0),
         &name,
         &FIRST.shown(),
     );
     let what = system_font(WHAT, false, true);
     let ink = palette.third.shown();
-    draw_words(&says.what, rect(MARGIN, 35.0, room, 18.0), &what, &ink);
+    draw_words(&says.what, rect(MARGIN, 35.0, ROOM, 18.0), &what, &ink);
 }
 
 #[cfg(test)]
@@ -243,6 +254,26 @@ mod tests {
         Language::Japanese,
         Language::Chinese,
     ];
+
+    #[test]
+    fn a_name_in_wide_letters_is_cut_to_the_card_and_keeps_both_ends() {
+        let mut session = session("1", State::Idle);
+        session.project = "주문과 결제를 처리하는 서버".into();
+        session.worktree = Some("환불 화면 다시 그리기".into());
+        let why = Why::Waits(Wish::Leave);
+        let others = 0;
+        let call = Call {
+            session,
+            why,
+            others,
+        };
+        let says = Says::of(&Matter::Of(Box::new(call)), false, Language::Korean);
+        let font = system_font(NAME, true, false);
+        let name = says.name_on_the_card(&font);
+        assert!(words_size(&name, &font).width <= ROOM, "{name}");
+        assert!(name.starts_with("주문과 결제"), "{name}");
+        assert!(name.ends_with("다시 그리기"), "{name}");
+    }
 
     #[test]
     fn each_line_has_room_on_the_card_in_every_language() {
@@ -267,9 +298,10 @@ mod tests {
         for language in LANGUAGES {
             for matter in &matters {
                 let says = Says::of(matter, true, language);
+                let name = says.name_on_the_card(&system_font(NAME, true, false));
                 let lines = [
-                    (&says.name, NAME, true, WIDE - 2.0 * MARGIN),
-                    (&says.what, WHAT, false, WIDE - 2.0 * MARGIN),
+                    (&name, NAME, true, ROOM),
+                    (&says.what, WHAT, false, ROOM),
                     (&says.opens, PRESSED, true, BUTTON.width - 16.0),
                     (&says.leaves, PRESSED, false, BUTTON.width - 16.0),
                 ];

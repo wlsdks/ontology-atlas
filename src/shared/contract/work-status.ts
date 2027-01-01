@@ -787,7 +787,7 @@ name: PlainText | null,
  */
 app: PlainText | null,
 /**
- * macOS's Control Center on one of the two ports of its AirPlay receiver, which the person can switch off.
+ * macOS's AirPlay receiver on one of the two ports it takes, which the person can switch off.
  */
 isAirplay: boolean,
 /**

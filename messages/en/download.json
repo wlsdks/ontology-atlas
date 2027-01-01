@@ -208,5 +208,34 @@
     "send": "Share link",
     "sent": "Link copied",
     "notSent": "Open this address on your computer: {address}"
+  },
+  "core": {
+    "title": "Stay on top of it after you hand it over",
+    "legend": "The real app, with an example shop open.",
+    "tickets": {
+      "title": "What was planned, beside what really changed",
+      "text": "The agent first writes when the work is done, and can name what it must not touch. A change in a place outside the plan stands out in yellow.",
+      "alt": "An example ticket. Two of three conditions are checked, and one file changed in Checkout, which was not in the plan."
+    },
+    "harness": {
+      "title": "Catch the hook whose script is missing",
+      "text": "The files agents read, the hooks that block a command, and the checks at commit and in CI, in one place. A hook without its script gives no error and blocks nothing.",
+      "alt": "An example of the Harness screen. The config calls block-npm-publish.sh, but the file is missing, so this hook blocks nothing."
+    },
+    "computer": {
+      "title": "What each agent is using right now",
+      "text": "CPU and memory for each session. Claude Code sessions also show their last 15 minutes of tests and builds, and turn yellow when they wait for you.",
+      "alt": "An example of the This computer screen. CPU and memory of four sessions, one of which waits for an answer."
+    },
+    "menuBar": {
+      "title": "Answer with the window closed",
+      "text": "When a task you started in Atlas asks to run a command, allow or deny it here. Plan usage and the state of your Mac are here too.",
+      "alt": "An example of the menu bar panel. A command that sends a refund mail was allowed once, and four agents are working."
+    },
+    "constellation": {
+      "title": "Each day you work with agents lights up",
+      "text": "Atlas finds those days in commits that name an agent and, on a Mac, in Claude Code conversations. It also shows how far you grew beyond your first record, in reaching wide, teaching and more.",
+      "alt": "An example of My constellation. 172 days with agents are lit on a calendar, and Moru sits on top of it."
+    }
   }
 }

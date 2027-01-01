@@ -17,9 +17,9 @@ const REST_TITLE_ID = 'overview-rest-title';
 const END_TITLE_ID = 'overview-end-title';
 
 /** What the page names after the six things a visitor did by hand. */
-const REST = ['tickets', 'changes', 'architecture', 'library', 'thisComputer', 'atlasHand', 'myConstellation', 'moru', 'browser'] as const;
+const REST = ['tickets', 'changes', 'architecture', 'library', 'thisComputer', 'menuBar', 'atlasHand', 'myConstellation', 'moru', 'browser'] as const;
 /** The systems a thing runs on, where that is not all of them. */
-const ONLY_ON = ['changes', 'architecture', 'thisComputer', 'atlasHand', 'browser'] as const;
+const ONLY_ON = ['changes', 'architecture', 'thisComputer', 'menuBar', 'atlasHand', 'browser'] as const;
 type OnlyOnSome = (typeof ONLY_ON)[number];
 const isOnlyOnSome = (id: string): id is OnlyOnSome => (ONLY_ON as readonly string[]).includes(id);
 

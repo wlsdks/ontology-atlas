@@ -65,8 +65,11 @@ impl Arriving {
             };
             self.by == ArrivesBy::Switch && (&comes.id, &comes.mode) == (&has.id, &has.mode)
         };
-        // A file that is only missing is written again.
-        let edited = on_disk.iter().filter(|(_, it)| it.kind != Kind::Gone);
+        // Git writes a file that the person deleted again without a word, unless it deletes it too.
+        let comes = |name| self.files.get(name).is_some_and(|it| it.kind != Kind::Gone);
+        let edited = on_disk
+            .iter()
+            .filter(|(name, it)| it.kind != Kind::Gone || comes(*name));
         let mut found: BTreeSet<Vec<u8>> = staged.keys().cloned().collect();
         found.extend(edited.map(|(name, _)| name.clone()));
         found.extend(self.hidden(repo_root)?);

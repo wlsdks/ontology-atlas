@@ -195,7 +195,20 @@ exist, shows that case with no result and says so.
 - The job's own file and the cases go to Claude, in a session with no tools that
   saves no conversation. A job handed over in a conversation is the app's ordinary
   agent session instead: it reads the folder, follows the app's write rules as
-  elsewhere but can never write a job's file, and Claude keeps it. No other program does a job here, since none can be held
+  elsewhere, and Claude keeps it. In a conversation of the app and in a fix no agent
+  can write a job's file, with Claude Code or Codex: a write, edit, move or delete that
+  lands in the folder's own `organization/rules/`, however the path is spelled, is
+  refused before the person is asked. So is a command that would change it: `rm`, `mv`,
+  `cp`, `ln`, `install`, `rsync`, `tee`, `touch`, `truncate`, `dd`, an edit in place by
+  `sed`, `perl` or `ruby`, output sent into it, a `find` that deletes, and Git's
+  `checkout`, `restore`, `reset --hard`, `clean`, `stash`, `rm` and `mv`. What
+  Atlas commits of a fix leaves a job out. This holds only in a folder with an organization map. Not seen are:
+  a script or a program a command starts (`python -c`, `curl -o`, an editor), a path in
+  a variable or read from another command, what another Git command brings in (`pull`,
+  `stash pop`, a switch of branch), a hard link to the file, what is typed into a
+  command that runs already (Codex's `write_stdin`), another MCP server's tools, and an
+  agent in a terminal of Work. What cannot be read for certain asks as the program's
+  own settings say. No other program does a job here, since none can be held
   to that; without Claude the page says so and keeps the text.
 - In a pasted case, phone numbers, e-mail addresses, resident registration, card
   and account numbers are masked before sending. They are found by their shape and

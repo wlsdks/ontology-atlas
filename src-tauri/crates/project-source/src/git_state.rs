@@ -5,6 +5,7 @@
 //! cost follows the changes and not the size of the repository. A committed or staged file is
 //! identified by the blob id the index holds, which Git already computed.
 
+use masked_words::masked;
 use std::path::{Path, PathBuf};
 
 use confined_files::{EntryKind, ProbeFolder, has_no_git_entry, is_repository_top_of, real_path};
@@ -47,6 +48,8 @@ fn failure_of(output: &GitOutput) -> ProbeError {
         .find(|line| !line.trim().is_empty())
         .unwrap_or("unknown git error")
         .trim();
+    // A person reads it.
+    let detail = masked(detail);
     ProbeError::Git(format!("git source inspection failed: {detail}"))
 }
 

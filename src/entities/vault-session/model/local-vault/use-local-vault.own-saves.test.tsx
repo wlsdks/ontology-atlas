@@ -119,6 +119,22 @@ describe('a save Rust makes and tells before it answers', () => {
     expect(isOwn(hook)).toBe(false);
   });
 
+  it('is no edit of the person once Undo has put the note back', async () => {
+    const hook = await openVault(() => null);
+    Object.assign(hook.result.current.fileHandles.get('elements/a')!, {
+      getFile: async () => new File(['A'], 'a.md', { lastModified: 1 }),
+      createWritable: async () => ({ write: vi.fn(), close: async () => undefined }),
+    });
+    const save = (seen: { isEdit?: boolean }) => act(async () => {
+      void hook.result.current.saveDoc('elements/a', 'B', { expectedText: 'A', ...seen });
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    await save({});
+    expect(hook.result.current.selfEditTimestamps.has('elements/a')).toBe(true);
+    await save({ isEdit: false });
+    expect(hook.result.current.selfEditTimestamps.has('elements/a')).toBe(false);
+  });
+
   it('returns with no wait for a second revision', async () => {
     const hook = await openVault(() => {
       const saved = folderAt(2);

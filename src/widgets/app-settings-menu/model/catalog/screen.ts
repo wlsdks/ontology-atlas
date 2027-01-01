@@ -1,6 +1,5 @@
 import { moruRestMovesPreference } from '@/features/moru';
 import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
-import { opensWithMacPreference } from '@/shared/lib/opens-with-mac/tauri-opens-with-mac';
 import { closingPreference } from '@/shared/lib/preferences/closing-preference';
 import { launchFolderPreference } from '@/shared/lib/preferences/launch-folder-preference';
 import {
@@ -75,12 +74,11 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
         preference: definedSettingPreference(closingPreference),
         valueName: choiceName('settingsScreen.closing'),
       } satisfies SettingsCatalogEntry, {
+        // No default to differ from: Atlas turns it on by itself once, and macOS keeps it.
         id: 'opens-with-mac',
         section: 'screen',
         labelKey: 'settingsScreen.opensWithMacLabel',
         keywordsKey: 'settingsScreen.opensWithMacKeywords',
-        preference: opensWithMacPreference,
-        valueName: switchName('nav.settingsMenu.toggleOn', 'nav.settingsMenu.toggleOff'),
       } satisfies SettingsCatalogEntry, {
         id: 'plan-use',
         section: 'screen',

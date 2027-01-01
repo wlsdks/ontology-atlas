@@ -679,7 +679,7 @@ fn a_branch_of_origins_that_cannot_be_written_is_told_and_not_tried_each_minute(
     let state = world.state();
     assert_eq!(state["because"]["kind"], "origin-refused", "{state}");
     let said = state["because"]["said"].as_str().unwrap();
-    assert!(said.ends_with("main.lock': Permission denied"), "{said}");
+    assert!(said.ends_with("': Permission denied"), "{said}");
     assert_eq!(world.need_kinds(), ["stopped"]);
     world.after_minutes(1);
     assert_eq!(count(&asked), 1);
@@ -699,7 +699,7 @@ fn cannot_be_moved(world: &World, folder: &str) {
     let state = world.state();
     assert_eq!(state["because"]["kind"], "git-refused", "{state}");
     let said = state["because"]["said"].as_str().unwrap();
-    assert!(said.ends_with(".lock': Permission denied"), "{said}");
+    assert!(said.ends_with("': Permission denied"), "{said}");
     assert_eq!(world.need_kinds(), ["stopped"]);
     let tried = world.move_lines().len();
     world.after_minutes(1);

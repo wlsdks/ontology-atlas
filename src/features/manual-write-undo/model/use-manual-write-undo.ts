@@ -185,9 +185,9 @@ export function useManualWriteUndo({
             });
           } else {
             // Put back as it was, it is no edit by the person; the window tells it from one made outside.
-            const put = step.action === "create"
-              ? await withinAppWriteWindow(writer.handle ? folderPathOnDisk(writer.handle) : "", () => writer.createDoc(slug, step.content, { isEdit: false, isRestore: true }), slug)
-              : await writer.saveDoc(slug, step.content, { expectedText: step.written });
+            const put = await withinAppWriteWindow(writer.handle ? folderPathOnDisk(writer.handle) : "", () => step.action === "create"
+              ? writer.createDoc(slug, step.content, { isEdit: false, isRestore: true })
+              : writer.saveDoc(slug, step.content, { expectedText: step.written, isEdit: false }), slug);
             gotUid ||= put !== step.content;
           }
           write.files = write.files.filter((file) => file.slug !== slug);

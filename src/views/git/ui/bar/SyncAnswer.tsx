@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
 
 import { cn } from "@/shared/lib/cn";
@@ -10,10 +10,13 @@ import type { SyncMessage } from "../../model/use-sync-acts";
 export function SyncAnswer({
   message,
   takesFocus,
+  door = null,
 }: {
   message: SyncMessage;
   /** The answer came while the person was here; one found on coming back leaves the focus alone. */
   takesFocus: boolean;
+  /** Where the person puts it right. */
+  door?: ReactNode;
 }) {
   const ref = useRef<HTMLParagraphElement>(null);
   /* A press that left with its answer (a remote just connected) hands its focus on. */
@@ -24,7 +27,7 @@ export function SyncAnswer({
   }, [message.text, takesFocus]);
   const failed = message.tone === "failed";
   return (
-    <div className="shrink-0 px-5 pt-1 pb-3">
+    <div className="flex shrink-0 flex-wrap items-start gap-x-4 gap-y-2 px-5 pt-1 pb-3">
       <p
         ref={ref}
         tabIndex={-1}
@@ -43,6 +46,7 @@ export function SyncAnswer({
         ) : null}
         <span className="min-w-0 wrap-anywhere text-pretty">{message.text}</span>
       </p>
+      {door}
     </div>
   );
 }
