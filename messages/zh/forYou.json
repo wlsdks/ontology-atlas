@@ -129,6 +129,10 @@
         "title": "Atlas 在记录自动拉取的开关之前就关闭了",
         "look": "Git 页面顶部会显示现在是否已打开。"
       },
+      "git_github_follow_set": {
+        "title": "Atlas 在记录 {on} 的 GitHub 自动查看开关之前就关闭了",
+        "look": "Git 的 GitHub 页面顶部会显示现在是否已打开。"
+      },
       "branches_delete": {
         "title": "Atlas 在记录是否删除了已合并的分支之前就关闭了",
         "look": "请在 Git 中查看分支列表。分支是一次性删除的，所以可以删除的分支要么全部不在了，要么全部都在。已删除分支的所有提交都在默认分支中。"
