@@ -50,7 +50,7 @@
 - No second canonical store. IndexedDB holds only folder records
   (path, counts, kind, job names, map picture), Rust's settings
   file what it obeys, localStorage other preferences and those words, the derived index only what files recompute: no user
-  state, edits, approvals or drafts. Files on disk win.
+  state, edits, approvals or other drafts.
 
 ## Security
 
@@ -58,5 +58,5 @@
   `.claude/settings.json` enforces the read side.
 - Each read or write outside the vault is a section of
   `surface-exceptions.md`; of agent memory only Harness › Improve's Keep
-  writes.
+  writes, pressed in Improve.
 - A vault read skips dotfiles and system folders (`.env.local`, `.git/`).

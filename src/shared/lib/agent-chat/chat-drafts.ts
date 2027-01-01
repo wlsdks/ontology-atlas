@@ -15,7 +15,10 @@ export const EMPTY_CHAT_DRAFT: ChatDraft = { box: EMPTY_BOX, prefillNonce: null 
 const drafts = new Map<string, MessageBox>();
 const wordsOf = (dock: string) => `chat-draft:${dock}`;
 /** The folder's own conversation stands at the same place in the next run; any other dock ends with this one. */
-const standsAgain = (dock: string) => dock.startsWith('map:');
+const FOLDERS_OWN = 'map:';
+const standsAgain = (dock: string) => dock.startsWith(FOLDERS_OWN);
+/** The dock of the conversation of the whole `folder`. */
+export const folderDock = (folder: string) => `${FOLDERS_OWN}${folder}`;
 
 function keep(dock: string, box: MessageBox) {
   if (box.draft.trim() !== '') drafts.set(dock, box);
@@ -62,6 +65,18 @@ class ChatDraftStore {
  */
 export function createChatDraftStore(dock: string | null) {
   return new ChatDraftStore(dock);
+}
+
+/** A first map of a project opens in a folder of its own: what was written to the project goes along, unless words stand there. What it returns takes that back. */
+export function moveFolderDraft(from: string, to: string): () => void {
+  const box = left(folderDock(from));
+  if (box.draft.trim() === '' || left(folderDock(to)).draft.trim() !== '') return () => undefined;
+  const move = (between: string, and: string) => {
+    keep(folderDock(between), EMPTY_BOX);
+    keep(folderDock(and), box);
+  };
+  move(from, to);
+  return () => move(to, from);
 }
 
 /** The conversation is gone for good, so nothing can show its words again. */

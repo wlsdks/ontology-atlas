@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { endingLosesWords } from '@/shared/lib/navigation/unsaved-text';
-import { createChatDraftStore, EMPTY_CHAT_DRAFT, forgetChatDraft, type ChatDraft } from './chat-drafts';
+import { createChatDraftStore, EMPTY_CHAT_DRAFT, folderDock, forgetChatDraft, moveFolderDraft, type ChatDraft } from './chat-drafts';
 import { EMPTY_BOX, seatRequest, writeIn } from './message-box';
 
 const SHOP = 'map:/work/shop';
@@ -55,6 +55,19 @@ describe('the unsent words of a chat dock', () => {
   it('keeps what the person types after a prepared request was sent', () => {
     createChatDraftStore(SHOP).write({ ...ordinary, prefillNonce: 7 });
     expect(createChatDraftStore(SHOP).read()).toEqual(ordinary);
+  });
+
+  it('takes the words of a project along to the folder of its first map, and back where that did not open', () => {
+    const MAP = folderDock('/work/shop/atlas');
+    createChatDraftStore(SHOP).write(ordinary);
+    const back = moveFolderDraft('/work/shop', '/work/shop/atlas');
+    expect([createChatDraftStore(SHOP).read(), createChatDraftStore(MAP).read()]).toEqual([EMPTY_CHAT_DRAFT, ordinary].map(({ box }) => ({ box, prefillNonce: null })));
+    back();
+    expect(createChatDraftStore(SHOP).read().box).toEqual(ordinary.box);
+    createChatDraftStore(MAP).write(typed('Words of the map'));
+    moveFolderDraft('/work/shop', '/work/shop/atlas');
+    expect(createChatDraftStore(MAP).read(), 'never over words that stand there').toEqual(typed('Words of the map'));
+    forgetChatDraft(MAP);
   });
 
   it('has quitting ask about the words of a conversation the next run does not have', () => {
