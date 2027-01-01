@@ -196,6 +196,7 @@ Until then it says that another ticket can come after 8, and it stands in sight,
 If main took the ticket's change back, the acts return. A revert is known by the commit it names, or by the number of the
 pull request as GitHub writes it: `Reverts #12`, or `Revert "… (#12)"` as its title.
 The ticket says under *What this ticket is to settle* which two places it is about and which tickets had changed both, and leads back to the line.
+An agent that takes it is told the two places as well.
 
 Under the heading stands how many tickets this rests on, and how many could not be compared
 and why. Where there are too few to tell, the tab shows the merged tickets one by one, each

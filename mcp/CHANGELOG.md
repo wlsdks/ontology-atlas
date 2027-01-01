@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added — a ticket from a line of Relations names its two places (2027-01-01)
+
+- `start_ticket` answers `settles: { scope, also_changed }` on a ticket a person
+  had written for a line of Tickets › Relations, and `null` on any other. An agent
+  that took one read the person's words and not which two places they were about.
+
 ### Changed — the ticket of a started task takes its agent's plan (2026-12-31)
 
 - A task started in Atlas has a ticket before its agent opens (`written_by:
