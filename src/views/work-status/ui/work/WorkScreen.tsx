@@ -17,7 +17,7 @@ import { isSaidMeanwhile } from '../../model/talk/row-standing';
 import { isLeft, leftBy, leftInRow, type LeftTree } from '../../model/work/left-to-do';
 import type { LineNote } from '../../model/work/line-notes';
 import { NEW_TASK } from '../../model/work/start-boxes';
-import { readingOf } from '../../model/work/open-file';
+import { nextToRead, readingOf } from '../../model/work/open-file';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { canGoOn } from '../../model/work/task-terminals';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
@@ -25,6 +25,7 @@ import { boardAgentOf, hasWorktree } from './board/board-agent';
 import { BoardStage } from './board/BoardStage';
 import { useRowWords } from './came/use-came-words';
 import { headOf, isCalm } from './came/what-came';
+import { rowChecksOf } from './came/checks-seen';
 import { SeenChecksCard } from './came/SeenChecksCard';
 import { WhatCameBlock } from './came/WhatCameBlock';
 import { projectDesk, workDesk } from './desk';
@@ -36,6 +37,7 @@ import { useTypingFocus } from './keyboard/use-typing-focus';
 import { useEscapeFromOpen, useNewTaskKey, usePlaceKey, useResultKey } from './keyboard/use-work-keys';
 import { MergedStep } from './left/MergedStep';
 import { NextStep } from './left/NextStep';
+import { ReadFirstStep } from './left/ReadFirstStep';
 import { NotesStep } from './left/NotesStep';
 import { useNotesSend } from './left/use-notes-send';
 import { useLeftOfTasks } from './left/use-left-of-tasks';
@@ -191,8 +193,13 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const stepForm = stands.result ? 'card' : 'row';
   const isMerged = left?.trees[0]?.isMerged === true;
   const nextOfTask = task && left && isMerged && stepForm === 'card' && isRemovable(task) && left.trees.every(restsHere) ? <MergedStep key={`merged-${task.id}`} task={task} base={left.base} /> : task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stepForm} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={isAsked} isElsewhere={runsElsewhere(task, row?.session ?? null)} onContinue={(words) => workDesk.continueTask(task.id, words)} isNext={readingOfTask === 'read'} nowMs={nowMs} /> : null;
+  // With the pane folded, the changes and what failed would otherwise be passed over for the commit.
+  const filesInOrder = arranged?.parts.flatMap(({ files }) => files.map(({ path }) => path)) ?? [];
+  const firstToRead = nextToRead(filesInOrder, file.lastPath);
+  const mustRead = task !== null && !stands.result && readingOfTask === 'unread' && !isAtWork && !isAsked && changes?.kind === 'read' && changes.landed !== 'whole' && firstToRead !== null;
+  const readFirst = mustRead ? <ReadFirstStep key={`read-${task.id}`} files={changes.files.length} checks={rowChecksOf(end?.checks ?? null, changes, true)} onSee={() => file.press(firstToRead)} /> : null;
   // Words that wait for a press come before what Git still needs.
-  const leftOfTask = task && (notes.notes.length > 0 || notes.sentCount !== null) ? <NotesStep key={`notes-${task.id}`} form={stepForm} notes={notes} isAtWork={isAtWork} isAsked={isAsked} /> : nextOfTask;
+  const leftOfTask = task && (notes.notes.length > 0 || notes.sentCount !== null) ? <NotesStep key={`notes-${task.id}`} form={stepForm} notes={notes} isAtWork={isAtWork} isAsked={isAsked} /> : (readFirst ?? nextOfTask);
   const subagents = task && agentId ? (
     <TaskSubagents
       key={agentId}
