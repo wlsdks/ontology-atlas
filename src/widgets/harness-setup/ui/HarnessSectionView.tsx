@@ -40,7 +40,8 @@ import { categorySize, HarnessTableRows, LIST_COLUMNS, moveInPane, optionsOf, TA
 import { HarnessPermissionBar } from './HarnessPermissionBar';
 import { HarnessSessionLoad } from './HarnessSessionLoad';
 import { formatBytes, shortLabel } from './harness-setup-format';
-import { ItemStatus, SetupItemDetail, type ExperimentLinks, type TranslateFn } from './harness-setup-item';
+import { problemFix } from './fault-words';
+import { AskForFix, ItemStatus, SetupItemDetail, type ExperimentLinks, type TranslateFn } from './harness-setup-item';
 import { leadCell, ScopeFileNotes, ScopeHookDetail, ScopeParityList, scopeRowCells, type ExplainScope } from './scope-hooks';
 import { SkipAskingDetail, SkipAskingGroup } from './HarnessSkipAsking';
 import { skipOptionKey, skipRowOf, skipRowsInOrder } from '../model/skip-asking';
@@ -562,6 +563,8 @@ export function HarnessSectionView({
   const detailOf = (key: string | null) => {
     const scopeOption = key && scopes && findings ? scopeOptions.find((option) => option.key === key) : undefined;
     const scopeLead = scopeOption ? leadCell(scopeOption, reportItemOf) : null;
+    const scopeItem = scopeLead ? reportItemOf(scopeLead) : null;
+    const scopeProblem = scopeItem ? setup.problems.find((problem) => problem.itemKey === scopeItem.key) : undefined;
     const selectedItem = key ? (setup.items.get(key) ?? all.items.get(key) ?? null) : null;
     /* "Largest in its group" only where the group has another file to be larger than. */
     const selectedGroup = selectedItem ? categories.find((entry) => entry.items.some((item) => item.key === selectedItem.key)) : undefined;
@@ -583,7 +586,8 @@ export function HarnessSectionView({
         }
         scopes={scopes}
         findings={findings}
-        reportItem={reportItemOf(scopeLead)}
+        reportItem={scopeItem}
+        action={scopeProblem ? <AskForFix fix={problemFix(scopeProblem, all, report)} onAskAgent={onAskAgent} t={t} /> : undefined}
         headingId={DETAIL_TITLE_ID}
         onExplain={onExplainScope}
         t={t}

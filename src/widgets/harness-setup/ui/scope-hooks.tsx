@@ -574,7 +574,9 @@ function dedupeTags(tags: readonly ScopeRowTag[]): ScopeRowTag[] {
  * and its folder when the file's other rows run from elsewhere. The event and matchers as written
  * are its title and wait in the detail.
  */
-/** What the detail can say about the script a hook runs: on disk, missing, or not checkable from here. */
+const SCRIPT_HINT = { wired: 'hookWiredHint', missing: 'hookMissingHint', empty: 'hookEmptyHint', unresolved: 'loop.chainUnchecked' } as const satisfies Record<NonNullable<SetupItem['hookStatus']>, string>;
+
+/** What the detail can say about the script a hook runs: on disk, empty, missing, or not checkable from here. */
 function ScriptFact({ hook, reportItem, scopes, t }: { hook: ScopeHook; reportItem: SetupItem | null; scopes: HarnessScopes; t: TranslateFn }) {
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
   if (hook.kind !== 'command' || !hook.command) return <p className={NOTE}>{say('scopes.tag.typeOnly', { type: hook.kind })}</p>;
@@ -582,12 +584,12 @@ function ScriptFact({ hook, reportItem, scopes, t }: { hook: ScopeHook; reportIt
   const script = readableScript(displayPath(hookTitle(hook), scopes));
   return (
     <div data-scope-script={status} className="flex flex-col gap-1">
-      {status === 'missing' ? (
-        <p className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-amber-source-text-a95)]">{say('scopes.script.missing')}</p>
+      {status === 'missing' || status === 'empty' ? (
+        <p className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-amber-source-text-a95)]">{say(status === 'empty' ? 'hookEmpty' : 'scopes.script.missing')}</p>
       ) : (
         <p className={cn(BODY, 'font-[var(--font-weight-emphasis)]')}>{say(status === 'wired' ? 'scopes.script.present' : 'scopes.script.unchecked')}</p>
       )}
-      <p className={NOTE}>{say(status === 'wired' ? 'hookWiredHint' : status === 'missing' ? 'hookMissingHint' : 'loop.chainUnchecked')}</p>
+      <p className={NOTE}>{say(SCRIPT_HINT[status])}</p>
       <p className={cn('font-mono text-label text-[color:var(--color-text-tertiary)]', BREAKABLE)}>
         <Breakable text={script} />
       </p>

@@ -45,7 +45,7 @@ export function UnmeasuredHero({ state, running, titleId, onNoticeRendered, onCh
           <p role="status" className="text-body tabular-nums text-[color:var(--color-text-tertiary)]">{improve('status.checking', { done, total })}</p>
         </div>
       ) : (
-        <ul data-testid="harness-start-patterns" className="grid grid-cols-7 gap-x-4">
+        <ul data-testid="harness-start-patterns" className="grid grid-cols-4 gap-x-4 gap-y-5 @min-[54rem]/harness:grid-cols-7">
           {HARNESS_IMPROVE_KINDS.map((kind) => (
             <li key={kind} className="flex min-w-0 flex-col gap-2.5 text-body text-[color:var(--color-text-secondary)]">
               <span aria-hidden className="h-5.5 rounded-card border border-dashed border-[color:var(--color-border-strong)]" />

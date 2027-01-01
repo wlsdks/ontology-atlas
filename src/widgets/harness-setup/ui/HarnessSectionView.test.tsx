@@ -475,6 +475,18 @@ describe('hooks from this computer’s own settings', () => {
     expect(detail).toHaveTextContent('저장소에 커밋돼 있어서 팀원도 같은 훅을 받아요.');
   });
 
+  it('asks the agent to repair a missing guard from that hook itself', () => {
+    const asked = vi.fn();
+    const scopes: HarnessScopes = { ...SCOPES, files: [scopeFile('claude-project', 'claude-code', '/repo/.claude/settings.json', [scopeHook('PreToolUse', '.claude/hooks/gone.sh', 'Bash', 0, 2)])] };
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <Section tab="guardrails" scopes={scopes} onAskAgent={asked} />
+      </IntlProvider>,
+    );
+    fireEvent.click(within(screen.getByTestId('scope-hook-detail')).getByTestId('harness-ask-agent'));
+    expect(asked).toHaveBeenCalledWith(expect.stringContaining('.claude/hooks/gone.sh'));
+  });
+
   it('draws no such line on Context, where hooks are not the question', () => {
     renderSection('context', null, WITH_USER);
     expect(screen.queryByTestId('harness-outside-hooks')).toBeNull();
