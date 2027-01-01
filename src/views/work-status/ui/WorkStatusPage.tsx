@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FolderGit2, RefreshCw } from 'lucide-react';
 
@@ -47,14 +47,15 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const git = useTranslations('atlasGit');
   const connect = useTranslations('codeFolder');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
-  const { root, isRootKnown: rootKnown, vaultRoot, bound, chosen, setChosen, readAttempt, readAgain, choose } = useWorkRepository(native);
+  const { root, isRootKnown: rootKnown, vaultRoot, bound, chosen, home, visit, readAttempt, readAgain, choose } = useWorkRepository(native);
   // A session pressed in the menu bar names its repository, which may not be the one connected here; another screen's worktree names a folder of it.
   const arriving = useArrivingSession();
   const { root: boundRoot, goneProject, settled: isBoundKnown } = bound;
   const isReadUnasked = arriving !== null && (boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository || (('worktree' in arriving || 'worktreePath' in arriving) && standsIn(arriving.repository, boundRoot)));
+  const showArriving = useEffectEvent(() => visit(isReadUnasked ? null : arriving?.repository ?? null));
   useEffect(() => {
-    if (arriving !== null && isBoundKnown) setChosen(isReadUnasked ? null : arriving.repository);
-  }, [arriving, isBoundKnown, isReadUnasked, setChosen]);
+    if (arriving !== null && isBoundKnown) showArriving();
+  }, [arriving, isBoundKnown]);
   const { snapshot, failure, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read
   // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
@@ -105,7 +106,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
 
   /** A folder that cannot be read takes the place of a new task alone: the tasks started before stay in reach. */
   const beside = (page: ReactNode, says: string, { isGranted = true, opensTerminal = false } = {}) =>
-    <StartedTasks showsWork={search.view === undefined || asksComputer || (isGranted && search.view !== 'worktrees')} isWhereArrived={isWhereArrived} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void choose()} unusable={{ says, isGranted, opensTerminal, withoutTasks: page, unknown: stagePage(null) }} />;
+    <StartedTasks home={home} showsWork={search.view === undefined || asksComputer || (isGranted && search.view !== 'worktrees')} isWhereArrived={isWhereArrived} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void choose()} unusable={{ says, isGranted, opensTerminal, withoutTasks: page, unknown: stagePage(null) }} />;
 
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);
@@ -143,6 +144,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
     <MonitorScreen
       key={root}
       root={root}
+      home={home}
       snapshot={snapshot}
       vaultRoot={vaultRoot}
       codeFolder={bound.root}
@@ -160,14 +162,14 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
 }
 
 /** The tasks Atlas started, where no repository can be read, and over them this computer where the folder itself is granted. None of the folder's name is said of them. */
-function StartedTasks({ unusable, showsWork, isWhereArrived, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { unusable: UnusableFolder; /** Otherwise what was asked for cannot be shown here, and why is said in its place. */ showsWork: boolean; isWhereArrived: boolean; onChooseFolder: () => void }) {
+function StartedTasks({ home, unusable, showsWork, isWhereArrived, onChooseFolder, ...read }: Pick<MonitorRead, 'root' | 'vaultRoot' | 'search'> & { home: string | null; unusable: UnusableFolder; /** Otherwise what was asked for cannot be shown here, and why is said in its place. */ showsWork: boolean; isWhereArrived: boolean; onChooseFolder: () => void }) {
   const { isGranted } = unusable;
   const isComputerOpen = useIsComputerPanelOpen();
   // Nothing is sampled for what does not stand.
   const isComputerShown = isGranted && isComputerOpen;
   const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false, computerRoot: isComputerShown ? read.root : null });
   if (!showsWork) return <>{unusable.withoutTasks}<ComputerPanel monitor={monitor} onChooseFolder={isGranted ? undefined : onChooseFolder} /></>;
-  return <WorkScreen monitor={monitor} notice={null} onChooseFolder={onChooseFolder} unusable={unusable} isWhereArrived={isWhereArrived} />;
+  return <WorkScreen monitor={monitor} home={home} notice={null} onChooseFolder={onChooseFolder} unusable={unusable} isWhereArrived={isWhereArrived} />;
 }
 
 /** How old the board is, said while later reads of it are late or come without the processes. */
@@ -178,7 +180,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** One repository: its tasks and sessions in the list, and what was chosen of them, or this computer, beside it. */
-function MonitorScreen({ comparedRoot, ticketsOf, isInGit, readAtMs, isStopped, isWhereArrived, onChooseFolder, ...read }: MonitorRead & { isWhereArrived: boolean; ticketsOf: string | null; isInGit: boolean; comparedRoot: string | null; readAtMs: number; isStopped: boolean; onChooseFolder: () => void }) {
+function MonitorScreen({ home, comparedRoot, ticketsOf, isInGit, readAtMs, isStopped, isWhereArrived, onChooseFolder, ...read }: MonitorRead & { home: string | null; isWhereArrived: boolean; ticketsOf: string | null; isInGit: boolean; comparedRoot: string | null; readAtMs: number; isStopped: boolean; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor({ ...read, isWhereArrived, search: useKeptSession(read.search, read.root) });
@@ -197,6 +199,6 @@ function MonitorScreen({ comparedRoot, ticketsOf, isInGit, readAtMs, isStopped, 
     </div>
   ) : null;
   return (
-    <WorkScreen monitor={monitor} notice={notice} conflicts={conflicts} readsLine={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} onChooseFolder={onChooseFolder} isWhereArrived={isWhereArrived} ticketsOf={ticketsOf} isInGit={isInGit} />
+    <WorkScreen monitor={monitor} home={home} notice={notice} conflicts={conflicts} readsLine={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} onChooseFolder={onChooseFolder} isWhereArrived={isWhereArrived} ticketsOf={ticketsOf} isInGit={isInGit} />
   );
 }

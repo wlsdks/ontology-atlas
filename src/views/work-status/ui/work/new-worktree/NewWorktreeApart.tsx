@@ -14,10 +14,10 @@ export function NewWorktreeApart({ onExited }: { onExited: () => void }) {
   const t = useTranslations('workStatus.startWork.cannot');
   const navigate = useNavigate({ from: '/$locale' });
   const isOpen = useIsNewWorktreeOpen();
-  const { root: works, isRootKnown, choose } = useWorkRepository(true);
+  const { root: works, home, isRootKnown, choose } = useWorkRepository(true);
   const asked = useAskedWorktree();
   const root = asked === null ? works : repositoryAsked(asked, works);
-  const projects = useTaskProjects(root ?? '');
+  const projects = useTaskProjects(root ?? '', home);
   const waiting = useAskingTasks();
   return (
     <NewWorktreeDialog

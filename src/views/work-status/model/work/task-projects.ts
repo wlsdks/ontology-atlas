@@ -26,15 +26,17 @@ export interface TaskProjects {
 
 const aloneAt = (path: string): OpenProject => ({ path, name: folderName(path), above: folderName(path.slice(0, -folderName(path).length - 1)), isGone: false });
 
-/** Those that are open and those the person added; `null` where there is one, as no other could be meant. `repository` is the one this screen reads, which may be another than the project in front. */
-export function useTaskProjects(repository: string): TaskProjects | null {
+/** Those that are open and those the person added; `null` where there is one, as no other could be meant. `repository` is the one this screen reads, which may be another than the project in front; `home` is that one's own. */
+export function useTaskProjects(repository: string, home: string | null): TaskProjects | null {
   const opened = useOpenChoice();
   const { handle } = useLocalVaultState('handle');
   const inFront = (handle && getTauriVaultRootPath(handle)) ?? null;
   const isOverAll = useIsOverAllProjects();
   const added = addedProjects.use();
   return useMemo(() => {
-    const together = opened?.projects.length ? opened.projects : repository === '' ? [] : [aloneAt(repository)];
+    const isListed = home !== null && [home, ...added].some((path) => isSameProject(path, repository));
+    const alone = [home, isListed ? null : repository].filter((path) => path !== null && path !== '') as string[];
+    const together = opened?.projects.length ? opened.projects : alone.map(aloneAt);
     const beside = added.filter((path) => !together.some((one) => isSameProject(one.path, path)));
     if (beside.length === 0 && together.length < 2) return null;
     const projects = [...together, ...beside.map(aloneAt)];
@@ -49,5 +51,5 @@ export function useTaskProjects(repository: string): TaskProjects | null {
         return names.get(of) ?? (inside ? names.get(inside.path)! : folderName(of));
       },
     };
-  }, [opened, isOverAll, inFront, repository, added]);
+  }, [opened, isOverAll, inFront, repository, home, added]);
 }
