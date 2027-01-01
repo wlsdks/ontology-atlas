@@ -13,6 +13,7 @@ use act_door::Turn;
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
+use super::classify::is_over_the_index_lock;
 use super::repo::{find_repo_root, require_repo_root};
 use super::runner::check_run;
 use super::running::Doing;
@@ -379,7 +380,7 @@ pub(super) fn abort_merge(
     };
     take_up_unfinished(turn, &repo_root);
     let answer = match press_abort(turn, &repo_root, question) {
-        Ok(GitAbortAnswer::Refused { reason }) if is_about_a_lock(&reason) => Err(reason),
+        Ok(GitAbortAnswer::Refused { reason }) if is_over_the_index_lock(&reason) => Err(reason),
         answer => answer,
     };
     let locked = |file| GitAbortAnswer::Locked { file };
@@ -414,7 +415,7 @@ fn or_locked<T>(
     locked: impl FnOnce(String) -> T,
 ) -> Result<T, String> {
     match answer {
-        Err(error) if is_about_a_lock(&error) => {
+        Err(error) if is_over_the_index_lock(&error) => {
             let git_dir = printed(repo_root, &["rev-parse", "--absolute-git-dir"], b"")?;
             let git_dir = readable(&git_dir);
             let lock = Path::new(git_dir.trim_end_matches(['\r', '\n'])).join("index.lock");
@@ -428,10 +429,6 @@ fn or_locked<T>(
 fn words(error: &str) -> String {
     let said = error.split_once(": ").map_or("", |(_, said)| said);
     said.to_string()
-}
-
-fn is_about_a_lock(said: &str) -> bool {
-    said.contains("index.lock")
 }
 
 /// A file as the page showed it.

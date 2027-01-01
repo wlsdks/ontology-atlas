@@ -9,6 +9,7 @@ use hardened_git::CommitId;
 use super::origin::{AS_SPELLED, secret_origins};
 use super::raw_diff::{DiffedFile, SUBMODULE, UNPAIRED, read_changes};
 use super::{COMMITS_PER_RUN, LOG_OF_FILES, is_secret_name, read_together};
+use crate::classify::refused_by_git;
 use crate::runner::{hardened_repository, run_git};
 use atlas_contract::coded_error::coded;
 
@@ -187,7 +188,7 @@ fn commits_between(repo_root: &Path, from: &str, to: &str) -> Result<String, Str
     let out = run_git(repo_root, &["rev-list", "--left-right", &either])?;
     out.success
         .then_some(out.stdout)
-        .ok_or_else(|| coded("git-command-failed", out.stderr))
+        .ok_or_else(|| refused_by_git(&out.stderr))
 }
 
 /// The texts under a secret name in the commit's tree.
@@ -195,7 +196,7 @@ fn secrets_at(repo_root: &Path, commit: &str) -> Result<BTreeSet<String>, String
     let list = ["ls-tree", "-r", "-z", "--full-tree", commit];
     let out = run_git(repo_root, &list)?;
     if !out.success {
-        return Err(coded("git-command-failed", out.stderr));
+        return Err(refused_by_git(&out.stderr));
     }
     let entries = out.stdout.split('\0').filter_map(|entry| {
         let (kind, name) = entry.split_once('\t')?;

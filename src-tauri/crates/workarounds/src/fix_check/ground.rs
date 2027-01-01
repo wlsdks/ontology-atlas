@@ -38,8 +38,8 @@ fn printed(output: GitOutput) -> Result<Vec<u8>, String> {
     if output.success() {
         Ok(output.stdout)
     } else {
-        let said = output.stderr_text();
-        Err(failed(said.lines().next().unwrap_or("git").trim()))
+        let said = git_calls::classify::first_nonempty_line(&output.stderr_text());
+        Err(failed(said.as_deref().unwrap_or("git")))
     }
 }
 

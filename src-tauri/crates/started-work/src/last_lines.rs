@@ -1,5 +1,7 @@
 use std::collections::VecDeque;
 
+use masked_words::masked;
+
 const MOST_LINES: usize = 20;
 const LONGEST_LINE: usize = 300;
 /// Enough for the last lines; a flood is let go as it passes.
@@ -26,6 +28,10 @@ impl LastLines {
             .map(as_shown)
             .filter(|line| !line.is_empty())
             .collect();
+        // A hook prints what it likes, and a secret is known by the lines around it.
+        let told = masked(&lines.join("\n"));
+        let cut = |line: &str| line.chars().take(LONGEST_LINE).collect();
+        lines = told.lines().map(cut).collect();
         lines.drain(..lines.len().saturating_sub(MOST_LINES));
         lines
     }
@@ -46,7 +52,7 @@ fn as_shown(line: &str) -> String {
             shown.push(character);
         }
     }
-    shown.trim_end().chars().take(LONGEST_LINE).collect()
+    shown.trim_end().to_owned()
 }
 
 /// A control sequence ends at its first letter; a title and a link end at BEL or `ESC \`.
@@ -92,5 +98,17 @@ mod tests {
         heard.hear("ㄱ".repeat(1_000).as_bytes());
         assert_eq!(heard.lines()[MOST_LINES - 1].chars().count(), LONGEST_LINE);
         assert!(LastLines::default().lines().is_empty());
+    }
+
+    #[test]
+    fn a_secret_that_a_hook_printed_is_masked_before_its_line_is_cut() {
+        let mut heard = LastLines::default();
+        let long = "x ".repeat(145);
+        heard.hear(
+            format!("token=sk-madeup0123456789abcdef\n{long}sk-madeup0123456789abcdef").as_bytes(),
+        );
+        let told = heard.lines().join("\n");
+        assert!(told.starts_with("token=••••\n"), "{told}");
+        assert!(!told.contains("sk-"), "{told}");
     }
 }

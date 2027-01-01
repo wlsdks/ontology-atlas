@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::is_secret_name;
+use crate::classify::refused_by_git;
 use crate::named_commit::is_inside;
 use crate::runner::run_git;
-use atlas_contract::coded_error::coded;
 
 /// Old files times new ones that Git compares for a rename, as the square of this: its own default,
 /// given on every run because a repository's config may set another.
@@ -95,7 +95,7 @@ pub(super) fn read_changes(
     if out.success {
         Ok(changes_in(&out.stdout))
     } else {
-        Err(coded("git-command-failed", out.stderr))
+        Err(refused_by_git(&out.stderr))
     }
 }
 

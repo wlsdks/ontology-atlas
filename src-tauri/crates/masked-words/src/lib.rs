@@ -18,6 +18,7 @@
 
 mod markdown;
 mod names;
+mod part;
 mod shapes;
 mod text;
 mod window;
@@ -26,6 +27,7 @@ mod window;
 pub mod written_secrets;
 
 pub use markdown::masked_markdown;
+pub use part::masked_part;
 use secret_text::{MASK, mask_secrets};
 
 use shapes::Reads;
@@ -40,6 +42,15 @@ pub fn masked(text: &str) -> String {
     window::hide(&letters, &mut hidden);
     shapes::hide_what_a_cut_left(&letters, &mut hidden);
     letters.without(&hidden)
+}
+
+/// `text` as it is given under `name`, which may say what it is: the field it goes into, or its key.
+pub fn masked_value(name: &str, text: &str) -> String {
+    let named = masked(&format!("{name}: {text}"));
+    let name = format!("{}: ", masked(name));
+    named
+        .strip_prefix(&name)
+        .map_or_else(|| MASK.to_owned(), str::to_owned)
 }
 
 /// [`masked`] for one short line, whose reader can spare words: once a mask may have left the end of its

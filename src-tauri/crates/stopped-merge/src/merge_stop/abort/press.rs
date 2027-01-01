@@ -10,7 +10,7 @@ use act_door::Turn;
 use hardened_git::OperationInProgress;
 
 use super::{Kept, Plan, undo::take_back};
-use crate::classify::first_nonempty_line;
+use crate::classify::{first_nonempty_line, refused_by_git};
 use crate::merge_stop::conflicts::is_withheld;
 use crate::merge_stop::entries::{Entries, Index, LOCK_WAIT, tree, when_free};
 use crate::merge_stop::settle::write_staged;
@@ -19,7 +19,6 @@ use crate::merge_stop::way_back::{IndexBefore, SetAside, clear_folders, not_kept
 use crate::merge_stop::words;
 use crate::repo::unfinished;
 use crate::runner::{GitRun, check_run, run_git_write};
-use atlas_contract::coded_error::coded;
 use git_calls::index_lock::IndexLock;
 use git_review::discard::clear;
 use git_review::held_text::{Act, Left, Standing, Taking};
@@ -164,7 +163,7 @@ impl Press<'_> {
             let run = run_git_write(self.turn, self.repo_root, &REFRESH)?;
             // Any edit is an error here too, which is for the abort to judge.
             match run.stderr.lines().find(|line| line.contains("index.lock")) {
-                Some(line) => Err(coded("git-command-failed", line)),
+                Some(line) => Err(refused_by_git(line)),
                 None => Ok(()),
             }
         })

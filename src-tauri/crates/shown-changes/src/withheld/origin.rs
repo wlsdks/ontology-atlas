@@ -12,6 +12,7 @@ use super::raw_diff::{
     Change, DiffedFile, RENAMES_OVER, SUBMODULE, TEXTS_GONE, UNPAIRED, origins, read_changes,
 };
 use super::{COMMITS_PER_RUN, FILES_PER_RUN, LOG_OF_FILES, is_secret_name, read_together};
+use crate::classify::refused_by_git;
 use crate::named_commit::is_file_at;
 use crate::runner::{hardened_repository, run_git};
 use atlas_contract::coded_error::coded;
@@ -108,7 +109,7 @@ fn files_at(repo_root: &Path, commit: &str, path: &str) -> Result<BTreeSet<Strin
     let list = ["ls-tree", "-r", "-z", "--name-only", "--full-tree", commit];
     let out = run_git(repo_root, &[&AS_SPELLED[..], &list, &["--", path]].concat())?;
     if !out.success {
-        return Err(coded("git-command-failed", out.stderr));
+        return Err(refused_by_git(&out.stderr));
     }
     let names = out.stdout.split_terminator('\0');
     Ok(names.map(str::to_string).collect())

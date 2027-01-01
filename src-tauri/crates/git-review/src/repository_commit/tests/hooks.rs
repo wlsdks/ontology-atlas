@@ -234,3 +234,15 @@ fn a_write_while_the_ids_are_taken_is_refused() {
         answer
     });
 }
+
+#[test]
+fn what_a_hook_printed_is_told_without_its_secret() {
+    let hook = "echo 'found token=sk-madeup0123456789abcdef' >&2; echo 'not committed' >&2; exit 1";
+    let planted = three_edits("commit-hook-secret", hook);
+    let answer = planted.commit(&["a.txt"]);
+    assert_eq!(answer["by"], "hook", "{answer}");
+    assert_eq!(
+        answer["output"],
+        json!(["found token=••••", "not committed"])
+    );
+}

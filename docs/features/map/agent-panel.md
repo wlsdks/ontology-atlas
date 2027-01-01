@@ -86,7 +86,8 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   gray area's answer is drawn with the masked answer and says that the agent gets every letter.
   Where something is masked, *Show original* under the answer shows that one answer, or the one finding, as it was
   written (`MaskedWords`); the prompt stays masked. Nothing keeps the press: another screen, a closed panel or the
-  terminal in its place masks it again. A command, its output, a question and the person's own message show as they are.
+  terminal in its place masks it again. A command, its output, a question and the person's own message show as they are; of a
+  question about Atlas Hand, what may be a secret in the text to type is masked.
 - What the agent asks stands right under the work it came from. A warning dot stands before it only where the
   request can reach outside the project. A stop is one quiet line, live and kept alike; a failure keeps its box.
 - A trouble the person can mend (a sign-in, a limit, a model the account lacks, a chat open elsewhere) is a quiet card

@@ -1,14 +1,18 @@
 //! A text by its letters, and where its words and lines end.
 
+use std::borrow::Cow;
+
 use icu_properties::props::{DefaultIgnorableCodePoint, GeneralCategory};
 use icu_properties::{CodePointMapData, CodePointSetData};
 use secret_text::MASK;
 
-/// Without what no person sees, which would part a token from its shape or a name from itself.
+/// Without what no person sees, which would part a token from its shape or a name from itself. A program
+/// colours a name so, as in `ESC[31mtoken`.
 pub(super) fn visible(text: &str) -> String {
     let ignorable = CodePointSetData::new::<DefaultIgnorableCodePoint>();
     let category = CodePointMapData::<GeneralCategory>::new();
-    text.chars()
+    without_sequences(text)
+        .chars()
         .filter(|one| {
             let is_unseen = one.is_control()
                 || ignorable.contains(*one)
@@ -16,6 +20,44 @@ pub(super) fn visible(text: &str) -> String {
             one.is_whitespace() || !is_unseen
         })
         .collect()
+}
+
+/// Without the sequences that colour a terminal, set its title or make a link there.
+fn without_sequences(text: &str) -> Cow<'_, str> {
+    const ESCAPE: char = '\u{1b}';
+    if !text.contains(ESCAPE) {
+        return Cow::Borrowed(text);
+    }
+    let mut kept = String::with_capacity(text.len());
+    let mut letters = text.chars().peekable();
+    while let Some(letter) = letters.next() {
+        if letter != ESCAPE {
+            kept.push(letter);
+            continue;
+        }
+        match letters.peek() {
+            Some('[') => {
+                letters.next();
+                while letters
+                    .next_if(|it| matches!(it, '\u{20}'..='\u{3f}'))
+                    .is_some()
+                {}
+                letters.next_if(|it| matches!(it, '@'..='~'));
+            }
+            // It ends at a BEL or at `ESC \`; one that is cut off ends with its line.
+            Some(']') => {
+                while letters
+                    .next_if(|it| !matches!(it, '\u{7}' | '\n' | &ESCAPE))
+                    .is_some()
+                {}
+                if letters.next_if_eq(&ESCAPE).is_some() {
+                    letters.next_if_eq(&'\\');
+                }
+            }
+            _ => {}
+        }
+    }
+    Cow::Owned(kept)
 }
 
 /// From one letter up to, and without, another.

@@ -489,7 +489,9 @@ branch afterwards.
 - A file that the person's own act changed, a Pull, a switch or a stash for example, is
   shown anew by itself. So is a file in conflict, however often it is saved.
 - A refused commit shows the last lines the hook, the signing program or Git
-  printed. The words in the form stay.
+  printed. What may be a secret in them is `••••`, as in every refusal that shows
+  Git's words: a push, a pull, a fetch, a merge, a worktree's set-up. The words in
+  the form stay.
 
 There is no commit during a merge, rebase or the like, or with no branch checked
 out; the page says so.

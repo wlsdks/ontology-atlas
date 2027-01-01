@@ -671,3 +671,51 @@ fn the_last_look_of_a_turn_is_taken_though_its_agent_has_ended() {
         assert_eq!(looks(), before + 1);
     });
 }
+
+/// One that reads as a secret by itself, and one that only its field's name gives away.
+#[test]
+fn a_secret_is_typed_whole_and_stands_masked_in_all_that_is_kept_and_shown() {
+    for (field, secret) in [
+        ("Note", "sk-madeup0123456789abcdef"),
+        ("API token", "swordfish"),
+    ] {
+        let given = Arc::new(OnceLock::new());
+        let typed = Arc::clone(&given);
+        let hand = PlantedHand::that(move |what| match what {
+            AskOf::Act { act, .. } => {
+                let HandAct::Write { text, .. } = act else {
+                    unreachable!("it is asked to write");
+                };
+                typed.set(text.clone()).expect("one act");
+                let ToldOf::Act { text, mut seen } = changed(Outcome::Changed) else {
+                    unreachable!("an act is told as one");
+                };
+                seen.new = vec![part(2, secret)];
+                Does::Tells(ToldOf::Act { text, seen })
+            }
+            AskOf::Look { .. } if typed.get().is_some() => Does::Tells(ToldOf::Look {
+                text: String::new(),
+                look: look_of(&[field, secret, "Saved"]),
+            }),
+            _ => as_asked(what),
+        });
+        let item = PlantedItem::with([picked(&notes())]);
+        let desk = PlantedDesk::tried(&[notes()], item, hand, Duration::ZERO);
+        let turn = desk.turn(1);
+        desk.looks(&turn, "Notes");
+        let writes = json!({ "app": "Notes", "part": field, "text": secret });
+        told(&desk.desk, &turn, "write", writes);
+        assert_eq!(given.get().map(String::as_str), Some(secret));
+        let control = format!("{:?}", *desk.desk.controls().borrow());
+        assert!(control.contains("••••"), "{control}");
+        let at_work = desk.present()["atWork"].to_string();
+        let record = record(&desk, &turn);
+        assert_eq!(record["steps"][0]["text"], "••••");
+        assert_eq!(record["ending"]["kind"], "shown");
+        assert_eq!(record["ending"]["what"], "••••");
+        let kept = fs::read_to_string(desk.records().join("record.jsonl")).expect("a record");
+        for said in [control, at_work, record.to_string(), kept] {
+            assert!(!said.contains(secret), "{said}");
+        }
+    }
+}

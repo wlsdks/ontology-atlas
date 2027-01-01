@@ -737,9 +737,14 @@ id: string,
  */
 intro: string,
 /**
+ * The whole answer as it was written. What may be a secret in it goes masked, as a screen shows it.
+ */
+text: string,
+/**
+ * The part of it that the person selected, which alone goes then.
  * Past the limit it is refused by name, so one that is far longer still comes this far.
  */
-text: string, };
+part?: string | null, };
 
 /**
  * The words stand in the input line, and the person enters them there.

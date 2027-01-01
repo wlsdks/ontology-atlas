@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use act_door::Turn;
 
+use crate::classify::is_over_the_index_lock;
 use atlas_contract::coded_error::coded;
 use git_review::repository_files::{printed, printed_by_write};
 use shown_changes::held_files::readable;
@@ -223,7 +224,7 @@ pub(super) fn when_free<T>(step: impl Fn() -> Result<T, String>) -> Result<T, St
     loop {
         match step() {
             Err(error)
-                if error.contains("index.lock")
+                if is_over_the_index_lock(&error)
                     && refused.get_or_insert_with(Instant::now).elapsed() < LOCK_WAIT =>
             {
                 std::thread::sleep(LOCK_LOOK);

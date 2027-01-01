@@ -10,8 +10,8 @@ use std::time::SystemTime;
 use confined_files::{FileStamp, VaultRoot};
 use serde::Serialize;
 
+use crate::classify::refused_by_git;
 use crate::runner::run_git;
-use atlas_contract::coded_error::coded;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -80,7 +80,7 @@ pub(super) fn quietly<T>(
 fn git_dir(repo_root: &Path) -> Result<PathBuf, String> {
     let printed = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
     if !printed.success {
-        return Err(coded("git-command-failed", printed.stderr));
+        return Err(refused_by_git(&printed.stderr));
     }
     Ok(PathBuf::from(printed.stdout.trim_end_matches(['\r', '\n'])))
 }
