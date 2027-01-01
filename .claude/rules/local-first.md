@@ -49,8 +49,8 @@
   `src/shared/lib/open-vault/` calls it.
 - No second canonical store. IndexedDB holds only folder records
   (path, counts, kind, job names, map picture), Rust's settings
-  file what it obeys, localStorage other preferences and those words, the derived index only what files recompute: no user
-  state, edits, approvals or other drafts.
+  file what it obeys, localStorage preferences and those words, the derived index only what files recompute: no user
+  state, edits or approvals. Files on disk win.
 
 ## Security
 

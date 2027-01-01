@@ -3,7 +3,8 @@ import type { LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, TaskTe
 
 import { createOffTheList, type OffListParts, type OffListState } from './off-the-list';
 import { without } from './set-without';
-import { boxOf, createStartBoxes, emptyStartBox, NEW_TASK, type BoxesParts, type BoxesState, type StartBox } from './start-boxes';
+import type { KeptStart } from './kept-start';
+import { boxOf, createStartBoxes, emptyStartBox, NEW_TASK, type BoxesParts, type BoxesState } from './start-boxes';
 import { plainTerminalsOf, shownPlainOf, SIZE_BEFORE_SHOWN, stageTerminalOf } from './task-terminals';
 
 /** What the desk needs of a terminal's page side; the widget's own is one. */
@@ -27,7 +28,7 @@ export interface DeskParts<Shown extends DeskTerminal> extends Pick<BoxesParts, 
   /** The task is off the list for good, and what else was kept for it can go. */
   onForgotten?: (task: string) => void;
   /** What was written for a new task before the app ended. */
-  written?: Pick<StartBox, 'text' | 'takes'> | null;
+  written?: KeptStart | null;
 }
 
 /** The list's order, and the repository it was read for. */
@@ -84,7 +85,7 @@ const isSame = (one: Readonly<Record<string, number>>, other: Readonly<Record<st
 /** Rust could write no note of the task, so the next run of Atlas does not list it. Where its folder is lost, that says more. */
 export const isLeftOut = ({ phase, place, isKept }: StartedTask): boolean => phase.is === 'ready' && !isKept && (place === null || place.is === 'there');
 
-/** What would go with the app: every terminal, every sentence of a listed task that no agent was given, and every task it could not keep. What is written for a new one is kept (`kept-start.ts`). */
+/** What would go with the app: every terminal, every sentence of a listed task that no agent was given, and every task it could not keep. What is written for a new one is kept (`kept-start.ts`), and told as well while it starts: it may be a task's by then. */
 export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { terminals: number; agents: number; holdsWords: boolean; notKept: number } {
   const listed = tasks ?? [];
   const terminals = listed.flatMap((task) => task.terminals);
@@ -92,7 +93,7 @@ export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { term
     terminals: terminals.filter(({ isRunning }) => isRunning).length,
     agents: terminals.filter(runsAgent).length,
     notKept: listed.filter((task) => isLeftOut(task) && takenOffAtMs[task.id] === undefined).length,
-    holdsWords: Object.entries(boxes).some(([key, { text }]) => key !== NEW_TASK && text.trim() !== '') || listed.some((task) => task.unsent !== null || task.holdsMessage || task.phase.is === 'making'),
+    holdsWords: Object.entries(boxes).some(([key, { text, isStarting }]) => (key !== NEW_TASK || isStarting) && text.trim() !== '') || listed.some((task) => task.unsent !== null || task.holdsMessage || task.phase.is === 'making'),
   };
 }
 
@@ -101,7 +102,7 @@ export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { term
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
 export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, asksReport, writesTicket, folders, onForgotten, onAnswered, written }: DeskParts<Shown>) {
-  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), continued: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...emptyStartBox(newId()), ...(written && { ...written, project: written.takes?.project ?? null }) } }, stopping: new Set(), takenOffAtMs: {}, removed: {}, going: new Set(), notDeleted: new Set(), removing: new Set(), stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
+  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), continued: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...emptyStartBox(newId()), ...written } }, stopping: new Set(), takenOffAtMs: {}, removed: {}, going: new Set(), notDeleted: new Set(), removing: new Set(), stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
   let lastLook: ListLook | null = null;

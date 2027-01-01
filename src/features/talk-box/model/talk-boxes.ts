@@ -76,7 +76,9 @@ function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, { isFir
   // What was sent long ago is a line of the conversation, or a later message took its place.
   if (outgoing && (sending?.id === outgoing.id || (outgoing.is === 'taken' && (isFirst || sending !== null)))) outgoing = null;
   const giveBack = ({ id, text, why }: LeftInTerminal) => {
-    draft = together(backInBox(text), draft);
+    // The terminal tells it again to a page that was made anew, whose box has it already.
+    const back = backInBox(text);
+    if (!draft.startsWith(back)) draft = together(back, draft);
     notice = { is: 'returned', why };
     returned = id;
     left = null;

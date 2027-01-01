@@ -345,3 +345,15 @@ it('starts with no words where the box has none, and only once', async () => {
   await Promise.all(presses);
   expect(start.mock.calls).toEqual([[''], ['Fix it']]);
 });
+
+it('puts a returned message into the box once, however often the page is made anew', async () => {
+  const first = await sentScene({ kind: 'not-entered', why: 'person-typed' });
+  first.tell({ sending: sentAs(LEFT) });
+  first.tell({ stands: 'ended' });
+  expect(first.now().draft).toBe('Fix it');
+
+  const again = scene({ sending: sentAs(LEFT), stands: 'ended' });
+  again.kept.set('task', first.kept.get('task')!);
+  again.follow();
+  expect(again.now()).toMatchObject({ draft: 'Fix it', notice: { is: 'returned' } });
+});

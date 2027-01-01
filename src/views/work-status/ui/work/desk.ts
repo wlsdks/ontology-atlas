@@ -1,4 +1,4 @@
-import { talkBoxes } from '@/features/talk-box';
+import { forgetBoxesBut, talkBoxes } from '@/features/talk-box';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { followRunning, holdRunning } from '@/shared/lib/navigation/running-things';
 import { readSavedRulesAgain } from '@/shared/lib/started-work/saved-rules';
@@ -8,7 +8,7 @@ import { openTerminal, type OpenTerminal } from '@/features/terminal';
 
 import { reportPreference } from '@/shared/lib/preferences/report-preference';
 import { ticketPreference } from '@/shared/lib/preferences/ticket-preference';
-import { keepStart, readKeptStart } from '../../model/work/kept-start';
+import { keepStart, KEPT_PARTS, readKeptStart } from '../../model/work/kept-start';
 import { createProjectDesk } from '../../model/work/project-desk';
 import { NEW_TASK } from '../../model/work/start-boxes';
 import { createStartedPrograms } from '../../model/work/started-programs';
@@ -58,6 +58,19 @@ tasksDesk.subscribe(() => {
   for (const place of webTabs.places()) if (place.startsWith(ofTask('')) && !listed.has(place)) webTabs.closeAll(place);
 });
 
+// A task can leave the list without a press of this run, and its words with it. A line that could not be read may be the one they belong to.
+const stopLooking = tasksDesk.subscribe(() => {
+  if (tasksDesk.read().tasks === null) return;
+  stopLooking();
+  void startedWorkLink.lost().then((told) => {
+    if (told.is === 'done' && told.value.length === 0) {
+      const listed = new Set(tasksDesk.read().tasks?.map(({ id }) => id));
+      forgetBoxesBut(listed);
+      taskNotes.forgetBut(listed);
+    }
+  });
+});
+
 /** The presses on the folders of the tasks: clearing one away, and making it again. */
 export const taskFolders = createTaskFolders({ press: pressFolder, refresh: () => workDesk.refresh() });
 
@@ -92,14 +105,17 @@ function tellWhatEnds() {
   holdRunning('agents', agents + [...startedPrograms.read().values()].filter(({ program }) => program.agent !== null).length);
   holdRunning('notKept', notKept);
   holdWords('task-sentences', holdsWords);
+  // The next run does not list a task without a line of its own, so its box would have no place to stand.
+  const { tasks, takenOffAtMs } = workDesk.read();
+  holdWords('task-messages', (tasks ?? []).some(({ id, isKept }) => !isKept && takenOffAtMs[id] === undefined && (talkBoxes.read(id).draft.trim() !== '' || taskNotes.holds(id))));
 }
 let kept = workDesk.read().boxes[NEW_TASK];
 workDesk.subscribe(() => {
   const box = workDesk.read().boxes[NEW_TASK];
-  if (box && (box.text !== kept?.text || box.takes !== kept.takes)) keepStart(box);
+  if (box && KEPT_PARTS.some((part) => box[part] !== kept?.[part])) keepStart(box);
   kept = box;
 });
-for (const { subscribe } of [workDesk, projectDesk, startedPrograms]) subscribe(tellWhatEnds);
+for (const { subscribe } of [workDesk, projectDesk, startedPrograms, talkBoxes, taskNotes]) subscribe(tellWhatEnds);
 followRunning(async () => void (await workDesk.refresh()));
 followRunning(startedPrograms.look);
 followRunning(projectDesk.askWhatRuns);
