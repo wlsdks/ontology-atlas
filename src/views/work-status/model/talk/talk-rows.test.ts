@@ -127,10 +127,15 @@ describe('a plan the person was asked about', () => {
 });
 
 describe('what may be a secret', () => {
-  it('is told masked', () => {
-    const body: LineBody = { kind: 'words', text: 'TOKEN=abc123', shown: 'TOKEN=••••', heard: { kind: 'whole' } };
-    expect(JSON.stringify(rowsOf(body))).toContain('TOKEN=••••');
-    expect(JSON.stringify(rowsOf(body))).not.toContain('abc123');
+  const body: LineBody = { kind: 'words', text: 'TOKEN=abc123', shown: 'TOKEN=••••', heard: { kind: 'whole' } };
+
+  it('is told masked as the head of steps, with what was written beside it', () => {
+    expect(rowsOf(body)).toMatchObject([{ kind: 'steps', said: 'TOKEN=••••', original: 'TOKEN=abc123' }]);
+  });
+
+  it('is told masked as the answer, with what another agent is given beside it', () => {
+    const [group] = groupsOf([lineOf('w1', body, 'one')], [turnOf('one', { ended: { kind: 'whole' } })]);
+    expect(group!.rows).toEqual([{ kind: 'words', id: 'w1', text: 'TOKEN=••••', original: 'TOKEN=abc123' }]);
   });
 });
 

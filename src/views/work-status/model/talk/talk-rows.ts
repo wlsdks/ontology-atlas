@@ -29,7 +29,8 @@ export interface StepsOfKind {
 export type TalkRow =
   /** `added` is the request for a report that Atlas put behind the person's words. */
   | { kind: 'person'; id: string; text: string; added: string | null }
-  | { kind: 'words'; id: string; text: string }
+  /** `original` is what was written, where `text` stands masked. */
+  | { kind: 'words'; id: string; text: string; original?: string }
   /** What was done after one sentence of the agent. */
   | StepsRow
   | { kind: 'picks'; id: string; picks: readonly { question: string; answer: string }[] }
@@ -45,6 +46,8 @@ export interface StepsRow {
   id: string;
   /** The sentence that says what they are for; `null` where the agent said none, or more than one line can hold. */
   said: string | null;
+  /** What was written, where `said` stands masked. */
+  original?: string;
   /** The steps that are over, by what they did. */
   kinds: readonly StepsOfKind[];
   /** Every step in the order they began, one that runs too. */
@@ -181,7 +184,7 @@ function answerRows(id: string, { asked, answer, step }: AnswerBody, stateOf: Re
 
 /** A message with its missing parts. A part the turn may never have said is not told as missing. */
 function wordsRows(id: string, saidAt: string | null, { text, shown, heard }: Extract<LineBody, { kind: 'words' }>, turn: TalkTurn | undefined): TalkRow[] {
-  const said: TalkRow[] = text.trim() === '' ? [] : [{ kind: 'words', id, text: shown ?? text }];
+  const said: TalkRow[] = text.trim() === '' ? [] : [shown === null ? { kind: 'words', id, text } : { kind: 'words', id, text: shown, original: text }];
   if (heard.kind !== 'not-whole') return said;
   const gap = (at: number): TalkRow => ({ kind: 'gap', id: `${id} gap ${at}`, from: null, to: saidAt });
   if (heard.behind.length === 0) return turn?.ended?.kind === 'whole' ? [...said, gap(0)] : said;
@@ -210,13 +213,13 @@ function headed(rows: readonly TalkRow[], isOver: boolean): TalkRow[] {
   rows.forEach((row, at) => {
     const last = made.at(-1);
     if (row.kind === 'steps' && last?.kind === 'steps' && last.said !== null && last.steps.length === 0) {
-      made[made.length - 1] = { ...row, id: last.id, said: last.said };
+      made[made.length - 1] = { ...row, id: last.id, said: last.said, original: last.original };
       return;
     }
     const said = row.kind === 'words' && !(isOver && at === rows.length - 1) ? sentenceOf(row.text) : null;
-    made.push(said === null ? row : { kind: 'steps', id: row.id, said, kinds: [], steps: [] });
+    made.push(said === null ? row : { kind: 'steps', id: row.id, said, original: row.kind === 'words' ? row.original : undefined, kinds: [], steps: [] });
   });
-  return made.map((row, at) => (row.kind === 'steps' && row.said !== null && row.steps.length === 0 && at < made.length - 1 ? { kind: 'words', id: row.id, text: row.said } : row));
+  return made.map((row, at) => (row.kind === 'steps' && row.said !== null && row.steps.length === 0 && at < made.length - 1 ? { kind: 'words', id: row.id, text: row.said, original: row.original } : row));
 }
 
 function rowsOf(lines: readonly TalkLine[], turn: TalkTurn | undefined): TalkRow[] {
@@ -279,7 +282,7 @@ const isSame = (held: HeldGroup, lines: readonly TalkLine[], turn: TalkTurn | un
   held.turn?.ended?.kind === turn?.ended?.kind && held.turn?.endedAt === turn?.endedAt && (held.turn === undefined) === (turn === undefined) && held.lines.length === lines.length && held.lines.every((line, at) => line === lines[at]);
 
 const isSameSteps = (before: StepsRow, now: StepsRow) =>
-  before.said === now.said && before.kinds.every(({ passedSince }, at) => passedSince === now.kinds[at]?.passedSince) && before.steps.length === now.steps.length && before.steps.every(({ id, body }, at) => id === now.steps[at]!.id && body === now.steps[at]!.body);
+  before.said === now.said && before.original === now.original && before.kinds.every(({ passedSince }, at) => passedSince === now.kinds[at]?.passedSince) && before.steps.length === now.steps.length && before.steps.every(({ id, body }, at) => id === now.steps[at]!.id && body === now.steps[at]!.body);
 
 /** Rows whose steps did not change keep the object they were drawn from, so one more word draws one row. */
 function kept(before: readonly TalkRow[], now: TalkRow[]): TalkRow[] {
