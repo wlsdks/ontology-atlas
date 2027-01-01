@@ -1175,9 +1175,11 @@
       "broughtBack": "已重新放回 {count, number} 个文件",
       "nothing": "没有文件被更改",
       "notCommitted": "还没有提交。可以在 Changes 中查看。",
+      "notCommittedThere": "还没有提交。内容在任务的文件夹中：{folders}",
       "stagedApart": "有 {count, number} 个文件在暂存区中仍是撤回前的内容，现在提交会包含这些内容。请先重新暂存或取消暂存：{names}",
       "moved": "有 {count, number} 个文件在此期间变了，保持原样：{names}",
-      "unknown": "无法确定是否全部完成。请在 Changes 中查看。"
+      "unknown": "无法确定是否全部完成。请在 Changes 中查看。",
+      "unknownThere": "无法确定是否全部完成。请查看 {folders} 中的文件。"
     }
   }
 }

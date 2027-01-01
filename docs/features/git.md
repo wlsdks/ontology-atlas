@@ -665,7 +665,8 @@ that and no more:
 - What the person or another agent wrote since stays. Where they changed the same lines,
   the whole file is left as it is and names the request that is in the way; undoing that
   one's group too takes both back.
-- Nothing is committed and no history is rewritten: the way back stands in Changes.
+- Nothing is committed and no history is rewritten. What was undone stands uncommitted in the folder it was undone
+  in: in Changes for the open one, else the answer names the folder and leads to its task in Work.
 - It works in the folder the agent worked in or, once that is gone or on a tick, in the
   open one, so work that was merged or squashed can be taken back too. What is undone is
   read from the files of that folder: a change that Git brought back can be undone again.

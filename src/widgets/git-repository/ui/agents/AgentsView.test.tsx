@@ -3,6 +3,7 @@ import { IntlProvider } from "use-intl";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import type { AgentChangesTakeBackInput, AgentChangesTakeBackShown, ChangedByRequest, TakenBackAtOnce } from "@/shared/contract/agent-changes";
+import { pressedSession } from "@/shared/lib/navigation/session-arrival";
 import { changesOf, fileOf, linesOf, NONE_LEFT_OUT, requestOf, SHOP } from "@/tests/helpers/agent-changes";
 import { invokeOf } from "@/tests/helpers/fake-operations";
 
@@ -96,12 +97,33 @@ it("takes back what was shown, says so, and offers the way back", async () => {
   await press("Undo", await question());
   const said = await screen.findByTestId("git-take-back-said");
   expect(said.textContent).toContain("Undid 2 files");
+  expect(said.textContent).toContain("in the folder of its task: /work/shop-tax");
+  expect(said.textContent).not.toContain("Changes");
   expect(onActed).toHaveBeenCalledTimes(1);
   expect(within(list()).getAllByRole("button")[0]!.textContent).toContain("Undone");
   expect(screen.getByTestId<HTMLButtonElement>("git-take-back").disabled).toBe(true);
   await press("Bring back", said);
   expect(asked.at(-1)!.picked).toEqual(["back-1"]);
   expect(within(await question()).getByRole("heading", { level: 2 }).textContent).toBe("Bring 2 files back?");
+});
+
+it("leads from what was taken back to the task whose folder it is in", async () => {
+  shown();
+  await screen.findByTestId("git-agents-facts");
+  await press("Undo");
+  await press("Undo", await question());
+  await press("See it in Work", await screen.findByTestId("git-take-back-said"));
+  expect(pressedSession.read()).toMatchObject({ task: "task-1", repository: SHOP });
+});
+
+it("says Changes of what was taken back in the open folder", async () => {
+  shown({ shows: { folders: [{ ...goes.folders[0]!, isHere: true }] } });
+  await screen.findByTestId("git-agents-facts");
+  await press("Undo");
+  await press("Undo", await question());
+  const said = await screen.findByTestId("git-take-back-said");
+  expect(said.textContent).toContain("You can look at it in Changes");
+  expect(within(said).queryByTestId("git-open-work")).toBeNull();
 });
 
 it("says why nothing was taken back while an agent works", async () => {

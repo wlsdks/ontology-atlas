@@ -1175,9 +1175,11 @@
       "broughtBack": "{count, number}ファイルをもう一度入れました",
       "nothing": "変わったファイルはありません",
       "notCommitted": "まだコミットしていません。Changesで確認できます。",
+      "notCommittedThere": "まだコミットしていません。作業のフォルダにあります：{folders}",
       "stagedApart": "{count, number}ファイルは、元に戻す前の内容がステージに残っています。いまコミットするとその内容が入るため、先にステージし直すかステージから外してください：{names}",
       "moved": "その間に変わった{count, number}ファイルはそのままにしました：{names}",
-      "unknown": "最後まで終わったか分かりません。Changesで確認してください。"
+      "unknown": "最後まで終わったか分かりません。Changesで確認してください。",
+      "unknownThere": "最後まで終わったか分かりません。{folders}のファイルを確認してください。"
     }
   }
 }

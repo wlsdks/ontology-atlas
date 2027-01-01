@@ -1175,9 +1175,11 @@
       "broughtBack": "{count, plural, one {Brought # file back} other {Brought # files back}}",
       "nothing": "Nothing was changed",
       "notCommitted": "It is not committed. You can look at it in Changes.",
+      "notCommittedThere": "It is not committed. It stands in the folder of its task: {folders}",
       "stagedApart": "{count, plural, one {# file is still staged as it was before, so a commit now would hold that: {names}. Stage it again or unstage it first.} other {# files are still staged as they were before, so a commit now would hold that: {names}. Stage them again or unstage them first.}}",
       "moved": "{count, plural, one {# file changed in the meantime and was left as it is: {names}} other {# files changed in the meantime and were left as they are: {names}}}",
-      "unknown": "Atlas cannot tell whether all of it was done. Look in Changes."
+      "unknown": "Atlas cannot tell whether all of it was done. Look in Changes.",
+      "unknownThere": "Atlas cannot tell whether all of it was done. Look at the files in {folders}."
     }
   }
 }
