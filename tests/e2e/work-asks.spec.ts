@@ -7,7 +7,7 @@ import { FOLD_RESULT, LEAVE_TERMINAL } from "./system-keys";
 /**
  * What an agent asks, over the top of its terminal, with the app's answers stubbed: where it stands, who has the
  * keyboard, and that the terminal under it keeps its size and every key. How an answer reaches Claude Code is proven
- * in Rust, and what each press sends in `ui/work/answer/TaskAnswer.test.tsx`.
+ * in Rust, and what each press sends in `widgets/work-monitor/ui/ask/TaskAnswer.test.tsx`.
  */
 
 const WINDOWS = [{ width: 1512, height: 900 }, { width: 1040, height: 720 }];
