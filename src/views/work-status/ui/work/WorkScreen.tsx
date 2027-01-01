@@ -5,6 +5,7 @@ import { useOpenFolderManifest } from '@/entities/vault-session';
 import { standsIn } from '@/features/projects-folder';
 import { useSavedRules, versionToAskAbout } from '@/shared/lib/started-work/saved-rules';
 import { useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
+import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { useTellTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
@@ -14,7 +15,9 @@ import { ComputerPanel, listRowsOf, runsAgent, runsElsewhere, useLowDisk, waitsF
 
 import { isSaidMeanwhile } from '../../model/talk/row-standing';
 import { isLeft, leftBy, leftInRow, type LeftTree } from '../../model/work/left-to-do';
+import type { LineNote } from '../../model/work/line-notes';
 import { NEW_TASK } from '../../model/work/start-boxes';
+import { readingOf } from '../../model/work/open-file';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { canGoOn } from '../../model/work/task-terminals';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
@@ -31,6 +34,8 @@ import { LIST_BUTTON_X, WorkHead } from './head/WorkHead';
 import { useTypingFocus } from './keyboard/use-typing-focus';
 import { useEscapeFromOpen, useNewTaskKey, usePlaceKey } from './keyboard/use-work-keys';
 import { NextStep } from './left/NextStep';
+import { NotesStep } from './left/NotesStep';
+import { useNotesSend } from './left/use-notes-send';
 import { useLeftOfTasks } from './left/use-left-of-tasks';
 import { useAgentNames } from './list/use-agent-names';
 import { useHeardBeginnings, useRowStandings, useStandings } from './list/use-row-standings';
@@ -144,13 +149,21 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   useHeardBeginnings(middle.heardHere);
   usePlaceKey(middle);
   const openFile = useOpenFile({ task, agent, desk: workDesk, enterAtMs: state.enterAtMs[agentId ?? ''], list: changes, paths, panelRef: resultRef, nameRef: nameButton, isInTalk });
+  const standsHere = row && standsOf(row);
+  const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(row?.session ?? null);
   // A file stands over the agent's terminal: another tab hides it, and its press brings that one forward.
+  const isAsked = agentStandings[agentId ?? '']?.stands === 'asks';
+  const notes = useNotesSend({ task, paths, isAtWork, isAsked, isElsewhere: task !== null && runsElsewhere(task, row?.session ?? null), onContinue: async (words) => (task ? workDesk.continueTask(task.id, words) : null), onSent: openFile.notesSent, nowMs });
   const inSight = middle.isCovered ? { openPath: null, lastPath: openFile.openPath ?? openFile.lastPath } : {};
   const file = { ...openFile, ...inSight, press: (path: string) => {
     if (task) workDesk.showTerminal(task.id, null);
     record.close();
     openFile.press(path);
-  } };
+  }, pressNote: (note: Pick<LineNote, 'id' | 'path'>) => {
+    if (task) workDesk.showTerminal(task.id, null);
+    record.close();
+    openFile.pressNote(note);
+  }, view: openFile.view && { ...openFile.view, onSendNotes: notes.send } };
   const focus = useTypingFocus({ open, front, middle, file, listRef, nameRef: nameButton });
 
   const lost = task && lostPlaceOf(task);
@@ -164,10 +177,14 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const agentStands = agentStandings[agentId ?? '']?.stands;
   const came = hasCame && !isMeanwhile ? <WhatCameBlock end={end} isBack={isBack} isSaidBeside={task !== null && taskInTalk === task.id} isWorking={agentStands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void standings.settle(end.task, id, as)} /> : null;
 
-  const standsHere = row && standsOf(row);
+  const turnEndedAt = agentStandings[agentId ?? '']?.turnEndedAt ?? null;
+  // With no changed file listed there is nothing to read first.
+  const readingOfTask = arranged === null ? 'read' : readingOf({ isOpen: file.openPath !== null, openedAtMs: openFile.openedAtMs, turnEndedAtMs: turnEndedAt === null ? null : Date.parse(turnEndedAt) });
   const restsHere = (tree: LeftTree) => row !== null && isAtRest(row.session, { of: row.task, spell: spellOf(row), stands: standsHere }) && othersRestIn(tree, row.session?.key ?? null, row.task.id);
-  const leftOfTask = task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stands.result ? 'card' : 'row'} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={agentStands === 'asks'} isElsewhere={runsElsewhere(task, row?.session ?? null)} onContinue={(words) => workDesk.continueTask(task.id, words)} nowMs={nowMs} /> : null;
-  const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(row?.session ?? null);
+  const stepForm = stands.result ? 'card' : 'row';
+  const nextOfTask = task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stepForm} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={isAsked} isElsewhere={runsElsewhere(task, row?.session ?? null)} onContinue={(words) => workDesk.continueTask(task.id, words)} isNext={readingOfTask === 'read'} nowMs={nowMs} /> : null;
+  // Words that wait for a press come before what Git still needs.
+  const leftOfTask = task && (notes.notes.length > 0 || notes.sentCount !== null) ? <NotesStep key={`notes-${task.id}`} form={stepForm} notes={notes} isAtWork={isAtWork} isAsked={isAsked} /> : nextOfTask;
   const subagents = task && agentId ? (
     <TaskSubagents
       key={agentId}
@@ -192,7 +209,13 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
 
   const isUnusable = unusable !== undefined && !unusable.opensTerminal && !projects && !state.tasks?.length;
   useNewTaskKey(isUnusable, opening.startNew);
-  const newTask = useNewTaskPage({ monitor, state, work, root, projects, unusable: unusable?.says, onChooseFolder, opening, standings, spellOf, nameOf, titleOf, changesOf, leftOf });
+  const pickerTitle = useTranslations('codeFolder')('pickerTitle');
+  const chooseProject = async () => {
+    const picked = await pickTauriSourceDirectory(pickerTitle);
+    if (picked !== null) opening.addProject(picked);
+  };
+  // A folder that cannot be used makes way for the one chosen; one that can stays beside it.
+  const newTask = useNewTaskPage({ monitor, state, work, root, projects, unusable: unusable?.says, onChooseFolder: unusable ? onChooseFolder : () => void chooseProject(), opening, standings, spellOf, nameOf, titleOf, changesOf, leftOf });
   const { accounts, agentNameOf } = useAgentNames(isUsable ? root : null);
   const passing = usePassing({
     from: row,
@@ -338,7 +361,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
             />
           </Area>
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
-          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={leftOfTask} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
+          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} notes={notes.notes} isSeeNext={readingOfTask === 'unread' && !isAtWork && notes.notes.length === 0} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={leftOfTask} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>}
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>

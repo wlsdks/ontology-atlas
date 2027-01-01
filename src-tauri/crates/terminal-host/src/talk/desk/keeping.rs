@@ -13,10 +13,17 @@ use agent_talk::program::ToolCall;
 use agent_talk::{RunsOn, SaidAt, TurnUndo, WhyNoUndo};
 
 use super::{Tells, Told};
-use crate::judging::{CallEnd, KeepsTurns, MayWrite};
+use crate::judging::{AnswerKey, CallEnd, KeepsTurns, MayWrite, Parted};
 
 /// So long a call waits for the copy that is made before it writes.
 const WAITS_FOR: Duration = Duration::from_secs(2);
+
+/// So long a key that may answer a question waits. A look at a repository of 20,000 files took 60 to 185 ms.
+const KEY_WAITS_FOR: Duration = Duration::from_millis(250);
+
+/// Of the keys after a question so many have a look of their own, and beyond them each Return: whoever types
+/// words beside an answer, or the next message while the call runs, waits no more.
+const KEYS_LOOKED_AT: u8 = 3;
 
 /// Dropped, it has what is open ended.
 #[derive(Clone)]
@@ -31,13 +38,15 @@ struct Turn {
     number: u64,
     copy: Copy,
     works: bool,
-    /// The calls that the person is asked about, and how many keys that may answer they pressed since, two at
-    /// the most.
-    asked: BTreeMap<String, u8>,
+    /// The calls that may write and that the person is asked about.
+    asked: BTreeSet<String>,
+    /// How many keys that may answer were pressed since the last question.
+    keys: u8,
+    /// A key waited in vain, so none waits until one was looked at in time.
+    is_too_slow_for_keys: bool,
+    /// The calls that were told to change no file. Their end proves nothing.
+    writes_nothing: BTreeSet<String>,
 }
-
-/// One key may be the answer. Of two nobody knows which.
-const KEYS_THAT_COUNT: u8 = 2;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Copy {
@@ -62,7 +71,6 @@ enum Moment {
         writes: MayWrite,
         waits: Waits,
     },
-    WritesNothing(String),
     /// The person is asked about one, or about one that nobody can name.
     Asks(Option<String>),
     /// The call waits until this is done.
@@ -70,9 +78,12 @@ enum Moment {
         call: String,
         done: Sender<()>,
     },
-    MayGoOn {
-        call: String,
-        at: SystemTime,
+    AKey {
+        calls: BTreeSet<String>,
+        key: AnswerKey,
+        /// Whether somebody looks, be it after the program has it.
+        is_looked_at: bool,
+        goes: Sender<()>,
     },
     NeverRan(String),
     Ended {
@@ -131,7 +142,6 @@ impl Keeper {
             told: None,
             writing: BTreeMap::new(),
             left_running: RunsOn::Nothing,
-            writes_nothing: BTreeSet::new(),
             tells: tells.clone(),
         };
         thread::Builder::new()
@@ -215,7 +225,11 @@ impl Keeper {
     /// call that is known.
     pub(super) fn asks(&self, call: Option<String>) {
         if let Some(call) = &call {
-            locked(&self.turn).asked.insert(call.clone(), 0);
+            let mut now = locked(&self.turn);
+            if !now.writes_nothing.contains(call) {
+                now.asked.insert(call.clone());
+                now.keys = 0;
+            }
         }
         self.tell(Moment::Asks(call));
     }
@@ -233,36 +247,57 @@ impl Keeper {
         }
     }
 
-    /// They pressed so many keys in the terminal that may answer a question there. Which of them did, and
-    /// whether with a yes, is told of by nothing until the call ends.
-    pub(super) fn may_be_answered(&self, keys: u8) {
-        let at = SystemTime::now();
-        let mut now = locked(&self.turn);
-        for (call, pressed) in &mut now.asked {
-            let counted = pressed.saturating_add(keys).min(KEYS_THAT_COUNT);
-            for _ in *pressed..counted {
-                let call = call.clone();
-                self.tell(Moment::MayGoOn { call, at });
+    /// They pressed a key in the terminal that may answer a question there, and the program has it once this
+    /// returns: as soon as what stands is told from what a call will write, or that takes too long. Whether it
+    /// was the answer, and a yes, is told of by nothing until the call ends.
+    pub(super) fn may_be_answered(&self, is_return: bool) {
+        let pressed = SystemTime::now();
+        let (goes, may_go) = channel();
+        let waits = {
+            let mut now = locked(&self.turn);
+            if now.asked.is_empty() {
+                return;
             }
-            *pressed = counted;
+            let is_looked_at = is_return || now.keys < KEYS_LOOKED_AT;
+            now.keys = now.keys.saturating_add(1);
+            let waits = if now.is_too_slow_for_keys {
+                Duration::ZERO
+            } else {
+                KEY_WAITS_FOR
+            };
+            let looks_for = if is_looked_at { waits } else { Duration::ZERO };
+            let goes_at = Instant::now() + looks_for;
+            self.tell(Moment::AKey {
+                calls: now.asked.clone(),
+                key: AnswerKey { pressed, goes_at },
+                is_looked_at,
+                goes,
+            });
+            waits
+        };
+        if !waits.is_zero() && may_go.recv_timeout(waits).is_err() {
+            locked(&self.turn).is_too_slow_for_keys = true;
         }
     }
 
     fn is_asked_no_more(&self, call: &str) -> bool {
-        locked(&self.turn).asked.remove(call).is_some()
+        locked(&self.turn).asked.remove(call)
     }
 
     pub(super) fn never_ran(&self, call: String) {
         self.is_asked_no_more(&call);
+        locked(&self.turn).writes_nothing.remove(&call);
         self.tell(Moment::NeverRan(call));
     }
 
-    /// So its end proves nothing.
     pub(super) fn writes_nothing(&self, call: String) {
-        self.tell(Moment::WritesNothing(call));
+        locked(&self.turn).writes_nothing.insert(call);
     }
 
     pub(super) fn ended(&self, call: Box<ToolCall>, how: CallEnd) {
+        if locked(&self.turn).writes_nothing.remove(&call.id) {
+            return;
+        }
         self.is_asked_no_more(&call.id);
         let heard = SystemTime::now();
         self.tell(Moment::Ended { call, how, heard });
@@ -287,8 +322,6 @@ struct Keeps {
     writing: BTreeMap<String, CallOf>,
     /// Whether the last turn may have left a program behind.
     left_running: RunsOn,
-    /// The calls of the turn that were told to change no file.
-    writes_nothing: BTreeSet<String>,
     tells: Tells,
 }
 
@@ -339,7 +372,6 @@ impl Keeps {
                 let _ = waits.done.send(());
             }
             Moment::NeverRan(call) => {
-                self.writes_nothing.remove(&call);
                 if self.writing.remove(&call).is_some() && self.is_open {
                     self.turns.never_ran(&call);
                     self.end_at_rest();
@@ -359,18 +391,21 @@ impl Keeps {
                 }
                 let _ = done.send(());
             }
-            Moment::MayGoOn { call, at } => {
-                if self.is_open && self.writing.contains_key(&call) {
-                    self.turns.may_go_on(&call, at);
+            Moment::AKey {
+                calls,
+                key,
+                is_looked_at,
+                goes,
+            } => {
+                self.hear_a_key(&calls, key, is_looked_at, &goes);
+                let is_in_time = key.pressed.elapsed().is_ok_and(|took| took < KEY_WAITS_FOR);
+                if is_in_time {
+                    locked(&self.turn).is_too_slow_for_keys = false;
                 }
-            }
-            Moment::WritesNothing(call) => {
-                self.writes_nothing.insert(call);
             }
             Moment::Ended { call, how, heard } => {
                 let is_heard_of = self.writing.remove(&call.id).is_some();
-                let writes_nothing = self.writes_nothing.remove(&call.id);
-                if self.is_open && !writes_nothing {
+                if self.is_open {
                     self.turns.hears(heard);
                     if is_heard_of {
                         self.turns.ended(&call, how);
@@ -392,6 +427,29 @@ impl Keeps {
                     now.copy = Copy::NotBegun;
                 }
             }
+        }
+    }
+
+    fn hear_a_key(
+        &mut self,
+        calls: &BTreeSet<String>,
+        key: AnswerKey,
+        is_looked_at: bool,
+        goes: &Sender<()>,
+    ) {
+        let calls = calls.iter().filter(|call| self.writing.contains_key(*call));
+        let calls: Vec<&str> = calls.map(String::as_str).collect();
+        let parted = if self.is_open && !calls.is_empty() {
+            self.turns.may_go_on(&calls, key)
+        } else {
+            Parted::InTime
+        };
+        // It may be gone already.
+        let _ = goes.send(());
+        match parted {
+            Parted::InTime => {}
+            Parted::NotYet if is_looked_at => self.turns.may_have_gone_on(&calls, key),
+            Parted::NotYet => self.turns.may_have_gone_unseen(&calls),
         }
     }
 

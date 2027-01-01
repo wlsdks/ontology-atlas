@@ -297,12 +297,10 @@ test('the door sets its two actions apart from the folder records, Browse before
   expect(known.divider).toEqual({ width: '1px', belowLastRecord: true });
 });
 
-test('a first run, with no records, keeps the same two actions in the same order past the same divider', async ({ page }) => {
+test('a first run, with no records, leads with opening a repository, and the example follows it', async ({ page }) => {
   await page.goto('/en/?guides=off');
-  await expect(page.getByTestId('door-recent-slot')).toBeVisible();
+  await expect(page.getByTestId('door-actions')).toContainText('Opening alone creates nothing in the folder.');
   const first = await doorActions(page);
   expect(first.browseBefore).toBe(true);
-  expect(first.browse).toEqual({ border: '1px', borderColor: true, background: true });
   expect(first.example.accent).toBe(true);
-  expect(first.divider.width).toBe('1px');
 });

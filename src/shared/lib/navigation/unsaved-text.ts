@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef } from 'react';
 
-import { holdsKeptWords, holdWords, subscribeKeptWords } from './kept-words';
+import { holdsKeptWords, holdsPicturesOnly, holdWords, subscribeKeptWords } from './kept-words';
 import { countRunningAgain, runsSomething, subscribeRunning } from './running-things';
 
 /**
@@ -49,7 +49,14 @@ export function resumeUnsavedText(): void {
 
 /** Whether ending the app loses words: unsaved text on screen, or words kept only until the app ends. */
 export function endingLosesWords(): boolean {
-  return [...held].some(({ letGo }) => letGo() === null) || holdsKeptWords();
+  return losesForm() || holdsKeptWords();
+}
+
+const losesForm = (): boolean => [...held].some(({ letGo }) => letGo() === null);
+
+/** Whether of all that is typed only pasted pictures would go: the text beside them is kept. */
+export function endingLosesOnlyPictures(): boolean {
+  return !losesForm() && holdsPicturesOnly();
 }
 
 /** Whether the app may not end without a question: words would go, or something that runs in it would stop. */

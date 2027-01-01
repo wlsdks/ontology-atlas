@@ -4,7 +4,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { call } from '@/shared/lib/atlas-client/call';
 import { openStream } from '@/shared/lib/atlas-client/open-stream';
 
-import { createPlaceChoice, hearingOf, talkOffer, type TalkOffer, type TalkPlace } from '../../../model/talk/talk-place';
+import { createPlaceChoice, hearingOf, type Hearing, talkOffer, type TalkOffer, type TalkPlace } from '../../../model/talk/talk-place';
 import { rowStandingOf, type RowStanding } from '../../../model/talk/row-standing';
 import { createResumedTalk } from '@/shared/lib/agent-chat/talk/resumed-talk';
 import { createTaskTalk, type TaskTalk } from '@/shared/lib/agent-chat/talk/task-talk';
@@ -58,6 +58,7 @@ function goingOn(of: TalkOf) {
 }
 
 export interface AgentTalk {
+  hears: Hearing;
   offer: TalkOffer;
   /** Where the middle stands now. */
   place: TalkPlace;
@@ -101,6 +102,7 @@ export function useAgentTalk({ task, terminal, isRunning, isListed, isContinued 
   const offer = talkOffer(hears, { isRunning, isListed });
   const place = chosen ?? (saidIn === null ? 'terminal' : 'talk');
   return {
+    hears,
     offer,
     place: offer === 'both' || offer === 'waits' ? place : 'terminal',
     choose: (to) => terminal !== null && places.choose(terminal, to),

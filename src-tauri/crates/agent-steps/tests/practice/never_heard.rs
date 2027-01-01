@@ -463,7 +463,7 @@ fn an_answer_in_atlas_after_a_key_leaves_what_came_between_to_the_person() {
     let agent = practice.agent("claude", &shop);
     begins(&agent, "asked");
     agent.asks(Some("asked"));
-    agent.may_go_on(Some("asked"), crate::stand_in::now());
+    let _ = agent.may_go_on(&["asked"], crate::stand_in::held_key());
     std::thread::sleep(std::time::Duration::from_millis(30));
     person_writes(&shop);
     agent.goes_on(Some("asked"));

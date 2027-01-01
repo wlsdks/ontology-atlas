@@ -3,7 +3,7 @@
 //! lost with an undo. Once it is gone the file is the last place, so the steps that came after it name what
 //! they have of its files, and have no way back for it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use confined_files::Durable;
 use serde::{Deserialize, Serialize};
@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::desk::{Folder, StepDesk, locked, only_takes_out};
 use crate::git::{Answer, Git};
 use crate::step::{Step, StepFile, What};
+use crate::waits::Waits;
 
 /// All worktrees of a repository share them. They are kept on the disk, so that one that goes while Atlas is
 /// closed is missed too.
@@ -120,14 +121,27 @@ impl StepDesk {
         }
         let mut log = locked(&folder.log);
         for one in gone {
-            folder.waiting.retain(|waits| !one.held(waits.path()));
+            let waiting = folder.waiting.iter().map(Waits::file);
+            let went = waiting.filter(|file| one.held(&file.path));
+            let moved: HashSet<String> = went.filter_map(StepFile::text_gone).cloned().collect();
+            folder.waiting.retain(|waits| {
+                let file = waits.file();
+                !one.held(&file.path) && !file.became_one_of(&moved)
+            });
             let steps = log.steps.iter().filter(|step| one.may_be_in(step));
             let steps: Vec<Step> = steps.cloned().collect();
             for mut step in steps {
                 let files = std::mem::take(&mut step.files).into_iter();
                 // An undo that puts lines back alone takes nobody's away.
-                let (went, stay): (Vec<StepFile>, Vec<StepFile>) =
+                let (mut went, stay): (Vec<StepFile>, Vec<StepFile>) =
                     files.partition(|file| one.held(&file.path) && !only_takes_out(&log, file));
+                // What moved away from there has no place to go back to.
+                let moved = went.iter().filter_map(StepFile::text_gone).cloned();
+                let moved: HashSet<String> = moved.collect();
+                let (with_it, stay): (Vec<StepFile>, Vec<StepFile>) = stay
+                    .into_iter()
+                    .partition(|file| file.became_one_of(&moved));
+                went.extend(with_it);
                 step.files = stay;
                 if went.is_empty() {
                     continue;

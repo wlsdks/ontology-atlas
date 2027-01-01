@@ -1,15 +1,16 @@
 //! A practice repository with the real Git. Scripts stand in for the agents.
 
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use agent_steps::{
-    Becomes, CallWrites, Limits, Plan, Settings, Step, StepDesk, StepId, TakenBack, WatchedTalk,
-    WhyLeft,
+    AnswerKey, Becomes, CallWrites, Limits, Plan, Settings, Step, StepDesk, StepId, TakenBack,
+    WatchedTalk, WhyLeft,
 };
 use confined_files::real_path;
 use tempfile::TempDir;
@@ -40,6 +41,21 @@ pub fn over(file: &str, at: usize, word: &str) -> String {
     format!("sed 's/line {at}$/line {at} {word}/' {file} > x.tmp; cat x.tmp > {file}; rm x.tmp")
 }
 
+thread_local! {
+    /// What goes on beside the next looks of this thread, each part as the desk turns to Git once more.
+    static MEANWHILE: RefCell<VecDeque<Box<dyn FnOnce()>>> = const { RefCell::new(VecDeque::new()) };
+}
+
+/// A look turns to Git as it begins and once it has read all. Whoever waits for it waits on after that.
+pub fn beside_the_look(as_it_begins: Box<dyn FnOnce()>, once_all_is_read: Box<dyn FnOnce()>) {
+    MEANWHILE.set(VecDeque::from([as_it_begins, once_all_is_read]));
+}
+
+/// There was no look where there need not be one.
+pub fn nothing_goes_on_beside() {
+    MEANWHILE.set(VecDeque::new());
+}
+
 pub fn desk_in(root: &Path) -> Arc<StepDesk> {
     desk_with(root, Limits::default())
 }
@@ -48,7 +64,13 @@ pub fn desk_with(root: &Path, limits: Limits) -> Arc<StepDesk> {
     Arc::new(StepDesk::new(Settings {
         folder: root.join("kept"),
         indexes: root.join("indexes"),
-        environment: || std::env::vars_os().collect(),
+        environment: || {
+            let now = MEANWHILE.with_borrow_mut(VecDeque::pop_front);
+            if let Some(does) = now {
+                does();
+            }
+            std::env::vars_os().collect()
+        },
         is_withheld: |name| name.contains(".env") || name.ends_with(".key"),
         limits,
     }))
@@ -81,12 +103,14 @@ impl Practice {
     }
 
     /// The same, where `script` ran in the shop while Atlas was closed.
-    pub fn opened_again_after(self, script: &str) -> Self {
-        let Self { root, desk } = self;
-        drop(desk);
-        sh(&root.path().join("shop"), script);
-        let desk = desk_in(root.path());
-        Self { root, desk }
+    pub fn opened_again_after(mut self, script: &str) -> Self {
+        self.is_opened_again_after(script);
+        self
+    }
+
+    pub fn is_opened_again_after(&mut self, script: &str) {
+        sh(&self.shop(), script);
+        self.desk = desk_in(self.root.path());
     }
 
     pub fn shop(&self) -> PathBuf {
@@ -139,6 +163,22 @@ pub fn now() -> i64 {
     i64::try_from(since.as_millis()).unwrap()
 }
 
+/// A key that waits for the look, however long that takes.
+pub fn held_key() -> AnswerKey {
+    AnswerKey {
+        pressed_at: now(),
+        goes_at: Instant::now() + Duration::from_mins(1),
+    }
+}
+
+/// One that waits for none.
+pub fn key_at_once() -> AnswerKey {
+    AnswerKey {
+        pressed_at: now(),
+        goes_at: Instant::now(),
+    }
+}
+
 /// The bytes of every file that Atlas keeps.
 pub fn size_kept(practice: &Practice) -> u64 {
     let size = sh(
@@ -180,6 +220,11 @@ impl Dice {
             .wrapping_mul(6_364_136_223_846_793_005)
             .wrapping_add(1_442_695_040_888_963_407);
         usize::try_from((self.0 >> 33) % most as u64).unwrap()
+    }
+
+    /// Mostly none, and two at the most.
+    pub fn few(&mut self) -> usize {
+        self.below(4).saturating_sub(1)
     }
 
     pub fn one_of<'a, T>(&mut self, of: &'a [T]) -> &'a T {

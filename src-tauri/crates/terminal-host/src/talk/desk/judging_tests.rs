@@ -17,12 +17,15 @@ use turn_engine::{LineBody, Talk, TalkStanding};
 
 use super::*;
 use crate::judging::{
-    CallEnd, CallLetGo, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite, OfATurn,
+    AnswerKey, CallEnd, CallLetGo, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite,
+    OfATurn, Parted,
 };
 use crate::sending::{HeldFrom, OwnMessage};
 use crate::talk::hook::SOCKET;
 use crate::talk::steps::{Begins, Offers};
 use crate::work_folder::WorkFolder;
+
+mod keys;
 
 const PATIENCE: Duration = Duration::from_secs(20);
 const BEFORE_A_CALL: &str = "PreToolUse";
@@ -34,10 +37,25 @@ struct ByName {
     begins_after: Duration,
     judges_after: Duration,
     before_takes: Duration,
+    looks_at_a_key: LooksAtAKey,
     never_says_no: bool,
     undo: Undo,
     /// What it hears beside the calls, and each call in between.
     heard: Arc<Mutex<Vec<String>>>,
+}
+
+#[derive(Clone)]
+enum LooksAtAKey {
+    /// As long as the next of these says, or not at all.
+    For(Arc<Mutex<Vec<Duration>>>),
+    /// Only once the program has the key.
+    TooLate,
+}
+
+impl Default for LooksAtAKey {
+    fn default() -> Self {
+        Self::For(Arc::default())
+    }
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +106,7 @@ impl JudgesCalls for ByName {
             did: Arc::clone(&self.kept),
             begins_after: self.begins_after,
             before_takes: self.before_takes,
+            looks_at_a_key: self.looks_at_a_key.clone(),
             undo: self.undo,
         }))
     }
@@ -111,6 +130,7 @@ struct Kept {
     did: Arc<Mutex<Vec<String>>>,
     begins_after: Duration,
     before_takes: Duration,
+    looks_at_a_key: LooksAtAKey,
     undo: Undo,
 }
 
@@ -160,8 +180,22 @@ impl KeepsTurns for Kept {
         self.did(format!("{call} waits and goes on"));
     }
 
-    fn may_go_on(&mut self, call: &str, _: SystemTime) {
-        self.did(format!("{call} may go on"));
+    fn may_go_on(&mut self, calls: &[&str], _: AnswerKey) -> Parted {
+        let LooksAtAKey::For(looks) = &self.looks_at_a_key else {
+            return Parted::NotYet;
+        };
+        let took = looks.lock().unwrap().pop();
+        thread::sleep(took.unwrap_or_default());
+        self.did(format!("{} may go on", calls.concat()));
+        Parted::InTime
+    }
+
+    fn may_have_gone_on(&mut self, calls: &[&str], _: AnswerKey) {
+        self.did(format!("{} may have gone on", calls.concat()));
+    }
+
+    fn may_have_gone_unseen(&mut self, calls: &[&str]) {
+        self.did(format!("{} may have gone unseen", calls.concat()));
     }
 
     fn never_ran(&mut self, call: &str) {
@@ -1041,8 +1075,16 @@ fn asks_about(call: &Value) -> Value {
 
 /// `end` is what becomes of the question.
 fn asked_about_a_write(end: impl FnOnce(&Scene, Child)) -> Vec<String> {
+    asked_where_a_key(LooksAtAKey::default(), |scene, hook| {
+        end(scene, hook);
+        until("told", || scene.did().len() == 4);
+    })
+}
+
+fn asked_where_a_key(looks_at_a_key: LooksAtAKey, end: impl FnOnce(&Scene, Child)) -> Vec<String> {
     let scene = Scene::new(ByName {
         never_says_no: true,
+        looks_at_a_key,
         ..ByName::default()
     });
     scene.prompt("write");
@@ -1053,7 +1095,6 @@ fn asked_about_a_write(end: impl FnOnce(&Scene, Child)) -> Vec<String> {
     asked(&scene);
     until("asked", || scene.did().len() == 3);
     end(&scene, hook);
-    until("told", || scene.did().len() == 4);
     let did = scene.did();
     assert_eq!(did[..3], ["begin", "before a", "asks a"]);
     did
@@ -1090,18 +1131,4 @@ fn whoever_keeps_the_turn_hears_what_became_of_a_question_before_the_agent_does(
         }
     });
     assert_eq!(did[3], "a may go on");
-}
-
-#[test]
-fn of_more_keys_than_one_nobody_is_told_which_was_the_answer() {
-    for keys in [&["x", "1", "y"][..], &["x1"]] {
-        asked_about_a_write(|scene, _| {
-            for key in keys {
-                scene.door().passes(key, || ());
-            }
-            until("told of two", || scene.did().len() == 5);
-            assert_eq!(scene.did()[3..], ["a may go on", "a may go on"]);
-            scene.kept.lock().unwrap().pop();
-        });
-    }
 }

@@ -15,7 +15,8 @@
   "errorPermissionDenied": "macOS 正在保护文件夹“{folder}”。请在系统设置的“隐私与安全性”下的“文件和文件夹”中允许 Ontology Atlas，然后重新打开。",
   "errorPermissionDeniedThisFolder": "这个",
   "trustSentence": "文件留在这台电脑上，Atlas 不上传任何内容。你连接的编程代理可能会把问题发送给它自己的服务商。",
-  "recentNote": "打开过的文件夹会列在这里，选中后右侧会显示它的地图。",
+  "openMine": "打开仓库或文件夹…",
+  "openNote": "打开仓库后就能直接把工作交给智能体。只是打开不会在文件夹里创建任何东西。",
   "stage": {
     "lastMap": "上次的地图 · {when}",
     "tip": "在列表中选择文件夹，即可看到它的地图",

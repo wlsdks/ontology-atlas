@@ -656,7 +656,8 @@ has an answer.
 What each request to an agent of a task changed in this repository, whether a tool or a
 command wrote it, kept for 14 days. The list groups the requests by ticket, by task or by
 agent; under it stands what was taken back here. A press on a group or on one request
-opens its files with their changed lines.
+opens its files with their changed lines. In Work the same undo stands under the
+[changed files](./work-status.md#tasks-handed-to-an-agent) of a task, for that task alone.
 
 **Undo** first shows what it would do, file by file: the lines that go, the files that
 are deleted or made again, and those that stay, with the reason. The next press does
@@ -688,21 +689,31 @@ A request belongs to the ticket whose branch it worked on, the last one begun by
 What is left out is named under the request, and stays as it is:
 
 - a file changed while two agents ran commands in one folder, or while nobody can say
-  whether the agent or the person wrote it: as they answered its question, after more than one
-  key in the terminal while it asked, before Atlas had looked, while a command was announced
-  that Atlas never heard to end (a rule or a hook stopped it, or the turn was interrupted), or
-  as the agent brought it back from a stash;
+  whether the agent or the person wrote it: between two keys in the terminal that may each
+  have answered its question, after such a key that went before Atlas had looked, before Atlas
+  had looked at all, while a command was announced that Atlas never heard to end (a rule or a
+  hook stopped it, or the turn was interrupted), or as the agent brought it back from a stash;
 - a file that another agent or task had left with the same text before, with the name of that
   agent and its request. Once the earlier request is past its 14 days the file is named
   without them, and stays all the same. A request is taken for the only writer of a text
   where nothing that is kept tells of another: one that is past its days, or one that an
   Atlas before this rule had already named as not told apart;
+- a whole copy that the agent made of a file with uncommitted words of the person or of
+  another agent, as `cp notes.md notes.bak` does: it may be the last place of them. A file
+  that the agent moved goes back to where it was, and stays where it cannot;
 - a file that the agent fetched from a stash or a branch, once that is dropped or deleted;
 - a file that was in the folder before and only now shows in Git, as when the agent
   rewrites `.gitignore`. It is not copied;
 - how many commands Atlas could not look at in time, whose changes may be missing;
 - how many files may hold a secret, by their name or because the text of such a file stands
   in them, and how many came with a pull or a switch.
+
+While an agent asks in the terminal whether it may write, a key that may be the answer waits for
+a look at the folder, a quarter of a second at the most. What the person wrote before it stays
+theirs, and what the call writes after the last such key can be undone. What they save while
+the key waits is named, and stays. Of words typed beside an answer, or while the command
+already runs, only the first three letters and each Return wait. In a folder where a look
+takes longer no key waits, and what changed until the look was done is named.
 
 A file Git ignores and one over 8 MB are never copied, and nothing outside the folder is
 seen. **What the person saves in the folder while a command of the agent runs counts as the

@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use agent_steps::{Limits, Settings, StepDesk};
 use agent_talk::RunsOn;
@@ -45,6 +46,14 @@ fn ended(id: &str, tool: &str, input: &Map<String, Value>) -> ToolCall {
         server_from: None,
         is_of_the_run: false,
         by: agent_talk::program::By::default(),
+    }
+}
+
+/// It waits for the look, however long that takes.
+fn held_key() -> AnswerKey {
+    AnswerKey {
+        pressed: SystemTime::now(),
+        goes_at: Instant::now() + Duration::from_mins(1),
     }
 }
 
@@ -147,10 +156,10 @@ fn what_the_person_writes_while_they_are_asked_is_never_the_agents() {
             }
             // A key that answers nothing, a line by hand, and then the yes.
             "x" => {
-                turns.may_go_on(id, SystemTime::now());
+                assert_eq!(turns.may_go_on(&[id], held_key()), Parted::InTime);
                 fs::write(shop.join("mine.md"), "by hand").unwrap();
-                turns.may_go_on(id, SystemTime::now());
-                fs::write(shop.join("whose.md"), "c\n").unwrap();
+                assert_eq!(turns.may_go_on(&[id], held_key()), Parted::InTime);
+                fs::write(shop.join("ours.md"), "c\n").unwrap();
                 turns.ended(&ended(id, "Bash", &run), CallEnd::Done);
             }
             // Interrupted, and nobody says of what.
@@ -163,7 +172,7 @@ fn what_the_person_writes_while_they_are_asked_is_never_the_agents() {
         .flat_map(|step| &step.files)
         .map(|file| &*file.path)
         .collect();
-    assert_eq!(files, ["c.md"]);
+    assert_eq!(files, ["c.md", "ours.md"]);
 }
 
 #[test]

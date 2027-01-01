@@ -14,28 +14,50 @@ const INSETS_PX = 40;
 export interface Cover {
   height: number;
   text: number;
+  /** Nothing of the terminal shows below it. */
+  isWhole: boolean;
+}
+
+export interface CoverNeeds {
+  /** Rows of the terminal that stay. */
+  keep: number;
+  /** The agent rests and nobody types to it, so a terminal with nothing below the file may go under it whole. */
+  mayTakeAll: boolean;
+  /** Changes with the opened text alone. */
+  reads: unknown;
+  /** Changes with what a person writes in it: the edge then goes down for it, and never back up. */
+  grows: unknown;
 }
 
 /**
- * How far the file reaches down over the terminal. `reads` changes with the opened text alone, so a fold that
- * opens, or a file that changes on disk, moves no edge under the person's eyes. `onCover` hears the rows covered
+ * How far the file reaches down over the terminal. A fold that opens, or a file that changes on disk, moves no edge
+ * under the person's eyes. `onCover` hears the rows covered
  * once the terminal has the keyboard.
  */
-export function useCover(terminal: OpenTerminal | null, keep: number, reads: unknown, boxRef: RefObject<HTMLElement | null>, bodyRef: RefObject<HTMLElement | null>, onCover: (rows: number) => void): Cover | null {
+export function useCover(terminal: OpenTerminal | null, { keep, mayTakeAll, reads, grows }: CoverNeeds, boxRef: RefObject<HTMLElement | null>, bodyRef: RefObject<HTMLElement | null>, onCover: (rows: number) => void): Cover | null {
   const [cover, setCover] = useState<Cover | null>(null);
-  const measure = useCallback(() => {
+  const measure = useCallback((isGrowing = false) => {
     const [box, body] = [boxRef.current, bodyRef.current];
     if (!terminal || !box || !body) return;
     const rem = rootFontPx();
     const place = box.parentElement!.clientHeight;
-    const { rowHeight, rows } = terminal.grid() ?? { rowHeight: LINE * rem, rows: Math.floor((place - INSETS_PX) / (LINE * rem)) };
+    const grid = terminal.grid();
+    const { rowHeight, rows } = grid ?? { rowHeight: LINE * rem, rows: Math.floor((place - INSETS_PX) / (LINE * rem)) };
     const [head, foot] = [box.querySelector('header')!.offsetHeight, FOOT * rem];
     const sizes = { head, body: body.offsetHeight, foot, rowHeight, rows };
-    const height = coveredRows({ ...sizes, keep }) * rowHeight;
-    setCover((before) => (before?.height === height ? before : { height, text: textHeight(height, head, foot, LINE * rem) }));
+    const covered = coveredRows({ ...sizes, keep });
+    const whole = box.parentElement!.parentElement!.clientHeight;
+    const isWhole = mayTakeAll && grid !== null && grid.lastRow < covered && whole > covered * rowHeight;
+    const needed = isWhole ? whole : covered * rowHeight;
+    setCover((before) => {
+      if (isGrowing && before && before.height >= needed) return before;
+      if (before?.height === needed && before.isWhole === isWhole) return before;
+      return { height: needed, text: textHeight(needed, head, foot, LINE * rem), isWhole };
+    });
     onCover(coveredRows({ ...sizes, keep: rowsKept(true) }));
-  }, [terminal, keep, boxRef, bodyRef, onCover]);
-  useLayoutEffect(measure, [measure, reads]);
-  useLayoutEffect(() => terminal?.onGrid(measure), [terminal, measure]);
+  }, [terminal, keep, mayTakeAll, boxRef, bodyRef, onCover]);
+  useLayoutEffect(() => measure(true), [measure, grows]);
+  useLayoutEffect(() => measure(), [measure, reads]);
+  useLayoutEffect(() => terminal?.onGrid(() => measure()), [terminal, measure]);
   return terminal ? cover : null;
 }

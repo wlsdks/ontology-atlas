@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { CURRENT_LOCAL_FS_HANDLE_ID, type LocalFsHandleRecord } from '@/entities/local-fs-handle';
+import { moveFolderDraft } from '@/shared/lib/agent-chat/chat-drafts';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { readPickedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
 import { ensureTauriChildDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
@@ -99,10 +100,12 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
     const location = state.location;
     if (!location || state.stage !== 'confirm' || state.atlasTaken) return;
     setState((s) => ({ ...s, stage: 'creating', errorText: null }));
+    let takeWordsBack = () => {};
     try {
       if (!state.reusesExisting) await ensureTauriChildDirectory(location.projectRoot, PROJECT_VAULT_DIR);
       const now = Date.now();
       const name = projectFolderName(location);
+      takeWordsBack = moveFolderDraft(location.projectRoot, location.vaultRoot);
       await openRecord({
         id: CURRENT_LOCAL_FS_HANDLE_ID,
         handle: createTauriVaultHandle(location.vaultRoot, name),
@@ -114,6 +117,7 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
       if (!state.holdsConcepts) handoff(location);
       setState(IDLE);
     } catch (error) {
+      takeWordsBack();
       // Staying on `confirm` keeps the path and button, so a fixable failure is one press from retry.
       setState((s) => ({ ...s, stage: 'confirm', errorText: failureCodeOrEmpty(error) }));
     }

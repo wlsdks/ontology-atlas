@@ -45,6 +45,7 @@
   "buildFromCodeSafetyFound": "새로 만들지 않고, 이 폴더에 있는 지도를 그대로 열어요.",
   "buildFromCodeFoundGo": "지도 열기",
   "buildFromCodeChooseAnother": "다른 폴더 고르기",
+  "buildFromCodeEndsTalk": "지도를 열면 지금 이 대화에서 일하는 에이전트는 멈춰요. 이미 고친 파일은 그대로 남아요.",
   "buildFromCodeAgentReads": "{agent}가 바로 코드를 읽기 시작해요. 읽은 코드는 {provider}에 보내고, 파일은 이 컴퓨터에 남아요.",
   "buildFromCodeUnknownProvider": "{agent}가 쓰는 AI 서비스"
 }

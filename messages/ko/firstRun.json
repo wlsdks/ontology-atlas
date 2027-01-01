@@ -15,7 +15,8 @@
   "errorPermissionDenied": "macOS가 「{folder}」 폴더를 보호하고 있어요. 시스템 설정 → 개인정보 보호 및 보안 → 파일 및 폴더에서 Ontology Atlas에 접근을 허용한 뒤 다시 열어 주세요.",
   "errorPermissionDeniedThisFolder": "이",
   "trustSentence": "파일은 이 컴퓨터에 그대로 있고 Atlas는 아무것도 올리지 않아요. 연결한 코딩 에이전트는 질문을 자기 제공자에게 보낼 수 있어요.",
-  "recentNote": "연 폴더는 여기 쌓이고, 고르면 오른쪽에 그 지도가 보여요.",
+  "openMine": "저장소나 폴더 열기…",
+  "openNote": "저장소를 열면 바로 에이전트에게 일을 맡길 수 있어요. 여는 것만으로는 폴더에 아무것도 만들지 않아요.",
   "stage": {
     "lastMap": "지난번 지도 · {when}",
     "tip": "목록에서 고르면 그 폴더의 지도가 보여요",

@@ -37,3 +37,7 @@ export { folderMemory } from "./model/folder-memory";
 export { asOwnAct } from "./model/own-acts";
 export { tellFilesMoved } from "./model/read-files";
 export { refreshChangedFileCount, useChangedFileCount, useKnownChangedFileCount } from "./model/use-changed-file-count";
+export { useAgentChanges } from "./model/agents/use-agent-changes";
+export { useTakeBack } from "./model/agents/use-take-back";
+export { TakeBackQuestion } from "./ui/agents/TakeBackQuestion";
+export { useSaidBackWords } from "./ui/agents/use-said-back-words";

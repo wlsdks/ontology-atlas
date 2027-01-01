@@ -28,16 +28,16 @@ Only the conversation of the map undoes a turn, and a code file that a command a
 these holds, and one that fails is not guessed at:
 
 1. How it stood before is known: Atlas read it, or the commit has it and Git was not told to look past it. A file that came was not in the folder under that name, ignored or not.
-2. It was written between the end of the look before and the end of the last call.
+2. It was written after the look before had ended and the call had gone on, not while the call waited for that look, and before the end of the last call.
 3. The end of a call that may have written it was heard, and it was written before that end. The calls that may have run then were all of one request. A call that began and was not heard to end proves nothing.
-4. It does not stand again as somebody else had left it, unless an undo would only add lines. And no stash or branch that held it is gone.
+4. It does not stand again as somebody else had left it, under this name or uncommitted under another, unless an undo would only add lines. And no stash or branch that held it is gone.
 
 - **State.** The commit `HEAD` names, and the bytes of each file that differs from it. Git holds the rest. Read with the kept index
   (`hardened_git::KeptIndexes`), so a folder Git does not remember costs one slow look and no more.
 - **Step.** The states right before and right after one call that may write, with its task, agent, conversation, request, ticket and time. What
   changed between two steps is nobody's: the person or another program did it.
 - **Two calls at once in one folder.** A file that the tool names is its own. For any other nobody can tell, so it is shown as such and never taken back.
-- **A call that waits for the person's answer** writes nothing yet, so what changes until then is not its own. An answer in Atlas waits for a new look. Of a key in the terminal nobody knows whether it was a yes, a no or nothing, until the call ends. Where it ended after one key, that key was the yes, and what followed the look is its own. After more keys than one, all since the first is named and left.
+- **A call that waits for the person's answer** writes nothing yet, so what changes until then is not its own. An answer in Atlas waits for a new look. Of a key in the terminal nobody knows whether it was a yes, a no or nothing, until the call ends. A key that may be the answer waits for a look, 250 ms at most, before the program has it. Once the call ends, what follows the last key is its own; what changed between two such keys is named and left. Where a look came late, all since the first key is named and left.
 - **Commits that were not made in this worktree during the call**, by the log of `HEAD` (a pull, a switch, a colleague's), brought files in. They are not its own.
 - **A file new to the look that stood on the disk before** (Git ignored it, or it lay elsewhere) is the person's: named, not copied, never deleted. It is known by its times and, as `sed -i` writes a file anew, by the names that Git ignored at the looks. Of a folder that is ignored whole, or a repository inside, only the folder's name is known, so what shows there is named as unsure. Only where a file with the same bytes is gone did the agent move it.
 - **Two names of one file on the disk** (`a.txt`, `A.txt` on a Mac) are never taken for a file that came and one that went.
@@ -45,6 +45,10 @@ these holds, and one that fails is not guessed at:
 - The call waits for the state before it, two seconds at most; calls that come at once wait one after another. After that it goes. What it wrote is not known then, and the step says so. The same where Git did not answer. After three slow looks nobody waits for five minutes.
 
 - **What an agent only brings back**, as `git stash pop` does, is of whoever wrote it. The files of a stash that went are named and left.
+
+- **A whole copy** of uncommitted text with words of somebody else in it (`cp a.txt a.bak`, or over a file that was there) is named and left, as it may be the last place of those words. It is known by the sum of its bytes among those that the looks found. A copy of text that is all the agent's own, or as a commit has it, and an empty file are the agent's. So is a file that it moved: both places go back in one undo, and where the old place cannot be given back the new one stays.
+
+- **What changed while a call waited for the look** was not written by the call. It is known by the time of the file, or as the file is not as it was read. Named and left.
 
 - **Text with another home.** What an agent fetches with `git stash apply`, `git checkout mine -- .` or `git merge --squash mine` counts as its change while the stash or the branch is there, since an undo loses nothing then. Once the stash is dropped or the branch is deleted, by whomever, and no other branch of this computer leads to it, the steps since it was made name its files and leave them. The stashes and branches of the last look are kept beside the steps, so one that goes while Atlas is closed is missed at the next start. Two kinds of steps keep their undo: one that ran on the branch that went, as a task's branch does after a squash merge, and one whose undo only puts lines back. Where Git has nothing left of what went, where more than six went at once, or where the kept list cannot be read, nobody can say which files it held, so those of every step it may be in are named.
 
@@ -60,7 +64,7 @@ A program tells Atlas before a call, and mostly after it. Between the two Atlas 
 | Refused by the program or in Atlas, and Atlas is told | Beginning, then the refusal | Nothing |
 | Stopped by a deny rule or by another hook | Beginning alone | What changes until the turn ends is named, but for what a call that did end wrote |
 | Asked about: let go in Atlas | Beginning, question, answer | What follows the answer |
-| Asked about: a key in the terminal | Beginning, question, a key | After one key and an end, what follows the key. Else named |
+| Asked about: a key in the terminal | Beginning, question, a key | What follows the last key, once its end is heard. What changed between two keys is named |
 | Refused in the terminal | Beginning, question, perhaps a key | Named from the key on, else nothing |
 | Interrupted, or the agent crashed or left | Beginning, and the end of the turn | Named |
 | Its end is lost | The same | Named |
@@ -101,6 +105,10 @@ Another home is known for a stash and for a branch of this computer that is dele
 
 One more: a file that Git ignores is not copied. Where the agent itself deletes or overwrites it, or moves it away and writes it whole anew, Atlas cannot give the old text back, and the new file under the new name is the agent's.
 
+One more: a copy is known whole alone. Where an agent put lines of the person's into another file (`cat a.txt b.txt > c.txt`), that file is the agent's, and an undo takes it out also where those lines stand nowhere else by then.
+
+One more: a call waits about a tenth of a second between the reading of a file and its start. Where the person saves in that moment in a file that stood as the commit has it, or in a new one, and the command then writes in that same file or moves it, nothing tells of the save. A tool that names its file has no such gap. On Linux and Windows the times of a disk may lie 20 ms behind the clock, so a new file of the last 20 ms counts as the command's there.
+
 ## Not in it
 
 An agent opened in a tab: that is the person's own shell, and no hook tells Atlas of its calls. Today a task starts with Claude Code alone, so Codex is not seen at all.
@@ -138,3 +146,5 @@ revisions. The repaired version was tried there again on 2026-12-31 with the rea
 - 2026-12-31: the three faults repaired, and the rule under them written down, as the same kind had come back by a new way each time. `by_chance.rs` plays a person and two agents in any order (ignored files, open questions, keys, stashes, forced adds, flags, a repository inside) and asks that no word of anybody else goes with an undo. The revision before lost words in 54 of 120 rounds. It found one way more, a popped stash. New: a file that holds secret text is not undone, as its copy could not be kept.
 - 2026-12-31: a third review and trial in the app. Held: the three repairs and the speed. One fault that blocked: a call that a deny rule or a hook stopped counted as running until the turn ended, so what the person saved then was deleted by an undo. A change is now an agent's only once the end of its call was heard, and the table of every way a call begins and ends says what is recorded for each. Also new: a dropped stash or a deleted branch takes the way back along, and a line that an agent threw away comes back where the undo takes none out. The random trial now stops calls, loses and delays their ends, runs them side by side and in the background, applies and drops stashes, and fetches from a branch and deletes it.
 - 2026-12-31: a fourth review, and a third trial in the app that held. New: the stashes and branches are kept on the disk, as one that went while Atlas was closed let an undo take the last copy; work done on a branch that was squash merged and deleted keeps its undo; a line that somebody added and an agent stashed and dropped comes back, while one they changed is named; an answer in Atlas after a key in the terminal leaves what came between to the person. The random trial closes Atlas too, and does not count the branch that is checked out as another home.
+- 2027-01-01: an answer typed in the terminal can be undone too. The look and the key had gone out together, and the agent wrote 0 to 1 ms after the key, before the look had ended, so all ten of ten such answers were left as unsure; now none of twelve. The key waits for the look, at most 250 ms, off the main thread (106 ms at the median on this repository of 19,867 files, debug build). The accepted gap of what the person saves while an approved command runs now also covers the calls that were answered with several keys, as what follows the last key is the call's.
+- 2027-01-01: a review of that change, and the random trial with a person who saves while a call waits. Repaired: an older fault, in which an agent's whole copy of the person's uncommitted text was undone after the original had been overwritten, so that their last words in the folder went; such a copy is named and left now. What was saved between the look and the key counted as the call's. A tool that names its file waits for the look too, as the time of a file did not tell a save in the same tick from the look: such a key had waited for nothing, and now waits as any other. Measured anew on this repository of 19,874 files, debug build, three times 60 keys each: 67 to 74 ms at the median for a command and 67 to 70 ms for a tool, 124 ms at most, none too late. Each of the three was seen failing first. Rounds 400 to 700 of both trials lost no word, where five of the first 40 did with the second fault put back.

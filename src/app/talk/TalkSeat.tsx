@@ -12,7 +12,7 @@ import { subjectSuggestions, type TalkTurnActivity } from "@/features/agent-talk
 import { agentChatDoor, hasSameValues, useTalkRequestsGivenBack, type FolderTalk, type TalkDoors, type TalkOffer, type TalkRuntimes } from "@/widgets/agent-talk-panel";
 import { focusWhenDrawn } from "@/shared/lib/focus-intent/focus-when-drawn";
 import { deadline } from "@/shared/lib/scheduling/delays";
-import { createChatDraftStore } from "@/shared/lib/agent-chat/chat-drafts";
+import { createChatDraftStore, folderDock } from "@/shared/lib/agent-chat/chat-drafts";
 import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
 import { reportChatDraftPresence, type ChatDraftPresence } from "./chat-draft-presence";
 import { focusAnswererPicker } from "./answerer-focus";
@@ -91,7 +91,7 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
   } = runtimes;
   const tellOwnTurn = useCallback((activity: TalkTurnActivity | null) => tellTurn(APP_TALK, activity), [tellTurn]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new store for each visit
-  const draftStore = useMemo(() => createChatDraftStore(folder && `map:${folder}`), [folder, visit]);
+  const draftStore = useMemo(() => createChatDraftStore(folder && folderDock(folder)), [folder, visit]);
   const preparedRequest = vaultAgentPrefill ?? askPrefill;
   const draftContextKey=JSON.stringify([folder,vaultAgentPrefill?.nonce,basis?.nonce]);
   const [draftContext,setDraftContext]=useState<ChatDraftPresence>(null);

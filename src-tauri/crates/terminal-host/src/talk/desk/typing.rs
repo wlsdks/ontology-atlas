@@ -283,12 +283,6 @@ impl Drop for IsSending<'_> {
     }
 }
 
-/// How many keys `text` is of, two standing for more.
-fn keys_in(text: &str) -> u8 {
-    let is_one = text.starts_with(ESCAPE) || text.chars().nth(1).is_none();
-    if is_one { 1 } else { 2 }
-}
-
 fn is_there(flow: &Flow) -> bool {
     flow.life() == Life::Running && matches!(flow.agent(), Some(Agent::Running))
 }
@@ -355,25 +349,29 @@ const fn why_not_there(look: &Look) -> WhyNotEntered {
 
 impl HookDoor {
     /// `types` hands `text` of the page's terminal to the program: in the same order as what Atlas types
-    /// itself, and never between its last look and its Return.
+    /// itself, and never between its last look and its Return. A key that may answer a question about a call waits a
+    /// moment for what stands to be looked at, and what is typed after it waits with it.
     pub(crate) fn passes<T>(&self, text: &str, types: impl FnOnce() -> T) -> T {
+        let _in_turn = self.passing.lock().unwrap_or_else(PoisonError::into_inner);
         let is_of_the_person = is_of_the_person(text);
         if is_of_the_person {
             self.leave_to_the_terminal();
         }
         let mut door = locked(&self.door);
-        if is_of_the_person && text != ESCAPE && text != TAB {
-            // Before the program has it.
-            if let Some(keeper) = &door.keeper {
-                keeper.may_be_answered(keys_in(text));
-            }
-        }
         if is_of_the_person || is_a_move(text) {
             door.typing.keys += 1;
             door.typing.last_key = Some(Instant::now());
             door.typing.answered_at = None;
             door.news.has_typed = true;
             self.shared.wake();
+        }
+        let may_answer = is_of_the_person && text != ESCAPE && text != TAB;
+        if let Some(keeper) = door.keeper.clone().filter(|_| may_answer) {
+            // Whoever hears the hooks goes through the same door.
+            drop(door);
+            keeper.may_be_answered(text.contains(RETURN));
+            door = locked(&self.door);
+            door.typing.last_key = Some(Instant::now());
         }
         types()
     }

@@ -29,7 +29,6 @@ import { DoorExampleRow } from "./DoorExampleRow";
 import { DoorKey } from "./DoorKey";
 import { DOOR_STARTERS, DoorStarterCards, type DoorStarter } from "./DoorStarterCards";
 import { DoorStage, type DoorPreview } from "./DoorStage";
-import { RecentSlotPlaceholder } from "./RecentSlotPlaceholder";
 import { StartedWorksLine } from "./StartedWorksLine";
 
 
@@ -37,7 +36,6 @@ import { StartedWorksLine } from "./StartedWorksLine";
 const bringIntoView = (line: HTMLElement | null) => line?.scrollIntoView?.({ block: "nearest" });
 
 /** Below the folder records, past a divider: the actions are not records, so they do not wear a record's row. */
-const DOOR_ACTIONS = "mt-2 grid justify-items-start gap-3 border-t border-[color:var(--color-divider)] pt-3 [@container_door_(max-height:44rem)]:mt-0 [@container_door_(max-height:44rem)]:border-t-0 [@container_door_(max-height:44rem)]:pt-0";
 const BROWSE_BUTTON = "min-w-0 max-w-full";
 const SECTION_HEADING = "text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]";
 
@@ -206,7 +204,6 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
   ) : null;
 
   const openKey = <DoorKey>{commandKey()}O</DoorKey>;
-  const browseLabel = opening && !flow.scaffolding ? t("busy") : tSwitch("choose.openAction");
   const merged = (
     <Link
       to="/$locale/changes/"
@@ -239,28 +236,23 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
   const openSection = firstRun ? (
     <section aria-labelledby="door-open-heading" className="flex flex-col gap-1.5">
       <h2 id="door-open-heading" className={cn(SECTION_HEADING, "flex h-7 shrink-0 items-center")}>{t("openShortTitle")}</h2>
-      <RecentSlotPlaceholder
-        note={t("recentNote")}
-        footer={
-          <div data-testid="door-actions" className={DOOR_ACTIONS}>
-            <Button
-              ref={firstRunBrowse}
-              variant="outline"
-              size="sm"
-              data-testid="first-run-open"
-              data-door-action="browse"
-              onClick={() => void handleOpen()}
-              disabled={busy}
-              className={BROWSE_BUTTON}
-            >
-              <FolderPlus size={ICON_SIZE.md} aria-hidden className="shrink-0 text-[color:var(--color-text-tertiary)]" />
-              <span className="truncate">{browseLabel}</span>
-              {openKey}
-            </Button>
-            {exampleRow}
-          </div>
-        }
-      />
+      <div data-testid="door-actions" className="grid justify-items-start gap-3">
+        <Button
+          ref={firstRunBrowse}
+          size="sm"
+          data-testid="first-run-open"
+          data-door-action="browse"
+          onClick={() => void handleOpen()}
+          disabled={busy}
+          className={BROWSE_BUTTON}
+        >
+          <FolderPlus size={ICON_SIZE.md} aria-hidden className="shrink-0" />
+          <span className="truncate">{opening && !flow.scaffolding ? t("busy") : t("openMine")}</span>
+          {openKey}
+        </Button>
+        <p className="break-keep text-label text-[color:var(--color-text-tertiary)] [@container_door_(max-height:44rem)]:hidden">{t("openNote")}</p>
+        {exampleRow}
+      </div>
     </section>
   ) : (
     <section aria-labelledby="door-open-heading" className="contents">
@@ -363,11 +355,6 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
                 onRootNameChange={setRootName}
                 onHoldsChange={setFolderHolds}
               />
-            ) : firstRun ? (
-              <>
-                {newSection}
-                {openSection}
-              </>
             ) : (
               <>
                 {openSection}
@@ -385,7 +372,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} unreached={active.unreached} preview={stagePreview} />
       </div>
 
-      <BuildFromCodeConfirmDialog build={flow.codeProject} agent={flow.codeAgent} />
+      <BuildFromCodeConfirmDialog build={flow.codeProject} offerOpenAsIs agent={flow.codeAgent} />
       <Dialog open={chooserHelpOpen} onClose={() => setChooserHelpOpen(false)} labelledBy="folder-chooser-help-title" size="sm">
         <h2 id="folder-chooser-help-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{tSwitch('choose.helpLabel')}</h2>
         <div className="mt-4 grid gap-3 text-body-lg text-[color:var(--color-text-secondary)]">

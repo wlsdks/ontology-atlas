@@ -34,8 +34,8 @@ pub(crate) struct Look {
     pub(crate) homes: Homes,
 }
 
-/// The times of a disk may lie so many milliseconds behind the clock.
-pub(crate) const DISK_LAGS_BY: i64 = 20;
+/// The times of a disk may lie so many milliseconds behind the clock. On a Mac none of 4,000 writes did.
+pub(crate) const DISK_LAGS_BY: i64 = if cfg!(target_os = "macos") { 0 } else { 20 };
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Looked {
@@ -570,6 +570,13 @@ impl Look {
     /// Whether Git was told to look past the file, and it did not show then.
     fn is_overlooked(&self, name: &str) -> bool {
         self.overlooked.contains(name) && !self.files.contains_key(name)
+    }
+
+    /// Those that differed and were written since they were read.
+    pub(crate) fn rewritten(&self, top: &Path) -> impl Iterator<Item = String> {
+        let files = self.files.iter();
+        let files = files.filter(|(name, looked)| stamp(top, name) != looked.stamp);
+        files.map(|(name, _)| name.clone())
     }
 
     /// The files that were copied, each with the sum of its bytes.

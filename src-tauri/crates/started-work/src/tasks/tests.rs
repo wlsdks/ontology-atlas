@@ -439,8 +439,8 @@ fn a_sentence_becomes_a_folder_beside_the_project_with_an_agent_that_received_it
 
     let message = "결제 화면 \"고쳐\" 줘. $(id) `id` '\\n' $HOME\n둘째 줄\t끝 ";
     let task = desk.started(message);
-    assert_eq!(task.branch, "결제-화면-고쳐-줘");
-    assert_eq!(task.folder, desk.at("shop-worktrees/결제-화면-고쳐-줘"));
+    assert_eq!(task.branch, "fix-payment-screen");
+    assert_eq!(task.folder, desk.at("shop-worktrees/fix-payment-screen"));
     assert_eq!((task.set_up, task.phase), (None, Phase::Ready));
     assert_eq!(task.title, "결제 화면 \"고쳐\" 줘");
     assert_eq!(task.commit.as_ref(), Some(&fetched));
@@ -510,7 +510,7 @@ fn a_name_in_use_gets_a_number_and_a_typed_one_is_refused_with_a_free_one() {
         &["update-ref", "refs/remotes/origin/on-remote", "HEAD"],
     );
     git(&shop, &["branch", "feat/a"]);
-    let apart = confined_files::decomposed_name("검색 창").replace(' ', "-");
+    let apart = confined_files::decomposed_name("검은 고양이").replace(' ', "-");
     git(&shop, &["branch", &apart]);
     fs::create_dir_all(desk.at("shop-worktrees/only-a-folder")).unwrap();
     git(&shop, &["tag", "v1.0"]);
@@ -521,7 +521,7 @@ fn a_name_in_use_gets_a_number_and_a_typed_one_is_refused_with_a_free_one() {
         ("fix login", "fix-login-2"),
         ("on remote", "on-remote-2"),
         ("feat", "feat-2"),
-        ("검색 창", "검색-창-2"),
+        ("검은 고양이", "검은-고양이-2"),
         ("only a folder", "only-a-folder-2"),
         ("v1.0", "v1.0-2"),
         ("release", "release"),
@@ -531,7 +531,7 @@ fn a_name_in_use_gets_a_number_and_a_typed_one_is_refused_with_a_free_one() {
     }
     for (typed, free) in [
         ("FIX-LOGIN", "FIX-LOGIN-4"),
-        ("검색 창", "검색-창-3"),
+        ("검은 고양이", "검은-고양이-3"),
         ("feat/a/b", "feat-a-b"),
         ("only-a-folder", "only-a-folder-3"),
         ("V1.0", "V1.0-3"),
@@ -557,8 +557,8 @@ fn a_name_in_use_gets_a_number_and_a_typed_one_is_refused_with_a_free_one() {
 #[test]
 fn hangul_stays_one_composed_name_in_git_and_on_the_disk() {
     let desk = Desk::new();
-    let task = desk.started(&confined_files::decomposed_name("검색 창"));
-    assert_eq!(task.branch, "검색-창");
+    let task = desk.started(&confined_files::decomposed_name("검은 고양이"));
+    assert_eq!(task.branch, "검은-고양이");
     let branches = git(
         &desk.at("shop"),
         &[
@@ -568,16 +568,16 @@ fn hangul_stays_one_composed_name_in_git_and_on_the_disk() {
             "--format=%(refname:short)",
         ],
     );
-    assert!(branches.lines().any(|branch| branch == "검색-창"));
+    assert!(branches.lines().any(|branch| branch == "검은-고양이"));
     let names = fs::read_dir(desk.at("shop-worktrees")).unwrap();
     let names: Vec<_> = names.map(|entry| entry.unwrap().file_name()).collect();
-    assert_eq!(names, ["검색-창"]);
+    assert_eq!(names, ["검은-고양이"]);
     // A disk of Linux holds two names there.
     #[cfg(target_os = "macos")]
     assert!(is_same_folder(
         &desk
             .at("shop-worktrees")
-            .join(confined_files::decomposed_name("검색-창").as_ref()),
+            .join(confined_files::decomposed_name("검은-고양이").as_ref()),
         &task.folder
     ));
 }
@@ -619,7 +619,7 @@ fn a_parent_nobody_may_write_in_leaves_branches_and_disk_as_they_were() {
     let StartAnswer::Started { task } = desk.work.start(&Turns::of_the_app(), &again) else {
         panic!("the same box tries again")
     };
-    assert_eq!((task.id, task.branch.as_str()), (again.id, "결제-고쳐"));
+    assert_eq!((task.id, task.branch.as_str()), (again.id, "fix-payment"));
     assert_eq!((task.unsent, task.phase), (None, Phase::Ready));
     assert_eq!(desk.work.list().unwrap().len(), 1);
 }

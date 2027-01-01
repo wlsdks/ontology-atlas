@@ -89,7 +89,7 @@ on the right, under
   as the person comes back to the box. Of an added project the sessions of other programs are not shown: those are read for the project
   the screen is about.
   Where there is one project, its name beside the lead line of a new task leads to **Choose another folder**, which
-  takes its place.
+  puts that one in the list as well and means the task for it. A folder that cannot be used makes way for it.
 - **Clone and New project.** Each asks one thing, an address or a name, and shows the folder it goes into, beside the project
   worked on last until **Change** shows another. While it is cloned the window tells how much has come and closes only by **Stop**.
   Sign-in is the computer's own Git's; Atlas asks for no password. An empty project gets a first commit, since a
@@ -118,13 +118,15 @@ on the right, under
   address opens in the person's own browser, and the row says so.
 
 - **New task.** `⌘N` (`Ctrl+Shift+N` elsewhere) comes to the sentence in Work, and on every other screen opens the same
-  form in a window. One sentence and Enter: Atlas makes
+  form in a window. A sentence that was not started is there again after Atlas was quit, with the ticket it was
+  filled from and every choice beside it. One sentence and Enter: Atlas makes
   a branch and a worktree at `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
   Code with the sentence. It copies and installs nothing. Where the person's
   shell finds no `claude`, nothing is made: the form says so with the way to Agents, already before the press if the shell was asked before, and each
   press asks it anew. An alias or a function counts, and a shell that says nothing for
   five seconds holds no start back.
-- **New branch, or one that is there.** Both stand behind one choice of the box. A new branch gets a name from the sentence, which can be typed over, and
+- **New branch, or one that is there.** Both stand behind one choice of the box. A new branch gets a name from the sentence, which can be typed over: an
+  everyday Korean sentence gives an English name (`fix-payment-screen`), and one with a word Atlas does not know stays Korean. It
   leaves from the base branch or another one picked for this worktree alone. Or the person picks a branch of this
   computer or of a remote, with the subject and the time of its last commit beside it. Those with no worktree come first, then those whose
   worktree is free, then those an agent works on; Fetch brings the list up to
@@ -158,7 +160,7 @@ on the right, under
 - **Opened from the menu bar.** A press on a session there opens its project first where another one is open, with
   the question All projects asks before a conversation ends, and then Work with that session selected. A map open in
   the same repository, or in a worktree of it, stays. Where the window cannot open the project, which was chosen for
-  its code alone or has no map, the open one stays too. Work shows the session's own repository, whatever code the
+  its code alone, the open one stays too. Work shows the session's own repository, whatever code the
   open map is connected to. A session that ended meanwhile leaves Work as it opens by itself.
 - **Fold.** The list, the agent and the right panel stand on one ground, the agent and its terminal in a
   rounded box as the blocks on either side of it are. `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
@@ -235,8 +237,8 @@ on the right, under
   not entered. While a turn runs **Stop**
   stands to the left of Send; `Escape` in the box does the same. While a question
   waits neither acts, and `Enter` says to answer it first. What is written stays with
-  its task through other tasks, screens and the terminal, in memory only, so
-  quitting asks first.
+  its task through other tasks, screens, the terminal and a quit of Atlas, on this
+  computer alone, until it is sent or cleared.
 - **Answer here.** What the agent asks stands over the top of its terminal, or at the foot of its conversation, whole:
   a command one step a line, an edit as changed lines with a line end that alone
   changes said in words, a whole file by the lines that go and come, a plan (as its source where Markdown
@@ -303,7 +305,9 @@ on the right, under
   branch only after a second press, as other tasks use it. The words go through the same way as the message box and leave
   what is half written there. An ended conversation is continued with them. The card then says what was asked until the
   agent's turn ended and Git was read again, or that the agent waits for an answer, and shows what is next. One that was not
-  sent says why, and so does one after which the same is still left. An agent in another
+  sent says why, and so does one after which the same is still left. One button at a time is the light one: until a changed
+  file was opened since the agent's last turn ended that is **See the changes**, while a file is open none, and afterwards
+  the next step. Atlas remembers the opening only until it is closed. An agent in another
   app gets the sentence to copy instead. While the agent works on something else, and with nothing left, there is no card.
   While that panel is folded, as in a small window, the same step is the top line of the message box, or stands under the
   terminal, and the merge asks its question there.
@@ -315,6 +319,10 @@ on the right, under
   Where Git has the task's commits in the main branch, all or some of them, a line says that they are merged.
   A file whose lines are not counted, as one with a secret's name, is one of the count all the same.
   **See the changes** opens the file read last, or the first; while one is open the same button closes it.
+  **Undo the agent’s changes** under the files names the file it is about, or how many. It opens the question of Git's
+  [Agent changes](./git.md#agent-changes) for what this task's agent changed in this task's folder, and says how many of the
+  other changed files stay. Afterwards the same place says what was undone, with **Bring back**, which stays as long as it can
+  be brought back, over the undo of what is left. Without a kept change, and while the agent works, there is no such row.
   Order holds while the agent writes and starts from the largest when the task is
   chosen again. The list's finished rows and the title bar use the same answer.
   Atlas asks when something happened, at most every 5 seconds while files change.
@@ -331,7 +339,24 @@ on the right, under
   lines below what is in sight. The text stays as it was read until **Show the change** is pressed. It
   shows up to 3,000 changed lines, and a file that may hold a secret by its name or its history gets a
   sentence instead. A secret written out in any other file is drawn as `••••`
-  ([which ones](./git.md#secrets-in-shown-code)). The text is held in memory only and dropped when it closes.
+  ([which ones](./git.md#secrets-in-shown-code)). The text is held in memory only and dropped when it closes,
+  but for the lines a note is about.
+- **Notes on lines.** A press on a line of an open changed file opens a field under it; a drag over the numbers, or `Shift` and
+  a press, takes several lines. `↑` and `↓` go from line to line, `Shift` with them takes more, `Enter` writes or edits,
+  `Delete` removes. However the field is left, its words stay as a note, and an empty one leaves nothing. A press that ends a
+  selection opens none, so code can still be copied. Each note also stands under its file in the list, where a press leads to
+  its line. While notes wait, the first card of the result says how many, the one being written among them, in the place of the commit, and the
+  task's row says it in the place of what Git still needs: **See the text** shows
+  the one message they become, each with its file, line numbers and a quote, and **Send to the agent** or `⌘Enter` in the file
+  or its field sends it, goes on with an ended conversation, and closes the file. Notes the agent did not get stay, with the reason. To an
+  agent in another app the message can only be copied. Where the notes may have reached it another way, as by that copy or as text that stands in
+  the terminal, **The agent has them, clear the notes** lets go of those. An agent that was started again with them and
+  leaves without having read them gives the message back in the task's message box. One that was running does not. The message
+  says that its quotes are data, spells out what a line or a file name hides, and puts a space after an `@` that stands before a path in a quoted line, so that no file is attached. A note is
+  deleted from the list too. After **Show the change** a note goes with its lines: one that was in the file at the start by its number then, an
+  added one by its text. One whose lines are gone stays at its number, says so and quotes what they were. Notes are kept on this computer, with the lines they quote, until they are sent or removed, also through a quit. While the
+  agent rests and nothing it wrote stands lower, the open file takes the whole height
+  (`model/work/line-notes.ts`, `ui/work/file/use-line-notes.tsx`, `ui/work/left/use-notes-send.ts`).
 - **More terminals.** `+` on the right opens a plain one in the same folder; at
   most twelve are open across all tasks. Leaving the screen ends none.
 - **End, and quit.** The menu at the task's name holds its branch, Rename,
@@ -1123,8 +1148,8 @@ took 1.6 s on this Mac. Spec:
 
 | State | What shows |
 |---|---|
-| No repository, or the open folder is in none and no code folder is connected | which project to work in, with the Connect code folder offer; no list. Where tasks were started before, their list. The panel of this computer offers the choice of a folder until one may be read |
-| Not a repository | the page a task starts on, whose box says `workStatus.notRepository` and starts nothing, over the folder's own terminal; only for a folder a person picked or connected |
+| No repository, or the open folder is in none, is not code without a map, and no code folder is connected | which project to work in, with the Connect code folder offer; no list. Where tasks were started before, their list. The panel of this computer offers the choice of a folder until one may be read |
+| Not a repository | the page a task starts on, whose box says `workStatus.notRepository` and starts nothing, over the folder's own terminal; only for a folder a person picked or connected, or for code without a map that was opened itself |
 | Git refuses the repository (damaged, or owned by another user) | the shared failure stage: `workStatus.gitRefused` naming the repository, `workStatus.gitRefusedBody`, which names `git status`, and Read again |
 | A first read that Git did not finish in 30 seconds | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.lateBody`, and Read again; Atlas asks again a minute after each late read |
 | Git missing | `atlasGit.install.*` |

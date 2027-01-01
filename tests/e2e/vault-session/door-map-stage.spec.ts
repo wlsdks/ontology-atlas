@@ -98,7 +98,7 @@ test('an organization folder counts its jobs, then names them once the older rec
   await expect(names).toHaveText(['Booking replies', 'Weekly stock report']);
 });
 
-test('a true first run builds one of the example maps, captioned as one, the starters first', async ({ page }) => {
+test('a true first run builds one of the example maps, captioned as one, opening a folder first', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 832 });
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true });
   await page.goto('/en/?guides=off');
@@ -108,7 +108,7 @@ test('a true first run builds one of the example maps, captioned as one, the sta
   expect(await page.locator('[data-testid="door-scene"] [data-scene-mark]').count()).toBeGreaterThan(20);
   const starters = await page.getByTestId('door-starters').boundingBox();
   const browse = await page.getByTestId('first-run-open').boundingBox();
-  expect(starters!.y).toBeLessThan(browse!.y);
+  expect(browse!.y).toBeLessThan(starters!.y);
 });
 
 test('under reduced motion the stage is a finished still frame', async ({ page }) => {

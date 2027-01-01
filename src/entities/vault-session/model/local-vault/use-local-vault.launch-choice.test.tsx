@@ -401,6 +401,17 @@ describe('useLocalVaultInternal launch path', () => {
     expect(heldOpens.read).toHaveBeenCalledTimes(1);
   });
 
+  it('resumes without asking where a project and the map made in it are all that is known', async () => {
+    const map = { ...record('shop'), desktopRootPath: '/work/shop/atlas' };
+    store.getLocalFsHandle.mockResolvedValue(map);
+    store.listRecentLocalFsHandles.mockResolvedValue([map, { ...record('shop-as-it-is'), desktopRootPath: '/work/shop' }]);
+
+    const hook = renderHook(() => useLocalVaultInternal());
+
+    await waitFor(() => expect(hook.result.current.restoreAttempted).toBe(true));
+    expect(hook.result.current.awaitingVaultChoice).toBe(false);
+  });
+
   it('stops at the chooser when two folders are known, and reads neither', async () => {
     const current = record('atlas');
     store.getLocalFsHandle.mockResolvedValue(current);
