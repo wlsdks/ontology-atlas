@@ -9,8 +9,8 @@ routes: [/for-you]
 # For you
 
 For you lists, in one place, what agents and documents ask the person in the open folder. A document's
-question and a stopped Atlas agent's command or read outside the folder are answered here; every other
-row opens the screen where it is decided. Claude Code memory proposals are not asked here: they wait in
+question, what the agent of a task asks, and a stopped Atlas agent's command or read outside the folder are
+answered here; every other row opens the screen where it is decided. Claude Code memory proposals are not asked here: they wait in
 Harness › Improve (decision `2026-12-30-needs-you-asks-one-thing-at-a-time`).
 The plans and their acceptance criteria live in
 [the page's spec](../specs/2026-12-19-for-you-tab.md) and
@@ -58,6 +58,10 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   Behind a question or a kept document that is the document itself, with its name, its file,
   **Open document** and **Show on map**, and the text whole. Only the document scrolls, so the question and its field stay in
   view. Behind a stopped agent stand the task, the folder and the branch.
+- What the agent of a task asks is answered here on the card Work shows for it, whole, with the same buttons, the
+  same field for what to do instead and one list of both: a half-written answer begun here stands in Work too. Enter
+  on the row goes to the card and Escape back to the row; the item's head leads to the task in Work. A question Claude
+  Code draws only in its terminal, and a session Atlas did not start, are answered there, and the item says so.
 - A question that holds none of the letters of the reader's language says that it stands as the document
   has it, and that an answer in the reader's language is written in the document's.
 - A kept document is headed by its agent's note or, without one, its first open question; the rest of

@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { Button } from '@/shared/ui';
+import { TaskAnswer, useTaskAnswer } from '@/widgets/work-monitor';
 
 import { autoPullAsk, type ForYouAutoPullRow, type ForYouCutOffRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
 import { CutOffStage } from './CutOffStage';
@@ -10,7 +11,7 @@ import { AskStage, type RequestAnswers } from './AskStage';
 import { useRowTitle } from './ForYouQueue';
 import { KeptStage } from './question/KeptStage';
 import { QuestionStage, type QuestionStageProps } from './question/QuestionStage';
-import { FactRows, StageAct, StageCard, StageHead, StopClock, type Fact } from './stage-parts';
+import { ACT_LINK, FactRows, StageAct, StageCard, StageHead, StageItem, StopClock, type Fact } from './stage-parts';
 
 export interface StageProps {
   row: ForYouRow;
@@ -19,6 +20,8 @@ export interface StageProps {
   onDismiss: (row: ForYouCutOffRow) => void;
   requests: RequestAnswers;
   question: Omit<QuestionStageProps, 'row' | 'leaving'>;
+  /** Gives the keyboard back to the open item's row. */
+  onLeaveCard: () => void;
   /** The item just left, still fading: it takes no part in reading or testing the page. */
   leaving?: boolean;
 }
@@ -36,7 +39,7 @@ export function ForYouStage({ row, leaving = false, ...props }: StageProps) {
   );
 }
 
-function RowStage({ row, nowMs, onOpen, onDismiss, requests, question, leaving }: StageProps) {
+function RowStage({ row, nowMs, onOpen, onDismiss, requests, question, leaving, onLeaveCard }: StageProps) {
   switch (row.kind) {
     case 'question':
       return <QuestionStage row={row} leaving={leaving} {...question} />;
@@ -49,7 +52,7 @@ function RowStage({ row, nowMs, onOpen, onDismiss, requests, question, leaving }
     case 'autoPull':
       return <AutoPullStage row={row} onOpen={onOpen} />;
     case 'session':
-      return <SessionStage row={row} onOpen={onOpen} />;
+      return row.task === null ? <SessionStage row={row} onOpen={onOpen} /> : <TaskStage row={row} task={row.task.id} onOpen={onOpen} onLeaveCard={onLeaveCard} />;
   }
 }
 
@@ -82,18 +85,43 @@ function AutoPullStage({ row, onOpen }: { row: ForYouAutoPullRow; onOpen: (row: 
   );
 }
 
+/** Where a waiting agent works. */
+function usePlaceFacts(row: ForYouSessionRow): Fact[] {
+  const t = useTranslations('forYou');
+  return [
+    ...(row.project ? [{ id: 'project', label: t('fact.project'), value: row.project }] : []),
+    ...(row.branch && row.branch !== row.worktree ? [{ id: 'branch', label: t('fact.branch'), value: row.branch, mono: true }] : []),
+    ...(row.path ? [{ id: 'folder', label: t('fact.folder'), value: displayFolderPath(row.path), title: row.path, mono: true }] : []),
+  ];
+}
+
+/** The agent of a task asks: the very card that Work shows, answered here. Where Atlas heard no question, the way to Work. */
+function TaskStage({ row, task, onOpen, onLeaveCard }: { row: ForYouSessionRow; task: string; onOpen: (row: ForYouRow) => void; onLeaveCard: () => void }) {
+  const t = useTranslations('forYou');
+  const facts = usePlaceFacts(row);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const view = useTaskAnswer({ task, goesOn: false, readAtMs: 0, isFileOpen: false });
+  if (view.asks.length === 0 && view.shows === null) return <SessionStage row={row} onOpen={onOpen} />;
+  return (
+    <StageItem testId="for-you-card" behind={<FactRows facts={facts} />}>
+      <StageHead kind="session" name="Claude Code" detail={row.task?.name}>
+        <button type="button" data-testid="for-you-action" onClick={() => onOpen(row)} className={ACT_LINK}>{t('action.workshop')}</button>
+        <StopClock since={row.firstSeenMs} atLeast />
+      </StageHead>
+      <div data-testid="for-you-task-ask" className="mt-4 flex max-h-[64cqh] flex-col">
+        <TaskAnswer view={view} isLarge isOutsideWork terminal={null} focusBelow={onLeaveCard} titleRef={titleRef} />
+      </div>
+    </StageItem>
+  );
+}
+
 /**
  * An agent waiting in a worktree. Of a session that Atlas did not start it holds only what the session
  * and worktree lists say (decision 37ad7ca2); the agent of a task tells Atlas its question itself.
  */
 function SessionStage({ row, onOpen }: { row: ForYouSessionRow; onOpen: (row: ForYouRow) => void }) {
   const t = useTranslations('forYou');
-  const facts: Fact[] = [
-    ...(row.project ? [{ id: 'project', label: t('fact.project'), value: row.project }] : []),
-    ...(row.branch && row.branch !== row.worktree ? [{ id: 'branch', label: t('fact.branch'), value: row.branch, mono: true }] : []),
-    ...(row.path ? [{ id: 'folder', label: t('fact.folder'), value: displayFolderPath(row.path), title: row.path, mono: true }] : []),
-    { id: 'asks', label: t('fact.asks'), value: row.asks || t('session.unread') },
-  ];
+  const facts: Fact[] = [...usePlaceFacts(row), { id: 'asks', label: t('fact.asks'), value: row.asks || t('session.unread') }];
   return (
     <StageCard
       head={

@@ -79,18 +79,6 @@
       "title": "Run long commands in the background",
       "problem": "{count, plural, one {# Bash or Agent call} other {# Bash or Agent calls}} held the session for more than 3 minutes, {minutes} in all; the longest took {longest}. Calls already in the background are not counted. A call's time includes any wait for your permission, which Claude Code does not record apart."
     },
-    "movedPaths": {
-      "title": "Paths that moved",
-      "problem": "{count, plural, one {# path} other {# paths}} in {notes, plural, one {# note} other {# notes}} name files Git moved, so the agent looks in the old place and finds nothing."
-    },
-    "index": {
-      "title": "Repair the index",
-      "problem": "{count, plural, one {# link} other {# links}} in the memory index repeat another link or name a note that is not in the folder."
-    },
-    "unlisted": {
-      "title": "A note missing from the index",
-      "problem": "{note}, last changed {date}, is not in the index, so Claude Code does not see it at session start. Read it below before you keep this."
-    },
     "waitTurns": {
       "title": "Wait for one notice, not by checking again",
       "problem": "In {sessions, plural, one {# session} other {# sessions}} the agent spent {turns, plural, one {# turn} other {# turns}} only waiting for something to finish or checking whether it had, {largest} in the largest. Each of those turns re-read the whole conversation: {tokens} in all."
@@ -102,7 +90,6 @@
     }
   },
   "evidence": {
-    "title": "Where it happened",
     "colAgent": "Agent",
     "colSession": "Session",
     "colTime": "Time",
@@ -157,7 +144,6 @@
   "read": {
     "sessions": "{sessions, plural, one {# session} other {# sessions}} and {subagents, plural, one {# subagent run} other {# subagent runs}} from {from} to {to}, in {folders}",
     "memory": "{notes, plural, one {# note} other {# notes}} in {path}",
-    "git": "Git history at {commit}",
     "kept": "Not kept: what you or the agent wrote. Numbers stay {days} days on this Mac, also after Claude Code deletes a session.",
     "dismissed": "{count} dismissed",
     "restore": "Restore",

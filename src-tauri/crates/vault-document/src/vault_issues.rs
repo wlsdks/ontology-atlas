@@ -8,7 +8,7 @@ use answer_format::whitespace::trim;
 
 use crate::frontmatter::Frontmatter;
 use crate::loaded_document::LoadedDocument;
-use crate::reference_index::ReferenceIndex;
+use crate::reference_index::{ReferenceIndex, is_code_path};
 use crate::relations::neighbor_refs;
 use crate::schema::{CONTAINMENT_KEYS, kind_absent_by_contract, node_uid_issue};
 use crate::validation::{Issue, MISSING_EXPECTED_FIELD, Severity};
@@ -39,16 +39,6 @@ impl VaultNote for LoadedDocument {
 #[derive(Debug, Default)]
 pub struct VaultIssues {
     by_slug: HashMap<String, Vec<Issue>>,
-}
-
-/// Whether an entry under `elements:` is a path to code rather than a name of a node.
-fn is_path_like(reference: &str) -> bool {
-    ["src/", "mcp/", "cli/", "scripts/", ".claude/"]
-        .iter()
-        .any(|prefix| reference.starts_with(prefix))
-        || reference.rsplit_once('.').is_some_and(|(_, extension)| {
-            !extension.is_empty() && extension.bytes().all(|byte| byte.is_ascii_alphanumeric())
-        })
 }
 
 /// The `slug:` a document declares, trimmed, when it declares one.
@@ -264,7 +254,7 @@ impl VaultIssues {
     ) {
         for document in documents {
             for neighbor in neighbor_refs(document.frontmatter()) {
-                if neighbor.key == "elements" && is_path_like(&neighbor.reference) {
+                if neighbor.key == "elements" && is_code_path(&neighbor.reference) {
                     continue;
                 }
                 if index.resolves(&neighbor.reference) {

@@ -15,16 +15,6 @@
       "body": "Notion 계정에 있는 페이지와 데이터베이스.",
       "example": "API 설계 문서들"
     },
-    "confluence": {
-      "title": "Confluence",
-      "body": "Confluence 스페이스의 페이지.",
-      "example": "핸드북 스페이스 전체"
-    },
-    "jira": {
-      "title": "Jira",
-      "body": "Jira의 이슈와 설명.",
-      "example": "플랫폼 보드의 열린 이슈"
-    },
     "github": {
       "title": "GitHub",
       "body": "저장소의 이슈·PR·위키 문서.",

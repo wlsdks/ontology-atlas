@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { useTickets } from '@/shared/lib/tickets/use-tickets';
 import { useToast } from '@/shared/ui/toast/toast';
+import { StateGlyph } from '@/widgets/work-monitor';
 
 import { canBeChosen } from '../../../model/work/branch-choices';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
@@ -15,7 +16,6 @@ import { LEFT_GLYPH, useLeftWords } from '../left/use-left-words';
 import { Lines } from '../Lines';
 import type { WorktreeForm } from '../new-worktree/use-worktree-form';
 import { useWhen } from '../new-worktree/use-when';
-import { StateGlyph } from '../StateGlyph';
 import { FOCUS_CLASS } from '../work-classes';
 import { BranchCard, TaskCard, TicketCard, type TaskCardProps } from './RecentCard';
 

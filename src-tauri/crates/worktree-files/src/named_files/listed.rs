@@ -22,7 +22,7 @@ const BYTES_READ: u64 = 32 * 1024 * 1024;
 const WALKS_FOR: Duration = Duration::from_secs(2);
 const ENTRIES_WALKED: usize = 100_000;
 /// Beside `.env…` and what `is_credential_name` knows. Folded.
-const KEEPS_SECRETS: [&str; 14] = [
+const KEEPS_SECRETS: [&str; 15] = [
     ".aws",
     ".docker",
     ".git-credentials",
@@ -36,7 +36,19 @@ const KEEPS_SECRETS: [&str; 14] = [
     ".ssh",
     ".yarnrc.yml",
     "_netrc",
+    "kubeconfig",
     ".git",
+];
+
+/// Password stores, private keys, and what Terraform keeps secrets in.
+const SECRET_ENDINGS: [&str; 7] = [
+    ".gpg",
+    ".kdbx",
+    ".p8",
+    ".ppk",
+    ".tfstate",
+    ".tfvars",
+    ".tfvars.json",
 ];
 
 /// The one reader of the names below a folder.
@@ -137,9 +149,21 @@ fn keeps_a_secret(name: &str) -> bool {
     let folded = folded_name(name);
     folded.starts_with(".env")
         || KEEPS_SECRETS.contains(&folded.as_str())
-        || folded.starts_with("id_ecdsa")
-        || folded.ends_with(".p8")
+        || is_service_account_key(&folded)
+        || ["id_dsa", "id_ecdsa", "id_ed25519", "id_rsa"]
+            .iter()
+            .any(|start| folded.starts_with(start))
+        || folded.contains(".tfstate.")
+        || SECRET_ENDINGS.iter().any(|end| folded.ends_with(end))
         || is_credential_name(name)
+}
+
+/// Code may be called so too, and a key is always JSON.
+fn is_service_account_key(folded: &str) -> bool {
+    folded.ends_with(".json")
+        && ["serviceaccount", "service-account", "service_account"]
+            .iter()
+            .any(|name| folded.contains(name))
 }
 
 /// A quote would end the name where a program reads it, and a break would end its line.

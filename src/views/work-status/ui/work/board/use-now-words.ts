@@ -1,10 +1,9 @@
 import { useTranslations } from 'use-intl';
 
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
-import { useAgeWords } from '@/widgets/work-monitor';
+import { type RowGlyph, useAgeWords } from '@/widgets/work-monitor';
 
 import type { BoardLine, Now } from '../../../model/board/board-lines';
-import type { RowGlyph } from '../StateGlyph';
 
 export const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 

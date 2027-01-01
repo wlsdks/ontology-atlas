@@ -3,11 +3,10 @@ import { useTranslations } from 'use-intl';
 import type { AgentStanding } from '@/shared/contract/task-asks';
 import { terminalAccount } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
-import { agentTerminalOf, runsAgent, type WorkRow } from '@/widgets/work-monitor';
+import { agentTerminalOf, type RowGlyph, runsAgent, type WorkRow } from '@/widgets/work-monitor';
 
 import type { StartAccount } from '../new-worktree/use-start-accounts';
 import { showTerminalOf } from '../talk/use-agent-talk';
-import type { RowGlyph } from '../StateGlyph';
 import { senders, whyNotPassed, type NotPassed, type Passing, type Receiver, type ReceiverIs } from './passing';
 
 type TaskRow = Extract<WorkRow, { kind: 'task' }>;

@@ -376,18 +376,13 @@ impl EvidenceRows {
         self.notes.iter().map(|note| &*note.path)
     }
 
-    /// Every note's cited code. A note is listed by its file's name and by the `slug` it states.
+    /// Every note's cited code.
     fn cited_paths(&self) -> CitedPaths<'_> {
-        let stated = self.notes.iter().filter_map(|note| {
-            let slug = note.frontmatter.text("slug").map(trim)?;
-            (!slug.is_empty()).then_some((slug, &note.frontmatter))
-        });
-        // The file's name last, so no stated slug takes it from the note that has it.
-        let filed = self
-            .notes
-            .iter()
-            .map(|note| (&*note.slug, &note.frontmatter));
-        CitedPaths::of(stated.chain(filed))
+        CitedPaths::of(
+            self.notes
+                .iter()
+                .map(|note| (&*note.slug, &note.frontmatter)),
+        )
     }
 }
 

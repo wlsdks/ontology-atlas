@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut } from '@/features/agent-talk';
+import { spelledOut } from '@/shared/lib/agent-chat/spelled-out';
 import type { KeptDetail } from '@/shared/contract/task-asks';
 import { StepChange, StepText } from '@/shared/ui/agent-dock/step-lines';
 

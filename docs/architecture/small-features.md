@@ -11,7 +11,7 @@ date: 2027-01-01
 For a feature with a setting, a stored choice, a Rust side, a part on every screen or a place on the map. It
 stands in its own folders, two lists hold one line each for it, and nothing else names it but the one screen
 that may draw it. `src/features/agent-attention/` is one of them; copy its shape. `src/features/gray-area/` is
-one that stands on the map.
+one that stands on the map, and `src/features/list-folders/` one in the list of Work.
 
 A part of one screen with none of these is an ordinary folder that its screen imports, and needs nothing
 from this page. A new screen is not a small feature: [layers.md](layers.md), section 5, says where it goes.
@@ -87,6 +87,25 @@ The seat does not carry these yet, since no listed feature needs one. A feature 
 
 The entry in the concept's menu, the chip beside a saved set and the way back from another screen are the
 map's; a feature writes none of them.
+
+**In the list of Work**, `list` of `feature.ts` puts boxes among the projects, each with a head and the projects it
+holds. `src/features/list-folders/`, the folders a person sorts projects into, is the one that does:
+
+```ts
+list: { useBoxes: useLampBoxes },
+```
+
+- The hook answers a `ProjectBoxes` of `src/shared/lib/features/list-seat.ts`: which projects each box holds, what
+  to keep when one is moved, and how the boxes, their menus and a row in the list's options are drawn.
+- The list moves the projects, by the pointer, the keys and the menu, and tells the screen reader. The feature
+  draws by the `ProjectList` it is handed, and reaches nothing else of the screen.
+- One feature sorts the projects at a time; the list takes the first that has `list`.
+- Where its drawing throws, its projects stand in the list without boxes. What the hook throws is not caught, so
+  read a damaged value as none.
+- It is read before the first screen. Words that come with Work alone, as those of an editable name, the list
+  draws for it (`nameField`).
+
+It does not carry these yet: a sign or a button in a row, a button at the head of the list, an order of the tasks.
 
 **The Rust side**, only if it needs the system, the window or a file:
 

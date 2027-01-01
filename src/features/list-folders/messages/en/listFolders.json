@@ -1,0 +1,13 @@
+{
+  "newFolder": "New folder",
+  "intoNewFolder": "Move to a new folder",
+  "takeOut": "Take out of the folder",
+  "renameFolder": "Rename folder",
+  "removeFolder": "Remove folder, keep its projects",
+  "folderMenu": "Edit the folder {folder}",
+  "folderHolds": "{count, plural, =1 {1 project} other {{count} projects}}",
+  "folderEmpty": "Drag a project here",
+  "sort": "Sort into folders",
+  "movedInto": "{project} is in {folder}",
+  "movedOut": "{project} is out of {folder}"
+}

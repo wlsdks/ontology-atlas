@@ -7,12 +7,11 @@ import { cn } from '@/shared/lib/cn';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { Chip, CloseButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { useCommitAge } from '@/widgets/work-monitor';
+import { FileLines, useCommitAge } from '@/widgets/work-monitor';
 
 import type { SharedFile } from '../../../model/board/shared-files';
 import { canBeAlike, changesAloneOf, placesOf, verdictOf, type Place } from '../../../model/board/two-changes';
 import { fileAnswerOf } from '../../../model/work/file-answer';
-import { FileLines } from '../file/FileLines';
 import { FileSentence } from '../file/FileSentence';
 import { Lines } from '../Lines';
 import { FOCUS_CLASS } from '../work-classes';

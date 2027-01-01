@@ -15,16 +15,6 @@
       "body": "Notionアカウントのページとデータベースです。",
       "example": "API設計のページ"
     },
-    "confluence": {
-      "title": "Confluence",
-      "body": "Confluenceスペースのページです。",
-      "example": "Handbookスペースのすべて"
-    },
-    "jira": {
-      "title": "Jira",
-      "body": "Jiraの課題とその説明です。",
-      "example": "プラットフォームボードの未解決の課題"
-    },
     "github": {
       "title": "GitHub",
       "body": "リポジトリのIssue、PR、Wikiページです。",
