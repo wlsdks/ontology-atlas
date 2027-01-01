@@ -192,8 +192,8 @@ export function useDocCollection({
     [docsBySlug, documentScope, legacyDocumentMode, lists, scopedDocSlugs],
   );
 
-  const handleSelect = useCallback(
-    (slug: string, query?: string) => {
+  const openDocument = useCallback(
+    (slug: string, { query, addsHistoryEntry }: { query?: string; addsHistoryEntry: boolean }) => {
       if (opensElsewhere(slug)) {
         void navigate({ ...generalDocsAddress(slug), resetScroll: false });
         return;
@@ -201,23 +201,28 @@ export function useDocCollection({
       rememberActiveSlug(slug);
       setHighlightQuery(query);
       rememberRecent(slug);
-      writeAddress({ slug });
+      writeAddress({ slug }, { addsHistoryEntry });
     },
     [generalDocsAddress, opensElsewhere, rememberActiveSlug, writeAddress, navigate, rememberRecent],
+  );
+  /** The document a person chose to read; Back leads to the one read before it. */
+  const handleSelect = useCallback(
+    (slug: string, query?: string) => openDocument(slug, { query, addsHistoryEntry: slug !== selectedSlug }),
+    [openDocument, selectedSlug],
   );
 
   const handleCloseDocTab = useCallback(
     (slug: string) => {
       const nextActiveSlug = closeDocTabInWorkingSet(slug, selectedSlug);
       if (nextActiveSlug) {
-        handleSelect(nextActiveSlug);
+        openDocument(nextActiveSlug, { addsHistoryEntry: false });
         return;
       }
       const fallbackSlug = collectionDocSlugs.has('README')
         ? 'README'
         : firstReadableSlug(collectionDocs);
       if (fallbackSlug) {
-        handleSelect(fallbackSlug);
+        openDocument(fallbackSlug, { addsHistoryEntry: false });
       } else {
         writeAddress({ slug: null });
       }
@@ -225,7 +230,7 @@ export function useDocCollection({
     [
       closeDocTabInWorkingSet,
       selectedSlug,
-      handleSelect,
+      openDocument,
       collectionDocSlugs,
       collectionDocs,
       firstReadableSlug,

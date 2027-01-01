@@ -372,7 +372,7 @@ export function useDocWriteActions({
       });
       rememberRecent(slug);
       setWriteOnOpen(slug);
-      writeAddress({ slug });
+      writeAddress({ slug }, { addsHistoryEntry: true });
     },
     [localVault, writeAddress, rememberRecent, setWriteOnOpen, runManualWrite, tMap],
   );
@@ -408,7 +408,7 @@ export function useDocWriteActions({
     if (!pendingSimilarDoc) return;
     const targetSlug = pendingSimilarDoc.match.slug;
     setPendingSimilarDoc(null);
-    writeAddress({ slug: targetSlug });
+    writeAddress({ slug: targetSlug }, { addsHistoryEntry: true });
   }, [pendingSimilarDoc, writeAddress]);
   const createPendingDocAnyway = useCallback(() => {
     if (!pendingSimilarDoc) return;
