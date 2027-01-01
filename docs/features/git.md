@@ -697,6 +697,9 @@ What is left out is named under the request, and stays as it is:
   without them, and stays all the same. A request is taken for the only writer of a text
   where nothing that is kept tells of another: one that is past its days, or one that an
   Atlas before this rule had already named as not told apart;
+- a whole copy that the agent made of a file with uncommitted words of the person or of
+  another agent, as `cp notes.md notes.bak` does: it may be the last place of them. A file
+  that the agent moved goes back to where it was, and stays where it cannot;
 - a file that the agent fetched from a stash or a branch, once that is dropped or deleted;
 - a file that was in the folder before and only now shows in Git, as when the agent
   rewrites `.gitignore`. It is not copied;
@@ -706,10 +709,10 @@ What is left out is named under the request, and stays as it is:
 
 While an agent asks in the terminal whether it may write, a key that may be the answer waits for
 a look at the folder, a quarter of a second at the most. What the person wrote before it stays
-theirs, and what the call writes after the last such key can be undone. A tool that names its
-file needs no look while nobody touched that file. Of words typed beside an answer, or while
-the command already runs, only the first three letters and each Return wait. In a folder where
-a look takes longer no key waits, and what changed until the look was done is named.
+theirs, and what the call writes after the last such key can be undone. What they save while
+the key waits is named, and stays. Of words typed beside an answer, or while the command
+already runs, only the first three letters and each Return wait. In a folder where a look
+takes longer no key waits, and what changed until the look was done is named.
 
 A file Git ignores and one over 8 MB are never copied, and nothing outside the folder is
 seen. **What the person saves in the folder while a command of the agent runs counts as the
