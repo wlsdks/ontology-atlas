@@ -74,12 +74,12 @@ export function useNotesSend({ task, paths, isAtWork, isAsked, isElsewhere, onCo
     const going = inOrder(taskNotes.of(id).notes, paths);
     const message = textOf(going);
     if (going.length === 0 || isTooLong(message)) return;
-    maybeThere.put(id, null);
     void sentNotes.ask(id, 'notes', `${going.length}`, async () => {
       // An agent that leaves without having read them gives them back in the message box.
       const why = await sendToAgent(task, message, (words) => talkBoxes.startWith(id, words, onContinue));
       if (why === 'in-terminal' || why === 'not-told') maybeThere.put(id, going);
       if (why !== null) return why;
+      maybeThere.put(id, null);
       taskNotes.change(id, (before) => withoutSent(before, going));
       onSent(id);
       return null;

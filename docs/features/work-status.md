@@ -349,8 +349,9 @@ on the right, under
   the one message they become, each with its file, line numbers and a quote, and **Send to the agent** or `⌘Enter` in the file
   or its field sends it, goes on with an ended conversation, and closes the file. Notes the agent did not get stay, with the reason. To an
   agent in another app the message can only be copied. Where the notes may have reached it another way, as by that copy or as text that stands in
-  the terminal, **The agent has them, clear the notes** lets go of those. An agent that leaves without having read them gives the
-  message back in the task's message box. The message says that its quotes are data, and spells out what a line or a file name hides. A note is
+  the terminal, **The agent has them, clear the notes** lets go of those. An agent that was started again with them and
+  leaves without having read them gives the message back in the task's message box. One that was running does not. The message
+  says that its quotes are data, spells out what a line or a file name hides, and puts a space after an `@` that stands before a path in a quoted line, so that no file is attached. A note is
   deleted from the list too. After **Show the change** a note goes with its lines: one that was in the file at the start by its number then, an
   added one by its text. One whose lines are gone stays at its number, says so and quotes what they were. Notes are kept on this computer, with the lines they quote, until they are sent or removed, also through a quit. While the
   agent rests and nothing it wrote stands lower, the open file takes the whole height

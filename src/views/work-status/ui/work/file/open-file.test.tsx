@@ -405,6 +405,9 @@ it('lets go of notes that were typed and not entered once the person says the ag
   expect(screen.queryByTestId('line-notes-clear')).toBeNull();
   await act(async () => void fireEvent.keyDown(text()!, { key: 'Enter', ctrlKey: true }));
   expect(screen.getByTestId('line-notes-clear')).toHaveTextContent('The agent has them, clear the notes');
+  post.mockResolvedValue({ kind: 'refused', code: 'talk-send-half-typed' });
+  await act(async () => void fireEvent.click(screen.getByTestId('line-notes-send')));
+  expect(screen.getByTestId('line-notes-clear'), 'a second send that was refused says nothing of the first').toBeVisible();
   pressLine('1:1');
   say('Why?');
   fireEvent.click(screen.getByTestId('line-notes-clear'));

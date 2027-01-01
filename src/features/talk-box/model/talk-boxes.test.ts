@@ -352,6 +352,19 @@ it('gives the message of another box back here where the agent leaves without it
   expect(at.now(), 'one that nothing opened for stays with whoever wrote it').toMatchObject({ draft: '2 notes\n\nAnd the tests', outgoing: null });
 });
 
+it('keeps what an agent was started with where the next message of another box is refused', async () => {
+  const at = await startedScene();
+  const second = at.boxes.post('task', { terminal: 'b', id: 'next', text: 'and this', limit: 'follows' });
+  at.sends[0]!({ kind: 'refused', code: 'talk-send-busy' });
+  await second;
+  expect(at.now().outgoing).toMatchObject({ text: 'Fix it', is: 'starts' });
+  at.left();
+  at.tell({ stands: 'no-turn' });
+  at.follow('b');
+  at.tell({ stands: 'ended' });
+  expect(at.now().draft).toBe('Fix it');
+});
+
 it('starts with no words where the box has none, and only once', async () => {
   const at = scene({ stands: 'ended' });
   const start = vi.fn(async () => 'b');

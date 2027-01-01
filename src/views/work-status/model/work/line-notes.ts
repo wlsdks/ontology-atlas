@@ -119,10 +119,10 @@ function foundIn(lines: readonly Line[], of: readonly NotedLine[]): NotedLine[] 
   return best === null ? null : lines.slice(best, best + of.length).map(noted);
 }
 
-/** A line that was there at the start and is not in this read at all. */
+/** One of them was there at the start and is not in this read at all. */
 const isLeftOut = (lines: readonly Line[], of: readonly NotedLine[]): boolean => {
-  const known = of.find(({ before }) => before !== null);
-  return known !== undefined && !lines.some(({ before }) => before === known.before);
+  const read = new Set(lines.map(({ before }) => before));
+  return of.some(({ before }) => before !== null && !read.has(before));
 };
 
 /**

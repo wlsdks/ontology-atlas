@@ -208,7 +208,9 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold, unsent }:
       const sentAtMs = clock();
       set(key, { notice: null, outgoing: { id, text, is: 'asking', sentAtMs }, left: left?.isGone ? null : left });
       const became = await send(message);
-      if (read(key).outgoing?.id === id) set(key, { outgoing: null, ...afterSending({ id, text, sentAtMs }, became, false) });
+      // One that an agent was started with is not answered by another that was refused.
+      const before = became.kind === 'refused' && outgoing?.is === 'starts' ? outgoing : null;
+      if (read(key).outgoing?.id === id) set(key, { outgoing: before, ...afterSending({ id, text, sentAtMs }, became, false) });
       return became;
     },
     /** Hands over what came back, for a box that is drawn elsewhere. */
