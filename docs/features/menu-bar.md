@@ -197,12 +197,20 @@ brings the old way back: there closing quits Atlas.
 - **A long wait.** A session that waits for five minutes is told once, by a notice that names its project.
   None is sent while Atlas is in front, nor with **Settings › Notifications** off for waits or for the
   system.
-- **The end of long work.** With a length chosen under **Settings › Notifications › Finished**, a session that
-  comes to rest after working that long is told once, by a notice that names its project, how long it took and
-  its worktree. The time runs from the first look that saw it at work, up to ten seconds late, waits for you
-  included, and stands still while the Mac sleeps. At *Any length*, the default, none is sent, since every turn of every session would be
-  one. None is sent while Atlas is in front, nor for a session that failed or is gone. Chats inside Atlas are told
-  of by the page, which holds back what ended sooner.
+- **The end of a task.** An agent of a task that Atlas started tells of each turn itself, Codex too. Once one has rested
+  for three seconds while Atlas is not in front, a notice names the project, how long it took where that was a minute or
+  more, and the worktree: after work of any length, or from the length chosen under **Settings › Notifications › Finished** on. One
+  that was stopped, failed or is gone is not told of as finished. Where Moru comes out for it, the notice is left out.
+- **The end of long work outside Atlas.** With a length chosen there, a listed session that no task holds is told of too, once it
+  comes to rest after working that long. The time runs from the first look that saw it at work, up to ten seconds late, waits for you
+  included, and stands still while the Mac sleeps. At *Any length*, the default, none is sent for these, since every turn of every
+  session would be one. Chats inside Atlas are told of by the page, which holds back what ended sooner.
+- **Sound.** **Settings › Notifications › Sound** has every notice of Atlas come with the system's own sound. It is off at first.
+- **The Mac stays awake while an agent works**, with that switch on in **Settings › General** and the Mac on power. Every 30 seconds
+  Atlas looks whether a turn of an agent in Atlas or a listed session works, and only then asks macOS, for ten minutes at most, not to
+  sleep for lack of use. Waiting for you, rest and whatever Atlas cannot tell let it sleep, and macOS drops the hold when Atlas
+  ends. The display may turn off and a closed lid still sleeps; no setting of the system changes
+  ([why](../records/decisions/2027-01-02-mac-awake-while-agents-work-ff851189-4b5b-4c47-a58f-ffcf82f9bfa2.md)).
 - **What it costs.** With no agent running and nothing that keeps the page, one process, held by every
   release to 60 MB, 0.1% of a core and one wakeup a second, the icon's 3.4 MB aside
   ([the budget](../specs/2026-12-25-atlas-at-rest.md)).

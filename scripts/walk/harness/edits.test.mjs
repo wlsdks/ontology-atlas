@@ -36,7 +36,9 @@ test("no file panel, no other program, no notice and no Trash of the person's is
 });
 
 test("a notice left as it is in the source is found", () => {
-  assert.equal(screenReaches(read("src-tauri/src/app_shell/control_tower.rs")).length, 1);
+  for (const file of ["src-tauri/src/app_shell/control_tower.rs", "src-tauri/src/features/agent_attention.rs"]) {
+    assert.ok(screenReaches(read(file)).some((call) => call.endsWith(".show()")), file);
+  }
 });
 
 test("what a walk copies never reaches the clipboard the person uses", () => {

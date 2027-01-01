@@ -7,6 +7,7 @@ const KEYS = {
   finished: 'atlas.feature.agentAttention.finished',
   failed: 'atlas.feature.agentAttention.failed',
   systemNotification: 'atlas.feature.agentAttention.systemNotification',
+  sound: 'atlas.feature.agentAttention.sound',
   dock: 'atlas.feature.agentAttention.dock',
   moru: 'atlas.feature.agentAttention.moru',
   moruNews: 'atlas.feature.agentAttention.moruNews',
@@ -18,8 +19,8 @@ const all = (value: boolean) => Object.fromEntries(Object.keys(KEYS).map((settin
 afterEach(() => window.localStorage.clear());
 
 describe('the background notices a person chose', () => {
-  it('are all on for a person who chose nothing', () => {
-    expect(values(attention)).toEqual(all(true));
+  it('are all on, without a sound, for a person who chose nothing', () => {
+    expect(values(attention)).toEqual({ ...all(true), sound: false });
   });
 
   it('are found where they stand, by the exact keys a release has written', () => {

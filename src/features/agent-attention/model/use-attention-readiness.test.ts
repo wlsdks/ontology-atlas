@@ -39,7 +39,7 @@ describe('sendAttentionTest', () => {
     answer({ platform: 'macos', notifications: 'available' });
     expect(await sendAttentionTest(BOTH, COPY)).toBe('sent');
     expect(commands()).toEqual(['attention_readiness', 'attention_notify', 'attention_request']);
-    expect(tauri.invoke).toHaveBeenCalledWith('attention_notify', COPY);
+    expect(tauri.invoke).toHaveBeenCalledWith('attention_notify', { ...COPY, sounds: false });
     expect(tauri.invoke).toHaveBeenCalledWith('attention_request', { isWaiting: false });
   });
 

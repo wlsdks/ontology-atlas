@@ -52,6 +52,7 @@ const LOGIN_SETTLES: Duration = Duration::from_mins(1);
 const TOLD: &str = "stays-after-closing-told";
 
 /// What the page says for the time in which nobody looks.
+#[expect(clippy::struct_excessive_bools, reason = "each is a choice of its own")]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Said {
@@ -68,6 +69,11 @@ pub(crate) struct Said {
     tells_of_waits: bool,
     /// They want one of a session that ends work this long.
     tells_of_work_over_minutes: Option<NonZeroU32>,
+    /// They want one as a task started in Atlas ends its work, at once or after that long.
+    tells_of_task_ends: bool,
+    notices_sound: bool,
+    /// The Mac does not sleep by itself while an agent works.
+    keeps_awake: bool,
     comes_out: ComesOut,
     /// The one its window shows, which the menu bar speaks too. `None` until the page knows it.
     language: Option<Language>,
@@ -168,6 +174,9 @@ impl Standing {
         self.said.ends_with_window = last.ends_with_window;
         self.said.tells_of_waits = last.tells_of_waits;
         self.said.tells_of_work_over_minutes = last.tells_of_work_over_minutes;
+        self.said.tells_of_task_ends = last.tells_of_task_ends;
+        self.said.notices_sound = last.notices_sound;
+        self.said.keeps_awake = last.keeps_awake;
         self.said.comes_out = last.comes_out;
         self.said.language = last.language;
         self.next = last.next_at.map(time_of);
@@ -217,6 +226,9 @@ impl Standing {
             ends_with_window: self.said.ends_with_window,
             tells_of_waits: self.said.tells_of_waits,
             tells_of_work_over_minutes: self.said.tells_of_work_over_minutes,
+            tells_of_task_ends: self.said.tells_of_task_ends,
+            notices_sound: self.said.notices_sound,
+            keeps_awake: self.said.keeps_awake,
             comes_out: self.said.comes_out,
             language: self.said.language,
             next_at: self.next.map(epoch_ms_of),
@@ -403,6 +415,24 @@ pub(crate) fn tells_of_work_over(app: &AppHandle) -> Option<Duration> {
     Some(Duration::from_mins(minutes.get().into()))
 }
 
+/// How long a task of Atlas worked of whose end a notice tells. `None`: of no task.
+#[cfg(target_os = "macos")]
+pub(crate) fn tells_of_tasks_over(app: &AppHandle) -> Option<Duration> {
+    let closed = app.state::<ClosedWindow>();
+    let tells = closed.standing().said.tells_of_task_ends;
+    tells.then(|| tells_of_work_over(app).unwrap_or_default())
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn notices_sound(app: &AppHandle) -> bool {
+    app.state::<ClosedWindow>().standing().said.notices_sound
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn keeps_awake(app: &AppHandle) -> bool {
+    app.state::<ClosedWindow>().standing().said.keeps_awake
+}
+
 /// The one the window shows, or last showed in an earlier run.
 #[cfg(target_os = "macos")]
 pub(super) fn language<R: Runtime>(app: &AppHandle<R>) -> Option<Language> {
@@ -553,6 +583,8 @@ pub(crate) fn page_said<R: Runtime>(app: &AppHandle<R>, said: Said) {
         super::control_tower::draws_again(app);
     }
     if is_news {
+        #[cfg(target_os = "macos")]
+        super::keeps_awake::looks_again(app);
         keeps_what_was_said(app);
     }
     if let Page::Hidden(number) = page {

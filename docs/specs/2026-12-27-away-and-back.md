@@ -13,7 +13,7 @@ Slice 3 of [the control tower](2026-12-25-menu-bar-control-tower.md).
 
 ## Decision
 
-**Build smaller: one pull request.** Atlas does not keep the Mac awake. When the panel opens, its **Idle** line is already unfolded: the sessions that stopped last on top, each with its time.
+**Build smaller: one pull request.** Atlas does not keep the Mac awake ([since 2027-01-02 a switch does](../records/decisions/2027-01-02-mac-awake-while-agents-work-ff851189-4b5b-4c47-a58f-ffcf82f9bfa2.md)). When the panel opens, its **Idle** line is already unfolded: the sessions that stopped last on top, each with its time.
 
 | Asked for in slice 3 | Where it went |
 |---|---|
@@ -183,3 +183,4 @@ None. Nothing here costs money, sends anything or breaks a promise. To take the 
 
 - 2026-12-27: first draft. Staying awake was planned first and dropped after the readings; a group of its own for what ended was dropped for the order Idle has already.
 - 2026-12-27: built. The pictures of the product's own drawing settle the question of *States*: the raised cards of who waits lead, and Idle, flat and below them, stays unfolded also then. A session alone names its worktree in the line, or two lines of one project would read alike. Chinese says `Earlier` in a word of its own, since the opening of its waiting sentence cannot stand alone.
+- 2027-01-02: staying awake came back, as a switch that is off at first, since the owner asked for it and Atlas now hears each turn of Codex. What differs from *If staying awake comes back* (12 hours, no pause for heat or Low Power Mode, a look every 30 seconds) stands in [the decision](../records/decisions/2027-01-02-mac-awake-while-agents-work-ff851189-4b5b-4c47-a58f-ffcf82f9bfa2.md).

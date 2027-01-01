@@ -524,6 +524,15 @@ fn a_notice_of_an_end_says_how_long_it_took_and_where() {
     assert_eq!(notice(&ended), None);
 }
 
+#[test]
+fn the_notice_of_a_task_names_its_folders_and_not_what_the_person_typed() {
+    let task = &asks("1", "t1", 0).task;
+    let notice = |seconds| notice_of_task(task, Duration::from_secs(seconds), Language::English);
+    assert_eq!(notice(8).title, "shop: finished");
+    assert_eq!(notice(8).body, "shop-fix");
+    assert_eq!(notice(3 * 60).title, "shop: finished after 3 min");
+}
+
 fn asks(id: &str, terminal: &str, second: u32) -> Request {
     Request {
         id: id.into(),

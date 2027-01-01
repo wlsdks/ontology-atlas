@@ -24,7 +24,9 @@ export function AgentAttentionWatcher({ runs }: { runs: ObservedRunsStore }) {
   const comesOut = attention.moru.use();
   const forNews = attention.moruNews.use();
   const forShows = attention.moruShows.use();
-  const over = finished && byNotice && minutes > 0 ? minutes : null;
+  const sounds = attention.sound.use();
+  const tellsOfTaskEnds = finished && byNotice;
+  const over = tellsOfTaskEnds && minutes > 0 ? minutes : null;
   useEffect(() => {
     knowForClosedWindow({ tellsOfWaits: told });
     return () => knowForClosedWindow({ tellsOfWaits: false });
@@ -33,6 +35,14 @@ export function AgentAttentionWatcher({ runs }: { runs: ObservedRunsStore }) {
     knowForClosedWindow({ tellsOfWorkOverMinutes: over });
     return () => knowForClosedWindow({ tellsOfWorkOverMinutes: null });
   }, [over]);
+  useEffect(() => {
+    knowForClosedWindow({ tellsOfTaskEnds });
+    return () => knowForClosedWindow({ tellsOfTaskEnds: false });
+  }, [tellsOfTaskEnds]);
+  useEffect(() => {
+    knowForClosedWindow({ noticesSound: sounds });
+    return () => knowForClosedWindow({ noticesSound: false });
+  }, [sounds]);
   const afterWorkMinutes = finished ? minutes || LONG_WORK_MINUTES : null;
   useEffect(() => {
     if (comesOut) knowForClosedWindow({ comesOut: { forWaits: waiting, forFailures: failed, afterWorkMinutes, forNews, forShows } });

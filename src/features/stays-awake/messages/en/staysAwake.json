@@ -1,0 +1,5 @@
+{
+  "label": "Keep the Mac awake while an agent works",
+  "caption": "Only on power, and only until the agent rests or Atlas quits. The display may still turn off, and a closed lid still sleeps.",
+  "keywords": "sleep, awake, caffeinate, idle, power, overnight, lid"
+}
