@@ -871,8 +871,9 @@ Atlas stays on disk unread. Why:
 ## Worktrees
 
 **Worktree board** shows ten or twenty worktrees at once (`src/views/work-status/model/board/`). Its list has one line for each
-agent and for each worktree without one, by who needs the person first: Waiting for you, Failed, Working, To merge, and
-folded No changes and Merged. The main checkout has a line only while something is left in it. A line says who, what now
+agent and for each worktree without one, by who needs the person first: Waiting for you, Failed, Working, To merge, To commit, and
+folded No changes and Merged. The main checkout has a line only while something is left in it; on the branch the others
+merge into, that stands under To commit. A line says who, what now
 and, in a wide window, how busy the last hour was: thirty bars of two minutes, of the agent's steps, or of changed files
 where no steps are read. An agent that ended its last step five minutes ago, or runs a command that uses no processor
 time, reads **no change for 14 min**, also where it shares a file; a long build that works does not. Two worktrees

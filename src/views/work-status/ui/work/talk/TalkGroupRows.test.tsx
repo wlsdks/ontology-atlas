@@ -50,6 +50,16 @@ it('spells out a character that would turn a name or a command round, wherever o
   expect(container.textContent!.split(SPELLED).length, 'each place shows the character').toBeGreaterThan(8);
 });
 
+it('names a question to the person in their words, not by the tool it was asked with', () => {
+  show(did({ tool: 'AskUserQuestion', does: 'other' }), did({ tool: 'WebSearch', does: 'other', description: 'prices' }));
+  openRow();
+  expect(screen.getAllByTestId('talk-step')[0]).toHaveTextContent(en.workStatus.conversation.tool.asked);
+  expect(document.body.innerHTML).not.toContain('AskUserQuestion');
+  cleanup();
+  show(did({ tool: 'AskUserQuestion', does: 'other' }));
+  expect(screen.getByTestId('talk-steps'), 'alone it is the name of its row').toHaveTextContent(en.workStatus.conversation.tool.asked);
+});
+
 it('shows the person their own words, and what Atlas put behind them only when it is opened', () => {
   const added = 'When the work is over, say what you left out.';
   show({ kind: 'person', text: `Fix the login.\n\n${added}\n`, added, written: 'at-the-start' }, saidOf('Fixed.'));

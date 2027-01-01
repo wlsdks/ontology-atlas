@@ -8,8 +8,8 @@ import { doesOf, type StepDoes } from './step-does';
 import { meetingsOf, type SharedFile } from './shared-files';
 import { talksOf, type Talk } from './talks';
 
-/** In the order they stand: who needs the person first, what is over last. */
-export const BOARD_GROUPS = ['asks', 'failed', 'works', 'left', 'unchanged', 'merged'] as const;
+/** In the order they stand: who needs the person first, what is over last. `onBase`: changes on the branch the others merge into, which is merged nowhere itself. */
+export const BOARD_GROUPS = ['asks', 'failed', 'works', 'left', 'onBase', 'unchanged', 'merged'] as const;
 export type BoardGroupKey = (typeof BOARD_GROUPS)[number];
 
 /** What one worktree is at now, before it is put in words. */
@@ -110,7 +110,7 @@ function restsNow(worktree: WorktreeRow, activity: WorktreeActivity | undefined,
   const files = activity?.uncommitted ?? 0;
   const isMerged = worktree.standing === 'merged' || activity?.inBase === true;
   const commits = isMerged ? 0 : (worktree.ahead ?? 0);
-  if (files > 0 || commits > 0) return { group: 'left', now: { is: 'left', commits, files, isPushed: activity?.unpushed == null || hasRemote === false ? null : activity.unpushed === 0 } };
+  if (files > 0 || commits > 0) return { group: worktree.standing === 'base' ? 'onBase' : 'left', now: { is: 'left', commits, files, isPushed: activity?.unpushed == null || hasRemote === false ? null : activity.unpushed === 0 } };
   if (isMerged) return { group: 'merged', now: { is: 'merged' } };
   if (activity?.uncommitted !== null && worktree.standing === 'unknown' && hasNoBase) return { group: 'left', now: { is: 'noBase' } };
   if (activity?.uncommitted === null || worktree.standing === 'unknown') return { group: 'left', now: { is: 'unread' } };
@@ -168,7 +168,7 @@ function linesOf({ agents, worktrees, activity, pulse, nowMs, ...repository }: B
   return lines;
 }
 
-const HOLDS_WORK: ReadonlySet<BoardGroupKey> = new Set(['asks', 'failed', 'works', 'left']);
+const HOLDS_WORK: ReadonlySet<BoardGroupKey> = new Set(['asks', 'failed', 'works', 'left', 'onBase']);
 
 const isStill = ({ now }: BoardLine) => now.is === 'still' || now.is === 'quiet';
 
