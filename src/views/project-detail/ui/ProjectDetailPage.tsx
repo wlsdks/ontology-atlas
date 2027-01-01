@@ -273,7 +273,7 @@ export function ProjectDetailPage({
     if (!projectMissing || isGone) return;
     const left = openProject.current?.slug === slug && openProject.current.folder === folder ? openProject.current : null;
     if (left && !left.isSaid) {
-      left.isSaid = true;
+      openProject.current = { ...left, isSaid: true };
       showToast(t("leftFolder", { name: left.name }), "info", undefined, { offer: documentNotice(left.note) });
     }
     void navigate({ ...(left ? DESTINATION_ADDRESS.projects : projectsDoorAddress), replace: true });
