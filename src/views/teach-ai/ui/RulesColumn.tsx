@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Plus, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import type { JobEntry, NotRead as UnreadEntry } from '@/shared/contract/organization';
+import type { JobEntry, JobFileProblem, NotRead as UnreadEntry } from '@/shared/contract/organization';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent, type FocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
@@ -62,6 +62,9 @@ export function RulesName({ work }: { work: JobWork }) {
 }
 
 // A file that cannot be read takes no rule.
+/** A file that only lacks a line says which one: the rest of it is there. */
+const UNREADABLE = { unreadable: 'rules.unreadable', 'no-title': 'rules.noTitle', 'not-rules': 'rules.noType' } as const satisfies Record<JobFileProblem, string>;
+
 const canAdd = (work: JobWork) => work.jobPath === null || work.file !== 'unreadable';
 
 export function AddRule({ work, change, focus, isMarked = false, className }: Pick<RulesProps, 'work' | 'change' | 'focus'> & { /** Alone under the name of its band the words read as a title without a mark. */ isMarked?: boolean; className?: string }) {
@@ -144,7 +147,7 @@ export function Rules({ work, signing, change, rules, look, leads, focus }: Rule
         </div>
       ) : work.jobPath !== null && work.file === 'unreadable' ? (
         <div className="border-b border-[color:var(--color-divider)] pt-2 pb-3.25">
-          <Warning role="status">{t('rules.unreadable', { file: work.jobPath })}</Warning>
+          <Warning role="status">{t(UNREADABLE[work.problem ?? 'unreadable'], { file: work.jobPath })}</Warning>
           <Button size="xs" variant="outline" onClick={() => openFile(work.jobPath!)} className="mt-2" data-testid="teach-open-file">{t('rules.openFile')}</Button>
         </div>
       ) : null}
