@@ -92,6 +92,7 @@ function MoruOnScreenPicker() {
           );
         })}
       </div>
+      {value === 'large' ? <p className="mt-2.5 text-label text-[color:var(--color-text-tertiary)]">{t('largeCaption')}</p> : null}
     </div>
   );
 }

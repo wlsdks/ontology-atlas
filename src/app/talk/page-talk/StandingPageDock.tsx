@@ -36,7 +36,6 @@ export function StandingPageDock({ pathname, folder, dock }: { pathname: string;
     setPanelTop(Math.round(dockOfThePage()?.element.getBoundingClientRect().top ?? 0));
   }, [conversation, isOpen]);
   usePanelMove({ screens: pageDocks, isOnShow: true, isOpen, width, moruRef, onMoves: nothing, panelOf: dockOfThePage });
-  useRoomOnTheTitleBar(isMoruHere && !isOpen);
 
   const press = useCallback(() => pageDocks.press('flies'), []);
   const host = useMemo(() => ({ foldLabel: `${t('hide')} ${commandKey()}J`, onFold: press }), [press, t]);
@@ -52,6 +51,15 @@ export function StandingPageDock({ pathname, folder, dock }: { pathname: string;
   }]);
 
   return isMoruHere ? (
-    <MoruBesideThePanel moruRef={moruRef} talk={talk} isPanelOpen={isOpen} corner={ON_THE_BAR} arrival={pathname} panelTop={panelTop} onPress={press} onTakenOff={nothing} onShowConcept={nothing} />
+    <>
+      <RoomAtTheBarsEnd isKept={!isOpen} />
+      <MoruBesideThePanel moruRef={moruRef} talk={talk} isPanelOpen={isOpen} corner={ON_THE_BAR} arrival={pathname} panelTop={panelTop} onPress={press} onTakenOff={nothing} onShowConcept={nothing} />
+    </>
   ) : null;
+}
+
+/** Drawn before him: he looks for the page's controls once they have made room. */
+function RoomAtTheBarsEnd({ isKept }: { isKept: boolean }) {
+  useRoomOnTheTitleBar(isKept);
+  return null;
 }
