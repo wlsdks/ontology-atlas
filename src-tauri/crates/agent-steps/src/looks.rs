@@ -377,20 +377,7 @@ impl Looker<'_> {
                 continue;
             }
             if let Some(sum) = side.after.stood.take() {
-                // The agent moved it where a file with these very bytes is gone, and nobody's is lost. Or it is what
-                // it was.
-                let is_as_before = side.before.hash() == Some(&*sum);
-                let from = gone.iter().position(|gone| *gone == sum);
-                let copy = match stands(self.git.top, side.name) {
-                    stands @ Stands::File { .. } if is_as_before || from.is_some() => {
-                        self.copied(stands)?
-                    }
-                    _ => None,
-                };
-                let is_same = copy
-                    .as_ref()
-                    .is_some_and(|copy| copy.hash.as_ref() == Some(&sum));
-                if !is_same {
+                let Some(copy) = self.copied_where_known(&side, &sum, &mut gone)? else {
                     let names = if side.after.is_unsure {
                         &mut found.unsure
                     } else {
@@ -398,11 +385,8 @@ impl Looker<'_> {
                     };
                     names.push(side.name.to_owned());
                     continue;
-                }
-                if let Some(from) = from.filter(|_| !is_as_before) {
-                    gone.swap_remove(from);
-                }
-                side.after.copy = copy;
+                };
+                side.after.copy = Some(copy);
                 side.after.is_unsure = false;
                 moved.push((side.name.to_owned(), side.after.clone()));
                 if !side.is_changed() {
@@ -431,6 +415,29 @@ impl Looker<'_> {
             after.files.entry(name).and_modify(|one| *one = looked);
         }
         Ok(found)
+    }
+
+    /// What stood elsewhere before, where nobody's text is lost with it: it is what the file was, or a file with
+    /// these very bytes is gone, as the agent moved it here.
+    fn copied_where_known(
+        &self,
+        side: &Side<'_>,
+        sum: &str,
+        gone: &mut Vec<String>,
+    ) -> Answer<Option<FileCopy>> {
+        let is_as_before = side.before.hash() == Some(sum);
+        let from = gone.iter().position(|gone| gone == sum);
+        let stands = stands(self.git.top, side.name);
+        let is_known = is_as_before || from.is_some();
+        if !is_known || !matches!(stands, Stands::File { .. }) {
+            return Ok(None);
+        }
+        let copy = self.copied(stands)?;
+        let copy = copy.filter(|copy| copy.hash.as_deref() == Some(sum));
+        if let Some(from) = from.filter(|_| copy.is_some() && !is_as_before) {
+            gone.swap_remove(from);
+        }
+        Ok(copy)
     }
 
     /// The files of the stashes that are gone. Whose it was that one held is told by nothing, and with it goes

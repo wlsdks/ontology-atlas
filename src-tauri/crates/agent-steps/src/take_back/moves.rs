@@ -136,15 +136,15 @@ impl Moves {
         planned: &HashMap<&str, &PlannedFile>,
     ) -> Option<WhyLeft> {
         let places = self.old_places(file, planned).into_iter();
-        let mut whys = places.filter_map(|OldPlace { path, text }| match planned.get(path) {
-            Some(place) => match &place.becomes {
+        let mut whys = places.filter_map(|OldPlace { path, text }| {
+            let Some(place) = planned.get(path) else {
+                // It was taken back before.
+                let has_it = stands(top, path).bytes().map(sha256_hex).as_deref() == Some(text);
+                return (!has_it).then(|| WhyLeft::ChangedSince { by: Vec::new() });
+            };
+            match &place.becomes {
                 Becomes::Left(why) => Some(why.clone()),
                 Becomes::TakenBack | Becomes::AsItIs => None,
-            },
-            // It was taken back before.
-            None => {
-                let has_it = stands(top, path).bytes().map(sha256_hex).as_deref() == Some(text);
-                (!has_it).then(|| WhyLeft::ChangedSince { by: Vec::new() })
             }
         });
         whys.next()
