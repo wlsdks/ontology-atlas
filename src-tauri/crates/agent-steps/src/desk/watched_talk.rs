@@ -9,7 +9,8 @@ use confined_files::where_it_leads;
 use uuid::Uuid;
 
 use super::{
-    CallKey, CallOver, CallWrites, Folder, OpenCall, Runs, StepDesk, TurnsOver, WAITS_FOR, locked,
+    CallKey, CallOver, CallWrites, Folder, Hold, OpenCall, Runs, StepDesk, TurnsOver, WAITS_FOR,
+    locked,
 };
 use crate::step::OfRequest;
 use crate::step_log::now_ms;
@@ -115,25 +116,32 @@ impl WatchedTalk {
         // nobody knows whether it runs, so what changed until now is its own at most.
         let is_apart =
             folder.has_an_unsure_call() || folder.requests() != BTreeSet::from([self.of.request]);
-        if is_apart || !folder.has_looked_since(heard) {
+        let named: BTreeSet<String> = match writes {
+            CallWrites::Anything => BTreeSet::new(),
+            CallWrites::These(files) => files
+                .iter()
+                .filter_map(|file| below(&folder.top, &self.folder.join(file)))
+                .collect(),
+        };
+        let hold = (is_apart || !folder.has_looked_since(heard)).then(|| {
+            let hold = Hold::begins(&folder.top, named.iter());
             self.desk
                 .turn_over(&mut folder, TurnsOver::BeforeACall(until));
-        }
+            hold
+        });
         let opens = OpenCall {
             of: self.of.clone(),
             may_write_anything: *writes == CallWrites::Anything,
             runs: Runs::AsToldOf,
             ended_at: None,
             maybe: BTreeSet::new(),
-            writes: match writes {
-                CallWrites::Anything => BTreeSet::new(),
-                CallWrites::These(files) => files
-                    .iter()
-                    .filter_map(|file| below(&folder.top, &self.folder.join(file)))
-                    .collect(),
-            },
+            writes: named,
         };
-        folder.open.insert(self.key(call), opens);
+        let key = self.key(call);
+        folder.open.insert(key.clone(), opens);
+        if let Some(hold) = hold {
+            hold.ends(&mut folder, &[key], until);
+        }
     }
 
     /// The program asks the person whether `call` may run, or one of the open ones where that is not known.
@@ -174,12 +182,14 @@ impl WatchedTalk {
             return;
         }
         let began = Instant::now();
+        let hold = Hold::begins(&folder.top, folder.named_by(&asked));
         self.desk.turn_over(&mut folder, TurnsOver::NowAndThen);
         // It waited until now, whatever a key before may have been.
         folder.may_run(&asked);
         for key in &asked {
             folder.is_now(key, Runs::AsToldOf);
         }
+        hold.ends(&mut folder, &asked, began + WAITS_FOR);
         if began.elapsed() > WAITS_FOR
             && let Some(since) = &mut folder.since
         {
@@ -195,13 +205,16 @@ impl WatchedTalk {
         };
         let mut folder = locked(&folder);
         let calls = self.open_of(&folder, calls);
-        if !calls.iter().all(|call| folder.shows_all_it_writes(call)) {
-            if !folder.pace.may_be_over_by(key.goes_at) {
-                return Parted::NotYet;
-            }
-            self.desk.turn_over(&mut folder, TurnsOver::BeforeAKey(key));
+        if calls.is_empty() {
+            return Parted::InTime;
         }
+        if !folder.pace.may_be_over_by(key.goes_at) {
+            return Parted::NotYet;
+        }
+        let hold = Hold::begins(&folder.top, folder.named_by(&calls));
+        self.desk.turn_over(&mut folder, TurnsOver::BeforeAKey(key));
         folder.may_run(&calls);
+        hold.ends(&mut folder, &calls, key.goes_at);
         Parted::InTime
     }
 

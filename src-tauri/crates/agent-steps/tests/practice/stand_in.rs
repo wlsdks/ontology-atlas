@@ -1,6 +1,7 @@
 //! A practice repository with the real Git. Scripts stand in for the agents.
 
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -40,6 +41,21 @@ pub fn over(file: &str, at: usize, word: &str) -> String {
     format!("sed 's/line {at}$/line {at} {word}/' {file} > x.tmp; cat x.tmp > {file}; rm x.tmp")
 }
 
+thread_local! {
+    /// What goes on beside the next looks of this thread, each part as the desk turns to Git once more.
+    static MEANWHILE: RefCell<VecDeque<Box<dyn FnOnce()>>> = const { RefCell::new(VecDeque::new()) };
+}
+
+/// A look turns to Git as it begins and once it has read all. Whoever waits for it waits on after that.
+pub fn beside_the_look(as_it_begins: Box<dyn FnOnce()>, once_all_is_read: Box<dyn FnOnce()>) {
+    MEANWHILE.set(VecDeque::from([as_it_begins, once_all_is_read]));
+}
+
+/// There was no look where there need not be one.
+pub fn nothing_goes_on_beside() {
+    MEANWHILE.set(VecDeque::new());
+}
+
 pub fn desk_in(root: &Path) -> Arc<StepDesk> {
     desk_with(root, Limits::default())
 }
@@ -48,7 +64,13 @@ pub fn desk_with(root: &Path, limits: Limits) -> Arc<StepDesk> {
     Arc::new(StepDesk::new(Settings {
         folder: root.join("kept"),
         indexes: root.join("indexes"),
-        environment: || std::env::vars_os().collect(),
+        environment: || {
+            let now = MEANWHILE.with_borrow_mut(VecDeque::pop_front);
+            if let Some(does) = now {
+                does();
+            }
+            std::env::vars_os().collect()
+        },
         is_withheld: |name| name.contains(".env") || name.ends_with(".key"),
         limits,
     }))

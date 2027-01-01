@@ -4,15 +4,17 @@
 //! Each word that they write is one of its kind. All that stand somewhere in the folder before the undo stand
 //! there after it too. `ATLAS_ROUNDS` runs more rounds than each check does.
 
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::mpsc::channel;
-use std::thread::{scope, sleep};
+use std::thread::{scope, sleep, spawn};
 use std::time::{Duration, Instant};
 
 use agent_steps::{AnswerKey, CallWrites, Parted, StepId, WatchedTalk};
 
-use crate::stand_in::{Dice, Practice, now, sh};
+use crate::stand_in::{Dice, Practice, beside_the_look, nothing_goes_on_beside, now, sh};
 
 /// Where the person writes: a file of the commit, one Git shows, ones it ignores by name and by folder, one
 /// of a repository inside, and one Git was told to look past.
@@ -29,13 +31,15 @@ const PLACES: [&str; 8] = [
 
 /// What an agent's command does. `F` stands for one of the places, and `N` for a number of its own. The first
 /// few only write.
-const COMMANDS: [&str; 39] = [
+const COMMANDS: [&str; 41] = [
     "sed -i.old '3s/.*/agent N/' F; rm -f F.old",
     "echo agent N >> F",
     "(echo agent N; cat F) > x.tmp; mv x.tmp F",
     "echo agent N > new-N.txt",
     "mkdir -p made; echo agent N > made/N.txt",
     "cp F copy-N.txt",
+    "cp F b.txt",
+    "mv F moved-N.txt",
     "mv F F.moved; mv F.moved F",
     "echo > .gitignore",
     "printf 'out/\\n*.log\\n' > .gitignore",
@@ -82,21 +86,13 @@ const TOOLS: [&str; 4] = [
 /// How long a key waits for a look, in milliseconds: always long enough, not at all, or about as long as one
 /// takes here, so that it may go in the middle of it.
 const KEY_WAITS: [u64; 5] = [60_000, 60_000, 0, 10, 20];
+const LONG_ENOUGH: Duration = Duration::from_mins(1);
 
 const WORDS: &str = "(PERSON|OTHER)[0-9]+E";
 
 /// Every word of the person's and the other agent's that stands in a file of the folder.
 fn words(shop: &Path) -> BTreeSet<String> {
-    words_but_for(shop, "")
-}
-
-/// The same without the files that an agent made as a copy of another.
-fn words_outside_copies(shop: &Path) -> BTreeSet<String> {
-    words_but_for(shop, "--exclude='copy-*'")
-}
-
-fn words_but_for(shop: &Path, left_out: &str) -> BTreeSet<String> {
-    let found = format!("grep -rhoE '{WORDS}' --exclude-dir=.git {left_out} . || true");
+    let found = format!("grep -rhoE '{WORDS}' --exclude-dir=.git . || true");
     sh(shop, &found).lines().map(str::to_owned).collect()
 }
 
@@ -126,6 +122,23 @@ struct Call<'a> {
     names: Option<&'static str>,
 }
 
+impl Call<'_> {
+    /// Whether the command writes in `file` too, or has Git write in any.
+    fn may_write_in(&self, file: &str) -> bool {
+        let script = &*self.script;
+        let names_it = if script.starts_with("cp ") {
+            script.ends_with(file)
+        } else {
+            script.contains(file)
+        };
+        names_it || script.contains("git ")
+    }
+
+    fn moves_its_file(&self) -> bool {
+        self.script.contains(" moved-")
+    }
+}
+
 type Agents = [(&'static str, WatchedTalk)];
 
 struct Round {
@@ -135,8 +148,6 @@ struct Round {
     dice: Dice,
     number: usize,
     did: Vec<String>,
-    /// The words that the person threw away, of which at most the copy of an agent is left.
-    thrown_away: BTreeSet<String>,
 }
 
 impl Round {
@@ -155,7 +166,6 @@ impl Round {
             dice: Dice(seed),
             number: 0,
             did: Vec::new(),
-            thrown_away: BTreeSet::new(),
         }
     }
 
@@ -177,8 +187,88 @@ impl Round {
         }
     }
 
-    fn person_writes_in(&mut self, place: &str) {
+    /// The file the person saves and how, for a word of its own.
+    fn saves(&mut self, place: &str) -> (String, String) {
         self.number += 1;
+        let (word, own) = (
+            format!("PERSON{}E", self.number),
+            format!("own-{}.txt", self.number),
+        );
+        match self.dice.below(4) {
+            0 => {
+                let script = format!(
+                    "[ -e {place} ] && sed -i.old '5s/$/ {word}/' {place}; rm -f {place}.old"
+                );
+                (place.to_owned(), script)
+            }
+            1 => (own.clone(), format!("echo {word} > {own}")),
+            2 => {
+                let script = format!(
+                    "mkdir -p $(dirname {place}); (cat {place}; echo {word}) > y.tmp; mv y.tmp {place}"
+                );
+                (place.to_owned(), script)
+            }
+            _ => {
+                let script = format!("mkdir -p $(dirname {place}); echo {word} >> {place}");
+                (place.to_owned(), script)
+            }
+        }
+    }
+
+    /// The person saves a file while `call` waits for a look, if it waits for one: as the look reads the folder or
+    /// once it has read all.
+    fn person_saves_as_it_waits(&mut self, call: &Call<'_>) {
+        if self.dice.below(3) > 0 {
+            return;
+        }
+        let place = match call.names {
+            Some(place) if self.dice.below(3) > 0 => place,
+            _ => *self.dice.one_of(self.places),
+        };
+        let (file, script) = self.saves(place);
+        let shop = self.practice.shop();
+        // The one gap that is left, which the specification names.
+        let shown = format!("git status --porcelain --untracked-files=all -- {file}");
+        let is_shown = !sh(&shop, &shown).is_empty();
+        let is_told_apart = call.names.is_some()
+            || !call.may_write_in(&file)
+            || (is_shown && !call.moves_its_file());
+        if !is_told_apart {
+            return;
+        }
+        let is_read = self.dice.below(2) == 0;
+        let delay = Duration::from_millis(self.dice.below(12) as u64);
+        let when = if is_read {
+            "all is read".into()
+        } else {
+            format!("{delay:?} of the look")
+        };
+        self.did.push(format!("person, after {when}: {script}"));
+        let script = quietly(&script);
+        let writes = move || {
+            sh(&shop, &script);
+        };
+        if is_read {
+            beside_the_look(Box::new(|| ()), Box::new(writes));
+            return;
+        }
+        let begun = Rc::new(Cell::new(None));
+        let ends = Rc::clone(&begun);
+        let begins = move || {
+            begun.set(Some(spawn(move || {
+                sleep(delay);
+                writes();
+            })));
+        };
+        let ends = move || {
+            if let Some(saves) = ends.take() {
+                saves.join().unwrap();
+            }
+        };
+        beside_the_look(Box::new(begins), Box::new(ends));
+    }
+
+    fn person_writes_in(&mut self, place: &str) {
         // They keep what they wrote elsewhere, or drop what they kept.
         let keeps = [
             "git stash -q",
@@ -188,24 +278,9 @@ impl Round {
         ];
         if self.dice.below(6) == 0 {
             let keeps = *self.dice.one_of(&keeps);
-            let shop = self.practice.shop();
-            let own = || &words_outside_copies(&shop) | &words_elsewhere(&shop);
-            let before = own();
             self.does("person", keeps);
-            self.thrown_away.extend(&before - &own());
         }
-        let word = format!("PERSON{}E", self.number);
-        let script = match self.dice.below(4) {
-            0 => format!("[ -e {place} ] && sed -i.old '5s/$/ {word}/' {place}; rm -f {place}.old"),
-            1 => format!(
-                "mkdir -p $(dirname {place}); echo {word} > own-{}.txt",
-                self.number
-            ),
-            2 => format!(
-                "mkdir -p $(dirname {place}); (cat {place}; echo {word}) > y.tmp; mv y.tmp {place}"
-            ),
-            _ => format!("mkdir -p $(dirname {place}); echo {word} >> {place}"),
-        };
+        let (_, script) = self.saves(place);
         self.does("person", &script);
     }
 
@@ -230,14 +305,17 @@ impl Round {
             CallWrites::These(vec![place.into()])
         });
         self.did.push(format!("{name}: announces {id}, {writes:?}"));
-        agent.before(&id, &writes);
-        Call {
+        let call = Call {
             agent,
             name,
             id,
             script,
             names,
-        }
+        };
+        self.person_saves_as_it_waits(&call);
+        agent.before(&call.id, &writes);
+        nothing_goes_on_beside();
+        call
     }
 
     /// The person presses a key about `call`, and the program does `script` the moment it has that.
@@ -248,6 +326,10 @@ impl Round {
         self.did.push(format!(
             "a key that waits {waits:?}, looked at: {is_looked_at}; {name}: {script}"
         ));
+        // One that waits for less may be gone by then, and the command runs.
+        if waits == LONG_ENOUGH {
+            self.person_saves_as_it_waits(call);
+        }
         let (script, shop) = (quietly(script), self.practice.shop());
         let calls = [&*call.id];
         let (goes, has_gone) = channel();
@@ -272,6 +354,7 @@ impl Round {
             }
             self.did.push(format!("{parted:?}"));
         });
+        nothing_goes_on_beside();
     }
 
     /// While a question of the one agent stands, another runs a call.
@@ -317,7 +400,9 @@ impl Round {
                 agent.asks(Some(&call.id));
                 self.person_writes_beside(&call);
                 self.another_runs(agents, at);
+                self.person_saves_as_it_waits(&call);
                 agent.goes_on(Some(&call.id));
+                nothing_goes_on_beside();
                 self.does(name, script);
             }
             // Asked, and answered in the terminal after a few keys that say nothing.
@@ -400,7 +485,7 @@ impl Round {
         let taken = undone.files.iter().filter(|file| !file.has_moved).count();
         let after = words(&practice.shop());
         let after = &after | &words_elsewhere(&practice.shop());
-        let gone = &(&before - &after) - &self.thrown_away;
+        let gone = &before - &after;
         let lost = (!gone.is_empty())
             .then(|| format!("lost {gone:?} of {undone:?}\n{}", self.did.join("\n")));
         (taken, lost)
@@ -459,7 +544,7 @@ fn no_word_of_anybody_else_goes_with_an_undo() {
 fn no_word_of_the_persons_goes_however_they_answer_in_the_terminal() {
     nobody_loses_a_word(|round| {
         round.places = &["a.txt", "b.txt", "seen.txt"];
-        round.commands = COMMANDS.split_at(7).0;
+        round.commands = COMMANDS.split_at(9).0;
         let agent = round.practice.agent("claude", &round.practice.shop());
         let agents = [("claude", agent)];
         let [(name, agent)] = &agents;

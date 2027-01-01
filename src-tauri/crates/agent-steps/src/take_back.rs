@@ -9,10 +9,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use confined_files::{Durable, FileStamp, remove_left_temporaries};
+use confined_files::{Durable, FileStamp, remove_left_temporaries, sha256_hex};
 use hardened_git::{OperationInProgress, each_at_once};
 
-use crate::desk::{Folder, StepDesk, locked};
+use crate::desk::{Folder, StepDesk, hash_of, locked};
 use crate::files::{
     Around, FileKind, Stands, folder_missing, is_spelled_otherwise, is_there, put, rights, stamp,
     stands,
@@ -101,6 +101,8 @@ pub struct PlannedFile {
     now: Stands,
     next: Stands,
     around: Around,
+    /// It was moved here, and goes only once its text is back in this file.
+    moved_from: Option<String>,
 }
 
 impl PlannedFile {
@@ -259,6 +261,8 @@ impl StepDesk {
         let mut files: Vec<PlannedFile> = files.into_iter().collect::<Result<_, _>>()?;
         leaves_what_others_wrote(&top, &mut files, also_written);
         leaves_files_of_two_names(&top, &mut files);
+        let picked = log.steps.iter().filter(|step| picked.contains(&step.id));
+        leaves_what_cannot_move_back(&top, &mut files, picked.flat_map(|step| &step.files));
         drop(log);
         self.leaves_secret_text(&mut locked(&folder), &mut files)?;
         Ok(Plan { files, folder: top })
@@ -362,6 +366,7 @@ impl StepDesk {
                 None => Becomes::TakenBack,
             },
             steps: steps.iter().map(|(step, _)| step.id).collect(),
+            moved_from: None,
             now,
             next,
         })
@@ -476,6 +481,7 @@ fn leaves_what_others_wrote(
                 path: path.to_owned(),
                 becomes: Becomes::Left(why),
                 steps: Vec::new(),
+                moved_from: None,
                 next: now.clone(),
                 now,
                 around: Around {
@@ -501,6 +507,70 @@ fn leaves_files_of_two_names(top: &Path, files: &mut [PlannedFile]) {
         if changes && (is_shared || is_spelled_otherwise(top, &file.path)) {
             file.next.clone_from(&file.now);
             file.becomes = Becomes::Left(WhyLeft::HasAnotherName);
+        }
+    }
+}
+
+/// What becomes of the places that a text was moved away from.
+enum OldPlace {
+    GetsItBack(String),
+    /// Nothing is missing there: it has the text, or the text began with a step that goes too.
+    IsAsItWas,
+    IsTaken(WhyLeft),
+}
+
+fn old_place(top: &Path, files: &[PlannedFile], text: &str, places: &BTreeSet<&str>) -> OldPlace {
+    let mut is_taken = None;
+    for path in places {
+        let planned = files.iter().find(|file| file.path == **path);
+        match planned.map(|file| &file.becomes) {
+            Some(Becomes::TakenBack) => return OldPlace::GetsItBack((*path).to_owned()),
+            Some(Becomes::AsItIs) => {}
+            Some(Becomes::Left(why)) => is_taken = Some(why.clone()),
+            None => {
+                if stands(top, path).bytes().map(sha256_hex).as_deref() == Some(text) {
+                    return OldPlace::IsAsItWas;
+                }
+                is_taken.get_or_insert(WhyLeft::ChangedSince { by: Vec::new() });
+            }
+        }
+    }
+    is_taken.map_or(OldPlace::IsAsItWas, OldPlace::IsTaken)
+}
+
+/// A file that was moved here may be the last that holds its text. So it is left where nothing comes back to the
+/// place it had, and goes after that.
+fn leaves_what_cannot_move_back<'a>(
+    top: &Path,
+    files: &mut [PlannedFile],
+    picked: impl Iterator<Item = &'a StepFile> + Clone,
+) {
+    let mut places: BTreeMap<&String, BTreeSet<&str>> = BTreeMap::new();
+    for from in picked.clone() {
+        if let Some(text) = from.text_gone() {
+            places.entry(text).or_default().insert(&from.path);
+        }
+    }
+    for (text, places) in places {
+        let moved = picked
+            .clone()
+            .filter(|file| hash_of(file.after.as_ref()) == Some(text));
+        let moved: BTreeSet<&str> = moved.map(|file| &*file.path).collect();
+        let place = old_place(top, files, text, &places);
+        let here = files.iter_mut().filter(|file| {
+            file.becomes == Becomes::TakenBack
+                && moved.contains(&*file.path)
+                && !places.contains(&*file.path)
+        });
+        for file in here {
+            match &place {
+                OldPlace::GetsItBack(path) => file.moved_from = Some(path.clone()),
+                OldPlace::IsAsItWas => {}
+                OldPlace::IsTaken(why) => {
+                    file.next.clone_from(&file.now);
+                    file.becomes = Becomes::Left(why.clone());
+                }
+            }
         }
     }
 }
@@ -559,12 +629,21 @@ fn write(folder: &Folder, plan: &Plan, branch: Option<String>) -> io::Result<Tak
         (file.path.clone(), is_put)
     };
     // A file that goes may take its folder along, so those go once every other is there.
-    let (go, stay): (Vec<&PlannedFile>, Vec<&PlannedFile>) =
-        planned.iter().partition(|file| file.is_removed());
-    let is_put: HashMap<String, bool> = each_at_once(AT_ONCE, &stay, puts)
-        .into_iter()
-        .chain(go.iter().map(puts))
-        .collect();
+    let (last, first): (Vec<&PlannedFile>, Vec<&PlannedFile>) = planned
+        .iter()
+        .partition(|file| file.is_removed() || file.moved_from.is_some());
+    let mut is_put: HashMap<String, bool> =
+        each_at_once(AT_ONCE, &first, puts).into_iter().collect();
+    for file in &last {
+        let from = file.moved_from.as_ref();
+        let is_lost = from.is_some_and(|from| is_put.get(from) == Some(&false));
+        let (path, is_put_now) = if is_lost {
+            (file.path.clone(), false)
+        } else {
+            puts(file)
+        };
+        is_put.insert(path, is_put_now);
+    }
     let (written, moved): (Vec<&PlannedFile>, Vec<&PlannedFile>) = planned
         .iter()
         .partition(|file| is_put.get(&file.path) == Some(&true));

@@ -1,10 +1,11 @@
 //! A call the person is asked about first: what is written until the answer is not the agent's.
 
-use std::path::Path;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::Duration;
 
-use crate::stand_in::{Practice, held_key, key_at_once, over, runs, sh, told};
+use crate::stand_in::{Practice, beside_the_look, held_key, key_at_once, over, runs, sh, told};
 use agent_steps::{CallWrites, Parted, WatchedTalk};
 
 fn asks(agent: &WatchedTalk, shop: &Path) {
@@ -83,40 +84,81 @@ fn what_changed_before_a_look_that_came_after_the_key_is_named_and_left() {
     assert!(practice.text("a.txt").contains("PERSON"));
 }
 
+/// The times of a network disk or an old one may say that nobody touched the file, and somebody did.
 #[test]
-fn a_tool_whose_file_nobody_touched_needs_no_look_before_a_key() {
-    for touched in [false, true] {
-        let practice = Practice::new();
-        let shop = practice.shop();
-        let agent = practice.agent("claude", &shop);
-        sleep(Duration::from_millis(30));
-        let writes = CallWrites::These(vec!["deep/c.txt".into(), "deep/new.txt".into()]);
-        agent.before("call", &writes);
-        agent.asks(Some("call"));
-        let parted = if touched {
-            sh(&shop, &over("deep/c.txt", 20, "PERSON"));
-            Parted::NotYet
-        } else {
-            Parted::InTime
-        };
-        // So many keys as there are, and none waits.
-        for _ in 0..3 {
-            assert_eq!(agent.may_go_on(&["call"], key_at_once()), parted);
+fn a_tool_that_names_its_file_waits_for_the_look_all_the_same() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    sleep(Duration::from_millis(30));
+    agent.before("call", &CallWrites::These(vec!["deep/c.txt".into()]));
+    agent.asks(Some("call"));
+    let parted = agent.may_go_on(&["call"], key_at_once());
+    assert_eq!(parted, Parted::NotYet);
+}
+
+/// How a call comes to run, and waits until the desk lets it.
+type LetsGo = fn(&WatchedTalk, &CallWrites);
+
+#[test]
+fn what_the_person_saves_between_the_look_and_the_start_of_the_call_is_not_the_agents() {
+    let ways: [(&str, LetsGo); 3] = [
+        ("a key", |agent, writes| {
+            agent.before("call", writes);
+            agent.asks(Some("call"));
+            saves_once_all_is_read();
+            assert_eq!(agent.may_go_on(&["call"], held_key()), Parted::InTime);
+        }),
+        ("an answer in Atlas", |agent, writes| {
+            agent.before("call", writes);
+            agent.asks(Some("call"));
+            saves_once_all_is_read();
+            agent.goes_on(Some("call"));
+        }),
+        ("no question", |agent, writes| {
+            agent.before("first", writes);
+            agent.asks(Some("first"));
+            saves_once_all_is_read();
+            agent.before("call", writes);
+        }),
+    ];
+    let clean = CallWrites::Anything;
+    let named = CallWrites::These(vec!["b.txt".into()]);
+    for (way, lets_go) in ways {
+        // The command writes in a file that differed already, and the tool in one that did not.
+        for (writes, file) in [(&clean, "a.txt"), (&named, "b.txt")] {
+            let practice = Practice::new();
+            let shop = practice.shop();
+            sh(&shop, "echo mine >> a.txt");
+            let agent = practice.agent("claude", &shop);
+            SHOP.set((shop.clone(), file));
+            lets_go(&agent, writes);
+            sh(&shop, &format!("echo agent >> {file}"));
+            agent.ended("call");
+            drop(agent);
+            practice.take(&practice.of("claude"));
+            for file in [file, "new.txt"] {
+                let text = practice.text(file);
+                assert!(text.contains("PERSON"), "{way}, {file}: {text}");
+            }
         }
+    }
+}
+
+thread_local! {
+    static SHOP: RefCell<(PathBuf, &'static str)> = const { RefCell::new((PathBuf::new(), "")) };
+}
+
+fn saves_once_all_is_read() {
+    let saves = || {
+        let (shop, file) = SHOP.take();
         sh(
             &shop,
-            &format!("{}; echo n > deep/new.txt", over("deep/c.txt", 3, "CLAUDE")),
+            &format!("echo PERSON >> {file}; echo PERSON > new.txt"),
         );
-        agent.ended("call");
-        let steps = practice.steps();
-        let named = vec!["deep/c.txt", "deep/new.txt"];
-        let expected = if touched {
-            (vec![], named)
-        } else {
-            (named, vec![])
-        };
-        assert_eq!(told(&steps), expected);
-    }
+        sleep(Duration::from_millis(40));
+    };
+    beside_the_look(Box::new(|| ()), Box::new(saves));
 }
 
 #[test]

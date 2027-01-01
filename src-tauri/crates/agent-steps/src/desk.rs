@@ -4,7 +4,7 @@
     reason = "the folder of the copies is Atlas's own"
 )]
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -12,12 +12,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use confined_files::{Durable, real_path, where_it_leads};
+use confined_files::{real_path, where_it_leads};
 use hardened_git::KeptIndexes;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::files::{changed_at, changed_since, folded, folds_names, is_untouched_since};
+use crate::files::{changed_at_nanosecond, changed_since, folded, folds_names};
 use crate::git::{Answer, Git, NoAnswer};
 use crate::looks::{Changed, DISK_LAGS_BY, Known, Look, Looker};
 use crate::merge;
@@ -25,9 +25,15 @@ use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
 use crate::step_log::{Awaited, Limits, MERGES, STEPS, StepLog, lay_at, now_ms};
 use crate::waits::{Heard, MayBeOf, Waits};
 
+mod hold;
+mod left_first;
 mod watched_talk;
+mod written_down;
 
+use hold::{Hold, LetGo};
+pub(crate) use left_first::{LeftFirst, Seen};
 pub use watched_talk::{AnswerKey, Parted, WatchedTalk};
+use written_down::{StepSoFar, writes_down};
 
 pub struct Settings {
     /// Atlas's own folder for these alone.
@@ -75,9 +81,7 @@ pub(crate) struct Folder {
     /// Since the last look, while a call is open.
     since: Option<Since>,
     pace: Pace,
-    /// By a file and the sum of its bytes: the agent that was the first to leave it so, as far as looks
-    /// said. `None` for anybody else.
-    pub(crate) first_left_by: HashMap<(String, String), Option<Whose>>,
+    pub(crate) left_first: LeftFirst,
     /// The changes of calls that were not heard to end yet.
     pub(crate) waiting: Vec<Waits>,
 }
@@ -92,9 +96,6 @@ fn whose(of: Option<&OfRequest>) -> Option<Whose> {
 pub(crate) fn hash_of(copy: Option<&FileCopy>) -> Option<&String> {
     copy?.hash.as_ref()
 }
-
-/// States of files that are remembered while the app is open.
-const MOST_STATES: usize = 200_000;
 
 /// A call that waited longer went on without its look.
 const WAITS_FOR: Duration = Duration::from_millis(1_800);
@@ -177,6 +178,8 @@ struct Since {
     unsure: BTreeSet<String>,
     /// What the calls that ended in the meantime were given to write.
     ended: Vec<(CallKey, OpenCall)>,
+    /// The calls that waited for the look.
+    let_go: BTreeMap<CallKey, LetGo>,
 }
 
 impl Folder {
@@ -202,52 +205,6 @@ impl Folder {
         runs.map(|call| call.of.request).collect()
     }
 
-    /// Whether `file` stands again as it stood before this agent touched it, as somebody else wrote it.
-    fn is_brought_back(&self, steps: &[Step], of: Option<&OfRequest>, file: &StepFile) -> bool {
-        let Some(now) = hash_of(file.after.as_ref()) else {
-            return false;
-        };
-        if let Some(first) = self.first_left_by.get(&(file.path.clone(), now.clone())) {
-            return *first != whose(of);
-        }
-        // From before the app was opened.
-        for step in steps {
-            for one in step.files.iter().filter(|one| one.path == file.path) {
-                if hash_of(one.before.as_ref()) == Some(now) {
-                    return true;
-                }
-                if hash_of(one.after.as_ref()) == Some(now) {
-                    return whose(step.of()) != whose(of);
-                }
-            }
-        }
-        false
-    }
-
-    /// `ours` are what calls left for sure, by whose they are. All else that a look found is of others.
-    fn remembers_states(&mut self, look: Option<&Look>, changed: Option<&Changed>, ours: &[Step]) {
-        if self.first_left_by.len() > MOST_STATES {
-            self.first_left_by.clear();
-        }
-        let mut left = |path: &str, hash: Option<&String>, by: Option<Whose>| {
-            if let Some(hash) = hash {
-                let state = (path.to_owned(), hash.clone());
-                self.first_left_by.entry(state).or_insert(by);
-            }
-        };
-        for file in changed.iter().flat_map(|changed| &changed.files) {
-            left(&file.path, hash_of(file.before.as_ref()), None);
-        }
-        for step in ours {
-            for file in &step.files {
-                left(&file.path, hash_of(file.after.as_ref()), whose(step.of()));
-            }
-        }
-        for (path, hash) in look.iter().flat_map(|look| look.copied()) {
-            left(path, Some(hash), None);
-        }
-    }
-
     /// Whether a call is open that may not run. What it may have written stands in spans of its own, apart from
     /// that of the calls that ran.
     fn has_an_unsure_call(&self) -> bool {
@@ -262,20 +219,9 @@ impl Folder {
         })
     }
 
-    /// Whether the last look still shows all that the call may write, so that another would find nothing new.
-    fn shows_all_it_writes(&self, key: &CallKey) -> bool {
-        let (Some(call), Some(since)) = (self.open.get(key), &self.since) else {
-            return false;
-        };
-        let Some(look) = &since.look else {
-            return false;
-        };
-        let is_sure = !call.may_write_anything && !since.is_late && !since.is_unsure;
-        let is_shown = |file: &String| {
-            !since.unsure.contains(file)
-                && is_untouched_since(&self.top, file, look.at - DISK_LAGS_BY)
-        };
-        is_sure && call.writes.iter().all(is_shown)
+    fn named_by<'a>(&'a self, calls: &'a [CallKey]) -> impl Iterator<Item = &'a String> {
+        let calls = calls.iter().filter_map(|call| self.open.get(call));
+        calls.flat_map(|call| &call.writes)
     }
 
     /// Each of them wrote nothing that is its own for sure until now, and may write from here on.
@@ -372,7 +318,7 @@ impl StepDesk {
             open: BTreeMap::new(),
             since: None,
             pace: Pace::default(),
-            first_left_by: HashMap::new(),
+            left_first: LeftFirst::default(),
             waiting: Vec::new(),
         };
         let mut folders = locked(&self.folders);
@@ -603,13 +549,14 @@ impl StepDesk {
             // An undo asks once more.
             let _ = self.names_what_went(folder, &look.homes);
         }
-        folder.remembers_states(look.as_ref(), None, &[]);
+        folder.left_first.remembers(look.as_ref(), None, &[]);
         folder.since = Some(Since {
             look,
             is_late: false,
             is_unsure: false,
             unsure,
             ended: Vec::new(),
+            let_go: BTreeMap::new(),
         });
     }
 
@@ -656,51 +603,6 @@ pub(crate) fn only_takes_out(log: &StepLog, file: &StepFile) -> bool {
     })
 }
 
-/// What is written down of a step now, and what of it waits for the end of a call.
-type StepSoFar = (Step, Vec<(StepFile, MayBeOf)>);
-
-fn writes_down(
-    folder: &mut Folder,
-    look: Option<&Look>,
-    changed: Option<&Changed>,
-    mut steps: Vec<StepSoFar>,
-) {
-    let log = Arc::clone(&folder.log);
-    let mut log = locked(&log);
-    let mut wait = Vec::new();
-    let is_back = |log: &StepLog, of: Option<&OfRequest>, file: &StepFile| {
-        folder.is_brought_back(&log.steps, of, file) && !only_takes_out(log, file)
-    };
-    for (step, waiting) in &mut steps {
-        let files = std::mem::take(&mut step.files).into_iter();
-        let (back, ours): (Vec<StepFile>, Vec<StepFile>) =
-            files.partition(|file| is_back(&log, step.of(), file));
-        step.files = ours;
-        for file in &back {
-            step.untold.is_unsure_of(file);
-        }
-        for (file, by) in std::mem::take(waiting) {
-            if is_back(&log, step.of(), &file) {
-                continue;
-            }
-            let hash = hash_of(file.after.as_ref()).cloned();
-            let state = hash.map(|hash| (file.path.clone(), hash));
-            let is_first = state.is_some_and(|state| !folder.first_left_by.contains_key(&state));
-            let changed_at = changed_at(&folder.top, &file.path);
-            wait.push(Waits::new(step.id, file, by, changed_at, is_first));
-        }
-    }
-    let steps: Vec<Step> = steps.into_iter().map(|(step, _)| step).collect();
-    folder.remembers_states(look, changed, &steps);
-    folder.waiting.extend(wait);
-    for step in steps {
-        if log.add(step.clone(), Durable::No).is_err() {
-            // The agent goes on, and until Atlas is closed the page names what it wrote.
-            log.steps.push(step.without_a_way_back());
-        }
-    }
-}
-
 /// A step for each request whose calls ran in the span. `changed` is `None` where Git did not say.
 fn steps_of(
     folder: &Folder,
@@ -725,6 +627,12 @@ fn steps_of(
         spelled: changed
             .filter(|_| folds_names(&folder.top))
             .map_or_else(HashMap::new, |changed| spelled(&calls, changed)),
+        gone: changed
+            .iter()
+            .flat_map(|changed| &changed.files)
+            .filter_map(StepFile::text_gone)
+            .cloned()
+            .collect(),
     };
     let steps = requests.values().map(|of| {
         let Share {
@@ -768,6 +676,8 @@ struct Span<'a> {
     top: &'a Path,
     since: &'a Since,
     spelled: HashMap<String, String>,
+    /// The texts of files that went.
+    gone: HashSet<String>,
 }
 
 /// What of a span is of one request.
@@ -785,12 +695,24 @@ impl Span<'_> {
         calls.filter(move |call| (call.of.request == of.request) == ours)
     }
 
-    /// Whether the call was not over when the file was written last. One that names it wrote it all the same.
-    fn was_there(&self, call: &OpenCall, path: &str) -> bool {
-        let Some(at) = changed_at(self.top, path) else {
+    /// Whether the call ran when the file was written last. One that names it wrote it all the same where it was
+    /// over by then.
+    fn was_there(&self, key: &CallKey, call: &OpenCall, file: &StepFile) -> bool {
+        let path = &*file.path;
+        let let_go = self.since.let_go.get(key);
+        if let_go.is_some_and(|let_go| let_go.changed.contains(path)) {
+            return false;
+        }
+        let Some(at) = changed_at_nanosecond(self.top, path) else {
             return true;
         };
-        self.names(call, path) || call.ended_at.is_none_or(|end| at <= end)
+        // A folder that moves leaves the files in it the times they had.
+        let has_moved = file.before.is_none() && file.became_one_of(&self.gone);
+        let is_before = !has_moved && let_go.is_some_and(|let_go| at < let_go.at);
+        let is_after = call
+            .ended_at
+            .is_some_and(|end| at.div_euclid(1_000_000) > end.into());
+        !is_before && (self.names(call, path) || !is_after)
     }
 
     fn names(&self, call: &OpenCall, path: &str) -> bool {
@@ -827,7 +749,7 @@ impl Span<'_> {
             let there = ours
                 .iter()
                 .copied()
-                .filter(|(_, call)| self.was_there(call, path));
+                .filter(|(key, call)| self.was_there(key, call, file));
             let (over, open): (Vec<_>, Vec<_>) =
                 there.partition(|(_, call)| call.ended_at.is_some());
             let is_written = over.iter().any(|(_, call)| call.runs == Runs::AsToldOf);

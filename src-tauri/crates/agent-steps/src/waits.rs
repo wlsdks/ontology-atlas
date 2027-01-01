@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use confined_files::Durable;
 
-use crate::desk::{CallKey, Folder, Whose, hash_of};
+use crate::desk::{CallKey, Folder, Seen, Whose, hash_of};
 use crate::step::{OfRequest, Step, StepFile, StepId};
 use crate::step_log::StepLog;
 
@@ -20,8 +20,8 @@ pub(crate) struct Waits {
     by: MayBeOf,
     /// When it was written last, in milliseconds since 1970, where the disk says so.
     changed_at: Option<i64>,
-    /// Whether nobody was seen to leave the file so before.
-    is_first: bool,
+    /// Where nobody was seen to leave its text before.
+    news: Vec<Seen>,
     /// One that may have written it was never heard to end.
     is_anybodys: bool,
 }
@@ -41,20 +41,20 @@ impl Waits {
         file: StepFile,
         by: MayBeOf,
         changed_at: Option<i64>,
-        is_first: bool,
+        news: Vec<Seen>,
     ) -> Self {
         Self {
             step,
             file,
             by,
             changed_at,
-            is_first,
+            news,
             is_anybodys: false,
         }
     }
 
-    pub(crate) fn path(&self) -> &str {
-        &self.file.path
+    pub(crate) fn file(&self) -> &StepFile {
+        &self.file
     }
 
     pub(crate) fn hashes(&self) -> impl Iterator<Item = &String> {
@@ -118,10 +118,8 @@ impl Folder {
             if !is_ours {
                 continue;
             }
-            if let (true, Some(hash)) = (one.is_first, hash_of(one.file.after.as_ref())) {
-                let state = (one.file.path.clone(), hash.clone());
-                self.first_left_by.insert(state, by.clone());
-            }
+            self.left_first
+                .turns_out_of(by.as_ref(), &one.file, &one.news);
             step.files.push(one.file);
         }
         step
