@@ -187,7 +187,9 @@ never saved.
   row's right, and terminals
   and agents here do the same. Commits not yet pushed keep their email, and are counted. A
   row says where the remote's address changes. *Show what changes* has the exact lines. The
-  result has the way back until Atlas closes, and only for the repository's latest choice: a
+  result has the way back until Atlas closes, and only for the repository's latest choice. It
+  names the account it leads to, or this computer's default, where one of them was in use. What
+  any other press came to is gone once the panel is closed. A
   setting that another program changed since stays, and is named. A name and email that the
   repository had of its own, and that no account and not the default has, go into the list
   first and stay there, also after the way back. The row says *from a repository* until the

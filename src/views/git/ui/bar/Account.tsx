@@ -45,7 +45,8 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
   const [form, setForm] = useState<"open" | "closed" | null>(null);
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const intent = useFocusIntent();
-  const { now, said } = accounts;
+  const { now, said, forgetRead } = accounts;
+  useEffect(() => (open ? forgetRead : undefined), [open, forgetRead]);
   /** It comes under the whole list, which may be longer than the panel. */
   const showSaid = useEffectEvent(() => ref.current?.querySelector('[data-testid="git-account-said"]')?.scrollIntoView({ block: "nearest" }));
   useEffect(() => {
@@ -95,8 +96,7 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
         isOpen={open}
         isFault={isMismatch}
         onClick={() => {
-          if (open) accounts.forgetSaid();
-          else setForm(null);
+          if (!open) setForm(null);
           setOpen(!open);
         }}
         className={cn("w-24", isMismatch ? "px-0.5" : "px-2")}

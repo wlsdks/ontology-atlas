@@ -29,7 +29,7 @@ test("a second account takes one field and one press, and the way back one more"
   await expect(panel.getByTestId("git-account-row")).toBeChecked();
   await expect(page.getByTestId("git-account-press")).toContainText("Work");
   await panel.getByTestId("git-account-undo").click();
-  await expect(panel.getByTestId("git-account-said")).toHaveText("This repository is back on the earlier account.");
+  await expect(panel.getByTestId("git-account-said")).toHaveText("Back on this computer's default.");
   await expect(panel.getByTestId("git-account-default")).toBeChecked();
 
   // Again, and after leaving: one press, and it is still chosen.
@@ -65,6 +65,40 @@ test("undoing a choice says that the name it kept stays in the list", async ({ p
   await panel.getByTestId("git-account-row").click();
   await panel.getByTestId("git-account-undo").click();
   await expect(panel.getByTestId("git-account-said")).toHaveText("This repository is back on the earlier account.Studio stays in the list.");
+});
+
+test("the way back names the account it leads to, and what it came to is gone at the next opening", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 950 });
+  const rust = await gitWithAccounts(page, { accounts: [WORK, CLIENT], chosen: "Work" });
+  const panel = await openAccounts(page);
+  const press = page.getByTestId("git-account-press");
+  const said = panel.getByTestId("git-account-said");
+  const undo = panel.getByTestId("git-account-undo");
+  const client = panel.getByTestId("git-account-row").filter({ hasText: "Client" });
+  /** Every way the panel closes. */
+  const closes = [() => page.keyboard.press("Escape"), () => press.click(), () => page.mouse.click(700, 700), () => press.evaluate(() => window.dispatchEvent(new Event("resize")))];
+  for (const close of closes) {
+    await client.click();
+    await expect(undo).toHaveText("Go back to Work");
+    await close();
+    await expect(panel).toBeHidden();
+    await press.click();
+    await expect(undo, "the way back outlives the panel").toHaveText("Go back to Work");
+    await undo.click();
+    await expect(said).toHaveText("Back on Work.");
+    await close();
+    await expect(panel).toBeHidden();
+    await press.click();
+    await expect(panel.getByTestId("git-account-row").filter({ hasText: "Work" })).toBeChecked();
+    await expect(said).toHaveCount(0);
+  }
+
+  // What another program had changed is no account to go back to.
+  rust.matches = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(panel.getByTestId("git-account-mismatch")).toBeVisible();
+  await client.click();
+  await expect(undo).toHaveText("Use the earlier account here");
 });
 
 test("with the exact lines open the panel scrolls as one and hides no line in a smaller list", async ({ page }) => {
