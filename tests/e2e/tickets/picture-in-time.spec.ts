@@ -128,6 +128,109 @@ test("tickets that cannot be read say why, and are read again at a press", async
   await expect(inTime(page, "T-20")).toBeVisible();
 });
 
+test("where Git could not be asked the page says that, and draws the lines after a press", async ({ page }) => {
+  const { planted } = await openTickets(page, TAB, (each) => { each.overTime!.isGitUnread = true; });
+  await expect(says(page)).toHaveAttribute("data-says", "gitUnread");
+  planted.overTime!.isGitUnread = false;
+  await says(page).getByRole("button", { name: "Read again" }).click();
+  await expect(says(page)).toHaveAttribute("data-says", "why");
+  await expect(rewrite(page, "T-20 T-18")).toHaveCount(1);
+});
+
+test("Escape gives the focus back to the ticket that was open, also after it was scrolled far away", async ({ page }) => {
+  await openTickets(page, TAB, (planted) => { planted.overTime!.more = olderTickets(Date.now(), 250); });
+  await inTime(page, "T-20").click();
+  await panel(page).getByRole("button", { name: "Open in List" }).focus();
+  await page.getByTestId("tickets-picture-window").evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(3_000);
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeHidden();
+  await expect(inTime(page, "T-20")).toBeFocused();
+});
+
+test("a stub says how long its ticket took, and how many lines while a press lights it", async ({ page }) => {
+  await openTickets(page, TAB);
+  const took = inTime(page, "T-18").locator("[data-took]");
+  await expect(took).toHaveText("1h");
+  await expect(inTime(page, "T-23").locator("[data-took]")).toHaveCount(0);
+  await inTime(page, "T-20").click();
+  await expect(took).toHaveCount(0);
+  await expect(inTime(page, "T-18")).toContainText("46 lines");
+});
+
+test("nothing around words that stay in sight is moved by a transform, which the app's engine would leave out", async ({ page }) => {
+  await openTickets(page, TAB, (planted) => { planted.overTime!.more = olderTickets(Date.now(), 60); });
+  await expect(inTime(page, "T-20")).toBeVisible();
+  const moved = await page.getByTestId("tickets-picture-window").evaluate((window) => {
+    const around: string[] = [];
+    for (const part of window.querySelectorAll("*")) {
+      if (getComputedStyle(part).position !== "sticky") continue;
+      for (let element: Element | null = part; element && element !== window; element = element.parentElement) {
+        const { transform, translate, scale, rotate } = getComputedStyle(element);
+        if ([transform, translate, scale, rotate].some((value) => value !== "none")) around.push(element.outerHTML.slice(0, 120));
+      }
+    }
+    return around;
+  });
+  expect(moved).toEqual([]);
+});
+
+const number = (page: Page, from: string, to: string) => page.locator(`[data-far-from="${from}"][data-far-to="${to}"]`);
+/** So far from the top of the picture's window `ticket` stands, as a part of its height. */
+const downTheWindow = async (page: Page, ticket: string) => {
+  const [window, box] = [(await page.getByTestId("tickets-picture-window").boundingBox())!, await boxOf(page, ticket)];
+  return (box.y - window.y) / window.height;
+};
+
+test("tickets too far apart for a line name each other, a number leads to its ticket, and Escape leads back, twice", async ({ page }) => {
+  await openTickets(page, TAB, (planted) => {
+    planted.overTime!.more = olderTickets(Date.now(), 200);
+    planted.overTime!.rewrites.push({ later: "T-20", earlier: "T-1100", lines: 90 });
+  });
+  await expect(rewrite(page, "T-20 T-18")).toHaveCount(1);
+  await expect(rewrite(page, "T-20 T-1100")).toHaveCount(0);
+  await number(page, "T-20", "T-1100").hover();
+  await expect(page.locator(".atlas-tooltip")).toContainText("Say step 1100 of the order in the words the buyer knows, 90 lines");
+  await page.getByTestId("tickets-picture-window").evaluate((element) => element.scrollTo({ top: 60 }));
+  await expect.poll(() => scrolled(page)).toBe(60);
+  for (let time = 0; time < 2; time += 1) {
+    await number(page, "T-20", "T-1100").click();
+    await expect(heading(page)).toHaveText("Say step 1100 of the order in the words the buyer knows");
+    await expect(inTime(page, "T-1100")).toBeFocused();
+    await expect.poll(async () => Math.abs((await downTheWindow(page, "T-1100")) - 1 / 3)).toBeLessThan(0.02);
+    await expect(number(page, "T-1100", "T-20")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toBeHidden();
+    await expect(inTime(page, "T-20")).toBeFocused();
+    expect(await scrolled(page)).toBe(60);
+  }
+});
+
+test("a number of a ticket that is not there yet loads down to it, and of one far below shows the picture of its day", async ({ page }) => {
+  const [nextPage, farBelow] = ["T-4500", "T-2000"];
+  await openTickets(page, TAB, (planted) => {
+    const more = olderTickets(Date.now(), 4_000, { everyMinutes: 25 });
+    planted.overTime!.more = more;
+    planted.overTime!.rewrites.push({ later: "T-20", earlier: nextPage, lines: 90 }, { later: "T-20", earlier: farBelow, lines: 80 });
+    if (planted.list.kind === "read") planted.list.older = 4_000;
+    const like = planted.opened["T-18"]!;
+    for (const { number: of, title, beganAt, endedAt } of more) if ((of === nextPage || of === farBelow) && like.kind === "open") planted.opened[of] = { ...like, ticket: { ...like.ticket, row: { ...like.ticket.row, number: of, title, beganAt, landedAt: endedAt, report: { kind: "closed", closedAt: endedAt!, left: 0 } } } };
+  }, 1728);
+  const newest = page.getByTestId("tickets-picture-newest");
+  for (const [to, isOnItsDay] of [[nextPage, false], [farBelow, true]] as const) {
+    await number(page, "T-20", to).click();
+    await expect(heading(page)).toHaveText(`Say step ${to.slice(2)} of the order in the words the buyer knows`);
+    await expect(inTime(page, to)).toBeFocused();
+    await expect(inTime(page, to)).toBeInViewport();
+    await expect(newest).toHaveCount(isOnItsDay ? 1 : 0);
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toBeHidden();
+    await expect(newest).toHaveCount(0);
+    await expect(inTime(page, "T-20")).toBeFocused();
+    await expect(inTime(page, "T-20")).toBeInViewport();
+  }
+});
+
 test("without a line to draw the page says so", async ({ page }) => {
   await openTickets(page, TAB, (planted) => { planted.overTime!.rewrites = []; });
   await expect(says(page)).toHaveAttribute("data-says", "none");

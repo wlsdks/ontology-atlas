@@ -11,6 +11,9 @@ export interface PlantedOverTime {
   /** Git is still asked, and has told of no line yet. */
   isReading?: boolean;
   unread?: TicketsUnread;
+  /** Git could not be asked. */
+  isGitUnread?: boolean;
+  laterNotAsked?: number;
 }
 
 const ADDED = 200;
@@ -29,7 +32,7 @@ function inTime({ list, opened, overTime = NO_REWRITES }: PlantedTickets): Ticke
       number: row.number, title: row.title, state: row.state, agent: row.agent, beganAt: row.beganAt, waitingSinceAt: row.waitingSinceAt,
       endedAt: (row.report.kind === "closed" ? row.report.closedAt : null) ?? row.landedAt ?? (row.state === "gone" ? row.lastWordAt : null),
       left: left.filter(({ settled }) => settled === null).length, leftForPerson: left.filter(isPersonal).length,
-      lines: overTime.isReading ? { kind: "reading" } : (overTime.lines?.[row.number] ?? (row.beganAt ? { kind: "read", added: ADDED } : { kind: "none" })),
+      lines: overTime.isReading || overTime.isGitUnread ? { kind: "reading" } : (overTime.lines?.[row.number] ?? (row.beganAt ? { kind: "read", added: ADDED } : { kind: "none" })),
     };
   });
   const rank = ({ beganAt, endedAt }: TicketInTime) => (beganAt === null ? 0 : endedAt === null ? 1 : 2);
@@ -45,7 +48,7 @@ export function answerOverTime(planted: PlantedTickets, nowMs: number, { untilAt
   const tickets = asked.slice(0, MOST_AT_ONCE);
   const told = new Set(tickets.map(({ number }) => number));
   const byNumber = new Map(all.map((ticket) => [ticket.number, ticket]));
-  const rewrites = (overTime.isReading ? [] : overTime.rewrites).filter(({ later, earlier }) => told.has(later) || told.has(earlier)).map((each) => {
+  const rewrites = (overTime.isReading || overTime.isGitUnread ? [] : overTime.rewrites).filter(({ later, earlier }) => told.has(later) || told.has(earlier)).map((each) => {
     const lines = byNumber.get(each.earlier)?.lines;
     return { ...each, isDrawn: each.lines >= 10 && (lines?.kind !== "read" || each.lines >= lines.added / 100) };
   });
@@ -57,7 +60,7 @@ export function answerOverTime(planted: PlantedTickets, nowMs: number, { untilAt
   });
   return {
     kind: "told", tickets, rewrites, others: [...others].map((number) => ({ number, title: byNumber.get(number)?.title ?? "" })),
-    hasOlder: asked.length > tickets.length, reading: overTime.isReading ? tickets.length : 0, isStillReading: false,
+    hasOlder: asked.length > tickets.length, reading: overTime.isReading ? tickets.length : 0, isStillReading: false, isGitUnread: overTime.isGitUnread ?? false, laterNotAsked: overTime.laterNotAsked ?? 0,
     days: dayStarts.map((startsAt, at) => ({ startsAt, tickets: all.filter(({ beganAt }) => beganAt !== null && beganAt >= startsAt && (at === 0 || beganAt < dayStarts[at - 1]!)).length })),
     forPerson: { count: lines.length, lines: lines.slice(0, MOST_LINES) },
   };

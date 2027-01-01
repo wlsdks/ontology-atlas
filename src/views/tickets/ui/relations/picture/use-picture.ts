@@ -8,7 +8,7 @@ import { createPictureLayouts } from '../../../model/relations/picture/layouts-o
 import type { Measure } from '../../../model/relations/picture/paper';
 
 const STUB_PX = 42;
-const STUB_OF_FIVE_DIGITS_PX = 54;
+const STUB_OF_FIVE_DIGITS_PX = 60;
 const FOUR_DIGITS = 'T-9999'.length;
 
 export interface BoxPx {

@@ -32,7 +32,6 @@
         "afternoon": "下午",
         "evening": "晚上"
       },
-      "took": "用时 {time}",
       "lines": "{n, number} 行",
       "days": "90 天",
       "said": {
@@ -40,12 +39,17 @@
         "changedBy": "{tickets} 改动了这些代码",
         "changed": "改动了 {tickets} 的代码",
         "line": "{a} 改动了 {b} 的 {t, number} 行中的 {n, number} 行"
-      }
+      },
+      "more": "+{n}",
+      "farHint": "{title}，{n, number} 行",
+      "slim": "收窄的工单 {n, number} 张",
+      "gitUnread": "无法用 Git 确认改动的代码",
+      "laterNotAsked": "之后的工单只确认了 300 张"
     },
     "panel": {
-      "forPerson": "由人来做 {n, number} 项",
-      "forPersonCounted": "由人来做 <b>{n, number}</b> 项",
-      "forPersonSays": "最近 30 天遗留的、只有人能做的工作。",
+      "forPerson": "留给人的事 {n, number} 项",
+      "forPersonCounted": "留给人的事 <b>{n, number}</b> 项",
+      "forPersonSays": "最近 30 天里智能体留给人的内容。",
       "back": "返回",
       "open": "在列表中打开",
       "ran": "{from} 至 {to}",
@@ -53,7 +57,9 @@
       "ofAdded": "新增 {t, number} 行中的 {n, number} 行",
       "changed": "改动的先前工单代码",
       "ofLines": "{t, number} 行中的 {n, number} 行",
-      "gone": "Git 中已没有改动记录，无法确认"
+      "gone": "Git 中已没有改动记录，无法确认",
+      "forPersonTitle": "留给人的事",
+      "untold": "它的提交里混有其他工作，无法确认"
     },
     "titleFew": "范围外改动的位置",
     "counts": "范围是工单开始时定下要改动的地方。测试、文档和翻译的改动不计入。工单开始时概念拥有的文件，算作该概念的文件。",

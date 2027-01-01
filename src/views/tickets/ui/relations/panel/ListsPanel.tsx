@@ -7,6 +7,7 @@ import type { OutsideScope } from '@/shared/lib/tickets/use-tickets-outside-scop
 
 import { LeftAgainRows } from './LeftAgain';
 import { LineRows } from './LineRows';
+import { NoScopes } from './NoScopes';
 import { PersonRows } from './PersonRows';
 import { OnePaper } from './RelationsPanel';
 import { WhatCounted } from './WhatCounted';
@@ -24,8 +25,9 @@ interface ListsPanelProps {
 }
 
 /** What the tickets have in common: what they left for a person, what several left, and the scopes they often went beyond. */
-export function ListsPanel({ forPerson, keeps: { groups }, outside: { last, isStale }, names, lastLine, onTicket, onPoint, onGroup, onLine }: ListsPanelProps) {
+export function ListsPanel({ forPerson, keeps: { groups }, outside, names, lastLine, onTicket, onPoint, onGroup, onLine }: ListsPanelProps) {
   const linesTitle = useTranslations('topology.outside')('title');
+  const { last, isStale } = outside;
   const lines = linesOf(last?.told ?? null);
   const hasLines = lines.numbered.length + lines.settling.length + lines.weaker.length + lines.calmer.length > 0;
   const hasPerson = forPerson !== null && forPerson.lines.length > 0;
@@ -39,7 +41,7 @@ export function ListsPanel({ forPerson, keeps: { groups }, outside: { last, isSt
           <LineRows lines={lines} label={linesTitle} isFirst={!hasPerson && groups.length === 0} names={names} last={lastLine} onPress={onLine} />
           <WhatCounted last={last} isStale={isStale} />
         </section>
-      ) : null}
+      ) : hasPerson || groups.length > 0 ? null : <NoScopes title={linesTitle} outside={outside} names={names} />}
       </div>
     </OnePaper>
   );

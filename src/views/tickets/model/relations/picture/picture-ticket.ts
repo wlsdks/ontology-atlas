@@ -33,3 +33,15 @@ export function mostAtOnce(spans: readonly TimeSpan[]): number {
   }
   return most;
 }
+
+/** A join to a ticket that is not in the picture, by its number. */
+export interface Beyond {
+  ticket: PictureTicket;
+  /** Under the later ticket, or over the earlier one. */
+  side: 'out' | 'into';
+  number: string;
+  lines: number;
+}
+
+/** Of two numbers, the higher one first. */
+export const byNewest = (one: string, other: string): number => other.localeCompare(one, 'en', { numeric: true });

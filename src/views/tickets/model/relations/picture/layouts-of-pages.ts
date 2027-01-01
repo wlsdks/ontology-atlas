@@ -1,5 +1,5 @@
 import { layOutBelow, layOutPicture, type PictureFrame, type PictureLayout } from './layout';
-import type { Join, PictureTicket } from './picture-ticket';
+import type { Beyond, Join, PictureTicket } from './picture-ticket';
 
 /** The tickets of one answer; a later page is older. */
 export interface PicturePage {
@@ -9,33 +9,35 @@ export interface PicturePage {
   rewrites: readonly { later: string; earlier: string; lines: number }[];
 }
 
-/** The joins both ends of which are on `pages`, each once. O(tickets + rewrites). */
-function joinsOn(pages: readonly PicturePage[], known: ReadonlyMap<string, Join>): Map<string, Join> {
+/** What is joined on `pages`, each once, and what of it leads out of them. O(tickets + rewrites). */
+function joinedOn(pages: readonly PicturePage[]): { joins: Join[]; beyond: Beyond[] } {
   const ticketOf = new Map(pages.flatMap(({ tickets }) => tickets.map((ticket) => [ticket.number, ticket] as const)));
-  const joins = new Map<string, Join>();
-  for (const { rewrites } of pages) {
-    for (const { later, earlier, lines } of rewrites) {
-      const key = `${later} ${earlier}`;
-      const [one, other] = [ticketOf.get(later), ticketOf.get(earlier)];
-      if (one && other && !joins.has(key)) joins.set(key, known.get(key) ?? { later: one, earlier: other, lines });
-    }
+  const rewrites = new Map(pages.flatMap(({ rewrites: told }) => told.map((rewrite) => [`${rewrite.later} ${rewrite.earlier}`, rewrite] as const)));
+  const joins: Join[] = [];
+  const beyond: Beyond[] = [];
+  for (const { later, earlier, lines } of rewrites.values()) {
+    const [one, other] = [ticketOf.get(later), ticketOf.get(earlier)];
+    if (one && other) joins.push({ later: one, earlier: other, lines });
+    else if (one) beyond.push({ ticket: one, side: 'out', number: earlier, lines });
+    else if (other) beyond.push({ ticket: other, side: 'into', number: later, lines });
   }
-  return joins;
+  return { joins, beyond };
 }
 
 /** Lays out page under page, and keeps what it has laid out while the pages and the frame are the same. */
 export function createPictureLayouts() {
-  let kept: { frame: PictureFrame; laid: { page: PicturePage; layout: PictureLayout; joins: Map<string, Join> }[] } | null = null;
+  let kept: { frame: PictureFrame; laid: { page: PicturePage; layout: PictureLayout }[] } | null = null;
   return (pages: readonly PicturePage[], frame: PictureFrame): PictureLayout => {
     const before = kept && isSameFrame(kept.frame, frame) ? kept.laid : [];
     const isOther = (page: PicturePage, at: number) => before[at]?.page !== page;
     const laid = before.slice(0, pages.some(isOther) ? pages.findIndex(isOther) : pages.length);
     for (let at = laid.length; at < pages.length; at += 1) {
       const upTo = pages.slice(0, at + 1);
-      const joins = joinsOn(upTo, laid.at(-1)?.joins ?? new Map());
-      const asked = { ...frame, tickets: upTo.flatMap(({ tickets }) => tickets), joins: [...joins.values()], untaken: pages[0]!.untaken, topMs: pages[0]!.topMs };
-      const above = laid.at(-1)?.layout;
-      laid.push({ page: pages[at]!, joins, layout: above ? layOutBelow(asked, above) : layOutPicture(asked) });
+      const asked = { ...frame, tickets: upTo.flatMap(({ tickets }) => tickets), ...joinedOn(upTo), untaken: pages[0]!.untaken, topMs: pages[0]!.topMs };
+      // Under tickets that all go on, the older ones are beside them and not below.
+      const hasEnded = pages.slice(0, at).some(({ topMs, tickets }) => tickets.some(({ endedMs }) => endedMs < topMs));
+      const above = hasEnded ? laid.at(-1)?.layout : undefined;
+      laid.push({ page: pages[at]!, layout: above ? layOutBelow(asked, above) : layOutPicture(asked) });
     }
     kept = { frame, laid };
     return laid.at(-1)!.layout;

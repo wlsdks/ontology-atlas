@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PictureLayout, PlacedTicket } from './layout';
+import { lengthOf, type PictureLayout, type PlacedLine, type PlacedTicket } from './layout';
 import { createPictureLayouts } from './layouts-of-pages';
-import { ENDS_ACROSS_PX, TABS_PX } from './measures';
+import { farRow, farRowTop, tabsX } from './far-ends';
+import { ENDS_ACROSS_PX, FAR_ROW_PX, MOST_LINE_PX, PASSING_PX, TAB_PITCH_PX, TABS_PX } from './measures';
 import { ranAtOnce } from './picture-ticket';
-import { busyPage, frame, page, ticket } from './picture.fixture';
+import type { PictureFrame } from './layout';
+import { busyPage, frame, page, threeDays, ticket } from './picture.fixture';
 
 const layOut = (...[pages, given = frame()]: Parameters<ReturnType<typeof createPictureLayouts>> | [Parameters<ReturnType<typeof createPictureLayouts>>[0]]) => createPictureLayouts()(pages, given);
 const placeOf = (layout: PictureLayout, number: number) => layout.tickets.find((each) => each.ticket.number === `T-${number}`)!;
+/** Of the gap a line leaves in one under it. */
+const HALF_BREAK_PX = 3.75;
+/** From where a line ends to the ticket, which its arrow covers. */
+const ARROW_PX = 3;
 const columnKey = ({ column }: PlacedTicket) => column;
 
 /** What a ticket covers: its paper, its stub, and what hangs under it. */
@@ -29,6 +35,41 @@ function crossedBy(layout: PictureLayout): string[] {
   }));
 }
 
+type Box = Record<'left' | 'right' | 'top' | 'bottom', number>;
+
+const boxesOf = (layout: PictureLayout) => layout.tickets.flatMap((each) => painted(each).slice(0, 2).map((box) => ({ ...box, number: each.ticket.number })));
+
+/** The least distance of a line from the paper and the stub of every ticket it does not end at. */
+function nearestPassed(layout: PictureLayout): number {
+  const boxes = boxesOf(layout);
+  return Math.min(...layout.lines.flatMap(({ join, points }) => points.slice(1).flatMap(([x, y], at) => {
+    const [fromX, fromY] = points[at]!;
+    return boxes.filter(({ number }) => number !== join.later.number && number !== join.earlier.number).map((box) => Math.hypot(Math.max(0, box.left - Math.max(x, fromX), Math.min(x, fromX) - box.right), Math.max(0, box.top - Math.max(y, fromY), Math.min(y, fromY) - box.bottom)));
+  })));
+}
+
+/** How far from its ends, along itself, each line is broken by one painted over it. */
+function brokenAt(layout: PictureLayout): number[] {
+  const pieces = ({ points }: PlacedLine) => points.slice(1).map((to, at) => ({ from: points[at]!, to, isLevel: Math.abs(points[at]![1] - to[1]) < 0.5, before: lengthOf({ points: points.slice(0, at + 1) }) }));
+  const isWithin = (value: number, one: number, other: number) => value > Math.min(one, other) && value < Math.max(one, other);
+  return layout.lines.flatMap((under, at) => layout.lines.slice(at + 1).flatMap((over) => pieces(under).flatMap((piece) => pieces(over).flatMap((other) => {
+    if (piece.isLevel === other.isLevel) return [];
+    const [level, upright] = piece.isLevel ? [piece, other] : [other, piece];
+    if (!isWithin(upright.from[0], level.from[0], level.to[0]) || !isWithin(level.from[1], upright.from[1], upright.to[1])) return [];
+    const along = piece.before + (piece.isLevel ? Math.abs(upright.from[0] - piece.from[0]) : Math.abs(level.from[1] - piece.from[1]));
+    return [Math.min(along, lengthOf(under) - along + ARROW_PX)];
+  }))));
+}
+
+/** The numbers under and over each ticket, with their arrow, where its tabs leave room. */
+const rowsOf = (layout: PictureLayout, { measure, stubPx }: PictureFrame, tabs: number) => layout.tickets.flatMap(({ ticket: { number, hasTabs, isOpen }, form, x, y, width, height, paperPx, farOut, farInto, hasLineUnder, hasLineOver }) => (['out', 'into'] as const).flatMap((side) => {
+  const ends = side === 'out' ? farOut : farInto;
+  if (ends.length === 0 || form === 'slim') return [];
+  const row = farRow({ side, ends, first: null, form, width, stubPx, isWhole: isOpen, runsOn: paperPx < height, tabs: hasTabs ? tabs : 0, hasLine: side === 'out' ? hasLineUnder : hasLineOver, measure: (text) => measure(text) * 0.88 });
+  const top = y + farRowTop(side, paperPx);
+  return [{ number, side, row, tabsEnd: side === 'out' && hasTabs ? x + tabsX(form, stubPx, isOpen) + row.mostTabs * TAB_PITCH_PX : -Infinity, left: x + row.wordsX, right: x + row.arrowX + 5, top, bottom: top + FAR_ROW_PX - 2 }];
+}));
+
 /** The ends of lines at each ticket's two sides. */
 function endsAt(layout: PictureLayout) {
   const ends = new Map<string, { left: number[]; right: number[] }>();
@@ -46,6 +87,9 @@ function endsAt(layout: PictureLayout) {
 }
 
 const SETS = [
+  ['three real days at 1512', threeDays(), frame()],
+  ['three real days at 840', threeDays(), frame({ widthPx: 780 })],
+  ['three real days at 2400', threeDays(), frame({ widthPx: 2340 })],
   ['a few at 1512', busyPage(33, 7, { perHour: 1 }), frame()],
   ['a few at 840', busyPage(33, 7, { perHour: 1 }), frame({ widthPx: 780 })],
   ['many at 1512', busyPage(300, 3), frame({ hasStrip: true, stubPx: 54 })],
@@ -72,6 +116,40 @@ describe.each(SETS)('the picture of %s', (_, tickets, given) => {
     expect(crossedBy(layout)).toEqual([]);
   });
 
+  it('keeps every line clear of the tickets it passes', () => {
+    expect(nearestPassed(layout)).toBeGreaterThanOrEqual(PASSING_PX - 0.01);
+  });
+
+  it('draws no line longer than can be seen at once, and tells every other join by a number', () => {
+    for (const { top, bottom } of layout.lines) expect(bottom - top).toBeLessThanOrEqual(MOST_LINE_PX);
+    const drawn = new Set(layout.lines.map(({ join }) => `${join.later.number} ${join.earlier.number}`));
+    const told = (side: 'farOut' | 'farInto') => layout.tickets.flatMap((each) => each[side].map(({ number }) => (side === 'farOut' ? `${each.ticket.number} ${number}` : `${number} ${each.ticket.number}`)));
+    const [out, into] = [told('farOut'), told('farInto')];
+    const hasTitle = (number: string) => layout.tickets.find((each) => each.ticket.number === number)!.form !== 'slim';
+    for (const { later, earlier } of tickets.rewrites) {
+      const pair = `${later} ${earlier}`;
+      expect([out.includes(pair), into.includes(pair)], pair).toEqual(drawn.has(pair) ? [false, false] : [hasTitle(later), hasTitle(earlier)]);
+    }
+  });
+
+  it.each([1, 9])('lets the numbers touch no ticket, tab, line or other numbers where a ticket left %i', (tabs) => {
+    const rows = rowsOf(layout, given, tabs);
+    const meets = (one: Box, other: Box) => one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom;
+    const pieces = layout.lines.flatMap(({ points }) => points.slice(1).map(([x, y], at): Box => ({ left: Math.min(x, points[at]![0]) - 1.25, right: Math.max(x, points[at]![0]) + 1.25, top: Math.min(y, points[at]![1]) - 1.25, bottom: Math.max(y, points[at]![1]) + 1.25 })));
+    const around = [...boxesOf(layout), ...pieces];
+    for (const row of rows) {
+      expect(row.left, `${row.number} ${row.side}`).toBeGreaterThanOrEqual(row.tabsEnd);
+      expect(around.filter((box) => meets(row, box)), `${row.number} ${row.side}`).toEqual([]);
+      expect(rows.filter((other) => other !== row && meets(row, other))).toEqual([]);
+    }
+  });
+
+  it('breaks the longer of two lines that cross, and leaves no scrap of it at a ticket', () => {
+    const lengths = layout.lines.map(lengthOf);
+    expect(lengths).toEqual(lengths.toSorted((one, other) => other - one));
+    expect(brokenAt(layout).filter((px) => px - HALF_BREAK_PX < 12)).toEqual([]);
+  });
+
   it('keeps line ends on opposite sides of a ticket apart', () => {
     for (const [number, { left, right }] of endsAt(layout)) for (const one of left) for (const other of right) expect(Math.abs(one - other), number).toBeGreaterThanOrEqual(ENDS_ACROSS_PX);
   });
@@ -88,7 +166,28 @@ it('leads a line straight down to the ticket that stands under it', () => {
   expect(lines.map(({ arrow }) => arrow.turn)).toEqual([90]);
 });
 
-it('draws no line to a ticket without the room for its title, and keeps the titles of the open ones', () => {
+it('tells a join to a ticket that is not there yet by its number, and keeps it once that ticket is there', () => {
+  const given = frame();
+  const newest = page([ticket(9, 3, 1), ticket(8, 6, 4)], [[9, 2, 40], [9, 8]]);
+  const older = page([ticket(2, 12, 9), ticket(1, 20, 15)], [[9, 2, 40], [2, 1]]);
+  const layOutPages = createPictureLayouts();
+  const above = placeOf(layOutPages([newest], given), 9);
+  expect(above.farOut).toEqual([{ number: 'T-2', lines: 40 }]);
+  const whole = layOutPages([newest, older], given);
+  expect(placeOf(whole, 9)).toEqual(above);
+  expect(placeOf(whole, 2).farInto).toEqual([{ number: 'T-9', lines: 40 }]);
+  expect(whole.lines.map(({ join }) => `${join.later.number} ${join.earlier.number}`).sort()).toEqual(['T-2 T-1', 'T-9 T-8']);
+});
+
+it('lays older tickets beside a page on which every one goes on', () => {
+  const open = page(Array.from({ length: 6 }, (_, at) => ticket(at + 10, 2 + at, 0)));
+  const layout = layOut([open, page([ticket(2, 5, 1), ticket(1, 9, 6)])], frame());
+  expect(layout.tickets).toHaveLength(8);
+  for (const one of layout.tickets) for (const other of layout.tickets) if (one !== other && one.x === other.x) expect(ranAtOnce(one.ticket, other.ticket)).toBe(false);
+  expect(layOut([page([]), page([ticket(1, 9, 6)])], frame()).tickets).toHaveLength(1);
+});
+
+it('keeps the titles of the open ones and of those with a line', () => {
   const many = Array.from({ length: 14 }, (_, at) => ticket(at + 2, 8 + at / 10, at < 2 ? 0 : 1 + at / 10));
   const layout = layOut([page([...many, ticket(1, 30, 20)], [[9, 1]])], frame({ widthPx: 780 }));
   const slim = layout.tickets.filter(({ form }) => form === 'slim').map((each) => each.ticket);

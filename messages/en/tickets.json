@@ -32,7 +32,6 @@
         "afternoon": "Afternoon",
         "evening": "Evening"
       },
-      "took": "took {time}",
       "lines": "{n, plural, one {# line} other {# lines}}",
       "days": "90 days",
       "said": {
@@ -40,12 +39,17 @@
         "changedBy": "Changed by {tickets}",
         "changed": "Changed {tickets}",
         "line": "{a} changed {n, number} of the {t, number} lines {b} added"
-      }
+      },
+      "more": "+{n}",
+      "farHint": "{title}, {n, number} {n, plural, one {line} other {lines}}",
+      "slim": "{n, number} narrow {n, plural, one {ticket} other {tickets}}",
+      "gitUnread": "Could not ask Git which code changed",
+      "laterNotAsked": "Only the next 300 tickets were checked"
     },
     "panel": {
-      "forPerson": "{n, number} for a person",
-      "forPersonCounted": "<b>{n, number}</b> for a person",
-      "forPersonSays": "Left in the last 30 days, and only a person can do it.",
+      "forPerson": "Left for a person {n, number}",
+      "forPersonCounted": "Left for a person <b>{n, number}</b>",
+      "forPersonSays": "What agents left for a person in the last 30 days.",
       "back": "Back",
       "open": "Open in List",
       "ran": "{from} to {to}",
@@ -53,7 +57,9 @@
       "ofAdded": "{n, number} of the {t, number} lines it added",
       "changed": "Earlier tickets’ code it changed",
       "ofLines": "{n, number} of {t, number} lines",
-      "gone": "Git no longer has these changes, so this cannot be checked"
+      "gone": "Git no longer has these changes, so this cannot be checked",
+      "forPersonTitle": "Left for a person",
+      "untold": "Its commit also holds other work, so this cannot be checked"
     },
     "titleFew": "Changed outside the scope",
     "counts": "A scope is the place a ticket was meant to change when it began. Changes to tests, documents and translations are not counted. Files a concept had when the ticket began count as its own.",

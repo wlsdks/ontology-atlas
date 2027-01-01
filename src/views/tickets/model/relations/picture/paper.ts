@@ -12,7 +12,7 @@ const ABOVE_TITLE_PX = { wide: 4, narrow: STUB_ACROSS_PX + 8 } as const;
 const UNDER_WORDS_PX = 8;
 const STATE_LINE_PX = 22;
 /** A ticket goes on as its stub alone only where this much of it is left. */
-const GOES_ON_FROM_PX = { over: 24, open: 40 } as const;
+const GOES_ON_FROM_PX = { over: 12, open: 40 } as const;
 /** What stands beside the title on its line. */
 const BESIDE_TITLE_PX = { wide: 22, narrow: 18 } as const;
 

@@ -12,7 +12,7 @@ import { PANEL_ROW, PanelHead } from './RelationsPanel';
 
 const ROWS_AT_FIRST = 9;
 
-/** What only a person can do of what the tickets left, the newest first. */
+/** What the tickets left for a person, the newest first. */
 export function PersonRows({ left: { count, lines }, onTicket, onPoint }: { left: LeftForPerson; onTicket: (number: string) => void; onPoint: (number: string | null) => void }) {
   const all = useTranslations('tickets');
   const relations = useTranslations('tickets.relations');
@@ -24,9 +24,9 @@ export function PersonRows({ left: { count, lines }, onTicket, onPoint }: { left
   const hidden = lines.length - ROWS_AT_FIRST;
   return (
     <section data-testid="tickets-for-person-list">
-      <PanelHead isFirst name={all('settledBy.person')} beside={count > lines.length ? relations('weakerMost', { n: lines.length }) : null} />
+      <PanelHead isFirst name={t('forPersonTitle')} beside={count > lines.length ? relations('weakerMost', { n: lines.length }) : null} />
       <p className={cn('mb-1.5 text-body leading-body', TERTIARY)}>{t('forPersonSays')}</p>
-      <RowList label={all('settledBy.person')}>
+      <RowList label={t('forPersonTitle')}>
         {(isWhole ? lines : lines.slice(0, ROWS_AT_FIRST)).map(({ ticket, title, line, text }) => (
           <li key={`${ticket} ${line}`}>
             <button type="button" data-row title={`${title}\n${text}`} onClick={() => onTicket(ticket)} onPointerEnter={() => onPoint(ticket)} onPointerLeave={() => onPoint(null)} className={cn(PANEL_ROW, 'grid grid-cols-[minmax(44px,max-content)_minmax(0,1fr)] gap-2 py-1.25 text-[color:var(--color-text-primary)]')}>

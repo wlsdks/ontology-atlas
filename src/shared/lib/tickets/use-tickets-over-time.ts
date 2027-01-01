@@ -42,9 +42,12 @@ interface OverTimeAsked {
 const NO_PAGE: readonly PageOfTickets[] = [];
 
 /** All that Git is asked about the tickets of an answer is in it. */
-export const isSettled = ({ reading, isStillReading }: OverTimeTold): boolean => reading === 0 && !isStillReading;
+export const isSettled = ({ reading, isStillReading, isGitUnread, tickets }: OverTimeTold): boolean => reading === 0 && !isStillReading && !isGitUnread && tickets.every(({ lines }) => lines.kind !== 'reading');
 
 const oldestEnd = ({ told }: PageOfTickets): string | null => told.tickets.findLast(({ endedAt }) => endedAt !== null)?.endedAt ?? null;
+
+/** Where the page after `last` begins: at its oldest end, or at now where none of its tickets has ended. */
+const olderThan = (last: PageOfTickets, known: PageOfTickets | undefined): string => oldestEnd(last) ?? known?.untilAt ?? new Date(last.toldAtMs).toISOString();
 
 /** The tickets of a repository in time. The newest page is asked for again with every other `stamp`, and each while Git is still asked about its tickets. */
 export function useTicketsOverTime(repositoryPath: string, { untilAt, dayStarts, stamp }: OverTimeAsked): TicketsOverTime {
@@ -65,12 +68,12 @@ export function useTicketsOverTime(repositoryPath: string, { untilAt, dayStarts,
       for (let at = 0; at < wanted; at += 1) {
         const known = before[at];
         const last = pages.at(-1);
-        if (last && known && isSettled(known.told)) {
+        const from = last ? olderThan(last, known) : untilAt;
+        if (last && (!last.told.hasOlder || from === last.untilAt)) break;
+        if (last && known && known.untilAt === from && isSettled(known.told)) {
           pages.push(known);
           continue;
         }
-        const from = last ? (known?.untilAt ?? oldestEnd(last)) : untilAt;
-        if (last && !known && (!last.told.hasOlder || from === null || from === last.untilAt)) break;
         const reply = await readTicketsOverTime({ repositoryPath, untilAt: from, dayStarts: last ? [] : [...dayStarts] });
         const unread = reply.kind === 'failed' ? 'unreadable' : reply.value.kind === 'unread' ? reply.value.why : null;
         if (reply.kind === 'failed' || reply.value.kind === 'unread') return { pages: last ? [...pages, ...before.slice(at)] : null, unread };
@@ -83,7 +86,9 @@ export function useTicketsOverTime(repositoryPath: string, { untilAt, dayStarts,
     else if (answer.unread !== 'unreadable') setPages(NO_PAGE);
     setNow({ key, unread: answer.unread });
     if (answer.unread !== null) return answer.unread === 'unreadable' ? AFTER_A_FAILURE_MS : null;
-    return answer.pages?.every(({ told }) => isSettled(told)) ? null : LOOK_MS;
+    const open = answer.pages?.filter(({ told }) => !isSettled(told)) ?? [];
+    if (open.length === 0) return null;
+    return open.every(({ told }) => told.isGitUnread) ? AFTER_A_FAILURE_MS : LOOK_MS;
   }, [repositoryPath, key, untilAt, dayStarts, wanted, inTurn, shown, setPages]);
   useAskedWhileShown(ask, `${stamp} ${presses}`);
 

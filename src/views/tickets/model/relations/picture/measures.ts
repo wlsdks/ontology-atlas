@@ -28,9 +28,20 @@ export const TAB_PITCH_PX = 10.5;
 export const COLUMN_GAP_PX = 6;
 /** Where an arrow drops straight down. */
 export const ARROW_GAP_PX = 26;
+/** Numbers that stand for a line under a ticket or over one, and their arrow. */
+export const FAR_ROW_PX = 18;
+export const FAR_ARROW_FROM_WORDS_PX = 9;
+/** Half of what a window of the usual height shows, so that a line has both its ends in sight at half the places it is scrolled to. */
+export const MOST_LINE_PX = 400;
+/** Words begin here, and the tabs under them with them. */
+export const TEXT_FROM_EDGE_PX = 9;
 export const CROSSING_PX = 10;
 
-export const GUTTER_PX = 26;
+/** With a track in its middle, which leaves a whole piece of a line between another that crosses it and a ticket. */
+export const GUTTER_PX = 32;
+/** A line stands so far from a ticket that it passes, and farther where an arrow drops beside it. */
+export const PASSING_PX = 12;
+export const PASSING_AN_ARROW_PX = 16;
 export const TRACK_PX = 9;
 /** Of a line's end from the corners, from another on its side, and from one on the side across. */
 export const END_FROM_CORNER_PX = 9;

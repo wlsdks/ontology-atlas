@@ -79,6 +79,7 @@ function createColumns(spans: readonly TimeSpan[], count: number) {
       for (const column of [one, other]) rows[column] = rows[column]!.filter((ticket) => !going.has(ticket));
       tickets.forEach((ticket, at) => put(ticket, goingTo[at]!));
     },
+    ticketsIn: (one: number, other: number): number[] => [...rows[one]!, ...rows[other]!],
     exchangeWhole(one: number, other: number) {
       [rows[one], rows[other]] = [rows[other]!, rows[one]!];
       for (const column of [one, other]) for (const ticket of rows[column]!) columnOf[ticket] = column;
@@ -97,9 +98,10 @@ function createColumns(spans: readonly TimeSpan[], count: number) {
 
 /**
  * The column of each ticket: two that ran at once never share one, there are no more than ran at once, and joined ones
- * stand under or beside each other. O(starts · rounds · n · columns · joins).
+ * stand under or beside each other. The first arrangement alone is enough to tell how far apart two stand in time.
+ * O(starts · rounds · n · columns · joins).
  */
-export function columnsOf(tickets: readonly PictureTicket[], joins: readonly Join[]): { count: number; columnOf: ReadonlyMap<PictureTicket, number> } {
+export function columnsOf(tickets: readonly PictureTicket[], joins: readonly Join[], search: 'whole' | 'first-only' = 'whole'): { count: number; columnOf: ReadonlyMap<PictureTicket, number> } {
   const count = mostAtOnce(tickets);
   const ordered = tickets.toSorted((one, other) => one.beganMs - other.beganMs || one.number.localeCompare(other.number, 'en', { numeric: true }));
   const indexOf = new Map(ordered.map((ticket, index) => [ticket, index]));
@@ -108,12 +110,7 @@ export function columnsOf(tickets: readonly PictureTicket[], joins: readonly Joi
   for (const pair of pairs) for (const end of [pair.later, pair.earlier]) pairsOf.set(end, [...(pairsOf.get(end) ?? []), pair]);
   const columns = createColumns(ordered, count);
   const { columnOf } = columns;
-  const costOfAll = () => {
-    let cost = 0;
-    for (const pair of pairs) cost += columns.costOf(pair);
-    for (let ticket = 0; ticket < ordered.length; ticket += 1) cost += columnOf[ticket]! * (pairsOf.has(ticket) ? LEFT_PULL_JOINED : LEFT_PULL_ALONE);
-    return cost;
-  };
+  const pullLeft = (ticket: number) => columnOf[ticket]! * (pairsOf.has(ticket) ? LEFT_PULL_JOINED : LEFT_PULL_ALONE);
   const random = repeatableRandom();
   const arrange = (isFirst: boolean) => {
     columns.clear();
@@ -132,16 +129,35 @@ export function columnsOf(tickets: readonly PictureTicket[], joins: readonly Joi
     });
   };
   const improve = () => {
-    let cost = costOfAll();
-    const keepsIfCheaper = (change: () => void, takeBack: () => void): boolean => {
+    const costs = pairs.map(columns.costOf);
+    let cost = costs.reduce((sum, each) => sum + each, 0) + ordered.reduce((sum, _, ticket) => sum + pullLeft(ticket), 0);
+    /** Counts again only what stands in the two columns or leads over them. */
+    const keepsIfCheaper = (one: number, other: number, tickets: readonly number[], change: () => void): boolean => {
+      const [least, most] = [Math.min(one, other), Math.max(one, other)];
+      const leadsThere = ({ later, earlier }: Pair) => {
+        const [from, to] = [columnOf[later]!, columnOf[earlier]!];
+        return (from > to ? from : to) >= least && (from < to ? from : to) <= most;
+      };
+      // Two that stand on the same side of both columns do so afterwards too.
+      const touched: number[] = [];
+      for (let at = 0; at < pairs.length; at += 1) if (leadsThere(pairs[at]!)) touched.push(at);
+      let gained = 0;
+      for (const ticket of tickets) gained += pullLeft(ticket);
       change();
-      const changed = costOfAll();
-      if (changed < cost - LEAST_GAIN) {
-        cost = changed;
-        return true;
+      for (const ticket of tickets) gained -= pullLeft(ticket);
+      const changed = touched.map((at) => columns.costOf(pairs[at]!));
+      touched.forEach((at, index) => {
+        gained += costs[at]! - changed[index]!;
+      });
+      if (gained <= LEAST_GAIN) {
+        change();
+        return false;
       }
-      takeBack();
-      return false;
+      touched.forEach((at, index) => {
+        costs[at] = changed[index]!;
+      });
+      cost -= gained;
+      return true;
     };
     for (let round = 0; round < MOST_ROUNDS; round += 1) {
       let isBetter = false;
@@ -150,14 +166,12 @@ export function columnsOf(tickets: readonly PictureTicket[], joins: readonly Joi
           const own = columnOf[ticket]!;
           if (column === own) continue;
           const chained = columns.chain(ticket, column);
-          const exchange = () => columns.exchange(chained, own, column);
-          if (keepsIfCheaper(exchange, exchange)) isBetter = true;
+          if (keepsIfCheaper(own, column, chained, () => columns.exchange(chained, own, column))) isBetter = true;
         }
       }
       for (let one = 0; one < count; one += 1) {
         for (let other = one + 1; other < count; other += 1) {
-          const exchange = () => columns.exchangeWhole(one, other);
-          if (keepsIfCheaper(exchange, exchange)) isBetter = true;
+          if (keepsIfCheaper(one, other, columns.ticketsIn(one, other), () => columns.exchangeWhole(one, other))) isBetter = true;
         }
       }
       if (!isBetter) break;
@@ -165,10 +179,10 @@ export function columnsOf(tickets: readonly PictureTicket[], joins: readonly Joi
     return cost;
   };
   let best: { cost: number; columnOf: number[] } | null = null;
-  const starts = pairs.length === 0 ? 1 : Math.max(1, Math.min(MOST_STARTS, Math.round(MOST_WORK / (pairsOf.size * count * pairs.length))));
+  const starts = pairs.length === 0 || search === 'first-only' ? 1 : Math.max(1, Math.min(MOST_STARTS, Math.round(MOST_WORK / (pairsOf.size * count * pairs.length))));
   for (let start = 0; start < starts; start += 1) {
     arrange(start === 0);
-    const cost = improve();
+    const cost = search === 'whole' ? improve() : 0;
     if (best === null || cost < best.cost - LEAST_GAIN) best = { cost, columnOf: [...columnOf] };
   }
   return { count, columnOf: new Map(ordered.map((ticket, index) => [ticket, best?.columnOf[index] ?? 0])) };

@@ -32,7 +32,6 @@
         "afternoon": "오후",
         "evening": "저녁"
       },
-      "took": "{time} 걸림",
       "lines": "{n, number}줄",
       "days": "90일",
       "said": {
@@ -40,12 +39,17 @@
         "changedBy": "{tickets} 티켓이 이 코드를 바꿨어요",
         "changed": "{tickets} 티켓의 코드를 바꿨어요",
         "line": "{a} 티켓이 {b} 티켓의 {t, number}줄 중 {n, number}줄을 바꿨어요"
-      }
+      },
+      "more": "+{n}",
+      "farHint": "{title}, {n, number}줄",
+      "slim": "좁게 접은 티켓 {n, number}장",
+      "gitUnread": "Git에서 바뀐 코드를 확인하지 못했어요",
+      "laterNotAsked": "이 뒤 티켓은 300장까지만 확인했어요"
     },
     "panel": {
-      "forPerson": "사람이 할 일 {n, number}개",
-      "forPersonCounted": "사람이 할 일 <b>{n, number}개</b>",
-      "forPersonSays": "최근 30일 동안 남은 일 중 사람만 할 수 있는 것이에요.",
+      "forPerson": "사람에게 남긴 것 {n, number}개",
+      "forPersonCounted": "사람에게 남긴 것 <b>{n, number}개</b>",
+      "forPersonSays": "최근 30일 동안 에이전트가 사람에게 남긴 내용이에요.",
       "back": "뒤로",
       "open": "목록에서 열기",
       "ran": "{from}부터 {to}까지",
@@ -53,7 +57,9 @@
       "ofAdded": "이 티켓이 더한 {t, number}줄 중 {n, number}줄",
       "changed": "앞선 티켓에서 바꾼 코드",
       "ofLines": "{t, number}줄 중 {n, number}줄",
-      "gone": "이제 Git에 변경 기록이 없어서 확인할 수 없어요"
+      "gone": "이제 Git에 변경 기록이 없어서 확인할 수 없어요",
+      "forPersonTitle": "사람에게 남긴 것",
+      "untold": "다른 티켓과 한 커밋에 섞여 있어서 확인할 수 없어요"
     },
     "titleFew": "범위 밖에서 바뀐 곳",
     "counts": "범위는 티켓을 시작할 때 바꾸기로 정한 곳이에요. 테스트, 문서, 번역이 바뀐 것은 세지 않아요. 티켓을 시작할 때 개념이 가지고 있던 파일은 그 개념의 것으로 세요.",

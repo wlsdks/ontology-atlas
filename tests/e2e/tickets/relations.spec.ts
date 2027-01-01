@@ -165,9 +165,9 @@ test("a group is settled and taken back, and one that becomes a ticket opens it 
   await expect(page.getByTestId("tickets-relations")).toBeVisible();
 });
 
-test("what only a person can do is counted on the press, and a row of it leads to its ticket in the picture", async ({ page }) => {
+test("what is left for a person is counted on the press, and a row of it leads to its ticket in the picture", async ({ page }) => {
   await openTickets(page, "?tab=relations");
-  await expect(listsPress(page)).toHaveText("2 for a person");
+  await expect(listsPress(page)).toHaveText("Left for a person 2");
   await openLists(page);
   const rows = page.getByTestId("tickets-for-person-list").getByRole("button");
   await expect(rows).toHaveCount(2);

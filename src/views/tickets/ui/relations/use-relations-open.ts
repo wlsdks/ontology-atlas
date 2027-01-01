@@ -52,6 +52,17 @@ export function useRelationsOpen(root: string, asked: TicketsSearch, onShow: (op
       onShow({ ticket: number });
       focus.focus(() => headOf(number));
     },
+    /** A ticket by its number in the picture. One that is not there yet is told by the panel first. */
+    showNumber: (number: string, isThere: boolean) => {
+      setLists(false);
+      onShow({ ticket: number });
+      if (!isThere) focus.focus(() => headOf(number));
+    },
+    /** From a ticket back to the one its number was pressed at. */
+    backTo: (number: string) => {
+      close();
+      focus.focus(() => ticketInPicture(number), { preventScroll: true });
+    },
     pressLists: () => {
       if (open?.kind === 'lists' || open?.kind === 'inLists') return close();
       setLists(true);

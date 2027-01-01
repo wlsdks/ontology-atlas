@@ -1,12 +1,10 @@
-import type { Gap, Way } from './crossings';
-import { CROSSING_PX, END_FROM_CORNER_PX, ENDS_ACROSS_PX, ENDS_APART_PX, TABS_PX } from './measures';
+import { clearIn, type Gap, type Way } from './crossings';
+import { CROSSING_PX, END_FROM_CORNER_PX, ENDS_ACROSS_PX, ENDS_APART_PX } from './measures';
 import type { Join, PictureTicket } from './picture-ticket';
 
 /** To the left or to the right. */
 export type Side = -1 | 1;
 
-const FROM_TICKET_UNDER_PX = 4;
-const FROM_TICKET_OVER_PX = 5;
 /** A vertical piece keeps this much of its track free at each end. */
 const TRACK_END_PX = 5;
 const IS_LEVEL_PX = 0.5;
@@ -86,8 +84,9 @@ export function trackedLines({ columnOf, count, wayOf, joins, standingOf, from: 
 
   const levelIn = (gap: Gap, later: PictureTicket): number | null => {
     const passed = passedAt.get(gap) ?? passedAt.set(gap, []).get(gap)!;
-    const least = gap.newer ? standingOf.get(gap.newer)!.bottom + (gap.newer.hasTabs ? TABS_PX : 0) + FROM_TICKET_OVER_PX : top;
-    const most = gap.older ? standingOf.get(gap.older)!.top - FROM_TICKET_UNDER_PX : bottom;
+    const clear = clearIn(gap);
+    const least = gap.newer ? standingOf.get(gap.newer)!.bottom + clear.underNewer : top;
+    const most = gap.older ? standingOf.get(gap.older)!.top - clear.overOlder : bottom;
     const wanted = Math.min(Math.max(standingOf.get(later)!.bottom - END_FROM_CORNER_PX, least), most);
     const at = least > most ? null : nearest(wanted, most - least, (level) => level >= least && level <= most && passed.every((other) => Math.abs(other - level) >= CROSSING_PX - 1));
     if (at !== null) passed.push(at);

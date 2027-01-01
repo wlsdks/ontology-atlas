@@ -13,6 +13,7 @@ import { saysItsState } from '../../../model/relations/picture/laid-pages';
 import type { Changed, RewritesOf } from '../../../model/relations/picture/rewrites-of';
 import { Standing, standingTime } from '../../Standing';
 import type { TicketWords } from '../../use-ticket-words';
+import { useLongDuration } from '../picture/durations';
 import { PersonTab } from '../picture/PictureHead';
 import { OPENED_HEAD, TERTIARY } from './marks';
 import { PANEL_ROW, PanelHead, TwoPapers } from './RelationsPanel';
@@ -53,7 +54,7 @@ export function TicketPanel({ number, told, rewrites, titleOf, ticketOf, opened:
         </>
       }
     >
-      <ChangedLater told={told} by={rewrites.by} titleOf={titleOf} onTicket={onTicket} />
+      <ChangedLater told={told} by={rewrites.by} titleOf={titleOf} ticketOf={ticketOf} onTicket={onTicket} />
       {rewrites.of.length > 0 ? (
         <section data-testid="tickets-panel-changed">
           <PanelHead name={t('changed')} />
@@ -72,6 +73,7 @@ function When({ told, ticket, words }: { told: TicketInTime | undefined; ticket:
   const all = useTranslations('tickets');
   const t = useTranslations('tickets.relations.panel');
   const format = useFormatter();
+  const longDuration = useLongDuration();
   const beganAt = told?.beganAt ?? ticket?.row.beganAt ?? null;
   const endedAt = told?.endedAt ?? null;
   const isOver = told !== undefined && !saysItsState(told) && beganAt !== null && endedAt !== null;
@@ -82,7 +84,7 @@ function When({ told, ticket, words }: { told: TicketInTime | undefined; ticket:
   const endClock = isSameDay ? format.dateTime(Date.parse(endedAt), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : isOver ? words.clock(endedAt) : '';
   return (
     <p className={cn('flex flex-wrap items-center gap-x-2 text-body leading-body tabular-nums', TERTIARY)}>
-      {isOver ? <span>{t('ran', { from: words.clock(beganAt), to: endClock })}</span> : row ? <><Standing standing={standingOf(row)} /><span>{standingTime(row, words)}</span></> : null}
+      {isOver ? <><span>{t('ran', { from: words.clock(beganAt), to: endClock })}</span><span>{longDuration(Date.parse(endedAt) - Date.parse(beganAt))}</span></> : row ? <><Standing standing={standingOf(row)} /><span>{standingTime(row, words)}</span></> : null}
       {conditions.length > 0 ? <span>{all('history.met', { of: conditions.length, met })}</span> : null}
     </p>
   );
@@ -94,23 +96,25 @@ function LinesOfAdded({ lines, of }: { lines: number; of: TicketInTime | undefin
 }
 
 /** How much of what it added is from others now: a bar as long as all it added, with a part for each later ticket. */
-function ChangedLater({ told, by, titleOf, onTicket }: Pick<TicketPanelProps, 'told' | 'titleOf' | 'onTicket'> & { by: readonly Changed[] }) {
+function ChangedLater({ told, by, titleOf, ticketOf, onTicket }: Pick<TicketPanelProps, 'told' | 'titleOf' | 'ticketOf' | 'onTicket'> & { by: readonly Changed[] }) {
   const t = useTranslations('tickets.relations');
   const lines = told?.lines;
-  if (lines?.kind === 'gone' || (lines?.kind === 'reading' && by.length === 0)) {
+  if (lines?.kind === 'gone' || lines?.kind === 'untold' || (lines?.kind === 'reading' && by.length === 0)) {
     return (
       <section data-testid="tickets-panel-changed-by">
         <PanelHead name={t('panel.changedBy')} />
-        <p className={cn('text-body leading-body', TERTIARY)}>{t(lines.kind === 'gone' ? 'panel.gone' : 'picture.reading')}</p>
+        <p className={cn('text-body leading-body', TERTIARY)}>{t(lines.kind === 'reading' ? 'picture.reading' : `panel.${lines.kind}`)}</p>
       </section>
     );
   }
   if (told === undefined || by.length === 0) return null;
   const added = lines?.kind === 'read' ? lines.added : null;
   const changed = by.reduce((sum, each) => sum + each.lines, 0);
+  // A line that a merged ticket replaced is gone; two that are not merged can both replace the same one.
+  const isEachOnce = by.filter(({ number }) => ticketOf(number)?.state !== 'merged').length <= 1;
   return (
     <section data-testid="tickets-panel-changed-by">
-      <PanelHead name={t('panel.changedBy')} beside={added === null ? null : t('panel.ofAdded', { t: added, n: changed })} />
+      <PanelHead name={t('panel.changedBy')} beside={added !== null && isEachOnce && changed <= added ? t('panel.ofAdded', { t: added, n: changed }) : null} />
       {added ? (
         <div aria-hidden className="mb-2 mt-0.5 flex h-2.5 gap-px overflow-hidden rounded-micro bg-[color:var(--ticket-paper-hover)]">
           {by.map(({ number, lines: each }) => <i key={number} className="bg-[color:var(--color-indigo-accent)]" style={{ width: `${(each / Math.max(added, changed)) * 100}%` }} />)}

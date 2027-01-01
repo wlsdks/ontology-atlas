@@ -156,14 +156,22 @@ from a later ticket into an earlier one whose code it replaced, also where it bu
 It is drawn from 10 lines on that are at least a hundredth of what the earlier one added;
 what is less stands in the panel. Tickets with a line lie lighter than those without. Quiet
 hours take little height, and a ticket that ran longer than its words need goes on as its
-stub, with how long it took at its foot. An amber marker hangs under a ticket for each thing
+stub. A stub says how long an ended ticket took, rounded to one unit; the panel tells it to
+the minute. Where two lines cross, the longer one breaks. Two tickets too far apart to be
+seen at once get no line: a short arrow under the later one and another over the earlier one
+name each other's numbers. An amber marker hangs under a ticket for each thing
 it left for a person. Tickets nobody took stand over the line of now.
 
 With many at once, those with a line, a marker or a state keep their titles and the rest are
-slim bars that say their name under the pointer. Up to 300 tickets are shown, and older ones
+slim bars that say their name under the pointer; the row of now says how many of them are in
+view, where that fits. A slim ticket is named by its number at the other end. Up to 300 tickets are shown, and older ones
 join below as the person scrolls. Where there are more, a strip at the right has a bar a day
 for the last 90 days; a press on a day shows the picture up to that day's end, and **Show the
 newest** leads back.
+
+A number says its ticket's title and how many lines under the pointer. A press opens that
+ticket and brings it into view, also one that is not loaded yet, and Escape leads back to
+where the number was pressed.
 
 A press on a ticket lights it and those it has a line with, which then say how many lines, and
 opens its panel: when it ran, which later tickets changed its code and how much of it, whose
@@ -176,11 +184,15 @@ what is open, and the place scrolled to comes back after another page.
 States and minutes go on while the tab is shown, but nothing moves: a ticket that is new comes
 at the next visit, or at once into an empty picture. While Git is still asked which code was
 replaced, the tickets stand and the line above says so; the lines come once all are known.
+If Git cannot be asked, the line says that, and it is tried again after ten seconds or at a
+press. A ticket whose commit also holds other work has no line, and its panel says why. On
+an older page only the next 300 tickets are looked through for changes, which the line says.
 Nothing is asked while List or another page is shown, or while the window is hidden.
 
-The press at the right of the head, with the number of things **for a person**, opens a panel
-with three lists: what only a person can do, of the last 30 days; what is left again and again;
-and the scopes tickets often went beyond. A list with nothing in it is not there.
+The press at the right of the head, **Left for a person** with their number, opens a panel
+with three lists: what agents left for a person in the last 30 days; what is left again and again;
+and the scopes tickets often went beyond. A list with nothing in it is not there, and the
+press is named after the first that is.
 
 **Left again and again** lists what three tickets or more left in the last 30 days, under one
 name each, with the number of tickets. A press opens the one ticket that would settle all of
