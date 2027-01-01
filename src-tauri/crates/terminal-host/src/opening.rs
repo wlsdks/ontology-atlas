@@ -23,10 +23,11 @@ pub const LONGEST_FIRST_MESSAGE: usize = if cfg!(target_os = "macos") {
     128 * 1024 - "ATLAS_FIRST=\0".len()
 };
 
-/// How many terminals may run at once, shells in which nobody entered a line aside.
-pub const MOST_TERMINALS: usize = 12;
+/// How many terminals may run at once, shells in which nobody entered a line aside. Full ones take about 17 MB each
+/// in the page and 1.5 MB here; the agent in one takes 600 MB and more.
+pub const MOST_TERMINALS: usize = 48;
 /// How many may run at once with those shells.
-pub(crate) const MOST_WITH_UNTOUCHED: usize = 2 * MOST_TERMINALS;
+pub(crate) const MOST_WITH_UNTOUCHED: usize = MOST_TERMINALS + 12;
 
 /// What to start, all of it named by a Rust caller: the page names a terminal by its id only.
 #[derive(Clone)]
