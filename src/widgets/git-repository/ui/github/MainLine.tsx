@@ -65,7 +65,7 @@ export function MainLine({ line, github, isSlim, opened, onOpen }: {
       <div className="flex min-h-7 items-center gap-3">
         <h3 className="min-w-0 flex-1 truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t("line.title", { count, branch: line.branch })}</h3>
         {answer === null ? null : deployments === null ? (
-          github.limitedUntil !== null ? null : (
+          github.limitedUntil !== null || github.isFollowed ? null : (
             <Tooltip content={cost}>
               <Button size="xs" variant="outline" data-testid="git-github-ask-deployments" busy={github.isAsking("deployments")} busyLabel={t("asking")} onClick={() => void github.askDeployments()}>
                 {t("deploy.ask")}

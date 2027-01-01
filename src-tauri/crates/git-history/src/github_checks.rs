@@ -1,5 +1,5 @@
-//! What GitHub Actions and the deployments say of a public repository, asked only on a press, without a
-//! sign-in, and kept in memory alone. A request names the repository, and a run or a deployment that
+//! What GitHub Actions and the deployments say of a public repository, asked on a press, or by itself
+//! where a person switched that on (`follow`), without a sign-in, and kept in memory alone. A request names the repository, and a run or a deployment that
 //! GitHub named itself: never a branch, a commit or a folder.
 
 use std::collections::HashMap;
@@ -21,6 +21,7 @@ use answers::{
     DeploymentBody, Deployments, JobsBody, Runs, RunsBody, StatusBody, Unusable, arrival_of,
     jobs_of,
 };
+use follow::switches::Switches;
 use local::{DefaultBranch, deployments_here, runs_here};
 use shown::{
     DeploymentArrival, GithubDeployments, GithubFailure, GithubLimit, GithubOrigin, GithubPlace,
@@ -28,6 +29,7 @@ use shown::{
 };
 
 mod answers;
+pub(crate) mod follow;
 mod local;
 mod origin;
 pub(crate) mod shown;
@@ -60,6 +62,9 @@ pub(crate) struct GithubChecks {
     /// Held for the whole of a request, so that they go one after another.
     line: Mutex<()>,
     kept: Mutex<Kept>,
+    switches: Switches,
+    /// Held from judging what is due to its answer, so that two looks ask once.
+    following: Mutex<()>,
 }
 
 #[derive(Default)]
@@ -67,6 +72,10 @@ struct Kept {
     /// By the folder that a repository's worktrees share.
     repositories: HashMap<PathBuf, Answers>,
     limit: Option<KnownLimit>,
+    /// The last request, in seconds since 1970.
+    last_at: Option<i64>,
+    /// Until when a repository that gave no answer is not asked without a press.
+    held: HashMap<PathBuf, i64>,
 }
 
 #[derive(Clone, Copy)]
@@ -91,7 +100,7 @@ struct Place {
 
 impl Default for GithubChecks {
     fn default() -> Self {
-        Self::asking(OverHttps)
+        Self::beside(None)
     }
 }
 
@@ -118,11 +127,18 @@ impl From<Unusable> for GithubFailure {
 }
 
 impl GithubChecks {
-    pub(crate) fn asking(github: impl AsksGithub + 'static) -> Self {
+    /// `folder` is the app's own, which holds the switches.
+    pub(crate) fn beside(folder: Option<&Path>) -> Self {
+        Self::asking(OverHttps, Switches::in_folder(folder))
+    }
+
+    pub(crate) fn asking(github: impl AsksGithub + 'static, switches: Switches) -> Self {
         Self {
             github: Box::new(github),
             line: Mutex::default(),
             kept: Mutex::default(),
+            switches,
+            following: Mutex::default(),
         }
     }
 
@@ -140,6 +156,7 @@ impl GithubChecks {
                 answer: None,
                 deployments: None,
                 limit,
+                is_followed: false,
             });
         };
         let git = place.git(budget);
@@ -157,12 +174,14 @@ impl GithubChecks {
         let deployments = sent
             .map(|sent| deployments_here(&git, &sent, default.as_ref()))
             .transpose()?;
+        let is_followed = self.is_followed(&place);
         Ok(GithubPlace {
             line: default.map(|branch| branch.line(&git)).transpose()?,
             origin: place.origin,
             answer,
             deployments,
             limit,
+            is_followed,
         })
     }
 
@@ -233,7 +252,13 @@ impl GithubChecks {
         let path = format!("repos/{repository}/deployments?per_page=100");
         let (body, asked_at) = self.ask::<Vec<DeploymentBody>>(&path, budget)?;
         let sent = Deployments::read(body, asked_at)?;
-        self.kept().started(&place.key, &repository).deployments = Some(sent.clone());
+        let sent = {
+            let mut kept = self.kept();
+            let answers = kept.started(&place.key, &repository);
+            let sent = sent.with_arrivals_of(answers.deployments.as_ref());
+            answers.deployments = Some(sent.clone());
+            sent
+        };
         let git = place.git(budget);
         let default = DefaultBranch::read(&git);
         Ok(deployments_here(&git, &sent, default.as_ref()).map_err(NotRead::from)?)
@@ -279,6 +304,7 @@ impl GithubChecks {
         let limit = budget
             .at_most(REQUEST_LIMIT)
             .map_err(|_| GithubFailure::Unreachable)?;
+        self.kept().last_at = Some(rfc3339_time::now_unix_seconds());
         let answer = self
             .github
             .get(path, limit)

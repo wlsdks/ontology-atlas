@@ -637,7 +637,14 @@ Which commits passed CI and how far each deployment has come, for a repository w
 their branches and what is deployed. Atlas does not sign in, so only a public repository
 has an answer.
 
-- **It asks on a press alone.** *Ask GitHub* is one request, the jobs of one run another,
+- **Keep up to date** is a switch for this one repository, off until a person presses it.
+  While it is on and any place of Git shows the repository in a window that is not hidden,
+  Atlas asks by itself: the runs every 2 minutes while one goes and every 10 otherwise,
+  soon after a push from Atlas, the jobs of the runs that stand open, and the deployments
+  with whether they arrived. One request at a time, spread over what GitHub answers in an
+  hour, of which the last 12 stay for presses. Leaving Git or hiding the window stops it.
+  Another `origin` needs a new press.
+- **Without it, it asks on a press alone.** *Ask once* or *Ask now* is one request, the jobs of one run another,
   *Ask how far it is deployed* another, and whether a deployment arrived one for each
   environment on that commit. A press that asks says so in its hint, with the questions
   left this hour once GitHub told. Arriving, coming back and opening a commit whose runs
@@ -658,11 +665,12 @@ has an answer.
 - **An opened commit** shows its deployments and its runs over its files, here and in
   History. A run opens to its jobs on one scale of time, with the step that failed. The log
   is on GitHub, where a link leads. A run that had not ended is drawn as of the moment it
-  was seen, without anything that moves; *Ask again* looks once more.
+  was seen, without anything that moves; *Ask now* looks once more.
 - **History** wears the same marks at the end of a commit's title once GitHub was asked.
 - **Without an answer** the page says which it is: a limit with the time it ends, a
   repository GitHub does not show, no connection, or an `origin` that is elsewhere. An
-  answer from before stays under that notice. Atlas never tries again by itself.
+  answer from before stays under that notice. Atlas tries again by itself only where the
+  switch is on, and after a limit not before the time GitHub gave.
 - The sidebar counts the branches that wait for a person and those that failed.
 
 ## Agent changes

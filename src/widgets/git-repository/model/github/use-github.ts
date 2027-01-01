@@ -1,9 +1,11 @@
 import { createContext, use, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type { CheckRun, DeployedEnvironment, GithubFailure, GithubPlace, GithubRunJobs } from "@/shared/contract/git-history";
-import { askGithubDeployment, askGithubDeployments, askGithubRun, askGithubRuns, githubPlace, type Asked } from "@/shared/lib/git/repository/github";
+import { askGithubDeployment, askGithubDeployments, askGithubRun, askGithubRuns, githubPlace, setGithubFollow, type Asked } from "@/shared/lib/git/repository/github";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { holdFor } from "@/shared/lib/scheduling/delays";
+
+import { useGithubFollow } from "./use-github-follow";
 
 /** What of GitHub is asked: the runs, the deployments, the jobs of one run or whether the deployments of a commit arrived. */
 export type GithubSubject = "runs" | "deployments" | `run:${string}` | `arrival:${string}`;
@@ -23,8 +25,9 @@ const standingOfRun = ({ state, startedAt, endedAt }: CheckRun) => [state, start
 const isAhead = (moment: string | null | undefined, nowMs: number) => moment != null && Date.parse(moment) > nowMs;
 
 /**
- * What GitHub answered about this repository. Reading it asks GitHub nothing; each request comes from a press that
- * calls one of the `ask` functions, one after another, and none is tried twice. `standing` is another one whenever the
+ * What GitHub answered about this repository. Reading it asks GitHub nothing; a request comes from a press that calls
+ * one of the `ask` functions, one after another and none tried twice, or from Rust where the person switched on that
+ * Atlas follows this repository. `standing` is another one whenever the
  * repository was read again, for the page's own commits are laid beside the answer.
  */
 export function useGithub(vaultPath: string | null, standing: unknown) {
@@ -72,10 +75,12 @@ export function useGithub(vaultPath: string | null, standing: unknown) {
 
   const latestFailures = useRef(failures);
   const latestRuns = useRef(seenRuns);
+  const latestAnswer = useRef(place?.answer ?? null);
   useEffect(() => {
     latestFailures.current = failures;
     latestRuns.current = seenRuns;
-  }, [failures, seenRuns]);
+    latestAnswer.current = place?.answer ?? null;
+  }, [failures, seenRuns, place]);
   const underWay = useRef<ReadonlySet<GithubSubject>>(NOTHING_ASKED);
   const turn = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -114,12 +119,14 @@ export function useGithub(vaultPath: string | null, standing: unknown) {
     ask(`run:${run.id}`, async (vault) => {
       const answer = await askGithubRun(vault, run.id, again);
       const land = () => {
-        if (!("ok" in answer)) return;
-        latestRuns.current = new Map([...latestRuns.current, [run.id, { jobs: answer.ok, standing: standingOfRun(run) }]]);
-        rememberRuns(latestRuns.current);
+        if ("ok" in answer) keepRun(run, answer.ok);
       };
       return { failure: failureOf(answer), land };
     });
+  const keepRun = (run: CheckRun, jobs: GithubRunJobs) => {
+    latestRuns.current = new Map([...latestRuns.current, [run.id, { jobs, standing: standingOfRun(run) }]]);
+    rememberRuns(latestRuns.current);
+  };
   const askArrivals = (hash: string, environments: readonly DeployedEnvironment[]) =>
     ask(`arrival:${hash}`, async (vault) => {
       for (const { id } of environments) {
@@ -137,6 +144,35 @@ export function useGithub(vaultPath: string | null, standing: unknown) {
   const openRun = (run: CheckRun) => {
     rememberOpen(new Set([...openRuns, run.id]));
     if (jobsOf(run) === null && limitedUntil === null) void askRun(run);
+  };
+  const isFollowed = place?.isFollowed === true;
+  useGithubFollow({
+    vaultPath,
+    isOn: isFollowed,
+    openRuns,
+    onAsked: async ({ runId, failure }) => {
+      const show = await read();
+      // Rust holds those jobs by now, so this asks GitHub nothing.
+      const jobs = runId === null || failure !== null || vaultPath === null ? null : await askGithubRun(vaultPath, runId);
+      if (shownVault.current !== vaultPath) return;
+      show();
+      const run = Object.values(latestAnswer.current?.commits ?? {}).flatMap(({ runs }) => runs).find(({ id }) => id === runId);
+      if (jobs !== null && "ok" in jobs && run !== undefined) keepRun(run, jobs.ok);
+      latestFailures.current = failure === null ? NO_FAILURES : new Map([["runs", failure]]);
+      rememberFailures(latestFailures.current);
+      setNowMs(Date.now());
+    },
+  });
+  const [isSwitching, setSwitching] = useState(false);
+  /** Answers whether the switch stands as it was asked to. */
+  const setFollowed = async (isOn: boolean): Promise<boolean> => {
+    if (vaultPath === null || isSwitching) return true;
+    setSwitching(true);
+    const isKept = await setGithubFollow(vaultPath, isOn);
+    const show = await read();
+    if (shownVault.current === vaultPath) show();
+    setSwitching(false);
+    return isKept;
   };
   const foldRun = (run: CheckRun) => rememberOpen(new Set([...openRuns].filter((id) => id !== run.id)));
 
@@ -158,6 +194,10 @@ export function useGithub(vaultPath: string | null, standing: unknown) {
     isRunOpen: ({ id }: CheckRun) => openRuns.has(id),
     openRun,
     foldRun,
+    /** Atlas asks by itself while the page shows this repository. */
+    isFollowed,
+    isSwitching,
+    setFollowed,
   };
 }
 

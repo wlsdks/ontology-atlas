@@ -17,6 +17,8 @@ declare module '@/shared/lib/atlas-client/call' {
     git_github_deployment: { kind: 'fetch'; input: GitGithubDeploymentInput; output: GitGithubDeploymentRead; code: never };
     /** Which commit each environment on GitHub was sent last: one request, only on a press. */
     git_github_deployments: { kind: 'fetch'; input: GitGithubDeploymentsInput; output: GitGithubDeploymentsRead; code: never };
+    /** Asks GitHub the one thing that is due, where a person switched that on for the repository; else nothing. */
+    git_github_follow: { kind: 'fetch'; input: GitGithubFollowInput; output: GitGithubFollowRead; code: never };
     /** Where the open folder's origin is, the last commits of its default branch and what GitHub answered last; asks GitHub nothing. */
     git_github_place: { kind: 'fetch'; input: GitGithubPlaceInput; output: GitGithubPlaceRead; code: never };
     /** The jobs of one run that the last answer named: at most one request, only on a press. */
@@ -39,6 +41,8 @@ declare module '@/shared/lib/atlas-client/call' {
     repository_refs: { kind: 'fetch'; input: RepositoryRefsInput; output: RepositoryRefsRead; code: never };
   }
   interface Acts {
+    /** Switches on or off that Atlas asks GitHub for the checks and deployments of this repository by itself. */
+    git_github_follow_set: { kind: 'act'; input: GitGithubFollowSetInput; shown: null; did: null; code: 'github-follow-no-github' | 'github-follow-not-kept' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Clones a repository into a new folder. */
     new_project_clone: { kind: 'act'; input: NewProjectCloneInput; shown: null; did: NewProjectMade; code: 'new-project-bad-name' | 'new-project-git-refused' | 'new-project-inside-repository' | 'new-project-no-git' | 'new-project-no-identity' | 'new-project-no-place' | 'new-project-not-an-address' | 'new-project-not-reached' | 'new-project-not-written' | 'new-project-place-changed' | 'new-project-sign-in-refused' | 'new-project-stopped' | 'new-project-taken' | 'new-project-too-long' };
     /** Makes a new folder with a Git repository and an empty first commit. */
@@ -353,6 +357,24 @@ export type GitGithubDeploymentsInput = { vaultPath: AskedVault, };
 
 export type GitGithubDeploymentsRead = { "kind": "answered", ok: GithubDeployments, } | { "kind": "failed", why: GithubFailure, };
 
+export type GitGithubFollowInput = { vaultPath: AskedVault,
+/**
+ * How long ago the person last pushed from the page, for the runs of a push start soon after it.
+ */
+pushedSecondsAgo?: number | null,
+/**
+ * The runs that are open on the page.
+ */
+openRuns: Array<string>, };
+
+export type GitGithubFollowRead = { "kind": "off" } | { "kind": "waits", nextAt: Moment, } | { "kind": "asked",
+/**
+ * The run whose jobs were asked for; they are known from now on.
+ */
+runId: RunId | null, failure: GithubFailure | null, nextAt: Moment, };
+
+export type GitGithubFollowSetInput = { vaultPath: AskedVault, isOn: boolean, };
+
 export type GitGithubPlaceInput = { vaultPath: AskedVault, };
 
 export type GitGithubPlaceRead = { "kind": "read", place: GithubPlace, } | { "kind": "unread" };
@@ -433,7 +455,11 @@ answer: GithubRuns | null, deployments: GithubDeployments | null,
 /**
  * `null` before the first answer and once GitHub counts anew.
  */
-limit: GithubLimit | null, };
+limit: GithubLimit | null,
+/**
+ * A person switched on that Atlas asks by itself while the page shows this repository.
+ */
+isFollowed: boolean, };
 
 export type GithubRunJobs = { askedAt: Moment, startedAt: Moment | null, endedAt: Moment | null, jobsTotal: Count,
 /**
