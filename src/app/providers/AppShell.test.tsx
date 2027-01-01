@@ -99,7 +99,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
   // The project tabs listen to the history; one object, so that they do not listen anew at each render.
   const router = { history: { subscribe: () => () => undefined } };
-  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useRouter: () => router, useRouterState: () => null, useNavigate: () => navigateRecorder({ push: vi.fn(), replace: shellMocks.replace }) };
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useRouter: () => router, useRouterState: () => null, useLocation: ({ select }: { select: (location: { pathname: string }) => unknown }) => select({ pathname: shellMocks.pathname }), useNavigate: () => navigateRecorder({ push: vi.fn(), replace: shellMocks.replace }) };
 });
 
 beforeEach(() => {

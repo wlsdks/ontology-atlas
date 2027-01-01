@@ -1,10 +1,10 @@
 //! `merge_concepts`: fold one node into another. Every reference to the absorbed node moves to the
-//! survivor, the survivor remembers the absorbed node's identities, and the absorbed file is
-//! deleted, in one plan applied all or nothing. Without `confirm: true` it only says what it would do.
+//! survivor, the survivor remembers the absorbed node's identities and its `path:`, and the absorbed
+//! file is deleted, in one plan applied all or nothing. Without `confirm: true` it only says what it would do.
 
 use confined_files::PlanEntry;
 use vault_edit::{
-    Emptied, Kept, NodeFields, Redirect, Setting, SourceDocument, edit_list,
+    AbsorbedPaths, Emptied, Kept, NodeFields, Redirect, Setting, SourceDocument, edit_list,
     merge_identity_history, plan_redirect,
 };
 
@@ -32,6 +32,21 @@ fn kind_text(fields: &NodeFields) -> String {
     fields
         .text("kind")
         .map_or_default(|kind| answer_format::whitespace::trim(kind).to_string())
+}
+
+/// What the answer says of each path the survivor takes over, before the merge and after it.
+fn path_notes<'a>(
+    paths: &'a AbsorbedPaths,
+    from_slug: &'a str,
+    into_slug: &'a str,
+) -> impl Iterator<Item = String> + 'a {
+    let moved = paths.moved.iter().map(move |path| {
+        format!("{into_slug} names no path: of its own and takes {path} from {from_slug}.")
+    });
+    let noted = paths.noted.iter().map(move |path| {
+        format!("{path}, a path {from_slug} named, goes into one line of the body of {into_slug}.")
+    });
+    moved.chain(noted)
 }
 
 /// What the call asks for, each argument checked.
@@ -144,6 +159,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     )
     .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
     let mut notes = warnings(&plan, Some(&into_kind), &from_slug);
+    let kept_paths = AbsorbedPaths::of(&from_fields, &from.body(), &into_fields);
+    notes.extend(path_notes(&kept_paths, &from_slug, &into_slug));
     let state = PreviewState::of(!confirm, true, Vec::new());
     let captured = captured_document(&from_fields, &from.body())?;
     let head = |ok: bool, dry: bool, deleted: bool, notes: Vec<String>| {
@@ -202,18 +219,19 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         .iter()
         .find(|rewrite| rewrite.source.slug == into_slug)
         .map_or_else(|| into.raw.clone(), |rewrite| rewrite.text.clone());
-    let identity_text = edit_list(
+    let survivor_text = edit_list(
         &surviving,
         "merged_uids",
         &|_: &str| Kept::Same,
         &history.merged_uids,
         Emptied::EmptyValue,
     )
+    .and_then(|text| kept_paths.kept_in(&text))
     .map_err(|refusal| entry_refusal(&into_slug, &refusal))?;
     // The survivor's revision is worth something only to a caller that had read the survivor.
-    let into_revision = into_guard.answered(Revision::of(identity_text.as_bytes()));
+    let into_revision = into_guard.answered(Revision::of(survivor_text.as_bytes()));
     entries.push(entered(
-        PlanEntry::write(into_path, identity_text),
+        PlanEntry::write(into_path, survivor_text),
         &into.raw,
         into.modified,
     ));

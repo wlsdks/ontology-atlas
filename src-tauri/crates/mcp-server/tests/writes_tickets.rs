@@ -1001,17 +1001,14 @@ fn a_ticket_follows_its_concept_through_a_rename_another_kind_and_a_merge() {
     }
 
     let take = json!({ "take": "T-1" });
-    let holds = |agent: &mut Agent, may: &str, must_not: &str, outside: &[&str]| {
+    let holds = |agent: &mut Agent, [may, must_not]: [&str; 2], outside: &[&str], kept: &[&str]| {
         let read = agent.gets("start_ticket", &take);
         assert_eq!(read["may_change"], json!([may]));
         assert_eq!(read["must_not_change"], json!([must_not]));
         let answer = agent.gets("update_ticket", &found("T-1"));
         assert_eq!(answer["concepts_not_known"], json!([]), "{may}");
         assert_eq!(code_in(&answer, "outside_scope"), outside);
-        assert_eq!(
-            code_in(&answer, "in_must_not_change"),
-            ["src/sound/play.ts"]
-        );
+        assert_eq!(code_in(&answer, "in_must_not_change"), kept);
     };
     let sound = ["src/sound/play.ts"];
     let words = |text: &str| text.split("## Found").next().map(str::to_string);
@@ -1024,8 +1021,8 @@ fn a_ticket_follows_its_concept_through_a_rename_another_kind_and_a_merge() {
     assert_eq!(renamed["warnings"], Value::Null, "{renamed}");
     holds(
         &mut agent,
-        "capabilities/top-bar",
-        "capabilities/sound",
+        ["capabilities/top-bar", "capabilities/sound"],
+        &sound,
         &sound,
     );
     let kind = json!({
@@ -1033,7 +1030,12 @@ fn a_ticket_follows_its_concept_through_a_rename_another_kind_and_a_merge() {
         "domain": "domains/desk", "confirm": true,
     });
     agent.gets("rename_concept", &kind);
-    holds(&mut agent, "capabilities/top-bar", "elements/sound", &sound);
+    holds(
+        &mut agent,
+        ["capabilities/top-bar", "elements/sound"],
+        &sound,
+        &sound,
+    );
     // Another agent is told of the same place by the name both have now.
     let vault = shop.at("heat");
     let vault = [("OATLAS_VAULT", vault.to_str().expect("text"))];
@@ -1046,13 +1048,11 @@ fn a_ticket_follows_its_concept_through_a_rename_another_kind_and_a_merge() {
         json!(["capabilities/top-bar"])
     );
 
+    // One concept now, which both lists name: it stands for its own code and, by the line in its
+    // body, for that of the one that went.
     merged(&mut agent, "capabilities/top-bar", "elements/sound");
-    holds(
-        &mut agent,
-        "elements/sound",
-        "elements/sound",
-        &["src/menu-bar/panel.ts"],
-    );
+    let both = ["src/sound/play.ts", "src/menu-bar/panel.ts"];
+    holds(&mut agent, ["elements/sound", "elements/sound"], &[], &both);
     assert_eq!(words(&shop.ticket(1)), written, "its words stay");
 }
 

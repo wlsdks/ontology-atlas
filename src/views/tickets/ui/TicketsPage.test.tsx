@@ -194,6 +194,21 @@ describe('Undo of a removed ticket', () => {
     await waitFor(() => expect(screen.getByTestId('ticket-row-T-4').getAttribute('aria-current')).toBe('true'));
   });
 
+  it('is offered for half a minute, as nothing asked before the ticket went', async () => {
+    shop(rows);
+    await show('/ko/tickets/?ticket=T-4');
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await remove();
+      await act(() => vi.advanceTimersByTimeAsync(28_000));
+      const undo = screen.getByRole('button', { name: ko.tickets.remove.undo });
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(undo.isConnected).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('leaves the tickets of another repository as they are', async () => {
     shop(rows);
     const { rerender, router } = await show('/ko/tickets/?ticket=T-4');

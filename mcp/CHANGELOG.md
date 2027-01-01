@@ -17,6 +17,13 @@
   another one took the name. `next` says that this is the past and no permission
   to change more.
 
+### Fixed — a merge keeps the path of the concept it removes (2027-01-01)
+
+- `merge_concepts` no longer drops the `path:` of `fromSlug`. A capability or an
+  element with no `path:` takes it; any other survivor names it in one line under
+  its first paragraph. `warnings` says which, in the preview too. The same path on
+  both changes nothing.
+
 ### Changed — the ticket of a started task takes its agent's plan (2026-12-31)
 
 - A task started in Atlas has a ticket before its agent opens (`written_by:

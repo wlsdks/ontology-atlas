@@ -110,6 +110,13 @@ describe('useToast follow-up action contract', () => {
     expect(ids[0]).toBe(ids[2]);
   });
 
+  it('stays as long as its caller says, and a later one of the same act its own time', () => {
+    const undo = { label: '되돌리기', onClick: vi.fn() };
+    show('지웠어요', 'info', undo, { stayMs: 30_000 });
+    show('지웠어요', 'info', undo);
+    expect(sonnerToast.info.mock.calls.map(([, options]) => (options as { duration: number }).duration)).toEqual([30_000, 10_000]);
+  });
+
   it('attaches an action the same way for error and info tones', () => {
     const onClick = vi.fn();
     show('멎었어요', 'error', { label: '다시', onClick });

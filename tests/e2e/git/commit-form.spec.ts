@@ -794,6 +794,7 @@ for (const [name, { go, back }] of Object.entries(elsewhere)) {
 
     const place = page.getByTestId("git-commit-place");
     await expect(place).toContainText("Changed after it was shown: a.ts");
+    await expect(page.getByTestId("map-navigation-kept"), "the picture of the screen that left").toHaveCount(0);
     await expect(read).toContainText("This file changed after it was shown.");
     await expect(page.locator('[data-pane-file="src/b.ts"] [data-line]').first()).toBeVisible();
     await title(page).press("Enter");

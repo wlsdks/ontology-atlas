@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useMapReadingContext } from '@/shared/lib/navigation/map-reading-context';
 
-const on = vi.hoisted(() => ({ folder: null as object | null, pathname: '/en/changes/' }));
+const on = vi.hoisted(() => ({ folder: null as object | null, pathname: '/en/changes/', asked: null as string | null }));
+vi.mock('@tanstack/react-router', () => ({
+  useLocation: ({ select }: { select: (location: { pathname: string }) => unknown }) => select({ pathname: on.asked ?? on.pathname }),
+}));
 vi.mock('../vault-provider/LocalVaultProvider', () => ({ useLocalVault: () => ({ handle: on.folder }) }));
 vi.mock('@/shared/lib/navigation/use-committed-address', () => ({ useCommittedAddress: () => ({ pathname: on.pathname, searchString: '' }) }));
 
@@ -20,6 +23,7 @@ describe('useMapAddress', () => {
   beforeEach(() => {
     on.folder = {};
     on.pathname = '/en/changes/';
+    on.asked = null;
   });
 
   it.each([
@@ -40,5 +44,12 @@ describe('useMapAddress', () => {
     on.pathname = '/en/changes/';
     on.folder = {};
     expect(renderHook(useMapAddress).result.current).toEqual({ to: MAP });
+  });
+
+  it('leads back to the place while the map still shows and another screen is on its way', () => {
+    leaveAt(on.folder!, { p: 'capability:a' });
+    on.pathname = '/en/topology/';
+    on.asked = '/en/git/';
+    expect(renderHook(useMapAddress).result.current).toEqual({ to: MAP, search: { p: 'capability:a' } });
   });
 });
