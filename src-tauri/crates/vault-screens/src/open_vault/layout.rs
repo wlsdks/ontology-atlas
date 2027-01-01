@@ -6,11 +6,11 @@
 //! model and an open branch are never outdated, for no newer one replaces them.
 //!
 //! The folder's queue only hands its rows over. The job runs on the layout pool, beside that queue,
-//! so a save waits for no layout; the Flat map and Neural start as many scoped threads as the pool
-//! has, so each holds one pool thread plus that many workers, and the others one. It stops at
-//! the next check once it is outdated or [`LAYOUT_DEADLINE`] after the request arrived, and answers
-//! `cancelled`. Only a Flat layout that panics or gives a number that is not finite is answered with
-//! the seeded placement; anything else answers `layout-failed`.
+//! so a save waits for no layout; the Flat map and Neural start as many scoped threads as
+//! [`threads_for`] gives, so each holds one pool thread plus that many workers, and the others one.
+//! It stops at the next check once it is outdated or [`LAYOUT_DEADLINE`] after the request arrived,
+//! and answers `cancelled`. Only a Flat layout that panics or gives a number that is not finite is
+//! answered with the seeded placement; anything else answers `layout-failed`.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -38,6 +38,10 @@ pub(crate) use map_layout::wire::LAYOUT_REQUEST_BYTES_MAX;
 /// How long a layout may run, counted from its request's arrival. The WebView stops waiting after
 /// the same 10 s and keeps the picture it has, so a longer job would only hold the pool.
 pub(crate) const LAYOUT_DEADLINE: Duration = Duration::from_secs(10);
+
+/// The most threads a layout takes while its folder is still being read. A faster one is drawn before
+/// the rest of the folder replaces it, so a large map would appear, and drop frames, twice.
+const THREADS_WHILE_READING: usize = 6;
 
 /// Bytes 0 to 4 of a request: the view and the request number.
 const REQUEST_HEAD: usize = 5;
@@ -116,6 +120,15 @@ async fn held_map(
         .await
 }
 
+/// The threads a layout runs on, of the pool's: all of them over the whole folder, which the app
+/// holds; a request that carries its graph is of a folder still being read.
+fn threads_for(held: Option<&HeldMap>, pool_threads: usize) -> usize {
+    match held {
+        Some(_) => pool_threads,
+        None => pool_threads.min(THREADS_WHILE_READING),
+    }
+}
+
 /// The question a layout asks between units of work: outdated, or past its deadline. Two atomic
 /// loads and a clock read.
 pub(crate) fn stop_when(
@@ -152,7 +165,7 @@ pub(crate) async fn lay_out<S>(
 where
     S: Fn() -> bool + Send + Sync + 'static,
 {
-    let threads = Pool::Layout.threads();
+    let threads = threads_for(held.as_ref(), Pool::Layout.threads());
     run_on(Pool::Layout, move || {
         if stop() {
             return Err(OpenVaultError::Cancelled);

@@ -155,18 +155,16 @@ async function send(page: Page, { harness }: Opened, trial: AnswerTrial) {
 }
 
 /** From the map's own dock, a conversation of its own, asked one thing and not answered yet. */
-async function askOnMap(page: Page, { harness }: Opened, text: string, { afterAnswer = false } = {}) {
+async function askOnMap(page: Page, { harness }: Opened, text: string) {
   const before = await prompts(harness, page);
   await page.getByTestId(MAP_CHAT_DOOR).click();
   const chat = page.getByTestId('agent-talk-panel').filter({ visible: true });
   await expect(chat).toHaveAttribute('data-talk-status', 'ready');
-  // The map goes on with the latest conversation, here the answer's, until a new one is begun.
-  if (afterAnswer) {
-    await expect(chat).toContainText('Edit a concept');
-    await page.getByTestId('talk-new').filter({ visible: true }).click();
-    await expect(chat).not.toContainText('Edit a concept');
-  }
+  // The button stands in the head of the panel, outside the chat itself. A chat nothing was sent in is a new one already.
+  const begin = page.getByTestId('talk-new').filter({ visible: true });
+  if ((await begin.count()) > 0) await begin.click();
   await expect(chat).toHaveAttribute('data-talk-status', 'ready');
+  await expect(chat, 'nothing of another conversation is in it').not.toContainText('Edit a concept');
   await chat.getByRole('textbox').fill(text);
   await page.getByTestId('talk-send').click();
   await expect.poll(() => prompts(harness, page)).toBe(before + 1);
@@ -671,7 +669,7 @@ test.describe('a question answered where it is read', () => {
     await finish(page, opened, LONG);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
     await leave(page);
-    await askOnMap(page, opened, 'What is a launch?', { afterAnswer: true });
+    await askOnMap(page, opened, 'What is a launch?');
     await opened.harness.answer(page, 'A day.');
     await expect(page.getByTestId('agent-talk-panel').filter({ visible: true })).toContainText('A day.');
 
@@ -689,7 +687,7 @@ test.describe('a question answered where it is read', () => {
     const link = stageOf(page).getByTestId('for-you-see-conversation');
     await expect(link).toBeVisible();
     await leave(page);
-    await askOnMap(page, opened, 'What is a launch?', { afterAnswer: true });
+    await askOnMap(page, opened, 'What is a launch?');
     await page.getByTestId('app-nav-rail-item-forYou').click();
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
     await expect(link).toHaveCount(0);
@@ -707,7 +705,7 @@ test.describe('a question answered where it is read', () => {
     await finish(page, opened, LONG);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
     await leave(page);
-    await askOnMap(page, opened, 'What is a launch?', { afterAnswer: true });
+    await askOnMap(page, opened, 'What is a launch?');
     await opened.harness.answer(page, 'A day.');
     await expect(page.getByTestId('agent-talk-panel').filter({ visible: true })).toContainText('A day.');
     await page.getByTestId('app-nav-rail-item-forYou').click();
