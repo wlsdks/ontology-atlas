@@ -29,7 +29,7 @@ import { AnswerInReader } from './AnswerInReader';
 import { PageLink } from './PageLink';
 import { FailureNotice, GuardNotice, RefusedNotice } from './RefusedNotice';
 import { SentRequest } from './SentRequest';
-import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, spelledOut, toolLabel, withActInWords, withKindFallback } from '@/features/agent-talk';
+import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, spelledOut, toolLabel, withActInWords, withKindFallback, wordsShownOf } from '@/features/agent-talk';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
 import { withRequestLine } from '@/shared/lib/agent-request/request-line';
 import { CHAT_ANSWER_CLASS, ChatRequest, isShortRequest } from '@/shared/ui/agent-dock/chat-message';
@@ -128,7 +128,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   const isOpen = chosen ?? isLatestChange;
 
   const revealedText = useTypewriterReveal(
-    event.kind === 'agent' ? event.text : '',
+    event.kind === 'agent' ? wordsShownOf(event) : '',
     streaming,
     seen,
   );
@@ -154,7 +154,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   if (event.kind === 'agent') {
 
     if (fold && 'inReader' in fold) {
-      return <AnswerInReader text={event.text} fold={fold} streaming={streaming} components={markdownComponents} />;
+      return <AnswerInReader text={wordsShownOf(event)} fold={fold} streaming={streaming} components={markdownComponents} />;
     }
     if (fold) {
       return (
@@ -171,7 +171,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
             summary={t('checkAnswerFull')}
           >
             <div className={CHAT_MARKDOWN}>
-              <CitedChatMarkdown text={event.text} components={markdownComponents} />
+              <CitedChatMarkdown text={wordsShownOf(event)} components={markdownComponents} />
             </div>
           </Disclosure>
         </div>

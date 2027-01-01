@@ -62,6 +62,20 @@ describe('a request of a run in the conversation', () => {
 
 describe('an answer that stands in the reader', () => {
   const REPORT = '## Answer\n\nRefunds wait for the warehouse. [[src:sources/a.md#p6]]\n\n## Evidence\n\nA long part.';
+  it('shows what may be a secret masked, folded or not', () => {
+    const event = { kind: 'agent', id: 'a-1', text: 'TOKEN=abc123', shown: 'TOKEN=••••' } as const;
+    for (const fold of [undefined, { request: 'q', inReader: 'report', onOpen: null } as const]) {
+      const { container, unmount } = render(
+        <IntlProvider locale="en" messages={en}>
+          <TranscriptEntry event={event} markdownComponents={{}} live={false} awaiting={false} declined={false} fold={fold} />
+        </IntlProvider>,
+      );
+      expect(container.textContent).toContain('TOKEN=••••');
+      expect(container.textContent).not.toContain('abc123');
+      unmount();
+    }
+  });
+
   const show = (onOpen: (() => void) | null, streaming = false) => render(
     <IntlProvider locale="en" messages={en}>
       <TranscriptEntry

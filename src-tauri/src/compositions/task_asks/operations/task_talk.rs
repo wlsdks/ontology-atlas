@@ -1,6 +1,6 @@
 use act_door::{Attached, Opens};
 use atlas_contract::{FailureClass, FailureCode, Operation, Stream, Text, lists_codes, wire};
-use turn_engine::{TalkChange, TalkView};
+use turn_engine::{TalkChange, TalkLine, TalkView};
 use uuid::Uuid;
 
 use crate::compositions::task_asks::reads::Reads;
@@ -34,6 +34,15 @@ impl TaskTalkInput {
 #[derive(Clone)]
 pub(crate) struct TaskTalkSnapshot {
     talk: TalkView,
+}
+
+impl TaskTalkSnapshot {
+    /// The same with its lines as `show` makes them, as many as still go at once.
+    pub(crate) fn shown(mut self, show: impl FnOnce(&mut [TalkLine])) -> Self {
+        show(&mut self.talk.lines);
+        self.talk.keep_newest();
+        self
+    }
 }
 
 #[wire(output)]

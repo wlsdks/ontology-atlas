@@ -13,6 +13,7 @@ const row = (body: LineBody, detail: KeptDetail | null = null) => rowOf(lineOf('
 describe('the row of a line', () => {
   it.each<[string, LineBody, object | null]>([
     ['words', saidOf('Done.'), { kind: 'agent', text: 'Done.' }],
+    ['words with a mask', { ...saidOf('TOKEN=abc123'), shown: 'TOKEN=••••' } as LineBody, { kind: 'agent', text: 'TOKEN=abc123', shown: 'TOKEN=••••' }],
     ['no word yet', saidOf(''), null],
     ['what a person typed', { kind: 'person', text: 'Go on', added: null, written: 'elsewhere' }, { kind: 'user', text: 'Go on', fromPerson: true }],
     ['a command', ran('pnpm test'), { kind: 'tool', toolKind: 'execute', title: 'pnpm test', status: 'completed', rawInput: { command: 'pnpm test' } }],

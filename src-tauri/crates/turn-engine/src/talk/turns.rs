@@ -179,12 +179,17 @@ impl Talk {
             self.rows.became(
                 place,
                 Some(ending.turn.clone()),
-                LineBody::Words { text, heard },
+                LineBody::Words {
+                    text,
+                    shown: None,
+                    heard,
+                },
             );
         } else {
             let id = ItemKey::new(format!("{}-end", ending.turn.as_str()));
             let body = LineBody::Words {
                 text: ending.reads.clone(),
+                shown: None,
                 heard: HowHeard::Whole,
             };
             self.rows

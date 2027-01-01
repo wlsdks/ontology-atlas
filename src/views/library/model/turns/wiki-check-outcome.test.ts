@@ -33,6 +33,12 @@ describe("reading a finished wiki check", () => {
     expect(outcome).toMatchObject({ kind: "report", report: { itemCount: 3, pageCount: 3 } });
   });
 
+  it("reads the letters the agent wrote, and not what a screen shows of them", () => {
+    const text = block({ findings: [{ code: "missing-link", pages: ["wiki/access-token"], summary: "It names the token." }], nodeCandidates: [] });
+    const masked = { kind: "agent" as const, id: "a", text, shown: text.replace('"wiki/access-token"]', "••••") };
+    expect(wikiCheckOutcome({ ...answer(text), events: [masked] })).toMatchObject({ kind: "report", report: { itemCount: 1 } });
+  });
+
   it.each([
     ["cancelled", "cancelled", { kind: "stopped" }],
     ["cancelled", "session_closed", { kind: "failed" }],

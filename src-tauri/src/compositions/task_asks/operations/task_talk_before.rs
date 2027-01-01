@@ -56,7 +56,7 @@ impl Answers<TaskTalkBefore> for Reads {
     fn answer(&self, input: TaskTalkBeforeInput) -> Result<EarlierLines, TaskTalkBeforeFailure> {
         let of = input.of.of();
         let line = input.line.as_str();
-        of.and_then(|of| self.talks.of(&of, |talk| talk.view().before(line)))
+        of.and_then(|of| self.talks.before(&of, line))
             .ok_or(TaskTalkBeforeFailure::NotHeld)
     }
 }

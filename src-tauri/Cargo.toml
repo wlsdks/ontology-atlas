@@ -412,6 +412,8 @@ automations = { path = "crates/automations" }
 changed-file = { path = "crates/changed-file" }
 # Which Mac apps an agent in the chat may look at and press, and the door by which its calls arrive.
 mac-hand = { path = "crates/mac-hand" }
+# What an agent said, as its conversation shows it (`src/compositions/task_asks/talks/shown.rs`).
+masked-words = { path = "crates/masked-words" }
 turn-door = { path = "crates/turn-door" }
 # The pool every project's map is made on (`compositions/projects_folder/`). Already in the graph (1.12,
 # through vault-document and candle): no new crate.

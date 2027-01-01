@@ -3,6 +3,8 @@ import type { LibraryAgentOpeningRequest, QuestionDeskReportRequest } from "./li
 export interface RetainedLibraryAnswer {
   question: string;
   text: string;
+  /** What a screen draws in its place, where it may hold a secret. */
+  shown?: string;
   askedOn: string | null;
   origin?: 'question-report';
 }
