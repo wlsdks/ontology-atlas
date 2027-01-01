@@ -117,7 +117,7 @@ document in the same change. `pnpm record:new` creates immutable fragments; rout
 
 Routes are locale-prefixed: navigate with TanStack Router's typed `Link`
 (`src/shared/ui/routing/link.tsx`) and `useNavigate`. `/` is the gateway in a
-browser, the map/first-run in the app; without a map a wiki opens `/library`, code Work.
+browser, the map/first-run in the app; mapless wikis open `/library`, code Work.
 The app must not offer its own download. `/topology` owns map/relation review;
 a chat with Claude Code or Codex, like one in a terminal, asks as its own
 settings say; under Ask before every write each write but a work ticket waits

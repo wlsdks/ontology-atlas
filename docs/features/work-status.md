@@ -158,7 +158,7 @@ on the right, under
 - **Opened from the menu bar.** A press on a session there opens its project first where another one is open, with
   the question All projects asks before a conversation ends, and then Work with that session selected. A map open in
   the same repository, or in a worktree of it, stays. Where the window cannot open the project, which was chosen for
-  its code alone or has no map, the open one stays too. Work shows the session's own repository, whatever code the
+  its code alone, the open one stays too. Work shows the session's own repository, whatever code the
   open map is connected to. A session that ended meanwhile leaves Work as it opens by itself.
 - **Fold.** The list, the agent and the right panel stand on one ground, the agent and its terminal in a
   rounded box as the blocks on either side of it are. `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and

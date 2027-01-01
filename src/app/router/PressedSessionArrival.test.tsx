@@ -181,11 +181,8 @@ it('asks before a conversation ends, and changes nothing where the person stays'
   expect(vault.openAt).toHaveBeenCalledOnce();
 });
 
-it.each([
-  ['chosen for its code alone', async () => { throw new Error('vault-root-not-granted'); }],
-  ['of code without a map', async () => ({ map: null, isCode: true, projectRoot: null })],
-])('leaves the open project for a folder %s, and has Work read that one', async (_which, reads) => {
-  picked = reads;
+it('leaves the open project for a folder chosen for its code alone, and has Work read that one', async () => {
+  picked = async () => { throw new Error('vault-root-not-granted'); };
   holdRunning('chats', 1);
   const router = await open();
   await press(session(42, '/dev/tools'));
@@ -193,6 +190,14 @@ it.each([
   expect(router.state.location.pathname).toBe('/ko/work-status/');
   expect(vault.openAt).not.toHaveBeenCalled();
   expect(screen.queryByTestId('all-projects-ends-chat')).toBeNull();
+});
+
+it('opens the project of code without a map, as it is', async () => {
+  picked = async () => ({ map: null, isCode: true, projectRoot: null });
+  await open();
+  await press(session(42, '/dev/tools'));
+  await waitFor(() => expect(arrivingSession.read()).toEqual(arrived(42, '/dev/tools')));
+  expect(vault.openAt).toHaveBeenCalledOnce();
 });
 
 it('waits at launch for the folder of the last run, which may be the one', async () => {

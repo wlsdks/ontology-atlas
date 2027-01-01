@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useArrivingManifest, useLocalVaultState } from "@/entities/vault-session";
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
-import { isEnteredFolder } from "@/shared/lib/navigation/entered-folder";
+import { isEnteredFolder, rememberEnteredFolder } from "@/shared/lib/navigation/entered-folder";
 import { landingOfFolder } from "@/shared/lib/navigation/folder-landing";
 import { cancelMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
 import { contentsOfFolder } from "@/shared/lib/vault-folder/folder-contents";
@@ -30,7 +30,9 @@ export function useMapWaitsForFolder(mapEntryTicket: number | null): boolean {
   useEffect(() => {
     if (!leavingFor) return;
     cancelMapNavigation(mapEntryTicket);
+    // From here on the map is where a person goes, also one who presses it before the other screen is drawn.
+    if (folder !== null) rememberEnteredFolder(folder);
     void navigate({ ...DESTINATION_ADDRESS[leavingFor], replace: true });
-  }, [leavingFor, mapEntryTicket, navigate]);
+  }, [folder, leavingFor, mapEntryTicket, navigate]);
   return leavingFor !== null || noConceptYet;
 }

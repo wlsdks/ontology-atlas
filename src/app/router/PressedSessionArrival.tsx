@@ -27,14 +27,10 @@ function isOfProject(root: string, { folders, others }: PressedSession): boolean
 
 const isPressed = (session: PressedSession) => pressedSession.read() === session;
 
-/**
- * Whether the window opens the folder without a question. It does not open one chosen for its code alone,
- * and of code without a map it would ask whether to make one.
- */
+/** Whether the window can read the folder: one chosen for its code alone it does not open. */
 async function opensInWindow(folder: string): Promise<boolean> {
   // eslint-disable-next-line no-restricted-syntax -- a folder that cannot be read is not opened; Work says of its repository why
-  const picked = await readPickedFolder(folder).catch(() => null);
-  return picked !== null && !(picked.isCode && picked.map === null);
+  return (await readPickedFolder(folder).catch(() => null)) !== null;
 }
 
 /**
