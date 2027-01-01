@@ -17,6 +17,7 @@ import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import { deniedFolderName } from "@/entities/vault-session";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { blockingSurfaceOpen } from "@/shared/lib/keyboard/use-destination-shortcuts";
+import { requestSettingsOpen } from "@/shared/lib/keyboard/surface-requests";
 import { useTypingShortcuts } from "@/shared/lib/keyboard/use-typing-shortcut";
 import { cn } from "@/shared/lib/cn";
 import { controlClass } from '@/shared/ui/control-class';
@@ -155,6 +156,8 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
   useTypingShortcuts([
     ...DOOR_STARTERS.map((starter, index) => ({ combo: { key: String(index + 1) }, onFire: pressKey(() => start(starter)), disabled: !keysLive })),
     { combo: { key: "o", meta: true }, onFire: pressKey(() => void handleOpen()), disabled: !keysLive },
+    // The shell answers this beside the rail alone, and no rail stands here yet.
+    { combo: { key: ",", meta: true }, inFields: true, onFire: pressKey(() => void requestSettingsOpen()) },
   ]);
 
   /* Escape leaves a creation step as Back does, from its name field too. */
