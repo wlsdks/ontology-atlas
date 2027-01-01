@@ -16,6 +16,10 @@ for (const locale of ["ko", "en"] as const) {
     await expect(card(page)).toHaveAttribute("data-is", "offers");
     await page.getByTestId("work-cut-off-fold").click();
     await expect(page.getByTestId("work-cut-off-reasons").getByRole("button")).toHaveText(["첫 화면 속도", "푸터 링크 정리"]);
+    await page.getByTestId("work-cut-off-told").click();
+    await expect(page.getByTestId("work-cut-off-told")).toHaveAttribute("aria-expanded", "true");
+    await expect(card(page)).toContainText(locale === "ko" ? "어디까지 됐는지 먼저 확인하고" : "Look at what is already done");
+    await page.waitForFunction(() => document.getAnimations().every(({ playState }) => playState !== "running"));
     await page.screenshot({ path: testInfo.outputPath(`offers-${locale}.png`) });
     await holdContinue(page);
     await page.getByTestId("work-cut-off-go").click();
@@ -49,7 +53,13 @@ test("stops after the one that opens, offers the rest again, and leaves once all
   await holdContinue(page);
   await page.getByTestId("work-cut-off-go").focus();
   await page.keyboard.press("Enter");
+  await expect(page.getByTestId("work-cut-off-stop")).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(page.getByTestId("work-cut-off-stop"), "the second half of a double press").not.toHaveAttribute("aria-disabled");
+  await expect(async () => {
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("work-cut-off-stop")).toHaveAttribute("aria-disabled", "true", { timeout: 100 });
+  }).toPass();
   await expect(page.getByTestId("work-cut-off-stop")).toHaveAttribute("aria-disabled", "true");
   await letContinueGo(page);
   await expect(card(page)).toHaveAttribute("data-is", "offers");
@@ -62,7 +72,7 @@ test("stops after the one that opens, offers the rest again, and leaves once all
   await expect(card(page), "a good end needs no press").toHaveCount(0, { timeout: 10_000 });
 });
 
-test("leaves them be on one press, and the rows still say what stopped at work", async ({ page }) => {
+test("leaves them be on one press, until which the rows say what stopped at work", async ({ page }) => {
   await openAfterRestart(page, TWO);
   await expect(workRowOf(page, TWO[0]!.name)).toContainText("Stopped at work");
   await page.getByTestId("work-cut-off-leave").focus();
@@ -75,7 +85,7 @@ test("leaves them be on one press, and the rows still say what stopped at work",
 test("stands in the narrowest list without a cut word", async ({ page }, testInfo) => {
   await openAfterRestart(page, NINE, { width: 1040, height: 720 });
   await expect(card(page)).toBeVisible();
-  const spills = await card(page).evaluate((box) => [box, ...box.querySelectorAll("button, h2, li")].filter((part) => part.scrollWidth > part.clientWidth + 1).map((part) => part.textContent));
+  const spills = await card(page).evaluate((box) => [box, ...box.querySelectorAll("button, h2, li > span")].filter((part) => part.scrollWidth > part.clientWidth + 1).map((part) => part.textContent));
   expect(spills).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("narrow-en.png") });
 });

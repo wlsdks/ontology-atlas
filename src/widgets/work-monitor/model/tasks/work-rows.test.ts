@@ -107,7 +107,7 @@ describe('workRowsOf', () => {
     expect(elsewhere.map(({ key }) => key)).toEqual(['k1']);
   });
 
-  it('keeps the newest ended session of each folder listed, where it can go on here', () => {
+  it('keeps the newest ended session of each worktree listed, where it can go on here, and every one of the own folder', () => {
     const over = (agoMs: number) => ({ endedAtMs: FIXTURE_NOW_MS - agoMs });
     const at = (sample: number) => ({ worktreeId: `feat-sample-${sample}`, folder: `/sample/repo/.claude/worktrees/feat-sample-${sample}` });
     const runs = sessionOf(1);
@@ -121,6 +121,8 @@ describe('workRowsOf', () => {
     expect(elsewhere([], { selected: ended[0] }).map(({ key }) => key), 'an older one is open').toEqual(['k1', 'k2', 'k3', 'k7']);
     expect(elsewhere([], { selected: ended[1] }).map(({ key }) => key), 'itself is open').toEqual(['k1', 'k3', 'k7']);
     expect(elsewhere([task('two', 2, 10)]).map(({ key }) => key), 'it went on as a task').toEqual(['k1', 'k7']);
+    const inMain = (number: number, over = {}) => sessionOf(number, { worktreeId: 'feat-sample-7', folder: '/sample/repo' }, over);
+    expect(elsewhere([], { ...read([runs, inMain(9)]), worktrees: monitor.worktrees, sessions: [runs, inMain(9), ...ended, inMain(10, over(7000))] }).map(({ key }) => key), 'beside another agent at work there').toEqual(['k1', 'k9', 'k3', 'k7', 'k10']);
     expect(elsewhere([], { switches: { ...monitor.switches, list: false } }).map(({ key }) => key)).toEqual(['k1']);
   });
 

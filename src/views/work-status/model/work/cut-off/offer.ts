@@ -30,7 +30,8 @@ function whyNotOf(task: StartedTask, isElsewhere: boolean): WhyNot | null {
   if (task.place !== null && task.place.is !== 'there') return { is: 'place', place: task.place };
   if (isElsewhere) return { is: 'elsewhere' };
   if (task.account?.folderIsThere === false) return { is: 'accountGone' };
-  if (task.account?.conversation === 'otherFolder') return { is: 'noConversation' };
+  // One Claude Code removed would begin anew, which goes on with nothing.
+  if (task.account?.conversation === 'otherFolder' || task.account?.conversation === 'removed') return { is: 'noConversation' };
   return task.canContinue ? null : { is: 'refused', why: { is: 'busy' } };
 }
 

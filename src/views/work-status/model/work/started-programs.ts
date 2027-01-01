@@ -7,6 +7,8 @@ export interface Startable {
   name: string;
   /** `null` for a command of the project. */
   agent: RunningTool | null;
+  /** The ended session of another app whose conversation goes on in it. */
+  goesOnWith?: string;
 }
 
 interface Held {

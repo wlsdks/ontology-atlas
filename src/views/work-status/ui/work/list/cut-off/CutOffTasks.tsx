@@ -1,4 +1,4 @@
-import { type RefObject, useSyncExternalStore } from 'react';
+import { type RefObject, useEffect, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { runsElsewhere, type WorkRow } from '@/widgets/work-monitor';
@@ -23,7 +23,9 @@ export function CutOffTasks({ rows, isRead, takenOffAtMs, nameOf, list, onChoose
   const says = useTranslations('workStatus.startWork.cutOff')('says');
   const going = useSyncExternalStore(goOnWithAll.subscribe, goOnWithAll.read, goOnWithAll.read);
   const byId = new Map(rows.flatMap((row) => (row.kind === 'task' && takenOffAtMs[row.key] === undefined ? [[row.key, row] as const] : [])));
-  const tasks = cutOffTasksOf([...byId.values()].map(({ task }) => task), { runsElsewhere: (task) => runsElsewhere(task, byId.get(task.id)!.session), failed: going.failed });
+  const elsewhere = new Set([...byId.values()].filter(({ task, session }) => runsElsewhere(task, session)).map(({ key }) => key));
+  const tasks = cutOffTasksOf([...byId.values()].map(({ task }) => task), { runsElsewhere: ({ id }) => elsewhere.has(id), failed: going.failed });
+  useEffect(() => goOnWithAll.seesElsewhere(elsewhere));
   const all = [...tasks.atWork, ...tasks.atRest, ...tasks.left.map(({ task }) => task)];
   return (
     <CutOffCard

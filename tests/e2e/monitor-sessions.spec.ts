@@ -318,6 +318,8 @@ test.describe("Work's agents", () => {
     await expect(stage(page)).toHaveCount(0);
     await expect(page.getByTestId("work-project")).toBeVisible();
     await expect(page.getByTestId("work-task"), "no task is made").toHaveCount(0);
+    await expect(page.getByRole("tab", { name: inMain.name }), "its tab has its name").toBeVisible();
+    await expect(elsewhereRowOf(page, inMain.name), "it is not offered a second time").toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("opened-in-own-folder-ko.png") });
   });
 

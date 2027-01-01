@@ -38,6 +38,7 @@ it('offers what Atlas cut off, apart from what cannot go on and why', () => {
     cutOff('gone', { place: { is: 'gone', branchIsThere: true }, canContinue: false }),
     cutOff('elsewhere'),
     cutOff('no account', { account: { ...account, folderIsThere: false }, canContinue: false }),
+    cutOff('removed', { account: { ...account, conversation: 'removed' } }),
   ]);
   expect(card()).toEqual({
     is: 'offers', atWork: ['work'], atRest: ['rest'],
@@ -45,6 +46,7 @@ it('offers what Atlas cut off, apart from what cannot go on and why', () => {
       { task: 'gone', why: { is: 'place', place: { is: 'gone', branchIsThere: true } } },
       { task: 'elsewhere', why: { is: 'elsewhere' } },
       { task: 'no account', why: { is: 'accountGone' } },
+      { task: 'removed', why: { is: 'noConversation' } },
     ],
   });
 });
@@ -102,6 +104,12 @@ it('finishes the one that opens at Stop, and offers the rest again', async () =>
 
 it('passes over one that went on by its own press meanwhile', async () => {
   const { open, settle, press } = pressesOver([cutOff('a'), cutOff('b')], { a: () => settle('b') });
+  await press();
+  expect(open).toHaveBeenCalledTimes(1);
+});
+
+it('opens none whose conversation another app has by then', async () => {
+  const { all, open, press } = pressesOver([cutOff('a'), cutOff('b')], { a: () => all.seesElsewhere(new Set(['b'])) });
   await press();
   expect(open).toHaveBeenCalledTimes(1);
 });

@@ -41,7 +41,8 @@ export function createGoOnWithAll({ tasks, open, letBe }: GoOnWithAllParts) {
     state = { ...state, ...next };
     for (const listener of listeners) listener();
   }
-  const isStillCutOff = (id: string) => tasks().some((task) => task.id === id && task.cutOff !== null);
+  let elsewhere: ReadonlySet<string> = new Set();
+  const isStillCutOff = (id: string) => !elsewhere.has(id) && tasks().some((task) => task.id === id && task.cutOff !== null);
   const openOne = async (id: string, says: string): Promise<Told<string> | { is: 'refused'; why: Refusal } | null> => {
     try {
       return await open(id, says);
@@ -56,6 +57,8 @@ export function createGoOnWithAll({ tasks, open, letBe }: GoOnWithAllParts) {
       return () => void listeners.delete(listener);
     },
     read: () => state,
+    /** Whose conversation runs in another app by now. It would be open twice. */
+    seesElsewhere: (tasks: ReadonlySet<string>) => void (elsewhere = tasks),
     /** Those at work first, each with `says`. `isAll`: no other task stands cut off. */
     async start({ atWork, atRest }: Pick<CutOffTasks, 'atWork' | 'atRest'>, says: string, isAll: boolean) {
       if (state.opens !== null) return;
@@ -66,7 +69,7 @@ export function createGoOnWithAll({ tasks, open, letBe }: GoOnWithAllParts) {
       let opened = 0;
       for (const [done, id] of queue.entries()) {
         if (state.isStopping) return set({ opens: null, isStopping: false });
-        // Its own Continue, or a press that took it off the list, came first.
+        // Its own Continue, another app, or a press that took it off the list came first.
         if (!isStillCutOff(id)) continue;
         set({ opens: { now: id, done, total: queue.length } });
         const told = await openOne(id, atWork.includes(id) ? says : '');

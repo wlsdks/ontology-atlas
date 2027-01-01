@@ -369,7 +369,7 @@ on the right, under
   the task's terminals, or both; the folder and the branch stay. Quitting with terminals open asks first.
 - **Go on with all of them.** Where tasks had their agent open as Atlas closed, by a quit, an update or a crash, a card over
   the list says how many stopped. One press opens them one after another: an agent cut off in the middle of its
-  work is told, in one fixed sentence, that Atlas closed and to look at what is done first; one at rest is only opened. The
+  work is told, in one fixed sentence that the card shows on a press, that Atlas closed and to look at what is done first; one at rest is only opened. The
   card names the task that opens now, and **Stop opening** ends after that one. Nothing takes the place of what
   is open beside the list. Those that cannot go on stand under their reason, each a press away: the folder is gone, the account's folder is gone, no conversation
   is found, or it runs in another app. So do those that did not open; once every terminal Atlas allows
@@ -735,7 +735,8 @@ has ended, the guide has a button, **Continue here**: Atlas makes a task of that
 its terminal with Claude Code's own `--resume`, under the account it ran with; from then on it is a task like any other. A
 worktree on no branch first gets a new one at the commit it stands at, which the guide says before the press: no file changes, committed or not, and where
 Claude Code does not open, the branch goes again. A rebase or a bisect that is not finished there has to end first. One that ran in the project's own
-folder goes on in a terminal tab of that folder, and no task is made. The
+folder goes on in a terminal tab of that folder, which bears its name, and no task is made; each that ended there lately stands in the list, also beside
+others at work. The
 other app's window and commands that ran there do not come along. The sentence under the button says why where it cannot:
 the session still runs somewhere or may (two programs in one conversation would lose messages), it ran with an account
 that is not on Atlas's list, it ran with an API key or another server (no file says which), Claude Code would open with another sign-in or none, or does not tell, its worktree has a task already or is gone, its main folder is not open in Atlas, or Atlas did not see the session while it ran.

@@ -8,7 +8,7 @@ import { meantFor, NEW_TASK } from '../../../model/work/start-boxes';
 import type { TaskProjects } from '../../../model/work/task-projects';
 import { shownPlainOf, stageTerminalOf } from '../../../model/work/task-terminals';
 import type { DeskState } from '../../../model/work/work-desk';
-import { projectDesk, workDesk } from '../desk';
+import { projectDesk, startedPrograms, workDesk } from '../desk';
 import { listProject } from '../list/list-project';
 import { useTicketToStart } from '../start/use-ticket-to-start';
 import type { ProjectInFront } from '../terminals/use-project-in-front';
@@ -141,13 +141,14 @@ export function useOpening({ monitor, state, rows, root, projects, open: { place
     openTask,
     openTaskById,
     /** The task or the terminal that a session outside went on in, unless the person opened something else meanwhile. */
-    async wentOnIn(where: WentOnIn, session: string) {
+    async wentOnIn(where: WentOnIn, { key: session, name }: Pick<ListRow, 'key' | 'name'>) {
       if (where.is === 'task') {
         if (onShow.current !== session) return;
         workDesk.openTask(where.task);
         return select(null);
       }
       const path = projects?.open.find((project) => isSameProject(project.path, where.folder))?.path ?? where.folder;
+      startedPrograms.start(where.terminal, { line: '', name, agent: 'claudeCode', goesOnWith: session });
       // Rust opened it, so the tabs of the folder do not have it yet.
       await projectDesk.look(path);
       if (onShow.current === session) showProject(path, where.terminal);
