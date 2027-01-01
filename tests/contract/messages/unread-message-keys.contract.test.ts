@@ -4,6 +4,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { openFixedTexts, type FixedTexts } from '../../helpers/fixed-texts';
 import { eachNode } from '../../helpers/parsed-source';
 import { repositoryFiles } from '../../helpers/repository-files';
 
@@ -107,21 +108,12 @@ function templateOf(node: ts.TemplateExpression): string | null {
 
 const parsed = (file: string, text: string) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 
-/** The texts of a type that is a choice of fixed ones, or null for any other. */
-function fixedTexts(type: ts.Type): string[] | null {
-  const members = type.isUnion() ? type.types : [type];
-  return members.every((member) => member.isStringLiteral()) ? members.map(({ value }) => value) : null;
-}
-
 /** Every text a composed key can be, or null where a gap can be any string, or a cast says so and not the code. */
-function textsOfType(node: ts.TemplateExpression, types: ts.TypeChecker): string[] | null {
+function textsOfType(node: ts.TemplateExpression, file: string, types: FixedTexts): string[] | null {
   if (node.templateSpans.some(({ expression }) => ts.isAsExpression(expression))) return null;
-  const whole = fixedTexts(types.getTypeAtLocation(node));
-  if (whole) return whole;
-  // Handed to a translator that takes any string: what fills each gap still tells.
   let texts = [node.head.text];
   for (const { expression, literal } of node.templateSpans) {
-    const gap = fixedTexts(types.getTypeAtLocation(expression));
+    const gap = types.of(file, expression);
     if (!gap || texts.length * gap.length > MOST_TEXTS) return null;
     texts = texts.flatMap((text) => gap.map((filled) => text + filled + literal.text));
   }
@@ -129,7 +121,7 @@ function textsOfType(node: ts.TemplateExpression, types: ts.TypeChecker): string
 }
 
 /** Adds the words of one source, whose composed keys `types` tells where it has the source. O(nodes). */
-function readWords(source: ts.SourceFile, words: Words, types: ts.TypeChecker | null = null): void {
+function readWords(source: ts.SourceFile, words: Words, types: FixedTexts | null = null): void {
   const { text } = source;
   const namespaces = new Set<string>();
   const here: string[] = [];
@@ -145,7 +137,7 @@ function readWords(source: ts.SourceFile, words: Words, types: ts.TypeChecker | 
     if (askedOf) {
       for (const key of choicesOf(first)) {
         placed.add(key);
-        const told = types && ts.isTemplateExpression(key) ? textsOfType(key, types) : null;
+        const told = types && ts.isTemplateExpression(key) ? textsOfType(key, source.fileName, types) : null;
         if (told) {
           words.told += 1;
           for (const text of told) for (const namespace of askedOf) words.asked.whole.add(`${namespace}.${text}`);
@@ -181,8 +173,10 @@ function readWords(source: ts.SourceFile, words: Words, types: ts.TypeChecker | 
     [ts.SyntaxKind.NoSubstitutionTemplateLiteral, readString],
     [ts.SyntaxKind.TemplateExpression, (node: ts.TemplateExpression) => {
       const template = templateOf(node);
-      // Asked of a translator handed in, whose type knows the keys though this file names no namespace.
-      const told = placed.has(node) || !types ? null : textsOfType(node, types);
+      // An address or a class list is no key.
+      if (!placed.has(node) && template !== null && /[\s/<>=:#]/.test(template)) return;
+      // Asked of a translator handed in, whose file names no namespace.
+      const told = placed.has(node) || !types ? null : textsOfType(node, source.fileName, types);
       if (told) {
         for (const text of told) words.loose.add(text);
         if (template !== null) words.parts.push(template);
@@ -195,8 +189,8 @@ function readWords(source: ts.SourceFile, words: Words, types: ts.TypeChecker | 
     [ts.SyntaxKind.PropertyAccessExpression, (node: ts.PropertyAccessExpression) => words.members.add(node.name.text)],
   ]));
   for (const template of here) {
-    // An address, a class list or an identity joined by a constant, whose gaps stand side by side.
-    if (/[\s/<>=:#]/.test(template) || template.includes(GAP + GAP)) continue;
+    // An identity joined by a constant, whose gaps stand side by side.
+    if (template.includes(GAP + GAP)) continue;
     const known = words.composed.get(template) ?? new Set();
     for (const namespace of namespaces) known.add(namespace);
     words.composed.set(template, known);
@@ -256,11 +250,11 @@ describe('a message no code asks for', () => {
     const catalog = JSON.parse(readFileSync(path.join(ROOT, 'messages/en.json'), 'utf8'));
     const words = emptyWords();
     const sources = [...filesUnder('src', /\.tsx?$/), ...filesUnder('scripts/web', /\.(?:ts|tsx|mjs)$/)];
-    const { fileNames, options } = ts.getParsedCommandLineOfConfigFile(path.join(ROOT, 'tsconfig.app.json'), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: ({ messageText }) => { throw new Error(ts.flattenDiagnosticMessageText(messageText, '\n')); } })!;
-    const program = ts.createProgram(fileNames.filter((file) => !/\.test\.tsx?$/.test(file)), options);
-    for (const file of sources) {
-      const typed = program.getSourceFile(file);
-      readWords(typed ?? parsed(file, readFileSync(file, 'utf8')), words, typed ? program.getTypeChecker() : null);
+    const types = openFixedTexts(path.join(ROOT, 'tsconfig.app.json'));
+    try {
+      for (const file of sources) readWords(parsed(file, readFileSync(file, 'utf8')), words, types.has(file) ? types : null);
+    } finally {
+      types.close();
     }
     // A code Rust answers with fills a gap too.
     for (const file of filesUnder('src-tauri', /\.rs$/)) {
@@ -306,15 +300,18 @@ describe('a message no code asks for', () => {
   });
 
   it('probe: a composed key reads what its type can be, and every word only where the type is any string', () => {
+    const at = path.join(ROOT, 'no-such-folder');
     const TREE = { list: { going: 'a', folderEmpty: 'b' } };
     const unread = (key: string) => {
       const source = `declare function useTranslations(at: string): (key: \`list.\${'going' | 'folderEmpty'}\`) => string; const t = useTranslations('desk');
         declare const standing: 'going'; declare const any: string; const spare = ['folder', 'empty', 'going']; ${key};`;
-      const host = ts.createCompilerHost({});
-      const file = parsed('probe.ts', source);
-      const program = ts.createProgram(['probe.ts'], { noLib: true, types: [] }, { ...host, getSourceFile: (name) => (name === 'probe.ts' ? file : undefined) });
       const words = emptyWords();
-      readWords(program.getSourceFile('probe.ts')!, words, program.getTypeChecker());
+      const types = openFixedTexts(path.join(at, 'tsconfig.json'), { [path.join(at, 'tsconfig.json')]: '{"compilerOptions":{"noLib":true,"types":[]},"files":["probe.ts"]}', [path.join(at, 'probe.ts')]: source });
+      try {
+        readWords(parsed(path.join(at, 'probe.ts'), source), words, types);
+      } finally {
+        types.close();
+      }
       return unreadKeys({ desk: TREE }, words);
     };
     expect(unread('t(`list.${standing}`)')).toEqual(['desk.list.folderEmpty']);
