@@ -214,9 +214,20 @@ describe('the focus and the voice', () => {
   it('leaves a person who went elsewhere meanwhile where they are', async () => {
     const { become } = await show({ kind: 'reading', progress: null }, { isForOneLine: true });
     const elsewhere = document.body.appendChild(document.createElement('input'));
+    fireEvent.pointerDown(elsewhere);
     elsewhere.focus();
     become(lines(2), { isForOneLine: true });
     expect(document.activeElement).toBe(elsewhere);
     elsewhere.remove();
+  });
+
+  it('takes the focus from the title, which the app gives it on a new screen that is slow to fill', async () => {
+    const { become } = await show({ kind: 'reading', progress: null }, { isForOneLine: true });
+    const title = document.body.appendChild(document.createElement('h1'));
+    title.tabIndex = -1;
+    title.focus();
+    become(lines(2), { isForOneLine: true });
+    expect(document.activeElement).toBe(rowAt(2));
+    title.remove();
   });
 });
