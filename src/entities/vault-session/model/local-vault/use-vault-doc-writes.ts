@@ -166,10 +166,8 @@ export function useVaultDocWrites(
       return next;
     });
   }, []);
-  const unmarkSelfWrite = useCallback((written: string, { isEdit = true }: OwnChange = {}) => {
+  const forgetSelfEdit = useCallback((written: string) => {
     const slug = composed(written);
-    selfWrittenSlugsRef.current.delete(slug);
-    if (!isEdit) return;
     setSelfEditTimestamps((previous) => {
       if (!previous.has(slug)) return previous;
       const next = new Map(previous);
@@ -177,6 +175,11 @@ export function useVaultDocWrites(
       return next;
     });
   }, []);
+  const unmarkSelfWrite = useCallback((written: string, { isEdit = true }: OwnChange = {}) => {
+    const slug = composed(written);
+    selfWrittenSlugsRef.current.delete(slug);
+    if (isEdit) forgetSelfEdit(slug);
+  }, [forgetSelfEdit]);
   const consumeSelfWrittenSlugs = useCallback((observedSlugs: ReadonlySet<string>): ReadonlySet<string> => {
     const consumed = new Set<string>();
     for (const slug of observedSlugs) {
@@ -286,13 +289,14 @@ export function useVaultDocWrites(
    * throws `VaultConflictError` and nothing is written. `seen.expectedMtime` adds the version the
    * person saw when that is an older one (the index's) than the text. Resolves to the text written, as
    * a read answers it: `content` in the line endings of the file it replaces, whose byte order mark
-   * stays too, with a `uid:` line where a concept's text had none.
+   * stays too, with a `uid:` line where a concept's text had none. `seen.isEdit: false` puts the text
+   * back as it was before the person's last edit, which then is no edit of theirs any more.
    */
   const saveDoc = useCallback(
     async (
       slug: string,
       content: string,
-      seen: EditedText & Partial<SeenNote>,
+      seen: EditedText & Partial<SeenNote> & OwnChange,
     ): Promise<string> => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
@@ -304,11 +308,12 @@ export function useVaultDocWrites(
         await writingOver(slug, () => replaceFile(fh, written, version));
         return withoutByteOrderMark(written);
       });
-      markSelfWrite(slug);
+      markSelfWrite(slug, { isEdit: seen.isEdit });
+      if (seen.isEdit === false) forgetSelfEdit(slug);
       await reloadIfOpen({ ...live, isWrittenHere: true });
       return text;
     },
-    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, readSeen, identified, writingOver],
+    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, forgetSelfEdit, readSeen, identified, writingOver],
   );
 
   /**
