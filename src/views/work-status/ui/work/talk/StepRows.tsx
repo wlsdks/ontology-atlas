@@ -5,10 +5,9 @@ import { useTranslations } from 'use-intl';
 
 import { spelledOut, spelledOutInProse } from '@/features/agent-talk';
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
-import { useAge } from '@/widgets/work-monitor';
+import { StateGlyph, useAge } from '@/widgets/work-monitor';
 
 import { aboutStep, failuresOf, type StepLine, type StepsOfKind, type StepsRow } from '../../../model/talk/talk-rows';
-import { StateGlyph } from '../StateGlyph';
 import { Figures } from './Figures';
 import { RowFrame } from './RowFrame';
 import { StepLines } from './StepLines';

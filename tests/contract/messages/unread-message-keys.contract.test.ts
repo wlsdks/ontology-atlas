@@ -70,6 +70,8 @@ interface Words {
 }
 
 const GAP = '\0';
+/** Above this a composed string is read as any string, so two wide gaps cannot fill the memory. */
+const MOST_TEXTS = 2_000;
 const letters = (text: string) => text.replaceAll(GAP, '').replace(/[^A-Za-z]/g, '').length;
 
 /**
@@ -105,12 +107,25 @@ function templateOf(node: ts.TemplateExpression): string | null {
 
 const parsed = (file: string, text: string) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 
-/** Every text a composed key can be, or null where its type is any string, or a cast says so and not the code. */
-function textsOfType(node: ts.TemplateExpression, types: ts.TypeChecker): string[] | null {
-  if (node.templateSpans.some(({ expression }) => ts.isAsExpression(expression))) return null;
-  const type = types.getTypeAtLocation(node);
+/** The texts of a type that is a choice of fixed ones, or null for any other. */
+function fixedTexts(type: ts.Type): string[] | null {
   const members = type.isUnion() ? type.types : [type];
   return members.every((member) => member.isStringLiteral()) ? members.map(({ value }) => value) : null;
+}
+
+/** Every text a composed key can be, or null where a gap can be any string, or a cast says so and not the code. */
+function textsOfType(node: ts.TemplateExpression, types: ts.TypeChecker): string[] | null {
+  if (node.templateSpans.some(({ expression }) => ts.isAsExpression(expression))) return null;
+  const whole = fixedTexts(types.getTypeAtLocation(node));
+  if (whole) return whole;
+  // Handed to a translator that takes any string: what fills each gap still tells.
+  let texts = [node.head.text];
+  for (const { expression, literal } of node.templateSpans) {
+    const gap = fixedTexts(types.getTypeAtLocation(expression));
+    if (!gap || texts.length * gap.length > MOST_TEXTS) return null;
+    texts = texts.flatMap((text) => gap.map((filled) => text + filled + literal.text));
+  }
+  return texts;
 }
 
 /** Adds the words of one source, whose composed keys `types` tells where it has the source. O(nodes). */
@@ -166,6 +181,13 @@ function readWords(source: ts.SourceFile, words: Words, types: ts.TypeChecker | 
     [ts.SyntaxKind.NoSubstitutionTemplateLiteral, readString],
     [ts.SyntaxKind.TemplateExpression, (node: ts.TemplateExpression) => {
       const template = templateOf(node);
+      // Asked of a translator handed in, whose type knows the keys though this file names no namespace.
+      const told = placed.has(node) || !types ? null : textsOfType(node, types);
+      if (told) {
+        for (const text of told) words.loose.add(text);
+        if (template !== null) words.parts.push(template);
+        return;
+      }
       if (template !== null) (placed.has(node) ? words.parts : here).push(template);
     }],
     [ts.SyntaxKind.PropertyAssignment, readProperty],
@@ -298,5 +320,8 @@ describe('a message no code asks for', () => {
     expect(unread('t(`list.${standing}`)')).toEqual(['desk.list.folderEmpty']);
     expect(unread('t(`list.${any}`)')).toEqual([]);
     expect(unread("t(`list.${any as 'going'}`)")).toEqual([]);
+    // A translator handed in, which takes any string.
+    expect(unread('const say = (hand: (key: string) => string) => hand(`list.${standing}`)')).toEqual(['desk.list.folderEmpty']);
+    expect(unread('const say = (hand: (key: string) => string) => hand(`list.${any}`)')).toEqual([]);
   });
 });

@@ -79,18 +79,6 @@
       "title": "오래 걸리는 명령은 백그라운드로",
       "problem": "Bash나 Agent 호출 {count}개가 세션을 3분 넘게 붙잡았고, 모두 {minutes}였어요. 가장 긴 것은 {longest} 걸렸어요. 이미 백그라운드로 실행한 호출은 세지 않아요. 호출 시간에는 내 허락을 기다린 시간도 들어 있는데, Claude Code가 이를 따로 기록하지 않아요."
     },
-    "movedPaths": {
-      "title": "옮겨진 경로",
-      "problem": "메모 {notes}개의 경로 {count}개가 Git에서 옮겨진 파일을 가리켜서, 에이전트가 옛 위치를 찾다가 아무것도 찾지 못해요."
-    },
-    "index": {
-      "title": "목차 고치기",
-      "problem": "메모리 목차의 링크 {count}개가 다른 링크와 겹치거나 폴더에 없는 메모를 가리켜요."
-    },
-    "unlisted": {
-      "title": "목차에 없는 메모",
-      "problem": "{note} 메모는 {date}에 마지막으로 바뀌었고 목차에 없어서 Claude Code가 세션 시작 때 보지 못해요. 적용하기 전에 아래에서 읽어 보세요."
-    },
     "waitTurns": {
       "title": "다시 확인하지 말고 알림 한 번을 기다리기",
       "problem": "세션 {sessions}개에서 에이전트가 무언가 끝나기를 기다리거나 끝났는지 확인하기만 한 차례가 {turns}번이었고, 가장 많은 세션은 {largest}번이었어요. 그런 차례마다 대화 전체를 다시 읽어 모두 {tokens}를 썼어요."
@@ -102,7 +90,6 @@
     }
   },
   "evidence": {
-    "title": "어디서 일어났나",
     "colAgent": "에이전트",
     "colSession": "세션",
     "colTime": "시각",
@@ -157,7 +144,6 @@
   "read": {
     "sessions": "{from}부터 {to}까지 세션 {sessions}개와 하위 에이전트 실행 {subagents}개, {folders}에서",
     "memory": "{path}의 메모 {notes}개",
-    "git": "커밋 {commit} 기준 Git 기록",
     "kept": "남기지 않음: 나나 에이전트가 쓴 내용. 숫자는 Claude Code가 세션을 지운 뒤에도 이 Mac에 {days}일 동안 남아요.",
     "dismissed": "넘긴 제안 {count, number}개",
     "restore": "되살리기",

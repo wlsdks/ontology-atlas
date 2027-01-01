@@ -8,10 +8,9 @@ import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { IconButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { useAgeWords } from '@/widgets/work-monitor';
+import { StateGlyph, useAgeWords } from '@/widgets/work-monitor';
 
 import type { TalkGroup } from '../../../model/talk/talk-rows';
-import { StateGlyph } from '../StateGlyph';
 import { GapClock } from '../talk/gap-clock';
 import { PassingContext } from './passing';
 import { PassMenu } from './PassMenu';

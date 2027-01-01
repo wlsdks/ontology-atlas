@@ -3,12 +3,11 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { plainFileName } from '@/shared/lib/code-line-pieces';
+import { blocksOf, FileLines, lineOnTop, linesIn, numberOf, sumOfRows, type TopLine } from '@/widgets/work-monitor';
 
 import { linesOf } from '../../../model/work/changed-parts';
-import { blocksOf, lineOnTop, linesIn, numberOf, sumOfRows, type TopLine } from '../../../model/work/file-lines';
 import { FOCUS_CLASS } from '../work-classes';
 import { FileHead } from './FileHead';
-import { FileLines } from './FileLines';
 import { FileSentence } from './FileSentence';
 import { MoreBelow } from './MoreBelow';
 import { useCover } from './use-cover';

@@ -740,7 +740,6 @@
         "since": "Since then"
       },
       "none": {
-        "title": "{agent} found nothing the checks missed",
         "body": "It looked on {date}. This does not mean that nothing broke."
       },
       "shallow": "Only {commits} commits are on this computer. To get the rest, run {command}.",

@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { newestStepOf, pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { PROBE, useCommitAge, type Monitor } from '@/widgets/work-monitor';
+import { type Monitor, PROBE, StateGlyph, useCommitAge } from '@/widgets/work-monitor';
 
 import type { BoardLine } from '../../../model/board/board-lines';
 import { changedFilesOf, changedFoldersOf, type ChangedFileLine } from '../../../model/board/changed-folders';
@@ -18,7 +18,6 @@ import { useLastWords } from '@/widgets/work-monitor';
 import { DoingNow, stepNowOf } from '../elsewhere/DoingNow';
 import { useLettersAcross } from '../elsewhere/use-letters-across';
 import { Lines } from '../Lines';
-import { StateGlyph } from '../StateGlyph';
 import { SessionAskCard, TaskAskCard } from './AskCard';
 import { MeetingCard } from './MeetingCard';
 import { Talks } from './Talks';

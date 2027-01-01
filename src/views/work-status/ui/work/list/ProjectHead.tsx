@@ -6,9 +6,9 @@ import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui';
 import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { StateGlyph } from '@/widgets/work-monitor';
 
 import { ProjectSign } from '../ProjectSign';
-import { StateGlyph } from '../StateGlyph';
 import { FOCUS_CLASS } from '../work-classes';
 import type { ProjectGroup } from './project-groups';
 import { StemStart } from './Stem';

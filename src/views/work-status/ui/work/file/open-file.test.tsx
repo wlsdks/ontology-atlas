@@ -8,7 +8,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
 import en from '../../../../../../messages/en.json';
-import { fileOf, rowsOf } from '../../../model/work/file.fixture';
+import { fileOf, rowsOf } from '@/widgets/work-monitor/model/ask/file-lines.fixture';
 import { changesIn, counted, folder } from '../../../model/work/task-changes.fixture';
 import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { workDesk } from '../desk';

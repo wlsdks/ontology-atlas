@@ -1,4 +1,4 @@
-import type { LineRange, NumberedLine } from '../../../model/work/file-lines';
+import type { LineRange, NumberedLine } from '@/widgets/work-monitor';
 import type { TaskFile } from '../../../model/work/open-file';
 
 export interface KeptFile extends TaskFile {

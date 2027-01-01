@@ -2,10 +2,9 @@ import type { TaskEnd } from '@/shared/contract/task-asks';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
-import { hasEnded, runsElsewhere, waitsForPerson } from '@/widgets/work-monitor';
+import { hasEnded, type RowGlyph, runsElsewhere, waitsForPerson } from '@/widgets/work-monitor';
 import type { ListRow } from '@/widgets/work-monitor';
 import { isCalm, rowCameOf, type RowCame } from './came/what-came';
-import type { RowGlyph } from './StateGlyph';
 import type { TaskSpell } from './TaskState';
 import { isFolderAway, isTidiedAway, lostPlaceOf } from './use-place-words';
 

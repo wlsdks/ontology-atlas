@@ -439,7 +439,6 @@
     }
   },
   "flow": {
-    "title": "흐름",
     "reading": "흐름을 읽는 중",
     "processes": "업무",
     "noSteps": "단계가 아직 없는 업무",

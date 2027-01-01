@@ -22,8 +22,8 @@ import type { TaskSpell } from './TaskState';
 import { WorkList } from './WorkList';
 
 const rust = vi.hoisted(() => ({ reader: null as null | { onSnapshot: (snapshot: TaskAsksSnapshot) => void } }));
-vi.mock('./answer/page-asks', async () => {
-  const { createTaskAsks } = await import('../../model/work/task-asks');
+vi.mock('@/widgets/work-monitor/model/ask/page-asks', async () => {
+  const { createTaskAsks } = await import('@/widgets/work-monitor/model/ask/task-asks');
   return { pageAsks: createTaskAsks({ read: (reader) => ((rust.reader = reader), () => {}), send: () => Promise.resolve('done') }) };
 });
 

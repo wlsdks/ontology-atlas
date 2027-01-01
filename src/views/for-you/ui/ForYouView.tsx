@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useId, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useId, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useLocale, useTranslations } from 'use-intl';
@@ -299,8 +299,15 @@ const KEYBOARD_OWNING = 'input, textarea, select, [contenteditable="true"], [rol
 /** The open item's own scroll area, which holds focus only so the keyboard can scroll it. */
 const TEXT_SCROLL = '[data-pane-scroll="text"]';
 
+/** What the agent of a task asks, whose card is answered here. */
+const TASK_ASK = '[data-testid="work-ask-title"]';
+
 /** Where the open question is answered, while it takes words. */
 const ANSWER_FIELD = '[data-testid="answer-field"]:not([readonly])';
+
+/** What of the open item `selector` finds, past the item that is leaving. */
+const inStage = <Part extends HTMLElement = HTMLElement>(root: RefObject<HTMLElement | null>, selector: string): Part | null =>
+  root.current?.querySelector<Part>(`[data-stage-phase]:not([data-stage-phase="leave"]) ${selector}`) ?? null;
 
 /**
  * The verb a key press asks for, by the physical key so a Korean input source still moves; none
@@ -431,7 +438,6 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onAnswer, failed
     select(keys[above], above);
   } : null;
 
-  const focusInStage = (selector: string) => rootRef.current?.querySelector<HTMLElement>(`[data-stage-phase]:not([data-stage-phase="leave"]) ${selector}`)?.focus();
   // Enter pressed while Rust still reads the command does what it would have done once the read lands.
   const enterWaits = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -439,14 +445,14 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onAnswer, failed
     const row = enterWaits.current === selectedKey && selectedRow?.kind === 'ask' ? selectedRow : null;
     if (row?.answer === 'reading') return;
     enterWaits.current = null;
-    if (row?.answer === 'here') focusInStage(DENY);
+    if (row?.answer === 'here') inStage(rootRef, DENY)?.focus();
     else if (row) onOpen(row);
   }, [selectedKey, selectedRow, onOpen]);
 
   const intent = useFocusIntent();
   /** Moves the cursor to the end of the open question's answer; a sent one takes none. */
   const focusAnswer = () => {
-    const field = rootRef.current?.querySelector<HTMLTextAreaElement>(`[data-stage-phase]:not([data-stage-phase="leave"]) ${ANSWER_FIELD}`);
+    const field = inStage<HTMLTextAreaElement>(rootRef, ANSWER_FIELD);
     field?.focus({ preventScroll: true });
     field?.setSelectionRange(field.value.length, field.value.length);
   };
@@ -475,7 +481,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onAnswer, failed
     latest.current = { keys, selectedIndex, selectedRow, selectNext, finishLast, onOpen, onDismiss, openDocument: answers.onOpenDocument, stepSettled };
   });
   // J/K and Up/Down move, N takes a change without an ending off the list. Enter focuses Deny on a request
-  // answered here, puts the cursor in a question's answer and opens any other row. No key fires in a
+  // answered here or the card of a task's agent, puts the cursor in a question's answer and opens any other row. No key fires in a
   // field, in an open menu, under a dialog or while an input method is composing.
   useLayoutEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -506,7 +512,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onAnswer, failed
         if (!row || !(onRow || onText || nowhere)) return;
         event.preventDefault();
         if (!guard.ready()) return;
-        if (row.kind === 'ask' && row.answer === 'here') focusInStage(DENY);
+        if (row.kind === 'ask' && row.answer === 'here') inStage(rootRef, DENY)?.focus();
         else if (row.kind === 'ask' && row.answer === 'reading') enterWaits.current = forYouRowKey(row);
         // An answered question holds nothing to type in or open: its item already shows what became of it.
         else if (row.kind === 'question') {
@@ -518,7 +524,8 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onAnswer, failed
         else if (row.kind === 'cutOff' && cutOffAddress(row) === null) {
           focusOnSelect.current = true;
           dismiss(row);
-        } else open(row);
+        } else if (row.kind === 'session' && inStage(rootRef, TASK_ASK)) inStage(rootRef, TASK_ASK)?.focus();
+        else open(row);
         return;
       }
       if (verb === 'dismiss') {
@@ -706,7 +713,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onAnswer, failed
                 {item.value && 'stamp' in item.value ? (
                   <SettledStage answer={item.value} settled={reads.settled ?? []} />
                 ) : item.value ? (
-                  <ForYouStage row={item.value} leaving={leaving} nowMs={nowMs} onOpen={onOpen} onDismiss={onDismiss} requests={requests} question={question} />
+                  <ForYouStage row={item.value} leaving={leaving} nowMs={nowMs} onOpen={onOpen} onDismiss={onDismiss} requests={requests} question={question} onLeaveCard={() => focusRow(selectedKey)} />
                 ) : (
                   <CalmStage working={reads.working} toReview={reads.toReview} notRead={notRead} />
                 )}

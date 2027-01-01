@@ -799,8 +799,7 @@
       "unknown-format": "Atlas does not read this format as text",
       "not-in-this-folder": "not in this folder",
       "path-refused": "not a path under sources/",
-      "unreadable": "the file could not be opened",
-      "hash-unavailable": "this computer could not compute its sha256"
+      "unreadable": "the file could not be opened"
     },
     "replaces": "Replaces the page already there",
     "comparePage": "Compare page",

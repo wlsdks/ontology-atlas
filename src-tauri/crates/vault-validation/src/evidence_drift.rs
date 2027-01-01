@@ -2,8 +2,10 @@
 //! every concept document, and each concept is judged by whether the code moved after the meaning
 //! was last touched. `checked: false` names why nothing was measured: it never means nothing moved.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
+use std::iter;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -17,8 +19,8 @@ use source_scan::{
     DATING_WINDOW_COMMITS, Dating, EvidenceRequest, MAX_DATED_PATHS, MAX_EVIDENCE_PAIRS,
     WantedPath, comparable_code, read_evidence_pairs,
 };
-use vault_document::LoadedDocument;
 use vault_document::frontmatter::Frontmatter;
+use vault_document::{LoadedDocument, Names, ONTOLOGY_SLUG_PREFIXES, ReferenceIndex, Resolution};
 
 use crate::evidence_verdict::{
     CitedEntry, EvidencePair, Judgement, PathChange, Verdict, judge_evidence,
@@ -26,7 +28,6 @@ use crate::evidence_verdict::{
 use crate::kept_history::KeptHistory;
 
 pub const CONCEPT_KINDS: [&str; 3] = ["domain", "capability", "element"];
-const ONTOLOGY_SLUG_PREFIXES: [&str; 4] = ["capabilities/", "domains/", "elements/", "documents/"];
 const ROW_LIMIT: usize = 50;
 
 /// A concept and the code it cites.
@@ -44,82 +45,106 @@ pub(crate) fn named(value: Option<&str>) -> Option<&str> {
         .filter(|text| !text.is_empty())
 }
 
-/// The code each document names in its own `path:`, under the names other documents list it by.
+/// The code each document cites, its own and that of the elements it lists. An element is found by
+/// every name the map knows it by.
 pub struct CitedPaths<'a> {
-    path_by_name: HashMap<&'a str, &'a str>,
+    /// The own `path:` of each document, where it has one.
+    nodes: ReferenceIndex<'a, Option<&'a str>>,
+}
+
+/// What an entry under `elements:` stands for.
+enum Listed<'e> {
+    /// A document, with the code it names.
+    Node(Option<&'e str>),
+    Code(&'e str),
+    Nothing,
 }
 
 impl<'a> CitedPaths<'a> {
-    /// `documents` as (name, frontmatter); of two with one name the last is kept. O(documents).
+    /// `documents` as (slug, frontmatter). O(documents).
     pub fn of(documents: impl IntoIterator<Item = (&'a str, &'a Frontmatter)>) -> Self {
-        let path_by_name = documents
-            .into_iter()
-            .filter_map(|(name, frontmatter)| Some((name, named(frontmatter.text("path"))?)))
-            .collect();
-        Self { path_by_name }
+        let names = documents.into_iter().map(|(slug, frontmatter)| Names {
+            slug: Cow::Borrowed(slug),
+            declared: frontmatter.text("slug").map(Cow::Borrowed),
+            target: own_path(frontmatter),
+        });
+        Self {
+            nodes: ReferenceIndex::of_names(names),
+        }
     }
 
-    /// The code whose change asks a person to read the document called `name` again: its own `path:`
+    /// The code whose change asks a person to read a document again: its own `path:`
     /// and the files it lists itself. An element is a concept with its own row, so its code speaks
     /// for a document that lists it only where that document names no code of its own; else one
     /// change of a shared part would call on every concept that uses it.
-    pub fn judged_by(&self, name: &str, frontmatter: &Frontmatter) -> Vec<String> {
-        if !self.path_by_name.contains_key(name) {
-            return self.cited_by(name, frontmatter);
+    pub fn judged_by(&self, frontmatter: &Frontmatter) -> Vec<String> {
+        match own_path(frontmatter) {
+            None => self.cited_by(frontmatter),
+            Some(own) => once_each(iter::once(own).chain(self.path_entries(frontmatter))),
         }
-        let is_file = |element: &&String| {
-            named(Some(element)).is_some_and(|name| !self.path_by_name.contains_key(name))
-        };
-        let elements = frontmatter.list("elements").unwrap_or_default();
-        self.files_of(name, elements.iter().filter(is_file))
     }
 
-    /// All the code the document called `name` names: its own `path:`, then the `path:` of every
+    /// All the code a document names: its own `path:`, then the `path:` of every
     /// element it lists (or the element entry itself when it names a path), each once.
-    pub fn cited_by(&self, name: &str, frontmatter: &Frontmatter) -> Vec<String> {
+    pub fn cited_by(&self, frontmatter: &Frontmatter) -> Vec<String> {
         let elements = frontmatter.list("elements").unwrap_or_default();
-        self.files_of(name, elements.iter())
-    }
-
-    fn files_of<'b>(&self, name: &str, elements: impl Iterator<Item = &'b String>) -> Vec<String> {
-        let mut paths: Vec<String> = Vec::new();
-        let mut cited: HashSet<String> = HashSet::new();
-        let mut add = |path: &str| {
-            if cited.insert(path.to_string()) {
-                paths.push(path.to_string());
-            }
-        };
-        if let Some(own) = self.path_by_name.get(name) {
-            add(own);
-        }
-        for element in elements {
-            let listed = named(Some(element))
-                .and_then(|reference| self.path_by_name.get(reference).copied());
-            if let Some(path) = listed.or_else(|| self.path_entry(element)) {
-                add(path);
-            }
-        }
-        paths
+        let listed = elements
+            .iter()
+            .filter_map(|entry| match self.listed(entry) {
+                Listed::Node(path) => path,
+                Listed::Code(path) => Some(path),
+                Listed::Nothing => None,
+            });
+        once_each(own_path(frontmatter).into_iter().chain(listed))
     }
 
     /// The element entries of a document that are themselves paths: code it cites with no document
     /// between.
-    pub fn path_entries<'f>(&self, frontmatter: &'f Frontmatter) -> impl Iterator<Item = &'f str> {
+    pub fn path_entries<'f>(
+        &'f self,
+        frontmatter: &'f Frontmatter,
+    ) -> impl Iterator<Item = &'f str> {
         let elements = frontmatter.list("elements").unwrap_or_default();
         elements
             .iter()
-            .filter_map(|element| self.path_entry(element))
+            .filter_map(|entry| match self.listed(entry) {
+                Listed::Code(path) => Some(path),
+                Listed::Node(_) | Listed::Nothing => None,
+            })
     }
 
-    fn path_entry<'e>(&self, element: &'e str) -> Option<&'e str> {
-        named(Some(element)).filter(|reference| {
-            !self.path_by_name.contains_key(reference)
-                && !ONTOLOGY_SLUG_PREFIXES
+    fn listed<'e>(&'e self, entry: &'e str) -> Listed<'e> {
+        let Some(name) = named(Some(entry)) else {
+            return Listed::Nothing;
+        };
+        match self.nodes.lookup(name) {
+            Resolution::Named(path, _) => Listed::Node(path),
+            // Nobody can say whose code it is.
+            Resolution::Ambiguous(..) => Listed::Node(None),
+            Resolution::Unnamed => {
+                let is_node_name = ONTOLOGY_SLUG_PREFIXES
                     .iter()
-                    .any(|prefix| reference.starts_with(prefix))
-                && reference.contains('/')
-        })
+                    .any(|prefix| name.starts_with(prefix));
+                if name.contains('/') && !is_node_name {
+                    Listed::Code(name)
+                } else {
+                    Listed::Nothing
+                }
+            }
+        }
     }
+}
+
+fn own_path(frontmatter: &Frontmatter) -> Option<&str> {
+    named(frontmatter.text("path"))
+}
+
+fn once_each<'p>(paths: impl Iterator<Item = &'p str>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    paths
+        .filter(|path| seen.insert(*path))
+        .map(str::to_string)
+        .collect()
 }
 
 /// The slug a document gives itself, else the one its file name gives.
@@ -130,19 +155,21 @@ fn slug_of(document: &LoadedDocument) -> String {
 
 /// Every concept with the code it is judged by ([`CitedPaths::judged_by`]).
 pub fn evidence_concepts(documents: &[LoadedDocument]) -> Vec<EvidenceConcept> {
-    let slugs: Vec<String> = documents.iter().map(slug_of).collect();
-    let named_documents = || slugs.iter().map(String::as_str).zip(documents);
-    let paths =
-        CitedPaths::of(named_documents().map(|(slug, document)| (slug, document.frontmatter())));
-    named_documents()
-        .filter_map(|(slug, document)| {
+    let paths = CitedPaths::of(
+        documents
+            .iter()
+            .map(|document| (document.slug(), document.frontmatter())),
+    );
+    documents
+        .iter()
+        .filter_map(|document| {
             let kind = named(document.frontmatter().text("kind"))
                 .filter(|kind| CONCEPT_KINDS.contains(kind))?;
             Some(EvidenceConcept {
                 doc_path: format!("{}.md", document.slug()),
-                slug: slug.to_string(),
+                slug: slug_of(document),
                 kind: kind.to_string(),
-                evidence_paths: paths.judged_by(slug, document.frontmatter()),
+                evidence_paths: paths.judged_by(document.frontmatter()),
             })
         })
         .collect()
@@ -345,44 +372,66 @@ fn has_no_commit_yet(history: &EvidenceHistory<'_>) -> bool {
         .is_ok_and(|tree| matches!(tree.head, HeadState::Unborn { .. }))
 }
 
-/// The date of every concept document and of every path they cite, by the key the caller knows it
-/// by. Documents come first: the cap is shared, and cited code must not starve a document of a
-/// date.
+/// What one walk over the history is asked to date.
+struct Asked {
+    /// Each with whether it is a concept's document.
+    wanted: Vec<(WantedPath, bool)>,
+    /// The concepts that no longer fitted under [`MAX_DATED_PATHS`].
+    concepts_left_out: usize,
+}
+
+/// A concept is asked about whole, its document and all the code it cites, or not at all: one that
+/// is half dated cannot be judged. O(citations).
+fn asked_of(history: &EvidenceHistory<'_>, concepts: &[EvidenceConcept]) -> Asked {
+    let mut wanted: Vec<(WantedPath, bool)> = Vec::new();
+    let mut held: HashSet<&str> = HashSet::new();
+    let mut concepts_left_out = 0;
+    for concept in concepts {
+        if concept.evidence_paths.is_empty() {
+            continue;
+        }
+        let document = iter::once((concept.doc_path.as_str(), true));
+        let cited = concept
+            .evidence_paths
+            .iter()
+            .map(|path| (path.as_str(), false));
+        let new: Vec<(&str, bool)> = document
+            .chain(cited)
+            .filter(|(key, _)| !held.contains(key))
+            .collect();
+        if wanted.len() + new.len() > MAX_DATED_PATHS {
+            concepts_left_out += 1;
+            continue;
+        }
+        for (key, is_document) in new {
+            held.insert(key);
+            let (scope, dating) = if is_document {
+                (history.vault_scope, Dating::FirstCommitWithPresentBytes)
+            } else {
+                (history.repo_scope, Dating::NewestCommit)
+            };
+            let Some(path) = RepoPath::new(key) else {
+                continue;
+            };
+            let path = WantedPath {
+                key: key.to_string(),
+                resolved: scope.join(&path),
+                dating,
+            };
+            wanted.push((path, is_document));
+        }
+    }
+    Asked {
+        wanted,
+        concepts_left_out,
+    }
+}
+
+/// The date of each path asked about, by the key the caller knows it by.
 fn walk_changes(
     history: &EvidenceHistory<'_>,
-    concepts: &[EvidenceConcept],
-    repo_paths: &[String],
+    wanted: &[(WantedPath, bool)],
 ) -> Result<HashMap<String, PathChange>, GitReadError> {
-    let mut wanted: Vec<(WantedPath, bool)> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut push = |key: &str, resolved: Option<RepoPath>, dating: Dating, is_document: bool| {
-        if wanted.len() >= MAX_DATED_PATHS || !seen.insert(key.to_string()) {
-            return;
-        }
-        if let Some(resolved) = resolved {
-            wanted.push((
-                WantedPath {
-                    key: key.to_string(),
-                    resolved,
-                    dating,
-                },
-                is_document,
-            ));
-        }
-    };
-    for concept in concepts {
-        let resolved = RepoPath::new(&concept.doc_path).map(|path| history.vault_scope.join(&path));
-        push(
-            &concept.doc_path,
-            resolved,
-            Dating::FirstCommitWithPresentBytes,
-            true,
-        );
-    }
-    for path in repo_paths {
-        let resolved = RepoPath::new(path).map(|clean| history.repo_scope.join(&clean));
-        push(path, resolved, Dating::NewestCommit, false);
-    }
     let asked: Vec<WantedPath> = wanted.iter().map(|(path, _)| path.clone()).collect();
     let dated = match history
         .kept
@@ -622,23 +671,16 @@ pub fn evidence_drift(
     repo_root_label: &str,
 ) -> EvidenceDrift {
     let concepts = evidence_concepts(documents);
-    // Each cited path once, in first-cited order; the set keeps this linear in the citations.
-    let mut repo_paths: Vec<String> = Vec::new();
-    let mut cited: HashSet<&str> = HashSet::new();
-    for concept in &concepts {
-        for path in &concept.evidence_paths {
-            if cited.insert(path) {
-                repo_paths.push(path.clone());
-            }
-        }
-    }
     if matches!(place, Err(None)) {
         return unmeasured(
             "no-repo-root",
             "Evidence was NOT dated: no repository root. Pass repoRoot to validate_vault.",
         );
     }
-    if repo_paths.is_empty() {
+    if concepts
+        .iter()
+        .all(|concept| concept.evidence_paths.is_empty())
+    {
         return unmeasured(
             "no-evidence-paths",
             "No concept cites an implementation path, so there is nothing to date against Git.",
@@ -653,7 +695,8 @@ pub fn evidence_drift(
             );
         }
     };
-    let Ok(walked) = walk_changes(&history, &concepts, &repo_paths) else {
+    let asked = asked_of(&history, &concepts);
+    let Ok(walked) = walk_changes(&history, &asked.wanted) else {
         return unmeasured(
             "git-read-failed",
             "Evidence was NOT dated: Git could not read the history (it failed, took too long or answered too much), so no concept is called current here. Call validate_vault again.",
@@ -726,7 +769,7 @@ pub fn evidence_drift(
         )
     } else if counts.current > 0 {
         format!(
-            "all {} dated concept(s) still stand on unchanged code; {} could not be dated (no evidence path, or no commit in the walk window).",
+            "all {} dated concept(s) still stand on unchanged code; {} could not be dated (no evidence path, no commit in the walk window, or not looked at).",
             counts.current, counts.unknown
         )
     } else {
@@ -740,6 +783,13 @@ pub fn evidence_drift(
             hint,
             " {} cited file(s) were moved by a commit and were judged where they stand now: set path: to movedTo.",
             counts.relocated
+        );
+    }
+    if asked.concepts_left_out > 0 {
+        let _ = write!(
+            hint,
+            " {} concept(s) were NOT looked at: one call dates at most {MAX_DATED_PATHS} files. Before trusting one of them, compare the code it cites with its text.",
+            asked.concepts_left_out
         );
     }
     stale.truncate(ROW_LIMIT);

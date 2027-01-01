@@ -799,8 +799,7 @@
       "unknown-format": "Atlasはこの形式をテキストとして読みません",
       "not-in-this-folder": "このフォルダにありません",
       "path-refused": "「sources/」配下のパスではありません",
-      "unreadable": "ファイルを開けませんでした",
-      "hash-unavailable": "このコンピュータではsha256を計算できませんでした"
+      "unreadable": "ファイルを開けませんでした"
     },
     "replaces": "すでにあるページを置き換えます",
     "comparePage": "ページを比較",

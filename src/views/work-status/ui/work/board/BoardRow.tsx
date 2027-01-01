@@ -2,10 +2,10 @@ import type { KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { StateGlyph } from '@/widgets/work-monitor';
 
 import type { BoardLine } from '../../../model/board/board-lines';
 import { hourBarsOf } from '../../../model/board/hour-bars';
-import { StateGlyph } from '../StateGlyph';
 import { rowClass, rowPressClass } from '../work-classes';
 import { HourBars } from './HourBars';
 import { MeetsGlyph } from './MeetsGlyph';

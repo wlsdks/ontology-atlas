@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
-import { pageAsks } from '../answer/page-asks';
+import { pageAsks } from '@/widgets/work-monitor';
+
 
 /** The tasks whose agent asks the person something; `alsoWaiting` are those the screen around knows of otherwise. */
 export function useAskingTasks(alsoWaiting: readonly string[] = []): ReadonlySet<string> {

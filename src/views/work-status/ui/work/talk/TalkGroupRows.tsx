@@ -19,9 +19,9 @@ import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { chatMarkdownFrames } from '@/shared/ui/chat-markdown/chat-markdown-frames';
 import { Address } from '@/shared/ui/chat-markdown/plan-text';
 import { controlClass } from '@/shared/ui/control-class';
+import { AskedThing } from '@/widgets/work-monitor';
 
 import { failuresOf, type TalkGroup, type TalkRow } from '../../../model/talk/talk-rows';
-import { AskedThing } from '../answer/AskedThing';
 import { AnswerFoot } from '../pass/AnswerFoot';
 import { useMissingKeys } from './past-talk';
 import { Decided, RowFrame } from './RowFrame';

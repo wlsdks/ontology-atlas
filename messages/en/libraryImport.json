@@ -15,16 +15,6 @@
       "body": "Pages and databases from your Notion account.",
       "example": "the API design pages"
     },
-    "confluence": {
-      "title": "Confluence",
-      "body": "Pages from a Confluence space.",
-      "example": "everything in the Handbook space"
-    },
-    "jira": {
-      "title": "Jira",
-      "body": "Issues and their descriptions from Jira.",
-      "example": "open issues on the platform board"
-    },
     "github": {
       "title": "GitHub",
       "body": "Issues, PRs and wiki pages from a repository.",

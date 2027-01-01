@@ -16,7 +16,7 @@ const { toast, desk, asks } = vi.hoisted(() => ({
 }));
 vi.mock('@/shared/ui/toast/toast', () => ({ useToast: () => toast }));
 vi.mock('../desk', () => ({ workDesk: { read: () => desk.state, startBox: async () => desk.made, terminal: () => ({ focus: desk.focus }) } }));
-vi.mock('../answer/page-asks', () => ({ pageAsks: { subscribe: () => () => undefined, read: () => asks.read } }));
+vi.mock('@/widgets/work-monitor/model/ask/page-asks', () => ({ pageAsks: { subscribe: () => () => undefined, read: () => asks.read } }));
 
 const words = en.workStatus.startWork.notice;
 const said = () => toast.show.mock.calls.map(([text]) => text as string);
