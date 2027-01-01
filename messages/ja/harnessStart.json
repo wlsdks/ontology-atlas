@@ -35,7 +35,7 @@
     "nothingElse": "このリポジトリには先に止めるものがありません。",
     "capLead": "既定の上限32 KiBを超えた後は読まないため、後ろに書いたルールはCodexに伝わりません。",
     "denyRules": "拒否ルール{count}件",
-    "otherHooks": "ブロックするhook{count}件",
+    "otherHooks": "ほかのブロックするhook{count}件",
     "missing": "ファイルなし",
     "more": "ほか{count}件",
     "outcome": {

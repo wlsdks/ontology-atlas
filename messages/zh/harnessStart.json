@@ -35,7 +35,7 @@
     "nothingElse": "这个仓库里没有其他会先阻止的内容。",
     "capLead": "超过默认 32 KiB 上限后不再读取，所以 Codex 不知道后面写的规则。",
     "denyRules": "{count} 条拒绝规则",
-    "otherHooks": "{count} 个拦截 hook",
+    "otherHooks": "另外 {count} 个拦截 hook",
     "missing": "文件缺失",
     "more": "另有 {count} 个",
     "outcome": {

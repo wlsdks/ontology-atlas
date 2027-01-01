@@ -35,7 +35,7 @@
     "nothingElse": "Nothing else in this repository stops it first.",
     "capLead": "It stops at its default 32 KiB limit, so it never sees the rules after that.",
     "denyRules": "{count, plural, one {# deny rule} other {# deny rules}}",
-    "otherHooks": "{count, plural, one {# blocking hook} other {# blocking hooks}}",
+    "otherHooks": "{count, plural, one {# other blocking hook} other {# other blocking hooks}}",
     "missing": "File missing",
     "more": "+{count} more",
     "outcome": {
