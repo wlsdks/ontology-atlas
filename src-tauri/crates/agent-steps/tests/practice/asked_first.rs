@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::Duration;
 
+use crate::last_copy::has_the_persons;
 use crate::stand_in::{Practice, beside_the_look, held_key, key_at_once, over, runs, sh, told};
-use agent_steps::{CallWrites, Parted, WatchedTalk};
+use agent_steps::{Becomes, CallWrites, Parted, WatchedTalk};
 
 fn asks(agent: &WatchedTalk, shop: &Path) {
     agent.before("call", &CallWrites::Anything);
@@ -303,4 +304,67 @@ fn a_question_that_names_no_call_leaves_all_that_run_unsure() {
         (files, unsure),
         (vec!["ours.txt"], vec!["mine.txt", "other.txt"])
     );
+}
+
+/// As most editors do: the file has the name and is another one.
+#[test]
+fn what_an_editor_replaced_while_a_key_waited_stays_wherever_the_agent_puts_it() {
+    for (script, stays_in) in [
+        ("mv own.txt last.txt", "last.txt"),
+        ("mv own.txt b.txt", "b.txt"),
+        ("cp own.txt last.txt; rm own.txt", "last.txt"),
+    ] {
+        let practice = Practice::new();
+        let shop = practice.shop();
+        sh(&shop, "echo first > own.txt");
+        let agent = practice.agent("claude", &shop);
+        agent.before("moves", &CallWrites::Anything);
+        agent.asks(Some("moves"));
+        let saves = {
+            let shop = shop.clone();
+            move || {
+                sh(&shop, "echo PERSON > own.tmp; mv own.tmp own.txt");
+            }
+        };
+        beside_the_look(Box::new(|| ()), Box::new(saves));
+        assert_eq!(agent.may_go_on(&["moves"], held_key()), Parted::InTime);
+        sh(&shop, script);
+        agent.ended("moves");
+        drop(agent);
+        let plan = practice.plan(&practice.of("claude"));
+        let changed = plan
+            .files
+            .iter()
+            .filter(|file| file.becomes == Becomes::TakenBack);
+        let changed: Vec<&str> = changed.map(|file| &*file.path).collect();
+        assert!(!changed.contains(&stays_in), "{script}");
+        practice.desk.take_back(&plan).unwrap();
+        assert!(has_the_persons(&practice), "{script}");
+    }
+}
+
+/// Only where nobody but the person can have written it is a file that changed meanwhile theirs.
+#[test]
+fn what_one_call_writes_while_another_waits_for_the_look_is_its_own() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    runs(&agent, &shop, "echo first > made.txt");
+    agent.before("writes", &CallWrites::Anything);
+    let writes = {
+        let shop = shop.clone();
+        move || {
+            sh(&shop, "echo second > made.txt");
+        }
+    };
+    beside_the_look(Box::new(|| ()), Box::new(writes));
+    agent.before("beside", &CallWrites::These(vec!["b.txt".into()]));
+    sh(&shop, "echo beside > b.txt");
+    agent.ended("beside");
+    agent.ended("writes");
+    drop(agent);
+    let steps = practice.steps();
+    assert_eq!(told(&steps).1, Vec::<&str>::new());
+    practice.take(&practice.of("claude"));
+    assert_eq!(practice.status(), "");
 }

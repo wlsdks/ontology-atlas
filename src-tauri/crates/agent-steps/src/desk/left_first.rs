@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::{Whose, hash_of, whose};
 use crate::looks::{Changed, Look};
-use crate::step::{FileCopy, OfRequest, Step, StepFile};
+use crate::step::{FileCopy, OfRequest, Step, StepFile, WholeCopies};
 
 /// Texts that are remembered while the app is open.
 const MOST_TEXTS: usize = 400_000;
@@ -171,10 +171,13 @@ fn wrote_all_of(agent: &Whose, hash: &str, steps: &[Step]) -> bool {
         let of_others = stood.chain(unsure).map(String::as_str);
         others.extend(of_others.filter(|hash| !own.contains(hash)));
         for file in &step.files {
-            let is_from_its_own = file.before.as_ref().is_none_or(|before| {
-                let before = before.hash.as_deref();
-                before.is_some_and(|before| own.contains(before))
-            });
+            let is_from_its_own = match &file.before {
+                None => step.whole_copies == WholeCopies::ToldApart,
+                Some(before) => {
+                    let before = before.hash.as_deref();
+                    before.is_some_and(|before| own.contains(before))
+                }
+            };
             let Some(after) = hash_of(file.after.as_ref()) else {
                 continue;
             };

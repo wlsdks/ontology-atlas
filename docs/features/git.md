@@ -730,12 +730,14 @@ already runs, only the first three letters and each Return wait. In a folder whe
 takes longer no key waits, and what changed until the look was done is named.
 
 A file Git ignores and one over 8 MB are never copied, and nothing outside the folder is
-seen. **What the person saves in the folder while a command of the agent runs counts as the
-agent's**: nothing on the disk tells the two apart. The page says so, the lines are shown
-before the press, and *Bring back* returns them. What they save while the agent waits for
-their answer stays theirs. Only the agent a task starts with is seen, which is Claude Code
-today, and neither one opened in a tab nor work from before this place. Whether the code
-still builds once the lines are out, the tests say.
+seen. So a copy that the agent makes of an ignored file counts as its own, and so does an
+ignored file that it moves over another one; *Bring back* returns both. **What the person saves
+in the folder while a command of the agent runs counts as the agent's**: nothing on the disk
+tells the two apart. The page says so, the lines are shown before the press, and *Bring back*
+returns them. What they save while the agent waits for their answer stays theirs. Only the
+agent a task starts with is seen, which is Claude Code today, and neither one opened in a tab
+nor work from before this place. Whether the code still builds once the lines are out, the
+tests say.
 
 ## An unfinished merge
 

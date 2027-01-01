@@ -31,7 +31,7 @@ const PLACES: [&str; 8] = [
 
 /// What an agent's command does. `F` stands for one of the places, and `N` for a number of its own. The first
 /// few only write.
-const COMMANDS: [&str; 41] = [
+const COMMANDS: [&str; 44] = [
     "sed -i.old '3s/.*/agent N/' F; rm -f F.old",
     "echo agent N >> F",
     "(echo agent N; cat F) > x.tmp; mv x.tmp F",
@@ -40,6 +40,11 @@ const COMMANDS: [&str; 41] = [
     "cp F copy-N.txt",
     "cp F b.txt",
     "mv F moved-N.txt",
+    // A known gap: an ignored file that takes the place of another counts as what the agent wrote there, as old
+    // times do not tell it from `cp -p`. The spec of the undo names it as open.
+    "[ -e b.txt ] && git check-ignore -q F || mv F b.txt",
+    "mv $(ls moved-*.txt | head -1) moved-N.txt",
+    "mv $(ls moved-*.txt | head -1) F",
     "mv F F.moved; mv F.moved F",
     "echo > .gitignore",
     "printf 'out/\\n*.log\\n' > .gitignore",
@@ -73,6 +78,16 @@ const COMMANDS: [&str; 41] = [
     "git checkout -q mine -- .",
     "git branch -qD mine",
     "(sleep 0.02; echo agent N >> F) &",
+];
+
+/// The same where it mostly moves what it finds.
+const MOVES: [&str; 6] = [
+    "mv F moved-N.txt",
+    "mv F b.txt",
+    "mv $(ls b.txt moved-*.txt | head -1) moved-N.txt",
+    "mv $(ls moved-*.txt | head -1) F",
+    "echo agent N > F",
+    "echo agent N >> $(ls moved-*.txt | head -1)",
 ];
 
 /// What a tool does that names the one file it writes.
@@ -131,11 +146,7 @@ impl Call<'_> {
         } else {
             script.contains(file)
         };
-        names_it || script.contains("git ")
-    }
-
-    fn moves_its_file(&self) -> bool {
-        self.script.contains(" moved-")
+        names_it || script.starts_with("git ")
     }
 }
 
@@ -230,9 +241,7 @@ impl Round {
         // The one gap that is left, which the specification names.
         let shown = format!("git status --porcelain --untracked-files=all -- {file}");
         let is_shown = !sh(&shop, &shown).is_empty();
-        let is_told_apart = call.names.is_some()
-            || !call.may_write_in(&file)
-            || (is_shown && !call.moves_its_file());
+        let is_told_apart = call.names.is_some() || !call.may_write_in(&file) || is_shown;
         if !is_told_apart {
             return;
         }
@@ -544,7 +553,7 @@ fn no_word_of_anybody_else_goes_with_an_undo() {
 fn no_word_of_the_persons_goes_however_they_answer_in_the_terminal() {
     nobody_loses_a_word(|round| {
         round.places = &["a.txt", "b.txt", "seen.txt"];
-        round.commands = COMMANDS.split_at(9).0;
+        round.commands = COMMANDS.split_at(12).0;
         let agent = round.practice.agent("claude", &round.practice.shop());
         let agents = [("claude", agent)];
         let [(name, agent)] = &agents;
@@ -554,5 +563,24 @@ fn no_word_of_the_persons_goes_however_they_answer_in_the_terminal() {
             agent.ended(&call.id);
             round.person_writes();
         }
+    });
+}
+
+/// The person writes anew where a file was, while the agent moves it on.
+#[test]
+fn no_word_goes_however_often_a_file_is_moved() {
+    nobody_loses_a_word(|round| {
+        round.places = &["seen.txt"];
+        round.commands = &MOVES;
+        let agent = round.practice.agent("claude", &round.practice.shop());
+        for _ in 0..7 {
+            if round.dice.below(3) > 0 {
+                round.person_writes();
+            }
+            let call = round.call_of(&agent, "claude");
+            round.does("claude", &call.script);
+            agent.ended(&call.id);
+        }
+        round.person_writes();
     });
 }

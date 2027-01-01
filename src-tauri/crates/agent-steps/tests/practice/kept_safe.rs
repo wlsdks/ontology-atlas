@@ -80,6 +80,20 @@ fn an_ignored_file_that_a_call_writes_anew_and_shows_is_still_the_persons() {
     }
 }
 
+/// `cp -p`, `rsync -a`, `tar -x` and `unzip -o` write a file with old times, as a move does.
+#[test]
+fn what_the_person_wrote_comes_back_from_under_a_copy_that_keeps_its_times() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    sh(&shop, "echo PERSON >> b.txt; sleep 0.05");
+    let agent = practice.agent("claude", &shop);
+    runs(&agent, &shop, "cp -p deep/c.txt b.txt");
+    drop(agent);
+    assert_eq!(practice.text("b.txt"), lines("deep/c.txt"));
+    practice.take(&practice.of("claude"));
+    assert_eq!(practice.text("b.txt"), lines("b.txt") + "PERSON\n");
+}
+
 #[test]
 fn a_file_the_agent_moved_goes_back_all_the_same() {
     for script in [

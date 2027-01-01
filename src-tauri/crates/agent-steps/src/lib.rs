@@ -28,7 +28,7 @@ mod waits;
 pub use desk::{AnswerKey, CallWrites, Parted, Settings, StepDesk, WatchedTalk};
 pub use files::{FileKind, MOST_OF_A_FILE};
 pub use same_text::Writers;
-pub use step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
+pub use step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What, WholeCopies};
 pub use step_log::{KEEP_FOR_DAYS, Limits, MOST_KEPT};
 pub use take_back::{
     Becomes, NoPlan, Plan, PlannedFile, Standing, TakenBack, TakenFile, WhyLeft, WhyNotTaken,
