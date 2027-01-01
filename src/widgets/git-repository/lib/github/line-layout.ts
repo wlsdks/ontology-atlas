@@ -1,7 +1,7 @@
-/** A column narrower than this has smaller marks and rows of two columns. */
+/** A column narrower than this has smaller marks. */
 export const SLIM_UNDER = 520;
-const STEP = 40;
-const SLIM_STEP = 36;
+const STEP = 32;
+const SLIM_STEP = 26;
 const MOST_COMMITS = 36;
 const LEAST_COMMITS = 4;
 
@@ -9,47 +9,24 @@ const LEAST_COMMITS = 4;
 export const commitsOnLine = (room: number, isSlim: boolean, known: number): number =>
   Math.min(known, MOST_COMMITS, Math.max(LEAST_COMMITS, Math.floor(room / (isSlim ? SLIM_STEP : STEP))));
 
-/** A left day word gives way to the next one within so many commits. */
-const DAY_ROOM = 3;
+/** A gap this wide has room for its words; a narrower one holds the number alone. */
+const ROOM_FOR_WORDS = 200;
+/** From the tick to the press, past the middle of the newest commit, and the least a press takes. */
+const GAP = { wide: { lead: 14, past: 12, least: 52 }, slim: { lead: 6, past: 10, least: 44 } } as const;
 
-/** Of commits from the oldest to the newest, those with a word over them: the first of each day. */
-export function firstOfDays(days: readonly string[]): number[] {
-  const firsts = days.flatMap((day, index) => (index === 0 || days[index - 1] !== day ? [index] : []));
-  return firsts.filter((index, at) => !(firsts[at + 1] !== undefined && firsts[at + 1]! - index < DAY_ROOM));
-}
-
-const FLAG_LEAD = 10;
-const BETWEEN_FLAGS = 16;
-/** Right of the last step the line's ground goes on for so much. */
-const RIGHT_PADDING = 16;
-export const FLAG_ROW_HEIGHT = 26;
-
-export interface FlagSeat {
+export interface Gap {
+  /** The middle of the commit that was reached; `null` where that is older than the line. */
+  tick: number | null;
   left: number;
   width: number;
-  row: number;
-  /** From the flag's left edge to the stem over it. */
-  stem: number;
-  /** Its words stand left of its name. */
-  isTurned: boolean;
+  hasWords: boolean;
 }
 
-/** Where each flag stands under the line: on its commit at `x`, and in a row where it keeps clear of the others. */
-export function seatFlags(flags: readonly { x: number; width: number }[], total: number): FlagSeat[] {
-  const rowsEnd: number[] = [];
-  const seats = new Array<FlagSeat>(flags.length);
-  const wide = flags.map(({ width }) => Math.min(width, total));
-  const placed = flags.map(({ x }, index) => {
-    const width = wide[index]!;
-    const isTurned = x - FLAG_LEAD + width > total + RIGHT_PADDING;
-    const wanted = isTurned ? x + FLAG_LEAD - width : x - FLAG_LEAD;
-    return { index, x, width, isTurned, left: Math.max(0, wanted) };
-  });
-  for (const { index, x, width, isTurned, left } of placed.sort((a, b) => a.left - b.left)) {
-    const free = rowsEnd.findIndex((end) => end + BETWEEN_FLAGS <= left);
-    const row = free === -1 ? rowsEnd.length : free;
-    rowsEnd[row] = left + width;
-    seats[index] = { left, width, row, stem: x - left, isTurned };
-  }
-  return seats;
+/** Where the press stands that holds the `behind` newest of `count` commits, each `step` wide. */
+export function gapOnLine(behind: number, count: number, step: number, isSlim: boolean): Gap {
+  const { lead, past, least } = GAP[isSlim ? "slim" : "wide"];
+  const tick = behind < count ? (count - 0.5 - behind) * step : null;
+  const left = tick === null ? step / 2 : tick + lead;
+  const width = Math.max(least, (count - 0.5) * step + past - left);
+  return { tick, left, width, hasWords: width >= ROOM_FOR_WORDS };
 }

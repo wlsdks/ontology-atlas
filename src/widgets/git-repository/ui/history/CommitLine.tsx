@@ -32,7 +32,7 @@ export interface CommitWords {
 const twoDigits = (figure: number) => String(figure).padStart(2, "0");
 
 /** When a commit was made, as short as the line over it allows: its time, or its month and day. */
-function timeOf(isoTime: string, isOffDay: boolean): string {
+export function timeOf(isoTime: string, isOffDay: boolean): string {
   const at = new Date(isoTime);
   return isOffDay ? `${at.getMonth() + 1}/${at.getDate()}` : `${twoDigits(at.getHours())}:${twoDigits(at.getMinutes())}`;
 }

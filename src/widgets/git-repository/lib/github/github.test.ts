@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { CheckJob, GithubRuns } from "@/shared/contract/git-history";
+import type { ArrivalState, CheckJob, DeployedEnvironment, GithubRuns } from "@/shared/contract/git-history";
 
-import { foldPassed, markOf, markOfCommit } from "./check-states";
-import { jobBars, SEEN_UP_TO, workedMs } from "./job-bars";
-import { commitsOnLine, firstOfDays, seatFlags } from "./line-layout";
+import { countsOfStates, markOf, markOfCommit } from "./check-states";
+import { commitsOnLine, gapOnLine } from "./line-layout";
+import { reachesOf } from "./reaches";
 
 const job = (name: string, state: CheckJob["state"], more: Partial<CheckJob> = {}): CheckJob => ({ name, state, githubWord: null, queuedAt: null, startedAt: null, endedAt: null, url: null, steps: 0, step: null, ...more });
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 30, 1, minute)).toISOString();
@@ -21,64 +21,32 @@ describe("what a commit wears", () => {
 });
 
 it("fits the commits to the line, at least four and at most thirty-six", () => {
-  expect([1052, 940, 1300, 2000].map((room) => commitsOnLine(room, false, 36))).toEqual([26, 23, 32, 36]);
-  expect(commitsOnLine(300, true, 36)).toBe(8);
+  expect([864, 1032, 2000].map((room) => commitsOnLine(room, false, 36))).toEqual([27, 32, 36]);
+  expect(commitsOnLine(220, true, 36)).toBe(8);
   expect(commitsOnLine(60, true, 36)).toBe(4);
   expect(commitsOnLine(1052, false, 3)).toBe(3);
 });
 
-it("says a day over its first commit, unless the next day comes within three", () => {
-  expect(firstOfDays(["a", "a", "a", "b", "b"])).toEqual([0, 3]);
-  expect(firstOfDays(["a", "a", "b", "b"])).toEqual([2]);
-  expect(firstOfDays([])).toEqual([]);
-});
-
-describe("flags under the line", () => {
-  it("stand on their commits, share a row where there is room, and turn at the right edge", () => {
-    const [first, near, last] = seatFlags([{ x: 100, width: 120 }, { x: 180, width: 100 }, { x: 990, width: 200 }], 1000);
-    expect(first).toEqual({ left: 90, width: 120, row: 0, stem: 10, isTurned: false });
-    expect(near!.row).toBe(1);
-    expect(last).toEqual({ left: 800, width: 200, row: 0, stem: 190, isTurned: true });
+describe("how far environments are", () => {
+  const environment = (name: string, hash: string, behind: number | null, state: ArrivalState | null = null): DeployedEnvironment => ({ id: name, name, hash, sentAt: at(0), behind, onBranch: behind !== null, onThisComputer: true, arrival: state === null ? null : { askedAt: at(1), state, at: null } });
+  it("names those on one commit together, the one that lacks most first and one off the line last", () => {
+    const reaches = reachesOf([environment("elsewhere", "x", null), environment("pages", "b", 0), environment("release", "a", 19), environment("signing", "a", 19, "success")]);
+    expect(reaches.map(({ names, behind }) => [names.join(), behind])).toEqual([["release,signing", 19], ["pages", 0], ["elsewhere", null]]);
   });
-  it("never cover one another, whatever their widths and commits", () => {
-    for (const total of [300, 700, 1052])
-      for (let step = 0; step < total; step += 37) {
-        const flags = [{ x: 5, width: 330 }, { x: step, width: 290 }, { x: total - 5, width: 180 }];
-        const seats = seatFlags(flags, total);
-        for (const [index, a] of seats.entries())
-          for (const b of seats.slice(index + 1)) if (a.row === b.row) expect(a.left + a.width + 16 <= b.left || b.left + b.width + 16 <= a.left).toBe(true);
-        for (const seat of seats) expect(seat.left).toBeGreaterThanOrEqual(0);
-      }
+  it("keeps apart one whose deployment failed or goes on", () => {
+    expect(reachesOf([environment("a", "h", 2, "failure"), environment("b", "h", 2, "success"), environment("c", "h", 2, "pending")]).map(({ arrival }) => arrival)).toEqual(["failure", null, "pending"]);
   });
 });
 
-describe("the bars of a run", () => {
-  const run = { askedAt: at(31), startedAt: at(0), endedAt: at(20), jobs: [] };
-  it("share one scale from the run's start to its end, and mark the step that failed", () => {
-    const failed = job("checks", "failed", { queuedAt: at(5), startedAt: at(10), endedAt: at(20), step: { number: 7, name: "Run it", startedAt: at(15) } });
-    expect(jobBars({ ...run, jobs: [failed] })(failed)).toEqual({ wait: { from: 25, to: 50 }, work: { from: 50, to: 100 }, failedFrom: 75 });
+describe("the gap after the commit that was reached", () => {
+  it("goes from its tick past the newest commit, with its words where they fit", () => {
+    expect(gapOnLine(19, 27, 32, false)).toEqual({ tick: 240, left: 254, width: 606, hasWords: true });
+    expect(gapOnLine(2, 27, 32, false)).toMatchObject({ tick: 784, width: 62, hasWords: false });
+    expect(gapOnLine(1, 27, 32, false).width).toBe(52);
   });
-  it("end where a running run was seen, and say nothing of the rest", () => {
-    const running = job("checks", "running", { startedAt: at(0) });
-    expect(jobBars({ ...run, endedAt: null, jobs: [running] })(running).work).toEqual({ from: 0, to: SEEN_UP_TO });
-    expect(workedMs(running, at(31))).toBe(31 * 60_000);
-  });
-  it("draw a job of no time, and nothing for one that has not begun", () => {
-    const none = job("quick", "passed", { startedAt: at(20), endedAt: at(20) });
-    const { work } = jobBars({ ...run, jobs: [none] })(none);
-    expect(work!.to - work!.from).toBeGreaterThan(0);
-    expect(work!.to).toBeLessThanOrEqual(100);
-    const queued = job("later", "queued", { queuedAt: at(1) });
-    expect(jobBars({ ...run, jobs: [queued] })(queued).work).toBeNull();
-    expect(workedMs(queued, at(31))).toBeNull();
-  });
+  it("has no tick where the line does not go back so far", () => expect(gapOnLine(120, 27, 32, false)).toMatchObject({ tick: null, left: 16, hasWords: true }));
 });
 
-it("folds the jobs that passed only among more than eight", () => {
-  const jobs = [job("no", "failed"), job("stopped", "cancelled"), ...Array.from({ length: 6 }, (_, index) => job(`ok ${index}`, "passed"))];
-  expect(foldPassed(jobs, false).shown).toHaveLength(8);
-  const many = [...jobs, job("later", "queued")];
-  expect(foldPassed(many, false).shown.map(({ name }) => name)).toEqual(["no", "stopped", "later"]);
-  expect(foldPassed(many, false).folded).toHaveLength(6);
-  expect(foldPassed(many, true).folded).toHaveLength(0);
+it("counts the jobs of each state, those that passed first", () => {
+  expect(countsOfStates([job("a", "cancelled"), job("b", "passed"), job("c", "skipped"), job("d", "passed")])).toEqual([["passed", 2], ["cancelled", 1], ["skipped", 1]]);
 });
