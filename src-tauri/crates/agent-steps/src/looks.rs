@@ -162,6 +162,12 @@ fn not_copied(top: &Path, name: &str, stood: Stood) -> Looked {
 }
 
 impl Looker<'_> {
+    /// Whether the copy that was made was not swept since.
+    fn still_holds(&self, copy: &FileCopy) -> bool {
+        let hash = copy.hash.as_deref();
+        hash.is_none_or(|hash| self.copies.length_of(hash).is_some())
+    }
+
     fn copied(&self, stands: Stands) -> Answer<Option<FileCopy>> {
         Ok(match stands {
             Stands::NoFile => None,
@@ -192,7 +198,7 @@ impl Looker<'_> {
             }
             let earlier = before.and_then(|before| before.files.get(name));
             match (known.copies.get(name), now, earlier) {
-                (Some((then, copy)), Some(now), _) if *then == now => {
+                (Some((then, copy)), Some(now), _) if *then == now && self.still_holds(copy) => {
                     let looked = Looked {
                         copy: Some(copy.clone()),
                         stamp: Some(now),

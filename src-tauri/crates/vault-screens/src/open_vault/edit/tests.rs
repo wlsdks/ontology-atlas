@@ -497,6 +497,37 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
     assert!(case_only.starts_with("case-only-rename: "), "{case_only}");
 }
 
+#[test]
+fn a_renamed_note_keeps_a_relation_to_the_note_whose_short_name_it_takes() {
+    let folder = Folder::with(&[
+        ("domains/login.md", &node("login", "domain")),
+        (
+            "capabilities/auth.md",
+            "---\nkind: capability\ntitle: Auth\ndomain: login\n---\n",
+        ),
+        (
+            "capabilities/pay.md",
+            "---\nkind: capability\ndomain: login\ndependencies: [auth]\n---\n",
+        ),
+    ]);
+    block_on(save_rename(
+        &HeldFolders::default(),
+        folder.path(),
+        "capabilities/auth".into(),
+        "capabilities/login".into(),
+        Vec::new(),
+        folder.seen("capabilities/auth"),
+        Some(true),
+    ))
+    .expect("renames");
+    let moved = folder.text("capabilities/login.md");
+    assert!(moved.contains("domain: domains/login\n"), "{moved}");
+    assert_eq!(
+        folder.text("capabilities/pay.md"),
+        "---\nkind: capability\ndomain: domains/login\ndependencies: [capabilities/login]\n---\n"
+    );
+}
+
 /// The uids an older ticket on `named` has once `elements/search`, one of `notes`, was renamed here; asked
 /// for until `is_enough` or for a second.
 fn uids_after_the_rename(

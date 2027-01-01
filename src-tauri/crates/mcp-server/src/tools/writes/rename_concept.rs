@@ -6,7 +6,7 @@ use confined_files::{PlanEntry, WritablePath};
 use vault_document::schema::flat_slug_issue;
 use vault_edit::{
     CREATABLE_KINDS, KeyChange, NodeFields, Redirect, Setting, SourceDocument, edit_frontmatter,
-    edit_text, keep_links_of_moved_note, plan_redirect, replace_body,
+    edit_text, keep_links_of_moved_note, keep_relations_of_moved_note, plan_redirect, replace_body,
 };
 
 use super::answer_fields::{Fields, output};
@@ -239,16 +239,12 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     } else {
         Vec::new()
     };
-    let plan = plan_redirect(
-        view.documents(),
-        &Redirect {
-            from: &disk_old,
-            to: &new_slug,
-            exclude: &replaced,
-            target_kind: None,
-        },
-    )
-    .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
+    let redirect = Redirect {
+        exclude: &replaced,
+        ..Redirect::of_move(&disk_old, &new_slug)
+    };
+    let plan = plan_redirect(view.documents(), &redirect)
+        .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
     let uid = source.document.frontmatter().text("uid").map(Setting::text);
     let updates = backlink_updates(&plan);
     let total = plan.updates.len();
@@ -286,6 +282,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         });
     }
     let mut next_text = keep_links_of_moved_note(&source.raw, &disk_old, &new_slug);
+    next_text = keep_relations_of_moved_note(&next_text, view.documents(), &redirect)
+        .map_err(|refusal| entry_refusal(&disk_old, &refusal))?;
     if source
         .document
         .frontmatter()
@@ -679,6 +677,10 @@ fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, Tool
     let kept_links = keep_links_of_moved_note(&source.raw, &canonical_old, &canonical_new);
     let mut next_text = edit_frontmatter(&kept_links, &changes).map_err(edit_refusal)?;
     next_text = edit_text(&next_text, "domain", next_domain.next)
+        .and_then(|text| {
+            let redirect = Redirect::of_move(&canonical_old, &canonical_new);
+            keep_relations_of_moved_note(&text, view.documents(), &redirect)
+        })
         .map_err(|refusal| entry_refusal(&canonical_old, &refusal))?;
     if let Some(body) = next_body.text() {
         next_text = replace_body(&next_text, body).map_err(edit_refusal)?;
