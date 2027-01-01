@@ -155,6 +155,16 @@ impl Untold {
     }
 }
 
+/// What the version that wrote a step knew of a file that is a whole copy of what somebody else had not committed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WholeCopies {
+    /// It took one for the agent's own, as 2.23 did.
+    #[default]
+    NotToldApart,
+    ToldApart,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Step {
@@ -168,6 +178,8 @@ pub struct Step {
     pub files: Vec<StepFile>,
     #[serde(default, skip_serializing_if = "Untold::is_nothing")]
     pub untold: Untold,
+    #[serde(default)]
+    pub whole_copies: WholeCopies,
 }
 
 impl Step {

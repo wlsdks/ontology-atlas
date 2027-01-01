@@ -18,7 +18,7 @@ use crate::files::{
 };
 use crate::merge::{Merged, merged};
 use crate::same_text::Writers;
-use crate::step::{FileCopy, Step, StepFile, StepId, Untold, What};
+use crate::step::{FileCopy, Step, StepFile, StepId, Untold, What, WholeCopies};
 use crate::step_log::{MERGES, StepLog, now_ms};
 
 mod moves;
@@ -565,6 +565,7 @@ fn write(folder: &Folder, plan: &Plan, branch: Option<String>) -> io::Result<Tak
         ended_at: now_ms(),
         files,
         untold: Untold::default(),
+        whole_copies: WholeCopies::ToldApart,
     };
     log.add(step.clone(), Durable::Yes)?;
     let is_put = put_in_turn(&folder.top, &planned);

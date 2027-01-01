@@ -1,11 +1,12 @@
 //! A file that holds a whole copy of what somebody else had not committed may be the last place of it.
 
 use std::collections::HashSet;
+use std::fs;
 use std::path::Path;
 
 use agent_steps::{CallWrites, Parted, StepId, WatchedTalk};
 
-use crate::stand_in::{Practice, held_key, runs, sh, told};
+use crate::stand_in::{Practice, held_key, runs, sh, step_file, told};
 
 pub fn has_the_persons(practice: &Practice) -> bool {
     sh(
@@ -230,5 +231,30 @@ fn what_one_agent_copied_of_another_at_work_beside_it_stays() {
     runs(&writes, &shop, "echo other > a.txt");
     drop((writes, copies));
     practice.take(&practice.of("claude"));
+    assert!(has_the_persons(&practice), "{:#?}", practice.steps());
+}
+
+/// A version that did not tell a copy apart wrote it down as the agent's own.
+#[test]
+fn a_copy_that_an_older_version_took_for_the_agents_says_nothing_of_the_next() {
+    let mut practice = Practice::new();
+    let shop = practice.shop();
+    let task = uuid::Uuid::new_v4();
+    let agent = practice.desk.watches(task, "claude", &shop);
+    runs(&agent, &shop, "echo PERSON > a.bak");
+    drop(agent);
+    let log = step_file(&practice);
+    let steps = fs::read_to_string(&log).unwrap();
+    let as_before = steps.replace(",\"wholeCopies\":\"toldApart\"", "");
+    assert!(!as_before.contains("wholeCopies"), "{as_before}");
+    fs::write(&log, as_before).unwrap();
+    practice.is_opened_again_after("cp a.bak own.txt");
+
+    let agent = practice.desk.watches(task, "claude", &shop);
+    runs(&agent, &shop, "cp own.txt copy.txt");
+    let copies = step_with(&practice, "copy.txt");
+    runs(&agent, &shop, "echo agent > own.txt; rm a.bak");
+    drop(agent);
+    practice.take(&copies);
     assert!(has_the_persons(&practice), "{:#?}", practice.steps());
 }

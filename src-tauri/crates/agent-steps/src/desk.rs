@@ -21,7 +21,7 @@ use crate::files::{changed_at_nanosecond, changed_since, folded, folds_names};
 use crate::git::{Answer, Git, NoAnswer};
 use crate::looks::{Changed, DISK_LAGS_BY, Known, Look, Looker};
 use crate::merge;
-use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
+use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What, WholeCopies};
 use crate::step_log::{Awaited, Limits, MERGES, STEPS, StepLog, lay_at, now_ms};
 use crate::waits::{Heard, MayBeOf, Waits};
 
@@ -651,6 +651,7 @@ fn steps_of(
             ended_at: at,
             files,
             untold,
+            whole_copies: WholeCopies::ToldApart,
         };
         (step, waiting)
     });
