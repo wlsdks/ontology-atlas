@@ -76,6 +76,9 @@ fn a_korean_sentence_of_everyday_words_gets_a_short_english_name() {
         ("결제 테스트는 삭제하지 마", "payment-test"),
         ("고양이 사진을 지워", "고양이-사진을-지워"),
         ("표시가 이상해", "표시가-이상해"),
+        // Nothing of it was turned into English.
+        ("A를 .lock", "A를-lock"),
+        ("README를 고쳐줘", "fix-README"),
     ] {
         assert_eq!(proposed(message), name, "{message:?}");
     }
@@ -165,7 +168,8 @@ proptest! {
         prop_assert!(is_taken_by_git(&name), "{name:?}");
         prop_assert_eq!(&name, &proposed(&confined_files::decomposed_name(&message)));
         prop_assert_eq!(&name, &composed_name(&name));
-        if name != NOTHING_LEFT {
+        let is_english = first_said(&beginning_of(&message)).is_some_and(|(sentence, _)| in_english::in_english(sentence).is_some());
+        if name != NOTHING_LEFT && !is_english {
             // Every word stands whole in the masked message, its particle aside.
             let said = words(&without_secrets(&without_pictures(&message)));
             let parts: Vec<&str> = said.iter().flat_map(|word| [Some(word.as_str()), without_particle(word)]).flatten().flat_map(|word| word.split('-')).collect();

@@ -88,7 +88,7 @@ fn what_looks_like_a_secret_after_its_label_goes_with_what_may_be_its_end() {
         (
             "비밀번호 hunter2x로 고쳐줘",
             "비밀번호 •••• 고쳐줘",
-            "비밀번호-고쳐줘",
+            "fix-password",
         ),
         ("암호는 hunter2x 야", "암호는 •••• 야", "암호는-야"),
         ("토큰은hunter2x", "토큰은••••", "토큰은"),

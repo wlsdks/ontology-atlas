@@ -167,23 +167,43 @@ const VERBS: &[(&str, &str)] = &[
 const ENDS_OF_A_NOUN: [&str; 9] = ["의", "도", "만", "들", "들을", "들이", "와", "과", "랑"];
 /// How 하다 goes on. `하지` is not here: what follows it takes the verb back.
 const ENDS_OF_DOING: [&str; 10] = [
-    "해", "해줘", "해주세요", "해줘요", "하기", "하고", "하자", "해서", "할", "하는",
+    "해",
+    "해줘",
+    "해주세요",
+    "해줘요",
+    "하기",
+    "하고",
+    "하자",
+    "해서",
+    "할",
+    "하는",
 ];
 /// Words that ask, and name nothing.
 const ASKING: [&str; 10] = [
-    "줘", "줘요", "주세요", "봐", "봐줘", "좀", "한번", "부탁해", "부탁해요", "해줘",
+    "줘",
+    "줘요",
+    "주세요",
+    "봐",
+    "봐줘",
+    "좀",
+    "한번",
+    "부탁해",
+    "부탁해요",
+    "해줘",
 ];
 const FEWEST_WORDS: usize = 2;
 
 /// What one word of the sentence says.
 enum Said {
     Names(Vec<String>),
+    /// A word typed in Latin letters, its particle aside.
+    Keeps(String),
     Asks(&'static str),
     Nothing,
 }
 
 /// The name of `sentence`: what to do first, then to what. `None` where the sentence is not Korean,
-/// or where fewer than two of its first words are known. A verb counts only when every word is
+/// where no word of it was turned into English, or where fewer than two of its first words are known. A verb counts only when every word is
 /// known, since an unknown one may say that it is another thing, or not to be done.
 pub(super) fn in_english(sentence: &str) -> Option<Vec<String>> {
     if !sentence.chars().any(is_hangul) {
@@ -191,9 +211,14 @@ pub(super) fn in_english(sentence: &str) -> Option<Vec<String>> {
     }
     let mut names = Vec::new();
     let mut verb = None;
+    let mut is_turned = false;
     for word in words(sentence) {
         match said(&word) {
-            Some(Said::Names(said)) => names.extend(said),
+            Some(Said::Names(said)) => {
+                is_turned = true;
+                names.extend(said);
+            }
+            Some(Said::Keeps(own)) => names.push(own),
             Some(Said::Asks(what)) => verb = verb.or(Some(what)),
             Some(Said::Nothing) => {}
             None => {
@@ -201,6 +226,9 @@ pub(super) fn in_english(sentence: &str) -> Option<Vec<String>> {
                 break;
             }
         }
+    }
+    if !is_turned && verb.is_none() {
+        return None;
     }
     names.dedup();
     let name: Vec<String> = verb.map(str::to_string).into_iter().chain(names).collect();
@@ -221,27 +249,29 @@ fn said(word: &str) -> Option<Said> {
     if let Some(verb) = done {
         return Some(Said::Asks(verb));
     }
-    names_in(word).map(Said::Names)
+    let (own, names) = names_in(word)?;
+    Some(match own {
+        Some(own) if names.is_empty() => Said::Keeps(own),
+        own => Said::Names(own.into_iter().chain(names).collect()),
+    })
 }
 
-/// The names a word is put together from, as `로그인버튼을` is, or the word itself where it is not Korean.
-fn names_in(word: &str) -> Option<Vec<String>> {
+/// The Latin letters a word begins with, and the names the rest is put together from, as `로그인버튼을` is.
+fn names_in(word: &str) -> Option<(Option<String>, Vec<String>)> {
     let latin = word.find(is_hangul).unwrap_or(word.len());
     let (own, mut rest) = word.split_at_checked(latin)?;
     if !own.is_ascii() {
         return None;
     }
-    let mut names: Vec<String> = (!own.is_empty())
-        .then(|| own.trim_end_matches('-').to_string())
-        .into_iter()
-        .collect();
-    while !rest.is_empty() && !(ends_a_noun(rest) && !names.is_empty()) {
+    let own = (!own.is_empty()).then(|| own.trim_end_matches('-').to_string());
+    let mut names = Vec::new();
+    while !rest.is_empty() && !(ends_a_noun(rest) && (own.is_some() || !names.is_empty())) {
         let known = NOUNS.iter().filter(|(noun, _)| rest.starts_with(noun));
         let (noun, name) = known.max_by_key(|(noun, _)| noun.len())?;
         names.push((*name).to_string());
         rest = rest.strip_prefix(noun)?;
     }
-    Some(names)
+    Some((own, names))
 }
 
 fn ends_a_noun(end: &str) -> bool {
