@@ -2,6 +2,7 @@ import { hexGutter } from "../model/board/face/hex-bands";
 import { HEX_TYPE, hexLineSpills, hexTileLines, middleTruncate, type HexMeasure, type HexTextLine } from "../model/board/face/hex-tile-text";
 import type { HexBoardLayout, HexTile } from "../model/board/hex-board-shapes";
 import { SQRT3 } from "../model/board/hex-grid";
+import { checkFirstRadius, checkFirstReach } from "./check-first-place";
 import { hexFonts, type HexDrawState, type HexTextBox } from "../render/hex-board";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
 
@@ -91,18 +92,7 @@ export function drawNumber(ctx: CanvasRenderingContext2D, count: number, x: numb
   ctx.fillText(String(count), x, y);
 }
 
-const CHECK_FIRST_MIN_PX = 6;
-const CHECK_FIRST_MAX_PX = 10;
-const checkFirstRadius = (R: number) => Math.max(CHECK_FIRST_MIN_PX, Math.min(CHECK_FIRST_MAX_PX, R * 0.22));
-const CHECK_FIRST_GAP_PX = 1.5;
-/** How far a "check first" number reaches from its centre on a cell of radius `R`. */
-export const checkFirstReach = (R: number) => checkFirstRadius(R) + CHECK_FIRST_GAP_PX;
-
-/** The baseline of a count that stands alone on a face `half` px tall about its centre, under the order number where there is one. */
-export const bareNumberAt = (ordered: boolean, R: number, half: number) => (ordered ? Math.max(BARE_NUMBER_PX, checkFirstReach(R) - half + 9) : BARE_NUMBER_PX);
-const BARE_NUMBER_PX = 4;
-
-/** A "check first" number: an amber disc astride the tile's top edge, its centre at `y`. */
+/** A "check first" number: an amber disc about `x`, `y` (`checkFirstPlace`). */
 export function drawCheckFirst(ctx: CanvasRenderingContext2D, rank: number, x: number, y: number, R: number, T: Pick<HexBoardTokens, "stale" | "canvas">) {
   const radius = checkFirstRadius(R);
   ctx.beginPath();
