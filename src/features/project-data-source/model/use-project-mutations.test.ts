@@ -51,7 +51,6 @@ function makeInput(slug = "project"): ProjectInput {
     description: "Updated",
     tags: [],
     stack: [],
-    links: [],
     dependencies: [],
     isHub: false,
     position: { x: 0, y: 0 },

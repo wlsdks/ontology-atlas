@@ -12,8 +12,8 @@ async function openEditor(page: import('@playwright/test').Page) {
 /** Discard and Keep editing are proven in `LeaveQuestion.test.tsx`; this is where the refusal stands. */
 test('a refused save names the folded error beside the button, clear of the title bar', async ({ page }) => {
   await openEditor(page);
-  const links = page.getByTestId('project-input-links');
-  await links.fill('홈페이지');
+  const description = page.getByTestId('project-input-description');
+  await description.fill('');
   await page.locator('[aria-controls="project-form-operations-content"]').scrollIntoViewIfNeeded();
   await page.locator('[aria-controls="project-form-story-content"]').click();
   await page.getByRole('textbox', { name: '이름', exact: true }).fill('');
@@ -31,6 +31,6 @@ test('a refused save names the folded error beside the button, clear of the titl
 
   await page.locator('[aria-controls="project-form-story-content"]').click();
   await expect(refusal).toBeHidden();
-  await links.fill('홈페이지|https://example.com');
-  await expect(page.getByTestId('project-error-links')).toBeHidden();
+  await description.fill('주문을 받아요');
+  await expect(page.getByTestId('project-error-description')).toBeHidden();
 });

@@ -4,7 +4,7 @@ import { projectNoteOfManifest, useLocalVault } from '@/entities/vault-session';
 import {
   buildStarterDisplaySync,
   projectStartKeys,
-  projectToFrontmatter,
+  projectKeyChanges,
   type FolderProject,
   type VaultDoc,
   type VaultManifest,
@@ -104,13 +104,17 @@ export function useProjectMutations(): ProjectMutations {
         await vault.createNodeDoc(newProjectRequest(input));
         return;
       }
-      const fm: Record<string, string | number | boolean | string[] | null> = projectToFrontmatter(input);
+      const fm: Record<string, string | number | boolean | string[] | null> = {
+        kind: 'project',
+        name: input.name,
+        slug: input.slug,
+        ...(found ? projectKeyChanges(found.project, input) : projectStartKeys(input)),
+      };
       // A full-form rename also refreshes a still-default display_<locale>.
       if (existing) {
         Object.assign(fm, buildStarterDisplaySync(existing.frontmatter, input.name));
         const englishName = input.nameEn?.trim() ?? '';
         if (englishName !== (found!.project.displayNames?.en?.trim() ?? '')) fm.display_en = englishName || null;
-        if (leavesBorrowedDescription(found!, input.description)) delete fm.description;
       }
       // Keep the existing title-only key shape so no duplicate title/name pair appears.
       if (

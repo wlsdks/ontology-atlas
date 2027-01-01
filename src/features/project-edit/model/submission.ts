@@ -18,10 +18,6 @@ type Translate = ReturnType<typeof useTranslations>;
 type FieldErrors = Partial<Record<keyof ProjectFormValues, string>>;
 
 function resolveValidationMessage(t: Translate, message: string): string {
-  if (message.startsWith("validation.linkLine:")) {
-    const [, index, code] = message.split(":");
-    return t(`validation.linkLine.${code}`, { index });
-  }
   if (message.startsWith("validation.")) {
     return t(message);
   }
@@ -58,10 +54,7 @@ export function checkProjectSubmission({
     const map: FieldErrors = {};
     for (const issue of parsed.error.issues) {
       const k =
-        (issue.path[0] as keyof ProjectFormValues | undefined) ??
-        (issue.message.startsWith("Link ")
-          ? "linksText"
-          : undefined);
+        issue.path[0] as keyof ProjectFormValues | undefined;
       if (!k) continue;
       map[k] = resolveValidationMessage(t, issue.message);
     }

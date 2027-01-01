@@ -95,16 +95,17 @@ modal.
 `ProjectForm` in `mode="edit"` (640px centered form column + 260px companion column; 4 sections + sticky save band). **Create and edit no longer share one layout** (2026-07-27) — see `/project/new` below.
 
 1. **Basics** (always open) — slug (disabled in edit) · name · nameEn · category (taxonomy select) · status (taxonomy select)
-2. **Story** (collapsible) — description (required) · detail (markdown) · tags CSV · stack CSV · linksText (multiline `label|URL`)
-3. **Dependencies** (collapsible) — dependencies picker with cycle check (suggestions from description/detail text)
-4. **Operations** (collapsible) — startedAt · launchedAt (date order validated) · owner · icon · progress · `isHub` checkbox
+2. **Story** (collapsible) — description (required) · tags CSV · stack CSV
+3. **Dependencies** (collapsible) — dependencies picker with cycle check (suggestions from the description)
+4. **Operations** (collapsible) — startedAt · launchedAt (date order validated) · owner · icon · `isHub` checkbox
+
+Every field is a key of the file: a save writes what was typed, takes the key out when the field is emptied or unticked, and leaves every key nobody touched, the keys the form does not know and the body byte for byte (`projectKeyChanges`). The English name is `display_en`. The project's own text is edited in its document (the detail page's menu, "Ontology documents"). `detail`, `links`, `screenshots` and `progress` left the form on 2027-01-01, because no screen shows them from the file; a file that carries them keeps them.
 
 Section labels are engraved (mono uppercase caption + hairline), matching the census styling used elsewhere in this wave.
 
 #### Validation (`schema.ts`)
 - slug: `/^[\p{L}\p{N}-]+$/u` (Unicode letters/numbers/hyphen)
 - name + description required (min 1)
-- linksText: each line `label|https://…`, http(s) only
 - dates: ISO 8601 YYYY-MM-DD, `launchedAt >= startedAt`
 - A refused save puts each error under its field and focuses the first, opening the section that holds it. An error leaves once its field passes; typing adds none. The banner names only errors whose field is folded away, or a failed save or delete; on the full editor it stands under the save band.
 
@@ -117,10 +118,7 @@ Section labels are engraved (mono uppercase caption + hairline), matching the ce
 - One save band, sticky below the title bar (edit only; create has the bottom row only): whether there are changes, then the buttons
 
 #### Companion column (260px, sidebar, collapsible <lg)
-- Live preview `ProjectCard` · completeness % · public status · "Same as saved" until any field differs
-
-#### Note
-- `screenshots` field exists in schema but no uploader UI (markdown/vault assets only — codex Round 6 finding)
+- Live preview `ProjectCard` · completeness % (description, owner, a date, tags, stack) · public status · "Same as saved" until any field differs
 
 ### `/project/new` — Create (restructured 2026-07-27)
 
@@ -132,7 +130,7 @@ Create is a **different screen from edit**, not the same one with fewer values. 
 - **Three essential fields, first screen, no scroll** — name · status · short description (2026-12-14: the category, which read as a second status, left the create form; it keeps its default and stays editable in the full editor). The whole screen fits without scrolling (verified at 1512×950, 1024 and 768).
 - **The shared title bar** (2026-12-14) reads Domains and the folder, as the rest of Domains does; the page's own heading under it says New project.
 - **The document address (slug) is a caption, not a field.** It is derived from the name; "Set it myself" opens the real input inline (validation errors targeting it open it automatically).
-- **Everything else is folded into "Fill in more"** — nameEn, detail, tags, stack, links, dependencies, dates, owner, icon, progress, hub flag. The user opens it; a validation error inside it opens it too.
+- **Everything else is folded into "Fill in more"** — nameEn, tags, stack, dependencies, dates, owner, icon, hub flag. The user opens it; a validation error inside it opens it too.
 - **Actions come after the form** — Create & continue / Create & return / Cancel. The old top save cluster is gone in create mode (it let you press "create" before seeing a single input); edit mode keeps its sticky bar.
 - **One place teaches.** The four teaching surfaces that used to stack above the form (two tip cards on the page, one header help line, one "1-minute tip" disclosure) all said the same sentence and pushed the actual fields off screen. They are replaced by one subtitle line directly above the fields, plus per-field captions.
 - `ProjectQuickCreatePanel` still exists as a component but is no longer surfaced from `/projects` (2026-07-18); this full form remains the canonical create path.

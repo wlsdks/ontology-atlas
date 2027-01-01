@@ -29,30 +29,13 @@ export interface ProjectFreshnessInsight {
   ageDays: number;
 }
 
+/** What the full editor can fill and a file keeps: a key no form offers would count against every project. */
 const COMPLETENESS_FIELDS = [
   {
     key: "description",
     label: "short description",
     filled: (project: Project) => project.description.trim().length > 0,
     prompt: "짧은 설명을 채워 노드와 드로어 첫인상을 정리하세요.",
-  },
-  {
-    key: "detail",
-    label: "detail",
-    filled: (project: Project) => (project.detail?.trim().length ?? 0) > 0,
-    prompt: "detail 본문을 채워 서비스 소개를 더 깊게 설명하세요.",
-  },
-  {
-    key: "screenshots",
-    label: "screenshots",
-    filled: (project: Project) => project.screenshots.length > 0,
-    prompt: "스크린샷을 추가해 시각적 이해를 높이세요.",
-  },
-  {
-    key: "links",
-    label: "links",
-    filled: (project: Project) => project.links.length > 0,
-    prompt: "대표 링크를 연결해 바로 이동할 수 있게 하세요.",
   },
   {
     key: "owner",
