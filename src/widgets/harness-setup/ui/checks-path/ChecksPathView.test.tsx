@@ -152,6 +152,7 @@ describe('Push times', () => {
     // A folder name can hold a right-to-left override, a zero-width space or a line break.
     const path = '/Users/probe/\u202Egpj.\u200Bstore\nfront/.git/atlas-push-times.tsv';
     renderSection(report, 'checks', null, scopesWith({ status: 'unreadable', path, failure: 'not-a-file', text: null }));
+    fireEvent.click(stageTab('Push'));
     const shown = screen.getByTestId('checks-push-unreadable').querySelector<HTMLElement>('.font-mono')!;
     expect(shown.textContent).toBe('/Users/probe/gpj.store front/.git/atlas-push-times.tsv');
     expect(shown.title).toBe(shown.textContent);

@@ -93,6 +93,8 @@ export interface HarnessSetupModel {
   areas: SetupArea[];
   categories: SetupCategory[];
   scopeGroups: ReadonlyMap<SetupGroupId, ScopeHookGroup> | null;
+  /** The same, whatever the tool filter. */
+  scopeGroupsAll: ReadonlyMap<SetupGroupId, ScopeHookGroup> | null;
   findings: ScopeFindings | null;
   problemKinds: ProblemKinds;
   /** The agent tools found, in the labels' order: the scan's and every settings file's with hooks. */
@@ -131,6 +133,7 @@ export function useHarnessSetupModel(report: HarnessReport | null, scopes: Harne
       areas,
       categories: areas.flatMap((area) => [...area.categories, ...area.aside]),
       scopeGroups,
+      scopeGroupsAll,
       findings,
       problemKinds: new Map(setup.problems.map((problem) => [problem.itemKey, problem.kind])) as ProblemKinds,
       tools: (Object.keys(AGENT_TOOL_LABELS) as AgentTool[]).filter((tool) => found.has(tool)),

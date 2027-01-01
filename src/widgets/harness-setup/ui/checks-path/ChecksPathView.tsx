@@ -97,7 +97,8 @@ export function ChecksPathView({
   say,
 }: {
   report: HarnessReport;
-  header: ReactNode;
+  /** The tab's title, which answers from the path. */
+  header: (path: ChecksPath) => ReactNode;
   prelude?: ReactNode;
   notices: ReactNode;
   titleId: string;
@@ -245,7 +246,7 @@ export function ChecksPathView({
       <HarnessPanes columns="single">
         <HarnessListPane scrollKey={scrollKey} className="pr-10">
           {prelude}
-          {header}
+          {nothing ? <h2 id={titleId} className="sr-only">{say('checks.empty.title')}</h2> : header(path)}
           {notices}
           <ChecksPathBand stages={path.stages} missedCount={nothing ? 0 : kinds.length} selected={selected} onSelect={selectStage} say={say} />
           {list}

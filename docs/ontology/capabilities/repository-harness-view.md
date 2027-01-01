@@ -18,6 +18,7 @@ Shows what an agent meets in the connected repository: the instructions it reads
 A file is read by its name alone against a fixed list: a denied name is refused first, listed guides, rules, hooks, skills and workflows give their text, settings files give only named parts, and any other path is not allowed (`src-tauri/crates/agent-file-scan/src/read_scope.rs:L203-L233`).
 
 ## Includes
+- Start here, the arrival: the one thing to look at first, such as a hook whose script is missing, over the six problems Harness is for and this repository's answer to each. While no code folder is connected it asks for one.
 - Context, Guardrails, and Hooks & CI, each over the repository's own files and the person's agent settings.
 - Conflicts: lines two worktrees both changed. Experiments: the repository's own records of what was tested.
 

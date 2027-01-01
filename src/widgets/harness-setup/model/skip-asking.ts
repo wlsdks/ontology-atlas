@@ -21,6 +21,11 @@ export interface SkipMessage {
 
 const SKIP_KEY_PREFIX = 'skip:';
 
+/** What skips asking first, each kind in the order the settings are named. */
+export function skipRowsInOrder(group: SkipAsking): readonly SkipRow[] {
+  return [...group.rows].sort((a, b) => Number(b.skips) - Number(a.skips));
+}
+
 export function skipOptionKey(row: Pick<SkipRow, 'key'>): string {
   return `${SKIP_KEY_PREFIX}${row.key}`;
 }
