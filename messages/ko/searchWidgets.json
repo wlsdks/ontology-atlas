@@ -225,6 +225,7 @@
       "nextWaiting": "답을 기다리는 다음 작업으로",
       "toggleTaskList": "작업 목록 접기 또는 펼치기",
       "toggleTaskResult": "바뀐 파일과 터미널 접기 또는 펼치기",
+      "openTaskResult": "작업이 바꾼 내용 열기, 에이전트가 물으면 질문으로, 한 번 더 누르면 작업 목록으로",
       "stepChangedFiles": "바뀐 파일을 읽는 동안 앞이나 뒤 파일 열기",
       "closeChangedFile": "읽던 바뀐 파일 닫기",
       "goTo_thisComputer": "이 컴퓨터로",

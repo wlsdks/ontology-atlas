@@ -53,6 +53,10 @@ export function readingOf({ isOpen, openedAtMs, turnEndedAtMs }: { isOpen: boole
   return openedAtMs !== null && openedAtMs > (turnEndedAtMs ?? -Infinity) ? 'read' : 'unread';
 }
 
+/** The file to go on with: the one last read while it is still among the changes, else the first. */
+export const nextToRead = (paths: readonly string[], last: string | null): string | null =>
+  last !== null && paths.includes(last) ? last : (paths[0] ?? null);
+
 /** Where the keyboard goes as the person closes the file: a second Escape must not cancel a question. */
 export const keyboardAfterClosing = (doesRest: boolean): 'terminal' | 'row' => (doesRest ? 'terminal' : 'row');
 

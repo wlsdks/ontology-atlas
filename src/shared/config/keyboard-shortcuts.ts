@@ -98,6 +98,7 @@ export const SHORTCUT_SECTIONS: readonly ShortcutSection[] = [
     rows: [
       { keys: ["⌘", "B"], keysElsewhere: ["⌘", "⇧", "B"], labelKey: "toggleTaskList", appOnly: true },
       { keys: ["⌥", "⌘", "B"], keysElsewhere: ["⌘", "⇧", "⌥", "B"], labelKey: "toggleTaskResult", appOnly: true },
+      { keys: ["⌘", ";"], keysElsewhere: ["⌘", "⇧", ";"], labelKey: "openTaskResult", appOnly: true },
       { keys: ["←", "→"], labelKey: "stepChangedFiles", appOnly: true },
       { keys: ["Esc"], labelKey: "closeChangedFile", appOnly: true },
     ],

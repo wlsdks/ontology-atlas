@@ -32,7 +32,7 @@ import { useOpenFile } from './file/use-open-file';
 import { useResultMarks } from './head/ResultMarks';
 import { LIST_BUTTON_X, WorkHead } from './head/WorkHead';
 import { useTypingFocus } from './keyboard/use-typing-focus';
-import { useEscapeFromOpen, useNewTaskKey, usePlaceKey } from './keyboard/use-work-keys';
+import { useEscapeFromOpen, useNewTaskKey, usePlaceKey, useResultKey } from './keyboard/use-work-keys';
 import { NextStep } from './left/NextStep';
 import { NotesStep } from './left/NotesStep';
 import { useNotesSend } from './left/use-notes-send';
@@ -164,7 +164,8 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
     record.close();
     openFile.pressNote(note);
   }, view: openFile.view && { ...openFile.view, onSendNotes: notes.send } };
-  const focus = useTypingFocus({ open, front, middle, file, listRef, nameRef: nameButton });
+  const focus = useTypingFocus({ open, front, middle, file, paths, listRef, nameRef: nameButton });
+  useResultKey(focus, { isOff: task === null || isAsked, isInFile: file.view?.hasKeyboard === true });
 
   const lost = task && lostPlaceOf(task);
   const takesOffBelow = task !== null && lost !== null && offersTakeOff(placeWords(task, lost));

@@ -93,7 +93,7 @@ export function MiddleStage({ monitor, renamed, state, open: { elsewhere, row, i
             isElsewhere={runsElsewhere(task, session)}
             nowMs={nowMs}
             onChooseFolder={onChooseFolder}
-            onLeave={focus.leaveTerminal}
+            onLeave={focus.focusResult}
             file={view && ((isAskedAbove) => <OpenFile isInTalk={isInTalk} view={isAskedAbove ? { ...view, onAnswer: null } : view} />)}
             focusFile={focus.focusFile}
             agentTalk={agentTalk}

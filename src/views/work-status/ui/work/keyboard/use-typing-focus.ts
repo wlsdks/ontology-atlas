@@ -1,5 +1,6 @@
 import { useEffect, useRef, type FocusEvent, type RefObject } from 'react';
 
+import { nextToRead } from '../../../model/work/open-file';
 import { NEW_TASK } from '../../../model/work/start-boxes';
 import { shownPlainOf, stageTerminalOf } from '../../../model/work/task-terminals';
 import { projectDesk, workDesk } from '../desk';
@@ -15,13 +16,15 @@ export interface TypingFocusParts {
   front: ProjectInFront;
   middle: Middle;
   file: ReturnType<typeof useOpenFile>;
+  /** The task's changed files in the panel's order. */
+  paths: readonly string[];
   listRef: RefObject<HTMLElement | null>;
   /** The open task's name, which has the keyboard while the list is folded. */
   nameRef: RefObject<HTMLElement | null>;
 }
 
 /** Who has the keyboard: what a person typed in has it again on return, and a tab or a terminal hands it on. */
-export function useTypingFocus({ open: { place, isShown, task, chosen }, front: { project, isLarge, isStartShown }, middle: { web, webTab, inSight, record }, file, listRef, nameRef }: TypingFocusParts) {
+export function useTypingFocus({ open: { place, isShown, task, chosen }, front: { project, isLarge, isStartShown }, middle: { web, webTab, inSight, record }, file, paths, listRef, nameRef }: TypingFocusParts) {
   // Whoever typed in a terminal, went to another screen or to this computer and came back types on in it.
   const hasArrived = useRef(false);
   useEffect(() => {
@@ -32,6 +35,24 @@ export function useTypingFocus({ open: { place, isShown, task, chosen }, front: 
     if (isLarge) projectDesk.focus(project);
     else if (inSight && inSight === workDesk.focused()) workDesk.terminal(inSight).focus();
   });
+  /** Whether a file is open to take it. */
+  const focusFile = () => {
+    const text = file.view?.textRef.current ?? null;
+    text?.focus({ preventScroll: true });
+    return text !== null;
+  };
+  /** The task's row, or its name while the list is folded. */
+  const focusRow = () => {
+    const row = isLarge ? folderRowKey(project) : isStartShown ? NEW_TASK : (chosen ?? '');
+    (listRef.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(row)}"]`) ?? nameRef.current)?.focus();
+  };
+  const focusChanges = () => {
+    if (isLarge || isStartShown) return false;
+    if (file.openPath !== null) return focusFile();
+    const path = nextToRead(paths, file.lastPath);
+    if (path !== null) file.press(path);
+    return path !== null;
+  };
   return {
     onFocus({ target }: FocusEvent<HTMLElement>) {
       // The page's own focus on arrival stands on a heading, which nobody types in.
@@ -42,16 +63,11 @@ export function useTypingFocus({ open: { place, isShown, task, chosen }, front: 
     onBlur({ relatedTarget }: FocusEvent<HTMLElement>) {
       if (relatedTarget === null && document.hasFocus()) file.onFocusLost();
     },
-    /** Whether a file is open to take it. */
-    focusFile() {
-      const text = file.view?.textRef.current ?? null;
-      text?.focus({ preventScroll: true });
-      return text !== null;
-    },
-    /** The key that leaves a terminal goes to the task's row, or to its name while the list is folded. */
-    leaveTerminal() {
-      const row = isLarge ? folderRowKey(project) : isStartShown ? NEW_TASK : (chosen ?? '');
-      (listRef.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(row)}"]`) ?? nameRef.current)?.focus();
+    focusFile,
+    focusRow,
+    /** What the task changed, or its row where that is nothing. */
+    focusResult() {
+      if (!focusChanges()) focusRow();
     },
     focusTab() {
       if (task && webTabs.of(ofTask(task.id)).shown !== null) return web.focus();

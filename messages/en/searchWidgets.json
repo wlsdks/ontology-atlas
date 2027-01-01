@@ -225,6 +225,7 @@
       "nextWaiting": "Go to the next agent that waits for you",
       "toggleTaskList": "Collapse or expand the task list",
       "toggleTaskResult": "Collapse or expand changed files and terminals",
+      "openTaskResult": "Open what the task changed, or go to its agent's question; once more for the task list",
       "stepChangedFiles": "While reading a changed file, open the one before or after",
       "closeChangedFile": "Close the changed file you are reading",
       "goTo_thisComputer": "Go to This computer",

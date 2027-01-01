@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { changesOf, fileIn, LONG, openShop, rowOf, rowsOf, SHOP, SHOP_TEXTS, textOf, TOTAL, written } from "./work-file-fixture";
+import { LEAVE_TERMINAL } from "./system-keys";
 import { bridgeCalls, failOnConsoleNoise, setSessions, setTold } from "./work-status-bridge";
 
 /**
@@ -53,6 +54,27 @@ for (const { width, height, rows, lines, linesAsked } of WINDOWS) {
       expect(await typed(page), "the Escape was the file's").toBe("");
       expect(await resizes(page)).toBe(before);
       expect(await stored(page)).not.toContain("FREE_SHIPPING_OVER");
+    });
+
+    test("is read without a mouse: a key from the terminal opens it, Escape goes back, the key again goes to the list", async ({ page }) => {
+      await openShop(page, { width, height });
+      await terminal(page).focus();
+      await page.keyboard.press(LEAVE_TERMINAL);
+      await expect(text(page)).toBeFocused();
+      await expect(rowOf(page, "src/total.mjs")).toHaveAttribute("aria-pressed", "false");
+      await page.keyboard.press("ArrowRight");
+      await expect(rowOf(page, "src/total.mjs")).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("Escape");
+      await expect(terminal(page)).toBeFocused();
+
+      await page.keyboard.press(LEAVE_TERMINAL);
+      await expect(rowOf(page, "src/total.mjs"), "the one read last").toHaveAttribute("aria-pressed", "true");
+      await expect(text(page)).toBeFocused();
+      await page.keyboard.press(LEAVE_TERMINAL);
+      await expect(page.locator("[data-testid=work-row]:focus")).toHaveCount(1);
+      await page.keyboard.press(LEAVE_TERMINAL);
+      await expect(text(page), "and from the list to the file").toBeFocused();
+      expect(await typed(page), "no key reached the agent").toBe("");
     });
 
     test("stays beside the typing while the agent rests, loses no key, and closes at Enter", async ({ page }) => {
