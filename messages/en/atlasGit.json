@@ -847,7 +847,7 @@
   "projectTabs": {
     "list": "Projects",
     "more": "{count} more",
-    "add": "Add a project",
+    "add": "Add project",
     "pick": "Choose another folder…",
     "find": "Find a project",
     "none": "No project has this name",

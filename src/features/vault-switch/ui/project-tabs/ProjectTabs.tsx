@@ -17,22 +17,15 @@ import { AddProject } from './AddProject';
 import { MoreProjects, MoreProjectsWidth } from './MoreProjects';
 
 const GAP_PX = 2;
-const ADD_PX = 28;
 /** The name has the cross's own room at its end, so that it never lies over a letter, and as much before it; in the open tab, whose cross always shows, the two stand at the middle together. */
 const TAB_BOX = 'h-7 w-auto shrink-0 px-5 py-0 whitespace-nowrap';
+/** The only project has no cross, so its name needs no room for one. */
+const ONLY_TAB_BOX = 'px-4';
 
-/** The projects that stand as tabs in the seat of the folder's chip; one project keeps the chip. */
+/** The projects that stand as tabs in the seat of the folder's chip, the only one too. */
 export function ProjectTabs({ onNew }: { onNew: () => void }) {
   const projects = useProjectTabs();
-  if (projects === null) return <VaultSwitchChip onNew={onNew} />;
-  if (projects.tabs.length < 2) {
-    return (
-      <div className="flex items-center gap-2">
-        <VaultSwitchChip onNew={onNew} />
-        <AddProject projects={projects} />
-      </div>
-    );
-  }
+  if (projects === null || projects.tabs.length === 0) return <VaultSwitchChip onNew={onNew} />;
   return <TabRow projects={projects} onNew={onNew} />;
 }
 
@@ -60,6 +53,7 @@ const isSame = (one: Standing, other: Standing) => one.isWhole === other.isWhole
 function useShownTabs({ tabs, openKey }: Pick<ProjectTabsState, 'tabs' | 'openKey'>, tabNodes: { current: Map<string, HTMLElement> }) {
   const row = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLSpanElement>(null);
+  const add = useRef<HTMLSpanElement>(null);
   const whole = useRef<HTMLSpanElement>(null);
   const [standing, setStanding] = useState<Standing | null>(null);
   const [, setSizes] = useState(0);
@@ -68,8 +62,8 @@ function useShownTabs({ tabs, openKey }: Pick<ProjectTabsState, 'tabs' | 'openKe
   useLayoutEffect(() => {
     const seat = row.current?.closest('[data-folder-seat]');
     const line = seat?.parentElement;
-    if (!row.current || !line || !more.current || !whole.current || line.clientWidth === 0) return;
-    const roomPx = line.getBoundingClientRect().right - row.current.getBoundingClientRect().left - widthAfter(seat) - ADD_PX - GAP_PX;
+    if (!row.current || !line || !more.current || !add.current || !whole.current || line.clientWidth === 0) return;
+    const roomPx = line.getBoundingClientRect().right - row.current.getBoundingClientRect().left - widthAfter(seat) - add.current.offsetWidth - GAP_PX;
     const every = tabs.map(({ key }) => key);
     const isWhole = whole.current.offsetWidth <= roomPx;
     const fitting = isWhole ? every : tabsThatFit({
@@ -90,7 +84,7 @@ function useShownTabs({ tabs, openKey }: Pick<ProjectTabsState, 'tabs' | 'openKe
     observer.observe(row.current);
     return () => observer.disconnect();
   }, []);
-  return { row, more, whole, isWhole: standing?.isWhole ?? true, isShown: (key: string) => standing === null || standing.keys.includes(key) };
+  return { row, more, add, whole, isWhole: standing?.isWhole ?? true, isShown: (key: string) => standing === null || standing.keys.includes(key) };
 }
 
 function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => void }) {
@@ -99,10 +93,11 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
   const tabNodes = useRef(new Map<string, HTMLButtonElement>());
   const [openTab, setOpenTab] = useState<HTMLButtonElement | null>(null);
   const [said, setSaid] = useState('');
-  const { row, more, whole, isWhole, isShown } = useShownTabs(projects, tabNodes);
+  const { row, more, add, whole, isWhole, isShown } = useShownTabs(projects, tabNodes);
   const standing = tabs.filter(({ key }) => isShown(key));
   const hidden = tabs.filter(({ key }) => !isShown(key));
   const keys = standing.map(({ key }) => key);
+  const isOnly = tabs.length === 1;
   const { draggedKey, offsetOf, handlersOf, endsDrag } = useLineDrag({ axis: 'x', keys, nodes: tabNodes, gapPx: GAP_PX, onArrange: arrange });
 
   useLayoutEffect(() => {
@@ -119,6 +114,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
     if (key !== undefined) tabNodes.current.get(key)?.focus({ preventScroll: true });
   };
   const closeTab = (key: string) => {
+    if (isOnly) return;
     const at = keys.indexOf(key);
     if (tabNodes.current.get(key) === document.activeElement) focusTab(keys[at + 1] ?? keys[at - 1]);
     close(key);
@@ -150,7 +146,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
         {/* What the row takes with every name whole. */}
         <span aria-hidden className="invisible absolute left-0 h-0 w-0 overflow-hidden">
           <span ref={whole} className="flex w-max gap-0.5">
-            {tabs.map(({ key, name }) => <span key={key} data-label={name} className={controlClass({ shape: 'row', size: 'sm', className: cn(TAB_BOX, 'after:font-[var(--font-weight-emphasis)] after:content-[attr(data-label)]') })} />)}
+            {tabs.map(({ key, name }) => <span key={key} data-label={name} className={controlClass({ shape: 'row', size: 'sm', className: cn(TAB_BOX, isOnly && ONLY_TAB_BOX, 'after:font-[var(--font-weight-emphasis)] after:content-[attr(data-label)]') })} />)}
           </span>
         </span>
         <div role="tablist" aria-label={t('list')} className="flex items-center gap-0.5">
@@ -175,7 +171,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                   aria-selected={isOpen}
                   aria-label={isBusy ? t('opening', { name: tab.name }) : tab.name}
                   aria-busy={isBusy || undefined}
-                  aria-keyshortcuts="Delete Alt+ArrowLeft Alt+ArrowRight"
+                  aria-keyshortcuts={isOnly ? undefined : 'Delete Alt+ArrowLeft Alt+ArrowRight'}
                   tabIndex={isOpen ? 0 : -1}
                   data-project={tab.key}
                   data-testid="project-tab"
@@ -197,6 +193,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                     className: cn(
                       'group/tab relative select-none',
                       TAB_BOX,
+                      isOnly && ONLY_TAB_BOX,
                       isOpen && 'bg-[color:var(--color-elevated)] font-[var(--font-weight-emphasis)]',
                       isBusy && 'cursor-progress',
                       isHidden && 'invisible absolute left-0',
@@ -209,7 +206,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                     data-label={label}
                     className={cn(
                       'transition-transform duration-(--motion-fast) motion-reduce:transition-none',
-                      isOpen && '-translate-x-2',
+                      isOpen && !isOnly && '-translate-x-2',
                       'after:invisible after:block after:h-0 after:overflow-hidden after:font-[var(--font-weight-emphasis)] after:content-[attr(data-label)]',
                       isBusy && 'animate-pulse',
                     )}
@@ -217,7 +214,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                     {label}
                   </span>
                   {/* Hidden from the reader: a tab holds no second control there, and Delete does the same. */}
-                  <span
+                  {isOnly ? null : <span
                     aria-hidden
                     data-tab-close=""
                     className={cn(
@@ -227,7 +224,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                     )}
                   >
                     <span className={cn('grid size-4 place-items-center rounded-micro transition-transform duration-(--motion-fast) motion-reduce:transition-none', isOpen && '-translate-x-1', 'group-hover/cross:bg-[color:var(--color-overlay-3)]')}><X size={ICON_SIZE.sm} /></span>
-                  </span>
+                  </span>}
                 </button>
               </Tooltip>
             );
@@ -235,7 +232,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
         </div>
         <MoreProjectsWidth ref={more} count={tabs.length} />
         {hidden.length > 0 ? <MoreProjects hidden={hidden} projects={projects} /> : null}
-        <AddProject projects={projects} />
+        <span ref={add} className={cn('flex', isOnly && 'pl-0.5')}><AddProject isNamed={isOnly} projects={projects} /></span>
         <VaultSwitchChip onNew={onNew} standIn={openTab} />
         <span role="status" className="sr-only">{said}</span>
       </div>
