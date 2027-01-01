@@ -31,13 +31,14 @@ describe("list items", () => {
     expect(cutAt("elsewhere")).toBe("on 22 0 1 on 21 2");
   });
 
-  it("puts room under what an opened merge brought, and no day between them", () => {
+  it("puts room under what an opened merge brought, and names the day again where that showed another", () => {
     const rows: LandedRow[] = [
       { kind: "landed", isOpen: true, commit: on("m", 22) },
       { kind: "merged", merge: "m", isFirst: true, isLast: true, commit: on("a", 20) },
       at("b", 22),
     ];
-    expect(shape(commitItems(rows, NOW))).toBe("on 22 0 1! gap 2");
+    expect(shape(commitItems(rows, NOW))).toBe("on 22 0 1! gap on 22 2");
+    expect(shape(commitItems([rows[0]!, { ...rows[1]!, commit: on("a", 22) } as LandedRow, rows[2]!], NOW))).toBe("on 22 0 1 gap 2");
   });
 
   it("says of the line in view its day, today as none, or the merge that brought it", () => {
@@ -47,6 +48,6 @@ describe("list items", () => {
       const of = placeOfLine(items, rows, place);
       return "merge" in of ? of.merge.hash : of.day === null ? null : new Date(of.day).getDate();
     });
-    expect(said).toEqual([null, 22, 22, "m", 22, 22]);
+    expect(said).toEqual([null, 22, 22, "m", 22, 22, 22]);
   });
 });

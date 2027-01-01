@@ -6,7 +6,7 @@ import { keyOfRow, type LandedRow } from "./landed-rows";
 /** One line of a column whose heights are all known before it is drawn. */
 export type ListItem =
   | { kind: "heading"; key: string; height: number; text: string; beside?: string | null }
-  /** The first commit of an older day comes next; `null` stands over what a search found of today. `at` is its section of the branch tree. */
+  /** The next commit is of this day; `null` stands over what a search found of today. `at` is its section of the branch tree. */
   | { kind: "day"; key: string; height: number; isoTime: string | null; at: number }
   | { kind: "gap"; key: string; height: number }
   /** From here on every commit is in the default branch too. */
@@ -45,7 +45,7 @@ export function placeOfLine(items: readonly ListItem[], rows: readonly LandedRow
   return { day: day?.kind === "day" ? day.isoTime : null };
 }
 
-/** The history's rows, each older day named over its first one, and a gap under what a merge brought. The cut stands over the commit `cutAt`. A list with `hasHead` has a line over its first row whatever its day. */
+/** The history's rows, the days as `daysOfLine` names them, and a gap under what a merge brought. The cut stands over the commit `cutAt`. A list with `hasHead` has a line over its first row whatever its day. */
 export function commitItems(rows: readonly LandedRow[], now: Date, { cutAt = null, hasHead = false }: { cutAt?: string | null; hasHead?: boolean } = {}): ListItem[] {
   const items: ListItem[] = [];
   const days = daysOfLine(now);
@@ -58,7 +58,7 @@ export function commitItems(rows: readonly LandedRow[], now: Date, { cutAt = nul
       const isOlder = days.begins(row.commit.isoTime);
       if (isOlder || (hasHead && index === 0)) items.push({ kind: "day", key: `above ${key}`, height: COMMIT_HEIGHT, isoTime: isOlder ? row.commit.isoTime : null, at: 0 });
     }
-    items.push({ kind: "row", key: row.kind === "merged" ? `${row.merge} ${key}` : key, height: COMMIT_HEIGHT, index, isOffDay: row.kind !== "rest" && days.isOff(row.commit.isoTime) });
+    items.push({ kind: "row", key: row.kind === "merged" ? `${row.merge} ${key}` : key, height: COMMIT_HEIGHT, index, isOffDay: row.kind === "landed" ? days.isOff(row.commit.isoTime) : row.kind === "merged" && days.beside(row.commit.isoTime) });
   }
   return items;
 }

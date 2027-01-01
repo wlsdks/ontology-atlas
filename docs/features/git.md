@@ -618,10 +618,11 @@ A row is one line that begins with the time. Then come the lines of the branches
 commit's place on them, the names on the commit (where the remote stands, its tags, where it was
 deployed), what it did as it was written, and at the end its short hash. Another person's name
 stands after the sentence; the sentence is cut before it. The pull request's number is on the
-opened commit. No line names today, which stands once over the times, beside the name of the
+opened commit. At the top no line names today, which stands over the times beside the name of the
 checked-out branch. Each older day has a line of its own over its first commit. A commit out of
 its day's order, as on another branch, says its month and day in place of the time; a hover on
-either says the whole date.
+either says the whole date. Under such a branch, or what an opened merge brought, the next commit
+that says a time has the name of its day over it once more, today too.
 
 The list has the whole page until a commit is opened. A press on a commit
 opens it beside the list; its cross, or Escape, closes it and gives the list the page back.

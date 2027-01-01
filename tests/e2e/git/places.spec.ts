@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { hashAt } from "../../helpers/branch-tree";
 import { FIT_LOCALES } from "../locales";
 import { ZONE } from "./github-answers";
 import { openPlaces } from "./places-world";
@@ -75,3 +76,15 @@ for (const locale of FIT_LOCALES) {
     for (const key of ["changes", "history", "github", "ontology"]) await expect(place(page, key).locator("[data-place-glyph]")).toBeVisible();
   });
 }
+
+test("under a branch of another day the commits of today have their day's name again", async ({ page }) => {
+  await openPlaces(page);
+  await place(page, "history").click();
+  const row = (n: number) => page.locator(`[data-testid="git-tree-row"][data-commit="${hashAt(n)}"]`);
+  const again = page.getByTestId("git-day").first();
+  await expect(again).toHaveText("Today");
+  await expect(row(90).getByTestId("git-row-time")).toHaveText("12/21");
+  const ends = async (part: ReturnType<typeof row>) => { const { y, height } = (await part.boundingBox())!; return { top: y, bottom: y + height }; };
+  const [branch, day, next] = [await ends(row(90)), await ends(again), await ends(row(2))];
+  expect([day.top, next.top]).toEqual([branch.bottom, day.bottom]);
+});
