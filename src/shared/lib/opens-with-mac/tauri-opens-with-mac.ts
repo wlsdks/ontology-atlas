@@ -5,7 +5,6 @@ import { call } from '@/shared/lib/atlas-client/call';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { heldSetting } from '@/shared/lib/settings/held-setting';
-import type { SettingPreference } from '@/shared/lib/settings/setting-preference';
 
 /** The person can change it in System Settings too, so it is asked again as the window is come back to. */
 const opening = heldSetting<LoginOpening | null>(
@@ -50,10 +49,3 @@ export function useOpensWithMac(): OpensWithMacSetting {
   const isRefused = useSyncExternalStore(opening.subscribe, isLastRefused, () => false);
   return { state, isRefused, turn: (isOn) => void turn(isOn) };
 }
-
-export const opensWithMacPreference: SettingPreference = {
-  isChanged: () => stateNow() === 'on',
-  reset: () => void turn(false),
-  subscribe: opening.subscribe,
-  value: { read: () => stateNow() === 'on', fallback: false },
-};
