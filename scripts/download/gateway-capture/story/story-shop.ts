@@ -105,7 +105,7 @@ function endOfShip(task: string, { ship }: StoryWords): TaskEnd {
   const line = (text: string, names: ReportLine["names"] = []): ReportLine => ({ text, names });
   const told = (...lines: ReportLine[]) => ({ kind: "told" as const, lines });
   return {
-    task, report: "yes",
+    task, report: "yes", checks: null,
     came: {
       settled: "not", since: "nothing", lastEnded: null, id: "e1", at: ago(FINISHED_AGO_S), how: { kind: "at-rest", stillRuns: "nothing" },
       told: { kind: "report", report: {

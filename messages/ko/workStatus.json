@@ -402,6 +402,11 @@
       "beyond": "머지 전 커밋 {count}개",
       "merged": "머지됨",
       "unchanged": "변경 없음"
+    },
+    "merged": {
+      "title": "{base}에 머지됐어요",
+      "says": "이 작업은 삭제해도 돼요. 바꾼 내용은 {base}에 남아요.",
+      "remove": "작업 삭제"
     }
   },
   "state": {
@@ -719,7 +724,8 @@
       "partlyLanded": "커밋 일부가 기본 브랜치에 머지됐어요.",
       "undo": "에이전트의 변경 되돌리기",
       "undoFiles": "파일 {count, number}개",
-      "undoOthers": "이 작업의 다른 바뀐 파일 {count, number}개는 그대로 둬요"
+      "undoOthers": "이 작업의 다른 바뀐 파일 {count, number}개는 그대로 둬요",
+      "undoMerged": "이미 {base}에 머지된 작업이에요. 여기서 되돌리면 이 워크트리만 바뀌고 {base}에는 그대로 남아요."
     },
     "leftBefore": "이 작업을 앞서 시작하려다 만든 것을 다 치우지 못했어요. 남은 것은 아래에 있어요.",
     "fail": {
@@ -968,6 +974,76 @@
         "failed": "실패, 보고 없음",
         "left": "하던 중에 꺼짐",
         "not-heard": "Atlas가 꺼져 끝을 듣지 못함"
+      },
+      "checks": {
+        "label": "Atlas가 본 검사",
+        "head": "Atlas가 본 검사",
+        "headSoFar": "지금까지 Atlas가 본 검사",
+        "join": ", ",
+        "kind": {
+          "test": "테스트",
+          "browser-test": "브라우저 테스트",
+          "rust-test": "Rust 테스트",
+          "typecheck": "타입 검사",
+          "lint": "린트"
+        },
+        "allPassed": "<who>Atlas가 본</who> {names} 통과",
+        "allPassedSoFar": "<who>지금까지 Atlas가 본</who> {names} 통과",
+        "countOf": {
+          "test": "테스트 {count}개",
+          "browser-test": "브라우저 테스트 {count}개",
+          "rust-test": "Rust 테스트 {count}개"
+        },
+        "passed": "{names} 통과",
+        "passedCount": "{first} {count}개 통과",
+        "failed": "{first} 실패",
+        "failedCount": {
+          "test": "테스트 {count}개 실패",
+          "browser-test": "브라우저 테스트 {count}개 실패",
+          "rust-test": "Rust 테스트 {count}개 실패",
+          "typecheck": "타입 검사 실패",
+          "lint": "린트 실패",
+          "none": "{kind} 0개 돌아감"
+        },
+        "outdated": {
+          "one": "{kind} 뒤에 {file} 바뀜",
+          "many": "{kind} 뒤에 파일 {count}개 바뀜",
+          "uncounted": "{kind} 뒤에 파일이 바뀜"
+        },
+        "outdatedFailed": {
+          "one": "{first} 실패 뒤에 {file} 바뀜",
+          "many": "{first} 실패 뒤에 파일 {count}개 바뀜",
+          "uncounted": "{first} 실패 뒤에 파일이 바뀜"
+        },
+        "notKnown": "{first} 돌림, 결과는 못 봄",
+        "noTests": "테스트는 못 봄",
+        "none": "<who>Atlas가 본</who> 명령 {count}개에 검사 없음",
+        "noneUncounted": "<who>Atlas가 본</who> 검사 없음",
+        "noneWhy": "스크립트 안에서 돌린 검사는 여기 안 나와요.",
+        "heardParts": "Atlas가 이 작업을 다 듣지는 못했어요.",
+        "row": {
+          "failedMany": "검사 {count}개 실패",
+          "outdatedMany": "검사 {count}개 뒤에 파일 바뀜"
+        },
+        "first": {
+          "test": "테스트",
+          "browser-test": "브라우저 테스트",
+          "rust-test": "Rust 테스트",
+          "typecheck": "타입 검사",
+          "lint": "린트"
+        },
+        "ask": {
+          "fix": "수정 맡기기",
+          "again": "다시 검사 맡기기",
+          "test": "테스트 맡기기"
+        },
+        "askWords": {
+          "fix": "마지막으로 돌린 {names} 결과가 실패야. 원인을 찾아 고치고 다시 돌려 줘",
+          "again": "{names} 다시 돌려야 해. 지금 파일로 돌리고 결과를 알려 줘",
+          "test": "바꾼 코드를 확인하는 테스트를 돌리고 결과를 알려 줘"
+        },
+        "justNow": "방금",
+        "removedAfter": "그 뒤에 파일을 지우거나 옮겼어요"
       }
     },
     "keep": {

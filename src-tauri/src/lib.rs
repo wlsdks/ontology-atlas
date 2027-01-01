@@ -54,7 +54,7 @@ use machine_calls::home;
 #[cfg(test)]
 use model_calls::http::USER_AGENT;
 use model_calls::meaning;
-use session_reading::agent_sessions;
+use session_reading::{agent_sessions, for_tasks};
 use shown_changes::withheld::{PrivateName, TextOfTask};
 use source_library::{library, project_source};
 use std::io::Write;

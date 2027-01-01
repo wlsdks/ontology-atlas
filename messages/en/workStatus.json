@@ -402,6 +402,11 @@
       "beyond": "{count, plural, one {# commit} other {# commits}} to merge",
       "merged": "merged",
       "unchanged": "no changes"
+    },
+    "merged": {
+      "title": "Merged into {base}",
+      "says": "You can delete this task. Its changes stay in {base}.",
+      "remove": "Delete task"
     }
   },
   "state": {
@@ -719,7 +724,8 @@
       "partlyLanded": "Some of its commits are merged into the main branch.",
       "undo": "Undo the agent’s changes",
       "undoFiles": "{count, plural, one {# file} other {# files}}",
-      "undoOthers": "{count, plural, one {The other changed file of this task stays as it is} other {The other # changed files of this task stay as they are}}"
+      "undoOthers": "{count, plural, one {The other changed file of this task stays as it is} other {The other # changed files of this task stay as they are}}",
+      "undoMerged": "This work is already merged into {base}. Undoing here changes only this worktree, and {base} stays as it is."
     },
     "leftBefore": "An earlier try to start this could not be cleared away. What is left is below.",
     "fail": {
@@ -968,6 +974,76 @@
         "failed": "failed, no report",
         "left": "closed while working",
         "not-heard": "Atlas closed, end not heard"
+      },
+      "checks": {
+        "label": "Checks Atlas saw",
+        "head": "Atlas saw",
+        "headSoFar": "Atlas saw so far",
+        "join": ", ",
+        "kind": {
+          "test": "tests",
+          "browser-test": "browser tests",
+          "rust-test": "Rust tests",
+          "typecheck": "type check",
+          "lint": "lint"
+        },
+        "first": {
+          "test": "Tests",
+          "browser-test": "Browser tests",
+          "rust-test": "Rust tests",
+          "typecheck": "Type check",
+          "lint": "Lint"
+        },
+        "allPassed": "<who>Atlas saw</who> {names} pass",
+        "allPassedSoFar": "<who>So far Atlas saw</who> {names} pass",
+        "countOf": {
+          "test": "{count, plural, one {# test} other {# tests}}",
+          "browser-test": "{count, plural, one {# browser test} other {# browser tests}}",
+          "rust-test": "{count, plural, one {# Rust test} other {# Rust tests}}"
+        },
+        "passed": "{names} passed",
+        "passedCount": "{first}, {count} passed",
+        "failed": "{first} failed",
+        "failedCount": {
+          "test": "{count, plural, one {# test} other {# tests}} failed",
+          "browser-test": "{count, plural, one {# browser test} other {# browser tests}} failed",
+          "rust-test": "{count, plural, one {# Rust test} other {# Rust tests}} failed",
+          "typecheck": "Type check failed",
+          "lint": "Lint failed",
+          "none": "0 {kind} ran"
+        },
+        "outdated": {
+          "one": "{file} changed after {kind}",
+          "many": "{count} files changed after {kind}",
+          "uncounted": "Files changed after {kind}"
+        },
+        "outdatedFailed": {
+          "one": "{first} failed, then {file} changed",
+          "many": "{first} failed, then {count} files changed",
+          "uncounted": "{first} failed, then files changed"
+        },
+        "notKnown": "{first} ran, result not seen",
+        "noTests": "No test run",
+        "none": "<who>Atlas saw</who> no check in {count, plural, one {# command} other {# commands}}",
+        "noneUncounted": "<who>Atlas saw</who> no check",
+        "noneWhy": "Checks inside a script do not show here.",
+        "heardParts": "Atlas did not hear all of this work.",
+        "row": {
+          "failedMany": "{count} checks failed",
+          "outdatedMany": "files changed after {count} checks"
+        },
+        "ask": {
+          "fix": "Ask the agent to fix it",
+          "again": "Ask the agent to run it again",
+          "test": "Ask the agent to run tests"
+        },
+        "askWords": {
+          "fix": "The last run failed: {names}. Find out why, fix it and run it again.",
+          "again": "This has to run again: {names}. Run it on the files as they are now and tell me the result.",
+          "test": "Run the tests for what you changed and tell me the result."
+        },
+        "justNow": "just now",
+        "removedAfter": "Files were removed or moved after this."
       }
     },
     "keep": {

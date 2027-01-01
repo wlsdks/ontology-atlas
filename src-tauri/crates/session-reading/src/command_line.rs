@@ -6,6 +6,7 @@
 //! shows its program and the agent's description, else its line count. Pure: nothing is run,
 //! opened or kept.
 
+mod kinds_run;
 #[cfg(test)]
 mod tests;
 
@@ -13,6 +14,8 @@ use serde::Serialize;
 use unicode_segmentation::UnicodeSegmentation;
 
 use agents_at_work::plain_text::{PlainText, is_line_break, is_removed};
+pub use kinds_run::OnFiles;
+pub(crate) use kinds_run::kinds_run;
 #[cfg(test)]
 use secret_text::{MASK, is_secret_name};
 use secret_text::{byte_at, is_name_byte, mask_secrets, substitution_end};

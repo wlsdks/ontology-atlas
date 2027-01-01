@@ -32,6 +32,7 @@ pub mod agent_sessions;
 mod command_line;
 #[cfg(test)]
 mod contract_samples;
+pub mod for_tasks;
 mod last_words;
 pub mod operations;
 mod step_trail;

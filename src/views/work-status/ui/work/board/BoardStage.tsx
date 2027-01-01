@@ -13,6 +13,7 @@ import { boardOf, type BoardAgent, type BoardGroupKey, type BoardLine } from '..
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { FOCUS_CLASS } from '../work-classes';
 import { BoardList } from './BoardList';
+import type { ChecksSeen } from '@/shared/contract/task-asks';
 import { BoardPanel } from './BoardPanel';
 import { ComparePanel, type Comparison } from './ComparePanel';
 
@@ -28,6 +29,8 @@ export interface BoardStageProps {
   conflicts: number;
   notice: ReactNode;
   changesOf: (row: WorkRow) => TaskChangesRead | null;
+  /** What Atlas saw of the checks of a task. */
+  checksOf: (row: WorkRow) => ChecksSeen | null;
   /** The project of a task that is another one's than the board's. */
   projectOf: (row: WorkRow) => string | null;
   /** Goes to the agent's terminal, or to what is known of an agent in another app. */
@@ -38,7 +41,7 @@ export interface BoardStageProps {
 }
 
 /** Every worktree at once, and the chosen one whole: who needs the person, who works, what is left to merge. */
-export function BoardStage({ monitor, agents, conflicts, notice, changesOf, projectOf, onEnter, onGoOn, onNew }: BoardStageProps) {
+export function BoardStage({ monitor, agents, conflicts, notice, changesOf, checksOf, projectOf, onEnter, onGoOn, onNew }: BoardStageProps) {
   const t = useTranslations('workStatus');
   const isComputerOpen = useIsComputerPanelOpen();
   const { worktrees, activity, pulse, hasNoBase, hasRemote, nowMs, selected, reading } = monitor;
@@ -101,7 +104,7 @@ export function BoardStage({ monitor, agents, conflicts, notice, changesOf, proj
           </div>
           <Area left="pane" right="sheet" className="flex-1">{open && comparing?.line === open.key && monitor.root !== null ? (
             <ComparePanel key={comparing.other} root={monitor.root} comparison={comparing} filesNow={open.meets.find(({ key }) => key === comparing.other)?.files ?? []} onClose={closeComparison} />
-          ) : open ? <BoardPanel line={open} monitor={monitor} changes={open.agent ? changesOf(open.agent.row) : null} onChoose={choose} onCompare={compare} onEnter={() => enter(open)} /> : null}</Area>
+          ) : open ? <BoardPanel line={open} monitor={monitor} changes={open.agent ? changesOf(open.agent.row) : null} checks={open.agent ? checksOf(open.agent.row) : null} onChoose={choose} onCompare={compare} onEnter={() => enter(open)} /> : null}</Area>
         </>
       )}
       {/* The panel of this computer draws the same one while it stands. */}

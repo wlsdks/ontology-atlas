@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use crate::answers::{LostLine, WhyLost};
 use crate::branch_name::short_line;
+use crate::checks_seen::KeptChecks;
 use crate::project::is_something_at;
 use crate::tidied::Tidied;
 use crate::what_came::{AsKept, KeptEnd, KeptTurn};
@@ -101,6 +102,8 @@ pub(crate) struct KeptLine {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) what_came: Option<AsKept<KeptEnd>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) checks_seen: Option<AsKept<KeptChecks>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) tidied: Option<Tidied>,
     /// The name of what this run gave back, which no older line brings back.
     #[serde(skip)]
@@ -140,6 +143,7 @@ impl KeptLine {
             made_branch: false,
             last_turn: None,
             what_came: None,
+            checks_seen: None,
             tidied: None,
             let_go: None,
             later: Map::new(),
@@ -161,6 +165,7 @@ impl KeptLine {
         self.report_asked |= standing.report_asked;
         self.last_turn = AsKept::newer(self.last_turn, standing.last_turn);
         self.what_came = AsKept::newer(self.what_came, standing.what_came);
+        self.checks_seen = AsKept::newer(self.checks_seen, standing.checks_seen);
         let let_go = self.let_go.take();
         self.tidied = self.tidied.or_else(|| {
             standing

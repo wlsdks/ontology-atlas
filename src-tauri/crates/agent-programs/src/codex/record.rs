@@ -358,7 +358,7 @@ impl<'a> Telling<'a> {
         let is_atlas = is_tool_of(tool, self.record.atlas_server);
         let detail = StepDetail {
             given: Some(Arc::new(wanted(&given))),
-            returned: None,
+            ..StepDetail::default()
         };
         (Some(step(&given, is_atlas)), detail)
     }
@@ -403,8 +403,8 @@ impl<'a> Telling<'a> {
         let left = self.end_of_a_left(&call);
         let of = ItemKey::new(call.id);
         let returned = StepDetail {
-            given: None,
             returned: call.returned,
+            ..StepDetail::default()
         };
         if let Some(left) = left {
             let state = call.state.after_a_stop(left.is_stopped);

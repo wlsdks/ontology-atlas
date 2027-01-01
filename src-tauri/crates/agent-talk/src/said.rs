@@ -333,6 +333,25 @@ pub struct StepDetail {
     pub given: Option<Arc<Wanted>>,
     /// `None` until it ends, or where nothing tells.
     pub returned: Option<String>,
+    pub end_tells: EndTells,
+    /// Each file it wrote was not there before.
+    pub made_its_files: bool,
+    /// The whole path of the folder the agent was in, where it says so.
+    pub folder: Option<String>,
+}
+
+/// What the end of a step says of how the tool did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum EndTells {
+    #[default]
+    HowItWent,
+    /// A failure would have ended like this too.
+    NotHowItWent,
+    /// It goes on in the background.
+    ItStillRuns,
+    /// It was stopped, or took too long.
+    ItWasCutShort,
+    ItNeverRan,
 }
 
 /// One question to the person.

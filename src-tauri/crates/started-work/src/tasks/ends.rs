@@ -15,6 +15,7 @@ use super::coming_back::IsSaved;
 use super::{Shared, StartedWork, Talks, Task, title_of};
 use crate::answers::Refusal;
 use crate::branch_name::kept_words;
+use crate::checks_seen::{ChecksSeen, HearsChecks, KeptChecks, ReadsCommands};
 use crate::terminals;
 use crate::what_came::{KeptEnd, KeptTurn, ReportAsked, Rest, Settled, WhatCame};
 
@@ -29,6 +30,8 @@ pub struct TaskEnd {
     pub task: EndedTask,
     pub report: ReportAsked,
     pub came: WhatCame,
+    /// What Atlas saw of the checks. `None` where it did not look, as in an older build.
+    pub checks: Option<ChecksSeen>,
 }
 
 /// Why a task's end was not settled.
@@ -45,6 +48,7 @@ pub(super) struct OfTask {
     task: Uuid,
     folder: PathBuf,
     talks: Arc<dyn Talks>,
+    commands: Option<Arc<dyn ReadsCommands>>,
     /// The terminals, which it goes with, hold it.
     work: Weak<Shared>,
     hearing: Mutex<Hearing>,
@@ -58,6 +62,7 @@ struct Hearing {
     is_elsewhere: bool,
     /// The task's own conversation this terminal said it goes on with.
     conversation: Option<Uuid>,
+    checks: HearsChecks,
 }
 
 struct Turn {
@@ -76,12 +81,14 @@ impl OfTask {
         task: Uuid,
         folder: PathBuf,
         talks: Arc<dyn Talks>,
+        commands: Option<Arc<dyn ReadsCommands>>,
         work: Weak<Shared>,
     ) -> Self {
         Self {
             task,
             folder,
             talks,
+            commands,
             work,
             hearing: Mutex::default(),
         }
@@ -94,7 +101,15 @@ impl OfTask {
             turn,
             is_elsewhere,
             conversation,
+            checks,
         } = &mut *hearing;
+        if let Some(commands) = self.commands.as_deref().filter(|_| !*is_elsewhere) {
+            let has_ended = checks.note(&heard.said, at, commands);
+            // A helper, or what was left running, may end behind the turn.
+            if has_ended && turn.as_ref().is_some_and(|turn| turn.is_over) {
+                self.keeps_checks(turn.as_ref(), checks);
+            }
+        }
         let is_of =
             |turn: &Option<Turn>, of: &ItemKey| turn.as_ref().is_some_and(|turn| turn.of == *of);
         match &heard.said {
@@ -132,8 +147,34 @@ impl OfTask {
                 text: Some(text), ..
             } if !*is_elsewhere => self.asked(text),
             Said::Gone => self.rests(open(turn), &Rest::AgentLeft, at),
-            _ => {}
+            _ => return,
         }
+        if turn.as_ref().is_some_and(|turn| turn.is_over) {
+            self.keeps_checks(turn.as_ref(), checks);
+        }
+    }
+
+    /// Writes down what was heard of the checks since the last time.
+    fn keeps_checks(&self, turn: Option<&Turn>, checks: &mut HearsChecks) {
+        let number = turn.and_then(|turn| turn.number);
+        let (Some(number), Some(work)) = (number, self.work.upgrade()) else {
+            return;
+        };
+        if self.commands.is_none() {
+            return;
+        }
+        let heard = checks.taken();
+        work.change(self.task, |task, _| {
+            let is_told = |checks: &KeptChecks| checks.tells_up_to(number);
+            if heard.is_nothing() && task.checks.as_ref().is_some_and(is_told) {
+                return;
+            }
+            let had_turns_before = number > 1 || task.goes_on_only;
+            let checks = task
+                .checks
+                .get_or_insert_with(|| KeptChecks::new(had_turns_before));
+            checks.take_in(heard, number);
+        });
     }
 
     /// A work begun with a greeting, or with nothing, is called by the first request that is heard after it.
@@ -260,6 +301,7 @@ impl StartedWork {
                 task: EndedTask(task.id.to_string()),
                 report: task.report_asked,
                 came: task.came.as_ref()?.told(task.last_turn.as_ref())?,
+                checks: task.checks.as_ref().map(KeptChecks::told),
             })
         });
         Ok(ends.collect())
