@@ -228,7 +228,7 @@ The layout comes first because it is the longest wait and its proof (goldens) is
   draws it once, with today's arrival glide. No half-settled positions are drawn, so nothing
   jumps.
 - **Threads and memory.** Three pools, none of them rayon's global pool: layouts on
-  `available_parallelism − 2` threads (at least 1, at most 6); search and findings on 2, so a
+  `available_parallelism − 2` threads (at least 1, at most 16); search and findings on 2, so a
   layout never delays a keystroke; reading and compiling on 3, the reader's own count
   (`reader_threads.rs:31`), entered through `install` so `vault-document`'s scope runs there.
   Commands are `async` and await the pool through a oneshot; no tokio worker runs vault-size

@@ -106,10 +106,10 @@ pub const LAYOUT_REQUEST_BYTES_MAX: usize = 8 * 1024 * 1024;
 
 /// Cores a layout leaves to the WebView and the app's main thread, and the most it takes.
 const CORES_LEFT_BESIDE_A_LAYOUT: usize = 2;
-const LAYOUT_THREADS_MAX: usize = 6;
+const LAYOUT_THREADS_MAX: usize = 16;
 
 /// The threads one layout runs on given the machine's cores: `available_cores − 2`, at least 1 and
-/// at most 6. A reply's positions do not depend on it.
+/// at most 16. A reply's positions do not depend on it.
 pub fn layout_threads(available_cores: usize) -> usize {
     available_cores
         .saturating_sub(CORES_LEFT_BESIDE_A_LAYOUT)
@@ -240,8 +240,8 @@ mod tests {
     use super::layout_threads;
 
     #[test]
-    fn a_layout_leaves_two_cores_and_takes_one_to_six() {
-        for (cores, threads) in [(0, 1), (1, 1), (3, 1), (4, 2), (8, 6), (18, 6)] {
+    fn a_layout_leaves_two_cores_and_takes_one_to_sixteen() {
+        for (cores, threads) in [(0, 1), (1, 1), (3, 1), (4, 2), (8, 6), (18, 16), (24, 16)] {
             assert_eq!(layout_threads(cores), threads, "{cores} cores");
         }
     }

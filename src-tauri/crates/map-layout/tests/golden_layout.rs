@@ -32,7 +32,7 @@ const TIGHT_P95: f64 = 0.001;
 const TIGHT_LARGEST: f64 = 0.01;
 
 /// The layout pool's largest size.
-const POOL_THREADS: usize = 6;
+const POOL_THREADS: usize = 16;
 
 /// The crate's own thresholds, restated so a case can prove from its input which path it takes:
 /// `BARNES_HUT_BODIES` (`force_atlas2.rs`), `NEIGHBOUR_LIST_FROM` (`separate.rs`) and
@@ -700,7 +700,7 @@ fn one_empty_domain_settles_as_the_typescript_layout_did() {
 }
 
 #[test]
-fn the_same_input_gives_the_same_bytes_every_run_and_on_one_or_six_threads() {
+fn the_same_input_gives_the_same_bytes_every_run_and_on_one_or_sixteen_threads() {
     for name in ["synth-2000", "one-wide-domain"] {
         let case = read_case(name);
         let once = run_on(&case, 1);
