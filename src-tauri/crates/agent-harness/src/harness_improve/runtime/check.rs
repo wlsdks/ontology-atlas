@@ -705,58 +705,23 @@ fn read(
         set_progress(key, Status::Checking, done + 1, total);
     }
 
-    let mut memory_folders = Vec::new();
-    for home in &homes {
-        match env.parts.discover(&*env.fs, home, &root) {
-            Ok(found_folders) => memory_folders.extend(found_folders),
-            Err(Reason::NotFound) => {}
-            Err(reason) => partial.push(reason),
-        }
-    }
-    let mut indexes = Vec::new();
-    for folder in &memory_folders {
-        match env.parts.index_facts(&*env.fs, &folder_path(folder)) {
-            Ok(facts) => indexes.push(FolderIndex {
-                id: folder.id.clone(),
-                sha256: facts.map(|facts| facts.sha256),
-                written: 0,
-            }),
-            Err(reason) => partial.push(reason),
-        }
-    }
-    let chosen = chosen_folder(&mut memory_folders, state.chosen_folder.as_deref())
-        .and_then(|index| memory_folders.get(index))
-        .map(folder_path);
-    let mut load = SessionStartLoad {
+    let memory = read_memory(env.as_ref(), &homes, &root, state.chosen_folder.as_deref());
+    partial.extend(memory.partial);
+    let load = SessionStartLoad {
         instruction_bytes: env.parts.instruction_bytes(&*env.fs, &root).unwrap_or(0),
+        index_bytes: memory.index_bytes,
+        index_lines: memory.index_lines,
         ..SessionStartLoad::default()
     };
-    let (mut held, mut over_limit) = (Vec::new(), false);
-    if let Some(folder) = chosen.as_deref() {
-        if let Ok(Some(facts)) = env.parts.index_facts(&*env.fs, folder) {
-            load.index_bytes = facts.bytes;
-            load.index_lines = facts.lines;
-        }
-        for kind in Kind::ALL {
-            match env.parts.hold(&*env.fs, folder, kind, HOLD_LOCALE) {
-                Ok(Some(why)) => {
-                    over_limit |= matches!(why, Hold::OverLimit { .. });
-                    held.push(kind);
-                }
-                Ok(None) => {}
-                Err(reason) => partial.push(reason),
-            }
-        }
-    }
     Ok(CheckRead {
         rows,
         present: present.iter().map(|(id, _)| id.clone()).collect(),
         partial,
         folders: found.folders.iter().map(|folder| tilde(folder)).collect(),
-        memory_folders,
-        indexes,
-        held,
-        over_limit,
+        memory_folders: memory.folders,
+        indexes: memory.indexes,
+        held: memory.held,
+        over_limit: memory.over_limit,
         managed: env.parts.managed(&*env.fs),
         cleanup_days: homes
             .iter()
@@ -767,6 +732,67 @@ fn read(
         waiting,
         index_writes: state.index_writes,
     })
+}
+
+/// The repository's memory folders as they are now, and what a Keep asks of them.
+#[derive(Default)]
+pub(crate) struct MemoryRead {
+    pub(crate) folders: Vec<MemoryFolder>,
+    pub(crate) indexes: Vec<FolderIndex>,
+    /// Kinds the chosen folder takes no note of.
+    pub(crate) held: Vec<Kind>,
+    over_limit: bool,
+    index_bytes: u64,
+    index_lines: u32,
+    partial: Vec<Reason>,
+}
+
+/// Finds the memory folders of `root` in every config home; writes nothing.
+pub(crate) fn read_memory(
+    env: &Env,
+    homes: &[PathBuf],
+    root: &Path,
+    chosen_id: Option<&str>,
+) -> MemoryRead {
+    let mut memory = MemoryRead::default();
+    for home in homes {
+        match env.parts.discover(&*env.fs, home, root) {
+            Ok(found) => memory.folders.extend(found),
+            Err(Reason::NotFound) => {}
+            Err(reason) => memory.partial.push(reason),
+        }
+    }
+    for folder in &memory.folders {
+        match env.parts.index_facts(&*env.fs, &folder_path(folder)) {
+            Ok(facts) => memory.indexes.push(FolderIndex {
+                id: folder.id.clone(),
+                sha256: facts.map(|facts| facts.sha256),
+                written: 0,
+            }),
+            Err(reason) => memory.partial.push(reason),
+        }
+    }
+    let Some(chosen) = chosen_folder(&mut memory.folders, chosen_id)
+        .and_then(|index| memory.folders.get(index))
+        .map(folder_path)
+    else {
+        return memory;
+    };
+    if let Ok(Some(facts)) = env.parts.index_facts(&*env.fs, &chosen) {
+        memory.index_bytes = facts.bytes;
+        memory.index_lines = facts.lines;
+    }
+    for kind in Kind::ALL {
+        match env.parts.hold(&*env.fs, &chosen, kind, HOLD_LOCALE) {
+            Ok(Some(why)) => {
+                memory.over_limit |= matches!(why, Hold::OverLimit { .. });
+                memory.held.push(kind);
+            }
+            Ok(None) => {}
+            Err(reason) => memory.partial.push(reason),
+        }
+    }
+    memory
 }
 
 /// Whether a row was counted by today's reader: a row from before waiting turns were counted, or

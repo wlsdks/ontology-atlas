@@ -697,7 +697,7 @@
         "noLanes": "실행된 것 없음"
       },
       "source": "{hook} 훅이 이 저장소 Git 폴더에 쓰는 {file} 파일에서 읽었어요. Atlas는 읽기만 해요.",
-      "askRecordPrompt": "이 저장소의 {hook} 훅이 Push마다 걸린 시간을 기록하게 해 주세요. Atlas가 Harness › 검증 › Push에서 보여 줄 수 있게요.\n`git rev-parse --git-common-dir`가 알려 주는 폴더의 atlas-push-times.tsv에 이어 써 주세요. 형식 1: 한 줄에 기록 하나, 필드는 탭 하나로 나눠요.\nlane{tab}이름{tab}pass|fail|skip{tab}초[{tab}이유]\npush{tab}끝난 시각(Unix 초){tab}pass|fail{tab}훅 전체가 걸린 초{tab}브랜치[{tab}목표 초]\n- 훅이 실행했거나 건너뛴 검사마다 lane 줄을 하나씩 써 주세요. 건너뛴 경우 이유는 proven(같은 내용으로 앞서 통과함)이나 missing(도구가 설치되어 있지 않음)이고, 그 밖에는 비워 두세요.\n- 브랜치는 이 Push가 바꾸는 원격 브랜치 이름이에요. refs/heads/ 없이 공백으로 나눠 5개까지 쓰고, 없으면 -를 써 주세요.\n- 한 Push의 lane 줄과 push 줄은 훅이 끝날 때 한 번에 이어 써 주세요. 아무것도 실행하지 않은 Push는 push 줄만 쓰고, 중간에 멈춘 Push는 아무것도 쓰지 않아요.\n- 파일이 1,200줄을 넘으면 임시 파일과 이름 바꾸기로 마지막 1,000줄만 남겨 주세요.\n- 기록 때문에 Push가 실패하거나 느려지면 안 돼요. 오류는 모두 무시해 주세요.\n커밋하기 전에 바꾼 내용을 먼저 보여 주세요.",
+      "askRecordPrompt": "이 저장소의 {hook} 훅이 Push마다 걸린 시간을 기록하게 해 주세요. Atlas가 {screen} › {page} › {part}에서 보여 줄 수 있게요.\n`git rev-parse --git-common-dir`가 알려 주는 폴더의 atlas-push-times.tsv에 이어 써 주세요. 형식 1: 한 줄에 기록 하나, 필드는 탭 하나로 나눠요.\nlane{tab}이름{tab}pass|fail|skip{tab}초[{tab}이유]\npush{tab}끝난 시각(Unix 초){tab}pass|fail{tab}훅 전체가 걸린 초{tab}브랜치[{tab}목표 초]\n- 훅이 실행했거나 건너뛴 검사마다 lane 줄을 하나씩 써 주세요. 건너뛴 경우 이유는 proven(같은 내용으로 앞서 통과함)이나 missing(도구가 설치되어 있지 않음)이고, 그 밖에는 비워 두세요.\n- 브랜치는 이 Push가 바꾸는 원격 브랜치 이름이에요. refs/heads/ 없이 공백으로 나눠 5개까지 쓰고, 없으면 -를 써 주세요.\n- 한 Push의 lane 줄과 push 줄은 훅이 끝날 때 한 번에 이어 써 주세요. 아무것도 실행하지 않은 Push는 push 줄만 쓰고, 중간에 멈춘 Push는 아무것도 쓰지 않아요.\n- 파일이 1,200줄을 넘으면 임시 파일과 이름 바꾸기로 마지막 1,000줄만 남겨 주세요.\n- 기록 때문에 Push가 실패하거나 느려지면 안 돼요. 오류는 모두 무시해 주세요.\n커밋하기 전에 바꾼 내용을 먼저 보여 주세요.",
       "goal": "목표 {time}",
       "overGoal": "목표보다 {time} 더 걸렸어요",
       "key": {

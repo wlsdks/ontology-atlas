@@ -174,7 +174,7 @@ ports and their memory, and nothing here ends one. An app names more of its port
 | A worktree's next port | its branch, the servers and sessions there now | **Copy** |
 | macOS's AirPlay receiver, on 5000 or 7000 | the three steps to turn it off, what changes then, and the free ports nearby | opens the setting that turns it off |
 | Another app, or macOS | its name, its other ports, its memory and the free ports nearby | **Copy** |
-| A port of somebody Atlas cannot name | **In use, but Atlas cannot tell by what** | **Copy** a free one nearby |
+| A port of somebody Atlas cannot name | **In use by a program that is not in this list** | **Copy** a free one nearby |
 | A free port | **Nothing uses it**, and the nearest free ones | **Copy** |
 
 Who started a server is said only where a session or an agent is known to have; a session that

@@ -28,12 +28,18 @@ export const EMPTY_BOX: MessageBox = { draft: '', request: null, aside: '', isRe
 
 export const together = (...parts: string[]) => parts.filter((part) => part.trim() !== '').join('\n\n');
 
-/** What the person wrote into a request: their lines, less the line of the request they wrote on to. */
+/**
+ * What the person wrote into a request: their lines, less the line of the request they wrote on to. Once they
+ * changed or took out a line of it, the text is theirs as it stands: the rest alone would say something else.
+ */
 function wordsAddedTo(lead: string, draft: string): string {
   const asked = lead.split('\n').map((line) => line.trim()).filter((line) => line !== '').sort((a, b) => b.length - a.length);
+  const stands = (one: string, written: string) => written.startsWith(one) || written.endsWith(one);
+  const lines = draft.split('\n').map((line) => line.trim());
+  if (!asked.every((one) => lines.some((written) => stands(one, written)))) return draft.trim();
   const own = draft.split('\n').map((line) => {
     const written = line.trim();
-    const from = asked.find((one) => written.startsWith(one) || written.endsWith(one));
+    const from = asked.find((one) => stands(one, written));
     if (from === undefined) return line;
     return (written.startsWith(from) ? written.slice(from.length) : written.slice(0, -from.length)).trim();
   });

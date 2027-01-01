@@ -10,7 +10,7 @@ use super::super::contract::{
 };
 use super::super::memory::folders::folder_path;
 use super::super::memory::writes::Undone;
-use super::check::{CheckEnd, FolderIndex, chosen_folder, prune, run_check};
+use super::check::{CheckEnd, FolderIndex, chosen_folder, prune, read_memory, run_check};
 use super::env::random_bytes;
 use super::schedule::Trigger;
 use super::store::{PendingKeep, RepoState, repo_key};
@@ -87,7 +87,7 @@ const LOCALES: [&str; 4] = ["en", "ko", "ja", "zh"];
     reason = "kept whole until the function-size follow-up splits it"
 )]
 /// Keep: writes `kind`'s note through the memory module, over the index the last check read
-/// only, and freezes its starting point.
+/// only (or this press, where that check found no memory folder), and freezes its starting point.
 pub(crate) fn keep(
     runtime: &Runtime,
     root: &Path,
@@ -116,6 +116,14 @@ pub(crate) fn keep(
     if managed {
         return Err(WriteError::Managed);
     }
+    if state.memory_folders.is_empty() {
+        look_for_memory(runtime, root, &mut state);
+        if state.memory_folders.is_empty() {
+            return Err(WriteError::NoMemoryFolder);
+        }
+        store.save_state(&key, &mut state).map_err(failed)?;
+        (runtime.env.changed)(&key);
+    }
     if state.held.contains(&kind) {
         return Err(WriteError::Held);
     }
@@ -133,9 +141,6 @@ pub(crate) fn keep(
         .find(|proposal| proposal.kind == kind)
         .ok_or(WriteError::Held)?;
     let mut folders = state.memory_folders.clone();
-    if folders.is_empty() {
-        return Err(WriteError::NoMemoryFolder);
-    }
     // With several memory folders, a proposal waits for the person's choice.
     let folder = chosen_folder(&mut folders, state.chosen_folder.as_deref())
         .and_then(|index| folders.get(index))
@@ -210,6 +215,17 @@ pub(crate) fn keep(
     save_or_log(runtime, &key, &mut state);
     (runtime.env.changed)(&key);
     Ok(kept_row(&kept, &ledger, &state.edited))
+}
+
+/// Claude Code makes the folder the first time it remembers something, which may be after the last
+/// check; Keep's refusal asks the person to press again then.
+fn look_for_memory(runtime: &Runtime, root: &Path, state: &mut RepoState) {
+    let env = &runtime.env;
+    let homes = (env.homes)(&*env.fs);
+    let memory = read_memory(env, &homes, root, state.chosen_folder.as_deref());
+    state.memory_folders = memory.folders;
+    state.folder_indexes = memory.indexes;
+    state.held = memory.held;
 }
 
 /// Completes or reverses a Keep the app ended inside, as the next look, check or command finds

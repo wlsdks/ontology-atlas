@@ -141,3 +141,16 @@ it('selects the session in a worktree pressed by its path, whichever program run
   await settle(2000);
   expect(selected(work)).toBe(51);
 });
+
+it.each<[string, [pid: number, standsHere: boolean][], number]>([
+  ['the one at work there that was started in another folder', [[61, false]], 61],
+  ['the one started there before one that only works there', [[62, false], [63, true]], 63],
+])('selects in a worktree pressed by its path %s', async (_which, agents, found) => {
+  native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: (serial += 1), rows: [] });
+  const agentProcesses = agents.map(([pid, standsHere]) => ({ pid, tool: 'claudeCode', startedAt: STARTED / 1000, standsHere, terminal: null }));
+  const work = open(`/visited-${found}`, true, { ...snapshot, worktrees: [{ ...snapshot.worktrees[0], agentProcesses }] } as unknown as WorkStatusSnapshot);
+  await settle(0);
+  act(() => arrivingSession.write({ worktreePath: '/repo', repository: '/repo', isOfOpenFolder: true }));
+  await settle(2000);
+  expect(selected(work)).toBe(found);
+});

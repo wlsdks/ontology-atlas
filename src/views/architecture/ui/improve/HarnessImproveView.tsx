@@ -20,7 +20,7 @@ import { Button, Disclosure, useToast } from '@/shared/ui';
 import { HARNESS_ROWS, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
 import { StateDot, type StateTone } from '@/shared/ui/measure';
 
-import { checkedAgoMs, formatBytes, formatMilliseconds, formatShare, nextCheckHours, repositoryName } from '../../lib/improve-format';
+import { checkedAgoMs, formatBytes, formatMilliseconds, nextCheckHours, repositoryName } from '../../lib/improve-format';
 import { improveBoard, type Board } from './improve-board';
 import { ImproveBoard, rowKey, type BoardKey } from './ImproveBoard';
 import { CheckProgress, FirstCheckFacts, LastCheckPanel } from './improve-check-panels';
@@ -31,7 +31,7 @@ import { ImproveInfo } from './ImprovePopover';
 import { ImproveProposalDetail } from './proposal/ImproveProposalDetail';
 import { ImproveRead } from './ImproveRead';
 import { ImproveWeekly } from './ImproveWeekly';
-import { writeErrorText, type ImproveT } from './improve-text';
+import { shareWords, writeErrorText, type ImproveT } from './improve-text';
 import { useFocusAfterWrite } from './use-focus-after-write';
 
 const PROSE = 'max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)]';
@@ -58,7 +58,7 @@ function NoticeLine({ notice, t }: { notice: HarnessImproveNotice; t: ImproveT }
           hook: notice.hook,
           average: formatMilliseconds(notice.averageMs, locale),
           runs: notice.runs,
-          share: formatShare(notice.share, locale),
+          ...shareWords(t, notice.share, locale),
         })}
       </li>
     );
@@ -223,7 +223,12 @@ function ImproveBody({
 
   const dismiss = (kind: HarnessImproveKind, mode: HarnessImproveDismissMode) => run(() => actions.dismiss(kind, mode).catch(refusedPress));
   const restore = (kind: HarnessImproveKind) => void run(() => actions.restore(kind).catch(refusedPress));
-  const chooseFolder = (id: string) => void run(() => actions.chooseMemoryFolder(id).catch(refusedPress));
+  const chooseFolder = (id: string) =>
+    void run(async () => {
+      // What an Apply was refused for stood before there was a folder to write in.
+      setRefused(new Map());
+      await actions.chooseMemoryFolder(id).catch(refusedPress);
+    });
 
   if (state.status.kind === 'unsupported' || state.status.offReason === 'newerHistory') {
     return (

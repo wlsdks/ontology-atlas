@@ -154,10 +154,7 @@ pub(crate) fn file_name(path: &str) -> &str {
 fn is_runtime(runtime: Runtime, name: &str) -> bool {
     match runtime {
         Runtime::Node => matches!(name, "node" | "nodejs"),
-        Runtime::Python => name
-            .strip_prefix("python")
-            .or_else(|| name.strip_prefix("Python"))
-            .is_some_and(|version| version.bytes().all(|b| b.is_ascii_digit() || b == b'.')),
+        Runtime::Python => Runtime::named(name) == Some(Runtime::Python),
     }
 }
 

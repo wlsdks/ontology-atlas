@@ -90,8 +90,9 @@ pub(super) fn weekly(
             .filter(|at| (from..to).contains(*at))
             .count()
     };
+    // A check that drew no row fixed no week, so its count is of other days.
     let starting_sessions = previous
-        .filter(|_| same_rule)
+        .filter(|findings| same_rule && !findings.weekly.rows.is_empty())
         .and_then(|findings| findings.weekly.starting_sessions)
         .unwrap_or_else(|| sessions_in(start.saturating_sub(WEEK_MS), start));
     let week_sessions: Vec<usize> = (0..weeks)
