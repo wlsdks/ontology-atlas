@@ -202,6 +202,18 @@ describe('opening a code folder that has no map yet', () => {
     expect(result.current.pickedCodeProject).toBe('/Users/dana/my-product');
   });
 
+  it('asks first where a map stands under another name, which may be a sample', async () => {
+    mocks.found = { ...PLAIN, isCode: true, mapElsewhere: 'docs-map' };
+    const { result } = renderHook(() => useLocalVaultInternal());
+
+    await act(async () => {
+      await result.current.openAt(mocks.pickedPath!, { isOfChoice: false });
+    });
+
+    expect(result.current.pickedCodeProject).toBe('/Users/dana/my-product');
+    expect(mocks.putRecords).toHaveLength(0);
+  });
+
   it('opens nothing and asks where a new map was to be made in it, which would be written among the code or not at all', async () => {
     mocks.found = { ...PLAIN, isCode: true };
     const { result } = renderHook(() => useLocalVaultInternal());

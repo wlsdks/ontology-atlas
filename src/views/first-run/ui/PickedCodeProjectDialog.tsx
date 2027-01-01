@@ -4,6 +4,7 @@ import { useCallback, useEffect } from 'react';
 import { useLocalVault } from '@/entities/vault-session';
 import { BuildFromCodeConfirmDialog, useBuildFromCode, type ProjectVaultLocation } from '@/features/first-run-starter';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useCodeProjectHandoff } from '@/widgets/new-folder';
 
 /**
@@ -12,7 +13,7 @@ import { useCodeProjectHandoff } from '@/widgets/new-folder';
  * reaches that map's conversation and no other folder's.
  */
 export function PickedCodeProjectDialog() {
-  const { pickedCodeProject, dismissPickedCodeProject, openRecent } = useLocalVault('pickedCodeProject');
+  const { pickedCodeProject, dismissPickedCodeProject, openRecent, handle } = useLocalVault('pickedCodeProject', 'handle');
   const navigate = useNavigate();
   const { agent, prepare, handoff: handToAgent } = useCodeProjectHandoff();
   const build = useBuildFromCode({
@@ -31,5 +32,7 @@ export function PickedCodeProjectDialog() {
     void offerProject(pickedCodeProject);
   }, [pickedCodeProject, dismissPickedCodeProject, prepare, offerProject]);
 
-  return <BuildFromCodeConfirmDialog build={build} offerOpenAsIs agent={agent} />;
+  // Asked from its own Map, it is open as it is already.
+  const isOpen = handle !== null && build.location !== null && getTauriVaultRootPath(handle) === build.location.projectRoot;
+  return <BuildFromCodeConfirmDialog build={build} offerOpenAsIs={!isOpen} agent={agent} />;
 }

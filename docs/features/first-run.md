@@ -165,14 +165,16 @@ the picked folder itself, else its `atlas/`, else its `docs/ontology/`, and the
 screen says when the one inside opened. A project further down answers for itself: a repository
 called `atlas`, or a package of a monorepo with its own map, is not the map of the folder above. A
 door that makes a wiki or an organization writes in the folder picked, whatever map stands inside. Every screen calls a map by its project's name.
-A folder is code when its root holds a build file or it has more source files than notes, its own
+A folder is code when its root holds a build file or it has more source files than notes (a README is none of them), its own
 `docs/`, a wiki's `sources/`, hidden, dependency and build folders left out. A map kept anywhere else is not looked for;
 picking that folder opens it.
 
 Picking a code folder with no map in the folder picker (the rail's folder switcher, the first-run
 Open, the Library's Open folder) opens it as it is, asks nothing and writes nothing, and its first
 screen is Work (`landingOfFolder`), where a task is handed out; a person who goes to the Map from
-there stays on it. On the Map, **Build the map** shows the same confirm as Build from code, with the
+there stays on it, also where sample notes in the code name a kind. Where a map stands under another
+name (`docs-map`), which may be a sample, the confirm comes first and offers it. On the Map, **Build the map**, **make it
+by hand** and N show the same confirm as Build from code, with the
 exact `<project>/atlas` path; nothing is written until Create, which opens that folder, goes to the
 map and asks a ready agent for the first map. Where `atlas/` already holds other files no map is
 made among them: the press then sends the request at once and the map is made in the folder itself.

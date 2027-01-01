@@ -423,7 +423,8 @@ fn is_code(root: &VaultRoot, top: &[ListedName]) -> bool {
             let name = entry.name.as_str();
             if !entry.is_folder {
                 sources += usize::from(name == PACKAGE_LIST || is_source_file(name));
-                notes += usize::from(is_note_file(name));
+                // A README tells of the files beside it, so a repository of one script is code.
+                notes += usize::from(is_note_file(name) && !name.eq_ignore_ascii_case("README.md"));
                 continue;
             }
             if holds_own_work(&folder, name) {
@@ -697,6 +698,8 @@ mod tests {
             ("docs/c.md", PROSE),
         ]));
         assert!(!code(&[("README.md", PROSE)]));
+        assert!(code(&[("README.md", PROSE), ("src/cart.js", "")]));
+        assert!(!code(&[("plan.md", PROSE), ("src/cart.js", "")]));
         assert!(!code(&[("a.md", PROSE), ("requirements.txt", "")]));
         assert!(code(&[
             ("a.md", PROSE),

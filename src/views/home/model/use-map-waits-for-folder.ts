@@ -23,7 +23,11 @@ export function useMapWaitsForFolder(mapEntryTicket: number | null): boolean {
   const folder = vault.handle ? getTauriVaultRootPath(vault.handle) ?? vault.handle.name : null;
   const isMapAddress = useLocation({ select: ({ pathname }) => /\/topology\/?$/.test(pathname) });
   // Kept from the arrival on, so the pane that leaves does not turn into the map on its way out.
-  const [wentToMapOf] = useState(() => (isMapAddress && folder !== null && isEnteredFolder(folder) ? folder : null));
+  const entry = useLocation({ select: ({ state }) => state.__TSR_key });
+  const arrivedFor = () => (isMapAddress && folder !== null && isEnteredFolder(folder) ? folder : null);
+  const [{ at, wentToMapOf }, setArrival] = useState(() => ({ at: entry, wentToMapOf: arrivedFor() }));
+  // The map may stay on show between two addresses of its own: pressed again, it is gone to again.
+  if (at !== entry) setArrival({ at: entry, wentToMapOf: arrivedFor() ?? wentToMapOf });
   const landing = landingOfFolder(folder, loaded);
   const leavingFor = (landing === "library" || landing === "workStatus") && folder !== null && wentToMapOf === folder ? null : landing;
   const noConceptYet = arriving !== null && !contentsOfFolder(arriving).shape.map;

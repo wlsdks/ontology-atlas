@@ -149,12 +149,13 @@ export function useVaultChoice({
       const { handle, picked } = chosen;
       /*
        * Picking the project means its map (`resolveVaultHandle`), and the screen says when that is
-       * another folder than the picked one. Code with no map opens as it is; a door that was to make a map in it
+       * another folder than the picked one. Code with no map opens as it is, but one with a map under another name
+       * is asked about first, as it may be a sample; a door that was to make a map in it
        * hands it to the create confirm.
        */
       const wanted = options.starter?.shape ?? FULL_STARTER_SHAPE;
       const forMap = wanted.map && !wanted.organization;
-      const resolvedHandle = await resolveVaultHandle(handle, { detectCodeProject: forMap && options.starter !== undefined, followHeldMap: forMap });
+      const resolvedHandle = await resolveVaultHandle(handle, { asksForMap: !forMap ? 'never' : options.starter ? 'always' : 'whereOneStands', followHeldMap: forMap });
       if (!isCurrent()) return NOT_OPENED;
       if (resolvedHandle.codeProjectRoot !== null) {
         setPickedCodeProject(resolvedHandle.codeProjectRoot);

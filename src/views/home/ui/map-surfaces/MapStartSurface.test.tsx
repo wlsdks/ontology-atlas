@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -19,8 +19,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useNavigate: () => navigate,
 }));
 vi.mock('../../model/use-organization-offer', () => ({ useOrganizationOffer: () => null }));
-const isTaken = vi.hoisted(() => ({ now: false }));
-vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', () => ({ readProjectOutline: async () => ({ folders: [] }), readPickedFolder: async () => ({ atlasTaken: isTaken.now }) }));
+vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', () => ({ readProjectOutline: async () => ({ folders: [] }) }));
 beforeEach(() => navigate.mockReset());
 
 const openDock = vi.fn();
@@ -50,9 +49,8 @@ it.each([true, false])('with a key answering in the dock (open: %s), sets Claude
   expect(openDock).not.toHaveBeenCalled();
 });
 
-it.each([{ taken: false, asks: 1, sends: 0 }, { taken: true, asks: 0, sends: 1 }])('code opened itself gets its map beside it after the question, or in it where atlas holds other files (taken: $taken)', async ({ taken, asks, sends }) => {
-  isTaken.now = taken;
-  noteCodeFolder('/work/shop');
+it.each([{ taken: false, asks: 1, sends: 0 }, { taken: true, asks: 0, sends: 1 }])('code opened itself gets its map beside it after the question, or in it where atlas holds other files (taken: $taken)', ({ taken, asks, sends }) => {
+  noteCodeFolder('/work/shop', taken ? 'inside' : 'beside');
   const [askForMapIn, sendAnalyzeToAgent] = [vi.fn(), vi.fn()];
   const props = {
     vault: { manifest: null, handle: { name: 'shop' }, askForMapIn }, placeRoot: '/work/shop', firstMapRun: null, agentOpeningRequest: null,
@@ -60,8 +58,6 @@ it.each([{ taken: false, asks: 1, sends: 0 }, { taken: true, asks: 0, sends: 1 }
     orchestration: { analyzePrompt: 'Build', agentChatUsesRuntime: true, sendAnalyzeToAgent, openVaultAgent: openDock, agentDockOpen: false, hasEntered: false, directProvider: null },
   } as unknown as ComponentProps<typeof MapStartSurface>;
   render(<IntlProvider locale="en" messages={en}><MapStartSurface {...props} /></IntlProvider>);
-  expect(screen.getByTestId('map-start-build')).toBeDisabled();
-  await waitFor(() => expect(screen.getByTestId('map-start-build')).toBeEnabled());
   expect(screen.getByTestId('map-start').textContent?.includes('atlas/')).toBe(!taken);
   fireEvent.click(screen.getByTestId('map-start-build'));
   expect(askForMapIn).toHaveBeenCalledTimes(asks);

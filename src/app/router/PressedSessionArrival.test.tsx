@@ -34,7 +34,7 @@ vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', () => ({ readPick
 
 const inFront = (root: string) => Object.assign(vault, { handle: { root, name: 'shop' }, status: 'loaded' });
 /** What Rust reads in the folder: one granted for its code alone is refused. */
-let picked: (path: string) => Promise<{ map: string | null; isCode: boolean; projectRoot: null }>;
+let picked: (path: string) => Promise<{ map: string | null; mapElsewhere: string | null; isCode: boolean; projectRoot: null }>;
 let waiting: string | null;
 const press = async (text: string) => {
   waiting = text;
@@ -64,7 +64,7 @@ const open = async ({ address = '/ko/topology/?p=concept', isFollowed = true, ha
 
 beforeEach(() => {
   waiting = null;
-  picked = async () => ({ map: 'atlas', isCode: true, projectRoot: null });
+  picked = async () => ({ map: 'atlas', mapElsewhere: null, isCode: true, projectRoot: null });
   vault.openAt.mockReset().mockResolvedValue({ opened: true });
   vault.restoreAttempted = true;
   inFront('/dev/shop/atlas');
@@ -193,11 +193,19 @@ it('leaves the open project for a folder chosen for its code alone, and has Work
 });
 
 it('opens the project of code without a map, as it is', async () => {
-  picked = async () => ({ map: null, isCode: true, projectRoot: null });
+  picked = async () => ({ map: null, mapElsewhere: null, isCode: true, projectRoot: null });
   await open();
   await press(session(42, '/dev/tools'));
   await waitFor(() => expect(arrivingSession.read()).toEqual(arrived(42, '/dev/tools')));
   expect(vault.openAt).toHaveBeenCalledOnce();
+});
+
+it('opens no project whose map stands under another name, which asks first', async () => {
+  picked = async () => ({ map: null, mapElsewhere: 'docs-map', isCode: true, projectRoot: null });
+  await open();
+  await press(session(42, '/dev/tools'));
+  await waitFor(() => expect(arrivingSession.read()).toEqual(arrived(42, '/dev/tools', false)));
+  expect(vault.openAt).not.toHaveBeenCalled();
 });
 
 it('waits at launch for the folder of the last run, which may be the one', async () => {
