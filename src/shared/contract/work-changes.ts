@@ -241,7 +241,12 @@ export type TaskRead = { "kind": "read",
  * The commit it is counted from: where the branch began, or the newest commit of the main
  * branch it has taken in since.
  */
-since: string, total: Total, landed: Landed,
+since: string, total: Total,
+/**
+ * Files that wait for a commit, as Git listed them for this answer. `null` where it did not list
+ * every one.
+ */
+uncommitted: Count | null, landed: Landed,
 /**
  * The one last changed on disk first, those gone from it at the end. At most 2,000 of them.
  */

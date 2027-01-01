@@ -68,6 +68,7 @@
     "failed": "无法读取过去一年",
     "tryAgain": "重试",
     "openImprove": "打开改进",
+    "setName": "在 Git 中设置",
     "notRefreshed": "无法读取最新记录，因此显示 {date} 读取的记录。",
     "failure": {
       "starting": "Atlas 仍在启动。",
@@ -87,7 +88,8 @@
   "missing": {
     "commits": {
       "no-repository": "此文件夹不在 Git 仓库中，因此未统计提交。",
-      "no-person": "Git 中没有设置姓名和邮箱，因此无法分辨哪些是你的提交。请在终端中用 git config user.name 和 git config user.email 设置。",
+      "no-person": "Git 中没有设置姓名和邮箱，因此无法分辨哪些是你的提交。",
+      "no-person-elsewhere": "Git 中没有设置姓名和邮箱，因此无法分辨哪些是你的提交。请在终端中用 git config user.name 和 git config user.email 设置。",
       "history-cut": "仓库只有最近的历史，因此未统计较早的提交。",
       "code-unreached": "无法访问已连接的代码文件夹，因此未统计其中的记录。",
       "too-slow": "读取 Git 历史用时过长，因此未统计提交。",

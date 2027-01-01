@@ -19,13 +19,15 @@ export interface ForClosedWindow {
   readonly tellsOfWorkOverMinutes: number | null;
   /** For what Moru comes out on the screen of a Mac. */
   readonly comesOut: ComesOut;
+  /** The language the window shows, which the menu bar speaks too, also at the next start before a page is there. */
+  readonly language: string | null;
   /** The schedule that ran last in this page, where its end has something to say. */
   readonly lastRun: LastRun | null;
 }
 
 export const STAYS_IN: ComesOut = { forWaits: false, forFailures: false, afterWorkMinutes: null, forNews: false, forShows: false };
 
-const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null, comesOut: STAYS_IN, lastRun: null };
+const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null, comesOut: STAYS_IN, language: null, lastRun: null };
 let known = NOTHING;
 const listeners = new Set<() => void>();
 

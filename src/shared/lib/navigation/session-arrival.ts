@@ -62,6 +62,11 @@ export function openWorktreeInWork(at: WorktreePressed, { repository, openFolder
   pressedSession.write({ ...at, repository, folders: [openFolder], others: [] });
 }
 
+/** Opens Work on a task that was started here. */
+export function openTaskInWork(task: string, { repository, openFolder }: { repository: string; openFolder: string }): void {
+  pressedSession.write({ task, repository, folders: [openFolder], others: [] });
+}
+
 /** The conversation pressed in the hand's control on the screen, by its id, until the shell has gone there. */
 export const pressedHandTalk = heldForNow<string>();
 

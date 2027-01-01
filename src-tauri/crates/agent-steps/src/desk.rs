@@ -606,8 +606,9 @@ fn writes_down(
         let (back, ours): (Vec<StepFile>, Vec<StepFile>) =
             files.partition(|file| is_back(&log, step.of(), file));
         step.files = ours;
-        let back = back.into_iter().map(|file| file.path);
-        step.untold.unsure.extend(back);
+        for file in &back {
+            step.untold.is_unsure_of(file);
+        }
         for (file, by) in std::mem::take(waiting) {
             if is_back(&log, step.of(), &file) {
                 continue;
@@ -767,13 +768,13 @@ impl Span<'_> {
             let may_be_of: MayBeOf = may_be_of.collect();
             let since = self.since;
             if others_too {
-                untold.of_others_too.push(path.to_owned());
+                untold.is_of_others_too(file);
             } else if since.is_late || since.is_unsure || since.unsure.contains(path) {
-                untold.unsure.push(path.to_owned());
+                untold.is_unsure_of(file);
             } else if is_written {
                 files.push(file.clone());
             } else {
-                untold.unsure.push(path.to_owned());
+                untold.is_unsure_of(file);
                 if !may_be_of.is_empty() {
                     waiting.push((file.clone(), may_be_of));
                 }

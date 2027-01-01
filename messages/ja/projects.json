@@ -4,6 +4,7 @@
     "title": "{folder}にプロジェクトが{count, number}件あります",
     "soFar": "{folder}でこれまでに{count, number}件見つかりました",
     "lead": "開くものだけ選んでください。最近作業した{recent, number}件を選んでおきました。",
+    "leadOpen": "開くものだけ選んでください。今開いている{count, number}件を選んでおきました。",
     "leadNone": "開くものだけ選んでください。",
     "leadNames": "{count, number}個のフォルダーを調べました。今選んでもかまいません。",
     "leadSlow": "ディスクが遅いため、まだ調べています。待たずに今選んでもかまいません。",

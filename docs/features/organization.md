@@ -135,7 +135,9 @@ plan, the answer's shape and the hand test that set its order live in
   map's not-known mark where no answer stands), the kind over the whole
   sentence, so the row grows with it, and whom to ask (two seats by name and
   the rest as a count). A row opens the risk
-  in place, the list at the left and the detail at the right, where each
+  in place, the list at the left (two rows with one title and kind name what
+  tells them apart: the other goal, the relation or the seat to ask) and the
+  detail at the right, where each
   answer it rests on shows the claims and quotes behind it with
   Organization's own claim line, Open in Organization goes to the
   document (`?document=&says=`) and scrolls to the first answer the risk rests
@@ -311,7 +313,9 @@ dropped, and it stays where it was dropped. The camera fits everything on the
 first read, and opening settles once (`arrival.ts`, the choreography step,
 1.2 s): the camera eases in from a little farther out while the units and
 their pools come in first and their members and lines after them; it never
-restarts, and reduced motion shows the settled picture at once. Documents an
+restarts, and reduced motion shows the settled picture at once. A map still as
+fitted is fitted again when its window changes size; a view the person moved stays,
+and keeps the open document clear of its panel. Documents an
 agent writes later appear among the rest and move nothing already shown. The positions shown are kept per folder for the
 session, in memory only, and sent with each read so the layout keeps them.
 Reduced motion: no glide, no tug, focus changes at once. The frame loop
@@ -626,7 +630,8 @@ out.
   back](library/workspace.md)). The dialog then
   closes, focus returns to the button that opened it, and the folder is read
   again. Show sources in Finder stands in it as a quiet link. Escape and Close
-  write nothing.
+  write nothing, and a half-written note waits in the dialog, also once the
+  person went to another screen and came back.
 - **While a read of the sources runs** (from the press until the folder is
   read again after the turn), a folder with no documents keeps its body, also
   after the turn has written the first ones. The sentence says how many sources
@@ -1597,8 +1602,10 @@ arrows, counted by its tests.
   skips, a turn under its row for a return; it bends only in a lane of a gap
   between columns. Two arrows between the same steps share their ports and
   part in their own lanes. Every arrow starts and ends the same gap from the
-  marks it meets, and its `if` stands whole over the arrow where it leaves,
-  wrapped, stacked upward when a step has several. Guaranteed and tested: no
+  marks it meets, and its `if` stands whole, wrapped, against its own arrow and
+  nearer to it than to any other: over the level run of an arc or a return,
+  beside the turn into the row it goes to, over the top arrow out of a step, or
+  under the bottom one. Guaranteed and tested: no
   arrow comes nearer another mark than that gap, and none within 4 px of a
   word or another arrow's `if`; no word overlaps another. Not guaranteed:
   arrows may cross each other. Gaps and rows reserve that room; nothing is

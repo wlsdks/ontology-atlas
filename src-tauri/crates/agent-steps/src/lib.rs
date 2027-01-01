@@ -18,6 +18,7 @@ mod git;
 mod homes;
 mod looks;
 mod merge;
+mod same_text;
 mod secrets;
 mod step;
 mod step_log;
@@ -26,6 +27,7 @@ mod waits;
 
 pub use desk::{CallWrites, Settings, StepDesk, WatchedTalk};
 pub use files::{FileKind, MOST_OF_A_FILE};
+pub use same_text::Writers;
 pub use step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
 pub use step_log::{KEEP_FOR_DAYS, Limits, MOST_KEPT};
 pub use take_back::{

@@ -42,7 +42,10 @@ export function useTaskProjects(repository: string, home: string | null): TaskPr
     const own = home === null ? null : projectOfHome(home, repository);
     const isListed = own !== null && [own, ...added].some((path) => isSameProject(path, repository));
     const alone = [own, isListed ? null : repository].filter((path) => path !== null && path !== '') as string[];
-    const together = opened?.projects.length ? opened.projects : alone.map(aloneAt);
+    const several = opened?.projects ?? [];
+    // A folder opened by itself after several were opened together is open beside them.
+    const isApart = own !== null && !several.some(({ path }) => isSameProject(path, own));
+    const together = several.length === 0 ? alone.map(aloneAt) : [...several, ...(isApart ? [aloneAt(own)] : [])];
     const beside = added.filter((path) => !together.some((one) => isSameProject(one.path, path)));
     if (beside.length === 0 && together.length < 2) return null;
     const projects = [...together, ...beside.map(aloneAt)];

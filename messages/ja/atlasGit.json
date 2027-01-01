@@ -1113,6 +1113,7 @@
     "asked": "{when}の依頼",
     "files": "{count, number}ファイル",
     "filesOf": "依頼{requests, number}件で{count, number}ファイル",
+    "tasksOf": "作業{count, number}件",
     "stands": {
       "partly": "一部を元に戻し済み",
       "takenBack": "元に戻し済み"
@@ -1139,6 +1140,7 @@
     "noLines": "このファイルの変わった行はここには表示しません。",
     "sharedFiles": "同じフォルダで別のエージェントも作業していたときに変わった{count, number}ファイルは、誰が変えたか分からないため元に戻しません：{names}",
     "unsureFiles": "エージェントが変えたのか自分で変えたのか区別できない{count, number}ファイルは元に戻しません：{names}",
+    "alsoWrittenFiles": "{when}の依頼で{agent}も同じ内容を残した{count, number}ファイルは元に戻しません：{names}。誰にも必要のない内容なら、ファイルを自分で直すか削除してください。",
     "wasThere": "以前からフォルダにあり、いまGitに見えるようになった{count, number}ファイルはそのまま残します。Atlasは控えを残しません：{names}",
     "notSeen": "コマンド{count, number}件は、Atlasがファイルの確認に間に合いませんでした。そのとき変わったものはここにない場合があり、元に戻しません。",
     "secretFiles": "パスワードやキーを含むかもしれない{count, number}ファイルも変わりました。Atlasは控えを残しません。",
@@ -1168,6 +1170,8 @@
       "hasAnotherName": "このディスクでは、別の名前も同じファイルを指しています。",
       "changedSince": "同じ行がその後また変わりました。",
       "changedSinceBy": "{when}の依頼で{agent}も同じ行を変えました。",
+      "alsoWritten": "別のエージェントもこのファイルに同じ内容を残しました。元に戻すとその作業まで消えるおそれがあるため、そのままにします。誰にも必要のない内容なら、ファイルを自分で直すか削除してください。",
+      "alsoWrittenBy": "{when}の依頼で{agent}もこのファイルに同じ内容を残しました。元に戻すとその作業まで消えるおそれがあるため、そのままにします。誰にも必要のない内容なら、ファイルを自分で直すか削除してください。",
       "asTheyAre": "{count, number}ファイルには元に戻すものが残っていません。"
     },
     "said": {
@@ -1175,9 +1179,11 @@
       "broughtBack": "{count, number}ファイルをもう一度入れました",
       "nothing": "変わったファイルはありません",
       "notCommitted": "まだコミットしていません。Changesで確認できます。",
+      "notCommittedThere": "まだコミットしていません。作業のフォルダにあります：{folders}",
       "stagedApart": "{count, number}ファイルは、元に戻す前の内容がステージに残っています。いまコミットするとその内容が入るため、先にステージし直すかステージから外してください：{names}",
       "moved": "その間に変わった{count, number}ファイルはそのままにしました：{names}",
-      "unknown": "最後まで終わったか分かりません。Changesで確認してください。"
+      "unknown": "最後まで終わったか分かりません。Changesで確認してください。",
+      "unknownThere": "最後まで終わったか分かりません。{folders}のファイルを確認してください。"
     }
   }
 }

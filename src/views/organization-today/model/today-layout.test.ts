@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { OrganizationRisk } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { dayLine, daysFrom, newGroups, nextDays, partiesOf, partiesWording, riskLabel, riskMarkStep, riskNext, riskSentence, splitQuestions } from './today-layout';
+import { dayLine, daysFrom, newGroups, nextDays, partiesOf, partiesWording, riskApart, riskLabel, riskMarkStep, riskNext, riskSentence, splitQuestions } from './today-layout';
 
 const risk = (parts: Partial<OrganizationRisk>): OrganizationRisk => ({
   kind: 'differingOnPath', about: [{ slug: 'organization/decisions/limit', title: 'Limit' }], reasons: [], ask: [], mine: false, linkedFrom: 0, daysLate: null, daysUntil: null, ...parts,
@@ -32,6 +32,14 @@ describe('a risk row', () => {
     expect(riskSentence(risk({ kind: 'oneSeat', about: [limit, refunds, intake] }))).toEqual({ kind: 'oneSeat', subject: 'Limit', count: 2 });
     expect(riskSentence(risk({ kind: 'thinLoadBearing', linkedFrom: 4, reasons: [reason('thin', 'Finance lead')] })))
       .toEqual({ kind: 'thin', subject: 'Limit', count: 4, says: 'decided_by', answer: 'Finance lead' });
+  });
+
+  it('is told from one with the same title and kind by the first part that differs', () => {
+    const goal = { slug: 'organization/goals/faster', title: 'Faster' };
+    const pulls = (title: string) => risk({ kind: 'opposed', about: [goal, { slug: title, title }] });
+    const unsaid = (says: string) => risk({ about: [goal, { slug: 'organization/work/intake', title: 'Intake' }], reasons: [{ ...reason(null, null), says }] });
+    const risks = [pulls('Cheaper'), pulls('Safer'), unsaid('decided_by'), unsaid('access_granted_by'), risk({ kind: 'blocked', about: [goal], daysLate: 2 }), risk({ kind: 'blocked', about: [goal], daysLate: 3 })];
+    expect(risks.map((each) => riskApart(each, risks, (says) => says, (names) => names.join()))).toEqual(['Cheaper', 'Safer', 'decided_by', 'access_granted_by', null, null]);
   });
 
   it('says nothing when a part its sentence needs is missing', () => {

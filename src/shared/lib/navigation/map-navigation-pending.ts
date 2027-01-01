@@ -14,6 +14,8 @@ interface MapNavigationPending {
   underWay: string;
   phase: 'preparing' | 'stalled';
   focusCanvas: boolean;
+  /** The page under the held screen takes the focus as it arrives: what opens on the map asks for it only once. */
+  isPageLive: boolean;
 }
 
 /** Whether the screen at `pathname` is not a move made since the press: the one pressed from, or the one then on its way. */
@@ -37,7 +39,16 @@ export function useMapNavigationPending() {
   return useSyncExternalStore(subscribe, readMapNavigationPending, () => null);
 }
 
+/** Holds the screen on show until the map has drawn, for a move the router makes itself. */
+export function holdScreenForMap(from: string): void {
+  begin(() => undefined, from, { focusCanvas: false, isPageLive: true });
+}
+
 export function beginMapNavigation(navigate: () => void, from: string, focusCanvas = false): number | null {
+  return begin(navigate, from, { focusCanvas, isPageLive: false });
+}
+
+function begin(navigate: () => void, from: string, { focusCanvas, isPageLive }: Pick<MapNavigationPending, 'focusCanvas' | 'isPageLive'>): number | null {
   const underWay = stripLocalePrefix(readCrossfadeTarget() ?? window.location.pathname);
   // The rail marks this press from here on, whichever way it goes on.
   dropRouteCrossfade();
@@ -54,7 +65,7 @@ export function beginMapNavigation(navigate: () => void, from: string, focusCanv
   timeout?.();
   const id = ++sequence;
   flushSync(() => {
-    current = { id, from, underWay, phase: 'preparing', focusCanvas };
+    current = { id, from, underWay, phase: 'preparing', focusCanvas, isPageLive };
     emit();
   });
   // The rail's mark is painted before the map's work holds the thread; the screen stands until the map takes its place.

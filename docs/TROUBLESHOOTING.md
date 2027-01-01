@@ -56,6 +56,12 @@ Your `.md` file has the opening `---` but no closing `---`. The frontmatter pars
 
 Fix: open the offending file (`validate_vault` names its slug) and add the closing `---` line.
 
+### `validate_vault` reports `not-utf8`
+
+The file holds bytes that are not UTF-8 text, for example because an editor saved it as UTF-16 or in an older encoding. What they say is not read, and no tool writes to the file. A concept in a file saved as UTF-16 has lost its `kind`; one in an older encoding such as Latin-1 keeps it, with the letters that could not be read replaced.
+
+Fix: save the file again as UTF-8.
+
 ### `validate_vault` warns `missing-kind` / `unknown-kind`
 
 - `missing-kind` (warning, not error) — the frontmatter has ontology signal keys (`domain`, `capabilities`, `elements`, `relates`, `dependencies`) but no `kind:`. Add `kind: capability` (or domain/element/document/project). An architecture profile and a page in `repeated-fixes/` carry no `kind:` by format and are not warned about; add none.

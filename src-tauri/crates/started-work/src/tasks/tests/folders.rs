@@ -89,3 +89,20 @@ fn a_moved_folder_is_read_where_it_is_and_one_nobody_can_tell_of_is_not_called_g
     fs::create_dir(&second.folder).unwrap();
     assert_eq!(desk.stands(second.id), Standing::Unknown);
 }
+
+#[test]
+fn the_branch_of_the_main_checkout_is_the_base_where_no_usual_name_and_no_remote_is() {
+    let desk = Desk::new();
+    let shop = desk.at("shop");
+    git(&shop, &["branch", "-m", "trunk"]);
+    let task = desk.started("fix the payment");
+    assert_eq!(desk.folders().main_line, ["refs/heads/trunk"]);
+    let from_the_worktree = desk.work.task_folders(&task.folder).unwrap();
+    assert_eq!(from_the_worktree.main_line, ["refs/heads/trunk"]);
+
+    git(&shop, &["remote", "add", "origin", "nowhere"]);
+    assert!(
+        desk.folders().main_line.is_empty(),
+        "a remote may have another"
+    );
+}

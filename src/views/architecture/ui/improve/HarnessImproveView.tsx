@@ -20,7 +20,7 @@ import { Button, Disclosure, useToast } from '@/shared/ui';
 import { HARNESS_ROWS, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
 import { StateDot, type StateTone } from '@/shared/ui/measure';
 
-import { checkedAgoMs, formatBytes, formatMilliseconds, formatShare, nextCheckHours, repositoryName } from '../../lib/improve-format';
+import { checkedAgoMs, formatBytes, formatMilliseconds, nextCheckHours, repositoryName } from '../../lib/improve-format';
 import { improveBoard, type Board } from './improve-board';
 import { ImproveBoard, rowKey, type BoardKey } from './ImproveBoard';
 import { CheckProgress, FirstCheckFacts, LastCheckPanel } from './improve-check-panels';
@@ -31,7 +31,7 @@ import { ImproveInfo } from './ImprovePopover';
 import { ImproveProposalDetail } from './proposal/ImproveProposalDetail';
 import { ImproveRead } from './ImproveRead';
 import { ImproveWeekly } from './ImproveWeekly';
-import { writeErrorText, type ImproveT } from './improve-text';
+import { shareWords, writeErrorText, type ImproveT } from './improve-text';
 import { useFocusAfterWrite } from './use-focus-after-write';
 
 const PROSE = 'max-w-[var(--measure-prose)] text-body text-[color:var(--color-text-secondary)]';
@@ -58,7 +58,7 @@ function NoticeLine({ notice, t }: { notice: HarnessImproveNotice; t: ImproveT }
           hook: notice.hook,
           average: formatMilliseconds(notice.averageMs, locale),
           runs: notice.runs,
-          share: formatShare(notice.share, locale),
+          ...shareWords(t, notice.share, locale),
         })}
       </li>
     );
@@ -223,7 +223,12 @@ function ImproveBody({
 
   const dismiss = (kind: HarnessImproveKind, mode: HarnessImproveDismissMode) => run(() => actions.dismiss(kind, mode).catch(refusedPress));
   const restore = (kind: HarnessImproveKind) => void run(() => actions.restore(kind).catch(refusedPress));
-  const chooseFolder = (id: string) => void run(() => actions.chooseMemoryFolder(id).catch(refusedPress));
+  const chooseFolder = (id: string) =>
+    void run(async () => {
+      // What an Apply was refused for stood before there was a folder to write in.
+      setRefused(new Map());
+      await actions.chooseMemoryFolder(id).catch(refusedPress);
+    });
 
   if (state.status.kind === 'unsupported' || state.status.offReason === 'newerHistory') {
     return (
@@ -262,7 +267,7 @@ function ImproveBody({
 
   const board = improveBoard(state);
   const selected = resolveSelection(board, chosen);
-  const needsFolder = state.memoryFolders.length > 1 && !state.memoryFolders.some((folder) => folder.chosen);
+  const needsFolder = state.memoryFolders.length > 0 && !state.memoryFolders.some((folder) => folder.chosen);
   const empty = state.read.sessions + state.read.subagents === 0 && state.read.notes === 0 && state.proposals.length === 0;
   /* Nothing read yet only because every session found is still being written. */
   const onlyRunning = empty && state.read.waitingSessions + state.read.waitingSubagents > 0;
@@ -272,8 +277,8 @@ function ImproveBody({
     ? t('empty.waitingTitle')
     : empty
       ? t('empty.title')
-      : waiting.length > 0
-        ? t('stage.proposals', { count: waiting.length })
+      : state.proposals.length > 0
+        ? t('stage.proposals', { count: state.proposals.length })
         : t('stage.nothing');
   const lead =
     empty || needsFolder ? null
@@ -284,6 +289,12 @@ function ImproveBody({
   const ranks = new Map(waiting.map((proposal, index) => [proposal.kind, index + 1] as const));
 
   const selectedRow = board.groups.flatMap((group) => group.rows).find((row) => rowKey(row) === selected) ?? null;
+  /* A folder the press found is named, so what it says waits for the state that has its path. */
+  const refusalOf = ({ kind, file }: HarnessImproveProposal) => {
+    const error = refused.get(kind) ?? null;
+    const about = error === 'memoryFolderFound' ? state.read.memoryPath : file;
+    return refused.has(kind) && about !== null ? { error, file: about } : null;
+  };
   const detail =
     selectedRow?.group === 'proposals' && !needsFolder ? (
       <ImproveProposalDetail
@@ -293,7 +304,7 @@ function ImproveBody({
         proposal={selectedRow.proposal}
         repoName={repositoryName(repoRoot)}
         busy={busy}
-        refused={refused.has(selectedRow.kind) ? { error: refused.get(selectedRow.kind) ?? null } : null}
+        refused={refusalOf(selectedRow.proposal)}
         onKeep={() => void keep(selectedRow.proposal)}
         onDismiss={(mode) => void dismiss(selectedRow.kind, mode)}
         t={t}
@@ -336,12 +347,12 @@ function ImproveBody({
             {looked.length === 0 ? t('empty.bodyNowhere') : t(onlyRunning ? 'empty.waitingBody' : 'empty.body', { paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked) })}
           </p>
         ) : needsFolder ? (
-          <ImproveMemoryFolders folders={state.memoryFolders} busy={busy} onChoose={chooseFolder} />
+          <ImproveMemoryFolders folders={state.memoryFolders} chosenIsMissing={state.chosenFolderMissing} busy={busy} onChoose={chooseFolder} />
         ) : (
           <div className="flex flex-col gap-2">
             <ImproveBoard board={board} selected={selected} onSelect={(key) => { setChosen(key); setUndone(null); }} t={t} />
             {state.moreCount > 0 ? (
-              <p className="px-2.5 text-label text-[color:var(--color-text-tertiary)]" data-testid="harness-improve-more">
+              <p className="text-label text-[color:var(--color-text-tertiary)]" data-testid="harness-improve-more">
                 {t('proposal.more', { count: state.moreCount })}
               </p>
             ) : null}
@@ -350,7 +361,7 @@ function ImproveBody({
 
         {state.weekly.rows.length > 0 && !empty ? (
           <section aria-labelledby={weeklyId} className="flex flex-col gap-2 pt-2">
-            <h3 id={weeklyId} className="border-b border-[color:var(--color-border-strong)] px-2.5 pb-2 text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+            <h3 id={weeklyId} className="border-b border-[color:var(--color-border-strong)] pb-2 text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
               {t('since.weeklyTitle')}
             </h3>
             <ImproveWeekly state={state} ranks={ranks} labelledBy={weeklyId} t={t} />

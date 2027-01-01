@@ -1,9 +1,10 @@
 import { useBlocker } from '@tanstack/react-router';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { hasStoredDrafts } from '@/entities/docs-vault';
 import { answerQuit, followQuitAsks, followWhatRustKnows, tellQuitAsks } from './tauri-quit';
+import { knowForClosedWindow } from '@/shared/lib/desktop-shell/closed-window';
 import { dropGrowthReplayRequest } from '@/shared/lib/map-canvas/growth-replay-request';
 import { nothingRunning, runningThings, subscribeRunning } from '@/shared/lib/navigation/running-things';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
@@ -73,7 +74,9 @@ function useLastWrittenIn() {
  * can also quit once the agents are done.
  */
 function useQuitAsks(): boolean {
+  const language = useLocale();
   const [canEndWhenDone, setCanEndWhenDone] = useState(false);
+  useEffect(() => knowForClosedWindow({ language }), [language]);
   useEffect(() => {
     const tell = () => void tellQuitAsks(endingAsks);
     tell();

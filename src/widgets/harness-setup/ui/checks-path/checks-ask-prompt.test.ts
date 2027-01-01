@@ -1,11 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { createTranslator } from 'use-intl';
 import { describe, expect, it } from 'vitest';
+
+import ko from '../../../../../messages/ko.json';
 
 import { buildChecksPath } from '../../model/checks-path/build-checks-path';
 import type { JobRow, PathStage } from '../../model/checks-path/checks-path-types';
-import { askJobPrompt, askPushPrompt } from './checks-ask-prompt';
+import { askJobPrompt, askPushPrompt, askRecordPrompt } from './checks-ask-prompt';
 import { visibleLines } from '@/shared/lib/agent-request/visible-text';
 
 const FIXTURES = join(__dirname, '../../../../../tests/fixtures/harness-checks-path');
@@ -117,4 +120,9 @@ describe('ask drafts and copied text', () => {
   it('copies commands one a line, without bidi or invisible controls', () => {
     expect(visibleLines(['a\u202Eb', 'c\nd\u200B'])).toBe('ab\nc d');
   });
+});
+
+it('names the place a request points at by the words its tab and heading show', () => {
+  const inKorean = createTranslator({ locale: 'ko', messages: ko, namespace: 'harness' }) as unknown as typeof say;
+  expect(askRecordPrompt(null, inKorean)).toContain(`${ko.harness.title} › ${ko.harness.views.checks} › ${ko.harness.checks.path.stage.push.name}`);
 });

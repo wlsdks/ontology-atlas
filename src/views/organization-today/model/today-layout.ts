@@ -202,3 +202,20 @@ export function nextDays<P extends { due: string | null }>(today: string, promis
     return { day, promises: promises.filter((promise) => promise.due === day) };
   });
 }
+
+/** The names and the relation `risk`'s sentence puts beside its subject, then whom to ask. */
+function besideSubject(risk: OrganizationRisk, says: (relation: string) => string, names: (titles: readonly string[]) => string): string[] {
+  const sentence = riskSentence(risk);
+  const relation = sentence && 'says' in sentence ? says(sentence.says) : '';
+  const others = sentence?.kind === 'opposedBy' ? sentence.opposers : risk.about.slice(1).map(titleOf);
+  return [names(others), relation, names(risk.ask.map(titleOf))];
+}
+
+/** What tells `risk` from the others of `risks` whose row has the same title, kind and days; `null` where its row stands alone. */
+export function riskApart(risk: OrganizationRisk, risks: readonly OrganizationRisk[], says: (relation: string) => string, names: (titles: readonly string[]) => string): string | null {
+  const rowOf = (of: OrganizationRisk) => [titleOf(of.about[0]), riskLabel(of), of.daysLate].join('\u0000');
+  const alike = risks.filter((other) => other !== risk && rowOf(other) === rowOf(risk));
+  if (alike.length === 0) return null;
+  const theirs = alike.map((other) => besideSubject(other, says, names));
+  return besideSubject(risk, says, names).find((part, at) => part && theirs.every((parts) => parts[at] !== part)) ?? null;
+}

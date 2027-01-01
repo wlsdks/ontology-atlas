@@ -531,6 +531,7 @@ export function OntologyHexBoardMap({
         routes = [...laid.routes];
         if (laid.pending) again = true;
       } else focusRoutesRef.current.clear();
+      const free = chromeRef.current?.free;
       const { stats, textBoxes, plateBoxes } = drawBoard(
         ctx,
         layout,
@@ -560,6 +561,7 @@ export function OntologyHexBoardMap({
           reducedMotion,
           sweep,
           measure,
+          inView: free ? { left: free.x, right: free.x + free.width } : undefined,
         },
         T,
         scene,

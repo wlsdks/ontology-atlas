@@ -16,7 +16,7 @@ use crate::document_judgement::Claim;
 use crate::folder_read::FolderRead;
 use crate::folder_reading::Reading;
 use crate::organization_report::{bare_words, repeats_a_bare_quote};
-use crate::shape::{Basis, Day, DocumentType, HELD_BY, fact_name, fact_name_key};
+use crate::shape::{Basis, Day, DocumentType, HELD_BY, fact_name, fact_name_key, relation};
 use crate::source_text::squash;
 
 /// What a line rests on, weakest first.
@@ -25,10 +25,11 @@ use crate::source_text::squash;
 pub enum Mark {
     /// A line that states and cites nothing.
     Unsupported,
-    /// A cited document that does not exist, or a place on it that has no standing answer and
-    /// that its type does not expect.
+    /// A cited document or fact that does not exist, or a place whose every answer was withdrawn
+    /// and that its type does not expect.
     Gone,
-    /// A place the document's type expects and nobody answers now: the overview's not known yet.
+    /// A place the document's type has and nobody answers: the overview's not known yet, and a
+    /// relation nobody has filled.
     Unknown,
     /// A cited place where accounts differ and nobody has ruled.
     Unsettled,
@@ -328,11 +329,18 @@ impl<'a> DeliverableReading<'a> {
                 answer: shown,
             });
         }
-        let not_known = || {
-            self.not_known
-                .contains(&(citation.slug.clone(), says.to_string()))
+        let kind = at
+            .and_then(|at| folder.documents.get(at))
+            .and_then(|read| read.judgement.kind);
+        let is_not_known = || {
+            let was_never_answered =
+                claims.is_empty() && kind.is_some_and(|kind| relation(kind, says).is_some());
+            was_never_answered
+                || self
+                    .not_known
+                    .contains(&(citation.slug.clone(), says.to_string()))
         };
-        let state = if answers.is_empty() && at.is_some() && not_known() {
+        let state = if answers.is_empty() && at.is_some() && is_not_known() {
             Mark::Unknown
         } else if answers.is_empty() {
             Mark::Gone
@@ -379,9 +387,7 @@ impl<'a> DeliverableReading<'a> {
                 place: format!("{}#{}", citation.slug, citation.says),
                 slug: citation.slug.clone(),
                 title: folder.title_of(&citation.slug).to_string(),
-                kind: at
-                    .and_then(|at| folder.documents.get(at))
-                    .and_then(|read| read.judgement.kind),
+                kind,
                 says: says.to_string(),
                 state,
                 answers: cited_answers,
@@ -812,6 +818,8 @@ mod tests {
             "x".to_string(),
             at("done_by"),
             format!("x [[{PROMISE}#promised_by]]"),
+            at("uses"),
+            at("owned_by"),
         ];
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
         assert_eq!(
@@ -830,6 +838,8 @@ mod tests {
                 Some(Mark::Unsupported),
                 Some(Mark::Unknown),
                 Some(Mark::Unknown),
+                Some(Mark::Unknown),
+                Some(Mark::Gone),
                 None,
                 Some(Mark::Gone),
             ]

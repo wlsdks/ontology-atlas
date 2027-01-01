@@ -405,6 +405,58 @@ fn a_change_is_seen_taken_back_whatever_a_search_of_the_person_looks_like() {
     }
 }
 
+/// As GitHub names a pull request where it does not name the commit.
+#[test]
+fn a_change_is_seen_taken_back_by_the_number_of_its_pull_request() {
+    const SQUASHED: &str = "Read the hooks (#12)";
+    const MERGED: &str = "Merge pull request #12 from shop/hooks";
+    let is_back = json!({ "kind": "none" });
+    let stands = since_told(0, 0, false);
+    let cases = [
+        (SQUASHED, "Revert \"Read the hooks (#12)\"", &is_back),
+        (SQUASHED, "Revert \"Read the hooks (#12)\" (#13)", &is_back),
+        (
+            SQUASHED,
+            "Revert \"Read the hooks\" (#13)\n\nReverts shop/till#12",
+            &is_back,
+        ),
+        (MERGED, "Take the hooks out\n\nReverts #12.", &is_back),
+        (SQUASHED, "Revert \"Read the hooks (#120)\" (#12)", &stands),
+        (SQUASHED, "Revert \"Read the hooks\" (#13)", &stands),
+        (SQUASHED, "Go on after the revert of #12", &stands),
+        (SQUASHED, "Reverts half of shop/till#12", &stands),
+        (
+            "Read the hooks for #12",
+            "Revert \"Read the hooks (#12)\"",
+            &stands,
+        ),
+    ];
+    for (landed, revert, becomes) in cases {
+        let shop = Shop::with_background();
+        planted(&shop, "src/pay/", &[]);
+        shop.maps(&[]);
+        let commits = |message: &str| {
+            shop.git("shop", &["commit", "-q", "--allow-empty", "-m", message]);
+            shop.git("shop", &["rev-parse", "HEAD"])
+        };
+        settled(&shop, TO_HOOKS, "", 10);
+        let was = shop.git("shop", &["rev-parse", "HEAD"]);
+        let is = commits(landed);
+        edit(&shop, SETTLER, |text| text.replace(&was, &is));
+        assert_eq!(only(&shop.outside()).2, stands, "{landed}");
+        commits(revert);
+        assert_eq!(only(&shop.outside()).2, *becomes, "{landed}: {revert}");
+        if *becomes == is_back && revert.ends_with("(#13)") {
+            commits("Revert \"Revert it (#13)\" (#14)");
+            assert_eq!(
+                only(&shop.outside()).2,
+                stands,
+                "{revert}, taken back itself"
+            );
+        }
+    }
+}
+
 #[test]
 fn an_opened_ticket_says_that_its_line_is_still_read() {
     let shop = Shop::with_background();

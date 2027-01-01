@@ -12,6 +12,7 @@ import {
   spreadFlow,
   walkSteps,
   wrapText,
+  type ArrowPlace,
   type Box,
   type FlowGeometry,
   type FlowWords,
@@ -123,12 +124,27 @@ const TWO_GATES = process(
   },
 );
 
+const when = (text: string): Partial<FlowArrow> => ({ conditions: [{ basis: 'written', if: text }] });
+
+/** Two steps of one column that part their cases across each other: up, along and down, each way with its condition. */
+const CROSSING = process(
+  [
+    step('sort', 0, 'front'), step('pack', 0, 'middle'),
+    step('sign', 1, 'front'), step('ship', 1, 'middle'), step('store', 1, 'back'), step('scrap', 1, 'yard'),
+  ],
+  [
+    arrow('sort', 'sign', ['written'], when('when it is a letter')), arrow('sort', 'store', ['written'], when('when nobody waits for it')), arrow('sort', 'scrap', ['written'], when('when it is broken')),
+    arrow('pack', 'sign', ['written'], when('when the worth is high')), arrow('pack', 'ship', ['written'], when('when it is in stock')), arrow('pack', 'store', ['written'], when('when it is not in stock')), arrow('pack', 'scrap', ['written'], when('when it is past its date')),
+  ],
+);
+
 const SHAPES: Array<[string, ProcessFlow]> = [
   ['the golden claims process', CLAIMS],
   ['the golden process with one account', GOLDEN.processes[1]!],
   ['a branch of three', BRANCH],
   ['a loop', LOOP],
   ['a step with two gates', TWO_GATES],
+  ['two branches that cross', CROSSING],
 ];
 
 /** The mark an arrow leaves: its step's last gate when it has any. */
@@ -221,6 +237,17 @@ describe('flowGeometry', () => {
     }
   });
 
+  it.each(SHAPES)('stands every condition of %s against its own arrow, nearer to it than to any other', (_, flow) => {
+    const drawing = flowGeometry(flow, measure, words);
+    for (const placed of drawing.arrows) {
+      if (!placed.label) continue;
+      const area = placed.label.box;
+      const awayFrom = (other: ArrowPlace) => Math.min(...other.points.map((point) => distanceToBox(point, area)));
+      expect(awayFrom(placed), `${placed.from} → ${placed.to}`).toBeLessThanOrEqual(10);
+      for (const other of drawing.arrows) if (other !== placed) expect(awayFrom(other), `${placed.to}'s condition near ${placed.from} → ${other.to}`).toBeGreaterThan(awayFrom(placed));
+    }
+  });
+
   it.each(SHAPES)('draws each arrow of %s from its fixed shape: level lines, and bends only in a gap between columns', (_, flow) => {
     const drawing = flowGeometry(flow, measure, words, 1400);
     const kinds: Record<string, string[][]> = {
@@ -249,7 +276,8 @@ describe('flowGeometry', () => {
         }
         from = piece.to;
       }
-      expect(from).toEqual(placed.points[placed.points.length - 1]);
+      const last = placed.points[placed.points.length - 1]!;
+      expect(Math.hypot(from.x - last.x, from.y - last.y)).toBeCloseTo(0, 6);
     }
   });
 

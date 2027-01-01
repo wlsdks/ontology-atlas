@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { isCalmer } from '@/shared/lib/tickets/relations/listed-lines';
-import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
+import { ticketOfLine, type RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import { LineTag } from '@/shared/ui/marks/line-tag';
 import { PlaceName } from '@/shared/ui/marks/place-name';
 import { MAP_PANEL_ROW, MAP_PANEL_ROW_CHOSEN } from '@/shared/ui/surfaces/map-list-panel';
@@ -78,6 +78,7 @@ function LineRow({ row: { line, isDrawn, isToOnMap }, isChosen, isPointed, isTab
   const t = useTranslations('topology.outside');
   const words = useTranslations('tickets.relations');
   const { key, number, from, to, changed, of } = line;
+  const ticket = ticketOfLine(line);
   const note = !isDrawn ? t('noLine') : isToOnMap ? null : t('offMap');
   return (
     <li>
@@ -110,7 +111,12 @@ function LineRow({ row: { line, isDrawn, isToOnMap }, isChosen, isPointed, isTab
         <span className="col-start-2 flex h-5 min-w-0 items-center gap-1.5 text-body">
           <ToArrow />
           <PlaceName name={names.shortOf(to)} className={isChosen ? PRIMARY : SECONDARY} pathClassName="text-code leading-body" />
-          {note === null ? null : <span className={cn('ml-auto flex-none whitespace-nowrap pl-1 text-label', TERTIARY)}>{note}</span>}
+          {note === null && ticket === null ? null : (
+            <span className={cn('ml-auto flex flex-none items-center gap-2 whitespace-nowrap pl-1 text-label', TERTIARY)}>
+              {note}
+              {ticket === null ? null : <span className={cn('tabular-nums', SECONDARY)}>{ticket}</span>}
+            </span>
+          )}
         </span>
       </button>
     </li>

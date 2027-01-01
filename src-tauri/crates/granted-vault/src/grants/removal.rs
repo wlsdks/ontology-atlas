@@ -20,6 +20,17 @@ pub(crate) struct Forgotten {
     pub(crate) is_known: bool,
 }
 
+/// What [`forget_everything`] took out.
+#[derive(Debug)]
+pub(crate) struct EveryGrant {
+    /// By the file that held them.
+    recorded: Vec<(PathBuf, HashSet<PathBuf>)>,
+    unrecorded_vaults: HashSet<PathBuf>,
+    unrecorded_sources: HashSet<PathBuf>,
+    missing: HashSet<PathBuf>,
+    picked: HashSet<PathBuf>,
+}
+
 impl Registry {
     /// Takes what [`TakenOff`] says out of both records, each read as it stands now and saved once.
     /// Fails with nothing changed.
@@ -125,7 +136,7 @@ impl Registry {
     }
 
     /// Takes everything out of both records, also what no row shows. Fails with nothing changed.
-    fn forget_everything(&mut self) -> Result<(), StoredError> {
+    fn forget_everything(&mut self) -> Result<EveryGrant, StoredError> {
         let mut held = Vec::new();
         for store in [&self.source_store, &self.store].into_iter().flatten() {
             let roots = match read_record(store)? {
@@ -147,11 +158,33 @@ impl Registry {
             }
             emptied.push(entry);
         }
-        self.unrecorded_vaults.clear();
-        self.unrecorded_sources.clear();
-        self.missing.clear();
-        self.picked.clear();
-        Ok(())
+        Ok(EveryGrant {
+            recorded: held,
+            unrecorded_vaults: std::mem::take(&mut self.unrecorded_vaults),
+            unrecorded_sources: std::mem::take(&mut self.unrecorded_sources),
+            missing: std::mem::take(&mut self.missing),
+            picked: std::mem::take(&mut self.picked),
+        })
+    }
+
+    /// Undoes [`Self::forget_everything`], beside what was granted since.
+    fn put_back_everything(&mut self, every: EveryGrant) {
+        self.unrecorded_vaults.extend(every.unrecorded_vaults);
+        self.unrecorded_sources.extend(every.unrecorded_sources);
+        self.missing.extend(every.missing);
+        self.picked.extend(every.picked);
+        for (store, roots) in every.recorded {
+            let saved = change_record(&store, &roots, |_| {});
+            if saved.is_err() {
+                let waiting = if self.store.as_ref() == Some(&store) {
+                    &mut self.unrecorded_vaults
+                } else {
+                    &mut self.unrecorded_sources
+                };
+                waiting.extend(roots);
+            }
+            log_not_saved("listed", saved);
+        }
     }
 }
 
@@ -173,8 +206,13 @@ pub(crate) fn forget(off: &TakenOff) -> Result<Forgotten, String> {
 }
 
 /// Every recorded grant leaves both records. Fails as [`forget`] does.
-pub(crate) fn forget_everything() -> Result<(), String> {
+pub(crate) fn forget_everything() -> Result<EveryGrant, String> {
     with_registry(Registry::forget_everything).map_err(refusal)
+}
+
+/// Records again what [`forget_everything`] took out, as what Atlas keeps of it is still there.
+pub(crate) fn put_back_everything(every: EveryGrant) {
+    with_registry(|registry| registry.put_back_everything(every));
 }
 
 /// Records again what [`forget`] took out, as what Atlas keeps of it is still there.

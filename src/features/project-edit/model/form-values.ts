@@ -53,17 +53,13 @@ export function buildInitialValues({
     category: initialCategoryId ?? categoryId,
     status: initialStatusId ?? statusId,
     description: "",
-    detail: "",
     tagsCsv: "",
     stackCsv: "",
-    linksText: "",
     dependencies: [],
-    screenshots: [],
     startedAt: "",
     launchedAt: "",
     owner: "",
     icon: "",
-    progress: undefined,
     isHub: false,
   };
 }
@@ -97,7 +93,6 @@ export function previewProjectFromValues(
         ? undefined
         : values.status,
     description: values.description,
-    detail: values.detail || undefined,
     tags: (values.tagsCsv ?? "")
       .split(",")
       .map((t) => t.trim())
@@ -110,7 +105,7 @@ export function previewProjectFromValues(
     dependencies: values.dependencies,
     owner: values.owner || undefined,
     icon: values.icon || undefined,
-    screenshots: values.screenshots,
+    screenshots: [],
     timeline: {
       startedAt: values.startedAt
         ? new Date(`${values.startedAt}T00:00:00.000Z`)
@@ -119,7 +114,6 @@ export function previewProjectFromValues(
         ? new Date(`${values.launchedAt}T00:00:00.000Z`)
         : undefined,
     },
-    progress: values.progress,
     isHub: values.isHub,
     position: initialProject?.position ?? { x: 0, y: 0 },
     createdAt: initialProject?.createdAt ?? new Date(),

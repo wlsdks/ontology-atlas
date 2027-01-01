@@ -23,6 +23,9 @@ export async function readStampOf(repositoryPath: string): Promise<Stamp> {
 /** The tickets about a part of the code, finished ones too, from the `skip`th on; whether one is about it Rust alone says. */
 export const readTicketsAbout = (repositoryPath: string, part: PartNamed, skip = 0) => call('tickets_search', { repositoryPath, text: '', skip, part });
 
+/** The finished tickets that {@link readTickets} only counts, from the `skip`th on. */
+export const readOlderTickets = (repositoryPath: string, skip: number) => call('tickets_search', { repositoryPath, text: '', skip, among: 'older' });
+
 /** Where merged work often left its scope. */
 export const readOutsideScope = (repositoryPath: string, map: AskedMap | null) => call('tickets_outside_scope', { repositoryPath, map });
 

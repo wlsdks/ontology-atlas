@@ -19,7 +19,6 @@ interface Props {
 export function PageBand({ band, busy, acts, onSaveFirst }: Props) {
   const t = useTranslations('docsVault.documentBand');
   const tUnsaved = useTranslations('docsVault.unsavedMark');
-  const tHead = useTranslations('vaultWidgets.documentHead');
   const shown = useHeldValue(band, band ? `${band.mark} ${band.line} ${band.detail ?? ''}` : null);
   const { mounted, exiting } = usePanelPresence(band !== null);
   if (!shown || !mounted) return null;
@@ -30,11 +29,7 @@ export function PageBand({ band, busy, acts, onSaveFirst }: Props) {
           {shown.line}
         </p>
         {shown.mark === 'fault' ? (
-          <Act
-            action={acts ? <Button size="sm" data-testid="docs-fix-line" onClick={() => acts.onFixLine(shown.fileLine!)}>{tHead('fixLine', { line: shown.fileLine! })}</Button> : null}
-          >
-            {shown.detail ? <code className="block truncate font-mono" title={shown.detail}>{shown.detail}</code> : null}
-          </Act>
+          <FaultyLine band={shown} {...(acts ? { onFixLine: acts.onFixLine } : {})} />
         ) : acts && onSaveFirst ? (
           <Act action={<Button size="sm" variant="outline" data-testid="doc-save-first" onClick={onSaveFirst}>{tUnsaved('open')}</Button>}>
             {tUnsaved('why')}
@@ -50,6 +45,17 @@ export function PageBand({ band, busy, acts, onSaveFirst }: Props) {
         ) : null}
       </DocumentBand>
     </DocumentBandFold>
+  );
+}
+
+/** Nothing for a file that is no text at all: no one line of it is at fault. */
+function FaultyLine({ band: { fileLine, detail }, onFixLine }: { band: DocumentBandContent; onFixLine?: (line: number) => void }) {
+  const t = useTranslations('vaultWidgets.documentHead');
+  if (fileLine === undefined) return null;
+  return (
+    <Act action={onFixLine ? <Button size="sm" data-testid="docs-fix-line" onClick={() => onFixLine(fileLine)}>{t('fixLine', { line: fileLine })}</Button> : null}>
+      {detail ? <code className="block truncate font-mono" title={detail}>{detail}</code> : null}
+    </Act>
   );
 }
 

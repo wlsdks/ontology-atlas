@@ -22,7 +22,10 @@ fn every_folder_command_refuses_a_folder_the_person_did_not_choose() {
         shown(&granted.join("..").join(other.file_name().unwrap())),
     ] {
         let builtin = VectorSource::Builtin;
-        assert!(commands::probe(vectors, &root, None).is_err(), "probe");
+        assert!(
+            commands::probe(vectors, Some(&root), None).is_err(),
+            "probe"
+        );
         assert!(commands::status(vectors, &root, true, Some(&builtin), false).is_err());
         assert!(commands::status(vectors, &root, true, None, false).is_err());
         assert!(commands::prepare(vectors, &root, true, builtin.clone(), true).is_err());
@@ -34,7 +37,7 @@ fn every_folder_command_refuses_a_folder_the_person_did_not_choose() {
     assert_eq!(vault_index::vectors::store_model(&other).unwrap(), None);
 
     indexed(&granted);
-    let opened = commands::probe(vectors, &shown(&granted), None).unwrap();
+    let opened = commands::probe(vectors, Some(&shown(&granted)), None).unwrap();
     assert_eq!(opened.files, 1);
     assert!(commands::status(vectors, &shown(&granted), true, None, false).is_ok());
     cleanup(&granted);
@@ -100,7 +103,8 @@ fn a_source_no_screen_offers_is_a_command_error_not_a_state() {
 
     // The probe asks for a runner by the person's setting, which may name another computer:
     // that is a state it answers, and nothing is asked of it.
-    let probe = commands::probe(vectors, &shown(&root), Some("http://192.0.2.7:11434")).unwrap();
+    let probe =
+        commands::probe(vectors, Some(&shown(&root)), Some("http://192.0.2.7:11434")).unwrap();
     assert_eq!(
         probe.runner.map(|runner| runner.state),
         Some(super::super::types::RunnerReach::NotLocal)

@@ -422,3 +422,6 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   branch of this computer that main was then moved up to by `git merge` is dated by that move as well; a merge made elsewhere and
   fetched is as old as Git says. `start_ticket` does not tell the agent the two places nor `seen_in`: its answer
   has no field for them.
+- 2027-01-01: `start_ticket` answers the two places of a ticket made from a line of Relations as `settles`, and still not `seen_in`
+  (`f14174c5`). A revert that names only the pull request, as `Reverts #12` or `Revert "… (#12)"`, takes a landing back where the
+  subject of the landing commit ends with that number.

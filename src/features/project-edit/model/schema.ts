@@ -20,61 +20,6 @@ function toDateInputValue(date?: Date) {
   return `${year}-${month}-${day}`;
 }
 
-// Stable codes, translated by ProjectForm, since the model layer has no `useTranslations`.
-type LinkLineErrorCode = "format" | "protocol" | "invalidUrl";
-
-function parseLinkLine(line: string) {
-  const [labelPart, urlPart, ...rest] = line.split("|");
-  const label = labelPart?.trim() ?? "";
-  const url = urlPart?.trim() ?? "";
-
-  if (rest.length > 0 || !label || !url) {
-    return {
-      ok: false as const,
-      code: "format" as LinkLineErrorCode,
-    };
-  }
-
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return {
-        ok: false as const,
-        code: "protocol" as LinkLineErrorCode,
-      };
-    }
-  } catch {
-    return {
-      ok: false as const,
-      code: "invalidUrl" as LinkLineErrorCode,
-    };
-  }
-
-  return {
-    ok: true as const,
-    value: { label, url },
-  };
-}
-
-export function parseLinksText(
-  text?: string,
-): Array<{ label: string; url: string }> {
-  if (!text) return [];
-
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => parseLinkLine(line))
-    .filter(
-      (
-        parsed,
-      ): parsed is { ok: true; value: { label: string; url: string } } =>
-        parsed.ok,
-    )
-    .map((parsed) => parsed.value);
-}
-
 export const projectFormSchema = z
   .object({
     slug: z
@@ -88,39 +33,16 @@ export const projectFormSchema = z
     category: z.string().min(1, "validation.categoryRequired"),
     status: z.string().min(1, "validation.statusRequired"),
     description: z.string().min(1, "validation.descriptionRequired"),
-    detail: z.string().optional(),
     tagsCsv: z.string().optional(),
     stackCsv: z.string().optional(),
-    linksText: z.string().optional(),
     dependencies: z.array(z.string()).default([]),
-    screenshots: z.array(z.string()).default([]),
     owner: z.string().optional(),
     icon: z.string().optional(),
     startedAt: z.string().optional(),
     launchedAt: z.string().optional(),
-    progress: z.number().min(0).max(100).optional(),
     isHub: z.boolean(),
   })
   .superRefine((values, ctx) => {
-    if (values.linksText) {
-      for (const [index, rawLine] of values.linksText.split("\n").entries()) {
-        const line = rawLine.trim();
-        if (!line) continue;
-
-        const parsed = parseLinkLine(line);
-        if (!parsed.ok) {
-          // "validation.linkLine:<1-based index>:<code>" — ProjectForm parses this and
-          // translates with `t("validation.linkLine.<code>", { index })`.
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["linksText"],
-            message: `validation.linkLine:${index + 1}:${parsed.code}`,
-          });
-          return;
-        }
-      }
-    }
-
     if (values.startedAt && !isValidDateOnly(values.startedAt)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -179,21 +101,17 @@ export function projectToFormValues(project: Project): ProjectFormValues {
   return {
     slug: project.slug,
     name: project.name,
-    nameEn: project.nameEn ?? "",
+    nameEn: project.displayNames?.en ?? "",
     category: project.category ?? PRESERVE_MISSING_TAXONOMY_VALUE,
     status: project.status ?? PRESERVE_MISSING_TAXONOMY_VALUE,
     description: project.description,
-    detail: project.detail ?? "",
     tagsCsv: project.tags.join(", "),
     stackCsv: project.stack.join(", "),
-    linksText: project.links.map((l) => `${l.label}|${l.url}`).join("\n"),
     dependencies: [...project.dependencies],
-    screenshots: [...project.screenshots],
     owner: project.owner ?? "",
     icon: project.icon ?? "",
     startedAt: toDateInputValue(project.timeline?.startedAt),
     launchedAt: toDateInputValue(project.timeline?.launchedAt),
-    progress: project.progress,
     isHub: project.isHub ?? false,
   };
 }
@@ -204,6 +122,8 @@ export function duplicateProjectToFormValues(
 ): ProjectFormValues {
   return {
     ...projectToFormValues(project),
+    // A copy is renamed, and screens in English would go on calling it by the first project's name.
+    nameEn: "",
     slug: nextDuplicateSlug(project.slug, new Set(existingSlugs)),
   };
 }
@@ -233,19 +153,15 @@ export function formValuesToProjectInput(
         ? undefined
         : values.status,
     description: values.description,
-    detail: values.detail || undefined,
     tags: splitCsv(values.tagsCsv),
     stack: splitCsv(values.stackCsv),
-    links: parseLinksText(values.linksText),
     dependencies: values.dependencies,
-    screenshots: values.screenshots,
     owner: values.owner || undefined,
     icon: values.icon || undefined,
     timeline: {
       startedAt: parseDateOnly(values.startedAt),
       launchedAt: parseDateOnly(values.launchedAt),
     },
-    progress: values.progress,
     isHub: values.isHub,
     position,
   };

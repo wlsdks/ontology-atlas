@@ -7,6 +7,8 @@
   },
   "folders": {
     "title": "Claude Code 把本仓库的记忆放在 {count} 个文件夹中。请选择要检查的文件夹。",
+    "chosenNotFound": "没有找到你选择的记忆文件夹，所以现在不会写入任何内容。要改用下面的文件夹，请点按它。",
+    "othersUnread": "找到了这个仓库的一个记忆文件夹，但有些位置无法查看，所以可能还有别的。要使用这个文件夹，请点按它。",
     "row": "{path} · {count} 条笔记 · {date} 更改"
   },
   "empty": {
@@ -25,6 +27,7 @@
   "error": {
     "changedSince": "{file} 在检查后发生了变化，因此 Atlas 没有更改它。下一次检查会根据当前内容重新提议。",
     "noMemoryFolder": "这个仓库还没有 Claude Code 的记忆文件夹，所以没有地方可写。Claude Code 第一次在这里记住内容时会创建它，之后请再按一次。",
+    "memoryFolderFound": "现在找到了这个仓库的 Claude Code 记忆文件夹（{folder}），还没有写入任何内容。要写入这里，请再按一次“保留”。",
     "writeFailed": "无法写入 {file}。文件没有变化。",
     "undoChanged": "Atlas 写入后 {file} 又发生了变化，Atlas 的更改已不在，因此没有恢复任何内容。",
     "noteEdited": "Atlas 写入后你编辑了 {note}，因此 Atlas 保留了它，只删除了其目录行。"
@@ -115,6 +118,7 @@
     "colPeak": "同时运行"
   },
   "units": {
+    "times": "{times} 倍",
     "tokens": "{tokens} 个 token",
     "calls": "{count, number} 次",
     "chars": "{count, number} 个字符"

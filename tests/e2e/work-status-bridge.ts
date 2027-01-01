@@ -282,7 +282,7 @@ interface InitArgs {
 const noChanges = (tasks: readonly StartedTask[]): StartedWorkChangesOutput => ({
   kind: "read",
   map: "not-asked",
-  tasks: tasks.map(({ id }) => ({ task: id, read: { kind: "read", since: "a".repeat(40), total: { files: 0, added: 0, removed: 0, extent: "whole" }, landed: "not-seen", files: [], places: [] } })),
+  tasks: tasks.map(({ id }) => ({ task: id, read: { kind: "read", since: "a".repeat(40), total: { files: 0, added: 0, removed: 0, extent: "whole" }, uncommitted: null, landed: "not-seen", files: [], places: [] } })),
 });
 
 /**

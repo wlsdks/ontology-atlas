@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   cancel: vi.fn(),
-  vault: { status: "loaded", manifest: null } as { status: string; manifest: object | null },
+  pathname: "/en/topology/",
+  vault: { status: "loaded", manifest: null } as { status: string; manifest: object | null; handle?: { name: string } },
   arriving: null as object | null,
 }));
 
@@ -16,11 +17,14 @@ vi.mock("@/entities/vault-session", () => ({
 }));
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
-  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ replace: mocks.replace }) };
+  return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useLocation: ({ select }: { select: (at: { pathname: string }) => unknown }) => select(mocks), useNavigate: () => navigateRecorder({ replace: mocks.replace }) };
 });
 vi.mock("@/shared/lib/navigation/map-navigation-pending", () => ({ cancelMapNavigation: mocks.cancel }));
 
 import { countedFolder } from "@/tests/helpers/ontology-through-rust";
+
+import { rememberEnteredFolder } from "@/shared/lib/navigation/entered-folder";
+import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 
 import { useMapWaitsForFolder } from "./use-map-waits-for-folder";
 
@@ -40,6 +44,29 @@ describe("useMapWaitsForFolder", () => {
     mocks.replace.mockClear();
     mocks.cancel.mockClear();
     mocks.arriving = null;
+    mocks.pathname = "/en/topology/";
+    clearArrivalMemory();
+  });
+
+  it("keeps a person on the map who goes there from a screen of a folder of pages", () => {
+    rememberEnteredFolder("notes");
+    mocks.vault = { status: "loaded", manifest: PAGE, handle: { name: "notes" } };
+    const { result } = renderHook(() => useMapWaitsForFolder(null));
+    expect(result.current).toBe(false);
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another folder of pages opens while its map is on show", "/en/topology/", "other"],
+    ["the app opens at its root", "/en/", "notes"],
+  ])("still leads to the Library when %s", (_condition, pathname, opened) => {
+    rememberEnteredFolder("notes");
+    mocks.pathname = pathname;
+    mocks.vault = { status: "loaded", manifest: PAGE, handle: { name: "notes" } };
+    const { rerender } = renderHook(() => useMapWaitsForFolder(null));
+    mocks.vault = { status: "loaded", manifest: PAGE, handle: { name: opened } };
+    rerender();
+    expect(mocks.replace).toHaveBeenCalledWith("/library/");
   });
 
   it("sends a loaded folder of pages with no map to the Library and drops the map's pending entry", () => {

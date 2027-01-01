@@ -1,8 +1,9 @@
 import { useTranslations } from 'use-intl';
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
 import { cn } from '@/shared/lib/cn';
+import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { blockingSurfaceOpen } from '@/shared/lib/keyboard/use-destination-shortcuts';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { controlClass } from '@/shared/ui/control-class';
@@ -33,7 +34,7 @@ const KIND_GLYPH = { code: 'code', fde: 'organization' } as const;
  * The row grid. In a narrow pane or at a larger text size the count and the age stack in one column,
  * so the name keeps room to be read.
  */
-const ROW_GRID = 'grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 pl-3 pr-10 @min-[27rem]/door-list:grid-cols-[20px_minmax(0,1fr)_4.25rem_5.5rem]';
+const ROW_GRID = 'grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 pl-3 pr-10 @min-[27rem]/door:grid-cols-[20px_minmax(0,1fr)_4.25rem_5.5rem]';
 
 function holdersOf(paths: readonly (string | null)[]): string[] {
   return paths.flatMap((path) => recentVaultPlace(path, [])?.holder ?? []);
@@ -49,7 +50,8 @@ function defaultActiveRow(listed: readonly RecentVaultRow[]): RecentVaultRow | u
  * place, its count in its own unit, and its age (with the Enter key beside it on the active row, whose map the stage
  * draws). A folder Atlas could not reach carries a warning dot; its stage says why. Arrow keys move
  * between rows. Under them one row holds the person's Browse and, when some are gone, the line
- * that reviews them. Past five, the rest wait behind Show all.
+ * that reviews them. Past five, the rest wait behind Show all. Its parts stand in the column of the page
+ * around it, where only the rows give way to a short window and scroll.
  */
 export function DoorRecentVaultList({
   records,
@@ -191,10 +193,10 @@ export function DoorRecentVaultList({
   for (const row of listed) namesakes.set(row.name, [...(namesakes.get(row.name) ?? []), row.place]);
 
   return (
-    <div ref={listRef} data-testid="recent-vault-list" onKeyDown={moveFocus} className="@container/door-list flex min-h-0 flex-col gap-1.5">
-      <div className="flex h-7 min-w-0 shrink-0 items-center gap-2">{heading}</div>
+    <div ref={listRef} data-testid="recent-vault-list" onKeyDown={moveFocus} className="contents">
+      <div className="mt-6 mb-1.5 flex h-7 min-w-0 shrink-0 items-center gap-2 [@media(max-height:800px)]:mt-4">{heading}</div>
       {listed.length > 0 ? (
-        <div ref={scrollerRef} style={scrollerStyle} className="grid shrink-0 auto-rows-max gap-0.5 overflow-y-auto overscroll-contain">
+        <RowsThatScroll scrollerRef={scrollerRef} style={scrollerStyle} keepsTwo={shown.length > 2}>
             {shown.map((row) => (
               <DoorRecentVaultRow
                 key={row.key}
@@ -211,10 +213,10 @@ export function DoorRecentVaultList({
                 t={t}
               />
             ))}
-        </div>
+        </RowsThatScroll>
       ) : null}
       {fold ? (
-        <div className={cn(ROW_GRID, 'min-h-9 shrink-0')}>
+        <div className={cn(ROW_GRID, 'mt-1.5 min-h-9 shrink-0')}>
           <ShowAllFolders fold={fold} className="col-start-2 col-end-[-1] justify-self-start whitespace-nowrap" t={t} />
         </div>
       ) : null}
@@ -223,7 +225,7 @@ export function DoorRecentVaultList({
         data-testid="recent-vault-actions"
         className={cn(
           'flex shrink-0 items-center justify-between gap-3',
-          listed.length > 0 && 'mt-2 border-t border-[color:var(--color-divider)] pt-3',
+          listed.length > 0 && 'mt-3.5 border-t border-[color:var(--color-divider)] pt-3',
         )}
       >
         {browse}
@@ -240,6 +242,16 @@ export function DoorRecentVaultList({
           t={t}
         />
       </div>
+    </div>
+  );
+}
+
+/** The rows, which fade at the edge that hides more. However short the window is, two of them stay. */
+function RowsThatScroll({ scrollerRef, style, keepsTwo, children }: { scrollerRef: RefObject<HTMLDivElement | null>; style?: CSSProperties; keepsTwo: boolean; children: ReactNode }) {
+  const edges = useScrollEdges(scrollerRef);
+  return (
+    <div ref={scrollerRef} style={{ ...style, ...scrollEdgeMask(edges) }} className={cn('grid shrink auto-rows-max gap-0.5 overflow-y-auto overscroll-contain', keepsTwo && 'min-h-27')}>
+      {children}
     </div>
   );
 }
@@ -333,9 +345,12 @@ function DoorRecentVaultRow({
               {place?.differing || row.name}
             </span>
             {place?.differing ? (
-              <span data-testid="recent-vault-namesake" className="text-body-lg text-[color:var(--color-text-tertiary)]">
-                {` / ${row.name}`}
-              </span>
+              <>
+                {' '}
+                <span data-testid="recent-vault-namesake" className="inline-block max-w-full text-body-lg text-[color:var(--color-text-tertiary)]">
+                  {`/ ${row.name}`}
+                </span>
+              </>
             ) : null}
             {row.kind ? <span className="ml-2 whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]">{t(`kind.${row.kind}`)}</span> : null}
           </span>
@@ -344,10 +359,10 @@ function DoorRecentVaultRow({
             <FolderPathLine path={place.holder} among={holders} className={cn('text-label tabular-nums', active ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')} />
           ) : null}
         </span>
-        <span className="grid justify-items-end @min-[27rem]/door-list:contents">
+        <span className="grid justify-items-end @min-[27rem]/door:contents">
           <span data-testid="recent-vault-count" className={cn('whitespace-nowrap text-right text-body-lg tabular-nums', number !== null ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]')}>
             {number ?? '—'}
-            {unit ? <span className="ml-1 text-label text-[color:var(--color-text-tertiary)] @min-[27rem]/door-list:ml-0 @min-[27rem]/door-list:block">{unit}</span> : null}
+            {unit ? <span className="ml-1 text-label text-[color:var(--color-text-tertiary)] @min-[27rem]/door:ml-0 @min-[27rem]/door:block">{unit}</span> : null}
           </span>
         {/* The age keeps its column on every row; the active row adds only the Enter key, the whole row being the button. */}
         <span className="flex min-w-0 items-center justify-end gap-1.5 text-label tabular-nums">

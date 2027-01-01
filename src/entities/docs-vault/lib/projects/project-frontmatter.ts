@@ -51,13 +51,13 @@ export interface ProjectFrontmatterShape {
   category?: string;
   status?: string;
   description?: string;
-  detail?: string;
   tags?: string[];
   stack?: string[];
   dependencies?: string[];
   owner?: string;
   icon?: string;
   isHub?: boolean;
+  timeline?: { startedAt?: Date; launchedAt?: Date };
   position?: { x: number; y: number };
 }
 
@@ -69,7 +69,9 @@ const _projectInputCheck: _ProjectInputAssignable = true;
 void _projectCheck;
 void _projectInputCheck;
 
-/** Empty values are omitted; the serializer deletes only on `null`. */
+const dayOf = (moment: Date | undefined): string => moment?.toISOString().slice(0, 10) ?? '';
+
+/** The keys a new project's file states; an empty value states none. */
 export function projectToFrontmatter(
   project: ProjectFrontmatterShape,
 ): Record<string, string | number | boolean | string[]> {
@@ -80,7 +82,6 @@ export function projectToFrontmatter(
   if (project.category) out.category = project.category;
   if (project.status) out.status = project.status;
   if (project.description?.trim()) out.description = project.description;
-  if (project.detail?.trim()) out.detail = project.detail;
   if (project.tags && project.tags.length > 0) out.tags = project.tags;
   if (project.stack && project.stack.length > 0) out.stack = project.stack;
   if (project.dependencies && project.dependencies.length > 0) {
@@ -89,12 +90,38 @@ export function projectToFrontmatter(
   if (project.owner?.trim()) out.owner = project.owner;
   if (project.icon?.trim()) out.icon = project.icon;
   if (project.isHub) out.isHub = true;
+  const startedAt = dayOf(project.timeline?.startedAt);
+  if (startedAt) out.startedAt = startedAt;
+  const launchedAt = dayOf(project.timeline?.launchedAt);
+  if (launchedAt) out.launchedAt = launchedAt;
   if (project.position) {
     out.positionX = project.position.x;
     out.positionY = project.position.y;
   }
   return out;
 }
+
+/**
+ * What a full edit changes in a project's file, beside its names: `null` takes the key out. `shown` is
+ * the file as the form showed it, so a key nobody touched keeps the file's own spelling.
+ */
+export function projectKeyChanges(
+  shown: ProjectFrontmatterShape,
+  edited: ProjectFrontmatterShape,
+): Record<string, string | number | boolean | string[] | null> {
+  const before = projectToFrontmatter(shown);
+  const after = projectToFrontmatter(edited);
+  // The form shows a list as one line, so an item with a comma in it comes back as two.
+  const asShown = (value: unknown) => (Array.isArray(value) ? value.join(',').replace(/,\s+/g, ',') : String(value));
+  const isSame = (key: string) => asShown(before[key]) === asShown(after[key]);
+  return Object.fromEntries(
+    [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter((key) => !NAMING_KEYS.has(key) && !isSame(key))
+      .map((key) => [key, after[key] ?? null]),
+  );
+}
+
+const NAMING_KEYS: ReadonlySet<string> = new Set(['kind', 'name', 'slug']);
 
 /**
  * The keys a new project note starts with beside the ones Rust writes for every project: a

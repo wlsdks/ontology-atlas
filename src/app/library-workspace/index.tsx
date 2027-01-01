@@ -5,9 +5,10 @@ import { LibraryPage, searchOfOpened, type LibraryGoTo } from '@/views/library';
 import { useWikiParts, WikiParts } from '@/views/wiki-parts';
 import { useLocalVaultState } from '@/entities/vault-session';
 import { countWikiPages, isListedWikiPage } from '@/entities/docs-vault';
-import { useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useKeepsOwnTalk } from '@/shared/lib/agent-chat/own-talk';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import {
@@ -39,13 +40,28 @@ interface Arrival {
 
 const NO_FILES: never[] = [];
 
+/**
+ * Whether the address on show was opened in another folder, whose part it then names. Known by its place in
+ * the history, outside the screen: a change of folder draws the screen anew.
+ */
+function useIsOfOtherFolder(root: string | null): boolean {
+  const entry = useLocation({ select: ({ state }) => `wiki:opened-in:${state.__TSR_key ?? ''}` });
+  const openedIn = readArrivalMemory<string>(entry);
+  useEffect(() => {
+    if (root !== null && openedIn === undefined) writeArrivalMemory(entry, root);
+  }, [entry, root, openedIn]);
+  return root !== null && openedIn !== undefined && openedIn !== root;
+}
+
 /** The Wiki: the reasons behind the code of the open folder, and behind them its written pages and its sources. */
 export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const { handle, manifest, partialTotal, status } = useLocalVaultState('handle', 'manifest', 'partialTotal', 'status');
   const isWhole = status === 'loaded' && manifest !== null && partialTotal === 0;
   const root = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
   const [last, keepLast] = useArrivalMemory<Pick<LibrarySearch, 'part' | 'change'> | 'documents' | null>(root && `wiki:last:${root}`, null);
-  const asked = placeOf(search);
+  const named = placeOf(search);
+  const isOfOther = useIsOfOtherFolder(root) && named === 'parts';
+  const asked = isOfOther ? null : named;
   // What a bare address opens is settled as the person arrives: Back to one returns to the first screen, not to the part just left.
   const [arrival, setArrival] = useState<Arrival>({ root, last, opensOn: null });
   if (arrival.root !== root) setArrival({ root, last, opensOn: null });
@@ -67,18 +83,18 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const { part, change } = search;
   const replaceSearch = useReplaceSearch<LibrarySearch>();
   const back = asked === null && place === 'parts' && arrival.last !== 'documents' ? arrival.last : null;
-  // The folder was changed with a part open, or the part has left the folder: its first screen has what there is.
+  // The part has left the folder: its first screen has what there is.
   const isGone = asked === 'parts' && part !== undefined && isWhole && read.recent !== undefined && read.parts.length > 0 && !read.parts.some(({ key }) => key === part);
   useEffect(() => {
-    if (isGone) void replaceSearch(({ tab: _tab, part: _part, change: _change, ...rest }) => rest);
+    if (isGone || isOfOther) void replaceSearch(({ tab: _tab, part: _part, change: _change, ...rest }) => rest);
     else if (asked === 'documents') keepLast('documents');
     else if (asked === 'parts') keepLast({ part, change });
     // The rail names no place, so the address takes the one that was open.
     else if (back?.part) void replaceSearch((previous) => ({ ...previous, ...back }));
     else if (place === 'parts') keepLast(null);
-  }, [isGone, asked, part, change, back, place, keepLast, replaceSearch]);
+  }, [isGone, isOfOther, asked, part, change, back, place, keepLast, replaceSearch]);
 
-  if (place === 'parts') return <WikiParts read={read} search={back ? { ...search, ...back } : search} documents={documents} isSettled={asked !== null || arrival.opensOn !== null} />;
+  if (place === 'parts') return <WikiParts read={read} search={isOfOther ? back ?? {} : back ? { ...search, ...back } : search} documents={documents} isSettled={asked !== null || arrival.opensOn !== null} />;
   return <Documents search={search} canGoBack={root !== null} />;
 }
 

@@ -225,6 +225,7 @@ test.describe("the tab row and the rail", () => {
         dismissed: [],
       },
       memoryFolders: [],
+      chosenFolderMissing: false,
       partial: [],
       ...overrides,
     };

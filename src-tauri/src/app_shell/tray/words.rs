@@ -5,15 +5,7 @@
 mod tests;
 
 use crate::app_shell::closed_window::Kept;
-
-/// The languages of the app, in the order in which each phrase gives its words.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::app_shell) enum Language {
-    English,
-    Korean,
-    Japanese,
-    Chinese,
-}
+pub(in crate::app_shell) use crate::app_shell::language::Language;
 
 impl Language {
     pub(super) fn of(locale: &str) -> Self {

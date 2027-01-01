@@ -48,6 +48,9 @@ same in the list and at the head of the opened ticket. Nobody sets it.
   whether anything changed and reads again only then. A row that moves is seen to
   move; the ticket that is open stays open wherever it goes.
 - **Find** searches every ticket of the repository, old ones too, by its words.
+- **Older tickets**, those that ended more than three days ago, are counted under the last row. A press there brings
+  the 50 newest of them under the day they were merged, and the next 50 after that; those nobody saw merged stand last.
+  Opening Find brings the first of them too, so they can be looked through before a word is typed.
 - **The tickets about one concept.** A concept's panel on the map leads here
   (`/tickets?place=<slug>`). The list then holds only the tickets about that concept,
   finished ones too, in the usual groups, and the first one is open. A ticket is about a
@@ -62,7 +65,8 @@ same in the list and at the head of the opened ticket. Nobody sets it.
   list stands first until one is chosen, and the button that brings it back says **This
   concept's tickets** with their number. A read that fails is said there and tried again.
 - At its foot stands **Work without a ticket** with its number, where there is any.
-- `↑` and `↓` walk the rows, `Enter` opens one, `Esc` ends the search.
+- `↑` and `↓` walk the rows, from one group into the next and on from a row that was
+  pressed, `Enter` opens one, `Esc` ends the search.
 
 ## An opened ticket
 
@@ -190,8 +194,10 @@ same count over the tickets begun after that. A ticket whose files moved or went
 on, fewer than a third moves it to a list of its own, **Calmer now**; a third or more brings the acts back.
 A ticket that nobody merged keeps its line for 90 days from the day it was written.
 Until then it says that another ticket can come after 8, and it stands in sight, not among the lines behind *more, less often*.
-If main took the ticket's change back, the acts return.
+If main took the ticket's change back, the acts return. A revert is known by the commit it names, or by the number of the
+pull request as GitHub writes it: `Reverts #12`, or `Revert "… (#12)"` as its title.
 The ticket says under *What this ticket is to settle* which two places it is about and which tickets had changed both, and leads back to the line.
+An agent that takes it is told the two places as well.
 
 Under the heading stands how many tickets this rests on, and how many could not be compared
 and why. Where there are too few to tell, the tab shows the merged tickets one by one, each
@@ -213,8 +219,9 @@ tickets, the heading is not there.
 
 - **New ticket**: one sentence, at most 300 characters. What is half written
   stays while the person is on another screen, until Atlas quits.
-- **Work without a ticket**: branches with commits that no ticket names, and what
-  to say to their agents. **Write a ticket** on one takes a sentence of the person and
+- **Work without a ticket**: branches open in a worktree, with commits that main does not have and that no ticket
+  names, and what to say to their agents. A branch that no worktree has open is not listed: nobody works on it, and
+  it may be years old. **Write a ticket** on one takes a sentence of the person and
   ties the ticket to that branch, which counts from where it left main, so the
   commits made before are in it; its agent adds the rest as it calls `start_ticket`.
 - **The first screen**, while there is no ticket: the rule that asks agents for

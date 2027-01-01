@@ -65,6 +65,8 @@
     "notRead": "読めなかった部分{count}か所",
     "gone": "保存したファイルがなくなりました",
     "unreadable": "このファイルを読めませんでした：{file}",
+    "noTitle": "このファイルにはタイトル（title）がないため、使えませんでした：{file}",
+    "noType": "このファイルには「type: rules」の行がないため、使えませんでした：{file}",
     "openFile": "ファイルを開く",
     "aboveFirst": "最初の見出しより上の文",
     "notReadWhy": {

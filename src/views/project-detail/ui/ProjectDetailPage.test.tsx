@@ -17,6 +17,7 @@ import { LocalVaultProvider } from "@/entities/vault-session";
 import enMessages from "../../../../messages/en.json";
 import { ProjectDetailPage } from "./ProjectDetailPage";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { ToastProvider } from "@/shared/ui/toast/toast";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -92,6 +93,20 @@ describe("ProjectDetailPage", () => {
     await waitFor(() => expect(mocks.replacedTo.at(-1)).toBe(`/project/fallback/?slug=${SLUG}`));
     expect(new Set(mocks.replacedTo), "every move goes to the same place").toEqual(new Set([`/project/fallback/?slug=${SLUG}`]));
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+  });
+
+  it("names a project whose file left while it was open, and follows it to the list, not to another project", async () => {
+    mocks.projectsMode = "local";
+    mocks.projects = [baseProject(), { ...baseProject(), slug: "other", name: "Other" }];
+    mocks.doorAddress = { to: "/$locale/project/fallback/", search: { slug: "other" } };
+    const page = () => <IntlProvider locale="en" messages={enMessages}><ToastProvider>{pageElement()}</ToastProvider></IntlProvider>;
+    const { rerender } = render(page());
+    await screen.findByRole("heading", { level: 1 });
+    mocks.projects = mocks.projects.slice(1);
+    rerender(page());
+    await waitFor(() => expect(mocks.replacedTo.at(-1)).toBe("/projects/"));
+    expect(mocks.replacedTo).not.toContain("/project/fallback/?slug=other");
+    expect(await screen.findByText("ontology-atlas is no longer in this folder. Showing the list of projects.")).toBeInTheDocument();
   });
 
   it("dates the project by Git, and says no date while Git is asked", () => {

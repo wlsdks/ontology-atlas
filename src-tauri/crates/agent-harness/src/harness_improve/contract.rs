@@ -127,6 +127,8 @@ pub enum WriteError {
     ChangedSince,
     /// Claude Code has kept no memory for this repository yet, so no folder holds a note.
     NoMemoryFolder,
+    /// This press found the folder. The person is shown its path before anything is written there.
+    MemoryFolderFound,
     WriteFailed,
     UndoChanged,
     NoteEdited,
@@ -526,6 +528,9 @@ pub struct ImproveState {
     pub load: SessionStartLoad,
     pub read: ReadSummary,
     pub memory_folders: Vec<MemoryFolder>,
+    /// The folder the person chose was not found, and another was: nothing is written until they press one.
+    #[serde(default)]
+    pub chosen_folder_missing: bool,
     /// One entry per file not read.
     pub partial: Vec<Reason>,
     /// Every kind's share from the last check, in `Kind::ALL` order; empty before one, or from

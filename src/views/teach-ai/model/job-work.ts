@@ -1,4 +1,4 @@
-import type { BlankQuestion, CaseResult, JobAnswer, JobEntry, JobRules, JobStop, LineRefusal, LinkedWork } from '@/shared/contract/organization';
+import type { BlankQuestion, CaseResult, JobAnswer, JobEntry, JobFileProblem, JobRules, JobStop, LineRefusal, LinkedWork } from '@/shared/contract/organization';
 
 import { TALK, type Talk } from './job-talk';
 import { blankKey, copiedText } from './result-text';
@@ -89,6 +89,8 @@ export interface JobWork {
   jobPath: string | null;
   /** What became of that file; the work on screen stays whatever it is. */
   file: 'there' | 'gone' | 'unreadable';
+  /** What was wrong with it when it was last `unreadable`. */
+  problem?: JobFileProblem;
   rules: JobRules | null;
   /** The work of the folder it is, as its file says or will say. */
   work: LinkedWork | null;

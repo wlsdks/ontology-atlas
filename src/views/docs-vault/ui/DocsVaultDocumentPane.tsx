@@ -21,7 +21,7 @@ import { DocReadingPane, useBackToTop, useDocReadingScrollSpy } from '@/widgets/
 import { DocsVaultEditor, DocsVaultViewer, DocumentActions, useWaitingDraft } from '@/widgets/docs-vault';
 import type { VaultManifest } from '@/entities/docs-vault';
 import { documentPlace } from '../lib/document-place';
-import { useDocumentBand } from '../model/use-document-band';
+import { isNotText, useDocumentBand } from '../model/use-document-band';
 import { useEditorNote } from '../model/use-editor-note';
 import { DocFrontmatterBlock, propertyCountOf } from './DocFrontmatterBlock';
 import { DocumentEnd } from './document-head/DocumentEnd';
@@ -142,7 +142,8 @@ export function DocsVaultDocumentPane({
   const saveFirst = unsavedText === null ? null : () => setEditing(true);
   const offMap = offMapReason(selectedDoc, projects);
   // One kind outside the organization's own places would turn the whole folder into a code map.
-  const takesKind = canEditCurrent && offMap !== 'automation' && !isOrganizationFolder(manifest);
+  const isUnreadable = isNotText(problems);
+  const takesKind = canEditCurrent && !isUnreadable && offMap !== 'automation' && !isOrganizationFolder(manifest);
   const chooseKind = () => {
     setProperties({ slug: selectedDoc.slug, choosesKind: true });
     intent.focus(() => document.querySelector<HTMLElement>('[data-testid="doc-frontmatter-kind-select"]'));
@@ -202,7 +203,7 @@ export function DocsVaultDocumentPane({
           ) : canEditCurrent ? (
             <DocumentActions
               isTextWaiting={unsavedText !== null}
-              onEdit={() => setEditing(true)}
+              onEdit={isUnreadable && unsavedText === null ? null : () => setEditing(true)}
               testIds={{ row: 'docs-file-actions', unsaved: 'docs-unsaved', edit: 'docs-edit' }}
             >
               <IconButton label={t('fileActions.rename')} tone="muted" hoverInk="strong" hoverSurface="lift" onClick={handleRenameCurrent} data-testid="docs-file-rename" className="size-8">
@@ -242,12 +243,12 @@ export function DocsVaultDocumentPane({
         <DocumentEnd
           key={`end:${selectedDoc.slug}`}
           doc={selectedDoc}
-          problems={problems}
-          offMap={offMap}
+          problems={isUnreadable ? null : problems}
+          offMap={isUnreadable ? null : offMap}
           takesKind={takesKind}
           linkedFrom={linkedFrom}
           onNavigate={handleSelect}
-          acts={canEditCurrent && getDocContent ? {
+          acts={canEditCurrent && !isUnreadable && getDocContent ? {
             onMoveToKindFolder: handleMoveToKindFolder,
             onGiveUid: () => void handleGiveUid(),
             onStillRight: () => void handleReviewWrite('confirm'),

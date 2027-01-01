@@ -51,7 +51,6 @@ function makeInput(slug = "project"): ProjectInput {
     description: "Updated",
     tags: [],
     stack: [],
-    links: [],
     dependencies: [],
     isHub: false,
     position: { x: 0, y: 0 },
@@ -89,6 +88,27 @@ describe("useProjectMutations path-agnostic project source", () => {
       mocks.vault.updateFrontmatter.mock.calls[0]?.[1],
     ).not.toHaveProperty("name");
     expect(mocks.vault.createNodeDoc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a new one", "Acme Storefront", { display_en: "Acme Storefront" }],
+    ["none", undefined, { display_en: null }],
+  ])("writes %s typed as the English name to the key screens read", async (_, nameEn, written) => {
+    mocks.vault.manifest = await makeManifest("project", "project", { display_en: "Acme" });
+    const { result } = renderHook(() => useProjectMutations());
+
+    await act(() => result.current.updateProject({ ...makeInput(), nameEn }));
+
+    expect(mocks.vault.updateFrontmatter).toHaveBeenCalledWith("project", expect.objectContaining(written), { expectedMtime: SEEN });
+  });
+
+  it("leaves an English name nobody changed out of the save", async () => {
+    mocks.vault.manifest = await makeManifest("project", "project", { display_en: "Acme" });
+    const { result } = renderHook(() => useProjectMutations());
+
+    await act(() => result.current.updateProject({ ...makeInput(), nameEn: "Acme" }));
+
+    expect(mocks.vault.updateFrontmatter.mock.calls[0]?.[1]).not.toHaveProperty("display_en");
   });
 
   it("a partial name patch changes only the existing title key", async () => {

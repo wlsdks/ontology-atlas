@@ -293,7 +293,8 @@ on the right, under
   the task belongs to the repository Tickets shows.
 - **What is left, in every row.** Once a task's agent rests and nothing went wrong, its row says what its worktree
   still holds, in the board's words and marks: files to commit, commits to push or to merge under a ring, merged under a
-  green check, no changes under a dash. Until Git has answered it says how long ago the agent answered. In the open project
+  green check, also where the main branch was only moved up to its commits, no changes under a dash. The files to commit are
+  counted by the newer of the two answers, this one and that of the changed files beside it. Until Git has answered it says how long ago the agent answered. In the open project
   that is what the screen reads anyway; the tasks of the others are read one project after another as Work opens or the
   window comes back, and one project again as a turn in it ends. Continue shows on a row under the pointer or the keyboard.
 - **What is left to do.** On top stands a card for the task's own worktree, in any open project: files not committed,
@@ -311,7 +312,8 @@ on the right, under
   folder. Up to 16 files stand in full; more fold into five places, and every row
   with the rest adds up to the total. A file or place another task also changed says so,
   with that task's name under it.
-  Where Git has the task's commits in the main branch, all or some of them, a line says so.
+  Where Git has the task's commits in the main branch, all or some of them, a line says that they are merged.
+  A file whose lines are not counted, as one with a secret's name, is one of the count all the same.
   **See the changes** opens the file read last, or the first; while one is open the same button closes it.
   Order holds while the agent writes and starts from the largest when the task is
   chosen again. The list's finished rows and the title bar use the same answer.
@@ -541,7 +543,8 @@ stalls or panics holds no place against the worktree reads that follow:
   outside the chosen folder appears only when its `.git` file and the
   repository's record for it point at each other.
 - A row whose head has commits the base branch (`origin/HEAD`, else `main`,
-  else `master`) does not have stands at **Working** with its commit count.
+  else `master`, else without a remote the branch of the main checkout) does not
+  have stands at **Working** with its commit count.
   The base is read at the fetched `origin/<base>`, since pull requests merge on
   the remote and the local branch is often left behind; only a local branch
   strictly ahead of the remote stays the base, and one that has gone its own
@@ -552,7 +555,8 @@ stalls or panics holds no place against the worktree reads that follow:
   naming the base branch. It is **merged**, and folds into the Merged group,
   only when its branch moved after it was created (the first entry of its
   reflog names another commit) and its head is an ancestor of the base branch
-  off its first-parent line; a branch created at a merged commit that never
+  off its first-parent line, or stands on that line and was committed on the
+  branch itself, as its reflog says, which is what a fast-forward leaves; a branch created at a merged commit that never
   moved is not merged. When the first-parent line cannot be read the row says
   it was **not measured**. The main checkout and a worktree on the base branch
   are never merged rows, and a row a live session holds stays under it.

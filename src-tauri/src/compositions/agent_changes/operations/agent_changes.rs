@@ -1,13 +1,14 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::Duration;
 
-use agent_steps::{Standing, Step, What};
+use agent_steps::{Standing, Step, StepId, What, Writers};
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Moment, Operation, Subject, Text, wire};
 use uuid::Uuid;
 
 use crate::compositions::agent_changes::failure::AgentChangesFailure;
 use crate::compositions::agent_changes::reads::{
     FromTo, LONGEST_PATH, OfOneRequest, OfRepository, Reads, RequestId, Standings, TakenBackId,
+    requests_of,
 };
 use crate::compositions::agent_changes::tickets_of::{TicketOf, begun_tickets, ticket_of};
 
@@ -38,6 +39,13 @@ pub(crate) struct FileOfRequest {
     pub(crate) is_kept: bool,
 }
 
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AlsoWritten {
+    pub(crate) path: String,
+    pub(crate) by: Vec<RequestId>,
+}
+
 /// What changed while the agent worked and cannot be laid at its door alone.
 #[wire(output)]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -46,6 +54,8 @@ pub(crate) struct NotToldApart {
     pub(crate) files: Vec<String>,
     /// The person may have written them: the agent waited for their answer, or Atlas looked too late.
     pub(crate) unsure: Vec<String>,
+    /// Another agent or task left the same text in them, so they are in neither list.
+    pub(crate) also_written: Vec<AlsoWritten>,
     /// They were there before, where Git did not show them. Atlas has no copy.
     pub(crate) was_there: Vec<String>,
     /// How many calls ran that Atlas could not look at in time, so what they changed is not known.
@@ -141,6 +151,8 @@ impl Fetches<AgentChanges> for Reads {
             });
             title.clone()
         };
+        let writers = Writers::of(&of.steps);
+        let by_step = of.requests_by_step();
         let requests = of.requests();
         let requests = requests.iter().filter_map(|request| {
             let last = request.steps.last()?;
@@ -161,7 +173,7 @@ impl Fetches<AgentChanges> for Reads {
                 branch: last.branch.clone(),
                 folder: folder_of(&of, last),
                 files,
-                not_told_apart: not_told_apart(request),
+                not_told_apart: not_told_apart(request, &writers, &by_step),
             })
         });
         Ok(AgentChangesOutput {
@@ -198,10 +210,23 @@ fn file_of(standing: &Standing, path: &str, from_to: &FromTo) -> FileOfRequest {
     }
 }
 
-fn not_told_apart(request: &OfOneRequest<'_>) -> NotToldApart {
+fn not_told_apart(
+    request: &OfOneRequest<'_>,
+    writers: &Writers<'_>,
+    by_step: &HashMap<StepId, Uuid>,
+) -> NotToldApart {
     let mut all = NotToldApart::default();
     let count = |many: u64| u32::try_from(many).unwrap_or(u32::MAX);
+    let mut also_written: BTreeMap<&str, BTreeSet<StepId>> = BTreeMap::new();
     for step in &request.steps {
+        if !step.untold.texts.is_empty() {
+            let texts = step.untold.texts.iter();
+            let unsure: HashSet<&str> = texts.map(|text| &*text.path).collect();
+            let others = writers.others(step).into_iter();
+            for (path, by) in others.filter(|(path, _)| unsure.contains(path)) {
+                also_written.entry(path).or_default().extend(by);
+            }
+        }
         all.files.extend(step.untold.of_others_too.iter().cloned());
         all.unsure.extend(step.untold.unsure.iter().cloned());
         all.was_there.extend(step.untold.was_there.iter().cloned());
@@ -212,9 +237,15 @@ fn not_told_apart(request: &OfOneRequest<'_>) -> NotToldApart {
         all.from_git = all.from_git.saturating_add(count(step.untold.from_git));
     }
     for names in [&mut all.files, &mut all.unsure, &mut all.was_there] {
+        names.retain(|path| !also_written.contains_key(&**path));
         names.sort_unstable();
         names.dedup();
     }
+    let also_written = also_written.into_iter().map(|(path, by)| AlsoWritten {
+        path: path.to_owned(),
+        by: requests_of(&by, by_step),
+    });
+    all.also_written = also_written.collect();
     all
 }
 

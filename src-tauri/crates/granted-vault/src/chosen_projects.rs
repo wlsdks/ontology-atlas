@@ -69,8 +69,12 @@ fn keep_rows_in(project: &Path, rows: &[PathBuf], folders_of_choices: &[PathBuf]
     }
 }
 
-pub(super) fn forget_everything(desk: &Desk, once_empty: impl FnOnce()) -> Result<(), String> {
-    desk.forget_every(|| forget_every_grant(once_empty))
+/// `delete` runs when neither a choice nor a grant is recorded any more; where it fails, both are again.
+pub(super) fn forget_everything(
+    desk: &Desk,
+    delete: impl FnOnce() -> io::Result<()>,
+) -> Result<(), String> {
+    desk.forget_every(|| forget_every_grant(delete))
         .map_err(refusal)
 }
 
@@ -312,12 +316,47 @@ mod tests {
         assert!(granted(&folder).is_empty());
     }
 
+    /// The steps are what a person takes an agent's work back by, so they stay as long as the folders do.
+    #[test]
+    fn clearing_all_keeps_the_agents_steps_where_the_list_cannot_be_written() {
+        use confined_files::fault_points::{Fault, FaultRun};
+        let folder = TestFolder::plain("chosen-projects-clear-unwritten");
+        let scope = grants_of(&folder);
+        let desk = opened(&folder);
+        let alone = folder.join("alone");
+        std::fs::create_dir_all(&alone).unwrap();
+        picked_alone(&alone);
+        crate::location::opened(&alone, Some(&alone));
+        for list in ["records", "grants"] {
+            let steps_went = std::cell::Cell::new(false);
+            let steps = || {
+                steps_went.set(true);
+                Ok(())
+            };
+            let full_disk = FaultRun::under(&folder.join(list), 0, Fault::Fails);
+            let refused = clear_all(&desk, || {}, steps).unwrap_err();
+            drop(full_disk);
+            assert!(
+                refused.contains("folder-list-not-saved"),
+                "{list}: {refused}"
+            );
+            assert!(!steps_went.get(), "{list}");
+            assert_eq!(desk.reopen(&folder.join("dev")), Ok(()), "{list}");
+        }
+        let steps = || Err(io::ErrorKind::Other.into());
+        clear_all(&desk, || {}, steps).unwrap_err();
+        drop(scope);
+        assert_eq!(granted(&folder), ["dev/shop", "dev/blog", "work/tool"]);
+        let _next = launch(&folder);
+        assert!(is_vault_granted(&alone));
+    }
+
     #[test]
     fn everything_forgotten_leaves_no_choice() {
         let folder = TestFolder::plain("chosen-projects-none");
         let scope = grants_of(&folder);
         let desk = opened(&folder);
-        assert_eq!(forget_everything(&desk, || {}), Ok(()));
+        assert_eq!(forget_everything(&desk, || Ok(())), Ok(()));
         drop(scope);
         assert!(granted(&folder).is_empty());
         for picked in ["dev", "work"] {
@@ -418,7 +457,7 @@ mod tests {
         let refused = forget(&desk, &said(&folder.join("dev")), &[], |_| Ok(()));
         assert!(refused.unwrap_err().starts_with("folder-list-newer"));
         assert!(
-            forget_everything(&desk, || {})
+            forget_everything(&desk, || Ok(()))
                 .unwrap_err()
                 .starts_with("folder-list-newer")
         );

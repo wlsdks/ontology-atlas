@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OPEN_SETTINGS_EVENT } from '@/shared/lib/keyboard/surface-requests';
 import { bundledSamples } from '@/entities/docs-vault';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import { startedWorkLink } from '@/shared/lib/started-work/tauri-started-work-link';
@@ -342,6 +343,15 @@ describe('FirstRunPage', () => {
     expect(mocks.vault.open).toHaveBeenCalledTimes(1);
   });
 
+  it('Command comma asks for Settings, where no rail stands to answer it', () => {
+    const asked = vi.fn();
+    window.addEventListener(OPEN_SETTINGS_EVENT, asked);
+    render(<FirstRunPage />);
+    fireEvent.keyDown(window, { key: ',', code: 'Comma', metaKey: true });
+    window.removeEventListener(OPEN_SETTINGS_EVENT, asked);
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
   it('Empty asks what it holds and writes nothing until Create is pressed', async () => {
     mocks.vault.open = vi.fn(async () => ({ opened: true, starterWritten: 12, starterError: null }));
     render(<FirstRunPage />);
@@ -578,7 +588,7 @@ describe('FirstRunPage', () => {
       await screen.findAllByTestId('recent-vault-name');
       const titles = screen.getAllByTestId('recent-vault-name').map((name) => name.textContent);
       expect(titles).toEqual(['shop', 'blog', 'notes']);
-      expect(screen.getAllByTestId('recent-vault-namesake').map((name) => name.textContent)).toEqual([' / atlas', ' / atlas']);
+      expect(screen.getAllByTestId('recent-vault-namesake').map((name) => name.textContent)).toEqual(['/ atlas', '/ atlas']);
     });
 
     it('opens the folder the person picks through the existing recent-open flow', async () => {

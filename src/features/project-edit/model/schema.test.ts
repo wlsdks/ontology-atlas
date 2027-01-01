@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   duplicateProjectToFormValues,
   formValuesToProjectInput,
-  parseLinksText,
   PRESERVE_MISSING_TAXONOMY_VALUE,
   projectFormSchema,
 } from "./schema";
@@ -15,17 +14,13 @@ function validValues(overrides: Record<string, unknown> = {}) {
     category: "planned",
     status: "idea",
     description: "description",
-    detail: "",
     tagsCsv: "",
     stackCsv: "",
-    linksText: "",
     dependencies: [],
-    screenshots: [],
     owner: "",
     icon: "",
     startedAt: "",
     launchedAt: "",
-    progress: undefined,
     isHub: false,
     ...overrides,
   };
@@ -63,24 +58,6 @@ describe("projectFormSchema", () => {
       validValues({ slug: "bad slug" }),
     );
     expect(result.success).toBe(false);
-  });
-
-  it("rejects malformed link rows", () => {
-    const result = projectFormSchema.safeParse(
-      validValues({ linksText: "Docs only" }),
-    );
-
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.message).toContain("validation.linkLine:1:");
-  });
-
-  it("rejects non-http links", () => {
-    const result = projectFormSchema.safeParse(
-      validValues({ linksText: "Docs|ftp://example.com" }),
-    );
-
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.message).toBe("validation.linkLine:1:protocol");
   });
 
   it("rejects launch dates earlier than start dates", () => {
@@ -162,18 +139,5 @@ describe("formValuesToProjectInput", () => {
     expect(result.category).toBeUndefined();
     expect(result.status).toBeUndefined();
     expect(result.position).toBeUndefined();
-  });
-});
-
-describe("parseLinksText", () => {
-  it("parses valid link rows into label-url pairs", () => {
-    expect(
-      parseLinksText(
-        "GitHub|https://github.com/demo\nDocs|https://example.com",
-      ),
-    ).toEqual([
-      { label: "GitHub", url: "https://github.com/demo" },
-      { label: "Docs", url: "https://example.com" },
-    ]);
   });
 });

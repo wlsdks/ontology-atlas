@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::shop::{Shop, commit, file, git, lines, names, of, ten_lines, total, tries, write};
+use atlas_contract::Count;
 use task_changes::{Extent, How, Kind, NotRead, Worktree};
 
 #[test]
@@ -44,6 +45,21 @@ fn committed_staged_unstaged_and_new_are_one_comparison() {
     assert!(file(&changes, "src/pay.ts").changed_at.is_some());
     assert_eq!(total(&changes), (4, 6, 10));
     assert_eq!(changes.total.extent, Extent::Whole);
+}
+
+#[test]
+fn the_files_that_wait_for_a_commit_are_counted_beside_those_the_branch_changed() {
+    let mut shop = Shop::new();
+    let task = shop.start("task");
+    write(&task, "committed.ts", "one\n");
+    commit(&task, "committed");
+    let waiting = |shop: &mut Shop| shop.changes("task").uncommitted.map(Count::get);
+    assert_eq!(waiting(&mut shop), Some(0));
+    write(&task, "src/pay.ts", "one\n");
+    write(&task, "new.ts", "one\n");
+    assert_eq!(waiting(&mut shop), Some(2));
+    commit(&task, "both");
+    assert_eq!(waiting(&mut shop), Some(0));
 }
 
 #[test]
@@ -166,7 +182,11 @@ fn a_file_named_as_a_secret_is_named_and_never_opened() {
     assert_eq!(lines(&changes, "app/.env"), withheld);
     assert_eq!(lines(&changes, "later.ts"), "+1 -0");
     assert_eq!(total(&changes), (3, 1, 0));
-    assert_eq!(changes.total.extent, Extent::AtLeast);
+    assert_eq!(
+        changes.total.extent,
+        Extent::Whole,
+        "three files are three, whatever is known of their lines"
+    );
 }
 
 #[cfg(unix)]
@@ -241,6 +261,7 @@ fn no_program_of_the_settings_is_started() {
     // Whether the two that Git tracks were edited, only the filter could say.
     assert_eq!(names(&changes), ["new.own", "new.repo", "src/pay.ts"]);
     assert_eq!(changes.total.extent, Extent::AtLeast);
+    assert_eq!(changes.uncommitted, None);
     for name in ["new.own", "new.repo"] {
         let filtered = "NotCounted { why: Filter }";
         assert_eq!(lines(&changes, name), filtered, "{name}");
@@ -327,6 +348,7 @@ fn a_repository_inside_the_task_is_left_out_and_the_total_says_so() {
     let changes = shop.changes("task");
     assert_eq!(names(&changes), ["mine.ts"]);
     assert_eq!(changes.total.extent, Extent::AtLeast);
+    assert_eq!(changes.uncommitted, None);
 }
 
 /// `*.big` stands on the disk in capitals and in Git in small letters, as Git LFS keeps a pointer.

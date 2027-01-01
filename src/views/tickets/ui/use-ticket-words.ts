@@ -62,10 +62,12 @@ export function useTicketWords(nowMs: number) {
     ago: (moment: string) => (nowMs - Date.parse(moment) < MINUTE_MS ? t('justNow') : t('ago', { time: span(moment) })),
     clock,
     group: (group: TicketGroup) => {
+      if (group.kind === 'not-known-older') return t('group.not-known');
       if (group.kind !== 'merged-on') return t(`group.${group.kind}`);
       if (group.day === null) return t('group.merged-undated');
       const [year = 0, month = 1, day = 1] = group.day.split('-').map(Number);
-      return t('group.merged-on', { day: format.dateTime(new Date(year, month - 1, day), { month: 'long', day: 'numeric' }) });
+      const isThisYear = year === new Date(nowMs).getFullYear();
+      return t('group.merged-on', { day: format.dateTime(new Date(year, month - 1, day), { year: isThisYear ? undefined : 'numeric', month: 'long', day: 'numeric' }) });
     },
   };
 }

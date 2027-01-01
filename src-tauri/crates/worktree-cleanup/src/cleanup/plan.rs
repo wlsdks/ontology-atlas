@@ -462,11 +462,18 @@ impl Census {
         let Some(ahead) = ahead else {
             return Verdict::Keep(KeptReason::NotSeenInBase);
         };
-        if ahead > 0 && self.on(Guard::InBase) {
-            return Verdict::Keep(self.why_history_is_not_in_base(item));
-        }
         // Asked at most once for one verdict: Git looks at every file of the worktree for it.
         let files_now = AskedOnce::new(Box::new(|| FilesNow::read(&item.worktree.as_ref()?.path)));
+        if ahead > 0 && self.on(Guard::InBase) {
+            let reason = self.why_history_is_not_in_base(item);
+            return Verdict::Keep(match (&reason, &item.worktree) {
+                // Another branch keeps the commits, and nothing keeps what is not committed.
+                (KeptReason::InOther { .. }, Some(target)) => {
+                    self.without_work(target, &files_now, reason)
+                }
+                _ => reason,
+            });
+        }
         if self.on(Guard::Moved)
             && self.is_without_work(item)
             && let Some(verdict) = self.kept_without_work(item, &files_now)
@@ -641,10 +648,14 @@ impl Census {
             ],
         )
         .unwrap_or_default();
-        holding
+        let others = holding
             .lines()
             .filter_map(|line| line.strip_prefix("refs/heads/"))
-            .find(|name| Some(*name) != item.branch.as_deref() && *name != self.base_branch)
+            .filter(|name| Some(*name) != item.branch.as_deref());
+        let others: Vec<&str> = others.collect();
+        // The base branch here may be ahead of the one it was compared with.
+        let base = others.iter().find(|name| **name == self.base_branch);
+        base.or_else(|| others.first())
             .map_or(KeptReason::NotSeenInBase, |branch| KeptReason::InOther {
                 branch: branch.to_string(),
             })

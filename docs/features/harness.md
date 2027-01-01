@@ -470,7 +470,8 @@ lead to join and stays a run under its own short session id. It sends nothing, a
   call or turn, 1,000 tokens, 100 characters or 10 seconds, and more once a field would pass 3,000
   dots, as its key says. Repeated and overlapping commands, and a session long only by its
   messages, have no such figure, so the sessions stand there instead (short id, time, figure);
-  elsewhere those open on a press. Below it are the week's count and share and the note the agent
+  elsewhere those open on a press. Below it are the week's count and share (as a multiple once the
+  part passes the whole Atlas measured) and the note the agent
   would read; a press on its file name shows the note and its one index line as they will be
   written. How a kept change is judged is told after Keep, not before. The proposals
   are rows between hairlines, never cards that hold other frames. A kind needs the pattern in
@@ -482,6 +483,9 @@ lead to join and stays a run under its own short session id. It sends nothing, a
   byte, and a note the person edited stays, with only its index line removed. **Dismiss** offers
   Not now (shown again only once the figure grows by half) and Never for this; What this read
   restores either. Managed settings replace Keep with Copy.
+  Where the last check found no memory folder, the press itself looks again. A folder it finds is shown with its path and nothing is
+  written yet; the next press writes there. A folder the person chose is never replaced by another: where it is not found, or where only one
+  folder was found and a place that may hold another could not be read, the page asks, and nothing is written until the person presses one.
 - **A kept change shows whether it helped.** Its row draws the usual range before it, the average
   before as a tick and the average after as a dot coloured by its verdict, with the figure as
   before → after; its detail adds the bytes the Keep added and Undo. Weekly figures stand open

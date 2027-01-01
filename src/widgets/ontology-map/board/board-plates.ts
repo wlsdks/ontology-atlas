@@ -86,18 +86,29 @@ function plateMark(ctx: CanvasRenderingContext2D, T: HexBoardTokens, mark: "revi
   ctx.fill();
 }
 
-export function drawPlate(ctx: CanvasRenderingContext2D, T: HexBoardTokens, p: PlateSpec, tiles: TileRects, plates: HexTextBox[], strokeCss: string) {
+/** The canvas px between which a name is not covered or cut. */
+export interface NamesInView {
+  left: number;
+  right: number;
+}
+
+export function drawPlate(ctx: CanvasRenderingContext2D, T: HexBoardTokens, p: PlateSpec, tiles: TileRects, plates: HexTextBox[], strokeCss: string, inView: NamesInView = { left: -Infinity, right: Infinity }) {
   ctx.font = hexFonts().plate;
   const nw = ctx.measureText(p.name).width;
   ctx.font = hexFonts().plateMeta;
   const h = 24;
   const overPlate = (b: Box) => plates.some((q) => q.x < b.x1 && b.x0 < q.x + q.w && q.y < b.y1 && b.y0 < q.y + q.h);
+  /** The nearest place, then one clear of a "check first" number that stands over the region's edge. */
+  const rowsPast = (edge: number, away: 1 | -1) => [16, 24, 30, 46].map((gap) => edge + away * gap);
+  const cutOff = (x: number, w: number) => x - w / 2 < inView.left || x + w / 2 > inView.right;
   const place = (w: number, clash = (b: Box) => tiles.hits(b) || overPlate(b)) => {
     // Every place above the region comes before any below it, so the names of a board stand on one side.
-    for (const rows of [[p.top - 16, p.top - 30, p.top - 46], [p.bottom + 16, p.bottom + 30, p.bottom + 46]]) {
+    for (const rows of [rowsPast(p.top, -1), rowsPast(p.bottom, 1)]) {
       for (const dx of [0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8]) {
         for (const y of rows) {
           const x = p.cx + dx * w;
+          // A region in view keeps its name in view; one that leaves takes its name along.
+          if (cutOff(x, w) && !cutOff(p.cx, w)) continue;
           if (!clash({ x0: x - w / 2 - 3, y0: y - h / 2 - 3, x1: x + w / 2 + 3, y1: y + h / 2 + 3 })) return { x, y };
         }
       }

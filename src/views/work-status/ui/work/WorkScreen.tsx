@@ -127,7 +127,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const hasResultBeside = task !== null || (changesThere && room === 'both');
   const changes = task && changesOf(task);
   const agentsElsewhere = new Map(work.rows.flatMap((one) => (one.kind === 'task' && one.session && runsElsewhere(one.task, one.session) ? [[one.task.id, one.session.agent.state] as const] : [])));
-  const leftOf = useLeftOfTasks({ tasks: work.rows.flatMap((one) => (one.kind === 'task' ? [one.task] : [])), open: task, changes, standings: agentStandings, elsewhere: agentsElsewhere, listedAtMs: monitor.sessionsReadAtMs }, monitor);
+  const leftOf = useLeftOfTasks({ tasks: work.rows.flatMap((one) => (one.kind === 'task' ? [one.task] : [])), open: task, changes, standings: agentStandings, elsewhere: agentsElsewhere, listedAtMs: monitor.sessionsReadAtMs }, monitor, changesOf);
   const left = task && leftOf(task);
   const arranged = usePanelOrder(task?.id ?? null, changes);
   const paths = (arranged?.parts ?? []).flatMap(({ files }) => files.map(({ path }) => path));
@@ -144,8 +144,9 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   useHeardBeginnings(middle.heardHere);
   usePlaceKey(middle);
   const openFile = useOpenFile({ task, agent, desk: workDesk, enterAtMs: state.enterAtMs[agentId ?? ''], list: changes, paths, panelRef: resultRef, nameRef: nameButton, isInTalk });
-  // A file stands over the agent's terminal, so its press brings that tab forward.
-  const file = { ...openFile, press: (path: string) => {
+  // A file stands over the agent's terminal: another tab hides it, and its press brings that one forward.
+  const inSight = middle.isCovered ? { openPath: null, lastPath: openFile.openPath ?? openFile.lastPath } : {};
+  const file = { ...openFile, ...inSight, press: (path: string) => {
     if (task) workDesk.showTerminal(task.id, null);
     record.close();
     openFile.press(path);

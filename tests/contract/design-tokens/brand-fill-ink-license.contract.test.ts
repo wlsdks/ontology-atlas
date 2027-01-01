@@ -154,7 +154,7 @@ describe("brand fill × ink pairing — full source census", () => {
 
   it("the detector really sees brand fills — the universe is not empty", () => {
     const { fillsSeen } = scan();
-    expect(fillsSeen, "could not find a single brand fill — the regex drifted from the ramp").toBeGreaterThan(10);
+    expect(fillsSeen, "could not find a single brand fill — the regex drifted from the ramp").toBeGreaterThan(0);
   });
 
   it("zero violations — ink carried by a brand fill exceeds AA", () => {

@@ -14,7 +14,7 @@ import { drawPlate, TileRects } from "./board-plates";
 import { buildBoardScene } from "./board-scene";
 import type { PaintedFace } from "./board-geometry";
 import { declaredDependents } from "./relief-metric";
-import { RELIEF_PITCH_REST } from "./relief-projection";
+import { RELIEF_PITCH_MAX, RELIEF_PITCH_REST } from "./relief-projection";
 import { cssOf, rgbOf, solid } from "./board-tones";
 import { hexMarks, hexRestCamera } from "../morph/hex-marks";
 
@@ -156,9 +156,9 @@ function stateFor(over: Partial<HexDrawState> = {}): HexDrawState {
   };
 }
 
-function paint(over: Partial<HexDrawState> = {}) {
+function paint(over: Partial<HexDrawState> = {}, { on = layout, pitch = 0 } = {}) {
   const { ctx, calls } = recorder();
-  const out = drawBoard(ctx, layout, stateFor(over), T, buildBoardScene(layout, null), { pitch: 0, pivotY: 0 });
+  const out = drawBoard(ctx, on, stateFor(over), T, buildBoardScene(on, null), { pitch, pivotY: 0 });
   return { ...out, calls };
 }
 
@@ -250,6 +250,23 @@ describe("drawBoard at pitch 0", () => {
     const firstX = calls.filter((c) => c.op === "moveTo").map((c) => (c.args[0] as number) - X);
     const scaled = firstX.find((dx) => dx > RI * 0.94 - 1e-9 && dx < RI - 1e-6);
     expect(scaled).toBeDefined();
+  });
+
+  it("names every domain and the project, outside the tile where its own face has no room", () => {
+    const renamed = (name: string) => {
+      const tiles = layout.tiles.map((t) => (t.kind === "capability" ? t : { ...t, name }));
+      return { ...layout, tiles, byId: new Map(tiles.map((t) => [t.id, t])), domains: tiles.filter((t) => t.kind === "domain"), project: tiles.find((t) => t.kind === "project")! };
+    };
+    const ids = [...layout.domains.map((d) => d.id), layout.project!.id].sort();
+    for (const pitch of [0, RELIEF_PITCH_REST]) {
+      for (const at of [36, 47, 60]) {
+        const long = paint({ band: "tiles", R: at }, { on: renamed("What the map holds, and its many written rules"), pitch });
+        expect([...long.plateBoxes, ...long.textBoxes].map((b) => b.id).sort(), `long at R=${at}, pitch ${pitch}`).toEqual(ids);
+        const short = paint({ band: "tiles", R: at }, { on: renamed("Map"), pitch });
+        expect(short.plateBoxes, `short at R=${at}, pitch ${pitch}`).toEqual([]);
+        expect(short.textBoxes.map((b) => b.id).sort()).toEqual(ids);
+      }
+    }
   });
 
   it("places far-band nameplates clear of every tile and of each other", () => {
@@ -384,6 +401,53 @@ describe("drawBoard in relief", () => {
     const ys = record.map((f) => layout.byId.get(f.id)!.y);
     expect(ys).toEqual([...ys].sort((a, b) => a - b));
     expect(record.find((f) => f.id === "a0")!.walls).toHaveLength(3);
+  });
+
+  const distanceTo = ([ax, ay]: [number, number], [bx, by]: [number, number], x: number, y: number) => {
+    const along = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+    return Math.hypot(ax + along * (bx - ax) - x, ay + along * (by - ay) - y);
+  };
+
+  it("covers no count with an order number, its own or another tile's, at every size and every pair of heights", () => {
+    const ladder = [0, 1, 3, 9, 24];
+    const shape = caps[0]!;
+    const DIGITS_PX = { width: 6.16, height: 8 };
+    const bad: string[] = [];
+    for (const behind of ladder)
+      for (const before of ladder)
+        for (const beside of ladder) {
+          const cell = (id: string, x: number, y: number) => ({ ...shape, id, x, y, name: id });
+          const tiles = [cell("behind", 0, 0), cell("before", 0, SQRT3), cell("left", -1.5, SQRT3 / 2), cell("lower-left", -1.5, 1.5 * SQRT3)];
+          const on = { ...layout, tiles, capabilities: tiles, project: null, regions: [], byId: new Map(tiles.map((t) => [t.id, t])) } as HexBoardLayout;
+          const capability = new Map([["behind", behind], ["before", before], ["left", beside], ["lower-left", beside]]);
+          const scene = buildBoardScene(on, { capability, region: new Map(), capabilityMax: 24, regionMax: 0 });
+          for (let at = 14; at <= 96; at += 2)
+            for (const pitch of [RELIEF_PITCH_REST, RELIEF_PITCH_MAX]) {
+              const { ctx, calls } = recorder();
+              const record: PaintedFace[] = [];
+              drawBoard(ctx, on, stateFor({ R: at, band: at < 28 ? "regions" : "tiles", checkFirst: new Map([["behind", 1], ["before", 2]]) }), T, scene, { pitch, pivotY: 491, record });
+              const discs = calls.filter((call) => call.op === "arc").filter((_, index) => index % 2 === 0).map((call) => call.args as number[]);
+              expect(discs).toHaveLength(2);
+              const ranks = calls.filter((call) => call.op === "fillText").slice(-2);
+              for (const call of calls) {
+                if (call.op !== "fillText" || ranks.includes(call)) continue;
+                const [text, x, y] = call.args as [string, number, number];
+                const half = (text.length * DIGITS_PX.width) / 2;
+                for (const [dx, dy, reach] of discs as [number, number, number][]) {
+                  const nearX = Math.max(x - half, Math.min(dx, x + half));
+                  const nearY = Math.max(y - DIGITS_PX.height, Math.min(dy, y));
+                  if (Math.hypot(nearX - dx, nearY - dy) < reach - 1e-6) bad.push(`R=${at} pitch=${pitch} ${behind}/${before}/${beside}: ${text}`);
+                }
+              }
+              if (at >= 20) expect(calls.filter((call) => call.op === "fillText" && !ranks.includes(call)), `R=${at}`).toHaveLength(4);
+              for (const [index, id] of ["behind", "before"].entries()) {
+                const [dx, dy, reach] = discs[index]! as [number, number, number];
+                const top = record.find((each) => each.id === id)!.top;
+                expect(Math.min(...top.map((from, side) => distanceTo(from, top[(side + 1) % 6]!, dx, dy))), `R=${at} ${id} touches its tile`).toBeLessThan(reach);
+              }
+            }
+        }
+    expect(bad).toEqual([]);
   });
 
   it("fades the numbers in with the light", () => {

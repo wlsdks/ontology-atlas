@@ -75,6 +75,8 @@ pub struct Outcome {
 pub struct Changes {
     pub since: String,
     pub total: Total,
+    /// `None` where Git did not list every one of them.
+    pub uncommitted: Option<Count>,
     pub landed: Landed,
     /// `AtLeast` where the task may have changed files that `files` does not name.
     pub names: Extent,
@@ -411,15 +413,15 @@ impl Reading<'_> {
             let by_time = other.changed_at.cmp(&one.changed_at);
             by_time.then_with(|| one.path.cmp(&other.path))
         });
-        let is_counted = |file: &FileChange| !matches!(file.lines, Lines::NotCounted { .. });
         let names_all = past == 0
             && left_out == 0
             && !bases.may_hide_own_work
             && listing.names == NewNames::Listed;
-        let is_whole = names_all && listing.nests == Nests::Nothing && files.iter().all(is_counted);
+        let is_whole = names_all && listing.nests == Nests::Nothing;
         Ok(Changes {
             since: base.clone(),
             total: total_of(&files, past, is_whole),
+            uncommitted: how_many(folder, &uncommitted, listing, &attributes),
             landed: bases.landed,
             names: extent_of(names_all),
             files,
@@ -442,6 +444,22 @@ impl Reading<'_> {
         let is_filtered = attributes.filtered.contains(path);
         is_filtered.then_some(NotCounted::Filter)
     }
+}
+
+/// `None` where the listing may lack some of them, or name one that only a filter could tell to be unchanged.
+fn how_many(
+    folder: &Path,
+    uncommitted: &HashSet<&String>,
+    listing: &Listing,
+    attributes: &Attributes,
+) -> Option<Count> {
+    let is_filtered = |path: &&String| attributes.filtered.contains(*path);
+    let has_submodules = FileStamp::of_name(&folder.join(".gitmodules")).is_ok();
+    let is_whole = listing.names == NewNames::Listed
+        && listing.nests == Nests::Nothing
+        && !has_submodules
+        && !uncommitted.iter().any(is_filtered);
+    is_whole.then(|| Count::of(uncommitted.len() as u64))
 }
 
 const fn extent_of(is_whole: bool) -> Extent {

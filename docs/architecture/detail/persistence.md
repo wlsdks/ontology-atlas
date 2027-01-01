@@ -160,8 +160,10 @@ asks the person to choose the folder again.
 
 **Clear all in Settings empties both records and deletes every undo store**, a row for them or not,
 and what was read of tickets once the records are empty.
-What agents of tasks changed goes first: while it cannot, the records stay as they are, and what was
-read of tickets goes all the same.
+The choices of projects in picked folders go with the records, and what agents of tasks changed goes after
+both are written: where one cannot be written, nothing is deleted and the folders stay. Where what the agents
+changed cannot be deleted, the choices and the records are written again, and what was read of tickets goes
+all the same.
 A store is known by its folder's name, so one that does not say whose it is goes too; one that is a
 link stays, and when the folder of all stores is a link none goes. Every store is marked
 before the records are emptied, and unmarked when they cannot be emptied: beside a newer Atlas's record

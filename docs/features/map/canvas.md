@@ -192,7 +192,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
 
 - **The INDEX names the documents with a problem** (2026-12-22) → its last line
   counts them; a press lists the first twenty by title, or by file name where
-  none can be read, each opening its own document, and says how many more there
+  none can be read, each opening its own document (a file that is not UTF-8 text
+  counts too, since 2027-01-01), and says how many more there
   are. A concept no document describes is marked **No document** in its row.
 - **"Recent" is dated by Git in the app** (2026-09-25) → the INDEX recent-changes
   window, the `?recent=` spotlight and a node's "changed … ago" read each concept
@@ -302,9 +303,11 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md). A folder of sever
   each state a tile is in, which sum to the capability tiles, and says how many of the folder's
   concepts to review those capabilities are. Under a domain's name "no caps to review" is said only
   where every capability of it was compared, else how many were not. The five changed tiles with the most
-  direct dependents (ties by name) carry the numbers 1 to 5, "check first", and a
-  full amber rim; the legend names number 1, or, with none changed, says every code
-  feature matches its code. Hex alone rests coloured, in amber for that one fact
+  direct dependents (ties by name) carry the numbers 1 to 5, "check first", on the left of
+  the tile's top edge, where they cover no count, and a full amber rim; the legend names number 1, or, with none changed, says every code
+  feature matches its code. The switches and the key at its foot end before an open panel; where
+  the concept list leaves too little beside it, the switches are signs with their names as
+  titles and the key steps out. Hex alone rests coloured, in amber for that one fact
   (decision 0b5c2103). Where the evidence was not read (a folder without Git
   history) every tile is not compared, none is numbered, and the
   key says why. The project and the domains share one neutral ink in Flat, Hex and Neural, so

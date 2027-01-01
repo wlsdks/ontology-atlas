@@ -44,7 +44,7 @@ export { isKnownChanged } from './lib/library/source-changed';
 export { sourceFolderOf } from './lib/library/source-folder';
 export {
   projectStartKeys,
-  projectToFrontmatter,
+  projectKeyChanges,
   buildStarterDisplaySync,
   isStarterProjectDescription,
 } from './lib/projects/project-frontmatter';

@@ -6,7 +6,8 @@ type Pressed = { control: HTMLElement; state: unknown; returned: boolean };
 /**
  * A write disables the pressed button and then often takes it away with its proposal, and either
  * drops keyboard focus to the page. This hands it back: to the control once it can be pressed
- * again, or, when the next state no longer draws it, to the board's selected row. Focus the person
+ * again, or, when the next state no longer draws it, to what the page asks now, else to the board's
+ * selected row. Focus the person
  * has moved since is left alone.
  */
 export function useFocusAfterWrite({ column, state, busy }: { column: RefObject<HTMLElement | null>; state: unknown; busy: boolean }) {
@@ -26,8 +27,9 @@ export function useFocusAfterWrite({ column, state, busy }: { column: RefObject<
     }
     if (from.state === state) return;
     pressed.current = null;
+    const question = column.current?.querySelector<HTMLElement>('[data-asks]');
     const row = column.current?.querySelector<HTMLElement>('[role="option"][tabindex="0"]');
-    (row ?? column.current?.querySelector<HTMLElement>('button'))?.focus();
+    (question ?? row ?? column.current?.querySelector<HTMLElement>('button'))?.focus();
   });
   return () => {
     const active = document.activeElement;

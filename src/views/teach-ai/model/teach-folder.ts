@@ -298,7 +298,7 @@ export class TeachFolder {
   private takeList(list: JobList): void {
     const known = new Map((this.state.works ?? []).flatMap((work) => (work.jobPath === null ? [] : [[composedPath(work.jobPath), work]])));
     const listed = new Map(list.jobs.map((job) => [composedPath(job.jobPath), job]));
-    const unreadable = new Set(list.notRead.map(({ jobPath }) => composedPath(jobPath)));
+    const problems = new Map(list.notRead.map(({ jobPath, reason }) => [composedPath(jobPath), reason]));
     const { split } = readTaughtJobPreference(this.rootPath);
     const kept = (this.state.works ?? []).flatMap((work) => {
       if (work.jobPath === null) return [work];
@@ -307,7 +307,7 @@ export class TeachFolder {
       if (job) return [work.name === job.name && work.file === 'there' && isSameWork(work.work, job.work) ? work : { ...work, name: job.name, file: 'there' as const, work: job.work }];
       // Its file went or cannot be read: whatever a person has in front of them stays.
       if (work.id !== this.state.open && !holdsWork(work)) return [];
-      return [{ ...work, file: unreadable.has(path) ? 'unreadable' as const : 'gone' as const }];
+      return [{ ...work, file: problems.has(path) ? 'unreadable' as const : 'gone' as const, problem: problems.get(path) }];
     });
     const found = [...list.jobs]
       .filter((job) => !known.has(composedPath(job.jobPath)))

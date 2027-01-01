@@ -27,6 +27,8 @@ export interface ChooseProjectsProps {
   folder: string;
   found: Found;
   isOver: boolean;
+  /** The look ticked the projects that are open, not those worked on lately. */
+  isAnew: boolean;
   ticks: Ticks;
   onTick: (projects: readonly Project[], isOn: boolean) => void;
   endsChats: (paths: readonly string[]) => boolean;
@@ -39,7 +41,7 @@ export interface ChooseProjectsProps {
 }
 
 /** The list between a head and a row of buttons that stay where they are. */
-export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats, failure, onOpen, onAdd, onStop, onShowSettings, onPickAnother }: ChooseProjectsProps) {
+export function ChooseProjects({ folder, found, isOver, isAnew, ticks, onTick, endsChats, failure, onOpen, onAdd, onStop, onShowSettings, onPickAnother }: ChooseProjectsProps) {
   const t = useTranslations('projects.choose');
   const locale = useLocale();
   const [now] = useState(() => new Date());
@@ -99,7 +101,7 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
         <h2 id="projects-window-title" title={displayFolderPath(folder)} className="break-keep pr-9 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
           {t(isOver ? 'title' : 'soFar', { count: projects.length, folder: shownPath(displayFolderPath(folder)) })}
         </h2>
-        <Lead found={found} isOver={isOver} isTickedByLook={ticks.bySight === null} onStop={onStop} />
+        <Lead found={found} isOver={isOver} isAnew={isAnew} isTickedByLook={ticks.bySight === null} onStop={onStop} />
         {hasFind || projects.length >= FIND_FROM ? (
           <Input
             ref={findRef}
@@ -144,7 +146,7 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
         />
         {isOver ? <WhatWasNotSeen found={found} onShowSettings={onShowSettings} /> : null}
         {arranged.kind === 'sorted' && !isFinding ? (
-          <HowItWasSorted projects={projects} isTickedByLook={ticks.bySight === null && arranged.recent.length > 0} isRowTicked={isRowTicked} onTick={onTick} />
+          <HowItWasSorted projects={projects} isAnew={isAnew} isTickedByLook={ticks.bySight === null && arranged.recent.length > 0} isRowTicked={isRowTicked} onTick={onTick} />
         ) : null}
         <p className="mt-3 break-keep text-label text-[color:var(--color-text-tertiary)]">{t('untouched')}</p>
       </div>
@@ -168,13 +170,13 @@ export function ChooseProjects({ folder, found, isOver, ticks, onTick, endsChats
 }
 
 /** One line under the head: what stands ticked, or how far the look has come and a press that ends it. */
-function Lead({ found, isOver, isTickedByLook, onStop }: { found: Found; isOver: boolean; isTickedByLook: boolean; onStop: () => void }) {
+function Lead({ found, isOver, isAnew, isTickedByLook, onStop }: { found: Found; isOver: boolean; isAnew: boolean; isTickedByLook: boolean; onStop: () => void }) {
   const t = useTranslations('projects.choose');
   const isStill = useIsStill(found, STILL_MS);
   const ticked = isTickedByLook ? found.projects.filter((project) => project.isTicked && project.isHere).length : 0;
   const read = found.projects.filter((project) => project.facts.kind === 'read').length;
   const isCounting = !isOver && !isStill;
-  const line = isOver ? (ticked > 0 ? t('lead', { recent: ticked }) : t('leadNone'))
+  const line = isOver ? (ticked === 0 ? t('leadNone') : isAnew ? t('leadOpen', { count: ticked }) : t('lead', { recent: ticked }))
     : isStill ? t('leadSlow')
     : found.stage.kind === 'names' ? t('leadNames', { count: found.looked })
     : t('leadFacts', { count: found.projects.length, read });
@@ -187,8 +189,9 @@ function Lead({ found, isOver, isTickedByLook, onStop }: { found: Found; isOver:
   );
 }
 
-function HowItWasSorted({ projects, isTickedByLook, isRowTicked, onTick }: {
+function HowItWasSorted({ projects, isAnew, isTickedByLook, isRowTicked, onTick }: {
   projects: readonly Project[];
+  isAnew: boolean;
   isTickedByLook: boolean;
   isRowTicked: (project: Project) => boolean;
   onTick: (projects: readonly Project[], isOn: boolean) => void;
@@ -201,9 +204,9 @@ function HowItWasSorted({ projects, isTickedByLook, isRowTicked, onTick }: {
   const copies = projects.filter((project) => copyOf(project) !== null).length;
   const fetched = projects.filter((project) => project.facts.kind === 'read' && project.facts.worked.kind === 'only-fetched').length;
   const did = [
-    ...(isTickedByLook && ticked > 0 ? [t('didTick', { count: ticked })] : []),
+    ...(!isAnew && isTickedByLook && ticked > 0 ? [t('didTick', { count: ticked })] : []),
     ...(worktrees > 0 ? [t('didWorktrees', { count: worktrees })] : []),
-    ...(copies > 0 ? [t('didCopies', { count: copies })] : []),
+    ...(!isAnew && copies > 0 ? [t('didCopies', { count: copies })] : []),
     ...(fetched > 0 ? [t('didFetched', { count: fetched })] : []),
     t('didOutside'),
   ];

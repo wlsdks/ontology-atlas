@@ -150,7 +150,7 @@ export function TaskCard({ name, task, changes, end, left, baseBranch, titleOf, 
   const parts = read ? arrange(read, null).parts : [];
   const placeName = usePlaceName(parts.map(({ of }) => of), titleOf);
   const state = left?.left ?? null;
-  const says = read?.landed === 'whole' ? t('pane.landed')
+  const says = read?.landed === 'whole' && !read.uncommitted ? t('pane.landed')
     : state === null || state.is === 'nothing' ? null
       : state.is === 'checking' ? ofLeft('says.checking') : ofLeft(`says.${state.is}`, { count: state.count, base: baseBranch });
   return (

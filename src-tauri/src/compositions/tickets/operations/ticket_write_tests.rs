@@ -4,6 +4,7 @@ use serde_json::json;
 use work_tickets::SettledAs;
 
 use super::*;
+use crate::compositions::tickets::operations::TicketOpen;
 use crate::compositions::tickets::shop_tests::Shop;
 
 #[test]
@@ -85,6 +86,24 @@ fn a_ticket_for_work_that_goes_on_has_the_commits_made_before_it() {
     let store = shop.store();
     let made = GitNow::of(&store).unwrap().newest_made(&written).unwrap();
     assert_eq!(made, store.place_of(&shop.at("pay")).unwrap().start);
+}
+
+#[test]
+fn a_ticket_for_work_that_goes_on_tells_at_once_which_files_wait_for_a_commit() {
+    let shop = Shop::new();
+    shop.worktree("pay");
+    shop.commit("pay", "src/pay.rs", "pay");
+    shop.write("pay", "src/new.rs", "new");
+    let asked = json!({ "asked": "pay in parts", "from": [], "worktree": shop.at("pay") });
+    shop.press("ticket_write", asked).unwrap();
+    let opened = shop.told::<TicketOpen>(json!({ "number": "T-1" }));
+    let places = opened["ticket"]["changes"]["places"].as_array().unwrap();
+    let files = places.iter().flat_map(|of| of["files"].as_array().unwrap());
+    let mut files: Vec<(&str, bool)> = files
+        .map(|file| (file["path"].as_str().unwrap(), file["isCommitted"] == true))
+        .collect();
+    files.sort_unstable();
+    assert_eq!(files, [("src/new.rs", false), ("src/pay.rs", true)]);
 }
 
 /// Its branch was made on work that main has as one other commit, so it reads as work main does not have.

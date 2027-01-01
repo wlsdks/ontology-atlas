@@ -1,10 +1,11 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { WorktreeActivity, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import type { ListRow } from '@/widgets/work-monitor';
 import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 
-import { byFolder, filesOf, leftBy, leftIn } from './left-to-do';
+import { asOfChanges, byFolder, filesOf, leftBy, leftIn, leftInRow, treeOf } from './left-to-do';
+import { changesIn, counted, folder } from './task-changes.fixture';
 
 const commits = (count: number) => Array.from({ length: count }, (_, index) => ({ hash: `${index}`, subject: 'fix', at: null }));
 const read = (patch: Partial<WorktreeActivity> = {}): WorktreeActivity => ({ stamp: '', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, inBase: false, whole: true, ...patch });
@@ -60,4 +61,28 @@ it('shows the files of the worktree whose every file is known by name, and of on
 it('puts files under the folder at the top, the largest first', () => {
   const files = ['src/a/b.ts', 'README.md', 'src/c.ts', 'docs/d.md'].map((path) => ({ path, atMs: null }));
   expect(byFolder(files).map(({ folder, files: held }) => [folder, held.length])).toEqual([['src', 2], ['', 1], ['docs', 1]]);
+});
+
+describe('the files counted beside it', () => {
+  const at = (readAtMs: number, patch: Partial<WorktreeActivity> = {}, worktree: Partial<WorktreeRow> = {}) => treeOf(tree('one', worktree), read({ readAtMs, ...patch }))!;
+  const told = (uncommitted: number | null, patch: Partial<ReturnType<typeof changesIn>> & { askedAtMs?: number } = {}) => ({ ...changesIn([{ of: folder('src'), files: [counted('src/a.ts', 1, 0)] }]), uncommitted, askedAtMs: 2000, ...patch });
+  const rowOf = (...[before, changes]: Parameters<typeof asOfChanges>) => leftInRow({ trees: [asOfChanges(before, changes)] });
+
+  it('say what is left where they were asked for later', () => {
+    expect(rowOf(at(1000), told(3))).toEqual({ is: 'uncommitted', count: 3 });
+    expect(asOfChanges(at(1000), told(3)).read.readAtMs).toBe(2000);
+    expect(rowOf(at(1000, { commits: commits(2), unpushed: 2 }), told(1))).toEqual({ is: 'uncommitted', count: 1 });
+    expect(rowOf(at(1000), told(0, { landed: 'whole' }))).toEqual({ is: 'merged' });
+  });
+
+  it('keep what may have changed since unsaid until it is read', () => {
+    expect(asOfChanges(at(1000, { uncommitted: 3 }), told(0)).left).toEqual({ is: 'checking' });
+    expect(asOfChanges(at(1000), told(0)).left).toEqual({ is: 'checking' });
+  });
+
+  it('change nothing where they are older, not whole, or say the same', () => {
+    for (const changes of [told(3, { askedAtMs: 1000 }), told(null), null, told(0, { files: [] })]) expect(rowOf(at(1000), changes)).toEqual({ is: 'unchanged' });
+    expect(rowOf(at(1000, {}, { standing: 'merged' }), told(0))).toEqual({ is: 'merged' });
+    expect(rowOf(at(1000, { commits: commits(2), unpushed: 2 }), told(0))).toEqual({ is: 'here', count: 2 });
+  });
 });

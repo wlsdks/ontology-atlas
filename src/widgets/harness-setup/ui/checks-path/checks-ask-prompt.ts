@@ -51,5 +51,11 @@ const TAB_WORD = '<TAB>';
 
 /** The draft that asks an agent to make the repository's pre-push write format 1. O(1). */
 export function askRecordPrompt(hookPath: string | null, say: Say): string {
-  return say('checks.push.askRecordPrompt', { hook: hookPath === null ? 'pre-push' : quotedLine(hookPath), tab: TAB_WORD });
+  return say('checks.push.askRecordPrompt', {
+    hook: hookPath === null ? 'pre-push' : quotedLine(hookPath),
+    tab: TAB_WORD,
+    screen: say('title'),
+    page: say('views.checks'),
+    part: say('checks.path.stage.push.name'),
+  });
 }

@@ -62,6 +62,7 @@ import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { WaitingDraftNotice } from "./WaitingDraftNotice";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
+import { useHistoryCrossfade } from "./use-history-crossfade";
 import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
 import { StatusBarSeat } from "./StatusBarSeat";
@@ -137,6 +138,7 @@ const IS_MAP = /^\/(topology\/?)?$/;
 function ShellColumn({ children }: { children: ReactNode }) {
   const navigate = useNavigate({ from: '/$locale' });
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
+  useHistoryCrossfade();
   /* A sheet needs its frame: a screen with no rail beside it (the first run) is the whole window. */
   const railHidden = useRailHidden(pathname);
   /* The switcher's New opens the New steps here: a feature cannot import the widget that holds them. */
@@ -155,11 +157,12 @@ function ShellColumn({ children }: { children: ReactNode }) {
   const automationsBusy = useRailWorkRuns().rail.some((run) => run.destination === "automations");
   const shownSlug = useCommittedSearchText('slug');
   const mapPending = useMapNavigationPending();
-  const busy = mapPending !== null;
-  // The commit that drops `busy` has lifted `inert` off the page: the canvas can take focus now.
+  const isMapPending = mapPending !== null;
+  const busy = mapPending !== null && !mapPending.isPageLive;
+  // The commit that ends the wait has lifted `inert` off the page: the canvas can take focus now.
   useLayoutEffect(() => {
-    if (!busy) landMapNavigationFocus();
-  }, [busy]);
+    if (!isMapPending) landMapNavigationFocus();
+  }, [isMapPending]);
   const paneNavigation = useMemo<PaneNavigation>(() => ({
     pathname,
     crossfadeTo: (href, navigatePane) => {

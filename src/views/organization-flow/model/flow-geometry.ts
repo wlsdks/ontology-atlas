@@ -614,12 +614,24 @@ const CAPTION_ROOM = 24;
 /** Points each curved piece is checked at. */
 const CURVE_CHECKS = 12;
 
+/** Air between an arrow and its condition. */
+const LABEL_AIR = 6;
+
 /**
- * Where a lane's ends stand in its rows, as one number: four per row, top to bottom its skip
- * lane, its conditions, its marks' line, its return lane.
+ * Where a condition stands against its arrow: over its level run in its row's lane; where it turns
+ * into its target's row, in the cell left of the turn that no step holds; or where it leaves its
+ * source, over the top arrow and under the bottom one. Arrows part from their source one at a time,
+ * the outermost first, so one between stands past the lane where its outer neighbour parted.
  */
-const LEVEL = { skip: 0, label: 1, port: 2, return: 3 } as const;
-const levelOf = (row: number, at: keyof typeof LEVEL) => row * 4 + LEVEL[at];
+type Seat = 'lane' | 'turn' | 'over' | 'under';
+
+/**
+ * Where a lane's ends and the conditions stand in the rows, as one number: five per row, top to
+ * bottom its skip lane, the conditions over its arrows, its marks' line, the conditions under its
+ * arrows, its return lane.
+ */
+const LEVEL = { skip: 0, over: 1, port: 2, under: 3, return: 4 } as const;
+const levelOf = (row: number, at: keyof typeof LEVEL) => row * 5 + LEVEL[at];
 
 /**
  * Settles `flow` once, by construction, as layered flow drawings are made. Columns are the
@@ -627,11 +639,10 @@ const levelOf = (row: number, at: keyof typeof LEVEL) => row * 4 + LEVEL[at];
  * Each arrow takes one fixed shape: straight along its row; an S down or up a lane of the gap
  * right of its source; an arc up through its row's skip lane, or through its target's row's
  * when that row is taken on the way; a turn down through its row's return lane and up again in the
- * gap left of its target. A condition stands over its arrow where it leaves its source, from the
- * mark's right, stacked upward when the source has several. Room is reserved, never searched: a
- * gap is as wide as its lanes plus the part of its conditions reaching past the column, its lanes
- * starting right of a condition only when one of them climbs past it; a row is as tall as its
- * words, its conditions and its lanes.
+ * gap left of its target. A condition stands against its own arrow, where no other runs between them
+ * (`Seat`). Room is reserved, never searched: a gap is as wide as its lanes plus the part of its
+ * conditions reaching past the column, a lane starting right of each condition it passes; a row is
+ * as tall as its words, its conditions and its lanes.
  *
  * Work, bounded and counted: each word set measured once, each condition at most
  * `EVEN_TRIES + 1` passes over its words; one pass gives arrows their lanes, one sizes columns,
@@ -687,7 +698,7 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
     into: Lane | null;
     rowLane: number;
     laneRow: number;
-    label: { text: string; lines: string[]; basis: Basis; width: number; height: number } | null;
+    label: { text: string; lines: string[]; basis: Basis; width: number; height: number; seat: Seat; left: number } | null;
   }
   const outLanes = new Map<number, Lane[]>();
   const inLanes = new Map<number, Lane[]>();
@@ -739,7 +750,7 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
     if (condition) {
       const lines = wrapText(condition.if, FLOW.labelWidth, 'label', measure);
       const width = Math.max(...lines.map((line) => measure(line, 'label'))) + 2 * FLOW.labelPad;
-      plan.label = { text: condition.if, lines, basis: condition.basis, width, height: lines.length * FLOW.labelLine + 4 };
+      plan.label = { text: condition.if, lines, basis: condition.basis, width, height: lines.length * FLOW.labelLine + 4, seat: 'over', left: 0 };
     }
     plans.push(plan);
   });
@@ -773,6 +784,18 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
   // Sizes: one pass. Within a column everything is measured from its left edge.
   const columnWidth = Array.from({ length: columns }, (): number => 2 * FLOW.radius);
   for (const step of flow.steps) columnWidth[columnOf(step)] = Math.max(columnWidth[columnOf(step)]!, stepWords.get(step.slug)!.width);
+  /** A column the arrow's level run passes, or -1: a return runs under its own source, the others start past it. */
+  const runColumn = (plan: Plan) => {
+    if (plan.route === 'return') return columnOf(plan.from);
+    const passed = columnOf(plan.from) + 1;
+    return plan.rowLane >= 0 && passed < columnOf(plan.to) ? passed : -1;
+  };
+  for (const plan of plans) {
+    const column = runColumn(plan);
+    if (!plan.label || column < 0) continue;
+    plan.label.seat = 'lane';
+    columnWidth[column] = Math.max(columnWidth[column]!, plan.label.width);
+  }
   // Where a source's conditions start, from its column's left: past its mark, its gates and its goals.
   const labelStart = (step: FlowStep) => {
     const said = stepWords.get(step.slug)!;
@@ -780,36 +803,85 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
     const marks = gates === 0 ? 2 * FLOW.radius : 2 * FLOW.radius + gates * (FLOW.gateLead + 2 * FLOW.gateTip);
     return Math.max(marks, ...said.goals.map((goal) => goal.width)) + 8;
   };
-  // The conditions of each source, bottom of the stack first: the arrow leaving highest sits lowest.
-  const stacks = new Map<string, Plan[]>();
-  for (const plan of plans) if (plan.label) stacks.set(plan.from.slug, [...(stacks.get(plan.from.slug) ?? []), plan]);
-  for (const stack of stacks.values()) stack.sort((a, b) => exitDy.get(a.index)! - exitDy.get(b.index)!);
-  const stackHeight = (slug: string) => (stacks.get(slug) ?? []).reduce((sum, plan) => sum + plan.label!.height + 4, 0);
-  /** Each gap's conditions as (row, right edge from the column's left). */
-  const gapLabels = new Map<number, Array<{ row: number; right: number }>>();
-  for (const [slug, stack] of stacks) {
-    const step = bySlug.get(slug)!;
-    const right = labelStart(step) + Math.max(...stack.map((plan) => plan.label!.width));
-    gapLabels.set(columnOf(step), [...(gapLabels.get(columnOf(step)) ?? []), { row: rowOf(step), right }]);
+  // Each gap filled from its left: an arrow's condition, then its lane, the outermost arrow of every source first.
+  interface Leaving { plan: Plan; depth: number }
+  const leaving = new Map<number, Leaving[]>();
+  const rowsCrossed = (plan: Plan) => Math.abs(rowOf(plan.to) - rowOf(plan.from));
+  const passes = (passing: Lane, level: number) => passing.low < level && passing.high > level;
+  const turning: Plan[] = [];
+  for (const group of bySource.values()) {
+    const fanned = [...group].sort((a, b) => exitDy.get(a.index)! - exitDy.get(b.index)! || a.index - b.index);
+    const ups = fanned.filter((plan) => headingOut(plan) < 0).length;
+    const last = fanned.length - 1;
+    const column = columnOf(fanned[0]!.from);
+    const held = leaving.get(column) ?? [];
+    fanned.forEach((plan, order) => {
+      const heading = headingOut(plan);
+      const isUnder = order > 0 && (heading > 0 || (heading === 0 && order === last));
+      if (plan.label && plan.label.seat !== 'lane' && isUnder) plan.label.seat = 'under';
+      if (plan.label && plan.label.seat !== 'lane' && order > 0 && plan.route === 'curve' && !plan.into) turning.push(plan);
+      held.push({ plan, depth: heading < 0 ? order : heading > 0 ? last - order : isUnder ? 0 : ups });
+    });
+    leaving.set(column, held);
   }
-  const lanesOf = (gap: number) => [...(outLanes.get(gap) ?? []), ...(inLanes.get(gap) ?? [])];
-  /** Where a gap's first lane may start, from its column's left: past the conditions any lane climbs by. */
-  const laneFloor = (gap: number) => {
+  // A cell holds one condition, no level arrow runs through it, and no lane stands between it and its own turn.
+  const runsThrough = new Set<string>();
+  for (const plan of plans) {
+    if (plan.route !== 'straight' && (plan.route !== 'curve' || plan.into)) continue;
+    for (let column = columnOf(plan.from) + 1; column < columnOf(plan.to); column += 1) runsThrough.add(`${rowOf(plan.to)}:${column}`);
+  }
+  const turnsIn = new Map<number, Plan[]>();
+  for (const plan of turning.sort((a, b) => rowsCrossed(a) - rowsCrossed(b) || a.index - b.index)) {
+    const column = columnOf(plan.from);
+    const row = rowOf(plan.to);
+    const taken = turnsIn.get(column) ?? [];
+    if (runsThrough.has(`${row}:${column}`) || taken.some((other) => rowOf(other.to) === row || passes(other.out!, levelOf(row, 'port')))) continue;
+    plan.label!.seat = 'turn';
+    turnsIn.set(column, [...taken, plan]);
+  }
+  /** From each gap's column's left: its lanes, and how far its lanes and its conditions reach. */
+  const laneAt = new Map<Lane, number>();
+  const gapReach = new Map<number, { lanes: number; labels: number }>();
+  for (let gap = -1; gap < columns; gap += 1) {
     const width = gap < 0 ? 0 : columnWidth[gap]!;
-    const climbed = (gapLabels.get(gap) ?? []).filter((label) => lanesOf(gap).some((entry) => entry.low < levelOf(label.row, 'label') && entry.high > levelOf(label.row, 'label')));
-    return Math.max(width, ...climbed.map((label) => label.right)) + GAP_PAD;
-  };
-  const lanesWidth = (gap: number) => {
-    const count = lanesOf(gap).length;
-    return count === 0 ? 0 : 2 * SPAN + (count - 1) * LANE;
-  };
+    const placedLanes: Array<{ lane: Lane; x: number }> = [];
+    const placedLabels: Array<{ level: number; right: number }> = [];
+    let next = width + GAP_PAD + SPAN;
+    const putLane = (added: Lane, least = 0) => {
+      const x = Math.max(next, least, ...placedLabels.filter((label) => passes(added, label.level)).map((label) => label.right + GAP_PAD + SPAN));
+      next = x + LANE;
+      placedLanes.push({ lane: added, x });
+      laneAt.set(added, x);
+    };
+    for (const plan of turnsIn.get(gap) ?? []) {
+      const label = plan.label!;
+      // The turn swings `SPAN` past its lane, so the words may reach the lane itself.
+      putLane(plan.out!, label.width);
+      label.left = laneAt.get(plan.out!)! - label.width;
+      placedLabels.push({ level: levelOf(rowOf(plan.to), 'port'), right: label.left + label.width });
+    }
+    for (const { plan } of (leaving.get(gap) ?? []).sort((a, b) => a.depth - b.depth || a.plan.index - b.plan.index)) {
+      const label = plan.label;
+      if (label?.seat === 'turn') continue;
+      if (label && label.seat !== 'lane') {
+        const level = levelOf(rowOf(plan.from), label.seat);
+        const from = label.seat === 'over' ? labelStart(plan.from) : width + GAP_PAD;
+        label.left = Math.max(from, ...placedLanes.filter((placed) => passes(placed.lane, level)).map((placed) => placed.x + SPAN + LABEL_AIR));
+        placedLabels.push({ level, right: label.left + label.width });
+      }
+      if (plan.out) putLane(plan.out);
+    }
+    // In lanes stand right of every condition and out lane, each in the order its arrow came.
+    for (const entry of inLanes.get(gap) ?? []) putLane(entry);
+    gapReach.set(gap, { lanes: placedLanes.length > 0 ? next - LANE + SPAN : width, labels: Math.max(width, ...placedLabels.map((label) => label.right)) });
+  }
   const gapWidth = (gap: number) => {
     const width = gap < 0 ? 0 : columnWidth[gap]!;
-    const labels = Math.max(width, ...(gapLabels.get(gap) ?? []).map((label) => label.right)) + GAP_PAD - width;
-    const lanes = lanesWidth(gap) === 0 ? 0 : laneFloor(gap) + lanesWidth(gap) + GAP_PAD - width;
+    const reach = gapReach.get(gap)!;
+    const held = Math.max(reach.labels + GAP_PAD, reach.lanes > width ? reach.lanes + GAP_PAD : 0) - width;
     // The steps whose order is not stated stand apart: the gap before them is wider.
     const apart = gap >= 0 && gap === firstUnordered - 1 ? GROUP_GAP : 0;
-    return Math.max(gap === columns - 1 || gap < 0 ? FLOW.edge : GAP_MIN, labels, lanes) + apart;
+    return Math.max(gap === columns - 1 || gap < 0 ? FLOW.edge : GAP_MIN, held) + apart;
   };
   const unorderedColumns = flow.steps.filter((step) => step.number === null).map(columnOf);
   const firstUnordered = unorderedColumns.length > 0 ? Math.min(...unorderedColumns) : -1;
@@ -821,10 +893,7 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
     x += columnWidth[column]! + gapWidth(column);
   }
   const width = Math.ceil(x);
-  const gapStart = (gap: number) => (gap < 0 ? 0 : columnLeft[gap]!);
-  // Out lanes stand left of in lanes, each in the order its arrow came.
-  const laneX = new Map<Lane, number>();
-  for (let gap = -1; gap < columns; gap += 1) lanesOf(gap).forEach((entry, order) => laneX.set(entry, gapStart(gap) + laneFloor(gap) + SPAN + order * LANE));
+  const laneX = (entry: Lane, gap: number) => (gap < 0 ? 0 : columnLeft[gap]!) + laneAt.get(entry)!;
 
   // Rows: skip lanes, room above the marks for goals and conditions, words, return lanes.
   const rowLines: RowLines[] = rows.map(() => ({ chips: false, takes: false }));
@@ -833,19 +902,34 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
     if (said.chips.length > 0) rowLines[rowOf(step)]!.chips = true;
     if (said.takes) rowLines[rowOf(step)]!.takes = true;
   }
+  /** How far each row's skip and return lanes reach from the first, each with room for the condition over it. */
+  const laneReach = { skip: rows.map((): number[] => []), return: rows.map((): number[] => []) };
+  for (const plan of plans) {
+    if (plan.rowLane < 0) continue;
+    const reach = laneReach[plan.route === 'return' ? 'return' : 'skip'][plan.laneRow]!;
+    reach.push((reach.at(-1) ?? 0) + ROW_LANE + (plan.label?.seat === 'lane' ? plan.label.height + 2 * LABEL_AIR : 0));
+  }
+  const lanesHeight = (reach: readonly number[]) => (reach.length > 0 ? 8 + reach.at(-1)! : 0);
   // A caption over the steps whose order is not stated takes a band above every row.
   let rowTop = firstUnordered >= 0 ? CAPTION_ROOM : 0;
   const rowPlaces: FlowRowPlace[] = rows.map((row, index) => {
-    const skip = skipLanes[index]! > 0 ? 8 + skipLanes[index]! * ROW_LANE : 0;
+    const skip = lanesHeight(laneReach.skip[index]!);
     let above: number = FLOW.above;
     let below: number = FAN_REACH + 4;
     for (const step of flow.steps) {
       if (rowOf(step) !== index) continue;
       const said = stepWords.get(step.slug)!;
-      above = Math.max(above, goalsAbove(said) + 8, FAN_REACH + 6 + stackHeight(step.slug) + 6);
+      above = Math.max(above, goalsAbove(said) + 8, FAN_REACH + 12);
       below = Math.max(below, wordsBelow(rowLines[index]!, said));
     }
-    const returns = returnLanes[index]! > 0 ? 8 + returnLanes[index]! * ROW_LANE : 0;
+    for (const { label, index: arrow, from, to } of plans) {
+      if (!label || label.seat === 'lane' || rowOf(label.seat === 'turn' ? to : from) !== index) continue;
+      const dy = label.seat === 'turn' ? entryDy.get(arrow)! : exitDy.get(arrow)!;
+      const reach = label.seat === 'turn' ? label.height / 2 : LABEL_AIR + label.height;
+      if (label.seat !== 'under') above = Math.max(above, reach + 6 - dy);
+      if (label.seat !== 'over') below = Math.max(below, reach + 6 + dy);
+    }
+    const returns = lanesHeight(laneReach.return[index]!);
     const needed = skip + above + below + returns + FLOW.below;
     const height = Math.max(FLOW.rowMin, Math.ceil(needed));
     const lift = Math.round((height - needed) * 0.4);
@@ -853,8 +937,8 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
     rowTop += height;
     return place;
   });
-  const skipLaneY = (row: number, order: number) => rowPlaces[row]!.top + 8 + order * ROW_LANE + ROW_LANE / 2;
-  const returnLaneY = (row: number, order: number) => rowPlaces[row]!.top + rowPlaces[row]!.height - FLOW.below - 8 - order * ROW_LANE - ROW_LANE / 2;
+  const skipLaneY = (row: number, order: number) => rowPlaces[row]!.top + 8 + laneReach.skip[row]![order]! - ROW_LANE / 2;
+  const returnLaneY = (row: number, order: number) => rowPlaces[row]!.top + rowPlaces[row]!.height - FLOW.below - 8 - (laneReach.return[row]![order - 1] ?? 0) - ROW_LANE / 2;
 
   // Steps, their words and their gates: one pass.
   const settledSteps: SettledStep[] = flow.steps.map((step, index) => {
@@ -959,14 +1043,14 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
       if (Math.abs(start.y - end.y) < 0.01) pieces.push({ kind: 'line', to: end });
       else pieces.push(sCurve(start, end));
     } else {
-      const out = laneX.get(plan.out!)!;
+      const out = laneX(plan.out!, fromColumn);
       const outStart = at({ x: out - SPAN, y: start.y }, fromColumn);
       pieces.push({ kind: 'line', to: outStart });
       if (plan.route === 'curve' && !plan.into) {
         const turned = at({ x: out + SPAN, y: end.y }, fromColumn);
         pieces.push(sCurve(outStart, turned), { kind: 'line', to: end });
       } else {
-        const into = laneX.get(plan.into!)!;
+        const into = laneX(plan.into!, toColumn - 1);
         const laneY = plan.route === 'return' ? returnLaneY(plan.laneRow, plan.rowLane) : skipLaneY(plan.laneRow, plan.rowLane);
         if (plan.route === 'return') {
           pieces.push(uTurn(outStart, at({ x: out - SPAN, y: laneY }, fromColumn), 2 * SPAN));
@@ -983,18 +1067,15 @@ export function settleFlow(flow: ProcessFlow, measure: MeasureText, words: FlowW
     return { index: plan.index, arrow: plan.arrow, route: plan.route, start, pieces, label: null };
   });
 
-  // Conditions: stacked upward over the source's ports, from past its mark, gates and goals.
   plans.forEach((plan, order) => {
-    if (!plan.label) return;
-    const stack = stacks.get(plan.from.slug)!;
-    const source = placeOf.get(plan.from.slug)!;
-    let bottom = source.place.y - FAN_REACH - 6;
-    for (const below of stack) {
-      if (below === plan) break;
-      bottom -= below.label!.height + 4;
-    }
-    const left = columnLeft[source.place.column]! + labelStart(plan.from);
-    settledArrows[order]!.label = { text: plan.label.text, lines: plan.label.lines, basis: plan.label.basis, box: box(left, bottom - plan.label.height, plan.label.width, plan.label.height), at: source.place.column };
+    const label = plan.label;
+    if (!label) return;
+    const settled = settledArrows[order]!;
+    const column = label.seat === 'lane' ? runColumn(plan) : columnOf(plan.from);
+    const end = settled.pieces[settled.pieces.length - 1]!.to;
+    const runY = label.seat === 'lane' ? settled.pieces[1]!.to.y : settled.start.y;
+    const top = label.seat === 'turn' ? end.y - label.height / 2 : label.seat === 'under' ? runY + LABEL_AIR : runY - LABEL_AIR - label.height;
+    settled.label = { text: label.text, lines: label.lines, basis: label.basis, box: box(columnLeft[column]! + label.left, top, label.width, label.height), at: column };
   });
 
   checkClearance(settledSteps, settledArrows, columnLeft, rowPlaces, work);

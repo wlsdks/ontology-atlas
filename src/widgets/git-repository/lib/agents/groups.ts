@@ -1,4 +1,4 @@
-import type { ChangedByRequest } from "@/shared/contract/agent-changes";
+import type { ChangedByRequest, TakenBackAtOnce } from "@/shared/contract/agent-changes";
 
 export const GROUPED_BY = ["ticket", "task", "agent"] as const;
 export type GroupedBy = (typeof GROUPED_BY)[number];
@@ -46,3 +46,11 @@ export function standsAs(requests: readonly ChangedByRequest[]): StandsAs {
 }
 
 export const canBeTakenBack = (requests: readonly ChangedByRequest[]): boolean => requests.some(({ files }) => files.some((file) => file.isKept && !file.isTakenBack));
+
+/** The one listed task among those picked that worked in `elsewhere`; `null` for none or several. `picked` holds requests and earlier takings back. */
+export function taskOfFolders({ picked, elsewhere }: { picked: readonly string[]; elsewhere: readonly string[] }, requests: readonly ChangedByRequest[], takenBack: readonly TakenBackAtOnce[]): string | null {
+  const ids = new Set(picked.flatMap((id) => takenBack.find((one) => one.id === id)?.requests ?? [id]));
+  const tasks = new Set(requests.filter(({ id, folder, taskTitle }) => ids.has(id) && taskTitle !== null && folder !== null && elsewhere.includes(folder)).map(({ task }) => task));
+  const [only] = tasks;
+  return tasks.size === 1 ? only! : null;
+}

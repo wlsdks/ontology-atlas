@@ -58,17 +58,14 @@ pub mod writes {
     }
 }
 
-use super::contract::{ConfigFs, KeepWrite, Kind, MemoryFolder, Reason, WriteError};
+use super::contract::{ConfigFs, KeepWrite, Kind, WriteError};
+use folders::Discovered;
 use std::path::Path;
 
 /// The memory folders Claude Code keeps for `repo_root` (its real path) under `config_home`, read
 /// through `fs`: `autoMemoryDirectory` from managed or user settings when set, else
 /// `projects/<name>/memory`. Paths show the home folder as `~`; `chosen` is the caller's.
-pub fn discover(
-    fs: &dyn ConfigFs,
-    config_home: &Path,
-    repo_root: &Path,
-) -> Result<Vec<MemoryFolder>, Reason> {
+pub fn discover(fs: &dyn ConfigFs, config_home: &Path, repo_root: &Path) -> Discovered {
     folders::discover_in(fs, config_home, repo_root, &folders::Machine::current())
 }
 

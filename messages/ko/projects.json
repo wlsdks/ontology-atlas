@@ -4,6 +4,7 @@
     "title": "{folder}에 프로젝트가 {count, number}개 있어요",
     "soFar": "{folder}에서 지금까지 {count, number}개를 찾았어요",
     "lead": "열 것만 골라 주세요. 최근에 작업한 {recent, number}개를 골라 뒀어요.",
+    "leadOpen": "열 것만 골라 주세요. 지금 열려 있는 {count, number}개를 골라 뒀어요.",
     "leadNone": "열 것만 골라 주세요.",
     "leadNames": "폴더 {count, number}개를 봤어요. 지금 골라도 돼요.",
     "leadSlow": "디스크가 느려서 아직 보고 있어요. 기다리지 않고 지금 골라도 돼요.",

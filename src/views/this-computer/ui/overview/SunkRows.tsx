@@ -9,7 +9,7 @@ import { sumOf, useProgramName, type Facts, type ProgramFacts, type Uses } from 
 
 import { SYSTEM } from '../../model/glance';
 import { Box, QUIET, rowClass, Strip } from '../frame/Box';
-import { FigureHeads, Figures, isWalkedTo, MemoryBar, Name, Toggle } from './cells';
+import { FigureHeads, Figures, isWalkedTo, MemoryBar, Name, NameAndFact, Toggle } from './cells';
 import { ProgramIcon } from './program-icon';
 
 const HEIGHTS = { least: 32, most: 45 };
@@ -40,8 +40,10 @@ function SunkRow({ id, testId, lights, sign, name, fact, uses, most, ink, isLast
     <li data-glide={id} data-testid={testId} className={cn(rowClass(), isLast && 'sticky bottom-0 z-1 rounded-b-panel bg-(--frame-canvas)')} onPointerEnter={() => onLight(lights)} onPointerLeave={() => onLight(null)} onFocus={(event) => onLight(isWalkedTo(event) ? lights : null)} onBlur={() => onLight(null)}>
       <div className="computer-columns h-full">
         <span className="grid size-5 place-items-center [grid-column:sign] [grid-row:1/-1]">{sign}</span>
-        <Name className="text-[color:var(--color-text-secondary)] @max-[860px]/list:[grid-row:1/-1]">{name}</Name>
-        {typeof fact === 'string' ? <span className={cn('truncate [grid-area:fact] @max-[860px]/list:hidden', QUIET)}>{fact}</span> : fact}
+        <NameAndFact>
+          <Name className="text-[color:var(--color-text-secondary)]">{name}</Name>
+          {typeof fact === 'string' ? <span className={cn('truncate [grid-area:fact] @max-[860px]/list:hidden', QUIET)}>{fact}</span> : fact}
+        </NameAndFact>
         <Figures uses={uses} />
         {uses === null ? null : (
           <MemoryBar gb={uses.gb} most={most} ink={ink} />

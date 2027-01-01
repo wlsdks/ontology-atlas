@@ -25,7 +25,7 @@ use self::show::Show;
 use super::clock;
 use super::panel::Ask;
 use super::rows::Shown;
-use super::{NATIVE_TRAY_ID, answers_to, language, place_of};
+use super::{Language, NATIVE_TRAY_ID, answers_to, language, place_of};
 use crate::app_shell::closed_window::comes_out;
 use crate::app_shell::occasions::News;
 use crate::app_shell::paint::wants_no_motion;
@@ -84,6 +84,7 @@ struct Moru {
 /// While he is on the screen.
 struct Out {
     mtm: MainThreadMarker,
+    language: Language,
     matter: Matter,
     is_long: bool,
     story: Story,
@@ -469,7 +470,8 @@ impl Out {
         (feeling, turn): (Feeling, Option<usize>),
     ) -> Option<Self> {
         let (screen, places) = places(mtm, app)?;
-        let spoken = Says::of(&matter, false, language()).spoken();
+        let language = language(app);
+        let spoken = Says::of(&matter, false, language).spoken();
         let body = Body::new(mtm, (Who::Moru, 1.0), &spoken, |touch| match touch {
             Touch::Pressed => is_opened(),
             Touch::Over { is_inside: true } => is_pointed_at(),
@@ -478,6 +480,7 @@ impl Out {
         let story = in_motion(Story::of(feeling, times, &places, false, turn));
         let mut out = Self {
             mtm,
+            language,
             matter,
             is_long: false,
             story,
@@ -573,7 +576,7 @@ impl Out {
     }
 
     fn says_what(&self) -> Says {
-        Says::of(&self.matter, self.is_long, language())
+        Says::of(&self.matter, self.is_long, self.language)
     }
 
     fn says(&mut self) {

@@ -24,7 +24,7 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   says "Show fewer". Atlas remembers the 20 folders last opened; a folder gone from its path takes
   no place among the five or the twenty and stays in the review below until the person removes it.
   Each row is one button on one grid: the kind's mark, the name with its kind word (two namesakes
-  lead with the folder that tells them apart), the folder that holds it, a count and the last
+  lead with the shortest end of their folder that tells them apart), the folder that holds it, a count and the last
   opening, or the ↵ hint and remove mark on the active row. Every count names its unit: concepts, or
   for an organization folder its documents, and its taught jobs when it has no document; "—" stands
   for a count not known yet, never 0. A path too long for its line is cut in
@@ -65,7 +65,9 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
 
 On a first run Browse is whole in the smallest window at every text size: a window short for its
 text drops the line that says where opened folders gather, and the pane's foot stands after the rest
-instead of being held over it.
+instead of being held over it. With known folders the foot stands still and only their rows give way to a short
+window: they scroll and fade at the edge that hides more, two of them always stay, and New stays in sight under
+them. Where even that is too tall, the pane scrolls above the foot and fades too.
 
 **The right stage** draws the active row's last map as domain islands: the
 project hexagon at the centre, each domain on a disc sized by how many concepts

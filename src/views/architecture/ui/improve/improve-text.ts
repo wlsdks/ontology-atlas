@@ -46,7 +46,7 @@ export function evidenceText(t: ImproveT, kind: HarnessImproveKind, value: numbe
 
 /**
  * Why Keep or Undo left the files as they were. `held` reads as a file that changed after the check:
- * the next check withdraws or re-proposes it.
+ * the next check withdraws or re-proposes it. `file` is the one it is about; of `memoryFolderFound`, the folder.
  */
 export function writeErrorText(t: ImproveT, error: HarnessImproveWriteError | null, file: string): string {
   switch (error) {
@@ -61,6 +61,8 @@ export function writeErrorText(t: ImproveT, error: HarnessImproveWriteError | nu
       return t('managed.body');
     case 'noMemoryFolder':
       return t('error.noMemoryFolder');
+    case 'memoryFolderFound':
+      return t('error.memoryFolderFound', { folder: file });
     default:
       return t('error.writeFailed', { file });
   }
@@ -74,6 +76,17 @@ export function ruleText(t: ImproveT, proposal: HarnessImproveProposal): Improve
   const key = IMPROVE_RULE_KEY[proposal.kind];
   return { name: t(`rules.${key}.name`), description: t(`rules.${key}.description`), body: t(`rules.${key}.body`) };
 }
+
+/**
+ * A share of the week. Turn time is measured apart from the calls in it, so a part can pass the whole Atlas saw:
+ * past it there is no share, and it reads as how many times the whole it is.
+ */
+export function shareText(t: ImproveT, share: number, locale: string): string {
+  return share > 1 ? t('units.times', { times: formatCount(share, locale) }) : formatShare(share, locale);
+}
+
+/** The same inside a sentence; `over` is for a language that joins the two in other words. */
+export const shareWords = (t: ImproveT, share: number, locale: string) => ({ share: shareText(t, share, locale), over: String(share > 1) });
 
 /** A kind's largest figure, or the limit it is held to, without the word that counts it. */
 export function figureText(kind: HarnessImproveKind, value: number, locale: string): string {
@@ -89,19 +102,19 @@ export function figureText(kind: HarnessImproveKind, value: number, locale: stri
 
 /** What a kind did over the last 7 days and its share of the context or turn time. */
 export function weekText(t: ImproveT, { kind, problem, cost }: HarnessImproveProposal, locale: string): string {
-  const share = formatShare(cost.share, locale);
+  const share = shareWords(t, cost.share, locale);
   const count = problem.count ?? 0;
   const limit = figureText(kind, problem.limit ?? 0, locale);
   switch (kind) {
     case 'longSession':
-      return t('detail.week.longSession', { count, total: problem.total ?? 0, share });
+      return t('detail.week.longSession', { count, total: problem.total ?? 0, ...share });
     case 'waitTurns':
-      return t('detail.week.waitTurns', { sessions: problem.sessions ?? 0, turns: problem.turns ?? 0, share });
+      return t('detail.week.waitTurns', { sessions: problem.sessions ?? 0, turns: problem.turns ?? 0, ...share });
     case 'repeatCommand':
     case 'overlap':
-      return t(`detail.week.${kind}`, { share });
+      return t(`detail.week.${kind}`, share);
     default:
-      return t(`detail.week.${kind}`, { count, limit, share });
+      return t(`detail.week.${kind}`, { count, limit, ...share });
   }
 }
 

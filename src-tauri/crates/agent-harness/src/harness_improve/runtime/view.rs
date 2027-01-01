@@ -160,13 +160,15 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> io::Result<I
 
     let sessions: Vec<_> = ledger.sessions.iter().filter(|row| !row.subagent).collect();
     let subagents = ledger.sessions.len() - sessions.len();
-    let chosen = repo.as_ref().and_then(|state| {
-        state
-            .memory_folders
-            .iter()
-            .find(|folder| folder.chosen)
-            .cloned()
-    });
+    let memory_folders = repo
+        .as_ref()
+        .map_or_default(|state| state.folders_for_a_keep());
+    let chosen = memory_folders.iter().find(|folder| folder.chosen).cloned();
+    let chosen_folder_missing = !memory_folders.is_empty()
+        && chosen.is_none()
+        && repo
+            .as_ref()
+            .is_some_and(|state| state.chosen_folder.is_some());
     let waiting = repo.as_ref().map_or_default(|state| state.waiting);
     let read = ReadSummary {
         sessions: u32::try_from(sessions.len()).unwrap_or(u32::MAX),
@@ -206,9 +208,8 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> io::Result<I
         loaded_bytes,
         load,
         read,
-        memory_folders: repo
-            .as_ref()
-            .map_or_default(|state| state.memory_folders.clone()),
+        memory_folders,
+        chosen_folder_missing,
         partial: repo.map_or_default(|state| state.into_inner().partial),
         measured: findings.measured,
     })

@@ -4,8 +4,8 @@
       "basicsLabel": "Basics",
       "basicsDescription": "Settle the name, document address, category, and status.",
       "basicsDetailedDescription": "First align the name, identifier, and current category and status.",
-      "storyLabel": "Story and docs",
-      "storyDescription": "Enter description, markdown body, tags, and links.",
+      "storyLabel": "Introduction",
+      "storyDescription": "Enter the description, tags, and stack.",
       "storyDetailedDescription": "Fill the introduction shown on map cards and the detail page.",
       "networkLabel": "Dependencies",
       "networkDescription": "Choose the projects this one depends on.",
@@ -19,7 +19,7 @@
       "expandLabel": "Expand",
       "navLabel": "Section nav",
       "extrasLabel": "Fill in more",
-      "extrasCaption": "Body text, tags, connected projects, dates: all fine to add after creating."
+      "extrasCaption": "Tags, connected projects, dates: all fine to add after creating."
     },
     "fields": {
       "slug": "Document address",
@@ -28,17 +28,14 @@
       "category": "Category",
       "status": "Status",
       "description": "Short description",
-      "detail": "Detail (markdown, optional)",
       "tagsCsv": "Tags (comma-separated)",
       "stackCsv": "Stack (comma-separated)",
-      "linksText": "Links (one per line, name|url)",
       "dependencies": "Dependencies",
       "startedAt": "Start date",
       "launchedAt": "Launch date",
       "pickDay": "Pick a day",
       "owner": "Owner",
       "icon": "Icon (emoji)",
-      "progress": "Progress %",
       "slugHint": "Used in URLs. Letters (any script, including non-Latin), digits, and hyphens only, no spaces. Cannot change after creation.",
       "slugGenerate": "Generate from name",
       "slugDuplicate": "That address already exists.",
@@ -52,14 +49,11 @@
       "namePlaceholder": "My project",
       "nameEnPlaceholder": "English name",
       "descriptionPlaceholder": "1-2 line summary: shown on map and list cards",
-      "detailPlaceholder": "# Heading\n\n**Markdown supported**: shown on detail page",
-      "linksPlaceholder": "GitHub|https://github.com/...\nDocs|https://docs.example.com",
       "tagsPlaceholder": "AI, MCP, Portfolio",
       "stackPlaceholder": "Next.js, Tauri",
       "dependenciesHint": "Pick the hubs or upstream projects this one connects to.",
       "ownerPlaceholder": "Payments team",
       "iconPlaceholder": "🗺️",
-      "progressPlaceholder": "50",
       "isHubLabel": "Mark as a hub",
       "isHubHint": "(emphasized indigo, like auth/agent hubs)",
       "slugAutoLabel": "Document address",
@@ -86,11 +80,6 @@
       "invalidStartDate": "Start date format is invalid.",
       "invalidLaunchDate": "Launch date format is invalid.",
       "launchBeforeStart": "Launch date cannot be earlier than the start date.",
-      "linkLine": {
-        "format": "Link line {index}: write it as name|https://….",
-        "protocol": "Link line {index}: URL must start with http:// or https://.",
-        "invalidUrl": "Link line {index}: enter a valid URL."
-      },
       "demoModeBanner": "Open a folder before you can save.",
       "demoModeBannerHint": "Pick a folder on the map screen to enable saving"
     },
@@ -112,9 +101,6 @@
       "deleteRowCaption": "The document file is deleted, and documents that linked to it are left with a broken-link warning. You will see exactly what disappears before it happens."
     },
     "preview": {
-      "summaryDirty": "Completeness {score}% · {count, plural, one {# change} other {# changes}}",
-      "summaryClean": "Completeness {score}% · same as saved",
-      "toggleEyebrow": "Preview and completeness",
       "previewEyebrow": "Preview",
       "liveHint": "Inputs on the left reflect here and on the detail page immediately.",
       "noChanges": "Same as saved. Move on to compare against the detail page.",
@@ -126,15 +112,6 @@
       "publicStatusDirty": "Editing before save",
       "completenessFraction": "{completed}/{total, plural, one {# item} other {# items}} filled",
       "completenessFractionCreate": "{completed} of the {total, plural, one {# field} other {# fields}} needed to create · the rest can be filled after saving",
-      "changeNameEmpty": "empty",
-      "changeName": "Name changes from \"{from}\" to \"{to}\".",
-      "changeCategoryStatus": "Category and status will look like \"{category} / {status}\".",
-      "changeDescriptionFilled": "The short description reflects on map and list cards immediately.",
-      "changeDescriptionEmpty": "The short description is empty, so card summaries shrink.",
-      "changeDependencies": "Connection count changes from {from} to {to}.",
-      "changeScreenshots": "Screenshot count changes from {from} to {to}.",
-      "changeDetailFilled": "The detail body shows on the detail page.",
-      "changeDetailEmpty": "The detail body is empty, so the detail page reads shorter.",
       "cardHubEyebrow": "Core hub",
       "cardSharedEyebrow": "Shared system"
     }
@@ -149,12 +126,6 @@
     "missingHint": "These project references no longer exist. Click chips to remove them one by one.",
     "searchPlaceholder": "Search projects: name or address",
     "noMatch": "No matching results"
-  },
-  "markdown": {
-    "tabWrite": "Write",
-    "tabPreview": "Preview",
-    "footer": "Markdown supported",
-    "previewEmpty": "Nothing to preview"
   },
   "quickEdit": {
     "openLabel": "Edit project info",

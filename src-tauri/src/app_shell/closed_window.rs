@@ -14,6 +14,7 @@ use machine_calls::process_key::ProcessKey;
 use serde::Deserialize;
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl};
 
+use super::language::Language;
 use super::quit::QuitQuestion;
 use super::window::show_main_window;
 use last_said::{ComesOut, LastSaid};
@@ -68,6 +69,8 @@ pub(crate) struct Said {
     /// They want one of a session that ends work this long.
     tells_of_work_over_minutes: Option<NonZeroU32>,
     comes_out: ComesOut,
+    /// The one its window shows, which the menu bar speaks too. `None` until the page knows it.
+    language: Option<Language>,
     /// The schedule that ran last in this page and has something to say.
     #[serde(default)]
     last_run: Option<LastRun>,
@@ -166,6 +169,7 @@ impl Standing {
         self.said.tells_of_waits = last.tells_of_waits;
         self.said.tells_of_work_over_minutes = last.tells_of_work_over_minutes;
         self.said.comes_out = last.comes_out;
+        self.said.language = last.language;
         self.next = last.next_at.map(time_of);
     }
 
@@ -191,9 +195,13 @@ impl Standing {
         if let Some(schedules) = said.schedules {
             self.next = schedules.next_at.map(time_of);
         }
-        let earlier = self.said.installed_update.take();
-        self.said = said;
-        self.said.installed_update = self.said.installed_update.take().or(earlier);
+        let earlier = std::mem::replace(&mut self.said, said);
+        self.said.installed_update = self
+            .said
+            .installed_update
+            .take()
+            .or(earlier.installed_update);
+        self.said.language = self.said.language.or(earlier.language);
     }
 
     /// A page that loads has said nothing yet of what it holds. What the person chose stands.
@@ -210,6 +218,7 @@ impl Standing {
             tells_of_waits: self.said.tells_of_waits,
             tells_of_work_over_minutes: self.said.tells_of_work_over_minutes,
             comes_out: self.said.comes_out,
+            language: self.said.language,
             next_at: self.next.map(epoch_ms_of),
         }
     }
@@ -394,6 +403,12 @@ pub(crate) fn tells_of_work_over(app: &AppHandle) -> Option<Duration> {
     Some(Duration::from_mins(minutes.get().into()))
 }
 
+/// The one the window shows, or last showed in an earlier run.
+#[cfg(target_os = "macos")]
+pub(super) fn language<R: Runtime>(app: &AppHandle<R>) -> Option<Language> {
+    app.state::<ClosedWindow<R>>().standing().said.language
+}
+
 #[cfg(target_os = "macos")]
 pub(crate) fn comes_out(app: &AppHandle) -> ComesOut {
     app.state::<ClosedWindow>().standing().said.comes_out
@@ -525,10 +540,18 @@ pub(crate) fn page_loads<R: Runtime>(app: &AppHandle<R>) {
 pub(crate) fn page_said<R: Runtime>(app: &AppHandle<R>, said: Said) {
     let closed = app.state::<ClosedWindow<R>>();
     let mut standing = closed.standing();
+    #[cfg(target_os = "macos")]
+    let before = standing.said.language;
     standing.hear(said);
     let page = standing.page;
     let is_news = standing.has_news_to_keep();
+    #[cfg(target_os = "macos")]
+    let speaks_another = standing.said.language != before;
     drop(standing);
+    #[cfg(target_os = "macos")]
+    if speaks_another {
+        super::control_tower::draws_again(app);
+    }
     if is_news {
         keeps_what_was_said(app);
     }
@@ -917,8 +940,16 @@ mod tests {
             ..said(Some(NOON), false)
         });
         assert!(standing.has_news_to_keep(), "a time to wake at");
+        standing.said.language = Some(Language::Korean);
+        assert!(standing.has_news_to_keep(), "another language");
         standing.forget_page();
         assert!(!standing.has_news_to_keep(), "a page that loads keeps it");
+        standing.hear(said(Some(NOON), false));
+        assert_eq!(
+            standing.last_said().language,
+            Some(Language::Korean),
+            "it does not know its language yet"
+        );
     }
 
     /// Making a window needs a live event loop, so the ways to one at a start are pinned in code.

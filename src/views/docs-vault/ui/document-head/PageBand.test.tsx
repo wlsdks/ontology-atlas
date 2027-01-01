@@ -41,6 +41,13 @@ it('leads with the line that cannot be read, shows it, and opens the editor ther
   expect(acts.onFixLine).toHaveBeenCalledWith(4);
 });
 
+it('says that a file is no text before anything else, and offers nothing that would write to it', () => {
+  const problems: DocumentProblems = { ...unread('bracketNeverCloses'), issues: [{ code: 'not-utf8', severity: 'error' }] };
+  draw({ problems, reviewRow: row('raised', { note: 'One or two?' }) });
+  expect(screen.getByTestId('docs-band')).toHaveTextContent(en.docsVault.frontmatterBlock.validatorIssues.notUtf8);
+  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+});
+
 it('leads to the unsaved words instead of marking the file they are not in', () => {
   const onSaveFirst = vi.fn();
   draw({ reviewRow: row('raised', { note: 'One or two?' }), onSaveFirst });

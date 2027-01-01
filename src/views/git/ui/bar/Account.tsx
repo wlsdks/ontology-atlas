@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { useEffect, useEffectEvent, type ComponentType } from "react";
 import { CircleUser } from "lucide-react";
 import { useTranslations } from "use-intl";
 
@@ -15,7 +15,7 @@ const QUIET = "text-[color:var(--color-text-tertiary)]";
 const Unfamiliar: ComponentType<{ size?: number }> = ({ size }) => <CircleUser size={size} className="text-[color:var(--color-status-warning)]" />;
 
 /** Whose name the commits made here carry, at the end of the bar, and the way to change it for this repository. */
-export function Account({ vaultPath, head }: { vaultPath: string; head: string | null | undefined }) {
+export function Account({ vaultPath, head, asksName }: { vaultPath: string; head: string | null | undefined; /** The person came for the form (`GIT_NAME_ADDRESS`): it stands open while no name is set. */ asksName: boolean }) {
   const t = useTranslations("atlasGit.account");
   const name = useCommitName(vaultPath, head);
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
@@ -25,6 +25,13 @@ export function Account({ vaultPath, head }: { vaultPath: string; head: string |
   const hasFields = isMissing || isChanging;
   const inPanel = (selector: string) => intent.focus(() => ref.current?.querySelector<HTMLElement>(selector) ?? null);
   const backToChange = () => inPanel('[data-testid="git-account-change"], [data-testid="git-name-undo"]');
+  const openForm = useEffectEvent(() => {
+    setOpen(true);
+    inPanel('[data-testid="git-name-name"]');
+  });
+  useEffect(() => {
+    if (asksName && isMissing) openForm();
+  }, [asksName, isMissing]);
   if (identity === null) return null;
   return (
     <div ref={ref} data-testid="git-account" className="relative ml-3 flex shrink-0 items-center @max-[76rem]/git:ml-1">

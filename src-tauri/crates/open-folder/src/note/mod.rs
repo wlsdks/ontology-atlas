@@ -65,6 +65,7 @@ pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
         tags: tags(frontmatter.get("tags")),
         diagnostics: document.diagnostics().to_vec(),
         frontmatter_unclosed: (document.shape() == RawShape::Unclosed).then_some(true),
+        not_utf8: (!document.is_exact()).then_some(true),
         definition_unread: is_unread.then_some(true),
         meaning_evidence_paths: (frontmatter.text("kind") == Some("project"))
             .then(|| competency::evidence_paths(&body)),

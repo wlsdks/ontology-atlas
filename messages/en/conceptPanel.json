@@ -15,7 +15,7 @@
     "deleteMore": "and {count} more",
     "deleteConfirm": "Delete",
     "undocumented": "No document, name only. Another document names it.",
-    "unreadable": "Its file is in the folder, but it does not read as a concept. Check the frontmatter at the top of the file.",
+    "unreadable": "Its file is in the folder, but it does not read as a concept. Open the document to see why.",
     "writeDocument": "Describe it and make its document",
     "deleteLeft": "{count, plural, one {This concept stays on the map without its parent.} other {These # concepts stay on the map without their parent.}}"
   },

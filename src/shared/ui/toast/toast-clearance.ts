@@ -1,10 +1,11 @@
 import { TOAST_FLOOR_MAX_SHARE } from './toast-walls';
 
 /**
- * A toast never lies over a control that stays put. The walls (`toast-walls.ts`) give it a lane, but
- * a window too narrow for a lane, or a dialog, can still put a button under it. Once its box is
+ * A toast never lies over a control or words that stay put. The walls (`toast-walls.ts`) give it a lane,
+ * but a window too narrow for a lane, or a dialog, can still put a button under it. Once its box is
  * measured it keeps its place when that is clear, or moves aside, and only then up, to the nearest
- * place that is. On a page of rows with no such place, the rows a scroll moves away do not count.
+ * place that is. On a page with no such place, first the words a scroll moves away do not count, a
+ * heading aside, and then nothing that scrolls.
  */
 
 export const TOAST_SHIFT_VAR = '--app-toast-shift';
@@ -70,16 +71,18 @@ export function clearToastPlace(
 const CONTROLS =
   'button, a[href], input, textarea, select, summary, [contenteditable="true"], [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"], [role="slider"], [role="treeitem"]';
 
-interface SeenControl extends ToastBox {
+interface SeenThing extends ToastBox {
   /** A scroll moves it, or its own text when it is a page to write on, so a toast over it can be got round. */
   scrolls: boolean;
+  /** Words to read, of which a heading names what stands under it. */
+  kind: 'control' | 'heading' | 'words';
 }
 
-/** The part of a control a person can see: its box cut by every ancestor that clips it, or null. */
-function seenBox(control: HTMLElement): SeenControl | null {
-  const { left, top, right, bottom } = control.getBoundingClientRect();
+/** The part of a control, or of the words `own` measures in it, that a person can see: cut by every ancestor that clips it, or null. */
+function seenBox(control: HTMLElement, kind: SeenThing['kind'], own: DOMRect = control.getBoundingClientRect()): SeenThing | null {
+  const { left, top, right, bottom } = own;
   const isPageToWriteOn = control.matches('textarea, [contenteditable="true"]') && bottom - top > window.innerHeight * TOAST_FLOOR_MAX_SHARE;
-  const seen = { left, top, right, bottom, scrolls: isPageToWriteOn };
+  const seen = { left, top, right, bottom, scrolls: isPageToWriteOn, kind };
   if (!control.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) return null;
   if (control.closest('[inert], [aria-hidden="true"]')) return null;
   for (let node = control.parentElement; node && node !== document.body; node = node.parentElement) {
@@ -97,20 +100,42 @@ function seenBox(control: HTMLElement): SeenControl | null {
 }
 
 /** The controls a press could reach: those of the open modal alone while one is up. */
-function controlsReader(): (top: number, bottom: number) => SeenControl[] {
+function controlsReader(): (top: number, bottom: number) => SeenThing[] {
   const modals = document.querySelectorAll<HTMLElement>('[aria-modal="true"]');
   const root: ParentNode = modals[modals.length - 1] ?? document;
   const controls = [...root.querySelectorAll<HTMLElement>(CONTROLS)]
     .filter((control) => !control.closest('[data-sonner-toaster]'))
     .map((control) => ({ control, rect: control.getBoundingClientRect() }))
     .filter(({ rect }) => rect.width > 0 && rect.height > 0);
-  const seen = new Map<HTMLElement, SeenControl | null>();
+  const seen = new Map<HTMLElement, SeenThing | null>();
   return (top, bottom) => controls.flatMap(({ control, rect }) => {
     if (rect.top >= bottom || rect.bottom <= top) return [];
-    if (!seen.has(control)) seen.set(control, seenBox(control));
+    if (!seen.has(control)) seen.set(control, seenBox(control, 'control'));
     const box = seen.get(control) ?? null;
     return box && box.top < bottom && box.bottom > top ? [box] : [];
   });
+}
+
+/** The words that stand in a band of the page. O(elements that reach into it, with their siblings). */
+function wordsIn(top: number, bottom: number): SeenThing[] {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (node) => {
+    if (node instanceof Text) return node.data.trim() === '' ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    if (!(node instanceof HTMLElement) || node.matches('[data-sonner-toaster], [inert], [aria-hidden="true"]')) return NodeFilter.FILTER_REJECT;
+    const rect = node.getBoundingClientRect();
+    // An element with no box of its own, as one that only groups, still has what it holds.
+    const isOutside = rect.height > 0 && (rect.top >= bottom || rect.bottom <= top);
+    return isOutside ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+  });
+  const words: SeenThing[] = [];
+  const range = document.createRange();
+  while (walker.nextNode()) {
+    const holder = walker.currentNode.parentElement;
+    if (!holder) continue;
+    range.selectNodeContents(walker.currentNode);
+    const seen = seenBox(holder, holder.closest('h1, h2, h3, h4') ? 'heading' : 'words', range.getBoundingClientRect());
+    if (seen && seen.top < bottom && seen.bottom > top) words.push(seen);
+  }
+  return words;
 }
 
 /** With no toast standing, takes the last move back, so the next one starts from its own place. */
@@ -120,7 +145,7 @@ export function forgetToastMove(): void {
   document.documentElement.style.removeProperty(TOAST_LIFT_VAR);
 }
 
-/** Measures the front toast and moves the toaster clear of the controls under it. O(controls) per call. */
+/** Measures the front toast and moves the toaster clear of the controls and words under it. O(controls and the words of the foot) per call. */
 export function moveToastClear(): void {
   const toaster = document.querySelector<HTMLElement>('[data-sonner-toaster]');
   const toast = toaster?.querySelector<HTMLElement>('[data-sonner-toast][data-front="true"]');
@@ -138,10 +163,15 @@ export function moveToastClear(): void {
   const now: ToastBox = { left, right: left + width, top: lane.bottom - height, bottom: lane.bottom };
   const area = { left: 0, width: root.clientWidth };
   const controlsAcross = controlsReader();
-  const dockedAcross = (top: number, bottom: number) => controlsAcross(top, bottom).filter((control) => !control.scrolls);
+  const ceiling = root.clientHeight * (1 - TOAST_FLOOR_MAX_SHARE);
+  // A dialog over the page is read through its controls: it holds few, and its words stand beside them.
+  const words = document.querySelector('[aria-modal="true"]') ? [] : wordsIn(ceiling - TOAST_CONTROL_GAP_PX, root.clientHeight);
+  const across = (counts: (thing: SeenThing) => boolean) => (top: number, bottom: number) =>
+    [...controlsAcross(top, bottom), ...words.filter((word) => word.top < bottom && word.bottom > top)].filter(counts);
   const placeFor = (box: ToastBox) =>
-    clearToastPlace(box, area, controlsAcross, root.clientHeight * (1 - TOAST_FLOOR_MAX_SHARE)) ??
-    clearToastPlace(box, area, dockedAcross) ??
+    clearToastPlace(box, area, across(() => true), ceiling) ??
+    clearToastPlace(box, area, across(({ scrolls, kind }) => !scrolls || kind !== 'words'), ceiling) ??
+    clearToastPlace(box, area, across(({ scrolls }) => !scrolls)) ??
     HOME;
   const stays = placeFor(now);
   if (stays.shift === 0 && stays.lift === 0) return;

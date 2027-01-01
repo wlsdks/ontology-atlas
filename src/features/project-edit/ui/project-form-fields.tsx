@@ -7,7 +7,6 @@ import {
   type ProjectFormValues,
 } from "../model/schema";
 import { DependencyPicker } from "./DependencyPicker";
-import { MarkdownField } from "./MarkdownField";
 import { josa } from "@/shared/lib/locale-text/ko-josa";
 import { errorAria, FieldRow, Hint, Input, Textarea } from "./project-form-primitives";
 
@@ -18,15 +17,12 @@ export const PROJECT_FIELD_IDS: Partial<Record<keyof ProjectFormValues, string>>
   category: "project-field-category",
   status: "project-field-status",
   description: "project-field-description",
-  detail: "project-field-detail",
   tagsCsv: "project-field-tags",
   stackCsv: "project-field-stack",
-  linksText: "project-field-links",
   startedAt: "project-field-started-at",
   launchedAt: "project-field-launched-at",
   owner: "project-field-owner",
   icon: "project-field-icon",
-  progress: "project-field-progress",
 };
 
 export type ProjectFormBinding = {
@@ -250,22 +246,6 @@ export function DescriptionField({ form }: { form: ProjectFormBinding }) {
   );
 }
 
-export function DetailField({ form }: { form: ProjectFormBinding }) {
-  const t = useTranslations("settings.projectForm");
-  const { values, setValue } = form;
-  return (
-    <FieldRow label={t("fields.detail")} fieldId={PROJECT_FIELD_IDS.detail}>
-      <MarkdownField
-        id={PROJECT_FIELD_IDS.detail}
-        value={values.detail ?? ""}
-        onChange={(v) => setValue("detail", v)}
-        rows={8}
-        placeholder={t("fields.detailPlaceholder")}
-      />
-    </FieldRow>
-  );
-}
-
 export function TagsStackFields({ form }: { form: ProjectFormBinding }) {
   const t = useTranslations("settings.projectForm");
   const { values, setValue } = form;
@@ -292,31 +272,6 @@ export function TagsStackFields({ form }: { form: ProjectFormBinding }) {
         />
       </FieldRow>
     </div>
-  );
-}
-
-export function LinksField({ form }: { form: ProjectFormBinding }) {
-  const t = useTranslations("settings.projectForm");
-  const { values, errors, setValue } = form;
-  return (
-    <FieldRow
-      label={t("fields.linksText")}
-      error={errors.linksText}
-      errorTestId="project-error-links"
-      fieldId={PROJECT_FIELD_IDS.linksText}
-    >
-      <Textarea
-        id={PROJECT_FIELD_IDS.linksText}
-        {...errorAria(PROJECT_FIELD_IDS.linksText, errors.linksText)}
-        name="linksText"
-        data-testid="project-input-links"
-        value={values.linksText ?? ""}
-        onChange={(v) => setValue("linksText", v)}
-        rows={3}
-        placeholder={t("fields.linksPlaceholder")}
-        mono
-      />
-    </FieldRow>
   );
 }
 
@@ -397,7 +352,7 @@ export function OperationsFields({ form }: { form: ProjectFormBinding }) {
         </FieldRow>
       </div>
 
-      <div className="grid gap-4 grid-cols-3">
+      <div className="grid gap-4 grid-cols-2">
         <FieldRow label={t("fields.owner")} fieldId={PROJECT_FIELD_IDS.owner}>
           <Input
             id={PROJECT_FIELD_IDS.owner}
@@ -415,17 +370,6 @@ export function OperationsFields({ form }: { form: ProjectFormBinding }) {
             value={values.icon ?? ""}
             onChange={(v) => setValue("icon", v)}
             placeholder={t("fields.iconPlaceholder")}
-          />
-        </FieldRow>
-
-        <FieldRow label={t("fields.progress")} fieldId={PROJECT_FIELD_IDS.progress}>
-          <Input
-            id={PROJECT_FIELD_IDS.progress}
-            name="progress"
-            type="number"
-            value={values.progress !== undefined ? String(values.progress) : ""}
-            onChange={(v) => setValue("progress", v === "" ? undefined : Number(v))}
-            placeholder={t("fields.progressPlaceholder")}
           />
         </FieldRow>
       </div>

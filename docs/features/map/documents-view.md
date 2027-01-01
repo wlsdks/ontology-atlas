@@ -34,7 +34,8 @@ The reader, editor, and palette serve the five explicitly authored schema kinds:
 architecture-profile metadata do not make an ordinary file an ontology node. A file whose
 frontmatter never closes, or whose `kind` is empty or not one of the known ones, stays in the
 list and the search too, outside `wiki/`, `organization/`, `deliverables/` and `automations/`: the app could not
-read which kind was meant. Its tree, search,
+read which kind was meant. A file with bytes that are not UTF-8 text is counted among the documents
+with a problem wherever it lies, and its page says to save it again as UTF-8. Its tree, search,
 counts, pinned and recent lists, restored tabs (each named in the app's language as it is now), palette, and defaults all use that same fixed
 scope; the generic All/Guides/Ontology chooser is absent.
 

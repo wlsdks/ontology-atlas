@@ -2,6 +2,8 @@ import type { WorktreeActivity, WorktreeRow } from '@/shared/lib/work-status/tau
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import type { ListRow, Monitor } from '@/widgets/work-monitor';
 
+import type { TaskChangesRead } from './changes-reader';
+
 /** The most commits one read lists, so a list this long may be cut. */
 const COMMITS_LISTED = 20;
 
@@ -88,6 +90,20 @@ export function leftAt(folder: string, { worktrees, activity }: Pick<Monitor, 'w
   const worktree = worktrees.find(({ path, missing }) => path === folder && !missing);
   const tree = worktree ? treeOf(worktree, activity.get(worktree.id)) : null;
   return tree ? [tree] : [];
+}
+
+/**
+ * The same as of the count of changed files that stands beside it, where Git was asked for that later: Monitor asks
+ * again up to two minutes after a turn. What only Monitor tells is checked until it did.
+ */
+export function asOfChanges(tree: LeftTree, changes: TaskChangesRead | null): LeftTree {
+  if (changes?.kind !== 'read' || changes.uncommitted === null || (changes.askedAtMs ?? 0) <= tree.read.readAtMs) return tree;
+  const { uncommitted, landed, files } = changes;
+  const asOf = (left: Left, isMerged = false): LeftTree => ({ ...tree, left, isMerged, read: { ...tree.read, uncommitted, readAtMs: changes.askedAtMs! } });
+  if (uncommitted > 0) return asOf({ is: 'uncommitted', count: uncommitted });
+  if (!tree.read.onBase && landed === 'whole') return asOf({ is: 'nothing' }, true);
+  const hasNewCommits = tree.left.is === 'nothing' && !tree.isMerged && !tree.read.onBase && files.length > 0;
+  return tree.left.is === 'uncommitted' || hasNewCommits ? asOf({ is: 'checking' }) : tree;
 }
 
 /** What a task's row says is left; `null` until it is known. */

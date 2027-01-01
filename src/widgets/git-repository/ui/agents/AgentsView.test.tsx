@@ -3,6 +3,7 @@ import { IntlProvider } from "use-intl";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import type { AgentChangesTakeBackInput, AgentChangesTakeBackShown, ChangedByRequest, TakenBackAtOnce } from "@/shared/contract/agent-changes";
+import { pressedSession } from "@/shared/lib/navigation/session-arrival";
 import { changesOf, fileOf, linesOf, NONE_LEFT_OUT, requestOf, SHOP } from "@/tests/helpers/agent-changes";
 import { invokeOf } from "@/tests/helpers/fake-operations";
 
@@ -74,6 +75,12 @@ it("opens the newest ticket with its request's lines, and groups by task and age
   expect(within(list()).getAllByRole("button")[0]!.textContent).toBe("Claude Code2 files");
 });
 
+it("counts the tasks of a group in place of naming each with its branch", async () => {
+  shown({ requests: [requestOf("first"), requestOf("other", { task: "task-2", taskTitle: "Tidy", branch: "feat/tidy" })] });
+  await press("Agents");
+  expect((await screen.findByTestId("git-agents-facts")).textContent).toBe("1 file in 2 requests · Claude Code · 2 tasks");
+});
+
 it("shows every file with what becomes of it before anything is taken back", async () => {
   const { asked, onActed } = shown();
   await screen.findByTestId("git-agents-facts");
@@ -96,12 +103,33 @@ it("takes back what was shown, says so, and offers the way back", async () => {
   await press("Undo", await question());
   const said = await screen.findByTestId("git-take-back-said");
   expect(said.textContent).toContain("Undid 2 files");
+  expect(said.textContent).toContain("in the folder of its task: /work/shop-tax");
+  expect(said.textContent).not.toContain("Changes");
   expect(onActed).toHaveBeenCalledTimes(1);
   expect(within(list()).getAllByRole("button")[0]!.textContent).toContain("Undone");
   expect(screen.getByTestId<HTMLButtonElement>("git-take-back").disabled).toBe(true);
   await press("Bring back", said);
   expect(asked.at(-1)!.picked).toEqual(["back-1"]);
   expect(within(await question()).getByRole("heading", { level: 2 }).textContent).toBe("Bring 2 files back?");
+});
+
+it("leads from what was taken back to the task whose folder it is in", async () => {
+  shown();
+  await screen.findByTestId("git-agents-facts");
+  await press("Undo");
+  await press("Undo", await question());
+  await press("See it in Work", await screen.findByTestId("git-take-back-said"));
+  expect(pressedSession.read()).toMatchObject({ task: "task-1", repository: SHOP });
+});
+
+it("says Changes of what was taken back in the open folder", async () => {
+  shown({ shows: { folders: [{ ...goes.folders[0]!, isHere: true }] } });
+  await screen.findByTestId("git-agents-facts");
+  await press("Undo");
+  await press("Undo", await question());
+  const said = await screen.findByTestId("git-take-back-said");
+  expect(said.textContent).toContain("You can look at it in Changes");
+  expect(within(said).queryByTestId("git-open-work")).toBeNull();
 });
 
 it("says why nothing was taken back while an agent works", async () => {
@@ -131,6 +159,20 @@ it("names what cannot be told apart, with the limit that stays", async () => {
   expect(request.textContent).toContain("It stays, and Atlas keeps no copy: out/plan.md");
   expect(request.textContent).toContain("for 2 commands");
   expect(screen.getByTestId("git-agents-limits").textContent).toContain("while its command runs counts as its change");
+});
+
+it("names who else left the same text, and what the person can do", async () => {
+  const notToldApart = { ...NONE_LEFT_OUT, alsoWritten: [{ path: "page.txt", by: ["first"] }] };
+  shown({
+    requests: [requestOf("second", { notToldApart }), requestOf("first")],
+    shows: { folders: [{ folder: SHOP, isHere: true, files: [{ path: "page.txt", becomes: { kind: "stays", why: { kind: "also-written", by: ["second"] } } }] }] },
+  });
+  const requests = await screen.findAllByTestId("git-agent-request");
+  expect(requests[0]!.textContent).toMatch(/1 file stays, as Claude Code left the same text in it.*: page.txt\. .*delete the file yourself/);
+  await press("Undo");
+  const asks = await question();
+  expect(asks.querySelector('[data-becomes="stays"]')!.textContent).toMatch(/Claude Code left the same text in this file.*delete the file yourself/);
+  expect(within(asks).queryByTestId("git-take-back-go")).toBeNull();
 });
 
 it("tells two requests of one minute apart by their seconds", async () => {

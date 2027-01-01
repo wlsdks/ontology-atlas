@@ -58,6 +58,7 @@
     "handoffCopyLabel": "에이전트용 프롬프트 복사",
     "handoffCopiedLabel": "복사됨: AI 채팅에 붙여넣으세요",
     "handoffCopyErrorLabel": "복사 실패: 다시 시도",
+    "leftFolder": "{name} 파일이 이 폴더에 더 없어요. 프로젝트 목록으로 돌아왔어요.",
     "saveSuccessName": "이름 저장됨",
     "saveSuccessDescription": "설명 저장됨",
     "saveErrorGeneric": "저장 실패",

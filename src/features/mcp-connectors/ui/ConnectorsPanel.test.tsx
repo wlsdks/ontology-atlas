@@ -90,6 +90,7 @@ import { MCP_CATALOGUE } from '@/shared/config/mcp/mcp-catalogue';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 
 import { ConnectorsPanel } from './ConnectorsPanel';
+import { inTurn } from '../model/connector-secrets';
 import { whatRuns } from '../model/connector-summary';
 import { groupDiscovered, shortSourceKey } from '../model/discovered-groups';
 import { useVaultConnectors } from '../model/use-vault-connectors';
@@ -718,7 +719,10 @@ describe('connectors panel explains what runs before enabling', () => {
     expect(await screen.findByTestId('connectors-item-remove-confirm')).toHaveTextContent(sentence.replace('{keys}', 'NOTION_TOKEN'));
     fireEvent.click(screen.getByTestId('connectors-remove-confirm'));
     await waitFor(() => expect(screen.getByTestId('connectors-empty')).toBeInTheDocument());
-    await waitFor(() => expect(bridge.secretDeletes).toHaveLength(isKept ? 0 : 1));
+    await screen.findByText(ko.connectors.removedAnnouncement.replace('{name}', stdioRecord.name));
+    // The removal's own turn at this place is taken by now, so the next one comes after what it decided.
+    await inTurn('connector:c1:NOTION_TOKEN', async () => undefined);
+    expect(bridge.secretDeletes).toHaveLength(isKept ? 0 : 1);
     expect(bridge.stored.has('connector:c1:NOTION_TOKEN')).toBe(isKept);
     expect(toasts.warning).not.toHaveBeenCalled();
   });

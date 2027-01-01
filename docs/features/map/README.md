@@ -138,6 +138,12 @@ Atlas had begun to delete as it stopped, is reported with **Delete what is
 left**. Where a fix lives:
 [`ARCHITECTURE.md`](../../ARCHITECTURE.md#workarounds-lens-and-fix-worktrees-installed-app).
 
+### The map of a folder with only a wiki
+
+Such a folder opens on its Wiki. The menu keeps its Map, and a press on it, or Back to
+it, stays there: with no concept yet the map offers **Create project** and **Choose code
+folder**.
+
 ### Scopes tickets often went beyond
 
 A lens over the Flat map with the lines the Relations tab of [Tickets](../tickets.md#relations)
@@ -166,7 +172,7 @@ A line begins only at a concept of the map. A scope that is a folder has its row
 number and no line, and while it is chosen every drawn line rests; a place that is a folder ends its line short, and its row says that it is
 not on the map. An end that this zoom folds into another concept stands on that concept, and
 a note under the press names it. **How it is counted** says what counts and which tickets were left
-out. A weaker line that Tickets sent here stands under **Less often** without a number.
+out. A line that has a ticket shows its number in its row. A weaker line that Tickets sent here stands under **Less often** without a number.
 
 Where there is no line the list says why and the map stays as it is: too few tickets, none
 merged, too many without a scope, nothing that stands out, tickets that cannot be read, or a

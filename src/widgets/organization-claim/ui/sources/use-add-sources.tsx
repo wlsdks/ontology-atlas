@@ -75,7 +75,7 @@ export function useAddSources({ rootPath, readNow, drops, cited }: {
 
   const dialogs = (
     <>
-      <AddSourcesDialog open={adding} onClose={closeAdding} sources={sources} canAdd={rootPath !== null} onSaveNote={saveNote} onOpenSources={openSourcesFolder} />
+      <AddSourcesDialog folder={rootPath} open={adding} onClose={closeAdding} sources={sources} canAdd={rootPath !== null} onSaveNote={saveNote} onOpenSources={openSourcesFolder} />
       <LargeCopyConfirm request={sources.confirming} onConfirm={sources.confirmCopy} onCancel={sources.cancelCopy} t={tLibrary} />
       {reading && reading.rootPath === rootPath ? (
         <SourceQuoteDialog open={reading.open} onClose={() => setReading({ ...reading, open: false })} rootPath={rootPath} source={reading.path} quote="" />

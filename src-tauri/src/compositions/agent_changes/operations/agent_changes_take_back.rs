@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::compositions::agent_changes::failure::AgentChangesFailure;
 use crate::compositions::agent_changes::reads::{
-    LONGEST_PATH, OfRepository, Reads, RequestId, TakenBackId, shows,
+    LONGEST_PATH, OfRepository, Reads, RequestId, TakenBackId, requests_of, shows,
 };
 
 pub(crate) struct AgentChangesTakeBack;
@@ -42,6 +42,8 @@ pub(crate) struct AgentChangesTakeBackInput {
 pub(crate) enum WhyItStays {
     /// The same lines were changed again since: by these requests, or by nobody that is known.
     ChangedSince { by: Vec<RequestId> },
+    /// Another agent or task left the same text in it, here or in another worktree: in these requests.
+    AlsoWritten { by: Vec<RequestId> },
     /// No copy of it was made then.
     NotCopied,
     /// It holds the text of a file whose name says that it is secret, of which Atlas makes no copy.
@@ -259,15 +261,16 @@ fn told(
         Becomes::Left(WhyLeft::HasAnotherName) => WhatItBecomes::Stays {
             why: WhyItStays::HasAnotherName,
         },
-        Becomes::Left(WhyLeft::ChangedSince { by }) => {
-            let of = by.iter().filter_map(|step| requests.get(step));
-            let mut by: Vec<RequestId> = of.map(|one| RequestId(one.to_string())).collect();
-            by.sort_unstable();
-            by.dedup();
-            WhatItBecomes::Stays {
-                why: WhyItStays::ChangedSince { by },
-            }
-        }
+        Becomes::Left(WhyLeft::ChangedSince { by }) => WhatItBecomes::Stays {
+            why: WhyItStays::ChangedSince {
+                by: requests_of(by, requests),
+            },
+        },
+        Becomes::Left(WhyLeft::AlsoWritten { by }) => WhatItBecomes::Stays {
+            why: WhyItStays::AlsoWritten {
+                by: requests_of(by, requests),
+            },
+        },
         Becomes::TakenBack if file.is_removed() => WhatItBecomes::Removed {
             shows: rows(rows_left),
         },

@@ -251,6 +251,31 @@ fn a_file_changed_again_since_stays_and_says_by_which_request() {
 }
 
 #[test]
+fn a_file_that_two_tasks_left_with_one_text_says_who_else_did() {
+    let desk = Desk::new();
+    let first = desk.writes(&mut desk.agent("fixes"), "fixes/new.md", "new\n");
+    let second = desk.writes(&mut desk.agent("shop"), "shop/new.md", "new\n");
+    let offer = desk
+        .acts()
+        .offer(TAKE_BACK, &desk.asked(&[&first], "where-it-worked"))
+        .unwrap();
+    assert_eq!(
+        offer["shown"]["folders"][0]["files"],
+        json!([{
+            "path": "new.md",
+            "becomes": { "kind": "stays", "why": { "kind": "also-written", "by": [second] } },
+        }])
+    );
+    let listed = desk.listed();
+    let left_out = &listed["requests"][0]["notToldApart"];
+    assert_eq!(
+        left_out["alsoWritten"],
+        json!([{ "path": "new.md", "by": [first] }])
+    );
+    assert_eq!(left_out["unsure"], json!([]), "it is named once");
+}
+
+#[test]
 fn work_that_came_in_is_taken_back_here_once_its_folder_is_gone() {
     let desk = Desk::new();
     let acts = desk.acts();

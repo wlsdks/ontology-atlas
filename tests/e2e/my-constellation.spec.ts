@@ -3,6 +3,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { DaysSoFar, WorkYear } from "../../src/shared/contract/agent-harness";
 import type { AnswerOf } from "../helpers/fake-operations";
 import { installDesktopRailRuntime, mountDesktopVault } from "./desktop-rail-arrival-harness";
+import { answerCommits, identityWhere } from "./git/commit-answers";
+import { installGitBridge } from "./git/git-bridge";
+import { answerRepository, changesWith } from "./git/repository-answers";
 import { fakeOperations } from "./fake-operations";
 import { TODAY, WORK_YEARS } from "./work-year-fixture";
 
@@ -416,4 +419,37 @@ test("with the talk open already, no Moru walks the year from its first frame", 
   expect(seen.count).toBeGreaterThan(10);
   expect(seen.strongest).toBe(0);
   expect(await drawnMorus(page)).toEqual(["panel"]);
+});
+
+test("a person Git has no name for is led to its form, and is counted on the way back", async ({ page }) => {
+  let hasName = false;
+  await page.clock.setFixedTime(`${TODAY}T12:00:00`);
+  await installGitBridge(page, {});
+  await answerRepository(page, { changes: [changesWith([], { branch: "main" })] });
+  await answerCommits(page, { commits: [], identity: identityWhere({ name: null, email: null }) });
+  await fakeOperations(page, { agent_work_year: () => (hasName ? WORK_YEARS.full : WORK_YEARS.empty), agent_work_year_so_far: () => null });
+  await mountDesktopVault(page);
+  const openYear = () => page.getByTestId("app-nav-rail-item-myConstellation").click();
+  await openYear();
+  await page.getByTestId("my-constellation-set-name").click();
+  const name = page.getByTestId("git-account-panel").getByTestId("git-name-name");
+  await expect(name).toBeFocused();
+  await name.fill("Kim");
+  await page.getByTestId("git-account-panel").getByTestId("git-name-email").fill("kim@work.example");
+  await page.getByTestId("git-account-panel").getByTestId("git-name-set").click();
+  await expect(page.getByTestId("git-account-author")).toContainText("Kim");
+  hasName = true;
+  await openYear();
+  await expect(page.getByRole("heading", { level: 2, name: /^\d+ days with agents$/ })).toBeVisible();
+});
+
+test("on a page scrolled down, a day walked to by key shows its words whole under the title bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await openMyConstellation(page, () => WORK_YEARS.full);
+  await page.getByRole("gridcell", { name: /December 28/ }).focus();
+  await page.keyboard.press("End");
+  await page.getByTestId("app-shell-body-slot").evaluate((slot) => (slot.scrollTop = 140));
+  await page.keyboard.press("ArrowUp");
+  const bar = (await page.locator("[data-page-header-bar]").boundingBox())!;
+  await expect.poll(async () => (await shownDay(page).boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
 });

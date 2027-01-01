@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -137,6 +137,15 @@ impl OfRepository {
         let of = steps.filter_map(|step| Some((step.id, step.of()?.request)));
         of.collect()
     }
+}
+
+pub(super) fn requests_of<'a>(
+    steps: impl IntoIterator<Item = &'a StepId>,
+    by_step: &HashMap<StepId, Uuid>,
+) -> Vec<RequestId> {
+    let of = steps.into_iter().filter_map(|step| by_step.get(step));
+    let requests: BTreeSet<String> = of.map(Uuid::to_string).collect();
+    requests.into_iter().map(RequestId).collect()
 }
 
 /// What a request left in one file, from before its first step to after its last.

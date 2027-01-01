@@ -1,18 +1,14 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useLocation } from "@tanstack/react-router";
 import { IntlProvider } from "use-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { useVaultDocWrites } from "@/entities/vault-session/model/local-vault/use-vault-doc-writes";
-import type { VaultSessionCore } from "@/entities/vault-session/model/local-vault/vault-state";
 import { TaxonomyProvider } from "@/features/taxonomy";
 import { ToastProvider } from "@/shared/ui";
 import { openAppDisk, type AppDisk } from "@/tests/helpers/app-disk";
 import { renderInAppRouter } from "@/tests/helpers/app-router";
-import { FixedLocalVault } from "@/tests/helpers/fixed-local-vault";
-import { heldVaultThroughRust } from "@/tests/helpers/held-vault-through-rust";
+import { DiskVault, readDiskVault, readDiskVaultAgain } from "@/tests/helpers/disk-vault";
 import { checkNoteTextIn } from "@/tests/helpers/text-commands";
 import enMessages from "../../../../messages/en.json";
 import { ProjectEditorPage } from "./ProjectEditorPage";
@@ -21,62 +17,37 @@ const PATH = "projects/shop.md";
 const OTHER = "---\nkind: project\nslug: other\ntitle: Other\nuid: 5b1f3c1e-6a55-4f0e-9d7a-1c2b3d4e5f60\n---\n";
 const SHOP = "---\r\nkind: project\r\nslug: shop\r\ntitle: 온라인 상점\r\nuid: 0f8fad5b-d9cb-469f-a165-70867728950e\r\n---\r\n\r\n# 온라인 상점\r\n\r\n주문을 받는다.  \r\n";
 const EDITOR = "/en/project/edit/";
-
-/** The folder on `disk` as the app holds it: Rust's manifest, with the times and the handles of the disk. */
-async function readFolder(disk: AppDisk) {
-  const files = Object.fromEntries(disk.paths().map((path) => [path, disk.text(path)!]));
-  const { manifest } = (await heldVaultThroughRust(files)).vault();
-  const projects = await disk.folder.getDirectoryHandle("projects");
-  const fileHandles = new Map<string, FileSystemFileHandle>();
-  for (const doc of manifest!.docs) {
-    const file = await projects.getFileHandle(doc.path.replace("projects/", ""));
-    fileHandles.set(doc.slug, file);
-    // In place: the projects are looked up by the manifest object Rust's answer made.
-    Object.assign(doc, { mtime: (await file.getFile()).lastModified });
-  }
-  return { status: "loaded" as const, example: false, handle: disk.folder, manifestHandle: disk.folder, manifest: manifest!, fileHandles };
-}
-
-/** Reads the folder again, as the session does after a change from outside. */
-let readAgain: () => Promise<void> = async () => {};
-
-/** The app's own writer over `disk`, reading the folder again after each write as the session does. */
-function DiskVault({ disk, first, children }: { disk: AppDisk; first: Awaited<ReturnType<typeof readFolder>>; children: ReactNode }) {
-  const [folder, setFolder] = useState(first);
-  const stateRef = useRef(first);
-  const load = async () => {
-    stateRef.current = await readFolder(disk);
-    setFolder(stateRef.current);
-  };
-  useEffect(() => { readAgain = load; });
-  const core = {
-    stateRef,
-    setState: () => undefined,
-    heldIdentity: () => null,
-    load,
-  } as unknown as VaultSessionCore;
-  const writes = useVaultDocWrites(core, disk.folder, async () => false);
-  return <FixedLocalVault vault={{ ...folder, ...writes }}>{children}</FixedLocalVault>;
-}
+const MADE_PATH = "projects/depot.md";
+const MADE = "---\nkind: project\nslug: depot\ntitle: Depot\nuid: 7c9e6679-7425-40de-944b-e07fc1f90ae7\n---\n\n# Depot\n";
+const CREATOR = "/en/project/new/";
 
 function Screen() {
   const { pathname } = useLocation();
+  if (pathname === CREATOR) return <ProjectEditorPage mode="create" />;
   return pathname === EDITOR ? <ProjectEditorPage mode="edit" slug="shop" /> : <p>Project list</p>;
 }
 
-async function openEditor(shop: string) {
+async function openEditor(shop: string, address = EDITOR) {
   const disk = openAppDisk({ [PATH]: shop, "projects/other.md": OTHER });
   const { invoke } = (globalThis as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args: Record<string, unknown>) => Promise<unknown> } }).__TAURI_INTERNALS__;
   vi.stubGlobal("__TAURI_INTERNALS__", {
-    invoke: (command: string, args: Record<string, unknown>) => (command === "vault_edit_check_text" ? checkNoteTextIn({}, args) : invoke(command, args)),
+    invoke: async (command: string, args: Record<string, unknown>) => {
+      if (command === "vault_edit_check_text") return checkNoteTextIn({}, args);
+      if (command === "vault_edit_slug") return "depot";
+      if (command === "vault_edit_new_file") {
+        disk.write(MADE_PATH, MADE);
+        return { slug: "projects/depot", path: MADE_PATH, text: MADE };
+      }
+      return invoke(command, args);
+    },
   });
   const { router } = await renderInAppRouter(
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <ToastProvider>
-        <DiskVault disk={disk} first={await readFolder(disk)}><TaxonomyProvider><Screen /></TaxonomyProvider></DiskVault>
+        <DiskVault disk={disk} first={await readDiskVault(disk)}><TaxonomyProvider><Screen /></TaxonomyProvider></DiskVault>
       </ToastProvider>
     </IntlProvider>,
-    { address: EDITOR },
+    { address },
   );
   return { disk, router };
 }
@@ -161,8 +132,35 @@ it("refuses to delete a project that an agent changed while the question stood o
   fireEvent.click(await screen.findByTestId("project-delete"));
   const confirm = await screen.findByTestId("project-delete-confirm");
   disk.write(PATH, `${SHOP}an agent's line\r\n`);
-  await act(() => readAgain());
+  await act(() => readDiskVaultAgain());
   fireEvent.click(confirm);
   await screen.findByText(/^Not deleted: the file changed/);
   expect(disk.text(PATH)).toBe(`${SHOP}an agent's line\r\n`);
+});
+
+async function createDepot() {
+  const opened = await openEditor(SHOP, CREATOR);
+  fireEvent.change(await screen.findByTestId("project-input-name"), { target: { value: "Depot" } });
+  fireEvent.change(screen.getByTestId("project-input-description"), { target: { value: "Keeps the stock" } });
+  await waitFor(() => expect(screen.getByText("depot")).toBeInTheDocument());
+  fireEvent.click(screen.getByTestId("project-save"));
+  await screen.findByText("\"Depot\" created");
+  await screen.findByText("Project list");
+  expect(opened.disk.text(MADE_PATH)).toBe(MADE);
+  return opened;
+}
+
+it("takes a project just made away again from its notice, after the page that made it is gone", async () => {
+  const { disk } = await createDepot();
+  await pressUndo();
+  await screen.findByText("Removed the new file of “Depot”.");
+  expect(disk.text(MADE_PATH)).toBeUndefined();
+});
+
+it("leaves a project just made alone once somebody wrote in it", async () => {
+  const { disk } = await createDepot();
+  disk.write(MADE_PATH, `${MADE}an agent's words`);
+  await pressUndo();
+  await screen.findByText("Not undone: the file changed on disk after that change.");
+  expect(disk.text(MADE_PATH)).toBe(`${MADE}an agent's words`);
 });

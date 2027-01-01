@@ -277,6 +277,17 @@ pub(crate) struct Waiting {
 }
 
 impl RepoState {
+    /// The memory folders with the one a Keep writes in marked. An older Atlas marked the only one
+    /// there was, also where the person had chosen another.
+    pub(crate) fn folders_for_a_keep(&self) -> Vec<MemoryFolder> {
+        let chosen = self.chosen_folder.as_deref();
+        let mut folders = self.memory_folders.clone();
+        for folder in &mut folders {
+            folder.chosen &= chosen.is_none_or(|id| id == folder.id);
+        }
+        folders
+    }
+
     pub(crate) fn new(root: &Path) -> Self {
         Self {
             schema: SCHEMA,

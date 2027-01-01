@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Fixed — a file that is not UTF-8 text is named as broken (2027-01-01)
+
+- `validate_vault` and the warnings of a concept answer `not-utf8`, an error,
+  for a Markdown file with bytes that are not UTF-8, such as one saved as
+  UTF-16. Until now such a concept lost its kind without a word.
+
+### Added — a ticket from a line of Relations names its two places (2027-01-01)
+
+- `start_ticket` answers `settles: { scope, also_changed }` on a ticket a person
+  had written for a line of Tickets › Relations, and `null` on any other. An agent
+  that took one read the person's words and not which two places they were about.
+  Each has the name it has now, and is `null` where its concept is gone and
+  another one took the name. `next` says that this is the past and no permission
+  to change more.
+
 ### Fixed — a merge keeps the path of the concept it removes (2027-01-01)
 
 - `merge_concepts` no longer drops the `path:` of `fromSlug`. A capability or an

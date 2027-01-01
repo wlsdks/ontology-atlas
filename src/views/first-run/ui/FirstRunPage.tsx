@@ -3,6 +3,7 @@ import { CircleHelp, FolderPlus } from "lucide-react";
 import { commandKey } from "@/shared/lib/keyboard/command-key";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
+import { scrollEdgeMask, useScrollEdges } from "@/shared/lib/overlays/use-scroll-edges";
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from "use-intl";
 import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
@@ -16,6 +17,7 @@ import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import { deniedFolderName } from "@/entities/vault-session";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { blockingSurfaceOpen } from "@/shared/lib/keyboard/use-destination-shortcuts";
+import { requestSettingsOpen } from "@/shared/lib/keyboard/surface-requests";
 import { useTypingShortcuts } from "@/shared/lib/keyboard/use-typing-shortcut";
 import { cn } from "@/shared/lib/cn";
 import { controlClass } from '@/shared/ui/control-class';
@@ -57,6 +59,9 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
   const failureSentence = useFailureSentence();
   const flow = useNewFolder();
   const { clearFailure } = flow;
+
+  const paneRef = useRef<HTMLDivElement>(null);
+  const edges = useScrollEdges(paneRef);
 
   const opening = vault.status === "opening" || vault.status === "loading";
   const busy = opening || flow.busy;
@@ -151,6 +156,8 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
   useTypingShortcuts([
     ...DOOR_STARTERS.map((starter, index) => ({ combo: { key: String(index + 1) }, onFire: pressKey(() => start(starter)), disabled: !keysLive })),
     { combo: { key: "o", meta: true }, onFire: pressKey(() => void handleOpen()), disabled: !keysLive },
+    // The shell answers this beside the rail alone, and no rail stands here yet.
+    { combo: { key: ",", meta: true }, inFields: true, onFire: pressKey(() => void requestSettingsOpen()) },
   ]);
 
   /* Escape leaves a creation step as Back does, from its name field too. */
@@ -171,7 +178,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
           vault.errorCode === "root-rejected"
           ? { sentence: t("errorRootRejected"), detail: null }
           : vault.errorCode === "grant-needed"
-            ? /* A folder not yet re-granted since the access-scope update: confirm once, not "gone". */
+            ? /* A folder whose permission is not recorded: confirm once, not "gone". */
               { sentence: t("errorGrantNeeded"), detail: null }
             : vault.errorCode === "newer-grants"
             ? { sentence: t("errorNewerGrants"), detail: null }
@@ -193,7 +200,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         : null;
 
   const failureLine = failure ? (
-    <p ref={bringIntoView} role="alert" data-failure-detail={failure.detail ?? undefined} className="break-keep text-label text-[color:var(--color-status-danger)]">
+    <p ref={bringIntoView} role="alert" data-failure-detail={failure.detail ?? undefined} className={cn(firstRun || placing ? null : "mt-5 shrink-0", "break-keep text-label text-[color:var(--color-status-danger)]")}>
       {failure.sentence}
     </p>
   ) : null;
@@ -216,7 +223,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
   );
 
   const newSection = (
-    <section aria-labelledby="door-new-heading" className="grid gap-2">
+    <section aria-labelledby="door-new-heading" className={cn("grid shrink-0 gap-2", !firstRun && "mt-6 [@media(max-height:800px)]:mt-5")}>
       <h2 id="door-new-heading" className={cn(SECTION_HEADING, "flex h-7 items-center")}>{t("newTitle")}</h2>
       <DoorStarterCards
         busy={busy}
@@ -256,7 +263,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
       />
     </section>
   ) : (
-    <section aria-labelledby="door-open-heading" className="flex shrink flex-col">
+    <section aria-labelledby="door-open-heading" className="contents">
       <DoorRecentVaultList
         records={knownFolders}
         currentKey={storedFolderKey}
@@ -294,8 +301,24 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         onForgetAll={(records) => void forgetFolders(records)}
         onLocate={() => void handleOpen()}
       />
-      {exampleRow ? <div className="mt-3">{exampleRow}</div> : null}
+      {exampleRow ? <div className="mt-3 shrink-0">{exampleRow}</div> : null}
     </section>
+  );
+
+  /* Under what scrolls, so nothing passes behind it. A first run has no list, and there it would cover Browse. */
+  const isAtRest = firstRun && placing === null;
+  const isListed = !firstRun && placing === null;
+  const foot = (
+    <footer className={cn("shrink-0 pb-6", isAtRest ? "mt-auto pt-8 [@media(max-height:800px)]:pt-4" : "pt-4")}>
+      <div className="grid gap-3 border-t border-[color:var(--color-divider)] pt-4">
+        {placing ? null : <StartedWorksLine />}
+        {placing ? null : merged}
+        <p className="flex items-start gap-2 break-keep text-label text-[color:var(--color-text-quaternary)]">
+          <span className="mt-px shrink-0"><AtlasIcon name="lock" size={14} /></span>
+          {t("trustSentence")}
+        </p>
+      </div>
+    </footer>
   );
 
   return (
@@ -307,64 +330,55 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
       className="flex min-h-0 flex-1 overflow-hidden bg-[color:var(--door-stage-surface)]"
     >
       <div
-        data-testid="door-pane"
         className={cn(
-          "flex w-[var(--door-pane-width)] @container/door [container-type:size]! shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10",
+          "flex w-[var(--door-pane-width)] @container/door [container-type:size]! shrink-0 flex-col border-r border-[color:var(--color-divider)] bg-[color:var(--door-pane-surface)] px-10",
           /* The app's shortest window tightens the pane's air, never its type, so three folders and the footer fit. */
           placing ? "pt-10" : "pt-16 [@media(max-height:800px)]:pt-10",
         )}
       >
-        <div className="flex h-8 shrink-0 items-center gap-2.5">
-          <BrandMark detail="compact" size={28} alt="" />
-          <span className="text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">Ontology Atlas</span>
-          {/* The rail, which holds Settings elsewhere, waits for a folder. */}
-          <span className="ml-auto"><AppSettingsMenu mode="no-folder" triggerVariant="chrome-tile" /></span>
-        </div>
-        {/* The creation step names itself; the door's promise would push Create off a short window. */}
-        {placing ? null : (
-          <>
-            <h1 className="mt-6 break-keep [@media(max-height:800px)]:mt-4 text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t("title")}</h1>
-            <p className="mt-1 break-keep text-body text-[color:var(--color-text-tertiary)]">{t("subtitle")}</p>
-          </>
-        )}
-
-        <div className={cn("mt-6 flex flex-col gap-6 [@media(max-height:800px)]:mt-4 [@media(max-height:800px)]:gap-5", firstRun && !placing ? "flex-1" : "shrink")} aria-busy={busy}>
-          {placing ? (
-            <NewFolderSteps
-              key={placing}
-              flow={flow}
-              startKind={placing}
-              headingLevel={1}
-              showPreview={false}
-              onExit={leavePlacing}
-              onRootNameChange={setRootName}
-              onHoldsChange={setFolderHolds}
-            />
-          ) : firstRun ? (
+        <div ref={paneRef} data-testid="door-pane" style={scrollEdgeMask(edges, "2rem")} className="-mx-3 -mt-2 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-2">
+          <div className="flex h-8 shrink-0 items-center gap-2.5">
+            <BrandMark detail="compact" size={28} alt="" />
+            <span className="text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">Ontology Atlas</span>
+            {/* The rail, which holds Settings elsewhere, waits for a folder. */}
+            <span className="ml-auto"><AppSettingsMenu mode="no-folder" triggerVariant="chrome-tile" /></span>
+          </div>
+          {/* The creation step names itself; the door's promise would push Create off a short window. */}
+          {placing ? null : (
             <>
-              {newSection}
-              {openSection}
-            </>
-          ) : (
-            <>
-              {openSection}
-              {newSection}
+              <h1 className="mt-6 break-keep [@media(max-height:800px)]:mt-4 text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t("title")}</h1>
+              <p className="mt-1 break-keep text-body text-[color:var(--color-text-tertiary)]">{t("subtitle")}</p>
             </>
           )}
-          {failureLine}
-        </div>
 
-        {/* Held at the pane's foot, so a list that scrolls passes under it and never cuts its last line. A first run has no list, and there it would cover Browse. */}
-        <footer className={cn("mt-auto shrink-0 bg-[color:var(--door-pane-surface)] pt-8 pb-6 [@media(max-height:800px)]:pt-4", firstRun && !placing ? null : "sticky bottom-0")}>
-          <div className="grid gap-3 border-t border-[color:var(--color-divider)] pt-4">
-            {placing ? null : <StartedWorksLine />}
-            {placing ? null : merged}
-            <p className="flex items-start gap-2 break-keep text-label text-[color:var(--color-text-quaternary)]">
-              <span className="mt-px shrink-0"><AtlasIcon name="lock" size={14} /></span>
-              {t("trustSentence")}
-            </p>
+          <div className={isListed ? "contents" : cn("mt-6 flex flex-col gap-6 [@media(max-height:800px)]:mt-4 [@media(max-height:800px)]:gap-5", placing ? "shrink-0" : "flex-1")} aria-busy={busy}>
+            {placing ? (
+              <NewFolderSteps
+                key={placing}
+                flow={flow}
+                startKind={placing}
+                headingLevel={1}
+                showPreview={false}
+                onExit={leavePlacing}
+                onRootNameChange={setRootName}
+                onHoldsChange={setFolderHolds}
+              />
+            ) : firstRun ? (
+              <>
+                {newSection}
+                {openSection}
+              </>
+            ) : (
+              <>
+                {openSection}
+                {newSection}
+              </>
+            )}
+            {failureLine}
           </div>
-        </footer>
+          {isAtRest ? foot : null}
+        </div>
+        {isAtRest ? null : foot}
       </div>
 
       <div className="flex min-w-0 flex-1">

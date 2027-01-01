@@ -8,7 +8,7 @@ import { agentTerminalOf, hasEnded, type Monitor } from '@/widgets/work-monitor'
 
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { createLeftReader, type LeftQuestion } from '../../../model/work/left-reader';
-import { leftAt, treeOf, type LeftOfTask } from '../../../model/work/left-to-do';
+import { asOfChanges, leftAt, treeOf, type LeftOfTask } from '../../../model/work/left-to-do';
 
 const NOTHING: LeftOfTask = { trees: [], base: '' };
 
@@ -67,7 +67,7 @@ function questionsOf({ tasks, open, changes, standings, elsewhere, listedAtMs }:
  * What each task left in its worktree. Monitor tells it for the open project; every other one is read here as Work
  * opens or the window comes back, and as an agent of it comes to rest.
  */
-export function useLeftOfTasks(read: TasksToRead, monitor: Pick<Monitor, 'worktrees' | 'activity' | 'baseBranch' | 'visible' | 'reading'>): (task: StartedTask) => LeftOfTask {
+export function useLeftOfTasks(read: TasksToRead, monitor: Pick<Monitor, 'worktrees' | 'activity' | 'baseBranch' | 'visible' | 'reading'>, changesOf: (task: StartedTask) => TaskChangesRead | null): (task: StartedTask) => LeftOfTask {
   const state = useSyncExternalStore(reader.subscribe, reader.read, reader.read);
   const isHere = ({ folder }: StartedTask) => monitor.worktrees.some(({ path }) => path === folder);
   const asks = monitor.visible && !monitor.reading;
@@ -78,5 +78,8 @@ export function useLeftOfTasks(read: TasksToRead, monitor: Pick<Monitor, 'worktr
     if (!asks) return undefined;
     return () => reader.stop();
   }, [asks]);
-  return (task) => (isHere(task) ? { trees: leftAt(task.folder, monitor), base: monitor.baseBranch ?? '' } : (state.get(task.id) ?? NOTHING));
+  return (task) => {
+    const { trees, base } = isHere(task) ? { trees: leftAt(task.folder, monitor), base: monitor.baseBranch ?? '' } : (state.get(task.id) ?? NOTHING);
+    return { trees: trees.map((tree) => asOfChanges(tree, changesOf(task))), base };
+  };
 }

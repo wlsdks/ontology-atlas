@@ -132,8 +132,9 @@ impl StepDesk {
                 if went.is_empty() {
                     continue;
                 }
-                let went = went.into_iter().map(|file| file.path);
-                step.untold.unsure.extend(went);
+                for file in &went {
+                    step.untold.is_unsure_of(file);
+                }
                 if log.add(step.clone(), Durable::No).is_err()
                     && let Some(known) = log.steps.iter_mut().find(|known| known.id == step.id)
                 {

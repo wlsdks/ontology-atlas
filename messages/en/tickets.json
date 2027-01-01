@@ -96,14 +96,14 @@
   },
   "row": {
     "outside": "{count, plural, one {# file outside} other {# files outside}}",
-    "left": "{count} left",
+    "left": "{count, number} left",
     "sharesWith": "same files as {tickets}",
-    "sharesWithMany": "same files as {count} tickets",
-    "offMap": "{count} not on the map",
+    "sharesWithMany": "same files as {count, number} tickets",
+    "offMap": "{count, number} not on the map",
     "notInForm": "Not in ticket form",
     "newer": "Written by a newer Atlas"
   },
-  "older": "{count, plural, one {# older ticket} other {# older tickets}}: use search",
+  "older": "{count, plural, one {Show # older ticket} other {Show # older tickets}}",
   "stale": "The tickets could not be read just now. These are from before.",
   "for": "for {time}",
   "ago": "{time} ago",
@@ -125,7 +125,7 @@
   },
   "from": {
     "left": "Left over from {ticket}",
-    "leftBySeveral": "Left over from {count} tickets"
+    "leftBySeveral": "Left over from {count, number} tickets"
   },
   "line": {
     "title": "Linked tickets",
@@ -178,7 +178,7 @@
   "removing": "Removing…",
   "make": "Make a ticket",
   "making": "Making…",
-  "seeAll": "See all {count}",
+  "seeAll": "See all {count, number}",
   "became": "Became {ticket}",
   "saidNotNeeded": "Not needed",
   "undo": "Undo",
@@ -279,12 +279,12 @@
     "openIt": "Open {ticket}"
   },
   "without": {
-    "lede": "These branches have commits and no ticket. Write one yourself, or say this to the agent that does the work.",
+    "lede": "These branches are open in a worktree and have commits and no ticket. Write one yourself, or say this to the agent that does the work.",
     "words": "Write a ticket for the work on this branch",
     "noScope": "No scope was set",
     "lastCommit": "last commit {time}",
     "notCounted": "Git did not tell in time which files changed",
-    "none": "Every branch with commits has a ticket.",
+    "none": "Every branch that is open in a worktree and has commits has a ticket.",
     "unread": "These branches could not be read. Atlas keeps trying.",
     "reading": "Reading the changed files",
     "write": "Write a ticket"
@@ -292,10 +292,10 @@
   "again": {
     "title": "Left again and again",
     "lede": "Left in three or more tickets in the last 30 days. Pick one and end it with a rule or a check.",
-    "tickets": "{count}",
+    "tickets": "{count, number}",
     "makes": "The ticket this makes",
     "ends": "Lines it ends",
-    "asked": "“{about}” is left in {count} tickets. Stop it from being left again with one rule or one check.",
+    "asked": "“{about}” is left in {count, number} tickets. Stop it from being left again with one rule or one check.",
     "noneNeeded": "None needed",
     "settled": "{count, plural, one {# line} other {# lines}} marked as not needed"
   },
@@ -380,12 +380,12 @@
     "committed": "{count, plural, one {# commit} other {# commits}}",
     "closed": "Closed",
     "merged": "Merged",
-    "met": "{met} of {of} conditions checked",
-    "left": "{count} left"
+    "met": "{met, number} of {of, number} conditions checked",
+    "left": "{count, number} left"
   },
   "placesChanged": "Where it changed",
   "files": "{count, plural, one {# file} other {# files}}",
-  "metOf": "{met} of {of} checked",
+  "metOf": "{met, number} of {of, number} checked",
   "noConditions": "No condition was set",
   "unchanged": "Nothing changed in {places}",
   "stillPlaces": "Nothing changed in",
@@ -440,7 +440,7 @@
     },
     "says": {
       "nothing": "Nothing happened in the last 15 minutes",
-      "failsAgain": "The same command failed {count} times in a row",
+      "failsAgain": "The same command failed {count, number} times in a row",
       "still": "Nothing new for {minutes} minutes",
       "firstTestRuns": "The tests are running",
       "testPassed": "{before, plural, =0 {The last test run passed} one {The tests passed after failing once} other {The tests passed after failing # times}}",

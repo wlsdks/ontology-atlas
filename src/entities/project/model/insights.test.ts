@@ -87,8 +87,6 @@ describe("resolveProjectCompletenessInsight", () => {
   it("returns missing field prompts when content is sparse", () => {
     const insight = resolveProjectCompletenessInsight(
       project("maps", [], {
-        detail: "",
-        screenshots: [],
         owner: "",
         timeline: {},
         tags: [],
@@ -97,12 +95,11 @@ describe("resolveProjectCompletenessInsight", () => {
 
     expect(insight.score).toBeLessThan(100);
     expect(insight.missingFields).toEqual(
-      expect.arrayContaining(["detail", "screenshots", "owner", "timeline", "tags"]),
+      expect.arrayContaining(["owner", "timeline", "tags"]),
     );
     expect(insight.prompts).toEqual(
       expect.arrayContaining([
-        "detail 본문을 채워 서비스 소개를 더 깊게 설명하세요.",
-        "스크린샷을 추가해 시각적 이해를 높이세요.",
+        "담당자를 넣어 운영 주체를 명확히 하세요.",
       ]),
     );
   });

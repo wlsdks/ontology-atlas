@@ -181,23 +181,63 @@ pub(super) fn committed(folder: &Path, base: &str, commit: &str) -> Option<Vec<C
     Some(changed)
 }
 
-/// The commits that later ones took back, by the names those give them: whole, or short as from
-/// `git revert --reference`.
+/// What later commits took back, by what those call it.
 #[derive(Debug, Default)]
-pub(super) struct TakenBack(HashSet<String>);
+struct TakenBack {
+    /// Whole, or short as from `git revert --reference`.
+    commits: HashSet<String>,
+    pulls: HashSet<u64>,
+}
 
 /// Git abbreviates to no fewer letters by itself.
 const SHORTEST_NAME: usize = 7;
 
 impl TakenBack {
-    pub(super) fn has(&self, commit: &str) -> bool {
-        self.0.contains(commit) || self.0.iter().any(|name| commit.starts_with(name))
+    fn has(&self, commit: &str, subject: &str) -> bool {
+        self.commits.contains(commit)
+            || self.commits.iter().any(|name| commit.starts_with(name))
+            || pull_of(subject).is_some_and(|pull| self.pulls.contains(&pull))
     }
 }
 
-/// What the commits up to `tips` made since the second `since` took back, by `This reverts commit` as Git
-/// writes it. One whose taking back was taken back itself is none of them.
-pub(super) fn taken_back(folder: &Path, tips: &[String], since: i64) -> Option<TakenBack> {
+/// The pull request that brought a commit, as GitHub writes it in the subject.
+fn pull_of(subject: &str) -> Option<u64> {
+    let merged = subject.strip_prefix("Merge pull request #");
+    let number = merged
+        .and_then(|rest| rest.split_once(" from "))
+        .map(|(number, _)| number);
+    let squashed = || {
+        subject
+            .strip_suffix(')')?
+            .rsplit_once("(#")
+            .map(|(_, at)| at)
+    };
+    number.or_else(squashed)?.parse().ok()
+}
+
+/// `Revert "the subject (#12)"`.
+fn pull_in_title(subject: &str) -> Option<u64> {
+    let (title, _) = subject.strip_prefix("Revert \"")?.rsplit_once('"')?;
+    pull_of(title)
+}
+
+/// `Reverts #12` or `Reverts owner/name#12`, and nothing else on the line.
+fn pull_in_line(line: &str) -> Option<u64> {
+    let named = line.trim_end().strip_prefix("Reverts ")?;
+    let (repository, number) = named.trim_end_matches('.').split_once('#')?;
+    let is_plain = !repository.contains(char::is_whitespace);
+    is_plain.then(|| number.parse().ok()).flatten()
+}
+
+/// Which of the commits `landed` in main the later ones up to `tips`, made since the second `since`, took
+/// back: by `This reverts commit` as Git writes it, or by the number of the pull request as GitHub does.
+/// One whose taking back was taken back itself is none of them.
+pub(super) fn taken_back(
+    folder: &Path,
+    tips: &[String],
+    since: i64,
+    landed: &[String],
+) -> Option<HashSet<String>> {
     if tips.is_empty() {
         return None;
     }
@@ -210,6 +250,8 @@ pub(super) fn taken_back(folder: &Path, tips: &[String], since: i64) -> Option<T
         // Whatever the person's `grep.patternType` is.
         "--basic-regexp",
         "--grep=^This reverts commit ",
+        "--grep=^Reverts .*#[0-9]",
+        "--grep=^Revert \".*(#[0-9]",
         "--format=%H%n%B",
     ];
     args.extend(tips.iter().map(String::as_str));
@@ -219,17 +261,47 @@ pub(super) fn taken_back(folder: &Path, tips: &[String], since: i64) -> Option<T
     // The newest first, so of each it is known by then whether it still holds.
     for commit in printed.split(|byte| *byte == 0) {
         let commit = String::from_utf8_lossy(commit);
-        let mut lines = commit.lines();
-        if taken_back.has(lines.next().unwrap_or_default()) {
+        let (commit, message) = commit.split_once('\n').unwrap_or_default();
+        let subject = message.lines().next().unwrap_or_default();
+        if taken_back.has(commit, subject) {
             continue;
         }
-        let named = lines.filter_map(|line| line.strip_prefix("This reverts commit "));
+        let named = (message.lines()).filter_map(|line| line.strip_prefix("This reverts commit "));
         let named =
             named.filter_map(|name| name.split(|one: char| !one.is_ascii_hexdigit()).next());
         let named = named.filter(|name| name.len() >= SHORTEST_NAME);
-        taken_back.0.extend(named.map(str::to_string));
+        taken_back.commits.extend(named.map(str::to_string));
+        taken_back.pulls.extend(pull_in_title(subject));
+        taken_back
+            .pulls
+            .extend(message.lines().filter_map(pull_in_line));
     }
-    Some(taken_back)
+    let subjects = if taken_back.pulls.is_empty() {
+        HashMap::new()
+    } else {
+        subjects_of(folder, landed)?
+    };
+    let subject_of = |commit: &str| subjects.get(commit).map_or("", String::as_str);
+    let went = landed
+        .iter()
+        .filter(|commit| taken_back.has(commit, subject_of(commit)));
+    Some(went.cloned().collect())
+}
+
+/// Without those Git has cleared away.
+fn subjects_of(folder: &Path, commits: &[String]) -> Option<HashMap<String, String>> {
+    let args = [
+        "log",
+        "--no-walk=unsorted",
+        "--ignore-missing",
+        "--format=%H %s",
+        "--stdin",
+    ];
+    let printed = printed_for(folder, &args, Some(commits.join("\n").as_bytes()))?;
+    let rows = String::from_utf8_lossy(&printed).into_owned();
+    let read = rows.lines().filter_map(|row| row.split_once(' '));
+    let read = read.map(|(commit, subject)| (commit.to_string(), subject.to_string()));
+    Some(read.collect())
 }
 
 /// Where the changes up to `commit` are counted from: the newest commit of main it has, or `start` where the

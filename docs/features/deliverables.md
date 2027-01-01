@@ -95,6 +95,9 @@ rows, the mark in the left margin:
 | Not known yet | a ring holding `?` |
 | Unsupported | an empty ring |
 
+A relation nobody has answered is not known yet, as Today says of it; gone is a
+document or fact that is not there, or an answer that was taken back.
+
 A place that holds several answers at once reads as its weakest answer, each
 answer as the strongest basis behind it: a line may state the one that rests
 only on someone's word. A proposing line with no citation has an empty margin
@@ -153,6 +156,9 @@ language gets the English text and the answer-language sentence.
 When a turn ends the list and the document are read again; a written document
 is selected. While a turn runs, its file is a row in the list until the file
 can be read.
+
+When the open document leaves the folder by another hand, a notice says so and
+**Where things stand** is shown.
 
 ## Writes
 
