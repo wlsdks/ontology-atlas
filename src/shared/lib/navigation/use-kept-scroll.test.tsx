@@ -94,7 +94,7 @@ describe('a scroller that keeps its place', () => {
     const root = createRootRoute({
       validateSearch: ({ part }: Record<string, unknown>) => ({ part: part === 'long' ? 'long' : 'first' }),
       component: function Column() {
-        const { part } = root.useSearch();
+        const { part } = root.useSearch() as { part: string };
         return <Rows key={part} name={`column "${part}"`} count={60} />;
       },
     });

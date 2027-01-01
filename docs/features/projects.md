@@ -88,6 +88,7 @@ modal.
 - Invalid slug → "Project not found" panel + back-to-workspace button
 - Loading → "Loading project data" gray panel
 - A slug the open folder does not hold (another folder's link, a folder switch on this page, a project deleted from its editor) is never a landing: once the folder has loaded, the page replaces its address with where the Domains door leads in this folder, the selected project or else the list
+- A project whose file leaves the folder while its page is open: a notice names it and the page becomes the list, never another project's page. Words being typed there stay first, until they are copied or discarded
 
 ### `/project/fallback/?slug=<slug>&mode=edit` — Full editor
 
