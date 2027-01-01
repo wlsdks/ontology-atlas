@@ -1,7 +1,7 @@
 import type { TalkSendInput } from '@/shared/contract/task-asks';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
-import { keepUnsentWords, unsentWords } from '@/shared/lib/agent-chat/unsent-words';
+import { keepUnsentWords, unsentPlaces, unsentWords } from '@/shared/lib/agent-chat/unsent-words';
 
 import { createTalkBoxes, type SendBecame, type StopBecame } from './talk-boxes';
 
@@ -42,3 +42,9 @@ const unsent = {
 
 /** This page's boxes: leaving a conversation, a task or the screen and coming back finds what was written, and so does opening Atlas again. */
 export const talkBoxes = createTalkBoxes({ send, stop, newId: () => crypto.randomUUID(), now: Date.now, hold: (key, holds) => holdWords(`${placeOf(key)}:left`, holds), unsent });
+
+/** Lets go of what was written to tasks that are not `listed` any more. */
+export function forgetBoxesBut(listed: ReadonlySet<string>): void {
+  const start = placeOf('');
+  for (const place of unsentPlaces(start)) if (!listed.has(place.slice(start.length))) talkBoxes.forget(place.slice(start.length));
+}

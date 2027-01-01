@@ -312,4 +312,13 @@ describe('ending, and what goes with it', () => {
     await desk.takeOff(startedTask.id);
     expect(endsWithAtlas(desk.read()).notKept, 'the person took it off').toBe(0);
   });
+
+  it('lets a quit ask about what is written for a new task only while it starts', async () => {
+    const { desk } = deskOver([], { start: () => new Promise(() => undefined) });
+    await desk.refresh();
+    desk.editBox(NEW_TASK, { text: 'fix login', project: '/code/shop' });
+    expect(endsWithAtlas(desk.read()).holdsWords).toBe(false);
+    void desk.startBox(NEW_TASK, '/code/shop');
+    expect(endsWithAtlas(desk.read()).holdsWords).toBe(true);
+  });
 });

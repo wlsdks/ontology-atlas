@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { clearKeptWords, holdsKeptWords } from '@/shared/lib/navigation/kept-words';
+import { clearKeptWords, holdsKeptWords, holdsPicturesOnly } from '@/shared/lib/navigation/kept-words';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 import { keepPictures } from './chat-pictures';
 import { keepUnsentWords, unsentWords } from './unsent-words';
@@ -39,7 +39,7 @@ it('keeps the words around a pasted picture, whose number the next run gives to 
   const mark = await keepPictures({ items: [{ kind: 'file', type: file.type, getAsFile: () => file }] } as unknown as DataTransfer);
   keepUnsentWords('new-task', `Make it look like ${mark} [Image 7]`);
   expect(unsentWords('new-task')).toBe('Make it look like [Image 7]');
-  expect(holdsKeptWords()).toBe(true);
+  expect([holdsKeptWords(), holdsPicturesOnly()]).toEqual([true, true]);
   keepUnsentWords('new-task', 'Make it blue');
   expect(holdsKeptWords()).toBe(false);
 });

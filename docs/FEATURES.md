@@ -108,8 +108,8 @@ no longer holds is dropped quietly, and a camera that shows nothing fits the
 map. Fit returns to the whole map, and the next launch opens there too. Explicit
 concept links still open their own target.
 
-Ordinary unsent chat text survives screen changes in memory for the same
-opened folder. Prepared evidence requests remain within their originating review
+Ordinary unsent text in the folder's conversation is kept on this computer until
+it is sent or cleared, and stands in its box after a quit. Prepared evidence requests remain within their originating review
 context; no request is sent by restoring a draft.
 
 Map entry also completes for empty folders and concepts without relationships,

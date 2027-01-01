@@ -119,7 +119,7 @@ on the right, under
 
 - **New task.** `⌘N` (`Ctrl+Shift+N` elsewhere) comes to the sentence in Work, and on every other screen opens the same
   form in a window. A sentence that was not started is there again after Atlas was quit, with the ticket it was
-  filled from; its other choices begin as usual. One sentence and Enter: Atlas makes
+  filled from and every choice beside it. One sentence and Enter: Atlas makes
   a branch and a worktree at `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
   Code with the sentence. It copies and installs nothing. Where the person's
   shell finds no `claude`, nothing is made: the form says so with the way to Agents, already before the press if the shell was asked before, and each

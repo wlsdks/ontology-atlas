@@ -16,7 +16,7 @@ import { draftStorageKey } from '@/entities/docs-vault';
 import { ConnectorsPanel, useVaultConnectors } from '@/features/mcp-connectors';
 import { parseSearch, stringifySearch } from '@/shared/lib/navigation/atlas-search';
 import { growthReplayWaits, requestGrowthReplay } from '@/shared/lib/map-canvas/growth-replay-request';
-import { holdWords } from '@/shared/lib/navigation/kept-words';
+import { holdWords, pictureOf } from '@/shared/lib/navigation/kept-words';
 import { followRunning, holdRunning } from '@/shared/lib/navigation/running-things';
 import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { Dialog, ToastProvider } from '@/shared/ui';
@@ -323,6 +323,20 @@ describe('quitting while words are held', () => {
     fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.discardAndQuit }));
     await waitFor(() => expect(told).toEqual([true, 'shown', 'stay', 'shown', 'quit']));
     expect(screen.getByLabelText('Project name'), 'the text stands until the app is gone').toHaveValue('My shop');
+  });
+
+  it('calls only the picture lost where the text beside it is kept, and every word once a form stands unsaved too', async () => {
+    await openApp(EDITOR);
+    act(() => holdWords(pictureOf('place'), true));
+    await askToQuit();
+    expect(await question()).toHaveTextContent(en.leaveQuestion.quitBodyPictures);
+    expect(screen.queryByRole('button', { name: en.leaveQuestion.discardAndQuit })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.keepWorking }));
+    await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
+    await typeName();
+    await askToQuit();
+    expect(await question()).toHaveTextContent(en.leaveQuestion.quitBody);
+    act(() => holdWords(pictureOf('place'), false));
   });
 
   it('does not call a document draft lost, which is still there after the quit', async () => {
