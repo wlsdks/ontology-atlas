@@ -91,7 +91,7 @@ export function DocsVaultTabStrip({
     const observer = new ResizeObserver(showActiveTab);
     for (const element of [stripRef.current, activeTabRef.current?.parentElement]) if (element) observer.observe(element);
     return () => observer.disconnect();
-  }, [activeSlug, tabs.length]);
+  }, [activeSlug, showActiveTab, tabs.length]);
 
   useLayoutEffect(() => {
     const closedSlug = pendingKeyboardCloseRef.current;
