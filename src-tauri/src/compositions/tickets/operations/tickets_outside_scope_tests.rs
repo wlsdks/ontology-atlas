@@ -231,21 +231,7 @@ fn each_state_is_told_by_name() {
     assert!(told["basis"]["lastMergedAt"].is_string());
     one(3, &["src/pay/"], 2);
     one(4, &[], 1);
-    let few = json!([
-        { "number": "T-4", "title": "Work 4", "meantFor": [], "wentTo": [
-            { "place": folder("api/webhooks"), "isOutside": false, "files": 1 },
-            { "place": folder("src/pay"), "isOutside": false, "files": 1 },
-        ], "placesOutside": 0, "filesUntold": 0 },
-        { "number": "T-3", "title": "Work 3", "meantFor": [folder("src/pay")], "wentTo": [
-            { "place": folder("api/webhooks"), "isOutside": true, "files": 1 },
-            { "place": folder("src/pay"), "isOutside": false, "files": 1 },
-        ], "placesOutside": 1, "filesUntold": 0 },
-    ]);
-    let mut told = shop.outside();
-    for ticket in told["standing"]["tickets"].as_array_mut().unwrap() {
-        assert!(ticket.as_object_mut().unwrap().remove("landedAt").is_some());
-    }
-    assert_eq!(told["standing"], json!({ "kind": "few", "tickets": few }));
+    assert_eq!(shop.outside()["standing"], json!({ "kind": "few" }));
     for number in 5..=12 {
         one(number, &["./"], 1);
     }
@@ -254,78 +240,6 @@ fn each_state_is_told_by_name() {
         one(number, &["src/pay/", "api/"], 1);
     }
     assert_eq!(kind(&shop), "no-line");
-}
-
-#[test]
-fn a_ticket_shown_alone_names_its_scope_as_it_was_written_and_the_most_files_first() {
-    let shop = Shop::with_background();
-    shop.maps(&[]);
-    let many: Vec<String> = (10..32).map(|at| format!("zone{at}/a.ts")).collect();
-    let mut files: Vec<&str> = many.iter().map(String::as_str).collect();
-    files.extend([
-        "zone31/b.ts",
-        "src/pay/till.ts",
-        "api/v1/in.ts",
-        "api/v1/out.ts",
-    ]);
-    let change = shop.change(&files);
-    let scope = ["src/pay/", "lib/", "api/", "lib/names.ts"];
-    shop.merged(
-        1,
-        &Merged {
-            scope: &scope,
-            change: &change,
-            days: 1,
-            uids: &[],
-        },
-    );
-    let told = shop.outside();
-    let ticket = &told["standing"]["tickets"][0];
-    assert_eq!(
-        ticket["meantFor"],
-        json!([folder("src/pay"), folder("lib"), folder("api")])
-    );
-    let went = ticket["wentTo"].as_array().unwrap();
-    assert_eq!((went.len(), &ticket["placesOutside"]), (20, &json!(22)));
-    let place = |at: usize| (&went[at]["place"]["folder"], &went[at]["files"]);
-    assert_eq!(place(0), (&json!("zone31"), &json!(2)));
-    assert_eq!(place(1), (&json!("zone10"), &json!(1)));
-}
-
-#[test]
-fn a_ticket_shown_alone_tells_a_package_once_and_never_a_folder_its_scope_lies_in() {
-    let shop = Shop::with_background();
-    shop.maps(&[]);
-    let files = [
-        "code/crates/ties/src/read.rs",
-        "code/crates/ties/build/make.rs",
-        "code/crates/ties/own.toml",
-        "code/crates/till/src/pay/a.rs",
-        "code/crates/till/src/coins/a.rs",
-        "code/crates/till/src/mail/a.rs",
-    ];
-    let change = shop.change(&files);
-    let scope = ["code/crates/till/src/pay/"];
-    shop.merged(
-        1,
-        &Merged {
-            scope: &scope,
-            change: &change,
-            days: 1,
-            uids: &[],
-        },
-    );
-    let told = shop.outside();
-    let went = |place: &str, is_outside: bool, files: usize| json!({ "place": folder(place), "isOutside": is_outside, "files": files });
-    assert_eq!(
-        told["standing"]["tickets"][0]["wentTo"],
-        json!([
-            went("code/crates/ties", true, 3),
-            went("code/crates/till/src/coins", true, 1),
-            went("code/crates/till/src/mail", true, 1),
-            went("code/crates/till/src/pay", false, 1),
-        ])
-    );
 }
 
 #[test]
@@ -382,8 +296,6 @@ fn a_merge_that_only_this_question_saw_moves_the_stamp_and_counts_from_then_on()
     }
     let told = shop.outside();
     assert_eq!(told["basis"]["merged"], 1, "{told}");
-    let ticket = &told["standing"]["tickets"][0];
-    assert_eq!(ticket["wentTo"][0]["place"], folder("api/webhooks"));
 }
 
 #[test]
@@ -500,30 +412,6 @@ fn a_file_that_is_there_no_more_is_outside_no_folder_either_unless_a_concept_cit
     assert_eq!(
         lines(&shop.outside()),
         &json!([line(&folder("src/pay"), &hooks, 6, 10)])
-    );
-}
-
-#[test]
-fn a_ticket_shown_alone_says_of_how_many_files_nobody_can_tell() {
-    let shop = Shop::with_background();
-    let change = shop.change(&["src/pay/till.ts", "api/in.ts", "lib/out.ts"]);
-    let merged = Merged {
-        scope: &["src/pay/"],
-        change: &change,
-        days: 1,
-        uids: &[],
-    };
-    shop.merged(1, &merged);
-    moves(&shop, "lib/out.ts", "web/out.ts");
-    let ticket = &shop.outside_on(&Value::Null)["standing"]["tickets"][0];
-    let went = json!([
-        { "place": folder("api"), "isOutside": true, "files": 1 },
-        { "place": folder("src/pay"), "isOutside": false, "files": 1 },
-    ]);
-    assert_eq!(ticket["wentTo"], went);
-    assert_eq!(
-        (&ticket["placesOutside"], &ticket["filesUntold"]),
-        (&json!(1), &json!(1))
     );
 }
 

@@ -38,6 +38,9 @@ Each use needs nothing that is not already in a ticket. The first is the one to 
    how often its scope held. Only for the same kind of work, and only over many tickets: an agent that gets
    the hard work looks worse.
 
+The Relations tab draws [which finished work was changed again](../specs/2027-01-02-tickets-in-time.md) since 2027-01-02;
+that spec also counts how useful tickets were in their first five days.
+
 Not worth trying again: handing the next agent what earlier ones left in the same place. It helped in 0 of
 20 cases ([the spec's first trial](../specs/2026-12-28-tickets-agents-write.md)).
 

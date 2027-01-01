@@ -3,6 +3,7 @@ import type { AskedLine, LinkedTicket, NotSettledLine, OpenedTicket, RowRead, Sc
 import type { AgentSessionsRead, StepTrailRead } from "../../../src/shared/contract/work-status";
 import type { PageFakes } from "../fake-operations";
 import { answerOfLine } from "./outside-answers";
+import { answerOverTime, type PlantedOverTime } from "./over-time-answers";
 
 /** What a repository's tickets answer: plain data, so that it can also be read from a file. */
 export interface PlantedTickets {
@@ -13,6 +14,8 @@ export interface PlantedTickets {
   asks: TaskAsk[];
   /** Where merged work left its scope. */
   outside: TicketsOutsideScopeOutput;
+  /** Which ticket changed the code of which, and what the list does not have. */
+  overTime?: PlantedOverTime;
   /** Why no ticket can be written now. */
   refusesWrite?: "ticket-not-saved" | "ticket-not-there" | "ticket-has-one" | "ticket-not-nameable" | "ticket-needs-map";
   /** The numbers of the tickets about a concept by its slug, where more than those that name it: only Rust knows its code. */
@@ -163,6 +166,7 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
       return { kind: "read", rows, hasMore: false, isStillReading: false };
     },
     tickets_outside_scope: () => planted.outside,
+    tickets_over_time: (input) => answerOverTime(planted, Date.now(), input),
     tickets_of_line: (input) => answerOfLine(Date.now(), planted.outside, input),
     work_without_ticket: () => planted.without,
     ticket_file_show: () => null,

@@ -5,12 +5,13 @@ mod generated_types_tests;
 
 pub(super) use ticket_open::{ChangedIn, LinesChanged, PlaceChanged, TicketFile};
 pub(super) use tickets_list::{KeepsBeingLeft, LeftGroup, LeftLine};
-pub(super) use tickets_outside_scope::{PartPlace, WentTo};
+pub(super) use tickets_outside_scope::PartPlace;
 #[cfg(test)]
 pub(super) use {
     ticket_links::TicketLinks, ticket_open::TicketOpen, tickets_list::TicketsList,
     tickets_of_line::TicketsOfLine, tickets_outside_scope::TicketsOutsideScope,
-    tickets_rule::TicketsRule, tickets_search::TicketsSearch, tickets_stamp::TicketsStamp,
+    tickets_over_time::TicketsOverTime, tickets_rule::TicketsRule, tickets_search::TicketsSearch,
+    tickets_stamp::TicketsStamp,
 };
 
 act_door::operations! {
@@ -25,6 +26,7 @@ act_door::operations! {
     fetch tickets_list::TicketsList;
     fetch tickets_of_line::TicketsOfLine;
     fetch tickets_outside_scope::TicketsOutsideScope;
+    fetch tickets_over_time::TicketsOverTime;
     fetch tickets_rule::TicketsRule;
     fetch tickets_search::TicketsSearch;
     fetch tickets_stamp::TicketsStamp;

@@ -16,6 +16,7 @@ use super::operations::TicketLinks;
 use super::operations::TicketOpen;
 use super::operations::TicketsList;
 use super::operations::TicketsOutsideScope;
+use super::operations::TicketsOverTime;
 use super::operations::TicketsSearch;
 use super::operations::TicketsStamp;
 use super::outside_scope::planted_tests::{Change, Merged};
@@ -432,6 +433,52 @@ fn lines_measured(count: usize, map: &Path, notes: &[String], folders: &[String]
         let told = shop.told::<TicketOpen>(json!({ "number": "T-1", "map": held_map() }));
         assert_eq!(told["ticket"]["isLineAwaited"], false, "{told}");
     });
+}
+
+/// The tickets in time over real commits: `first` is until Git told all of the newest page, and the rest is what a
+/// page waits for once that is kept. Of 30,000 tickets the newest page has little work of its own.
+#[test]
+#[ignore = "it measures; run it in a release build"]
+fn how_long_the_tickets_in_time_take() {
+    let source = PathBuf::from(std::env::var("ATLAS_MEASURED_REPOSITORY").unwrap());
+    let concept = ["capabilities/mcp-tool-server".to_string()];
+    for count in [1_000, 30_000] {
+        let folders = ["src".to_string()];
+        let shop = planted_merged(count, &source.join("docs/ontology"), &concept, &folders);
+        let day_starts = |now: i64| {
+            let starts = (0..91).map(|day| now - day * super::keeps_left::DAY_MS);
+            starts.map(|at| json!(Moment::at_epoch_ms(at))).collect()
+        };
+        let day_starts: Vec<Value> = day_starts(super::reads::now_ms());
+        let ask = |until: &Value| {
+            shop.told::<TicketsOverTime>(json!({ "untilAt": until, "dayStarts": day_starts }))
+        };
+        let (began, mut longest) = (Instant::now(), Duration::ZERO);
+        let newest = loop {
+            let asked = Instant::now();
+            let told = ask(&json!(null));
+            longest = longest.max(asked.elapsed());
+            if told["reading"] == 0 && told["isStillReading"] == false {
+                break told;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        };
+        let pairs = newest["rewrites"].as_array().map(Vec::len);
+        println!(
+            "{count}: first {:?}, longest answer {longest:?}, {pairs:?} pairs",
+            began.elapsed()
+        );
+        say(&format!("{count}, the newest in time"), || {
+            ask(&json!(null));
+        });
+        let last = &newest["tickets"][299]["endedAt"];
+        say(&format!("{count}, an older page"), || {
+            ask(last);
+        });
+        say(&format!("{count}, stamp beside it"), || {
+            shop.told::<TicketsStamp>(json!({}));
+        });
+    }
 }
 
 /// Makes each of [`LINE`] finished tickets of what the one before it left, and answers with the middle one.
