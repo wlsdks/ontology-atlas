@@ -1,15 +1,18 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, ChevronDown, ChevronRight, Minus, Pencil, Plus, type LucideIcon } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowRight, ChevronDown, ChevronRight, Minus, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
 import type { ChangedFile, NotCounted, PlaceOf } from '@/shared/contract/work-changes';
 import { cn } from '@/shared/lib/cn';
 import { plainFileName } from '@/shared/lib/code-line-pieces';
+import { Button, IconButton } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { ADDED_CLASS, REMOVED_CLASS } from '@/widgets/work-monitor';
 
 import { linesOf, MOST_FILES_OF_PART, overlapsOf, splitParts, sumOf, type LineSum, type Part, type ReadChanges } from '../../../model/work/changed-parts';
 import { lastNameOf, shortNamesOf } from '../../../model/work/file-names';
+import { type LineNote, numbersOf } from '../../../model/work/line-notes';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { useLineFigures } from '../Lines';
 import { OverlapGlyph } from '../OverlapGlyph';
@@ -49,10 +52,44 @@ export interface FilePresses {
   openPath: string | null;
   lastPath: string | null;
   press: (path: string) => void;
+  /** Opens the file of a note at its line. */
+  pressNote: (note: LineNote) => void;
+  removeNote: (note: string) => void;
   close: () => void;
 }
 
-function FileRow({ file, name, isNow, isInPart, presses }: { file: ChangedFile; name: string; isNow: boolean; isInPart?: boolean; presses: FilePresses }) {
+const byNumber = (note: LineNote) => numbersOf(note.lines);
+
+/** The notes on one file, under its row. */
+function NoteRows({ notes, presses }: { notes: readonly LineNote[]; presses: FilePresses }) {
+  const t = useTranslations('workStatus.startWork.notes');
+  if (notes.length === 0) return null;
+  const widest = Math.max(...notes.map((note) => byNumber(note).length));
+  return (
+    <ul style={{ '--note-number': `${widest}ch` } as CSSProperties} className="pb-1">
+      {notes.map((note) => (
+        <li key={note.id} data-testid="work-file-note" className="group/note flex items-center">
+          <button type="button" title={note.words} onClick={() => presses.pressNote(note)} className={cn('grid h-7 min-w-0 flex-1 grid-cols-[var(--note-number)_minmax(0,1fr)_auto] items-center gap-x-2 rounded-chip pl-7.75 pr-2.5 text-left text-label leading-label tabular-nums transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
+            <span className="text-[color:var(--color-text-tertiary)]">{byNumber(note)}</span>
+            <span className={FILE_CLASS}>{note.words.replace(/\s+/g, ' ')}</span>
+            {note.isChanged ? <span className={WORD_CLASS}>{t('changedShort')}</span> : null}
+          </button>
+          <IconButton size="sm" label={t('remove')} hoverInk="strong" onClick={() => presses.removeNote(note.id)} className={cn('flex-none opacity-0 focus-visible:opacity-100 group-hover/note:opacity-100 group-focus-within/note:opacity-100', FOCUS_CLASS)}><Trash2 aria-hidden size={ICON_SIZE.sm} /></IconButton>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const countOn = (notes: readonly LineNote[], files: readonly ChangedFile[]) => notes.filter((note) => files.some(({ path }) => path === note.path)).length;
+
+/** How many notes stand on files that are folded away here. */
+function NoteCount({ count }: { count: number }) {
+  const t = useTranslations('workStatus.startWork.notes');
+  return count > 0 ? <span data-testid="work-note-count" className={cn(WORD_CLASS, 'text-label leading-label')}>{t('count', { count })}</span> : null;
+}
+
+function FileRow({ file, name, isNow, isInPart, notes = [], presses }: { file: ChangedFile; /** All of the task. */ notes?: readonly LineNote[]; name: string; isNow: boolean; isInPart?: boolean; presses: FilePresses }) {
   const t = useTranslations('workStatus.startWork.pane');
   const words = useTranslations('workStatus.startWork.file');
   const { lines, how, path } = file;
@@ -77,6 +114,7 @@ function FileRow({ file, name, isNow, isInPart, presses }: { file: ChangedFile; 
         </span>
         {instead ? <span className="col-span-2 truncate text-right text-[color:var(--color-text-tertiary)]" title={instead.why}>{instead.word}</span> : <Figures sum={linesOf(file)} />}
       </button>
+      <NoteRows notes={notes.filter((note) => note.path === path)} presses={presses} />
     </li>
   );
 }
@@ -93,7 +131,7 @@ export function usePlaceName(places: readonly PlaceOf[], titleOf: (note: string)
   return (of) => plainFileName(of.kind !== 'concept' && of.folder !== '' && count.get(plain(of))! > 1 ? of.folder : plain(of));
 }
 
-function PartRow({ part, name, isOpen, isWhole, isJustNow, onPress, onWhole, presses }: { part: Part; name: string; isOpen: boolean; isWhole: boolean; isJustNow: (file: ChangedFile) => boolean; onPress: () => void; onWhole: () => void; presses: FilePresses }) {
+function PartRow({ part, name, notes, isOpen, isWhole, isJustNow, onPress, onWhole, presses }: { part: Part; name: string; notes: readonly LineNote[]; isOpen: boolean; isWhole: boolean; isJustNow: (file: ChangedFile) => boolean; onPress: () => void; onWhole: () => void; presses: FilePresses }) {
   const t = useTranslations('workStatus.startWork.pane');
   const shownCount = isWhole ? part.files.length : MOST_FILES_OF_PART;
   const files = isOpen ? part.files.slice(0, shownCount) : [];
@@ -113,16 +151,17 @@ function PartRow({ part, name, isOpen, isWhole, isJustNow, onPress, onWhole, pre
         <span className="flex min-w-0 items-center gap-2">
           <Chevron size={10} strokeWidth={3} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
           <span className={cn('truncate', isOpen ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
+          {isOpen ? null : <NoteCount count={countOn(notes, part.files)} />}
         </span>
         <Figures sum={part} />
       </button>
       {isOpen ? (
         <ul ref={list}>
-          {files.map((file) => <FileRow key={file.path} file={file} name={fileName(file.path)} isNow={isJustNow(file)} isInPart presses={presses} />)}
+          {files.map((file) => <FileRow key={file.path} file={file} name={fileName(file.path)} isNow={isJustNow(file)} isInPart notes={notes} presses={presses} />)}
           {hidden.length > 0 ? (
             <li>
               <button type="button" data-testid="work-files-more" onClick={showWhole} className={cn(ROW_CLASS, 'h-8 pl-6 text-[color:var(--color-text-tertiary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>
-                <span className="truncate">{deleted > 0 ? t('moreDeleted', { count: hidden.length, deleted }) : t('more', { count: hidden.length })}</span>
+                <span className="flex min-w-0 items-center gap-2"><span className="truncate">{deleted > 0 ? t('moreDeleted', { count: hidden.length, deleted }) : t('more', { count: hidden.length })}</span><NoteCount count={countOn(notes, hidden)} /></span>
                 <Figures sum={sumOf(hidden.map(linesOf))} />
               </button>
             </li>
@@ -170,21 +209,50 @@ export interface ChangedFilesProps {
   /** `read`'s files in the order they stand in; `null` where there are none. */
   arranged: PanelOrder | null;
   file: FilePresses;
+  /** What was written on lines of the files and not sent yet, in their order. */
+  notes: readonly LineNote[];
+  /** Seeing the changes comes before anything else of the task. */
+  isSeeNext: boolean;
+  /** Under the files, and where none are left. */
+  undo: ReactNode;
+  /** `undo` says that the changes were undone, which tells why no file is listed. */
+  isUndone: boolean;
   /** A person cleared its worktree away, so there is nothing to read until it is back. */
   isTidied?: boolean;
 }
 
 /** The files a task changed, or why they are not known. */
-export function ChangedFiles({ read, arranged, isTidied = false, ...names }: ChangedFilesProps) {
+export function ChangedFiles({ read, arranged, isTidied = false, undo, isUndone, notes, ...names }: ChangedFilesProps) {
   const t = useTranslations('workStatus.startWork');
   if (isTidied) return <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.tidied')}</p>;
   if (read === null) return <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.reading')}</p>;
-  if (read.kind === 'read') return arranged === null ? <p data-testid="work-changes-said" className={SAID_CLASS}>{t(read.total.extent === 'whole' ? 'pane.none' : 'pane.noneFound')}</p> : <Files read={read} arranged={arranged} {...names} />;
+  if (read.kind === 'read') {
+    if (arranged !== null) return <Files read={read} arranged={arranged} undo={undo} notes={notes} {...names} />;
+    return (
+      <div className={cn(CARD_CLASS, 'flex-none')}>
+        {isUndone ? null : <p data-testid="work-changes-said" className="flex min-h-8 items-center px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(read.total.extent === 'whole' ? 'pane.none' : 'pane.noneFound')}</p>}
+        <LeftNotes notes={notes} presses={names.file} />
+        {undo}
+      </div>
+    );
+  }
   const said = read.kind === 'not-read' ? t(`pane.unread.${read.why}`) : read.why === 'not-granted' ? t('place.notGranted') : read.why === 'no-repository' ? t('place.repositoryNotFound') : t('pane.unread.unreadable');
   return <p data-testid="work-changes-said" className={SAID_CLASS}>{said}</p>;
 }
 
-function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, file: presses }: Omit<ChangedFilesProps, 'read' | 'arranged' | 'isTidied'> & { read: ReadChanges; arranged: PanelOrder }) {
+/** Notes on files that differ no more: they wait as any other until they are sent or deleted. */
+function LeftNotes({ notes, presses }: { notes: readonly LineNote[]; presses: FilePresses }) {
+  const paths = [...new Set(notes.map(({ path }) => path))];
+  const nameOf = shortNamesOf(paths);
+  return paths.map((path) => (
+    <div key={path} data-testid="work-file-left" data-path={path}>
+      <p title={plainFileName(path)} className="flex h-8 items-center pl-7.75 pr-2.5"><span className={FILE_CLASS}>{plainFileName(nameOf(path))}</span></p>
+      <NoteRows notes={notes.filter((note) => note.path === path)} presses={presses} />
+    </div>
+  ));
+}
+
+function Files({ read, arranged: { parts, order }, notes, taskName, titleOf, nowMs, file: presses, isSeeNext, undo }: Omit<ChangedFilesProps, 'read' | 'arranged' | 'isTidied' | 'isUndone'> & { read: ReadChanges; arranged: PanelOrder }) {
   const t = useTranslations('workStatus.startWork.pane');
   // The largest part is open until the person presses one; a press on the open one closes it.
   const [pressed, setPressed] = useState<{ key: string | null } | null>(null);
@@ -247,6 +315,7 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, fil
                     key={part.key}
                     part={part}
                     name={placeName(part.of)}
+                    notes={notes}
                     isOpen={part.key === chosen}
                     isWhole={part.key === whole}
                     isJustNow={isJustNow}
@@ -262,7 +331,7 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, fil
               </ul>
               {rest.length > 0 ? (
                 <button type="button" data-testid="work-parts-rest" onClick={() => setIsUnfolded(true)} className={cn(ROW_CLASS, 'h-8 text-body leading-body transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
-                  <span className="truncate pl-4.5 text-[color:var(--color-text-secondary)]">{t('rest', { count: rest.length })}</span>
+                  <span className="flex min-w-0 items-center gap-2 pl-4.5 text-[color:var(--color-text-secondary)]"><span className="truncate">{t('rest', { count: rest.length })}</span><NoteCount count={countOn(notes, rest.flatMap(({ files }) => files))} /></span>
                   <Figures sum={restSum} />
                 </button>
               ) : null}
@@ -274,16 +343,18 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, fil
                 return (
                   <li key={part.key} data-testid="work-part" data-part={part.key}>
                     <p title={placeName(part.of)} className={cn('truncate px-2.5 pb-1 text-label leading-label text-[color:var(--color-text-tertiary)]', parts.length === 1 && 'sr-only')}>{placeName(part.of)}</p>
-                    <ul>{part.files.map((file) => <FileRow key={file.path} file={file} name={fileName(file.path)} isNow={isJustNow(file)} presses={presses} />)}</ul>
+                    <ul>{part.files.map((file) => <FileRow key={file.path} file={file} name={fileName(file.path)} isNow={isJustNow(file)} notes={notes} presses={presses} />)}</ul>
                   </li>
                 );
               })}
             </ul>
           )}
+          <LeftNotes notes={notes.filter((note) => !read.files.some(({ path }) => path === note.path))} presses={presses} />
         </div>
       </div>
+      {undo}
       {/* One button in one place, so the card keeps its height as a file opens and closes. */}
-      <button type="button" data-testid="work-see-changes" onClick={openPath === null ? () => presses.press(lastRead) : presses.close} className={cn('mt-2 h-9 flex-none rounded-card text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', RAISED_CLASS, FOCUS_CLASS)}>{t(openPath === null ? 'see' : 'hide')}</button>
+      <Button size="sm" variant={isSeeNext ? 'primary' : 'fill'} data-testid="work-see-changes" onClick={openPath === null ? () => presses.press(lastRead) : presses.close} className={cn('mt-2 h-9 w-full flex-none rounded-card font-[var(--font-weight-emphasis)]', openPath === null && !isSeeNext && RAISED_CLASS)}>{t(openPath === null ? 'see' : 'hide')}</Button>
     </section>
   );
 }

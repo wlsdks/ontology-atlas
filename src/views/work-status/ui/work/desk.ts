@@ -14,6 +14,7 @@ import { NEW_TASK } from '../../model/work/start-boxes';
 import { createStartedPrograms } from '../../model/work/started-programs';
 import { createTaskFolders, pressFolder } from '../../model/work/task-folders';
 import { createWorkDesk, endsWithAtlas } from '../../model/work/work-desk';
+import { taskNotes } from './file/task-notes';
 import { ofProject, ofTask, webTabs } from './web-desk';
 
 /** What was started by a press in a terminal of either desk. */
@@ -29,7 +30,10 @@ const tasksDesk = createWorkDesk<OpenTerminal>({
   newId: () => crypto.randomUUID(),
   asksReport: () => reportPreference.read() === 'ask',
   writesTicket: () => ticketPreference.read() === 'write',
-  onForgotten: talkBoxes.forget,
+  onForgotten: (task) => {
+    talkBoxes.forget(task);
+    taskNotes.forget(task);
+  },
   onAnswered: readSavedRulesAgain,
   written: readKeptStart(),
 });
@@ -59,7 +63,11 @@ const stopLooking = tasksDesk.subscribe(() => {
   if (tasksDesk.read().tasks === null) return;
   stopLooking();
   void startedWorkLink.lost().then((told) => {
-    if (told.is === 'done' && told.value.length === 0) forgetBoxesBut(new Set(tasksDesk.read().tasks?.map(({ id }) => id)));
+    if (told.is === 'done' && told.value.length === 0) {
+      const listed = new Set(tasksDesk.read().tasks?.map(({ id }) => id));
+      forgetBoxesBut(listed);
+      taskNotes.forgetBut(listed);
+    }
   });
 });
 
@@ -99,7 +107,7 @@ function tellWhatEnds() {
   holdWords('task-sentences', holdsWords);
   // The next run does not list a task without a line of its own, so its box would have no place to stand.
   const { tasks, takenOffAtMs } = workDesk.read();
-  holdWords('task-messages', (tasks ?? []).some(({ id, isKept }) => !isKept && takenOffAtMs[id] === undefined && talkBoxes.read(id).draft.trim() !== ''));
+  holdWords('task-messages', (tasks ?? []).some(({ id, isKept }) => !isKept && takenOffAtMs[id] === undefined && (talkBoxes.read(id).draft.trim() !== '' || taskNotes.holds(id))));
 }
 let kept = workDesk.read().boxes[NEW_TASK];
 workDesk.subscribe(() => {
@@ -107,7 +115,7 @@ workDesk.subscribe(() => {
   if (box && KEPT_PARTS.some((part) => box[part] !== kept?.[part])) keepStart(box);
   kept = box;
 });
-for (const { subscribe } of [workDesk, projectDesk, startedPrograms, talkBoxes]) subscribe(tellWhatEnds);
+for (const { subscribe } of [workDesk, projectDesk, startedPrograms, talkBoxes, taskNotes]) subscribe(tellWhatEnds);
 followRunning(async () => void (await workDesk.refresh()));
 followRunning(startedPrograms.look);
 followRunning(projectDesk.askWhatRuns);

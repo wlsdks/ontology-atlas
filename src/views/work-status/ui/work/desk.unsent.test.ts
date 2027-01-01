@@ -14,6 +14,7 @@ vi.mock('@/shared/lib/started-work/tauri-started-work-link', async (importOrigin
   }),
 }));
 
+const NOTES = JSON.stringify({ notes: [{ id: 'n1', path: 'a.ts', lines: [{ before: 1, after: 1, change: 'same', text: 'x' }], words: 'Keep the old one.', isChanged: false }], writing: null });
 const resting = (id: string, change: Partial<StartedTask> = {}): StartedTask => ({ ...startedTask, id, terminals: [], ...change });
 
 /** The desk of a run of Atlas that has just begun. */
@@ -25,22 +26,26 @@ async function start() {
 beforeEach(() => {
   localStorage.clear();
   Object.assign(env, { listed: [resting('here')], lost: [] });
-  for (const task of ['here', 'gone']) keepUnsentWords(`talk-box:${task}`, 'And the tests?');
+  for (const task of ['here', 'gone']) {
+    keepUnsentWords(`talk-box:${task}`, 'And the tests?');
+    keepUnsentWords(`line-notes:${task}`, NOTES);
+  }
 });
 
 it('lets go, once it starts, of what was written to a task that left the list while Atlas was off', async () => {
   await (await start()).refresh();
-  await vi.waitFor(() => expect(unsentPlaces('talk-box:')).toEqual(['talk-box:here']));
+  await vi.waitFor(() => expect([...unsentPlaces('talk-box:'), ...unsentPlaces('line-notes:')]).toEqual(['talk-box:here', 'line-notes:here']));
 });
 
 it('keeps it while a line of the list cannot be read, which may be that of the task', async () => {
   env.lost = [{ id: null, why: 'unreadable' }];
   await (await start()).refresh();
   await new Promise((done) => setTimeout(done));
-  expect(unsentWords('talk-box:gone')).toBe('And the tests?');
+  expect([unsentWords('talk-box:gone'), unsentWords('line-notes:gone')]).toEqual(['And the tests?', NOTES]);
 });
 
-it('has quitting ask about words to a task the next run will not list, and not about those it will', async () => {
+it.each(['talk-box', 'line-notes'])('has quitting ask about words to a task the next run will not list, and not about those it will (%s)', async (place) => {
+  for (const task of ['here', 'gone']) keepUnsentWords(`${place === 'talk-box' ? 'line-notes' : 'talk-box'}:${task}`, '');
   const desk = await start();
   const { holdsKeptWords } = await import('@/shared/lib/navigation/kept-words');
   await desk.refresh();

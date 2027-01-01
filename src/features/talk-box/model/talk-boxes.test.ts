@@ -335,6 +335,66 @@ it('has the words back where no agent opened, or where it left without them', as
   expect(later.now().draft).toBe('Fix it');
 });
 
+it('has the words back from an agent that ended unheard, and only from the one they were given to', async () => {
+  const at = await startedScene();
+  at.boxes.ended('task', 'a', 'unheard');
+  expect(at.now().outgoing).toMatchObject({ text: 'Fix it', is: 'starts' });
+  at.boxes.ended('task', 'b', 'unheard');
+  expect(at.now()).toMatchObject({ draft: 'Fix it', outgoing: null, notice: { is: 'returned', why: 'gone' } });
+  at.boxes.ended('task', 'b', 'unheard');
+  expect(at.now().draft).toBe('Fix it');
+});
+
+it('puts no words back that an agent read and ended after while nobody looked', async () => {
+  const at = await startedScene();
+  at.left();
+  at.tell({ stands: 'ended', lines: [personLine('Fix it', 3_000)] });
+  at.follow('b');
+  expect(at.now()).toMatchObject({ draft: '', outgoing: null, notice: null });
+});
+
+it('puts no words back that an ended agent may have read, and asks before they go with the app, until its conversation says them', async () => {
+  const at = await startedScene();
+  expect(at.held.get('task')).toBe(false);
+  at.boxes.ended('task', 'b', 'untold');
+  expect(at.now()).toMatchObject({ draft: '', outgoing: { text: 'Fix it', is: 'not-told' } });
+  expect(at.held.get('task')).toBe(true);
+  at.follow('b');
+  at.tell({ stands: 'ended', lines: [personLine('Fix it', 3_000)] });
+  expect(at.now()).toMatchObject({ draft: '', outgoing: null });
+  expect(at.held.get('task')).toBe(false);
+});
+
+it('gives the message of another box back here where the agent leaves without it, and keeps the words of this one', async () => {
+  const at = scene({ stands: 'ended' });
+  const left = at.follow();
+  at.write('And the tests');
+  const starting = at.boxes.startWith('task', '2 notes', async () => 'b');
+  expect([at.now().draft, at.now().outgoing?.is, at.held.get('task')]).toEqual(['And the tests', 'asking', true]);
+  expect(await starting).toBe('b');
+  expect(at.now().outgoing).toMatchObject({ text: '2 notes', is: 'starts' });
+  left();
+  at.tell({ stands: 'no-turn' });
+  at.follow('b');
+  at.tell({ stands: 'ended' });
+  expect(at.now()).toMatchObject({ draft: '2 notes\n\nAnd the tests', outgoing: null });
+  expect(await at.boxes.startWith('task', 'more', async () => null)).toBeNull();
+  expect(at.now(), 'one that nothing opened for stays with whoever wrote it').toMatchObject({ draft: '2 notes\n\nAnd the tests', outgoing: null });
+});
+
+it('keeps what an agent was started with where the next message of another box is refused', async () => {
+  const at = await startedScene();
+  const second = at.boxes.post('task', { terminal: 'b', id: 'next', text: 'and this', limit: 'follows' });
+  at.sends[0]!({ kind: 'refused', code: 'talk-send-busy' });
+  await second;
+  expect(at.now().outgoing).toMatchObject({ text: 'Fix it', is: 'starts' });
+  at.left();
+  at.tell({ stands: 'no-turn' });
+  at.follow('b');
+  at.tell({ stands: 'ended' });
+  expect(at.now().draft).toBe('Fix it');
+});
+
 it('starts with no words where the box has none, and only once', async () => {
   const at = scene({ stands: 'ended' });
   const start = vi.fn(async () => 'b');

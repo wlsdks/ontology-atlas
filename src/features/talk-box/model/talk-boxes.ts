@@ -50,7 +50,7 @@ export interface TalkBoxesParts {
   stop: (terminal: string) => Promise<StopBecame>;
   newId: () => string;
   now: () => number;
-  /** Says whether the box `key` names has a message in its terminal or on the way to one, which ends with the app. */
+  /** Says whether the box `key` names has a message that ends with the app: in its terminal, on the way to one, or one that nobody can tell of. */
   hold: (key: string, holds: boolean) => void;
   /** The words of each box that nobody was sent, through the end of the app. */
   unsent: { read: (key: string) => string; keep: (key: string, words: string) => void };
@@ -68,6 +68,9 @@ const squeezed = (text: string): string => text.replace(/\s+/g, '');
 /** Whether a line has the message by now: said back by the agent, whoever pressed Enter. */
 const isSaid = ({ text, sentAtMs }: { text: string; sentAtMs: number }, lines: Heard['lines']): boolean =>
   lines.some(({ saidAt, body }) => body.kind === 'person' && saidAt !== null && Date.parse(saidAt) >= sentAtMs && squeezed(body.text) === squeezed(text));
+
+/** An agent was started with it and ended, and nobody can tell whether it read it: it stands here alone. */
+export const isStartUntold = ({ outgoing }: Pick<TalkBoxState, 'outgoing'>): boolean => outgoing?.is === 'not-told' && outgoing.terminal !== undefined;
 
 /** The state after what the conversation says now. `isFirst`: nothing was heard of it since the box was last shown. */
 function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, { isFirst, terminal }: { isFirst: boolean; terminal: string }, nowMs: number): TalkBoxState {
@@ -136,7 +139,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold, unsent }:
     const next = { ...last, ...change };
     boxes = { ...boxes, [key]: next };
     if (next.draft !== last.draft) unsent.keep(key, next.draft);
-    hold(key, next.left?.isGone === false || next.outgoing?.is === 'asking');
+    hold(key, next.left?.isGone === false || next.outgoing?.is === 'asking' || isStartUntold(next));
     listeners.forEach((listener) => listener());
   };
 
@@ -186,6 +189,16 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold, unsent }:
       if (isSilent || read(key).outgoing?.id !== sent.id) return;
       set(key, terminal === null ? { outgoing: null, draft: together(backInBox(text), read(key).draft) } : { outgoing: { ...sent, is: 'starts', terminal } });
     },
+    /** Starts an agent with a message of another box. Until the conversation tells of it the message stands here, and comes back here where the agent leaves without it. */
+    async startWith(key: string, text: string, start: (text: string) => Promise<string | null>): Promise<string | null> {
+      const { outgoing, left } = read(key);
+      if (outgoing?.is === 'asking') return null;
+      const sent = { id: newId(), text, sentAtMs: clock() };
+      set(key, { notice: null, outgoing: { ...sent, is: 'asking' }, left: left?.isGone ? null : left });
+      const terminal = await start(text);
+      if (read(key).outgoing?.id === sent.id) set(key, { outgoing: terminal === null ? null : { ...sent, is: 'starts', terminal } });
+      return terminal;
+    },
     /** Sends a message of another box, which keeps its own words: one that is refused stays with whoever wrote it. */
     async post(key: string, message: TalkSendInput): Promise<SendBecame> {
       const { id, text } = message;
@@ -198,8 +211,17 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold, unsent }:
       const sentAtMs = clock();
       set(key, { notice: null, outgoing: { id, text, is: 'asking', sentAtMs }, left: left?.isGone ? null : left });
       const became = await send(message);
-      if (read(key).outgoing?.id === id) set(key, { outgoing: null, ...afterSending({ id, text, sentAtMs }, became, false) });
+      // One that an agent was started with is not answered by another that was refused.
+      const before = became.kind === 'refused' && outgoing?.is === 'starts' ? outgoing : null;
+      if (read(key).outgoing?.id === id) set(key, { outgoing: before, ...afterSending({ id, text, sentAtMs }, became, false) });
       return became;
+    },
+    /** The agent in `terminal` ended. `unheard`: its conversation has no word of what it was started with. `untold`: that conversation cannot be read, so it may have. */
+    ended(key: string, terminal: string, words: 'unheard' | 'untold') {
+      const { draft, outgoing } = read(key);
+      if (outgoing?.is !== 'starts' || outgoing.terminal !== terminal) return;
+      if (words === 'untold') set(key, { outgoing: { ...outgoing, is: 'not-told' } });
+      else set(key, { draft: together(backInBox(outgoing.text), draft), outgoing: null, notice: { is: 'returned', why: 'gone' } });
     },
     /** Hands over what came back, for a box that is drawn elsewhere. */
     takeWords(key: string): string {

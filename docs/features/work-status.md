@@ -305,7 +305,9 @@ on the right, under
   branch only after a second press, as other tasks use it. The words go through the same way as the message box and leave
   what is half written there. An ended conversation is continued with them. The card then says what was asked until the
   agent's turn ended and Git was read again, or that the agent waits for an answer, and shows what is next. One that was not
-  sent says why, and so does one after which the same is still left. An agent in another
+  sent says why, and so does one after which the same is still left. One button at a time is the light one: until a changed
+  file was opened since the agent's last turn ended that is **See the changes**, while a file is open none, and afterwards
+  the next step. Atlas remembers the opening only until it is closed. An agent in another
   app gets the sentence to copy instead. While the agent works on something else, and with nothing left, there is no card.
   While that panel is folded, as in a small window, the same step is the top line of the message box, or stands under the
   terminal, and the merge asks its question there.
@@ -317,6 +319,10 @@ on the right, under
   Where Git has the task's commits in the main branch, all or some of them, a line says that they are merged.
   A file whose lines are not counted, as one with a secret's name, is one of the count all the same.
   **See the changes** opens the file read last, or the first; while one is open the same button closes it.
+  **Undo the agent’s changes** under the files names the file it is about, or how many. It opens the question of Git's
+  [Agent changes](./git.md#agent-changes) for what this task's agent changed in this task's folder, and says how many of the
+  other changed files stay. Afterwards the same place says what was undone, with **Bring back**, which stays as long as it can
+  be brought back, over the undo of what is left. Without a kept change, and while the agent works, there is no such row.
   Order holds while the agent writes and starts from the largest when the task is
   chosen again. The list's finished rows and the title bar use the same answer.
   Atlas asks when something happened, at most every 5 seconds while files change.
@@ -333,7 +339,24 @@ on the right, under
   lines below what is in sight. The text stays as it was read until **Show the change** is pressed. It
   shows up to 3,000 changed lines, and a file that may hold a secret by its name or its history gets a
   sentence instead. A secret written out in any other file is drawn as `••••`
-  ([which ones](./git.md#secrets-in-shown-code)). The text is held in memory only and dropped when it closes.
+  ([which ones](./git.md#secrets-in-shown-code)). The text is held in memory only and dropped when it closes,
+  but for the lines a note is about.
+- **Notes on lines.** A press on a line of an open changed file opens a field under it; a drag over the numbers, or `Shift` and
+  a press, takes several lines. `↑` and `↓` go from line to line, `Shift` with them takes more, `Enter` writes or edits,
+  `Delete` removes. However the field is left, its words stay as a note, and an empty one leaves nothing. A press that ends a
+  selection opens none, so code can still be copied. Each note also stands under its file in the list, where a press leads to
+  its line. While notes wait, the first card of the result says how many, the one being written among them, in the place of the commit, and the
+  task's row says it in the place of what Git still needs: **See the text** shows
+  the one message they become, each with its file, line numbers and a quote, and **Send to the agent** or `⌘Enter` in the file
+  or its field sends it, goes on with an ended conversation, and closes the file. Notes the agent did not get stay, with the reason. To an
+  agent in another app the message can only be copied. Where the notes may have reached it another way, as by that copy or as text that stands in
+  the terminal, **The agent has them, clear the notes** lets go of those. An agent that was started again with them and
+  leaves without having read them gives the message back in the task's message box. One that was running does not. The message
+  says that its quotes are data, spells out what a line or a file name hides, and puts a space after an `@` that stands before a path in a quoted line, so that no file is attached. A note is
+  deleted from the list too. After **Show the change** a note goes with its lines: one that was in the file at the start by its number then, an
+  added one by its text. One whose lines are gone stays at its number, says so and quotes what they were. Notes are kept on this computer, with the lines they quote, until they are sent or removed, also through a quit. While the
+  agent rests and nothing it wrote stands lower, the open file takes the whole height
+  (`model/work/line-notes.ts`, `ui/work/file/use-line-notes.tsx`, `ui/work/left/use-notes-send.ts`).
 - **More terminals.** `+` on the right opens a plain one in the same folder; at
   most twelve are open across all tasks. Leaving the screen ends none.
 - **End, and quit.** The menu at the task's name holds its branch, Rename,
