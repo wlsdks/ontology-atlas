@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { LeftGroup } from '@/shared/contract/tickets';
@@ -92,7 +92,11 @@ function Ends({ group: { about, lines, tickets }, root, onOpen, onMade, onSettle
     const standing = await settleLines(root, at, 'undo');
     if (standing !== 0) sayStanding(standing);
   };
+  // A second press comes before the busy button is drawn, and would find these lines settled by the first.
+  const isPressed = useRef(false);
   const press = async (act: 'make' | 'settle') => {
+    if (isPressed.current) return;
+    isPressed.current = true;
     setDoing(act);
     if (act === 'make') {
       const made = await writeTicket(root, asked.trim(), { from: at });
@@ -105,6 +109,7 @@ function Ends({ group: { about, lines, tickets }, root, onOpen, onMade, onSettle
       else sayStanding(standing);
     }
     setDoing(null);
+    isPressed.current = false;
   };
   return (
     <LooseStub testId="tickets-left-again-ends">
