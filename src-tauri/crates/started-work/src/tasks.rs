@@ -837,6 +837,15 @@ impl StartedWork {
         Ok(terminal)
     }
 
+    /// The conversation that [`Self::continue_with`] would open now. `None` where it would open none.
+    pub fn conversation_to_go_on_with(&self, id: Uuid) -> Option<Uuid> {
+        let mut held = self.held();
+        let terminals = terminals::all(&self.host)?;
+        let task = held.find(id)?;
+        let is_open_to_it = !task.is_opening && task.row(&terminals).can_continue;
+        is_open_to_it.then(|| task.live_conversation(&terminals))
+    }
+
     /// The place of the task's one agent, for [`Self::open_agent`] to fill: a second press finds it taken.
     fn claim_agent(&self, id: Uuid) -> Result<(), Refusal> {
         let mut held = self.held();
@@ -922,6 +931,7 @@ impl StartedWork {
             )
         };
         let message: Vec<&str> = message.as_deref().into_iter().chain(says).collect();
+        let was_told = !message.is_empty();
         let message = message.join("\n\n");
         let opened_at = epoch_milliseconds(SystemTime::now());
         let at = At {
@@ -966,7 +976,7 @@ impl StartedWork {
             return Err(UnopenedAgent::Ended);
         }
         if let Some(task) = held.find(id) {
-            task.has_its_agent_open(before);
+            task.has_its_agent_open(before, was_told);
         }
         drop(held);
         self.keep_on(id);

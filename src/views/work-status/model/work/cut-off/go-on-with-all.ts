@@ -79,6 +79,8 @@ export function createGoOnWithAll({ tasks, open, letBe }: GoOnWithAllParts) {
         }
         // The person ended it as it opened.
         if (told.why.is === 'ended') continue;
+        // The list says so by itself, and stops once that one has ended: a reason kept here would outlive it.
+        if (told.why.is === 'runsElsewhere') continue;
         const why = whyOf(told.why);
         // Full for one is full for those behind it.
         const these = why.is === 'limit' ? queue.slice(done).filter(isStillCutOff) : [id];

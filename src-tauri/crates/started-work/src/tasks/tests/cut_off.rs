@@ -119,3 +119,18 @@ fn going_on_or_letting_it_be_ends_it_and_a_refusal_does_not() {
     );
     assert_eq!(cut_off(&desk, let_be), None, "also after a restart");
 }
+
+#[test]
+fn one_told_to_go_on_and_cut_off_again_before_it_was_heard_was_still_at_work() {
+    let mut desk = Desk::new();
+    let task = open(&desk, "one");
+    agent_of(&desk, task).hear("t", vec![works(10)], Instant::now());
+    desk.restart();
+    assert_eq!(cut_off(&desk, task), Some(CutOff::AtWork));
+    assert!(desk.work.conversation_to_go_on_with(task).is_some());
+    desk.work.continue_with(task, "go on", SIZE).unwrap();
+    assert_eq!(cut_off(&desk, task), None, "it is open");
+    assert_eq!(desk.work.conversation_to_go_on_with(task), None);
+    desk.restart();
+    assert_eq!(cut_off(&desk, task), Some(CutOff::AtWork));
+}

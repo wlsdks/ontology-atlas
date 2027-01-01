@@ -158,7 +158,8 @@ impl StartedWork {
     }
 
     /// Somebody else may have committed there between the look and the switch: the branch then goes on to where
-    /// the worktree stood last, so that commit stays on a branch.
+    /// the worktree stood last, so that commit stays on a branch. Only forward: where the newest line of `HEAD`'s
+    /// log is gone, the one before it names an older commit, and the newest would be on no branch.
     fn takes_in_a_commit_made_meanwhile(
         &self,
         turn: &Turn,
@@ -168,7 +169,11 @@ impl StartedWork {
         let there = Git::at(&worktree.top, (self.settings.environment)());
         let commit = &worktree.commit;
         let stood = there.line(&["rev-parse", "--verify", "--quiet", "HEAD@{1}^{commit}"]);
-        if let Some(stood) = stood.filter(|stood| stood != commit) {
+        let Some(stood) = stood.filter(|stood| stood != commit) else {
+            return;
+        };
+        let is_later = there.run(&["merge-base", "--is-ancestor", commit, &stood]);
+        if is_later.is_some_and(|ran| ran.success()) {
             there.change(turn, &["update-ref", &on_it.branch, &stood, commit]);
         }
     }

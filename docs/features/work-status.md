@@ -363,7 +363,7 @@ on the right, under
   agent rests and nothing it wrote stands lower, the open file takes the whole height
   (`model/work/line-notes.ts`, `ui/work/file/use-line-notes.tsx`, `ui/work/left/use-notes-send.ts`).
 - **More terminals.** `+` on the right opens a plain one in the same folder; at
-  most twelve are open across all tasks. Leaving the screen ends none.
+  most 48 are in use across all tasks. Leaving the screen ends none.
 - **End, and quit.** The menu at the task's name holds its branch, Rename,
   End and [Delete task](#the-card-of-a-worktree). End stops the task's programs and asks while one runs, naming the agent, what runs in
   the task's terminals, or both; the folder and the branch stay. Quitting with terminals open asks first.
@@ -372,7 +372,7 @@ on the right, under
   work is told, in one fixed sentence that the card shows on a press, that Atlas closed and to look at what is done first; one at rest is only opened. The
   card names the task that opens now, and **Stop opening** ends after that one. Nothing takes the place of what
   is open beside the list. Those that cannot go on stand under their reason, each a press away: the folder is gone, the account's folder is gone, no conversation
-  is found, or it runs in another app. So do those that did not open; once every terminal Atlas allows
+  is found, or it runs in another app, which Atlas asks again as each one opens, on this press and on a task's own. So do those that did not open; once every terminal Atlas allows
   is open the rest are not tried, and the card says how many that is. **Leave them** puts the offer away for good; the tasks stay and go on one by one as below.
   A row cut off at work says **Stopped at work**. A task whose agent had ended before is never in the offer
   (`src-tauri/crates/started-work/src/tasks/cut_off.rs`, `model/work/cut-off/`, `ui/work/list/cut-off/`).

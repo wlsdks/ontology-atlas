@@ -461,3 +461,23 @@ fn a_commit_made_before_the_switch_is_on_the_new_branch_and_a_taken_back_one_lea
     assert_eq!(head(), commit);
     assert_eq!(git(&shop, &["rev-parse", &on_it.branch]), commit);
 }
+
+/// Git drops the newest line by itself, as of a commit that was amended and has become old.
+#[test]
+fn a_worktree_whose_newest_move_is_no_longer_logged_gets_its_branch_at_its_own_commit() {
+    let desk = Desk::new();
+    let (shop, trees) = (desk.at("shop"), desk.at("elsewhere/loose"));
+    let tree = trees.to_str().unwrap();
+    git(&shop, &["worktree", "add", "-q", "--detach", tree]);
+    git(&trees, &["commit", "-q", "--allow-empty", "-m", "mine"]);
+    let commit = git(&trees, &["rev-parse", "HEAD"]);
+    git(&trees, &["reflog", "delete", "HEAD@{0}"]);
+    let Ok(WhereItRan::WithoutBranch(seen)) = desk.work.where_it_ran(&shop, &trees) else {
+        panic!("it is on no branch")
+    };
+    let turns = Turns::of_the_app();
+    let turn = turns.wait([Claim::repository(&shop)]).unwrap();
+    let on_it = desk.work.puts_on_a_branch(&turn, &seen).unwrap();
+    assert_eq!(git(&trees, &["rev-parse", "HEAD"]), commit);
+    assert_eq!(git(&shop, &["rev-parse", &on_it.branch]), commit);
+}

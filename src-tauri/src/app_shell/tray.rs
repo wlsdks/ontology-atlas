@@ -146,6 +146,10 @@ pub(super) fn notice_of_task(app: &AppHandle, task: &Task, took: Duration) -> No
     rows::notice_of_task(task, took, language(app))
 }
 
+pub(super) fn told_together(app: &AppHandle, notices: Vec<Notice>) -> Vec<Notice> {
+    rows::told_together(notices, language(app))
+}
+
 /// Puts the item there. It keeps nothing alive after quit, and gives the page no permission for the
 /// menu bar.
 pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {

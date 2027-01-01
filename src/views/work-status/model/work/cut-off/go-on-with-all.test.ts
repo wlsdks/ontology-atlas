@@ -125,3 +125,10 @@ it('offers them no more once they are let be, and says why where that failed', a
   expect(all.read().notLetBe).toBeNull();
   expect(card()).toBeNull();
 });
+
+it('keeps offering one that another app opened meanwhile, and keeps no reason of its own for it', async () => {
+  const { all, card, press } = pressesOver([cutOff('a'), cutOff('b')], { a: { is: 'refused', why: { is: 'runsElsewhere' } } });
+  await press();
+  expect(all.read().failed.size).toBe(0);
+  expect(card()).toMatchObject({ is: 'offers', atRest: ['a'], left: [] });
+});
