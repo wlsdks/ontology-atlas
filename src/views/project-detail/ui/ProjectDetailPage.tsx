@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { motion } from "framer-motion";
@@ -21,6 +21,7 @@ import {
   useToast,
 } from "@/shared/ui";
 import { useSaysGone } from "@/shared/ui/fields/gone-file";
+import { documentNotice } from "@/shared/ui/toast/document-notice";
 import { useKeptWhileEdited } from "@/shared/lib/navigation/use-kept-while-edited";
 import { cn } from "@/shared/lib/cn";
 import {
@@ -39,7 +40,7 @@ import {
   useVaultDocs,
 } from "@/features/project-data-source";
 import { docsVaultAddress, openedFromProject, noteOfProject, type FolderProject } from "@/entities/docs-vault";
-import { VaultConflictError, useLocalVaultState } from "@/entities/vault-session";
+import { VaultConflictError, useLocalVaultState, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { isProjectConcept, projectChangedAtMs, resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
 import { projectOfOpenVault } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
@@ -253,17 +254,30 @@ export function ProjectDetailPage({
   const bodyContent = project?.detail ?? vaultBody ?? null;
 
   /*
-   * An address can outlive its project: another folder's link, a folder switch, a removed document.
-   * The page then goes where the Overview door leads in this folder, never to a dead end.
+   * An address can outlive its project: another folder's link or a folder switch. The page then goes where
+   * the Overview door leads in this folder, never to a dead end. A project that leaves while it is open is
+   * named and the list follows it: the door leads to another project, which would stand there as if it were this one.
    */
   const projectsDoorAddress = useProjectsDoorAddress() ?? DESTINATION_ADDRESS.projects;
   const projectMissing =
     Boolean(slug) &&
     (projectsQuery.loaded || projectsQuery.error !== null) &&
     !projectsQuery.projects.some((listed) => listed.slug === slug);
+  const folder = useVaultSessionIdentityScope();
+  const openProject = useRef<{ folder: string; slug: string; name: string; note: string; isSaid: boolean } | null>(null);
+  const listed = resolved?.next ?? null;
   useEffect(() => {
-    if (projectMissing && !isGone) void navigate({ ...projectsDoorAddress, replace: true });
-  }, [projectMissing, isGone, projectsDoorAddress, navigate]);
+    if (listed) openProject.current = { folder, slug, name: projectDisplayName(listed, locale), note: listed.noteSlug, isSaid: false };
+  }, [folder, listed, locale, slug]);
+  useEffect(() => {
+    if (!projectMissing || isGone) return;
+    const left = openProject.current?.slug === slug && openProject.current.folder === folder ? openProject.current : null;
+    if (left && !left.isSaid) {
+      openProject.current = { ...left, isSaid: true };
+      showToast(t("leftFolder", { name: left.name }), "info", undefined, { offer: documentNotice(left.note) });
+    }
+    void navigate({ ...(left ? DESTINATION_ADDRESS.projects : projectsDoorAddress), replace: true });
+  }, [projectMissing, isGone, folder, slug, projectsDoorAddress, navigate, showToast, t]);
 
   const { insight } = useOntologyInsight();
   const insightNodes = insight?.nodes ?? [];

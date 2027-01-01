@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Clock, FileText, Search, type LucideIcon } from 'lucide-react';
 import { useRouter } from '@tanstack/react-router';
 import { useFormatter, useTranslations } from 'use-intl';
 
+import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import type { AskedMap } from '@/shared/contract/wiki';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -42,7 +43,8 @@ const NONE_TURNED: ReadonlyMap<string, boolean> = new Map();
 /** The parts of the code as folders that fold, with what changed last above them, and the written pages and sources below. */
 export function PartsList({ parts, documents, root, map, opened, onOpenChange }: PartsListProps) {
   const t = useTranslations('wikiParts.list');
-  const [query, setQuery] = useState('');
+  // By the open folder, which is known before its code is.
+  const [query, setQuery] = useArrivalMemory(`${useVaultSessionIdentityScope()}:wiki:find`, '');
   const tree = useMemo(() => treeOf(parts), [parts]);
   const holders = useMemo(() => holdersOf(tree, opened), [tree, opened]);
   const [turned, setTurned] = useArrivalMemory<ReadonlyMap<string, boolean>>(root && `wiki:turned:${root}`, NONE_TURNED);

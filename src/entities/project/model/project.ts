@@ -55,15 +55,11 @@ export type ProjectInput = {
   description: string;
   position?: ProjectPosition;
   nameEn?: string;
-  detail?: string;
   tags?: string[];
   stack?: string[];
-  links?: ProjectLink[];
   dependencies?: string[];
   owner?: string;
   icon?: string;
-  screenshots?: string[];
   timeline?: ProjectTimeline;
-  progress?: number;
   isHub?: boolean;
 };

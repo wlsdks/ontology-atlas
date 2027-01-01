@@ -39,6 +39,20 @@ it("saves a typed field beside one an agent changed, without writing the old val
   expect(JSON.stringify(onSubmit.mock.calls)).not.toContain(project.name);
 });
 
+it.each(["description", "owner", "tagsCsv"] as const)("says nothing is changed only until %s is typed in", (field) => {
+  const same = koMessages.settings.projectForm.preview.noChanges;
+  render(
+    <IntlProvider locale="ko" messages={koMessages}>
+      <TaxonomyProvider>
+        <ProjectForm mode="edit" initialProject={project} allProjects={[project]} onSubmit={async () => {}} onCancel={() => {}} />
+      </TaxonomyProvider>
+    </IntlProvider>,
+  );
+  expect(screen.getByText(same)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(new RegExp(`^${koMessages.settings.projectForm.fields[field].replace(/[()]/g, "\\$&")}`)), { target: { value: "바꾼 값" } });
+  expect(screen.queryByText(same)).toBeNull();
+});
+
 it("keeps both texts within reach when the typed field changed in the file", () => {
   const { onSubmit, description, change } = typeADescription();
   change({ description: "에이전트가 쓴 설명" });

@@ -1,5 +1,4 @@
 import { motion } from 'framer-motion';
-import { badgeClass } from "@/shared/ui/badge-class";
 import { cn } from '@/shared/lib/cn';
 import { MOTION, OVERLAY_RISE } from '@/shared/motion';
 import { staggerDelaySeconds } from '@/shared/motion/stagger';
@@ -197,18 +196,6 @@ export function ProjectCard({
       {borderStyle === 'sideLabel' && !isHub && sideLabelText && (
         <span className="absolute -left-2 top-3 font-mono text-caption uppercase tracking-[var(--tracking-caps-08)] text-[color:var(--color-text-quaternary)] [writing-mode:vertical-rl]">
           {sideLabelText}
-        </span>
-      )}
-
-      {isHub && (
-        <span className={badgeClass({ shape: "pill", className: "absolute -top-2 left-3 bg-[color:var(--color-indigo-brand)] font-mono uppercase tracking-[var(--tracking-caps-10)] text-[color:var(--color-text-on-accent)] md:left-4 md:text-caption" })}>
-          허브
-        </span>
-      )}
-
-      {!isHub && shared && (
-        <span className={badgeClass({ shape: "pill", className: "absolute -top-2 left-3 border border-[color:var(--color-indigo-accent-a50)] bg-[color:var(--color-indigo-a26)] font-mono uppercase tracking-[var(--tracking-caps-10)] text-[color:var(--color-indigo-text-soft)] md:left-4 md:text-caption" })}>
-          공유
         </span>
       )}
 

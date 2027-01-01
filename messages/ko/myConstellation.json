@@ -68,6 +68,7 @@
     "failed": "지난 한 해를 읽지 못했어요",
     "tryAgain": "다시 시도",
     "openImprove": "개선 열기",
+    "setName": "Git에서 설정하기",
     "notRefreshed": "새 기록을 읽지 못해서 {date}에 읽은 기록을 보여줘요.",
     "failure": {
       "starting": "Atlas가 아직 시작하는 중이에요.",
@@ -87,7 +88,8 @@
   "missing": {
     "commits": {
       "no-repository": "이 폴더가 Git 저장소 안에 없어서 커밋은 세지 못했어요.",
-      "no-person": "Git에 이름과 이메일이 없어서 내 커밋을 가려내지 못했어요. 터미널에서 git config user.name과 git config user.email로 설정해 주세요.",
+      "no-person": "Git에 이름과 이메일이 없어서 내 커밋을 가려내지 못했어요.",
+      "no-person-elsewhere": "Git에 이름과 이메일이 없어서 내 커밋을 가려내지 못했어요. 터미널에서 git config user.name과 git config user.email로 설정해 주세요.",
       "history-cut": "저장소에 최근 기록만 받아 두어서 오래된 커밋은 세지 못했어요.",
       "code-unreached": "연결한 코드 폴더에 닿지 못해서 그 기록은 세지 못했어요.",
       "too-slow": "Git 기록을 읽는 데 너무 오래 걸려서 커밋은 세지 못했어요.",

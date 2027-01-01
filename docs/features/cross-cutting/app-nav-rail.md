@@ -60,7 +60,7 @@ routes: []
   destination.
 
 The rail draws only the destinations the folder earns (`railDestinationsForVaultShape`):
-a wiki without a map shows Library, then after a gap Git, Agents and Automations (the Library holds
+a wiki without a map shows Library and Map (an empty map offers a first one from the folder's documents), then after a gap Git, Agents and Automations (the Library holds
 `sources/` for any folder); an organization folder shows Teach the AI, Today, Map (its own graph at
 `/organization-map`, under the code map's label and icon), Flow, Organization, Measures,
 Deliverables, then after a gap Git, Agents and Automations, with no Library, since its files are added on

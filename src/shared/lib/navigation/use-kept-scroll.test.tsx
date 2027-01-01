@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useKeptScroll } from './use-kept-scroll';
 
@@ -86,5 +87,29 @@ describe('a scroller that keeps its place', () => {
     none.unmount();
     render(<Rows name={null} count={20} />);
     expect(scroller().scrollTop).toBe(0);
+  });
+
+  it('opens each document of one column at its own place, whatever the router kept of the one before', async () => {
+    vi.stubGlobal('scrollTo', () => undefined);
+    const root = createRootRoute({
+      validateSearch: ({ part }: Record<string, unknown>) => ({ part: part === 'long' ? 'long' : 'first' }),
+      component: function Column() {
+        const { part } = root.useSearch() as { part: string };
+        return <Rows key={part} name={`column "${part}"`} count={60} />;
+      },
+    });
+    const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/?part=first'] }), scrollRestoration: true });
+    await act(async () => void render(<RouterProvider router={router} />));
+    const open = (part: string) => act(async () => void (await router.navigate({ to: '/', search: { part } } as never)));
+    await open('long');
+    scrollTo(3000);
+    await open('first');
+    expect(scroller().scrollTop).toBe(0);
+    scrollTo(200);
+    await open('long');
+    expect(scroller().scrollTop).toBe(3000);
+    await act(async () => router.history.back());
+    expect(scroller().scrollTop).toBe(200);
+    vi.unstubAllGlobals();
   });
 });

@@ -58,6 +58,7 @@
     "handoffCopyLabel": "エージェント用プロンプトをコピー",
     "handoffCopiedLabel": "コピーしました：AIのチャットに貼り付けてください",
     "handoffCopyErrorLabel": "コピーに失敗しました：もう一度お試しください",
+    "leftFolder": "{name}はこのフォルダにもうありません。プロジェクトの一覧に戻りました。",
     "saveSuccessName": "名前を保存しました",
     "saveSuccessDescription": "説明を保存しました",
     "saveErrorGeneric": "保存に失敗しました",

@@ -154,7 +154,6 @@ export const ACCEPTED = {
       'footer.stack': 'a technology list kept in English in the Korean footer',
       'library.rounds.sheet.wherePlaceholder': 'an example of chat channels and database names',
       'settings.projectForm.fields.nameEnPlaceholder': 'a placeholder that asks for the English name',
-      'settings.projectForm.fields.linksPlaceholder': 'an example link title and URL',
       'settings.projectForm.fields.tagsPlaceholder': 'an example tag list',
     },
     'keep-terms': {

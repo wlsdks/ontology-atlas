@@ -75,7 +75,8 @@ export function ProjectOverviewBody({
   const locale = useLocale();
   const noCapabilityTitle = t("noCapability");
   // The concept chosen here stays chosen across a visit to its document, for the app's run.
-  const [remembered, remember] = useArrivalMemory<string | null>(`${useVaultSessionIdentityScope()}:domains:${projectSlug}:selected`, null);
+  const placeKey = `${useVaultSessionIdentityScope()}:domains:${projectSlug}`;
+  const [remembered, remember] = useArrivalMemory<string | null>(`${placeKey}:selected`, null);
   const [selectedId, setSelectedId] = useState<string | null>(remembered);
   const select = (id: string | null) => {
     setSelectedId(id);
@@ -175,7 +176,7 @@ export function ProjectOverviewBody({
             onLink={setLinkedId}
           />
         </div>
-        <InspectorSeat subject={selectionShown ? selectedId : null}>
+        <InspectorSeat subject={selectionShown ? selectedId : null} placeKey={`${placeKey}:seat`}>
           {selectedCell && selectedDomain ? (
             <CapabilityInspector
               key={selectedCell.id}

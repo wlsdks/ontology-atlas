@@ -9,6 +9,13 @@ const RESTORE_WINDOW_MS = 4_000;
 /** Input that says the person moves the scroller now, so nothing moves it back under them. */
 const PERSON_MOVES = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const;
 
+/**
+ * The router too gives scrollers back their place, by where they stand in the page, and a step within a screen
+ * starts from the places before it: another document in the same column would open as far down as the last one.
+ * With a name of its own a scroller is taken for no other. Encoded, because the router puts it in a selector.
+ */
+const ROUTER_NAME = 'data-scroll-restoration-id';
+
 const memoryOf = (key: string) => `scroll:${key}`;
 
 /** Whether a place below the top is kept under `key`: without one, a screen's own place (a marked block) stands. */
@@ -39,6 +46,7 @@ export function useKeptScroll<T extends HTMLElement = HTMLDivElement>(
     const release = setRef(also, node);
     if (!node || key === null) return release;
     const memory = memoryOf(key);
+    node.setAttribute(ROUTER_NAME, encodeURIComponent(key));
     let settle: (() => void) | null = null;
 
     const restore = () => {
@@ -90,6 +98,7 @@ export function useKeptScroll<T extends HTMLElement = HTMLDivElement>(
       settle?.();
       size.disconnect();
       node.removeEventListener('scroll', keep);
+      node.removeAttribute(ROUTER_NAME);
       release();
     };
   }, [key, also, landsElsewhere]);

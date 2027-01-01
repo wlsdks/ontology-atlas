@@ -58,6 +58,7 @@
     "handoffCopyLabel": "复制给智能体的提示词",
     "handoffCopiedLabel": "已复制：粘贴到你的 AI 对话中",
     "handoffCopyErrorLabel": "复制失败：请重试",
+    "leftFolder": "{name} 已不在此文件夹中。已回到项目列表。",
     "saveSuccessName": "名称已保存",
     "saveSuccessDescription": "描述已保存",
     "saveErrorGeneric": "保存失败",

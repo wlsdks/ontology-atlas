@@ -58,6 +58,7 @@
     "handoffCopyLabel": "Copy prompt for your agent",
     "handoffCopiedLabel": "Copied: paste into your AI chat",
     "handoffCopyErrorLabel": "Copy failed: try again",
+    "leftFolder": "{name} is no longer in this folder. Showing the list of projects.",
     "saveSuccessName": "Name saved",
     "saveSuccessDescription": "Description saved",
     "saveErrorGeneric": "Save failed",

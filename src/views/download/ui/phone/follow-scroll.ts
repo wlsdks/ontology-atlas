@@ -2,7 +2,7 @@ import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 import { follow } from '../../lib/phone/story';
 import { clamp, mix } from '../../lib/scene/easing';
-import { scrollerOf } from '../../lib/scroller-of';
+import { scrollerOf } from '@/shared/lib/scroller-of';
 
 const LONGEST_STEP_MS = 50;
 /** A finger lies still between two pushes for less than this. */

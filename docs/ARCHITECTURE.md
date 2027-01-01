@@ -1651,7 +1651,7 @@ opens without one keeps a rail of Wiki, Work, Review and Agents
 (`FOLDER_OPTIONAL_RAIL_DESTINATIONS`). A folder is a codebase folder or an
 organization folder: any concept document makes it a codebase folder, and an empty
 folder or none shows that rail. A folder with wiki pages, or with
-files under `sources/` before any page is written, and no concept shows Wiki, Automations,
+files under `sources/` before any page is written, and no concept shows Map, Wiki, Automations,
 Agents and Git, and the app's `/` opens the Wiki. A folder opened with nothing in it keeps the
 rail it opened with until the next opening (`useSteadyFolderShape`), so no tile leaves while
 someone adds documents. A folder with documents under

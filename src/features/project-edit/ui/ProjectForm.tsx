@@ -36,8 +36,6 @@ import {
   CategoryStatusFields,
   DependenciesField,
   DescriptionField,
-  DetailField,
-  LinksField,
   NameEnField,
   NameField,
   OperationsFields,
@@ -73,12 +71,11 @@ interface Props {
 }
 
 /** The fields a person writes words in, in the order of the form. */
-const WORD_FIELDS = ["name", "nameEn", "description", "detail", "tagsCsv", "stackCsv", "linksText", "owner"] as const;
+const WORD_FIELDS = ["name", "nameEn", "description", "tagsCsv", "stackCsv", "owner"] as const;
 
 /** The foldable section of the edit form that holds each field a save can refuse. */
 const EDIT_SECTION_OF_FIELD: Partial<Record<keyof ProjectFormValues, string>> = {
   description: "project-form-story",
-  linksText: "project-form-story",
   dependencies: "project-form-network",
   startedAt: "project-form-operations",
   launchedAt: "project-form-operations",
@@ -213,7 +210,6 @@ export function ProjectForm({
         slug: values.slug,
         dependencies: values.dependencies,
         description: values.description,
-        detail: values.detail,
       },
       allProjects,
     ).filter((suggestion) => !invalidSet.has(suggestion.slug));
@@ -222,7 +218,6 @@ export function ProjectForm({
     invalidDependencySlugs,
     values.dependencies,
     values.description,
-    values.detail,
     values.slug,
   ]);
   useEffect(() => {
@@ -389,11 +384,8 @@ export function ProjectForm({
 
   const descriptionField = <DescriptionField form={form} />;
 
-  const detailField = <DetailField form={form} />;
 
   const tagsStackFields = <TagsStackFields form={form} />;
-
-  const linksField = <LinksField form={form} />;
 
   const dependenciesField = (
     <DependenciesField
@@ -492,9 +484,7 @@ export function ProjectForm({
       >
         <ExtrasGroup label={t("sections.storyLabel")}>
           {nameEnField}
-          {detailField}
           {tagsStackFields}
-          {linksField}
         </ExtrasGroup>
         <ExtrasGroup label={t("sections.networkLabel")}>{dependenciesField}</ExtrasGroup>
         <ExtrasGroup label={t("sections.operationsLabel")}>{operationsFields}</ExtrasGroup>
@@ -552,9 +542,7 @@ export function ProjectForm({
         expandLabel={t("sections.expandLabel")}
       >
         {descriptionField}
-        {detailField}
         {tagsStackFields}
-        {linksField}
       </FormSection>
 
       <FormSection
@@ -598,13 +586,10 @@ export function ProjectForm({
       <ProjectFormPreview
         mode={mode}
         values={values}
-        savedValues={savedValues}
         initialProject={initialProject}
         isDirty={isDirty}
         saveNotice={saveNotice}
         allProjects={allProjects}
-        categoryOptions={categoryOptions}
-        statusOptions={statusOptions}
       />
       ) : null}
     </div>

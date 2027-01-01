@@ -65,5 +65,7 @@ nothing, and shows no name, address or commit subject.
   no second read. An answer of today without gaps is shown as it is for ten minutes; otherwise opening the page reads again,
   at most once a minute, with the older year still shown. A window that comes forward reads at most once in ten minutes, and
   once on a new day. A read that fails, or breaks off at a source an earlier one told, leaves the earlier year in place with
-  its date and Try again.
+  its date and Try again. While Git has no name for the person each opening and each return of the window asks, and the
+  line that says so leads to Git's form for it; where the code is another repository than the one Git shows, it names
+  the terminal commands.
 - **No score.** Score and rank are a later slice of the decision, and nothing here hints at them.

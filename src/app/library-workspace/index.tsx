@@ -29,6 +29,13 @@ function placeOf({ tab, part, page, source, view }: LibrarySearch): 'parts' | 'd
   return tab || page || source || view ? 'documents' : null;
 }
 
+/** The address on show and the folder it was opened in. Once another folder is open, it names a part of the one before. */
+interface Written {
+  root: string | null;
+  search: LibrarySearch;
+  isOfOther: boolean;
+}
+
 interface Arrival {
   root: string | null;
   /** What this folder had open last, until the address names a place. */
@@ -45,7 +52,12 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const isWhole = status === 'loaded' && manifest !== null && partialTotal === 0;
   const root = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
   const [last, keepLast] = useArrivalMemory<Pick<LibrarySearch, 'part' | 'change'> | 'documents' | null>(root && `wiki:last:${root}`, null);
-  const asked = placeOf(search);
+  const [written, setWritten] = useState<Written>({ root, search, isOfOther: false });
+  if (written.search !== search) setWritten({ root, search, isOfOther: false });
+  else if (root !== null && written.root !== root) setWritten({ root, search, isOfOther: written.root !== null });
+  const named = placeOf(search);
+  const isOfOther = named === 'parts' && written.isOfOther;
+  const asked = isOfOther ? null : named;
   // What a bare address opens is settled as the person arrives: Back to one returns to the first screen, not to the part just left.
   const [arrival, setArrival] = useState<Arrival>({ root, last, opensOn: null });
   if (arrival.root !== root) setArrival({ root, last, opensOn: null });
@@ -67,18 +79,18 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
   const { part, change } = search;
   const replaceSearch = useReplaceSearch<LibrarySearch>();
   const back = asked === null && place === 'parts' && arrival.last !== 'documents' ? arrival.last : null;
-  // The folder was changed with a part open, or the part has left the folder: its first screen has what there is.
+  // The part has left the folder: its first screen has what there is.
   const isGone = asked === 'parts' && part !== undefined && isWhole && read.recent !== undefined && read.parts.length > 0 && !read.parts.some(({ key }) => key === part);
   useEffect(() => {
-    if (isGone) void replaceSearch(({ tab: _tab, part: _part, change: _change, ...rest }) => rest);
+    if (isGone || isOfOther) void replaceSearch(({ tab: _tab, part: _part, change: _change, ...rest }) => rest);
     else if (asked === 'documents') keepLast('documents');
     else if (asked === 'parts') keepLast({ part, change });
     // The rail names no place, so the address takes the one that was open.
     else if (back?.part) void replaceSearch((previous) => ({ ...previous, ...back }));
     else if (place === 'parts') keepLast(null);
-  }, [isGone, asked, part, change, back, place, keepLast, replaceSearch]);
+  }, [isGone, isOfOther, asked, part, change, back, place, keepLast, replaceSearch]);
 
-  if (place === 'parts') return <WikiParts read={read} search={back ? { ...search, ...back } : search} documents={documents} isSettled={asked !== null || arrival.opensOn !== null} />;
+  if (place === 'parts') return <WikiParts read={read} search={isOfOther ? back ?? {} : back ? { ...search, ...back } : search} documents={documents} isSettled={asked !== null || arrival.opensOn !== null} />;
   return <Documents search={search} canGoBack={root !== null} />;
 }
 
