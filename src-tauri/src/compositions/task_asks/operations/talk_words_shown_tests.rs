@@ -11,7 +11,8 @@ fn shown(
     within: Duration,
 ) -> Result<TalkWordsShownOutput, Halt<std::convert::Infallible>> {
     let desk = Desk::asking(&[]);
-    let input: TalkWordsShownInput = serde_json::from_value(json!({ "texts": texts })).unwrap();
+    let input: TalkWordsShownInput =
+        serde_json::from_value(json!({ "texts": texts })).expect("the words of a test");
     Fetches::<TalkWordsShown>::fetch(&desk.reads, input, &Budget::of(within))
 }
 
