@@ -3,7 +3,7 @@ import type { PicturePage } from './layouts-of-pages';
 import type { PictureTicket } from './picture-ticket';
 
 const HOUR_MS = 3_600_000;
-export const TOP_MS = Date.UTC(2026, 11, 31, 18);
+const TOP_MS = Date.UTC(2026, 11, 31, 18);
 
 export const frame = (patch: Partial<PictureFrame> = {}): PictureFrame => ({ widthPx: 1452, heightPx: 820, hasStrip: false, stubPx: 42, measure: (text) => text.length * 7, dayOf: (atMs) => Math.floor(atMs / (24 * HOUR_MS)), ...patch });
 

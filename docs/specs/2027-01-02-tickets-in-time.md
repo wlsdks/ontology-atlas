@@ -4,6 +4,7 @@ doc_type: spec
 status: draft
 area: agents
 date: 2027-01-02
+decisions: [3b6b7ce5]
 ---
 
 # Relations as one picture: tickets in time, and whose code later work changed
