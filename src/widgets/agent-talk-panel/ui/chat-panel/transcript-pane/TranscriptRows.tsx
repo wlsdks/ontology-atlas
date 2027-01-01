@@ -17,7 +17,7 @@ import type { TranscriptThoughts } from './transcript-thoughts';
 interface TranscriptRowsProps {
   items: ReturnType<typeof groupEvents>;
   busy: boolean;
-  /** Whether a person can see the panel; text that arrives in one put away is not typed out. */
+  /** Whether a person can see the conversation: text that arrives in one they cannot is not typed out, and an original that was opened closes. */
   seen: boolean;
   knownSlugs?: ReadonlySet<string>;
   onHoverSlug?: (slug: string | null) => void;
