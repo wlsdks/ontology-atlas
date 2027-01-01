@@ -171,7 +171,7 @@ fn open(
     };
     host.open(opening).map_err(|refusal| match refusal {
         HostRefusal::TooMany => UnopenedAgent::TooManyTerminals {
-            most: host.count_running(),
+            most: host.limit_reached(),
         },
         HostRefusal::UnknownProgramFile(file) => UnopenedAgent::UnknownProgramFile { file },
         refusal => UnopenedAgent::NoTerminal {

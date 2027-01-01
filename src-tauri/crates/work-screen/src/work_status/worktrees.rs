@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use atlas_contract::{Budget, Halt};
-use hardened_git::worktree_listing;
+use hardened_git::{HeadMove, worktree_listing};
 use serde::Serialize;
 
 use git_calls::runner::{LocalReadFailure, Refusal};
@@ -26,7 +26,7 @@ use crate::work_status::fingerprint::repository_stamp;
 use agents_at_work::agent_processes::{AgentProcess, TerminalProgram};
 use agents_at_work::agent_roll::{Agents, Left, Program};
 use agents_at_work::agent_tool::AgentTool;
-use agents_at_work::git_read::{git_read, read_first_line, unless_late};
+use agents_at_work::git_read::{git_read, read_first_line, read_last_lines, unless_late};
 use agents_at_work::lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
 use agents_at_work::unread::Unread;
 use agents_at_work::worktrees_listed::{PorcelainEntry, is_plain_ref_name, parse_porcelain};
@@ -48,10 +48,9 @@ pub(crate) enum Standing {
     /// The main checkout, or a worktree on the base branch itself; never a merged row.
     Base,
     /// The branch moved after it was created, and its head is an ancestor of the base off the
-    /// base's first-parent line: merged.
+    /// base's first-parent line, or the base was moved up to a commit that was made on the branch: merged.
     Merged,
-    /// Nothing beyond the base: the head is on the first-parent line, or never moved from where
-    /// the branch was created.
+    /// Nothing beyond the base, and nothing of its own that the base took in.
     NoCommits,
     /// The head has commits the base does not.
     Ahead,
@@ -149,6 +148,8 @@ pub(crate) struct ZeroAheadEvidence {
     pub(crate) on_first_parent: Option<bool>,
     /// The branch's head differs from where its reflog says it was created.
     pub(crate) moved_since_created: bool,
+    /// The head was committed on the branch, as its reflog says, and did not come to it from elsewhere.
+    pub(crate) is_made_there: bool,
 }
 
 pub(crate) fn standing_of(
@@ -164,6 +165,7 @@ pub(crate) fn standing_of(
         Some(0) => match evidence.on_first_parent {
             None => Standing::Unknown,
             Some(false) if evidence.moved_since_created => Standing::Merged,
+            Some(true) if evidence.is_made_there => Standing::Merged,
             Some(true | false) => Standing::NoCommits,
         },
         Some(_) => Standing::Ahead,
@@ -236,9 +238,8 @@ fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unrea
     let naming = budget.share(NAMING_SHARE);
     let remotes = unless_late(&root, &naming, |read| Some(remote::remotes(read)));
     let named = unless_late(&root, &naming, |read| {
-        let line = git_calls::base_line::base_line(&read)?;
-        let head = verified_head(read, &line.reference);
-        Some((line.branch, head))
+        let has_no_remote = matches!(&remotes, Ok(Some(remotes)) if !remotes.is_any);
+        named_base(read, entries.first().filter(|_| has_no_remote))
     });
     let has_names = remotes.is_ok() && named.is_ok();
     let remotes = remotes.ok().flatten();
@@ -350,6 +351,20 @@ fn base_row(
     }
 }
 
+/// The base branch and its head. Without a remote no name but that of the main checkout's branch says
+/// where work goes: `lone_main` is that checkout.
+fn named_base(
+    read: &dyn Fn(&[&str]) -> Option<String>,
+    lone_main: Option<&PorcelainEntry>,
+) -> Option<(String, Option<String>)> {
+    if let Some(line) = git_calls::base_line::base_line(&read) {
+        let head = verified_head(read, &line.reference);
+        return Some((line.branch, head));
+    }
+    let main = lone_main.filter(|entry| !entry.bare)?;
+    Some((main.branch.clone()?, main.head.clone()))
+}
+
 fn verified_head(read: &dyn Fn(&[&str]) -> Option<String>, reference: &str) -> Option<String> {
     read(&["rev-parse", "--verify", "--quiet", reference])
         .map(|head| head.trim().to_string())
@@ -428,13 +443,16 @@ fn judge_standing(
     let first_parent: Option<HashSet<&str>> = line.as_ref().ok().map(|text| text.lines().collect());
     for row in rows {
         let is_base = is_base_row(row, base.branch);
+        let on_first_parent = first_parent
+            .as_ref()
+            .map(|line| row.head.as_ref().is_some_and(|head| line.contains(&**head)));
+        let is_asked = !is_base && row.ahead == Some(0);
         let evidence = ZeroAheadEvidence {
-            on_first_parent: first_parent
-                .as_ref()
-                .map(|line| row.head.as_ref().is_some_and(|head| line.contains(&**head))),
-            moved_since_created: !is_base
-                && row.ahead == Some(0)
-                && moved_since_created(common_dir, row),
+            on_first_parent,
+            moved_since_created: is_asked && moved_since_created(common_dir, row),
+            is_made_there: is_asked
+                && on_first_parent == Some(true)
+                && is_made_there(common_dir, row),
         };
         row.standing = standing_of(is_base, row.ahead, evidence);
     }
@@ -444,25 +462,46 @@ fn judge_standing(
 /// The first reflog entry's new id is where the branch was created; a head still there never
 /// moved, so it has nothing that could have been merged. A detached head reads its own log.
 fn moved_since_created(common_dir: &Path, row: &WorktreeRow) -> bool {
-    let Some(head) = row.head.as_deref() else {
-        return false;
-    };
-    let log = match row.branch.as_deref() {
-        Some(branch) if is_plain_ref_name(branch) => common_dir
-            .join("logs")
-            .join("refs")
-            .join("heads")
-            .join(branch),
-        Some(_) => return false,
-        None => common_dir
-            .join("worktrees")
-            .join(&row.id)
-            .join("logs")
-            .join("HEAD"),
-    };
-    read_first_line(&log)
-        .and_then(|line| line.split_whitespace().nth(1).map(str::to_string))
-        .is_some_and(|created| created != head)
+    let created = reflog_of(common_dir, row)
+        .and_then(|log| read_first_line(&log))
+        .and_then(|line| line.split_whitespace().nth(1).map(str::to_string));
+    row.head.is_some() && created.is_some() && created != row.head
+}
+
+/// Whether the head was committed on the branch, by the newest entries of the same reflog.
+fn is_made_there(common_dir: &Path, row: &WorktreeRow) -> bool {
+    let log = reflog_of(common_dir, row).and_then(|log| read_last_lines(&log));
+    log.is_some_and(|log| {
+        let moves = log.lines().filter_map(|line| {
+            let (ids, why) = line.split_once('\t')?;
+            Some(HeadMove {
+                commit: ids.split_whitespace().nth(1)?.to_string(),
+                at: 0,
+                why: why.to_string(),
+            })
+        });
+        let mut to_head = moves.filter(|one| Some(&one.commit) == row.head.as_ref());
+        to_head.any(|one| one.is_made())
+    })
+}
+
+fn reflog_of(common_dir: &Path, row: &WorktreeRow) -> Option<PathBuf> {
+    match row.branch.as_deref() {
+        Some(branch) => is_plain_ref_name(branch).then(|| {
+            common_dir
+                .join("logs")
+                .join("refs")
+                .join("heads")
+                .join(branch)
+        }),
+        None => Some(
+            common_dir
+                .join("worktrees")
+                .join(&row.id)
+                .join("logs")
+                .join("HEAD"),
+        ),
+    }
 }
 
 fn is_base_row(row: &WorktreeRow, base: Option<&str>) -> bool {

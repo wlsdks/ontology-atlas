@@ -184,10 +184,7 @@ fn only_a_head_merged_off_the_first_parent_line_is_merged() {
     assert_eq!(main.standing, Standing::Base);
     assert_eq!(row(&rows, "feat/merged").standing, Standing::Merged);
     assert_eq!(row(&rows, "feat/zero-commit").standing, Standing::NoCommits);
-    assert_eq!(
-        row(&rows, "fix/fast-forwarded").standing,
-        Standing::NoCommits
-    );
+    assert_eq!(row(&rows, "fix/fast-forwarded").standing, Standing::Merged);
     assert_eq!(row(&rows, "feat/ahead").standing, Standing::Ahead);
     assert_eq!(row(&rows, "feat/ahead").ahead, Some(1));
     assert_eq!(
@@ -198,7 +195,7 @@ fn only_a_head_merged_off_the_first_parent_line_is_merged() {
         .iter()
         .filter(|row| row.standing == Standing::Merged)
         .count();
-    assert_eq!(merged_rows, 1);
+    assert_eq!(merged_rows, 2);
 }
 
 fn against(head: &str) -> Base<'_> {
@@ -307,7 +304,14 @@ fn the_standing_rule_never_merges_the_base_and_keeps_zero_commits_apart() {
     let evidence = |on_first_parent, moved_since_created| ZeroAheadEvidence {
         on_first_parent,
         moved_since_created,
+        is_made_there: false,
     };
+    let forwarded = ZeroAheadEvidence {
+        is_made_there: true,
+        ..evidence(Some(true), true)
+    };
+    assert_eq!(standing_of(false, Some(0), forwarded), Standing::Merged);
+    assert_eq!(standing_of(true, Some(0), forwarded), Standing::Base);
     let off_line_moved = evidence(Some(false), true);
     assert_eq!(standing_of(true, Some(0), off_line_moved), Standing::Base);
     assert_eq!(
@@ -328,6 +332,47 @@ fn the_standing_rule_never_merges_the_base_and_keeps_zero_commits_apart() {
     );
     assert_eq!(standing_of(false, Some(3), off_line_moved), Standing::Ahead);
     assert_eq!(standing_of(false, None, off_line_moved), Standing::Unknown);
+}
+
+/// A pull moves a branch up to commits of the base that were made elsewhere.
+#[test]
+fn a_branch_that_only_followed_the_base_has_no_commits() {
+    let repo = Repo::new("followed");
+    let follows = repo.worktree("feat/follows");
+    repo.commit(&repo.main, "later.md");
+    repo.git(&follows, &["merge", "-q", "--ff-only", "main"]);
+    let detached = repo.worktree("feat/detached");
+    repo.git(&detached, &["switch", "-q", "--detach"]);
+    repo.commit(&detached, "detached.md");
+    let head = repo.git(&detached, &["rev-parse", "HEAD"]);
+    repo.git(&repo.main, &["merge", "-q", "--ff-only", head.trim()]);
+
+    let rows = repo.rows();
+    assert_eq!(row(&rows, "feat/follows").standing, Standing::NoCommits);
+    let detached = rows.iter().find(|row| row.branch.is_none()).unwrap();
+    assert_eq!(detached.standing, Standing::Merged);
+}
+
+/// Work goes to the branch of the main checkout where neither a remote nor a usual name says otherwise.
+#[test]
+fn a_repository_with_a_base_of_its_own_name_and_no_remote_is_measured() {
+    let repo = Repo::new("trunk");
+    repo.git(&repo.main, &["branch", "-m", "trunk"]);
+    let task = repo.worktree("feat/task");
+    repo.commit(&task, "three.md");
+    repo.commit(&task, "two.md");
+    let base_of = |repo: &Repo| read_within(repo, Duration::from_secs(60)).base_branch;
+    assert_eq!(base_of(&repo).as_deref(), Some("trunk"));
+    let rows = repo.rows();
+    assert_eq!(row(&rows, "feat/task").ahead, Some(2));
+    assert_eq!(row(&rows, "feat/task").standing, Standing::Ahead);
+    assert_eq!(row(&rows, "trunk").standing, Standing::Base);
+
+    repo.git(&repo.main, &["switch", "-q", "--detach"]);
+    assert_eq!(base_of(&repo), None);
+    repo.git(&repo.main, &["switch", "-q", "trunk"]);
+    repo.git(&repo.main, &["remote", "add", "origin", "nowhere"]);
+    assert_eq!(base_of(&repo), None, "a remote may have another");
 }
 
 /// Every commit on this repository's main is a merge, so a branch created at a merged commit

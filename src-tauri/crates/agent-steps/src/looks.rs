@@ -343,10 +343,9 @@ impl Looker<'_> {
         if !between.is_empty() {
             let differs = after.differs.names.iter().cloned();
             // What Git ignores was read by the look.
-            let ignored = BTreeSet::new();
-            known
-                .secrets
-                .gather(&self.git, self.is_withheld, heads.1, differs, &ignored)?;
+            let none = &BTreeSet::new();
+            let secrets = &mut known.secrets;
+            secrets.gather(&self.git, self.is_withheld, heads.1, differs, none)?;
         }
         let came = |name: &str| is_from_git && between.contains(name);
         let sides = self.sides(before, after, &names, &came, known)?;
@@ -403,6 +402,7 @@ impl Looker<'_> {
                 after: side.after.copy,
                 rights: side.before.rights,
                 made_folder: made_folder.flatten(),
+                is_elsewhere_too: false,
             });
         }
         for (name, looked) in moved {

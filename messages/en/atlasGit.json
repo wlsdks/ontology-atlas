@@ -1113,6 +1113,7 @@
     "asked": "Asked {when}",
     "files": "{count, plural, one {# file} other {# files}}",
     "filesOf": "{count, plural, one {# file} other {# files}} in {requests, plural, one {# request} other {# requests}}",
+    "tasksOf": "{count, plural, one {# task} other {# tasks}}",
     "stands": {
       "partly": "Partly undone",
       "takenBack": "Undone"
@@ -1167,7 +1168,7 @@
       "holdsASecret": "It holds text from a file that looks secret by its name. Atlas keeps no copy of that, so it could not bring the file back.",
       "hasAnotherName": "On this disk another name leads to the same file.",
       "changedSince": "The same lines were changed again since.",
-      "changedSinceBy": "{agent} changed the same lines again in the request of {when}.",
+      "changedSinceBy": "{agent} changed the same lines too, in the request of {when}.",
       "asTheyAre": "{count, plural, one {In # more file nothing is left to undo.} other {In # more files nothing is left to undo.}}"
     },
     "said": {
@@ -1175,9 +1176,11 @@
       "broughtBack": "{count, plural, one {Brought # file back} other {Brought # files back}}",
       "nothing": "Nothing was changed",
       "notCommitted": "It is not committed. You can look at it in Changes.",
+      "notCommittedThere": "It is not committed. It stands in the folder of its task: {folders}",
       "stagedApart": "{count, plural, one {# file is still staged as it was before, so a commit now would hold that: {names}. Stage it again or unstage it first.} other {# files are still staged as they were before, so a commit now would hold that: {names}. Stage them again or unstage them first.}}",
       "moved": "{count, plural, one {# file changed in the meantime and was left as it is: {names}} other {# files changed in the meantime and were left as they are: {names}}}",
-      "unknown": "Atlas cannot tell whether all of it was done. Look in Changes."
+      "unknown": "Atlas cannot tell whether all of it was done. Look in Changes.",
+      "unknownThere": "Atlas cannot tell whether all of it was done. Look at the files in {folders}."
     }
   }
 }

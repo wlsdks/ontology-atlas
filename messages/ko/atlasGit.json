@@ -1113,6 +1113,7 @@
     "asked": "{when} 요청",
     "files": "파일 {count, number}개",
     "filesOf": "요청 {requests, number}개에서 파일 {count, number}개",
+    "tasksOf": "작업 {count, number}개",
     "stands": {
       "partly": "일부 되돌림",
       "takenBack": "되돌림"
@@ -1175,9 +1176,11 @@
       "broughtBack": "파일 {count, number}개를 다시 가져왔어요",
       "nothing": "바뀐 파일이 없어요",
       "notCommitted": "아직 커밋하지 않았어요. Changes에서 확인할 수 있어요.",
+      "notCommittedThere": "아직 커밋하지 않았어요. 작업의 폴더에 있어요: {folders}",
       "stagedApart": "파일 {count, number}개는 되돌리기 전 내용이 스테이징에 남아 있어요. 지금 커밋하면 그 내용이 들어가니, 먼저 다시 스테이징하거나 스테이징을 취소해 주세요: {names}",
       "moved": "그사이 바뀐 파일 {count, number}개는 그대로 뒀어요: {names}",
-      "unknown": "끝까지 됐는지 알 수 없어요. Changes에서 확인해 주세요."
+      "unknown": "끝까지 됐는지 알 수 없어요. Changes에서 확인해 주세요.",
+      "unknownThere": "끝까지 됐는지 알 수 없어요. {folders} 폴더의 파일을 확인해 주세요."
     }
   }
 }

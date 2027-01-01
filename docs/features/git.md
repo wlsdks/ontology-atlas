@@ -665,7 +665,8 @@ that and no more:
 - What the person or another agent wrote since stays. Where they changed the same lines,
   the whole file is left as it is and names the request that is in the way; undoing that
   one's group too takes both back.
-- Nothing is committed and no history is rewritten: the way back stands in Changes.
+- Nothing is committed and no history is rewritten. What was undone stands uncommitted in the folder it was undone
+  in: in Changes for the open one, else the answer names the folder and leads to its task in Work.
 - It works in the folder the agent worked in or, once that is gone or on a tick, in the
   open one, so work that was merged or squashed can be taken back too. What is undone is
   read from the files of that folder: a change that Git brought back can be undone again.
@@ -688,6 +689,10 @@ What is left out is named under the request, and stays as it is:
   that Atlas never heard to end (a rule or a hook stopped it, or the turn was interrupted), or
   as the agent brought it back from a stash;
 - a file that the agent fetched from a stash or a branch, once that is dropped or deleted;
+- a file that somebody else was seen to have with the very same text before, in this folder or
+  in another worktree, as a command may only have brought it here. Where a tool that names the
+  file wrote it, and no command ran beside it, the same text in another worktree is no doubt.
+  Once both are merged, that text leaves the project only with the requests of both;
 - a file that was in the folder before and only now shows in Git, as when the agent
   rewrites `.gitignore`. It is not copied;
 - how many commands Atlas could not look at in time, whose changes may be missing;

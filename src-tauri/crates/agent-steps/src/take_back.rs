@@ -12,13 +12,13 @@ use std::time::SystemTime;
 use confined_files::{Durable, FileStamp, remove_left_temporaries};
 use hardened_git::{OperationInProgress, each_at_once};
 
-use crate::desk::{Folder, StepDesk, locked};
+use crate::desk::{Folder, StepDesk, hash_of, locked};
 use crate::files::{
     Around, FileKind, Stands, folder_missing, is_spelled_otherwise, is_there, put, rights, stamp,
     stands,
 };
 use crate::merge::{Merged, merged};
-use crate::step::{FileCopy, Step, StepFile, StepId, Untold, What};
+use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
 use crate::step_log::{MERGES, StepLog, now_ms};
 
 /// Files that are merged or written at the same time.
@@ -335,9 +335,15 @@ impl StepDesk {
                 }
             }
             if left.is_some() {
-                next.clone_from(&now);
                 break;
             }
+        }
+        if left.is_none() && next != now {
+            let by = self.others_who_wrote_it(top, log, standing, picked, steps);
+            left = (!by.is_empty()).then_some(WhyLeft::ChangedSince { by });
+        }
+        if left.is_some() {
+            next.clone_from(&now);
         }
         let oldest = steps.last().map(|(_, file)| *file);
         Ok(PlannedFile {
@@ -355,6 +361,56 @@ impl StepDesk {
             now,
             next,
         })
+    }
+
+    /// The steps of others that left the very text of `steps` in another worktree, where the work of both may
+    /// have come to `top`. To take the one out there would take out the other.
+    fn others_who_wrote_it(
+        &self,
+        top: &Path,
+        log: &StepLog,
+        standing: &Standing,
+        picked: &HashSet<StepId>,
+        steps: &[(&Step, &StepFile)],
+    ) -> Vec<StepId> {
+        let mut others = BTreeSet::new();
+        for (step, file) in steps {
+            let (hash, whose) = (
+                hash_of(file.after.as_ref()),
+                step.of().map(OfRequest::whose),
+            );
+            let is_same = |one: &&StepFile| one.path == file.path;
+            let is_told_twice = || {
+                let own = log.steps.iter().filter(|one| {
+                    one.folder == step.folder && one.of().map(OfRequest::whose) == whose
+                });
+                let mut own = own.flat_map(|one| one.files.iter().filter(is_same));
+                own.any(|one| one.is_elsewhere_too && hash_of(one.after.as_ref()) == hash)
+            };
+            if step.folder == top || hash.is_none() || !is_told_twice() {
+                continue;
+            }
+            let is_other = |one: &&Step| {
+                let holds_it = |file: &StepFile| {
+                    hash_of(file.after.as_ref()) == hash || hash_of(file.before.as_ref()) == hash
+                };
+                one.folder != step.folder
+                    && one.of().is_some_and(|of| Some(of.whose()) != whose)
+                    && !picked.contains(&one.id)
+                    && !standing.is_taken_back(one.id, &file.path)
+                    && one.files.iter().filter(is_same).any(holds_it)
+            };
+            for other in log.steps.iter().filter(is_other) {
+                let is_out = is_there(&other.folder)
+                    && self
+                        .standing_in(&other.folder, log, &log.steps)
+                        .is_taken_back(other.id, &file.path);
+                if !is_out {
+                    others.insert(other.id);
+                }
+            }
+        }
+        others.into_iter().collect()
     }
 
     /// Whether the change `other` is why `step` cannot be taken back: that would have gone before it, and does
@@ -485,6 +541,7 @@ fn write(folder: &Folder, plan: &Plan, branch: Option<String>) -> io::Result<Tak
             after: copy(&file.next)?,
             rights: rights(&folder.top, &file.path),
             made_folder: folder_missing(&folder.top, &file.path),
+            is_elsewhere_too: false,
         });
     }
     let of = |files: &[&PlannedFile]| {

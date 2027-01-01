@@ -292,9 +292,14 @@ impl Terminals {
         self.held().is_full()
     }
 
-    /// How many run, untouched shells too.
-    pub fn count_running(&self) -> usize {
-        self.held().running().count()
+    /// The most that run at once, by the limit that was reached: an untouched shell counts only against its own.
+    pub fn limit_reached(&self) -> usize {
+        let is_past_untouched = self.held().running().count() >= MOST_WITH_UNTOUCHED;
+        if is_past_untouched {
+            MOST_WITH_UNTOUCHED
+        } else {
+            MOST_TERMINALS
+        }
     }
 
     pub(crate) fn open_as(&self, account: &Account, opening: Opening) -> Result<String, Refusal> {

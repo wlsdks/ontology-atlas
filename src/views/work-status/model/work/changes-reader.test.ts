@@ -99,6 +99,6 @@ it('says a worktree is gone only while it is, not once it was brought back', asy
   const { reader, settle } = reading();
   reader.want(at(1));
   await settle({ kind: 'ok', value: { kind: 'read', map: 'read', tasks: [{ task: 't', read: { kind: 'not-read', why: 'gone' } }] } });
-  expect(changesOf(reader.read(), { ...TASK, place: { is: 'gone', branchIsThere: true } }, '/shop')).toEqual({ kind: 'not-read', why: 'gone' });
+  expect(changesOf(reader.read(), { ...TASK, place: { is: 'gone', branchIsThere: true } }, '/shop')).toEqual({ kind: 'not-read', why: 'gone', askedAtMs: expect.any(Number) });
   expect(changesOf(reader.read(), TASK, '/shop')).toBeNull();
 });

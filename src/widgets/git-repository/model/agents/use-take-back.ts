@@ -28,8 +28,14 @@ export interface AskedBack {
 
 /** What the last press came to. */
 export interface SaidBack {
+  /** What was picked for it. */
+  picked: readonly string[];
   bringsBack: boolean;
   files: number;
+  /** Some of it is, or may be, in the folder the person has open. */
+  isHere: boolean;
+  /** The other folders it is, or may be, in. */
+  elsewhere: readonly string[];
   moved: readonly string[];
   /** A commit made now would hold these as they were before. */
   stagedApart: readonly string[];
@@ -93,14 +99,19 @@ export function useTakeBack(vaultPath: string, onDone: () => void): TakeBack {
     setAsked(null);
     const ended = pressed.kind === "ok" ? pressed.value : [];
     const did = ended.flatMap((one) => (one.kind === "done" ? [one.did] : []));
+    const isUnknown = pressed.kind === "unknown" || ended.some((one) => one.kind === "unknown");
+    const stands = asked.answer.folders.filter(({ folder, goes }) => did.some((one) => one.folder === folder && one.files > 0) || (isUnknown && goes.length > 0 && !did.some((one) => one.folder === folder)));
     setSaid({
+      picked: asked.picked,
+      isHere: stands.some(({ isHere }) => isHere),
+      elsewhere: stands.filter(({ isHere }) => !isHere).map(({ folder }) => folder),
       bringsBack: asked.bringsBack,
       files: did.reduce((sum, one) => sum + one.files, 0),
       moved: did.flatMap((one) => one.moved),
       stagedApart: did.flatMap((one) => one.stagedApart),
       ids: did.flatMap((one) => (one.id === null ? [] : [one.id])),
       failures: ended.flatMap((one) => (one.kind === "not-done" ? [one.failure] : [])),
-      isUnknown: pressed.kind === "unknown" || ended.some((one) => one.kind === "unknown"),
+      isUnknown,
     });
   };
   return {

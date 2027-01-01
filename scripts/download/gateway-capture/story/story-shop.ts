@@ -79,7 +79,7 @@ function changesOf({ ship, hasPhotos }: ShopMoment, words: StoryWords): StartedW
   const idOf = (task: ShopTask) => branchOf(words.tasks[task].title);
   const read = (task: ShopTask, files: ReturnType<typeof changedFile>[], places: { of: ReturnType<typeof part>; sharedWith: { task: string; shares: { kind: "part" } }[] }[]) => {
     const sum = (of: "added" | "removed") => files.reduce((all, { lines }) => all + (lines.kind === "counted" ? lines[of] : 0), 0);
-    return { task: idOf(task), read: { kind: "read" as const, since: COMMIT, total: { files: files.length, added: sum("added"), removed: sum("removed"), extent: "whole" as const }, landed: "not-seen" as const, files, places } };
+    return { task: idOf(task), read: { kind: "read" as const, since: COMMIT, total: { files: files.length, added: sum("added"), removed: sum("removed"), extent: "whole" as const }, uncommitted: null, landed: "not-seen" as const, files, places } };
   };
   const { payments, orders, refunds } = words.parts;
   const shipFiles = [changedFile("src/total.test.mjs", 0, 4), changedFile("src/total.mjs", 0, 2, 1)].slice(ship === "edits" ? 1 : 0);

@@ -58,7 +58,7 @@ export const fileIn = (path: string, rows: readonly Row[], patch: Partial<Change
 /** The answer about one task, its files under `folder`. */
 export function changesOf(task: string, files: ChangedFile[], folder = "src"): StartedWorkChangesOutput {
   const sum = (of: "added" | "removed") => files.reduce((all, { lines }) => all + (lines.kind === "counted" ? lines[of] : 0), 0);
-  return { kind: "read", map: "not-asked", tasks: [{ task, read: { kind: "read", since: SINCE, total: { files: files.length, added: sum("added"), removed: sum("removed"), extent: "whole" }, landed: "not-seen", files, places: [{ of: { kind: "folder", folder }, sharedWith: [] }] } }] };
+  return { kind: "read", map: "not-asked", tasks: [{ task, read: { kind: "read", since: SINCE, total: { files: files.length, added: sum("added"), removed: sum("removed"), extent: "whole" }, uncommitted: null, landed: "not-seen", files, places: [{ of: { kind: "folder", folder }, sharedWith: [] }] } }] };
 }
 
 export const SHOP = [fileIn("src/total.test.mjs", TEST, { changedAt: "2026-12-25T06:19:00.000Z" }), fileIn("src/total.mjs", TOTAL)];

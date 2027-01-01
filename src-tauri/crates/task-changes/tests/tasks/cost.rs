@@ -71,7 +71,7 @@ fn past_the_most_files_it_says_at_least() {
 }
 
 #[test]
-fn past_the_most_bytes_the_lines_are_at_least() {
+fn past_the_most_bytes_a_file_is_counted_and_says_that_its_lines_are_not() {
     let mut shop = Shop::new();
     let task = shop.start("task");
     write(&task, "a.ts", "one\n");
@@ -80,7 +80,8 @@ fn past_the_most_bytes_the_lines_are_at_least() {
     let changes = shop.changes("task");
     assert_eq!(lines(&changes, "a.ts"), "+1 -0");
     assert_eq!(lines(&changes, "b.ts"), "NotCounted { why: TooLarge }");
-    assert_eq!(changes.total.extent, Extent::AtLeast);
+    assert_eq!(total(&changes), (2, 1, 0));
+    assert_eq!(changes.total.extent, Extent::Whole);
 }
 
 #[test]
@@ -164,7 +165,15 @@ fn what_ran_out_of_time_is_read_again() {
 
         let mut kept = Kept::default();
         let late = of(&shop.read_again(&mut kept), "task").unwrap();
-        assert_eq!(late.total.extent, Extent::AtLeast, "{held_up}");
+        if held_up == "--numstat" {
+            assert_eq!(
+                lines(&late, "src/pay.ts"),
+                "NotCounted { why: Late }",
+                "{held_up}"
+            );
+        } else {
+            assert_eq!(late.total.extent, Extent::AtLeast, "{held_up}");
+        }
         fs::remove_file(programs.join("slow")).unwrap();
         let whole = of(&shop.read_again(&mut kept), "task").unwrap();
         assert_eq!(whole.total.extent, Extent::Whole, "{held_up}");

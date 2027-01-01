@@ -48,6 +48,7 @@ pub fn told(
             (Ok(changes), Some(placed)) => TaskRead::Read {
                 since: changes.since.clone(),
                 total: changes.total,
+                uncommitted: changes.uncommitted,
                 landed: changes.landed,
                 files: placed.files(changes),
                 places: placed.places(at, changes, &all),

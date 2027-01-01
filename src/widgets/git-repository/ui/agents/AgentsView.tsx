@@ -4,12 +4,13 @@ import { createPortal } from "react-dom";
 import type { ChangedByRequest } from "@/shared/contract/agent-changes";
 import { cn } from "@/shared/lib/cn";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
+import { openTaskInWork } from "@/shared/lib/navigation/session-arrival";
 import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-list";
 import { Button, Chip } from "@/shared/ui";
 import { PageListButton } from "@/shared/ui/layout/page-list-button";
 import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
 
-import { canBeTakenBack, filesIn, GROUPED_BY, groupsOf, type ChangeGroup, type GroupedBy } from "../../lib/agents/groups";
+import { canBeTakenBack, filesIn, GROUPED_BY, groupsOf, taskOfFolders, type ChangeGroup, type GroupedBy } from "../../lib/agents/groups";
 import { readAgentChanges, useAgentChanges } from "../../model/agents/use-agent-changes";
 import { useTakeBack } from "../../model/agents/use-take-back";
 import { ListNotice } from "../files/ListNotice";
@@ -60,6 +61,8 @@ export function AgentsView({ vaultPath, top, onActed, listSeat }: {
   const opened = findOpened();
   const askOf = (of: readonly ChangedByRequest[]) => takeBack.ask({ picked: of.map(({ id }) => id), bringsBack: false, hasOwnFolder: of.some(({ folder }) => folder !== null && folder !== top) });
 
+  const taskIn = takeBack.said === null ? null : taskOfFolders(takeBack.said, requests, changes?.takenBack ?? []);
+
   const isSideFolded = useIsSideFolded();
   const list = useFoldedList(opened !== null, "[data-row-index]");
   const listId = useId();
@@ -98,7 +101,7 @@ export function AgentsView({ vaultPath, top, onActed, listSeat }: {
         </div>
       </div>
       <div className={cn("flex min-w-0 flex-1 flex-col @max-fold/page:min-h-0", list.isShown && FOLDED_AWAY)}>
-        {takeBack.said === null ? null : <SaidBack said={takeBack.said} onClose={takeBack.closeSaid} onReturn={() => takeBack.ask({ picked: takeBack.said!.ids, bringsBack: !takeBack.said!.bringsBack, hasOwnFolder: false })} />}
+        {takeBack.said === null ? null : <SaidBack said={takeBack.said} onOpenWork={taskIn === null ? null : () => openTaskInWork(taskIn, { repository: top ?? vaultPath, openFolder: vaultPath })} onClose={takeBack.closeSaid} onReturn={() => takeBack.ask({ picked: takeBack.said!.ids, bringsBack: !takeBack.said!.bringsBack, hasOwnFolder: false })} />}
         {opened === null ? <div className={EMPTY_PAGE} /> : (
           <div data-testid="git-agents-page" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-(--git-edge) pb-8">
             <header className="flex items-start gap-4 pt-3.5 pb-3">
@@ -124,11 +127,11 @@ function Facts({ opened: { requests } }: { opened: Opened }) {
   const words = useAgentsWords();
   const { t } = words;
   const once = (of: (string | null)[]) => [...new Set(of.filter((each) => each !== null && each !== ""))].join(", ");
+  const tasks = new Set(requests.map(({ task }) => task)).size;
   const facts = [
     t("filesOf", { count: filesIn(requests), requests: requests.length }),
     once(requests.map(({ agent }) => words.agent(agent))),
-    once(requests.map(({ taskTitle }) => taskTitle)),
-    once(requests.map(({ branch }) => branch)),
+    ...(tasks > 1 ? [t("tasksOf", { count: tasks })] : [once(requests.map(({ taskTitle }) => taskTitle)), once(requests.map(({ branch }) => branch))]),
   ];
   return <p data-testid="git-agents-facts" className="mt-0.5 text-body [overflow-wrap:anywhere] text-[color:var(--color-text-secondary)]">{facts.filter(Boolean).join(" · ")}</p>;
 }

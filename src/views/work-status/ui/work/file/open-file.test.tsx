@@ -16,7 +16,7 @@ import WorkScreen from '../WorkScreen';
 import { keptFiles } from './kept-files';
 
 const NOW = 1_766_400_000_000;
-const [first, second] = ['first', 'second'].map((id, index): StartedTask => ({ ...startedTask, id, title: id, folder: `/sample/${id}`, startedAt: index, terminals: [{ ...startedTask.terminals[0]!, id: `t-${id}` }] })) as [StartedTask, StartedTask];
+const [first, second] = ['first', 'second'].map((id, index): StartedTask => ({ ...startedTask, id, title: id, folder: `/sample/${id}`, startedAt: index, terminals: [{ ...startedTask.terminals[0]!, id: `t-${id}` }, ...(id === 'second' ? [{ ...startedTask.terminals[0]!, id: 'shell', kind: 'shell' as const, agent: null }] : [])] })) as [StartedTask, StartedTask];
 
 const answers = vi.hoisted(() => new Map<string, StartedWorkFileOutput>());
 const lists = vi.hoisted(() => ({ now: null as unknown }));
@@ -207,6 +207,20 @@ it('keeps the file of a task through another task and through leaving the screen
   render(screenOf(RESTS));
   expect(await screen.findByText('the new text')).toBeInTheDocument();
   expect(JSON.stringify([...keptFiles.read()])).not.toContain('text');
+});
+
+it('offers the file again beside another terminal of the task, where no file is in sight, and opens it with one press', async () => {
+  await openFile(RESTS);
+  fireEvent.click(document.querySelector('[data-row-button="second"]')!);
+  fireEvent.click(fileRow('src/b.ts'));
+  await screen.findByText('the new text');
+  act(() => workDesk.showTerminal('second', 'shell'));
+  expect(text()).toBeNull();
+  const button = screen.getByTestId('work-see-changes');
+  expect(button).toHaveTextContent('See the changes');
+  fireEvent.click(button);
+  expect(await screen.findByText('the new text')).toBeInTheDocument();
+  expect(button).toHaveTextContent('Close the changes');
 });
 
 it('does not stand over a task that asks as the person comes to it', async () => {
