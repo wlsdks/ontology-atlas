@@ -84,6 +84,13 @@ export function useGithub(vaultPath: string | null, standing: unknown) {
   const underWay = useRef<ReadonlySet<GithubSubject>>(NOTHING_ASKED);
   const turn = useRef<Promise<unknown>>(Promise.resolve());
 
+  const settle = (subject: GithubSubject, failure: GithubFailure | null) => {
+    const others = [...latestFailures.current].filter(([key]) => key !== subject);
+    latestFailures.current = new Map(failure === null ? others : [...others, [subject, failure]]);
+    rememberFailures(latestFailures.current);
+    setNowMs(Date.now());
+  };
+
   /** Answers whether GitHub did. A second press while the first is under way does nothing. */
   const ask = async (subject: GithubSubject, send: (vault: string) => Promise<{ failure: GithubFailure | null; land?: () => void }>): Promise<boolean> => {
     if (vaultPath === null || underWay.current.has(subject)) return false;
@@ -99,10 +106,7 @@ export function useGithub(vaultPath: string | null, standing: unknown) {
     if (shownVault.current === vaultPath) {
       show();
       land?.();
-      const others = [...latestFailures.current].filter(([key]) => key !== subject);
-      latestFailures.current = new Map(failure === null ? others : [...others, [subject, failure]]);
-      rememberFailures(latestFailures.current);
-      setNowMs(Date.now());
+      settle(subject, failure);
     }
     mark(new Set([...underWay.current].filter((each) => each !== subject)));
     return failure === null;
@@ -146,11 +150,13 @@ export function useGithub(vaultPath: string | null, standing: unknown) {
     if (jobsOf(run) === null && limitedUntil === null) void askRun(run);
   };
   const isFollowed = place?.isFollowed === true;
-  useGithubFollow({
+  const nextAskAt = useGithubFollow({
     vaultPath,
     isOn: isFollowed,
     openRuns,
-    onAsked: async ({ runId, failure }) => {
+    onOff: () => void read().then((show) => show()),
+    onAsked: async ({ about, failure }) => {
+      const runId = about.kind === "jobs" ? about.runId : null;
       const show = await read();
       // Rust holds those jobs by now, so this asks GitHub nothing.
       const jobs = runId === null || failure !== null || vaultPath === null ? null : await askGithubRun(vaultPath, runId);
@@ -158,9 +164,10 @@ export function useGithub(vaultPath: string | null, standing: unknown) {
       show();
       const run = Object.values(latestAnswer.current?.commits ?? {}).flatMap(({ runs }) => runs).find(({ id }) => id === runId);
       if (jobs !== null && "ok" in jobs && run !== undefined) keepRun(run, jobs.ok);
-      latestFailures.current = failure === null ? NO_FAILURES : new Map([["runs", failure]]);
-      rememberFailures(latestFailures.current);
-      setNowMs(Date.now());
+      const sentTo = about.kind === "arrival" ? place?.deployments?.environments.find(({ id }) => id === about.deploymentId)?.hash : undefined;
+      if (about.kind === "arrival") {
+        if (sentTo !== undefined) settle(`arrival:${sentTo}`, failure);
+      } else settle(about.kind === "jobs" ? `run:${about.runId}` : about.kind, failure);
     },
   });
   const [isSwitching, setSwitching] = useState(false);
@@ -196,6 +203,8 @@ export function useGithub(vaultPath: string | null, standing: unknown) {
     foldRun,
     /** Atlas asks by itself while the page shows this repository. */
     isFollowed,
+    /** When Atlas asks next by itself, while that is known. */
+    nextAskAt,
     isSwitching,
     setFollowed,
   };

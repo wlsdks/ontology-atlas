@@ -21,6 +21,7 @@ use answers::{
     DeploymentBody, Deployments, JobsBody, Runs, RunsBody, StatusBody, Unusable, arrival_of,
     jobs_of,
 };
+use follow::FollowedSoFar;
 use follow::switches::Switches;
 use local::{DefaultBranch, deployments_here, runs_here};
 use shown::{
@@ -74,8 +75,16 @@ struct Kept {
     limit: Option<KnownLimit>,
     /// The last request, in seconds since 1970.
     last_at: Option<i64>,
-    /// Until when a repository that gave no answer is not asked without a press.
-    held: HashMap<PathBuf, i64>,
+    /// By the same folder.
+    followed: HashMap<PathBuf, FollowedSoFar>,
+}
+
+/// Who has a request sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum By {
+    Press,
+    /// Nobody now: the switch of the repository has to stand as the request leaves.
+    Switch,
 }
 
 #[derive(Clone, Copy)]
@@ -187,6 +196,7 @@ impl GithubChecks {
 
     pub(crate) fn runs(
         &self,
+        by: By,
         vault: &AskedVault,
         budget: &Budget,
     ) -> Result<GithubRuns, GithubFailure> {
@@ -198,7 +208,8 @@ impl GithubChecks {
         let fetched = default
             .as_ref()
             .map_or_default(|branch| branch.fetched(&git));
-        let (body, asked_at) = self.ask::<RunsBody>(&path, budget)?;
+        let (body, asked_at) =
+            self.ask::<RunsBody>(by, (&place.key, &repository), &path, budget)?;
         let runs = Arc::new(Runs::read(body, &repository, &fetched, asked_at)?);
         self.kept().started(&place.key, &repository).renew(&runs);
         let limit = self.limit();
@@ -209,6 +220,7 @@ impl GithubChecks {
     /// again only where `again` says so.
     pub(crate) fn run(
         &self,
+        by: By,
         vault: &AskedVault,
         id: &str,
         again: bool,
@@ -235,7 +247,8 @@ impl GithubChecks {
             "repos/{repository}/actions/runs/{}/jobs?filter=latest&per_page=100",
             run.id.0
         );
-        let (body, asked_at) = self.ask::<JobsBody>(&path, budget)?;
+        let (body, asked_at) =
+            self.ask::<JobsBody>(by, (&place.key, &repository), &path, budget)?;
         let jobs = jobs_of(body, &repository, &run, attempt, asked_at);
         if let Some(answers) = self.kept().of(&place.key, &repository) {
             answers.opened.insert(run.id.0, jobs.clone());
@@ -245,12 +258,14 @@ impl GithubChecks {
 
     pub(crate) fn deployments(
         &self,
+        by: By,
         vault: &AskedVault,
         budget: &Budget,
     ) -> Result<GithubDeployments, GithubFailure> {
         let (place, repository) = Place::on_github(vault, budget)?;
         let path = format!("repos/{repository}/deployments?per_page=100");
-        let (body, asked_at) = self.ask::<Vec<DeploymentBody>>(&path, budget)?;
+        let (body, asked_at) =
+            self.ask::<Vec<DeploymentBody>>(by, (&place.key, &repository), &path, budget)?;
         let sent = Deployments::read(body, asked_at)?;
         let sent = {
             let mut kept = self.kept();
@@ -266,6 +281,7 @@ impl GithubChecks {
 
     pub(crate) fn arrival(
         &self,
+        by: By,
         vault: &AskedVault,
         id: &str,
         budget: &Budget,
@@ -279,7 +295,8 @@ impl GithubChecks {
             return Err(GithubFailure::Unreadable);
         }
         let path = format!("repos/{repository}/deployments/{id}/statuses?per_page=1");
-        let (body, asked_at) = self.ask::<Vec<StatusBody>>(&path, budget)?;
+        let (body, asked_at) =
+            self.ask::<Vec<StatusBody>>(by, (&place.key, &repository), &path, budget)?;
         let arrival = arrival_of(&body, asked_at);
         let mut kept = self.kept();
         let answers = kept.of(&place.key, &repository);
@@ -289,9 +306,11 @@ impl GithubChecks {
         Ok(arrival)
     }
 
-    /// One request, or none while GitHub is known to refuse.
+    /// One request about a repository, named by its folder and as on GitHub; none while GitHub is known to refuse.
     fn ask<Body: DeserializeOwned>(
         &self,
+        by: By,
+        (key, repository): (&Path, &str),
         path: &str,
         budget: &Budget,
     ) -> Result<(Body, Moment), GithubFailure> {
@@ -300,6 +319,10 @@ impl GithubChecks {
             return Err(GithubFailure::Limited {
                 resets_at: limit.resets_at,
             });
+        }
+        // It may have been switched off while the request waited for its turn.
+        if by == By::Switch && !self.switches.is_on(key, repository) {
+            return Err(GithubFailure::Unreadable);
         }
         let limit = budget
             .at_most(REQUEST_LIMIT)
@@ -320,9 +343,14 @@ impl GithubChecks {
         }
         let is_answered = answer.status < 400;
         match parse(&meta, &answer.body, LONGEST_ANSWER, is_answered, now) {
-            Ok((body, _)) => serde_json::from_value(body)
-                .map(|body| (body, asked_at))
-                .map_err(|_| GithubFailure::Unreadable),
+            Ok((body, _)) => {
+                if let Some(followed) = self.kept().followed.get_mut(key) {
+                    followed.held_until = None;
+                }
+                serde_json::from_value(body)
+                    .map(|body| (body, asked_at))
+                    .map_err(|_| GithubFailure::Unreadable)
+            }
             Err(FetchError::RateLimited(until)) => {
                 let until = until.as_deref().and_then(Moment::parse);
                 let hold = KnownLimit {

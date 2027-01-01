@@ -4,8 +4,8 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, List, Moment, Operation, Subject, Text, wire};
 use granted_vault::AskedVault;
 
-use crate::github_checks::follow::Followed;
-use crate::github_checks::shown::{GithubFailure, RunId};
+use crate::github_checks::follow::{About, Followed};
+use crate::github_checks::shown::GithubFailure;
 use crate::reads::Reads;
 
 const LONGEST_ID: usize = 20;
@@ -28,9 +28,11 @@ pub(crate) enum GitGithubFollowRead {
     Off,
     /// Nothing is due before `next_at`, so nothing was asked.
     Waits { next_at: Moment },
+    /// The folder or Git could not be read, so nothing was asked; that may pass.
+    Unread,
     Asked {
-        /// The run whose jobs were asked for; they are known from now on.
-        run_id: Option<RunId>,
+        /// What was asked about; the answer is known from now on.
+        about: About,
         failure: Option<GithubFailure>,
         next_at: Moment,
     },
@@ -59,19 +61,25 @@ impl Fetches<GitGithubFollow> for Reads {
         input: GitGithubFollowInput,
         budget: &Budget,
     ) -> Result<GitGithubFollowRead, Halt<Infallible>> {
-        let open: Vec<&str> = input.open_runs.as_slice().iter().map(Text::as_str).collect();
-        let followed = self
-            .github
-            .follow(&input.vault_path, input.pushed_seconds_ago, &open, budget);
+        let open: Vec<&str> = input
+            .open_runs
+            .as_slice()
+            .iter()
+            .map(Text::as_str)
+            .collect();
+        let followed =
+            self.github
+                .follow(&input.vault_path, input.pushed_seconds_ago, &open, budget);
         Ok(match followed {
             Followed::Off => GitGithubFollowRead::Off,
             Followed::Waits { next_at } => GitGithubFollowRead::Waits { next_at },
+            Followed::Unread => GitGithubFollowRead::Unread,
             Followed::Asked {
-                run_id,
+                about,
                 failure,
                 next_at,
             } => GitGithubFollowRead::Asked {
-                run_id,
+                about,
                 failure,
                 next_at,
             },

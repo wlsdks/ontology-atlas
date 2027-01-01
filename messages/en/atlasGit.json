@@ -1103,7 +1103,8 @@
       "when": "Kept up to date, Atlas asks every few minutes, and only while you look at this repository in Git. Switch it off whenever you like.",
       "used": "GitHub's answer from {when}. All 60 questions of this hour are used, so Atlas asks again at {time}",
       "usedOff": "GitHub's answer from {when}. All 60 questions of this hour are used; you can ask again at {time}",
-      "justNow": "GitHub's answer from just now"
+      "justNow": "GitHub's answer from just now",
+      "next": "Atlas asks at {time}."
     }
   },
   "account": {

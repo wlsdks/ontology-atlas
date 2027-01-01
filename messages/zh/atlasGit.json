@@ -1103,7 +1103,8 @@
       "when": "自动查看只在你看这个仓库的 Git 界面时每隔几分钟进行一次，随时可以关闭。",
       "used": "{when} 从 GitHub 查看过。本小时的 60 次已用完，{time} 会再次查看",
       "usedOff": "{when} 从 GitHub 查看过。本小时的 60 次已用完，{time} 起可以再次查看",
-      "justNow": "刚刚从 GitHub 查看过"
+      "justNow": "刚刚从 GitHub 查看过",
+      "next": "{time} 查看。"
     }
   },
   "account": {

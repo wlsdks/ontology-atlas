@@ -642,8 +642,12 @@ has an answer.
   Atlas asks by itself: the runs every 2 minutes while one goes and every 10 otherwise,
   soon after a push from Atlas, the jobs of the runs that stand open, and the deployments
   with whether they arrived. One request at a time, spread over what GitHub answers in an
-  hour, of which the last 12 stay for presses. Leaving Git or hiding the window stops it.
-  Another `origin` needs a new press.
+  hour, of which the last 12 stay for presses; while GitHub does not say what is left, at
+  most one in 75 seconds. Before the first answer the page says when Atlas asks, and *Ask
+  now* asks sooner. A repository GitHub does not show is left alone for an hour, or until
+  a press is answered; a single run or deployment it does not show holds only itself back.
+  Leaving Git or hiding the window stops it, and so does *Off* for a request still waiting
+  for its turn. Another `origin` needs a new press.
 - **Without it, it asks on a press alone.** *Ask once* or *Ask now* is one request, the jobs of one run another,
   *Ask how far it is deployed* another, and whether a deployment arrived one for each
   environment on that commit. A press that asks says so in its hint, with the questions

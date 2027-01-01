@@ -45,6 +45,7 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
 }) {
   const t = useTranslations("atlasGit.github");
   const cost = useCost();
+  const momentOf = useMoment();
   const wordsOf = useNoAnswerWords();
   const { place, repository } = github;
   const answer = place?.answer ?? null;
@@ -128,7 +129,12 @@ export function GithubView({ vaultPath, github, inks, commit: named, nameCommit,
           {failure.kind === "not-found" ? <OnGithub href={`https://github.com/${repository}`}>{t("openOnGitHub")}</OnGithub> : null}
         </GithubLead>
       );
-    if (github.isFollowed) return <GithubLead title={t("placeLead")} body={t("asking")} />;
+    if (github.isFollowed)
+      return (
+        <GithubLead title={t("placeLead")} body={github.nextAskAt === null || isAsking ? t("asking") : t("follow.next", { time: momentOf(github.nextAskAt) })}>
+          {github.nextAskAt === null || github.limitedUntil !== null ? null : press({ variant: "outline" }, t("askAgain"))}
+        </GithubLead>
+      );
     return (
       <GithubLead title={t("placeLead")} body={<>{t("leaves", { repository })}<span className="mt-2 block">{t("follow.when")}</span></>}>
         <Button size="sm" variant="primary" data-testid="git-github-follow-start" busy={github.isSwitching} busyLabel={t("follow.start")} onClick={() => follow(true)}>{t("follow.start")}</Button>

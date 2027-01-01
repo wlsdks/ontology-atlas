@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 
+use crate::github_checks::By;
 use crate::github_checks::shown::{DeploymentArrival, GithubFailure};
 use crate::reads::Reads;
 use granted_vault::AskedVault;
@@ -48,10 +49,12 @@ impl Fetches<GitGithubDeployment> for Reads {
         budget: &Budget,
     ) -> Result<GitGithubDeploymentRead, Halt<Infallible>> {
         Ok(
-            match self
-                .github
-                .arrival(&input.vault_path, input.deployment_id.as_str(), budget)
-            {
+            match self.github.arrival(
+                By::Press,
+                &input.vault_path,
+                input.deployment_id.as_str(),
+                budget,
+            ) {
                 Ok(ok) => GitGithubDeploymentRead::Answered { ok },
                 Err(why) => GitGithubDeploymentRead::Failed { why },
             },

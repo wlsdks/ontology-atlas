@@ -50,6 +50,8 @@ declare module '@/shared/lib/atlas-client/call' {
   }
 }
 
+export type About = { "kind": "runs" } | { "kind": "jobs", runId: RunId, } | { "kind": "deployments" } | { "kind": "arrival", deploymentId: DeploymentId, };
+
 /**
  * The commits that only one of the two has.
  */
@@ -367,11 +369,11 @@ pushedSecondsAgo?: number | null,
  */
 openRuns: Array<string>, };
 
-export type GitGithubFollowRead = { "kind": "off" } | { "kind": "waits", nextAt: Moment, } | { "kind": "asked",
+export type GitGithubFollowRead = { "kind": "off" } | { "kind": "waits", nextAt: Moment, } | { "kind": "unread" } | { "kind": "asked",
 /**
- * The run whose jobs were asked for; they are known from now on.
+ * What was asked about; the answer is known from now on.
  */
-runId: RunId | null, failure: GithubFailure | null, nextAt: Moment, };
+about: About, failure: GithubFailure | null, nextAt: Moment, };
 
 export type GitGithubFollowSetInput = { vaultPath: AskedVault, isOn: boolean, };
 

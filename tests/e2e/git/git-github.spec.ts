@@ -100,6 +100,22 @@ test("a switch that was on before asks as Git opens, in whatever place", async (
   await expect.poll(() => requests).toEqual(["runs", "deployments"]);
 });
 
+test("while nothing is due yet it says when, and a press asks sooner; a failure stays with what it is about", async ({ page }) => {
+  const given = world({ isFollowed: true, isHeldUp: true, deployments: { kind: "unreachable" } });
+  const requests = await openGithub(page, given);
+  await expect(page.getByTestId("git-github-lead")).toContainText("Atlas asks at 01:32");
+  expect(requests).toEqual([]);
+  await page.getByTestId("git-github-ask").click();
+  await expect(page.getByTestId("git-github-asked")).toBeVisible();
+  await expect(page.getByTestId("git-github-strip")).toHaveCount(0);
+  given.isHeldUp = false;
+  await page.clock.fastForward("02:00");
+  await expect(page.getByTestId("git-github-strip")).toContainText("Atlas asks again within a few minutes");
+  await branch(page, "feat/pay").click();
+  await expect(page.getByTestId("git-run-jobs")).toBeVisible();
+  await expect(page.getByTestId("git-github-strip"), "an answer about a run says nothing of the deployments").toBeVisible();
+});
+
 test("a switch that could not be written down stays off and says so", async ({ page }) => {
   const requests = await openGithub(page, world({ keepsSwitch: false }));
   await page.getByTestId("git-github-follow-start").click();

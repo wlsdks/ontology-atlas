@@ -60,6 +60,8 @@ export interface GithubWorld {
   isFollowed?: boolean;
   /** `false` where the switch cannot be written down. */
   keepsSwitch?: boolean;
+  /** Another repository was asked about a moment ago, so nothing is due yet. */
+  isHeldUp?: boolean;
   /** How long an answer takes. */
   ms?: number;
 }
@@ -83,16 +85,17 @@ export async function fakeGithub(page: Page, world: GithubWorld): Promise<{ requ
   /** As Rust: one request that is due a call, and the next one is a long time off. */
   const follow = async (openRuns: readonly string[]): Promise<GitGithubFollowRead> => {
     if (!place.isFollowed) return { kind: "off" };
+    if (world.isHeldUp) return { kind: "waits", nextAt: new Date(Date.parse(NOW) + 75_000).toISOString() };
     const nextAt = new Date(Date.parse(NOW) + 600_000).toISOString();
-    const said = async (given: Promise<{ kind: "answered" } | { kind: "failed"; why: GithubFailure }>, runId: string | null = null): Promise<GitGithubFollowRead> => {
+    const said = async (given: Promise<{ kind: "answered" } | { kind: "failed"; why: GithubFailure }>, about: Extract<GitGithubFollowRead, { kind: "asked" }>["about"]): Promise<GitGithubFollowRead> => {
       const said = await given;
       const why = said.kind === "failed" ? said.why : undefined;
-      return { kind: "asked", runId, failure: why ?? null, nextAt: why === undefined ? NOW : nextAt };
+      return { kind: "asked", about, failure: why ?? null, nextAt: why === undefined ? NOW : nextAt };
     };
-    if (place.answer === null) return said(answer("runs", world.runs, (ok) => Object.assign(place, { answer: ok, limit: ok.limit })));
+    if (place.answer === null) return said(answer("runs", world.runs, (ok) => Object.assign(place, { answer: ok, limit: ok.limit })), { kind: "runs" });
     const unread = openRuns.find((id) => !known.has(id));
-    if (unread !== undefined) return said(answer(`run ${unread}`, world.jobs?.[unread], () => known.add(unread)), unread);
-    if (place.deployments === null && world.deployments !== undefined) return said(answer("deployments", world.deployments, (ok) => Object.assign(place, { deployments: ok })));
+    if (unread !== undefined) return said(answer(`run ${unread}`, world.jobs?.[unread], () => known.add(unread)), { kind: "jobs", runId: unread });
+    if (place.deployments === null && world.deployments !== undefined) return said(answer("deployments", world.deployments, (ok) => Object.assign(place, { deployments: ok })), { kind: "deployments" });
     return { kind: "waits", nextAt };
   };
   await fakeOperations(page, {
