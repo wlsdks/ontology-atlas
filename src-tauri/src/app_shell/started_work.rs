@@ -192,7 +192,7 @@ pub(crate) async fn started_work_continue(
         let conversation = work.conversation_to_go_on_with(task);
         let runs_elsewhere = |session: Uuid| {
             let running = crate::work_status::running::Running::of(&app);
-            session_reading::agent_sessions::runs_now(&running, &session.to_string())
+            crate::agent_sessions::runs_now(&running, &session.to_string())
         };
         if conversation.is_some_and(runs_elsewhere) {
             let why = Refusal::RunsElsewhere;
