@@ -72,6 +72,7 @@ function navigation(selected: string | null) {
     selectionCameraRef: ref(null),
     talkReachRef: ref(0),
     cameraGestureRevisionRef: ref(0),
+    heldCamera: { target: () => null },
   } as unknown as Parameters<typeof useTopologyCameraNavigation>[0];
   return { deps, dome };
 }
@@ -102,6 +103,22 @@ describe("useTopologyCameraNavigation: a resize in Neural", () => {
     dome.flight = { slug: "a", returnYaw: 0, returnPitch: 0, returnCamera: { tx: 0, ty: 0, tscale: 1 } };
     expect(reframe("settled")).toBe(true);
     expect(dome.flyRequest).toEqual({ slug: "a" });
+  });
+});
+
+describe("useTopologyCameraNavigation: a resize on the flat map", () => {
+  it("keeps the camera a reopened map was left on until the person moves it, then fits again", () => {
+    const { deps } = navigation(null);
+    const held: { camera: CameraTarget | null } = { camera: { tx: 40, ty: 8, tscale: 2 } };
+    deps.heldCamera = { target: () => held.camera };
+    deps.cameraTargetRef.current = { ...held.camera! };
+    renderHook(() => useTopologyCameraNavigation(deps));
+    const reframe = deps.reframeViewportRef.current!;
+    expect([reframe("tracking"), reframe("finalize-tracking"), reframe("settled")]).toEqual([false, false, false]);
+    expect(deps.cameraTargetRef.current).toEqual(held.camera);
+    held.camera = null;
+    expect(reframe("settled")).toBe(true);
+    expect(deps.cameraTargetRef.current).not.toEqual({ tx: 40, ty: 8, tscale: 2 });
   });
 });
 
