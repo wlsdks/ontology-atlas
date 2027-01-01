@@ -132,7 +132,11 @@
     },
     "gap": "Not recorded while this screen was closed",
     "rowCores": "<value>{cores}</value> <unit>cores</unit>",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
+    "autoClearOffer": {
+      "message": "{size} GB of build cache has piled up",
+      "open": "Set auto-clear"
+    }
   },
   "group": {
     "working": "Working",
@@ -417,14 +421,12 @@
     "cpu": "CPU",
     "memory": "Memory",
     "range": "{minutes} min",
-    "tools": "Tool uses <unit>per 20 s</unit>",
     "failed": "Failed",
     "commits": "{count, plural, one {commit} other {# commits}}",
     "uses": "{count, plural, one {# use} other {# uses}}",
     "wait": "Needs you",
     "recordedFrom": "Recorded from {time}",
     "first": "The first figure comes in about 5 seconds.",
-    "running": "running",
     "summary": "Now {now} · high {high} · {time}",
     "time": "Time",
     "toolsColumn": "Tool uses"

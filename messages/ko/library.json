@@ -233,11 +233,8 @@
   },
   "eyebrow": "이 폴더 안",
   "index": {
-    "tab": "색인",
-    "aria": "색인이 보여 줄 목록",
     "sources": "자료 {count, number}",
-    "wiki": "위키 {count, number}",
-    "about": "이 폴더에 무엇이 있는지"
+    "wiki": "위키 {count, number}"
   },
   "start": {
     "title": "가지고 있는 자료를 넣으세요",

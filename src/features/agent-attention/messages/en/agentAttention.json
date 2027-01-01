@@ -37,10 +37,6 @@
     "diskCleared": {
       "message": "Build cache auto-cleared: {size} GB more free",
       "open": "Show"
-    },
-    "autoClearOffer": {
-      "message": "{size} GB of build cache has piled up",
-      "open": "Set auto-clear"
     }
   },
   "settings": {

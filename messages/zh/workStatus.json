@@ -132,7 +132,11 @@
     },
     "gap": "此页面关闭期间没有记录",
     "rowCores": "<value>{cores}</value><unit> 核 </unit>",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
+    "autoClearOffer": {
+      "message": "构建缓存已累积 {size} GB",
+      "open": "设置自动清除"
+    }
   },
   "group": {
     "working": "工作中",
@@ -417,14 +421,12 @@
     "cpu": "CPU",
     "memory": "内存",
     "range": "{minutes} 分钟",
-    "tools": "工具使用 <unit> 每 20 秒 </unit>",
     "failed": "失败",
     "commits": "{count} 次提交",
     "uses": "{count} 次",
     "wait": "等你决定",
     "recordedFrom": "从 {time} 开始记录",
     "first": "约 5 秒后显示第一个数值。",
-    "running": "运行中",
     "summary": "现在 {now} · 最高 {high} · {time}",
     "time": "时间",
     "toolsColumn": "工具使用"

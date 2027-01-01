@@ -30,7 +30,8 @@ name that stands only in a comment or a test does not count as a reader (2026-12
 ## What we compared it with
 
 Searching for the last word of a text's name, refused: every name passed, since a word like `title`
-stands somewhere. Letting the type checker know all names, refused: it cannot follow a composed one.
+stands somewhere. Letting the type checker alone know all names, refused: it cannot follow a composed one
+whose gap is any string.
 
 ## What it can miss, and when to go back
 
@@ -42,6 +43,13 @@ part of the catalogue that has the same last word. Until 2026-12-24 every name d
 of the library also excused a dead `questionLabel` of the pull request list. Where a file says which
 part of the catalogue it reads, a name now counts for that part alone. That found 22 more unread
 texts, removed in all four languages.
+
+Until 2027-01-01 a composed name also excused any word the code has somewhere: `list.${standing}` excused
+`list.folderEmpty` of a feature that had been taken out, because `folder` and `empty` are words of other
+code. The type checker knows that `standing` is one of a few values, so such a name now reads those values alone;
+480 of 527 composed names have such a type. A removal replayed without its texts had passed; now ten of its
+eleven texts are named. It found 14 more unread texts, removed in all four languages, and the hint of a check that
+ran too long, which was written and never shown. The test takes 4.5 to 6 s where it took 2.2 s.
 
 ## Where the idea came from
 

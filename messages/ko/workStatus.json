@@ -132,7 +132,11 @@
     },
     "gap": "화면을 닫아 둔 동안 기록 없음",
     "rowCores": "<value>{cores}</value> <unit>코어</unit>",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
+    "autoClearOffer": {
+      "message": "빌드 캐시가 {size} GB 쌓였어요",
+      "open": "자동 비우기 설정"
+    }
   },
   "group": {
     "working": "작업 중",
@@ -417,14 +421,12 @@
     "cpu": "CPU",
     "memory": "메모리",
     "range": "{minutes}분",
-    "tools": "도구 사용 <unit>20초마다</unit>",
     "failed": "실패",
     "commits": "{count, plural, =1 {커밋} other {커밋 {count}개}}",
     "uses": "{count}번",
     "wait": "답을 기다림",
     "recordedFrom": "{time}부터 기록",
     "first": "약 5초 뒤에 첫 수치가 나와요.",
-    "running": "실행 중",
     "summary": "지금 {now} · 최고 {high} · {time}",
     "time": "시각",
     "toolsColumn": "도구 사용"

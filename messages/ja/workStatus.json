@@ -132,7 +132,11 @@
     },
     "gap": "画面を閉じていた間の記録はありません",
     "rowCores": "<value>{cores}</value> <unit>コア</unit>",
-    "rowMemory": "<value>{gb}</value> <unit>GB</unit>"
+    "rowMemory": "<value>{gb}</value> <unit>GB</unit>",
+    "autoClearOffer": {
+      "message": "ビルドキャッシュが{size} GBたまっています",
+      "open": "自動削除を設定"
+    }
   },
   "group": {
     "working": "作業中",
@@ -417,14 +421,12 @@
     "cpu": "CPU",
     "memory": "メモリ",
     "range": "{minutes}分",
-    "tools": "ツール使用<unit>20秒ごと</unit>",
     "failed": "失敗",
     "commits": "コミット{count}件",
     "uses": "{count}回",
     "wait": "確認待ち",
     "recordedFrom": "{time}から記録",
     "first": "約5秒後に最初の数値が出ます。",
-    "running": "実行中",
     "summary": "現在{now} · 最高{high} · {time}",
     "time": "時刻",
     "toolsColumn": "ツール使用"

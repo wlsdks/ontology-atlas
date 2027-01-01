@@ -30,7 +30,7 @@ interface Seen {
  */
 export function AutoClearOffer() {
   const { root } = useWorkRepository(true);
-  const t = useTranslations('agentAttention.notice.autoClearOffer');
+  const t = useTranslations('workStatus.computer.autoClearOffer');
   const toast = useToast();
   const isSaid = useRef(false);
 

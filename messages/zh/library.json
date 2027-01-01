@@ -233,11 +233,8 @@
   },
   "eyebrow": "此文件夹中",
   "index": {
-    "tab": "索引",
-    "aria": "索引显示的列表",
     "sources": "来源 {count, number}",
-    "wiki": "Wiki {count, number}",
-    "about": "此文件夹的内容"
+    "wiki": "Wiki {count, number}"
   },
   "start": {
     "title": "添加你已有的文档",

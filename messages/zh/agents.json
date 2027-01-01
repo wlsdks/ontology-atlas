@@ -18,7 +18,6 @@
       "checking": "正在检查",
       "cantDetect": "无法检测",
       "install": "未安装",
-      "needsNode": "需要 Node.js",
       "detecting": "正在查找",
       "noInAppChatYet": "暂无应用内对话"
     },

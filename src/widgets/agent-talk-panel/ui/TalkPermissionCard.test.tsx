@@ -302,7 +302,7 @@ describe('task-bound meaning review: execution permission and meaning judgment a
         `the ${authority} row could only say unknown here, so it is not drawn`,
       ).toBeNull();
     }
-    expect(screen.getByTestId('talk-permission-card').textContent).not.toContain(KO.taskReview.authority.unknown);
+    expect(screen.getByTestId('talk-permission-card').textContent).not.toContain('알 수 없음');
     const effect = screen.getByTestId('task-review-allow-scope');
     expect(effect).toHaveTextContent(KO.taskReview.allowEffectNamed.replace('{name}', 'refund'));
     for (const word of ['의미', '코드 검증', '머지', '배포']) {
@@ -775,7 +775,7 @@ describe('a one-field patch: the decision first, the evidence after', () => {
     expect(screen.queryByTestId('task-review-action-scope')).toBeNull();
     expect(screen.queryByTestId('task-review-authority-meaning')).toBeNull();
     const text = screen.getByTestId('talk-permission-card').textContent ?? '';
-    expect(text).not.toContain(KO.taskReview.authority.unknown);
+    expect(text).not.toContain('알 수 없음');
     expect(text).not.toContain('동작 범위');
     expect(screen.getByTestId('task-review-allow-scope')).toHaveTextContent(KO.taskReview.allowEffectNamed.replace('{name}', 'probe-delivery'));
   });

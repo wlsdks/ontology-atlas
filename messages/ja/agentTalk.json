@@ -170,10 +170,6 @@
       "unknown": "不明",
       "authority": {
         "meaning": "意味",
-        "code": "コード検証",
-        "merge": "マージ",
-        "deployment": "デプロイ",
-        "unknown": "不明",
         "pending": "確認待ち",
         "accepted": "承認済み"
       },
