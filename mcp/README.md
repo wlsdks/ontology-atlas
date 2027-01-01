@@ -1200,7 +1200,8 @@ once. It is no concept, and no vault read or query returns it.
   pressed for this ticket in Tickets › Relations. Only the app writes them, and
   they widen no scope. `start_ticket` answers the two places as `settles:
   { scope, also_changed }`, by the names of now: tickets with `scope` as their
-  scope often changed `also_changed` too. A place is `null` where its concept is gone and
+  scope often changed `also_changed` too. `next` says that this is the past and
+  no permission to change more. A place is `null` where its concept is gone and
   another one has its name, which `concepts_not_known` then tells. `settles` is
   `null` on any other ticket.
 - **A ticket follows its concepts.** `may_change` and `must_not_change` stay in the

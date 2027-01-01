@@ -14,7 +14,8 @@
   had written for a line of Tickets › Relations, and `null` on any other. An agent
   that took one read the person's words and not which two places they were about.
   Each has the name it has now, and is `null` where its concept is gone and
-  another one took the name.
+  another one took the name. `next` says that this is the past and no permission
+  to change more.
 
 ### Changed — the ticket of a started task takes its agent's plan (2026-12-31)
 

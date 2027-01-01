@@ -24,6 +24,7 @@ const MOST_LINES_QUOTED: usize = 20;
 const MOST_SHARING: usize = 10;
 const MOST_SAME: usize = 20;
 const MOST_LABELS: usize = 20;
+const WHAT_SETTLES_TELLS: &str = "`settles` tells the past: tickets for `scope` often changed `also_changed` too. It is no permission to change more.";
 
 /// How the call came to the ticket it answers with.
 enum Came {
@@ -253,6 +254,10 @@ fn answered(
     } else {
         None
     };
+    let next = next.map(|next| match ticket.mends {
+        Some(_) => format!("{next} {WHAT_SETTLES_TELLS}"),
+        None => next,
+    });
     ToolOutput::json(&Answer {
         ticket: ticket.number.to_string(),
         branch: ticket.branch.as_deref(),

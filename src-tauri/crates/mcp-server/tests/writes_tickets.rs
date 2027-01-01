@@ -731,9 +731,15 @@ fn an_agent_that_takes_a_ticket_reads_which_two_places_it_is_to_settle() {
     let take = json!({ "take": "T-1", "may_change": ["src/"], "done_when": ["it says so"] });
     let plain = agent.gets("start_ticket", &json!({ "take": "T-2" }));
     assert_eq!(plain["settles"], Value::Null);
+    let says_the_past = |answer: &Value| {
+        let next = answer["next"].as_str().expect("what is next");
+        next.contains("`settles` tells the past") && next.contains("no permission")
+    };
+    assert!(!says_the_past(&plain), "{plain}");
     for arguments in [json!({ "take": "T-1" }), take] {
         let told = agent.gets("start_ticket", &arguments);
         assert_eq!(told["settles"], line);
+        assert!(says_the_past(&told), "{told}");
     }
 }
 
