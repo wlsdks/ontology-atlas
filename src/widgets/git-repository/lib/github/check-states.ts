@@ -15,19 +15,11 @@ export function markOfCommit(answer: GithubRuns | null, hash: string): { state: 
 /** Its pressing asks for the jobs, for something in it is not over or went wrong. */
 export const asksOnOpen = (state: CheckState): boolean => state === "failed" || state === "waiting" || state === "running";
 
-/** More jobs than this fold those that passed. */
-const JOBS_AT_A_LOOK = 8;
-
-export interface FoldedJobs {
-  shown: CheckJob[];
-  /** Folded into one line between those before and after them; empty where all are shown. */
-  folded: CheckJob[];
-}
-
-/** Of jobs in the order Rust gives them, the gravest first. */
-export function foldPassed(jobs: readonly CheckJob[], isUnfolded: boolean): FoldedJobs {
-  if (isUnfolded || jobs.length <= JOBS_AT_A_LOOK) return { shown: [...jobs], folded: [] };
-  return { shown: jobs.filter(({ state }) => state !== "passed"), folded: jobs.filter(({ state }) => state === "passed") };
+/** How many are in each state, in the order they come first. */
+export function countsOfStates(jobs: readonly Pick<CheckJob, "state">[]): [CheckState, number][] {
+  const counts = new Map<CheckState, number>();
+  for (const { state } of jobs) counts.set(state, (counts.get(state) ?? 0) + 1);
+  return [...counts].sort(([a], [b]) => Number(b === "passed") - Number(a === "passed"));
 }
 
 export const ARRIVAL_MARK: Readonly<Record<ArrivalState, MarkState>> = { success: "passed", failure: "failed", pending: "running", inactive: "cancelled", unrecognized: "none" };

@@ -1068,13 +1068,18 @@
     "runs": {
       "title": "{count, plural, one {# CI run} other {# CI runs}}",
       "none": "No CI run for this commit",
-      "seen": "As of {time}"
+      "seen": "As of {time}",
+      "checked": "Checked {when}",
+      "checkedNow": "Checked just now",
+      "passed": "{count} passed"
     },
     "job": {
       "failedAt": "Failed at step {at} of {total}",
       "runningAt": "At step {at} of {total}",
       "waits": "Waits for someone to approve it on GitHub",
-      "passed": "{count, plural, one {# job passed} other {# jobs passed}}"
+      "count": "{count, plural, one {# job} other {# jobs}} {state, select, passed {passed} skipped {skipped} cancelled {cancelled} queued {queued} other {in another state}}",
+      "countMore": "{count} {state, select, passed {passed} skipped {skipped} cancelled {cancelled} queued {queued} other {in another state}}",
+      "between": ", "
     },
     "openOnGitHub": "Open on GitHub",
     "limit": {
@@ -1100,7 +1105,7 @@
     },
     "openLog": "Read the log on GitHub",
     "run": {
-      "started": "Started {when}"
+      "going": "{length} so far"
     },
     "follow": {
       "start": "Keep up to date",

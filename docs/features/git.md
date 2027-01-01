@@ -653,13 +653,13 @@ has an answer.
   a press is answered; a single run or deployment it does not show holds only itself back.
   Leaving Git or hiding the window stops it, and so does *Off* for a request still waiting
   for its turn. Another `origin` needs a new press.
-- **Without it, it asks on a press alone.** *Ask once* or *Ask now* is one request, the jobs of one run another,
-  *Ask how far it is deployed* another, and whether a deployment arrived one for each
-  environment on that commit. A press that asks says so in its hint, with the questions
-  left this hour once GitHub told. Arriving, coming back and opening a commit whose runs
-  passed ask nothing. A request sends the repository's name, this computer's internet
-  address and the Atlas version. The answers stand until Atlas quits and are never written
-  to disk.
+- **Without it, it asks on a press alone.** *Ask once* or *Ask now* is one request, the jobs
+  of one run another, *Ask how far it is deployed* another, and whether a deployment arrived
+  one for each environment on that commit. A press that asks says so in its hint, with the
+  questions left this hour once GitHub told. Arriving, coming back and opening a commit ask
+  nothing; only a press on a branch whose run failed, waits or goes on asks for that run's
+  jobs too. A request sends the repository's name, this computer's internet address and the
+  Atlas version. The answers stand until Atlas quits and are never written to disk.
 - **The figure** says first whether the newest commit of the default branch passed CI. Beside
   that stand its newest commits, as many as fit, at most 36, the newest at the right, each
   with its state by shape and ink. A dot is a commit that GitHub ran nothing for, that was not
@@ -676,9 +676,13 @@ has an answer.
   not checked, and names the owner of a fork, which never counts for the figure. Five that passed
   are shown, the others behind a press.
 - **An opened commit** shows its deployments and its runs over its files, here and in
-  History. A run opens to its jobs on one scale of time, with the step that failed. The log
-  is on GitHub, where a link leads. A run that had not ended is drawn as of the moment it
-  was seen, without anything that moves; *Ask now* looks once more.
+  History, with when GitHub was asked. A run that failed, waits or goes on stands first and
+  open; those that passed are one row with their number, which a press unfolds. Opening the
+  commit asks nothing: a run whose jobs are not known yet offers *Ask now*. Once they are
+  known, it shows the job that failed or goes on with its step, a bar with a part for each step
+  where there are at most 30, and how many other jobs passed or were skipped. The log is on
+  GitHub, where a press leads. What goes on is drawn as of the moment it was seen, without
+  anything that moves.
 - **History** says on a commit's line, in place of its dot, what CI said, once GitHub was asked,
   and before its sentence where it was deployed.
 - **Without an answer** the page says which it is: a limit with the time it ends, a

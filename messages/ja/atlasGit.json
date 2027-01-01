@@ -1068,13 +1068,18 @@
     "runs": {
       "title": "CIの実行{count}件",
       "none": "このコミットのCI実行はありません",
-      "seen": "{time}時点"
+      "seen": "{time}時点",
+      "checked": "{when}に確認",
+      "checkedNow": "たった今確認",
+      "passed": "{count}件成功"
     },
     "job": {
       "failedAt": "{total}ステップ中{at}番目で失敗",
       "runningAt": "{total}ステップ中{at}番目",
       "waits": "GitHubで誰かが承認すると続きます",
-      "passed": "{count}件のジョブが成功"
+      "count": "ジョブ{count}件{state, select, passed {成功} skipped {スキップ} cancelled {キャンセル} queued {待機中} other {その他}}",
+      "countMore": "{count}件{state, select, passed {成功} skipped {スキップ} cancelled {キャンセル} queued {待機中} other {その他}}",
+      "between": "、"
     },
     "openOnGitHub": "GitHubで開く",
     "limit": {
@@ -1100,7 +1105,7 @@
     },
     "openLog": "GitHubでログを見る",
     "run": {
-      "started": "{when}に開始"
+      "going": "{length}経過"
     },
     "follow": {
       "start": "自動で確認",

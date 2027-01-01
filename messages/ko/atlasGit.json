@@ -1068,13 +1068,18 @@
     "runs": {
       "title": "CI 실행 {count}개",
       "none": "이 커밋에는 CI 실행이 없어요",
-      "seen": "{time}에 본 모습"
+      "seen": "{time}에 본 모습",
+      "checked": "{when}에 확인함",
+      "checkedNow": "방금 확인함",
+      "passed": "{count}개 통과"
     },
     "job": {
       "failedAt": "{total}단계 중 {at}단계에서 실패",
       "runningAt": "{total}단계 중 {at}단계",
       "waits": "누군가 GitHub에서 승인해야 이어져요",
-      "passed": "작업 {count}개 통과"
+      "count": "작업 {count}개 {state, select, passed {통과} skipped {건너뜀} cancelled {취소됨} queued {시작 전} other {다른 상태}}",
+      "countMore": "{count}개 {state, select, passed {통과} skipped {건너뜀} cancelled {취소됨} queued {시작 전} other {다른 상태}}",
+      "between": ", "
     },
     "openOnGitHub": "GitHub에서 열기",
     "limit": {
@@ -1100,7 +1105,7 @@
     },
     "openLog": "GitHub에서 로그 보기",
     "run": {
-      "started": "{when} 시작"
+      "going": "{length}째"
     },
     "follow": {
       "start": "자동으로 확인",

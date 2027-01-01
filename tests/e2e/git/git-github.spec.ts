@@ -139,12 +139,12 @@ test("asks GitHub on a press alone, and once for each thing", async ({ page }) =
   await expect(page.getByTestId("git-github-told")).toContainText("1 Failed, 1 Running");
 
   await branch(page, "feat/pay").click();
-  await expect(page.getByTestId("git-job-stop")).toContainText("Failed at step 7 of 12");
-  await expect(page.getByTestId("git-job-stop")).toContainText("pnpm checks:changed");
+  await expect(page.getByTestId("git-job").first()).toContainText("Failed at step 7 of 12");
+  await expect(page.getByTestId("git-job").first()).toContainText("pnpm checks:changed");
   expect(requests).toEqual(["runs", `run ${failing.id}`]);
   await close(page);
   await branch(page, "feat/pay").click();
-  await expect(page.getByTestId("git-job-stop")).toBeVisible();
+  await expect(page.getByTestId("git-job").first()).toBeVisible();
   await branch(page, "feat/ship").click();
   await expect(page.getByTestId("git-run")).toHaveAttribute("data-state", "passed");
   expect(requests).toHaveLength(2);
@@ -317,7 +317,7 @@ test("a run that goes on stands still, and the answer moves nothing", async ({ p
   expect(await boxes()).toEqual(before);
 
   await mark(page, main(0)).click();
-  await page.getByTestId("git-run-fold").click();
+  await page.getByTestId("git-run-ask").click();
   await expect(page.getByTestId("git-run-seen")).toHaveText("As of 01:31");
   const pane = page.getByTestId("git-commit-github");
   const isStill = () => page.getByTestId("git-github").evaluate((section) => section.getAnimations({ subtree: true }).every(({ playState }) => playState === "finished"));
@@ -346,20 +346,44 @@ test("forty branches, fourteen jobs and a step of three hundred letters keep the
   expect(await rows.evaluateAll((all) => [...new Set(all.map((row) => row.getBoundingClientRect().height))])).toEqual([28]);
 
   await rows.first().locator("[data-row-index]").click();
-  const passed = page.getByTestId("git-jobs-passed");
-  await expect(passed).toHaveText("12 jobs passed");
-  await passed.click();
+  await expect(page.getByTestId("git-run-others")).toHaveText("12 jobs passed, 1 cancelled");
   const job = page.getByTestId("git-job");
-  await expect(job).toHaveCount(14);
-  await expect(job.first()).toContainText("26h 0m");
-  await expect(job.nth(1)).toContainText("0s");
-  const { heights, isCut, scrolls } = await page.getByTestId("git-run-jobs").evaluate((box) => {
-    const lines = [...box.querySelectorAll('[data-testid="git-job"] > div:first-child')];
-    return { heights: [...new Set(lines.map((line) => line.getBoundingClientRect().height))], isCut: lines.some((line) => line.lastElementChild!.scrollWidth > line.lastElementChild!.clientWidth), scrolls: box.scrollWidth > box.clientWidth };
-  });
-  expect(heights).toEqual([32]);
-  expect(isCut).toBe(false);
+  await expect(job).toHaveCount(1);
+  await expect(job).toContainText("Failed at step 2 of 12");
+  await expect(job.locator("[data-step]")).toHaveCount(12);
+  await expect(job.locator('[data-step="now"]')).toHaveCount(1);
+  const { height, scrolls } = await page.getByTestId("git-run-jobs").evaluate((box) => ({ height: box.querySelector('[data-testid="git-job"] > p')!.getBoundingClientRect().height, scrolls: box.scrollWidth > box.clientWidth }));
+  expect(height).toBe(28);
   expect(scrolls).toBe(false);
+});
+
+test("an opened commit says first what failed or goes on, folds what passed, and asks nothing until a press", async ({ page }) => {
+  const late = runOf("Nightly", "failed", minutesAgo(40), minutesAgo(9));
+  const going = runOf("Browser suite", "running", minutesAgo(6));
+  const passed = ["Checks", "Links", "Map"].map((name) => runOf(name, "passed", minutesAgo(30), minutesAgo(20)));
+  const jobs = [jobOf("Part 1", "running", [minutesAgo(6), minutesAgo(6), null], { step: { number: 31, name: "Run tests", startedAt: minutesAgo(1) }, steps: 40 }), jobOf("Part 2", "passed", [minutesAgo(6), minutesAgo(6), minutesAgo(2)])];
+  const requests = await openGithub(page, world({ runs: runsOf({ [main(0)]: [late, going, ...passed] }, []), jobs: { [going.id]: { askedAt: NOW, startedAt: minutesAgo(6), endedAt: null, jobsTotal: 2, jobs } } }));
+  await askGithub(page);
+  await mark(page, main(0)).click();
+  const runs = page.getByTestId("git-run");
+  await expect(page.getByTestId("git-commit-github").getByRole("heading", { name: "5 CI runs" })).toBeVisible();
+  await expect(page.getByTestId("git-runs-checked")).toHaveText("Checked just now");
+  await expect(runs).toHaveText([/^NightlyFailed.*Read the log on GitHub/, /^Browser suiteRunning6m so far/]);
+  for (const index of [0, 1]) await expect(runs.nth(index).getByTestId("git-run-fold")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByTestId("git-runs-passed")).toHaveAccessibleName("3 passed, Checks, Links, Map");
+  await close(page);
+  await mark(page, main(0)).click();
+  await expect(runs).toHaveCount(2);
+  expect(requests, "opening a commit asks nothing").toEqual(["runs"]);
+
+  await runs.nth(1).getByTestId("git-run-ask").click();
+  await expect(runs.nth(1).getByTestId("git-job")).toContainText("At step 31 of 40, Run tests");
+  await expect(page.getByTestId("git-job-steps"), "forty parts are too thin to tell apart").toHaveCount(0);
+  await expect(page.getByTestId("git-run-others")).toHaveText("1 job passed");
+  await page.getByTestId("git-runs-passed").click();
+  await expect(runs).toHaveCount(5);
+  await expect(runs.nth(2).getByTestId("git-run-fold")).toHaveAttribute("aria-expanded", "false");
+  expect(requests).toEqual(["runs", `run ${going.id}`]);
 });
 
 test("History says what CI said on the line in place of the dot, and the environments before the sentence, in both of its lists", async ({ page }) => {
@@ -401,7 +425,7 @@ test("the keyboard alone goes from the sidebar to a step that failed and back, a
   await expect(branch(page, "feat/ship")).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("git-job-stop")).toBeVisible();
+  await expect(page.getByTestId("git-job").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("git-commit-github")).toHaveCount(0);
   await expect(branch(page, "feat/pay")).toBeFocused();

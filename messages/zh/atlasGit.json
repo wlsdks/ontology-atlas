@@ -1068,13 +1068,18 @@
     "runs": {
       "title": "{count} 次 CI 运行",
       "none": "此提交没有 CI 运行",
-      "seen": "{time} 时的状态"
+      "seen": "{time} 时的状态",
+      "checked": "{when} 查看",
+      "checkedNow": "刚刚查看",
+      "passed": "{count} 个通过"
     },
     "job": {
       "failedAt": "在第 {at} 步失败，共 {total} 步",
       "runningAt": "第 {at} 步，共 {total} 步",
       "waits": "需要有人在 GitHub 上批准后才会继续",
-      "passed": "{count} 个作业已通过"
+      "count": "{count} 个作业{state, select, passed {通过} skipped {已跳过} cancelled {已取消} queued {排队中} other {为其他状态}}",
+      "countMore": "{count} 个{state, select, passed {通过} skipped {已跳过} cancelled {已取消} queued {排队中} other {为其他状态}}",
+      "between": "，"
     },
     "openOnGitHub": "在 GitHub 上打开",
     "limit": {
@@ -1100,7 +1105,7 @@
     },
     "openLog": "在 GitHub 上查看日志",
     "run": {
-      "started": "{when} 开始"
+      "going": "已 {length}"
     },
     "follow": {
       "start": "自动查看",
