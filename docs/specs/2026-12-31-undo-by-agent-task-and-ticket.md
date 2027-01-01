@@ -48,7 +48,7 @@ these holds, and one that fails is not guessed at:
 
 - **A whole copy** of uncommitted text with words of somebody else in it (`cp a.txt a.bak`, or over a file that was there) is named and left, as it may be the last place of those words. It is known by the sum of its bytes among those that the looks found. A copy of text that is all the agent's own, or as a commit has it, and an empty file are the agent's. So is a file that it moved: both places go back in one undo. However often it was moved, an undo follows it step by step through every place it had, and where one of them stays as it is, the last one stays too. Each goes only once the places before it were written.
 
-- **What changed while a call waited for the look** was not written by the call. It is known by the time of the file, or as the file is not as it was read. Named and left.
+- **What changed while a call waited for the look** was not written by the call. It is known by the time of the file, or as the file is not as it was read. Named and left. Where no other call ran meanwhile, its text is read before the call goes, so it is known also where the call then moves or copies the file whole.
 
 - **Text with another home.** What an agent fetches with `git stash apply`, `git checkout mine -- .` or `git merge --squash mine` counts as its change while the stash or the branch is there, since an undo loses nothing then. Once the stash is dropped or the branch is deleted, by whomever, and no other branch of this computer leads to it, the steps since it was made name its files and leave them. The stashes and branches of the last look are kept beside the steps, so one that goes while Atlas is closed is missed at the next start. Two kinds of steps keep their undo: one that ran on the branch that went, as a task's branch does after a squash merge, and one whose undo only puts lines back. Where Git has nothing left of what went, where more than six went at once, or where the kept list cannot be read, nobody can say which files it held, so those of every step it may be in are named.
 
@@ -107,7 +107,7 @@ One more: a file that Git ignores is not copied. Where the agent itself deletes 
 
 One more: a copy is known whole alone. Where an agent put lines of the person's into another file (`cat a.txt b.txt > c.txt`), that file is the agent's, and an undo takes it out also where those lines stand nowhere else by then.
 
-One more: a call waits about a tenth of a second between the reading of a file and its start. Where the person saves in that moment in a file that stood as the commit has it, or in a new one, and the command then writes in that same file or moves it, nothing tells of the save. A tool that names its file has no such gap. On Linux and Windows the times of a disk may lie 20 ms behind the clock, so a new file of the last 20 ms counts as the command's there.
+One more: a call waits about a tenth of a second between the reading of a file and its start. Where the person saves in that moment in a file that stood as the commit has it, or in a new one, and the command then writes in that same file, moves it or copies it, nothing tells of the save. A file that differed from the commit before has the gap only where the command changes what it moved or copied, as with any partial copy. A tool that names its file has no such gap. On Linux and Windows the times of a disk may lie 20 ms behind the clock, so a new file of the last 20 ms counts as the command's there.
 
 ## Not in it
 

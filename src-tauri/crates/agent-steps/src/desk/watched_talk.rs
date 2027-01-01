@@ -140,7 +140,7 @@ impl WatchedTalk {
         let key = self.key(call);
         folder.open.insert(key.clone(), opens);
         if let Some(hold) = hold {
-            hold.ends(&mut folder, &[key], until);
+            hold.ends(&mut folder, &[key], until, &self.desk.settings.is_withheld);
         }
     }
 
@@ -189,7 +189,12 @@ impl WatchedTalk {
         for key in &asked {
             folder.is_now(key, Runs::AsToldOf);
         }
-        hold.ends(&mut folder, &asked, began + WAITS_FOR);
+        hold.ends(
+            &mut folder,
+            &asked,
+            began + WAITS_FOR,
+            &self.desk.settings.is_withheld,
+        );
         if began.elapsed() > WAITS_FOR
             && let Some(since) = &mut folder.since
         {
@@ -214,7 +219,12 @@ impl WatchedTalk {
         let hold = Hold::begins(&folder.top, folder.named_by(&calls));
         self.desk.turn_over(&mut folder, TurnsOver::BeforeAKey(key));
         folder.may_run(&calls);
-        hold.ends(&mut folder, &calls, key.goes_at);
+        hold.ends(
+            &mut folder,
+            &calls,
+            key.goes_at,
+            &self.desk.settings.is_withheld,
+        );
         Parted::InTime
     }
 

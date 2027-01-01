@@ -146,10 +146,6 @@ impl Call<'_> {
         };
         names_it || script.contains("git ")
     }
-
-    fn moves_its_file(&self) -> bool {
-        self.script.contains("mv ")
-    }
 }
 
 type Agents = [(&'static str, WatchedTalk)];
@@ -243,9 +239,7 @@ impl Round {
         // The one gap that is left, which the specification names.
         let shown = format!("git status --porcelain --untracked-files=all -- {file}");
         let is_shown = !sh(&shop, &shown).is_empty();
-        let is_told_apart = call.names.is_some()
-            || !call.may_write_in(&file)
-            || (is_shown && !call.moves_its_file());
+        let is_told_apart = call.names.is_some() || !call.may_write_in(&file) || is_shown;
         if !is_told_apart {
             return;
         }
