@@ -73,7 +73,7 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
   const isMismatch = chosen?.kind === "account" && !chosen.matches;
   // Before the first commit no email is on any. An account was chosen with its email in sight.
   const isUnfamiliar = head !== null && account === null && isAuthorUnfamiliar(identity);
-  const label = account !== null && !isMismatch ? account.label : identity.name;
+  const label = isMismatch ? t("wrongAccount") : account !== null ? account.label : identity.name;
   const hasAccounts = now !== null && now.accounts.length > 0;
   const isAdding = form === null ? isDraftTouched(draft) || (isMissing && !hasAccounts) : form === "open";
   const warning = isMismatch && account !== null ? t(mismatchKey(account, identity), { label: account.label, name: identity.name ?? "", email: identity.email ?? "" }) : isUnfamiliar ? t("unfamiliar") : null;
@@ -88,12 +88,13 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
         hint={identity.name === null ? t("title") : t("hint", { name: `${identity.name} · ${identity.email ?? ""}` })}
         spoken={warning}
         isOpen={open}
+        isFault={isMismatch}
         onClick={() => {
           if (open) accounts.forgetSaid();
           else setForm(null);
           setOpen(!open);
         }}
-        className="w-21 px-2"
+        className={cn("w-24", isMismatch ? "px-0.5" : "px-2")}
       />
       {open ? (
         <section

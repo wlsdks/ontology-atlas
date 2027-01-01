@@ -19,7 +19,7 @@ const OPEN = "bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-pri
 const DUE = "border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)] hover:bg-[color:var(--color-overlay-3)]";
 
 /** One act of the bar: its icon over the middle of its name, and beside the icon the count it has now. */
-export function BarPress({ icon: Icon, value, label, narrowLabel, spoken, hint, isDue = false, isWaiting = false, isOpen = false, isRunning = false, className, ...button }: {
+export function BarPress({ icon: Icon, value, label, narrowLabel, spoken, hint, isDue = false, isWaiting = false, isOpen = false, isFault = false, isRunning = false, className, ...button }: {
   /** `null` where nothing but the words is to be said. */
   icon: ComponentType<{ size?: number }> | null;
   /** Beside the icon: a count. */
@@ -35,6 +35,8 @@ export function BarPress({ icon: Icon, value, label, narrowLabel, spoken, hint, 
   isWaiting?: boolean;
   /** Its form stands open. */
   isOpen?: boolean;
+  /** Its words say that something is wrong. */
+  isFault?: boolean;
   isRunning?: boolean;
   /** Its width. */
   className: string;
@@ -49,7 +51,7 @@ export function BarPress({ icon: Icon, value, label, narrowLabel, spoken, hint, 
         {value === null || value === undefined ? null : <span className="absolute left-full pl-1">{value}</span>}
       </span>
       <span className="sr-only">{spoken ? `${label}, ${spoken}` : label}</span>
-      <span aria-hidden data-press-label="" className={cn("max-w-full truncate @max-[54rem]/git:hidden", isDue && !isWaiting && "font-[var(--font-weight-strong)]", narrowLabel !== undefined && "@max-[76rem]/git:hidden")}>{label}</span>
+      <span aria-hidden data-press-label="" className={cn("max-w-full truncate @max-[54rem]/git:hidden", isFault && "text-[color:var(--color-status-warning)]", isDue && !isWaiting && "font-[var(--font-weight-strong)]", narrowLabel !== undefined && "@max-[76rem]/git:hidden")}>{label}</span>
       {narrowLabel === undefined ? null : <span aria-hidden className="hidden max-w-full truncate @max-[76rem]/git:inline @max-[54rem]/git:hidden">{narrowLabel}</span>}
     </button>
   );
