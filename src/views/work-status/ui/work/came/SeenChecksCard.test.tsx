@@ -60,6 +60,9 @@ it('says that it saw no check only of code, by an agent at rest, and counts comm
   const { unmount } = draw(seenOf([]));
   expect(card()).toHaveTextContent('Atlas saw no check in 14 commands');
   unmount();
+  const ranNothing = draw(seenOf([], { commands: 0 }));
+  expect(card()).toHaveTextContent('Atlas saw no checkChecks inside');
+  ranNothing.unmount();
   const parts = draw(seenOf([], { heard: 'parts' }));
   expect(card()).toHaveTextContent('Atlas saw no checkAtlas did not hear all of this work.');
   parts.unmount();

@@ -193,6 +193,8 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const stepForm = stands.result ? 'card' : 'row';
   const isMerged = left?.trees[0]?.isMerged === true;
   const nextOfTask = task && left && isMerged && stepForm === 'card' && isRemovable(task) && left.trees.every(restsHere) ? <MergedStep key={`merged-${task.id}`} task={task} base={left.base} /> : task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stepForm} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={isAsked} isElsewhere={runsElsewhere(task, row?.session ?? null)} onContinue={(words) => workDesk.continueTask(task.id, words)} isNext={readingOfTask === 'read'} nowMs={nowMs} /> : null;
+  // What failed, or ran before the last edit, is settled before the work is committed.
+  const areChecksNext = rowChecksOf(end?.checks ?? null, changes, true) !== null;
   // With the pane folded, the changes and what failed would otherwise be passed over for the commit.
   const filesInOrder = arranged?.parts.flatMap(({ files }) => files.map(({ path }) => path)) ?? [];
   const firstToRead = nextToRead(filesInOrder, file.lastPath);
@@ -377,7 +379,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
             />
           </Area>
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
-          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} notes={notes.notes} isSeeNext={readingOfTask === 'unread' && !isAtWork && notes.notes.length === 0} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={leftOfTask} came={<>{checks}{came}{keepRules}</>} mergedInto={isMerged ? left.base : null} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
+          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} notes={notes.notes} isSeeNext={readingOfTask === 'unread' && !isAtWork && notes.notes.length === 0} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={areChecksNext ? <>{checks}{leftOfTask}</> : leftOfTask} came={<>{areChecksNext ? null : checks}{came}{keepRules}</>} mergedInto={isMerged ? left.base : null} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>}
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>

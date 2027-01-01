@@ -43,7 +43,7 @@ export function SeenChecksCard({ checks, changes, isWorking, nowMs, asks }: Seen
     return (
       <Card>
         <ul className="px-4 py-3">
-          <Row stands="none" isQuiet={false} says={checks.heard === 'all' ? t.rich('none', { count: checks.commands, who: Who }) : t.rich('noneUncounted', { who: Who })}>
+          <Row stands="none" isQuiet={false} says={checks.heard === 'all' && checks.commands > 0 ? t.rich('none', { count: checks.commands, who: Who }) : t.rich('noneUncounted', { who: Who })}>
             <span className={cn('col-span-2 col-start-2 text-body leading-body', SECONDARY)}>{t(checks.heard === 'all' ? 'noneWhy' : 'heardParts')}</span>
           </Row>
         </ul>

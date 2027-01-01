@@ -70,8 +70,11 @@ test("what Atlas saw of the checks stands above the report and ahead of it in th
   const checks = page.getByTestId("work-checks");
   await expect(checks.getByTestId("work-checks-row")).toContainText("3 tests failed");
   await expect(workRows(page).first().getByTestId("work-task-state")).toHaveText(/^3 tests failed/);
-  const [seen, came] = await Promise.all([checks, page.getByTestId("work-came")].map(async (each) => (await each.boundingBox())!));
-  expect(came.y - seen.y - seen.height, "a gap between the two cards").toBeCloseTo(8, 0);
+  // A failure is settled before the work is committed, and what the agent says comes behind both.
+  const cards = [checks, page.getByTestId("work-left"), page.getByTestId("work-came")];
+  const [seen, left, came] = await Promise.all(cards.map(async (each) => (await each.boundingBox())!));
+  expect(left.y - seen.y - seen.height, "a gap between the two cards").toBeCloseTo(8, 0);
+  expect(came.y - left.y - left.height, "a gap between the two cards").toBeCloseTo(8, 0);
   await expect(page.getByTestId("work-file").last()).toBeInViewport({ ratio: 1 });
   await checks.getByTestId("work-checks-passed").click();
   await expect(checks.getByTestId("work-checks-command")).toHaveText(["pnpm test -- cart 2>&1 | tail -20", "pnpm typecheck"]);

@@ -296,6 +296,7 @@ on the right, under
   failure, run the check again or run tests. The task's row says a failure until the check runs again or the work is
   in the main branch, and once that files changed after a check; the worktree board says the same. It is there after a
   restart, as Atlas keeps it with the end.
+  A failure, and a check that ran before the last edit, stands before the offer to commit.
 - **While the pane is folded**, as in a small window, the row by the message box has the changes read first, and says there what
   failed, before it offers the commit.
 - **Once it is merged.** The first card says that the base branch holds the work and offers to delete the task, which asks first
