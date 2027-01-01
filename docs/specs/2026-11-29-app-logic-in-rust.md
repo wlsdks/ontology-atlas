@@ -599,7 +599,7 @@ of what remains is the three rounds of the 2026-12-17 revision.
    displacement, in median nearest-neighbour distances, is at most 0.5 at p95 and 3 at the
    largest and at most twice the floor; no two discs overlap; no member lies inside a title or hub
    block (`flat-graph/flat-graph-shapes.ts:180-186`); every domain keeps its angular order around
-   the hub; and the output is byte-identical on all three lanes and with pools of 1 and 6 threads.
+   the hub; and the output is byte-identical on all three lanes and with pools of 1 and 16 threads.
    It runs again after slice 3, on Rust's graph. Dark-mode stills of this repository's vault at
    1512, before and after, are attached to the pull request.
 4. **Site maps.** Given `pnpm build:site` after slice 1, when `/sample` and `/download` load, then

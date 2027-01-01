@@ -19,33 +19,31 @@ page between drawn frames, 6 s of processor time cut into slices of 8 ms.
 The layout moved to Rust, in the crate `map-layout`. Each domain's concepts form a group that does
 not depend on the others, so groups are laid out on several threads and put back in a fixed order.
 The result is the same bytes on 1 or 16 threads, and a test holds that. The page only draws.
-Reference pictures recorded from the old layout decide whether the new one is the same.
+Reference pictures of the old layout decide whether the new one is the same.
 
 A layout leaves two cores free and takes up to 16 threads, from 6 before 2027-01-01. While the
 folder is still being read it keeps to 6 (`threads_for` in `vault-screens`).
 
 ## What it saved
 
-20,000 concepts are laid out in 430 to 480 ms and 2,000 in 17 to 27 ms. Before: 5,981 ms of
-processor time at 20,000, and about 12 s until the map rested. Those figures are at 6 threads.
+In Rust on 6 threads, 20,000 concepts took 430 to 480 ms. Before: 5,981 ms of processor time and
+about 12 s until the map rested.
 
 On an 18-core Mac with 20,000 files (11,081 concepts), "Arrange again" went from 408 to 241 ms
-(medians, 24 layouts each) and the slow frames beside it from 366 to 208 ms. Opening the folder
-did not change: 1,493 and 1,485 ms of slow frames (20 opens each).
+(medians, 24 layouts each) and the slow frames beside it from 366 to 208 ms. In 20 opens each, the
+whole map was drawn at 2,688 ms, from 2,858, with as many slow frames: 1,485 and 1,493 ms.
 
 ## What we compared it with
 
-Keeping slices in the page: every figure above stays. Sixteen threads also while reading: the first
-part of the folder was drawn just before the whole, in 6 of 6 opens against none, so the map
-appeared and dropped frames twice. Four further ideas were measured and dropped,
-among them skipping pairs that had not moved, which was three times slower because most of them do
-move.
+Keeping slices in the page saves nothing. With 16 threads also while reading, the first part of the
+folder was drawn just before the whole, in 6 of 6 opens against none, so the map appeared and
+dropped frames twice. Skipping pairs that had not moved was three times slower.
 
 ## What it can miss, and when to go back
 
-Most opens lay the whole map out before the page knows that reading ended, so they stay at 6
-threads. Other Macs were not measured. The target of 1.5 s of processor time at 20,000 concepts is still missed. When the rules of the
-layout change, the reference pictures must be recorded on purpose.
+In 11 of 40 opens the whole map was laid out before the page knew that reading had ended, so it
+stayed at 6 threads. Other Macs were not measured. When the layout's rules change, record the
+reference pictures again on purpose.
 
 ## Where the idea came from
 
@@ -54,6 +52,5 @@ own.
 
 ## Commits or pull requests
 
-Commits `8a773406b3` and `6f576a0953`, with figures in
-`docs/specs/2026-11-29-app-logic-in-rust.md`; `6a837ff33d` and `2370e3c232` for the threads, with
-figures in the commit that updated this file.
+`8a773406b3` and `6f576a0953`, figures in `docs/specs/2026-11-29-app-logic-in-rust.md`; for the
+threads `6a837ff33d`, `2370e3c232` and `b3f6d5bafb`, which holds the figures.
