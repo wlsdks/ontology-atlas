@@ -37,7 +37,7 @@ export function stopSecondPress(surface: Element | null): void {
 }
 
 /** `stopSecondPress` as a `ref`, for a surface that goes without an exit. */
-export const stopsSecondPress = (surface: Element) => () => stopSecondPress(surface);
+export const stopsSecondPress = (surface: Element | null) => () => stopSecondPress(surface);
 
 if (typeof document !== 'undefined') {
   document.addEventListener('click', (event) => {
