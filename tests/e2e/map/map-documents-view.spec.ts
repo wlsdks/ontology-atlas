@@ -108,6 +108,7 @@ test('the Documents view lays out its list, takes the old Ontology address, and 
     const documents = page.getByTestId('docs-vault-doc-list').getByRole('button', { name: /\S/ });
     await expect(documents.first()).toBeVisible();
     await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByRole('combobox')).toBeFocused();
     await page.keyboard.type('order');
     await page.keyboard.press('Enter');
     await expect.poll(slug).not.toBe('capabilities/checkout');

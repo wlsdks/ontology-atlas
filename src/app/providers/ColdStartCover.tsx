@@ -36,6 +36,9 @@ function useScreenStands(watching: boolean): boolean {
 function handFocusToTheScreen(): void {
   const active = document.activeElement;
   if (active instanceof HTMLElement && active !== document.body && active !== document.documentElement) return;
+  // A search opened by its key under the cover could not take the focus either, and is what the person writes in.
+  const field = document.querySelector<HTMLElement>('[aria-modal="true"] :is(input, textarea):not([type="hidden"], :disabled)');
+  if (field) return field.focus({ preventScroll: true });
   const main = document.querySelector<HTMLElement>("#main:not([data-route-loading])");
   if (!main) return;
   if (!main.hasAttribute("tabindex")) main.tabIndex = -1;
