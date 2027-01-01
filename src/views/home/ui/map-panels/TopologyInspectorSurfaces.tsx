@@ -39,7 +39,7 @@ import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { CodeReader } from "@/widgets/code-reader";
 import { useWaitingQuestions } from "../../model/inspector/use-waiting-questions";
 import { useConceptCodeLink } from "../../model/inspector/use-concept-code-link";
-import { useConceptCodeReader } from "../../model/inspector/use-concept-code-reader";
+import { useCodeReaderEscape, useConceptCodeReader } from "../../model/inspector/use-concept-code-reader";
 import { useConceptWaysOut } from "../../model/inspector/use-concept-ways-out";
 import { READER_GAP_PX, useCodeReaderPlacement } from "../../model/inspector/use-code-reader-placement";
 import type { CodeReaderRoom } from "../../model/inspector/use-code-reader-room";
@@ -231,7 +231,7 @@ export function TopologyInspectorSurfaces({
   // The reader leaves with the panel, so its file is held for as long as the leaving panel is.
   const heldCodeConcept = useHeldValue(chosenCodeConcept, chosenCodeConcept && `${chosenCodeConcept.slug}\0${chosenCodeConcept.mtime}`);
   const codeConcept = panelShown && !selectedOntologyNode ? heldCodeConcept : chosenCodeConcept;
-  const conceptCode = useConceptCodeReader({ concept: codeConcept, vaultPath: gitVaultPath });
+  const conceptCode = useConceptCodeReader({ concept: codeConcept, selectedId: selectedOntologyNode?.id ?? null, vaultPath: gitVaultPath });
   const waysOut = useConceptWaysOut(panelShown ? panelDatasheetModel : null, gitVaultPath !== null);
   const readerOpen = conceptCode.readerOpen && chosenCodeConcept !== null;
   // The same nodes as the map's walk, so this reads its answer instead of walking Git again.
@@ -275,6 +275,7 @@ export function TopologyInspectorSurfaces({
     closeConceptCode();
     intent.focus(() => nodePopoverPositionerRef.current?.querySelector<HTMLElement>(CODE_ROW_SELECTOR), { preventScroll: true });
   }, [closeConceptCode, intent, nodePopoverPositionerRef]);
+  useCodeReaderEscape(readerShown, closeReaderToCodeRow);
   // The button leaves for the code row it makes, and the keyboard goes with it.
   const cardCodeLink = codeLink && {
     ...codeLink,
