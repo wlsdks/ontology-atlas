@@ -84,6 +84,11 @@ On a page under 704 the names are only spoken.
   ([below](#auto-pull)).
 - **Connect a remote** appears only when the repository has none. It writes the
   address into the repository's settings and sends nothing.
+- **The remote's address** stands under *Commit author*, in the panel at the end of the bar,
+  with *Change*, which takes another one under the same checks and sends nothing. A Fetch, Pull
+  or Push that could not reach the remote leads there too. What signs in with an address, a
+  user name or a token, is never shown, and the panel says so; a changed address keeps only
+  what was typed. Where `origin` has several addresses, or another one to push to, none is offered.
 - **Agents.** When a Claude Code session started in this working copy is open,
   its mark and a word say whether it is working or waiting for the person, and
   a press opens Work. Other tools are not seen, and none seen is not proof of none. It

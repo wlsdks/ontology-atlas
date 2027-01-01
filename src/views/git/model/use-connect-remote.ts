@@ -7,7 +7,7 @@ import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 
 import type { RepositoryState } from "./use-repository-state";
 
-/** Registering a remote's address: it stores the address and never sends; sending is its own press. */
+/** Registering a remote's address, or another one for it: it stores the address and never sends; sending is its own press. */
 export function useConnectRemote({
   vaultPath,
   refresh,
@@ -36,7 +36,7 @@ export function useConnectRemote({
         setUrl("");
         setOpen(false);
         const hasCommits = now?.status.branch && now.status.headHash ? "yes" : "no";
-        onConnected(saved.replaced ? t("remoteReplaced", { previous: saved.replaced, hasCommits }) : t("remoteSaved", { hasCommits }), now);
+        onConnected(saved.replaced ? t("remoteReplaced", { previous: saved.replaced }) : t("remoteSaved", { hasCommits }), now);
       }
     } catch (failure) {
       setError(gitErrorMessage(failure, failureLookup));
@@ -45,5 +45,25 @@ export function useConnectRemote({
     }
   }, [vaultPath, url, refresh, failureLookup, onConnected, setOpen, setUrl, t]);
 
-  return { open, setOpen, url, setUrl, running, error, submit };
+  return {
+    open,
+    setOpen,
+    url,
+    setUrl,
+    running,
+    error,
+    submit,
+    /** Opens the form over the address there is, of which a typo needs one letter. */
+    change: (address: string) => {
+      setError(null);
+      setUrl(address);
+      setOpen(true);
+    },
+    /** What was typed over an address is no draft of a new remote. */
+    cancelChange: () => {
+      setError(null);
+      setUrl("");
+      setOpen(false);
+    },
+  };
 }

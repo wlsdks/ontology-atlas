@@ -699,6 +699,30 @@ describe("a branch and its remote", () => {
     expect(screen.getByTestId("git-push")).not.toHaveAttribute("aria-disabled");
   });
 
+  it("leads from a push that reached nothing to the address, and changes it as it is typed", async () => {
+    let address = "https://host.example/shp.git";
+    answerWith({
+      git_status: () => ({ ...NEVER_SENT, originAddress: address }),
+      git_push_only: { pushed: false, upstreamSet: false, message: "remote-unreachable: fatal: repository '…' not found", guidance: null },
+      git_set_remote: () => {
+        address = "https://host.example/shop.git";
+        return { ok: true, remote: "origin", url: address, replaced: "https://host.example/shp.git" };
+      },
+    });
+    await openPage();
+    await press("push");
+    fireEvent.click(await screen.findByTestId("git-answer-address"));
+    const field = await screen.findByTestId("git-connect-address");
+    expect(field).toHaveValue("https://host.example/shp.git");
+    expect(screen.getByTestId("git-connect-submit"), "the same address is no change").toBeDisabled();
+    fireEvent.change(field, { target: { value: "https://host.example/shop.git" } });
+    fireEvent.click(screen.getByTestId("git-connect-submit"));
+    expect(await screen.findByText(/원격 저장소 주소를 바꿨어요/)).toBeInTheDocument();
+    expect(called("git_set_remote")).toEqual([{ vaultPath: "/repo/vault", url: "https://host.example/shop.git" }]);
+    expect(called("git_push_only")).toHaveLength(1);
+    expect(screen.queryByTestId("git-connect-address")).toBeNull();
+  });
+
   it("closes the address form on Escape, and says under it why git refused", async () => {
     answerWith({
       git_status: NO_REMOTE,

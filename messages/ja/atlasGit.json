@@ -42,7 +42,10 @@
   "remoteHelp": "URLは、GitHubやGitLabのリポジトリページにある「Code」ボタンからコピーできます。",
   "remoteRunning": "接続しています…",
   "remoteSaved": "リモートリポジトリを接続しました。{hasCommits, select, yes {まだ何も送信していません。「プッシュ」を押すとコミットを送信します。} other {}}",
-  "remoteReplaced": "リモートリポジトリを変更しました。{hasCommits, select, yes {まだ何も送信していません。「プッシュ」を押すとコミットを送信します。} other {}}以前の設定：{previous}",
+  "remoteReplaced": "リモートのアドレスを変更しました。何も送信していません。以前のアドレス：{previous}",
+  "remoteChangeBody": "このリポジトリがプッシュとプルに使うアドレスです。変更しても何も送信しません。",
+  "remoteChangeHidden": "今のアドレスにはログイン情報が含まれるため、除いて表示しています。変更すると、入力したアドレスだけが残ります。",
+  "remoteChangeSubmit": "アドレスを変更",
   "remoteFailedSafe": "コミットはこのコンピュータに残っています。",
   "historyEmptyHint": "文書を編集したら、Changesでコミットしてください。",
   "retryButton": "もう一度確認",
@@ -1090,14 +1093,17 @@
   },
   "account": {
     "press": "アカウント",
-    "title": "このリポジトリで使うアカウント",
+    "title": "このリポジトリのアカウントとアドレス",
     "author": "コミットの作成者",
     "authorUse": "ここで作るコミットに記録されます",
     "from": "<code>{file}</code>で設定",
     "change": "変更",
     "unfamiliar": "直近200コミットにないメールアドレスです",
     "fromHere": "このリポジトリで設定",
-    "hint": "コミットの作成者：{name}"
+    "hint": "コミットの作成者：{name}",
+    "remote": "リモートのアドレス",
+    "remoteHidden": "アドレスに含まれるログイン情報は表示しません",
+    "remoteChange": "リモートのアドレスを変更"
   },
   "agents": {
     "place": "エージェントの変更",

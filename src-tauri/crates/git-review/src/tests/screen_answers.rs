@@ -291,6 +291,7 @@ fn steady(answer: impl Serialize) -> Value {
                     match name.as_str() {
                         "relativeTime" => *value = json!("2 days ago"),
                         "repoRoot" => *value = json!("/planted"),
+                        "originAddress" => *value = json!("/planted/origin.git"),
                         _ => settle(value),
                     }
                 }

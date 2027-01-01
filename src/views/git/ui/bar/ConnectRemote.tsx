@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslations } from "use-intl";
 
-import { controlClass } from "@/shared/ui";
+import { Button, controlClass } from "@/shared/ui";
 import { fieldClass } from "@/shared/ui/control-class";
 
 /**
@@ -15,6 +15,7 @@ export function ConnectRemote({
   error,
   onSubmit,
   onClose,
+  changes = null,
 }: {
   url: string;
   setUrl: (url: string) => void;
@@ -22,8 +23,12 @@ export function ConnectRemote({
   error: string | null;
   onSubmit: () => void;
   onClose: () => void;
+  /** The address there is, where another one is to take its place. */
+  changes?: { address: string; hidesSignIn: boolean } | null;
 }) {
   const t = useTranslations("atlasGit");
+  /** Saving the shown address as it stands would only take out what signs in. */
+  const isIdle = running || url.trim() === "" || url.trim() === changes?.address;
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.focus({ preventScroll: true }), []);
   return (
@@ -32,7 +37,7 @@ export function ConnectRemote({
       data-testid="git-connect-remote"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!running && url.trim() !== "") onSubmit();
+        if (!isIdle) onSubmit();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || running) return;
@@ -42,7 +47,7 @@ export function ConnectRemote({
       className="git-fade-in shrink-0 px-5 pt-1 pb-3"
     >
       <div className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-3">
-        <p className="text-label leading-prose text-[color:var(--color-text-tertiary)]">{t("remoteSetupBody")}</p>
+        <p className="text-label leading-prose text-[color:var(--color-text-tertiary)]">{t(changes === null ? "remoteSetupBody" : changes.hidesSignIn ? "remoteChangeHidden" : "remoteChangeBody")}</p>
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={field}
@@ -57,11 +62,12 @@ export function ConnectRemote({
           <button
             type="submit"
             data-testid="git-connect-submit"
-            disabled={running || url.trim() === ""}
+            disabled={isIdle}
             className={controlClass({ tone: "onAccent", className: "hover:bg-[color:var(--color-indigo-brand-hover)]" })}
           >
-            {running ? t("remoteRunning") : t("remoteSubmit")}
+            {running ? t("remoteRunning") : t(changes === null ? "remoteSubmit" : "remoteChangeSubmit")}
           </button>
+          {changes === null ? null : <Button variant="ghost" size="md" data-testid="git-connect-cancel" disabled={running} onClick={onClose}>{t("act.cancel")}</Button>}
         </div>
         {error ? (
           <div role="status" className="git-fade-in flex flex-col gap-0.5" data-testid="git-connect-error">

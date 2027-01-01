@@ -14,8 +14,8 @@ import { BarPress } from "./BarPress";
 const QUIET = "text-[color:var(--color-text-tertiary)]";
 const Unfamiliar: ComponentType<{ size?: number }> = ({ size }) => <CircleUser size={size} className="text-[color:var(--color-status-warning)]" />;
 
-/** Whose name the commits made here carry, at the end of the bar, and the way to change it for this repository. */
-export function Account({ vaultPath, head, asksName }: { vaultPath: string; head: string | null | undefined; /** The person came for the form (`GIT_NAME_ADDRESS`): it stands open while no name is set. */ asksName: boolean }) {
+/** Whose name the commits made here carry and where they are sent, at the end of the bar, and the way to change both for this repository. */
+export function Account({ vaultPath, head, remote, onChangeRemote, asksName }: { vaultPath: string; head: string | null | undefined; /** Where `origin` is; `null` where a press could not change it. */ remote: { address: string; hidesSignIn: boolean } | null; onChangeRemote: () => void; /** The person came for the form (`GIT_NAME_ADDRESS`): it stands open while no name is set. */ asksName: boolean }) {
   const t = useTranslations("atlasGit.account");
   const name = useCommitName(vaultPath, head);
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
@@ -91,6 +91,28 @@ export function Account({ vaultPath, head, asksName }: { vaultPath: string; head
             {isUnfamiliar && !hasFields ? <p data-testid="git-account-unfamiliar" className="mt-2 text-[color:var(--color-status-warning)]">{t("unfamiliar")}</p> : null}
             {!hasFields && said?.kind === "set" ? <div className="mt-2"><CommitNameLine name={name} onChange={name.change} /></div> : null}
           </div>
+          {remote === null ? null : (
+            <div className="mt-3 flex items-start gap-3 border-t border-[color:var(--color-divider)] pt-3 text-body">
+              <div className="min-w-0 flex-1 text-pretty break-keep">
+                <h3 className={cn("text-label", QUIET)}>{t("remote")}</h3>
+                <p data-testid="git-account-remote" className="mt-0.5 font-mono text-label [overflow-wrap:anywhere] text-[color:var(--color-text-secondary)]">{remote.address}</p>
+                {remote.hidesSignIn ? <p className={cn("mt-0.5", QUIET)}>{t("remoteHidden")}</p> : null}
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                data-testid="git-account-remote-change"
+                aria-label={t("remoteChange")}
+                onClick={() => {
+                  setOpen(false);
+                  onChangeRemote();
+                }}
+                className="shrink-0"
+              >
+                {t("change")}
+              </Button>
+            </div>
+          )}
         </section>
       ) : null}
     </div>
