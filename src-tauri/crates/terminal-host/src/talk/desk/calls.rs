@@ -220,9 +220,9 @@ fn for_the_agent(why: &WhyHeldBack) -> String {
             file,
             words: PersonsWords::Job,
         } => format!(
-            "Only the person writes in {file}, where the jobs they taught are kept. Do not write, move or remove \
-             anything there in any other way either. Tell them the rule you would add or change, and they keep it \
-             themselves in Teach the AI."
+            "Only the person writes in {file}, where the jobs they taught are kept, and this would change what \
+             stands there. Do not write, move or remove anything there in any other way either. Tell them the rule \
+             you would add or change, and they keep it themselves in Teach the AI."
         ),
         WhyHeldBack::PersonsWords { file, words } => {
             let what = match words {

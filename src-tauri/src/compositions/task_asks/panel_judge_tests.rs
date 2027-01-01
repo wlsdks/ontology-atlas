@@ -7,7 +7,7 @@
 use std::fs;
 use std::io::{BufRead, BufReader, Write as _};
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
@@ -167,36 +167,90 @@ fn what_the_person_wrote_is_held_back_in_every_mode_and_the_rest_is_told_after_i
     assert_eq!(talk.judged(nobody_can_tell), Some("ask"));
 }
 
+/// A taught job and what may be mistaken for one, in a repository.
+fn with_jobs(vault: &Path) {
+    for folder in [
+        "organization/rules",
+        "organization/roles",
+        "src/organization/rules",
+        "notes",
+        ".git",
+    ] {
+        fs::create_dir_all(vault.join(folder)).unwrap();
+    }
+    fs::write(vault.join(ROLE), DOCUMENT).unwrap();
+    fs::write(vault.join("organization/rules/quotes.md"), "x").unwrap();
+    let new = vault.join("organization/rules/new.md");
+    std::os::unix::fs::symlink(new, vault.join("notes/dangling.md")).unwrap();
+}
+
 #[test]
 fn a_taught_job_is_never_asked_about_and_what_stands_beside_it_is_written_as_before() {
     let talk = Talk::opened(|_| {});
     let vault = talk.desk.vault();
-    let job = vault.join("organization/rules/quotes.md");
-    fs::create_dir_all(job.parent().unwrap()).unwrap();
-    fs::write(&job, "x").unwrap();
-    for file in ["quotes.md", "new.md"] {
-        let input =
-            json!({ "file_path": vault.join("organization/rules").join(file), "content": "y" });
+    with_jobs(&vault);
+    for file in [
+        "organization/rules/quotes.md",
+        "organization/rules/new.md",
+        "gone/../organization/rules/quotes.md",
+        "notes/dangling.md",
+    ] {
+        let input = json!({ "file_path": format!("{}/{file}", vault.display()), "content": "y" });
         assert_eq!(talk.judged(calls("Write", &input)), Some("deny"), "{file}");
     }
+    let job = vault.join("organization/rules/quotes.md");
     let edit = json!({ "file_path": job, "old_string": "x", "new_string": "y" });
     assert_eq!(talk.judged(calls("Edit", &edit)), Some("deny"));
     for command in [
         "rm organization/rules/quotes.md",
         "cd organization && mv 'rules/quotes.md' /tmp",
+        "cd organization && cd rules && rm quotes.md",
         "echo y > organization/rules/quotes.md",
         "echo y >> \"organization/rules/quotes.md\"",
+        "echo y > 'organization'/rules/quotes.md",
+        "echo y > notes/dangling.md",
         "sed -i '' s/x/y/ Organization/Rules/quotes.md",
+        "gsed -i s/x/y/ organization/rules/quotes.md",
         "rm -rf organization",
+        "rm -rf *",
+        "rm -rf ./*",
+        "rm organization/*/quotes.md",
+        "mv organization org2",
         "cp /tmp/a organization/rules/quotes.md",
+        "cp /tmp/a organization/rules/quotes.md 2>/dev/null",
+        "cp -t organization/rules /tmp/a",
+        "cp -R /tmp/rules organization/",
+        "find organization/rules -name '*.md' -delete",
+        "find . -type f -delete",
+        "git checkout HEAD~1 -- organization/rules/quotes.md",
+        "git restore organization/rules/quotes.md",
+        "git restore .",
+        "git reset --hard HEAD~1",
+        "git clean -fdx",
+        "git stash -u",
+        "bash -lc 'rm organization/rules/quotes.md'",
     ] {
         assert_eq!(talk.judged(runs(command)), Some("deny"), "{command}");
     }
     for command in [
         "cat organization/rules/quotes.md 2>/dev/null",
+        "cat organization/rules/quotes.md && rm /tmp/s",
+        "cat organization/rules/quotes.md | tee /tmp/c",
+        "sed -n 1,20p organization/rules/quotes.md | grep -i price",
+        "ls organization/rules && touch notes/a.md",
         "cp organization/rules/quotes.md /tmp/a",
         "mv a.md organization/",
         "rm a.md && ls organization",
+        "rm *.md",
+        "rm src/organization/rules/old.ts",
+        "echo x > src/organization/rules/old.ts",
+        "rm /tmp/other/organization/rules/x.md",
+        "find . -name '*.tmp' -delete",
+        "git checkout main",
+        "git commit -m 'note organization/rules' && rm /tmp/a",
+        "cat > deliverables/q.md <<'EOF'\n> organization/rules/quotes.md says 3%\nEOF",
+        // Nobody can tell, so the agent's own settings hold.
+        "rm $f",
     ] {
         assert_eq!(talk.judged(runs(command)), None, "{command}");
     }
@@ -889,6 +943,38 @@ fn a_fix_writes_in_its_own_folder_without_a_question_and_nowhere_else() {
     let holds = json!({ "terminal": talk.told["terminal"], "limitOfTalk": "asks-each-write", "keepsAsking": false });
     act(&talk.desk.acts(), "talk_hold", &holds).unwrap();
     assert_eq!(writes(own.join("src/a.ts"), "default"), Some("ask"));
+}
+
+/// Its worktree holds a copy of the opened folder, one of the repository's own.
+#[test]
+fn a_fix_never_writes_a_taught_job_in_its_own_copy() {
+    let mut desk = PanelDesk::new();
+    let (vault, copy) = (desk.vault(), desk.vault().with_file_name("other"));
+    with_jobs(&vault);
+    fs::create_dir_all(copy.join("organization/rules")).unwrap();
+    let folder = copy.clone();
+    desk.reads.app = Arc::new(OfTheApp {
+        fix: Box::new(move |_, _| {
+            Ok(PlaceOfFix {
+                git_folders: vec![folder.join(".git")],
+                folder: folder.clone(),
+                commands: CommandsHere::InASandbox,
+            })
+        }),
+        ..nothing_of_the_app()
+    });
+    let talk = Talk::on(desk, |asked| {
+        asked["run"] = json!({ "kind": "on-a-fix", "fix": "f1" });
+        asked["atlasServer"] = json!({ "kind": "nobody" });
+    });
+    let writes = |file: &str| {
+        let input = json!({ "file_path": copy.join(file), "content": "a" });
+        talk.judged(calls("Write", &input))
+    };
+    assert_eq!(writes("organization/rules/quotes.md"), Some("deny"));
+    assert_eq!(writes("src/organization/rules/old.ts"), Some("allow"));
+    let removes = format!("rm {}/organization/rules/a.md", copy.display());
+    assert_eq!(talk.judged(runs(&removes)), Some("deny"));
 }
 
 #[test]

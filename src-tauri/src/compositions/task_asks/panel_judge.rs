@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use agent_talk::{PersonsWords, TurnLimit, WhyHeldBack, WriteNote};
-use confined_files::{folded_name, is_within, segments_below, where_it_leads};
+use confined_files::{
+    folded_name, is_within, real_path, recorded_home_folder, segments_below, where_it_leads,
+};
 use machine_calls::process_key::ProcessKey;
 use terminal_host::{
     CallLetGo, CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves, LeftText,
@@ -16,10 +18,9 @@ use terminal_host::{
 use turn_judge::{AgentAsks, CallDoes, OpenedFolders, REGISTERED_SERVER, TalkCall, TalkRuling};
 use uuid::Uuid;
 
-use crate::claude_calls::{changes_what_it_names, goes_to, removes_or_moves, taken_away};
-use crate::organization::agent_write::{
-    AgentWrite, RULES_DIR, is_among_the_rules, judge_agent_write,
-};
+use crate::claude_calls::removes_or_moves;
+use crate::command_changes::{ChangedPart, ChangedPlace, changed_places};
+use crate::organization::agent_write::{AgentWrite, PlaceOfJobs, RULES_DIR, judge_agent_write};
 use crate::turn_keeper::{ReceiptsFile, TextThere, text_there};
 use crate::workarounds::CommandsHere;
 use crate::workarounds::fix_folders::{PlaceOfFix, inside_fix_roots};
@@ -223,6 +224,23 @@ impl JudgeOfPanel {
         ours.is_some_and(|server| call.tool.starts_with(&format!("mcp__{server}__")))
     }
 
+    /// The jobs of the opened folder, and of the copy of it that a fix works in.
+    fn jobs(&self) -> Vec<PlaceOfJobs> {
+        let vault = Path::new(&self.vault);
+        let mut all: Vec<PlaceOfJobs> = PlaceOfJobs::of(vault).into_iter().collect();
+        let Some(fix) = &self.fix else {
+            return all;
+        };
+        let below = real_path(vault).ok().and_then(|vault| {
+            let top = repository_around(&vault)?;
+            Some(vault.strip_prefix(&top).ok()?.to_owned())
+        });
+        let copy = below.filter(|_| !all.is_empty());
+        all.extend(copy.and_then(|below| PlaceOfJobs::in_a_copy(&fix.folder.join(below))));
+        all.extend(PlaceOfJobs::of(&fix.folder));
+        all
+    }
+
     /// The job a call would change. Only the person writes those, so nobody is asked whether it may.
     fn taught_job(
         &self,
@@ -230,55 +248,25 @@ impl JudgeOfPanel {
         does: CallDoes,
         files: &[WrittenFile],
     ) -> Option<String> {
-        let of_a_file = files.iter().find_map(|file| {
-            let judged = judge_agent_write(&self.vault, &file.file, |_| None);
-            match judged {
-                Ok(AgentWrite::OfATaughtJob { file }) => Some(file),
-                _ => None,
-            }
-        });
-        of_a_file.or_else(|| {
-            let changes = does == CallDoes::Runs && self.changes_the_jobs(call);
-            changes.then(|| RULES_DIR.to_owned())
+        if files.is_empty() && does != CallDoes::Runs {
+            return None;
+        }
+        let jobs = self.jobs();
+        let mut lands = files
+            .iter()
+            .flat_map(|file| jobs.iter().filter_map(|jobs| jobs.lands(&file.file)));
+        lands.next().or_else(|| {
+            let changed = if does == CallDoes::Runs && !jobs.is_empty() {
+                changed_places(call.tool, call.input)
+            } else {
+                Vec::new()
+            };
+            let from = call.folder.map_or(&*self.runs_in, Path::new);
+            let mut changed = changed
+                .iter()
+                .flat_map(|place| jobs.iter().filter_map(|jobs| job_of(jobs, from, place)));
+            changed.next()
         })
-    }
-
-    fn changes_the_jobs(&self, call: &CallToJudge<'_>) -> bool {
-        let jobs = where_it_leads(&Path::new(&self.vault).join(RULES_DIR));
-        let from = call.folder.map_or(&*self.runs_in, Path::new);
-        let mut folders = vec![from.to_owned()];
-        folders.extend(
-            goes_to(call.input)
-                .into_iter()
-                .map(|folder| from.join(folder)),
-        );
-        let lands = |word: &str| -> Vec<PathBuf> {
-            let named = folders.iter().map(|folder| folder.join(word));
-            named.filter_map(|named| where_it_leads(&named)).collect()
-        };
-        let is_there = |word: &str| {
-            let word = word.trim_end_matches(['/', '*']);
-            let named = folded_name(word);
-            let is_spelled = is_among_the_rules(&format!("{named}/"))
-                || named
-                    .rfind(&format!("/{RULES_DIR}"))
-                    .is_some_and(|at| is_among_the_rules(&format!("{}/", &named[at + 1..])));
-            let mut lands = lands(word).into_iter();
-            is_spelled
-                || jobs
-                    .as_deref()
-                    .is_some_and(|jobs| lands.any(|lands| is_within(jobs, &lands)))
-        };
-        let holds_them = |word: &&str| {
-            let word = word.trim_end_matches(['/', '*']);
-            let mut lands = lands(word).into_iter();
-            let jobs = jobs
-                .as_deref()
-                .filter(|jobs| !word.is_empty() && jobs.is_dir());
-            jobs.is_some_and(|jobs| lands.any(|lands| is_within(&lands, jobs)))
-        };
-        changes_what_it_names(call.input, &is_there)
-            || taken_away(call.input).iter().any(holds_them)
     }
 
     /// Of a write to documents in which only the person writes some words.
@@ -466,6 +454,39 @@ struct Guarded {
     /// `None` where the words of the person stay as they are.
     goes: Option<Goes>,
     notes: Vec<WriteNote>,
+}
+
+fn repository_around(place: &Path) -> Option<PathBuf> {
+    let top = place.ancestors().find(|above| above.join(".git").exists());
+    top.map(Path::to_owned)
+}
+
+/// The job that changing this place would change, or the folder of them where it holds them all.
+fn job_of(jobs: &PlaceOfJobs, from: &Path, changed: &ChangedPlace) -> Option<String> {
+    let place = match changed.place.strip_prefix('~') {
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => {
+            recorded_home_folder()?.join(rest.trim_start_matches('/'))
+        }
+        // Of another person.
+        Some(_) => return None,
+        None => from.join(&changed.place),
+    };
+    let all = || RULES_DIR.to_owned();
+    let with_all_below = changed.part == ChangedPart::WithAllBelow;
+    if changed.has_pattern {
+        let place = place.to_str()?;
+        let names: Vec<&str> = place.split('/').collect();
+        let at = names.iter().position(|name| name.contains(['*', '?']))?;
+        let (above, names) = names.split_at(at);
+        let above = PathBuf::from(format!("{}/", above.join("/")));
+        return jobs.is_matched(&above, names, with_all_below).then(all);
+    }
+    if changed.part == ChangedPart::TheRepository {
+        let top = repository_around(&where_it_leads(&place)?)?;
+        return jobs.stand_below(&top).then(all);
+    }
+    jobs.lands(&place)
+        .or_else(|| (with_all_below && jobs.stand_below(&place)).then(all))
 }
 
 fn of_a_taught_job(file: String) -> WhyHeldBack {

@@ -80,7 +80,7 @@ pub(crate) fn uncommitted(
         changed.extend_from_slice(&[b" M ", path.as_bytes(), b"\0"].concat());
     }
     new.extend_from_slice(&changed);
-    (found.kept, found.left_out) = changed_paths(&new);
+    (found.kept, found.left_out) = changed_paths([repo_root, worktree], &new);
     Ok(found)
 }
 
