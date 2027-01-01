@@ -16,7 +16,8 @@ export interface EarlierConversationProps extends Pick<TalkWordsProps, 'of' | 'f
   children: ReactNode;
 }
 
-const GROUND_CLASS = 'flex min-h-0 flex-1 flex-col bg-[color:var(--color-elevated)]';
+/** Never lower than its parts, so an open file above gives way to a box that grows. */
+const GROUND_CLASS = 'flex flex-1 flex-col bg-[color:var(--color-elevated)]';
 
 /** What was said in a task that no agent runs, and under it the box that goes on with it. */
 export function EarlierConversation({ rests, children, of, folder, talk, name, nowMs }: EarlierConversationProps) {
