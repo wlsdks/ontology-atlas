@@ -6,20 +6,23 @@ import { describe, expect, it } from 'vitest';
 import { CHAPTERS, ENDS_ON, PHONE_SLOTS, PHONE_WIDTH, STAGE } from '@/views/download/lib/play/chapters';
 import { CARRIED, MOMENTS, type Places } from '@/views/download/lib/play/moments';
 import type { Measured } from '@/views/download/lib/play/places';
+import type { Form, MeasuredScenes, PicturedId } from '@/views/download/lib/core/scenes';
+import { PANEL } from '@/views/download/lib/core/menu-bar';
 import { webpSize } from '../lib/webp-size';
 
 /**
  * The screens the website serves as pictures: the Git screen for the READMEs and its structured data, and
- * the Overview's. A Korean capture that is a copy of the English one must fail: two languages are never
+ * the Overview's and the download page's. A Korean capture that is a copy of the English one must fail: two languages are never
  * byte-identical.
  */
 const DIR = join(process.cwd(), 'public', 'gateway');
 const OVERVIEW = join(DIR, 'overview');
+const CORE = join(DIR, 'core');
 const PLACES = join(process.cwd(), 'src', 'views', 'download', 'lib', 'play');
 
 describe('gateway screen captures: one per locale', () => {
   it('holds the Git screen in English and Korean, whole, and nothing no page or README reads', () => {
-    expect(readdirSync(DIR).sort()).toEqual(['git.en.webp', 'git.ko.webp', 'overview']);
+    expect(readdirSync(DIR).sort()).toEqual(['core', 'git.en.webp', 'git.ko.webp', 'overview']);
     const [english, korean] = ['en', 'ko'].map((locale) => readFileSync(join(DIR, `git.${locale}.webp`)));
     // A whole app window, 1336x860 CSS pixels at scale 2.
     for (const picture of [english!, korean!]) expect(webpSize(picture)).toEqual({ width: 2672, height: 1720 });
@@ -62,5 +65,26 @@ describe('gateway screen captures: one per locale', () => {
     }
     const copies = [...wanted].filter((file) => file.endsWith('.ko.webp') && wanted.has(file.replace('.ko.', '.en.')) && readFileSync(join(OVERVIEW, file)).equals(readFileSync(join(OVERVIEW, file.replace('.ko.', '.en.')))));
     expect(copies, 'a Korean reader sees the English screen').toEqual([]);
+  });
+
+  it('holds the download page’s five parts, whole and without what comes in, in both languages at their measured size', () => {
+    const scaleOf: Record<Form, number> = { wide: 2, phone: 3 };
+    const sizes = new Map<string, readonly [number, number]>();
+    for (const locale of ['en', 'ko']) {
+      const measured = JSON.parse(readFileSync(join(PLACES, '..', 'core', `places.${locale}.json`), 'utf8')) as MeasuredScenes;
+      for (const scene of Object.keys(measured) as PicturedId[]) {
+        for (const form of ['wide', 'phone'] as const) {
+          const [width, height] = measured[scene][form].size;
+          for (const moment of ['before', 'done']) sizes.set(`${scene}-${form}-${moment}.${locale}.webp`, [width * scaleOf[form], height * scaleOf[form]]);
+        }
+      }
+      for (const moment of ['asks', 'allowed']) sizes.set(`panel-${moment}.${locale}.webp`, [PANEL.size[0] * 2, PANEL.size[1] * 2]);
+    }
+    expect(readdirSync(CORE).sort()).toEqual([...sizes.keys(), 'mark-needs-you.png', 'mark-working.png'].sort());
+    for (const [file, [width, height]] of sizes) {
+      const picture = webpSize(readFileSync(join(CORE, file)));
+      expect(Math.max(Math.abs(picture.width - width), Math.abs(picture.height - height)), `${file}: ${picture.width}x${picture.height}`).toBeLessThanOrEqual(2);
+      if (file.endsWith('.ko.webp')) expect(readFileSync(join(CORE, file)).equals(readFileSync(join(CORE, file.replace('.ko.', '.en.')))), `${file} is the English picture`).toBe(false);
+    }
   });
 });

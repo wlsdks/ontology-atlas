@@ -205,6 +205,11 @@
       "only": "Mac",
       "line": "查看每个任务占用的 CPU 和内存，手动关掉忘了关的服务器。"
     },
+    "menuBar": {
+      "name": "菜单栏",
+      "only": "Mac",
+      "line": "关闭窗口后，也能允许或拒绝任务请求的命令，并查看订阅用量和 Mac 的状态。"
+    },
     "atlasHand": {
       "name": "Atlas Hand",
       "only": "Mac",

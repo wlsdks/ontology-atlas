@@ -205,6 +205,11 @@
       "only": "Mac",
       "line": "See the CPU and memory each task uses, and stop servers you forgot."
     },
+    "menuBar": {
+      "name": "Menu bar",
+      "only": "Mac",
+      "line": "With the window closed, allow or deny a command a task you started asks for, and see plan usage and your Mac."
+    },
     "atlasHand": {
       "name": "Atlas Hand",
       "only": "Mac",
