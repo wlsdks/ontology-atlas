@@ -17,6 +17,8 @@ declare module '@/shared/lib/atlas-client/call' {
     talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
     /** Which models the program of a conversation offers the account it is signed in with. */
     talk_models: { kind: 'fetch'; input: TalkModelsInput; output: TalkModelsOffered; code: 'talk-models-no-folder' | 'talk-models-not-told' };
+    /** What an agent said as a screen shows it, with what may be a secret masked. */
+    talk_words_shown: { kind: 'fetch'; input: TalkWordsShownInput; output: TalkWordsShownOutput; code: never };
     /** What would become of a file that the agent of a started task asks to write anew, line by line, or why that is not shown. */
     task_ask_file: { kind: 'fetch'; input: TaskAskFileInput; output: TaskAskFileOutput; code: never };
     /** Where the conversation of a task without an agent is told, read from its program's own file. */
@@ -857,6 +859,14 @@ sending: SentMessage | null,
  * Where the open turn was to stop.
  */
 stopping: StopState | null, };
+
+export type TalkWordsShownInput = { texts: Array<string>, };
+
+export type TalkWordsShownOutput = {
+/**
+ * One for each text, in their order. `null` for one that is shown as it is.
+ */
+shown: Array<string | null>, };
 
 /**
  * Whose conversations: those of a folder the person opened, or those of a fix in its worktree.

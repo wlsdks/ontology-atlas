@@ -1,11 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider, useTranslations } from 'use-intl';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { LintFinding } from '@/features/library';
+import type { LintFinding, LintNodeCandidate } from '@/features/library';
+import { invokeOf } from '@/tests/helpers/fake-operations';
+import { waitFor } from '@/tests/helpers/wait-for';
 import ko from '../../../../../messages/ko.json';
 import { findingKey } from '../../model/check-report/check-report-outline';
 import { SemanticLedger } from './SemanticLedger';
+
+const native = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: native.invoke }));
+beforeEach(() => {
+  native.invoke.mockImplementation(invokeOf({ talk_words_shown: ({ texts }) => ({ shown: texts.map((text) => (text.includes('hunter2x') ? text.replace('hunter2x', '••••') : null)) }) }));
+});
 
 const link = (a: string, b: string): LintFinding => ({ code: 'missing-link', pages: [a, b], summary: `${a}와 ${b}는 같은 주제예요` });
 const LINKS = [link('wiki/a', 'wiki/b'), link('wiki/b', 'wiki/c'), link('wiki/c', 'wiki/d')];
@@ -60,5 +68,21 @@ describe('a finding on a saved answer', () => {
     draw({ findings: [{ ...stale, pages: ['wiki/refund', 'wiki/answers/refund'] }] });
     expect(screen.getByTestId('library-finding-fix')).toBeVisible();
     expect(screen.queryByTestId('library-finding-rewrite-answer')).toBeNull();
+  });
+});
+
+describe('what may be a secret', () => {
+  const finding: LintFinding = { code: 'missing-link', pages: ['wiki/a', 'wiki/b'], summary: '한쪽은 비밀번호가 hunter2x라고 해요' };
+  const candidate: LintNodeCandidate = { name: 'hunter2x', kind: 'domain', pages: ['wiki/a'], why: '비밀번호 hunter2x가 나와요' };
+
+  it('is masked wherever the row tells it, and the press hands on the finding as it was read', async () => {
+    const [onFix, onPropose] = [vi.fn(), vi.fn()];
+    const { container } = draw({ findings: [finding], candidates: [candidate], onFix, onPropose });
+    await waitFor(() => expect(screen.getByTestId('library-finding')).toHaveTextContent('한쪽은 비밀번호가 ••••라고 해요'));
+    expect(container.innerHTML).not.toContain('hunter2x');
+    fireEvent.click(screen.getByTestId('library-finding-fix'));
+    expect(onFix).toHaveBeenCalledWith([finding]);
+    fireEvent.click(screen.getByTestId('library-candidate-propose'));
+    expect(onPropose).toHaveBeenCalledWith(candidate, '••••');
   });
 });

@@ -2,6 +2,7 @@ import { ChevronDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useWordsShown } from '@/shared/lib/agent-chat/talk/use-words-shown';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
@@ -37,7 +38,8 @@ export function AnswerBlock({ match, agentLabel, onOpenChat, fix, busy }: Props)
   const [whole, setWhole] = useState(false);
   const frames = useMemo(() => chatMarkdownFrames({ copy: t('copyAnswer'), copied: t('copied') }), [t]);
   const [openedAt] = useState(() => Date.now());
-  const { opening, more } = useMemo(() => answerOpening(run.answer), [run.answer]);
+  const answer = useWordsShown([run.answer])(run.answer);
+  const { opening, more } = useMemo(() => answerOpening(answer), [answer]);
   const isRecent = openedAt - Date.parse(run.createdAt) < JUST_NOW_MS;
   const named = { agent: agentLabel, when: isRecent ? t('answerNow') : moment(run.createdAt) };
   const chat = <button type="button" className={TEXT_ACT} onClick={onOpenChat}>{t('openChat')}</button>;
@@ -55,7 +57,7 @@ export function AnswerBlock({ match, agentLabel, onOpenChat, fix, busy }: Props)
       )}
       {shown ? <>
         <div className={cn(CHAT_MARKDOWN, 'text-body leading-body text-[color:var(--map-panel-text-primary)] [overflow-wrap:anywhere]')}>
-          <ChatMarkdown text={whole ? run.answer : opening} components={frames} />
+          <ChatMarkdown text={whole ? answer : opening} components={frames} />
         </div>
         {more && !whole ? <button type="button" className={TEXT_ACT} onClick={() => setWhole(true)}>{t('moreAnswer')}</button> : null}
         <p className={cn(NOTE, 'break-keep')}>{t(note)}</p>

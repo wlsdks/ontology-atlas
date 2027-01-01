@@ -38,6 +38,7 @@ act_door::operations! {
     act talk_pass::TalkPass;
     act talk_send::TalkSend;
     act talk_stop::TalkStop;
+    fetch talk_words_shown::TalkWordsShown;
     act task_ask_answer::TaskAskAnswer;
     act task_end_settle::TaskEndSettle;
     fetch task_ask_file::TaskAskFile;

@@ -536,11 +536,11 @@ export function useLibraryTurns({
   );
 
   const handlePropose = useCallback(
-    (candidate: LintNodeCandidate) => {
+    (candidate: LintNodeCandidate, shownName: string) => {
       try {
         agent.start({
           kind: "propose",
-          shown: t("request.propose", { name: candidate.name }),
+          shown: t("request.propose", { name: shownName }),
           text: buildProposeNodeBrief({ candidate, locale, vaultRoot: nativeVaultRootPath ?? "" }),
         });
       } catch (error) {

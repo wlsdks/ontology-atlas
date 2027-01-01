@@ -49,6 +49,7 @@ function native(fakes: OperationFakes = {}, commands: Record<string, () => unkno
     gray_area_evidence: () => answeredEvidence(snapshot),
     gray_area_standing: () => true,
     gray_area_change: () => change,
+    talk_words_shown: ({ texts }) => ({ shown: texts.map(() => null) }),
   };
   runtime.invoke.mockImplementation(invokeOf({ ...defaults, ...fakes }, (command) => commands[command]?.()));
 }
@@ -654,9 +655,22 @@ it('says an answer it cannot show is in the conversation, until the folder’s r
   expect(screen.getByTestId('gray-area-run')).toHaveTextContent(en.answerInChat);
   expect(screen.queryByTestId('gray-area-answer')).toBeNull();
   view.rerender(panel({ agent, history: answeredAt('2026-12-23T01:00:09.000Z') }));
-  expect(screen.getByTestId('gray-area-answer')).toHaveTextContent('The first sentence still holds.');
+  await waitFor(() => expect(screen.getByTestId('gray-area-answer')).toHaveTextContent('The first sentence still holds.'));
   expect(screen.queryByTestId('gray-area-run')).toBeNull();
 });
+
+it('shows what may be a secret in an answer masked, and sends the answer as it was given', async () => {
+  const onAnalyze = vi.fn();
+  const answer = 'TOKEN=abc123 stands in the first line.';
+  native({ talk_words_shown: () => ({ shown: ['TOKEN=•••• stands in the first line.'] }) });
+  await openedPage({ history: history({ ...answerOf(), answer }), onAnalyze });
+  const block = screen.getByTestId('gray-area-answer');
+  await waitFor(() => expect(block).toHaveTextContent('TOKEN=•••• stands in the first line.'));
+  expect(block).not.toHaveTextContent('abc123');
+  fireEvent.click(within(block).getByRole('button', { name: en.askFix }));
+  await waitFor(() => expect(onAnalyze).toHaveBeenCalledWith(expect.stringContaining('abc123'), expect.anything(), expect.anything(), expect.anything(), expect.anything()));
+});
+
 it('offers no second question while the agent works on another finding', async () => {
   native();
   const run = { finding: 'another', state: 'running' as const, startedAt: Date.now(), waiting: false, step: null, onStop: null };

@@ -157,11 +157,8 @@ impl<'a> Block<'a> {
     fn is_a_value(&self, text: &str, to: usize) -> bool {
         const FURTHEST_NAME: usize = 400;
         let inside = text.get(self.from..to).unwrap_or_default();
-        let is_one_word = inside
-            .lines()
-            .map(|line| Line::of(line).said)
-            .all(|said| !said.contains(char::is_whitespace));
-        if !is_one_word {
+        let mut said = inside.lines().map(|line| Line::of(line).said);
+        if !said.any(stands_alone) {
             return false;
         }
         let before = text.get(self.words..self.from).unwrap_or_default();
@@ -171,6 +168,19 @@ impl<'a> Block<'a> {
         let last = with_its_words.lines().rfind(|line| !line.trim().is_empty());
         last.is_some_and(|line| Line::of(line).said == MASK)
     }
+}
+
+/// One word or one quoted text, with no more behind it than a comment.
+fn stands_alone(line: &str) -> bool {
+    let quoted = line
+        .strip_prefix(['"', '\'', '`'])
+        .and_then(|inside| inside.split_once(line.get(..1)?));
+    let behind = match quoted {
+        Some((_, behind)) => behind.trim_start_matches([';', ',']),
+        None => line.trim_start_matches(|it: char| !it.is_whitespace()),
+    };
+    let behind = behind.trim_start();
+    !line.is_empty() && (behind.is_empty() || behind.starts_with("//") || behind.starts_with('#'))
 }
 
 /// Where each block of program code stands. O(length).

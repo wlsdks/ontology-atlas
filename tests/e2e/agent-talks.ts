@@ -431,6 +431,7 @@ export class AgentTalks {
       talk_models: () => this.options.models ?? { refused: refused("talk-models-not-told") as never },
       talk_commands: () => ({ commands: this.options.commands ?? [] }),
       talk_account: () => ({ account: null }),
+      talk_words_shown: ({ texts }) => ({ shown: texts.map(() => null) }),
       panel_talks: (of) => ({ talks: this.list(of), unreadable: 0 }),
       panel_talk: async ({ id }) => {
         await this.options.reads?.();

@@ -2,6 +2,7 @@ import type { useTranslations } from "use-intl";
 
 import { isMapKind, type LintFinding, type LintNodeCandidate } from "@/features/library";
 import type { WorkRun } from "@/features/work-run";
+import { useWordsShown } from "@/shared/lib/agent-chat/talk/use-words-shown";
 import { Button } from "@/shared/ui/controls/button";
 import { Chip, Tooltip } from "@/shared/ui";
 
@@ -47,7 +48,7 @@ export function SemanticLedger({
   onToggleCandidates: () => void;
   onFix: ((findings: readonly LintFinding[]) => void) | null;
   onRewriteAnswer: ((slug: string) => void) | null;
-  onPropose: ((candidate: LintNodeCandidate) => void) | null;
+  onPropose: ((candidate: LintNodeCandidate, shownName: string) => void) | null;
   onOpenPage: (slug: string) => void;
   onStopCheck?: () => void;
   onOpenConversation?: () => void;
@@ -55,6 +56,7 @@ export function SemanticLedger({
 }) {
   const { shown: shownCandidates, folded: foldedCandidates } = foldCandidates(orderCandidates(candidates), candidatesOpen);
   const groups = groupFindings(findings);
+  const wordsShown = useWordsShown([...findings.map(({ summary }) => summary), ...candidates.flatMap(({ name, why }) => [name, why])]);
   const semanticEmpty = findings.length === 0 && candidates.length === 0;
   return (
     <section data-testid="library-check-semantic" className="mt-10">
@@ -130,7 +132,7 @@ export function SemanticLedger({
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all]">
-                    {finding.summary}
+                    {wordsShown(finding.summary)}
                   </p>
                   <PageDoors pages={finding.pages} pageTitle={pageTitle} onOpenPage={onOpenPage} />
                 </div>
@@ -151,7 +153,7 @@ export function SemanticLedger({
                       tone="secondary"
                       hoverInk="strong"
                       className="flex-none"
-                      aria-label={`${t("answers.refresh")}: ${finding.summary}`}
+                      aria-label={`${t("answers.refresh")}: ${wordsShown(finding.summary)}`}
                     >
                       {t("answers.refresh")}
                     </Chip>
@@ -165,7 +167,7 @@ export function SemanticLedger({
                       tone="secondary"
                       hoverInk="strong"
                       className="flex-none"
-                      aria-label={`${t("wiki.fix")}: ${finding.summary}`}
+                      aria-label={`${t("wiki.fix")}: ${wordsShown(finding.summary)}`}
                     >
                       {t("wiki.fix")}
                     </Chip>
@@ -201,8 +203,8 @@ export function SemanticLedger({
                 className="flex min-w-0 items-center gap-4 py-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all]" title={candidate.why || undefined}>
-                    {candidate.name}
+                  <p className="text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all]" title={wordsShown(candidate.why) || undefined}>
+                    {wordsShown(candidate.name)}
                   </p>
                   <p className="mt-0.5 text-caption text-[color:var(--color-text-quaternary)]">
                     {t(`wiki.candidateKind.${candidate.kind}`)} · {t("wiki.candidatePages", { count: candidate.pages.length })}
@@ -212,12 +214,12 @@ export function SemanticLedger({
                   <Tooltip content={t("wiki.proposeTooltip")}>
                     <Chip
                       data-testid="library-candidate-propose"
-                      onClick={() => onPropose(candidate)}
+                      onClick={() => onPropose(candidate, wordsShown(candidate.name))}
                       disabled={busy}
                       tone="secondary"
                       hoverInk="strong"
                       className="flex-none"
-                      aria-label={`${t("wiki.propose")}: ${candidate.name}`}
+                      aria-label={`${t("wiki.propose")}: ${wordsShown(candidate.name)}`}
                     >
                       {t("wiki.propose")}
                     </Chip>
