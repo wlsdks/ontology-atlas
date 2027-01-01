@@ -21,7 +21,7 @@ export type { InvestigationSendGuard } from './model/investigation/guard';
 export type { TalkEvent } from "./model/conversation/talk-events";
 export type { PendingPermission } from "./model/permissions/ask-permission";
 export { howLastTurnEnded, lastTurnEndedEarly, turnIdOf } from "./model/turns/ended-early";
-export { isWorkRow } from "./model/conversation/talk-events";
+export { isWorkRow, wordsShownOf } from "./model/conversation/talk-events";
 export type { TalkRefusalReason } from "./model/conversation/talk-events";
 export type { TalkTurnStart, TalkTurnCompletion } from "./model/turns/talk-turn";
 export { captureTaskBaseline } from './model/tauri-task-baseline';

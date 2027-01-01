@@ -126,8 +126,16 @@ describe('a plan the person was asked about', () => {
   });
 });
 
+describe('what may be a secret', () => {
+  it('is told masked', () => {
+    const body: LineBody = { kind: 'words', text: 'TOKEN=abc123', shown: 'TOKEN=••••', heard: { kind: 'whole' } };
+    expect(JSON.stringify(rowsOf(body))).toContain('TOKEN=••••');
+    expect(JSON.stringify(rowsOf(body))).not.toContain('abc123');
+  });
+});
+
 describe('what was not heard', () => {
-  const cut = (behind: string[]): LineBody => ({ kind: 'words', text: 'Begins', heard: { kind: 'not-whole', behind } });
+  const cut = (behind: string[]): LineBody => ({ kind: 'words', text: 'Begins', shown: null, heard: { kind: 'not-whole', behind } });
 
   it('is a gap where more was heard behind it', () => {
     expect(rowsOf(cut(['and ends'])).map(({ kind }) => kind)).toEqual(['words', 'gap', 'steps']);

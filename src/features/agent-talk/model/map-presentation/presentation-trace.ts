@@ -1,7 +1,7 @@
 import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
 import { TOOL_LOOKUPS } from '../tool-calls/tool-label';
 import { linkSlugs } from './link-slugs';
-import type { TalkEvent, TalkSessionStatus } from '../conversation/talk-events';
+import { wordsShownOf, type TalkEvent, type TalkSessionStatus } from '../conversation/talk-events';
 
 export type TalkPresentationIntent = 'business-flow';
 type TalkPresentationQualification = 'cited' | 'limited';
@@ -270,7 +270,8 @@ export function buildTalkPresentationTrace({
   }
 
   const sections = narrativeSections(answer.text);
-  if (sections.length < MIN_SCENES || sections.length > MAX_SCENES) {
+  const shownSections = narrativeSections(wordsShownOf(answer));
+  if (sections.length !== shownSections.length || sections.length < MIN_SCENES || sections.length > MAX_SCENES) {
     return { status: 'blocked', reason: 'scene_count_out_of_range' };
   }
 
@@ -296,8 +297,8 @@ export function buildTalkPresentationTrace({
     const focusSlug = citations[0];
     scenes.push({
       id: `scene-${index + 1}-${focusSlug}`,
-      title: section.title,
-      body: section.body,
+      title: shownSections[index].title,
+      body: shownSections[index].body,
       citations,
       citationReads: citations.map((slug) => ({ slug, toolCallId: readBySlug.get(slug)! })),
       qualification: LIMITED_PATTERN.test(section.body) ? 'limited' : 'cited',

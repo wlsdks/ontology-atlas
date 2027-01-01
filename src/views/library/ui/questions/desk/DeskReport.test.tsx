@@ -10,11 +10,11 @@ function row(path: string): LibrarySourceRow {
   return { path, name: path.split('/').pop()!, format: 'md', bytes: 10, mtime: 1, state: 'compiled', citedBy: [] };
 }
 
-function renderReport(text: string, paths: readonly string[]) {
+function renderReport(text: string, paths: readonly string[], shown?: string) {
   const onOpenSource = vi.fn();
   const onOpenPage = vi.fn();
   render(<IntlProvider locale="en" messages={en}>
-    <DeskReport report={{ question: 'Where is it written?', searchId: 1, listingVersion: 'v', vaultScope: 'folder', text,
+    <DeskReport report={{ question: 'Where is it written?', searchId: 1, listingVersion: 'v', vaultScope: 'folder', text, shown,
       coverage: 'Wiki 1/1', limits: '', generatedAt: '2026-11-20T09:00:00Z' }}
     coverageCompact="" coverageInfo={null} vaultRoot={null} sources={paths.map(row)} pageTitles={new Map([['wiki/refunds', 'Refund rules']])} onOpenPage={onOpenPage} dockOpen={false} reducedMotion
     onOpenSource={onOpenSource} onFileReport={null} filingReport={false} fileReportNote={null} />
@@ -34,6 +34,11 @@ describe('Question desk report: what the agent wrote never runs as markup', () =
     expect(report.querySelector('iframe, script, b, [onclick]')).toBeNull();
     expect(report.textContent).not.toMatch(/<|onclick|alert|example\.com/u);
     expect(report).toHaveTextContent('Before and bold after.');
+  });
+
+  it('draws what may be a secret masked', () => {
+    const { report } = renderReport('TOKEN=abc123', [], 'TOKEN=••••');
+    expect(report).toHaveTextContent('TOKEN=••••');
   });
 
   it('links a wiki page by its title, and leaves a page the folder lacks as written', () => {

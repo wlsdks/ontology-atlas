@@ -240,7 +240,7 @@ export class AgentTalk {
       const due = Math.min(chunks.length, Math.max(progress.emitted + 1, Math.floor(((performance.now() - startedAt) * perSecond) / 1000)));
       for (; progress.emitted < due; progress.emitted += 1) {
         const text = chunks[progress.emitted]!;
-        if (progress.emitted === 0) this.add(id, { kind: "words", text, heard: { kind: "growing" } });
+        if (progress.emitted === 0) this.add(id, { kind: "words", text, shown: null, heard: { kind: "growing" } });
         else this.tell({ kind: "grew", id: this.step(id), text });
       }
       if (progress.emitted < chunks.length) setTimeout(next, Math.max(0, startedAt + (progress.emitted * 1000) / perSecond - performance.now()));

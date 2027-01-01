@@ -8,7 +8,7 @@ export const talkOf = (patch: Partial<TalkView> = {}): TalkView => ({
 });
 export const turnOf = (id: string, patch: Partial<TalkTurn> = {}): TalkTurn => ({ id, startedAt: momentAt(0), askedAt: momentAt(0), endedAt: null, ended: null, files: 0, added: 0, removed: 0, uncounted: 0, undo: null, ...patch });
 export const lineOf = (id: string, body: LineBody, turn: string | null = 'one'): TalkLine => ({ id, turn, saidAt: momentAt(0), body });
-export const saidOf = (text: string): LineBody => ({ kind: 'words', text, heard: { kind: 'whole' } });
+export const saidOf = (text: string): LineBody => ({ kind: 'words', text, shown: null, heard: { kind: 'whole' } });
 export const askedOf = (text: string): LineBody => ({ kind: 'person', text, added: null, written: 'elsewhere' });
 export const did = (step: Partial<Step>, state: StepState = 'done', from: number | null = 0, to: number | null = 1): LineBody => ({
   kind: 'step', step: { tool: 'Bash', isAtlas: false, does: 'run', files: [], command: null, description: null, changed: null, helper: null, isCut: false, ...step },

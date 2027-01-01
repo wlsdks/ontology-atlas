@@ -177,7 +177,8 @@ on the right, under
   While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
 - **The conversation.** A task opens on its agent's terminal; the conversation, a press away,
-  shows what was said to the agent and what it said, as Markdown. The person's words stand in a box with **You** at the left.
+  shows what was said to the agent and what it said, as Markdown. What looks like a password or a key in its answer is masked, as under
+  **Last request and answer**; the terminal, and what a step gave back, show it as it is. The person's words stand in a box with **You** at the left.
   A sentence of the agent is a row, with what came of the steps after it at the right: the files and lines it changed, how many
   commands it ran, and what was not usual, such as `1 failed`, or `1 failed, then passed` where the same command went through later.
   A press opens the row in its place onto what the terminal showed: the commands and files in their order, files read one after another as one line, and the last paragraph the last command gave
