@@ -31,7 +31,8 @@ Read on 2027-01-02; nothing here was tried.
 ## What we looked up here
 
 - Claude Code 2.1.358 on the owner's Mac lists `--remote-control [name]` in its help.
-- Atlas sets none of the variables that turn it off for the agents it starts: in `src-tauri` the first stands only in a test. It gives each Claude Code a
+- Atlas sets none of the variables that turn it off for the agents it starts. It sets the first only for its own short call that lists the sessions
+  (`src-tauri/crates/session-reading/src/agent_sessions/call.rs`), which talks to nobody. A variable of the person's own shell does reach an agent. It gives each Claude Code a
   `--settings` of its own, which holds hooks, and for another account a `CLAUDE_CONFIG_DIR`.
 - Its pages do not say whether Remote Control works with another `CLAUDE_CONFIG_DIR`, or whether hooks run for what the phone sends. Both decide what Atlas shows, so both are in the trial.
 
