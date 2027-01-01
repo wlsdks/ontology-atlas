@@ -43,8 +43,8 @@
       "checks": "検査なしで通過",
       "context": "hookなしで開始"
     },
-    "read": "読む部分 {size}",
-    "unread": "読まない部分 {size}",
+    "read": "読む部分：{size}",
+    "unread": "読まない部分：{size}",
     "showSetting": "呼び出す設定を見る",
     "showFile": "ファイルを見る",
     "askNote": "依頼を入力欄に書いておきます。送信は自分で行います。"
