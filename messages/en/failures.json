@@ -148,7 +148,7 @@
   "push-no-upstream": "Nothing was pushed, because this branch has no remote connected. Your commits are still on this computer.",
   "pull-branch-changed": "Nothing was merged. The branch of this folder or what it follows changed while Atlas received the commits. Look at the branch now, then pull again.",
   "remote-writes-over-branches": "Nothing was received, so nothing is overwritten. Here, what comes would be written over your own branches or tags. Correct the Git setting or link named in brackets, then try again.",
-  "former-head-is-branch": "Nothing was changed. Git first notes where this branch stood in the file named in brackets, and here that file points to another branch, which it would overwrite. Delete that file, then try again.",
+  "former-head-is-branch": "Your files and branches are as they were. Git first notes where this branch stood in the file named in brackets, and here that file points to another branch, which it would overwrite. Delete that file, then try again.",
   "push-state-changed": "Nothing was pushed. The branch, its commits or its remote changed, or Atlas could not check them. Look at the state now, then push again.",
   "push-tracking-not-set": "Pushed, but Git could not link this branch to its remote branch. Check the branch's remote in a terminal before you push again.",
   "push-multiple-destinations": "Nothing was pushed because this remote has more than one push address. Set one address in a terminal, then try again.",
