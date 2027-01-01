@@ -84,6 +84,7 @@ export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
     selected: null,
     worktrees: [],
     activity: new Map(),
+    readNext: () => {},
     pulse: null,
     load: LOAD_PENDING,
     trail: { status: 'pending', hands: new Map() },
