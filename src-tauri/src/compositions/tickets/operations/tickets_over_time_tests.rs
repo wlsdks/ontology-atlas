@@ -163,6 +163,78 @@ fn an_older_page_begins_with_the_last_end_of_the_one_before() {
 }
 
 #[test]
+fn an_older_page_counts_what_it_waits_for_and_what_it_will_not_ask_about() {
+    let shop = Shop::with_background();
+    let change = shop.writes("src/a.ts", "a\n");
+    shop.landed(1, &change, 90);
+    for number in 2..=304 {
+        shop.landed(number, &change, 50);
+    }
+    let old = days_ago(70);
+    // What the background does not do stays unread.
+    shop.plays(|played| played.background = Background::Holds(Vec::new()));
+    shop.over_time(&old);
+    shop.does_what_is_held();
+    let told = shop.over_time(&old);
+    assert_eq!(numbers(&told), ["T-1"]);
+    assert_eq!((&told["reading"], &told["laterNotAsked"]), (&json!(301), &json!(3)));
+    let newest = shop.over_time(&Value::Null);
+    assert_eq!((&newest["reading"], &newest["laterNotAsked"]), (&json!(300), &json!(0)));
+}
+
+#[test]
+fn what_ended_is_paged_over_alone_where_open_tickets_fill_the_newest_page() {
+    let shop = Shop::with_background();
+    let change = shop.writes("src/a.ts", "a\n");
+    for number in 1..=302 {
+        shop.landed(number, &change, i64::try_from(number).unwrap());
+    }
+    let asked = shop.press("ticket_write", json!({ "asked": "pay by card", "from": [] }));
+    assert_eq!(asked.unwrap()["kind"], "done");
+    let text = std::fs::read_to_string(shop.file_of_ticket(303)).unwrap();
+    for number in 304..=602 {
+        let text = text.replacen("number: 303\n", &format!("number: {number}\n"), 1);
+        std::fs::write(shop.file_of_ticket(number), text).unwrap();
+    }
+    shop.look();
+    let newest = shop.over_time_whole(&Value::Null);
+    let tickets = newest["tickets"].as_array().unwrap();
+    assert!(tickets.iter().all(|one| one["state"] == "not-taken"), "{}", tickets[0]);
+    assert_eq!((tickets.len(), &newest["hasOlder"]), (300, &json!(true)));
+    let ended = shop.over_time_whole(&days_ago(0));
+    let listed = numbers(&ended);
+    assert_eq!((listed[0].as_str(), listed.len()), ("T-1", 300));
+    assert_eq!(ended["hasOlder"], true);
+    let last = &of(&ended, "T-300")["endedAt"];
+    assert_eq!(numbers(&shop.over_time_whole(last)), ["T-300", "T-301", "T-302"]);
+}
+
+#[test]
+fn two_tickets_that_came_to_main_as_one_commit_are_untold() {
+    let shop = Shop::with_background();
+    let base = shop.git("shop", &["rev-parse", "HEAD"]);
+    shop.git("shop", &["switch", "-qc", "work"]);
+    let first = shop.writes("src/a.ts", "a\n");
+    let second = shop.writes("src/b.ts", "b\n");
+    shop.git("shop", &["reset", "-q", "--soft", &base]);
+    shop.git("shop", &["commit", "-qm", "squash"]);
+    let squash = shop.git("shop", &["rev-parse", "HEAD"]);
+    for (number, change) in [(1, &first), (2, &second)] {
+        shop.landed(number, change, 1);
+        let file = shop.file_of_ticket(number);
+        let text = std::fs::read_to_string(&file).unwrap();
+        let Change(_, commit) = change;
+        let text = text.replace(&format!("landed: {commit}"), &format!("landed: {squash}"));
+        assert!(text.contains(&squash), "{text}");
+        std::fs::write(file, text).unwrap();
+    }
+    let told = shop.over_time_whole(&Value::Null);
+    for number in ["T-1", "T-2"] {
+        assert_eq!(of(&told, number)["lines"], json!({ "kind": "untold" }));
+    }
+}
+
+#[test]
 fn a_rewrite_is_drawn_or_slight_and_the_lines_of_each_ticket_are_told() {
     let shop = Shop::with_background();
     shop.three_on_one_file();
@@ -176,12 +248,14 @@ fn a_rewrite_is_drawn_or_slight_and_the_lines_of_each_ticket_are_told() {
 }
 
 #[test]
-fn an_older_page_names_the_later_tickets_that_are_known_to_have_rewritten_it() {
+fn an_older_page_names_the_later_tickets_that_rewrote_it() {
     let shop = Shop::with_background();
     shop.three_on_one_file();
     let alone = shop.over_time_whole(&days_ago(15));
-    assert_eq!((numbers(&alone), &alone["rewrites"]), (vec!["T-1".into()], &json!([])));
-    shop.over_time_whole(&Value::Null);
+    assert_eq!(numbers(&alone), ["T-1"]);
+    let pairs = alone["rewrites"].as_array().unwrap().iter();
+    let later: Vec<&Value> = pairs.map(|it| &it["later"]).collect();
+    assert_eq!((later, &alone["laterNotAsked"]), (vec![&json!("T-2"), &json!("T-3")], &json!(0)));
     let older = shop.over_time_whole(&days_ago(5));
     assert_eq!(numbers(&older), ["T-2", "T-1"]);
     let later: Vec<&Value> = older["rewrites"].as_array().unwrap().iter().map(|it| &it["later"]).collect();

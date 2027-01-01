@@ -8,9 +8,9 @@ mod changed_lines;
 mod history;
 mod kept;
 mod known;
+mod landed_whole;
 mod owners;
 
-use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::panic::resume_unwind;
@@ -30,7 +30,7 @@ use changed_lines::{Change, Lines, SharedGit};
 use history::{Base, History, Listed, Place};
 use kept::{Book, CameToMain, CommitNumber, Commits, Ends, Reach, Step, StepLines, Written};
 use known::{Known, Named};
-use owners::Turn;
+use landed_whole::{AsOne, Holds, Span};
 
 /// Small enough that a stop and the progress come soon, large enough that four programs have work.
 const STEPS_AT_ONCE: usize = 48;
@@ -48,6 +48,9 @@ pub enum Work {
     /// Git has one of its commits no more, or not what came before one. It is asked again at each look.
     NotInGit,
     NotReadYet,
+    /// The commit it came to main as holds another ticket's work too, or only a part of its own, so nobody can
+    /// tell which lines are its.
+    Untold,
     /// The lines of code it added, without those it replaced itself.
     Added(u32),
 }
@@ -102,7 +105,7 @@ pub fn kept_rewrites(
     known.told(asked, not_kept, None)
 }
 
-/// As [`kept_rewrites`], and asks Git for what is not kept yet, the newest ticket first. It keeps what it has
+/// As [`kept_rewrites`], and asks Git for what is not kept yet, ticket by ticket in the order asked. It keeps what it has
 /// read on the way, also where it is stopped. `ties` are all tickets of `store`: a commit of one that was not asked for is that one's.
 ///
 /// The history of the repository is listed once where a ticket names commits that are new. Each new step of work
@@ -155,7 +158,7 @@ struct Reading<'a> {
     keeping_took: Duration,
 }
 
-/// What the tickets asked for still need, the newest first.
+/// What the tickets asked for still need, in the order asked.
 #[derive(Default)]
 struct Plan {
     steps: Vec<Change>,
@@ -194,28 +197,54 @@ impl Reading<'_> {
             .filter(|tie| known.reach_of(tie.number) == Err(Work::NotReadYet))
             .filter_map(|tie| Some((tie.number, Named::by(tie).ok()?)))
             .collect();
-        let Some((_, first)) = new.first() else {
+        if new.is_empty() {
             return Ok(());
-        };
+        }
         let commits = new.iter().flat_map(|(_, named)| {
             let ends = [&named.base, &named.commit].into_iter();
             ends.chain(&named.landed)
         });
         let listed = Listed::up_to(&self.git(), commits)?;
         let history = listed.history().ok_or(GitFailed::NotAnAnswer)?;
-        if !self.book.is_of(first.commit.as_str()) {
+        if history
+            .id_length()
+            .is_some_and(|length| !self.book.is_of(length))
+        {
             self.book = Book::default();
         }
         let mut ends: HashSet<Ends> = self.book.reaches.iter().map(|reach| reach.ends).collect();
+        let mut came_as_one = Vec::new();
+        let mut asked_of_git = Vec::new();
         for (number, named) in &new {
-            let Some(reach) = reach_in(&history, named, &mut self.book.commits) else {
+            let Some(Found { reach, as_one }) = found_in(&history, named, &mut self.book.commits)
+            else {
                 self.lost.insert(*number);
                 continue;
             };
-            if ends.insert(reach.ends) {
+            if !ends.insert(reach.ends) {
+                continue;
+            }
+            if let Some(as_one) = as_one {
+                came_as_one.push(reach);
+                asked_of_git.push(as_one);
+            } else {
                 self.book.reaches.push(reach);
                 self.is_new = true;
             }
+        }
+        let holds = self.git().what_landed_holds(&asked_of_git)?;
+        let broken = holds.iter().filter(|holds| holds.is_none()).count();
+        if broken > 0 {
+            self.git_failed = Some(GitFailed::Compare(broken));
+        }
+        for (mut reach, holds) in came_as_one.into_iter().zip(holds) {
+            reach.came = match (holds, reach.came) {
+                (None, _) => continue,
+                (Some(Holds::AllOfIt), CameToMain::InPart(landed)) => CameToMain::Squashed(landed),
+                (Some(_), came) => came,
+            };
+            self.book.reaches.push(reach);
+            self.is_new = true;
         }
         Ok(())
     }
@@ -225,7 +254,7 @@ impl Reading<'_> {
         if !plan.steps.is_empty() {
             let repository = Repository::at(self.store.top());
             let told = repository.can_tell_writers();
-            told.map_err(|error| GitFailed::Ended(error.to_string()))?;
+            told.map_err(|_| GitFailed::Ended)?;
         }
         let mut done = 0;
         for changes in plan.steps.chunks(STEPS_AT_ONCE) {
@@ -259,8 +288,7 @@ impl Reading<'_> {
 
     fn planned(&mut self, asked: &[TicketNumber]) -> Result<Plan, GitFailed> {
         let known = Known::of(&self.book, self.ties, &self.lost);
-        let mut ties: Vec<&Tie> = asked.iter().filter_map(|one| self.ties.tie(*one)).collect();
-        ties.sort_by_key(|tie| Reverse(Turn::of(tie)));
+        let ties: Vec<&Tie> = asked.iter().filter_map(|one| self.ties.tie(*one)).collect();
         let is_kept = |step: &Step| self.book.steps.contains_key(step);
         let wanted: Vec<(TicketNumber, Vec<Step>)> = ties
             .iter()
@@ -379,52 +407,66 @@ impl Reading<'_> {
     }
 }
 
-/// `None` where Git lacks a commit that is needed.
-fn reach_in(history: &History<'_>, named: &Named, commits: &mut Commits) -> Option<Reach> {
+/// A new reach, and what Git has still to be asked of it.
+struct Found {
+    reach: Reach,
+    as_one: Option<AsOne>,
+}
+
+/// `None` where Git lacks a commit that is needed. Every id that gets a number is one Git listed.
+fn found_in(history: &History<'_>, named: &Named, commits: &mut Commits) -> Option<Found> {
+    let base = history.place(&named.base)?;
+    let commit = history.place(&named.commit)?;
     let landed = match &named.landed {
         Some(landed) => Some(history.place(landed)?),
         None => None,
     };
-    let as_one = landed.filter(|landed| history.parents(*landed).len() == 1);
-    let ends = (history.place(&named.base), history.place(&named.commit));
-    let between = match ends {
-        (Some(base), Some(commit)) => Some(history.between(base, commit)),
-        // Git cleared the ticket's own commits away after a squash, and the one that landed tells the work alone.
-        // One with two parents merged a branch, which then would still be there.
-        (_, None) if as_one.is_some() => None,
-        _ => return None,
+    let between = history.between(base, commit);
+    // One with two parents merged a branch, which has the work by its own commits.
+    let squashed = landed
+        .filter(|landed| !between.is_empty() && !between.has(*landed))
+        .and_then(|landed| match history.parents(landed) {
+            [before] => Some((landed, *before)),
+            _ => None,
+        });
+    let span = |before: Place, after: Place| {
+        Some(Span {
+            before: CommitId::new(history.id(before))?,
+            after: CommitId::new(history.id(after))?,
+        })
     };
-    let came_as_one = as_one.filter(|as_one| {
-        between
-            .as_ref()
-            .is_none_or(|between| !between.is_empty() && !between.has(*as_one))
+    let own_from = match between.base {
+        Base::Below => Some(base),
+        Base::Aside => between.fork,
+    };
+    let as_one = squashed.zip(own_from).and_then(|((landed, before), from)| {
+        Some(AsOne {
+            own: span(from, commit)?,
+            landed: span(before, landed)?,
+        })
     });
     let mut number = |place: Place| commits.number_of(history.id(place));
+    let ends = Ends {
+        base: number(base),
+        commit: number(commit),
+        landed: landed.map(&mut number),
+    };
+    let came = match (squashed, between.base) {
+        (Some((landed, before)), _) => {
+            CameToMain::InPart(Written(number(landed), Some(number(before))))
+        }
+        (None, Base::Below) => CameToMain::Whole,
+        (None, Base::Aside) => CameToMain::OneByOne,
+    };
     let mut written = |place: Place| {
         let parent = history.parents(place).first();
         Written(number(place), parent.map(|parent| number(*parent)))
     };
-    let base = between.as_ref().map(|between| between.base);
-    let came = match (came_as_one, base) {
-        (Some(as_one), _) => CameToMain::Squashed(written(as_one)),
-        (None, Some(Base::Below)) => CameToMain::Whole,
-        (None, _) => CameToMain::OneByOne,
-    };
-    let (chain, beside) = between.map_or_default(|between| {
-        let chain = between.chain.into_iter().map(&mut written).collect();
-        (chain, between.beside.into_iter().map(written).collect())
-    });
-    Some(Reach {
-        ends: Ends {
-            base: commits.number_of(named.base.as_str()),
-            commit: commits.number_of(named.commit.as_str()),
-            landed: named
-                .landed
-                .as_ref()
-                .map(|landed| commits.number_of(landed.as_str())),
-        },
-        chain,
-        beside,
+    let reach = Reach {
+        ends,
+        chain: between.chain.into_iter().map(&mut written).collect(),
+        beside: between.beside.into_iter().map(written).collect(),
         came,
-    })
+    };
+    Some(Found { reach, as_one })
 }

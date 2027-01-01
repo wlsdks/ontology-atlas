@@ -40,6 +40,8 @@ pub(super) struct Known<'k> {
     ties: &'k Ties,
     reaches: BTreeMap<TicketNumber, Result<&'k Reach, Work>>,
     owners: Owners,
+    /// What more than one ticket names as the commit it came to main as.
+    shared: HashSet<&'k str>,
 }
 
 impl<'k> Known<'k> {
@@ -56,13 +58,12 @@ impl<'k> Known<'k> {
         let by_ends: HashMap<_, _> = book.reaches.iter().map(with_ends).collect();
         let reach_of = |tie: &Tie| {
             let named = Named::by(tie)?;
+            if lost.contains(&tie.number) {
+                return Err(Work::NotInGit);
+            }
             let landed = named.landed.as_ref().map(CommitId::as_str);
             let ends = (named.base.as_str(), named.commit.as_str(), landed);
-            match by_ends.get(&ends) {
-                Some(reach) => Ok(*reach),
-                None if lost.contains(&tie.number) => Err(Work::NotInGit),
-                None => Err(Work::NotReadYet),
-            }
+            by_ends.get(&ends).copied().ok_or(Work::NotReadYet)
         };
         let tickets = ties.tickets.iter();
         let reaches: BTreeMap<_, _> = tickets.map(|tie| (tie.number, reach_of(tie))).collect();
@@ -74,12 +75,22 @@ impl<'k> Known<'k> {
             ties,
             reaches,
             owners,
+            shared: named_twice(ties),
         }
     }
 
     pub(super) fn reach_of(&self, number: TicketNumber) -> Result<&'k Reach, Work> {
         let reach = self.reaches.get(&number).copied();
         reach.unwrap_or(Err(Work::NoCommits))
+    }
+
+    /// Whether the commit it came to main as tells nothing of its lines.
+    fn is_untold(&self, reach: &Reach) -> bool {
+        match reach.came {
+            CameToMain::InPart(_) => true,
+            CameToMain::Squashed(landed) => self.shared.contains(self.book.commits.id(landed.0)),
+            CameToMain::Whole | CameToMain::OneByOne => false,
+        }
     }
 
     /// The steps that hold the ticket's own work and no other's.
@@ -92,7 +103,8 @@ impl<'k> Known<'k> {
             Ok(Step { before, after })
         };
         match &reach.came {
-            CameToMain::Squashed(written) => {
+            _ if self.is_untold(reach) => Err(Work::Untold),
+            CameToMain::Squashed(written) | CameToMain::InPart(written) => {
                 let own = Some(written).filter(is_own);
                 own.into_iter().map(step_to).collect()
             }
@@ -154,10 +166,19 @@ impl<'k> Known<'k> {
         let turn = Turn::of(tie);
         let is_earlier =
             |of: TicketNumber| self.ties.tie(of).is_some_and(|one| Turn::of(one) < turn);
-        for (of, lines) in of_each.into_iter().filter(|(of, _)| is_earlier(*of)) {
+        let is_told = |of: TicketNumber| self.reach_of(of).is_ok_and(|one| !self.is_untold(one));
+        let of_each = of_each.into_iter();
+        for (of, lines) in of_each.filter(|(of, _)| is_earlier(*of) && is_told(*of)) {
             let by = tie.number;
             rewrites.push(Rewrite { of, by, lines });
         }
         Ok(Work::Added(added.saturating_sub(its_own)))
     }
+}
+
+fn named_twice(ties: &Ties) -> HashSet<&str> {
+    let mut named = HashSet::new();
+    let landed = ties.tickets.iter().filter_map(|tie| tie.landed.as_ref());
+    let landed = landed.map(|landed| landed.commit.as_str());
+    landed.filter(|commit| !named.insert(*commit)).collect()
 }
