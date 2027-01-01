@@ -1,6 +1,12 @@
 //! What is the person's own stays, however an agent's call touches it.
 
-use crate::stand_in::{Practice, lines, runs, sh};
+use std::collections::HashSet;
+use std::thread::sleep;
+use std::time::Duration;
+
+use agent_steps::{CallWrites, Limits};
+
+use crate::stand_in::{Practice, desk_with, left, lines, runs, sh};
 
 #[test]
 fn an_ignored_file_of_the_person_that_a_call_lets_git_see_stays_and_is_not_copied() {
@@ -162,4 +168,49 @@ fn a_change_git_was_told_to_look_past_is_not_the_agents() {
             );
         }
     }
+}
+
+/// What the person left uncommitted is copied at each look and named by no step, so it goes first when
+/// the copies take too much room.
+#[test]
+fn the_persons_work_comes_back_after_its_copies_were_swept() {
+    let practice = Practice::new();
+    let (shop, other) = (practice.shop(), practice.root.path().join("other"));
+    sh(&shop, &format!("git worktree add -q {}", other.display()));
+    let limits = Limits {
+        days: 14,
+        bytes: 400_000,
+    };
+    let practice = Practice {
+        desk: desk_with(practice.root.path(), limits),
+        ..practice
+    };
+    sh(&shop, "head -c 100000 /dev/urandom | base64 > mine.txt");
+    // A look remembers a file only once its time can tell a later write.
+    sleep(Duration::from_millis(2_100));
+    let mine = practice.text("mine.txt");
+    let grows = "head -c 90000 /dev/urandom > big.bin";
+    let agent = practice.agent("claude", &shop);
+    for _ in 0..6 {
+        runs(&agent, &shop, grows);
+    }
+    // A call waits here while those of another worktree fill the same store.
+    agent.before("edit", &CallWrites::Anything);
+    let beside = practice.agent("codex", &other);
+    for _ in 0..6 {
+        runs(&beside, &other, grows);
+    }
+    sh(&shop, "echo of the agent >> mine.txt");
+    agent.ended("edit");
+    let edit = practice.steps().into_iter().rev().find(|step| {
+        let mut files = step.files.iter();
+        files.any(|file| file.path == "mine.txt")
+    });
+    let edit = HashSet::from([edit.expect("the edit is kept").id]);
+    assert_eq!(left(&practice.plan(&edit)), []);
+    practice.take(&edit);
+    assert!(
+        practice.text("mine.txt") == mine,
+        "the person's text is back"
+    );
 }

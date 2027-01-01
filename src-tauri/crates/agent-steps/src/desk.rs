@@ -168,6 +168,17 @@ impl Folder {
         !self.open.is_empty()
     }
 
+    /// The copies of the changes that wait for the end of a call.
+    fn awaited(&self) -> impl Iterator<Item = String> {
+        self.waiting.iter().flat_map(Waits::hashes).cloned()
+    }
+
+    /// No call is open, so no step will name what the last looks copied.
+    fn awaits_only_what_waits(&self) {
+        let waits = self.awaited().collect();
+        locked(&self.log).awaits(&self.top, waits);
+    }
+
     /// Whose calls write at the moment.
     fn requests(&self) -> BTreeSet<Uuid> {
         let runs = self.open.values();
@@ -485,6 +496,7 @@ impl StepDesk {
                         && let Some(look) = desk.look(&mut folder, None)
                     {
                         let _ = desk.names_what_went(&mut folder, &look.homes);
+                        folder.awaits_only_what_waits();
                     }
                 }
             });
@@ -496,9 +508,13 @@ impl StepDesk {
         }
         let began = Instant::now();
         let log = Arc::clone(&folder.log);
-        let log = locked(&log);
+        let mut log = locked(&log);
         let looker = self.looker(&folder.top, &log);
         let look = looker.look(&mut folder.known, before).ok();
+        // What stands in no step yet comes from these two looks, or waits.
+        let looks = before.into_iter().chain(&look);
+        let copies = looks.flat_map(Look::copied).map(|(_, hash)| hash.clone());
+        log.awaits(&folder.top, copies.chain(folder.awaited()).collect());
         folder.pace.took(began.elapsed());
         look
     }
@@ -1073,6 +1089,7 @@ impl WatchedTalk {
         }
         if is_over {
             folder.since = None;
+            folder.awaits_only_what_waits();
         }
     }
 }

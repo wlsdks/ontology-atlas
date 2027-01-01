@@ -57,6 +57,11 @@ impl Waits {
         &self.file.path
     }
 
+    pub(crate) fn hashes(&self) -> impl Iterator<Item = &String> {
+        let sides = [&self.file.before, &self.file.after];
+        sides.into_iter().filter_map(|copy| hash_of(copy.as_ref()))
+    }
+
     fn is_written_by(&self, names_it: bool, until: i64) -> bool {
         names_it || self.changed_at.is_none_or(|at| at <= until)
     }

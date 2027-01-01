@@ -5,7 +5,7 @@
     reason = "the folder of the copies is Atlas's own"
 )]
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -111,10 +111,20 @@ pub(crate) struct StepLog {
     shared: Option<PathBuf>,
     has_newer: bool,
     tried_at: Instant,
+    /// By worktree, the copies that a step may name once a call there ends. No sweep takes them.
+    awaited: HashMap<PathBuf, HashSet<String>>,
 }
 
 impl StepLog {
     pub(crate) fn open(folder: &Path, limits: Limits) -> Result<Self, OwnLogRefused> {
+        Self::open_awaiting(folder, limits, HashMap::new())
+    }
+
+    fn open_awaiting(
+        folder: &Path,
+        limits: Limits,
+        awaited: HashMap<PathBuf, HashSet<String>>,
+    ) -> Result<Self, OwnLogRefused> {
         let copies = ContentStore::open(folder.join(COPIES));
         let mut steps = Vec::new();
         let mut has_newer = false;
@@ -179,6 +189,7 @@ impl StepLog {
             shared: None,
             has_newer,
             tried_at: Instant::now(),
+            awaited,
         };
         if !has_newer {
             opened.sweep();
@@ -190,7 +201,9 @@ impl StepLog {
     pub(crate) fn keep_within(&mut self) {
         let since = self.limits.since();
         let is_past = self.steps.first().is_some_and(|step| step.ended_at < since);
-        let most = self.limits.bytes + self.limits.left_lying();
+        let awaited = self.awaited.values().flatten();
+        let awaited: u64 = awaited.filter_map(|hash| self.copies.length_of(hash)).sum();
+        let most = self.limits.bytes + self.limits.left_lying() + awaited;
         if !is_past && self.copies.size() <= most {
             return;
         }
@@ -203,7 +216,8 @@ impl StepLog {
     fn open_again(&mut self) {
         // Its lock is free for the next one.
         self.log = None;
-        if let Ok(opened) = Self::open(&self.folder, self.limits) {
+        let awaited = self.awaited.clone();
+        if let Ok(opened) = Self::open_awaiting(&self.folder, self.limits, awaited) {
             *self = Self {
                 homes: self.homes.take(),
                 shared: self.shared.take(),
@@ -268,8 +282,23 @@ impl StepLog {
         self.steps.is_empty() && !self.has_newer
     }
 
+    /// Of the worktree `top`, in place of what it awaited before.
+    pub(crate) fn awaits(&mut self, top: &Path, copies: HashSet<String>) {
+        if copies.is_empty() {
+            self.awaited.remove(top);
+        } else {
+            self.awaited.insert(top.to_path_buf(), copies);
+        }
+    }
+
     fn sweep(&self) {
-        let named: HashSet<&str> = self.steps.iter().flat_map(Step::hashes).collect();
+        let awaited = self.awaited.values().flatten().map(String::as_str);
+        let named: HashSet<&str> = self
+            .steps
+            .iter()
+            .flat_map(Step::hashes)
+            .chain(awaited)
+            .collect();
         let used: u64 = named
             .iter()
             .filter_map(|hash| self.copies.length_of(hash))
