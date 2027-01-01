@@ -204,10 +204,10 @@ export function phoneChapters(shooting: Shooting, chosenMap: Buffer): (() => Pro
   const question = (name: string, merges: Merged) => () => withQuestion(shooting, HISTORY, merges, async (page) => ({ [name]: whole(await cut(page, "git-merge-question")) }));
   /** High enough for a whole edit and the test after it. */
   const TERMINAL_HEIGHT = 370;
-  /** The question over what the agent's own program shows of it. */
+  /** The question over what the agent's own program asks: as high as its three lines, so the card stays whole in its slot. */
   const asking = (name: string, act?: (page: Page) => Promise<void>) => async () => {
     const card = await task(TWO_WAIT, "refund", async (page) => { await act?.(page); return cut(page, "work-ask"); });
-    return { [name]: stacked(pieceOf(card, 0, 0), await terminalOver({ shop: TWO_WAIT, screen: { task: "refund", stage: "asks" } }, 134)) };
+    return { [name]: stacked(pieceOf(card, 0, 0), await terminalOver({ shop: TWO_WAIT, screen: { task: "refund", stage: "asks" } }, 94)) };
   };
 
   return [
