@@ -9,6 +9,7 @@
 )]
 
 mod measure;
+mod rewrites;
 mod shop;
 
 use std::cell::Cell;

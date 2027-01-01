@@ -9,10 +9,12 @@ use work_tickets::{
     Found, Landed, LeftLine, Mention, NotWritten, Ticket, TicketNumber, TicketStore,
 };
 
-use crate::changes::{Between, GitFailed, Pair, between};
-use crate::kept::{Book, Entry, Shelf, Stamp};
+use crate::changes::{Between, Pair, between};
+use crate::git::GitFailed;
+use crate::kept::{Book, Entry, Stamp};
 use crate::kind::{FileKind, file_kind};
 use crate::place::{Meant, kept_as_read, mended, whole_scope};
+use crate::shelf::Shelf;
 
 /// A file of the repository, by its name at the time of the change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -117,7 +119,7 @@ pub enum NotRead {
 /// The tickets of `store`, of which only the files that are others than last time are read. `cache` is the
 /// app's cache folder.
 pub fn read(store: &TicketStore, cache: &Path, watch: &Watch<'_>) -> Result<Ties, NotRead> {
-    let (shelf, book) = match Shelf::open(cache, store.shared()) {
+    let (shelf, book) = match Shelf::<Book>::open(cache, store.shared()) {
         Ok((shelf, book)) => (Ok(shelf), book),
         Err(error) => (Err(error), Book::default()),
     };
