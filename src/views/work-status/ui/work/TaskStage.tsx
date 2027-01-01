@@ -11,11 +11,8 @@ import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
 import { isOpen, stageTerminalOf } from '../../model/work/task-terminals';
 import { isLeftOut, type DeskState, type WorkDesk } from '../../model/work/work-desk';
-import { agentTerminalOf, hasEnded, runsAgent } from '@/widgets/work-monitor';
-import { StateGlyph } from './StateGlyph';
+import { agentTerminalOf, hasEnded, pageAsks, runsAgent, StateGlyph, TaskAnswer, useTaskAnswer } from '@/widgets/work-monitor';
 import { AgentsLink } from './AgentsLink';
-import { pageAsks } from './answer/page-asks';
-import { TaskAnswer, useTaskAnswer } from './answer/TaskAnswer';
 import { RestingRow } from './RestingRow';
 import { RestingStage } from './RestingStage';
 import type { StageLine } from './StageLines';

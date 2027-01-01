@@ -4,6 +4,7 @@ import type { ObservedRunsStore } from '@/shared/lib/agent-runs/observed-runs';
 import type { OnOffPreference } from '@/shared/lib/preferences/preference-storage/on-off-preference';
 import type { SettingsCatalogEntry, SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 
+import type { ListPart } from './list-seat';
 import type { MapPart } from './map-seat';
 
 /** What Settings finds a feature's row by. Its id and words start with the feature's, so no two features share one. */
@@ -35,6 +36,8 @@ export interface Feature<Id extends string> {
    */
   readonly shell?: ComponentType<{ runs: ObservedRunsStore }>;
   readonly map?: MapPart<Id>;
+  /** In the list of Work; one feature at a time. */
+  readonly list?: ListPart;
   /** Rows at the end of one settings section, drawn by Settings, or by a `group` that draws each under its id. */
   readonly settings?: { readonly section: SettingsSectionId } & (
     | { readonly rows: readonly OnOffRow<Id>[]; readonly group?: undefined }

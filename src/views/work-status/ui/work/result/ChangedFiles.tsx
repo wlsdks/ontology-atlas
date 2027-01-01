@@ -6,11 +6,12 @@ import { useTranslations } from 'use-intl';
 import type { ChangedFile, NotCounted, PlaceOf } from '@/shared/contract/work-changes';
 import { cn } from '@/shared/lib/cn';
 import { plainFileName } from '@/shared/lib/code-line-pieces';
+import { ADDED_CLASS, REMOVED_CLASS } from '@/widgets/work-monitor';
 
 import { linesOf, MOST_FILES_OF_PART, overlapsOf, splitParts, sumOf, type LineSum, type Part, type ReadChanges } from '../../../model/work/changed-parts';
 import { lastNameOf, shortNamesOf } from '../../../model/work/file-names';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
-import { ADDED_CLASS, REMOVED_CLASS, useLineFigures } from '../Lines';
+import { useLineFigures } from '../Lines';
 import { OverlapGlyph } from '../OverlapGlyph';
 import { FOCUS_CLASS, RAISED_CLASS } from '../work-classes';
 import type { PanelOrder } from './use-panel-order';

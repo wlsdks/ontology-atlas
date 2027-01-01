@@ -67,6 +67,7 @@ import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
 import { StatusBarSeat } from "./StatusBarSeat";
 import { NewWorktreeSeat } from "./NewWorktreeSeat";
+import { NextWaitingSeat } from "./NextWaitingSeat";
 import { ColdStartCover } from "./ColdStartCover";
 import { VaultOpeningStage, vaultOpeningWords, type VaultOpeningWords } from "./VaultOpeningStage";
 import { FolderScreen } from "./FolderScreen";
@@ -188,6 +189,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
         <>
           {railHidden ? null : <StatusBarSeat pathname={pathname} />}
           {railHidden ? null : <NewWorktreeSeat />}
+          {railHidden ? null : <NextWaitingSeat />}
           <FolderGoneNotice />
           <WaitingDraftNotice />
           <MeaningRunSeat />

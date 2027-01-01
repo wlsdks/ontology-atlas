@@ -14,12 +14,12 @@ import { Button } from '@/shared/ui';
 import { CHAT_STEP_ACT_CLASS, CHAT_STEP_CODE_CLASS, CHAT_STEP_ROW_CLASS, ChatToolRun } from '@/shared/ui/agent-dock/chat-tool-row';
 import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { StateGlyph } from '@/widgets/work-monitor';
 
 import type { SubagentRow } from '../../../model/work/subagents';
 import { aboutStep, actOf, recordOf, type StepLine } from '../../../model/talk/talk-rows';
 import { WaitAge } from '../head/WaitingMark';
 import { SUBAGENT_GLYPH, SubagentTime } from '../result/SubagentsCard';
-import { StateGlyph } from '../StateGlyph';
 import { FOCUS_CLASS, RAISED_CLASS } from '../work-classes';
 import { KindRow } from './StepRows';
 import { COLUMN_CLASS } from './talk-classes';

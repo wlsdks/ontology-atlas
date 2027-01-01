@@ -15,16 +15,6 @@
       "body": "来自你的 Notion 账号的页面和数据库。",
       "example": "API 设计页面"
     },
-    "confluence": {
-      "title": "Confluence",
-      "body": "来自 Confluence 空间的页面。",
-      "example": "Handbook 空间全部内容"
-    },
-    "jira": {
-      "title": "Jira",
-      "body": "来自 Jira 的问题及其描述。",
-      "example": "平台看板上未关闭的问题"
-    },
     "github": {
       "title": "GitHub",
       "body": "来自仓库的 Issue、PR 和 Wiki 页面。",

@@ -403,7 +403,7 @@
     "reader": "screen",
     "read": [
       {
-        "file": "src/views/work-status/ui/work/answer/page-asks.ts",
+        "file": "src/widgets/work-monitor/model/ask/page-asks.ts",
         "sentence": "workStatus.answerHere.leftForTerminal"
       }
     ],
@@ -413,7 +413,7 @@
     "reader": "screen",
     "read": [
       {
-        "file": "src/views/work-status/ui/work/answer/page-asks.ts",
+        "file": "src/widgets/work-monitor/model/ask/page-asks.ts",
         "sentence": "workStatus.answerHere.failed"
       }
     ],
@@ -423,7 +423,7 @@
     "reader": "screen",
     "read": [
       {
-        "file": "src/views/work-status/ui/work/answer/page-asks.ts",
+        "file": "src/widgets/work-monitor/model/ask/page-asks.ts",
         "sentence": "workStatus.answerHere.failed"
       }
     ],

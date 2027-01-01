@@ -3,9 +3,9 @@ import { useTranslations } from 'use-intl';
 
 import type { OpenTerminal } from '@/features/terminal';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { StateGlyph } from '@/widgets/work-monitor';
 
 import { StageLines } from './StageLines';
-import { StateGlyph } from './StateGlyph';
 
 /** What is made for a task before its agent shows anything: what happens now, and on which branch and in which folder. */
 export function BeginningTask({ task: { branch, folder }, says }: { task: Pick<StartedTask, 'branch' | 'folder'>; says: string }) {

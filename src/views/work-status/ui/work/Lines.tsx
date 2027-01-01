@@ -1,5 +1,7 @@
 import { useLocale } from 'use-intl';
 
+import { ADDED_CLASS, REMOVED_CLASS } from '@/widgets/work-monitor';
+
 import type { LineSum } from '../../model/work/changed-parts';
 
 const LONG = 10_000;
@@ -11,8 +13,6 @@ export function useLineFigures(): (sum: LineSum) => { added: string; removed: st
   return ({ added, removed }) => ({ added: added > 0 ? `+${figure(added)}` : '', removed: removed > 0 ? `−${figure(removed)}` : '' });
 }
 
-export const ADDED_CLASS = 'text-[color:var(--terminal-green)]';
-export const REMOVED_CLASS = 'text-[color:var(--terminal-red)]';
 
 /** Both figures beside one another, for a line with no columns. */
 export function Lines({ sum }: { sum: LineSum }) {

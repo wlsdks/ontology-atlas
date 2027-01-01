@@ -1,7 +1,7 @@
 import type { AgentStanding, Moment, OpenAsk, TalkStanding, TalkView, TaskAsk } from '@/shared/contract/task-asks';
 import type { RunningSubagent } from '@/shared/lib/work-status/signals/running-board';
+import { LISTED_WITHIN_MS } from '@/widgets/work-monitor';
 
-import { LISTED_WITHIN_MS } from '../work/task-asks';
 
 type RowAsk = Pick<OpenAsk, 'what' | 'askedAt'>;
 

@@ -437,7 +437,6 @@
     }
   },
   "flow": {
-    "title": "流程",
     "reading": "正在读取流程",
     "processes": "业务",
     "noSteps": "还没有步骤的业务",

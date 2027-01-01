@@ -1,7 +1,8 @@
 import { useTranslations } from 'use-intl';
 
+import type { RowGlyph } from '@/widgets/work-monitor';
+
 import type { LeftInRow } from '../../../model/work/left-to-do';
-import type { RowGlyph } from '../StateGlyph';
 
 export const LEFT_GLYPH: Record<LeftInRow['is'], RowGlyph> = { uncommitted: 'left', here: 'left', pushed: 'left', beyond: 'left', merged: 'done', unchanged: 'idle' };
 

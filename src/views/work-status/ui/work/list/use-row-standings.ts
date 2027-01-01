@@ -1,12 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import type { AgentStanding } from '@/shared/contract/task-asks';
-import { agentTerminalOf, waitsForPerson, type Monitor, type WorkRow } from '@/widgets/work-monitor';
+import { agentTerminalOf, type Monitor, pageAsks, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
 
 import { asksSinceDone, rowStandingApart, withThoseAtWork, type RowStanding } from '../../../model/talk/row-standing';
 import { answeredAgentsOf } from '../../../model/work/answered-agents';
 import type { DeskState } from '../../../model/work/work-desk';
-import { pageAsks } from '../answer/page-asks';
 import { workDesk } from '../desk';
 import { sawStandings } from '../left/NextStep';
 import { cameInRow } from '../row-line';
