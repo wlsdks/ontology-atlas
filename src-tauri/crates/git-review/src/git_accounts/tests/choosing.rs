@@ -120,15 +120,7 @@ fn an_address_with_a_password_stays_and_its_token_is_told_nowhere() {
         told += &world.here().to_string();
     }
     world.choose_default().unwrap();
-    let mut files = 0;
-    for entry in fs::read_dir(data_folder()).unwrap() {
-        let file = entry.unwrap().path();
-        if file.is_file() {
-            files += 1;
-            told += &String::from_utf8_lossy(&fs::read(file).unwrap());
-        }
-    }
-    assert!(files >= 2, "the list and the log of presses");
+    told += &told_on_disk();
     assert!(!told.contains("s3cr3t"), "{told}");
 }
 

@@ -131,13 +131,7 @@ fn a_token_that_a_rule_puts_into_the_address_is_told_nowhere() {
     assert_eq!(here["signInKept"], "in-address");
     world.choose(&work).unwrap();
     assert_eq!(world.own("remote.origin.url").as_deref(), Some(HTTPS));
-    let mut told = here.to_string() + &world.here().to_string();
-    for entry in fs::read_dir(data_folder()).unwrap() {
-        let file = entry.unwrap().path();
-        if file.is_file() {
-            told += &String::from_utf8_lossy(&fs::read(file).unwrap());
-        }
-    }
+    let told = here.to_string() + &world.here().to_string() + &told_on_disk();
     assert!(!told.contains("s3cr3t"), "{told}");
 }
 
@@ -181,7 +175,13 @@ fn another_key_line_that_would_remain_refuses_the_choice() {
         } else {
             let included = world.repo.top.join("included");
             fs::write(&included, format!("[core]\n\tsshCommand = {other}\n")).unwrap();
-            let line = format!("[include]\n\tpath = {}\n", included.display());
+            // Git writes the line, as for a person: it takes a lone backslash for an escape, and a
+            // file with one of those for no settings at all.
+            let (first, path) = (world.repo.top.join("first"), included.display().to_string());
+            let first = first.display().to_string();
+            let write = ["config", "--file", &first, "include.path", &path];
+            world.repo.git(&write);
+            let line = fs::read_to_string(first).unwrap();
             fs::write(world.repo.config(), line + &world.config()).unwrap();
         }
         let before = world.config();

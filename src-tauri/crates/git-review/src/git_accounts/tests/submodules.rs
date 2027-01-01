@@ -1,12 +1,33 @@
 //! A repository inside another one names a program of its own. The outer one's runs start it only where it
 //! was chosen for that repository.
 
-use std::time::Duration;
-
-use git_calls::runner::run_network_git;
-use git_calls::test_git::{a_turn, stand_in};
-
 use super::*;
+
+/// Whether a Fetch in `folder` came to its end well, where it was not refused. On Unix a program that
+/// connects, or one that was planted, only writes its name and its words into `mark`.
+#[cfg(unix)]
+pub(super) fn fetched(folder: &Path, args: &[&str], mark: &Path) -> Result<bool, String> {
+    use git_calls::test_git::{a_turn, stand_in};
+    let programs = mark.with_file_name("programs");
+    fs::create_dir_all(&programs).unwrap();
+    for name in ["ssh", "planted"] {
+        let body = format!("echo {name} \"$@\" >> '{}'\nexit 1", mark.display());
+        test_git_settings::write_stand_in(&programs.join(name), &body);
+    }
+    let _git = stand_in::install(&programs, std::time::Duration::from_mins(1));
+    let args = [&["fetch"], args].concat();
+    git_calls::runner::run_network_git(&a_turn(), folder, &args).map(|ran| ran.success)
+}
+
+/// Windows has no stand-in for a program, so what passes the same judgement is not started there:
+/// it ends well where the remote is a folder.
+#[cfg(not(unix))]
+pub(super) fn fetched(folder: &Path, args: &[&str], _: &Path) -> Result<bool, String> {
+    let args = [&["fetch"], args].concat();
+    git_calls::runner::refuse_named_program(folder, &args)?;
+    let url = git_calls::runner::run_git(folder, &["config", "--get", "remote.origin.url"])?;
+    Ok(Path::new(url.stdout.trim()).is_absolute())
+}
 
 struct Nested {
     world: World,
@@ -23,7 +44,7 @@ fn nested(label: &str) -> Nested {
     fs::create_dir_all(&source).unwrap();
     world.repo.git_in(&source, &["init", "-q"]);
     world.repo.committed_by(&source);
-    let source = source.display().to_string();
+    let source = spelled(&source);
     let add = [
         "-c",
         "protocol.file.allow=always",
@@ -35,7 +56,7 @@ fn nested(label: &str) -> Nested {
     ];
     world.repo.git(&add);
     world.repo.committed_by(&world.repo.work);
-    let outer = outer.display().to_string();
+    let outer = spelled(&outer);
     world.repo.git(&["clone", "-q", "--bare", ".", &outer]);
     world.origin(&outer);
     let inside = world.repo.work.join("inside");
@@ -47,11 +68,6 @@ fn nested(label: &str) -> Nested {
     ];
     world.repo.git_in(&inside, &set);
     let (programs, mark) = (top.join("programs"), top.join("mark"));
-    fs::create_dir_all(&programs).unwrap();
-    for name in ["ssh", "planted"] {
-        let body = format!("echo {name} \"$@\" >> '{}'\nexit 1", mark.display());
-        test_git_settings::write_stand_in(&programs.join(name), &body);
-    }
     Nested {
         world,
         inside,
@@ -62,9 +78,8 @@ fn nested(label: &str) -> Nested {
 
 impl Nested {
     fn fetch(&self, args: &[&str]) -> Result<bool, String> {
-        let _git = stand_in::install(&self.programs, Duration::from_mins(1));
-        let args = [&["fetch"], args, &["origin"]].concat();
-        run_network_git(&a_turn(), &self.world.repo.work, &args).map(|ran| ran.success)
+        let args = [args, &["origin"]].concat();
+        fetched(&self.world.repo.work, &args, &self.mark)
     }
 
     fn set_inside(&self, args: &[&str]) {
@@ -86,7 +101,7 @@ fn an_account_chosen_in_a_submodule_lets_the_outer_repository_fetch() {
     assert_eq!(world.here_in(&nested.inside)["program"], json!(null));
 
     let refused = || Err("network-local-command-config: inside: core.sshCommand".to_string());
-    let planted = nested.programs.join("planted").display().to_string();
+    let planted = spelled(&nested.programs.join("planted"));
     let line = command_of(&key);
     for changed in [
         command_of(&other),
@@ -140,6 +155,7 @@ fn a_key_chosen_around_a_submodule_is_not_chosen_inside_it() {
     assert!(!nested.mark.exists());
 }
 
+#[cfg(unix)]
 #[test]
 fn each_repository_signs_in_with_the_key_that_was_chosen_for_it() {
     let nested = nested("accounts-each");
@@ -166,16 +182,17 @@ fn a_submodule_keeps_its_account_in_a_worktree_of_its_own_and_where_it_was_moved
     world.choose_in(&nested.inside, &listed, None).unwrap();
 
     let linked = world.repo.top.join("linked");
-    let spelled = linked.display().to_string();
-    let add = ["worktree", "add", "-q", "--detach", &spelled];
+    let place = spelled(&linked);
+    let add = ["worktree", "add", "-q", "--detach", &place];
     world.repo.git_in(&nested.inside, &add);
     assert_eq!(world.here_in(&linked)["program"], json!(null));
-    let git = stand_in::install(&nested.programs, Duration::from_mins(1));
-    let ran = run_network_git(&a_turn(), &linked, &["fetch", "origin"]).unwrap();
-    assert!(!ran.success);
-    drop(git);
-    let started = fs::read_to_string(&nested.mark).unwrap();
-    assert!(started.contains(key.to_str().unwrap()), "{started}");
+    assert_eq!(fetched(&linked, &["origin"], &nested.mark), Ok(false));
+    #[cfg(unix)]
+    assert!(
+        fs::read_to_string(&nested.mark)
+            .unwrap()
+            .contains(key.to_str().unwrap())
+    );
 
     world.repo.git(&["mv", "inside", "moved"]);
     assert_eq!(nested.fetch(&[]), Ok(true));
