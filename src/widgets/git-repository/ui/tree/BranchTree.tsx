@@ -1,29 +1,29 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type CSSProperties, type KeyboardEvent, type Ref, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 
-import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
+import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 
 import { mostPressing, type AgentState } from "../../lib/agents-on-branches";
-import { besideTitle } from "../../lib/beside-title";
 import { canOpen } from "../../lib/landed-rows";
-import { ROW_HEIGHT } from "../../lib/list-items";
+import { COMMIT_HEIGHT } from "../../lib/list-items";
 import { readSubject } from "../../lib/read-subject";
 import { branchInks, isLive, liveBranches, type LaneInk } from "../../lib/tree/inks";
 import { branchSpans } from "../../lib/tree/grounds";
 import { newestInTree } from "../../lib/tree/checked-out";
-import { inkOf, laneFacts, livePlaceOf, livePlaceOfLine, markOf, treeStrokes, type LivePlace } from "../../lib/tree/lanes";
+import { inkOf, laneCount, laneFacts, LANE_STEP, livePlaceOf, livePlaceOfLine, markOf, treeStrokes, type LivePlace } from "../../lib/tree/lanes";
 import { NAME_HEIGHT, treeItems, treeSections, type LineState, type TreeRead, type TreeRow, type TreeSection } from "../../lib/tree/rows";
 import { branchTrees, closeLine, readOlderCommits, readOnLine, showWhole } from "../../model/tree/branch-tree";
 import { sideMoving } from "../../model/tree/side-moving";
 import { useMergedCommits } from "../../model/use-merged-commits";
 import type { ListHandle } from "../files/use-file-rows";
+import { DayLine } from "../ListLine";
 import { useDayWords } from "../history/use-day-words";
 import { useReturn, type SearchReturn } from "../history/use-return";
 import { useListWindow } from "../use-list-window";
-import { Lanes } from "./Lanes";
+import { Lanes, type DrawnMark } from "./Lanes";
 import { BranchGround, HeldLine, StayingBranch, TreeCommitRow, TreeHeading, TreeMoreRow, type AgentPlace, type HeadingAnswer, type HeadingWords, type TwigWords } from "./TreeRows";
 import { useHeldPlace } from "./use-held-place";
 import { useLandingMotion } from "./use-landing-motion";
@@ -33,7 +33,7 @@ const ROWS_AHEAD = 40;
 const STANDS_OVER = { ceiling: NAME_HEIGHT };
 const HASH_LETTERS = 7;
 
-const dayOf = ({ isoTime }: GitPastCommit): string => new Date(isoTime).toDateString();
+const isToday = (isoTime: string): boolean => calendarDaysBetween(Date.parse(isoTime), Date.now()) === 0;
 const hashOf = (row: TreeRow | undefined): string | null => (row === undefined || row.kind === "more" || row.kind === "live" ? null : row.commit.hash);
 
 function agentAt(agents: ReadonlyMap<string, AgentState>, names: readonly (string | null | undefined)[], place: LivePlace | null, movingBeside: ReadonlySet<string>): AgentPlace | null {
@@ -86,11 +86,12 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
   const itemOfRow = useMemo(() => items.flatMap((item, place) => (item.kind === "row" ? [place] : [])), [items]);
   const facts = useMemo(() => laneFacts(read, branchInks(tree, hues, live), new Set([...agents].flatMap(([name, state]) => (isLive(state) ? [name] : [])))), [read, tree, hues, live, agents]);
   const strokes = useMemo(() => treeStrokes(items, rows, facts), [items, rows, facts]);
+  const lanes = useMemo(() => laneCount(rows, facts), [rows, facts]);
 
   /** The row with the keyboard's focus, by its name: rows come and go over it. */
   const [focused, setFocused] = useState<{ key: string; index: number } | null>(null);
   const focusedAt = focused === null ? -1 : rows[focused.index]?.key === focused.key ? focused.index : rows.findIndex(({ key }) => key === focused.key);
-  const { listRef, height, drawn, first, rendered, showItem } = useListWindow(items, scrollRef, focusedAt === -1 ? null : (itemOfRow[focusedAt] ?? null), STANDS_OVER);
+  const { listRef, height, drawn, first, isScrolled, rendered, showItem } = useListWindow(items, scrollRef, focusedAt === -1 ? null : (itemOfRow[focusedAt] ?? null), STANDS_OVER);
   useHeldPlace(items, scrollRef, listRef, NAME_HEIGHT);
   const showRow = useCallback((index: number) => showItem(itemOfRow[index] ?? 0), [showItem, itemOfRow]);
   const { onKeyDown, onRowFocus, tabIndexOf } = useRovingRows({ count: rows.length, listRef, scrollToRow: showRow, rendered });
@@ -204,20 +205,6 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
     toggle(holder, false);
   };
 
-  /** The newest commit of each day on a line. The default branch's name says the first one. */
-  const dayStarts = useMemo(() => {
-    const starts = new Set<string>();
-    for (const section of sections) {
-      const onLine = section.rows.filter((row) => row.kind === "commit");
-      const saysDay = section.of === "trunk" && (!facts.isTrunkMine || section.isFurther);
-      onLine.forEach((row, place) => {
-        const before = onLine[place - 1];
-        if (before === undefined ? !saysDay : dayOf(before.commit) !== dayOf(row.commit)) starts.add(row.key);
-      });
-    }
-    return starts;
-  }, [sections, facts]);
-
   // Kept while nothing in it changes, or every row would be drawn again with each answer.
   const words = useMemo(() => {
     const said = new Map<string, TwigWords>();
@@ -229,6 +216,7 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
     return said;
   }, [rows, facts, agents, movingBeside]);
 
+  /** Over the commits of a line, or as what stays over the list once they are scrolled under it, from `firstRow` on. */
   const headingOf = (section: TreeSection, firstRow = 0): HeadingWords => {
     if (section.of === "nothing" || section.of === "unknown") return { name: t(section.of), ink: null, agent: null, beside: null };
     const isOneLine = section.of === "trunk" && facts.isTrunkMine;
@@ -239,13 +227,17 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
         ? { name, ink: "mine", agent: agentAt(agents, [name], livePlaceOfLine(at, name, facts), movingBeside), beside: t("current"), said }
         : { name: (mine?.hash ?? "").slice(0, HASH_LETTERS), ink: "mine", agent: null, beside: t("currentCommit") };
     }
-    const day = section.rows.slice(firstRow).find((row) => row.kind === "commit") ?? section.rows.findLast((row) => row.kind === "commit");
     // The local branch can stand on an older commit than the line shows: the line is then origin's alone.
     const isHere = trunk === null || trunk.name === null || trunk.names.includes(trunk.name);
     const name = (isHere ? null : trunk.against) ?? trunk?.name ?? (trunk?.hash ?? "").slice(0, HASH_LETTERS);
     // Its name stands again over older commits, where nobody works.
     const agent = isHere && firstRow === 0 && !section.isFurther ? agentAt(agents, [trunk?.name], livePlaceOfLine("trunk", trunk?.name, facts), movingBeside) : null;
-    return { name, ink: isOneLine ? "mine" : "trunk", agent, beside: day?.kind === "commit" ? dayWords(day.commit.isoTime).text : null };
+    return { name, ink: isOneLine ? "mine" : "trunk", agent, beside: isOneLine && !section.isFurther ? t("current") : null };
+  };
+  /** Over the checked-out branch's commits, where the first is of today: no line names that day. */
+  const beginsToday = (section: TreeSection): boolean => {
+    const newest = section.rows.find((row) => row.kind === "commit");
+    return !section.isFurther && (section.of === "mine" || (section.of === "trunk" && facts.isTrunkMine)) && newest?.kind === "commit" && isToday(newest.commit.isoTime);
   };
   /** What the first line in view is of; nothing where it is the list's first row, which says so itself. */
   const headingInView = (): HeadingWords | null => {
@@ -262,15 +254,17 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
     if (section === undefined) return null;
     const own = section.rows.findIndex((each) => each.kind === "commit");
     const place = row === undefined ? 0 : section.rows.indexOf(row);
-    return headingOf(section, place <= own ? 0 : place);
+    const heading = headingOf(section, place <= own ? 0 : place);
+    const over = line.kind === "section" ? null : items.findLast((item, at) => at <= first && (item.kind === "day" || item.kind === "section"));
+    return over?.kind === "day" && over.isoTime !== null ? { ...heading, beside: dayWords(over.isoTime).text } : heading;
   };
-  const staying = headingInView();
+  const staying = isScrolled ? headingInView() : null;
 
   const cameIn: LaneInk = hues.get(landing?.theirs ?? "") ?? "trunk";
   const landedAt = landing === null ? -1 : rows.findIndex((row) => row.kind === "commit" && row.commit.hash === landing.commit);
   const landedKey = rows[landedAt]?.key ?? null;
   const landed = useMemo(() => (landedKey === null ? null : { key: landedKey, isMerge: landing?.isMerge === true, ink: cameIn }), [landedKey, landing?.isMerge, cameIn]);
-  const lines = drawn.map((line) => ({ ...line, height: line.item.height, row: line.item.kind === "row" ? rows[line.item.index] : undefined }));
+  const lines = drawn.map((line) => ({ ...line, height: line.item.height, isOffDay: line.item.kind === "row" && line.item.isOffDay, row: line.item.kind === "row" ? rows[line.item.index] : undefined }));
   const { leaving, hook, onHookGone } = useLandingMotion(listRef, lines, landed);
 
   const moreWords = (row: Extract<TreeRow, { kind: "more" }>): string => {
@@ -295,13 +289,14 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
       }}
       onBlur={() => setFocused(null)}
       className="relative transition-none"
-      style={{ height }}
+      style={{ height, "--git-lanes": `${lanes * LANE_STEP}px` } as CSSProperties}
     >
       {branchSpans(drawn, rows, sections, facts).map(({ key, ...span }) => <BranchGround key={`ground ${key}`} {...span} />)}
       {staying === null ? null : <StayingBranch height={NAME_HEIGHT} {...staying} />}
       {drawn.map(({ item, key, top }) => {
         // The first in view is said by the heading that stays, which stands over it.
-        if (item.kind === "section") return item === items[first] ? null : <TreeHeading key={key} line={String(key)} top={top} height={item.height} {...headingOf(sections[item.at]!)} />;
+        if (item.kind === "section") return isScrolled && item === items[first] ? null : <TreeHeading key={key} line={String(key)} top={top} height={item.height} time={beginsToday(sections[item.at]!) ? says("history.today") : null} {...headingOf(sections[item.at]!)} />;
+        if (item.kind === "day") return item.isoTime === null ? null : <DayLine key={key} top={top} height={item.height} text={dayWords(item.isoTime).text} />;
         if (item.kind === "held") return <HeldLine key={key} top={top} height={item.height} text={says("place.notHeld", { count: 0, branch: trunk?.against ?? trunk?.name ?? "" })} />;
         if (item.kind !== "row") return null;
         const { index } = item;
@@ -309,7 +304,6 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
         const line = { name: String(key), index, top, height: item.height, tabIndex: tabIndexOf(index), onFocus };
         if (row.kind === "more") return <TreeMoreRow key={key} {...line} words={moreWords(row)} onPress={() => onMore(row)} />;
         const { commit } = row;
-        const otherAuthor = isOwn(commit.author) ? null : commit.author;
         return (
           <TreeCommitRow
             key={key}
@@ -319,9 +313,11 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
             room={room}
             isOpen={hashOf(row) === opened}
             twig={words.get(row.key) ?? null}
-            beside={row.kind === "commit" || row.kind === "twig" ? besideTitle(commit, { upstream: upstream?.hash === commit.hash && commit.hash !== mine?.hash ? upstream.name : null, otherAuthor, found: null }) : null}
-            otherAuthor={otherAuthor}
-            day={dayStarts.has(row.key) ? dayWords(commit.isoTime).text : null}
+            mark={markOf(row, facts)?.x ?? 0}
+            isOffDay={item.isOffDay === true}
+            upstream={row.kind !== "inner" && upstream?.hash === commit.hash && commit.hash !== mine?.hash ? upstream.name : null}
+            otherAuthor={isOwn(commit.author) ? null : commit.author}
+            found={null}
             openable={openableOf(row)}
             isUnfolded={(row.kind === "commit" || row.kind === "twig") && row.isOpen}
             onOpen={onOpen}
@@ -329,19 +325,21 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
           />
         );
       })}
-      {leaving.map(({ key, top, height: high, row }) =>
+      {leaving.map(({ key, top, height: high, row, isOffDay }) =>
         // Only the row of the branch that came in is gone; the others were pushed out of sight.
         row?.kind !== "twig" ? null : (
-          <TreeCommitRow key={`leaving ${key}`} isLeaving name="" index={-1} top={top} height={high} tabIndex={-1} onFocus={onFocus} kind="twig" commit={row.commit} room={room} isOpen={false} twig={{ names: row.twig.names, commits: row.twig.commits, ink: inkOf(row, facts), agent: null }} beside={null} day={null} openable={null} isUnfolded={false} onOpen={onOpen} onToggle={toggle} />
+          <TreeCommitRow key={`leaving ${key}`} isLeaving name="" index={-1} top={top} height={high} tabIndex={-1} onFocus={onFocus} kind="twig" commit={row.commit} room={room} isOpen={false} twig={{ names: row.twig.names, commits: row.twig.commits, ink: inkOf(row, facts), agent: null }} mark={markOf(row, facts)?.x ?? 0} isOffDay={isOffDay === true} otherAuthor={null} upstream={null} found={null} openable={null} isUnfolded={false} onOpen={onOpen} onToggle={toggle} />
         ),
       )}
       <Lanes
+        count={lanes}
         hook={hook}
         onHookGone={onHookGone}
         strokes={strokes}
-        marks={drawn.flatMap(({ item, key, top }) => {
-          const mark = item.kind === "row" ? markOf(rows[item.index]!, facts) : null;
-          return mark === null ? [] : [{ ...mark, key, middle: top + item.height - ROW_HEIGHT / 2 }];
+        marks={drawn.flatMap(({ item, key, top }): DrawnMark[] => {
+          const row = item.kind === "row" ? rows[item.index] : undefined;
+          const mark = row === undefined ? null : markOf(row, facts);
+          return row === undefined || row.kind === "more" || mark === null ? [] : [{ ...mark, key, hash: row.commit.hash, middle: top + item.height - COMMIT_HEIGHT / 2 }];
         })}
         from={from}
         to={lastLine === undefined ? from : lastLine.top + lastLine.item.height}

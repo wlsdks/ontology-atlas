@@ -15,6 +15,7 @@ export { useBranchInks } from "./model/tree/use-branch-inks";
 export type { LaneInk } from "./lib/tree/inks";
 export { CutName } from "./ui/CutName";
 export { folderNameOf, lookedAt } from "./lib/looked-at";
+export { SwitchedOff, SwitchedOn } from "./ui/SwitchMark";
 export { keepOpenedCommit, type NameCommit, type OpenedCommit } from "./model/use-opened-commit";
 export { GithubProvider, useGithub } from "./model/github/use-github";
 export { useCommitAge } from "./model/use-commit-age";

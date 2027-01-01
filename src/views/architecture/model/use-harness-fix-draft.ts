@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
+import { queueAgentChatIntent, requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { hasTalk } from '@/features/agent-talk';
 import { detectAgentRuntimes, type AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 
@@ -21,9 +21,9 @@ function canTakeDraft(runtimes: readonly AgentRuntimeStatus[] | null | undefined
 }
 
 /**
- * Hands a Setup problem to the map's agent conversation as a draft in its input box: nothing is
- * sent until the person presses send there. Null until a usable agent is found, so the action is
- * absent rather than a press that leads nowhere.
+ * Puts a request in the input box of the talk beside Harness, or of the map's talk where none beside
+ * this page takes it. Nothing is sent until the person presses send. Null until a usable agent is
+ * found, so the action is absent rather than a press that leads nowhere.
  */
 export function useHarnessFixDraft(vaultRoot: string | null): ((prompt: string) => void) | null {
   const navigate = useNavigate({ from: '/$locale' });
@@ -43,6 +43,7 @@ export function useHarnessFixDraft(vaultRoot: string | null): ((prompt: string) 
   }, []);
   const draft = useCallback(
     (prompt: string) => {
+      if (requestAgentChat(null, prompt, vaultRoot, 'draft')) return;
       queueAgentChatIntent(null, prompt, vaultRoot, 'draft');
       void navigate(DESTINATION_ADDRESS.map);
     },

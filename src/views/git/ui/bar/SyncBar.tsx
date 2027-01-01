@@ -22,7 +22,7 @@ const QUIET = "text-[color:var(--color-text-tertiary)]";
  * Push, then a new branch and a stash, always in this order. One at most wears a box, the one that is due. A press
  * that cannot act keeps its focus and says why in the same line.
  */
-export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, skipsHook, message, running, wordsFor, whyItWaits, onPress, connecting, connectRef, onConnect, newBranch, newBranchRef, stash, end }: {
+export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, skipsHook, message, running, wordsFor, whyItWaits, onPress, connecting, connectRef, onConnect, newBranch, newBranchRef, stash, agent, end }: {
   /** Where the person stands, while no sidebar beside the bar says it. */
   band: ReactNode;
   reading: Reading;
@@ -48,6 +48,8 @@ export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, sk
   newBranchRef: Ref<HTMLDivElement>;
   /** `waits` says why there is nothing to do now. */
   stash: { waits: string | null; onPress: () => void };
+  /** What holds those presses back in this folder, beside them. */
+  agent: ReactNode;
   /** At the right end, after what the bar answers. */
   end: ReactNode;
 }) {
@@ -103,6 +105,7 @@ export function SyncBar({ band, reading, upstream, lastFetchMs, neverFetched, sk
             </div>
             <BarPress data-testid="git-stash-press" icon={Archive} label={t("act.stash")} hint={stash.waits ?? t("bar.hint.stash")} isWaiting={stash.waits !== null} onClick={stash.onPress} className={WIDTH} />
           </div>
+          {agent}
         </div>
         <div className="flex min-w-0 flex-1 items-center gap-4 pl-3 @max-[44rem]/git:pl-0">
           <p role="status" data-testid="git-bar-told" title={message?.text} className={cn("min-w-0 truncate text-body leading-body text-[color:var(--color-text-secondary)]", !message && "sr-only")}>

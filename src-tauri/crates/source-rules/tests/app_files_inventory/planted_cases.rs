@@ -484,6 +484,7 @@ fn what_the_person_allowed_stays_in_app_data() {
         "harness-improve/settings.json",
         "build-output-rule.json",
         "git-auto-pull.json",
+        "github-follow.json",
         "load-read.json",
         "project-settings.json",
         "rule-versions/versions.json",

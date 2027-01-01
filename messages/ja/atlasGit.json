@@ -328,15 +328,19 @@
   "agent": {
     "working": "{agent}が作業中",
     "waiting": "{agent}が返答待ち",
-    "open": "{agent}が開いています",
     "several": "エージェント{count, number}件",
     "severalWaiting": "エージェント{count, number}件、{waiting, number}件が返答待ち",
+    "holds": "終わるまで、このフォルダではSwitch、New branch、Stash、Popができません。押すとその作業が開きます。",
     "hint": "Atlasに見えるのは、このフォルダで開始したClaude Codeのセッションだけです。ほかのエージェントも作業中の可能性があります。",
     "row": {
       "waiting": "返答待ち",
       "working": "作業中",
       "open": "開いています",
       "changing": "変更中"
+    },
+    "next": {
+      "working": "終わるまでSwitchとStashは待ちます",
+      "waiting": "押すと作業画面で返答できます"
     }
   },
   "files": {
@@ -1010,10 +1014,10 @@
   },
   "github": {
     "place": "GitHub",
-    "placeLead": "どのコミットがCIを通り、どこまでデプロイされたかがわかります",
-    "leaves": "押したときだけ問い合わせます。送るのはリポジトリ名{repository}、このコンピューターのIPアドレス、Atlasのバージョンです。サインインはせず、答えはディスクに残しません。",
-    "ask": "GitHubに問い合わせる",
-    "askAgain": "もう一度問い合わせる",
+    "placeLead": "どのコミットがCIを通り、何がまだデプロイされていないかがわかります",
+    "leaves": "GitHubに、リポジトリ名{repository}、このコンピューターのIPアドレス、Atlasのバージョンを送ります。サインインはせず、答えはディスクに残しません。",
+    "ask": "1回だけ確認",
+    "askAgain": "今すぐ確認",
     "asking": "GitHubに問い合わせ中",
     "costOne": "GitHubにはサインインなしで1時間に60回まで問い合わせられます。今回は1回分です。",
     "costLeft": "{time}まで残り{left}回です。",
@@ -1072,7 +1076,8 @@
     "openOnGitHub": "GitHubで開く",
     "limit": {
       "title": "GitHubに{time}からまた問い合わせられます",
-      "body": "GitHubには、サインインなしでは1つのIPアドレスから1時間に60回まで問い合わせられます。同じアドレスの人と、AtlasのPR読み込みもこの回数を使います。"
+      "body": "GitHubには、サインインなしでは1つのIPアドレスから1時間に60回まで問い合わせられます。同じアドレスの人と、AtlasのPR読み込みもこの回数を使います。",
+      "followed": "GitHubにサインインなしで1時間に問い合わせられる60回を使い切りました。その時刻にAtlasがもう一度確認します。"
     },
     "private": {
       "title": "GitHubに公開リポジトリ{repository}がありません",
@@ -1080,7 +1085,8 @@
     },
     "offline": {
       "title": "GitHubに接続できませんでした",
-      "body": "インターネット接続を確認して、もう一度問い合わせてください。Atlasが自動で問い合わせ直すことはありません。"
+      "body": "インターネット接続を確認して、もう一度押してください。",
+      "followed": "インターネット接続を確認してください。数分以内にAtlasがもう一度確認します。"
     },
     "other": {
       "title": "originはGitHubにありません",
@@ -1092,6 +1098,17 @@
     "openLog": "GitHubでログを見る",
     "run": {
       "started": "{when}に開始"
+    },
+    "follow": {
+      "start": "自動で確認",
+      "name": "自動確認",
+      "hint": "Git画面を見ている間、数分ごとにGitHubでCIとデプロイの状態を確認します。画面を離れると止まります。",
+      "notSet": "切り替えられなかったため、スイッチは元のままです。もう一度押してください。",
+      "when": "自動確認は、このリポジトリのGit画面を見ている間だけ、数分ごとに行います。いつでもオフにできます。",
+      "used": "{when}にGitHubで確認。1時間に60回を使い切ったため、{time}にもう一度確認します",
+      "usedOff": "{when}にGitHubで確認。1時間に60回を使い切ったため、{time}からまた確認できます",
+      "justNow": "GitHubでたった今確認",
+      "next": "{time}に確認します。"
     }
   },
   "account": {

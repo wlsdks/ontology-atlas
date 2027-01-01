@@ -11,7 +11,7 @@ import { useSessionListReadEnabled } from "@/shared/lib/preferences/work-status-
 import { useVisibleClock } from "@/shared/lib/render-timing/use-visible-clock";
 import { Button } from "@/shared/ui";
 import { menuRow, menuRule, menuSurface } from "@/shared/ui/surfaces/menu-surface";
-import { folderNameOf } from "@/widgets/git-repository";
+import { folderNameOf, SwitchedOff, SwitchedOn } from "@/widgets/git-repository";
 
 import { autoPullWords, endsByAsking, unreadWords, type AutoPullTone } from "./auto-pull-words";
 import { BarPress } from "./BarPress";
@@ -24,18 +24,6 @@ const WARNS = "text-[color:var(--color-status-warning)]";
 
 type Mark = ComponentType<{ size?: number }>;
 
-/** The knob is cut out of the track, so the ground of the press shows through it. */
-const SwitchedOn: Mark = () => (
-  <svg width={24} height={14} viewBox="0 0 24 14" fill="currentColor">
-    <path fillRule="evenodd" d="M7 0h10a7 7 0 0 1 0 14H7A7 7 0 0 1 7 0Zm10 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z" />
-  </svg>
-);
-const SwitchedOff: Mark = () => (
-  <svg width={24} height={14} viewBox="0 0 24 14" fill="none" className={QUIET}>
-    <rect x={0.667} y={0.667} width={22.667} height={12.667} rx={6.333} stroke="currentColor" strokeWidth={1.333} />
-    <circle cx={7} cy={7} r={4} fill="currentColor" />
-  </svg>
-);
 /** Two whole bars: outlined ones read as a book at this size. */
 const Waits: Mark = ({ size }) => (
   <svg width={size} height={size} viewBox="0 0 16 16" stroke="currentColor" strokeWidth={2} strokeLinecap="round">

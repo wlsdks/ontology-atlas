@@ -16,7 +16,7 @@
     "body": "Atlas 查看了 {paths}，没有找到记忆笔记，也没有过去 30 天的会话。你在这里工作时，Claude Code 会把两者写到那里。",
     "bodyNowhere": "这台电脑上还没有记忆笔记，也没有过去 30 天的会话。Claude Code 在此仓库中工作后，会显示在这里。",
     "waitingTitle": "Claude Code 仍在此仓库中工作",
-    "waitingBody": "Atlas 在 {paths} 中只找到了进行中的会话。会话空闲 30 分钟后，之后的第一次检查会读取它。"
+    "waitingBody": "会话空闲 30 分钟后，Atlas 会在下一次检查时读取。现在不需要做什么。"
   },
   "partial": {
     "notFound": "有 {count} 个文件在读取前已不存在，未读取。",
@@ -420,7 +420,6 @@
     }
   },
   "shell": {
-    "line": "改进会检查这台 Mac 上的 Claude Code 记录 · 只保留数字，不发送任何内容",
-    "open": "查看改进"
+    "line": "“改进”会检查这台 Mac 上的 Claude Code 记录。只保留数字，不发送任何内容。"
   }
 }

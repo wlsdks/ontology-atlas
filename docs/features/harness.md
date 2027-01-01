@@ -8,7 +8,7 @@ routes: [/architecture]
 
 # Harness
 
-### `/architecture` — Harness: Context, Guardrails, Hooks & CI, Improve, Conflicts, Experiments, Rule versions
+### `/architecture` — Harness: Start here, Context, Guardrails, Hooks & CI, Improve, Conflicts, Experiments, Rule versions
 
 **The tab is Harness (`harness.title`) and it answers "what does an agent meet in this repository"**
 (2026-09-13, `docs/records/decisions/2026-09-13-architecture-tab-becomes-harness-3a63ada4-031c-41af-8b9d-6d6f7f2a5138.md`).
@@ -35,7 +35,7 @@ not drawn and `?view=experiments` shows an empty state; in a browser the address
 page and no command is sent.
 
 **Rule versions** (`versions`, app only) comes last once the project has a saved version
-(2026-12-29, `docs/specs/2026-12-25-harness-versions.md`). It is saved at Context's title: **Save rules as v1**
+(2026-12-29, `docs/specs/2026-12-25-harness-versions.md`). It is saved at Context's title and at the title of its own tab: **Save rules as v1**
 keeps what Claude Code reads there by itself (`CLAUDE.md`, `.claude/rules/` and the files they
 bring in with `@`), and gives way to "Same as rules v1" until one of them changes. Permissions, hooks and settings
 are in no version. Rules that lead out of the project, name a secret file or cannot be read are not saved, and the
@@ -44,7 +44,7 @@ its next tasks read when that model is picked, and **Back to v2**, one readable 
 rules from the oldest. Then come the versions, each with who uses it. One that a model or a listed task uses cannot be deleted; a damaged one says so and can be. The
 versions stand in the app's own data, one folder for each repository, and nothing in the repository changes. A list of
 versions that cannot be read stays as it is: Context says why in the place of the save, and tasks start on the
-folder's rules. With no version `?view=versions` shows Context. Where a task cannot start on one (Windows) the models are not listed.
+folder's rules. With no version `?view=versions` shows Start here. Where a task cannot start on one (Windows) the models are not listed.
 What a task does with its version: [Work](work-status.md).
 
 **The Architecture view was removed on 2026-12-11** (owner,
@@ -54,26 +54,48 @@ never becomes a map node) and `inspect_architecture` remain for agents through M
 **The loop replaced At a glance and Guides on
 2026-11-15** (owner, `docs/records/decisions/2026-11-15-harness-follows-the-agent-loop-c52ae218-e053-4eb6-8d45-84efad283ff1.md`): a harness is what an agent
 reads, what stops it before it acts and what checks its work afterwards, and nobody files it by
-product domain. Every retired view (`overview`, `architecture`, `structure`, `coverage`,
-`sensors`, `guides`) and an address with `?role=` or `?stage=` lands on Context, so an old link
-and the tab a person presses agree.
+product domain. The retired `overview` lands on Start here; every other retired view (`architecture`, `structure`,
+`coverage`, `sensors`, `guides`) and an address with `?role=` or `?stage=` lands on Context, so an
+old link and the tab a person presses agree.
 
 **Agent setup is not a Harness tab** (decision "Agent setup returns to Agents", 2026-12-21):
 Harness is what an agent meets in the Git repository, while agent setup connects this computer's
 agent tools to Atlas. From 2026-12-20 to 2026-12-21 setup was a **Setup** tab here
 (`?view=setup`); a shipped `/architecture?view=setup` address now opens Agent setup (`/agents`) on
 the section its `?tab=`, `?mcp=`, `?install=` and `?returnTo=` named
-(`src/app/routes/-redirects/retired-setup-view.ts`). The order is Context · Guardrails · Hooks & CI
-· Improve, then Conflicts and Experiments. Checks shows as **Hooks & CI** and keeps
+(`src/app/routes/-redirects/retired-setup-view.ts`). The order is Start here · Context · Guardrails ·
+Hooks & CI · Improve, then Conflicts and Experiments. Checks shows as **Hooks & CI** and keeps
 `?view=checks`. Before a reading (no repository, ungranted, refused binding, a browser) the page
 draws no tab row, only the stage below (decision `8e69bcb5`).
 
-**The arrival is Improve** when it is drawn and has read something (it holds a proposal or its
-last check read a session or a note), and Context until a first check has ended, when the last one
-read nothing, or when Improve is not drawn (decision `5172ef7d`, extended on 2026-12-23). That is judged once per repository, on Improve's first answer: a check that
-ends while the person is on Improve shows its result there. A return within the app's run lands on
-the tab the person left, with the row they had chosen in it, proposals waiting or not. Connecting a repository here opens
-Context, the first tab with something to read.
+**The arrival is Start here** (`start`, `HarnessStartView`, 2027-01-02), which says which problem to
+look at first. A return within the app's run lands on the tab the person left, with the row they had
+chosen in it, and an address naming a tab this folder cannot draw lands on Start here. It holds two
+things:
+
+- **One thing drawn large** (`chooseStartHero`, `src/views/architecture/model/start-hero.ts`), the
+  first that is true: a map with no code folder asks for one; a hook script a settings file names and
+  the disk does not have, as the action running past the hole where it should stop, over what still
+  stops it; an `AGENTS.md` Codex reads only to its limit; two branches that conflict; the first check,
+  not run yet or running; the work pattern that used the most in the last 7 days. Its press does the
+  next step: Ask the agent writes the request in the chat's box for the person to send, naming the
+  repository's folder first where the map stands in another one, and See the setting opens that row
+  in its tab. With none of these nothing is drawn large, and nothing says all
+  is well.
+- **Six problems Harness is for**, one row each: rules that are not followed, harm an agent may do,
+  results nobody can judge, tokens and time, two agents on the same lines, and rules one is afraid to
+  change. Beside each stands this repository's own answer in the words its tab opens with
+  (`useSectionAnswers`), and a press that opens the tab, checks now or saves the rules. The row whose
+  answer is drawn large says so. Back from a tab opened here returns here. Where the map stands outside the repository, the
+  rows name the repository that was read and hold the way to choose another. A map with no code folder
+  says in each row what the tab would show;
+  a code folder opened as it is does so for Improve and Conflicts alone, over Build the map.
+
+Each section tab's title is that same answer, such as how many rules and hooks stop an action first.
+A hook whose script is missing or empty is not counted. Claude Code goes on without a missing one, except
+where the command then ends with 2, as `python3` does: that refuses all the hook checks, and Start here
+says so. The files are read again when the talk's turn ends, when the window comes back
+and once a minute, so a repaired hook stops reading as broken by itself and keeps its row selected.
 Almost the whole harness lives in dot directories, which only the installed app's read-only harness
 commands can read. A pressed tab writes `?view=`, and an address that names a view always wins.
 
@@ -85,9 +107,8 @@ connection record, whose own folder holds a file an agent reads (every code fold
 is read for those files alone (`HarnessOwnFiles`): a list of two-line rows, each with what the file
 does, the chosen file as a document to the window's foot, and beside it (under it while the sheet is
 narrower than 960px) which agents read it and, for an `AGENTS.md` whose folder connects this map, the
-count of concepts `list_concepts` answers. The list's last group, Code repository, connects a code
-folder by the offer below. Only the tabs that hold a file are drawn, and no tab row beside Context
-alone. Any other folder with no connected
+count of concepts `list_concepts` answers. Start here connects a code folder by the offer below.
+Only the tabs that hold a file are drawn beside it. Any other folder with no connected
 repository gets the stage, which connects it in place (`HarnessConnectSource`): it
 shows the shared offer (`useCodeFolderOffer` in `src/features/project-source-binding`, also on Review's
 Merged and Running), which names the Git repository that holds the opened folder and connects it with
@@ -125,15 +146,12 @@ connected: the failed stage counts nothing, offers Read it again, and links to t
 map, whose panel says which of the three it is. The shell-wide
 `?focus=main` skip anchor every left-rail link carries is deliberately not a deep link.
 
-What Harness is (`harness.explainer`) is said once, over Context; no other tab repeats it.
-
 **The title bar** holds the tabs, on a row under it where they do not fit, and, on the three section tabs, the tool chip, Where settings
 live and Read files again; on Improve it holds Auto check (an interval or Off) and Check now,
 which hides before the first check and while one runs. Improve's status is the first line of its
 list, so the tabs keep one place whichever is open. A tab count is something to act on and zero
 is hidden: Improve counts proposals waiting, Conflicts its pairs, Context and Guardrails their
-problems with a warning dot, and Checks nothing; inventory totals sit on group headings. While the
-first check is pending the section tabs carry one line on what Improve reads, with a link to it.
+problems with a warning dot, and Start here and Checks nothing; inventory totals sit on group headings.
 The chip (All · Claude Code · Codex · …, hidden when one tool or none is
 found) narrows every section to the files that tool reads; scripts, Git hooks and CI workflows stay
 under every filter because they run whichever agent worked, and their groups say so
@@ -171,9 +189,10 @@ once on its heading line. A lone permission-rule file's row names deny, ask and 
 too.
 Context with no agent file says so and offers the next step: a draft that asks an agent to write the
 first one, or Set up an agent when none can take it.
-Context lists each group's largest file first. On arrival a section tab selects its first problem,
-else the top row of its first group (on Context, that group's largest file), without moving the
-page. Context's per-tool load sits under the visible caption `harness.sessionRead`; Claude Code
+Context lists in each group what Claude Code reads at the start of every session first
+(`harness.loadingAlways`), then the largest file. On arrival a section tab selects its first problem,
+else the top row of its first group, without moving the page. A page too narrow for both shows the
+list with the tab's answer over it, and the detail only once a row was asked for. Context's per-tool load sits under the visible caption `harness.sessionRead`; Claude Code
 counts its always-loaded rules even with no `CLAUDE.md`, and Codex's 32 KiB note
 (`harness.context.limitInfo`) is in the title's (i), so each title carries one (i). The right column is the selected row's evidence;
 arrow keys, Home and End move the selection, and the right column follows.
@@ -225,8 +244,8 @@ format characters.
 **Checks is drawn as the path one change takes** (`docs/specs/2026-12-14-harness-checks-path.md`):
 five stages on one band, Edit, Commit and Push on this computer, a dashed boundary, then Pull
 request and After merge in CI (`harness.checks.path.*`). Each stage shows its name and one count;
-Pull request adds its Only in CI count. Push is selected on arrival (else the first stage with
-something); arrow keys, Home and End move along the band. Under the band
+Pull request adds its Only in CI count. On arrival it is selected while it has any, as the title
+counts them, else Push, else the first stage with something; arrow keys, Home and End move along the band. Under the band
 the page has one shape on every stage: the stage's name with a line that says in plain words what
 happens there, then sections in two columns (one column where the page is under 1100px), each a
 heading with its count, one fact beside it, and rows that open in place.
@@ -322,7 +341,8 @@ changed hook only after a person trusts it in `/hooks`, which no file records. C
 session-start read is `CLAUDE.md`, every rule with no `paths:`, and root `AGENTS.md` when
 `CLAUDE.md` imports it (that file is then listed under the Claude Code filter, tagged
 `harness.importedByClaudeMd`) or when the repository has no `CLAUDE.md`, as Claude Code 2.1.277 and
-later read it (every `AGENTS.md` is then listed there, tagged `harness.readWithoutClaudeMd`); Codex's is the root plus largest nested `AGENTS.md`.
+later read it (every `AGENTS.md` is then listed there, tagged `harness.loadingAlways` at the
+root and `harness.loadingFolder` in a folder); Codex's is the root plus largest nested `AGENTS.md`.
 
 **In the app, hook categories list every settings file, not only the repository's** (2026-11-22).
 The bridge (`read_harness_scopes`, `.claude/rules/surfaces.md`, "Reading agent settings from every
@@ -368,7 +388,7 @@ settings folder moved with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`; a file inside an
 `harness.scopes.pick.inRepository`. Escape closes the dialog.
 
 **The detail answers why, for a hook as a cause chain.** Its title is the path with its status
-badges; a problem adds one amber line of consequence (`harness.loop.consequenceMissing`) in place of
+badges; a problem adds one amber line of consequence (`harness.withoutScript.*`) in place of
 its warning badge, so the detail states it once. A hook
 then reads as three nodes in run order, When, Called by and File it calls (`HarnessCauseChain`,
 `harness.loop.chain.*`), unboxed tints joined by links, stacked in a narrow detail and side by side
@@ -438,7 +458,7 @@ other file's name only (`.claude/rules/surface-exceptions.md`). The binding they
 (2026-12-11, `docs/specs/2026-11-27-harness-self-improvement.md` slice 1, records `a5248290` and
 `d73dd377`). It is app only; the website shows the app-only page. From connecting a repository
 until its first check ends, Improve is its title with Check now beside it and what a check reads,
-keeps, sends and changes, with no board; the section tabs carry one line saying so, and no file under a config home is opened
+keeps, sends and changes, with no board; Start here says the same in one line, and no file under a config home is opened
 before that notice has rendered once. The app then checks
 in the background, at most about once a day, after a session ends, while the Mac is not busy (a
 day overdue, even when it is), at background priority, and never while the app is closed. A check
@@ -518,7 +538,7 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   a pair with a branch nobody works on (no agent, no commit for seven days) is drawn last, quieter and
   with "No commit for 7 days", and not counted, though the page's heading counts it.
   `?view=conflicts` with one worktree says there is nothing to compare (`harnessConflicts.one.*`).
-  Arrival and the rail's number stay Improve's.
+  Start here draws the first pair that collides when nothing else is broken.
 - **The map** (2026-12-30, `MergeMap`; order in `branch-rows.ts`, geometry in `merge-lines.ts`). Each
   branch is a line in its own hue on its way to the base branch. One whose every pair was compared and
   merges arrives there. Two that conflict run into each other, with the file named where they meet;
@@ -528,9 +548,10 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   More than five clean branches, or five not compared, fold behind one row. The mark beside a name is
   the agent at work there. A long name gives way in its middle and is whole in its tooltip. The map is
   a list of buttons for the keyboard: arrows walk the conflicts, Enter opens one, the first is open.
-- **Under the map**, a tab for each file of the chosen conflict, then both versions of the same lines
+- **Under the map**, a tab for each file of the chosen conflict (none where the one conflict has one
+  file), a line that says whose agent takes the request, then both versions of the same lines
   face to face, one place on one row, each with its branch, the newest commit that changed the file
-  and **Copy note**. Words a side changed against the text before both stand on its hue; that text
+  and **Copy request**. Words a side changed against the text before both stand on its hue; that text
   folds under its place. An excerpt is eight lines, with Show all for the rest of the 40 the read
   sends of one text, named with how many there are. A file too large to show, or one a Git setting
   names a merge program for, has a sentence instead of lines and counts as conflicting where both
@@ -543,12 +564,12 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   not be compared and that a conflict is unknown (`harnessConflicts.notCompared.*`). **Compare again**
   in the title bar goes on with the pairs past the limit; its tooltip has the time of the comparison,
   and the (i) beside it says how a comparison works.
-- **Copy note** puts a note for one branch's session on the clipboard, only on the press
+- **Copy request** puts a note for one branch's session on the clipboard, only on the press
   (`conflictNote`, `src/views/architecture/ui/conflicts/conflict-note.ts`): the other branch and its
   folder, the lines, the reasons and what to do, at most 200 lines. Its first line says that quoted
   text is data: names and paths stand between backticks and lines inside fences, both longer than any
   run of backticks quoted, and characters nobody sees are left out. Places past that are named by file
-  and line. What the note says shows it before the press, with the reminder that the agent sends it
+  and line. What the request says shows it before the press, with the reminder that the agent sends it
   to its provider. Atlas settles nothing: there is no merge editor and no button that takes a side.
 - **After a commit** the lines of a changed pair move from their old end to the new one, at once with
   reduced motion. A pair that no longer conflicts leaves with one line until the person leaves the

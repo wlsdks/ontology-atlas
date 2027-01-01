@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { HARNESS_PROJECT_SLUG, HARNESS_SOURCE_ROOT, installHarnessRuntime, installUnboundHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 
-/** Connecting the code folder in place: the folder's own repository is offered first, and the page opens on Context. */
-test("Harness offers the open folder's own repository and opens Context once it is connected", async ({ page }) => {
+/** Connecting the code folder in place: the folder's own repository is offered first, and Start here then answers from it. */
+test("Harness offers the open folder's own repository and answers from it once it is connected", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installUnboundHarnessRuntime(page);
   await mountHarnessVault(page);
@@ -12,8 +12,7 @@ test("Harness offers the open folder's own repository and opens Context once it 
   await expect(page.getByTestId("code-folder-pick")).toBeVisible();
 
   await page.getByTestId("code-folder-use").click();
-  await expect(page.locator('[data-harness-section="context"]')).toBeVisible();
-  await expect(page).toHaveURL(/[?&]view=context\b/);
+  await expect(page.getByTestId("harness-start")).toHaveAttribute("data-code", "connected");
 });
 
 const OWN_FILES = {
@@ -23,25 +22,21 @@ const OWN_FILES = {
   ".mcp.json": JSON.stringify({ mcpServers: { "ontology-atlas": { command: "ontology-atlas-mcp" } } }),
 };
 
-test("a map with no code folder reads its own agent files, and connecting one from the list opens the repository's", async ({ page }) => {
+test("a map with no code folder reads its own agent files, and connecting one from Start here opens the repository's", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1085 });
   await installUnboundHarnessRuntime(page, OWN_FILES);
   await mountHarnessVault(page);
   await page.getByTestId("app-nav-rail-item-architecture").click();
+  await expect(page.getByTestId("harness-start-hero")).toHaveAttribute("data-hero", "connect", { timeout: 30_000 });
+  await expect(page.getByTestId("code-folder-use")).toBeInViewport({ ratio: 1 });
+  await page.locator("#harness-tab-context").click();
   const list = page.getByTestId("harness-items");
   const guide = list.getByRole("option", { name: /^AGENTS\.md/ });
   await expect(guide).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
-  await expect(page.getByRole("tab")).toHaveCount(0);
   const text = page.getByTestId("harness-file-scroll");
   await expect(text.getByRole("heading", { name: "이 폴더의 안내" })).toBeVisible();
   await expect(page.getByTestId("harness-map-answer")).toBeInViewport({ ratio: 1 });
 
-  // The keyboard's order: the list, the way to a code folder, the file's head, its text.
-  // The offer to connect stands once the search for a repository has answered.
-  await expect(page.getByTestId("code-folder-use")).toBeVisible();
-  await guide.focus();
-  await page.keyboard.press("Tab");
-  await expect(page.getByTestId("code-folder-use")).toBeFocused();
   await page.getByTestId("harness-copy-path").focus();
   await page.keyboard.press("Tab");
   await expect(text).toBeFocused();
@@ -59,10 +54,10 @@ test("a map with no code folder reads its own agent files, and connecting one fr
   await page.getByTestId("app-nav-rail-item-architecture").click();
   await expect(skill, "coming back finds the same file chosen").toHaveAttribute("aria-selected", "true");
 
+  await page.locator("#harness-tab-start").click();
   await page.getByTestId("code-folder-use").click();
   await expect(page.getByRole("tab", { name: "가드레일" })).toBeVisible();
-  await expect(page.getByTestId("harness-code-repository")).toHaveCount(0);
-  await expect(page.locator('[data-harness-section="context"]')).toBeVisible();
+  await expect(page.getByTestId("harness-start")).toHaveAttribute("data-code", "connected");
 });
 
 const RECORD = ".ontology-atlas/project-sources.json";

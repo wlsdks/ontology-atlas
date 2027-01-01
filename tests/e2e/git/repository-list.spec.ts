@@ -517,7 +517,7 @@ test("a found word stays in sight where the subject is too long for its row", as
   const row = page.getByTestId("git-commit-row").filter({ hasText: "warehouse" });
   const mark = row.locator("mark");
   await expect(mark).toHaveText("warehouse");
-  const [word, box] = [(await mark.boundingBox())!, (await row.locator("[title]").first().boundingBox())!];
+  const [word, box] = [(await mark.boundingBox())!, (await row.locator("[data-sentence]").boundingBox())!];
   expect(word.x + word.width).toBeLessThanOrEqual(box.x + box.width);
   // A reader still hears the whole subject.
   await expect(row.locator("[data-row-index]")).toHaveAccessibleName(/keep every ordinary order whole .* by the warehouse/);
