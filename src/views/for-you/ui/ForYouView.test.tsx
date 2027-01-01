@@ -935,7 +935,7 @@ describe('Answering a question', () => {
     const written = { ...asked, asSent: asked, left: true };
     for (const [rows, undo, says] of [
       [[written, other], 'ready', `${leaves} ${undoHere}`], [[written], 'ready', `${leaves} ${undoUntilDone}`], [[written, other], 'none', leaves], [[written], 'none', leaves],
-      [[written, other], { some: false, why: 'changed', files: ['capabilities/cache.md'] }, leaves],
+      [[written, other], { some: false, refused: 'edited', file: 'capabilities/cache.md' }, leaves],
     ] as const) {
       renderView(reads(...rows), { answers: withTurn({ outcome: 'written', undo }) });
       expect(within(stage()).getByText(leaves, { exact: false })).toHaveTextContent(new RegExp(`^${says}$`));
