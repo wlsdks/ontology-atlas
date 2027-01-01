@@ -161,8 +161,12 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const commitOf = (hash: string) => gitRepositoryCommit(folder, hash).catch(() => null);
   const countFiles = async () => (await gitRepositoryChanges(folder))?.total ?? 0;
   /** Of `files` that came along, those uncommitted now: one the other branch has alike is no change there. */
-  const cameAlong = async (files: number, notWritten: readonly string[] | null) =>
-    files === 0 ? 0 : Math.min(files, Math.max(0, (await countFiles()) - (notWritten?.length ?? 0)));
+  const cameAlong = async (files: number, notWritten: readonly string[] | null) => {
+    if (files === 0) return 0;
+    // eslint-disable-next-line no-restricted-syntax -- the branch is switched by now, and the earlier number stands in
+    const now = await countFiles().catch(() => null);
+    return now === null ? files : Math.min(files, Math.max(0, now - (notWritten?.length ?? 0)));
+  };
 
   /** `before` is what the question offered as the person answered it; `null` where none can be asked. */
   const landSwitch = async (answer: BranchAnswer<BranchSwitched>, { goal, from, way, files, before, isNew = goal?.kind === "create" }: SwitchTry): Promise<void> => {
