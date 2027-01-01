@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui';
 
 import { shortNamesOf } from '../../../model/work/file-names';
-import { FadingScroller } from '../FadingScroller';
+import { FadingScroller } from '@/shared/ui/layout/fading-scroller';
 import { FOCUS_CLASS, RAISED_CLASS } from '../work-classes';
 import { blocksOfWords, listedPathOf, piecesOf, piecesOfWords, type SaidPiece } from './said-pieces';
 import { plain, SaidText, type NamedFiles } from './SaidText';

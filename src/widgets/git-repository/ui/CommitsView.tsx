@@ -22,7 +22,8 @@ import { ListNotice } from "./files/ListNotice";
 import { CommitList } from "./history/CommitList";
 import { CommitSearch, FoldedSearch } from "./history/CommitSearch";
 import type { SearchReturn } from "./history/use-return";
-import { HeadLine, useIsSideFolded } from "./HeadLine";
+import { HeadLine } from "./HeadLine";
+import { useIsSideFolded } from "./PlacesOver";
 import { CommitPane } from "./pane/CommitPane";
 import { readingPlace } from "./pane/reading-place";
 import { LIST_ALONE, LIST_AND_PAGE, LIST_END } from "./section-class";
@@ -169,7 +170,7 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
       >
         {isSideFolded ? (
           <div data-searching={isSearching ? "" : undefined} className={cn("relative shrink-0", away)}>
-            {head ?? <HeadLine kind="history" name={t("side.history")} />}
+            {head ?? <HeadLine kind="history" />}
             {of.head === null ? null : <FoldedSearch {...searching} isOpen={isSearching} onOpen={setSearchOpen} />}
           </div>
         ) : (

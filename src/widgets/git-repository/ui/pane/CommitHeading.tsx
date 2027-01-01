@@ -16,6 +16,7 @@ import { CommitBody } from "./CommitBody";
 
 /** `--soft` keeps what was staged but is not on the disk; a reset without it would lose that. */
 const TAKE_BACK = "git reset --soft HEAD~1";
+const QUIET = "text-[color:var(--color-text-tertiary)]";
 
 /** What a commit says of itself: what it did, the facts of it, and why. */
 export function CommitHeading({ vaultPath, commit, takesBack, onOpen, onClose }: {
@@ -37,6 +38,7 @@ export function CommitHeading({ vaultPath, commit, takesBack, onOpen, onClose }:
     minute: "2-digit",
     ...(at.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
   });
+  const names = commit.coAuthors.join(", ");
   const body = asParagraphs(commit.body);
   const Copied = state === "copied" ? Check : Copy;
   return (
@@ -53,14 +55,11 @@ export function CommitHeading({ vaultPath, commit, takesBack, onOpen, onClose }:
           </li>
         )}
         <Fact glyph={User}>
-          <span title={commit.authorEmail} className="min-w-0 truncate">
-            {commit.coAuthors.length === 0 ? commit.author : (
-              <>
-                <span className="sr-only">{t("commit.byWith", { author: commit.author, names: commit.coAuthors.join(", ") })}</span>
-                <span aria-hidden>{commit.author} <span className="text-[color:var(--color-text-tertiary)]">+ {commit.coAuthors.join(", ")}</span></span>
-              </>
-            )}
-          </span>
+          {names === "" ? null : <span className="sr-only">{t("commit.byWith", { author: commit.author, names })}</span>}
+          <span aria-hidden={names === "" ? undefined : true} className="min-w-0 truncate">{commit.author}</span>
+          {/* Two accounts of one person often have one name. */}
+          <span data-author-email="" title={commit.authorEmail} className={cn("min-w-0 truncate", QUIET)}>{commit.authorEmail}</span>
+          {names === "" ? null : <span aria-hidden className={cn("min-w-0 truncate", QUIET)}>+ {names}</span>}
         </Fact>
         <Fact glyph={Clock}><time dateTime={commit.isoTime}>{when}</time></Fact>
         {pullRequest === null ? null : <Fact glyph={GitPullRequest}><span className="tabular-nums">#{pullRequest}</span></Fact>}

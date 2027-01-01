@@ -29,7 +29,7 @@ test("a second account takes one field and one press, and the way back one more"
   await expect(panel.getByTestId("git-account-row")).toBeChecked();
   await expect(page.getByTestId("git-account-press")).toContainText("Work");
   await panel.getByTestId("git-account-undo").click();
-  await expect(panel.getByTestId("git-account-said")).toHaveText("This repository is back on the earlier account.");
+  await expect(panel.getByTestId("git-account-said")).toHaveText("Back on this computer's default.");
   await expect(panel.getByTestId("git-account-default")).toBeChecked();
 
   // Again, and after leaving: one press, and it is still chosen.
@@ -67,6 +67,56 @@ test("undoing a choice says that the name it kept stays in the list", async ({ p
   await expect(panel.getByTestId("git-account-said")).toHaveText("This repository is back on the earlier account.Studio stays in the list.");
 });
 
+test("the way back names the account it leads to, and what it came to is gone at the next opening", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 950 });
+  const rust = await gitWithAccounts(page, { accounts: [WORK, CLIENT], chosen: "Work" });
+  const panel = await openAccounts(page);
+  const press = page.getByTestId("git-account-press");
+  const said = panel.getByTestId("git-account-said");
+  const undo = panel.getByTestId("git-account-undo");
+  const client = panel.getByTestId("git-account-row").filter({ hasText: "Client" });
+  /** Every way the panel closes. */
+  const closes = [() => page.keyboard.press("Escape"), () => press.click(), () => page.mouse.click(700, 700), () => press.evaluate(() => window.dispatchEvent(new Event("resize")))];
+  for (const close of closes) {
+    await client.click();
+    await expect(undo).toHaveText("Go back to Work");
+    await close();
+    await expect(panel).toBeHidden();
+    await press.click();
+    await expect(undo, "the way back outlives the panel").toHaveText("Go back to Work");
+    await undo.click();
+    await expect(said).toHaveText("Back on Work.");
+    await close();
+    await expect(panel).toBeHidden();
+    await press.click();
+    await expect(panel.getByTestId("git-account-row").filter({ hasText: "Work" })).toBeChecked();
+    await expect(said).toHaveCount(0);
+  }
+
+  // What another program had changed is no account to go back to.
+  rust.matches = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(panel.getByTestId("git-account-mismatch")).toBeVisible();
+  await client.click();
+  await expect(undo).toHaveText("Use the earlier account here");
+});
+
+test("with the exact lines open the panel scrolls as one and hides no line in a smaller list", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 720 });
+  await gitWithAccounts(page, { accounts: [WORK, CLIENT, { ...WORK, label: "Studio", email: "kim@studio.example" }], chosen: "Client" });
+  const panel = await openAccounts(page);
+  await panel.getByTestId("git-account-show-lines").click();
+  const rooms = await panel.evaluate((section) => [section, ...section.querySelectorAll("*")].filter((part) => part.scrollHeight > part.clientHeight + 1 && getComputedStyle(part).overflowY !== "visible").map((part) => (part as HTMLElement).dataset.testid));
+  expect(rooms).toEqual(["git-account-scroller"]);
+  const fade = () => panel.getByTestId("git-account-scroller").evaluate((room) => getComputedStyle(room).maskImage);
+  await expect.poll(fade, { message: "more stands below" }).toContain("linear-gradient");
+  const last = panel.getByTestId("git-account-lines").last().locator("li").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await panel.getByTestId("git-account-scroller").evaluate((room) => room.scrollTo(0, room.scrollHeight));
+  await expect.poll(fade, { message: "nothing more stands below" }).toBe("none");
+});
+
 test("a saved account that could not be chosen is not added again by the next try", async ({ page }) => {
   const rust = await gitWithAccounts(page);
   rust.refuses = "git-settings-busy";
@@ -89,12 +139,20 @@ test("with eight accounts in a small window, what a press does stands in sight, 
   const inSight = async (words: string) => expect(panel.getByText(words)).toBeInViewport({ ratio: 1 });
   await inSight("Choose an account and commits here will carry its name and email.");
   await inSight("2 unpushed commits keep their email.");
-  await inSight("Add account");
-  await inSight("Remote address");
+  const list = panel.getByTestId("git-account-list");
+  expect(await list.evaluate((ul) => ul.scrollHeight - ul.clientHeight), "only the panel scrolls").toBe(0);
   const last = panel.getByTestId("git-account-row").last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 1 });
   await expect(panel.getByText("The remote's address changes to git@github.com:acme/orders-api.git.").last()).toBeVisible();
+  await panel.getByTestId("git-account-remote-change").scrollIntoViewIfNeeded();
+  await inSight("Add account");
+  await inSight("Remote address");
+
+  // What the press came to lies under the list, so it comes into sight with its way back.
+  await panel.getByTestId("git-account-row").first().click();
+  await expect(panel.getByTestId("git-account-undo")).toBeInViewport({ ratio: 1 });
+  await inSight("The gh command has its own active account.");
 
   await panel.getByTestId("git-account-add").click();
   await panel.getByTestId("git-account-email").fill("kim@work.example");

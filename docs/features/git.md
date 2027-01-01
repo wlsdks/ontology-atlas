@@ -187,7 +187,9 @@ never saved.
   row's right, and terminals
   and agents here do the same. Commits not yet pushed keep their email, and are counted. A
   row says where the remote's address changes. *Show what changes* has the exact lines. The
-  result has the way back until Atlas closes, and only for the repository's latest choice: a
+  result has the way back until Atlas closes, and only for the repository's latest choice. It
+  names the account it leads to, or this computer's default, where one of them was in use. What
+  any other press came to is gone once the panel is closed. A
   setting that another program changed since stays, and is named. A name and email that the
   repository had of its own, and that no account and not the default has, go into the list
   first and stay there, also after the way back. The row says *from a repository* until the
@@ -333,8 +335,11 @@ less often.
 - A press at the right end of the band folds the sidebar and brings it back: while it is
   folded the band stands on over the list, with the press where it was. In a window under
   1360 it starts folded, and the press brings the sidebar over the list until something is
-  chosen, Escape is pressed or the page beside it is. The name over the list keeps its
-  mark, and the search for a commit is then an icon in that line and opens over it.
+  chosen, Escape is pressed or the page beside it is. Its places, such as Changes, History
+  and GitHub, then stand side by side over the list, each with its number, one press away and
+  in the same spot whichever is open. Each keeps its whole name at every width, and what the
+  list has no room for stands on a second line. A branch, a tag, a stash or a worktree has its own
+  head there instead. The search for a commit is then an icon in that line and opens over it.
 
 **A press on a name reads and changes nothing on disk.** A branch, a remote's
 branch, a tag or a worktree opens its commits under a head that names it and says
@@ -623,15 +628,18 @@ macOS; elsewhere the page shows the file in its folder.
 A row is one line that begins with the time. Then come the lines of the branches with the
 commit's place on them, the names on the commit (where the remote stands, its tags, where it was
 deployed), what it did as it was written, and at the end its short hash. Another person's name
-stands after the sentence; the sentence is cut before it. The pull request's number is on the
-opened commit. No line names today, which stands once over the times, beside the name of the
+has a column of its own before the hash, where the list is wide, and stands after the sentence
+where it is not; the sentence is cut before it. The pull request's number is on the
+opened commit. At the top no line names today, which stands over the times beside the name of the
 checked-out branch. Each older day has a line of its own over its first commit. A commit out of
 its day's order, as on another branch, says its month and day in place of the time; a hover on
-either says the whole date.
+either says the whole date. Under such a branch, or what an opened merge brought, the next commit
+that says a time has the name of its day over it once more, today too.
 
 The list has the whole page until a commit is opened. A press on a commit
 opens it beside the list; its cross, or Escape, closes it and gives the list the page back.
-Beside it a row leaves out the type and the hash, and one name stands for all that are on a
+Beside it a row leaves out the type, the hash and the author, who stays in what a screen
+reader says and is drawn where a search found the commit by that name; one name stands for all that are on a
 commit, with the number of the others. Nothing else moves.
 Coming back to the screen finds a commit that was open still open.
 
@@ -688,7 +696,7 @@ screen from the rail gives back the place and the commit that were open last.
 The commits of another branch, a tag or a worktree are read the same way.
 
 An opened commit is a page of its own beside the list: what it did, on one line under it its kind
-and scope, who made it, when, its pull request and its hash, then its reason. Under a line stand
+and scope, who made it and under which email, when, its pull request and its hash, then its reason. Under a line stand
 its files against its first parent, each in a box of its own. A press on a file's heading folds its
 lines away and brings them back, in Changes and in a stash too; one press beside the number of files
 does so for all of them.

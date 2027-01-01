@@ -11,6 +11,7 @@ import { OPEN_GIT_ACCOUNTS_EVENT, requestSettingsOpen, useSurfaceRequest } from 
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useDismissibleMenu } from "@/shared/lib/overlays/use-dismissible-menu";
 import { Button } from "@/shared/ui";
+import { FadingScroller } from "@/shared/ui/layout/fading-scroller";
 import { menuSurface } from "@/shared/ui/surfaces/menu-surface";
 
 import type { OriginAddress } from "../../model/origin-address";
@@ -45,7 +46,13 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
   const [form, setForm] = useState<"open" | "closed" | null>(null);
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const intent = useFocusIntent();
-  const { now } = accounts;
+  const { now, said, forgetRead } = accounts;
+  useEffect(() => (open ? forgetRead : undefined), [open, forgetRead]);
+  /** It comes under the whole list, which may be longer than the panel. */
+  const showSaid = useEffectEvent(() => ref.current?.querySelector('[data-testid="git-account-said"]')?.scrollIntoView({ block: "nearest" }));
+  useEffect(() => {
+    if (said !== null) showSaid();
+  }, [said]);
   const inPanel = (selector: string) => intent.focus(() => ref.current?.querySelector<HTMLElement>(selector) ?? null);
   const openForm = () => {
     accounts.forgetSaid();
@@ -90,8 +97,7 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
         isOpen={open}
         isFault={isMismatch}
         onClick={() => {
-          if (open) accounts.forgetSaid();
-          else setForm(null);
+          if (!open) setForm(null);
           setOpen(!open);
         }}
         className={cn("w-24", isMismatch ? "px-0.5" : "px-2")}
@@ -101,94 +107,96 @@ export function Account({ vaultPath, head, remote, onChangeRemote, onSettingsWri
           id="git-account-panel"
           aria-label={t(isAdding ? "add" : "title")}
           data-testid="git-account-panel"
-          className={cn(menuSurface("app"), "absolute top-full right-0 z-10 mt-3.5 flex max-h-[calc(100dvh-10rem)] w-[min(420px,calc(100vw-6rem))] flex-col px-4 pt-3.5 pb-4 text-left text-body whitespace-normal")}
+          className={cn(menuSurface("app"), "absolute top-full right-0 z-10 mt-3.5 flex max-h-[calc(100dvh-10rem)] w-[min(420px,calc(100vw-6rem))] flex-col text-left text-body whitespace-normal")}
         >
-          {isAdding && now !== null ? (
-            <AddAccount
-              accounts={accounts}
-              now={now}
-              name={isMismatch ? (now?.defaultAccount?.name ?? null) : identity.name}
-              remoteAddress={remote?.address ?? null}
-              draft={draft ?? NEW_DRAFT}
-              onWrite={setDraft}
-              onClose={() => {
-                setForm("closed");
-                inPanel('[data-testid="git-account-undo"], [data-testid="git-account-add"]');
-              }}
-            />
-          ) : (
-            <>
-              <h2 className="shrink-0 text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t("title")}</h2>
-              <div className="mt-1 flex shrink-0 flex-col gap-1 pb-2.5">
-                {now === null ? (
-                  accounts.failure === null ? null : <FormSentence ink="warning">{lookup(accounts.failure) ?? t("listFailed")}</FormSentence>
-                ) : (
-                  <>
-                    <FormSentence>{isMissing ? t("nameMissing") : !hasAccounts ? t("effectListAlone") : t(now.signInKept === null ? "effectList" : "effectListNameOnly")}</FormSentence>
-                    {hasAccounts && now.signInKept !== null ? <FormSentence>{t(now.signInKept === "in-address" ? "addressPassword" : "pushAddress")}</FormSentence> : null}
-                    {hasAccounts && now.unpushed > 0 ? <FormSentence>{t("unpushed", { count: now.unpushed })}</FormSentence> : null}
-                  </>
-                )}
-                {isUnfamiliar ? <div data-testid="git-account-unfamiliar"><FormSentence ink="warning">{t("unfamiliar")}</FormSentence></div> : null}
-                {identity.mayBeUnsigned ? <FormSentence>{t("unsigned")}</FormSentence> : null}
-                {now?.variable ? <FormSentence ink="warning">{t("variable", { name: now.variable })}</FormSentence> : null}
-                {now?.unusableKey ? <div data-testid="git-account-key-unusable"><FormSentence ink="warning">{t(now.unusableKey.file === "gone" ? "keyGoneHere" : "keyOpenHere", { path: now.unusableKey.path })}</FormSentence></div> : null}
-                {now?.leftUserName ? <div data-testid="git-account-left-user"><FormSentence ink="warning">{now.leftUserName.host === null ? t("leftUser") : t("leftUserAt", { host: now.leftUserName.host })}</FormSentence></div> : null}
-                {now?.program && !now.unusableKey ? (
-                  <div data-testid="git-account-program">
-                    <FormSentence ink="warning" press={now.program.key === null ? null : <SentencePress data-testid="git-account-use-key" onClick={() => void accounts.acceptKey(now.program!.key!)}>{t("useKey")}</SentencePress>}>
-                      {now.program.key === null ? t("program") : t("programKey", { path: now.program.key })}
-                    </FormSentence>
-                  </div>
-                ) : null}
-              </div>
-              <AccountList accounts={accounts} identity={identity} />
-              {accounts.said === null || (isMismatch && accounts.said.kind === "chosen") ? null : <div className="mt-3 shrink-0"><Said accounts={accounts} /></div>}
-              {now === null ? null : (
-                <div className="mt-2.5 flex shrink-0 items-center gap-3">
-                  <Button size="sm" variant="outline" data-testid="git-account-add" onClick={openForm}>
-                    <Plus size={14} aria-hidden />
-                    {t("add")}
-                  </Button>
-                  {hasAccounts ? (
-                    <span className="ml-auto">
-                      <SentencePress
-                        data-testid="git-account-manage"
-                        onClick={() => {
-                          setOpen(false);
-                          requestSettingsOpen({ settingId: "git-accounts" });
-                        }}
-                      >
-                        {t("manage")}
-                      </SentencePress>
-                    </span>
+          <FadingScroller testId="git-account-scroller" label={t(isAdding ? "add" : "title")} className="flex flex-col px-4 pt-3.5 pb-4">
+            {isAdding && now !== null ? (
+              <AddAccount
+                accounts={accounts}
+                now={now}
+                name={isMismatch ? (now?.defaultAccount?.name ?? null) : identity.name}
+                remoteAddress={remote?.address ?? null}
+                draft={draft ?? NEW_DRAFT}
+                onWrite={setDraft}
+                onClose={() => {
+                  setForm("closed");
+                  inPanel('[data-testid="git-account-undo"], [data-testid="git-account-add"]');
+                }}
+              />
+            ) : (
+              <>
+                <h2 className="shrink-0 text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t("title")}</h2>
+                <div className="mt-1 flex shrink-0 flex-col gap-1 pb-2.5">
+                  {now === null ? (
+                    accounts.failure === null ? null : <FormSentence ink="warning">{lookup(accounts.failure) ?? t("listFailed")}</FormSentence>
+                  ) : (
+                    <>
+                      <FormSentence>{isMissing ? t("nameMissing") : !hasAccounts ? t("effectListAlone") : t(now.signInKept === null ? "effectList" : "effectListNameOnly")}</FormSentence>
+                      {hasAccounts && now.signInKept !== null ? <FormSentence>{t(now.signInKept === "in-address" ? "addressPassword" : "pushAddress")}</FormSentence> : null}
+                      {hasAccounts && now.unpushed > 0 ? <FormSentence>{t("unpushed", { count: now.unpushed })}</FormSentence> : null}
+                    </>
+                  )}
+                  {isUnfamiliar ? <div data-testid="git-account-unfamiliar"><FormSentence ink="warning">{t("unfamiliar")}</FormSentence></div> : null}
+                  {identity.mayBeUnsigned ? <FormSentence>{t("unsigned")}</FormSentence> : null}
+                  {now?.variable ? <FormSentence ink="warning">{t("variable", { name: now.variable })}</FormSentence> : null}
+                  {now?.unusableKey ? <div data-testid="git-account-key-unusable"><FormSentence ink="warning">{t(now.unusableKey.file === "gone" ? "keyGoneHere" : "keyOpenHere", { path: now.unusableKey.path })}</FormSentence></div> : null}
+                  {now?.leftUserName ? <div data-testid="git-account-left-user"><FormSentence ink="warning">{now.leftUserName.host === null ? t("leftUser") : t("leftUserAt", { host: now.leftUserName.host })}</FormSentence></div> : null}
+                  {now?.program && !now.unusableKey ? (
+                    <div data-testid="git-account-program">
+                      <FormSentence ink="warning" press={now.program.key === null ? null : <SentencePress data-testid="git-account-use-key" onClick={() => void accounts.acceptKey(now.program!.key!)}>{t("useKey")}</SentencePress>}>
+                        {now.program.key === null ? t("program") : t("programKey", { path: now.program.key })}
+                      </FormSentence>
+                    </div>
                   ) : null}
                 </div>
-              )}
-              {remote === null ? null : (
-                <div className="mt-3.5 flex shrink-0 items-center gap-3 border-t border-[color:var(--color-divider)] pt-3">
-                  <div className="min-w-0 flex-1 text-pretty break-keep">
-                    <h3 className="text-[color:var(--color-text-secondary)]">{t("remote")}</h3>
-                    {remote.address === null ? null : <p data-testid="git-account-remote" className="mt-0.5 font-mono text-label [overflow-wrap:anywhere] text-[color:var(--color-text-secondary)]">{remote.address}</p>}
-                    {remote.hidesSignIn ? <p className={cn("mt-0.5", QUIET)}>{t(remote.address === null ? "remoteUnread" : "remoteHidden")}</p> : null}
+                <AccountList accounts={accounts} identity={identity} />
+                {accounts.said === null || (isMismatch && accounts.said.kind === "chosen") ? null : <div className="mt-3 shrink-0"><Said accounts={accounts} /></div>}
+                {now === null ? null : (
+                  <div className="mt-2.5 flex shrink-0 items-center gap-3">
+                    <Button size="sm" variant="outline" data-testid="git-account-add" onClick={openForm}>
+                      <Plus size={14} aria-hidden />
+                      {t("add")}
+                    </Button>
+                    {hasAccounts ? (
+                      <span className="ml-auto">
+                        <SentencePress
+                          data-testid="git-account-manage"
+                          onClick={() => {
+                            setOpen(false);
+                            requestSettingsOpen({ settingId: "git-accounts" });
+                          }}
+                        >
+                          {t("manage")}
+                        </SentencePress>
+                      </span>
+                    ) : null}
                   </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    data-testid="git-account-remote-change"
-                    aria-label={t("remoteChange")}
-                    onClick={() => {
-                      setOpen(false);
-                      onChangeRemote();
-                    }}
-                    className="shrink-0"
-                  >
-                    {t("change")}
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
+                )}
+                {remote === null ? null : (
+                  <div className="mt-3.5 flex shrink-0 items-center gap-3 border-t border-[color:var(--color-divider)] pt-3">
+                    <div className="min-w-0 flex-1 text-pretty break-keep">
+                      <h3 className="text-[color:var(--color-text-secondary)]">{t("remote")}</h3>
+                      {remote.address === null ? null : <p data-testid="git-account-remote" className="mt-0.5 font-mono text-label [overflow-wrap:anywhere] text-[color:var(--color-text-secondary)]">{remote.address}</p>}
+                      {remote.hidesSignIn ? <p className={cn("mt-0.5", QUIET)}>{t(remote.address === null ? "remoteUnread" : "remoteHidden")}</p> : null}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      data-testid="git-account-remote-change"
+                      aria-label={t("remoteChange")}
+                      onClick={() => {
+                        setOpen(false);
+                        onChangeRemote();
+                      }}
+                      className="shrink-0"
+                    >
+                      {t("change")}
+                    </Button>
+                  </div>
+                )}
+              </>
+            )}
+          </FadingScroller>
         </section>
       ) : null}
     </div>

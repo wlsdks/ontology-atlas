@@ -2,7 +2,7 @@ import type { ListedRefs, LocalBranch, PastDefault, Stash } from "@/shared/contr
 
 import type { AgentState } from "./agents-on-branches";
 import { BRANCHES_AT_A_LOOK, type BranchesByNeed } from "./branches-by-need";
-import { AGENTS, CHANGES, GITHUB, HISTORY, ONTOLOGY, placeId, type GitPlace } from "./git-place";
+import { AGENTS, CHANGES, GITHUB, HISTORY, ONTOLOGY, placeId, type GitPlace, type OwnPlace } from "./git-place";
 import type { ListItem } from "./list-items";
 
 /** What the foot of the sidebar holds. */
@@ -43,8 +43,16 @@ export interface NameRow {
   isLeft?: true;
 }
 
+/** One of the page's own places; `count` is its uncommitted files, where there are any. */
+export interface PlaceRow {
+  kind: "place";
+  key: string;
+  place: OwnPlace;
+  count: number | null;
+}
+
 export type SideRow =
-  | { kind: "place"; key: string; place: GitPlace; count: number | null }
+  | PlaceRow
   | { kind: "section"; key: string; section: SideSection; count: number; isOpen: boolean }
   /** A remote. */
   | { kind: "folder"; key: string; name: string; count: number; isOpen: boolean }
@@ -97,13 +105,7 @@ const sum = (counts: readonly number[]) => counts.reduce((total, count) => total
 /** The names the field looks among. */
 export const namesIn = (refs: ListedRefs): number => refs.branches.length + refs.tags.length + sum(refs.remotes.map((remote) => remote.branches.length));
 
-interface SideFacts {
-  refs: ListedRefs | null;
-  need: BranchesByNeed | null;
-  past: PastDefault | null | undefined;
-  /** What a person folded or unfolded, by section and by what stands in one. */
-  folds: ReadonlyMap<string, boolean>;
-  typed: string;
+export interface PlaceFacts {
   /** Uncommitted files; `null` before they are counted. */
   changes: number | null;
   /** Agents of tasks changed something here. */
@@ -111,6 +113,24 @@ interface SideFacts {
   /** `origin` names GitHub. */
   hasGithub: boolean;
   hasOntology: boolean;
+}
+
+/** The page's own places in their order, each only where this repository has it. */
+export const placeRows = ({ changes, hasAgents = false, hasGithub, hasOntology }: PlaceFacts): PlaceRow[] => [
+  { kind: "place", key: "changes", place: CHANGES, count: changes === 0 ? null : changes },
+  { kind: "place", key: "history", place: HISTORY, count: null },
+  ...(hasAgents ? [{ kind: "place", key: "agents", place: AGENTS, count: null } as const] : []),
+  ...(hasGithub ? [{ kind: "place", key: "github", place: GITHUB, count: null } as const] : []),
+  ...(hasOntology ? [{ kind: "place", key: "ontology", place: ONTOLOGY, count: null } as const] : []),
+];
+
+interface SideFacts extends PlaceFacts {
+  refs: ListedRefs | null;
+  need: BranchesByNeed | null;
+  past: PastDefault | null | undefined;
+  /** What a person folded or unfolded, by section and by what stands in one. */
+  folds: ReadonlyMap<string, boolean>;
+  typed: string;
   dropped?: readonly Stash[];
   /** Commits a switch left behind on no branch. */
   left?: readonly { hash: string; title: string }[];
@@ -120,14 +140,8 @@ type SideName = Pick<NameRow, "place" | "section" | "name"> & Partial<NameRow>;
 const nameRow = (said: SideName): NameRow => ({ kind: "name", key: placeId(said.place), title: said.name, level: 1, branch: null, agent: null, commits: null, ...said });
 
 /** Every line of the sidebar in order: the places, the branches, the foot. While `typed` holds words, what matches stands flat instead of the branches. */
-export function sideRows({ refs, need, past, folds, typed, changes, hasAgents = false, hasGithub, hasOntology, dropped = [], left = [] }: SideFacts): SideRow[] {
-  const places: SideRow[] = [
-    { kind: "place", key: "changes", place: CHANGES, count: changes === 0 ? null : changes },
-    { kind: "place", key: "history", place: HISTORY, count: null },
-    ...(hasAgents ? [{ kind: "place", key: "agents", place: AGENTS, count: null } as const] : []),
-    ...(hasGithub ? [{ kind: "place", key: "github", place: GITHUB, count: null } as const] : []),
-    ...(hasOntology ? [{ kind: "place", key: "ontology", place: ONTOLOGY, count: null } as const] : []),
-  ];
+export function sideRows({ refs, need, past, folds, typed, dropped = [], left = [], ...facts }: SideFacts): SideRow[] {
+  const places: SideRow[] = placeRows(facts);
   if (!refs || !need) return places;
   const words = typed.trim().toLowerCase();
   const isLooking = words !== "";
