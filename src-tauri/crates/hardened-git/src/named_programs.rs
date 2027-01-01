@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::HardeningError;
+use crate::checkout_folders::CheckoutFolders;
 use crate::pre_read::{ConfigEntry, Environment, Place, read_config};
 use crate::program_keys::pattern;
 use crate::repository_files::{ConfigTexts, RepositoryFiles, is_surely_in_none};
@@ -11,6 +12,46 @@ use crate::text_files::{NamedTexts, named_by, setting_of};
 
 /// What one read of the program keys may print.
 pub(crate) const CONFIG_OUTPUT_LIMIT: u64 = 1024 * 1024;
+
+/// The repository inside another one that names a program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InsideRepository {
+    /// As a person would look for it from the outer one.
+    pub shown: String,
+    /// `None` where this crate cannot tell them.
+    pub folders: Option<CheckoutFolders>,
+}
+
+/// A setting of a repository's own that could start a program in a run with a remote.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetworkProgram {
+    /// As the documentation spells it.
+    pub setting: String,
+    /// `None` for the repository the run is in.
+    pub inside: Option<InsideRepository>,
+    /// What it starts. `None` for a setting through which the config itself can change on the way.
+    pub command: Option<Vec<u8>>,
+}
+
+impl NetworkProgram {
+    /// The setting, behind `<folder>: ` for a repository inside this one.
+    pub fn shown(&self) -> String {
+        match &self.inside {
+            Some(inside) => format!("{}: {}", inside.shown, self.setting),
+            None => self.setting.clone(),
+        }
+    }
+}
+
+/// What a run with a remote would meet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetworkPrograms {
+    pub named: Vec<NetworkProgram>,
+    /// Those of the repository the run is in. `None` where this crate cannot tell them.
+    pub folders: Option<CheckoutFolders>,
+    /// Another repository inside may get a run of its own, which takes every `-c` of the outer one.
+    pub has_repository_inside: bool,
+}
 
 /// The programs a repository's own scopes name, by the name `git` looks them up with.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -28,11 +69,14 @@ pub(crate) struct NamedPrograms {
     pub(crate) recent_objects_hook: bool,
     /// Whether one signs commits, as `gpg.program` does.
     pub(crate) signer: bool,
-    /// The first setting that names a program for connecting, signing in, signing or moving files:
-    /// people set them per repository, and without them their fetch or signature fails without a
-    /// word, so this crate turns none of them off. [`crate::repository_network_program`] names the
-    /// setting, and the app's network commands refuse to run.
-    pub(crate) network: Option<String>,
+    /// Every setting that names a program for connecting, signing in, signing or moving files, also one
+    /// that is there twice: people set them per repository, and without them their fetch or signature
+    /// fails without a word, so this crate turns none of them off.
+    /// [`crate::repository_network_programs`] names them, and the app's network commands refuse to run.
+    pub(crate) network: Vec<NetworkProgram>,
+    /// The folders of the repository a walk began at.
+    pub(crate) folders: Option<CheckoutFolders>,
+    pub(crate) repositories_inside: usize,
     /// Folders the config gives to submodules' repositories (`submodule.<name>.gitdir`).
     pub(crate) module_git_dirs: BTreeSet<Vec<u8>>,
     /// Files `git` reads whole that the config names.
@@ -132,11 +176,11 @@ impl NamedPrograms {
             }
             b"credential" | b"gpg" => {
                 self.signer |= section == b"gpg";
-                self.name_network_program(entry.key);
+                self.name_network_program(entry);
                 return Ok(());
             }
             b"remote" => {
-                self.name_network_program(entry.key);
+                self.name_network_program(entry);
                 // A helper is looked up on the search path, where only the person installs, unless
                 // its name holds a separator: then `git` starts that file of the working tree.
                 let is_path = entry.value.iter().any(|byte| matches!(byte, b'/' | b'\\'));
@@ -156,7 +200,7 @@ impl NamedPrograms {
                 if name.ends_with(b"standalonetransferagent")
                     || is(b"customtransfer.", [b".path", b".args"])
                 {
-                    self.name_network_program(entry.key);
+                    self.name_network_program(entry);
                     return Ok(());
                 }
                 if !is(b"extension.", [b".clean", b".smudge"]) {
@@ -194,7 +238,7 @@ impl NamedPrograms {
                 self.emptied.insert(key.to_string());
             }
             ("core", None) if rest == "alternaterefscommand" => self.alternate_refs_command = true,
-            ("core", None) => self.name_network_program(entry.key),
+            ("core", None) => self.name_network_program(entry),
             ("gc", None) => self.recent_objects_hook = true,
             _ => {}
         }
@@ -203,7 +247,8 @@ impl NamedPrograms {
 
     /// Keeps the setting as the documentation spells it. The name between its ends is left out: a
     /// credential's may hold an address with a password.
-    fn name_network_program(&mut self, key: &[u8]) {
+    fn name_network_program(&mut self, entry: &ConfigEntry<'_>) {
+        let key = entry.key;
         let is = |start: &[u8], end: &[u8]| key.starts_with(start) && key.ends_with(end);
         let setting = match key {
             b"core.sshcommand" => "core.sshCommand",
@@ -219,7 +264,11 @@ impl NamedPrograms {
             _ if is(b"remote.", b".uploadpack") => "remote.<name>.uploadpack",
             _ => "remote.<name>.receivepack",
         };
-        self.network.get_or_insert_with(|| setting.to_string());
+        self.network.push(NetworkProgram {
+            setting: setting.to_string(),
+            inside: None,
+            command: Some(entry.value.to_vec()),
+        });
     }
 
     pub(crate) fn include_other_files(&self) -> bool {
@@ -231,9 +280,9 @@ impl NamedPrograms {
         self.answered == Answered::Whole && !self.include_other_files()
     }
 
-    /// Adds what `other`, the repository in `folder` inside this one, names. Its merge drivers stay
+    /// Adds what `other`, another repository of the run, names and a run turns off. Its merge drivers stay
     /// out: no run of this crate merges inside a submodule.
-    pub(crate) fn merge(&mut self, other: &Self, folder: &str) {
+    pub(crate) fn merge(&mut self, other: &Self) {
         for (name, has_process) in &other.filters {
             *self.filters.entry(name.clone()).or_default() |= has_process;
         }
@@ -243,12 +292,16 @@ impl NamedPrograms {
         self.emptied.extend(other.emptied.iter().cloned());
         self.alternate_refs_command |= other.alternate_refs_command;
         self.recent_objects_hook |= other.recent_objects_hook;
-        if self.network.is_none() {
-            self.network = other
-                .network
-                .as_ref()
-                .map(|setting| format!("{folder}: {setting}"));
-        }
+    }
+
+    /// Adds what `other`, the repository `inside` this one, names for a run with a remote.
+    pub(crate) fn name_those_inside(&mut self, other: &Self, inside: &InsideRepository) {
+        self.repositories_inside += 1;
+        self.network
+            .extend(other.network.iter().map(|named| NetworkProgram {
+                inside: Some(inside.clone()),
+                ..named.clone()
+            }));
     }
 }
 
@@ -271,6 +324,10 @@ pub(crate) struct ReadRepository {
 }
 
 impl ReadRepository {
+    pub(crate) fn checkout_folders(&self) -> Option<CheckoutFolders> {
+        self.files.as_ref()?.checkout_folders()
+    }
+
     /// The programs `place` names, from the last read when every file that decided it says what it
     /// said then. `None` where a repository inside another was expected and `git` finds none, so it
     /// does not run there.

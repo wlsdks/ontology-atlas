@@ -507,6 +507,35 @@ fn rows_stand_gravest_first_and_a_tag_is_no_branch() {
 }
 
 #[test]
+fn a_pull_requests_own_ref_is_a_row_only_where_no_branch_has_its_commit() {
+    let (opened, _) = Opened::with_line("github-pull-ref", 0);
+    let of = |id: u32, branch: &str, hash: &str, ended: &str| {
+        run(id, 1, branch, hash, "completed", Some(ended))
+    };
+    let (shared, alone) = ("1".repeat(40), "2".repeat(40));
+    opened.answers(&page(&[
+        of(1, "feat/one", &shared, "success"),
+        of(2, "refs/pull/7/head", &shared, "failure"),
+        of(3, "refs/pull/8/head", &alone, "success"),
+    ]));
+    let answer = opened.runs()["ok"].clone();
+    let rows = answer["branches"].as_array().unwrap().iter();
+    let rows: Vec<_> = rows
+        .map(|row| {
+            (
+                row["name"].as_str().unwrap(),
+                row["state"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [("feat/one", "failed"), ("refs/pull/8/head", "passed")]
+    );
+    assert_eq!(answer["counts"]["failed"], 1);
+}
+
+#[test]
 fn a_commit_older_than_the_page_is_not_told_as_passed_by_its_later_runs() {
     let (opened, line) = Opened::with_line("github-cut-page", 2);
     let made = |id, commit: usize, minute, ended| {

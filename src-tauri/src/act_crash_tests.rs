@@ -40,12 +40,14 @@ use crate::work_screen_tests::scenes::{put_back_scene, removal_scene, stop_scene
 use crate::workarounds::fix_worktree::deletion::Fixes;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
 
+mod account_scenes;
 mod branch_scenes;
 mod follow_scenes;
 #[cfg(unix)]
 mod new_project_scenes;
 mod pull_scenes;
 
+use account_scenes::account_scene;
 use branch_scenes::branch_scene;
 use follow_scenes::follow_scene;
 #[cfg(unix)]
@@ -84,6 +86,21 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("build_output_rule_set", rule_scene),
     ("ended_session_go_on", go_on_scene),
     ("fix_worktree_delete", deletion_scene),
+    ("git_account_choose", |door| {
+        account_scene("git_account_choose", door)
+    }),
+    ("git_account_put_back", |door| {
+        account_scene("git_account_put_back", door)
+    }),
+    ("git_account_remove", |door| {
+        account_scene("git_account_remove", door)
+    }),
+    ("git_account_save", |door| {
+        account_scene("git_account_save", door)
+    }),
+    ("git_key_accept", |door| {
+        account_scene("git_key_accept", door)
+    }),
     ("git_github_follow_set", follow_scene),
     ("hand_ask_answer", |door| {
         hand_scene("hand_ask_answer", door)

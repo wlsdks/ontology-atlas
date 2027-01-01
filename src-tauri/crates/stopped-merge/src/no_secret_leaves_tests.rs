@@ -468,6 +468,7 @@ fn move_file(scratch: &Scratch, from: &str, to: &str) {
 fn every_git_command_the_app_registers_is_swept_or_named() {
     let of_git = [
         "git_review",
+        "git_accounts",
         "git_history",
         "document_recheck",
         "shown_changes",

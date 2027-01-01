@@ -3,7 +3,9 @@ import { useEffect, useRef } from "react";
 export const OPEN_SETTINGS_EVENT = "ontology-atlas:open-settings";
 export const OPEN_SEARCH_EVENT = "ontology-atlas:open-search";
 
-export type SurfaceRequestEvent = typeof OPEN_SETTINGS_EVENT | typeof OPEN_SEARCH_EVENT;
+export const OPEN_GIT_ACCOUNTS_EVENT = "ontology-atlas:open-git-accounts";
+
+export type SurfaceRequestEvent = typeof OPEN_SETTINGS_EVENT | typeof OPEN_SEARCH_EVENT | typeof OPEN_GIT_ACCOUNTS_EVENT;
 
 /** What a request may name beyond the surface: the settings sheet takes the setting to land on. */
 export interface SurfaceRequestTarget {
@@ -32,6 +34,11 @@ export function requestSettingsOpen(target: SurfaceRequestTarget = {}): boolean 
 /** Opens the Cmd+K search where the shell carries it; false when no screen answered. */
 export function requestSearchOpen(): boolean {
   return request(OPEN_SEARCH_EVENT);
+}
+
+/** Opens the accounts at the end of the Git bar; false when that bar is not on the screen. */
+export function requestGitAccountsOpen(): boolean {
+  return request(OPEN_GIT_ACCOUNTS_EVENT);
 }
 
 export function useSurfaceRequest(

@@ -10,6 +10,7 @@ import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory
 import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
 import { invokeOf, type OperationFakes } from "@/tests/helpers/fake-operations";
 import { treeWith } from "@/tests/helpers/branch-tree";
+import { KIM_ALONE } from "@/tests/helpers/git-accounts";
 import { branchLike, forkLike, refsWith } from "@/tests/helpers/repository-refs";
 
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
@@ -74,7 +75,7 @@ function answerWith(answers: Record<string, Answer> = {}, fakes: OperationFakes 
     git_history: [],
     ...answers,
   };
-  native.invoke.mockImplementation(invokeOf({ git_github_place: () => ({ kind: "unread" }), set_aside_found: () => NOTHING_ASIDE, repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), branch_tree: () => ({ kind: "read", tree: treeWith({}) }), ...fakes }, async (command, input) => {
+  native.invoke.mockImplementation(invokeOf({ git_accounts_here: () => KIM_ALONE, git_github_place: () => ({ kind: "unread" }), set_aside_found: () => NOTHING_ASIDE, repository_refs: () => ({ kind: "read", refs: REFS }), commits_past_default: () => ({ kind: "read", past: null }), fork_of_ref: () => ({ kind: "read", fork: null }), branch_tree: () => ({ kind: "read", tree: treeWith({}) }), ...fakes }, async (command, input) => {
     if (!(command in all)) return null;
     const answer = all[command];
     return typeof answer === "function" ? answer(input as Record<string, unknown>) : answer;
@@ -89,6 +90,8 @@ const READS = [
   "git_status",
   "git_incoming",
   "git_identity",
+  // Which account this repository has, from its settings and Atlas's list.
+  "git_accounts_here",
   // What is known of GitHub without asking it.
   "git_github_place",
   "git_repository_changes",

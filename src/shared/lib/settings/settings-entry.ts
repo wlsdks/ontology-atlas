@@ -8,6 +8,7 @@ export type SettingsSectionId =
   | 'screen'
   | 'agents'
   | 'newTask'
+  | 'gitAccounts'
   | 'terminal'
   | 'notify'
   | 'map'
@@ -21,6 +22,7 @@ export const SETTINGS_SECTION_SCOPE: Readonly<Record<SettingsSectionId, Settings
   map: 'computer',
   shortcuts: 'computer',
   newTask: 'computer',
+  gitAccounts: 'computer',
   terminal: 'computer',
   notify: 'computer',
   agents: 'computer',

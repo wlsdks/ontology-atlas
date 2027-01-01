@@ -14,7 +14,8 @@ use crate::argv::{is_own_commit, subcommand_at, subcommand_of};
 use crate::filter_values::{ContentUse, Guard};
 use crate::late_config::setting_read_late;
 use crate::named_programs::{
-    CONFIG_OUTPUT_LIMIT, ClaimedNames, End, Included, LFS, NamedPrograms, ReadRepository,
+    CONFIG_OUTPUT_LIMIT, ClaimedNames, End, Included, LFS, NamedPrograms, NetworkProgram,
+    NetworkPrograms, ReadRepository,
 };
 use crate::nested_repositories::{NESTED_LIMIT, Reach, programs_in_reach, reach_of};
 use crate::pre_read::{
@@ -57,7 +58,7 @@ pub(crate) fn config_overrides_for<S: AsRef<str>>(
             place = Place::CheckedOut(folder);
             let reach = Reach::CheckedOut;
             let there = programs_in_reach(place.clone(), environment, reach, NESTED_LIMIT)?;
-            programs.merge(&there, "");
+            programs.merge(&there);
         }
         OtherCheckout::New | OtherCheckout::Unknown => {
             return Err(HardeningError::ConditionalSettings);
@@ -147,27 +148,39 @@ pub(crate) fn refuse_unread_settings(
     config_overrides_for(cwd, &["worktree", "add"], environment).map(|_| ())
 }
 
-/// The setting of the repository in `cwd`, or of one inside it, that would start a program in the
+/// Every setting of the repository in `cwd`, or of one inside it, that would start a program in the
 /// network run `args` and that this crate does not turn off: one for connecting, signing in,
 /// signing or moving large files, such as `core.sshCommand`, and for a pull one through which the
-/// config can change on the way (`crate::late_config`). `None` when only the person's own config
-/// names one. The caller refuses the run. `environment` is the one the run would start from; `None`
-/// is this process's.
-pub fn repository_network_program<S: AsRef<str>>(
+/// config can change on the way (`crate::late_config`). None when only the person's own config
+/// names one. The caller refuses the run, unless the person accepted the only one of each repository.
+/// `environment` is the one the run would start from; `None` is this process's.
+pub fn repository_network_programs<S: AsRef<str>>(
     cwd: &Path,
     args: &[S],
     environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
-) -> Result<Option<String>, HardeningError> {
+) -> Result<NetworkPrograms, HardeningError> {
     let environment = environment.unwrap_or_else(|| std::env::vars_os().collect());
     let place = Place::of(cwd, args);
-    let programs = programs_in_reach(place, &environment, Reach::Kept, NESTED_LIMIT)?;
-    if programs.network.is_some() || subcommand_of(args) != Some("pull") {
-        return Ok(programs.network);
+    let read = programs_in_reach(place, &environment, Reach::Kept, NESTED_LIMIT)?;
+    let has_repository_inside = read.repositories_inside > 0;
+    let folders = read.folders;
+    let mut named = read.network;
+    if subcommand_of(args) == Some("pull") {
+        let late = setting_changed_on_the_way(cwd, Some(environment))?;
+        named.extend(late.map(|setting| NetworkProgram {
+            setting,
+            inside: None,
+            command: None,
+        }));
     }
-    setting_changed_on_the_way(cwd, Some(environment))
+    Ok(NetworkPrograms {
+        named,
+        folders,
+        has_repository_inside,
+    })
 }
 
-/// The half of [`repository_network_program`] that a run which writes a commit's files into `cwd` meets
+/// The half of [`repository_network_programs`] that a run which writes a commit's files into `cwd` meets
 /// also where it asks no remote: the setting through which those files could change the config that a
 /// program started after them reads.
 pub fn setting_changed_on_the_way(
@@ -184,7 +197,7 @@ pub fn setting_changed_on_the_way(
 
 /// Whether commits in `cwd` are signed but one [`as_own_run`](crate::as_own_run) marks would not be:
 /// the repository's own config names a program that signs. `environment` as for
-/// [`repository_network_program`].
+/// [`repository_network_programs`].
 pub fn own_commit_goes_unsigned(
     cwd: &Path,
     environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
@@ -196,7 +209,7 @@ pub fn own_commit_goes_unsigned(
 
 /// Whether a `git merge` in `cwd` starts a program that the repository's own config names, to check the
 /// signature of what it merges (`merge.verifySignatures`, whoever set it). An answer that did not come
-/// counts as yes. `environment` as for [`repository_network_program`].
+/// counts as yes. `environment` as for [`repository_network_programs`].
 pub fn merge_starts_named_signer(
     cwd: &Path,
     environment: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,

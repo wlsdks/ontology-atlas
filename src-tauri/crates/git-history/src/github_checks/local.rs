@@ -164,6 +164,11 @@ impl OwnNames {
     }
 }
 
+/// Some workflows run for a pull request's own ref, which GitHub calls their branch.
+fn is_pull_request_ref(name: &str) -> bool {
+    name.starts_with("refs/pull/")
+}
+
 pub(super) fn runs_here(
     git: &Asked<'_>,
     runs: &Runs,
@@ -173,10 +178,19 @@ pub(super) fn runs_here(
     let names = OwnNames::read(git)?;
     let hashes = runs.branches.iter().map(|branch| branch.hash.as_str());
     let here = on_this_computer(git, hashes)?;
+    let on_a_branch: HashSet<&str> = runs
+        .branches
+        .iter()
+        .filter(|branch| !is_pull_request_ref(&branch.name))
+        .map(|branch| branch.hash.as_str())
+        .collect();
     let mut branches: Vec<BranchChecks> = runs
         .branches
         .iter()
         .filter(|branch| branch.owner.is_some() || !names.is_only_a_tag(&branch.name))
+        .filter(|branch| {
+            !(is_pull_request_ref(&branch.name) && on_a_branch.contains(branch.hash.as_str()))
+        })
         .filter_map(|branch| told(git, runs, branch, &names, &here))
         .filter(|row| {
             let is_default = row.owner.is_none() && default.is_some_and(|own| own.name == row.name);

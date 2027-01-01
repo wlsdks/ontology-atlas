@@ -16,6 +16,7 @@ pub(crate) mod covered_window;
 #[cfg(target_os = "macos")]
 mod dark_panel;
 pub(crate) mod deep_link;
+pub(crate) mod git_key_place;
 #[cfg(target_os = "macos")]
 pub(crate) mod hand_control;
 #[cfg(target_os = "macos")]

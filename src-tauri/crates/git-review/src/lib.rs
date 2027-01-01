@@ -1,5 +1,5 @@
 //! What the Git screens and Changes show of a repository, and what a person's press does to one: commit,
-//! discard, put back, push, pull, fetch, the end of a stopped merge, and whose name a commit has. Git runs
+//! discard, put back, push, pull, fetch, and the end of a stopped merge. Git runs
 //! only through `git-calls`; what the other areas may ask stands here.
 //!
 //! Git writes stay in the vault; a read of connected code needs its recorded binding and its grant. A
@@ -22,7 +22,6 @@ pub mod commands;
 pub mod discard;
 mod document;
 pub mod held_text;
-mod identity;
 #[cfg(test)]
 mod kept_indexes_tests;
 pub mod operations;

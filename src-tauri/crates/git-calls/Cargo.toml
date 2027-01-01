@@ -17,7 +17,7 @@ doctest = false
 [features]
 # Another Git in place of the computer's, and what the app's tests plant around one. No build that ships
 # has it: the app does not compile in release, and does not start in debug, with it (`src/stand_in.rs`).
-test-hooks = ["dep:serde_json", "confined-files/test-hooks", "machine-calls/test-hooks"]
+test-hooks = ["confined-files/test-hooks", "machine-calls/test-hooks"]
 
 # Every crate from outside the workspace came with the code from the app, at the app's version.
 [dependencies]
@@ -38,15 +38,15 @@ source-scan = { path = "../source-scan" }
 # The app holds the kept indexes, and the page's Stop of a commit is a command.
 tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
 log = "0.4"
-# The record of connected folders that a test writes.
-serde_json = { version = "1.0.157", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+rustix = { version = "1", default-features = false, features = ["std", "process"] }
 
 [dev-dependencies]
 dunce = "1.0"
-serde_json = "1.0.157"
 tempfile = "3"
 test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
