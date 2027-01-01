@@ -41,16 +41,18 @@ pub fn document_row(path: &str, bytes: Vec<u8>, mtime: i64) -> DocumentRow {
     let frontmatter = document.frontmatter();
     let slug: Arc<str> = path.strip_suffix(".md").unwrap_or(path).into();
 
+    // Of a file that is not UTF-8, what stands for the unreadable bytes names nothing.
+    let is_readable =
+        |name: &&str| !name.is_empty() && (document.is_exact() || !name.contains('\u{fffd}'));
     let title: Arc<str> = if title_line_is_broken(&document) {
         tail_of(&slug).into()
     } else {
-        match frontmatter.text("title").filter(|title| !title.is_empty()) {
-            Some(title) => title.into(),
-            None => first_heading(&body)
-                .filter(|heading| !heading.is_empty())
-                .unwrap_or_else(|| tail_of(&slug))
-                .into(),
-        }
+        frontmatter
+            .text("title")
+            .filter(is_readable)
+            .or_else(|| first_heading(&body).filter(is_readable))
+            .unwrap_or_else(|| tail_of(&slug))
+            .into()
     };
     let kind = trim(frontmatter.text("kind").unwrap_or_default());
     let definition_preview = lead_paragraph(&body, &recorded_titles(frontmatter))
@@ -148,6 +150,16 @@ mod tests {
                 "broken-holder"
             );
         }
+    }
+
+    #[test]
+    fn a_note_in_another_encoding_goes_by_its_file_name_unless_its_name_reads() {
+        let named = |title: &[u8]| {
+            let bytes = [b"---\ntitle: ", title, b"\n---\n\n\xb0\xe1\n"].concat();
+            document_row("capabilities/checkout.md", bytes, 0).title
+        };
+        assert_eq!(&*named(b"\xb0\xe1\xc1\xa6"), "checkout");
+        assert_eq!(&*named(b"Checkout flow"), "Checkout flow");
     }
 
     #[test]
