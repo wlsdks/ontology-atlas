@@ -40,7 +40,10 @@ the owner's refusal and a planner's reading of the tickets.
 | Rows for parts of the product | the 12 busiest folders held 33% of the marks, the bar was 50%; 26 of 55 places had no concept | dropped |
 | **A later ticket replaced or removed lines the earlier one had added** | a fact of Git's line history, told as it is: "T-31 changed 84 of the 1,274 lines T-27 added" | **drawn** |
 
-Drawn from 10 lines and 1% of what the earlier ticket added; less is told on a press. A follow-up changes
+Shown from 10 lines and 1% of what the earlier ticket added; less is told on a press. A line is drawn only where
+both tickets can be seen together: within 400 px and at most one column between them. A join further apart
+ends in a short arrow with the numbers of the other tickets, at both ends; the first build drew those as lines,
+and one large ticket that changed five old ones filled the window with parallel tubes. A follow-up changes
 lines too, so the words never call it a fault, and nothing is scored or ranked.
 
 ## How the lines are counted
@@ -49,7 +52,8 @@ lines too, so the words never call it a fault, and nothing is scored or ranked.
   it lies, else to the narrowest range. Work that main took as one squashed commit is that commit.
 - **Whose line.** Git's `diff` says which lines a step replaced, and its `blame` who had added them, at most
   90 days back. Moves of a whole file and white space count as nothing; tests, documents and translations
-  do not count. Code moved into another file counts as removed, so a figure can be too high for a split.
+  do not count. A ticket that main took in one commit with another, or as the last of several rebased commits,
+  has no lines told. Code moved into another file counts as removed, so a figure can be too high for a split.
 - **Once.** What a step replaced never changes, so it is read once and kept in the app's cache, in numbers and
   commit ids, never a line of text. Only the tickets in view are asked about, the newest first.
 
@@ -70,4 +74,7 @@ lines too, so the words never call it a fault, and nothing is scored or ranked.
 
 ## Revisions
 
+- 2027-01-02, after the first build ran with the day's own tickets: far joins as numbers; how long a ticket took
+  stands on its stub, as height alone misled; "left for a person" in place of "for a person", since five of
+  nine rows were no task.
 - 2027-01-02: first version, after the planner's four rounds, two blind readings and two rounds of drawing.
