@@ -286,17 +286,17 @@ on the right, under
   report stays, and its first line and the row say how that later turn ended, or that it works now.
 - **What Atlas saw of the checks.** Over what the agent says stands which tests, type checks and lints it ran, as
   Atlas heard them run: how many tests failed; that files changed after them, by name where it is one; that a run
-  found no test; that no test ran. All that passed after the last edit is one line, and a press shows each command and
-  when it ended. Passed is said only where nothing could hide a failure: the end of the command is the end of the
+  found no test; that no test ran. All that passed after the last edit is one line with how many tests ran, and a press shows
+  each command and when it ended. Passed is said only where nothing could hide a failure: the end of the command is the end of the
   check, or the test program's own sum says so behind a `tail`. A failure it printed counts against both, a command
   left in the background is not known, and a pass in one folder does not undo the failure in another. Otherwise the
   result was not seen. Files that Git or the agent puts back are an edit. A check inside a script is not known, nor
   what a project leaves out of its own check (`tsc --noEmit` checks nothing where a `tsconfig.json` holds only
   `references`), and where Atlas was closed for part of the work the card says so. One press has the agent repair the
   failure, run the check again or run tests. The task's row says a failure until the check runs again or the work is
-  in the main branch, and once that files changed after a check; the worktree board says the same. It is there after a
+  in the main branch, and once that files changed after a check or that it ran 0 tests; the worktree board says the same. It is there after a
   restart, as Atlas keeps it with the end.
-  A failure, and a check that ran before the last edit, stands before the offer to commit.
+  A failure, a check that ran before the last edit and one that ran 0 tests stand before the offer to commit.
 - **While the pane is folded**, as in a small window, the row by the message box has the changes read first, and says there what
   failed, before it offers the commit.
 - **Once it is merged.** The first card says that the base branch holds the work and offers to delete the task, which asks first

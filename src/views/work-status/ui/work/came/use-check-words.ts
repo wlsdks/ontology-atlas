@@ -21,24 +21,29 @@ export function useCheckWords() {
     const tests = outcome.kind === 'failed' ? outcome.tests : null;
     return tests === null ? t('failed', { first: first(of) }) : t(`failedCount.${of}`, { count: tests });
   };
+  const of = (check: SeenCheck): string => {
+    switch (check.stands) {
+      case 'failed': return failed(check);
+      case 'outdated': return outdated(check);
+      case 'ran-none': return t(`failedCount.none`, { kind: kind(check.kind) });
+      case 'not-known': return t('notKnown', { first: first(check.kind) });
+      case 'passed': return t('passed', { names: first(check.kind) });
+    }
+  };
+  const counted = ({ kind: name, run: { outcome } }: SeenCheck) =>
+    name !== 'typecheck' && name !== 'lint' && outcome.kind === 'passed' && outcome.tests !== null ? t(`countOf.${name}`, { count: outcome.tests }) : kind(name);
   return {
     kind,
-    of: (check: SeenCheck): string => {
-      switch (check.stands) {
-        case 'failed': return failed(check);
-        case 'outdated': return outdated(check);
-        case 'ran-none': return t(`failedCount.none`, { kind: kind(check.kind) });
-        case 'not-known': return t('notKnown', { first: first(check.kind) });
-        case 'passed': return t('passed', { names: first(check.kind) });
-      }
-    },
+    of,
     /** Of one that passed, with how many tests it told. */
     opened: ({ kind: of, run: { outcome } }: SeenCheck) => (outcome.kind === 'passed' && outcome.tests !== null ? t('passedCount', { first: first(of), count: outcome.tests }) : first(of)),
     passed: (checks: readonly SeenCheck[]) => t('passed', { names: checks.map(({ kind: of }, index) => (index === 0 ? first(of) : kind(of))).join(t('join')) }),
     names: (checks: readonly SeenCheck[]) => checks.map(({ kind: of }) => kind(of)).join(t('join')),
+    /** With how many tests each told, so that one test does not read as the whole of them. */
+    counted: (checks: readonly SeenCheck[]) => checks.map(counted).join(t('join')),
     row: ({ stands, rows }: RowChecks): string => {
       const [only, other] = rows;
-      if (other === undefined) return stands === 'failed' ? failed(only!) : outdated(only!);
+      if (other === undefined || stands === 'ran-none') return of(only!);
       return t(stands === 'failed' ? 'row.failedMany' : 'row.outdatedMany', { count: rows.length });
     },
   };

@@ -148,7 +148,6 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const { standsOf, cameOf } = standings;
   const cameHere = row && cameOf(row);
   const unreadWords = useRowWords(cameHere?.isUnread && !isCalm(cameHere.says) ? cameHere.says : null, nowMs);
-  const marks = useResultMarks(unreadWords, changes, taskName);
   const taskInTalk = useTaskInTalk();
   useHeardBeginnings(middle.heardHere);
   usePlaceKey(middle);
@@ -202,6 +201,8 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const readFirst = mustRead ? <ReadFirstStep key={`read-${task.id}`} files={changes.files.length} checks={rowChecksOf(end?.checks ?? null, changes, true)} onSee={() => file.press(firstToRead)} /> : null;
   // Words that wait for a press come before what Git still needs.
   const leftOfTask = task && (notes.notes.length > 0 || notes.sentCount !== null) ? <NotesStep key={`notes-${task.id}`} form={stepForm} notes={notes} isAtWork={isAtWork} isAsked={isAsked} /> : (readFirst ?? nextOfTask);
+  const isSaidBelow = readFirst !== null && leftOfTask === readFirst && cameHere?.says?.is === 'checks';
+  const marks = useResultMarks(isSaidBelow ? null : unreadWords, changes, taskName);
   const subagents = task && agentId ? (
     <TaskSubagents
       key={agentId}

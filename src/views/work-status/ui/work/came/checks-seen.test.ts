@@ -41,6 +41,7 @@ it('speaks in the row of a failure until the work is in the main branch, and onc
   expect(rowChecksOf(outdated, changed(20), true)?.stands).toBe('outdated');
   expect(rowChecksOf(outdated, changed(20), false)).toBeNull();
   expect(rowChecksOf(failed, null, true)).toBeNull();
+  expect(rowChecksOf(seenOf([runOf('test', { kind: 'ran-none' }, 10)]), changed(20), true)?.stands, 'the agent may say that they passed').toBe('ran-none');
 });
 
 it('puts what Atlas saw ahead of a report that nothing is missing, and behind an end that went wrong', () => {
@@ -71,6 +72,7 @@ it('asks for the worst first, and for nothing where all passed', () => {
   expect(askOf(runOf('lint', PASSED, 5))).toBe('test');
   expect(askOf()).toBe('test');
   expect(askOf(runOf('test', PASSED, 5))).toBeNull();
+  expect(askOf(runOf('test', { kind: 'ran-none' }, 5)), 'the same command would find none again').toBe('test');
 });
 
 it('takes what Git put back for an edit, though the file left the list', () => {

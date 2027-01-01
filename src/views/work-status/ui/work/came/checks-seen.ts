@@ -65,15 +65,15 @@ export const needsChecks = (files: readonly Pick<ChangedFile, 'kind'>[]): boolea
 
 /** What the row says of the checks: those of one standing, the worst there is. */
 export interface RowChecks {
-  stands: 'failed' | 'outdated';
+  stands: 'failed' | 'outdated' | 'ran-none';
   rows: SeenCheck[];
 }
 
-/** `isNews`: the end was not read. That a check is outdated is told once, that one failed until it runs again or the work is in the main branch. */
+/** `isNews`: the end was not read. That a check is outdated or found no test is told once, that one failed until it runs again or the work is in the main branch. */
 export function rowChecksOf(checks: ChecksSeen | null, changes: TaskChangesRead | null, isNews: boolean): RowChecks | null {
   if (changes?.kind === 'read' && changes.landed === 'whole') return null;
   const rows = checksBeside(checks, changes)?.rows ?? [];
-  for (const stands of isNews ? (['failed', 'outdated'] as const) : (['failed'] as const)) {
+  for (const stands of isNews ? (['failed', 'outdated', 'ran-none'] as const) : (['failed'] as const)) {
     const those = rows.filter((row) => row.stands === stands);
     if (those.length > 0) return { stands, rows: those };
   }
@@ -88,6 +88,8 @@ export function checkAskOf({ rows, hasTests, files }: SeenChecks & { files: read
   const failed = rows.filter(({ stands }) => stands === 'failed');
   if (failed.length > 0) return { do: 'fix', rows: failed };
   const unsettled = rows.filter(({ stands }) => stands !== 'passed');
+  // The same command would find no test again.
+  if (unsettled.length > 0 && unsettled.every(({ kind, stands }) => stands === 'ran-none' && isTest(kind))) return { do: 'test' };
   if (unsettled.length > 0) return { do: 'again', rows: unsettled };
   return !hasTests && needsChecks(files) ? { do: 'test' } : null;
 }

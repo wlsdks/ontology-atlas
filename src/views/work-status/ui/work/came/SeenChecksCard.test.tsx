@@ -32,7 +32,7 @@ const card = () => screen.getByTestId('work-checks');
 
 it('keeps what passed after the last edit to one line, whose commands a press shows', () => {
   draw(seenOf([runOf('test', passed(42), 10), runOf('lint', passed(), 9, 'pnpm lint')]));
-  expect(card()).toHaveTextContent(/^Atlas saw tests, lint pass$/);
+  expect(card()).toHaveTextContent(/^Atlas saw 42 tests, lint pass$/);
   fireEvent.click(screen.getByTestId('work-checks-passed'));
   expect(card()).toHaveTextContent('Tests, 42 passed');
   expect(screen.getAllByTestId('work-checks-command').map((one) => one.textContent)).toEqual(['pnpm test -- cart', 'pnpm lint']);

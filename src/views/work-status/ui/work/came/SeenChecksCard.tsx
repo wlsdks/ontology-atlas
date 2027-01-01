@@ -128,7 +128,7 @@ function Passed({ checks, isAlone, isLast, isWorking, nowMs }: { checks: readonl
         className={cn(LINE, 'w-full items-start pl-4 pr-3.25 text-left text-body leading-body transition-colors hover:bg-[color:var(--color-overlay-2)]', isAlone ? 'min-h-11 rounded-panel py-3' : cn('pb-3 pt-1.5', isLast && !isOpen && 'rounded-b-panel'), FOCUS_CLASS)}
       >
         <Mark stands="passed" isQuiet={!isAlone || isWorking} className="mt-0.5" />
-        <span className={SECONDARY}>{isAlone ? t.rich(isWorking ? 'allPassedSoFar' : 'allPassed', { names: words.names(checks), who: Who }) : words.passed(checks)}</span>
+        <span className={SECONDARY}>{isAlone ? t.rich(isWorking ? 'allPassedSoFar' : 'allPassed', { names: words.counted(checks), who: Who }) : words.passed(checks)}</span>
         <ChevronUp size={14} aria-hidden className={cn('mt-0.75 transition-transform motion-reduce:transition-none', TERTIARY, !isOpen && 'rotate-180')} />
       </button>
       {isOpen ? (
