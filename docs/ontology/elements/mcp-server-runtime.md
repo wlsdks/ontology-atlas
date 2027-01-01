@@ -17,6 +17,7 @@ Holds the process-level facts every handler needs (which vault and repository ro
 - The folder the server was started in, by which the ticket tools find the worktree an agent works in when it names none.
 - The three modes: read-only, the tool profile and write consent, read once from the environment.
 - The session's document cache and compiled graph belong to the session (`src-tauri/crates/mcp-server/src/protocol/mod.rs`), not here.
+- Whether the start folder is the disk root or the home folder and nobody named it: the server then starts, and every tool but `connection_info` is refused.
 
 ## Excludes
 - Changing a root later: a named root wins, else the repository is looked for once, at the start.

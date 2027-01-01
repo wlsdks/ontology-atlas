@@ -79,6 +79,17 @@ fn too_wide(path: &Path, homes: &[PathBuf]) -> bool {
             .any(|above| is_same_folder(above, path))
 }
 
+/// Whether `folder` leads to the filesystem root or to a home folder itself. One that cannot be
+/// opened counts too.
+pub fn is_root_or_home(folder: &Path) -> bool {
+    real_folder(folder).is_none_or(|real| {
+        real.parent().is_none()
+            || home_folders()
+                .iter()
+                .any(|home| is_same_folder(home, &real))
+    })
+}
+
 /// Whether `folder` is too wide to stand for code that nobody named: the filesystem root, the home
 /// folder or one that holds it, by where the path leads. One that cannot be opened counts too.
 pub fn is_too_wide_to_infer(folder: &Path) -> bool {

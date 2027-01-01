@@ -252,6 +252,10 @@ codex mcp add ontology-atlas --env OATLAS_VAULT=/absolute/path/to/vault -- node 
 ```
 
 If `OATLAS_VAULT` is not set, the current working directory is used as the vault root.
+Started that way in the disk root or in the home folder itself, the server still
+starts and `connection_info` answers, but every other tool is refused and says to
+set `OATLAS_VAULT`: nobody asked it to read the whole disk. Either folder is read
+once `OATLAS_VAULT` names it.
 
 #### Which code the server reads (`OATLAS_REPO_ROOT`)
 
