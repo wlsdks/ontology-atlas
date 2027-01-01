@@ -41,26 +41,41 @@ pub fn with_person_answer(
         lines.splice(end..end, beneath);
         return Some(lines.concat());
     }
+    Some(with_block_under_lead(raw, words))
+}
+
+/// `raw` with `block` as a block of its own under the document's first paragraph, or last where
+/// something that is no paragraph stands first.
+pub(crate) fn with_block_under_lead(raw: &str, block: Vec<String>) -> String {
+    let document = Document::from_text(raw);
+    let line_end = document.line_ending();
+    let mut lines: Vec<String> = raw.split_inclusive('\n').map(str::to_string).collect();
     let start = document.body_range().start;
-    let head = raw.get(..start)?.split_inclusive('\n').count();
+    let head = raw
+        .get(..start)
+        .unwrap_or_default()
+        .split_inclusive('\n')
+        .count();
     let lead = lead_paragraph(&document.body(), &recorded_titles(document.frontmatter()));
     let at = lead
         .map_or(lines.len(), |lead| head + lead.lines.end)
         .min(lines.len());
     let is_blank = |line: Option<&String>| line.is_none_or(|line| trim(line).is_empty());
     let mut added = Vec::new();
-    if at > 0 {
-        close(lines.get_mut(at - 1)?);
-        if !is_blank(lines.get(at - 1)) {
+    if let Some(before) = at.checked_sub(1).and_then(|before| lines.get_mut(before)) {
+        if !before.ends_with('\n') {
+            before.push_str(line_end);
+        }
+        if !trim(before).is_empty() {
             added.push(line_end.to_string());
         }
     }
-    added.extend(words.into_iter().map(|line| format!("{line}{line_end}")));
+    added.extend(block.into_iter().map(|line| format!("{line}{line_end}")));
     if !is_blank(lines.get(at)) {
         added.push(line_end.to_string());
     }
     lines.splice(at..at, added);
-    Some(lines.concat())
+    lines.concat()
 }
 
 /// What a person typed, as Markdown lines that read exactly so: each line stands on its own, an empty

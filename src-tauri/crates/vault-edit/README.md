@@ -19,6 +19,7 @@ decides whether a write may happen at all.
 | What are a node's keys while a patch is judged? | `src/node_fields.rs` |
 | What does a new node start with? | `src/new_node.rs` |
 | Who is a node: mint, check, merge? | `src/identity.rs` |
+| Where does the `path:` of a merged node go? | `src/absorbed_path.rs` |
 | Which key holds a relation, and when does a stored reference name a node? | `src/relation_keys.rs` |
 | What moves when a node is renamed, merged or changes kind? | `src/backlink_rewrite.rs` |
 | Is a file reserved for a person? | `src/reservation.rs` |
