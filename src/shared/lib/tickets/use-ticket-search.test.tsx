@@ -53,7 +53,7 @@ it('keeps the pages a person opened while old tickets are still read', async () 
   await waitFor(() => {
     shown.add(result.current.rows?.length);
     expect(result.current.isStillReading).toBe(false);
-  }, { timeout: 4_000 });
+  });
   expect(shown).toEqual(new Set([2]));
 });
 
@@ -72,7 +72,7 @@ it('keeps what it shows when a later read runs out of time sooner', async () => 
   await waitFor(() => {
     shown.add(result.current.rows?.length);
     expect(result.current.isStillReading).toBe(false);
-  }, { timeout: 4_000 });
+  });
   expect(shown).toEqual(new Set([2]));
   expect(asked).toBe(3);
 });
