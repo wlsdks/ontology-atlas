@@ -716,7 +716,7 @@ fn a_branch_open_in_other_letters_is_open_and_the_default_one_is_named_as_listed
     let other = planted.top.join("other");
     planted.git(&["worktree", "add", "-q", &other.to_string_lossy(), "Held"]);
     let refs = refs(&planted.work);
-    let other = json!(fs::canonicalize(&other).unwrap());
+    let other = json!(other);
     let open = |name: &str, is_current: bool, folder: &Value| json!([name, is_current, folder]);
     let mut branches = each(&refs["branches"], &["name", "isCurrent", "openIn"]);
     branches.sort_by_key(|row| row[0].to_string());
