@@ -162,11 +162,11 @@
         "look": "지금 쓰는 계정은 Git 화면 위쪽의 계정에 보여요."
       },
       "git_account_remove": {
-        "title": "Git 계정 {on}을(를) 지웠는지 기록하기 전에 Atlas가 닫혔어요",
+        "title": "Git 계정({on}) 삭제 결과를 기록하기 전에 Atlas가 닫혔어요",
         "look": "아직 있으면 설정의 Git 계정에 보여요. 바뀐 저장소는 없어요."
       },
       "git_account_save": {
-        "title": "Git 계정 {on}을(를) 저장했는지 기록하기 전에 Atlas가 닫혔어요",
+        "title": "Git 계정({on}) 저장 결과를 기록하기 전에 Atlas가 닫혔어요",
         "look": "설정의 Git 계정에서 확인하세요. 없으면 다시 추가하세요. 바뀐 저장소는 없어요."
       },
       "git_key_accept": {

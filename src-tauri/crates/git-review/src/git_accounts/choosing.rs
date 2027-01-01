@@ -179,8 +179,10 @@ impl GitAccounts {
     ) -> Result<(), GitAccountFailure> {
         match key {
             KeyChange::Untouched => {}
-            KeyChange::None => accepted_keys::accept(top, None)?,
-            KeyChange::Accepts(key) => accepted_keys::accept(top, Some(key))?,
+            KeyChange::None => accepted_keys::accept(top, None)
+                .map_err(|error| GitAccountFailure::of_a_file(&error))?,
+            KeyChange::Accepts(key) => accepted_keys::accept(top, Some(key))
+                .map_err(|error| GitAccountFailure::of_a_file(&error))?,
         }
         self.0.file.set_choice(repository, choice)
     }

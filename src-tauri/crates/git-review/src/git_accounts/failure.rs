@@ -118,8 +118,9 @@ impl GitAccountFailure {
     }
 }
 
-impl From<StoredError> for GitAccountFailure {
-    fn from(error: StoredError) -> Self {
+impl GitAccountFailure {
+    /// A file of Atlas's own that stays as it was, for the reason the app's log has.
+    pub(crate) fn of_a_file(error: &StoredError) -> Self {
         match error {
             StoredError::WrittenByNewerAtlas => Self::ListNewer,
             error => {

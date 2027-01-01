@@ -2,10 +2,10 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, wire};
 
-use crate::accounts::GitAccounts;
-use crate::accounts::account::{GitAccount, GitAccountRow};
-use crate::accounts::failure::GitAccountFailure;
-use crate::accounts::standing::DefaultAccount;
+use crate::git_accounts::GitAccounts;
+use crate::git_accounts::account::{GitAccount, GitAccountRow};
+use crate::git_accounts::failure::GitAccountFailure;
+use crate::git_accounts::standing::DefaultAccount;
 
 pub(crate) struct GitAccountsKept;
 

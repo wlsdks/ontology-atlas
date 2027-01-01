@@ -77,7 +77,7 @@ export function GitAccountsPane() {
         </span>
         {isLeaving ? (
           <span className="flex shrink-0 items-center gap-2">
-            <Button size="sm" variant="danger" waiting={isPressed} data-testid="git-accounts-remove-sure" onClick={() => void press(() => removeGitAccount(id), t('removed', { label }))}>{t('remove')}</Button>
+            <Button size="sm" variant="danger" waiting={isPressed} data-confirm-step data-testid="git-accounts-remove-sure" onClick={() => void press(() => removeGitAccount(id), t('removed', { label }))}>{t('remove')}</Button>
             <Button size="sm" variant="outline" data-testid="git-accounts-keep" onClick={() => show(null)}>{t('cancel')}</Button>
           </span>
         ) : (

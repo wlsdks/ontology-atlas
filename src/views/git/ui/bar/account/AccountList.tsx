@@ -67,7 +67,7 @@ function AccountRow({ row, areLinesShown, isBusy, host, children }: { row: Row; 
           else row.onChoose(null);
         }}
         className={cn(
-          "flex min-h-13.5 w-full items-center gap-3 rounded-card px-2.5 py-1.5 text-left transition-colors duration-[var(--duration-control)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset",
+          "flex min-h-13.5 w-full items-center gap-3 rounded-card px-2.5 py-1.5 text-left transition-colors duration-[var(--motion-fast)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset",
           !isOn && "hover:bg-[color:var(--color-overlay-1)]",
         )}
       >

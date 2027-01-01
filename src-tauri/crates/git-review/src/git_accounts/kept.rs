@@ -75,7 +75,7 @@ impl AccountFile {
         let Some(file) = &self.0 else {
             return Ok(Kept::default());
         };
-        match read(file).map_err(StoredError::from)? {
+        match read(file)? {
             StoredRecord::Own(kept) => Ok(kept.into_inner()),
             StoredRecord::Absent => Ok(Kept::default()),
             StoredRecord::Damaged(_) => Err(GitAccountFailure::ListDamaged),
@@ -94,20 +94,21 @@ impl AccountFile {
         let mut left = TRIES;
         loop {
             left -= 1;
-            let found = read(file).map_err(StoredError::from)?;
+            let found = read(file)?;
             if matches!(found, StoredRecord::Damaged(_)) && damaged == Damaged::Stops {
                 return Err(GitAccountFailure::ListDamaged);
             }
-            let mut kept = found.or_first(Kept::default)?;
+            let mut kept = found
+                .or_first(Kept::default)
+                .map_err(|error| GitAccountFailure::of_a_file(&error))?;
             kept.format = FORMAT;
             let answer = change(&mut kept)?;
             let text = serde_json::to_vec_pretty(&*kept)
-                .map_err(io::Error::from)
-                .map_err(StoredError::from)?;
+                .map_err(|error| GitAccountFailure::of_a_file(&io::Error::from(error).into()))?;
             match replace_stored(file, &mut kept, &text) {
                 Ok(_) => return Ok(answer),
                 Err(StoredError::Changed) if left > 0 => {}
-                Err(error) => return Err(error.into()),
+                Err(error) => return Err(GitAccountFailure::of_a_file(&error)),
             }
         }
     }
@@ -132,8 +133,9 @@ impl AccountFile {
     }
 }
 
-fn read(file: &Path) -> io::Result<StoredRecord<Kept>> {
+fn read(file: &Path) -> Result<StoredRecord<Kept>, GitAccountFailure> {
     read_stored(file, FORMAT_FIELD, FORMAT, |bytes| {
         serde_json::from_slice(bytes)
     })
+    .map_err(|error| GitAccountFailure::of_a_file(&error.into()))
 }

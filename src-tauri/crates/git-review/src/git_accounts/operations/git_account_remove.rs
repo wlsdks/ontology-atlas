@@ -2,10 +2,10 @@ use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 use uuid::Uuid;
 
-use crate::accounts::GitAccounts;
-use crate::accounts::account::GitAccount;
-use crate::accounts::failure::GitAccountFailure;
-use crate::accounts::kept::Damaged;
+use crate::git_accounts::GitAccounts;
+use crate::git_accounts::account::GitAccount;
+use crate::git_accounts::failure::GitAccountFailure;
+use crate::git_accounts::kept::Damaged;
 
 /// It changes no repository: each keeps its lines and goes on working.
 pub(crate) struct GitAccountRemove;

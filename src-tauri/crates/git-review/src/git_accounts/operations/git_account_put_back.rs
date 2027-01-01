@@ -4,9 +4,9 @@ use git_calls::running::Part;
 use git_calls::turn::claims_of;
 use granted_vault::AskedVault;
 
-use crate::accounts::GitAccounts;
-use crate::accounts::failure::GitAccountFailure;
-use crate::accounts::standing::Asked;
+use crate::git_accounts::GitAccounts;
+use crate::git_accounts::failure::GitAccountFailure;
+use crate::git_accounts::standing::Asked;
 
 /// Every value as it stood before the choice. It deletes no file.
 pub(crate) struct GitAccountPutBack;

@@ -7,10 +7,10 @@ use git_calls::running::Part;
 use git_calls::turn::claims_of;
 use granted_vault::AskedVault;
 
-use crate::accounts::GitAccounts;
-use crate::accounts::account::LONGEST_PATH;
-use crate::accounts::failure::GitAccountFailure;
-use crate::accounts::standing::Asked;
+use crate::git_accounts::GitAccounts;
+use crate::git_accounts::account::LONGEST_PATH;
+use crate::git_accounts::failure::GitAccountFailure;
+use crate::git_accounts::standing::Asked;
 
 /// The repository named this key itself. It writes nothing to the repository.
 pub(crate) struct GitKeyAccept;
@@ -83,7 +83,7 @@ impl Performs<GitKeyAccept> for GitAccounts {
         let key = KeyPath::of_command(cleared.seen());
         match accepted_keys::accept(&cleared.target().asked.top, key.as_ref()) {
             Ok(()) => Became::Done(()),
-            Err(error) => Became::NotDone(error.into()),
+            Err(error) => Became::NotDone(GitAccountFailure::of_a_file(&error)),
         }
     }
 

@@ -1,5 +1,5 @@
 // Generated from the Rust types; do not edit. Regenerate with
-// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p git-review --lib accounts::operations::generated_types`.
+// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p git-review --lib git_accounts::operations::generated_types`.
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {

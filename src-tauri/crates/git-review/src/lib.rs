@@ -17,11 +17,11 @@
 #[cfg(test)]
 use test_git_settings as _;
 
-pub mod accounts;
 pub mod brought;
 pub mod commands;
 pub mod discard;
 mod document;
+pub mod git_accounts;
 pub mod held_text;
 mod identity;
 #[cfg(test)]

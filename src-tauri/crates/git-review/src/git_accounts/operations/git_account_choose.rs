@@ -5,11 +5,11 @@ use git_calls::turn::claims_of;
 use granted_vault::AskedVault;
 use uuid::Uuid;
 
-use crate::accounts::GitAccounts;
-use crate::accounts::account::LONGEST_PATH;
-use crate::accounts::choosing::{Choosing, SeenSettings, Wanted};
-use crate::accounts::failure::GitAccountFailure;
-use crate::accounts::standing::Asked;
+use crate::git_accounts::GitAccounts;
+use crate::git_accounts::account::LONGEST_PATH;
+use crate::git_accounts::choosing::{Choosing, SeenSettings, Wanted};
+use crate::git_accounts::failure::GitAccountFailure;
+use crate::git_accounts::standing::Asked;
 
 /// Writes to the repository's own settings file and to no other file of Git's.
 pub(crate) struct GitAccountChoose;

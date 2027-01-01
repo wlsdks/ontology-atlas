@@ -3,9 +3,9 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, wire};
 use granted_vault::AskedVault;
 
-use crate::accounts::GitAccounts;
-use crate::accounts::failure::GitAccountFailure;
-use crate::accounts::standing::GitAccountsNow;
+use crate::git_accounts::GitAccounts;
+use crate::git_accounts::failure::GitAccountFailure;
+use crate::git_accounts::standing::GitAccountsNow;
 
 pub(crate) struct GitAccountsHere;
 

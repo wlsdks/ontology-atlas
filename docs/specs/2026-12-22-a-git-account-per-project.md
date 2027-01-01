@@ -293,4 +293,4 @@ None.
 - 2027-01-02, first slice built: accounts are saved, listed, edited and removed, and one is chosen for a repository and put back; an accepted key signs in.
   Left for the next slices: making a key, *Copy key and open*, *Check* with `known_hosts`, and the proposal for an owner's next repository. So *Signs in with*
   starts at *Default sign-in*. The mismatch and its press stand in the panel at the end of the bar, not on the commit form's line. The code is in
-  `src-tauri/crates/git-review/src/accounts/`.
+  `src-tauri/crates/git-review/src/git_accounts/`.
