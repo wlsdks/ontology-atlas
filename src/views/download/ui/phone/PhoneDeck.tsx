@@ -25,7 +25,7 @@ interface Card {
 
 const CARDS: readonly Card[] = [
   { id: 'tasks', line: 'several', picture: 'part-everyTask', height: PHONE_SLOTS.accounts, shows: [63, 308], light: [0.45, 0.5] },
-  { id: 'waiting', line: 'step2', picture: 'part-ask', shows: [0, 262], light: [0.34, 0.66] },
+  { id: 'waiting', line: 'step2', picture: 'part-ask', shows: [0, 243], light: [0.34, 0.82] },
   { id: 'report', line: 'step1', picture: 'part-report', shows: { ko: [12, 274], en: [1, 247] }, light: [0.5, 0.31] },
   { id: 'overlap', line: 'step3', picture: 'part-map', shows: [115, 377], light: [0.5, 0.8] },
   { id: 'merge', line: 'step1', picture: 'part-clean', shows: [33, 295], light: [0.62, 0.55] },
