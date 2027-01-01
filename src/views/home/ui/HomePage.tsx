@@ -216,7 +216,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     realmSlug,
     recentWindow,
   } = routeState;
-  const [expandAllActive, setExpandAllActive] = useState(false);
+  // Expand all belongs to the inside of one concept: leaving it, however it is left, ends it.
+  const [isAllExpanded, setExpandAllActive] = useState(false);
+  const expandAllActive = isAllExpanded && realmSlug !== null;
   const renderProjects = projects;
   const topologyRouteControls = useTopologyRouteControls({
     expandedParentSlugs, expandAllActive, setExpandAllActive, setRouteState, setFitViewToken, indexState,
