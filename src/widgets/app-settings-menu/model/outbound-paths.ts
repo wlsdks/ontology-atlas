@@ -98,6 +98,14 @@ export const OUTBOUND_PATHS: readonly OutboundPath[] = [
     recordedIn: null,
   },
   {
+    // Only where a person switched it on for a repository, and only while Git shows that repository.
+    id: 'git-ci-follow',
+    trigger: 'automatic',
+    hosts: ['api.github.com'],
+    carries: 'no-folder-content',
+    recordedIn: null,
+  },
+  {
     id: 'git-remote',
     trigger: 'press',
     hosts: ['your-git-remote'],

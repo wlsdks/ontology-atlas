@@ -19,6 +19,7 @@ import {
   scopeName,
   scopeWord,
   skipOptionKey,
+  skipRowsInOrder,
   sourceMessage,
   valueMessage,
   type SkipMessage,
@@ -110,7 +111,7 @@ export function SkipAskingGroup({
             ) : null}
           </div>
           <ul role="listbox" aria-labelledby={headingId} className="flex flex-col">
-            {group.rows.map((row) => {
+            {skipRowsInOrder(group).map((row) => {
               const key = skipOptionKey(row);
               const selected = key === selectedKey;
               const first = row.folders[0];
@@ -153,6 +154,7 @@ export function SkipAskingGroup({
                       </span>
                       <span />
                       <span data-skip-source className={cn(QUIET, 'whitespace-nowrap')}>
+                        {row.skips ? <span className="text-[color:var(--color-text-primary)]">{`${say({ key: 'skips' })} · `}</span> : null}
                         {incomplete ? say({ key: 'incomplete' }) : sourceText(row, say)}
                       </span>
                     </span>

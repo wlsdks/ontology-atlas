@@ -43,6 +43,7 @@
     "coding-tools-with-hand": "コーディングエージェントが読んだ内容（許可したMacアプリの文字も含む）",
     "git-pr-descriptions": "GitHub PRの説明の取得",
     "git-ci-runs": "GitHubのCI実行とデプロイ",
+    "git-ci-follow": "GitHubのCIとデプロイの自動確認",
     "vector-model": "意味検索モデルのダウンロード",
     "plan-use": "Codexの使用量の確認"
   },

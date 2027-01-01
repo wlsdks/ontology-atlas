@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 
+use crate::github_checks::By;
 use crate::github_checks::shown::{GithubFailure, GithubRunJobs};
 use crate::reads::Reads;
 use granted_vault::AskedVault;
@@ -52,6 +53,7 @@ impl Fetches<GitGithubRun> for Reads {
     ) -> Result<GitGithubRunRead, Halt<Infallible>> {
         Ok(
             match self.github.run(
+                By::Press,
                 &input.vault_path,
                 input.run_id.as_str(),
                 input.again,

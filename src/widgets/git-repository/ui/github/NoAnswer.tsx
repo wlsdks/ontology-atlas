@@ -14,17 +14,17 @@ export interface NoAnswerWords {
 }
 
 /** Why GitHub did not answer. A limit goes before all else, for nothing can be asked until it is over. */
-export function useNoAnswerWords(): (failure: GithubFailure, repository: string) => NoAnswerWords {
+export function useNoAnswerWords(): (failure: GithubFailure, repository: string, isFollowed: boolean) => NoAnswerWords {
   const t = useTranslations("atlasGit.github");
   const momentOf = useMoment();
-  return (failure, repository) => {
+  return (failure, repository, isFollowed) => {
     switch (failure.kind) {
       case "limited":
-        return { title: failure.resetsAt === null ? null : t("limit.title", { time: momentOf(failure.resetsAt) }), body: t("limit.body") };
+        return { title: failure.resetsAt === null ? null : t("limit.title", { time: momentOf(failure.resetsAt) }), body: t(isFollowed && failure.resetsAt !== null ? "limit.followed" : "limit.body") };
       case "not-found":
         return { title: t("private.title", { repository }), body: t("private.body") };
       default:
-        return { title: t("offline.title"), body: t("offline.body") };
+        return { title: t("offline.title"), body: t(isFollowed ? "offline.followed" : "offline.body") };
     }
   };
 }
@@ -49,7 +49,7 @@ export function NoAnswerStrip({ title, body }: NoAnswerWords) {
 }
 
 /** Where the rows would stand: what the place is for, or why it has nothing. */
-export function GithubLead({ title, body = null, isAlert = false, children }: { title: string | null; body?: string | null; isAlert?: boolean; children?: ReactNode }) {
+export function GithubLead({ title, body = null, isAlert = false, children }: { title: string | null; body?: ReactNode; isAlert?: boolean; children?: ReactNode }) {
   return (
     <div data-testid="git-github-lead" className="max-w-[35rem] pt-9 pr-5">
       <div role={isAlert ? "alert" : undefined} className="text-pretty break-keep">
