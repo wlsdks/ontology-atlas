@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore } from "react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 import type {
   MouseEvent as ReactMouseEvent,
   ReactNode,
@@ -151,7 +151,12 @@ export function AppNavRail({
     "surface-y",
   );
   const scrollerRef = useRef<HTMLElement>(null);
-  const edges = useScrollEdges(scrollerRef, containerRef);
+  const listRef = useRef<HTMLElement | null>(null);
+  const holdList = useCallback((list: HTMLElement | null) => {
+    listRef.current = list;
+    containerRef(list);
+  }, [containerRef]);
+  const edges = useScrollEdges(scrollerRef, listRef);
 
   // What each counting tile counts; a destination declared with a badge and missing here does not compile.
   const badges: Record<BadgedDestinationId, RailBadge> = {
@@ -202,7 +207,7 @@ export function AppNavRail({
          * Every entry stays on the rail at the smallest window: larger text and the usage tile take
          * their room from the air around the tiles, never from the last entries.
          */}
-        <ul ref={containerRef} className="relative flex max-h-full w-full flex-col gap-[var(--app-nav-rail-entry-gap)]">
+        <ul ref={holdList} className="relative flex max-h-full w-full flex-col gap-[var(--app-nav-rail-entry-gap)]">
           <span
             aria-hidden
             data-testid="app-nav-rail-active-indicator"

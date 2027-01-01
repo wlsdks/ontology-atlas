@@ -49,23 +49,27 @@ export function useFollowNewTaskProjects(): void {
   const { handle } = useLocalVaultState('handle');
   const openFolder = (handle && getTauriVaultRootPath(handle)) ?? null;
   const several = opened !== null && opened.projects.length > 1 ? opened : null;
-  const { root, goneProject, settled } = useBoundCodeFolder(several === null);
+  const around = projectAround(several, openFolder);
+  const { root, goneProject, settled } = useBoundCodeFolder(around === null);
 
   const found = useMemo((): NewTaskProjects => {
     const work = projectOnWork();
     const before = work?.openFolder === openFolder ? work : null;
+    const path = root ?? (goneProject === null ? openFolder : null);
+    const byItself = before ?? (path === null ? null : { path, name: folderName(root ?? firstMapSource(path)) });
+    if (!before && !around && !settled) return NONE_YET;
     if (several) {
+      // A folder opened by itself after several were opened together is open beside them.
+      const apart = byItself !== null && !around && !projectAround(several, byItself.path) ? byItself : null;
       const names = namesApart(several.projects);
-      const open = several.projects.filter(({ isGone }) => !isGone).map(({ path }) => ({ path, name: names.get(path)! }));
-      const first = before?.path ?? projectAround(several, openFolder)?.path;
-      return { open, shown: open.find(({ path }) => path === first) ?? open[0] ?? null, isOpenFolder: false };
+      const together = several.projects.filter(({ isGone }) => !isGone).map(({ path: at }) => ({ path: at, name: names.get(at)! }));
+      const open = apart ? [...together, { path: apart.path, name: apart.name }] : together;
+      const first = before?.path ?? around?.path ?? byItself?.path;
+      return { open, shown: open.find(({ path: at }) => at === first) ?? open[0] ?? null, isOpenFolder: false };
     }
     if (before) return { open: [before], shown: before, isOpenFolder: false };
-    if (!settled) return NONE_YET;
-    const path = root ?? (goneProject === null ? openFolder : null);
-    const only = path === null ? null : { path, name: folderName(root ?? firstMapSource(path)) };
-    return { open: only ? [only] : [], shown: only, isOpenFolder: root === null };
-  }, [several, openFolder, root, goneProject, settled]);
+    return { open: byItself ? [byItself] : [], shown: byItself, isOpenFolder: root === null };
+  }, [several, around, openFolder, root, goneProject, settled]);
 
   useEffect(() => {
     // The one a person chose in the sheet stays while it is open, however often the projects are told anew.
