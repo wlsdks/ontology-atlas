@@ -86,7 +86,7 @@ fn a_work_whose_folder_was_cleared_away_stays_listed_over_a_restart_and_goes_on_
     );
     desk.work.set_tidied(row.id, None).unwrap();
     desk.restart();
-    let row = listed(&desk, task.session);
+    let row = listed(&desk, task.id);
     assert_eq!((row.tidied, row.place), (None, Some(Place::There)));
     assert_eq!(row.folder, task.folder);
     assert!(row.can_continue);
