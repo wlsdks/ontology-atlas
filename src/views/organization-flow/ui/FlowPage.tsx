@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
@@ -8,6 +8,7 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import type { Basis, OrganizationFlow, ProcessFlow } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -349,19 +350,15 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
     return processDoer ? t('flow.stepNameProcessDoer', { ...values, doer: processDoer }) : t('flow.stepNameNoDoer', values);
   };
   const walk = (from: number, key: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown') => focusStep(walkSteps(geometry.steps, from, key));
-  const letGoOnEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    if (pressedStep) {
-      event.stopPropagation();
-      const within = event.target instanceof Node && Boolean(panelRef.current?.contains(event.target) || stepsRef.current?.contains(event.target));
-      closePanel(within || viaKeyboard);
+  // A press by pointer leaves the keyboard on the page, so Escape is the screen's wherever the focus stands.
+  useScreenEscape(pressedStep !== null || held !== null, ({ target }) => {
+    if (!pressedStep) {
+      setHeld(null);
       return;
     }
-    if (held) {
-      event.stopPropagation();
-      setHeld(null);
-    }
-  };
+    const isWithin = target instanceof Node && Boolean(panelRef.current?.contains(target) || stepsRef.current?.contains(target));
+    closePanel(isWithin || viaKeyboard);
+  });
 
   const processGoals = flow.goals.filter((goal) => goal.changes.includes(flow.slug));
   const processCommitments = flow.commitments.filter((commitment) => commitment.about === flow.slug);
@@ -374,7 +371,6 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
       data-flow-emphasis={emphasis ?? undefined}
       data-flow-held={held ?? undefined}
       data-flow-arrival={lightWay ? 'travelling' : 'rested'}
-      onKeyDown={letGoOnEscape}
       className="@container/flow-process relative flex min-h-0 min-w-0 flex-1 flex-col"
     >
       <header className="flex min-w-0 items-start justify-between gap-6 pb-2 pl-6 pr-10 pt-5 @max-[36rem]/flow-process:flex-col @max-[36rem]/flow-process:gap-3">
