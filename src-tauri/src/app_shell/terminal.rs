@@ -47,13 +47,15 @@ pub(crate) fn terminal_detach(
     terminals.detach(&id, attach).map_err(told)
 }
 
+/// The page has one on its way at a time, which keeps the order.
 #[tauri::command]
-pub(crate) fn terminal_write(
+pub(crate) async fn terminal_write(
     terminals: State<'_, Terminals>,
     id: String,
     text: String,
 ) -> Result<(), String> {
-    terminals.write(&id, &text).map_err(told)
+    let terminals = terminals.inner().clone();
+    run_blocking(move || terminals.write(&id, &text).map_err(told)).await
 }
 
 #[tauri::command]

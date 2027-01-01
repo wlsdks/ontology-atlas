@@ -141,14 +141,22 @@ pub(crate) fn stood_at(top: &Path, name: &str, at: i64) -> bool {
 
 /// When the file was written, renamed or made last, in milliseconds since 1970, where it is there.
 pub(crate) fn changed_at(top: &Path, name: &str) -> Option<i64> {
+    let at = changed_at_nanosecond(top, name)?;
+    i64::try_from(at.div_euclid(1_000_000)).ok()
+}
+
+/// The same in nanoseconds.
+pub(crate) fn changed_at_nanosecond(top: &Path, name: &str) -> Option<i128> {
     let facts = fs::symlink_metadata(top.join(name)).ok()?;
     #[cfg(unix)]
     let at = {
         use std::os::unix::fs::MetadataExt as _;
-        Some(facts.ctime() * 1_000 + facts.ctime_nsec() / 1_000_000)
+        Some(i128::from(facts.ctime()) * 1_000_000_000 + i128::from(facts.ctime_nsec()))
     };
     #[cfg(not(unix))]
     let at = facts.modified().ok().map(epoch_milliseconds);
+    #[cfg(not(unix))]
+    let at = at.map(|at| i128::from(at) * 1_000_000);
     at
 }
 

@@ -3,7 +3,7 @@
 
 use std::fmt;
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 use agent_talk::program::ToolCall;
 use agent_talk::{RunsOn, TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote, WrittenBy};
@@ -159,6 +159,22 @@ pub enum CallEnd {
     FailedOrStopped,
 }
 
+/// A key of the person's in the terminal that may be a yes, a no or no answer to a question there.
+#[derive(Debug, Clone, Copy)]
+pub struct AnswerKey {
+    pub pressed: SystemTime,
+    /// The program has it by then at the latest.
+    pub goes_at: Instant,
+}
+
+/// Whether what stood before a key is told from what a call writes after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Parted {
+    InTime,
+    /// The key need not wait, as it would in vain.
+    NotYet,
+}
+
 /// Told in order. No call of it is made while another runs.
 pub trait KeepsTurns: Send {
     /// What is told next was heard at `_at`. It may have waited for what was told before.
@@ -181,9 +197,15 @@ pub trait KeepsTurns: Send {
     fn asks(&mut self, _call: Option<&str>) {}
     /// They let `call` go, and it waits until this returns.
     fn goes_on(&mut self, _call: &str) {}
-    /// They pressed a key in the terminal at `_at` that may be a yes, a no or no answer. Told of the first two
-    /// keys alone. Where the call ends after one, that was the yes.
-    fn may_go_on(&mut self, _call: &str, _at: SystemTime) {}
+    /// They pressed `_key`, which may let any of `_calls` go and waits until this returns. Where such a call ends
+    /// well, one of its keys was the yes.
+    fn may_go_on(&mut self, _calls: &[&str], _key: AnswerKey) -> Parted {
+        Parted::InTime
+    }
+    /// The program has the key since, of which [`Self::may_go_on`] said that it need not wait.
+    fn may_have_gone_on(&mut self, _calls: &[&str], _key: AnswerKey) {}
+    /// The same of one key among many, for which nobody is to look.
+    fn may_have_gone_unseen(&mut self, _calls: &[&str]) {}
     /// The program or Atlas refused `call`, as far as was said.
     fn never_ran(&mut self, call: &str);
     fn ended(&mut self, call: &ToolCall, how: CallEnd);

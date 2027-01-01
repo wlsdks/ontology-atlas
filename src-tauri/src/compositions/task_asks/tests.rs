@@ -219,7 +219,8 @@ impl Desk {
         Self::resting(STAND_IN, reports)
     }
 
-    fn resting(claude_code: &str, reports: &[Value]) -> Self {
+    /// The same, where the script `claude_code` stands in for the program.
+    pub(crate) fn resting(claude_code: &str, reports: &[Value]) -> Self {
         Self::resting_beside(claude_code, reports, &[])
     }
 

@@ -60,7 +60,6 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: 'app_shell/quit.rs', fn: 'quit_question_answered', because: 'keeps the answer in memory, or asks the event loop to end' },
   { file: 'app_shell/terminal.rs', fn: 'terminal_attach', because: 'hands the page to the terminal\'s own thread, which sends the output' },
   { file: 'app_shell/terminal.rs', fn: 'terminal_detach', because: 'takes the page from the terminal\'s own thread' },
-  { file: 'app_shell/terminal.rs', fn: 'terminal_write', because: 'queues the text in memory, in order; the terminal\'s own thread writes it' },
   { file: 'app_shell/terminal.rs', fn: 'terminal_resize', because: 'keeps the size for the terminal\'s own thread' },
   { file: 'app_shell/terminal.rs', fn: 'terminal_drawn', because: 'counts down the bytes a page has not drawn' },
   { file: 'app_shell/terminal.rs', fn: 'terminals_list', because: 'reads the terminals held in memory' },

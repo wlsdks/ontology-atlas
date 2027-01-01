@@ -1,6 +1,8 @@
+use std::collections::HashSet;
 use std::fmt;
 use std::path::PathBuf;
 
+use confined_files::sha256_hex;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -74,6 +76,24 @@ pub struct StepFile {
     /// The topmost folder that came with the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made_folder: Option<String>,
+}
+
+impl StepFile {
+    /// What stood in it, where it went with the change.
+    pub(crate) fn text_gone(&self) -> Option<&String> {
+        let gone = self.before.as_ref().filter(|_| self.after.is_none());
+        gone?.hash.as_ref()
+    }
+
+    pub(crate) fn is_empty_now(&self) -> bool {
+        let hash = self.after.as_ref().and_then(|copy| copy.hash.as_ref());
+        hash.is_some_and(|hash| *hash == sha256_hex(b""))
+    }
+
+    pub(crate) fn became_one_of(&self, texts: &HashSet<String>) -> bool {
+        let hash = self.after.as_ref().and_then(|copy| copy.hash.as_ref());
+        hash.is_some_and(|hash| texts.contains(hash))
+    }
 }
 
 /// A file of a step that is not taken back with it, as the step left it.
