@@ -16,7 +16,7 @@ export interface BranchSpan {
 /** Of which branch a line of the tree is; `null` for the default branch's own and for the room between. */
 function holderOf(item: ListItem, rows: readonly TreeRow[], sections: readonly TreeSection[]): string | null {
   if (item.kind === "held") return "mine";
-  if (item.kind === "section") return sections[item.at]?.of === "mine" ? "mine" : null;
+  if (item.kind === "section" || item.kind === "day") return sections[item.at]?.of === "mine" ? "mine" : null;
   const row = item.kind === "row" ? rows[item.index] : undefined;
   if (row === undefined) return null;
   if (row.kind === "twig" || row.kind === "live") return row.key;

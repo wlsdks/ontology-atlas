@@ -195,7 +195,7 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
               </p>
             ) : null}
           </div>
-          <div data-closes-up="" className={cn("pb-4", isTreeShown && (isSideFolded ? "pt-2" : "pt-1"))}>
+          <div data-closes-up="" className={cn("pb-4", isSideFolded ? "pt-2" : "pt-1")}>
             {isTreeShown && tree?.read ? (
               <BranchTree
                 ref={commitListRef}

@@ -2,10 +2,15 @@ import { useCallback } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 
 import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
-import type { CommitsHeading } from "../../lib/list-items";
+
+/** A day by its nearest name, and what else there is to say of it. */
+interface DayWords {
+  text: string;
+  beside: string;
+}
 
 /** What the history calls the day of a commit. */
-export function useDayWords(): (isoTime: string, now?: Date) => CommitsHeading {
+export function useDayWords(): (isoTime: string, now?: Date) => DayWords {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
   return useCallback(

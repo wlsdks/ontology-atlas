@@ -528,7 +528,7 @@
    * the Git widget draws with the same numbers, as a path takes no CSS value.
    */
   --git-lane-step: 14px;
-  --git-lane-turn: 24px;
+  --git-lane-turn: 16px;
   /*
    * The hue of a branch that is neither checked out nor the default one: its line, its name in History and its mark
    * in the sidebar (`lib/tree/inks.ts`). Each clears 4.5:1 on the list, the page and the sidebar's well, stays apart
