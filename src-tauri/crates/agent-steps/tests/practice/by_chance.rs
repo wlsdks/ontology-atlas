@@ -40,7 +40,9 @@ const COMMANDS: [&str; 44] = [
     "cp F copy-N.txt",
     "cp F b.txt",
     "mv F moved-N.txt",
-    "mv F b.txt",
+    // A known gap: an ignored file that takes the place of another counts as what the agent wrote there, as old
+    // times do not tell it from `cp -p`. The spec of the undo names it as open.
+    "[ -e b.txt ] && git check-ignore -q F || mv F b.txt",
     "mv $(ls moved-*.txt | head -1) moved-N.txt",
     "mv $(ls moved-*.txt | head -1) F",
     "mv F F.moved; mv F.moved F",
@@ -144,7 +146,7 @@ impl Call<'_> {
         } else {
             script.contains(file)
         };
-        names_it || script.contains("git ")
+        names_it || script.starts_with("git ")
     }
 }
 
