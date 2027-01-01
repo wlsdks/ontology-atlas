@@ -297,14 +297,14 @@ describe('what is opened', () => {
     it('keeps the row of an opened line that became a weaker one in sight, and the focus on it', async () => {
       await opensThenHears({ lines: lines.filter(({ changed }) => changed !== 49), weaker: [lines[2]!, ...weaker] });
       await waitFor(() => expect(within(screen.getByTestId('tickets-relations-weaker')).getByRole('button', { name: /^49 of the 62/ })).toBeTruthy());
-      expect(document.activeElement).toBe(third());
+      await waitFor(() => expect(document.activeElement).toBe(third()));
     });
 
     it('leads the focus from an opened line that is gone to the tab', async () => {
       const tabOfPage = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'tickets-tab-relations' }));
       await opensThenHears({ lines: lines.filter(({ changed }) => changed !== 49) });
       await waitFor(() => expect(screen.queryByRole('button', { name: /49 of the 62/ })).toBeNull());
-      expect(document.activeElement).toBe(tabOfPage);
+      await waitFor(() => expect(document.activeElement).toBe(tabOfPage));
       tabOfPage.remove();
     });
   });
