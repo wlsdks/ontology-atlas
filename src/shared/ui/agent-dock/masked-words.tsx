@@ -1,12 +1,16 @@
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { controlClass } from '@/shared/ui/control-class';
 
-/** Whether a person asked for the original. Leaving the screen masks it again, in a panel that stays mounted too. */
+import { WordsOnShow } from './words-on-show';
+
+/** Whether a person asked for the original. Leaving the screen or putting its panel away masks it again, where the panel stays mounted too. */
 function useOriginalAsked(): [boolean, () => void] {
   const [isAsked, setIsAsked] = useState(false);
+  const isOnShow = useContext(WordsOnShow);
+  if (isAsked && !isOnShow) setIsAsked(false);
   const router = useRouter({ warn: false });
   useEffect(() => {
     if (!isAsked) return;

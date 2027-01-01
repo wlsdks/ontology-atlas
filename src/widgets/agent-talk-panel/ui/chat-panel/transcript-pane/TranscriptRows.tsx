@@ -4,6 +4,7 @@ import type { Components } from 'react-markdown';
 import { cn } from '@/shared/lib/cn';
 import { CHAT_TURN_START_CLASS } from '@/shared/ui/agent-dock/chat-message';
 import { ChatToolRun } from '@/shared/ui/agent-dock/chat-tool-row';
+import { WordsOnShow } from '@/shared/ui/agent-dock/words-on-show';
 
 import type { groupEvents, TranscriptItem, TranscriptToolRow } from '../../group-events';
 import { readStretches } from '../../read-stretches';
@@ -73,7 +74,7 @@ export function TranscriptRows({
   const openId = busy && last?.kind === 'toolRun'
     ? last.rows.findLast(({ step, event }) => step?.object === 'file' && step.act !== 'read' && event.status === 'completed')?.id ?? null
     : null;
-  return items.flatMap((item, index) => {
+  const rows = items.flatMap((item, index) => {
     turnId = turnIdOf(item) ?? turnId;
     const row = framedRow(item, index);
     const next = items[index + 1];
@@ -81,6 +82,7 @@ export function TranscriptRows({
     // Beside the row, not around it: what comes under a turn later must not mount its rows again.
     return under ? [row, <Fragment key={`${turnId}-under`}>{under}</Fragment>] : [row];
   });
+  return <WordsOnShow value={seen}>{rows}</WordsOnShow>;
 
   function framedRow(item: TranscriptRowsProps['items'][number], index: number) {
     const turnThoughts = thoughts.byTurnEnd.get(index);

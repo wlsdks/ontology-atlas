@@ -673,8 +673,23 @@ it('shows what may be a secret in an answer masked, and sends the answer as it w
   expect(block).not.toHaveTextContent('abc123');
   fireEvent.click(within(block).getByRole('button', { name: talkBox.showOriginal }));
   expect(block).toHaveTextContent('TOKEN=abc123 stands in the first line.');
+  // The press is for the answer above: the prompt and its note stay as they were.
+  expect(within(block).getByTestId('gray-area-exact-request')).not.toHaveTextContent('abc123');
+  expect(block).toHaveTextContent(en.promptMasked);
   fireEvent.click(within(block).getByRole('button', { name: en.askFix }));
   await waitFor(() => expect(onAnalyze).toHaveBeenCalledWith(expect.stringContaining('abc123'), expect.anything(), expect.anything(), expect.anything(), expect.anything()));
+});
+
+it('opens the whole answer where no mask could be made', async () => {
+  native({ talk_words_shown: () => { throw new Error('no such operation'); } });
+  await openedPage({ history: history({ ...answerOf(), answer: 'The first sentence holds.\n\nThe second does not.' }) });
+  const block = screen.getByTestId('gray-area-answer');
+  await waitFor(() => expect(block).toHaveTextContent('••••'));
+  expect(block).not.toHaveTextContent('The first sentence');
+  fireEvent.click(within(block).getByRole('button', { name: talkBox.showOriginal }));
+  expect(block).toHaveTextContent('The first sentence holds.');
+  fireEvent.click(within(block).getByRole('button', { name: en.moreAnswer }));
+  expect(block).toHaveTextContent('The second does not.');
 });
 
 it('offers no second question while the agent works on another finding', async () => {

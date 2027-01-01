@@ -6,6 +6,7 @@ import { expect, it } from 'vitest';
 import en from '../../../../messages/en.json';
 
 import { MaskedWords } from './masked-words';
+import { WordsOnShow } from './words-on-show';
 
 const answer = (shown: string, original?: string) => (
   <MaskedWords shown={shown} original={original}>{(text, showOriginal) => <div data-testid="answer"><p>{text}</p>{showOriginal}</div>}</MaskedWords>
@@ -44,6 +45,17 @@ it('masks it again once another screen was opened, and not where the same screen
   await go('/en/library/');
   expect(words()).toEqual(['TOKEN=••••', 'KEY=••••']);
   expect(presses()).toHaveLength(2);
+});
+
+it('masks it again once its panel was put away, which stays mounted', () => {
+  const panel = (isOnShow: boolean) => <IntlProvider locale="en" messages={en}><WordsOnShow value={isOnShow}>{answer('TOKEN=••••', 'TOKEN=abc123')}</WordsOnShow></IntlProvider>;
+  const { rerender } = render(panel(true));
+  fireEvent.click(presses()[0]!);
+  expect(words()).toEqual(['TOKEN=abc123']);
+  rerender(panel(false));
+  rerender(panel(true));
+  expect(words()).toEqual(['TOKEN=••••']);
+  expect(presses()).toHaveLength(1);
 });
 
 it.each([['nothing is masked', 'Two dates.', 'Two dates.'], ['nobody said that something is', 'Two dates.', undefined], ['it is not known yet', '', 'TOKEN=abc123']])('offers nothing where %s', (_, shown, original) => {
