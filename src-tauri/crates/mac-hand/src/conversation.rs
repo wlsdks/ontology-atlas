@@ -2,6 +2,7 @@ use hand_rules::names::{AppCopy, BundleId};
 use turn_door::{AskedBy, Turn};
 use uuid::Uuid;
 
+use crate::kept_words::KeptWords;
 use crate::state::{AppId, AppName};
 
 /// What the person allowed and refused in one conversation, and the turn that is open in it. It lives in
@@ -26,6 +27,8 @@ pub(crate) struct Conversation {
     /// Apps it may act in while the person uses them.
     acts_in_front: Vec<BundleId>,
     stopped: Option<AppName>,
+    /// What was written in it, in every turn.
+    words: KeptWords,
 }
 
 /// An app the person allowed until the agent of the conversation ends, and what its signature said then.
@@ -55,11 +58,16 @@ impl Conversation {
             *self = Self {
                 granted: std::mem::take(&mut self.granted),
                 needs_new_yes: std::mem::take(&mut self.needs_new_yes),
+                words: self.words.clone(),
                 ..Self::default()
             };
         }
         self.open = Some(turn);
         self.last = Some(turn.id);
+    }
+
+    pub(crate) fn words(&self) -> KeptWords {
+        self.words.clone()
     }
 
     pub(crate) fn end(&mut self, turn: Uuid) {

@@ -1,7 +1,9 @@
 mod measure;
 
+use std::time::{Duration, Instant};
+
 use super::written_secrets::{KEYS, KNOWN, LATER, NAMELESS, NEXT, whole};
-use super::{masked, masked_markdown, masked_part, masked_value, without_secrets};
+use super::{masked, masked_markdown, masked_part, masked_value, taken_out, without_secrets};
 
 #[test]
 fn what_people_write_about_tokens_and_passwords_comes_through_whole() {
@@ -343,19 +345,87 @@ fn a_sentence_that_names_the_line_of_a_key_hides_nothing() {
 #[test]
 fn a_selected_part_shows_no_more_than_the_whole_does() {
     let whole = "The **shop**:\n\n- password: swordfish\n- `API_KEY=sk-madeup0123456789abcdef`\n\n\
-        ```ts\nconst token = row.token;\n```\n\nDone in 2 steps.";
+        ```ts\nconst token = row.token;\n```\n\nDone in 2 steps, see the list.";
     for (part, shown) in [
-        ("swordfish", "••••"),
-        ("swordfi", "••••"),
-        ("password: swordfish", "password: ••••"),
-        ("madeup0123456789", "••••"),
-        ("The shop:\npassword: ••••", "The shop:\npassword: ••••"),
-        ("const token = row.token;", "const token = row.token;"),
-        ("Done in 2 steps.", "Done in 2 steps."),
+        ("swordfish", Some("••••")),
+        ("swordfi", Some("••••")),
+        ("password: swordfish", Some("password: ••••")),
+        ("madeup0123456789", Some("••••")),
+        (
+            "The shop:\npassword: ••••",
+            Some("The shop:\npassword: ••••"),
+        ),
+        (
+            "The shop:\n\npassword: swordfish\n",
+            Some("The shop:\n\npassword: ••••\n"),
+        ),
+        ("const token = row.token;", None),
+        ("Done in 2 steps, see\nthe list.", None),
+        ("teps, see the", None),
     ] {
-        assert_eq!(masked_part(part, whole), shown, "{part:?}");
+        assert_eq!(masked_part(part, whole).as_deref(), shown, "{part:?}");
     }
-    assert_eq!(masked_part("token=abc123", "No such words."), "••••");
+}
+
+/// Each piece of it stands somewhere in the answer, and some the whole of it too.
+#[test]
+fn a_selected_secret_goes_wherever_its_pieces_show() {
+    let around = "The port is 48, 21 files. Steps 1, 2, 3, 4. bug hunter of 2024, priority P1, Ss 9 x7 R 2z \
+        L9 q7. id a1b2 and c3d4. He likes sword fish. Log in as admin. db 2024. The Sky module has 42 tests; \
+        Blue theme is on, in v12345. Commit a1f3c9d2 fixed it, see PR 4471.";
+    for secret in [
+        "swordfish",
+        "admin",
+        "4821",
+        "1234",
+        "hunter-2024",
+        "P@$$!1",
+        "!@#$%^",
+        "q7!R$2z#L9",
+        "a1b2-c3d4",
+        "2024",
+        "P1",
+        "admin2024",
+        "sword-fish",
+        "sword_fish",
+        "x7-R-2z",
+        "hunter_2024!",
+        "Blue-Sky-42",
+        "f3-c9-44",
+        "~*~*",
+    ] {
+        let whole = format!("{around}\n\npassword: {secret}\n\nDone.");
+        let masked = masked_markdown(&whole).expect("a mask");
+        assert!(!masked.contains(&format!("password: {secret}")), "{masked}");
+        for (part, goes) in [
+            (secret.to_owned(), "••••".to_owned()),
+            (format!("{secret}\n\nDone."), "••••\n\nDone.".to_owned()),
+        ] {
+            assert_eq!(masked_part(&part, &whole), Some(goes), "{secret}");
+        }
+    }
+}
+
+#[test]
+fn a_part_of_an_answer_without_a_secret_goes_as_it_was_selected() {
+    let whole = "Do this:\n\n1. Open the file\n2. Run it\n\n```ts\nconst token = await readToken(row);\n```\n";
+    let part = "Open the file\nRun it\n\nconst token = await readToken(row);";
+    assert_eq!(masked_part(part, whole), None);
+}
+
+#[test]
+fn a_part_of_a_long_answer_is_soon_read() {
+    let mut whole: String = (0..120_000).map(|at| format!("word{at} a ")).collect();
+    whole.push_str("\npassword: swordfish");
+    let part = format!("swordfish {}", "a word1 b ".repeat(200));
+    let began = Instant::now();
+    let shown = masked_part(&part, &whole).expect("a mask");
+    assert!(!shown.contains("swordfish"));
+    assert!(
+        began.elapsed() < Duration::from_secs(20),
+        "{:?}",
+        began.elapsed()
+    );
 }
 
 #[test]
@@ -364,6 +434,10 @@ fn a_colour_of_a_terminal_parts_no_name_from_its_value() {
         "\u{1b}[31mtoken\u{1b}[0m=\u{1b}[1;33mabc123\u{1b}[0m in \u{1b}]8;;http://x\u{1b}\\ci.sh";
     assert_eq!(masked(said), "token=•••• in ci.sh");
     assert_eq!(masked("\u{1b}]0;cut off\nnext"), "\nnext");
+    // `tput sgr0` ends bold so.
+    let ends_bold = "found \u{1b}[1mpassword:\u{1b}(B\u{1b}[m swordfish";
+    assert_eq!(masked(ends_bold), "found password: ••••");
+    assert_eq!(masked("\u{1b}token=abc123"), "token=••••");
 }
 
 #[test]
@@ -374,7 +448,32 @@ fn a_value_is_read_with_its_name() {
         ("Password", "swordfish", "••••"),
         ("비밀번호", "swordfish", "••••"),
         ("Note", "sk-madeup0123456789abcdef", "••••"),
+        ("Note", "password: swordfish", "password: ••••"),
+        ("Passphrase", "correct horse battery staple", "••••"),
+        (
+            "Recovery phrase",
+            "abandon ability able about above",
+            "••••",
+        ),
+        ("Password (required)", "my pass!word here", "••••"),
+        ("비밀번호 확인", "한글 비번이다", "••••"),
+        ("Password", "line1\nswordfish", "••••"),
+        ("Password", "", ""),
     ] {
         assert_eq!(masked_value(name, text), shown, "{name:?}");
+    }
+}
+
+#[test]
+fn what_a_mask_stands_for_can_be_told() {
+    for (text, taken) in [
+        ("Milk at 5", &[][..]),
+        ("password: swordfish", &["swordfish"]),
+        (
+            "password: swordfish\ntoken=abc123 and more",
+            &["swordfish", "token=abc123", "abc123"],
+        ),
+    ] {
+        assert_eq!(taken_out(text, &masked(text)), taken, "{text:?}");
     }
 }

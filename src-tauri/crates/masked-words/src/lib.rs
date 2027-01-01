@@ -44,13 +44,44 @@ pub fn masked(text: &str) -> String {
     letters.without(&hidden)
 }
 
-/// `text` as it is given under `name`, which may say what it is: the field it goes into, or its key.
+/// `text` as it is given under `name`, which may say what it is: the field it goes into, or its key. Under a sure
+/// name of a secret all of it goes, as a passphrase is several words.
 pub fn masked_value(name: &str, text: &str) -> String {
+    let alone = masked(text);
     let named = masked(&format!("{name}: {text}"));
-    let name = format!("{}: ", masked(name));
-    named
-        .strip_prefix(&name)
-        .map_or_else(|| MASK.to_owned(), str::to_owned)
+    let before = format!("{}: ", masked(name));
+    let named = named.strip_prefix(&before).unwrap_or(MASK);
+    let letters = Letters::of(&visible(&confined_files::composed_name(name)));
+    let is_all_of_it = !text.trim().is_empty()
+        && names::ends_with_a_sure_name(&letters).is_some_and(|ends| ends || named != alone);
+    if is_all_of_it { MASK } else { named }.to_owned()
+}
+
+/// What a mask in `told`, which is `text` masked, stands for.
+pub fn taken_out(text: &str, told: &str) -> Vec<String> {
+    let text = visible(&confined_files::composed_name(text));
+    let mut between = told.split(MASK);
+    let Some(mut rest) = text.strip_prefix(between.next().unwrap_or_default()) else {
+        return vec![text];
+    };
+    let mut taken = Vec::new();
+    let mut between = between.peekable();
+    while let Some(next) = between.next() {
+        let to = if between.peek().is_none() {
+            rest.strip_suffix(next).map(str::len)
+        } else {
+            rest.find(next)
+        };
+        let to = to.unwrap_or(rest.len());
+        taken.push(rest.get(..to).unwrap_or_default().trim().to_owned());
+        rest = rest.get(to + next.len()..).unwrap_or_default();
+    }
+    // A mask may stand for a name too, as for `token=abc123`.
+    let values = taken.iter().filter_map(|one| one.rsplit_once(['=', ':']));
+    let values: Vec<String> = values.map(|(_, value)| value.trim().to_owned()).collect();
+    taken.extend(values);
+    taken.retain(|one| !one.is_empty() && one != MASK);
+    taken
 }
 
 /// [`masked`] for one short line, whose reader can spare words: once a mask may have left the end of its

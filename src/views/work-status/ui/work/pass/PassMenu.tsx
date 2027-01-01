@@ -17,6 +17,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { StateGlyph } from '../StateGlyph';
 import { charactersOf, LONGEST_PASSED, type NotPassed, type Passing, type Receiver } from './passing';
+import { usePartShown } from './use-part-shown';
 
 const WIDTH = 440;
 const GAP = 7;
@@ -74,8 +75,10 @@ export function PassMenu({ passing, text, original }: { passing: Passing; /** Th
   }, [surfaceRef]);
   // It mounts a frame after the press.
   useEffect(() => menu?.querySelector<HTMLElement>('[role=menuitem]:not([aria-disabled=true])')?.focus({ preventScroll: true }), [menu]);
-  const words = part ?? text;
-  const characters = charactersOf(words);
+  const ofPart = usePartShown(part, original === text ? null : original);
+  const words = part === null ? text : (ofPart?.words ?? '');
+  const isMasked = part === null ? original !== text : ofPart?.isMasked === true;
+  const characters = charactersOf(part ?? text);
   const isTooLong = characters > LONGEST_PASSED;
   const press = (trigger: HTMLElement) => {
     if (open) return setOpen(false);
@@ -144,7 +147,7 @@ export function PassMenu({ passing, text, original }: { passing: Passing; /** Th
                 {passing.receivers.map((receiver) => <ReceiverRow key={receiver.task} receiver={receiver} refused={refused[receiver.task] ?? null} isPutIn={isSlow && underWay === receiver.task} words={words} onPass={() => void pass(receiver)} onOpen={() => { setOpen(false); passing.openTask(receiver); }} />)}
                 <div role="separator" className={menuRule('app')} />
                 {part === null ? null : <Line testId="talk-pass-part">{t('part', { count: characters })}</Line>}
-                {original === text ? null : <Line testId="talk-pass-masked">{t('masked')}</Line>}
+                {isMasked ? <Line testId="talk-pass-masked">{t('masked')}</Line> : null}
                 <Line testId="talk-pass-reach">{t('reach')}</Line>
               </>
             )}

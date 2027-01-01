@@ -1,6 +1,7 @@
 use std::fs;
 
 use hand_rules::ending::{ActKind, Became};
+use serde_json::json;
 use tempfile::TempDir;
 
 use super::*;
@@ -237,4 +238,23 @@ fn a_secret_that_an_older_atlas_wrote_down_is_masked_as_the_file_is_opened() {
     let (_, runs) = opened(&folder, NOW);
     assert_eq!(text(&folder), newer);
     assert!(!format!("{runs:?}").contains("swordfish"));
+}
+
+/// The one was torn as it was written, the other lost the line its run begins with.
+#[test]
+fn a_line_that_cannot_be_read_or_is_of_no_run_goes_with_its_secret() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let id = Uuid::new_v4();
+    let (mut file, _) = opened(&folder, NOW);
+    file.began(id, &began(NOW)).expect("writes");
+    file.step(id, &step(1, Became::Changed)).expect("writes");
+    drop(file);
+    let whole = text(&folder);
+    let torn = r#"{"r":"x","step":{"text":"sk-madeup0123456789abcdef"#;
+    let lost = json!({ "r": Uuid::new_v4(), "step": {
+        "n": 1, "act": "write", "part": "Password", "text": "swordfish", "became": "changed", "what": null,
+    } });
+    plant(&folder, &format!("{whole}{torn}\n{lost}\n"));
+    let (_, runs) = opened(&folder, NOW);
+    assert_eq!((runs.len(), text(&folder)), (1, whole));
 }

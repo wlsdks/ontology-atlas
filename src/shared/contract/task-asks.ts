@@ -17,6 +17,8 @@ declare module '@/shared/lib/atlas-client/call' {
     talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
     /** Which models the program of a conversation offers the account it is signed in with. */
     talk_models: { kind: 'fetch'; input: TalkModelsInput; output: TalkModelsOffered; code: 'talk-models-no-folder' | 'talk-models-not-told' };
+    /** A selected part of what an agent said as it is passed on, with what may be a secret masked. */
+    talk_part_shown: { kind: 'fetch'; input: TalkPartShownInput; output: TalkPartShownOutput; code: never };
     /** What an agent said as a screen shows it, with what may be a secret masked. */
     talk_words_shown: { kind: 'fetch'; input: TalkWordsShownInput; output: TalkWordsShownOutput; code: never };
     /** What would become of a file that the agent of a started task asks to write anew, line by line, or why that is not shown. */
@@ -715,6 +717,22 @@ fixCommands: FixCommands | null, hand: HandOfTalk,
 standsIn: StandInModel | null, };
 
 export type TalkPanel = { "kind": "of-the-folder", } | { "kind": "of-a-job", job: string, };
+
+export type TalkPartShownInput = {
+/**
+ * The whole answer as it was written.
+ */
+text: string,
+/**
+ * What the person selected of it.
+ */
+part: string, };
+
+export type TalkPartShownOutput = {
+/**
+ * `null` for a part of which nothing is masked, and for one that is too long to go.
+ */
+shown: string | null, };
 
 /**
  * Only a task's terminal takes them, and only from another task of the same project. A task runs Claude Code.

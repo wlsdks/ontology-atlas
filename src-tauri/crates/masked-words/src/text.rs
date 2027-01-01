@@ -54,6 +54,12 @@ fn without_sequences(text: &str) -> Cow<'_, str> {
                     letters.next_if_eq(&'\\');
                 }
             }
+            // `ESC ( B` picks the letters a terminal draws with; `tput sgr0` ends bold by it. Any other letter
+            // stays, for it may begin the name of a secret.
+            Some('(' | ')' | '*' | '+' | '#' | '%') => {
+                letters.next();
+                letters.next_if(|it| it.is_ascii_digit() || it.is_ascii_uppercase());
+            }
             _ => {}
         }
     }

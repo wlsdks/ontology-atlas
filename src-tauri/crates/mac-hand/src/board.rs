@@ -273,13 +273,14 @@ impl Board {
 
     /// The hand is in the app for this turn from now on. `false` while another call has it.
     pub(crate) fn take_hand(&mut self, turn: &Turn, app: &InstalledApp, at_ms: i64) -> bool {
+        let words = self.talk(turn.of).words();
         let Some(work) = self.work(turn, app, at_ms).filter(|work| !work.is_busy) else {
             return false;
         };
         work.is_busy = true;
         let changed = work.run.is_none() || work.waits != HandWaits::Nothing;
         work.waits = HandWaits::Nothing;
-        work.run.get_or_insert_with(|| Run::begin(at_ms));
+        work.run.get_or_insert_with(|| Run::begin(at_ms, words));
         if changed {
             self.tell_work(turn.of, &app.copy.id);
         }

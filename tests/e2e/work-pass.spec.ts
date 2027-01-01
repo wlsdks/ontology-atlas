@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TalkView } from "../../src/shared/contract/task-asks";
 
 import { namesOf, openAnswer, PASSER, RESTING_TASK, RESTING_TERMINAL } from "./work-pass-fixture";
+import { rowOf } from "./work-file-fixture";
 import { workRowOf } from "./work-screen-fixture";
 import { bridgeCalls, failOnConsoleNoise, holdPass, notDone, talkBecame, talkEnds } from "./work-status-bridge";
 import { answeredTalk, SAID } from "./work-talk-fixture";
@@ -174,4 +175,26 @@ test("an answer past the limit goes only by the part that is selected", async ({
   await row(page, names.rests).click();
   await expect(strip(page)).toBeVisible();
   expect((await bridgeCalls(page)).passes[0]!.part).toBe("The part that matters.");
+});
+
+test("a part of an opened original says when it goes masked, and a file over the conversation masks the original", async ({ page }) => {
+  const answer = "The port is open.\n\nThe password is swordfish";
+  await openAnswer(page, { answer, shown: answer.replace("swordfish", "••••") });
+  const said = page.getByTestId("talk-words").last();
+  await page.getByTestId("show-original").click();
+  await expect(said).toContainText("swordfish");
+
+  await said.getByText("The port is open.").click({ clickCount: 3 });
+  await openMenu(page);
+  await expect(page.getByTestId("talk-pass-part")).toBeVisible();
+  await expect(page.getByTestId("talk-pass-masked")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await said.getByText("The password is").click({ clickCount: 3 });
+  await openMenu(page);
+  await expect(page.getByTestId("talk-pass-masked")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await rowOf(page, "src/total.mjs").click();
+  await expect(said).not.toContainText("swordfish");
+  await expect(page.getByTestId("show-original")).toHaveCount(1);
 });

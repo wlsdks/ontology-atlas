@@ -10,6 +10,7 @@ use crate::Desk;
 use crate::atlas_hand::Life;
 use crate::conversation::Grant;
 use crate::desk::now_ms;
+use crate::kept_words::KeptWords;
 use crate::presses::began;
 use crate::record_file::Ended;
 use crate::records::record;
@@ -99,8 +100,10 @@ impl Desk {
         let run = work.run.take();
         work.is_busy = false;
         // Of a turn that waits for macOS's switch the person is told, though it has come to nothing.
-        let run =
-            run.or_else(|| (how == HowItEnded::PermissionOff).then(|| Run::begin(work.began_ms)));
+        let run = run.or_else(|| {
+            (how == HowItEnded::PermissionOff)
+                .then(|| Run::begin(work.began_ms, KeptWords::default()))
+        });
         let mut ends_with = None;
         let still_waits = may_wait && work.waits != HandWaits::Nothing && !work.is_stopped;
         if let Some(run) = run.filter(|run| {

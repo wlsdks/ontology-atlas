@@ -31,7 +31,7 @@ const LINE = "─".repeat(90);
 const atItsLine = (said: string) => [...Array(18).fill(""), `● ${said}`, "", LINE].join("\r\n");
 
 /** Work, open on an answer, among a task of each kind that could take it or could not. */
-export async function openAnswer(page: Page, { locale = "en", width = 1440, height = 900, answer }: { locale?: TalkLocale; width?: number; height?: number; answer?: string } = {}): Promise<void> {
+export async function openAnswer(page: Page, { locale = "en", width = 1440, height = 900, answer, shown = null }: { locale?: TalkLocale; width?: number; height?: number; answer?: string; /** As a screen shows it, where something in it is masked. */ shown?: string | null } = {}): Promise<void> {
   const nowMs = Date.now();
   const names = NAMES[locale];
   const passer = inAtlas({ ...FIVE[1]!, branch: "fix/free-shipping", name: SAID[locale].name, subagents: [], state: "replied" });
@@ -51,7 +51,7 @@ export async function openAnswer(page: Page, { locale = "en", width = 1440, heig
   const stands = (kind: Kind): AgentStanding["stands"] => (kind === "works" ? "works" : kind === "asks" ? "asks" : kind === "ended" ? "ended" : "answered");
   const standings = KINDS.filter((kind) => kind !== "codex").map((kind): AgentStanding => ({ task: BRANCHES[kind].replace("/", "-") as AgentStanding["task"], terminal: `terminal-${pidOf(kind)}` as AgentStanding["terminal"], hears: "yes", stands: stands(kind), turnEndedAt: kind === "works" ? null : new Date(nowMs - 60_000).toISOString() }));
   const talk = answeredTalk(locale, nowMs);
-  const said: TalkView = answer === undefined ? talk : { ...talk, lines: talk.lines.map((line) => (line.id === "w7" ? { ...line, body: words(answer) } : line)) };
+  const said: TalkView = answer === undefined ? talk : { ...talk, lines: talk.lines.map((line) => (line.id === "w7" ? { ...line, body: words(answer, shown) } : line)) };
   const quiet: TalkView = { ...talk, turns: [], lines: [], stands: "no-turn" };
   await openWorkStatus(page, world.rows, world.activity, {
     system: "macos", width, height, locale, sessions, tasks, standings, changes: changesOf(PASSER, SHOP),
