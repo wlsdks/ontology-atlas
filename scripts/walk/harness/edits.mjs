@@ -118,6 +118,8 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/tray/moru_out/card.rs", "    window: Retained<KeyPanel>,\n", "    pub(super) window: Retained<KeyPanel>,\n"),
   edit("src-tauri/src/app_shell/tray/moru_out.rs", "    window.orderFrontRegardless();\n", "    window.displayIfNeeded();\n"),
   edit("src-tauri/src/app_shell/tray/moru_out.rs", "out.is_some_and(|out| out.body.window.isOnActiveSpace())", "out.is_some()"),
+  edit("src-tauri/src/app_shell/tray/moru_out.rs", "    window.isOnActiveSpace()\n        && window\n            .occlusionState()\n            .contains(NSWindowOcclusionState::Visible)\n", "    let _ = (window, NSWindowOcclusionState::Visible);\n    walk_moru::IS_IN_SIGHT.load(Ordering::Relaxed)\n"),
+  edit("src-tauri/src/app_shell/tray/moru_out.rs", "    let NSRect { origin, size } = window.frame();\n    let at = NSEvent::mouseLocation();\n    (origin.x..origin.x + size.width).contains(&at.x)\n        && (origin.y..origin.y + size.height).contains(&at.y)\n", "    let _ = window;\n    walk_moru::IS_POINTED_AT.load(Ordering::Relaxed)\n"),
   edit("src-tauri/src/app_shell/tray/moru_out/show.rs", "    dancers: Vec<Dancer>,\n", "    pub(super) dancers: Vec<Dancer>,\n"),
   edit("src-tauri/src/app_shell/tray/moru_out/show.rs", "struct Dancer {\n    part: Part,\n    body: Body,\n    is_out: bool,\n    is_gone: bool,\n", "pub(super) struct Dancer {\n    part: Part,\n    pub(super) body: Body,\n    pub(super) is_out: bool,\n    pub(super) is_gone: bool,\n"),
   // A walk keeps what its page said, in a home of its own, and a start at login has to find it.

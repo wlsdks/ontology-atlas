@@ -65,7 +65,6 @@ it('runs only in a visible document and intersecting surface, then disconnects o
   const { rerender } = render(<BrandWaitingMark active />);
   const mark = screen.getByTestId('brand-waiting-mark');
   expect(mark).toHaveAttribute('aria-hidden', 'true');
-  expect(mark).not.toHaveAttribute('data-mascot-state');
   expect(mark).toHaveAttribute('data-waiting-motion', 'paused');
 
   act(() => observers[0].reveal(true));

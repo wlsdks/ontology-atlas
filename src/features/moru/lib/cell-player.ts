@@ -5,6 +5,8 @@ export interface CellPlayer {
   hold(cell: FigureCell): void;
   /** Plays the runs one after another, then holds `held`. */
   play(runs: readonly CellRun[], held: FigureCell): void;
+  /** Lets what plays go on, and holds `held` after it. */
+  thenHold(held: FigureCell): void;
   readonly isPlaying: boolean;
   stop(): void;
 }
@@ -12,6 +14,7 @@ export interface CellPlayer {
 /** Moves a sheet behind a one-cell window. `strip` is the sheet; React must not write its style. */
 export function createCellPlayer(strip: HTMLElement, size: 64 | 128): CellPlayer {
   let running: Animation | null = null;
+  let heldAfter: FigureCell | null = null;
 
   const show = ({ clip, cell }: FigureCell) => {
     strip.style.width = `${cellDurations(clip).length * size}px`;
@@ -46,15 +49,21 @@ export function createCellPlayer(strip: HTMLElement, size: 64 | 128): CellPlayer
     });
     keyframes.push({ transform: `translateX(${-run.to * size}px)`, offset: 1 });
     running = strip.animate(keyframes, { duration: total });
+    heldAfter = held;
     running.onfinish = () => {
       running = null;
-      play(rest, held);
+      play(rest, heldAfter ?? held);
     };
+  };
+  const thenHold = (held: FigureCell) => {
+    if (running) heldAfter = held;
+    else hold(held);
   };
 
   return {
     hold,
     play,
+    thenHold,
     stop,
     get isPlaying() {
       return running !== null;

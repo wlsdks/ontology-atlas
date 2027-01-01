@@ -9,10 +9,9 @@ mod this_mac;
 
 use atlas_contract::Moment;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use unicode_segmentation::UnicodeSegmentation;
 
 use super::super::by_itself::Cleared;
-use super::super::rows::{Named, Session, Shown, State, Statement, named};
+use super::super::rows::{Named, Session, Shown, State, Statement, cut_to_fit, named};
 use super::super::words::Language;
 use super::asked::Cards;
 use super::keys::Stop;
@@ -1020,28 +1019,8 @@ impl<'a> Writer<'a> {
             })
     }
 
-    /// Cut in the middle, never inside a syllable: two names mostly differ at their ends.
     fn cut(&self, words: &str, style: Style, room: f64) -> String {
-        if self.width(words, style) <= room {
-            return words.to_string();
-        }
-        let signs: Vec<&str> = words.graphemes(true).collect();
-        let with = |kept: usize| {
-            let (start, end) = (kept - kept / 2, kept / 2);
-            let first: String = signs.iter().take(start).copied().collect();
-            let last: String = signs.iter().skip(signs.len() - end).copied().collect();
-            format!("{first}…{last}")
-        };
-        let (mut fits, mut too_long) = (0, signs.len());
-        while too_long - fits > 1 {
-            let middle = usize::midpoint(fits, too_long);
-            if self.width(&with(middle), style) <= room {
-                fits = middle;
-            } else {
-                too_long = middle;
-            }
-        }
-        with(fits)
+        cut_to_fit(words, |cut| self.width(cut, style) <= room)
     }
 
     /// At the right end of a line, how long the session is as it is.

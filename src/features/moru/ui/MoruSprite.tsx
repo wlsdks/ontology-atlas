@@ -3,26 +3,29 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 
 import { createCellPlayer, type CellPlayer } from '../lib/cell-player';
-import { ARRIVING_RUNS, HELD_CELL, NEW_STEP_RUN, type FigureCell } from '../model/figure-clips';
+import { arrivingRuns, HELD_CELL, LAUGH_RUN, NEW_STEP_RUN, NOTICED, type FigureCell, type MoruReason } from '../model/figure-clips';
 import { REST_RUN } from '../model/rest-life';
 import type { MoruState } from '../model/shown-state';
 import { useRestLife } from './use-rest-life';
 
-interface MoruSpriteProps {
+interface MoruSpriteProps extends Partial<MoruReason> {
   state: MoruState;
   stepKey: string | null;
   /** What a hand on him shows instead of his state: noticed, pressed or lifted. */
   held: FigureCell | null;
   size: 64 | 128;
   restMoves: boolean;
+  /** How often he was stroked so far. */
+  laughs?: number;
 }
 
 /** His drawing at 64 and 128: one held cell, and a clip only when something changed. */
-export function MoruSprite({ state, stepKey, held, size, restMoves }: MoruSpriteProps) {
+export function MoruSprite({ state, stepKey, held, size, restMoves, laughs = 0, isThankful = false, isProud = false }: MoruSpriteProps) {
   const stripRef = useRef<HTMLSpanElement>(null);
   const playerRef = useRef<CellPlayer | null>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const drawn = useRef<{ state: MoruState; stepKey: string | null; held: FigureCell | null } | null>(null);
+  const drawn = useRef<{ state: MoruState; stepKey: string | null; held: FigureCell | null; laughs: number } | null>(null);
+  const isLaughing = useRef(false);
 
   useLayoutEffect(() => {
     const player = createCellPlayer(stripRef.current!, size);
@@ -34,18 +37,26 @@ export function MoruSprite({ state, stepKey, held, size, restMoves }: MoruSprite
   useLayoutEffect(() => {
     const player = playerRef.current!;
     const before = drawn.current;
-    drawn.current = { state, stepKey, held };
-    if (held) return player.hold(held);
+    drawn.current = { state, stepKey, held, laughs };
     const rest = HELD_CELL[state];
+    if (state === 'resting' && before?.state === state && (held === null || held === NOTICED) && !reducedMotion) {
+      if (isLaughing.current && player.isPlaying) return player.thenHold(held ?? rest);
+      if (before.laughs !== laughs) {
+        isLaughing.current = true;
+        return player.play([LAUGH_RUN], held ?? rest);
+      }
+    }
+    isLaughing.current = false;
+    if (held) return player.hold(held);
     if (!before || reducedMotion) return player.hold(rest);
-    if (before.state !== state) return player.play(before.state === 'quiet' && state === 'working' ? [] : ARRIVING_RUNS[state], rest);
+    if (before.state !== state) return player.play(arrivingRuns(before.state, state, { isThankful, isProud }), rest);
     if (before.held) return player.hold(rest);
     if (state === 'working' && before.stepKey !== stepKey && !player.isPlaying) player.play([NEW_STEP_RUN], rest);
-  }, [state, stepKey, held, reducedMotion, size]);
+  }, [state, stepKey, held, laughs, isThankful, isProud, reducedMotion, size]);
 
   useRestLife(state === 'resting' && held === null && restMoves && !reducedMotion, stripRef, (move) => {
-    const { run, held: cell } = REST_RUN[move];
-    playerRef.current?.play([run], cell);
+    const { runs, held: cell } = REST_RUN[move];
+    playerRef.current?.play(runs, cell);
   });
 
   return (

@@ -209,21 +209,37 @@ brings the old way back: there closing quits Atlas.
 
 ## Moru on the screen
 
-A session that has waited for you for 30 seconds while another program is in front has Moru come out. He
-falls from the compass, runs to a place above the Dock and calls you; a card over his head says which project
+A session that has waited for you for 30 seconds while another program is in front has Moru come out
+above the Dock, in another way each time, and call you; a card over his head says which project
 waits, for what, and how many more do.
 
 - **What you can do.** Press him or **Open** to go to the session. **Later** sends him away, and he does not come
-  for that wait again. He leaves by himself, with thanks, once the session has its answer, and without them once
-  you open Atlas. The card folds after 20 seconds; pointing at him brings it back.
-- **His feelings.** He waves, does a trick, raps on the glass and pleads. The trick is another one each time: a dance,
-  a ball on his head, a song, a fish out of his flipper. From the fifth minute on he stamps, raps hard and then sulks. For a
+  for that wait again. He leaves by himself once the session has its answer, or once you open Atlas. He puts away
+  what he holds and is gone within two seconds: with a small jump for joy after **Open** on a wait or on good news, with a heart when the session
+  got its answer elsewhere, and with nothing more after **Later** or **Close**. The card folds after 20 seconds; pointing at him brings it back. It stays while the pointer is on
+  it or on him, and no time passes while an app in full screen, a locked screen or a screen that sleeps hides him:
+  whoever comes back finds it there and has its whole time. To and fro over him with the pointer makes him laugh.
+- **When nobody is there.** Hidden for a minute by an app in full screen, a locked screen or one that sleeps, he dozes
+  off. Whoever comes back just catches him asleep: he starts up and shows what it is. With Reduce Motion he only stands.
+- **How he comes.** Six ways take turns for a wait, for work that ended and for good news:
+  - he falls from the compass and rolls over, head over flippers;
+  - a door rises, someone raps on it twice from behind, he looks out to both sides and steps through;
+  - he hangs on to the edge of the Dock, looks about, ducks and springs up;
+  - he falls, opens an umbrella halfway and sways down;
+  - a parcel drops from the compass, its lid lifts while he looks out, and he bursts from it;
+  - he tears the air open, which then closes behind him. This one comes once in nine times.
+
+  None keeps the card waiting longer than the roll, about two seconds. For a fault and at night he falls and runs over,
+  as calmly as before. Nothing of your screen is read or pictured: the tear and the door are drawings in his own
+  window. With Reduce Motion he stands there at once.
+- **His feelings.** What a wait is for comes first, as soon as the card stands, and then a trick, another one each time:
+  a dance, a ball on his head, a song, a fish out of his flipper. From the fifth minute on he stamps, raps hard and then sulks. For a
   session that failed he has tears; for long work that ended he is proud and does a trick. Those two ask for nothing,
-  and he goes after 14 seconds.
+  and while he stands he shows it again every 3 seconds or so; he goes after 14 seconds in sight, or at once where nobody sees him and a session needs you.
 - **What a wait is for** he shows as well: a sheet held up for an approval, a question mark over his head for a
   question.
-- **While he waits on** he stands, and every 9 seconds does something small, such as a rap or a glance back; after two
-  minutes only every 45 seconds. He makes no sound.
+- **While he waits on** he stands, and every 9 seconds holds up what it is for again, or raps on the glass or
+  pleads; after two minutes only every 45 seconds. He makes no sound.
 - **Long work** is what **Settings › Notifications › Finished** says, or 15 minutes where any length is chosen.
 - **What he leaves alone.** Your keyboard, the program in front, and an app in full screen. With Reduce Motion he
   appears in his place and stands still. While he stands before you, no notice says the same.

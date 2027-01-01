@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentWorkProjection } from './agent-work-projection';
-import { isVerifiedMascotCompletion, isVerifiedMascotRead } from './mascot-state';
+import { isVerifiedCompletion, isVerifiedRead } from './verified-work';
 
 const work = (overrides: Partial<AgentWorkProjection> = {}): AgentWorkProjection => ({
   mode: 'idle',
@@ -16,24 +16,24 @@ const work = (overrides: Partial<AgentWorkProjection> = {}): AgentWorkProjection
   ...overrides,
 });
 
-describe('truthful mascot state', () => {
+describe('work that is told only on evidence', () => {
   it.each(['list_concepts', 'get_concept', 'query_ontology centrality', 'validate_vault'])(
     'accepts verified read tool %s',
     (lastTool) => {
-      expect(isVerifiedMascotRead(work({ mode: 'live', phase: 'planning', lastTool }))).toBe(true);
+      expect(isVerifiedRead(work({ mode: 'live', phase: 'planning', lastTool }))).toBe(true);
     },
   );
 
   it('does not turn a phase label or a write tool into a read claim', () => {
-    expect(isVerifiedMascotRead(work({ mode: 'live', phase: 'planning' }))).toBe(false);
+    expect(isVerifiedRead(work({ mode: 'live', phase: 'planning' }))).toBe(false);
     expect(
-      isVerifiedMascotRead(work({ mode: 'live', phase: 'editing', lastTool: 'patch_concept' })),
+      isVerifiedRead(work({ mode: 'live', phase: 'editing', lastTool: 'patch_concept' })),
     ).toBe(false);
   });
 
   it('requires a timestamped terminal projection for success', () => {
-    expect(isVerifiedMascotCompletion(work({ mode: 'completed', updatedAt: 42 }))).toBe(true);
-    expect(isVerifiedMascotCompletion(work({ mode: 'completed' }))).toBe(false);
-    expect(isVerifiedMascotCompletion(work({ mode: 'recent-write', updatedAt: 42 }))).toBe(false);
+    expect(isVerifiedCompletion(work({ mode: 'completed', updatedAt: 42 }))).toBe(true);
+    expect(isVerifiedCompletion(work({ mode: 'completed' }))).toBe(false);
+    expect(isVerifiedCompletion(work({ mode: 'recent-write', updatedAt: 42 }))).toBe(false);
   });
 });
