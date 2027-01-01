@@ -769,6 +769,7 @@
     "closeNow": "Close",
     "stillRun": "{count, plural, one {# program did not end and is} other {# programs did not end and are}} still running.",
     "agentEndedUnseen": "Claude Code ended, and no conversation was seen. Continue opens it again. Your first message is below to copy if you still need it.",
+    "agentEndedUntold": "Claude Code ended, and nobody can tell whether it read the words below. Look at the terminal, and copy them if you need to send them again.",
     "cannot": {
       "none": "Choose a code folder to start a new task.",
       "ungranted": "Choose {folder} again to start a new task in it.",

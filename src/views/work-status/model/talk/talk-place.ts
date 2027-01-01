@@ -19,6 +19,16 @@ export function hearingOf({ talk, isUnread }: Pick<TaskTalkState, 'talk' | 'isUn
   return talk.hears === 'yes' && talk.stands === 'ended' && talk.lines.length === 0 && talk.earlier === 0 ? 'wordless' : talk.hears;
 }
 
+/** What a conversation tells of the words its agent was started with and ended after; `null` while it may still tell. */
+export function wordsOfEnded(hears: Hearing): 'by-its-lines' | 'unheard' | 'untold' | null {
+  switch (hears) {
+    case null: return null;
+    case 'yes': return 'by-its-lines';
+    case 'not-yet': case 'at-its-line': case 'wordless': return 'unheard';
+    case 'unread': case 'nothing': case 'unreadable': case 'no-more': return 'untold';
+  }
+}
+
 export function talkOffer(hears: Hearing, { isRunning, isListed }: { isRunning: boolean; isListed: boolean }): TalkOffer {
   switch (hears) {
     case null: return isListed ? 'waits' : 'none';

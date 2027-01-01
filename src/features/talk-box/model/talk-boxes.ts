@@ -50,7 +50,7 @@ export interface TalkBoxesParts {
   stop: (terminal: string) => Promise<StopBecame>;
   newId: () => string;
   now: () => number;
-  /** Says whether the box `key` names has a message in its terminal or on the way to one, which ends with the app. */
+  /** Says whether the box `key` names has a message that ends with the app: in its terminal, on the way to one, or one that nobody can tell of. */
   hold: (key: string, holds: boolean) => void;
   /** The words of each box that nobody was sent, through the end of the app. */
   unsent: { read: (key: string) => string; keep: (key: string, words: string) => void };
@@ -68,6 +68,9 @@ const squeezed = (text: string): string => text.replace(/\s+/g, '');
 /** Whether a line has the message by now: said back by the agent, whoever pressed Enter. */
 const isSaid = ({ text, sentAtMs }: { text: string; sentAtMs: number }, lines: Heard['lines']): boolean =>
   lines.some(({ saidAt, body }) => body.kind === 'person' && saidAt !== null && Date.parse(saidAt) >= sentAtMs && squeezed(body.text) === squeezed(text));
+
+/** An agent was started with it and ended, and nobody can tell whether it read it: it stands here alone. */
+export const isStartUntold = ({ outgoing }: Pick<TalkBoxState, 'outgoing'>): boolean => outgoing?.is === 'not-told' && outgoing.terminal !== undefined;
 
 /** The state after what the conversation says now. `isFirst`: nothing was heard of it since the box was last shown. */
 function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, { isFirst, terminal }: { isFirst: boolean; terminal: string }, nowMs: number): TalkBoxState {
@@ -136,7 +139,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold, unsent }:
     const next = { ...last, ...change };
     boxes = { ...boxes, [key]: next };
     if (next.draft !== last.draft) unsent.keep(key, next.draft);
-    hold(key, next.left?.isGone === false || next.outgoing?.is === 'asking');
+    hold(key, next.left?.isGone === false || next.outgoing?.is === 'asking' || isStartUntold(next));
     listeners.forEach((listener) => listener());
   };
 
@@ -213,11 +216,12 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold, unsent }:
       if (read(key).outgoing?.id === id) set(key, { outgoing: before, ...afterSending({ id, text, sentAtMs }, became, false) });
       return became;
     },
-    /** The agent in `terminal` ended and no conversation of it was ever heard, so nothing else gives back what it was started with. */
-    endedUnheard(key: string, terminal: string) {
+    /** The agent in `terminal` ended. `unheard`: its conversation has no word of what it was started with. `untold`: that conversation cannot be read, so it may have. */
+    ended(key: string, terminal: string, words: 'unheard' | 'untold') {
       const { draft, outgoing } = read(key);
       if (outgoing?.is !== 'starts' || outgoing.terminal !== terminal) return;
-      set(key, { draft: together(backInBox(outgoing.text), draft), outgoing: null, notice: { is: 'returned', why: 'gone' } });
+      if (words === 'untold') set(key, { outgoing: { ...outgoing, is: 'not-told' } });
+      else set(key, { draft: together(backInBox(outgoing.text), draft), outgoing: null, notice: { is: 'returned', why: 'gone' } });
     },
     /** Hands over what came back, for a box that is drawn elsewhere. */
     takeWords(key: string): string {

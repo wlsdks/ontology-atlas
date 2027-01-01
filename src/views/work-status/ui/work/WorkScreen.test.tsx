@@ -20,6 +20,7 @@ import en from '../../../../../messages/en.json';
 import type { Monitor } from '@/widgets/work-monitor';
 import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import type { RowStanding } from '../../model/talk/row-standing';
+import type { Hearing } from '../../model/talk/talk-place';
 import { AGENT_IN_A_TAB } from '../../model/work/project-desk.fixture';
 import { endOf } from './came/came.fixture';
 import { addedProjects } from '../../model/work/added-projects';
@@ -57,9 +58,13 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (or
 // The map's places have their own tests.
 vi.mock('./start-place', () => ({ PlaceChoice: () => null, PlaceMeeting: () => null }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
-const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null as RowStanding | null }));
+const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null as RowStanding | null, hears: 'unread' as Hearing }));
 vi.mock('./use-task-ends', () => ({ useTaskEnds: () => ({ ends: heard.ends, settle: async () => true }) }));
-vi.mock('./talk/use-agent-talk', async (original) => ({ ...(await original<object>()), useRowStanding: () => heard.stands }));
+vi.mock('./talk/use-agent-talk', async (original) => {
+  const { useAgentTalk, ...others } = await original<typeof import('./talk/use-agent-talk')>();
+  const { talkOffer } = await import('../../model/talk/talk-place');
+  return { ...others, useRowStanding: () => heard.stands, useAgentTalk: (asked: Parameters<typeof useAgentTalk>[0]) => ({ ...useAgentTalk(asked), hears: heard.hears, offer: talkOffer(heard.hears, asked) }) };
+});
 vi.mock('./desk', async () => {
   const { quietFolders, quietProjectDesk } = await import('../../model/work/project-desk.fixture');
   const { createWorkDesk } = await import('../../model/work/work-desk');
@@ -83,7 +88,7 @@ afterEach(() => {
   disk.read = null;
   saved.rules = undefined;
   Object.assign(open, { projects: null, isOverAll: false });
-  Object.assign(heard, { ends: new Map(), stands: null });
+  Object.assign(heard, { ends: new Map(), stands: null, hears: 'unread' });
 });
 
 /** One chosen session, read in the folder of `task`. */
@@ -714,14 +719,36 @@ it.each<[string, Partial<StartedTask>]>([
   talkBoxes.forget('first');
 });
 
-it('keeps what an agent was started with where it ended before any conversation of it was heard', async () => {
-  await talkBoxes.startWith('first', 'Two notes', async () => 't-ended');
+const endedWith = async (words: string) => {
+  await talkBoxes.startWith('first', words, async () => 't-ended');
   listed = [{ ...first, canContinue: true, terminals: [ended] }];
   await workDesk.refresh();
   render(screenOf());
   fireEvent.click(rowOf('first'));
-  expect(await screen.findByTestId('work-agent-ended')).toHaveTextContent('Two notes');
+  return screen.findByTestId('work-agent-ended');
+};
+
+it.each<Hearing>(['not-yet', 'wordless'])('keeps what an agent was started with where it ended and its conversation has none of it (%s)', async (hears) => {
+  heard.hears = hears;
+  expect(await endedWith('Two notes')).toHaveTextContent('Two notes');
   expect(talkBoxes.read('first')).toMatchObject({ draft: 'Two notes', outgoing: null });
+  talkBoxes.forget('first');
+});
+
+it('gives no words back while the conversation of an ended agent is still being read, for it may have them', async () => {
+  heard.hears = null;
+  expect(await endedWith('Read and answered')).not.toHaveTextContent('Read and answered');
+  expect(talkBoxes.read('first')).toMatchObject({ draft: '', outgoing: { text: 'Read and answered', is: 'starts' } });
+  talkBoxes.forget('first');
+});
+
+it.each<Hearing>(['unread', 'unreadable', 'no-more', 'nothing'])('says that nobody can tell where the conversation of an ended agent cannot be read, and keeps the words in sight alone (%s)', async (hears) => {
+  heard.hears = hears;
+  const strip = await endedWith('Two notes');
+  expect(strip).toHaveTextContent(words.agentEndedUntold);
+  expect(strip).toHaveTextContent('Two notes');
+  expect(within(strip).getByTestId('work-copy-words')).toBeVisible();
+  expect(talkBoxes.read('first')).toMatchObject({ draft: '', outgoing: { text: 'Two notes', is: 'not-told' } });
   talkBoxes.forget('first');
 });
 

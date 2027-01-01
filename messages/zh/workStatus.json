@@ -769,6 +769,7 @@
     "closeNow": "关闭",
     "stillRun": "有 {count} 个程序没有结束，仍在运行。",
     "agentEndedUnseen": "Claude Code 已结束，但没有看到对话。点“继续”会重新打开。你最初写的消息在下面，需要的话请复制。",
+    "agentEndedUntold": "Claude Code 已结束，但无法确认它是否读过下面的文字。请先查看终端，如需重新发送，请复制。",
     "cannot": {
       "none": "请选择代码文件夹以开始新任务。",
       "ungranted": "要在 {folder} 中开始新任务，请重新选择该文件夹。",
