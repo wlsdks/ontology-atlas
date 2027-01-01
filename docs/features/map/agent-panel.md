@@ -80,11 +80,10 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   from the program's own record, so one the record no longer holds says so.
 - What looks like a password or a key in an answer is masked on the screen (`talks/shown.rs` tells each line
   both as `text` and as `shown`), and a block of program code can still be read. What Atlas reads or files of an
-  answer, such as a wiki check or a saved page, is `text`, every letter.
+  answer, such as a wiki check or a saved page, is `text`, every letter. *Show original* under what is masked shows
+  that one answer, or one finding, as it was written (`MaskedWords`); another screen masks it again.
   Words of an answer that a screen holds outside the conversation, as in Gray areas and *Check results*, are masked
-  by `talk_words_shown` (`useWordsShown`), and nothing is drawn of them until it has answered.
-  Where something is masked, *Show original* under the answer shows that one answer, or the one finding, as it was
-  written (`MaskedWords`). Nothing keeps the press: another screen masks it again. A command, its output, a question and the person's own message show as they are.
+  by `talk_words_shown` (`useWordsShown`), and nothing is drawn of them until it has answered. A command, its output, a question and the person's own message show as they are.
 - What the agent asks stands right under the work it came from. A warning dot stands before it only where the
   request can reach outside the project. A stop is one quiet line, live and kept alike; a failure keeps its box.
 - A trouble the person can mend (a sign-in, a limit, a model the account lacks, a chat open elsewhere) is a quiet card

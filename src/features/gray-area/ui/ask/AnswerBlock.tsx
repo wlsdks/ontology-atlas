@@ -39,8 +39,8 @@ export function AnswerBlock({ match, agentLabel, onOpenChat, fix, busy }: Props)
   const [whole, setWhole] = useState(false);
   const frames = useMemo(() => chatMarkdownFrames({ copy: t('copyAnswer'), copied: t('copied') }), [t]);
   const [openedAt] = useState(() => Date.now());
-  const masked = useWordsShown([run.answer])(run.answer);
-  const { opening, more } = useMemo(() => answerOpening(masked), [masked]);
+  const answer = useWordsShown([run.answer])(run.answer);
+  const { opening, more } = useMemo(() => answerOpening(answer), [answer]);
   const openingAsWritten = useMemo(() => answerOpening(run.answer).opening, [run.answer]);
   const isRecent = openedAt - Date.parse(run.createdAt) < JUST_NOW_MS;
   const named = { agent: agentLabel, when: isRecent ? t('answerNow') : moment(run.createdAt) };
@@ -58,7 +58,7 @@ export function AnswerBlock({ match, agentLabel, onOpenChat, fix, busy }: Props)
         <div className="flex items-center justify-between gap-3"><p className={NOTE}>{t(proposal ? 'proposal' : 'answer', named)}</p>{chat}</div>
       )}
       {shown ? <>
-        <MaskedWords shown={whole ? masked : opening} original={whole ? run.answer : openingAsWritten}>
+        <MaskedWords shown={whole ? answer : opening} original={whole ? run.answer : openingAsWritten}>
           {(text, showOriginal) => <div className={cn(CHAT_MARKDOWN, 'text-body leading-body text-[color:var(--map-panel-text-primary)] [overflow-wrap:anywhere]')}><ChatMarkdown text={text} components={frames} />{showOriginal}</div>}
         </MaskedWords>
         {more && !whole ? <button type="button" className={TEXT_ACT} onClick={() => setWhole(true)}>{t('moreAnswer')}</button> : null}
