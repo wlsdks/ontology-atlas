@@ -5,6 +5,7 @@ const MESSAGES = /^messages\/[^/]+\/(.+\.json)$/;
 /** Why no check of the drill can speak for a file, or null where one can. */
 function unheard(file) {
   if (/^(?:docs|docs-i18n)\/|\.md$/.test(file)) return 'prose, which no check reads';
+  if (file.startsWith('scripts/data/')) return 'measured data, which its own command writes again';
   if (file.startsWith('src-tauri/')) return 'Rust, which the copy does not build';
   if (file.startsWith('tests/e2e/')) return 'a browser test, which the drill does not run';
   return null;

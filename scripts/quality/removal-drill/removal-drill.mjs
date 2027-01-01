@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { cleanEnv, gitIn, openOldWorktree } from '../fail-first/old-worktree.mjs';
+import { placeRustPrograms } from '../fail-first/rust-programs.mjs';
 import { newFindings, placesOf, reportLines, summaryOf } from './places.mjs';
 
 const USAGE = 'Usage: pnpm removal:drill [base] [--json] | --pick [--days=<n>]';
@@ -115,6 +116,7 @@ export async function drill({ base = 'origin/main', cwd = process.cwd(), env = p
         for (const script of GENERATORS) if (existsSync(path.join(tree.tree, script))) await tree.run(process.execPath, [script]);
       };
       tree.git(['checkout', '--quiet', '--force', '--detach', after]);
+      placeRustPrograms(root, tree.tree);
       await generate();
       say(`[removal-drill] the removal itself, then ${heard.length} places`);
       const bare = { quick: await checksIn(tree, [], without).quick(), slow: await checksIn(tree, heard.flatMap(({ files }) => files).filter((file) => existsSync(path.join(tree.tree, file))), without).slow() };

@@ -62,3 +62,27 @@ The two checks it asked for stand since 2027-01-01. A word no code reads was alr
 idea first called that check missing. It now reads what the type of such a name can be, and names ten of the
 eleven words that a removal had left. A listed feature's words are read by nobody outside its folder
 (`feature-list.contract.test.ts`); the one screen that did has its own words.
+
+## Where it stands
+
+`pnpm removal:drill` does the second step, and `--pick` draws the feature. The first drill ran on 2027-01-01: the
+feature drawn was the search for screens in Command-K, and two agents took it out separately.
+
+| | Recent work, by hand | The same, after the repairs | First drawn feature | Limit |
+|---|---|---|---|---|
+| Silent, of the places a check could judge | 7 of 12 (58%) | 6 of 12 (50%) | 2 of 12 (17%) | 30% |
+| Files the two agents disagree on | not measured | not measured | 4 of 33 (12%) | a third |
+
+One of the two silent places of the drawn feature is measured data, which the command no longer judges.
+[The post](../experiments/2027-01-01-first-removal-drill.md) has the rest.
+
+The limit is neither kept nor broken: one removal is under it and one over. The repairs moved the one that was
+measured before and after by a single place, so they are not what makes the difference; where a feature sits is. The
+Work screen and the staged pictures of the website hold all six that stay silent. The next four drills decide.
+
+Two findings shape them:
+
+- All four files that one agent missed are prose or a browser test, the places the command lists as not judged. Whoever
+  takes a feature out reads that list, and runs the browser tests that touch the screen.
+- The silent place is a callback that a hook still returns and nobody reads. Neither knip nor the types see it. One
+  case is no reason for a check; a second one is.
