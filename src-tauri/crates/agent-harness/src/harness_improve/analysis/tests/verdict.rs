@@ -509,6 +509,27 @@ fn weekly_counts_each_weeks_sessions_and_calls_a_thin_week_early() {
     );
 }
 
+#[test]
+fn a_first_check_that_found_nothing_leaves_no_count_to_the_first_one_that_did() {
+    let empty = findings(&FindingsInput {
+        now_ms: T0,
+        ..FindingsInput::default()
+    });
+    assert!(empty.weekly.rows.is_empty());
+    let first = findings(&FindingsInput {
+        now_ms: T0 + 7 * DAY_MS,
+        sessions: vec![
+            session(1, T0 + DAY_MS, 30.0),
+            session(2, T0 + 2 * DAY_MS, 50.0),
+        ],
+        keeps: vec![keep(T0 + 3 * DAY_MS, point(40.0, 10.0, 2))],
+        previous: Some(empty),
+        ..FindingsInput::default()
+    });
+    assert_eq!(first.weekly.rows[0].starting_point, Some(40.0));
+    assert_eq!(first.weekly.starting_sessions, Some(2));
+}
+
 /// `after(..)` as main sessions waiting `turns` turns each, counted under `rule`.
 fn waiting_after(from_ms: u64, count: usize, turns: usize, rule: u32) -> Vec<SessionRow> {
     let mut rows = after(from_ms, count, 0.0);
