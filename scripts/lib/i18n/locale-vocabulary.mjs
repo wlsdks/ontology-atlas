@@ -98,7 +98,6 @@ export const VOCABULARY = {
         'download.openings.receipt.agent': "a product name",
         'docsVault.agentSetup.connectionClaudeCursor': "product names",
         'agentConnect.claudeCode': "a product name and a file name",
-        'settings.projectForm.fields.linksPlaceholder': "example URLs",
         'settings.projectForm.fields.stackPlaceholder': "technology names",
         'settings.projectForm.fields.tagsPlaceholder': "example tags",
         'agents.models.providerGemini': "a product name",
