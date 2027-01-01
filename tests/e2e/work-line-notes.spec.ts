@@ -41,6 +41,25 @@ test.describe("notes on the lines of a changed file", () => {
     await expect(text(page)).toBeFocused();
   });
 
+  for (const { where, part } of [{ where: "the next line", part: "" }, { where: "the number of the next line", part: " [data-number]" }]) {
+    test(`keeps a syllable still being written in its own note when ${where} is pressed`, async ({ page }) => {
+      await openShop(page, { width: 1512, height: 945 });
+      await rowOf(page, "src/total.mjs").click();
+      await line(page, ":7").click();
+      await expect(field(page)).toBeFocused();
+      const keys = await page.context().newCDPSession(page);
+      await keys.send("Input.insertText", { text: "결" });
+      await keys.send("Input.imeSetComposition", { text: "제", selectionStart: 1, selectionEnd: 1 });
+      await text(page).locator(`[data-row="9:10"]${part}`).click();
+      await expect(kept(page)).toHaveText(["결제"]);
+      await expect(field(page)).toBeFocused();
+      await expect(field(page), "nothing of it follows into the next field").toHaveValue("");
+      await keys.send("Input.insertText", { text: "two" });
+      await expect(field(page)).toHaveValue("two");
+      await expect(kept(page)).toHaveText(["결제"]);
+    });
+  }
+
   test("leaves a selected piece of a line to be copied", async ({ page }) => {
     await openShop(page, { width: 1512, height: 945 });
     await rowOf(page, "src/total.mjs").click();
