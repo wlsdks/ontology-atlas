@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed — a file that is not UTF-8 text is named as broken (2027-01-01)
+
+- `validate_vault` and the warnings of a concept answer `not-utf8`, an error,
+  for a Markdown file with bytes that are not UTF-8, such as one saved as
+  UTF-16. Until now such a concept lost its kind without a word.
+
 ### Changed — the ticket of a started task takes its agent's plan (2026-12-31)
 
 - A task started in Atlas has a ticket before its agent opens (`written_by:

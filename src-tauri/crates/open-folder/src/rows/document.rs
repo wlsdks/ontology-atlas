@@ -33,6 +33,10 @@ pub struct DocumentRow {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript", ts(optional, type = "true"))]
     pub frontmatter_unclosed: Option<bool>,
+    /// The file holds bytes that are not UTF-8, so what they say was not read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript", ts(optional, type = "true"))]
+    pub not_utf8: Option<bool>,
     /// The whole first paragraph; a concept's summary on every surface.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript", ts(optional))]
@@ -87,6 +91,7 @@ impl DocumentRow {
             frontmatter,
             diagnostics,
             frontmatter_unclosed,
+            not_utf8,
             definition_preview,
             definition_unread,
             meaning_evidence_paths,
@@ -106,6 +111,7 @@ impl DocumentRow {
             && *frontmatter == other.frontmatter
             && *diagnostics == other.diagnostics
             && *frontmatter_unclosed == other.frontmatter_unclosed
+            && *not_utf8 == other.not_utf8
             && *definition_preview == other.definition_preview
             && *definition_unread == other.definition_unread
             && *meaning_evidence_paths == other.meaning_evidence_paths

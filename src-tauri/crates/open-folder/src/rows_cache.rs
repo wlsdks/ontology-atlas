@@ -237,7 +237,7 @@ enum StoredScalar {
 }
 
 fn stored(row: &DocumentRow) -> Option<StoredRow> {
-    if !row.diagnostics.is_empty() || row.frontmatter_unclosed.is_some() {
+    if !row.diagnostics.is_empty() || row.frontmatter_unclosed.is_some() || row.not_utf8.is_some() {
         return None;
     }
     let frontmatter = row
@@ -353,6 +353,7 @@ fn restored(row: StoredRow) -> Option<DocumentRow> {
         frontmatter,
         diagnostics: Vec::new(),
         frontmatter_unclosed: None,
+        not_utf8: None,
         definition_preview: row.definition_preview.map(Into::into),
         definition_unread: row.definition_unread,
         meaning_evidence_paths: row.meaning_evidence_paths,

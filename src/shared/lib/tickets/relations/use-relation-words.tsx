@@ -22,6 +22,12 @@ export interface PlaceNamed {
 const FOLDER_IN_SENTENCE = 'inline-block max-w-full break-words font-mono';
 const FOLDER_IN_HEAD = 'text-terminal font-[var(--font-weight-emphasis)]';
 
+/** The number of the ticket a line has, as `T-19`. */
+export function ticketOfLine({ work }: Pick<ScopeLine, 'work'>): string | null {
+  if (work.kind === 'on-it') return work.row.number;
+  return work.kind === 'since' ? work.ticket : null;
+}
+
 /** What the places and the lines between them are called, in Tickets and beside the map; `placeName` names a place as the screen does. */
 export function useRelationWords(placeName: (place: PartPlace) => string, told: OutsideScopeTold | null) {
   const t = useTranslations('tickets.relations');

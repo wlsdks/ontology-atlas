@@ -62,7 +62,7 @@ export function PanelFooter({
       className="flex shrink-0 flex-wrap items-center gap-1.5 rounded-b-[var(--map-panel-radius)] border-t border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] px-[var(--map-panel-pad)] py-2.5"
     >
       {before}
-      <span className="ml-auto flex shrink-0 items-center gap-1.5">
+      <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
       {onAskAgent && labels.actionAskAgent ? (
         <button
           type="button"

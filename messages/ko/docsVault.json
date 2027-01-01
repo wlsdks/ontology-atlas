@@ -69,6 +69,7 @@
     "validatorWarningsAriaLabel": "온톨로지 검사 경고",
     "validatorIssues": {
       "unclosedFrontmatter": "파일 맨 위 frontmatter가 닫히지 않아서, 이 문서는 지도에 올라가지 않아요.",
+      "notUtf8": "이 파일에는 UTF-8이 아닌 글자가 있어서 읽을 수 없고, 고쳐 쓰지도 않아요. 파일을 UTF-8로 다시 저장해 주세요.",
       "emptyKind": "kind 값이 비어 있어요. 개념으로 인식되지 않아요.",
       "missingKind": "kind가 없어서 이 문서는 아직 개념이 아니에요.",
       "unknownKind": "kind 값이 알려진 종류가 아니에요. 그래프에서 인식되지 않을 수 있어요.",

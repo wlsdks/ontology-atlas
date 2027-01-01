@@ -62,6 +62,7 @@ import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { WaitingDraftNotice } from "./WaitingDraftNotice";
 import { ShellFrame, useShellSetup } from "./ShellFrame";
 import { MapNavigationOverlay } from "./MapNavigationOverlay";
+import { useHistoryCrossfade } from "./use-history-crossfade";
 import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
 import { StatusBarSeat } from "./StatusBarSeat";
@@ -137,6 +138,7 @@ const IS_MAP = /^\/(topology\/?)?$/;
 function ShellColumn({ children }: { children: ReactNode }) {
   const navigate = useNavigate({ from: '/$locale' });
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
+  useHistoryCrossfade();
   /* A sheet needs its frame: a screen with no rail beside it (the first run) is the whole window. */
   const railHidden = useRailHidden(pathname);
   /* The switcher's New opens the New steps here: a feature cannot import the widget that holds them. */

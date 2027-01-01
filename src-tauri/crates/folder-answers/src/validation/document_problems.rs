@@ -13,7 +13,7 @@ use vault_document::{
 
 use super::problem_counts::{
     JudgedRow, body_issues, claims_to_be_a_concept, folder_index, frontmatter_issues,
-    unclosed_issue,
+    not_utf8_issue, unclosed_issue,
 };
 
 /// A reference nothing answers to: the page names each, so it is kept out of the list of codes.
@@ -155,6 +155,7 @@ pub(super) fn document_problems(
 
     let mut found = frontmatter_issues(frontmatter, &note.diagnostics);
     found.extend(unclosed_issue(note));
+    found.extend(not_utf8_issue(note));
     // What the body lacks depends on the kind, so a kind being tried is not told about it yet.
     if frontmatter.text("kind") == note.frontmatter.text("kind") {
         found.extend(body_issues(note));

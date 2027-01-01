@@ -156,9 +156,9 @@ function stateFor(over: Partial<HexDrawState> = {}): HexDrawState {
   };
 }
 
-function paint(over: Partial<HexDrawState> = {}) {
+function paint(over: Partial<HexDrawState> = {}, { on = layout, pitch = 0 } = {}) {
   const { ctx, calls } = recorder();
-  const out = drawBoard(ctx, layout, stateFor(over), T, buildBoardScene(layout, null), { pitch: 0, pivotY: 0 });
+  const out = drawBoard(ctx, on, stateFor(over), T, buildBoardScene(on, null), { pitch, pivotY: 0 });
   return { ...out, calls };
 }
 
@@ -250,6 +250,23 @@ describe("drawBoard at pitch 0", () => {
     const firstX = calls.filter((c) => c.op === "moveTo").map((c) => (c.args[0] as number) - X);
     const scaled = firstX.find((dx) => dx > RI * 0.94 - 1e-9 && dx < RI - 1e-6);
     expect(scaled).toBeDefined();
+  });
+
+  it("names every domain and the project, outside the tile where its own face has no room", () => {
+    const renamed = (name: string) => {
+      const tiles = layout.tiles.map((t) => (t.kind === "capability" ? t : { ...t, name }));
+      return { ...layout, tiles, byId: new Map(tiles.map((t) => [t.id, t])), domains: tiles.filter((t) => t.kind === "domain"), project: tiles.find((t) => t.kind === "project")! };
+    };
+    const ids = [...layout.domains.map((d) => d.id), layout.project!.id].sort();
+    for (const pitch of [0, RELIEF_PITCH_REST]) {
+      for (const at of [36, 47, 60]) {
+        const long = paint({ band: "tiles", R: at }, { on: renamed("What the map holds, and its many written rules"), pitch });
+        expect([...long.plateBoxes, ...long.textBoxes].map((b) => b.id).sort(), `long at R=${at}, pitch ${pitch}`).toEqual(ids);
+        const short = paint({ band: "tiles", R: at }, { on: renamed("Map"), pitch });
+        expect(short.plateBoxes, `short at R=${at}, pitch ${pitch}`).toEqual([]);
+        expect(short.textBoxes.map((b) => b.id).sort()).toEqual(ids);
+      }
+    }
   });
 
   it("places far-band nameplates clear of every tile and of each other", () => {
@@ -384,6 +401,22 @@ describe("drawBoard in relief", () => {
     const ys = record.map((f) => layout.byId.get(f.id)!.y);
     expect(ys).toEqual([...ys].sort((a, b) => a - b));
     expect(record.find((f) => f.id === "a0")!.walls).toHaveLength(3);
+  });
+
+  it("sets a tile's count clear of the order number on its top edge, at every size", () => {
+    const named = { ...layout, tiles: layout.tiles.map((t) => (t.id === "a0" ? { ...t, name: "Shared holdings" } : t)) };
+    const board = { ...named, byId: new Map(named.tiles.map((t) => [t.id, t])), capabilities: named.tiles.filter((t) => t.kind === "capability") };
+    const scene = buildBoardScene(board, declaredDependents(mapModelOf(nodes, edges)));
+    const DIGIT_PX = 8;
+    for (let at = 20; at <= 90; at += 1) {
+      const { ctx, calls } = recorder();
+      const band = at < 28 ? "regions" : at < 50 ? "tiles" : "names";
+      drawBoard(ctx, board, stateFor({ R: at, band, checkFirst: new Map([["a0", 7]]) }), T, scene, { pitch: RELIEF_PITCH_REST, pivotY: 491 });
+      const disc = calls.filter((c) => c.op === "arc").map((c) => c.args as number[]).find((a) => a[2]! > 6)!;
+      const count = calls.find((c) => c.op === "fillText" && c.args[0] === "2" && Math.abs((c.args[1] as number) - disc[0]!) < 1);
+      expect(count, `R=${at} shows its count`).toBeDefined();
+      expect((count!.args[2] as number) - DIGIT_PX, `R=${at}`).toBeGreaterThanOrEqual(disc[1]! + disc[2]!);
+    }
   });
 
   it("fades the numbers in with the light", () => {

@@ -128,6 +128,31 @@ describe('a drag on the organization map', () => {
     expect(hook().pointOf('a')!.y).toBeCloseTo(moved.y, 1);
   });
 
+  it('fits the map to a window made smaller while it is open, and leaves a view the person moved', () => {
+    const resized: Array<() => void> = [];
+    vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { resized.push(callback); } observe() {} disconnect() {} });
+    const stageOf = (width: number, height: number) => {
+      vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: width, bottom: height, width, height, toJSON: () => ({}) });
+      act(() => resized.forEach((callback) => callback()));
+    };
+    const wide = [doc('a', 0), { ...doc('b', 2000), y: 900 }];
+    const { frames, canvas } = restingMap({ documents: wide, selectedSlug: null, bottomInsetPx: 40 });
+    stageOf(500, 400);
+    frames.step(400);
+    for (const slug of ['a', 'b']) {
+      const at = hook().pointOf(slug)!;
+      expect([at.x > 0 && at.x < 500, at.y > 0 && at.y < 360], slug).toEqual([true, true]);
+    }
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 450, clientY: 30 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 430, clientY: 60 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 430, clientY: 60 });
+    frames.step(400);
+    const span = hook().pointOf('b')!.x - hook().pointOf('a')!.x;
+    stageOf(700, 500);
+    frames.step(400);
+    expect(hook().pointOf('b')!.x - hook().pointOf('a')!.x).toBeCloseTo(span, 1);
+  });
+
   it('draws a folder of two near documents no larger than their own size', () => {
     restingMap({ documents: [doc('a', 0), { ...doc('b', 200), x: 20 }], selectedSlug: null });
     expect(hook().pointOf('b')!.x - hook().pointOf('a')!.x).toBeLessThanOrEqual(20.001);

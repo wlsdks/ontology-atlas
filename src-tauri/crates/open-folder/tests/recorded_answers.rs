@@ -67,7 +67,8 @@ fn vault_of(golden: &Value) -> TestVault {
 }
 
 /// `lists` without the fields the recordings do not have: the note a project is written in, which
-/// containers only list a concept, and whether a note's frontmatter never closes.
+/// containers only list a concept, whether a note's frontmatter never
+/// closes, and whether it is UTF-8.
 fn as_recorded(mut lists: Value) -> Value {
     for project in lists["projects"].as_array_mut().unwrap() {
         let source = project.as_object_mut().unwrap().remove("source");
@@ -77,10 +78,9 @@ fn as_recorded(mut lists: Value) -> Value {
         relation.as_object_mut().unwrap().remove("listedOnly");
     }
     for document in lists["documents"].as_array_mut().unwrap() {
-        document
-            .as_object_mut()
-            .unwrap()
-            .remove("frontmatterUnclosed");
+        let document = document.as_object_mut().unwrap();
+        document.remove("frontmatterUnclosed");
+        document.remove("notUtf8");
     }
     lists
 }

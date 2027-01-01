@@ -313,7 +313,9 @@ dropped, and it stays where it was dropped. The camera fits everything on the
 first read, and opening settles once (`arrival.ts`, the choreography step,
 1.2 s): the camera eases in from a little farther out while the units and
 their pools come in first and their members and lines after them; it never
-restarts, and reduced motion shows the settled picture at once. Documents an
+restarts, and reduced motion shows the settled picture at once. A map still as
+fitted is fitted again when its window changes size; a view the person moved stays,
+and keeps the open document clear of its panel. Documents an
 agent writes later appear among the rest and move nothing already shown. The positions shown are kept per folder for the
 session, in memory only, and sent with each read so the layout keeps them.
 Reduced motion: no glide, no tug, focus changes at once. The frame loop

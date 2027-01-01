@@ -80,6 +80,12 @@ pub(super) fn unclosed_issue(row: &DocumentRow) -> Option<Issue> {
         .map(|_| Issue::error("unclosed-frontmatter", ""))
 }
 
+/// Bytes no one can read as text, which are broken whatever the note is: a concept written in another
+/// encoding has no kind left to say that it is one.
+pub(super) fn not_utf8_issue(row: &DocumentRow) -> Option<Issue> {
+    row.not_utf8.map(|_| Issue::error("not-utf8", ""))
+}
+
 /// What the body leaves unsaid, as the row holds it. Where the document sits is left to
 /// [`frontmatter_issues`], which judges it by the slug the document declares, as the count does.
 pub(super) fn body_issues(row: &DocumentRow) -> impl Iterator<Item = Issue> + '_ {
@@ -99,6 +105,7 @@ impl<'r> JudgedRow<'r> {
     fn judged(row: &'r DocumentRow) -> Self {
         let mut issues = frontmatter_issues(&row.frontmatter, &row.diagnostics);
         issues.extend(unclosed_issue(row));
+        issues.extend(not_utf8_issue(row));
         issues.extend(body_issues(row));
         Self { row, issues }
     }

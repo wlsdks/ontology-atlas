@@ -75,14 +75,21 @@ const GRAPH_ARRAY_CHECK_ORDER: [&str; 9] = [
 /// The issues of `document`. `slug` is where the file sits, and without it the check that a node
 /// lives in its kind folder uses the `slug:` the file declares, which is a claim that can be wrong.
 pub fn validate_document(document: &Document, slug: Option<&str>) -> Vec<Issue> {
-    match document.shape() {
+    let mut issues = match document.shape() {
         RawShape::Unclosed => vec![Issue::error(
             "unclosed-frontmatter",
             "frontmatter opens with `---` but never closes: this file is not read as a node.",
         )],
         RawShape::Empty | RawShape::Plain => Vec::new(),
         RawShape::Framed => validate_framed(document, slug),
+    };
+    if !document.is_exact() {
+        issues.push(Issue::error(
+            "not-utf8",
+            "the file holds bytes that are not UTF-8 text: what they say is not read, and nothing is written to it. Save it as UTF-8.",
+        ));
     }
+    issues
 }
 
 fn validate_framed(document: &Document, slug: Option<&str>) -> Vec<Issue> {

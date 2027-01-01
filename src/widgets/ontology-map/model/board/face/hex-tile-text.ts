@@ -97,26 +97,37 @@ export function hexTileLines(
 }
 
 function regionLines(tile: Pick<HexTile, "kind" | "name">, R: number, measure: HexMeasure, extras: { meta?: string; stale?: string }): HexTextLine[] {
-  if (tile.kind === "domain") {
-    const lines = wrapWords(tile.name, "domain", 1.25 * R, measure);
-    const two = lines.length > 1;
+  const role = tile.kind === "domain" ? "domain" : "project";
+  const lines = wrapWords(tile.name, role, (role === "domain" ? 1.25 : 1.3) * R, measure);
+  if (lines.length > 2) return stackedLines(lines, role, extras);
+  const two = lines.length > 1;
+  const named = (title: readonly number[]): HexTextLine[] => lines.map((text, i) => ({ text, role, dy: title[i]! }));
+  if (role === "domain") {
     // Two title lines sit 2 px above the spec's −17/−1 so the counts line lands where the face
     // is wide enough at 1280; with no counts the name centres where the face is widest.
     const bare = !extras.meta && !extras.stale;
-    const title = bare ? (two ? [-4, 12] : [5]) : two ? [-19, -3] : [-6];
-    const out: HexTextLine[] = lines.slice(0, 2).map((text, i) => ({ text, role: "domain", dy: title[i]! }));
-    if (lines.length > 2) out.push({ text: lines.slice(2).join(" "), role: "domain", dy: 15 });
+    const out = named(bare ? (two ? [-4, 12] : [5]) : two ? [-19, -3] : [-6]);
     const metaY = two ? 13 : 12;
     if (extras.meta) out.push({ text: extras.meta, role: "meta", dy: metaY });
     if (extras.stale) out.push({ text: extras.stale, role: "meta", dy: metaY + 15, tone: "stale" });
     return out;
   }
-  const lines = wrapWords(tile.name, "project", 1.3 * R, measure);
-  const base = lines.length === 1 ? [extras.meta ? -2 : 5] : extras.meta ? [-9, 7] : [-3, 13];
-  const out: HexTextLine[] = lines.slice(0, 2).map((text, i) => ({ text, role: "project", dy: base[i]! }));
-  if (lines.length > 2) out.push({ text: lines.slice(2).join(" "), role: "project", dy: 23 });
+  const base = two ? (extras.meta ? [-9, 7] : [-3, 13]) : [extras.meta ? -2 : 5];
+  const out = named(base);
   if (extras.meta) out.push({ text: extras.meta, role: "meta", dy: base.at(-1)! + 17 });
   return out;
+}
+
+const STACKED_LINE_PX = 15;
+
+/** A name of three lines or more and its counts, one line under the other, the whole centred on the face. */
+function stackedLines(names: readonly string[], role: "domain" | "project", extras: { meta?: string; stale?: string }): HexTextLine[] {
+  const out: HexTextLine[] = names.map((text) => ({ text, role, dy: 0 }));
+  if (extras.meta) out.push({ text: extras.meta, role: "meta", dy: 0 });
+  if (extras.stale) out.push({ text: extras.stale, role: "meta", dy: 0, tone: "stale" });
+  const last = (out.length - 1) * STACKED_LINE_PX;
+  const first = (HEX_TYPE[role] * ASCENT - last - HEX_TYPE[role] * DESCENT) / 2;
+  return out.map((line, i) => ({ ...line, dy: first + i * STACKED_LINE_PX }));
 }
 
 const ASCENT = 0.85;

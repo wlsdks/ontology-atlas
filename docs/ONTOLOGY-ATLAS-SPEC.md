@@ -552,6 +552,7 @@ be read. Every finding a screen counts for the folder is listed on its document.
 | code | severity | meaning |
 |---|---|---|
 | `unclosed-frontmatter` | **error** | file starts with `---` but has no closing `---` — not parseable as a node at all |
+| `not-utf8` | **error** | the file holds bytes that are not UTF-8 text — what they say is not read, and no tool writes to it |
 | `empty-kind` | **error** | `kind:` key present but its value is blank/whitespace — cannot be classified into any of the six kinds |
 | `malformed-quoted-scalar` | **error** | a scalar opens with `"` or `'` that does not close as the value's last character — the reader keeps the quote as literal text, so the value renders wrong everywhere while nothing else fails |
 | `parse-zero-keys` | warning | a frontmatter block exists but zero keys were extracted (indentation/colon issue suspected) |

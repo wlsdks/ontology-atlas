@@ -89,6 +89,24 @@ describe("hex board labels", () => {
     expect(sizes.at(-1)!.lines[0]!.role).toBe("domain");
   });
 
+  it("sets a region's name of three lines or more one line under the other, its counts last", () => {
+    const names = ["사람이 쓰는 화면", "지도의 내용과 규칙", "Screens people use", "What the map holds, and its rules"];
+    for (const kind of ["domain", "project"] as const) {
+      for (const name of names) {
+        for (const extras of [{}, { meta: "4 · 12", stale: "3" }]) {
+          for (let R = 30; R <= 96; R += 1) {
+            const lines = hexTileLines({ kind, name }, R, measure, extras);
+            const size = (i: number) => HEX_TYPE[lines[i]!.role === "capabilityStrong" ? "capability" : lines[i]!.role];
+            for (let i = 1; i < lines.length; i += 1) {
+              const gap = lines[i]!.dy - size(i) * 0.78 - (lines[i - 1]!.dy + size(i - 1) * 0.22);
+              expect(gap, `${kind} "${name}" at R=${R}, line ${i + 1}`).toBeGreaterThanOrEqual(-0.1);
+            }
+          }
+        }
+      }
+    }
+  });
+
   it("truncates a file name in the middle, keeping its extension", () => {
     const t = middleTruncate("server/registry-inventory.mjs", 80, (s) => s.length * 6.7);
     expect(t.endsWith(".mjs")).toBe(true);

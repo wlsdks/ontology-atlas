@@ -391,10 +391,12 @@ export function OrganizationMap(props: OrganizationMapProps) {
     };
     const resize = () => {
       const rect = container.getBoundingClientRect();
+      const isOtherSize = rect.width !== state.viewport.width || rect.height !== state.viewport.height;
       state.viewport = { width: rect.width, height: rect.height };
       state.dpr = window.devicePixelRatio || 1;
       canvas.width = Math.max(1, Math.round(rect.width * state.dpr));
       canvas.height = Math.max(1, Math.round(rect.height * state.dpr));
+      if (state.fitted && isOtherSize) keepInView(state, canvas);
       fitOnFirstData(state);
       loop.wake();
     };
@@ -870,6 +872,17 @@ function fitAll(state: LiveState, instant: boolean): void {
   state.fit = target;
   state.angularFrequency = tokens.cameraAngfreqTransition;
   if (instant || state.reducedMotion) state.camera = cameraAt(target);
+}
+
+/** The ground took another size: a view nobody moved is fitted to it, and the document that is open stays in what is left. */
+function keepInView(state: LiveState & { gesture: PointerGesture | null; neighbours: ReadonlyMap<string, ReadonlySet<string>> }, canvas: HTMLCanvasElement): void {
+  if (state.fit !== null && state.target === state.fit) {
+    // With the edge that moves, so that the map never lags behind it.
+    fitAll(state, true);
+    return;
+  }
+  const { selectedSlug } = state.props;
+  if (selectedSlug) revealClearOfInset(state, canvas, [selectedSlug, ...(state.neighbours.get(selectedSlug) ?? [])]);
 }
 
 /** The camera on a unit: its hub and the documents whose home it is fitted into the free ground, never closer than a title's own size. */

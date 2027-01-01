@@ -47,6 +47,7 @@ import {
   type PanelEmphasis,
 } from "./detail-panel/JudgmentZone";
 import { MeaningZone } from "./detail-panel/MeaningZone";
+import { footerMenus } from "./detail-panel/footer-menus";
 import { PanelFooter, panelActionClass } from "./detail-panel/PanelFooter";
 import { ProjectSourceRemedy } from "./detail-panel/ProjectSourceRemedy";
 import { ProjectSourcePendingRows, ProjectSourceStatusIcon } from "./detail-panel/project-source-status";
@@ -282,6 +283,7 @@ export function OntologyMapDetailPanel({
       ? [{ label: labels.actionRealm, icon: <Orbit size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-realm", onSelect: onEnterRealm }]
       : []),
   ];
+  const menus = footerMenus(editActions, moreActions);
   /*
    * Pressing a row swaps the panel's `key`, so the row leaves without `pointerleave`; the map's
    * emphasis is cleared once on unmount through the latest callbacks.
@@ -568,7 +570,7 @@ export function OntologyMapDetailPanel({
                   menuTestId="map-detail-panel-edit-menu"
                   open={actionMenu === "edit"}
                   onOpenChange={(next) => setActionMenu(next ? "edit" : null)}
-                  items={editActions}
+                  items={menus.edit}
                 />
               )}
               <DetailActionMenu
@@ -578,7 +580,7 @@ export function OntologyMapDetailPanel({
                 iconOnly
                 open={actionMenu === "more"}
                 onOpenChange={(next) => setActionMenu(next ? "more" : null)}
-                items={moreActions}
+                items={menus.more}
               />
             </>
           }

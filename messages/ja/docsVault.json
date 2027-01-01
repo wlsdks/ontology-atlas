@@ -69,6 +69,7 @@
     "validatorWarningsAriaLabel": "フォルダチェックの警告",
     "validatorIssues": {
       "unclosedFrontmatter": "ファイル先頭のfrontmatterが閉じられていないため、この文書はマップに届きません。",
+      "notUtf8": "このファイルにはUTF-8ではない文字があるため、読み取れず、書き込みもしません。UTF-8で保存し直してください。",
       "emptyKind": "種類の値が空です。概念として認識されません。",
       "missingKind": "種類がありません。この文書はまだ概念ではありません。",
       "unknownKind": "この種類は認識できる値のどれでもありません。グラフに表示されない場合があります。",

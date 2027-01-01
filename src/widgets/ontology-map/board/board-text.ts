@@ -64,16 +64,19 @@ function placeLines(sets: readonly HexTextLine[][], room: number): HexTextLine[]
   return null;
 }
 
+/** A name and its count on a face whose free height runs from `top` to `room` about its centre; a count that needs more below `top` takes the name down with it. */
 export function placeLinesWithNumber(
   sets: readonly HexTextLine[][],
   room: number,
   withNumber: boolean,
+  top = -room,
 ): { lines: HexTextLine[] | null; numberAt: number | null } {
   if (withNumber) {
     for (const set of sets) {
       const e = extent(set);
       if (e.bottom > room || e.top < -room) continue;
-      if (e.top - 12.5 >= -room) return { lines: set, numberAt: e.top - 3 };
+      const down = top > -room ? Math.max(0, top - (e.top - 12.5)) : 0;
+      if (e.top - 12.5 + down >= top - 1e-9 && e.bottom + down <= room) return { lines: down ? set.map((line) => ({ ...line, dy: line.dy + down })) : set, numberAt: e.top - 3 + down };
       if (e.bottom + 13.5 <= room) return { lines: set, numberAt: e.bottom + 11 };
     }
   }
@@ -88,11 +91,22 @@ export function drawNumber(ctx: CanvasRenderingContext2D, count: number, x: numb
   ctx.fillText(String(count), x, y);
 }
 
+const CHECK_FIRST_MIN_PX = 6;
+const CHECK_FIRST_MAX_PX = 10;
+const checkFirstRadius = (R: number) => Math.max(CHECK_FIRST_MIN_PX, Math.min(CHECK_FIRST_MAX_PX, R * 0.22));
+const CHECK_FIRST_GAP_PX = 1.5;
+/** How far a "check first" number reaches from its centre on a cell of radius `R`. */
+export const checkFirstReach = (R: number) => checkFirstRadius(R) + CHECK_FIRST_GAP_PX;
+
+/** The baseline of a count that stands alone on a face `half` px tall about its centre, under the order number where there is one. */
+export const bareNumberAt = (ordered: boolean, R: number, half: number) => (ordered ? Math.max(BARE_NUMBER_PX, checkFirstReach(R) - half + 9) : BARE_NUMBER_PX);
+const BARE_NUMBER_PX = 4;
+
 /** A "check first" number: an amber disc astride the tile's top edge, its centre at `y`. */
 export function drawCheckFirst(ctx: CanvasRenderingContext2D, rank: number, x: number, y: number, R: number, T: Pick<HexBoardTokens, "stale" | "canvas">) {
-  const radius = Math.max(CHECK_FIRST_MIN_PX, Math.min(CHECK_FIRST_MAX_PX, R * 0.22));
+  const radius = checkFirstRadius(R);
   ctx.beginPath();
-  ctx.arc(x, y, radius + 1.5, 0, Math.PI * 2);
+  ctx.arc(x, y, checkFirstReach(R), 0, Math.PI * 2);
   ctx.fillStyle = T.canvas;
   ctx.fill();
   ctx.beginPath();
@@ -105,9 +119,6 @@ export function drawCheckFirst(ctx: CanvasRenderingContext2D, rank: number, x: n
   ctx.fillStyle = T.canvas;
   ctx.fillText(String(rank), x, y + 0.5);
 }
-
-const CHECK_FIRST_MIN_PX = 6;
-const CHECK_FIRST_MAX_PX = 10;
 
 export function drawLines(
   ctx: CanvasRenderingContext2D,
