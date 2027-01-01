@@ -717,7 +717,7 @@ fn register_new_projects_in(place: &std::path::Path, catalogue: &mut act_door::C
 }
 
 /// The switch to ask GitHub without a press, kept in a folder that a test made.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 fn register_github_follow_in(
     app_folder: &std::path::Path,
     catalogue: &mut act_door::CatalogueBuilder,
