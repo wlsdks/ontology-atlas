@@ -70,7 +70,7 @@ function NoteRows({ notes, presses }: { notes: readonly LineNote[]; presses: Fil
       {notes.map((note) => (
         <li key={note.id} data-testid="work-file-note" className="group/note flex items-center">
           <button type="button" title={note.words} onClick={() => presses.pressNote(note)} className={cn('grid h-7 min-w-0 flex-1 grid-cols-[var(--note-number)_minmax(0,1fr)_auto] items-center gap-x-2 rounded-chip pl-7.75 pr-2.5 text-left text-label leading-label tabular-nums transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
-            <span className="text-[color:var(--color-text-tertiary)]">{byNumber(note)}</span>
+            <span className="whitespace-nowrap text-[color:var(--color-text-tertiary)]">{byNumber(note)}</span>
             <span className={FILE_CLASS}>{note.words.replace(/\s+/g, ' ')}</span>
             {note.isChanged ? <span className={WORD_CLASS}>{t('changedShort')}</span> : null}
           </button>
