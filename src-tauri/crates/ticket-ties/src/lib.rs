@@ -10,13 +10,17 @@
 #![forbid(unsafe_code)]
 
 mod changes;
+mod git;
 mod kept;
 mod kind;
 mod place;
 mod read;
+mod rewrites;
+mod shelf;
 
-pub use changes::GitFailed;
-pub use kept::{forget, forget_all, is_kept};
+pub use git::GitFailed;
 pub use kind::{FileKind, file_kind};
 pub use place::Meant;
 pub use read::{Changed, FileId, NotRead, Progress, Tie, Ties, Watch, Wider, read};
+pub use rewrites::{Rewrite, Rewrites, Told, Work, kept_rewrites, read_rewrites};
+pub use shelf::{forget, forget_all, is_kept};

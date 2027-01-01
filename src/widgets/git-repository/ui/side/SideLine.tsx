@@ -3,21 +3,21 @@ import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
-import { IconButton, RowButton } from "@/shared/ui";
+import { Button, IconButton, RowButton } from "@/shared/ui";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import type { AgentState } from "../../lib/agents-on-branches";
 import { folderNameOf } from "../../lib/looked-at";
-import { behindOf, type SideRow } from "../../lib/side-rows";
+import { behindOf, isGroupOf, type SideRow } from "../../lib/side-rows";
 import type { LaneInk } from "../../lib/tree/inks";
 import { ROW_MENU_KEYS, RowMenuPress, UNDER_ROW_MENU } from "../acts/RowMenuPress";
 import { BRANCH_INK } from "../branch-ink";
 import { CheckCounts } from "../github/CheckCounts";
 import { ListLine } from "../ListLine";
 import { PLACE_GLYPH, SECTION_GLYPH } from "./place-glyph";
-import { BESIDE, INK, LINE, LINE_CARD, LINE_OPEN, LINE_REST, LINE_STILL, MARK_SEAT, NAME_STEP } from "./side-class";
-import { AgentMark, HereMark, LaneMark, PlainBranchMark } from "./side-marks";
+import { BESIDE, GROUP_EDGE, INK, LINE, LINE_CARD, LINE_OPEN, LINE_REST, LINE_STILL, MARK_SEAT, NAME_STEP } from "./side-class";
+import { AgentMark, HereMark, LaneMark, MergedMark, PlainBranchMark } from "./side-marks";
 import { isNameCut, SideName } from "./SideName";
 import type { DrawnLine } from "./SideList";
 
@@ -59,19 +59,27 @@ export function BranchFacts({ agent, commits, against, quiet = INK.quiet }: { ag
   );
 }
 
-/** Heads the branches that are not in the default one. It leads nowhere, so the arrows pass it. */
-export function SideHeading({ line, isLeaving }: { line: DrawnLine; isLeaving: boolean }) {
+const GROUP_HINT = { withProvider: false, side: "right", panelClassName: "pointer-events-none max-w-80 px-3 py-2" } as const;
+const GROUP_COUNT = "ml-1.75 shrink-0 font-normal tabular-nums";
+
+/** Heads the branches that are not merged. It leads nowhere, so the arrows pass it. */
+export function SideHeading({ line, isLeaving, against }: { line: DrawnLine; isLeaving: boolean; against: string | null }) {
+  const t = useTranslations("atlasGit.side");
   if (line.item.kind !== "heading") return null;
   return (
-    <ListLine {...placeOf(line, isLeaving)} data-testid="git-side-heading" className={cn("items-end gap-1.75 pr-5 pb-2 pl-(--git-name) text-label", isLeaving && LEAVING)}>
-      <span title={line.item.text} className={cn("min-w-0 truncate font-[var(--font-weight-emphasis)]", INK.plain)}>{line.item.text}</span>
-      <span className={cn("shrink-0 tabular-nums", INK.quiet)}>{line.item.beside}</span>
+    <ListLine {...placeOf(line, isLeaving)} data-testid="git-side-heading" className={cn("pt-1.5 pr-5 pl-[calc(var(--git-name)-1.75rem)] text-body", isLeaving && LEAVING)}>
+      <Tooltip {...GROUP_HINT} content={t("notMergedHint", { branch: against ?? "" })}>
+        <span className="flex min-w-0 items-center">
+          <span className={cn("min-w-0 truncate", INK.plain)}>{line.item.text}</span>
+          <span className={cn(GROUP_COUNT, INK.quiet)}>{line.item.beside}</span>
+        </span>
+      </Tooltip>
     </ListLine>
   );
 }
 
 /** One line of the sidebar. The open one wears the ground of the list beside it. */
-export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, reading, against, ageOf, inks, tabIndex, onFocus, onPress, onNewBranch }: {
+export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, reading, against, ageOf, inks, tabIndex, onFocus, onPress, onNewBranch, onDeleteMerged }: {
   line: DrawnLine;
   /** Its part was folded, and it fades where it stood. */
   isLeaving?: boolean;
@@ -90,6 +98,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
   onFocus: (index: number) => void;
   onPress: () => void;
   onNewBranch: () => void;
+  onDeleteMerged: () => void;
 }) {
   const t = useTranslations("atlasGit");
   const heldWords = useHeldWords();
@@ -186,12 +195,28 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
         </ListLine>
       );
     case "fold": {
-      const isInDefault = row.holds === "inDefault";
+      if (isGroupOf(row.holds)) {
+        const isMerged = row.holds === "merged";
+        const head = press(INK.plain, cn(GROUP_EDGE, "mt-1.5 h-8"), <>
+          <span className="min-w-0 truncate">{t(`side.${row.holds}`)}</span>
+          <span data-side-beside="" className={cn(GROUP_COUNT, INK.quiet)}>{row.count}</span>
+          <Chevron aria-hidden size={ICON_SIZE.sm} className={cn("shrink-0", INK.quiet, isMerged ? "ml-1.5" : "ml-auto", isMerged && row.isOpen && "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100")} />
+        </>);
+        if (!isMerged) return <ListLine {...frame}>{head}</ListLine>;
+        return (
+          <ListLine {...frame}>
+            <Tooltip {...GROUP_HINT} content={t("side.mergedHint", { branch: against ?? "" })}>{head}</Tooltip>
+            {/* Its own width, so the press before it ends where it begins. */}
+            <span className="mt-1.5 flex h-8 shrink-0 items-center pr-5 pl-2">
+              <Button size="xs" variant="outline" data-testid="git-side-delete-merged" onClick={onDeleteMerged} className="h-6 px-2.25 text-label">{t("deleteBranches.press")}</Button>
+            </span>
+          </ListLine>
+        );
+      }
       return (
         <ListLine {...frame}>
-          {press(INK.quiet, cn(isInDefault && "pt-1 text-label"), <>
-            <span className="min-w-0 truncate">{isInDefault ? t("side.allIn", { branch: against ?? "" }) : t("side.showMore", { count: row.count })}</span>
-            {isInDefault ? <span className={cn(BESIDE, "pl-1.75")}>{row.count}</span> : null}
+          {press(INK.quiet, "", <>
+            <span className="min-w-0 truncate">{t("side.showMore", { count: row.count })}</span>
             <Chevron aria-hidden size={ICON_SIZE.sm} className={AFTER_COUNT} />
           </>)}
         </ListLine>
@@ -208,10 +233,14 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
       const age = at === null ? null : ageOf(at);
       const name = <SideName name={row.name} hasPrefix={row.section === "branches" && !row.isLeft} className={cn("flex-1", row.isCard && !isOpen && "font-[var(--font-weight-emphasis)]")} />;
       const beside = row.isDropped ? t("side.dropped") : row.isLeft ? t("side.left") : age;
-      const end = beside === null ? null : <span data-side-beside="" title={beside === age && branch !== null ? t("side.lastCommitAt", { when: age }) : undefined} className={cn(BESIDE, INK.quiet, withMenu && UNDER_ROW_MENU)}>{beside}</span>;
+      const commits = row.standing === "notMerged" && !row.isCard ? row.commits : null;
+      const lastCommit = branch === null || age === null ? undefined : t("side.lastCommitAt", { when: age });
+      const end = commits !== null
+        ? <span data-side-beside="" data-side-commits="" title={lastCommit} className={cn(BESIDE, INK.strong, withMenu && UNDER_ROW_MENU)}>{t("side.commits", { count: commits })}</span>
+        : beside === null ? null : <span data-side-beside="" title={beside === age ? lastCommit : undefined} className={cn(BESIDE, INK.quiet, withMenu && UNDER_ROW_MENU)}>{beside}</span>;
       const lane = row.section === "branches" && row.isLeft !== true ? inks.get(row.name) : undefined;
       const ink = lane === undefined ? undefined : BRANCH_INK[lane];
-      const mark = agent !== null ? <AgentMark state={agent} ink={ink} /> : branch?.isCurrent ? <HereMark /> : ink !== undefined ? <LaneMark ink={ink} /> : row.section === "branches" ? <PlainBranchMark /> : isFlat ? <SectionMark section={row.section} /> : null;
+      const mark = agent !== null ? <AgentMark state={agent} ink={ink} /> : branch?.isCurrent ? <HereMark /> : row.standing === "merged" ? <MergedMark /> : ink !== undefined ? <LaneMark ink={ink} /> : row.section === "branches" ? <PlainBranchMark /> : isFlat ? <SectionMark section={row.section} /> : null;
       return (
         <ListLine {...frame}>
           <Tooltip
@@ -230,7 +259,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
                     <span className="flex min-w-0 text-label font-normal"><BranchFacts agent={agent} commits={row.commits} against={against ?? ""} /></span>
                   </span>
                 </>, LINE_CARD)
-              : press(isQuiet ? INK.quiet : INK.plain, NAME_STEP[row.level === 2 && row.section === "remotes" ? 2 : 1], <>
+              : press(isQuiet ? INK.quiet : row.standing === "notMerged" ? INK.strong : INK.plain, NAME_STEP[row.level === 2 && row.section === "remotes" ? 2 : 1], <>
                   {mark === null ? null : <Mark>{mark}</Mark>}
                   {name}
                   {/* While its files change the last commit's age says less than that. */}

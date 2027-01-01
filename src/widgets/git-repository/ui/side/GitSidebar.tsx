@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardE
 import { Search } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
 
-import type { ListedRefs, PastDefault } from "@/shared/contract/git-history";
+import type { ListedRefs, LocalBranch, PastDefault } from "@/shared/contract/git-history";
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
@@ -13,7 +13,7 @@ import { TooltipProvider } from "@/shared/ui/hints/tooltip";
 import { GIT_EDGE, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
-import type { AgentState } from "../../lib/agents-on-branches";
+import { withoutIdle, type AgentState } from "../../lib/agents-on-branches";
 import { branchesByNeed } from "../../lib/branches-by-need";
 import { placeId, type GitPlace } from "../../lib/git-place";
 import { foldsOver, namesIn, NAMES_AT_A_LOOK, PLACE_HEIGHT, rowOver, SIDE_ROW_HEIGHT, sideItems, sideParts, sideRows, type SideRow } from "../../lib/side-rows";
@@ -55,7 +55,7 @@ const isSameStand = (kept: Known, latest: Known) => kept.refs !== null && stands
  * needs the person, and the names looked for less often. One press opens a name in the list beside, and
  * changes nothing on disk.
  */
-export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: latestPast, agents: latestAgents, said, dropped, left, changes, reading, place, fold, picker, onOpen, onNewBranch }: Here & {
+export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: latestPast, agents: everyAgent, said, dropped, left, changes, reading, place, fold, picker, onOpen, onNewBranch, onDeleteMerged }: Here & {
   ref: Ref<HTMLElement>;
   vaultPath: string;
   /** Deleted stashes that can still be put back. */
@@ -71,6 +71,8 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
   onOpen: (place: GitPlace) => void;
   /** Asks for a branch that starts from the checked-out commit. */
   onNewBranch: () => void;
+  /** Asks which of the merged branches to delete. */
+  onDeleteMerged: (merged: readonly LocalBranch[]) => void;
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
@@ -78,11 +80,12 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
   const [folds, setFolds] = useArrivalMemory<ReadonlyMap<string, boolean>>(`${vaultPath}:git-folds`, NO_FOLDS);
   const [typed, setTyped] = useState("");
 
+  const latestAgents = useMemo(() => withoutIdle(everyAgent), [everyAgent]);
   const latest = useMemo<Known>(() => ({ refs: latestRefs, past: latestPast, agents: latestAgents }), [latestRefs, latestPast, latestAgents]);
   const [{ refs, past, agents }, aim] = useHeldWhileAimed(latest, isSameStand);
   const need = useMemo(() => (refs === null ? null : branchesByNeed(refs, past, agents)), [refs, past, agents]);
 
-  const inks = useBranchInks(vaultPath, agents);
+  const inks = useBranchInks(vaultPath, everyAgent);
 
   const openId = placeId(place);
   const checkedOut = latestRefs?.head.kind === "branch" ? latestRefs.head.name : null;
@@ -108,13 +111,13 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
   const against = past?.against ?? null;
   const { places, wellItems, foot, listOfRow } = useMemo(() => {
     const parts = sideParts(rows);
-    const words = (count: number) => ({ text: t("side.notInYet", { branch: against ?? "" }), beside: format.number(count) });
+    const words = (count: number) => ({ text: t("side.notMerged"), beside: format.number(count) });
     const sections = parts.foot.map(({ head, body }) => ({ head, key: rows[head]!.key, items: sideItems(rows, body, words), body }));
     const lists = new Map<number, string>();
     for (const index of parts.branches) lists.set(index, "branches");
     for (const { key, body } of sections) for (const index of body) lists.set(index, key);
     return { places: parts.places, wellItems: sideItems(rows, parts.branches, words), foot: sections, listOfRow: lists };
-  }, [rows, against, t, format]);
+  }, [rows, t, format]);
 
   /** How often a person folded or unfolded something. */
   const [folded, setPressed] = useState(0);
@@ -208,11 +211,11 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
     // The checked-out branch has no row, and History holds its commits.
     const isOpen = row.key === openId || (isHereOpen && row.key === "history" && !isLooking);
     return (
-      <SideLine key={isLeaving ? `leaving ${line.key}` : line.key} line={line} isLeaving={isLeaving} row={row} index={isLeaving ? -1 : index} isOpen={!isLeaving && isOpen} isFlat={isLooking} reading={reading} against={against} ageOf={ageOf} inks={inks} tabIndex={tabIndex} onFocus={onFocus} onPress={() => press(row)} onNewBranch={onNewBranch} />
+      <SideLine key={isLeaving ? `leaving ${line.key}` : line.key} line={line} isLeaving={isLeaving} row={row} index={isLeaving ? -1 : index} isOpen={!isLeaving && isOpen} isFlat={isLooking} reading={reading} against={against} ageOf={ageOf} inks={inks} tabIndex={tabIndex} onFocus={onFocus} onPress={() => press(row)} onNewBranch={onNewBranch} onDeleteMerged={() => onDeleteMerged(need?.merged ?? [])} />
     );
   };
   const drawLine = (line: DrawnLine, tabIndex: number, isLeaving: boolean) =>
-    line.item.kind === "row" ? lineOf(line.item.index, line, tabIndex, isLeaving) : <SideHeading key={isLeaving ? `leaving ${line.key}` : line.key} line={line} isLeaving={isLeaving} />;
+    line.item.kind === "row" ? lineOf(line.item.index, line, tabIndex, isLeaving) : <SideHeading key={isLeaving ? `leaving ${line.key}` : line.key} line={line} against={against} isLeaving={isLeaving} />;
   /** A line of a list that is always whole. */
   const stillLine = (index: number, top: number, height: number) => lineOf(index, { item: { kind: "row", key: rows[index]!.key, height, index }, key: rows[index]!.key, top, height }, index === focusIndex ? 0 : -1);
 

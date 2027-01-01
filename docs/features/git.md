@@ -278,15 +278,22 @@ less often.
   this repository does not hold, a line over the list says so.
   History stays lit while the checked-out branch's own commits are open.
 - **Branches**, each once, with the time of its last commit:
-  1. those with an agent, two lines high: waiting for the person, then working, then
-     open. Five are shown, and *Show 3 more* unfolds the others;
+  1. those with an agent, two lines high: waiting for the person, then working. Five are
+     shown, and *Show 3 more* unfolds the others. An agent that only stands open is not
+     said here;
   2. the default branch, the one `origin/HEAD` names, else `main` or `master`;
-  3. *Not in main yet*, the newest commit first: ten, and the others folded. A branch
-     whose commits Git could not count stands here;
-  4. *All in main*, folded.
+  3. *Not merged yet*, the newest commit first: ten, and the others folded. At its right
+     end each says how many commits it has that the default branch lacks, and the hint of
+     the group names that branch, such as `origin/main`. A squashed merge leaves those
+     commits out of it, so such a branch stays here, and so does one whose commits Git
+     could not count;
+  4. *In use in other worktrees*, merged or not, folded at first;
+  5. *Merged*: the default branch has every commit. Folded at first when there are more
+     than five. Its press *Choose to delete…* is under
+     [Branches and stashes](#branches-and-stashes).
 
-  The names of the groups say what is measured against, such as `origin/main`. The
-  counts come after the names: until then, and without a default branch, all stand in
+  An empty group is not drawn. The counts come after the names, in one read of Git for
+  the whole list: until then, and without a default branch, all stand in
   one list. The order changes at once, never while the pointer moves over it. A name
   too long for its row is cut in its middle; its hint says it whole, with the
   worktree that has the branch open and the commits to pull as of the last fetch.
@@ -295,8 +302,8 @@ less often.
   on a branch the most pressing one is said.
 - **Changing.** Where a file of a worktree changed in the last two minutes, its branch
   wears a moving dot and says *Changing*, there and in History, whatever program wrote
-  it: another agent, a terminal or the person. It keeps its place, and one that would be
-  folded takes the last place in sight. History's dot stands still while the sidebar moves one. An agent seen
+  it: another agent, a terminal or the person. It keeps its place, in a
+  folded group too. History's dot stands still while the sidebar moves one. An agent seen
   working or waiting there says so instead. At the head of the sidebar what the branch
   itself has to say comes first, and *Changing* gives way to it. It follows Work's *Watch file changes* switch, on
   macOS, and it goes on beside a terminal that has the
@@ -392,6 +399,20 @@ to stand in the row.
   - Before the first commit there is nothing to start from: the press says to make it first.
   - *Create in a new worktree…* opens the window of a new worktree with the name and the
     start filled in. While an agent works in this folder it is the panel's own act.
+- **Choose to delete…**, beside *Merged* in the sidebar, asks once: every merged branch
+  is listed, and the press says how many go. All are ticked but those a person most likely
+  keeps: a long-lived name such as `develop`, and a branch on the newest commit of the
+  default branch, which was most likely just made. The question names what they were
+  measured against: the default branch as last fetched, `origin/main`, or the local `main`
+  where there is no remote or `main` is ahead of it. Only names on this computer go, and
+  those on the remote stay. Git looks again at the press: a branch that moved, that a
+  worktree uses or rebases, that has commits the default branch lacks, that Git holds a
+  lock on, or that is the default branch stays and is named with its reason. On a disk that
+  folds letter case, names are compared without it. A card then says how many can be
+  brought back, those of earlier presses included until it is closed. Its *Undo* makes each
+  again at its commit, with what it followed; one whose name is in use or whose commit Git
+  has thrown away is named, and the others come back. An agent at work in the folder holds
+  neither back, since no file changes; another act of Git does, and the question says so.
 - **Stash** puts every uncommitted file aside, new ones included and ignored ones
   not, under the branch's name. **Pop** brings them back. **Delete** asks first; a
   deleted stash stays in its section, in a quieter ink, and can be put back until

@@ -22,7 +22,7 @@ import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
 import { openWorktreeInWork } from "@/shared/lib/navigation/session-arrival";
-import { agentsOnBranches, CHANGES, GitSidebar, GithubProvider, HereBand, HeadLine, SideFoldedOver, pushHeldBy, refreshChangedFileCount, Repository, useChangingWorktrees, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useBranchInks, useSideFold, placeId, SwitchQuestion, MergeDrag, MergeQuestion, mergeSourceOf, switchToOf, startOf, RowMenu, type MenuOf, MergeNoticeCard, placeOfId, useMerge, FoundAsideNotice, standingOfFound, useFoundAside, useGithub, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
+import { agentsOnBranches, CHANGES, GitSidebar, GithubProvider, HereBand, HeadLine, SideFoldedOver, pushHeldBy, refreshChangedFileCount, Repository, useChangingWorktrees, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useBranchInks, useSideFold, placeId, SwitchQuestion, BranchesNoticeCard, DeleteBranchesQuestion, MergeDrag, MergeQuestion, mergeSourceOf, switchToOf, startOf, RowMenu, type MenuOf, MergeNoticeCard, placeOfId, useMerge, FoundAsideNotice, standingOfFound, useFoundAside, useGithub, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
 
 import { closePullNotice, pullNotices, standingOfPull } from "../model/pull-notice";
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
@@ -343,6 +343,15 @@ export function GitPage({ search }: { search: GitSearch }) {
     refs === null ? null : <BranchFinder id={id} refs={refs} inks={inks} onPick={closing(close, branchPresses.onPick)} onNew={closing(close, branchPresses.onNew)} />;
   const band = status && { status, refs, past, agents, said: bar && hasBandWords(bar) ? <BandWords reading={bar} /> : null };
   /** What an act or Git has to say, right under the bar. */
+  const askDelete = (merged: readonly LocalBranch[]) => {
+    const remotes = (refs?.remotes ?? []).map(({ name }) => name);
+    branchActs.askDelete({
+      branches: merged.map(({ name, hash, committedAt }) => ({ name, hash, committedAt })),
+      unticked: past?.likelyKept ?? [],
+      against: past?.against ?? "",
+      remote: github.repository !== null ? "GitHub" : (remotes.find((name) => name === "origin") ?? remotes[0] ?? null),
+    });
+  };
   const notes = (
     <>
       {turnWait ? <SyncAnswer message={{ tone: "said", place: "line", text: t("turnWait", { behind: turnWait.behind }) }} takesFocus={false} /> : null}
@@ -350,6 +359,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       {stage === "ready" && standingPull !== null ? <PullNoticeCard notice={standingPull} failureLookup={failureLookup} takesFocus={pressed} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={() => closePullNotice(top)} /> : null}
       {stage === "ready" && standingFound !== null ? <FoundAsideNotice notice={standingFound} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={branchActs.closeFound} /> : null}
       {stage === "ready" && branchActs.mergeNotice !== null ? <MergeNoticeCard notice={branchActs.mergeNotice} onClose={branchActs.closeMergeNotice} /> : null}
+      {stage === "ready" && branchActs.branchesNotice !== null ? <BranchesNoticeCard notice={branchActs.branchesNotice} canComeBack={branchActs.deletedBranches.length} isBusy={branchActs.running === "restoreBranches"} onUndo={() => void branchActs.restoreBranches()} onClose={branchActs.closeBranchesNotice} /> : null}
       {bar && (!bar.presses || origin !== null) && remote.open ? (
         <ConnectRemote
           url={remote.url}
@@ -369,7 +379,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   );
   const syncBar = bar && band ? (
     <SyncBar
-      band={!side.isAway ? null : <HereBand {...band} said={bar && band.said ? <BandWords reading={bar} isBesideAgent={agents.has(status?.branch ?? "")} /> : null} picker={side.isOver ? null : picker} isOpen={place.kind === "history"} isInBar fold={side.isOver ? null : side} foldRef={openerRef} />}
+      band={!side.isAway ? null : <HereBand {...band} said={bar && band.said ? <BandWords reading={bar} isBesideAgent={(agents.get(status?.branch ?? "") ?? "open") !== "open"} /> : null} picker={side.isOver ? null : picker} isOpen={place.kind === "history"} isInBar fold={side.isOver ? null : side} foldRef={openerRef} />}
         reading={bar}
       upstream={status?.upstream ?? null}
         lastFetchMs={lastFetchMs}
@@ -465,7 +475,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       {stage === "ready" ? null : notes}
       {stage === "ready" && vaultPath && status ? (
         <div className="relative flex min-h-0 flex-1">
-          {side.isShown || side.isLeaving ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} {...band!} dropped={branchActs.dropped} left={branchActs.left} changes={changedFiles} reading={reading} place={place} fold={side} picker={picker} onOpen={goTo} onNewBranch={() => askNewBranch({ name: "", start: null })} /> : null}
+          {side.isShown || side.isLeaving ? <GitSidebar ref={sideRef} key={vaultPath} vaultPath={vaultPath} {...band!} dropped={branchActs.dropped} left={branchActs.left} changes={changedFiles} reading={reading} place={place} fold={side} picker={picker} onOpen={goTo} onNewBranch={() => askNewBranch({ name: "", start: null })} onDeleteMerged={askDelete} /> : null}
           {side.isOver ? <div aria-hidden data-testid="git-side-outside" onPointerDown={side.close} className="absolute inset-0 z-9" /> : null}
           {/* The second press of a double one would else reach the list under it. */}
           {side.isLeaving && side.isNarrow ? <div aria-hidden data-testid="git-side-leaving" className="absolute inset-y-0 left-0 z-9 w-(--git-side-w)" /> : null}
@@ -566,6 +576,7 @@ export function GitPage({ search }: { search: GitSearch }) {
         />
       ) : null}
       <MergeQuestion vaultPath={vaultPath ?? ""} asked={merge.asked} onMerge={() => void merge.go()} onStop={merge.stop} onCancel={merge.cancel} onAgain={merge.again} onSee={branchActs.see} />
+      <DeleteBranchesQuestion asked={branchActs.toDelete} isBusy={running !== null || branchActs.running !== null} onDelete={(branches) => void branchActs.deleteBranches(branches)} onCancel={() => branchActs.askDelete(null)} />
       <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={() => {
         const isForNew = branchActs.asked?.goal.kind === "create";
         branchActs.cancel();

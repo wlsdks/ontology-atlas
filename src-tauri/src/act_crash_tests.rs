@@ -74,6 +74,12 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("branch_create", |door| branch_scene("branch_create", door)),
     ("branch_merge", |door| branch_scene("branch_merge", door)),
     ("branch_switch", |door| branch_scene("branch_switch", door)),
+    ("branches_delete", |door| {
+        branch_scene("branches_delete", door)
+    }),
+    ("branches_restore", |door| {
+        branch_scene("branches_restore", door)
+    }),
     #[cfg(target_os = "macos")]
     ("build_output_clear", clearing_scene),
     #[cfg(target_os = "macos")]

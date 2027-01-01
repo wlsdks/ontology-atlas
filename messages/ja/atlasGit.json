@@ -562,8 +562,12 @@
     "files": "ファイル{count, number}件",
     "lastCommitAt": "最後のコミット{when}",
     "showMore": "ほか{count, number}件を表示",
-    "notInYet": "まだ{branch}に入っていないブランチ",
-    "allIn": "すべて{branch}に入ったブランチ"
+    "notMerged": "未マージ",
+    "notMergedHint": "数字は{branch}にないコミットの数です。",
+    "elsewhere": "別のワークツリーで使用中",
+    "merged": "マージ済み",
+    "mergedHint": "コミットはすべて{branch}にあります。",
+    "commits": "コミット{count, number}件"
   },
   "place": {
     "notHeld": "{count, plural, =0 {コミットはすべて{branch}にあります} other {{branch}にないコミット#件}}",
@@ -1309,6 +1313,33 @@
       "moved": "その間に変わった{count, number}ファイルはそのままにしました：{names}",
       "unknown": "最後まで終わったか分かりません。Changesで確認してください。",
       "unknownThere": "最後まで終わったか分かりません。{folders}のファイルを確認してください。"
+    }
+  },
+  "deleteBranches": {
+    "press": "選んで削除…",
+    "title": "マージ済みのブランチ{count, number}件を削除しますか？",
+    "none": "削除するブランチを選んでください",
+    "held": "コミットはすべて{branch}にあります。",
+    "names": "このコンピューターのブランチ名だけが消えます。",
+    "namesAndRemote": "このコンピューターのブランチ名だけが消え、{remote}のブランチはそのままです。",
+    "list": "削除するブランチ",
+    "go": "ブランチ{count, number}件を削除",
+    "done": "ブランチ{count, number}件を削除しました",
+    "nothing": "削除したブランチはありません",
+    "undo": "元に戻す",
+    "undone": "ブランチ{count, number}件を元に戻しました",
+    "notUndone": "元に戻したブランチはありません",
+    "left": {
+      "moved": "その間にコミットが変わったため残しました：{names}",
+      "open-in": "別のワークツリーで使用中のため残しました：{names}",
+      "not-merged": "{branch}にないコミットがあるため残しました：{names}",
+      "reserved": "デフォルトブランチか、Atlasが元に戻せない名前のため残しました：{names}",
+      "locked": "Gitがロックしているため残しました：{names}",
+      "gone": "すでにないブランチです：{names}"
+    },
+    "notBack": {
+      "name-taken": "同じ名前がすでに使われているため元に戻しませんでした：{names}",
+      "commit-gone": "コミットがGitに残っていないため元に戻せませんでした：{names}"
     }
   }
 }
