@@ -94,6 +94,9 @@ export function ticketOf({ text, takes }: Pick<StartBox, 'text' | 'takes'>, repo
   return writesTicket && text.trim() !== '' ? { is: 'written', asked: text } : undefined;
 }
 
+/** The box meant for another project: what was chosen in the one before says nothing there. */
+export const meantFor = (project: string): Partial<StartBox> => ({ project, branch: null, startsFrom: null, goesOnWith: null, account: null, place: null, model: null, rules: null, preview: null, newBranch: null, refusal: null });
+
 export const emptyStartBox = (id: string): StartBox => ({ ...boxOf({}, ''), id });
 
 /** What a person writes to start a task, what Atlas would make of it, and the start itself. */

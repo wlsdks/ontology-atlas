@@ -17,11 +17,12 @@ import type { ListRow } from '@/widgets/work-monitor';
 import { useRowWords } from './came/use-came-words';
 import type { RowCame } from './came/what-came';
 import { LEFT_GLYPH, useLeftWords } from './left/use-left-words';
+import { useUnsentNotes } from './left/use-unsent-notes';
 import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
 import { Stem, type StemPlace } from './list/Stem';
 import { isUnseen as isUnseenEnd } from './list/rests/rest-of-row';
-import { askedCommandOf, glyphOf, saysLeft } from './row-line';
+import { askedCommandOf, glyphOf, isAtRest, saysLeft } from './row-line';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { TaskState, type TaskSpell } from './TaskState';
 import { useAgeAt, useRoundAgeAt } from './use-age-at';
@@ -90,7 +91,11 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   const agentGlyph = came?.glyph ?? glyphOf(task, session, spell, stands);
   const restsWell = task !== null && !waits && !isStopping && saysLeft(task, { came, glyph: agentGlyph, stands, isReopened: spell.isReopened });
   const left = restsWell ? leftThere : null;
-  const leftWords = useLeftWords(left);
+  // An agent the person stopped is the one they most likely write to.
+  const saysNotes = restsWell || (task !== null && !waits && !isStopping && !isUnread && stands?.is !== 'failed' && isAtRest(session, { of: task, spell, stands }));
+  const unsentNotes = useUnsentNotes(saysNotes && task ? task.id : null);
+  const wordsOfLeft = useLeftWords(left);
+  const leftWords = unsentNotes ?? wordsOfLeft;
   // What nobody looked at is news before what is left of it.
   const glyph = waits ? 'waits' : left && !isUnread ? LEFT_GLYPH[left.is] : agentGlyph;
   const heardAskedAt = stands?.is === 'waits' ? stands.ask?.askedAt : null;
@@ -148,7 +153,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
             <span className="flex items-center gap-1.5">
               {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />}
               {agentName === null ? null : <span data-testid="work-row-agent" title={agentName} className={isAgentNameSeen ? 'max-w-20 flex-none truncate text-label leading-label text-[color:var(--color-text-secondary)]' : 'sr-only'}>{agentName}</span>}
-              <span className="min-w-0 flex-1">{leftWords !== null && !isRemoving && !isNotDeleted && !stayedListed ? <CameState says={leftWords} isRed={false} isStrong={chosen || isUnread} /> : cameWords !== null && !isRemoving && !isNotDeleted ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} isRemoving={isRemoving} stayedListed={stayedListed} isNotDeleted={isNotDeleted} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
+              <span className="min-w-0 flex-1">{leftWords !== null && !isRemoving && !isNotDeleted && !stayedListed ? <CameState says={leftWords} isRed={false} isStrong={chosen || isUnread} isForYou={unsentNotes !== null} /> : cameWords !== null && !isRemoving && !isNotDeleted ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} isRemoving={isRemoving} stayedListed={stayedListed} isNotDeleted={isNotDeleted} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
               {leftWords === null && (glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
             </span>
           )}
@@ -209,8 +214,8 @@ function StillWords({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** What came of the task, in the place and height of what its agent does. */
-function CameState({ says, isRed, isStrong }: { says: string; isRed: boolean; isStrong: boolean }) {
-  return <span data-testid="work-task-state" title={says} className={cn('block h-4 truncate text-label leading-label tabular-nums', isRed ? 'text-[color:var(--workshop-act-text)]' : isStrong ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>{says}</span>;
+function CameState({ says, isRed, isStrong, isForYou = false }: { says: string; isRed: boolean; isStrong: boolean; /** It waits for a press of the person. */ isForYou?: boolean }) {
+  return <span data-testid="work-task-state" title={says} className={cn('block h-4 truncate text-label leading-label tabular-nums', isRed ? 'text-[color:var(--workshop-act-text)]' : isForYou ? 'text-[color:var(--color-text-primary)]' : isStrong ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>{says}</span>;
 }
 
 /** What a waiting agent asks: its whole command, the agent's own note of one that would not fit, or its question where no command is known. */

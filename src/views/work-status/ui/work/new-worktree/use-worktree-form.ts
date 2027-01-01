@@ -16,7 +16,7 @@ import { startPressOf, type StartPress } from '../../../model/work/start-press';
 import type { TaskProject, TaskProjects } from '../../../model/work/task-projects';
 import { useBranchChoices, type BranchesThere } from '../../../model/work/use-branch-choices';
 import { useStartAccounts, type StartAccounts } from './use-start-accounts';
-import { boxOf, type Refusal, type StartBox } from '../../../model/work/start-boxes';
+import { boxOf, meantFor, type Refusal, type StartBox } from '../../../model/work/start-boxes';
 import type { DeskState, WorkDesk } from '../../../model/work/work-desk';
 
 /** A pause in typing this long asks what a start would do. */
@@ -189,8 +189,6 @@ export function useWorktreeForm({ boxKey, task, repository, repositoryName, proj
       // What stands there goes only with the answer, so that no line blinks at a mere look.
       void desk.previewBox(boxKey, readable).then(() => desk.editBox(boxKey, { refusal: null }));
     },
-    chooseProject: (path) => {
-      desk.editBox(boxKey, { project: path, branch: null, startsFrom: null, goesOnWith: null, account: null, place: null, model: null, rules: null, preview: null, newBranch: null, refusal: null });
-    },
+    chooseProject: (path) => desk.editBox(boxKey, meantFor(path)),
   };
 }

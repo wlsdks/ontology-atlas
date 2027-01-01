@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
-import { fileAfter, fileKeyAct, keyboardAfterClosing, neighbourOf, rests, type Look, type TaskFile } from './open-file';
+import { fileAfter, fileKeyAct, keyboardAfterClosing, neighbourOf, readingOf, rests, type Look, type TaskFile } from './open-file';
 
 const finished = (endedAtMs: number | null): Pick<RunningAgent, 'state' | 'line'> => ({ state: 'finished', line: { kind: 'finished', endedAtMs, files: null, sinceMs: null } });
 const atRest: Look = { keyboard: 'terminal', doesRest: true, isTypingInSight: true };
@@ -60,11 +61,14 @@ describe('the rule of the open file', () => {
 
 const key = (name: string, patch: Partial<KeyboardEvent> = {}) => fileKeyAct({ key: name, repeat: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...patch });
 
-it('acts on Escape once and on the arrows alone', () => {
+it('acts on Escape once, on the arrows, and on what writes, deletes and sends a note', () => {
   expect([key('Escape'), key('ArrowLeft'), key('ArrowRight'), key('ArrowRight', { repeat: true })]).toEqual(['close', 'before', 'after', 'after']);
   expect(key('Escape', { repeat: true })).toBeNull();
   for (const held of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const) expect(key('ArrowLeft', { [held]: true })).toBeNull();
-  for (const other of ['ArrowUp', 'ArrowDown', ' ', 'Tab', 'Enter', 'Home']) expect(key(other)).toBeNull();
+  expect([key('ArrowUp'), key('ArrowDown', { repeat: true }), key('ArrowDown', { shiftKey: true })]).toEqual(['up', 'down', 'reach-down']);
+  expect([key('Enter'), key('Backspace'), key('Enter', { [isApplePlatform() ? 'metaKey' : 'ctrlKey']: true })]).toEqual(['write', 'remove', 'send']);
+  for (const once of [{ repeat: true }, { shiftKey: true }, { altKey: true, ctrlKey: true }]) expect(key('Enter', once)).toBeNull();
+  for (const other of [' ', 'Tab', 'Home', 'PageDown']) expect(key(other)).toBeNull();
 });
 
 it('goes to the file before or after, stops at the ends, and goes on from the place of one that left', () => {
@@ -72,4 +76,10 @@ it('goes to the file before or after, stops at the ends, and goes on from the pl
   expect([neighbourOf(paths, 'b', 1, 'before'), neighbourOf(paths, 'b', 1, 'after')]).toEqual(['a', 'c']);
   expect([neighbourOf(paths, 'a', 0, 'before'), neighbourOf(paths, 'c', 2, 'after')]).toEqual([null, null]);
   expect([neighbourOf(paths, 'gone', 1, 'before'), neighbourOf(paths, 'gone', 1, 'after')]).toEqual(['a', 'b']);
+});
+
+it('takes the changes of a task as read once a file was opened after its agent last came to rest', () => {
+  const at = (openedAtMs: number | null, turnEndedAtMs: number | null, isOpen = false) => readingOf({ isOpen, openedAtMs, turnEndedAtMs });
+  expect([at(null, 100), at(90, 100), at(110, 100), at(null, null), at(90, null)]).toEqual(['unread', 'unread', 'read', 'unread', 'read']);
+  expect(at(90, 100, true)).toBe('open');
 });

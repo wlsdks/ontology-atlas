@@ -2,7 +2,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 type Named = Pick<StartedTask, 'id' | 'session' | 'otherConversation'>;
 
-/** After a restart of Atlas a task goes by the id of its first conversation, so it is kept by each of them. */
+/** Where an older build kept no id, a restart of Atlas names the work by its first conversation, so each is kept by all of them. */
 const namesOf = ({ id, session, otherConversation }: Named): string[] => [...new Set([id, session, ...(otherConversation ? [otherConversation.session] : [])])];
 
 export const isKeptInList = (kept: readonly string[], task: Named): boolean => namesOf(task).some((name) => kept.includes(name));

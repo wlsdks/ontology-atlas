@@ -209,7 +209,7 @@ test.describe("Moving about in Work", () => {
     await expect(page.getByTestId("board-group-works").getByTestId("board-row")).toHaveCount(4);
   });
 
-  test("keeps each session's number away from the page, and starts over for another repository", async ({ page }) => {
+  test("keeps each session's number away from the page, and keeps it where another folder joins the list for a new task", async ({ page }) => {
     await openMonitorFour(page);
     await elsewhereRowOf(page, "Lint rules").click();
     await expect(openRow(page)).toHaveText(/^Lint rules/);
@@ -228,11 +228,12 @@ test.describe("Moving about in Work", () => {
       internals.invoke = (command, args) => (command === "pick_source_directory" ? Promise.resolve(other) : invoke(command, args));
     }, `${REPO_ROOT}-two`);
     await chooseOtherFolder(page);
-    await expect(page.getByTestId("work-project")).toBeVisible();
+    await expect(page.getByTestId("work-box-project")).toContainText("-two");
+    await expect(page.getByTestId("work-project-name")).toHaveCount(2);
     expect(query(page)).toBe("?task=new");
     await elsewhereRowOf(page, "Lint rules").click();
     await expect(openRow(page)).toHaveText(/^Lint rules/);
-    expect(query(page), "a key is never given twice").not.toBe(kept);
+    expect(query(page), "the repository on show is the same one").toBe(kept);
   });
 });
 

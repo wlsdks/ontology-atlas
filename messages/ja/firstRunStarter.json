@@ -45,6 +45,7 @@
   "buildFromCodeSafetyFound": "新しく作らず、このフォルダーにあるマップをそのまま開きます。",
   "buildFromCodeFoundGo": "マップを開く",
   "buildFromCodeChooseAnother": "別のフォルダを選ぶ",
+  "buildFromCodeEndsTalk": "マップを開くと、今この会話で作業中のエージェントは止まります。すでに変更したファイルはそのまま残ります。",
   "buildFromCodeAgentReads": "{agent}がすぐにコードを読み始めます。読んだコードは{provider}に送られ、ファイルはこのコンピュータに残ります。",
   "buildFromCodeUnknownProvider": "{agent}が使うAIサービス"
 }

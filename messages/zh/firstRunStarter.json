@@ -45,6 +45,7 @@
   "buildFromCodeSafetyFound": "不会新建，直接打开此文件夹里已有的地图。",
   "buildFromCodeFoundGo": "打开地图",
   "buildFromCodeChooseAnother": "选择其他文件夹",
+  "buildFromCodeEndsTalk": "打开地图后，正在这段对话中工作的智能体会停止。已经改动的文件会保留。",
   "buildFromCodeAgentReads": "{agent} 会马上开始读取代码。读取的代码会发给 {provider}，文件留在这台电脑上。",
   "buildFromCodeUnknownProvider": "{agent} 使用的 AI 服务"
 }

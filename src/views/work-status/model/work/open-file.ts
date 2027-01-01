@@ -1,3 +1,4 @@
+import { holdsCommandKey } from '@/shared/lib/keyboard/command-key';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
 /** The one place that has the keyboard, as far as an open file is concerned. */
@@ -44,14 +45,29 @@ export function fileAfter(file: TaskFile | null, moment: FileMoment): TaskFile |
   return { ...file, isOpen: false };
 }
 
+/** `unread`: no changed file was opened since the agent last came to rest. */
+export type Reading = 'unread' | 'open' | 'read';
+
+export function readingOf({ isOpen, openedAtMs, turnEndedAtMs }: { isOpen: boolean; openedAtMs: number | null; turnEndedAtMs: number | null }): Reading {
+  if (isOpen) return 'open';
+  return openedAtMs !== null && openedAtMs > (turnEndedAtMs ?? -Infinity) ? 'read' : 'unread';
+}
+
 /** Where the keyboard goes as the person closes the file: a second Escape must not cancel a question. */
 export const keyboardAfterClosing = (doesRest: boolean): 'terminal' | 'row' => (doesRest ? 'terminal' : 'row');
 
-export type FileKeyAct = 'close' | 'before' | 'after';
+/** `up` and `down` move the line that is marked, `reach` marks more; the last three are about a note on it. */
+export type FileKeyAct = 'close' | 'before' | 'after' | 'up' | 'down' | 'reach-up' | 'reach-down' | 'write' | 'remove' | 'send';
 
 /** What a key does in the file; `null` leaves it to the browser. */
 export function fileKeyAct({ key, repeat, altKey, ctrlKey, metaKey, shiftKey }: Pick<KeyboardEvent, 'key' | 'repeat' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>): FileKeyAct | null {
-  if (altKey || ctrlKey || metaKey || shiftKey) return null;
+  if (key === 'Enter' && !altKey && !shiftKey && holdsCommandKey({ metaKey, ctrlKey }) && metaKey !== ctrlKey) return repeat ? null : 'send';
+  if (altKey || ctrlKey || metaKey) return null;
+  if (key === 'ArrowUp') return shiftKey ? 'reach-up' : 'up';
+  if (key === 'ArrowDown') return shiftKey ? 'reach-down' : 'down';
+  if (shiftKey) return null;
+  if (key === 'Enter') return repeat ? null : 'write';
+  if (key === 'Backspace' || key === 'Delete') return repeat ? null : 'remove';
   if (key === 'Escape') return repeat ? null : 'close';
   if (key === 'ArrowLeft') return 'before';
   return key === 'ArrowRight' ? 'after' : null;

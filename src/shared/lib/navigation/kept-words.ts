@@ -18,6 +18,15 @@ export function holdsKeptWords(): boolean {
   return places.size > 0;
 }
 
+const PICTURE = ':picture';
+/** The key of a pasted picture at `place`, whose words outlive the app and it does not. */
+export const pictureOf = (place: string): string => `${place}${PICTURE}`;
+
+/** Whether pasted pictures are all that would be lost. */
+export function holdsPicturesOnly(): boolean {
+  return places.size > 0 && [...places].every((key) => key.endsWith(PICTURE));
+}
+
 export function subscribeKeptWords(listener: () => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);

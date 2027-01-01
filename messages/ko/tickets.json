@@ -393,8 +393,8 @@
   "standing": {
     "not-begun": "시작 전",
     "works": "작업 중",
-    "waits": "답 기다림",
-    "rests": "쉬는 중",
+    "waits": "내 답 기다림",
+    "rests": "에이전트 끝남",
     "done": "머지 대기",
     "merged": "머지됨",
     "gone": "브랜치 없음",

@@ -31,7 +31,7 @@ const tree = (left: Left, readAtMs = 0): LeftTree => ({ id: 'w', name: 'cart', i
 const onContinue = vi.fn(async () => 'terminal' as string | null);
 const element = (patch: Partial<NextStepProps>) => (
   <IntlProvider locale="en" messages={en}>
-    <NextStep task={{ ...startedTask, id: `task-${id}`, canContinue: true }} tree={tree({ is: 'uncommitted', count: 1 })} base="main" isAtRest isAsked={false} isElsewhere={false} onContinue={onContinue} nowMs={nowMs} {...patch} />
+    <NextStep task={{ ...startedTask, id: `task-${id}`, canContinue: true }} tree={tree({ is: 'uncommitted', count: 1 })} base="main" isAtRest isAsked={false} isElsewhere={false} onContinue={onContinue} isNext nowMs={nowMs} {...patch} />
   </IntlProvider>
 );
 const clickAtOnce = (testId: string) => act(async () => void fireEvent.click(screen.getByTestId(testId)));

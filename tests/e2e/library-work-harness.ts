@@ -356,6 +356,12 @@ export async function installLibraryWorkHarness(
         if (value === vaultRoot) return "";
         return value.startsWith(`${vaultRoot}/`) ? value.slice(vaultRoot.length + 1) : value;
       };
+      /** A path under the folder that is read, which may stand inside the one that was picked. */
+      const readPath = ({ rootPath, relativePath }: Record<string, unknown>) => {
+        const path = relative(relativePath);
+        const inside = typeof rootPath === "string" && rootPath.startsWith(`${vaultRoot}/`) ? relative(rootPath) : "";
+        return [inside, path].filter(Boolean).join("/");
+      };
       const store = (path: string, content: string) => {
         nextMtime = writesNow ? Math.max(nextMtime + 1, Date.now()) : nextMtime + 1;
         files[path] = content;
@@ -458,9 +464,9 @@ export async function installLibraryWorkHarness(
           const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
           return { relativePath, sha256: [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("") };
         }));
-        if (command === "list_vault_directory") { const directory = relative(args.relativePath); const prefix = directory ? `${directory}/` : ""; const entries = new Map<string, "file" | "directory">(); for (const file of Object.keys(files)) { if (!file.startsWith(prefix)) continue; const rest = file.slice(prefix.length); if (!rest) continue; const [name, child] = rest.split("/"); entries.set(name, child ? "directory" : "file"); } return Promise.resolve([...entries].map(([name, kind]) => ({ name, kind }))); }
-        if (command === "read_vault_text_file") { const path = relative(args.relativePath); if (!(path in files)) return Promise.reject(new Error(`missing ${path}`)); return Promise.resolve({ text: files[path], lastModified: mtimes[path] ?? nextMtime }); }
-        if (command === "read_vault_binary_file") { const path = relative(args.relativePath); if (!(path in files)) return Promise.reject(new Error(`missing ${path}`)); const body = new TextEncoder().encode(files[path]); const stamped = new Uint8Array(8 + body.length); new DataView(stamped.buffer).setBigUint64(0, BigInt(mtimes[path] ?? nextMtime), true); stamped.set(body, 8); return Promise.resolve(stamped.buffer); }
+        if (command === "list_vault_directory") { const directory = readPath(args); const prefix = directory ? `${directory}/` : ""; const entries = new Map<string, "file" | "directory">(); for (const file of Object.keys(files)) { if (!file.startsWith(prefix)) continue; const rest = file.slice(prefix.length); if (!rest) continue; const [name, child] = rest.split("/"); entries.set(name, child ? "directory" : "file"); } return Promise.resolve([...entries].map(([name, kind]) => ({ name, kind }))); }
+        if (command === "read_vault_text_file") { const path = readPath(args); if (!(path in files)) return Promise.reject(new Error(`missing ${path}`)); return Promise.resolve({ text: files[path], lastModified: mtimes[path] ?? nextMtime }); }
+        if (command === "read_vault_binary_file") { const path = readPath(args); if (!(path in files)) return Promise.reject(new Error(`missing ${path}`)); const body = new TextEncoder().encode(files[path]); const stamped = new Uint8Array(8 + body.length); new DataView(stamped.buffer).setBigUint64(0, BigInt(mtimes[path] ?? nextMtime), true); stamped.set(body, 8); return Promise.resolve(stamped.buffer); }
         if (command === "create_vault_text_file") {
           const path = relative(args.relativePath);
           if (Object.prototype.hasOwnProperty.call(files, path)) return Promise.resolve(false);

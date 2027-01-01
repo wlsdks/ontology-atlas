@@ -22,6 +22,7 @@ import type { ReviewSearch } from '@/shared/lib/navigation/screen-searches';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { contentsOfFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { Button, Dialog, Disclosure, IconButton, PageHeaderBar, RowButton, Select, TabBar } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -157,6 +158,9 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const fileLimits = useRef(readArrivalMemory<Map<string, number>>('source-briefing:file-limits') ?? new Map<string, number>());
   const [showNarrowFiles, setShowNarrowFiles] = useState(false);
   const docs = useMemo(() => vault.manifest?.docs ?? [], [vault.manifest]);
+  const { shape } = contentsOfFolder(vault.manifest);
+  /** A README beside code is a document too, and no map or wiki a change could be matched with. */
+  const hasConcepts = shape.map || shape.wiki;
   const reviews = useReviewMark();
   const recheck = useRecheck(runner);
   const board = useRecheckBoard(recheck.recheck, reviews, recheck.availability === 'measured' && !recheck.unread, useCorrectedRows(useOpenFolderRoot()));
@@ -685,11 +689,11 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
       </section>}
       {view === 'digest' && !byRelease && !since && !digestStatus && summaryStatus === 'empty' && range && <EmptyDigest title={digestCopy('empty')}
         action={latestDay !== null && <Button size="lg" onClick={() => void goLatest()}>{digestCopy('goLatest')}</Button>} />}
-      {view === 'digest' && byRelease && !sourceMissing && <ReleasesView reading={releases} digest={digest} groups={conceptGroups?.groups ?? null} showConcepts={!sourceChoice && docs.length > 0}
+      {view === 'digest' && byRelease && !sourceMissing && <ReleasesView reading={releases} digest={digest} groups={conceptGroups?.groups ?? null} showConcepts={!sourceChoice && hasConcepts}
         selection={digestSelection} onSelection={setDigestSelection} conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} onChooseRepository={() => void chooseRepository()} />}
       {!byRelease && !digestStatus && digest && range && <ChangeDigest digest={digest} range={range} saysPurpose={!since} unit={timelineUnit(period, range)} selection={digestSelection} onSelection={setDigestSelection} partialCount={since?.start.kind === 'cut' && isHistoryCut ? null : digestPartialCount(data)}
-        conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} mapless={Boolean(sourceChoice) || docs.length === 0} formatTime={formatTime}
+        conceptTitle={id => conceptTitles.get(id) ?? id} conceptDomain={id => conceptDomains.get(id) ?? null} mapless={Boolean(sourceChoice) || !hasConcepts} formatTime={formatTime}
         pullUrl={number => githubRepository ? `https://github.com/${githubRepository}/pull/${number}` : null} onOpen={openChange} />}
       {view === 'digest' && !byRelease && !digestStatus && data?.status === 'partial' && !hasWork && <p role="status" className="text-body text-[color:var(--color-status-warning)]">{isHistoryCut ? digestCopy('partialHistoryCut') : t('partial')}</p>}
       {view === 'digest' && !sourceMissing && !isDeciding && digestStatus !== 'loading' && hasTabs && !sourceChoice ? <LastWorkSection last={lastWork} saysCodeUnreached={recheck.unreached.length > 0} asked={askedConcepts} onReview={reviewConcept} /> : null}

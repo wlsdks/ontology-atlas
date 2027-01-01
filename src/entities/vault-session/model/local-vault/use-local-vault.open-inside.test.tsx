@@ -188,7 +188,7 @@ describe('opening a folder: a person who picked a project expects the map inside
 });
 
 describe('opening a code folder that has no map yet', () => {
-  it('opens nothing and asks to confirm a map beside the code', async () => {
+  it('opens it as it is, for the work in it, and asks nothing', async () => {
     mocks.found = { ...PLAIN, isCode: true };
     const { result } = renderHook(() => useLocalVaultInternal());
 
@@ -196,11 +196,25 @@ describe('opening a code folder that has no map yet', () => {
       await result.current.openAt(mocks.pickedPath!, { isOfChoice: false });
     });
 
-    expect(mocks.putRecords, 'the code folder itself became the map, so the agent writes among the code').toHaveLength(0);
-    expect(result.current.pickedCodeProject).toBe('/Users/dana/my-product');
+    expect(mocks.putRecords).toHaveLength(1);
+    expect(result.current.pickedCodeProject).toBeNull();
+    act(() => result.current.askForMapIn('/Users/dana/my-product', 'hand'));
+    expect(result.current.pickedCodeProject).toEqual({ project: '/Users/dana/my-product', by: 'hand' });
   });
 
-  it('asks the same of the folder a new map was to be made in, which would be written among the code or not at all', async () => {
+  it('asks first where a map stands under another name, which may be a sample', async () => {
+    mocks.found = { ...PLAIN, isCode: true, mapElsewhere: 'docs-map' };
+    const { result } = renderHook(() => useLocalVaultInternal());
+
+    await act(async () => {
+      await result.current.openAt(mocks.pickedPath!, { isOfChoice: false });
+    });
+
+    expect(result.current.pickedCodeProject).toEqual({ project: '/Users/dana/my-product', by: 'agent' });
+    expect(mocks.putRecords).toHaveLength(0);
+  });
+
+  it('opens nothing and asks where a new map was to be made in it, which would be written among the code or not at all', async () => {
     mocks.found = { ...PLAIN, isCode: true };
     const { result } = renderHook(() => useLocalVaultInternal());
 
@@ -208,7 +222,7 @@ describe('opening a code folder that has no map yet', () => {
       await result.current.open({ starter: { locale: 'en' } });
     });
 
-    expect(result.current.pickedCodeProject).toBe('/Users/dana/my-product');
+    expect(result.current.pickedCodeProject).toEqual({ project: '/Users/dana/my-product', by: 'agent' });
     expect(mocks.putRecords).toHaveLength(0);
   });
 

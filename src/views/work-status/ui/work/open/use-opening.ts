@@ -2,13 +2,13 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 
 import { useOpenArrivingTask, waitsForPerson, type ListRow, type Monitor, type WorkRow } from '@/widgets/work-monitor';
 
-import { addedProjects, isSameProject } from '../../../model/work/added-projects';
-import { NEW_TASK } from '../../../model/work/start-boxes';
+import { isSameProject } from '../../../model/work/added-projects';
+import { meantFor, NEW_TASK } from '../../../model/work/start-boxes';
 import type { TaskProjects } from '../../../model/work/task-projects';
 import { shownPlainOf, stageTerminalOf } from '../../../model/work/task-terminals';
 import type { DeskState } from '../../../model/work/work-desk';
 import { projectDesk, workDesk } from '../desk';
-import { hiddenProjects } from '../list/list-view';
+import { listProject } from '../list/list-project';
 import { useTicketToStart } from '../start/use-ticket-to-start';
 import type { ProjectInFront } from '../terminals/use-project-in-front';
 import { ofProject, ofTask, webTabs } from '../web-desk';
@@ -88,20 +88,17 @@ export function useOpening({ monitor, state, rows, root, projects, open: { place
   const startNew = (pressed?: string) => {
     // With no project pressed it is meant for the one of the work on show, unless a sentence already waits for another.
     const path = pressed ?? (box.text.trim() === '' ? projectOnShow : undefined);
-    if (path !== undefined && path !== (meant ?? root)) workDesk.editBox(NEW_TASK, { project: path, branch: null, startsFrom: null, goesOnWith: null, account: null, place: null, model: null, rules: null, preview: null, newBranch: null, refusal: null });
+    if (path !== undefined && path !== (meant ?? root)) workDesk.editBox(NEW_TASK, meantFor(path));
     stepTo(NEW_TASK);
     projectDesk.enlarge(null);
     workDesk.openTask(NEW_TASK);
     select(null);
     countPress();
   };
-  /** One that is in the list already comes back into sight there, as does the project of a folder inside it. */
   const addProject = (picked: string) => {
-    const there = projects ? projects.open.find(({ path }) => isSameProject(path, picked))?.path : isSameProject(root, picked) ? root : undefined;
-    if (there === undefined) addedProjects.add(picked);
-    hiddenProjects.remove(there ?? picked);
-    startNew(there ?? picked);
-    return there ?? picked;
+    const project = listProject(picked, root, projects);
+    startNew(project);
+    return project;
   };
   useTicketToStart(workDesk, addProject);
   // One chosen from elsewhere, as in the menu bar, goes to its tab as well. No step: Back would lead here again.
