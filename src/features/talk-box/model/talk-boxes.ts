@@ -50,7 +50,7 @@ export interface TalkBoxesParts {
   stop: (terminal: string) => Promise<StopBecame>;
   newId: () => string;
   now: () => number;
-  /** Says whether the box `key` names has a message in its terminal, which ends with the app. */
+  /** Says whether the box `key` names has a message in its terminal or on the way to one, which ends with the app. */
   hold: (key: string, holds: boolean) => void;
   /** The words of each box that nobody was sent, through the end of the app. */
   unsent: { read: (key: string) => string; keep: (key: string, words: string) => void };
@@ -136,7 +136,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold, unsent }:
     const next = { ...last, ...change };
     boxes = { ...boxes, [key]: next };
     if (next.draft !== last.draft) unsent.keep(key, next.draft);
-    hold(key, next.left?.isGone === false);
+    hold(key, next.left?.isGone === false || next.outgoing?.is === 'asking');
     listeners.forEach((listener) => listener());
   };
 

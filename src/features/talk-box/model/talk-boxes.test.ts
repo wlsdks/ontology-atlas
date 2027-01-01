@@ -357,3 +357,22 @@ it('puts a returned message into the box once, however often the page is made an
   again.follow();
   expect(again.now()).toMatchObject({ draft: 'Fix it', notice: { is: 'returned' } });
 });
+
+it('has quitting ask while a message is on its way, and no longer once it is there', async () => {
+  const at = scene();
+  at.follow();
+  at.write('Fix it');
+  const sending = at.send();
+  expect([at.now().draft, at.held.get('task')]).toEqual(['', true]);
+  at.sends[0]!({ kind: 'entered' });
+  await sending;
+  expect(at.held.get('task')).toBe(false);
+
+  let opened = (_: string | null) => {};
+  at.write('And the tests?');
+  const starting = at.boxes.start('task', () => new Promise((end) => { opened = end; }));
+  expect(at.held.get('task')).toBe(true);
+  opened('b');
+  await starting;
+  expect(at.held.get('task')).toBe(false);
+});
