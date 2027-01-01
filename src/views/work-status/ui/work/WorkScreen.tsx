@@ -15,6 +15,7 @@ import { ComputerPanel, listRowsOf, runsAgent, runsElsewhere, useLowDisk, waitsF
 import { isSaidMeanwhile } from '../../model/talk/row-standing';
 import { isLeft, leftBy, leftInRow, type LeftTree } from '../../model/work/left-to-do';
 import { NEW_TASK } from '../../model/work/start-boxes';
+import { readingOf } from '../../model/work/open-file';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { canGoOn } from '../../model/work/task-terminals';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
@@ -165,8 +166,11 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const came = hasCame && !isMeanwhile ? <WhatCameBlock end={end} isBack={isBack} isSaidBeside={task !== null && taskInTalk === task.id} isWorking={agentStands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void standings.settle(end.task, id, as)} /> : null;
 
   const standsHere = row && standsOf(row);
+  const turnEndedAt = agentStandings[agentId ?? '']?.turnEndedAt ?? null;
+  // With no changed file listed there is nothing to read first.
+  const readingOfTask = arranged === null ? 'read' : readingOf({ isOpen: file.openPath !== null, openedAtMs: openFile.openedAtMs, turnEndedAtMs: turnEndedAt === null ? null : Date.parse(turnEndedAt) });
   const restsHere = (tree: LeftTree) => row !== null && isAtRest(row.session, { of: row.task, spell: spellOf(row), stands: standsHere }) && othersRestIn(tree, row.session?.key ?? null, row.task.id);
-  const leftOfTask = task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stands.result ? 'card' : 'row'} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={agentStands === 'asks'} isElsewhere={runsElsewhere(task, row?.session ?? null)} onContinue={(words) => workDesk.continueTask(task.id, words)} nowMs={nowMs} /> : null;
+  const leftOfTask = task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stands.result ? 'card' : 'row'} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={agentStands === 'asks'} isElsewhere={runsElsewhere(task, row?.session ?? null)} onContinue={(words) => workDesk.continueTask(task.id, words)} isNext={readingOfTask === 'read'} nowMs={nowMs} /> : null;
   const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(row?.session ?? null);
   const subagents = task && agentId ? (
     <TaskSubagents
@@ -338,7 +342,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
             />
           </Area>
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
-          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={leftOfTask} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
+          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} isSeeNext={readingOfTask === 'unread' && !isAtWork} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={leftOfTask} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>}
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>

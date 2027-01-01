@@ -714,7 +714,10 @@
         "late": "未能及时读取已更改的文件。Atlas 会再试一次。"
       },
       "landed": "它的提交已合并到主分支。",
-      "partlyLanded": "它的部分提交已合并到主分支。"
+      "partlyLanded": "它的部分提交已合并到主分支。",
+      "undo": "撤回智能体的更改",
+      "undoFiles": "{count, number} 个文件",
+      "undoOthers": "此任务的其他 {count, number} 个已更改文件保持原样"
     },
     "leftBefore": "之前尝试开始这项工作时创建的内容没能全部清除。留下的内容在下面。",
     "fail": {

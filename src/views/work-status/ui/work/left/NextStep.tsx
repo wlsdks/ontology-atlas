@@ -38,11 +38,13 @@ export interface NextStepProps {
   isElsewhere: boolean;
   /** Goes on with the ended conversation, with these words. `null` where nothing was opened. */
   onContinue: (words: string) => Promise<string | null>;
+  /** Nothing else of the task comes first, as its changes are read. */
+  isNext: boolean;
   nowMs: number;
 }
 
 /** What is left to do in the worktree of a task, and the press that has its agent do it. A merge changes what others work on, so it asks once more. */
-export function NextStep({ form = 'card', task, tree, base, isAtRest, isAsked, isElsewhere, onContinue, nowMs }: NextStepProps) {
+export function NextStep({ form = 'card', task, tree, base, isAtRest, isAsked, isElsewhere, onContinue, isNext, nowMs }: NextStepProps) {
   const t = useTranslations('workStatus.left');
   const wordsOfNotice = useNoticeWords();
   const asked = useSyncExternalStore(askedSteps.subscribe, askedSteps.read)[task.id];
@@ -117,7 +119,7 @@ export function NextStep({ form = 'card', task, tree, base, isAtRest, isAsked, i
   const saysWords = cannotSend || (failed !== null && typeof failed === 'object' && needsTerminal(failed));
   const title = t(`says.${left.is}`, { count: left.count, base });
   const doIt = cannotSend ? null : (
-    <div ref={buttons} className={isRow ? BESIDE : undefined}><Button variant={step === 'merge' || cameBack ? 'fill' : 'primary'} size="sm" className={size} busy={isSending} busyLabel={t('sending')} data-testid="work-left-do" {...press(() => (step === 'merge' ? setConfirms(at) : ask()))}>{cameBack ? t('again.ask', { step: t(`step.${step}`, { base }) }) : t(ended ? `continue.${step}` : `step.${step}`, { base })}</Button></div>
+    <div ref={buttons} className={isRow ? BESIDE : undefined}><Button variant={isNext && !cameBack ? 'primary' : 'fill'} size="sm" className={size} busy={isSending} busyLabel={t('sending')} data-testid="work-left-do" {...press(() => (step === 'merge' ? setConfirms(at) : ask()))}>{cameBack ? t('again.ask', { step: t(`step.${step}`, { base }) }) : t(ended ? `continue.${step}` : `step.${step}`, { base })}</Button></div>
   );
   if (isRow) return <Row ref={card} is={left.is} icon={<Icon aria-hidden size={16} />} title={title} trouble={trouble}>{doIt}</Row>;
   return (

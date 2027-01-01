@@ -6,6 +6,7 @@ import { useTranslations } from 'use-intl';
 import type { ChangedFile, NotCounted, PlaceOf } from '@/shared/contract/work-changes';
 import { cn } from '@/shared/lib/cn';
 import { plainFileName } from '@/shared/lib/code-line-pieces';
+import { Button } from '@/shared/ui';
 import { ADDED_CLASS, REMOVED_CLASS } from '@/widgets/work-monitor';
 
 import { linesOf, MOST_FILES_OF_PART, overlapsOf, splitParts, sumOf, type LineSum, type Part, type ReadChanges } from '../../../model/work/changed-parts';
@@ -170,21 +171,33 @@ export interface ChangedFilesProps {
   /** `read`'s files in the order they stand in; `null` where there are none. */
   arranged: PanelOrder | null;
   file: FilePresses;
+  /** Seeing the changes comes before anything else of the task. */
+  isSeeNext: boolean;
+  /** Under the files, and where none are left. */
+  undo: ReactNode;
   /** A person cleared its worktree away, so there is nothing to read until it is back. */
   isTidied?: boolean;
 }
 
 /** The files a task changed, or why they are not known. */
-export function ChangedFiles({ read, arranged, isTidied = false, ...names }: ChangedFilesProps) {
+export function ChangedFiles({ read, arranged, isTidied = false, undo, ...names }: ChangedFilesProps) {
   const t = useTranslations('workStatus.startWork');
   if (isTidied) return <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.tidied')}</p>;
   if (read === null) return <p data-testid="work-changes-said" className={SAID_CLASS}>{t('pane.reading')}</p>;
-  if (read.kind === 'read') return arranged === null ? <p data-testid="work-changes-said" className={SAID_CLASS}>{t(read.total.extent === 'whole' ? 'pane.none' : 'pane.noneFound')}</p> : <Files read={read} arranged={arranged} {...names} />;
+  if (read.kind === 'read') {
+    if (arranged !== null) return <Files read={read} arranged={arranged} undo={undo} {...names} />;
+    return (
+      <div className={cn(CARD_CLASS, 'flex-none')}>
+        <p data-testid="work-changes-said" className="flex min-h-8 items-center px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(read.total.extent === 'whole' ? 'pane.none' : 'pane.noneFound')}</p>
+        {undo}
+      </div>
+    );
+  }
   const said = read.kind === 'not-read' ? t(`pane.unread.${read.why}`) : read.why === 'not-granted' ? t('place.notGranted') : read.why === 'no-repository' ? t('place.repositoryNotFound') : t('pane.unread.unreadable');
   return <p data-testid="work-changes-said" className={SAID_CLASS}>{said}</p>;
 }
 
-function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, file: presses }: Omit<ChangedFilesProps, 'read' | 'arranged' | 'isTidied'> & { read: ReadChanges; arranged: PanelOrder }) {
+function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, file: presses, isSeeNext, undo }: Omit<ChangedFilesProps, 'read' | 'arranged' | 'isTidied'> & { read: ReadChanges; arranged: PanelOrder }) {
   const t = useTranslations('workStatus.startWork.pane');
   // The largest part is open until the person presses one; a press on the open one closes it.
   const [pressed, setPressed] = useState<{ key: string | null } | null>(null);
@@ -282,8 +295,9 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, fil
           )}
         </div>
       </div>
+      {undo}
       {/* One button in one place, so the card keeps its height as a file opens and closes. */}
-      <button type="button" data-testid="work-see-changes" onClick={openPath === null ? () => presses.press(lastRead) : presses.close} className={cn('mt-2 h-9 flex-none rounded-card text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', RAISED_CLASS, FOCUS_CLASS)}>{t(openPath === null ? 'see' : 'hide')}</button>
+      <Button size="sm" variant={isSeeNext ? 'primary' : 'fill'} data-testid="work-see-changes" onClick={openPath === null ? () => presses.press(lastRead) : presses.close} className={cn('mt-2 h-9 w-full flex-none rounded-card font-[var(--font-weight-emphasis)]', openPath === null && !isSeeNext && RAISED_CLASS)}>{t(openPath === null ? 'see' : 'hide')}</Button>
     </section>
   );
 }

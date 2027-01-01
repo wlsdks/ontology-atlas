@@ -97,7 +97,7 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
 
   const apply = (moment: FileMoment) => {
     const after = fileAfter(file, moment);
-    if (after && after !== file) keptFiles.keep(id, after);
+    if (after && after !== file) keptFiles.keep(id, after, moment.is === 'press' ? { openedAtMs: Date.now() } : {});
   };
   const press = (wanted: string) => {
     if (!task) return;
@@ -167,6 +167,7 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
     /** For the panel: the row that is open, and the one last read. */
     openPath: path,
     lastPath: open ? null : (file?.path ?? null),
+    openedAtMs: file?.openedAtMs ?? null,
     press,
     close,
     /** The task's row was pressed, which gives its terminal the keyboard a moment later. */
@@ -210,11 +211,12 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
         desk.terminal(terminalId).focus();
       } : null,
       onOpenFold: ({ from, to }: LineRange) => {
-        if (open) keptFiles.keep(id, open, [...open.opened, { from, to }]);
+        if (open) keptFiles.keep(id, open, { opened: [...open.opened, { from, to }] });
         textRef.current?.focus({ preventScroll: true });
       },
       onReadAgain: (top: TopLine | null) => {
         topWanted.current = top;
+        if (open) keptFiles.keep(id, open, { openedAtMs: Date.now() });
         readAgain();
         textRef.current?.focus({ preventScroll: true });
       },

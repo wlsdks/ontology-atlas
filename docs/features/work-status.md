@@ -303,7 +303,9 @@ on the right, under
   branch only after a second press, as other tasks use it. The words go through the same way as the message box and leave
   what is half written there. An ended conversation is continued with them. The card then says what was asked until the
   agent's turn ended and Git was read again, or that the agent waits for an answer, and shows what is next. One that was not
-  sent says why, and so does one after which the same is still left. An agent in another
+  sent says why, and so does one after which the same is still left. One button at a time is the light one: until a changed
+  file was opened since the agent's last turn ended that is **See the changes**, while a file is open none, and afterwards
+  the next step. Atlas remembers the opening only until it is closed. An agent in another
   app gets the sentence to copy instead. While the agent works on something else, and with nothing left, there is no card.
   While that panel is folded, as in a small window, the same step is the top line of the message box, or stands under the
   terminal, and the merge asks its question there.
@@ -315,6 +317,10 @@ on the right, under
   Where Git has the task's commits in the main branch, all or some of them, a line says that they are merged.
   A file whose lines are not counted, as one with a secret's name, is one of the count all the same.
   **See the changes** opens the file read last, or the first; while one is open the same button closes it.
+  **Undo the agent’s changes** under the files names the file it is about, or how many. It opens the question of Git's
+  [Agent changes](./git.md#agent-changes) for what this task's agent changed in this task's folder, and says how many of the
+  other changed files stay. Afterwards the same place says what was undone, with **Bring back**. Without a kept change, and
+  while the agent works, there is no such row.
   Order holds while the agent writes and starts from the largest when the task is
   chosen again. The list's finished rows and the title bar use the same answer.
   Atlas asks when something happened, at most every 5 seconds while files change.

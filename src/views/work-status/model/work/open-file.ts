@@ -44,6 +44,14 @@ export function fileAfter(file: TaskFile | null, moment: FileMoment): TaskFile |
   return { ...file, isOpen: false };
 }
 
+/** `unread`: no changed file was opened since the agent last came to rest. */
+export type Reading = 'unread' | 'open' | 'read';
+
+export function readingOf({ isOpen, openedAtMs, turnEndedAtMs }: { isOpen: boolean; openedAtMs: number | null; turnEndedAtMs: number | null }): Reading {
+  if (isOpen) return 'open';
+  return openedAtMs !== null && openedAtMs > (turnEndedAtMs ?? -Infinity) ? 'read' : 'unread';
+}
+
 /** Where the keyboard goes as the person closes the file: a second Escape must not cancel a question. */
 export const keyboardAfterClosing = (doesRest: boolean): 'terminal' | 'row' => (doesRest ? 'terminal' : 'row');
 
