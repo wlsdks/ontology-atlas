@@ -15,6 +15,8 @@ declare module '@/shared/lib/atlas-client/call' {
     tickets_of_line: { kind: 'fetch'; input: TicketsOfLineInput; output: TicketsOfLineOutput; code: never };
     /** From which part of the code to which other one the merged tickets of the last 90 days often left the scope they began with. */
     tickets_outside_scope: { kind: 'fetch'; input: TicketsOutsideScopeInput; output: TicketsOutsideScopeOutput; code: never };
+    /** The tickets of a repository in time, which later one replaced code lines of which earlier one, and what the last 30 days left for a person. */
+    tickets_over_time: { kind: 'fetch'; input: TicketsOverTimeInput; output: TicketsOverTimeOutput; code: never };
     /** The rule that asks agents to write tickets, and the instruction files of the repository it would join. */
     tickets_rule: { kind: 'fetch'; input: TicketsRuleInput; output: TicketsRuleOutput; code: never };
     /** The tickets of a repository that hold the words asked for or are about a part of the code, finished ones included. */
@@ -173,6 +175,15 @@ export type KeepsBeingLeft = {
  */
 groups: Array<LeftGroup>, };
 
+/**
+ * What tickets closed in the last 30 days left that only a person can do, and nobody settled.
+ */
+export type LeftForPerson = { count: Count,
+/**
+ * The newest first, at most 200.
+ */
+lines: Array<PersonLine>, };
+
 export type LeftGroup = {
 /**
  * The label, as the newest of the tickets writes it.
@@ -235,6 +246,15 @@ untold: Count,
 barred: WhyNoTicket | null, };
 
 export type LinesChanged = { added: Count, removed: Count, };
+
+/**
+ * What Git tells of the code lines a ticket added.
+ */
+export type LinesRead = { "kind": "read",
+/**
+ * By its own commits; tests, documents and translations are not counted.
+ */
+added: Count, } | { "kind": "reading" } | { "kind": "none" } | { "kind": "gone" };
 
 /**
  * One ticket of the line of work that the asked one stands in.
@@ -367,6 +387,11 @@ export type PartNamed = { "kind": "concept", slug: string, map: AskedMap, } | { 
  */
 export type PartPlace = { "kind": "concept", concept: string, } | { "kind": "folder", folder: string, };
 
+/**
+ * A line that was left for a person, with the title of its ticket.
+ */
+export type PersonLine = { ticket: string, title: string, line: string, text: string, };
+
 export type PlaceChanged = { of: ChangedIn,
 /**
  * The one with the most changed lines first.
@@ -409,6 +434,15 @@ closedAt: Moment,
  * The lines that were left and that nothing settled since.
  */
 left: Count, };
+
+/**
+ * The later ticket replaced or removed so many of the code lines the earlier one added.
+ */
+export type Rewrite = { later: string, earlier: string, lines: Count,
+/**
+ * At least 10 lines and 1% of what the earlier one added. The others are told on a press.
+ */
+isDrawn: boolean, };
 
 export type RowRead = { "kind": "ticket", row: TicketRow, } | { "kind": "newer", number: string, } | { "kind": "damaged", number: string, };
 
@@ -533,6 +567,27 @@ repositoryPath: string,
  * `T-214`. The file is found by it, and no path is taken from the page.
  */
 number: string, how: ShowFile, };
+
+/**
+ * A ticket as the picture of Relations places it.
+ */
+export type TicketInTime = { number: string, title: string, state: TicketState, agent: string | null,
+/**
+ * `null` of one nobody took.
+ */
+beganAt: Moment | null,
+/**
+ * When its agent closed it, else when main took it; `null` while it is open.
+ */
+endedAt: Moment | null, waitingSinceAt: Moment | null,
+/**
+ * Of `left`, those only a person can do.
+ */
+leftForPerson: Count,
+/**
+ * The left lines nobody settled.
+ */
+left: Count, lines: LinesRead, };
 
 export type TicketLinksInput = {
 /**
@@ -677,6 +732,11 @@ notSettled: Array<NotSettledLine>, };
  */
 export type TicketState = "not-taken" | "not-begun" | "working" | "waits-for-you" | "at-rest" | "merged" | "gone" | "not-known";
 
+/**
+ * A ticket by its number and title.
+ */
+export type TicketTitled = { number: string, title: string, };
+
 export type TicketWriteInput = {
 /**
  * Any folder of the repository the person opened.
@@ -740,6 +800,8 @@ isStillReading: boolean,
  * `not-asked` also where no ticket names a concept.
  */
 map: MapRead, stamp: TicketsStamp, } | { "kind": "unread", why: TicketsUnread, };
+
+export type TicketsOfDay = { startsAt: Moment, tickets: Count, };
 
 export type TicketsOfLineInput = {
 /**
@@ -816,6 +878,42 @@ isKept: boolean,
  * changed nothing of a concept is not counted as going beyond it.
  */
 isMapHistoryKnown: boolean, } | { "kind": "map-moved" } | { "kind": "unread", why: TicketsUnread, };
+
+export type TicketsOverTimeInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * Only tickets that ended at this moment or before it; `null` for the newest, open ones and those nobody took included.
+ */
+until: Moment | null,
+/**
+ * Where each day of the strip begins on the person's clock, the newest first, at most 91; empty where no strip is asked for.
+ */
+dayStarts: Array<Moment>, };
+
+export type TicketsOverTimeOutput = { "kind": "told",
+/**
+ * At most 300: not taken first, then open, then by end, the newest first.
+ */
+tickets: Array<TicketInTime>,
+/**
+ * Every pair of which one end is in `tickets`.
+ */
+rewrites: Array<Rewrite>,
+/**
+ * The other ends.
+ */
+others: Array<TicketTitled>, hasOlder: boolean,
+/**
+ * The tickets whose rewrites Git is still asked about: ask again soon.
+ */
+reading: Count, days: Array<TicketsOfDay>, forPerson: LeftForPerson,
+/**
+ * Not every ticket is in memory yet: ask again soon.
+ */
+isStillReading: boolean, } | { "kind": "unread", why: TicketsUnread, };
 
 export type TicketsReadSoFar = { read: Count,
 /**
