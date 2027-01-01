@@ -249,6 +249,24 @@ fn a_kept_submodule_is_read_whatever_it_is_called_and_whatever_lies_beside_it() 
     }
 }
 
+/// Such a folder holds no objects, so only `git` tells that it is a repository.
+#[test]
+fn a_kept_submodule_that_shares_another_repositorys_folder_is_read() {
+    let base = TempDir::new("kept-shared");
+    let other = filtered_repository(&base, "other");
+    plain_git(&other, &["config", "core.sshCommand", "planted"]);
+    let repo = filtered_repository(&base, "repo");
+    let kept = repo.join(".git/modules/vendor");
+    std::fs::create_dir_all(&kept).expect("folder");
+    std::fs::write(kept.join("HEAD"), "ref: refs/heads/main\n").expect("head");
+    let shared = format!("{}\n", for_git(&other.join(".git")));
+    std::fs::write(kept.join("commondir"), shared).expect("commondir");
+    let met = repository_network_programs(&repo, &["fetch", "--all"], Some(isolated_environment()))
+        .expect("read");
+    let settings: Vec<_> = met.named.iter().map(|it| it.setting.as_str()).collect();
+    assert_eq!(settings, ["core.sshCommand"]);
+}
+
 #[test]
 fn more_repositories_than_can_be_checked_refuse_the_run() {
     let base = TempDir::new("too-many");

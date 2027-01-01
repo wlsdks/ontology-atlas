@@ -310,9 +310,10 @@ impl RepositoryFiles {
             Some(git_dir) if is_surely_a_repository(&git_dir) => Some(git_dir),
             // Reads no config, so a config that cannot be read is an error later, not "none".
             _ => {
+                let folder = git_folder(place.path());
                 let asked = match place {
                     Place::CheckedOut(_) => OsStr::new(".git"),
-                    _ => place.path().as_os_str(),
+                    _ => folder.as_os_str(),
                 };
                 let options = [OsStr::new("--resolve-git-dir"), asked];
                 rev_parse_path(place, environment, &options)?
