@@ -1,7 +1,8 @@
 import { cn } from '@/shared/lib/cn';
 import { menuSurface } from '@/shared/ui/surfaces/menu-surface';
+import { FOCUS_CLASS } from '@/widgets/work-monitor';
 
-export const FOCUS_CLASS = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
+export { FOCUS_CLASS };
 /** What a person named, in the title bar. */
 export const NAME_CLASS = 'h-7 min-w-24 max-w-80 px-2 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 /** What came of a task or of a session outside Atlas, beside it. */

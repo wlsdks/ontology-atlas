@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut } from '@/features/agent-talk';
+import { spelledOut } from '@/shared/lib/agent-chat/spelled-out';
 import type { AskedQuestion } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { Checkbox, Textarea } from '@/shared/ui';

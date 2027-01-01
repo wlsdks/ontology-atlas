@@ -1,8 +1,7 @@
 import { cn } from '@/shared/lib/cn';
 
-import type { ListRow } from '@/widgets/work-monitor';
+import { type ListRow, StateGlyph } from '@/widgets/work-monitor';
 import { useAge } from '@/widgets/work-monitor';
-import { StateGlyph } from '../StateGlyph';
 import { FOCUS_CLASS } from '../work-classes';
 import { useTranslations } from 'use-intl';
 

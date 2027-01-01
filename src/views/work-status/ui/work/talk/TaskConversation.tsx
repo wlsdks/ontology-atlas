@@ -3,8 +3,8 @@ import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalSt
 import { MessagesUnderWay, TalkBox, talkBoxes, underWayOf, useTalkBox } from '@/features/talk-box';
 import { cn } from '@/shared/lib/cn';
 import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
+import { shownInTalk, TaskAnswer, type TaskAnswerView } from '@/widgets/work-monitor';
 
-import { shownInTalk, TaskAnswer, type TaskAnswerView } from '../answer/TaskAnswer';
 import { NextStepRow } from '../left/next-step-row';
 import { BOXES_CLASS } from './talk-classes';
 import type { TaskRests } from './task-rests';

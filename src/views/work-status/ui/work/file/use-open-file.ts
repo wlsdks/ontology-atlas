@@ -5,15 +5,14 @@ import type { RunningAgent } from '@/shared/lib/work-status/signals/running-boar
 import { plainFileName } from '@/shared/lib/code-line-pieces';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import type { OpenTerminal } from '@/features/terminal';
+import { type LineRange, rowsKept, type TopLine } from '@/widgets/work-monitor';
 
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { sinceRead } from '../../../model/work/file-answer';
-import { type LineRange, type TopLine } from '../../../model/work/file-lines';
 import { asks, fileAfter, fileKeyAct, keyboardAfterClosing, neighbourOf, rests, type FileMoment } from '../../../model/work/open-file';
 import { stageTerminalOf } from '../../../model/work/task-terminals';
 import type { WorkDesk } from '../../../model/work/work-desk';
 import { holdsTerminal } from '../TaskStage';
-import { rowsKept } from './cover';
 import { keptFiles } from './kept-files';
 import { useFileRead } from './use-file-read';
 

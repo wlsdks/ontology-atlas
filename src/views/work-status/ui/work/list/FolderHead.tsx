@@ -5,9 +5,9 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { IconButton, InlineEditable } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { StateGlyph } from '@/widgets/work-monitor';
 
 import { ProjectSign } from '../ProjectSign';
-import { StateGlyph } from '../StateGlyph';
 import { FOCUS_CLASS } from '../work-classes';
 import { folderKey, type ProjectFolder } from './project-folders';
 import type { ProjectGroup } from './project-groups';

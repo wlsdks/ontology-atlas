@@ -34,6 +34,8 @@ export interface TaskAsksState {
   outcomes: Readonly<Record<string, Outcome>>;
   /** By task, kept until the person has them. */
   unsent: Readonly<Record<string, Unsent>>;
+  /** The task whose question the keyboard is to go to once it stands on the page. */
+  goesTo: string | null;
 }
 
 export interface TaskAsksParts {
@@ -51,7 +53,7 @@ const saidOf = (answer: GivenAnswer): Said => (answer.kind === 'allow-once' ? 'a
 
 /** The requests of every task's agent, and what the person does with them. One for the page. */
 export function createTaskAsks({ read, send }: TaskAsksParts) {
-  let state: TaskAsksState = { asks: [], standings: {}, presses: {}, drafts: {}, folded: {}, shown: {}, outcomes: {}, unsent: {} };
+  let state: TaskAsksState = { asks: [], standings: {}, presses: {}, drafts: {}, folded: {}, shown: {}, outcomes: {}, unsent: {}, goesTo: null };
   const listeners = new Set<() => void>();
   /** Left Rust's list while the answer from here was still under way. */
   const left = new Set<string>();
@@ -124,6 +126,14 @@ export function createTaskAsks({ read, send }: TaskAsksParts) {
     /** Also over an open file, for those that wait now: a later one comes folded there. */
     show(task: string) {
       set({ folded: without(state.folded, task), shown: { ...state.shown, [task]: state.asks.filter((ask) => ask.task === task).map(({ id }) => id) } });
+    },
+    /** The same for a person on their way to its task from anywhere. */
+    goTo(task: string) {
+      this.show(task);
+      set({ goesTo: task });
+    },
+    hasArrived() {
+      if (state.goesTo !== null) set({ goesTo: null });
     },
     /** The person opened a file, which the requests make room for. */
     makeRoom(task: string) {

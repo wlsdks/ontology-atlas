@@ -7,17 +7,17 @@ import type { GivenAnswer, TaskAsk, TaskAskFileOutput, TaskAsksItem, TaskAsksSna
 import type { OpenTerminal } from '@/features/terminal';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
-import en from '../../../../../../messages/en.json';
-import type { Sending } from '../../../model/work/task-asks';
-import { ANSWER_GUARD_MS } from '@/widgets/work-monitor/ui/ask/use-answer-guard';
+import en from '../../../../../messages/en.json';
+import type { Sending } from '../../model/ask/task-asks';
 import { TaskAnswer, useTaskAnswer } from './TaskAnswer';
+import { ANSWER_GUARD_MS } from './use-answer-guard';
 
 const rust = vi.hoisted(() => ({
   reader: null as null | { onSnapshot: (snapshot: TaskAsksSnapshot) => void; onItem: (item: TaskAsksItem) => void },
   send: null as unknown as (ask: string, answer: GivenAnswer) => Promise<Sending>,
 }));
-vi.mock('./page-asks', async () => {
-  const { createTaskAsks } = await import('../../../model/work/task-asks');
+vi.mock('../../model/ask/page-asks', async () => {
+  const { createTaskAsks } = await import('../../model/ask/task-asks');
   return { pageAsks: createTaskAsks({ read: (reader) => ((rust.reader = reader), () => {}), send: (ask, answer) => rust.send(ask, answer) }) };
 });
 
@@ -61,7 +61,7 @@ afterEach(async () => {
   // The page has one list, so each test leaves it empty.
   if (rust.reader) asked();
   await act(() => vi.advanceTimersByTimeAsync(5_000));
-  const { pageAsks } = await import('./page-asks');
+  const { pageAsks } = await import('../../model/ask/page-asks');
   act(() => {
     pageAsks.close('task', '');
     pageAsks.makeRoom('task');

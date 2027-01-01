@@ -10,12 +10,12 @@ import { Button } from '@/shared/ui';
 import type { OpenTerminal } from '@/features/terminal';
 import { NO_DRAFT } from '@/shared/lib/agent-chat/choice-draft';
 
-import { isAnsweredUnseen, isFoldedNow, wordsOf, type Outcome, type Said, type Unsent } from '../../../model/work/task-asks';
+import { isAnsweredUnseen, isFoldedNow, wordsOf, type Outcome, type Said, type Unsent } from '../../model/ask/task-asks';
 import { StateGlyph } from '../StateGlyph';
 import { AnswerCard } from './AnswerCard';
 import { firstLineOf, useTitleOf } from './asked-words';
-import { pageAsks } from './page-asks';
-import { TALK_CARD_CLASS } from '../talk/talk-classes';
+import { pageAsks } from '../../model/ask/page-asks';
+import { TALK_CARD_CLASS } from './ask-classes';
 
 /** How long the page says what was given. */
 const SAID_MS = 2_000;
@@ -110,6 +110,11 @@ export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_
     insideRef.current = false;
     if (view.shows === 'said' && !focusFile()) focusBelow();
   }, [standing, view.shows, focusBelow, titleRef, insideRef, focusFile]);
+  useEffect(() => {
+    if (state.goesTo !== task || titleRef.current === null) return;
+    titleRef.current.focus({ preventScroll: true });
+    pageAsks.hasArrived();
+  }, [state.goesTo, task, standing, titleRef]);
   useEffect(() => {
     const onFocusMoved = ({ target }: FocusEvent) => {
       if (target instanceof Node && !boxRef.current?.contains(target)) insideRef.current = false;

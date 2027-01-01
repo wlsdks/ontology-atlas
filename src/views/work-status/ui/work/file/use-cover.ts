@@ -2,8 +2,8 @@ import { useCallback, useLayoutEffect, useState, type RefObject } from 'react';
 
 import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 import type { OpenTerminal } from '@/features/terminal';
+import { coveredRows, rowsKept, textHeight } from '@/widgets/work-monitor';
 
-import { coveredRows, rowsKept, textHeight } from './cover';
 
 /** In parts of the root's letters: 14 under the text, and a line of 20. */
 const FOOT = 14 / 16;

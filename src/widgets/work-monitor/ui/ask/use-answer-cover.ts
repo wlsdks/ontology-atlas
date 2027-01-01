@@ -3,8 +3,8 @@ import { useCallback, useLayoutEffect, useState, type RefObject } from 'react';
 import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 import type { OpenTerminal } from '@/features/terminal';
 
-import { countBelow } from '../../../model/work/file-lines';
-import { coveredRows, rowsKept, textHeight } from '../file/cover';
+import { countBelow } from '../../model/ask/file-lines';
+import { coveredRows, rowsKept, textHeight } from './cover';
 
 /** In parts of the root's letters: `leading-terminal`, on which the asked text stands. */
 const CODE_LINE = 20 / 16;

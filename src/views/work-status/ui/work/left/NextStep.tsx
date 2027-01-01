@@ -6,12 +6,11 @@ import { needsTerminal, talkBoxes, useNoticeWords } from '@/features/talk-box';
 import { cn } from '@/shared/lib/cn';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
-import { agentTerminalOf, hasEnded, useAnswerGuard } from '@/widgets/work-monitor';
+import { agentTerminalOf, hasEnded, StateGlyph, useAnswerGuard } from '@/widgets/work-monitor';
 
 import type { AgentStanding } from '@/shared/contract/task-asks';
 import { createAskedSteps, isUnderWay, stepOf, type NotAsked } from '../../../model/work/asked-steps';
 import { isLeft, type LeftTree } from '../../../model/work/left-to-do';
-import { StateGlyph } from '../StateGlyph';
 import { LEFT_CLASS, LEFT_ICON, plainWords, Words } from './LeftToDo';
 
 /** This page's one list of what was asked, by task. */

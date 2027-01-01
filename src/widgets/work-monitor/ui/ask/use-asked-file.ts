@@ -4,7 +4,7 @@ import type { TaskAsk } from '@/shared/contract/task-asks';
 import { call } from '@/shared/lib/atlas-client/call';
 import { deadline, holdFor } from '@/shared/lib/scheduling/delays';
 
-import type { AskedFile } from '../../../model/work/written-file';
+import type { AskedFile } from '../../model/ask/written-file';
 
 /** A read that takes no longer is not told of. */
 const QUIET_MS = 200;
