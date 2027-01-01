@@ -129,6 +129,10 @@
         "title": "자동 Pull 스위치를 기록하기 전에 Atlas가 닫혔어요",
         "look": "지금 켜져 있는지는 Git 화면 위쪽에 보여요."
       },
+      "git_github_follow_set": {
+        "title": "자동 확인 스위치를 기록하기 전에 Atlas가 닫혔어요",
+        "look": "지금 켜져 있는지는 Git 화면의 GitHub에 보여요."
+      },
       "main_forward": {
         "title": "새 커밋을 main에 받은 결과를 기록하기 전에 Atlas가 닫혔어요",
         "look": "Git에서 main을 확인하세요. 원래 자리에 있거나 origin의 최신 커밋에 있고, 사라진 커밋은 없어요. 직접 고치지 않은 파일이 바뀌어 있다면 origin에서 온 파일이에요."

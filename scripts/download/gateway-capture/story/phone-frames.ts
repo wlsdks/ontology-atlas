@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import type { Carried, Moment, Place, Places } from "../../../../src/views/download/lib/play/moments";
 import type { AgentScreen } from "./agent-screen";
 import type { Piece, Veil } from "./compose-picture";
-import { from, HISTORY, markTree, PHONE_SCALE, pieceOf, RADIUS, TALL, TALL_PLAIN, TREE } from "./phone-parts";
+import { from, HISTORY, markTree, PHONE_SCALE, pieceOf, RADIUS, TALL, TALL_PLAIN, TREE, TREE_ASKS } from "./phone-parts";
 import { cutLonePart, type LonePart } from "./lone-part";
 import {
   beQuiet, choosePayments, dropOnMain, holdOverMain, liftBranch, openAccountMenu, openBranches, openNeuralMap, openNewTask, openTaskQuietly, paymentsOnMap, paymentsToPress, pickAccount,
@@ -155,8 +155,8 @@ export function phoneStory(shooting: Shooting): (() => Promise<PhoneStory>)[] {
   const branches = async (): Promise<PhoneStory> => {
     const searched = `[data-testid="git-tree-row"][data-branch="${branchOf(words.tasks.search.title)}"]`;
     const { band, rail } = await from(openBranches(shooting, HISTORY), async (page) => ({ rail: await railPiece(page, "workStatus"), band: await cutLonePart(page, words, '[data-testid="git-band"]', SLOT.width) }));
-    const { tree, row } = await from(openBranches(shooting, HISTORY), async (page) => { await markTree(page); const cut = await cutLonePart(page, words, TREE, SLOT.width); return { tree: cut, row: await cut.boxOf(searched) }; });
-    const beside = await from(openBranches(shooting, HISTORY), async (page) => { await markTree(page); return cutLonePart(page, words, TREE, SLOT.width - RAIL); });
+    const { tree, row } = await from(openBranches(shooting, HISTORY), async (page) => { await markTree(page); const cut = await cutLonePart(page, words, TREE, SLOT.width, { styles: TREE_ASKS }); return { tree: cut, row: await cut.boxOf(searched) }; });
+    const beside = await from(openBranches(shooting, HISTORY), async (page) => { await markTree(page); return cutLonePart(page, words, TREE, SLOT.width - RAIL, { styles: TREE_ASKS }); });
     const targetAt = (isOver: boolean) => from(openBranches(shooting, HISTORY), async (page) => {
       await liftBranch(page, words);
       const { width, height } = (await page.getByTestId("git-merge-plate").boundingBox())!;

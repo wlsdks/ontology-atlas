@@ -716,6 +716,19 @@ fn register_new_projects_in(place: &std::path::Path, catalogue: &mut act_door::C
     );
 }
 
+/// The switch to ask GitHub without a press, kept in a folder that a test made.
+#[cfg(test)]
+fn register_github_follow_in(
+    app_folder: &std::path::Path,
+    catalogue: &mut act_door::CatalogueBuilder,
+) {
+    let projects = NewProjects::default();
+    git_history::operations::register(
+        catalogue,
+        &git_history::reads::Reads::beside(projects, Some(app_folder)),
+    );
+}
+
 fn what_goes_on_here<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> compositions::ended_sessions::reads::Reads {
