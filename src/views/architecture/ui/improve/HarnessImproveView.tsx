@@ -346,7 +346,7 @@ function ImproveBody({
           <div className="flex flex-col gap-2">
             <ImproveBoard board={board} selected={selected} onSelect={(key) => { setChosen(key); setUndone(null); }} t={t} />
             {state.moreCount > 0 ? (
-              <p className="px-2.5 text-label text-[color:var(--color-text-tertiary)]" data-testid="harness-improve-more">
+              <p className="text-label text-[color:var(--color-text-tertiary)]" data-testid="harness-improve-more">
                 {t('proposal.more', { count: state.moreCount })}
               </p>
             ) : null}
@@ -355,7 +355,7 @@ function ImproveBody({
 
         {state.weekly.rows.length > 0 && !empty ? (
           <section aria-labelledby={weeklyId} className="flex flex-col gap-2 pt-2">
-            <h3 id={weeklyId} className="border-b border-[color:var(--color-border-strong)] px-2.5 pb-2 text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+            <h3 id={weeklyId} className="border-b border-[color:var(--color-border-strong)] pb-2 text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
               {t('since.weeklyTitle')}
             </h3>
             <ImproveWeekly state={state} ranks={ranks} labelledBy={weeklyId} t={t} />
