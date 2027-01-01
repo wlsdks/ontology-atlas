@@ -27,7 +27,7 @@ const CLOCK_AHEAD_MS: i64 = 60_000;
 
 impl Stamp {
     /// The stamp no file has, so that the next look reads the file again.
-    const OF_NO_FILE: Stamp = Stamp {
+    const OF_NO_FILE: Self = Self {
         modified_ms: i64::MIN,
         size: 0,
     };
