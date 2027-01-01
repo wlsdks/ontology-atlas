@@ -23,6 +23,7 @@ import type { RowStanding } from '../../model/talk/row-standing';
 import { AGENT_IN_A_TAB } from '../../model/work/project-desk.fixture';
 import { endOf } from './came/came.fixture';
 import { addedProjects } from '../../model/work/added-projects';
+import { NEW_TASK } from '../../model/work/start-boxes';
 import { projectDesk, workDesk } from './desk';
 import { hiddenProjects } from './list/list-view';
 import WorkScreen from './WorkScreen';
@@ -1111,4 +1112,18 @@ it('names the project in its heading from the first drawing, as the list does', 
   const heading = screen.getByRole('heading', { name: words.start.heading.replace('{project}', screen.getByTestId('work-project-name').textContent!) });
   await screen.findByLabelText('terminal');
   expect(heading).toBeInTheDocument();
+});
+
+it('keeps the folder chosen for a new task in its box and in the list, so the next start means the same one', async () => {
+  open.projects = null;
+  pick.folder = '/dev/blog';
+  render(screenOf(monitorOf({ root: '/dev/shop' })));
+  act(() => workDesk.openTask(NEW_TASK));
+  fireEvent.change(screen.getByTestId('work-box-text'), { target: { value: 'fix login' } });
+  fireEvent.click(screen.getByTestId('work-status-choose'));
+  fireEvent.click(await screen.findByRole('option', { name: en.codeFolder.chooseOther }));
+  await waitFor(() => expect(workDesk.read().boxes[NEW_TASK]).toMatchObject({ project: '/dev/blog', text: 'fix login' }));
+  expect(screen.getByTestId('work-box-project')).toHaveTextContent('blog');
+  expect(addedProjects.read()).toEqual(['/dev/blog']);
+  act(() => addedProjects.remove('/dev/blog'));
 });
