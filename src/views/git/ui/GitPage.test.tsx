@@ -673,6 +673,18 @@ describe("a branch and its remote", () => {
     expect(screen.getByTestId("git-push")).toHaveAttribute("aria-disabled", "true");
   });
 
+  it("calls an email unfamiliar only where there are commits to know it from", async () => {
+    const git_identity = { draw: true, name: "Kim", email: "kim@work.example", source: "global", sourceName: ".gitconfig" };
+    const says = koMessages.atlasGit.account.unfamiliar;
+    for (const [headHash, warns] of [["f".repeat(40), true], [null, false]] as const) {
+      answerWith({ git_identity, git_status: { ...NO_REMOTE, headHash } });
+      const page = await openPage();
+      fireEvent.click(await screen.findByTestId("git-account-press"));
+      expect(screen.getByTestId("git-account-panel").textContent!.includes(says), String(headHash)).toBe(warns);
+      page.unmount();
+    }
+  });
+
   it("connects a remote with the address as typed, and sends nothing", async () => {
     let saved = false;
     answerWith({

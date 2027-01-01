@@ -17,7 +17,7 @@ import WorkScreen from './WorkScreen';
 vi.mock('@/entities/vault-session', async (original) => ({
   ...(await original<object>()),
   useLocalVault: () => ({ manifest: null }),
-  useOpenFolderManifest: () => ({ docs: [] }),
+  useConceptTitles: () => new Map(),
   useLocalVaultState: () => ({ handle: null }),
 }));
 vi.mock('@/features/terminal', async (original) => ({ ...(await original<object>()), TerminalPane: () => <textarea aria-label="terminal" /> }));

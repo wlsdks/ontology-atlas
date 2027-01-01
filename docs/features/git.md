@@ -96,7 +96,7 @@ On a page under 704 the names are only spoken.
 - **The commit author** ends the bar: the name the next commit here carries. Its press
   opens the name, the email and the file they are set in, and *Change* sets both for this
   repository alone. The mark is amber while none of the last 200 commits carries that
-  email. Settings has the same row under the open folder.
+  email; before the first commit it is not. Settings has the same row under the open folder.
 
 ### Push
 

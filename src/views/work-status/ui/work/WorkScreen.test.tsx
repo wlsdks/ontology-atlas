@@ -39,7 +39,7 @@ let unreadLines = BESIDE;
 vi.mock('@/entities/vault-session', async (original) => ({
   ...(await original<object>()),
   useLocalVault: () => ({ manifest: null }),
-  useOpenFolderManifest: () => ({ docs: [] }),
+  useConceptTitles: () => new Map(),
   useLocalVaultState: () => ({ handle: null }),
 }));
 const saved = vi.hoisted(() => ({ rules: undefined as SavedRules | undefined, taken: [] as unknown[] }));
