@@ -13,6 +13,8 @@ export interface LandedAnswer {
   question: string | null;
   /** Null when the document, read again after the save, did not show the answer: it is not called written. */
   passage: AnswerPassage | null;
+  /** The document stopped waiting since: one that waits again with another text holds another decision. */
+  isDecided?: boolean;
 }
 
 /**
