@@ -1123,8 +1123,8 @@ took 1.6 s on this Mac. Spec:
 
 | State | What shows |
 |---|---|
-| No repository, or the open folder is in none and no code folder is connected | which project to work in, with the Connect code folder offer; no list. Where tasks were started before, their list. The panel of this computer offers the choice of a folder until one may be read |
-| Not a repository | the page a task starts on, whose box says `workStatus.notRepository` and starts nothing, over the folder's own terminal; only for a folder a person picked or connected |
+| No repository, or the open folder is in none, is not code without a map, and no code folder is connected | which project to work in, with the Connect code folder offer; no list. Where tasks were started before, their list. The panel of this computer offers the choice of a folder until one may be read |
+| Not a repository | the page a task starts on, whose box says `workStatus.notRepository` and starts nothing, over the folder's own terminal; only for a folder a person picked or connected, or for code without a map that was opened itself |
 | Git refuses the repository (damaged, or owned by another user) | the shared failure stage: `workStatus.gitRefused` naming the repository, `workStatus.gitRefusedBody`, which names `git status`, and Read again |
 | A first read that Git did not finish in 30 seconds | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.lateBody`, and Read again; Atlas asks again a minute after each late read |
 | Git missing | `atlasGit.install.*` |

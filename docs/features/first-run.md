@@ -198,10 +198,11 @@ is opened too. No file is opened and nothing is kept. A dot is a folder and is n
 
 Under it stand one sentence and one press, by where the first map stands:
 
-- an agent is ready: **Build the map** sends the first-map request, at once or, for code opened itself, after the question above, as does copying it, and the line below says
+- an agent is ready: **Build the map** sends the first-map request, at once or, for code opened itself, after the question above, and the line below says
   what leaves the computer and where the map is saved;
 - none is ready: **Set up Claude** opens the conversation's setup with its sheet, and the request can
-  be copied for an agent in a terminal; where an API key or a local model answers in the conversation,
+  be copied for an agent in a terminal (for code opened itself, the first press asks the question above, and Copy
+  is pressed again in the new map); where an API key or a local model answers in the conversation,
   the press opens Claude and its sheet on Agent setup instead. For code whose project was opened, one
   more line, "No agent yet? See what agents would read here", opens Harness, which reads the
   project's agent files with no agent and no concept;
