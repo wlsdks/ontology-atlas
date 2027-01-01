@@ -104,6 +104,7 @@ function args(): UseVaultAgentArgs {
       cloudModelUnconfirmed: 'cloud model unconfirmed',
       providerRefused: 'provider refused',
       modelStopped: 'model stopped',
+      modelWithoutTools: 'model without tools',
       failed: 'The request could not be completed.',
     },
   };

@@ -276,6 +276,10 @@ export function useTalkSession({
     if (rememberChoices && id !== null) keepChosenInTalk(id, { model, effort, hasRun });
   }, [rememberChoices]);
 
+  /** Gives the conversation to another panel, as the person picked it there. */
+  const giveAwayRef = useRef<() => Promise<boolean>>(() => Promise.resolve(false));
+  const letGoRef = useRef(() => giveAwayRef.current());
+
   /** `all` has those of other jobs too, which this panel offers to nobody. */
   const readPast = useCallback(async (): Promise<{ here: TalksHere; all: TalksHere }> => {
     if (vaultRoot === null) return { here: NO_TALKS, all: NO_TALKS };
@@ -289,7 +293,7 @@ export function useTalkSession({
     const other = there === undefined ? clearedIntoRef.current : there.id === shown ? null : there.id;
     if (other !== clearedIntoRef.current) {
       if (clearedIntoRef.current !== null) openTalks.leave(clearedIntoRef.current);
-      if (other !== null) openTalks.hold(other);
+      if (other !== null) openTalks.hold(other, letGoRef.current);
       setClearedInto(clearedIntoRef.current = other);
       if (other !== null) keepChosen();
     }
@@ -1016,10 +1020,12 @@ export function useTalkSession({
     if (sessionIdRef.current === null) {
       const { resumeFirst: first, resumeLatest: wantsLatest, job: ofJob } = latest.current;
       setIsRejoining(!onlyShows && (nextRef.current != null || first !== null || wantsLatest || ofJob !== null));
+      const ahead = talkPickedAhead(vaultRoot, runtimeId);
+      const picked = nextRef.current !== undefined ? nextRef.current : ahead ?? first;
+      const isAtWorkElsewhere = !onlyShows && picked !== null && !(await openTalks.letGo(picked));
       const { here, all } = await readPast();
       // Another start, or an end, came meanwhile.
       if (generationRef.current !== generation || disposedRef.current || statusRef.current !== 'idle' || sessionIdRef.current !== null) return;
-      const ahead = talkPickedAhead(vaultRoot, runtimeId);
       const wished = nextRef.current !== undefined ? nextRef.current : here.talks.some(({ id }) => id === ahead) ? ahead! : here.talks.some(({ id }) => id === first) ? first : wantsLatest || ofJob !== null ? latestOf(here, ofJob, openTalks.isOpen) : null;
       const row = wished === null || openTalks.isOpen(wished) ? undefined : here.talks.find(({ id }) => id === wished);
       const unseen = unseenOf(all, row?.id ?? null, openTalks.isOpen);
@@ -1028,7 +1034,7 @@ export function useTalkSession({
       setIsRejoining(row?.runs ?? false);
       setBeginsBlank(row === undefined);
       const id = row?.id ?? crypto.randomUUID();
-      openTalks.hold(id);
+      openTalks.hold(id, letGoRef.current);
       sessionIdRef.current = id;
       goesOnRef.current = row?.id ?? null;
       investigatesRef.current = row?.keepsAsking ?? false;
@@ -1050,7 +1056,8 @@ export function useTalkSession({
         restingMode();
         if (!(await takeUp(row.id))) return;
         if (row.goesOn !== 'may-go-on') setError(openFailure(CANNOT_GO_ON));
-      } else if (first !== null && !wantsLatest) push({ kind: 'notice', id: nextEventId(), text: 'not-reopened' });
+      } else if (isAtWorkElsewhere) push({ kind: 'notice', id: nextEventId(), text: 'talk-at-work-elsewhere' });
+      else if (first !== null && !wantsLatest) push({ kind: 'notice', id: nextEventId(), text: 'not-reopened' });
       for (const { id: ended, words } of endedUnseen) push({ kind: 'notice', id: `unseen-${ended}`, text: 'talk-unseen-ended', detail: words });
     }
     if (onlyShows) {
@@ -1143,9 +1150,31 @@ export function useTalkSession({
     setSessionId(null);
   }, [setApprovedOntologyWriteTracked, setStatusTracked, stop, updateEvents]);
   const switchSession = useCallback(async (next: string | null, asked?: boolean) => {
+    const isOwn = next === sessionIdRef.current || next === clearedIntoRef.current;
+    if (next !== null && !isOwn && !(await openTalks.letGo(next))) {
+      push({ kind: 'notice', id: nextEventId(), text: 'talk-at-work-elsewhere' });
+      return;
+    }
     await leaveFor(next, asked);
     await start();
-  }, [leaveFor, start]);
+  }, [leaveFor, push, start]);
+  useEffect(() => {
+    const isAtWork = () => {
+      const view = link().view();
+      // A turn that began before this page took the conversation up is told by its terminal alone.
+      const worksThere = view !== null && link().terminal() !== null && !link().isOver() && (view.stands === 'works' || view.stands === 'asks' || view.stands === 'asks-elsewhere');
+      return worksThere || activeTurnRef.current !== null || openAsksRef.current > 0 || latest.current.folderHeld === true;
+    };
+    giveAwayRef.current = async () => {
+      await startingRef.current?.starts;
+      if (isAtWork() || await commandRuns() || isAtWork()) return false;
+      const wasUp = statusRef.current !== 'idle';
+      await leaveFor(null);
+      push({ kind: 'notice', id: nextEventId(), text: 'talk-went-elsewhere' });
+      if (wasUp) void start();
+      return true;
+    };
+  }, [commandRuns, latest, leaveFor, link, push, start]);
   const reopen = useCallback(async (asked?: boolean) => {
     setStatusTracked('starting');
     await stop(asked);
@@ -1170,7 +1199,7 @@ export function useTalkSession({
     isIdSpentRef.current = false;
     openTalks.leave(spent);
     sessionIdRef.current = crypto.randomUUID();
-    openTalks.hold(sessionIdRef.current);
+    openTalks.hold(sessionIdRef.current, letGoRef.current);
     setSessionId(sessionIdRef.current);
   }, []);
   const openUnasked = useCallback(async (): Promise<'opened' | 'stopped' | { failure: string }> => {

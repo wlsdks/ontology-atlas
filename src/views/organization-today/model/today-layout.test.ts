@@ -16,6 +16,12 @@ describe('a risk row', () => {
     expect(riskMarkStep(risk({ reasons: [reason(null, null)] }))).toBeNull();
   });
 
+  it('names only the answers of the relation its sentence is about', () => {
+    const amount = { ...reason('differ', '300,000'), says: 'limit' };
+    const about = [{ slug: 'organization/decisions/limit', title: 'Limit' }, { slug: 'organization/work/refunds', title: 'Refunds' }];
+    expect(riskSentence(risk({ about, reasons: [reason('differ', 'Lead'), reason('differ', 'Finance'), amount, { ...amount, answer: '500,000' }] }))).toMatchObject({ says: 'decided_by', answers: ['Lead', 'Finance'] });
+  });
+
   it('says why it matters from its own values, one sentence shape per kind', () => {
     const limit = { slug: 'organization/decisions/limit', title: 'Limit' };
     const refunds = { slug: 'organization/work/refunds', title: 'Refunds' };

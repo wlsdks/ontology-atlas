@@ -168,6 +168,44 @@ fn what_the_person_wrote_is_held_back_in_every_mode_and_the_rest_is_told_after_i
 }
 
 #[test]
+fn a_taught_job_is_never_asked_about_and_what_stands_beside_it_is_written_as_before() {
+    let talk = Talk::opened(|_| {});
+    let vault = talk.desk.vault();
+    let job = vault.join("organization/rules/quotes.md");
+    fs::create_dir_all(job.parent().unwrap()).unwrap();
+    fs::write(&job, "x").unwrap();
+    for file in ["quotes.md", "new.md"] {
+        let input =
+            json!({ "file_path": vault.join("organization/rules").join(file), "content": "y" });
+        assert_eq!(talk.judged(calls("Write", &input)), Some("deny"), "{file}");
+    }
+    let edit = json!({ "file_path": job, "old_string": "x", "new_string": "y" });
+    assert_eq!(talk.judged(calls("Edit", &edit)), Some("deny"));
+    for command in [
+        "rm organization/rules/quotes.md",
+        "cd organization && mv 'rules/quotes.md' /tmp",
+        "echo y > organization/rules/quotes.md",
+        "echo y >> \"organization/rules/quotes.md\"",
+        "sed -i '' s/x/y/ Organization/Rules/quotes.md",
+        "rm -rf organization",
+        "cp /tmp/a organization/rules/quotes.md",
+    ] {
+        assert_eq!(talk.judged(runs(command)), Some("deny"), "{command}");
+    }
+    for command in [
+        "cat organization/rules/quotes.md 2>/dev/null",
+        "cp organization/rules/quotes.md /tmp/a",
+        "mv a.md organization/",
+        "rm a.md && ls organization",
+    ] {
+        assert_eq!(talk.judged(runs(command)), None, "{command}");
+    }
+    assert!(talk.view().to_string().contains(r#""words":"job""#));
+    let role = json!({ "file_path": vault.join("organization/roles/new.md"), "content": DOCUMENT.replace("She decides.\n", "") });
+    assert_eq!(talk.judged(calls("Write", &role)), None);
+}
+
+#[test]
 fn a_limit_of_the_talk_holds_from_the_next_call_on_and_goes_again() {
     let talk = Talk::opened(|_| {});
     let holds = |limit: &str| {

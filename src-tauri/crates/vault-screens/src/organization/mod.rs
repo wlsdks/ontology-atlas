@@ -23,10 +23,10 @@ use confined_files::{VaultRoot, composed_name};
 use organization_documents::{
     CurrentFile, Day, Deliverables, FolderRead, MeetingBrief, OrganizationChart,
     OrganizationReport, Overview, READ_LOG_PATH, READ_LOG_SLUG, RuleOutAsk, Ruled, RulesFolder,
-    RulingRefusal, Unreadable, WriteJudgement, append_read_entry, ask_rule_out, deliverables,
-    is_read_time, judge_write, meeting_brief, overview, read_folder, read_sources,
-    reads_back_as_written, refuse_outside_organization, restore_ruled_out, rule_answer_out,
-    rule_out, tell_taught_jobs,
+    RulingRefusal, Unreadable, WriteJudgement, append_quoted_entry, append_read_entry,
+    ask_rule_out, deliverables, is_read_time, judge_write, meeting_brief, overview, read_folder,
+    read_sources, reads_back_as_written, refuse_outside_organization, restore_ruled_out,
+    rule_answer_out, rule_out, tell_taught_jobs,
 };
 use serde::Serialize;
 
@@ -461,7 +461,8 @@ pub async fn organization_restore(
 
 /// Appends one entry to `organization/_log.md`: `sources` were read at `at` by `writer`. Only a
 /// source the folder lists, under a name an entry can hold, is logged, and nothing is written
-/// when none is left; an `at` that is not a day then a time is refused.
+/// when none is left; those that a claim quotes now are named as quoted too, so that an undo of the
+/// claims offers them again. An `at` that is not a day then a time is refused.
 #[tauri::command]
 pub async fn organization_log_read(
     root_path: String,
@@ -484,7 +485,17 @@ pub async fn organization_log_read(
         Ok(if sources.is_empty() {
             Ok(None)
         } else {
-            prepare_log_entry(&vault, &sources, &writer, &at).map(Some)
+            prepare_log_entry(&vault, &sources, &writer, &at).map(|mut prepared| {
+                let quoted = read_folder(&vault).quoted_sources();
+                let quoted: Vec<String> = sources
+                    .into_iter()
+                    .filter(|source| quoted.contains(source))
+                    .collect();
+                if !quoted.is_empty() {
+                    prepared.text = append_quoted_entry(&prepared.text, &at, &quoted, &writer);
+                }
+                Some(prepared)
+            })
         })
     })
     .await??;
@@ -880,6 +891,25 @@ mod tests {
             ["sources/unread.md"]
         );
         assert_eq!(written.matches("] read |").count(), 1, "{written}");
+    }
+
+    #[test]
+    fn a_source_whose_claims_were_undone_is_offered_again_and_one_read_for_nothing_is_not() {
+        let folder = Folder::plant("log-undone");
+        let unread = || {
+            let read = block_on(organization_overview(folder.root(), "2026-11-26".into()));
+            serde_json::to_value(read.unwrap()).unwrap()["sourcesUnread"].clone()
+        };
+        block_on(organization_log_read(
+            folder.root(),
+            vec!["sources/unread.md".into(), "sources/manual.md".into()],
+            "agent:test".into(),
+            "2026-11-25T10:00:00.000Z".into(),
+        ))
+        .unwrap();
+        assert_eq!(unread(), serde_json::json!([]));
+        std::fs::remove_file(folder.path(&format!("{SLUG}.md"))).unwrap();
+        assert_eq!(unread(), serde_json::json!(["sources/manual.md"]));
     }
 
     #[test]

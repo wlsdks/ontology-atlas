@@ -614,3 +614,78 @@ fn a_repository_whose_name_ends_in_a_space_is_not_taken_for_the_one_without_it()
     assert_eq!(connection["repoResolution"], "git.rev-parse");
     assert_names_folder(&connection["repoRoot"], &spaced);
 }
+
+/// Started where nobody named a vault, the whole disk or the home folder is no vault to read.
+#[test]
+fn started_without_a_vault_in_the_home_folder_or_the_disk_root_nothing_is_read() {
+    let scene = Scene::plant();
+    write(
+        &scene.home,
+        "private/note.md",
+        &format!("---\nkind: capability\nslug: note\ntitle: {BESIDE_MARK}\n---\n"),
+    );
+    write(&scene.home, "project/vault/one.md", "# One\n");
+    let tools = json!({});
+    let calls: Vec<Call> = [
+        "list_concepts",
+        "validate_vault",
+        "query_ontology",
+        "analyze_repo_structure",
+        "add_concepts",
+        "start_ticket",
+        "connection_info",
+    ]
+    .map(|tool| (tool, tools.clone()))
+    .to_vec();
+    let input: String = std::iter::once(support::initialize("2025-06-18"))
+        .chain(
+            (2_u32..)
+                .zip(&calls)
+                .map(|(id, (tool, arguments))| call(id, tool, &arguments.to_string())),
+        )
+        .collect();
+    let start = |folder: &Path, variables: &[(&str, &str)]| {
+        let run = run_to_end_in(folder, &scene.home, variables, input.as_bytes());
+        let answers: std::collections::HashMap<u64, Value> = run
+            .lines
+            .iter()
+            .map(|line| serde_json::from_str::<Value>(line).expect("json"))
+            .map(|answer| {
+                (
+                    answer["id"].as_u64().expect("an id"),
+                    answer["result"].clone(),
+                )
+            })
+            .collect();
+        (answers, run.stderr)
+    };
+    let root = scene.home.ancestors().last().expect("a root").to_path_buf();
+    for folder in [&scene.home, &root] {
+        let (answers, log) = start(folder, &[("OATLAS_VAULT", "")]);
+        assert!(answers[&1]["serverInfo"].is_object(), "{answers:?}");
+        assert!(log.contains("set OATLAS_VAULT"), "{log}");
+        for (id, (tool, _)) in (2_u64..).zip(&calls) {
+            let answer = &answers[&id];
+            if *tool == "connection_info" {
+                assert_ne!(answer["isError"], true, "{answer}");
+                continue;
+            }
+            assert_eq!(answer["isError"], true, "{tool}: {answer}");
+            assert!(
+                text_of(answer).contains("set OATLAS_VAULT"),
+                "{tool}: {answer}"
+            );
+            assert!(!answer.to_string().contains(BESIDE_MARK), "{tool}");
+        }
+    }
+    // A folder below the home folder is read as before, and so is the home folder once named.
+    let home = scene.home.to_string_lossy().into_owned();
+    for (folder, variables) in [
+        (scene.home.join("project/vault"), vec![("OATLAS_VAULT", "")]),
+        (root, vec![("OATLAS_VAULT", home.as_str())]),
+    ] {
+        let (answers, log) = start(&folder, &variables);
+        assert_ne!(answers[&2]["isError"], true, "{}", answers[&2]);
+        assert!(!log.contains("set OATLAS_VAULT"), "{log}");
+    }
+}

@@ -417,7 +417,7 @@ talks: Array<ListedTalk>,
  */
 unreadable: Count, };
 
-export type PersonsWords = "ruling" | "reading" | "mine";
+export type PersonsWords = "ruling" | "reading" | "mine" | "job";
 
 export type Report = { did: Section, decided: Section, leftOut: Section, notChecked: Section, whole: Whole, };
 

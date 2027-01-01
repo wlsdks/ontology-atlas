@@ -74,6 +74,74 @@ pub fn removes_or_moves(input: &Map<String, Value>) -> bool {
     words.any(|word| matches!(word.rsplit('/').next(), Some("rm" | "mv")))
 }
 
+const ENDS_OF_A_COMMAND: [char; 4] = [';', '|', '&', '\n'];
+
+fn words(text: &str) -> Vec<&str> {
+    let ends = |letter: char| letter.is_whitespace() || "'\"`()<>;|&=".contains(letter);
+    text.split(ends).filter(|word| !word.is_empty()).collect()
+}
+
+fn runs(words: &[&str], programs: &[&str]) -> bool {
+    let mut names = words.iter().filter_map(|word| word.rsplit('/').next());
+    names.any(|name| programs.contains(&name))
+}
+
+/// What `rm` and `mv` take away in a command, each word of it as it stands there.
+pub fn taken_away(input: &Map<String, Value>) -> Vec<&str> {
+    let command = input.get("command").and_then(Value::as_str);
+    let each = command.unwrap_or_default().split(ENDS_OF_A_COMMAND);
+    each.map(words)
+        .filter(|words| runs(words, &["rm", "mv"]))
+        .flat_map(|mut words| {
+            if runs(&words, &["mv"]) {
+                words.pop();
+            }
+            words
+        })
+        .collect()
+}
+
+/// The folders a command goes to before it runs the rest.
+pub fn goes_to(input: &Map<String, Value>) -> Vec<&str> {
+    let command = input.get("command").and_then(Value::as_str);
+    let each = command.unwrap_or_default().split(ENDS_OF_A_COMMAND);
+    each.map(words)
+        .filter(|words| words.first() == Some(&"cd"))
+        .filter_map(|words| words.get(1).copied())
+        .collect()
+}
+
+/// Whether a command removes, moves or writes what one of its words names, as far as its text shows: a
+/// script it starts is not seen. `is_it` is asked of each word that may be a path.
+pub fn changes_what_it_names(input: &Map<String, Value>, is_it: &dyn Fn(&str) -> bool) -> bool {
+    const TAKES_OR_WRITES: [&str; 7] = ["rm", "mv", "rmdir", "unlink", "truncate", "tee", "touch"];
+    const EDITS_IN_PLACE: [&str; 2] = ["sed", "perl"];
+    const WRITES_THE_LAST: [&str; 4] = ["cp", "ln", "install", "rsync"];
+    let command = input.get("command").and_then(Value::as_str);
+    let command = command.unwrap_or_default();
+    let all = words(command);
+    let in_place = |word: &&str| {
+        word.strip_prefix('-').is_some_and(|flags| {
+            flags.starts_with("-in-place") || (!flags.starts_with('-') && flags.contains('i'))
+        })
+    };
+    let changes_any =
+        runs(&all, &TAKES_OR_WRITES) || (runs(&all, &EDITS_IN_PLACE) && all.iter().any(in_place));
+    if changes_any && all.iter().any(|word| is_it(word)) {
+        return true;
+    }
+    let redirected = command.split('>').skip(1).any(|after| {
+        let to = after.trim_start_matches(['|', '&', ' ', '\t']);
+        // The whole of a quoted name is asked of by its first word.
+        words(to).first().is_some_and(|word| is_it(word))
+    });
+    redirected
+        || command.split(ENDS_OF_A_COMMAND).any(|one| {
+            let words = words(one);
+            runs(&words, &WRITES_THE_LAST) && words.last().is_some_and(|word| is_it(word))
+        })
+}
+
 /// What stands in the file once the tool wrote, where `now` stands there. `None` where nobody can tell.
 pub fn text_after(tool: &str, input: &Map<String, Value>, now: Option<&str>) -> Option<String> {
     if tool != "MultiEdit" {

@@ -28,11 +28,13 @@ import { useDelayedVisible, useHeldValue } from '@/shared/lib/render-timing/use-
 import { caretPoint, clampMenuToBox, scrollToOffset } from '../lib/caret-position';
 import { keepEditorPlace, keptEditorPlace, registerOpenEditor, type EditorPlace } from '../lib/editor/editor-place';
 import {
+  fieldsEndOffset,
   firstEmptySectionOffset,
   insertLinkEdit,
   lineRange,
   prefixLineEdit,
   wrapSelectionEdit,
+  type EditorOpening,
 } from '../lib/editor/editor-text-edit';
 import { firstDifference, fromFirstDifference } from '../lib/editor/first-difference';
 import { cycleIndex, matchMentionCandidates } from '../lib/editor/mention-candidates';
@@ -88,8 +90,8 @@ interface Props {
   title?: string;
   /** One line that stays above the text while it is written: the question it answers, or its fault. */
   note?: { mark?: DocumentBandMark; text: string } | null;
-  /** The 1-based line of the file to open on, selected. Without it the text opens at its own start. */
-  openAtLine?: number | null;
+  /** The 1-based line of the file to open on, selected; `fields` for what its properties lack. Without it the text opens at its own start. */
+  openAtLine?: EditorOpening | null;
 }
 
 function placeIn(textarea: HTMLTextAreaElement | null): EditorPlace | null {
@@ -657,6 +659,12 @@ export function DocsVaultEditor({
     caretPlacedForRef.current = doc.slug;
     ta.focus({ preventScroll: true });
     const bodyStart = bodyStartOffset(content);
+    if (openAtLine === 'fields') {
+      const offset = fieldsEndOffset(content);
+      ta.setSelectionRange(offset, offset);
+      scrollToOffset(ta, offset, 'middle');
+      return;
+    }
     if (openAtLine !== null) {
       const { start, end } = lineRange(content, openAtLine);
       ta.setSelectionRange(start, end);

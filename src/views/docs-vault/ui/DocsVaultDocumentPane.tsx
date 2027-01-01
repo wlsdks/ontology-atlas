@@ -77,7 +77,7 @@ export function DocsVaultDocumentPane({
   editing: boolean;
   setEditing: (editing: boolean, line?: number | null) => void;
   /** The line of the file the editor opens on, when a fault sent the person there. */
-  openAtLine: number | null;
+  openAtLine: ReturnType<typeof useDocAccess>['openAtLine'];
   canEditCurrent: boolean;
   handleRenameCurrent: () => void;
   handleDeleteCurrent: () => void;

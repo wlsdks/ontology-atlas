@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { endAskToWrite, isAskedToWrite, keepEditorMode, wasLeftWriting } from '../lib/editor/editor-place';
+import type { EditorOpening } from '../lib/editor/editor-text-edit';
 
 /**
  * Whether the document on screen is being read or written, for every screen that opens one. Opening
@@ -18,8 +19,8 @@ export function useDocumentEditing({ vaultScope, slug, isGone = false, canEdit }
   canEdit: boolean;
 }) {
   const [editing, setEditingNow] = useState(false);
-  /** The line of the file the editor opens on, when a fault sent the person there. */
-  const [openAtLine, setOpenAtLine] = useState<number | null>(null);
+  /** The place in the file the editor opens on, when a fault sent the person there. */
+  const [openAtLine, setOpenAtLine] = useState<EditorOpening | null>(null);
   /** A document made by hand a moment ago: it opens in the editor, since the person came to write it. */
   const [writeOnOpen, setWriteOnOpen] = useState<string | null>(null);
   const [scope, setScope] = useState<{ slug: string | null; isGone: boolean; canEdit: boolean; vaultScope: string } | null>(null);
@@ -43,7 +44,7 @@ export function useDocumentEditing({ vaultScope, slug, isGone = false, canEdit }
     if (isAskedToWrite(slug)) keepEditorMode(vaultScope, slug, true);
     endAskToWrite();
   }, [editing, slug, vaultScope]);
-  const setEditing = useCallback((next: boolean, line: number | null = null) => {
+  const setEditing = useCallback((next: boolean, line: EditorOpening | null = null) => {
     if (slug !== null) keepEditorMode(vaultScope, slug, next);
     setOpenAtLine(next ? line : null);
     setEditingNow(next);

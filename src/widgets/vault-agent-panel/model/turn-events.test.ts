@@ -50,6 +50,7 @@ const NOTICES: VaultAgentNotices = {
   cloudModelUnconfirmed: '<notice:cloudModelUnconfirmed>',
   providerRefused: '<notice:providerRefused>',
   modelStopped: '<notice:modelStopped>',
+  modelWithoutTools: '<notice:modelWithoutTools>',
   failed: '<notice:failed>',
 };
 

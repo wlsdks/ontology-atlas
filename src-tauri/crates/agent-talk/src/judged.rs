@@ -67,6 +67,8 @@ pub enum PersonsWords {
     Reading,
     /// Under `## Mine` of a deliverable.
     Mine,
+    /// A job they taught, the whole file.
+    Job,
 }
 
 /// What does not fit in a page as a step writes it. It is written all the same, and can be undone.

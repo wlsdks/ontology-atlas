@@ -726,6 +726,7 @@
     "unreadableNext": "폴더에서 사라졌거나 디스크 연결이 끊겼을 수 있어요.",
     "empty": "이 파일에는 글이 없어요.",
     "noReader": "Atlas가 글을 읽지 못하는 형식이에요. {fileManager, select, finder {Finder} explorer {파일 탐색기} other {파일 관리자}}에서 열어 주세요.",
+    "notUtf8": "이 파일은 UTF-8 글이 아니라서 일부 글자가 깨져 보여요. 이대로 쓰면 그 부분은 문서에 들어가지 않아요. 파일을 UTF-8로 다시 저장해 주세요.",
     "stopped": "Atlas가 이 파일을 일부만 읽어서 그 뒤의 글은 여기에 없어요.",
     "partLines": "처음 {shown}행만 보여요. 전체 {total}행",
     "partFrom": "{from}행부터 {shown}행을 보여요. 전체 {total}행",

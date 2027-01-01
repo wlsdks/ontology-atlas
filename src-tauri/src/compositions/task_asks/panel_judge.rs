@@ -16,8 +16,10 @@ use terminal_host::{
 use turn_judge::{AgentAsks, CallDoes, OpenedFolders, REGISTERED_SERVER, TalkCall, TalkRuling};
 use uuid::Uuid;
 
-use crate::claude_calls::removes_or_moves;
-use crate::organization::agent_write::{AgentWrite, judge_agent_write};
+use crate::claude_calls::{changes_what_it_names, goes_to, removes_or_moves, taken_away};
+use crate::organization::agent_write::{
+    AgentWrite, RULES_DIR, is_among_the_rules, judge_agent_write,
+};
 use crate::turn_keeper::{ReceiptsFile, TextThere, text_there};
 use crate::workarounds::CommandsHere;
 use crate::workarounds::fix_folders::{PlaceOfFix, inside_fix_roots};
@@ -30,6 +32,8 @@ use super::panel_run::PlaceOfRun;
 use super::round_judge::RoundRules;
 
 pub(super) struct JudgeOfPanel {
+    /// The folder the person opened.
+    vault: String,
     calls: &'static dyn ReadsCalls,
     opened: OpenedFolders,
     /// The same and the one it runs in, where they are on the disk.
@@ -82,6 +86,7 @@ impl JudgeOfPanel {
             return None;
         }
         Some(Self {
+            vault: folder.to_owned(),
             calls,
             opened: OpenedFolders::new(folder, code),
             places: [Path::new(folder), runs_in]
@@ -218,6 +223,64 @@ impl JudgeOfPanel {
         ours.is_some_and(|server| call.tool.starts_with(&format!("mcp__{server}__")))
     }
 
+    /// The job a call would change. Only the person writes those, so nobody is asked whether it may.
+    fn taught_job(
+        &self,
+        call: &CallToJudge<'_>,
+        does: CallDoes,
+        files: &[WrittenFile],
+    ) -> Option<String> {
+        let of_a_file = files.iter().find_map(|file| {
+            let judged = judge_agent_write(&self.vault, &file.file, |_| None);
+            match judged {
+                Ok(AgentWrite::OfATaughtJob { file }) => Some(file),
+                _ => None,
+            }
+        });
+        of_a_file.or_else(|| {
+            let changes = does == CallDoes::Runs && self.changes_the_jobs(call);
+            changes.then(|| RULES_DIR.to_owned())
+        })
+    }
+
+    fn changes_the_jobs(&self, call: &CallToJudge<'_>) -> bool {
+        let jobs = where_it_leads(&Path::new(&self.vault).join(RULES_DIR));
+        let from = call.folder.map_or(&*self.runs_in, Path::new);
+        let mut folders = vec![from.to_owned()];
+        folders.extend(
+            goes_to(call.input)
+                .into_iter()
+                .map(|folder| from.join(folder)),
+        );
+        let lands = |word: &str| -> Vec<PathBuf> {
+            let named = folders.iter().map(|folder| folder.join(word));
+            named.filter_map(|named| where_it_leads(&named)).collect()
+        };
+        let is_there = |word: &str| {
+            let word = word.trim_end_matches(['/', '*']);
+            let named = folded_name(word);
+            let is_spelled = is_among_the_rules(&format!("{named}/"))
+                || named
+                    .rfind(&format!("/{RULES_DIR}"))
+                    .is_some_and(|at| is_among_the_rules(&format!("{}/", &named[at + 1..])));
+            let mut lands = lands(word).into_iter();
+            is_spelled
+                || jobs
+                    .as_deref()
+                    .is_some_and(|jobs| lands.any(|lands| is_within(jobs, &lands)))
+        };
+        let holds_them = |word: &&str| {
+            let word = word.trim_end_matches(['/', '*']);
+            let mut lands = lands(word).into_iter();
+            let jobs = jobs
+                .as_deref()
+                .filter(|jobs| !word.is_empty() && jobs.is_dir());
+            jobs.is_some_and(|jobs| lands.any(|lands| is_within(&lands, jobs)))
+        };
+        changes_what_it_names(call.input, &is_there)
+            || taken_away(call.input).iter().any(holds_them)
+    }
+
     /// Of a write to documents in which only the person writes some words.
     fn guards(&self, call: &CallToJudge<'_>, written: &Written) -> Guarded {
         let Some(notes) = &self.notes else {
@@ -263,6 +326,10 @@ impl JudgeOfPanel {
             }
         };
         match judge_agent_write(&notes.folder, &file.file, after) {
+            Ok(AgentWrite::OfATaughtJob { file }) => Guarded {
+                goes: Some(Goes::No(of_a_taught_job(file))),
+                notes: Vec::new(),
+            },
             Ok(AgentWrite::OfAnotherPlace) if !is_not_told.get() => Guarded::default(),
             // Where nobody can tell what becomes of the person's words, the person decides.
             Ok(AgentWrite::OfAnotherPlace | AgentWrite::NotTold { .. }) | Err(_) => Guarded {
@@ -401,6 +468,13 @@ struct Guarded {
     notes: Vec<WriteNote>,
 }
 
+fn of_a_taught_job(file: String) -> WhyHeldBack {
+    WhyHeldBack::PersonsWords {
+        file,
+        words: PersonsWords::Job,
+    }
+}
+
 fn words_of(code: &str) -> Option<PersonsWords> {
     match code {
         "ruling-changed" => Some(PersonsWords::Ruling),
@@ -442,9 +516,17 @@ impl JudgesCalls for JudgeOfPanel {
         }
         let written = self.written(call);
         let files = &*written.files;
+        let does = self.does(call, files);
+        if let Some(job) = self.taught_job(call, does, files) {
+            return Judged {
+                goes: Goes::No(of_a_taught_job(job)),
+                notes: Vec::new(),
+                may_write: MayWrite::Nothing,
+            };
+        }
         let of_it = TalkCall {
             tool: call.tool,
-            does: self.does(call, files),
+            does,
             arguments: call.input,
             atlas_server: self.atlas_server.as_deref(),
             server_from,

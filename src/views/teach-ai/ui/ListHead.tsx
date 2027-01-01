@@ -35,7 +35,13 @@ export function ListHead({ work, agent, onStop, onGoOn, onFind }: { work: JobWor
     ? <Button size="xs" variant="outline" className="flex-none" onClick={onGoOn} data-testid="teach-go-on">{t('run.goOn', { count: left })}</Button>
     : work.failed && work.madeUp && work.cases.length === 0 && agent.state === 'ready' ? <Button size="xs" variant="outline" className="flex-none" onClick={onFind}>{t('tryAgain')}</Button>
       : null;
-  const announcer = <LiveAnnouncer message={work.run ? t('run.started') : last.run && !work.failed ? t('run.ended') : ''} />;
+  const says = isRunning && last.run!.downloadedMb !== null ? t('downloading', { mb: last.run!.downloadedMb })
+    : work.madeUp ? t('made.count', { count })
+      : isRunning ? t('run.progress', progressOf(work) ?? last.progress!)
+        : left > 0 ? t('run.progress', progressLeft(work)) : t('results.heading', { count });
+  // A run the person stopped has not ended what it was given: how far it came is said instead.
+  const isCutShort = left > 0 && !work.madeUp;
+  const announcer = <LiveAnnouncer message={work.run ? t('run.started') : last.run && !work.failed ? (isCutShort ? t('run.progress', progressLeft(work)) : t('run.ended')) : ''} />;
 
   if (failure && !isRunning) {
     return (
@@ -59,10 +65,6 @@ export function ListHead({ work, agent, onStop, onGoOn, onFind }: { work: JobWor
       </div>
     );
   }
-  const says = isRunning && last.run!.downloadedMb !== null ? t('downloading', { mb: last.run!.downloadedMb })
-    : work.madeUp ? t('made.count', { count })
-      : isRunning ? t('run.progress', progressOf(work) ?? last.progress!)
-        : left > 0 ? t('run.progress', progressLeft(work)) : t('results.heading', { count });
   const isRealDone = !work.madeUp && work.cases.some((one) => one.result !== null);
   return (
     <div className="mt-2.5 mb-0.5 flex-none pr-3 pl-5">

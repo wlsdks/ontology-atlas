@@ -27,6 +27,7 @@ export function useDeliverables(rootPath: string | null, overview: unknown) {
   const [read, setRead] = useState<DeliverablesRead | null>(null);
   const [failedFor, setFailedFor] = useState<{ rootPath: string; reason: string } | null>(null);
   const serialRef = useRef(0);
+  const shownSerialRef = useRef(0);
 
   const readFolder = useCallback((root: string): Promise<DeliverablesRead | null> => {
     const serial = (serialRef.current += 1);
@@ -39,7 +40,9 @@ export function useDeliverables(rootPath: string | null, overview: unknown) {
       }))
       .then(
         (next) => {
-          if (serial === serialRef.current) {
+          // Whoever asked acts on this answer, so it is shown too, though a later read still runs.
+          if (serial > shownSerialRef.current) {
+            shownSerialRef.current = serial;
             setRead(next);
             setFailedFor(null);
           }

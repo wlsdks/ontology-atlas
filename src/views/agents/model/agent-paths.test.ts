@@ -119,6 +119,7 @@ describe('mcp lane', () => {
   });
 
   it('offers a corrected copy instead of a write for a config that did not parse', () => {
+    expect(mcpLaneOf(facts({ file: 'linked' }))).toMatchObject({ reason: 'linked', action: 'copyConfig' });
     expect(mcpLaneOf(facts({ file: 'invalid' }))).toMatchObject({ state: 'ready', action: 'copyFix' });
     expect(mcpLaneOf(facts({ file: 'different' }))).toMatchObject({ state: 'ready', reason: 'different', action: 'copyConfig' });
   });

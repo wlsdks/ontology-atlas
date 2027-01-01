@@ -195,7 +195,10 @@ exist, shows that case with no result and says so.
 - The job's own file and the cases go to Claude, in a session with no tools that
   saves no conversation. A job handed over in a conversation is the app's ordinary
   agent session instead: it reads the folder, follows the app's write rules as
-  elsewhere but can never write a job's file, and Claude keeps it. No other program does a job here, since none can be held
+  elsewhere, and Claude keeps it. In any conversation of the app no agent can write a
+  job's file: a write, edit, move or delete under `organization/rules/`, and a command
+  that names it and would change it, is refused before the person is asked. A script
+  a command starts is not seen. No other program does a job here, since none can be held
   to that; without Claude the page says so and keeps the text.
 - In a pasted case, phone numbers, e-mail addresses, resident registration, card
   and account numbers are masked before sending. They are found by their shape and

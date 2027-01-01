@@ -21,6 +21,7 @@ describe('errorRepair', () => {
     ['key-unreadable', 'openModels'],
     ['model-invalid', 'openModels'],
     ['model-unknown', 'openModels'],
+    ['model-without-tools', 'openModels'],
     ['rate-limited', 'askAgain'],
     ['network-failed', 'askAgain'],
     ['provider-error', 'askAgain'],

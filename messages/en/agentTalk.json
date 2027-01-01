@@ -640,6 +640,8 @@
     "notice": {
       "gap": "Something is missing here. Look in the terminal.",
       "unheardPast": "The oldest part of this conversation is not here.",
+      "atWorkElsewhere": "The chat you picked is still at work on another screen. You can open it here once that is done.",
+      "wentElsewhere": "This chat now goes on in another screen. What you write here starts a new one.",
       "chose": "You chose: {picked}",
       "left": "This question was answered in the terminal or went back to it: {target}. If it changed a file, undo may not cover that.",
       "nothingTold": "{program} tells Atlas nothing here, so in this conversation Atlas can neither undo changes nor guard the parts only you write.",

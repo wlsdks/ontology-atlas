@@ -42,7 +42,7 @@
   },
   "loadingTitle": "自動化を読み込み中",
   "malformedTitle": "スケジュールファイルの確認が必要です",
-  "malformedDescription": "Atlasはローカルのスケジュールファイルを読み込めず、そのままにしました。修正してから再読み込みしてください。",
+  "malformedDescription": ".ontology-atlas/rounds.jsonの形式が壊れているため読み込めず、そのままにしました。直してから再読み込みしてください。",
   "unavailableTitle": "このフォルダのスケジュールを読み込めませんでした",
   "unavailableDescription": "Atlasはこのフォルダの「.ontology-atlas/rounds.json」を読み込めなかったため、スケジュールを表示も実行もできません。Atlasが開いた場所にフォルダがあるか確認してから、再読み込みしてください。",
   "unrecorded": {
@@ -318,7 +318,7 @@
     "nothingFound": "概念{checked, number}個を比べました。この点検ではレビューするものは見つかりませんでした。",
     "notDated": "概念{count, number}個は比べられませんでした。",
     "partlyListed": "読まなかったフォルダーがあるため、その中の概念は比べていません。",
-    "noCode": "このフォルダーはコードとつながっていないため、ドメインごとに説明とその概念の一覧だけを比べました。",
+    "noCode": "コードのファイルを書いた概念がないため、ドメインごとに説明とその概念の一覧だけを比べました。",
     "noGit": "このフォルダーはGitリポジトリの中にないため、何も比べられませんでした。",
     "otherBranch": "前回の点検は{branch}ブランチで行いました。そのため「新しい」は、そのブランチと今のブランチを比べた結果です。",
     "tooMany": "見つかったものが{limit, number}件を超えたため、どれが新しいかは示さず、件数だけを数えました。",

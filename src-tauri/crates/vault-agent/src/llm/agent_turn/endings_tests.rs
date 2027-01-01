@@ -257,6 +257,27 @@ fn a_stop_for_an_unknown_reason_with_nothing_to_show_is_its_own_error() {
 }
 
 #[test]
+fn a_local_model_that_only_ever_answers_in_words_is_told_to_lack_the_tools() {
+    let words = json!({"model": "m", "message": {"role": "assistant", "content": "I think so."},
+        "choices": [{"message": {"role": "assistant", "content": "I think so."}, "finish_reason": "stop"}],
+        "done": true, "done_reason": "stop"})
+    .to_string();
+    let ran = run(ProviderName::Local, vec![words.clone(), words], "");
+    assert_eq!(ran.server_calls, 0);
+    assert!(
+        matches!(
+            without_totals(&ran.events).last(),
+            Some(AgentTurnEventBody::Error {
+                code: TurnErrorCode::ModelWithoutTools,
+                ..
+            })
+        ),
+        "{:?}",
+        ran.events
+    );
+}
+
+#[test]
 fn reads_past_the_folder_budget_are_answered_from_once_more_without_tools() {
     let long_note = "a".repeat(AGENT_TURN_VAULT_CHAR_CAP + 1);
     let ran = run(

@@ -77,7 +77,7 @@ import { checkOwner, wikiCheckOutcome } from "./wiki-check-outcome";
 import {
   beginLibraryTurn, endLibraryTurn, libraryPageOf, libraryTurnInFlight, seatLibraryPage, type LibraryTurnPage,
 } from "./library-turn-handover";
-import { wikiRevisionStamp } from "./wiki-revision-stamp";
+import { wikiRevisionStamp, withPagesWritten } from "./wiki-revision-stamp";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 /** Answers whose page is written or being written; for the app session, as the answers themselves are. */
@@ -456,8 +456,9 @@ export function useLibraryTurns({
           if (completion.stopReason === "not_started") workRuns.closeRun(`turn:${turnRunId}`);
         }
         endLibraryTurn(workVaultScope, generation);
+        const paths = start.vaultRoot ? pagesWrittenIn(completion, start.vaultRoot) : [];
         if (start.vaultRoot) {
-          setWrittenPages({ conversation: start.sessionId, paths: pagesWrittenIn(completion, start.vaultRoot), before: new Set(before.keys()) });
+          setWrittenPages({ conversation: start.sessionId, paths, before: new Set(before.keys()) });
         }
         if (kind === "compile") compileTurnEnded(workVaultScope, { how: completion.outcome, stopReason: completion.stopReason });
         const page = libraryPageOf(workVaultScope, pageRef.current!);
@@ -474,6 +475,16 @@ export function useLibraryTurns({
             completion);
           return;
         }
+        const after = withPagesWritten(before, wikiRevisionStamp(currentDocs()), paths, Date.now());
+        const logged = async (kindOfLine: "compile" | "fix" | "lint", summary: string) => {
+          try {
+            await appendWikiLog(handle, { at: completion.endedAt, kind: kindOfLine, summary, writer });
+          } catch (error) {
+            // The turn's pages are written; only its line in the wiki log is missing.
+            reportWebviewError("unhandledrejection", error);
+          }
+        };
+        const pagesLine = () => describeCompileTurn({ sources: kind === "fix" ? [] : sources, before, after });
         // A cancelled or failed turn reported nothing: reading its absence as "nothing to fix"
         // would print a clean report over a check that never finished.
         if (completion.outcome !== "completed") {
@@ -485,9 +496,10 @@ export function useLibraryTurns({
                 )
               : clearLibraryWork(current),
           );
+          // What it wrote until then stands in the folder.
+          if ((kind === "compile" || kind === "fix") && paths.length > 0) await logged(kind, pagesLine());
           return;
         }
-        const after = wikiRevisionStamp(currentDocs());
         const observedAt = Date.now();
         const receipts = observedWikiWriteEvents(before, after, observedAt);
         page.setLibraryWorkActivity((current) =>
@@ -515,16 +527,7 @@ export function useLibraryTurns({
           return;
         }
         if (kind === "propose" || kind === "import") return;
-        const summary =
-          kind === "lint"
-            ? describeLintTurn(lastAgentText)
-            : describeCompileTurn({ sources: kind === "fix" ? [] : sources, before, after });
-        try {
-          await appendWikiLog(handle, { at: completion.endedAt, kind, summary, writer });
-        } catch (error) {
-          // The turn's pages are written; only its line in the wiki log is missing.
-          reportWebviewError("unhandledrejection", error);
-        }
+        await logged(kind, kind === "lint" ? describeLintTurn(lastAgentText) : pagesLine());
       };
     },
     [agent.openingRequest, agent.runtime, captureAnswerRefresh, currentDeskListingVersion, handle, latestSelectedRef, receiveAnswerRefresh, setCompileRunning, setDeskReport, setLastAnswer, setTurnRunning, setWrittenPages, workVaultScope],

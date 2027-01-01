@@ -726,6 +726,7 @@
     "unreadableNext": "フォルダーから移動したか、ディスクの接続が切れている可能性があります。",
     "empty": "このファイルには文字がありません。",
     "noReader": "Atlasが文字を読めない形式です。{fileManager, select, finder {Finder} explorer {エクスプローラー} other {ファイルマネージャー}}で開いてください。",
+    "notUtf8": "このファイルはUTF-8のテキストではないため、一部の文字を読み取れません。このまま書くと、その部分は文書に入りません。UTF-8で保存し直してください。",
     "stopped": "Atlasはこのファイルの一部しか読めなかったため、その後の文字はここにありません。",
     "partLines": "最初の{shown}行だけを表示しています。全{total}行",
     "partFrom": "{from}行目から{shown}行を表示しています。全{total}行",

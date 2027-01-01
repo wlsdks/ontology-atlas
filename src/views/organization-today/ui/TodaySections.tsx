@@ -177,8 +177,8 @@ export function AskSection({ today, words, questionsShown = true }: {
   );
 }
 
-/** Drafts waiting: short rows that open Deliverables. */
-export function DraftsSection({ today, words }: { today: OrganizationToday; words: TodayWords }) {
+/** Drafts waiting: short rows, each opening its own document in Deliverables. */
+export function DraftsSection({ today, words, onOpen }: { today: OrganizationToday; words: TodayWords; onOpen: (path: string) => void }) {
   if (today.draftsWaiting.length === 0) return null;
   return (
     <section aria-labelledby="today-drafts" data-testid="today-drafts" className="flex min-w-0 flex-col">
@@ -186,7 +186,7 @@ export function DraftsSection({ today, words }: { today: OrganizationToday; word
       <RowList label={words.t('today.drafts.title')}>
         {today.draftsWaiting.map((draft) => (
           <RowItem key={draft.path}>
-            <Link to="/$locale/deliverables/" data-row data-testid="today-draft-row" className={cn(ROW, 'h-10 grid-cols-[0.75rem_minmax(0,1fr)_minmax(0,4rem)]')}>
+            <Link to="/$locale/deliverables/" onClick={() => onOpen(draft.path)} data-row data-testid="today-draft-row" className={cn(ROW, 'h-10 grid-cols-[0.75rem_minmax(0,1fr)_minmax(0,4rem)]')}>
               <FileText size={ICON_SIZE.sm} aria-hidden className="text-[color:var(--color-text-tertiary)]" />
               <span className={cn(TWO_LINES, 'text-body leading-body text-[color:var(--color-text-primary)]')}>{draft.title ?? draft.path.split('/').pop()}</span>
               <span className="text-right text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{draft.written ? words.day(draft.written) : ''}</span>
