@@ -88,13 +88,13 @@ function Files({ files, isLive, concept }: { files: readonly TicketFile[]; isLiv
   );
 }
 
-/** A path whole, or its last name alone where the folders before it do not fit: they wrap off the one line. That of a folder ends in a slash. */
+/** A path whole, or its last name after as much of the folders before it as fits. That of a folder ends in a slash. */
 function PathName({ path }: { path: string }) {
   const end = path.lastIndexOf('/', path.length - 2) + 1;
   return (
-    <span className="flex h-(--leading-body-lg) min-w-0 flex-wrap-reverse content-end overflow-hidden">
-      {end > 0 ? <span className="whitespace-nowrap text-[color:var(--color-text-tertiary)]">{path.slice(0, end)}</span> : null}
-      <span className="max-w-full truncate">{path.slice(end)}</span>
+    <span className="flex min-w-0">
+      {end > 0 ? <span className="min-w-0 truncate text-[color:var(--color-text-tertiary)]">{path.slice(0, end)}</span> : null}
+      <span className="max-w-full flex-none truncate">{path.slice(end)}</span>
     </span>
   );
 }

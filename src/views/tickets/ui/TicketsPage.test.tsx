@@ -332,6 +332,17 @@ describe('finished tickets the list only counts', () => {
     fireEvent.click(await screen.findByTestId('tickets-find'));
     await waitFor(() => expect(listed()).toEqual(['ticket-row-T-3', 'ticket-row-T-2']));
   });
+
+  it('are said to be read while the first search waits for them', async () => {
+    shop([], { older });
+    const { now } = invoke;
+    invoke.now = (command, input) => (command === 'tickets_search' ? new Promise(() => {}) : now(command, input));
+    await show();
+    fireEvent.click(await screen.findByTestId('tickets-find'));
+    fireEvent.change(screen.getByTestId('tickets-find-words'), { target: { value: 'pay' } });
+    expect(screen.getByTestId('tickets-found').textContent).toBe('');
+    await waitFor(() => expect(screen.getByTestId('tickets-found').textContent).toBe(ko.tickets.findGoesOn));
+  });
 });
 
 it('says of a folder without Git that tickets have no place there, and of a read that failed that it failed', async () => {

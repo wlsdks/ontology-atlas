@@ -9,6 +9,7 @@ import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
+import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { useOlderTickets } from '@/shared/lib/tickets/use-older-tickets';
 import type { TicketPages } from '@/shared/lib/tickets/use-ticket-pages';
 import { useTicketSearch } from '@/shared/lib/tickets/use-ticket-search';
@@ -54,6 +55,9 @@ interface TicketsSideProps {
   onOpen: (to: TicketsSearch) => void;
 }
 
+/** The first search after the app starts reads every ticket. */
+const SAID_AFTER_MS = 200;
+
 /** The list beside the page: a new ticket and the search above it, and what is no ticket below. */
 export function TicketsSide({ place, root, map, list, groups, opened, view, isStale, nowMs, questionOf, words, onOpen }: TicketsSideProps) {
   const t = useTranslations('tickets');
@@ -95,6 +99,7 @@ export function TicketsSide({ place, root, map, list, groups, opened, view, isSt
   const search = place?.search ?? typed;
   const found = place ? place.groups : typedGroups;
   const none = place ? t('place.none') : t('findNone');
+  const isLate = useDelayedVisible(isSearching && search.rows === null && !search.hasFailed, SAID_AFTER_MS);
   const edges = useScrollEdges(listRef);
   // The opened row is brought to where it is seen once, not each time the list is read again.
   useEffect(() => {
@@ -143,7 +148,7 @@ export function TicketsSide({ place, root, map, list, groups, opened, view, isSt
         {!isSearching ? <LiveTicketList groups={liveGroups} {...rows} after={list.older > 0 ? <OlderLine older={isOlderAsked ? older : null} count={list.older} onMore={readOlder} /> : null} /> : found ? <TicketList groups={found} {...rows} /> : null}
         {isSearching ? (
           <p role="status" data-testid="tickets-found" className={cn(LIST_SAYS, 'pt-4')}>
-            {search.hasFailed ? t(place ? 'place.failed' : 'findFailed') : search.rows?.length === 0 && !search.isStillReading ? none : search.isStillReading ? t('findGoesOn') : null}
+            {search.hasFailed ? t(place ? 'place.failed' : 'findFailed') : search.rows?.length === 0 && !search.isStillReading ? none : search.isStillReading || isLate ? t('findGoesOn') : null}
             {search.hasMore ? <TextPress onClick={search.readMore}>{t('findMore')}</TextPress> : null}
           </p>
         ) : null}
