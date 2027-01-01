@@ -32,7 +32,8 @@ use turn_engine::{Hears, TalkStanding};
 use uuid::Uuid;
 
 use super::operations::{
-    TalkPass, TalkPictureKeep, TalkSend, TalkStop, TaskAsk, TaskAskAnswer, TaskEndSettle, TaskEnds,
+    TalkPartShown, TalkPass, TalkPictureKeep, TalkSend, TalkStop, TaskAsk, TaskAskAnswer,
+    TaskEndSettle, TaskEnds,
 };
 use super::panel_run::OfTheApp;
 use super::reads::Reads;
@@ -382,6 +383,7 @@ impl Desk {
         acts.act::<TalkSend>(self.reads.clone());
         acts.act::<TalkStop>(self.reads.clone());
         acts.act::<TaskEndSettle>(self.reads.clone());
+        acts.fetch::<TalkPartShown>(self.reads.clone());
         acts.fetch::<TaskEnds>(self.reads.clone());
         acts.build().unwrap()
     }

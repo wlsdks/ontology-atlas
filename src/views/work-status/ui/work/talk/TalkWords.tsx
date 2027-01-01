@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { spelledOut } from '@/features/agent-talk';
@@ -75,6 +75,7 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
   const [lines, turns] = [talk?.lines, talk?.turns];
   const groups = useMemo(() => (lines && turns ? groupsOf({ lines, turns }) : []), [groupsOf, lines, turns]);
   const markdown = useTalkMarkdown();
+  const isOnShow = useContext(WordsOnShow) && isShown && !file;
   const [scrollerRef, contentRef, columnRef] = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
   const { jumpVisible, follow, restore, stay, keepPlace } = useTranscriptFollow({ scrollerRef, contentRef, reducedMotion: usePrefersReducedMotion() });
   const { look, pinned } = usePinnedWords(scrollerRef, columnRef, groups, (talk?.earlier ?? 0) > 0 || (talk?.letGo ?? 0) > 0 || talk?.hasUnheardPast === true);
@@ -183,7 +184,7 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
       >
         <div ref={columnRef} className={cn(COLUMN_CLASS, 'flex flex-col gap-8 mt-auto pb-3 pt-6.5 [overflow-anchor:none]')}>
           {talk && isSomethingMissingAbove(talk, isEarlierLost) ? <p data-testid="talk-earlier" className="text-body leading-body text-[color:var(--color-text-secondary)]">{t(missing.earlier)}</p> : null}
-          <WordsOnShow value={isShown}><TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === newest} isAlone={groups.length === 1} doing={group === atWork ? doing : null} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder></WordsOnShow>
+          <WordsOnShow value={isOnShow}><TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === newest} isAlone={groups.length === 1} doing={group === atWork ? doing : null} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder></WordsOnShow>
           {children?.({ work: doing !== null && atWork?.rows.at(-1)?.kind === 'steps', answer: newest?.answer != null && newest.end !== null })}
         </div>
       </ChatTranscriptPane>

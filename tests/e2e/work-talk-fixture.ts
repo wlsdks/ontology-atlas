@@ -18,7 +18,7 @@ export const step = (tool: string, does: Step["does"], about: string, patch: Par
   tool, isAtlas: false, does, files: does === "change" || does === "read" ? [about] : [], command: does === "run" ? about : null, description: null, changed: null, helper: null, isCut: false, ...patch,
 });
 export const stepBody = (of: Step, state: StepState, startedAt: string | null, endedAt: string | null, returned: "nothing" | "kept" = "nothing"): LineBody => ({ kind: "step", step: of, state, startedAt, endedAt, returned, heldBack: null, notes: [] });
-export const words = (text: string): LineBody => ({ kind: "words", text, shown: null, heard: { kind: "whole" } });
+export const words = (text: string, shown: string | null = null): LineBody => ({ kind: "words", text, shown, heard: { kind: "whole" } });
 export const person = (text: string): LineBody => ({ kind: "person", text, added: null, written: "elsewhere" });
 export const turnOf = (id: string, startedAt: string, patch: Partial<TalkTurn> = {}): TalkTurn => ({ id, startedAt, askedAt: startedAt, endedAt: null, ended: null, files: 0, added: 0, removed: 0, uncounted: 0, undo: null, ...patch });
 

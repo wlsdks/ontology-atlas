@@ -72,6 +72,10 @@ fn skip_sequence(characters: &mut std::iter::Peekable<std::str::Chars<'_>>) {
                 }
             }
         }
+        // `ESC ( B`, by which `tput sgr0` ends bold.
+        Some('(' | ')' | '*' | '+' | '#' | '%') => {
+            characters.next_if(|it| it.is_ascii_digit() || it.is_ascii_uppercase());
+        }
         _ => {}
     }
 }
@@ -110,5 +114,12 @@ mod tests {
         let told = heard.lines().join("\n");
         assert!(told.starts_with("token=••••\n"), "{told}");
         assert!(!told.contains("sk-"), "{told}");
+    }
+
+    #[test]
+    fn the_end_of_bold_is_no_value() {
+        let mut heard = LastLines::default();
+        heard.hear("\u{1b}[1mpassword:\u{1b}(B\u{1b}[m swordfish\n".as_bytes());
+        assert_eq!(heard.lines(), ["password: ••••"]);
     }
 }

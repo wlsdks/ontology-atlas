@@ -151,6 +151,17 @@ pub(super) fn names_in(letters: &Letters) -> Vec<Name> {
     names
 }
 
+/// Whether a field's name has a sure one, and ends with it: no other word stands behind.
+pub(super) fn ends_with_a_sure_name(letters: &Letters) -> Option<bool> {
+    let mut names = names_in(letters).into_iter();
+    let last = names.rfind(|name| name.sureness == Sureness::Sure)?;
+    let behind = Span {
+        from: last.span.to,
+        to: letters.len(),
+    };
+    Some(!letters.part(behind).iter().any(|it| it.is_alphanumeric()))
+}
+
 fn name_at(letters: &Letters, at: usize) -> Option<Name> {
     let first = letters.at(at).to_ascii_lowercase();
     let longest = |names: &[&str], sureness| {

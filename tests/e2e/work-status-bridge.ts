@@ -727,6 +727,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const operations: OperationFakes = {
       task_ends: () => ({ ends: structuredClone(told.ends) }),
       task_earlier_talk: ({ task }) => ({ terminal: earlierTalks[task] ?? null }),
+      // The masking itself is proven in Rust; here one made-up value stands for what it takes out.
+      talk_part_shown: ({ part }) => ({ shown: part.includes("swordfish") ? part.replaceAll("swordfish", "••••") : null }),
       task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
       project_start: ({ folder }) => ({ kind: "read", project: { id: `own-folder:${String(folder)}`, folder, branch: "main", commands: [{ line: "pnpm dev", text: "vite" }], terminals: ownTerminals.filter((terminal) => terminal.startsWith(`own-folder:${String(folder)}-`)).map((terminal) => ({ terminal, isOnAccount: true })), isAccountUnknown: false } }),

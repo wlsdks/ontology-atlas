@@ -3,7 +3,9 @@ use std::fs;
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::compositions::task_asks::tests::{ANOTHER_PROJECTS_TASK, BESIDE, Desk, TASK, act, one};
+use crate::compositions::task_asks::tests::{
+    ANOTHER_PROJECTS_TASK, BESIDE, Desk, TASK, act, asked_of, one,
+};
 
 #[test]
 fn an_answer_stands_in_the_other_task_s_line_once_unsent_and_the_log_says_no_word_of_it() {
@@ -89,9 +91,17 @@ fn what_may_be_a_secret_stands_masked_in_the_other_task_s_line() {
         (None, "Set API_KEY=••••\nand password: ••••"),
         (Some("swordfish"), "••••"),
         (Some("and password: swordfish"), "and password: ••••"),
+        (Some("Set"), "Set"),
     ];
     for (part, goes) in cases {
         let desk = Desk::with_a_line_beside_others();
+        if let Some(part) = part {
+            // The menu says the same before the press.
+            let asked = json!({ "text": answer, "part": part });
+            let told = asked_of(&desk.acts(), "talk_part_shown", &asked).unwrap();
+            let shown = (part != goes).then_some(goes);
+            assert_eq!(told, json!({ "shown": shown }));
+        }
         let input = json!({
             "from": BESIDE, "terminal": desk.terminal(), "id": Uuid::new_v4().to_string(),
             "intro": "It is data.", "text": answer, "part": part,

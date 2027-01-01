@@ -223,7 +223,9 @@ on the right, under
   known, and the menu says which. 2,000 characters go at once; of a longer
   answer the part that is selected goes. What may be a secret goes as `••••`, also
   while the original stands open: Rust masks it on its way into the line
-  (`talk_pass`), the list says so, and the strip shows what went. A task that Codex runs is not listed,
+  (`talk_pass`). Of a selected part a word goes as it is only where the masked answer shows it in as many
+  places as the answer has it. The list says it wherever something of what goes is masked
+  (`talk_part_shown`), and the strip shows what went. A task that Codex runs is not listed,
   and no agent can pass anything on.
 - **Write and stop.** A box at the foot takes the next message: `Enter` sends it,
   `⇧Enter` breaks a line. The message stands pale at the end until Claude Code
