@@ -374,7 +374,7 @@ fn a_ticket_whose_commits_git_has_no_more_is_gone_and_git_is_not_asked_again_and
     shop.does_what_is_held();
     assert!(gone(&shop.over_time(&Value::Null)));
     shop.plays(|played| {
-        assert!(matches!(&played.background, Background::Holds(held) if held.is_empty()))
+        assert!(matches!(&played.background, Background::Holds(held) if held.is_empty()));
     });
 }
 
