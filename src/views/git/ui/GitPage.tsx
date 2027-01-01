@@ -437,7 +437,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               onOpenMove={(move) => openInHistory({ hash: move.before, changedMeanwhile: [] })}
             />
           )}
-          <Account key={vaultPath} vaultPath={vaultPath ?? ""} head={status?.headHash} remote={origin} onChangeRemote={changeRemote} asksName={asksName} />
+          <Account key={vaultPath} vaultPath={vaultPath ?? ""} head={status?.headHash} remote={origin} onChangeRemote={changeRemote} onSettingsWritten={() => void refreshAll()} asksName={asksName} />
         </>
       }
     />

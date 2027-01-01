@@ -9,6 +9,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionId[] = [
   'screen',
   'agents',
   'newTask',
+  'gitAccounts',
   'terminal',
   'notify',
   'map',

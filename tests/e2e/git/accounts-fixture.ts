@@ -1,0 +1,135 @@
+import type { Page } from "@playwright/test";
+
+import type { AccountSignIn, GitAccountHere, GitAccountsNow } from "../../../src/shared/contract/git-accounts";
+import { comesTo, KIM_ALONE } from "../../helpers/git-accounts";
+import { fakeOperations } from "../fake-operations";
+import { identityWhere } from "./commit-answers";
+import { installGitBridge, openGit } from "./git-bridge";
+
+const HTTPS = "https://github.com/acme/orders-api.git";
+const SSH = "git@github.com:acme/orders-api.git";
+export const KEY: AccountSignIn = { kind: "key", path: "/Users/kim/keys/work", isThere: true };
+export const SAVED: AccountSignIn = { kind: "saved", user: "kim-client", host: "github.com" };
+
+const sentence = (code: string) => [{ kind: "not-done" as const, failure: { code: code as never, class: "outside" as const, retry: { kind: "ask" as const } } }];
+
+/** Rust's side of the accounts: the list, what the repository has, and a way back of one step. */
+export async function gitWithAccounts(page: Page, { accounts = [], more = {}, chosen = null, isHttps = false, locale }: {
+  accounts?: { label: string; email: string; signsIn: AccountSignIn }[];
+  more?: Partial<GitAccountsNow>;
+  /** The label of the account the repository has. */
+  chosen?: string | null;
+  isHttps?: boolean;
+  locale?: string;
+} = {}) {
+  const rust = {
+    list: accounts.map((each, at) => ({ id: `id-${at}`, name: "Kim", ...each })),
+    chosen: (chosen === null ? null : `id-${accounts.findIndex(({ label }) => label === chosen)}`) as string | null,
+    earlier: null as string | null,
+    isHttps,
+    matches: true,
+    /** The next choice ends so. */
+    refuses: null as string | null,
+    asked: [] as string[],
+    more,
+  };
+  const now = (): GitAccountsNow => ({
+    ...KIM_ALONE,
+    accounts: rust.list.map(({ id, label, name, email, signsIn }): GitAccountHere => ({
+      account: { id, label, name, email, signsIn },
+      comesTo: comesTo({
+        lines: [
+          { key: "user.name", value: name },
+          { key: "user.email", value: email },
+          ...(signsIn.kind === "key" ? [{ key: "core.sshCommand", value: `ssh -i '${signsIn.path}' -o IdentityFile=none -o IdentitiesOnly=yes -o ControlPath=none` }] : []),
+        ],
+        address: signsIn.kind === "key" && rust.isHttps ? SSH : null,
+      }),
+    })),
+    chosen: rust.chosen === null ? { kind: "this-computers" } : { kind: "account", id: rust.chosen, matches: rust.matches },
+    keyAddress: rust.isHttps ? SSH : null,
+    ...rust.more,
+  });
+  const recorded = identityWhere({ source: "person" });
+  await page.exposeFunction("identityNow", () => {
+    const email = rust.list.find(({ id }) => id === rust.chosen)?.email ?? "me@example.com";
+    return { ...recorded, name: rust.matches ? "Kim" : "Build Bot", email: rust.matches ? email : "bot@build.example", draw: false };
+  });
+  await installGitBridge(page, { status: { originAddress: isHttps ? HTTPS : SSH } });
+  await page.addInitScript(() => {
+    const shell = window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> }; identityNow(): Promise<unknown> };
+    const below = shell.__TAURI_INTERNALS__.invoke.bind(shell.__TAURI_INTERNALS__);
+    shell.__TAURI_INTERNALS__.invoke = async (command, args) => {
+      if (command === "git_identity") return shell.identityNow();
+      return command === "git_key_pick" ? "/Users/kim/keys/work" : below(command, args);
+    };
+  });
+  let wanted: string | null = null;
+  let typed: { id: string | null; label: string; name: string; email: string; signsIn: AccountSignIn } | null = null;
+  await fakeOperations(page, {
+    git_accounts_here: now,
+    git_accounts_kept: () => ({ defaultAccount: { name: "Kim", email: "me@example.com", file: "/Users/kim/.gitconfig" }, accounts: rust.list }),
+    git_account_choose: {
+      offer: ({ account }) => {
+        wanted = account.kind === "listed" ? account.id : null;
+        return { shown: null };
+      },
+      press: () => {
+        rust.asked.push(`choose ${rust.list.find(({ id }) => id === wanted)?.label ?? "default"}`);
+        if (rust.refuses !== null) return sentence(rust.refuses);
+        rust.earlier = rust.chosen;
+        rust.chosen = wanted;
+        rust.matches = true;
+        return [{ kind: "done", did: { undo: 1 } }];
+      },
+    },
+    git_account_put_back: {
+      offer: () => ({ shown: null }),
+      press: () => {
+        rust.asked.push("put back");
+        rust.chosen = rust.earlier;
+        return [{ kind: "done", did: null }];
+      },
+    },
+    git_account_save: {
+      offer: ({ account }) => {
+        typed = { ...account, id: account.id ?? null, signsIn: account.signsIn.kind === "key" ? { ...account.signsIn, isThere: true } : account.signsIn };
+        return { shown: null };
+      },
+      press: () => {
+        const id = typed!.id ?? `id-${rust.list.length}`;
+        rust.asked.push(`save ${typed!.label}`);
+        rust.list = typed!.id === null ? [...rust.list, { ...typed!, id }] : rust.list.map((each) => (each.id === id ? { ...typed!, id } : each));
+        return [{ kind: "done", did: { id } }];
+      },
+    },
+    git_account_remove: {
+      offer: ({ id }) => {
+        wanted = id;
+        return { shown: null };
+      },
+      press: () => {
+        rust.asked.push("remove");
+        rust.list = rust.list.filter(({ id }) => id !== wanted);
+        return [{ kind: "done", did: null }];
+      },
+    },
+    git_key_accept: {
+      offer: ({ key }) => {
+        rust.asked.push(`accept ${key}`);
+        return { shown: null };
+      },
+      press: () => {
+        rust.more = { ...rust.more, program: null };
+        return [{ kind: "done", did: null }];
+      },
+    },
+  });
+  await openGit(page, locale);
+  return rust;
+}
+
+export async function openAccounts(page: Page) {
+  await page.getByTestId("git-account-press").click();
+  return page.getByTestId("git-account-panel");
+}
