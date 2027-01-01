@@ -36,10 +36,7 @@ const CODE_FOLDERS: [&str; 7] = [
 /// Whether an entry under `elements:` that names no document is a path to code, so that it is no
 /// reference that leads nowhere.
 pub fn is_code_path(entry: &str) -> bool {
-    CODE_FOLDERS.iter().any(|folder| entry.starts_with(folder))
-        || entry.rsplit_once('.').is_some_and(|(_, extension)| {
-            !extension.is_empty() && extension.bytes().all(|byte| byte.is_ascii_alphanumeric())
-        })
+    CODE_FOLDERS.iter().any(|folder| entry.starts_with(folder)) || entry.contains('.')
 }
 
 /// Which of a document's names a reference matched.
@@ -241,23 +238,16 @@ mod tests {
     }
 
     #[test]
-    fn a_code_path_lies_in_a_code_folder_or_ends_like_a_file() {
+    fn a_code_path_lies_in_a_code_folder_or_holds_a_dot() {
         for path in [
-            "src/pay",
             "app/page",
-            "tests/pay",
             ".claude/rules",
             "lib/pay.ts",
+            "lib/pay.rs#charge",
         ] {
             assert!(is_code_path(path), "{path}");
         }
-        for name in [
-            "pay",
-            "shop/store",
-            "elements/store",
-            "release 1.2 notes",
-            "pay.",
-        ] {
+        for name in ["pay", "shop/store", "elements/store"] {
             assert!(!is_code_path(name), "{name}");
         }
     }

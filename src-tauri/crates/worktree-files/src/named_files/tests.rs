@@ -113,6 +113,9 @@ fn what_git_ignores_and_what_keeps_secrets_is_never_listed() {
             "deploy/prod.tfvars",
             "deploy/service-account-prod.json",
             "deploy/terraform.tfstate",
+            "deploy/terraform.tfstate.backup",
+            "deploy/prod.auto.tfvars.json",
+            "src/service-account.ts",
             "secrets/plain.md",
         ],
     );
@@ -131,6 +134,7 @@ fn what_git_ignores_and_what_keeps_secrets_is_never_listed() {
         "my notes.md",
         "src/",
         "src/app.ts",
+        "src/service-account.ts",
         korean,
     ];
     expected.sort_unstable();

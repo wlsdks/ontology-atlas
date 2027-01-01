@@ -40,8 +40,17 @@ const KEEPS_SECRETS: [&str; 15] = [
     ".git",
 ];
 
-/// Password stores, private keys, and what Terraform writes its secrets into.
-const SECRET_ENDINGS: [&str; 6] = [".gpg", ".kdbx", ".p8", ".ppk", ".tfstate", ".tfvars"];
+/// Password stores, private keys, and what Terraform keeps secrets in.
+const SECRET_ENDINGS: [&str; 8] = [
+    ".gpg",
+    ".kdbx",
+    ".p8",
+    ".ppk",
+    ".tfstate",
+    ".tfstate.backup",
+    ".tfvars",
+    ".tfvars.json",
+];
 
 /// The one reader of the names below a folder.
 pub(super) struct NamesBelow(pub(super) PathBuf);
@@ -141,11 +150,18 @@ fn keeps_a_secret(name: &str) -> bool {
     let folded = folded_name(name);
     folded.starts_with(".env")
         || KEEPS_SECRETS.contains(&folded.as_str())
-        || ["id_dsa", "id_ecdsa", "service-account", "service_account"]
+        || is_service_account_key(&folded)
+        || ["id_dsa", "id_ecdsa"]
             .iter()
             .any(|start| folded.starts_with(start))
         || SECRET_ENDINGS.iter().any(|end| folded.ends_with(end))
         || is_credential_name(name)
+}
+
+/// Code may be called so too, and a key is always JSON.
+fn is_service_account_key(folded: &str) -> bool {
+    folded.ends_with(".json")
+        && (folded.starts_with("service-account") || folded.starts_with("service_account"))
 }
 
 /// A quote would end the name where a program reads it, and a break would end its line.

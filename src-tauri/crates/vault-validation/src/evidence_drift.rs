@@ -789,7 +789,7 @@ pub fn evidence_drift(
     if asked.concepts_left_out > 0 {
         let _ = write!(
             hint,
-            " {} concept(s) were NOT looked at, and count as unknown: one call dates at most {MAX_DATED_PATHS} files. Before trusting one of them, compare the code it cites with its text.",
+            " {} concept(s) were NOT looked at: one call dates at most {MAX_DATED_PATHS} files. Before trusting one of them, compare the code it cites with its text.",
             asked.concepts_left_out
         );
     }
