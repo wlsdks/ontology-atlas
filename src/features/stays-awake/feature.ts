@@ -8,7 +8,7 @@ export const feature: Feature<'staysAwake'> = {
   id: 'staysAwake',
   shell: KeepsAwake,
   settings: {
-    section: 'screen',
+    section: 'agents',
     rows: [
       {
         id: 'staysAwake.on',

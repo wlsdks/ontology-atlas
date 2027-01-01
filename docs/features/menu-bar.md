@@ -206,7 +206,7 @@ brings the old way back: there closing quits Atlas.
   included, and stands still while the Mac sleeps. At *Any length*, the default, none is sent for these, since every turn of every
   session would be one. Chats inside Atlas are told of by the page, which holds back what ended sooner.
 - **Sound.** **Settings › Notifications › Sound** has every notice of Atlas come with the system's own sound. It is off at first.
-- **The Mac stays awake while an agent works**, with that switch on in **Settings › General** and the Mac on power. Every 30 seconds
+- **The Mac stays awake while an agent works**, with that switch on in **Settings › Agents** and the Mac on power. Every 30 seconds
   Atlas looks whether a turn of an agent in Atlas or a listed session works, and only then asks macOS, for ten minutes at most, not to
   sleep for lack of use. Waiting for you, rest and whatever Atlas cannot tell let it sleep, and macOS drops the hold when Atlas
   ends. The display may turn off and a closed lid still sleeps; no setting of the system changes

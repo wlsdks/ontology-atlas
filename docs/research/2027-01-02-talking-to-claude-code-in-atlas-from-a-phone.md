@@ -50,7 +50,7 @@ app, signed in to the same account.
 | 6 | Send "Make a file hello.txt". When it asks, allow it on the phone | the file is there, and the question in Atlas goes away by itself |
 | 7 | The same again, but allow it in Atlas | the question on the phone goes away |
 | 8 | Send a picture from the phone | the agent says what it shows |
-| 9 | In Settings › General, turn on the switch that keeps the Mac awake, send a task of several minutes, lock the Mac | the answer reaches the phone with the Mac's display off |
+| 9 | In Settings › Agents, turn on the switch that keeps the Mac awake, send a task of several minutes, lock the Mac | the answer reaches the phone with the Mac's display off |
 | 10 | Turn off the phone's network for a minute, then on | the conversation goes on |
 | 11 | With a second Claude account in Atlas: 2 to 4 with a task of that account | the same, or a clear refusal |
 | 12 | `/remote-control` once more in the terminal, and disconnect | the phone can write no more |

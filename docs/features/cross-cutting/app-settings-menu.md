@@ -33,10 +33,10 @@ routes: []
     folder, or always ask) and, on a Mac, closing the window, opening at login and plan use, in the menu bar and in the usage panel.
     *Moru*: how he stands on the screen (Face only, Small, Medium, Large), one choice over the two
     preferences his own menu writes, so Face only keeps the size he had; and Move while resting.
-    Below them, on a Mac: [keep the Mac awake while an agent works](../menu-bar.md), off at first.
   - **Agents**: the chat's text size and the key that sends a message; Ask before every write, off by default;
     how an agent writes a wiki page and which model writes it; what new work starts on; doors to
     Coding tools, Models · API keys with the Keychain key count, and Atlas Hand where the build has it.
+    Below them, on a Mac: [keep the Mac awake while an agent works](../menu-bar.md), off at first.
   - **New task**, **Terminal** and **Notifications**: see below.
   - **Map**: its view (the View menu's own choice, Flat · Hex · Neural, the Hex relief row only while Hex is
     the view, and Replay how it was built, which closes the sheet and plays on Flat), then Canvas (drag
