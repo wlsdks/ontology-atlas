@@ -686,7 +686,7 @@ impl StartedWork {
         self.held().check_box(ask.id)?;
         checked_for(ask.own.opens, &ask.message, ask.report)?;
         if self.host.is_full() {
-            let most = self.host.count_running();
+            let most = self.host.limit_reached();
             return Err(Refusal::TooManyTerminals { most }.into());
         }
         let account = self.accounts.to_open(ask.account);

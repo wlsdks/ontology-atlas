@@ -781,11 +781,22 @@ fn untouched_shells_have_a_limit_too() {
     for _ in 0..MOST_WITH_UNTOUCHED {
         desk.open(Program::Shell);
     }
-    assert_eq!(desk.terminals.count_running(), MOST_WITH_UNTOUCHED);
+    assert_eq!(desk.terminals.limit_reached(), MOST_WITH_UNTOUCHED);
     assert!(matches!(
         desk.try_open(Program::Shell),
         Err(Refusal::TooMany)
     ));
+}
+
+#[test]
+fn an_untouched_shell_beside_twelve_is_not_told_as_the_limit() {
+    let desk = Desk::with("/bin/zsh");
+    desk.open(Program::Shell);
+    for _ in 0..MOST_TERMINALS {
+        desk.used_shell();
+    }
+    assert!(desk.terminals.is_full());
+    assert_eq!(desk.terminals.limit_reached(), MOST_TERMINALS);
 }
 
 #[test]
