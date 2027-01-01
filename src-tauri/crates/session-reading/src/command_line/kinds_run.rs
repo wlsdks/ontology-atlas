@@ -17,6 +17,8 @@ pub(crate) struct KindsRun {
     /// Its last command is a check, whose end is the end of the chain.
     pub(crate) ends_with_a_check: bool,
     pub(crate) files: OnFiles,
+    /// The whole paths of the folders in which Git puts files back, where the words name them. `files` leaves these out.
+    pub(crate) puts_back_in: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,7 +123,14 @@ pub(crate) fn kinds_run(command: &str) -> KindsRun {
     };
     // What a loop or a condition checks, and how often, its words do not say. What it may do to files they do.
     if first_words().any(|word| LOOPS.contains(&word)) {
-        let files = commands.iter().map(|(command, _)| of_one(command).0.files);
+        let files = commands.iter().map(|(command, _)| {
+            let one = of_one(command).0;
+            if one.puts_back_in.is_empty() {
+                one.files
+            } else {
+                OnFiles::PutsBack
+            }
+        });
         return KindsRun {
             files: files.max().unwrap_or_default(),
             ..KindsRun::default()
@@ -141,6 +150,8 @@ pub(crate) fn kinds_run(command: &str) -> KindsRun {
     };
     let mut has_written = false;
     let mut is_piped = false;
+    let mut went_to: Option<&str> = None;
+    let runs_in_order = tokens.iter().all(hides_nothing);
     for (at, (command, joined)) in commands.iter().enumerate() {
         let (one, writes) = of_one(command);
         if !one.runs.is_empty() {
@@ -159,7 +170,16 @@ pub(crate) fn kinds_run(command: &str) -> KindsRun {
             edits_first: run.edits_first || has_written,
             ..run
         }));
-        run.files = run.files.max(one.files);
+        let folder = folder_of(command, went_to).filter(|_| one.files == OnFiles::PutsBack);
+        run.puts_back_in.extend(one.puts_back_in);
+        match folder {
+            Some(folder) => run.puts_back_in.push(folder),
+            None => run.files = run.files.max(one.files),
+        }
+        if command.first().and_then(value_of) == Some("cd") {
+            let to = command.get(1).and_then(value_of);
+            went_to = to.filter(|to| runs_in_order && is_whole_path(to));
+        }
         has_written |= writes;
     }
     run.sum_is_proof &= run.runs.len() == 1;
@@ -272,6 +292,7 @@ fn of_one(command: &[Token]) -> (KindsRun, bool) {
         sum_is_proof: !has(OF_MANY) && !may_lack_sums,
         ends_with_a_check: is_check,
         files: on_files(program, args),
+        puts_back_in: Vec::new(),
     };
     (run, writes)
 }
@@ -308,6 +329,25 @@ fn git_only_reads(program: &str, args: &[String]) -> bool {
                     | "status"
             )
         })
+}
+
+/// The whole path of the folder in which a Git command works, behind a `cd` into `went_to`; `None` where its words
+/// leave that open.
+fn folder_of(command: &[Token], went_to: Option<&str>) -> Option<String> {
+    let words: Vec<&str> = command.iter().filter_map(value_of).collect();
+    let (folder, rest) = match words.as_slice() {
+        ["git", "-C", folder, rest @ ..] => (Some(*folder), rest),
+        ["git", rest @ ..] => (went_to, rest),
+        _ => return None,
+    };
+    let names_another = |word: &&str| *word == "-C" || word.starts_with("--work-tree");
+    folder
+        .filter(|folder| is_whole_path(folder) && !rest.iter().any(names_another))
+        .map(str::to_owned)
+}
+
+fn is_whole_path(path: &str) -> bool {
+    path.starts_with('/') && !path.contains(['$', '`', '*', '?'])
 }
 
 fn on_files(program: &str, args: &[String]) -> OnFiles {

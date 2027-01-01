@@ -1,7 +1,7 @@
 //! Which checks the agents of a task ran, as Atlas heard them run, and not as an agent tells of them.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use agent_talk::{Does, EndTells, ItemKey, Said, StepDetail, StepState, Wanted};
 use atlas_contract::{Count, Moment, wire};
@@ -53,6 +53,8 @@ pub struct CommandChecks {
     /// The end of the command is the end of a check.
     pub ends_with_a_check: bool,
     pub files: FilesAfter,
+    /// The whole paths of the folders in which Git puts files back, where the words name them. `files` leaves these out.
+    pub puts_back_in: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -304,6 +306,17 @@ fn keep(runs: &mut Vec<KeptRun>, run: KeptRun) {
     runs.drain(..too_many);
 }
 
+/// Whether files in `folder` may be those the agent works on in `here`: a merge into the main branch is made in
+/// another folder of the repository and changes nothing that was checked.
+fn may_hold_the_work(folder: &str, here: Option<&str>) -> bool {
+    let Some(here) = here else { return true };
+    // macOS gives `/tmp` and `/var` under both names.
+    let plain = |path: &str| PathBuf::from(path.strip_prefix("/private").unwrap_or(path));
+    let (folder, here) = (plain(folder), plain(here));
+    let goes_up = folder.components().any(|part| part == Component::ParentDir);
+    goes_up || folder.starts_with(&here) || here.starts_with(&folder)
+}
+
 /// What was heard since the line was written last.
 #[derive(Default)]
 pub(crate) struct NewlyHeard {
@@ -410,7 +423,11 @@ impl HearsChecks {
             self.new.has_gaps = true;
             return;
         };
-        let checks = reads.checks_of(command);
+        let mut checks = reads.checks_of(command);
+        let here = detail.folder.as_deref();
+        if (checks.puts_back_in.iter()).any(|folder| may_hold_the_work(folder, here)) {
+            checks.files = FilesAfter::PutBack;
+        }
         let open = OpenCommand {
             began_at,
             line: (!checks.kinds.is_empty()).then(|| Line::of(command, detail.folder.as_deref())),

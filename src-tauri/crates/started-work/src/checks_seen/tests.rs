@@ -35,6 +35,9 @@ impl ReadsCommands for ByTwoWords {
             } else {
                 FilesAfter::AsTheyWere
             },
+            puts_back_in: (command.strip_prefix("git merge in ").map(str::to_owned))
+                .into_iter()
+                .collect(),
         }
     }
 }
@@ -348,6 +351,27 @@ fn what_git_puts_back_and_what_a_fix_writes_is_told() {
     let told = agent.kept().told();
     assert!(told.runs[0].edits_first);
     assert!(told.edited_at > Some(told.runs[0].ended_at));
+}
+
+#[test]
+fn a_merge_in_another_folder_changes_nothing_that_was_checked() {
+    let edited = |merged_in: &str, here: &str| {
+        let mut agent = Agent::default();
+        agent.runs("test", StepState::Done, "");
+        let line = format!("git merge in {merged_in}");
+        agent.ends(&line, here, EndTells::HowItWent, StepState::Done);
+        agent.kept().told().edited_at.is_some()
+    };
+    assert!(!edited("/dev/shop", "/dev/shop-worktrees/cart"));
+    assert!(!edited("/tmp/shop", "/private/tmp/cart"));
+    assert!(edited("/dev/shop", "/dev/shop"));
+    assert!(edited("/tmp/cart", "/private/tmp/cart/web"));
+    assert!(edited("/dev/cart/web", "/dev/cart"));
+    assert!(edited("/dev/shop/../cart", "/dev/cart"));
+    let mut agent = Agent::default();
+    agent.runs("git merge in /dev/shop", StepState::Done, "");
+    let told = agent.kept().told();
+    assert!(told.edited_at.is_some(), "nobody knows where it stood");
 }
 
 /// An edit by a tool, and whether that is told as an edit.

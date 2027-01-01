@@ -31,6 +31,7 @@ impl ReadsCommands for ChecksOfTasks {
                 OnFiles::TakesAway => FilesAfter::TakenAway,
                 OnFiles::PutsBack => FilesAfter::PutBack,
             },
+            puts_back_in: run.puts_back_in,
         }
     }
 }

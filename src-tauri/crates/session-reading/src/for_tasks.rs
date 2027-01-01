@@ -24,6 +24,8 @@ pub struct ChecksRun {
     /// The end of the command is the end of a check, and not of what runs behind it.
     pub ends_with_a_check: bool,
     pub files: OnFiles,
+    /// The whole paths of other folders than the agent's in which Git puts files back, as far as the words name them.
+    pub puts_back_in: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,6 +57,7 @@ pub fn checks_run(command: &str) -> ChecksRun {
         sum_is_proof: run.sum_is_proof,
         ends_with_a_check: run.ends_with_a_check,
         files: run.files,
+        puts_back_in: run.puts_back_in,
     }
 }
 
@@ -198,6 +201,35 @@ mod tests {
             assert_eq!(checks_run(command).checks, [], "{command}");
         }
         runs("pytest -v", &[Check::Test], true);
+    }
+
+    #[test]
+    fn git_in_another_folder_is_told_with_that_folder() {
+        let whole = [
+            "git -C /dev/shop merge --no-ff cart",
+            "cd /dev/shop && git merge cart",
+            "cd /dev/shop && git status && git pull",
+            "sh -c 'cd /dev/shop && git merge cart'",
+        ];
+        for command in whole {
+            let run = checks_run(command);
+            let told = (run.files, run.puts_back_in);
+            let expected = (OnFiles::Nothing, vec!["/dev/shop".to_owned()]);
+            assert_eq!(told, expected, "{command}");
+        }
+        let open = [
+            "cd ../shop && git merge cart",
+            "cd /dev/shop; git merge cart",
+            "cd /dev/shop && cd cart && git merge main",
+            "cd /dev/shop && git -C ../cart restore .",
+            "git -C $MAIN merge cart",
+            "cd \"$MAIN\" && git merge cart",
+            "git -C /dev/shop merge cart && git restore .",
+            "for one in a b; do git -C /dev/shop merge $one; done",
+        ];
+        for command in open {
+            assert_eq!(checks_run(command).files, OnFiles::PutsBack, "{command}");
+        }
     }
 
     #[test]
