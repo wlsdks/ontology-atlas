@@ -2,17 +2,14 @@
 
 use std::collections::HashSet;
 use std::path::Path;
-use std::time::Duration;
 
-use hardened_git::{CommitId, GitInvocation, GitRunError, run_git};
+use hardened_git::{CommitId, GitRunError};
+
+use crate::git::{Git, GitFailed};
 
 /// Names alone, of [`PAIRS_AT_ONCE`] changes. More is asked for in halves.
 const MOST_OUTPUT: usize = 64 * 1024 * 1024;
 const PAIRS_AT_ONCE: usize = 4096;
-/// To find one broken pair among 4096 takes up to 24 runs of Git, so one look takes some 120 at most: about a
-/// second. A repository has none, or has lost far more than a look could go through.
-const MOST_BROKEN: usize = 5;
-const LONGEST: Duration = Duration::from_secs(120);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct Pair {
@@ -28,22 +25,6 @@ pub(crate) enum Between {
     NotInGit,
     /// Git has both and cannot compare them, as where a folder's list of files is lost.
     Broken,
-}
-
-/// Why Git told nothing of some pairs.
-#[derive(Debug, thiserror::Error)]
-pub enum GitFailed {
-    #[error(transparent)]
-    Run(#[from] GitRunError),
-    #[error("git ended with an error: {0}")]
-    Ended(String),
-    /// So many pairs of commits it has. After [`Self::MOST_BROKEN`] of them the rest was not asked for.
-    #[error("git could not compare {0} pairs of commits it has")]
-    Compare(usize),
-}
-
-impl GitFailed {
-    pub(crate) const MOST_BROKEN: usize = MOST_BROKEN;
 }
 
 /// Tells `told` of each pair as it is known. An error leaves the pairs that were not told of for a later
@@ -77,27 +58,7 @@ enum Part {
     Tree,
 }
 
-struct Git<'a> {
-    folder: &'a Path,
-    stop: &'a dyn Fn() -> bool,
-}
-
 impl Git<'_> {
-    fn printed(&self, args: &[&str], stdin: &str) -> Result<String, GitFailed> {
-        let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-        let mut invocation = GitInvocation::new(self.folder, &args);
-        invocation.max_output = MOST_OUTPUT;
-        invocation.timeout = LONGEST;
-        invocation.stop = Some(self.stop);
-        invocation.stdin = Some(stdin.as_bytes());
-        let output = run_git(invocation)?;
-        if output.success() {
-            Ok(output.stdout_text())
-        } else {
-            Err(GitFailed::Ended(output.stderr_text()))
-        }
-    }
-
     /// Those of `pairs` whose two commits Git has this part of, and tells of the others. One it lacks would
     /// end the comparison of all, or be passed over without a word.
     fn with_both<'p>(
@@ -116,7 +77,7 @@ impl Git<'_> {
         };
         let asked: String = ids.iter().flat_map(|id| [id, of_it, id, "\n"]).collect();
         let check = "--batch-check=%(objecttype) %(rest)";
-        let rows = self.printed(&["cat-file", check], &asked)?;
+        let rows = self.text(&["cat-file", check], &asked, MOST_OUTPUT)?;
         let there: HashSet<&str> = rows
             .lines()
             .filter_map(|row| row.strip_prefix(kind))
@@ -160,8 +121,8 @@ impl Git<'_> {
             .iter()
             .flat_map(|pair| [pair.commit.as_str(), " ", pair.base.as_str(), "\n"])
             .collect();
-        let printed = match self.printed(&args, &asked) {
-            Err(GitFailed::Run(GitRunError::OutputTooLarge) | GitFailed::Ended(_)) => None,
+        let printed = match self.text(&args, &asked, MOST_OUTPUT) {
+            Err(GitFailed::Run(GitRunError::OutputTooLarge) | GitFailed::Ended) => None,
             printed => Some(printed?),
         };
         let Some(all) = printed.and_then(|printed| changed_in_turn(&printed, pairs)) else {
@@ -185,7 +146,7 @@ impl Git<'_> {
         if let [pair] = pairs {
             told(pair, Between::Broken);
             *broken += 1;
-            return if *broken < MOST_BROKEN {
+            return if *broken < GitFailed::MOST_BROKEN {
                 Ok(())
             } else {
                 Err(GitFailed::Compare(*broken))

@@ -10,12 +10,10 @@ use atlas_contract::{
 use ticket_ties::{Progress, Ties};
 use work_tickets::{Ticket, TicketNumber, TicketStore};
 
-use crate::compositions::tickets::held::Read;
-use crate::compositions::tickets::outside_scope::compared::{Compared, Lately};
+use crate::compositions::tickets::outside_scope::compared::Compared;
 use crate::compositions::tickets::outside_scope::files_now::FilesNow;
 use crate::compositions::tickets::outside_scope::often::{
-    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, MOST_WEAKER, PartId, Standing, TICKETS_SHOWN,
-    is_lately, standing,
+    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, MOST_WEAKER, PartId, Standing, is_lately, standing,
 };
 use crate::compositions::tickets::outside_scope::settled::{self, Barred, Unmerged, Work};
 use crate::compositions::tickets::outside_scope::ties_read::NotYet;
@@ -107,10 +105,7 @@ pub(crate) enum ScopesStand {
     /// More than a third have no scope to compare with.
     TooManyWithoutScope,
     /// No part has enough tickets to compare.
-    Few {
-        /// Those merged last, the newest first, at most 20.
-        tickets: Vec<MergedTicket>,
-    },
+    Few,
     /// No work often leaves its scope.
     NoLine,
     Lines {
@@ -208,36 +203,6 @@ pub(crate) enum PartPlace {
     Concept { concept: String },
     /// From the top of the repository, with no `/` at its end; empty for the top itself.
     Folder { folder: String },
-}
-
-#[wire(output)]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct MergedTicket {
-    /// `T-214`.
-    pub(crate) number: String,
-    pub(crate) title: String,
-    pub(crate) landed_at: Moment,
-    /// Where its first scope was, in the order the ticket names it; none where that cannot be compared with, or
-    /// names only tests, documents or translations.
-    pub(crate) meant_for: Vec<PartPlace>,
-    /// What it changed beside tests, documents and translations: what lies outside its scope first, then the
-    /// most files, and at most 20; `null` where that cannot be read any more.
-    pub(crate) went_to: Option<Vec<WentTo>>,
-    /// All the places outside its scope, those beyond the 20 too.
-    pub(crate) places_outside: Count,
-    /// The files that `wentTo` leaves out, as nobody can tell whether they lay outside its scope then: they are
-    /// there no more and no concept has them, or the ticket changed nothing of the concept it was meant for.
-    pub(crate) files_untold: Count,
-}
-
-#[wire(output)]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct WentTo {
-    pub(crate) place: PartPlace,
-    /// `false` of a ticket whose scope cannot be compared with.
-    pub(crate) is_outside: bool,
-    /// The files it changed there; of a place outside, those that lie outside.
-    pub(crate) files: Count,
 }
 
 impl Operation for TicketsOutsideScope {
@@ -520,35 +485,7 @@ fn told_as(
         Standing::TooManyWithoutScope => ScopesStand::TooManyWithoutScope,
         // All of them are calmer by now.
         Standing::NoLine | Standing::Lines(_) => ScopesStand::NoLine,
-        Standing::Few => {
-            let last = compared.lately.iter().take(TICKETS_SHOWN);
-            ScopesStand::Few {
-                tickets: last
-                    .map(|ticket| merged_ticket(ticket, ground, compared))
-                    .collect(),
-            }
-        }
-    }
-}
-
-const MOST_PLACES: usize = 20;
-
-fn merged_ticket(ticket: &Lately<'_>, ground: &Ground, compared: &Compared<'_>) -> MergedTicket {
-    let read = Read::of(&ground.store, ticket.number());
-    let title = read.as_ref().and_then(Read::ticket);
-    let went = compared.went_to(ticket);
-    let outside = went.to.iter().filter(|went| went.is_outside).count();
-    let went_to = went.to.into_iter().take(MOST_PLACES);
-    MergedTicket {
-        number: ticket.number().to_string(),
-        title: title.map_or_default(|ticket| ticket.title.clone()),
-        landed_at: ticket.landed_at,
-        meant_for: (ticket.parts.meant_for.iter())
-            .map(|place| compared.place(*place))
-            .collect(),
-        went_to: ticket.is_readable().then(|| went_to.collect()),
-        places_outside: count(outside),
-        files_untold: count(went.untold),
+        Standing::Few => ScopesStand::Few,
     }
 }
 

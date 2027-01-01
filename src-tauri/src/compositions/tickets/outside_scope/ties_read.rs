@@ -72,6 +72,10 @@ impl TiesRead {
         locked(&self.now).has_left = true;
     }
 
+    pub(in crate::compositions::tickets) fn has_left(&self) -> bool {
+        locked(&self.now).has_left
+    }
+
     /// Joins who waits. `None` where a read goes on, or has just ended.
     fn joins(self: &Arc<Self>, now_at: Mark) -> Option<OneRead> {
         let mut now = locked(&self.now);

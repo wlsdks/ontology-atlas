@@ -292,6 +292,14 @@ impl Serialize for Moment {
     }
 }
 
+impl<'de> Deserialize<'de> for Moment {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).ok_or_else(|| D::Error::custom("no moment"))
+    }
+}
+
+impl WireInput for Moment {}
 impl WireOutput for Moment {}
 impl Definite for Moment {}
 

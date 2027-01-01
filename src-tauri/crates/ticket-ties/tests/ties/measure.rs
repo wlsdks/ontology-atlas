@@ -3,9 +3,13 @@
 
 use std::time::{Duration, Instant};
 
+use ticket_ties::{Watch, kept_rewrites, read_rewrites};
+
 use crate::shop::{Commits, Shop, git, text_of};
 
 const TIMES: usize = 21;
+/// What a page shows at once.
+const ASKED: usize = 200;
 
 #[test]
 #[ignore = "it measures; run it in a release build"]
@@ -65,6 +69,32 @@ fn measured(tickets: usize) {
         })
         .collect();
     after_one.sort_unstable();
+    let ties = shop.ties();
+    let asked: Vec<_> = ties.tickets.iter().map(|tie| tie.number).collect();
+    let asked = &asked[..ASKED.min(asked.len())];
+    let watch = Watch {
+        stop: &|| false,
+        progress: &|_| {},
+    };
+    let began = Instant::now();
+    let told = read_rewrites(&shop.store(), &ties, &shop.cache(), asked, &watch).unwrap();
+    let first_rewrites = began.elapsed();
+    assert!(told.git_failed.is_none() && told.not_kept.is_none());
+    let mut kept: Vec<Duration> = (0..TIMES)
+        .map(|_| {
+            let began = Instant::now();
+            let told = kept_rewrites(&shop.store(), &ties, &shop.cache(), asked);
+            assert_eq!(told.not_read_yet(), 0);
+            began.elapsed()
+        })
+        .collect();
+    kept.sort_unstable();
+    println!(
+        "  rewritten lines of {ASKED}: first {first_rewrites:?}, kept {:?} ({:?} to {:?})",
+        kept[TIMES / 2],
+        kept[0],
+        kept[TIMES - 1]
+    );
     let size = std::fs::metadata(shop.kept_file()).unwrap().len();
     println!("{tickets} tickets: first {first:?}, kept {size} bytes");
     println!(

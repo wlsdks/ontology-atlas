@@ -200,6 +200,7 @@ test("a disc at an end chooses its line, and pressed again opens its card, which
 
 test("a line in Tickets leads to the map and back, a weaker one too", async ({ page }) => {
   await openMap(page, "/en/tickets/?tab=relations");
+  await page.getByTestId("tickets-for-person").click();
   await page.getByTestId("tickets-relations").locator(`[data-relation="${CART}"]`).first().click();
   await page.getByTestId("tickets-line-on-map").click();
   await expect(row(page, CART)).toHaveAttribute("aria-pressed", "true");
