@@ -124,7 +124,8 @@ on the right, under
   shell finds no `claude`, nothing is made: the form says so with the way to Agents, already before the press if the shell was asked before, and each
   press asks it anew. An alias or a function counts, and a shell that says nothing for
   five seconds holds no start back.
-- **New branch, or one that is there.** Both stand behind one choice of the box. A new branch gets a name from the sentence, which can be typed over, and
+- **New branch, or one that is there.** Both stand behind one choice of the box. A new branch gets a name from the sentence, which can be typed over: an
+  everyday Korean sentence gives an English name (`fix-payment-screen`), and one with a word Atlas does not know stays Korean. It
   leaves from the base branch or another one picked for this worktree alone. Or the person picks a branch of this
   computer or of a remote, with the subject and the time of its last commit beside it. Those with no worktree come first, then those whose
   worktree is free, then those an agent works on; Fetch brings the list up to

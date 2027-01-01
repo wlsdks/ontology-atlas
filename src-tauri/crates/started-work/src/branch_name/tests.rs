@@ -27,17 +27,16 @@ fn a_name_reads_as_the_sentence_or_its_first_noun_phrase() {
             "답하지-못한-질문",
         ),
         ("고양이 사진을 지워", "고양이-사진을-지워"),
-        ("로그인 버튼이 안 눌려", "로그인-버튼이-안-눌려"),
-        ("/ontology-sync 결제", "ontology-sync-결제"),
+        ("/ontology-sync 결제", "ontology-sync-payment"),
         (
             "Fix the flaky login test on Windows please",
             "Fix-the-flaky-login",
         ),
         ("サーバーが黙って終わる", "サーバーが黙って終わる"),
         ("Fix README.md, then stop.", "Fix-README.md-then-stop"),
-        ("안녕하세요! 지금 결제 화면 고쳐 줘", "결제-화면-고쳐-줘"),
+        ("안녕하세요! 지금 결제 화면 고쳐 줘", "fix-payment-screen"),
         ("네 번째 단계", "네-번째-단계"),
-        ("네, 결제 화면 고쳐 줘", "결제-화면-고쳐-줘"),
+        ("네, 결제 화면 고쳐 줘", "fix-payment-screen"),
         ("[Image #1] 이 화면처럼", "이-화면처럼"),
         ("--help", "help"),
         ("...\n둘째 줄", "둘째-줄"),
@@ -59,6 +58,27 @@ fn a_name_reads_as_the_sentence_or_its_first_noun_phrase() {
         proposed(&format!("fix it. {}", "x ".repeat(50_000))),
         "fix-it"
     );
+}
+
+#[test]
+fn a_korean_sentence_of_everyday_words_gets_a_short_english_name() {
+    for (message, name) in [
+        ("결제 화면 고쳐 줘", "fix-payment-screen"),
+        ("로그인 버튼 색상을 바꿔줘", "change-login-button"),
+        ("장바구니 합계가 틀려. 고쳐 줘", "cart-total"),
+        ("README에 설치 방법 추가해줘", "add-README-install-guide"),
+        ("다크모드를 추가해 주세요", "add-dark-mode"),
+        ("로그인버튼을 지워", "remove-login-button"),
+        ("테스트 정리", "clean-up-test"),
+        // A word it does not know ends the name, and what was to be done with it goes too.
+        ("화면 고양이를 지워", "화면-고양이를-지워"),
+        ("로그인 버튼이 안 눌려", "login-button"),
+        ("결제 테스트는 삭제하지 마", "payment-test"),
+        ("고양이 사진을 지워", "고양이-사진을-지워"),
+        ("표시가 이상해", "표시가-이상해"),
+    ] {
+        assert_eq!(proposed(message), name, "{message:?}");
+    }
 }
 
 #[test]

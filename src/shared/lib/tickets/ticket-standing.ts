@@ -14,7 +14,7 @@ export const GROUP_OF = {
 /** The one word a ticket's state is told with. Nobody types it: it follows from Git, from what runs and from the agent's last word. */
 export type TicketStanding = 'not-begun' | 'works' | 'waits' | 'rests' | 'done' | 'merged' | 'gone' | 'not-known';
 
-/** `not-begun`: nobody has taken it. `done`: its agent said that the work is over, and main does not have it. */
+/** `rests`: its agent ended and it is not closed, which nobody can tell of one that says nothing of itself. `not-begun`: nobody has taken it. `done`: its agent said that the work is over, and main does not have it. */
 export function standingOf(row: TicketRow): TicketStanding {
   switch (row.state) {
     case 'merged':
@@ -26,7 +26,9 @@ export function standingOf(row: TicketRow): TicketStanding {
     case 'waits-for-you':
       return 'waits';
     default:
-      return endedUnmergedAt(row) !== null ? 'done' : isWorkedOn(row) ? 'works' : 'rests';
+      if (endedUnmergedAt(row) !== null) return 'done';
+      if (isWorkedOn(row)) return 'works';
+      return row.agentNow === 'not-known' ? 'not-known' : 'rests';
   }
 }
 

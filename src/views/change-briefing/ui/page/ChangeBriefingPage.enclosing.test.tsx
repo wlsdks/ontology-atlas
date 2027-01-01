@@ -71,6 +71,13 @@ describe('Changes page on a folder inside a project', () => {
     expect(story).not.toHaveTextContent('no concept records');
   });
 
+  it('says of code without a map that there is no concept to match its changes with, not that the map is unchanged', async () => {
+    await open({ root: PROJECT, untrackedProject: null }, { notes: { 'README.md': '# Shop\n\nAn online shop.\n' } });
+    const digest = await screen.findByTestId('change-digest');
+    expect(digest).toHaveTextContent('There is no concept yet to match these changes with.');
+    expect(digest).not.toHaveTextContent('the map is unchanged');
+  });
+
   it('starts Git in an untracked project on a press, then waits for its first commit', async () => {
     const runtime = await open({ root: null, untrackedProject: PROJECT });
     const stage = await screen.findByTestId('briefing-stage');

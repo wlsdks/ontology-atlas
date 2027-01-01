@@ -10,12 +10,12 @@
   --ticket-hole-gap: 10px;
   /* The paper's own shadow lies on the pair, not on a half: a mask cuts what its own box casts. */
   --ticket-shadow: drop-shadow(0 1px 0 var(--color-shadow-a18)) drop-shadow(0 10px 22px var(--color-shadow-a18));
-  --ticket-slip-stub-w: 104px;
+  --ticket-slip-stub-w: 112px;
   --ticket-slip-notch: 5px;
 }
-/* A state takes less room in Korean than "Not merged". */
+/* A state takes less room in Korean than "Waiting for you". */
 :root:not(:lang(ko)) {
-  --ticket-slip-stub-w: 124px;
+  --ticket-slip-stub-w: 132px;
 }
 
 @layer components {
