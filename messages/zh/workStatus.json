@@ -402,6 +402,11 @@
       "beyond": "{count} 个提交待合并",
       "merged": "已合并",
       "unchanged": "没有改动"
+    },
+    "merged": {
+      "title": "已合并到 {base}",
+      "says": "可以删除此任务，更改会保留在 {base} 中。",
+      "remove": "删除任务"
     }
   },
   "state": {
@@ -719,7 +724,8 @@
       "partlyLanded": "它的部分提交已合并到主分支。",
       "undo": "撤回智能体的更改",
       "undoFiles": "{count, number} 个文件",
-      "undoOthers": "此任务的其他 {count, number} 个已更改文件保持原样"
+      "undoOthers": "此任务的其他 {count, number} 个已更改文件保持原样",
+      "undoMerged": "此工作已合并到 {base}。在这里撤销只会更改此工作树，{base} 保持不变。"
     },
     "leftBefore": "之前尝试开始这项工作时创建的内容没能全部清除。留下的内容在下面。",
     "fail": {

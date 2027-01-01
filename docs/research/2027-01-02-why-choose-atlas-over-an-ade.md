@@ -51,8 +51,9 @@ Orca's tracker for a knowledge graph or lasting memory have no reaction at all
 
 - **Agents' words are often wrong about their own work.** One study read 435
   reports by coding agents and found at least one unfaithful claim in 37%.
-  Success that was overstated was the most common kind, and putting things right
-  took about 12.7 minutes (S14). Those are its reports and agents, not ours.
+  Success that was overstated was the most common kind. In conversations where
+  an agent later admitted such a report, sorting it out took 4.3 more messages
+  and 12.7 minutes on average (S14). Those are its reports and agents, not ours.
 - **Developers say so unasked.** Three people wrote to Claude Code's tracker
   that it calls work done without testing, or that they check each answer
   against the real output themselves (S15, S16, S17). Three accounts show that
@@ -66,7 +67,7 @@ Orca's tracker for a knowledge graph or lasting memory have no reaction at all
 
 We replayed 400 finished runs from an openly licensed set of agent runs (S18)
 through the code Atlas now uses. They held 13,228 commands. The agent is another
-one, on Python repositories, in 2025, so the shares are not a forecast for our
+one, its tests nearly all Python, in 2025, so the shares are not a forecast for our
 users.
 
 | What the newest test runs say after the last lasting edit | Runs | Of these, the agent's last message says that tests pass |
@@ -97,7 +98,7 @@ users.
 | Phone, remote computers | Orca, Paradev (S1, S5) | Leave: it is their ground and needs a server or an open port |
 | Bots in Slack, Linear or GitHub | Orca (S1) | Leave, for the same reason |
 | An editor with a language server | asked of Orca too (S13) | Leave |
-| Undoing one file, and a warning that undoing after a merge leaves the base branch as it is | most leave it to Git | Close now: found in our own walk through the app |
+| Undoing one file of a task's change, not all of it | most leave it to Git | Next, found in our own walk through the app |
 
 Atlas also asks more of a new person: several of its places, such as the harness
 and the constellation, mean nothing on the first day.
@@ -137,7 +138,7 @@ and the constellation, mean nothing on the first day.
 | S11 | [icodehq/icode-workbench](https://github.com/icodehq/icode-workbench) | iCode, undated | 2027-01-02, part, api | Apache-2.0 | Features its README names, stars | ours | rule |
 | S12 | [mikeparcewski/wicked-studio](https://github.com/mikeparcewski/wicked-studio) | wicked-studio, undated | 2027-01-02, part, api | MIT | A second agent reviews, evidence is kept | ours | rule |
 | S13 | [Orca's issues](https://github.com/stablyai/orca/issues) | its users, 2026 | 2027-01-02, part, api | no licence seen; ideas only | Reactions on requests 59734, 22963, 70167, 47989 and for a language server, 3035 | ours | measured |
-| S14 | [arXiv 2611.25760](https://arxiv.org/abs/2611.25760) | Wenhao Yang and others, 2026-11-20 | 2027-01-02, part | CC BY 4.0 | 435 reports, 37.24% with an unfaithful claim, 12.71 minutes | ours | measured |
+| S14 | [arXiv 2611.25760](https://arxiv.org/abs/2611.25760) | Wenhao Yang and others, 2026-11-20 | 2027-01-02, part | CC BY 4.0 | 435 reports, 37.24% with an unfaithful claim; 4.3 turns and 12.71 minutes for admitted ones | ours | measured |
 | S15 | [Claude Code issue 115447](https://github.com/anthropics/claude-code/issues/115447) | a user, 2026-12-08 | 2027-01-02, full, api | no licence seen; ideas only | Wants claims held against real output | ours | asserted |
 | S16 | [Claude Code issue 72480](https://github.com/anthropics/claude-code/issues/72480) | a user, 2026-06-30 | 2027-01-02, full, api | no licence seen; ideas only | Has to check each answer | ours | asserted |
 | S17 | [Claude Code issue 60177](https://github.com/anthropics/claude-code/issues/60177) | a user, 2026-05-18 | 2027-01-02, full, api | no licence seen; ideas only | Work called done without testing | ours | asserted |

@@ -292,6 +292,8 @@ on the right, under
   for part of the work the card says so. One press has the agent repair the failure, run the check again or run tests. The
   task's row says a failure until the check runs again or the work is in the main branch, and once that files changed after a
   check; the worktree board says the same. It is there after a restart, as Atlas keeps it with the end.
+- **Once it is merged.** The first card says that the base branch holds the work and offers to delete the task, which asks first
+  with all that goes. An undo then says that it changes this worktree alone and leaves the base branch as it is.
 - **Ask for a report.** A switch in Settings › New task, on at first, has
   a start put one sentence behind the message, shown there word for word. An empty message
   and a command such as `/review` get none. The sentence tells the agent to leave the headings out where it did

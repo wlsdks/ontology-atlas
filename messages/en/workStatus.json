@@ -402,6 +402,11 @@
       "beyond": "{count, plural, one {# commit} other {# commits}} to merge",
       "merged": "merged",
       "unchanged": "no changes"
+    },
+    "merged": {
+      "title": "Merged into {base}",
+      "says": "You can delete this task. Its changes stay in {base}.",
+      "remove": "Delete task"
     }
   },
   "state": {
@@ -719,7 +724,8 @@
       "partlyLanded": "Some of its commits are merged into the main branch.",
       "undo": "Undo the agent’s changes",
       "undoFiles": "{count, plural, one {# file} other {# files}}",
-      "undoOthers": "{count, plural, one {The other changed file of this task stays as it is} other {The other # changed files of this task stay as they are}}"
+      "undoOthers": "{count, plural, one {The other changed file of this task stays as it is} other {The other # changed files of this task stay as they are}}",
+      "undoMerged": "This work is already merged into {base}. Undoing here changes only this worktree, and {base} stays as it is."
     },
     "leftBefore": "An earlier try to start this could not be cleared away. What is left is below.",
     "fail": {

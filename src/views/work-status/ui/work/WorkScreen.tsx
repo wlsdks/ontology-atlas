@@ -34,6 +34,7 @@ import { useResultMarks } from './head/ResultMarks';
 import { LIST_BUTTON_X, WorkHead } from './head/WorkHead';
 import { useTypingFocus } from './keyboard/use-typing-focus';
 import { useEscapeFromOpen, useNewTaskKey, usePlaceKey, useResultKey } from './keyboard/use-work-keys';
+import { MergedStep } from './left/MergedStep';
 import { NextStep } from './left/NextStep';
 import { NotesStep } from './left/NotesStep';
 import { useNotesSend } from './left/use-notes-send';
@@ -51,6 +52,7 @@ import { useSeenInView, useWhatIsOpen } from './open/use-what-is-open';
 import { useListWidth } from './panels/list-width';
 import { usePanels } from './panels/use-panels';
 import { usePassing } from './pass/use-passing';
+import { isRemovable } from './removal/RemoveQuestion';
 import { KeepRulesAsk } from './result/KeepRulesAsk';
 import { ResultPane } from './result/ResultPane';
 import { TaskSubagents } from './result/TaskSubagents';
@@ -187,7 +189,8 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const readingOfTask = arranged === null ? 'read' : readingOf({ isOpen: file.openPath !== null, openedAtMs: openFile.openedAtMs, turnEndedAtMs: turnEndedAt === null ? null : Date.parse(turnEndedAt) });
   const restsHere = (tree: LeftTree) => row !== null && isAtRest(row.session, { of: row.task, spell: spellOf(row), stands: standsHere }) && othersRestIn(tree, row.session?.key ?? null, row.task.id);
   const stepForm = stands.result ? 'card' : 'row';
-  const nextOfTask = task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stepForm} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={isAsked} isElsewhere={runsElsewhere(task, row?.session ?? null)} onContinue={(words) => workDesk.continueTask(task.id, words)} isNext={readingOfTask === 'read'} nowMs={nowMs} /> : null;
+  const isMerged = left?.trees[0]?.isMerged === true;
+  const nextOfTask = task && left && isMerged && stepForm === 'card' && isRemovable(task) && left.trees.every(restsHere) ? <MergedStep key={`merged-${task.id}`} task={task} base={left.base} /> : task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stepForm} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={isAsked} isElsewhere={runsElsewhere(task, row?.session ?? null)} onContinue={(words) => workDesk.continueTask(task.id, words)} isNext={readingOfTask === 'read'} nowMs={nowMs} /> : null;
   // Words that wait for a press come before what Git still needs.
   const leftOfTask = task && (notes.notes.length > 0 || notes.sentCount !== null) ? <NotesStep key={`notes-${task.id}`} form={stepForm} notes={notes} isAtWork={isAtWork} isAsked={isAsked} /> : nextOfTask;
   const subagents = task && agentId ? (
@@ -367,7 +370,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
             />
           </Area>
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
-          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} notes={notes.notes} isSeeNext={readingOfTask === 'unread' && !isAtWork && notes.notes.length === 0} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={leftOfTask} came={<>{checks}{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
+          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} notes={notes.notes} isSeeNext={readingOfTask === 'unread' && !isAtWork && notes.notes.length === 0} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={leftOfTask} came={<>{checks}{came}{keepRules}</>} mergedInto={isMerged ? left.base : null} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>}
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>
