@@ -369,6 +369,11 @@ describe('what a task left', () => {
     taskNotes.change(startedTask.id, () => ({ notes: [], writing: { path: 'a.ts', lines, words: 'Why?', id: 'one' } }));
     drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ settled: 'read' }), true));
     expect([says(), glyph()]).toEqual(['1 note not sent', 'left']);
+    cleanup();
+    drawList([taskRow(finished)], null, null, {}, { chosen: startedTask.id, stands: { is: 'stopped', atMs: null } });
+    expect(says(), 'an agent that the person stopped').toBe('1 note not sent');
+    cleanup();
+    drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ settled: 'read' }), true));
     act(() => taskNotes.forget(startedTask.id));
     expect(says()).toBe('3 files to commit');
   });

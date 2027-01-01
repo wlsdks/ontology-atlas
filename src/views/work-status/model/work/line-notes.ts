@@ -1,4 +1,5 @@
 import type { Line } from '@/shared/contract/work-changes';
+import { plainFileName } from '@/shared/lib/code-line-pieces';
 import { lineOnTop, numberOf } from '@/widgets/work-monitor';
 
 /** A line as the person read it when they wrote about it. */
@@ -36,12 +37,13 @@ const isAbout = (one: unknown): boolean => {
   return typeof path === 'string' && typeof words === 'string' && Array.isArray(lines) && lines.length > 0 && lines.every((line: unknown) => typeof (line as NotedLine | null)?.text === 'string');
 };
 
-/** The notes an earlier run of Atlas kept. What does not read as one is left out, and the field that was open stands as it was. */
+/** The notes an earlier run of Atlas kept. What does not read as one is left out, and the words of a field that was open are a note, which goes with its lines. One that was emptied to be rewritten keeps its words. */
 export function keptNotes(stored: unknown): TaskNotes {
   const { notes, writing } = (stored ?? {}) as Partial<TaskNotes>;
   const isNamed = (one: LineNote | Writing | null | undefined) => isAbout(one) && typeof one!.id === 'string';
   const kept = Array.isArray(notes) ? (notes as LineNote[]).filter(isNamed) : [];
-  return kept.length === 0 && !isNamed(writing) ? NO_NOTES : { notes: kept, writing: isNamed(writing) ? writing! : null };
+  const open = isNamed(writing) && writing!.words.trim() !== '' ? writing! : null;
+  return kept.length === 0 && open === null ? NO_NOTES : settle({ notes: kept, writing: open });
 }
 
 /** Names a line among those of one file. */
@@ -95,9 +97,19 @@ export function remove({ notes, writing }: TaskNotes, id: string): TaskNotes {
   return { notes: notes.filter((note) => note.id !== id), writing: writing?.id === id ? null : writing };
 }
 
-/** Where the very lines of a note stand now, nearest its old place; `null` where they are in the file no more. */
+/**
+ * Where the very lines of a note stand now; `null` where they are in the file no more. A line that was there at the
+ * start is known by its number then. An added one is looked for by its text, nearest its old place.
+ */
 function foundIn(lines: readonly Line[], of: readonly NotedLine[]): NotedLine[] | null {
   const isSame = (line: Line | undefined, each: NotedLine) => line !== undefined && line.text === each.text && (line.after === null) === (each.after === null);
+  const known = of.findIndex(({ before }) => before !== null);
+  const at = known < 0 ? -1 : lines.findIndex(({ before }) => before === of[known]!.before);
+  // Another text under that number: the file is compared with another start by now.
+  if (at >= 0 && lines[at]!.text === of[known]!.text) {
+    const from = at - known;
+    return from >= 0 && of.every((each, index) => isSame(lines[from + index], each)) ? lines.slice(from, from + of.length).map(noted) : null;
+  }
   const old = numberOf(of[0]!);
   let best: number | null = null;
   for (let at = 0; at + of.length <= lines.length; at += 1) {
@@ -107,6 +119,12 @@ function foundIn(lines: readonly Line[], of: readonly NotedLine[]): NotedLine[] 
   return best === null ? null : lines.slice(best, best + of.length).map(noted);
 }
 
+/** A line that was there at the start and is not in this read at all. */
+const isLeftOut = (lines: readonly Line[], of: readonly NotedLine[]): boolean => {
+  const known = of.find(({ before }) => before !== null);
+  return known !== undefined && !lines.some(({ before }) => before === known.before);
+};
+
 /**
  * The notes after their file was read again: each goes with its lines, silently, and one whose lines are gone stays at
  * its old number and says so. `isPartial`: the read left lines out, so one that is not in it may still be in the file.
@@ -114,7 +132,7 @@ function foundIn(lines: readonly Line[], of: readonly NotedLine[]): NotedLine[] 
 export function reread(state: TaskNotes, path: string, lines: readonly Line[], { isPartial }: { isPartial: boolean }): TaskNotes {
   const numbers = isPartial ? new Set(lines.map(numberOf)) : null;
   const moved = state.notes.map((note) => {
-    if (note.path !== path) return note;
+    if (note.path !== path || (isPartial && isLeftOut(lines, note.lines))) return note;
     const found = foundIn(lines, note.lines);
     if (found === null) return note.isChanged || (numbers !== null && !note.lines.some((line) => numbers.has(numberOf(line)))) ? note : { ...note, isChanged: true };
     return !note.isChanged && found.every((line, index) => lineId(line) === lineId(note.lines[index]!) && line.change === note.lines[index]!.change) ? note : { ...note, lines: found, isChanged: false };
@@ -180,11 +198,14 @@ export interface MessageWords {
   changed: string;
 }
 
+/** A quoted line as one line, with what it hides spelled out, and with no `@` that an agent's program would take for a file to attach. */
+const quotedPlain = (line: string): string => plainFileName(line).replace(/(^|\s)@(?=\.|[^\s(]*[/~])/g, '$1@ ');
+
 /** All notes as the one message their agent reads. */
 export function messageOf(notes: readonly LineNote[], { intro, removed, changed }: MessageWords): string {
   const said = notes.map((note, index) => {
     const beside = [note.lines.every(({ after }) => after === null) ? removed : null, note.isChanged ? changed : null].filter((word) => word !== null);
-    return [`${index + 1}. ${note.path}:${numbersOf(note.lines, '-')}${beside.map((word) => ` (${word})`).join('')}`, ...quotedOf(note.lines).map((line) => `> ${line}`), note.words].join('\n');
+    return [`${index + 1}. ${plainFileName(note.path)}:${numbersOf(note.lines, '-')}${beside.map((word) => ` (${word})`).join('')}`, ...quotedOf(note.lines).map((line) => `> ${quotedPlain(line)}`), note.words].join('\n');
   });
   return [intro, ...said].join('\n\n');
 }
@@ -193,5 +214,9 @@ export function messageOf(notes: readonly LineNote[], { intro, removed, changed 
 const LONGEST_MESSAGE = 20_000;
 export const isTooLong = (message: string): boolean => message.length > LONGEST_MESSAGE && [...message].length > LONGEST_MESSAGE;
 
-/** What is left once the agent has `sent`: a note that was rewritten meanwhile stays. */
-export const withoutSent = (state: TaskNotes, sent: readonly LineNote[]): TaskNotes => ({ ...state, notes: state.notes.filter((note) => !sent.includes(note)) });
+/** What is left once the agent has `sent`: words that were rewritten meanwhile stay, and a note that only went with its lines was sent. */
+export function withoutSent({ notes, writing }: TaskNotes, sent: readonly LineNote[]): TaskNotes {
+  const wasSent = ({ id, words, lines }: Pick<LineNote, 'id' | 'words' | 'lines'>) =>
+    sent.some((one) => one.id === id && one.words === words.trim() && one.lines.length === lines.length && one.lines.every(({ text }, index) => text === lines[index]!.text));
+  return { notes: notes.filter((note) => !wasSent(note)), writing: writing !== null && wasSent(writing) ? null : writing };
+}

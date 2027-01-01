@@ -320,8 +320,8 @@ on the right, under
   **See the changes** opens the file read last, or the first; while one is open the same button closes it.
   **Undo the agent’s changes** under the files names the file it is about, or how many. It opens the question of Git's
   [Agent changes](./git.md#agent-changes) for what this task's agent changed in this task's folder, and says how many of the
-  other changed files stay. Afterwards the same place says what was undone, with **Bring back**. Without a kept change, and
-  while the agent works, there is no such row.
+  other changed files stay. Afterwards the same place says what was undone, with **Bring back**, which stays as long as it can
+  be brought back, over the undo of what is left. Without a kept change, and while the agent works, there is no such row.
   Order holds while the agent writes and starts from the largest when the task is
   chosen again. The list's finished rows and the title bar use the same answer.
   Atlas asks when something happened, at most every 5 seconds while files change.
@@ -348,8 +348,11 @@ on the right, under
   task's row says it in the place of what Git still needs: **See the text** shows
   the one message they become, each with its file, line numbers and a quote, and **Send to the agent** or `⌘Enter` in the file
   or its field sends it, goes on with an ended conversation, and closes the file. Notes the agent did not get stay, with the reason. To an
-  agent in another app the message can only be copied. After **Show the change** a note goes with its lines; one whose lines are gone stays at its
-  number, says so and quotes what they were. Notes are kept on this computer, with the lines they quote, until they are sent or removed, also through a quit. While the
+  agent in another app the message can only be copied. Where the notes may have reached it another way, as by that copy or as text that stands in
+  the terminal, **The agent has them, clear the notes** lets go of those. An agent that leaves without having read them gives the
+  message back in the task's message box. The message says that its quotes are data, and spells out what a line or a file name hides. A note is
+  deleted from the list too. After **Show the change** a note goes with its lines: one that was in the file at the start by its number then, an
+  added one by its text. One whose lines are gone stays at its number, says so and quotes what they were. Notes are kept on this computer, with the lines they quote, until they are sent or removed, also through a quit. While the
   agent rests and nothing it wrote stands lower, the open file takes the whole height
   (`model/work/line-notes.ts`, `ui/work/file/use-line-notes.tsx`, `ui/work/left/use-notes-send.ts`).
 - **More terminals.** `+` on the right opens a plain one in the same folder; at

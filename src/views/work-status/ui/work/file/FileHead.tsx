@@ -20,6 +20,8 @@ export interface FileHeadProps {
   hasKeyboard: boolean;
   hasOthers: boolean;
   notesAre: FileNotesAre;
+  /** The keys that send the notes do so now. */
+  canSend: boolean;
   /** Gives the terminal the keyboard, for its agent asks; `null` while there is nothing to answer. */
   onAnswer: ((byKey: boolean) => void) | null;
   onShowNew: () => void;
@@ -30,7 +32,7 @@ const BUTTON_CLASS = cn('h-6 flex-none border-[color:var(--color-border-strong)]
 const WORD_CLASS = 'flex-none whitespace-nowrap';
 
 /** The open file's name and figures, what happened to it since, and how to leave it while it has the keyboard. */
-export function FileHead({ path: named, sum, how, found, hasKeyboard, hasOthers, notesAre, onAnswer, onShowNew, onClose }: FileHeadProps) {
+export function FileHead({ path: named, sum, how, found, hasKeyboard, hasOthers, notesAre, canSend, onAnswer, onShowNew, onClose }: FileHeadProps) {
   const t = useTranslations('workStatus.startWork.file');
   const pane = useTranslations('workStatus.startWork.pane');
   const path = plainFileName(named);
@@ -38,10 +40,11 @@ export function FileHead({ path: named, sum, how, found, hasKeyboard, hasOthers,
   const kind = how?.kind === 'new' ? t('new') : how?.kind === 'deleted' ? pane('deleted') : how?.kind === 'renamed' ? t('renamed') : null;
   const notes = useTranslations('workStatus.startWork.notes');
   const others = hasOthers ? `←→ ${t('otherFiles')}` : null;
+  const send = canSend ? `${commandKey()}Enter ${notes('send')}` : null;
   const keys = {
-    writing: [`Enter, Esc ${notes('keep')}`, `${keyName('⇧')}${isApplePlatform() ? '' : '+'}Enter ${notes('newLine')}`, `${commandKey()}Enter ${notes('send')}`],
+    writing: [`Enter, Esc ${notes('keep')}`, `${keyName('⇧')}${isApplePlatform() ? '' : '+'}Enter ${notes('newLine')}`, send],
     marked: [`Enter ${notes('write')}`, `${keyName('⇧')}↑↓ ${notes('range')}`],
-    noted: [others, `${commandKey()}Enter ${notes('send')}`],
+    noted: [others, send],
     none: [notes('hint'), others],
   }[notesAre].filter((key) => key !== null);
   const said = onAnswer && found === 'changedAgain' ? null : found;

@@ -17,8 +17,7 @@ export function useTaskUndo(task: Pick<StartedTask, 'id' | 'folder' | 'startedAt
   }, [isAtWork]);
   const of = changes && undoOf(task, changes);
   const { said } = takeBack;
-  const isOverForNow = of !== null && of.files.length === 0;
   /** What was undone last and can come back. */
-  const back = said && !said.bringsBack && said.ids.length > 0 ? { files: said.files, ids: said.ids } : isOverForNow && of.undone ? { files: of.undone.files, ids: [of.undone.id] } : null;
+  const back = said && !said.bringsBack && said.ids.length > 0 ? { files: said.files, ids: said.ids } : of?.undone ? { files: of.undone.files, ids: [of.undone.id] } : null;
   return { takeBack, requests: changes?.requests ?? [], of, back };
 }

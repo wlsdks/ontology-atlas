@@ -22,7 +22,7 @@ import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
 import { Stem, type StemPlace } from './list/Stem';
 import { isUnseen as isUnseenEnd } from './list/rests/rest-of-row';
-import { askedCommandOf, glyphOf, saysLeft } from './row-line';
+import { askedCommandOf, glyphOf, isAtRest, saysLeft } from './row-line';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { TaskState, type TaskSpell } from './TaskState';
 import { useAgeAt, useRoundAgeAt } from './use-age-at';
@@ -91,7 +91,9 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   const agentGlyph = came?.glyph ?? glyphOf(task, session, spell, stands);
   const restsWell = task !== null && !waits && !isStopping && saysLeft(task, { came, glyph: agentGlyph, stands, isReopened: spell.isReopened });
   const left = restsWell ? leftThere : null;
-  const unsentNotes = useUnsentNotes(restsWell ? task.id : null);
+  // An agent the person stopped is the one they most likely write to.
+  const saysNotes = restsWell || (task !== null && !waits && !isStopping && !isUnread && stands?.is !== 'failed' && isAtRest(session, { of: task, spell, stands }));
+  const unsentNotes = useUnsentNotes(saysNotes && task ? task.id : null);
   const wordsOfLeft = useLeftWords(left);
   const leftWords = unsentNotes ?? wordsOfLeft;
   // What nobody looked at is news before what is left of it.

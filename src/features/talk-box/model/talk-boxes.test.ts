@@ -335,6 +335,23 @@ it('has the words back where no agent opened, or where it left without them', as
   expect(later.now().draft).toBe('Fix it');
 });
 
+it('gives the message of another box back here where the agent leaves without it, and keeps the words of this one', async () => {
+  const at = scene({ stands: 'ended' });
+  const left = at.follow();
+  at.write('And the tests');
+  const starting = at.boxes.startWith('task', '2 notes', async () => 'b');
+  expect([at.now().draft, at.now().outgoing?.is, at.held.get('task')]).toEqual(['And the tests', 'asking', true]);
+  expect(await starting).toBe('b');
+  expect(at.now().outgoing).toMatchObject({ text: '2 notes', is: 'starts' });
+  left();
+  at.tell({ stands: 'no-turn' });
+  at.follow('b');
+  at.tell({ stands: 'ended' });
+  expect(at.now()).toMatchObject({ draft: '2 notes\n\nAnd the tests', outgoing: null });
+  expect(await at.boxes.startWith('task', 'more', async () => null)).toBeNull();
+  expect(at.now(), 'one that nothing opened for stays with whoever wrote it').toMatchObject({ draft: '2 notes\n\nAnd the tests', outgoing: null });
+});
+
 it('starts with no words where the box has none, and only once', async () => {
   const at = scene({ stands: 'ended' });
   const start = vi.fn(async () => 'b');

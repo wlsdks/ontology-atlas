@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowRight, ChevronDown, ChevronRight, Minus, Pencil, Plus, type LucideIcon } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight, Minus, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
 import type { ChangedFile, NotCounted, PlaceOf } from '@/shared/contract/work-changes';
 import { cn } from '@/shared/lib/cn';
 import { plainFileName } from '@/shared/lib/code-line-pieces';
-import { Button } from '@/shared/ui';
+import { Button, IconButton } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { ADDED_CLASS, REMOVED_CLASS } from '@/widgets/work-monitor';
 
 import { linesOf, MOST_FILES_OF_PART, overlapsOf, splitParts, sumOf, type LineSum, type Part, type ReadChanges } from '../../../model/work/changed-parts';
@@ -53,6 +54,7 @@ export interface FilePresses {
   press: (path: string) => void;
   /** Opens the file of a note at its line. */
   pressNote: (note: LineNote) => void;
+  removeNote: (note: string) => void;
   close: () => void;
 }
 
@@ -66,12 +68,13 @@ function NoteRows({ notes, presses }: { notes: readonly LineNote[]; presses: Fil
   return (
     <ul style={{ '--note-number': `${widest}ch` } as CSSProperties} className="pb-1">
       {notes.map((note) => (
-        <li key={note.id} data-testid="work-file-note">
-          <button type="button" title={note.words} onClick={() => presses.pressNote(note)} className={cn('grid h-7 w-full grid-cols-[var(--note-number)_minmax(0,1fr)_auto] items-center gap-x-2 rounded-chip pl-7.75 pr-2.5 text-left text-label leading-label tabular-nums transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
+        <li key={note.id} data-testid="work-file-note" className="group/note flex items-center">
+          <button type="button" title={note.words} onClick={() => presses.pressNote(note)} className={cn('grid h-7 min-w-0 flex-1 grid-cols-[var(--note-number)_minmax(0,1fr)_auto] items-center gap-x-2 rounded-chip pl-7.75 pr-2.5 text-left text-label leading-label tabular-nums transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
             <span className="text-[color:var(--color-text-tertiary)]">{byNumber(note)}</span>
             <span className={FILE_CLASS}>{note.words.replace(/\s+/g, ' ')}</span>
             {note.isChanged ? <span className={WORD_CLASS}>{t('changedShort')}</span> : null}
           </button>
+          <IconButton size="sm" label={t('remove')} hoverInk="strong" onClick={() => presses.removeNote(note.id)} className={cn('flex-none opacity-0 focus-visible:opacity-100 group-hover/note:opacity-100 group-focus-within/note:opacity-100', FOCUS_CLASS)}><Trash2 aria-hidden size={ICON_SIZE.sm} /></IconButton>
         </li>
       ))}
     </ul>

@@ -186,6 +186,16 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold, unsent }:
       if (isSilent || read(key).outgoing?.id !== sent.id) return;
       set(key, terminal === null ? { outgoing: null, draft: together(backInBox(text), read(key).draft) } : { outgoing: { ...sent, is: 'starts', terminal } });
     },
+    /** Starts an agent with a message of another box. Until the conversation tells of it the message stands here, and comes back here where the agent leaves without it. */
+    async startWith(key: string, text: string, start: (text: string) => Promise<string | null>): Promise<string | null> {
+      const { outgoing, left } = read(key);
+      if (outgoing?.is === 'asking') return null;
+      const sent = { id: newId(), text, sentAtMs: clock() };
+      set(key, { notice: null, outgoing: { ...sent, is: 'asking' }, left: left?.isGone ? null : left });
+      const terminal = await start(text);
+      if (read(key).outgoing?.id === sent.id) set(key, { outgoing: terminal === null ? null : { ...sent, is: 'starts', terminal } });
+      return terminal;
+    },
     /** Sends a message of another box, which keeps its own words: one that is refused stays with whoever wrote it. */
     async post(key: string, message: TalkSendInput): Promise<SendBecame> {
       const { id, text } = message;

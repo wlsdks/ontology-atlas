@@ -11,7 +11,7 @@ import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { sinceRead } from '../../../model/work/file-answer';
 import { asks, fileAfter, fileKeyAct, keyboardAfterClosing, neighbourOf, rests, type FileMoment } from '../../../model/work/open-file';
 import { stageTerminalOf } from '../../../model/work/task-terminals';
-import type { LineNote } from '../../../model/work/line-notes';
+import { type LineNote, remove } from '../../../model/work/line-notes';
 import type { WorkDesk } from '../../../model/work/work-desk';
 import { holdsTerminal } from '../TaskStage';
 import { keptFiles } from './kept-files';
@@ -185,6 +185,7 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
       press(of);
       setWantedNote(note);
     },
+    removeNote: (note: string) => taskNotes.change(id, (before) => remove(before, note)),
     close,
     notesSent,
     /** The task's row was pressed, which gives its terminal the keyboard a moment later. */

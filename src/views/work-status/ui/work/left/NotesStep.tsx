@@ -16,7 +16,7 @@ import type { NotesSend } from './use-notes-send';
 const FADES_IN = 'animate-[panelCrossfadeIn_var(--motion-fast)_var(--motion-ease)_both] motion-reduce:animate-none';
 
 /** The notes that wait for the press that sends them, in the place of the next step, and after it that they went. `null` where neither is so. */
-export function NotesStep({ form = 'card', notes: { notes, text, stands, send, isSending, sentCount, trouble }, isAtWork, isAsked }: { form?: 'card' | 'row'; notes: NotesSend; isAtWork: boolean; isAsked: boolean }) {
+export function NotesStep({ form = 'card', notes: { notes, text, stands, send, copied: wasCopied, clear, isSending, sentCount, trouble }, isAtWork, isAsked }: { form?: 'card' | 'row'; notes: NotesSend; isAtWork: boolean; isAsked: boolean }) {
   const t = useTranslations('workStatus.startWork.notes');
   const left = useTranslations('workStatus.left');
   const troubleWords = useTroubleWords();
@@ -41,10 +41,11 @@ export function NotesStep({ form = 'card', notes: { notes, text, stands, send, i
     <div ref={buttons} className={isRow ? 'flex flex-none gap-1.5' : 'grid grid-cols-2 gap-1.5'}>
       <Button variant={isRow ? 'ghost' : 'fill'} size="sm" className={size} aria-expanded={isShown} data-testid="line-notes-show" onClick={() => setIsShown(!isShown)}>{t(isShown ? 'hide' : 'show')}</Button>
       {stands === 'copy' ? (
-        <Button variant="primary" size="sm" className={size} data-testid="line-notes-copy" onClick={() => void copy(text)}>{copied === 'copied' ? left('copied') : copied === 'failed' ? left('notCopied') : t('copy')}</Button>
+        <Button variant="primary" size="sm" className={size} data-testid="line-notes-copy" onClick={() => void copy(text).then((is) => is && wasCopied())}>{copied === 'copied' ? left('copied') : copied === 'failed' ? left('notCopied') : t('copy')}</Button>
       ) : (
         <Button variant="primary" size="sm" className={size} waiting={stands !== 'ready'} busy={isSending} busyLabel={left('sending')} data-testid="line-notes-send" {...press(() => send?.())}>{t('post')}</Button>
       )}
+      {clear && !isSending ? <Button variant="ghost" size="sm" className={cn(size, !isRow && 'col-span-2')} data-testid="line-notes-clear" onClick={clear}>{t('arrived')}</Button> : null}
     </div>
   );
   const frame = (

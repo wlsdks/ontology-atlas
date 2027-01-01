@@ -26,7 +26,8 @@ export function UndoRow({ undo: { takeBack, of, back }, hasFiles }: { undo: Retu
   const lines = said ? [...words.lacks(said), ...words.staged(said)] : [];
   const files = of?.files ?? [];
   const isAnswered = back !== null || lines.length > 0;
-  const offersUndo = back === null && files.length > 0 && hasFiles;
+  const isJustUndone = said !== null && !said.bringsBack && said.ids.length > 0;
+  const offersUndo = !isJustUndone && files.length > 0 && hasFiles;
   if (!isAnswered && !offersUndo) return null;
   return (
     <div data-testid="work-undo" className="flex-none">
@@ -39,7 +40,7 @@ export function UndoRow({ undo: { takeBack, of, back }, hasFiles }: { undo: Retu
       ) : null}
       {lines.length > 0 ? <div role="alert" data-testid="work-undo-says" className="pb-1.5 pl-[31px] pr-2.5 text-body leading-body break-keep text-[color:var(--color-text-secondary)] wrap-anywhere">{lines.map((line) => <p key={line}>{line}</p>)}</div> : null}
       {offersUndo ? (
-        <button ref={button} type="button" data-testid="work-undo-changes" onClick={() => takeBack.ask({ picked: of!.requests, bringsBack: false, hasOwnFolder: false })} className={cn(ROW_CLASS, 'transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
+        <button ref={back ? undefined : button} type="button" data-testid="work-undo-changes" onClick={() => takeBack.ask({ picked: of!.requests, bringsBack: false, hasOwnFolder: false })} className={cn(ROW_CLASS, 'transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
           <Undo2 size={13} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
           <span className="flex-none">{t('undo')}</span>
           <span title={files.length === 1 ? plainFileName(files[0]!) : undefined} className="ml-auto min-w-0 truncate pl-2 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{files.length === 1 ? plainFileName(lastNameOf(files[0]!)) : t('undoFiles', { count: files.length })}</span>

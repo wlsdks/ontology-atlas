@@ -365,7 +365,7 @@ it('takes a note by a press on a line, gathers more, and sends all as one messag
   expect(listedNotes()).toEqual(['1Why?', '2Keep the old one.']);
   expect(unsentWords('line-notes:first'), 'a quit leaves them').toContain('Keep the old one.');
   await act(async () => void fireEvent.keyDown(text()!, { key: 'Enter', ctrlKey: true }));
-  expect(post.mock.calls).toEqual([['first', { terminal: 't-first', id: expect.any(String), limit: 'follows', text: '2 notes on lines of the changed files.\n\n1. src/b.ts:1\n> kept\nWhy?\n\n2. src/b.ts:2\n> the new text\nKeep the old one.' }]]);
+  expect(post.mock.calls).toEqual([['first', { terminal: 't-first', id: expect.any(String), limit: 'follows', text: expect.stringMatching(/^2 notes on lines of the changed files\.[^\n]* go by the quote\.\n\n1\. src\/b\.ts:1\n> kept\nWhy\?\n\n2\. src\/b\.ts:2\n> the new text\nKeep the old one\.$/) }]]);
   expect(screen.getByTestId('work-left-sent')).toHaveTextContent('2 notes sent');
   expect(text(), 'the file gives way to the message').toBeNull();
   expect([taskNotes.of('first').notes.length, unsentWords('line-notes:first')]).toEqual([0, '']);
@@ -395,6 +395,30 @@ it('keeps every note and says why when the agent did not get them', async () => 
   await act(async () => void fireEvent.keyDown(text()!, { key: 'Enter', ctrlKey: true }));
   expect(screen.getByRole('alert')).toHaveTextContent('You have unsent text in the terminal');
   expect(said()).toEqual(['Keep the old one.']);
+});
+
+it('lets go of notes that were typed and not entered once the person says the agent has them, and of no other', async () => {
+  post.mockResolvedValue({ kind: 'not-entered', why: 'menu-stands' });
+  await openFile(RESTS);
+  pressLine(':2');
+  say('Keep the old one.');
+  expect(screen.queryByTestId('line-notes-clear')).toBeNull();
+  await act(async () => void fireEvent.keyDown(text()!, { key: 'Enter', ctrlKey: true }));
+  expect(screen.getByTestId('line-notes-clear')).toHaveTextContent('The agent has them, clear the notes');
+  pressLine('1:1');
+  say('Why?');
+  fireEvent.click(screen.getByTestId('line-notes-clear'));
+  expect(listedNotes()).toEqual(['1Why?']);
+  expect(screen.queryByTestId('line-notes-clear')).toBeNull();
+});
+
+it('deletes a note from the list of files, where its file may show no lines any more', async () => {
+  await openFile(RESTS);
+  pressLine(':2');
+  say('Keep the old one.');
+  fireEvent.click(within(screen.getByTestId('work-file-note')).getByRole('button', { name: 'Delete note' }));
+  expect([listedNotes(), unsentWords('line-notes:first')]).toEqual([[], '']);
+  expect(screen.queryByTestId('line-notes-step')).toBeNull();
 });
 
 it('goes over lines, writes on several and deletes, with keys alone', async () => {
@@ -438,7 +462,7 @@ it('says at its line that it changed once the file is shown anew, and opens ther
   say('Keep the old one.');
   answers.set('src/b.ts', { kind: 'asked', answer: { kind: 'read', file: fileOf(rowsOf([' kept', ' the old text', '+more'])) } });
   fireEvent.keyDown(text()!, { key: 'Escape' });
-  await act(async () => void fireEvent.click(within(screen.getByTestId('work-file-note')).getByRole('button')));
+  await act(async () => void fireEvent.click(within(screen.getByTestId('work-file-note')).getAllByRole('button')[0]!));
   await waitFor(() => expect(said()).toEqual(['Keep the old one.This line changed after your note. It was:the new text']));
   expect(screen.getByTestId('work-file-marked')).toHaveTextContent('2 the old text');
   expect(listedNotes()).toEqual(['2Keep the old one.line changed']);

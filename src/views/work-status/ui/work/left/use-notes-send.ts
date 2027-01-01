@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { talkBoxes } from '@/features/talk-box';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { agentTerminalOf, hasEnded } from '@/widgets/work-monitor';
 
@@ -12,6 +13,25 @@ import { sendToAgent } from './send-to-agent';
 
 /** This page's one list of the notes that were sent, by task; `left` is how many they were. */
 export const sentNotes = createAskedSteps<'notes'>(Date.now);
+
+/** By task, the notes that reached its agent another way, as far as Atlas can tell: typed but not entered, sent without an answer, or copied. */
+function createMaybeThere() {
+  let byTask: Readonly<Record<string, readonly LineNote[]>> = {};
+  const listeners = new Set<() => void>();
+  return {
+    of: (task: string): readonly LineNote[] | undefined => byTask[task],
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    put(task: string, notes: readonly LineNote[] | null) {
+      const { [task]: _before, ...others } = byTask;
+      byTask = notes === null ? others : { ...others, [task]: notes };
+      for (const listener of listeners) listener();
+    },
+  };
+}
+export const maybeThere = createMaybeThere();
 
 export interface NotesSendParts {
   task: StartedTask | null;
@@ -35,10 +55,12 @@ export function useNotesSend({ task, paths, isAtWork, isAsked, isElsewhere, onCo
   const { notes: held } = useMemo(() => settle(written), [written]);
   const sent = useSyncExternalStore(sentNotes.subscribe, sentNotes.read)[id];
   const notes = inOrder(held, paths);
+  const maybe = useSyncExternalStore(maybeThere.subscribe, () => maybeThere.of(id));
   const textOf = (of: readonly LineNote[]) => messageOf(of, { intro: t('intro', { count: of.length }), removed: t('removed'), changed: t('changed') });
   const text = notes.length === 0 ? '' : textOf(notes);
   const isUnderTheirWay = sent !== undefined && isUnderWay(sent, { isAtRest: !isAtWork && !isAsked, readAtMs: Infinity, nowMs });
-  const isDone = sent?.is === 'sent' && !isUnderTheirWay;
+  // Why notes that are gone were not sent says nothing of the next ones.
+  const isDone = sent !== undefined && (sent.is === 'sent' ? !isUnderTheirWay : sent.is === 'not-asked' && notes.length === 0);
   useEffect(() => {
     if (isDone) sentNotes.settle(id, null);
   }, [isDone, id]);
@@ -52,8 +74,11 @@ export function useNotesSend({ task, paths, isAtWork, isAsked, isElsewhere, onCo
     const going = inOrder(taskNotes.of(id).notes, paths);
     const message = textOf(going);
     if (going.length === 0 || isTooLong(message)) return;
+    maybeThere.put(id, null);
     void sentNotes.ask(id, 'notes', `${going.length}`, async () => {
-      const why = await sendToAgent(task, message, onContinue);
+      // An agent that leaves without having read them gives them back in the message box.
+      const why = await sendToAgent(task, message, (words) => talkBoxes.startWith(id, words, onContinue));
+      if (why === 'in-terminal' || why === 'not-told') maybeThere.put(id, going);
       if (why !== null) return why;
       taskNotes.change(id, (before) => withoutSent(before, going));
       onSent(id);
@@ -65,6 +90,14 @@ export function useNotesSend({ task, paths, isAtWork, isAsked, isElsewhere, onCo
     text,
     stands,
     send: notes.length > 0 && stands === 'ready' ? send : null,
+    /** The person took them to the agent themselves. */
+    copied: () => maybeThere.put(id, notes),
+    /** Lets go of those the agent may have by another way, on the person's word that it does; `null` where there are none. */
+    clear: maybe && withoutSent({ notes, writing: null }, maybe).notes.length < notes.length ? () => {
+      taskNotes.change(id, (before) => withoutSent(before, maybe));
+      maybeThere.put(id, null);
+      sentNotes.settle(id, null);
+    } : null,
     isSending: sent?.is === 'sending',
     /** How many went, until the turn they were sent in ends. */
     sentCount: sent?.is === 'sent' && isUnderTheirWay ? Number(sent.left) : null,

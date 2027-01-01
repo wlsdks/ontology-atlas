@@ -23,6 +23,8 @@ const undone: TakenBackAtOnce = { id: 'back-1', at: null, folder: WORKTREE, file
 
 let repository = '';
 let count = 0;
+/** The agent changed a second file, which no undo takes back. */
+let staysToo = false;
 const asked: { changesIn: string[]; takeBack: AgentChangesTakeBackInput[] } = { changesIn: [], takeBack: [] };
 
 beforeEach(() => {
@@ -31,10 +33,11 @@ beforeEach(() => {
   asked.changesIn = [];
   asked.takeBack = [];
   let isUndone = false;
+  staysToo = false;
   invoke.now = invokeOf({
     agent_changes: ({ repositoryPath }: AgentChangesInput) => {
       asked.changesIn.push(repositoryPath);
-      return changesOf([requestOf('other', { task: 'task-2', folder: '/work/shop-fix' }), requestOf('first', { files: [fileOf(PRICE, { isTakenBack: isUndone })] })], isUndone ? [undone] : []);
+      return changesOf([requestOf('other', { task: 'task-2', folder: '/work/shop-fix' }), requestOf('first', { files: [fileOf(PRICE, { isTakenBack: isUndone }), ...(staysToo ? [fileOf('src/tax.ts')] : [])] })], isUndone ? [undone] : []);
     },
     agent_changes_take_back: {
       offer: (input: AgentChangesTakeBackInput) => {
@@ -53,7 +56,7 @@ afterEach(cleanup);
 const read = changesIn([{ of: folder('src'), files: [counted(PRICE, 1, 1), counted('src/tax.ts', 4, 0)] }]);
 function Pane({ isAtWork = false, listed = read }: { isAtWork?: boolean; listed?: typeof read }) {
   return (
-    <ResultPane ref={createRef()} task={{ ...startedTask, id: 'task-1', folder: WORKTREE, repository, startedAt: 0 }} subagents={null} isAtWork={isAtWork} left={null} came={null} read={listed} arranged={usePanelOrder('task-1', listed)} file={{ openPath: null, lastPath: null, press: () => undefined, pressNote: () => undefined, close: () => undefined }} isSeeNext={false} notes={[]} taskName={() => null} titleOf={(note) => note} nowMs={0} />
+    <ResultPane ref={createRef()} task={{ ...startedTask, id: 'task-1', folder: WORKTREE, repository, startedAt: 0 }} subagents={null} isAtWork={isAtWork} left={null} came={null} read={listed} arranged={usePanelOrder('task-1', listed)} file={{ openPath: null, lastPath: null, press: () => undefined, pressNote: () => undefined, removeNote: () => undefined, close: () => undefined }} isSeeNext={false} notes={[]} taskName={() => null} titleOf={(note) => note} nowMs={0} />
   );
 }
 const pane = (of: Parameters<typeof Pane>[0] = {}) => <IntlProvider locale="en" timeZone="UTC" messages={en} onError={(error) => { throw error; }}><Pane {...of} /></IntlProvider>;
@@ -82,7 +85,8 @@ it('undoes what the agent of this task changed after a question that names it, a
   expect(await screen.findByTestId('work-undo-changes')).toBeVisible();
 });
 
-it('still offers the way back after the task was left', async () => {
+it.each([[false], [true]])('still offers the way back after the task was left, also beside a file that stayed (%s)', async (isBeside) => {
+  staysToo = isBeside;
   const first = render(pane());
   await screen.findByTestId('work-undo-changes');
   await press('work-undo-changes');
@@ -92,6 +96,7 @@ it('still offers the way back after the task was left', async () => {
   first.unmount();
   render(pane());
   expect(await screen.findByTestId('work-bring-back')).toBeVisible();
+  expect(screen.queryAllByTestId('work-undo-changes')).toHaveLength(isBeside ? 1 : 0);
 });
 
 it('offers no undo while the agent works, and reads anew once it rests', async () => {
