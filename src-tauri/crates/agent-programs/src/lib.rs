@@ -12,8 +12,10 @@ mod claude;
 pub mod claude_calls;
 pub mod claude_run;
 mod codex;
+pub mod command_changes;
 mod on_a_line;
 pub mod plan_use;
+mod shell_commands;
 mod shell_word;
 mod tool;
 

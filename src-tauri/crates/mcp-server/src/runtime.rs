@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use confined_files::ScanRoots;
 use confined_files::confined_root::{VaultRootError, ensure_vault_root, resolve_path};
-use project_source::{NoRepository, is_root_or_home, is_too_wide_to_infer, repository_to_infer};
+use project_source::{NoRepository, is_too_wide_to_infer, repository_to_infer};
 
 use answer_format::whitespace::trim;
 
@@ -110,14 +110,14 @@ pub struct Config {
     /// calls a repository: without either it is the vault, or the folder in it the server
     /// started in.
     pub repo_root: PathBuf,
-    /// The folder the server was started in, where an agent usually works.
+    /// The folder the server was started in, where an agent usually works, or the one named instead of it.
     pub start_folder: PathBuf,
-    /// How each root was found: the variable that named it, `git.rev-parse`, `process.cwd`, or
+    /// How each root was found: the variable that named it (the vault's may be `OATLAS_REPO_ROOT`), `git.rev-parse`, `process.cwd`, or
     /// `none` for a repository nothing pointed at.
     pub vault_resolution: &'static str,
     pub repo_resolution: &'static str,
-    /// Nobody named a vault and the server was started in the disk root or the home folder: it
-    /// answers the handshake and [`Config::refuse_unnamed_wide_vault`] stops every read.
+    /// Nobody named a folder and the server was started in the disk root, the home folder or one that
+    /// holds it: it answers the handshake and [`Config::refuse_unnamed_wide_vault`] stops every read.
     pub is_unnamed_wide_vault: bool,
     /// Why no repository is known; `None` when one is, named or found by Git.
     pub no_repository: Option<NoRepository>,
@@ -155,14 +155,20 @@ impl Config {
     ) -> Result<Self, StartupError> {
         let modes = Modes::from_lookup(&lookup)?;
         let named_vault = set_variable(&lookup, "OATLAS_VAULT");
-        let vault_resolution = if named_vault.is_some() {
-            "OATLAS_VAULT"
-        } else {
-            START_FOLDER
-        };
-        let vault_root = match &named_vault {
-            Some(value) => resolve_path(cwd, value),
-            None => resolve_path(cwd, cwd),
+        let named_repository = set_variable(&lookup, "OATLAS_REPO_ROOT");
+        // A start folder too wide for anybody to have meant it gives way to the one other folder that the
+        // launcher named.
+        let gives_way = named_vault.is_none() && is_too_wide_to_infer(&resolve_path(cwd, cwd));
+        let named_instead = named_repository.as_ref().filter(|_| gives_way);
+        let named_instead = named_instead
+            .map(|named| resolve_path(cwd, named))
+            .filter(|named| ensure_vault_root(named).is_ok());
+        let is_unnamed_wide_vault = gives_way && named_instead.is_none();
+        let start_folder = named_instead.clone().unwrap_or_else(|| cwd.to_path_buf());
+        let (vault_root, vault_resolution) = match (&named_vault, named_instead) {
+            (Some(value), _) => (resolve_path(cwd, value), "OATLAS_VAULT"),
+            (None, Some(named)) => (named, "OATLAS_REPO_ROOT"),
+            (None, None) => (resolve_path(cwd, cwd), START_FOLDER),
         };
         ensure_vault_root(&vault_root).map_err(|reason| StartupError::VaultRoot {
             reason,
@@ -173,9 +179,7 @@ impl Config {
         // elsewhere). It is found once, here, and never again. Only the first two are grounded.
         // The start folder itself is no evidence of a repository, since a host may start the server
         // anywhere.
-        let is_unnamed_wide_vault = named_vault.is_none() && is_root_or_home(&vault_root);
         let mut no_repository = None;
-        let named_repository = set_variable(&lookup, "OATLAS_REPO_ROOT");
         let (repo_root, repo_resolution, repo_grounded) = match named_repository {
             Some(named) => (named, "OATLAS_REPO_ROOT", true),
             None => match repository_to_infer(&vault_root) {
@@ -201,7 +205,7 @@ impl Config {
             is_unnamed_wide_vault,
             modes,
             repo_root: resolve_path(cwd, &repo_root),
-            start_folder: cwd.to_path_buf(),
+            start_folder,
             vault_root,
             vault_resolution,
             repo_resolution,
@@ -228,13 +232,13 @@ impl Config {
         }
     }
 
-    /// Refuses when the vault is the whole disk or the home folder and nobody asked for that.
+    /// Refuses when the vault is the whole disk or holds the home folder and nobody asked for that.
     pub fn refuse_unnamed_wide_vault(&self) -> Result<(), ToolError> {
         if !self.is_unnamed_wide_vault {
             return Ok(());
         }
         Err(ToolError::failed(format!(
-            "No folder was read: nobody named a vault, and this server was started in {}, which is the whole disk or the home folder. In the server's registration set OATLAS_VAULT to the absolute path of the Markdown folder to read, then restart the server.",
+            "No folder was read: nobody named a vault, and this server was started in {}, which is the whole disk, the home folder or a folder that holds it. In the server's registration set OATLAS_VAULT to the absolute path of the Markdown folder to read, then restart the server.",
             self.vault_root.display()
         )))
     }

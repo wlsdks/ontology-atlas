@@ -22,6 +22,7 @@ mod organization_graph;
 pub mod organization_map;
 pub mod organization_report;
 mod overview;
+mod place_of_jobs;
 mod process_flow;
 mod read_log;
 mod risks;
@@ -91,6 +92,7 @@ pub use overview::{
     Overview, OverviewAnswer, OverviewClaim, OverviewDocument, OverviewRelation, folder_signals,
     overview,
 };
+pub use place_of_jobs::{PlaceOfJobs, has_organization_map};
 pub use process_flow::{
     BasisCount, FlowArrow, FlowCommitment, FlowCondition, FlowCount, FlowGate, FlowGoal, FlowLink,
     FlowMeasure, FlowStep, FlowTarget, FlowValue, OrganizationFlow, ProcessFlow, organization_flow,

@@ -238,7 +238,14 @@ fn run_checked(
     // Before any tool, known or not, so that none added later reads the folder. Only the tool that
     // says which folder this is, and reads none, still answers.
     if name != CONNECTION_INFO {
-        context.config().refuse_unnamed_wide_vault()?;
+        let refused = context.config().refuse_unnamed_wide_vault();
+        refused.map_err(|error| {
+            if surface.is_ticket_tool(name) {
+                tools::tickets::told_to_go_on(error)
+            } else {
+                error.ending_in("Until then go on with the work without this server.")
+            }
+        })?;
     }
     if surface.is_ticket_tool(name) {
         return run_ticket_tool(context, surface, name, arguments)

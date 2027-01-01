@@ -1,14 +1,15 @@
 //! A write of an agent that is not asked about, judged as it is made: whether it would change the words
 //! only the person writes, and what else does not fit in the document.
 
-use std::ffi::OsStr;
-use std::path::{Component, Path, PathBuf};
+use std::path::Path;
 
-use confined_files::{composed_name, folded_name, verbatim};
+use confined_files::{
+    composed_name, folded_name, real_path, resolve_path, segments_below, where_it_leads,
+};
 use granted_vault::{GrantedVault, may_look_at};
 use organization_documents::{DELIVERABLES_DIR, ORGANIZATION_DIR, WriteJudgement};
 
-pub use organization_documents::{RULES_DIR, is_among_the_rules};
+pub use organization_documents::{PlaceOfJobs, RULES_DIR};
 
 use super::{CurrentText, judged};
 
@@ -33,7 +34,11 @@ pub fn judge_agent_write(
     text_after: impl FnOnce(Option<&str>) -> Option<String>,
 ) -> Result<AgentWrite, String> {
     let root = GrantedVault::named(root_path)?;
-    if let Some(file) = place_of_a_taught_job(&root, file) {
+    if !may_look_at(file) {
+        return Ok(AgentWrite::OfAnotherPlace);
+    }
+    let jobs = PlaceOfJobs::of(&root);
+    if let Some(file) = jobs.and_then(|jobs| jobs.lands(file)) {
         return Ok(AgentWrite::OfATaughtJob { file });
     }
     let Some(file) = place_in_the_organization(&root, file) else {
@@ -56,60 +61,30 @@ pub fn judge_agent_write(
     Ok(AgentWrite::Judged { file, judgement })
 }
 
-/// Where the file lands, or where its own name stands when that is a link out of the folder.
-fn place_of_a_taught_job(root: &Path, file: &Path) -> Option<String> {
-    let as_named = || {
-        let folder = resolved(file.parent()?)?;
-        below_the_vault(root, &folder.join(file.file_name()?))
-    };
-    place_in_the_organization(root, file)
-        .filter(|place| is_among_the_rules(place))
-        .or_else(|| as_named().filter(|place| is_among_the_rules(place)))
-}
-
-/// The path below the vault as the disk spells it, past every link on the way.
+/// The path below the vault as the disk spells it, past every link on the way. A program may take `gone/..`
+/// for no step at all, where the disk finds nothing.
 fn place_in_the_organization(root: &Path, file: &Path) -> Option<String> {
-    if !may_look_at(file) {
-        return None;
-    }
-    below_the_vault(root, &resolved(file)?)
+    let root = real_path(root).ok()?;
+    let folded = resolve_path(&root, file);
+    [file, &folded]
+        .into_iter()
+        .find_map(|file| below_the_vault(&root, &where_it_leads(file)?))
 }
 
-fn below_the_vault(root: &Path, resolved: &Path) -> Option<String> {
-    let below = resolved
-        .strip_prefix(verbatim::canonicalize(root).ok()?)
-        .ok()?;
-    let mut names = below.components().map(|part| match part {
-        Component::Normal(name) => name.to_str(),
-        _ => None,
-    });
-    let first = folded_name(names.next()??);
+fn below_the_vault(root: &Path, lands: &Path) -> Option<String> {
+    let mut names = segments_below(root, lands)?.into_iter();
+    let first = folded_name(&names.next()?);
     let folder = [ORGANIZATION_DIR, DELIVERABLES_DIR];
     let folder = folder.into_iter().find(|folder| *folder == first)?;
-    let rest: Option<Vec<&str>> = names.collect();
-    Some(composed_name(&format!("{folder}/{}", rest?.join("/"))).to_string())
-}
-
-/// What is not there yet keeps its name, below what is.
-fn resolved(file: &Path) -> Option<PathBuf> {
-    let mut missing: Vec<&OsStr> = Vec::new();
-    let mut there = file;
-    loop {
-        if let Ok(real) = verbatim::canonicalize(there) {
-            return Some(
-                missing
-                    .iter()
-                    .rev()
-                    .fold(real, |path, name| path.join(name)),
-            );
-        }
-        missing.push(there.file_name()?);
-        there = there.parent()?;
-    }
+    let rest: Vec<String> = names.collect();
+    Some(composed_name(&format!("{folder}/{}", rest.join("/"))).to_string())
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
+    use confined_files::verbatim;
     use granted_vault::EnforcedScope;
 
     use super::*;
@@ -167,6 +142,7 @@ mod tests {
         let mut ways = vec![
             folder.root.join("organization/roles/mina.md"),
             folder.root.join("notes/../organization/roles/mina.md"),
+            folder.root.join("gone/../organization/roles/mina.md"),
             folder.root.parent().unwrap().join("a/roles/mina.md"),
         ];
         // A disk that takes both spellings for one file.
@@ -226,6 +202,8 @@ mod tests {
         )
         .unwrap();
         link(root.join("organization/rules"), root.join("notes/jobs")).unwrap();
+        let (gone, dangling) = ("organization/rules/gone.md", "notes/dangling.md");
+        link(root.join(gone), root.join(dangling)).unwrap();
         let judge = |file: &str| {
             let read = |_: Option<&str>| panic!("{file} is not read");
             judge_agent_write(root.to_str().unwrap(), &root.join(file), read).unwrap()
@@ -237,6 +215,8 @@ mod tests {
             "organization/Rules/New.MD",
             "notes/jobs/quotes.md",
             "notes/../organization/rules/quotes.md",
+            "gone/../organization/rules/quotes.md",
+            "notes/dangling.md",
         ] {
             assert!(
                 matches!(judge(file), AgentWrite::OfATaughtJob { .. }),

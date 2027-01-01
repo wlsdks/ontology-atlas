@@ -467,7 +467,7 @@
       "stop": "停止"
     },
     "commandsAsk": "这个代理无法在自己的沙箱里运行这个修复的命令，所以每条命令都会先询问你。",
-    "leftOut": "Atlas 从修复中略去了这些：代理和工具的设置、其中的仓库、无法读取的名称。它们只留在修复的工作树里，清理工作树时会一并删除：{paths}",
+    "leftOut": "Atlas 从修复中略去了这些：代理和工具的设置、你教过的工作、其中的仓库、无法读取的名称。它们只留在修复的工作树里，清理工作树时会一并删除：{paths}",
     "result": {
       "fixed": "{count, plural, other {# 处临时补丁已消失}}",
       "beforeAfter": "{before, number} → {after, number}",
