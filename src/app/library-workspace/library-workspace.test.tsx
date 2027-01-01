@@ -42,11 +42,13 @@ const TWO: WikiRecentOutput = { kind: 'read', recent: [recentOf('src/pay', chang
 const page = { slug: 'wiki/pay', path: 'wiki/pay.md', title: 'Paying', tags: [], frontmatter: {} };
 const folder = (docs: object[] = [], rootPath = '/shop'): FixedVault => ({ status: 'loaded', partialTotal: 0, handle: { name: rootPath.slice(1), rootPath } as unknown as FileSystemDirectoryHandle, manifest: { docs, sources: [] } as unknown as FixedVault['manifest'] });
 
-async function show(address = '/en/library/', vault = folder()) {
+/** `isDrawnAnew`: a change of folder makes the screen anew, as the app does while it opens one. */
+async function show(address = '/en/library/', vault = folder(), isDrawnAnew = false) {
+  const rootOf = ({ handle }: FixedVault) => (handle as unknown as { rootPath: string }).rootPath;
   window.history.replaceState({}, '', address);
   const rendered = await renderScreenInRouter((search) => (
     <IntlProvider locale="en" messages={en} timeZone="UTC">
-      <ToastProvider><FixedLocalVault vault={vault}><LibraryWorkspace search={search} /></FixedLocalVault></ToastProvider>
+      <ToastProvider><FixedLocalVault key={isDrawnAnew ? rootOf(vault) : ''} vault={vault}><LibraryWorkspace search={search} /></FixedLocalVault></ToastProvider>
     </IntlProvider>
   ), { validateSearch: librarySearch });
   return { ...rendered, vault };
@@ -181,9 +183,9 @@ describe('the Wiki that work writes', () => {
     await screen.findByTestId('wiki-recent');
   });
 
-  it('drops the part of the folder before when another is opened, which then shows its own pages', async () => {
+  it.each([false, true])('drops the part of the folder before when another is opened, which then shows its own pages (drawn anew: %s)', async (isDrawnAnew) => {
     git(() => TWO);
-    const { router, rerender, vault } = await show('/en/library/?part=src%2Fpay');
+    const { router, rerender, vault } = await show('/en/library/?part=src%2Fpay', folder(), isDrawnAnew);
     await screen.findByTestId('wiki-part');
     git(() => ({ kind: 'read', recent: [], folders: [], isCut: false }));
     repository.root = '/notes';

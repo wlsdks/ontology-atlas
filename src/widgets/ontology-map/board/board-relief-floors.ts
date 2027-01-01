@@ -1,9 +1,9 @@
 import type { HexTile } from "../model/board/hex-board-shapes";
 import { hexFonts, type HexDrawState } from "../render/hex-board";
 import type { HexBoardTokens } from "../tokens/read-hex-board-tokens";
+import { BARE_NUMBER_PX } from "./check-first-place";
 import { face, FRONT_SIDES, prismPolygons, wall, type PaintedFace } from "./board-geometry";
 import type { TileRects } from "./board-plates";
-import { bareNumberAt } from "./board-text";
 import type { BoardScene } from "./board-scene";
 import { trustOf } from "../model/board/trust-board";
 import { hatch, PROJECT_INNER_RING_ALPHA, tileMaterial, trustRim } from "./board-tones";
@@ -22,6 +22,7 @@ interface FloorsFrame {
   staleRim: string;
   counts: ReadonlyMap<string, number> | null;
   numberAlpha: number;
+  unwritten: ReadonlySet<string>;
   record: PaintedFace[] | null | undefined;
 }
 
@@ -172,9 +173,9 @@ export function drawReliefFloors(
       const yt = yb - h;
       if (yt - FAPO * c > height + 2 || yb + FAPO * c < -2) continue;
       const n = t.kind === "capability" ? f.counts?.get(t.id) : undefined;
-      if (n != null) {
+      if (n != null && !f.unwritten.has(t.id)) {
         ctx.fillStyle = f.isDimmed(t.id) ? T.inkDim : T.inkHi;
-        ctx.fillText(NUMERALS[n] ?? String(n), x, yt + bareNumberAt(state.checkFirst.has(t.id), R, FAPO * c));
+        ctx.fillText(NUMERALS[n] ?? String(n), x, yt + BARE_NUMBER_PX);
       }
       if (f.record) f.record.push({ id: t.id, ...prismPolygons(x, yt, yb, RI, c, h > 0.3) });
       rects.add({ x0: x - RI, x1: x + RI, y0: yt - FAPO * c, y1: yb + FAPO * c });
