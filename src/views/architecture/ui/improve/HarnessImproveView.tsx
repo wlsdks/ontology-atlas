@@ -267,7 +267,7 @@ function ImproveBody({
 
   const board = improveBoard(state);
   const selected = resolveSelection(board, chosen);
-  const needsFolder = state.folderQuestion !== null;
+  const needsFolder = state.memoryFolders.length > 0 && !state.memoryFolders.some((folder) => folder.chosen);
   const empty = state.read.sessions + state.read.subagents === 0 && state.read.notes === 0 && state.proposals.length === 0;
   /* Nothing read yet only because every session found is still being written. */
   const onlyRunning = empty && state.read.waitingSessions + state.read.waitingSubagents > 0;
@@ -347,7 +347,7 @@ function ImproveBody({
             {looked.length === 0 ? t('empty.bodyNowhere') : t(onlyRunning ? 'empty.waitingBody' : 'empty.body', { paths: new Intl.ListFormat(locale, { type: 'conjunction' }).format(looked) })}
           </p>
         ) : needsFolder ? (
-          <ImproveMemoryFolders folders={state.memoryFolders} question={state.folderQuestion} busy={busy} onChoose={chooseFolder} />
+          <ImproveMemoryFolders folders={state.memoryFolders} chosenIsMissing={state.chosenFolderMissing} busy={busy} onChoose={chooseFolder} />
         ) : (
           <div className="flex flex-col gap-2">
             <ImproveBoard board={board} selected={selected} onSelect={(key) => { setChosen(key); setUndone(null); }} t={t} />

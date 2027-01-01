@@ -134,7 +134,7 @@ async function installScene(page: Page, { proposals, questions = [], documents =
       enabled: true, retention: 'd120', interval: 'h6', dismissed: [],
     },
     memoryFolders: [],
-    folderQuestion: null,
+    chosenFolderMissing: false,
     partial: [],
   };
   await page.addInitScript(({ improve, questions, documents, hasSessions }: { improve: HarnessImproveState; questions: QuestionRow[]; documents: RowDocument[]; hasSessions: boolean }) => {

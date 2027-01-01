@@ -301,7 +301,6 @@ describe('states', () => {
   it('asks which memory folder to check before proposing from any', () => {
     const { improve } = mount(
       improveStateFixture({
-        folderQuestion: 'several',
         memoryFolders: [
           { id: 'a', path: '~/.claude/projects/a/memory', notes: 6, changedAtMs: null, chosen: false },
           { id: 'b', path: '~/.claude/projects/b/memory', notes: 2, changedAtMs: null, chosen: false },
@@ -322,7 +321,7 @@ describe('states', () => {
     await waitFor(() => expect(keep).toBeEnabled());
     rerender(
       improveStateFixture({
-        folderQuestion: 'chosenNotFound',
+        chosenFolderMissing: true,
         memoryFolders: [{ id: 'b', path: '~/.claude-work/projects/b/memory', notes: 2, changedAtMs: null, chosen: false }],
       }),
     );
