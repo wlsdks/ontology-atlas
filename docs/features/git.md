@@ -93,9 +93,9 @@ On a page under 704 the names are only spoken.
   starts empty. It starts empty over SSH too where a user other than `git` was left out.
   Where `origin` has several addresses, another one to push to, or one that is set outside
   the repository's own settings, none is offered.
-- **Agents.** When a Claude Code session started in this working copy is open,
-  its mark and a word say whether it is working or waiting for the person, and
-  a press opens Work. Other tools are not seen, and none seen is not proof of none. It
+- **Agents.** While a Claude Code session started in this working copy works or waits for
+  the person, its mark and a word say which, its hint names the acts that wait for it, and
+  a press opens Work. One that is merely open holds nothing back and is not named here. Other tools are not seen, and none seen is not proof of none. It
   follows Work's own switch.
 - **The commit author** ends the bar: the name the next commit here carries. Its press
   opens the name, the email and the file they are set in, and *Change* sets both for this
