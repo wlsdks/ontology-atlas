@@ -918,6 +918,77 @@ fn a_delete_and_a_merge_give_back_the_whole_body_they_removed() {
     assert!(captured["bodyInfo"]["hint"].is_string(), "{captured}");
 }
 
+/// Merges `capabilities/old` into `capabilities/kept`, whose files hold `old` and `kept` between the
+/// title and the closing fence, and gives the warnings of the preview and the survivor's text.
+fn merged_with_paths(old: &str, kept: (&str, &str)) -> (Value, String) {
+    let mut vault = Vault::start();
+    let (keys, body) = kept;
+    for (uid, slug, keys, body) in [
+        (
+            "88888888-8888-4888-8888-888888888888",
+            "capabilities/old",
+            old,
+            "The old one.\n",
+        ),
+        (
+            "99999999-9999-4999-8999-999999999999",
+            "capabilities/kept",
+            keys,
+            body,
+        ),
+    ] {
+        vault.plant(
+            &format!("{slug}.md"),
+            &format!(
+                "---\nuid: {uid}\nslug: {slug}\nkind: capability\ntitle: X\n{keys}---\n\n{body}"
+            ),
+        );
+    }
+    let arguments = r#""fromSlug":"capabilities/old","intoSlug":"capabilities/kept""#;
+    let preview = vault.call("merge_concepts", &format!("{{{arguments}}}"));
+    let done = vault.call_guarded(
+        "merge_concepts",
+        "capabilities/old",
+        &format!(r#"{arguments},"confirm":true"#),
+    );
+    assert_eq!(done.get("ok"), Some(&Value::Bool(true)), "{done}");
+    let told = done.get("warnings").cloned().unwrap_or_default();
+    assert_eq!(
+        preview.get("warnings").cloned().unwrap_or_default(),
+        told,
+        "the preview says what the merge does"
+    );
+    let text = vault.file("capabilities/kept.md").expect("the survivor");
+    (told, text)
+}
+
+/// The code the absorbed node starts in is still told after its file is gone: as the survivor's own
+/// `path:` where it has none, else as a line under its first paragraph, outside `## Uncertainty`.
+#[test]
+fn a_merge_keeps_the_path_of_the_node_it_removes() {
+    let body = "What it does.\n\n## Uncertainty\n\n- Not read.\n";
+    let (told, text) = merged_with_paths("path: src/old.rs\n", ("", body));
+    assert!(text.contains("\npath: src/old.rs\n"), "{text}");
+    assert!(text.ends_with(body), "{text}");
+    assert!(told.to_string().contains("src/old.rs"), "{told}");
+
+    let (told, text) = merged_with_paths("path: src/old.rs\n", ("path: src/kept.rs\n", body));
+    assert!(text.contains("\npath: src/kept.rs\n"), "{text}");
+    assert!(
+        text.ends_with(
+            "What it does.\n\n- Also in `src/old.rs`, the path of a concept merged into this one.\n\n## Uncertainty\n\n- Not read.\n"
+        ),
+        "{text}"
+    );
+    assert!(told.to_string().contains("src/old.rs"), "{told}");
+
+    for old in ["path: src/kept.rs\n", ""] {
+        let (told, text) = merged_with_paths(old, ("path: src/kept.rs\n", body));
+        assert!(text.ends_with(body), "{text}");
+        assert_eq!(told, Value::Null);
+    }
+}
+
 /// Every file under the vault with its bytes and time, in path order.
 fn snapshot(root: &std::path::Path) -> Vec<(String, Vec<u8>, std::time::SystemTime)> {
     let mut files = Vec::new();

@@ -19,9 +19,9 @@ use sha2::{Digest, Sha256};
 use support::{INITIALIZED, answer_id, call, initialize, run_to_end};
 
 const CORE: &str = "---\nuid: 11111111-1111-4111-8111-111111111111\nslug: domains/core\nkind: domain\ntitle: Core\n---\n\nThe core.\n";
-const OLD: &str = "---\nuid: 22222222-2222-4222-8222-222222222222\nslug: capabilities/old\nkind: capability\ntitle: Old\ndomain: domains/core\n---\n\nThe person's words about the old one.\n";
+const OLD: &str = "---\nuid: 22222222-2222-4222-8222-222222222222\nslug: capabilities/old\nkind: capability\ntitle: Old\ndomain: domains/core\npath: src/old.rs\n---\n\nThe person's words about the old one.\n";
 const USER: &str = "---\nuid: 33333333-3333-4333-8333-333333333333\nslug: capabilities/user\nkind: capability\ntitle: User\ndomain: domains/core\ndepends_on: [capabilities/old]\nrelation_notes:\n  capabilities/old: it reads what the old one writes\n---\n\nSee [[capabilities/old]].\n";
-const READER: &str = "---\nuid: 44444444-4444-4444-8444-444444444444\nslug: capabilities/reader\nkind: capability\ntitle: Reader\ndomain: domains/core\nrelates: [capabilities/old]\n---\n\nReads on.\n";
+const READER: &str = "---\nuid: 44444444-4444-4444-8444-444444444444\nslug: capabilities/reader\nkind: capability\ntitle: Reader\ndomain: domains/core\npath: src/reader.rs\nrelates: [capabilities/old]\n---\n\nReads on.\n";
 
 type Folder = BTreeMap<String, String>;
 

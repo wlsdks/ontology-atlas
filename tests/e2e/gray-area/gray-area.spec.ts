@@ -235,6 +235,20 @@ test('leaving the map and coming back finds the panel as it was left', async ({ 
   await expect(title(page)).toHaveText('4 parts to look at again in Retry dispatch');
 });
 
+test('a press on Git taken back at once finds the map and its panel as they were', async ({ page }) => {
+  await installGrayAreaHarness(page);
+  await checkGrayArea(page);
+  // Map is pressed in the task after Git's address is written, while the map still stands.
+  await page.evaluate(async () => {
+    const press = (id: string) => document.querySelector<HTMLElement>(`[data-testid="app-nav-rail-item-${id}"]`)!.click();
+    press('git');
+    do await new Promise((next) => setTimeout(next)); while (!/\/git\//.test(location.pathname));
+    press('map');
+  });
+  await expect(page).toHaveURL(/\/topology\/\?p=elements%2Fretry-dispatch/);
+  await expect(title(page)).toHaveText('4 parts to look at again in Retry dispatch');
+});
+
 test('a document that vanished meanwhile stops every answer, and a new check leaves it out', async ({ page }) => {
   const work = await installGrayAreaHarness(page, { runtimeIds: ['claude-acp'] });
   await checkGrayArea(page);

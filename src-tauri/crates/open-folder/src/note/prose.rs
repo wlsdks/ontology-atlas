@@ -1,5 +1,6 @@
 use answer_format::code_fence::{CodeFences, FencedLine};
 use answer_format::whitespace::{collapse_whitespace, is_line_terminator, is_whitespace, trim};
+use vault_document::is_merged_path_line;
 use vault_document::starter_body::META_MODEL_REFERENCE;
 
 /// The headings that name a definition (`DEFINITION_HEADINGS` in
@@ -66,7 +67,10 @@ pub(super) fn holds_a_definition(body: &str) -> bool {
             FencedLine::Mark => true,
             FencedLine::Code => false,
             FencedLine::Outside => {
-                place.read_heading(line) || line.is_empty() || line.contains(META_MODEL_REFERENCE)
+                place.read_heading(line)
+                    || line.is_empty()
+                    || line.contains(META_MODEL_REFERENCE)
+                    || is_merged_path_line(line)
             }
         };
         if is_passed_over {
