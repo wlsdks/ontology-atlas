@@ -488,11 +488,16 @@ of a folder's past weeks held: paths and counts, no text. It goes with the
 folder's row, or two weeks after it was last written. Another build of the app,
 or a damaged file, counts the weeks again.
 
-`ticket-ties/2/<hash>.json` keeps, for one repository, where each ticket was first
+`ticket-ties/5/<hash>.json` keeps, for one repository, where each ticket was first
 meant to change it and which files it changed: places, concept uids, commits,
-times and file names, no words. Only `tickets_outside_scope` and `tickets_of_line`
-have it read, in the background. It goes with the last folder of the
+times and file names, no words. Only `tickets_outside_scope`, `tickets_of_line` and
+`tickets_over_time` have it read, in the background. It goes with the last folder of the
 repository off the list and with Clear all, and lost or damaged it is made again from the tickets and Git.
+
+Beside it, `ticket-ties/rewrites-1/<hash>.json` keeps what each step of a ticket's work did to the lines of code:
+commit ids and numbers of lines, no ticket, no file name and no text. `tickets_over_time`
+answers from it at once and never waits for Git: what is missing is read in the background, as long as
+somebody asked within the last ten seconds, and kept on the way. It goes as the other one does.
 
 ### Agent steps (installed app)
 

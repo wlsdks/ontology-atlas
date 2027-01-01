@@ -1,4 +1,4 @@
-import type { LineWork, MergedTicket, Part, PartPlace, RowRead, ScopeLine, TicketRow, TicketsOfLineInput, TicketsOfLineOutput, TicketsOutsideScopeOutput, WidenedFor } from "../../../src/shared/contract/tickets";
+import type { LineWork, Part, PartPlace, RowRead, ScopeLine, TicketRow, TicketsOfLineInput, TicketsOfLineOutput, TicketsOutsideScopeOutput, WidenedFor } from "../../../src/shared/contract/tickets";
 
 /** Answers of where work left its scope in the sample shop, one for each state of the tab. */
 
@@ -48,10 +48,6 @@ export const told = (nowMs: number, standing: Told["standing"], patch: Partial<O
 
 const MORE = { "product-registration": 29, "stock-receiving": 14, "faq": 5, "inquiry": 1, "src/mail/": 3 };
 
-const merged = (nowMs: number, number: number, title: string, days: number, meantFor: PartPlace[], wentTo: MergedTicket["wentTo"], placesOutside = wentTo?.filter(({ isOutside }) => isOutside).length ?? 0): MergedTicket => ({ number: `T-${number}`, title, landedAt: daysAgo(nowMs, days), meantFor, wentTo, placesOutside, filesUntold: 0 });
-const outside = (place: PartPlace, files = 1) => ({ place, isOutside: true, files });
-const inside = (place: PartPlace, files = 1) => ({ place, isOutside: false, files });
-
 const none = { merged: 0, compared: 0, withoutScope: 0, notReadable: 0 };
 
 /** Of `of` tickets begun since T-19 landed, `changed` went that way again; from 8 on another ticket may be written. */
@@ -67,13 +63,7 @@ export const settledLines = (nowMs: number, row: TicketRow): Told => {
 
 /** Every answer by its name. */
 export function outsideAnswers(nowMs: number) {
-  const few = told(nowMs, { kind: "few", tickets: [
-    merged(nowMs, 20, "Ask for a reason when an order is cancelled", 0.1, [concept("order-cancel"), concept("customer-messaging"), folder("src/orders")], [outside(folder("src-api/routes/order-status"), 3), inside(concept("order-cancel"), 2)]),
-    merged(nowMs, 19, "Keep the cart after signing in", 0.7, [concept("cart")], [outside(folder("src/integrations/payment-providers/settlement-documents"), 6), outside(folder("src/integrations/identity/session-store"), 2)], 13),
-    merged(nowMs, 18, "Round points down to whole ones, and say beside the total why a tenth of a point is never given back", 1.2, [concept("points-redemption"), concept("points-accrual")], [inside(concept("points-redemption"), 2)]),
-    merged(nowMs, 17, "Pay with the card that is kept", 2, [folder("src/integrations/payment-providers/settlement-documents"), folder("src/integrations/identity/session-store"), folder("src/orders")], null),
-    merged(nowMs, 16, "Tidy the names in the export", 3, [], [inside(folder("scripts/exports"), 4), inside(folder("src/orders"), 2)], 0),
-  ] }, { parts: partsOf([], { "order-cancel": 4, cart: 2, "points-redemption": 1 }), basis: { merged: 5, compared: 3, withoutScope: 1, notReadable: 1 } });
+  const few = told(nowMs, { kind: "few" }, { parts: partsOf([], { "order-cancel": 4, cart: 2, "points-redemption": 1 }), basis: { merged: 5, compared: 3, withoutScope: 1, notReadable: 1 } });
   // A spec changes what it plants, and the lines are the same objects for the next one.
   return structuredClone({
     lines: told(nowMs, { kind: "lines", lines: [...LINES], weaker: [...WEAKER], beyond: 0 }, { parts: partsOf([...LINES, ...WEAKER], MORE) }),

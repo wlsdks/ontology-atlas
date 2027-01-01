@@ -24,6 +24,7 @@ use super::keeps_left::DAY_MS;
 use super::kept_places::{KeptOne, KeptPlaces, mark_of};
 use super::marks::{TicketMarks, git_mark};
 use super::outside_scope::ties_read::TiesRead;
+use super::over_time::rewrites_read::RewritesRead;
 use super::reads::{Needs, Tops, now_ms};
 use super::row::{AgentNow, TicketState, TicketsStamp};
 
@@ -63,6 +64,7 @@ pub(super) struct Repository {
     /// What the last questions about files that wait for a commit found.
     pub(super) uncommitted: Mutex<Kept>,
     pub(super) ties: Arc<TiesRead>,
+    pub(super) rewrites: RewritesRead,
     /// What main took back, while it stands at these commits.
     taken_back: Mutex<Option<(TakenBackAt, Arc<HashSet<String>>)>>,
 }
