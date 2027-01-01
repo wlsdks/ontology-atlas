@@ -3,7 +3,7 @@
 use agent_talk::program::ToolGiven;
 use agent_talk::{Does, Field, LineCount, Step, Wanted};
 use atlas_contract::Count;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::on_a_line::{OnALine, concepts_named};
 
@@ -15,6 +15,7 @@ const FILES: [&str; 4] = [
     "*** Delete File: ",
     "*** Move to: ",
 ];
+const ADDS: &str = "*** Add File: ";
 const DELETES: &str = "*** Delete File: ";
 
 pub(super) fn step(given: &ToolGiven<'_>, is_atlas: bool) -> Step {
@@ -116,6 +117,18 @@ fn files_of(patch: &str) -> Vec<&str> {
     files
 }
 
+/// Whether a patch only adds files.
+pub(super) fn makes_its_files(tool: &str, input: &Map<String, Value>) -> bool {
+    let patch = input.get("command").and_then(Value::as_str);
+    patch.filter(|_| tool == PATCH).is_some_and(|patch| {
+        let mut named = patch
+            .lines()
+            .filter_map(|line| FILES.iter().find(|mark| line.starts_with(**mark)));
+        let first = named.next();
+        first == Some(&ADDS) && named.all(|mark| *mark == ADDS)
+    })
+}
+
 /// `None` where a file is deleted, whose lines a patch does not say.
 fn changed(patch: &str) -> Option<LineCount> {
     let (mut added, mut removed) = (0, 0);
@@ -161,6 +174,21 @@ mod tests {
         let deletes = "*** Begin Patch\n*** Delete File: a.txt\n*** End Patch";
         let step = told(PATCH, &json!({ "command": deletes }), false);
         assert!(step.changed.is_none() && step.files == ["a.txt"]);
+    }
+
+    #[test]
+    fn only_a_patch_that_adds_files_alone_makes_them() {
+        let makes = |patch: &str| {
+            let input = json!({ "command": patch });
+            makes_its_files(PATCH, input.as_object().unwrap())
+        };
+        assert!(makes(
+            "*** Begin Patch\n*** Add File: a.txt\n+a\n*** End Patch"
+        ));
+        assert!(!makes(
+            "*** Add File: a.txt\n+a\n*** Update File: b.txt\n+b"
+        ));
+        assert!(!makes("*** Begin Patch\n*** End Patch"));
     }
 
     #[test]

@@ -374,7 +374,8 @@ box shows the sentence.
   new one, whatever it says.
 - **The checks are what ran, not what was said** (`checksSeen`). A command of the agent or a helper is known by its words
   (`session_reading::for_tasks`), its end by the hook. It counts as passed by the command's end only where each check had to end
-  well for that, else by the test program's own sum; a sent-off one is never known. The page holds each run against when the
+  well for that, else by the test program's own sum where it is the
+  only check and nothing but `tail` stands behind it; a sent-off one is never known. A failure it printed counts against both. The page holds each run against when the
   changed files were written: an edit, or a listed file that went or moved, after a run began makes it outdated. A trial
   file that came and went is no edit. Replayed on 400 open runs of another agent, no failed test was called passed.
 - **Turns are counted on the line**, not ordered by their times, since a clock may be set back.

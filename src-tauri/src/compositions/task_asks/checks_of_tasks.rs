@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use started_work::{CheckKind, CommandChecks, ReadsCommands, StartedWork};
+use started_work::{CheckKind, CommandChecks, FilesAfter, KindOfCheck, ReadsCommands, StartedWork};
 
-use crate::for_tasks::{Check, checks_run};
+use crate::for_tasks::{Check, OnFiles, checks_run};
 
 pub(crate) struct ChecksOfTasks;
 
@@ -17,10 +17,20 @@ impl ChecksOfTasks {
 impl ReadsCommands for ChecksOfTasks {
     fn checks_of(&self, command: &str) -> CommandChecks {
         let run = checks_run(command);
+        let kinds = run.checks.into_iter().map(|one| KindOfCheck {
+            kind: kind_of(one.check),
+            edits_first: one.edits_first,
+        });
         CommandChecks {
-            kinds: run.checks.into_iter().map(kind_of).collect(),
+            kinds: kinds.collect(),
             end_is_proof: run.end_is_proof,
-            takes_away: run.takes_away,
+            sum_is_proof: run.sum_is_proof,
+            ends_with_a_check: run.ends_with_a_check,
+            files: match run.files {
+                OnFiles::Nothing => FilesAfter::AsTheyWere,
+                OnFiles::TakesAway => FilesAfter::TakenAway,
+                OnFiles::PutsBack => FilesAfter::PutBack,
+            },
         }
     }
 }

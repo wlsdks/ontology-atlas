@@ -60,10 +60,10 @@ test("what Atlas saw of the checks stands above the report and ahead of it in th
   const end = endOf("one");
   await setTold(page, { ends: [{ ...end, checks: {
     runs: [
-      { kind: "typecheck", command: "pnpm typecheck", beganAt: at(0), endedAt: at(0), outcome: { kind: "passed", tests: null } },
-      { kind: "test", command: "pnpm test -- cart 2>&1 | tail -20", beganAt: at(0), endedAt: at(0), outcome: { kind: "failed", tests: 3 } },
+      { kind: "typecheck", command: "pnpm typecheck", beganAt: at(0), endedAt: at(0), editsFirst: false, outcome: { kind: "passed", tests: null } },
+      { kind: "test", command: "pnpm test -- cart 2>&1 | tail -20", beganAt: at(0), endedAt: at(0), editsFirst: false, outcome: { kind: "failed", tests: 3 } },
     ],
-    commands: 14, heard: "all", tookAwayAt: null,
+    commands: 14, heard: "all", tookAwayAt: null, editedAt: null,
   } }] });
   await standsNow(page, standing({ stands: "answered", turnEndedAt: new Date().toISOString() }));
 

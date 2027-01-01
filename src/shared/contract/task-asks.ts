@@ -129,7 +129,11 @@ export type CheckRun = { kind: CheckKind,
 /**
  * As the agent wrote it, with what may be a secret masked, on one line.
  */
-command: string, beganAt: Moment, endedAt: Moment, outcome: CheckOutcome, };
+command: string, beganAt: Moment, endedAt: Moment,
+/**
+ * The command may write files before the check, so what was written while it ran was there for it.
+ */
+editsFirst: boolean, outcome: CheckOutcome, };
 
 export type ChecksSeen = {
 /**
@@ -147,7 +151,12 @@ heard: HeardOf,
 /**
  * When a command last removed or moved files.
  */
-tookAwayAt: Moment | null, };
+tookAwayAt: Moment | null,
+/**
+ * When a tool of the agents last edited a file that was there, or Git put files back or brought in those of
+ * others: a file that is now as it was before the work stands in no list of changes.
+ */
+editedAt: Moment | null, };
 
 /**
  * How many.

@@ -137,6 +137,7 @@ function Passed({ checks, isAlone, isLast, isWorking, nowMs }: { checks: readonl
             <li key={check.kind} className={LINE}>
               <span className={cn('col-span-2 col-start-2 text-body leading-body', SECONDARY)}>{words.opened(check)}</span>
               <Command run={check.run} nowMs={nowMs} />
+              {check.isBeforeRemoval ? <span data-testid="work-checks-removal" className={cn('col-span-2 col-start-2 text-body leading-body', SECONDARY)}>{t('removedAfter')}</span> : null}
             </li>
           ))}
         </ul>

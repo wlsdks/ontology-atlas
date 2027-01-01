@@ -165,7 +165,8 @@ impl OfTask {
         }
         let heard = checks.taken();
         work.change(self.task, |task, _| {
-            if heard.is_nothing() && task.checks.is_some() {
+            let is_told = |checks: &KeptChecks| checks.tells_up_to(number);
+            if heard.is_nothing() && task.checks.as_ref().is_some_and(is_told) {
                 return;
             }
             let had_turns_before = number > 1 || task.goes_on_only;

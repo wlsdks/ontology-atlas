@@ -1037,7 +1037,8 @@
           "again": "This has to run again: {names}. Run it on the files as they are now and tell me the result.",
           "test": "Run the tests for what you changed and tell me the result."
         },
-        "justNow": "just now"
+        "justNow": "just now",
+        "removedAfter": "Files were removed or moved after this."
       }
     },
     "keep": {

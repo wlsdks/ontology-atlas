@@ -80,6 +80,20 @@ it('asks the agent to repair a failure in one press, once for each turn', async 
   expect(onContinue).toHaveBeenCalledExactlyOnceWith('The last run failed: tests. Find out why, fix it and run it again.');
   expect(screen.queryByTestId('work-checks-ask')).toBeNull();
   unmount();
+  const again = draw(failed, { asks: asksOf('one') });
+  expect(screen.queryByTestId('work-checks-ask'), 'leaving the task and coming back does not ask twice').toBeNull();
+  again.unmount();
+  const next = draw(failed, { asks: asksOf('two') });
+  expect(screen.getByTestId('work-checks-ask')).toBeInTheDocument();
+  next.unmount();
   draw(seenOf([runOf('test', passed(), 10)]), { asks: asksOf('two') });
   expect(screen.queryByTestId('work-checks-ask')).toBeNull();
+});
+
+it('tells in the opened line that files were removed after a check that passed', () => {
+  const run = runOf('test', passed(), 10);
+  draw(seenOf([run], { tookAwayAt: new Date(NOW_MS - 60_000).toISOString() }));
+  expect(screen.queryByTestId('work-checks-removal')).toBeNull();
+  fireEvent.click(screen.getByTestId('work-checks-passed'));
+  expect(screen.getByTestId('work-checks-removal')).toHaveTextContent('Files were removed or moved after this.');
 });

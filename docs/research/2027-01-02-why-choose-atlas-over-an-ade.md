@@ -72,15 +72,21 @@ users.
 
 | What the newest test runs say after the last lasting edit | Runs | Of these, the agent's last message says that tests pass |
 |---|---|---|
-| Passed | 191 | 181 |
-| A test command failed and was not run again | 103 | 81 |
-| A file changed after the last test run | 91 | 41 |
+| Passed | 208 | 197 |
+| A test command failed and was not run again | 85 | 65 |
+| A file changed after the last test run | 93 | 43 |
 | No test command seen | 10 | 6 |
-| Found no test, or the result could not be known | 5 | 3 |
+| Found no test, or the result could not be known | 4 | 1 |
 
-- **No failed test was called passed** among the 1,677 runs called passed. Eight
-  of them held a word of failure in their output; each was read by hand, and in
-  each it was a warning or a skipped test.
+- **No failed test was called passed** among the 1,663 runs called passed. Five
+  of them held a word of failure in their output. Each was read by hand: a
+  skipped test, or an error that a passing test printed on purpose.
+- **The replay alone was not enough.** A reviewer who had not written the code
+  twice found ways to have a check called passed that had failed or not run,
+  which the replay had not shown: a test file that did not load behind `tail`, a
+  command moved to the background, a filter that skipped every test and still
+  ended well. They were closed and the runs replayed: the table is of that
+  version.
 - **The first version cried wolf.** It took the removal of an agent's own trial
   script for an edit, which alone would have made 155 of 390 tested tasks look
   untested. It also called a mistyped test name a failure. Both were mended.

@@ -7,26 +7,52 @@ const READ_BYTES: usize = 64 * 1024;
 pub(crate) struct TestCounts {
     pub(crate) passed: u64,
     pub(crate) failed: u64,
-    /// A failure would stand in these same lines. Playwright and Mocha print theirs on a line of its own,
-    /// which a filter behind the command may have dropped.
+    /// A failure would stand in these same lines. Playwright and Mocha print theirs on a line of its own, and
+    /// Vitest and Jest that a file did not load, which a filter behind the command may have dropped.
     pub(crate) tells_failures: bool,
+    /// One of the sums is of no test at all, as where a filter skipped each.
+    pub(crate) has_an_empty_sum: bool,
+}
+
+/// Whose sums are read where a command runs the tests of both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SumsOf {
+    Every,
+    Cargo,
+    Others,
+}
+
+impl SumsOf {
+    fn takes(self, line: &str) -> bool {
+        let is_of_cargo = || line.starts_with("test result:") || line.starts_with("error: ");
+        match self {
+            Self::Every => true,
+            Self::Cargo => is_of_cargo(),
+            Self::Others => !is_of_cargo(),
+        }
+    }
 }
 
 /// `None` where no line is a sum of a test program. Several sums, as of each crate, are added up.
-pub(crate) fn counted(printed: &str) -> Option<TestCounts> {
+pub(crate) fn counted(printed: &str, of: SumsOf) -> Option<TestCounts> {
     let from = printed.len().saturating_sub(READ_BYTES);
     let end = printed.get(printed.ceil_char_boundary(from)..)?;
     let plain = without_colour(end);
-    let node_told_failures = plain.lines().any(|line| is_of_node(line.trim(), "fail"));
-    let sums = plain.lines().map(str::trim).filter_map(|line| {
+    let lines = || plain.lines().map(str::trim).filter(|line| of.takes(line));
+    let node_told_failures = lines().any(|line| is_of_node(line, "fail"));
+    let told_of_files = lines().any(|line| of_files(line).is_some());
+    let sums = lines().filter_map(|line| {
         let mut sum = sum_of(line)?;
         sum.tells_failures |= node_told_failures && is_of_node(line, "pass");
+        sum.tells_failures &= told_of_files || !line.starts_with("Tests");
+        sum.has_an_empty_sum = sum.passed == 0 && sum.failed == 0 && !is_of_node(line, "fail");
         Some(sum)
     });
     sums.reduce(|all, one| TestCounts {
         passed: all.passed.saturating_add(one.passed),
         failed: all.failed.saturating_add(one.failed),
         tells_failures: all.tells_failures && one.tells_failures,
+        has_an_empty_sum: all.has_an_empty_sum || one.has_an_empty_sum,
     })
 }
 
@@ -41,31 +67,98 @@ fn is_of_node(line: &str, word: &str) -> bool {
     })
 }
 
-/// Whether what a type check or a lint printed names an error in the form of a common one.
-pub(crate) fn names_an_error(printed: &str) -> bool {
+/// The sums of files: Vitest's `Test Files  1 failed | 3 passed (4)` and Jest's `Test Suites: 1 failed, 2 total`.
+fn of_files(line: &str) -> Option<&str> {
+    let sums = ["Test Files ", "Test Suites:"];
+    sums.iter().find_map(|name| line.strip_prefix(name))
+}
+
+/// Whether the sum of a test program tells of a failure that its sum of tests does not: of a file that did not
+/// load, an error outside a test, or a crate that did not build.
+pub(crate) fn sums_up_a_failure(printed: &str, of: SumsOf) -> bool {
+    let some = |sums: &str, word| number_before(sums, word).is_some_and(|count| count > 0);
+    let plain = without_colour(printed);
+    let mut lines = plain.lines().map(str::trim).filter(|line| of.takes(line));
+    lines.any(|line| {
+        of_files(line).is_some_and(|sums| some(sums, "failed"))
+            || line
+                .strip_prefix("Errors ")
+                .is_some_and(|sums| some(sums, "error"))
+            || (line.contains(" example") && some(line, "error"))
+            || (is_of_node(line, "cancelled") && !line.ends_with(" 0"))
+            || line.starts_with("error: could not compile")
+            || line.starts_with("error: test failed")
+    })
+}
+
+/// Whether what a type check printed names an error in the form of a common one.
+pub(crate) fn names_an_error_of_types(printed: &str) -> bool {
     let plain = without_colour(printed);
     plain.lines().map(str::trim).any(|line| {
         line.contains(": error TS")
+            || line.contains(" - error TS")
+            || line.starts_with("error TS")
             || line.starts_with("error[E")
             || line.starts_with("error: could not compile")
+            || (line.starts_with("Found ") && line.contains(" error") && line.contains(" in "))
+    })
+}
+
+/// The same of a lint.
+pub(crate) fn names_an_error_of_lint(printed: &str) -> bool {
+    let plain = without_colour(printed);
+    plain.lines().map(str::trim).any(|line| {
+        line.starts_with("error: could not compile")
             || problems_of(line).is_some_and(|errors| errors > 0)
     })
 }
 
-/// Whether a test program said that it found no test to run, which most end as a failure.
-pub(crate) fn found_no_test(printed: &str) -> bool {
-    let plain = without_colour(printed);
-    let says = ["no tests ran", "No test files found", "No tests found"];
-    says.iter().any(|words| plain.contains(words))
+/// Whether the command could not begin, so that nothing was checked. A long output is the one of a program
+/// that ran.
+pub(crate) fn could_not_begin(printed: &str) -> bool {
+    const SHORT: usize = 2_000;
+    let says = [
+        "command not found",
+        "Missing script",
+        "ERR_PNPM_NO_SCRIPT",
+        "could not determine executable to run",
+        "No module named pytest",
+        "cd: no such file or directory",
+        // As zsh says it.
+        ": no such file or directory: ",
+        ": No such file or directory",
+    ];
+    printed.len() < SHORT && says.iter().any(|words| printed.contains(words))
 }
 
-/// Whether a test program said that its run failed for more than a test, as for too little coverage.
+/// Whether a test program said that it found no test to run, which some end as a failure.
+pub(crate) fn found_no_test(printed: &str) -> bool {
+    let plain = without_colour(printed);
+    let says = [
+        "no tests ran",
+        "NO TESTS RAN",
+        "No test files found",
+        "No tests found",
+        "No projects matched the filters",
+        "None of the selected packages has a",
+    ];
+    says.iter().any(|words| plain.contains(words))
+        || (plain.contains("[no test files]") && !plain.lines().any(|line| line.starts_with("ok")))
+}
+
+/// Whether a test program, or what started it, said that its run failed for more than a test, as for too little
+/// coverage or by a script behind the tests.
 pub(crate) fn names_a_failed_run(printed: &str) -> bool {
     let plain = without_colour(printed);
     plain.lines().map(str::trim).any(|line| {
         line.starts_with("FAIL ")
             || line.starts_with("ERROR")
             || line.contains("coverage threshold")
+            || line.contains("ELIFECYCLE")
+            || line.starts_with("npm error")
+            || line.starts_with("npm ERR!")
+            || line.starts_with("error Command failed with exit code")
+            || (line.starts_with("error: script ") && line.contains(" exited with code "))
     })
 }
 
@@ -84,7 +177,7 @@ fn sum_of(line: &str) -> Option<TestCounts> {
     if let Some(sums) = line.strip_prefix("Tests")
         && sums.starts_with([':', ' '])
     {
-        return of_words(sums, "passed", "failed");
+        return of_words(sums, "passed", "failed").or_else(|| of_none(sums));
     }
     // Pytest: `=== 1 failed, 20 passed, 1 error in 0.12s ===`, and with `-q` without its frame.
     let unframed = line.trim_matches(['=', ' ']);
@@ -99,10 +192,11 @@ fn sum_of(line: &str) -> Option<TestCounts> {
                 failed: found.failed.saturating_add(errors),
                 ..found
             }),
-            None => (errors > 0).then_some(TestCounts {
-                passed: 0,
+            None if errors == 0 => of_none(sums),
+            None => Some(TestCounts {
                 failed: errors,
                 tells_failures: true,
+                ..TestCounts::default()
             }),
         };
     }
@@ -114,6 +208,7 @@ fn sum_of(line: &str) -> Option<TestCounts> {
             passed: all.saturating_sub(failed),
             failed,
             tells_failures: true,
+            ..TestCounts::default()
         });
     }
     sum_alone(line)
@@ -125,13 +220,12 @@ fn sum_alone(line: &str) -> Option<TestCounts> {
     let words: Vec<&str> = line.split_whitespace().collect();
     let passed = |count| TestCounts {
         passed: count,
-        failed: 0,
-        tells_failures: false,
+        ..TestCounts::default()
     };
     let failed = |count| TestCounts {
-        passed: 0,
         failed: count,
         tells_failures: true,
+        ..TestCounts::default()
     };
     if let [count, "passed" | "passing", time] = words.as_slice()
         && time.starts_with('(')
@@ -153,6 +247,20 @@ fn of_words(sums: &str, passed: &str, failed: &str) -> Option<TestCounts> {
         passed: passed.unwrap_or_default(),
         failed: failed.unwrap_or_default(),
         tells_failures: true,
+        ..TestCounts::default()
+    })
+}
+
+/// A sum that names only tests that did not run: Vitest's `2 skipped (2)` and Pytest's `3 deselected`.
+fn of_none(sums: &str) -> Option<TestCounts> {
+    let left_out = ["skipped", "todo", "pending", "deselected"];
+    let is_empty = sums.trim_start().starts_with("no tests")
+        || left_out
+            .iter()
+            .any(|word| number_before(sums, word).is_some());
+    is_empty.then(|| TestCounts {
+        tells_failures: true,
+        ..TestCounts::default()
     })
 }
 
@@ -187,27 +295,30 @@ mod tests {
 
     #[track_caller]
     fn counts(printed: &str, passed: u64, failed: u64) {
-        let found = counted(printed).map(|sum| (sum.passed, sum.failed));
+        let found = counted(printed, SumsOf::Every).map(|sum| (sum.passed, sum.failed));
         assert_eq!(found, Some((passed, failed)), "{printed}");
     }
 
     #[test]
     fn a_sum_whose_failures_stand_on_another_line_does_not_tell_that_there_are_none() {
-        let tells = |printed| counted(printed).map(|sum| sum.tells_failures);
-        for printed in ["  20 passed (2.0s)", "  20 passing (1s)", "# pass 19"] {
+        let tells = |printed| counted(printed, SumsOf::Every).map(|sum| sum.tells_failures);
+        for printed in [
+            "  20 passed (2.0s)",
+            "  20 passing (1s)",
+            "# pass 19",
+            "Tests  20 passed (20)",
+            "Tests:       20 passed, 20 total",
+        ] {
             assert_eq!(tells(printed), Some(false), "{printed}");
         }
         for printed in [
             "# pass 19\n# fail 0",
-            "Tests  20 passed (20)",
+            "Test Files  2 passed (2)\nTests  20 passed (20)",
             "20 passed in 3.01s",
         ] {
             assert_eq!(tells(printed), Some(true), "{printed}");
         }
-        assert_eq!(
-            tells("Tests  20 passed (20)\n  4 passed (2.0s)"),
-            Some(false)
-        );
+        assert_eq!(tells("20 passed in 3.01s\n  4 passed (2.0s)"), Some(false));
     }
 
     #[test]
@@ -245,6 +356,22 @@ mod tests {
     }
 
     #[test]
+    fn a_sum_of_tests_that_were_all_left_out_is_one_of_none() {
+        for printed in [
+            " Test Files  1 skipped (1)\n      Tests  2 skipped (2)",
+            "Tests:       2 skipped, 2 total",
+            "===== 3 deselected in 0.02s =====",
+            "      Tests  no tests",
+        ] {
+            counts(printed, 0, 0);
+        }
+        let has_an_empty_sum =
+            |printed| counted(printed, SumsOf::Every).is_some_and(|sum| sum.has_an_empty_sum);
+        assert!(has_an_empty_sum("Tests  2 skipped (2)\n  4 passed (2.0s)"));
+        assert!(!has_an_empty_sum("# pass 19\n# fail 0"));
+    }
+
+    #[test]
     fn a_line_that_only_speaks_of_tests_is_no_sum() {
         for printed in [
             "",
@@ -255,7 +382,7 @@ mod tests {
             "retry 1 failed, 2 passed so far",
             "Tests: see 20 files",
         ] {
-            assert_eq!(counted(printed), None, "{printed}");
+            assert_eq!(counted(printed, SumsOf::Every), None, "{printed}");
         }
     }
 
@@ -269,26 +396,85 @@ mod tests {
         ] {
             assert!(names_a_failed_run(printed), "{printed}");
         }
+        for printed in [
+            "\u{1b}[41m ELIFECYCLE \u{1b}[0m  Test failed. See above for more details.",
+            "npm error code 1",
+            "error Command failed with exit code 1.",
+            "error: script \"test\" exited with code 1",
+        ] {
+            assert!(names_a_failed_run(printed), "{printed}");
+        }
         assert!(!names_a_failed_run(
             "tests/test_errors.py::test_ERROR PASSED\n20 passed in 3.01s"
         ));
     }
 
     #[test]
+    fn a_failure_beside_the_sum_of_tests_is_known() {
+        for printed in [
+            "Test Files  1 failed | 1 passed (2)\n     Tests  2 passed (2)",
+            "Test Suites: 1 failed, 2 passed, 3 total\nTests:       20 passed, 20 total",
+            " Test Files  2 passed (2)\n      Tests  9 passed (9)\n     Errors  1 error",
+            "test result: ok. 3 passed; 0 failed\nerror: could not compile `b` (lib test)",
+            "12 examples, 0 failures, 1 error occurred outside of examples",
+            "# pass 3\n# fail 0\n# cancelled 1",
+        ] {
+            assert!(sums_up_a_failure(printed, SumsOf::Every), "{printed}");
+        }
+        for printed in [
+            "Test Files  2 passed (2)\n     Tests  20 passed (20)",
+            "# pass 3\n# fail 0\n# cancelled 0",
+            "Errors are shown in red",
+            "12 examples, 0 failures",
+        ] {
+            assert!(!sums_up_a_failure(printed, SumsOf::Every), "{printed}");
+        }
+    }
+
+    #[test]
+    fn of_two_test_programs_each_sum_is_its_own() {
+        let printed = "Test Files  1 passed (1)\nTests  20 passed (20)\ntest result: FAILED. 3 passed; 1 failed";
+        let of = |of| counted(printed, of).map(|sum| (sum.passed, sum.failed));
+        assert_eq!(of(SumsOf::Others), Some((20, 0)));
+        assert_eq!(of(SumsOf::Cargo), Some((3, 1)));
+    }
+
+    #[test]
+    fn a_command_that_could_not_begin_is_known() {
+        for printed in [
+            "Exit code 127\n(eval):1: command not found: pytest",
+            "npm error Missing script: \"test\"",
+            "(eval):cd:1: no such file or directory: web",
+            "bash: line 1: cd: web: No such file or directory",
+        ] {
+            assert!(could_not_begin(printed), "{printed}");
+        }
+        assert!(!could_not_begin("AssertionError: 3 != 4"));
+        assert!(!could_not_begin(&format!(
+            "command not found{}",
+            ".".repeat(3_000)
+        )));
+    }
+
+    #[test]
     fn an_error_of_a_type_check_or_a_lint_is_known() {
         for printed in [
             "src/cart.ts(3,1): error TS2322: Type",
+            "src/cart.ts:3:1 - error TS2322: Type",
             "error[E0308]: mismatched types",
-            "✖ 3 problems (1 error, 2 warnings)",
+            "Found 3 errors in 1 file (checked 4 source files)",
         ] {
-            assert!(names_an_error(printed), "{printed}");
+            assert!(names_an_error_of_types(printed), "{printed}");
+            assert!(!names_an_error_of_lint(printed), "{printed}");
         }
+        assert!(names_an_error_of_lint("✖ 3 problems (1 error, 2 warnings)"));
         for printed in [
             "",
             "✖ 2 problems (0 errors, 2 warnings)",
             "no error TS here",
         ] {
-            assert!(!names_an_error(printed), "{printed}");
+            assert!(!names_an_error_of_types(printed), "{printed}");
+            assert!(!names_an_error_of_lint(printed), "{printed}");
         }
     }
 }

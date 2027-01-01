@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use agent_steps::{Limits, Settings, StepDesk};
-use agent_talk::RunsOn;
 use agent_talk::program::ToolCall;
+use agent_talk::{EndTells, RunsOn};
 use serde_json::{Map, Value, json};
 use started_work::WatchesCalls;
 use terminal_host::{CallEnd, CallToJudge, Goes, MayWrite};
@@ -40,6 +40,8 @@ fn ended(id: &str, tool: &str, input: &Map<String, Value>) -> ToolCall {
         tool: tool.into(),
         input: input.clone(),
         returned: None,
+        end_tells: EndTells::HowItWent,
+        made_its_files: false,
         wrote: None,
         mode: None,
         folder: None,

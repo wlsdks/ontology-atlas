@@ -38,7 +38,8 @@ pub use answers::{
 };
 pub use branch_name::kept_words;
 pub use checks_seen::{
-    CheckKind, CheckOutcome, CheckRun, ChecksSeen, CommandChecks, HeardOf, ReadsCommands,
+    CheckKind, CheckOutcome, CheckRun, ChecksSeen, CommandChecks, FilesAfter, HeardOf, KindOfCheck,
+    ReadsCommands,
 };
 pub use destination::Makes;
 pub use git::{BaseLine, FindBase};

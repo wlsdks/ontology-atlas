@@ -507,9 +507,13 @@ struct AllAreTests;
 impl crate::ReadsCommands for AllAreTests {
     fn checks_of(&self, _: &str) -> crate::CommandChecks {
         crate::CommandChecks {
-            kinds: vec![crate::CheckKind::Test],
+            kinds: vec![crate::KindOfCheck {
+                kind: crate::CheckKind::Test,
+                edits_first: false,
+            }],
             end_is_proof: true,
-            takes_away: false,
+            ends_with_a_check: true,
+            ..crate::CommandChecks::default()
         }
     }
 }
@@ -541,6 +545,7 @@ fn runs_tests(began: u64, at: u64, state: StepState) -> Heard {
         detail: StepDetail {
             given: Some(Arc::new(given)),
             returned: None,
+            ..StepDetail::default()
         },
     };
     heard(at, said)

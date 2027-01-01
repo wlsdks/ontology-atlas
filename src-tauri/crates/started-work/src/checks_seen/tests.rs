@@ -4,17 +4,37 @@ use agent_talk::{Step, StepDetail};
 
 use super::*;
 
-/// Knows `test` and `lint`, and takes a `|` for what it is.
+/// Knows `test`, `types` and `lint`, and takes `|`, `;` and `&& git` for what they are.
 struct ByTwoWords;
 
 impl ReadsCommands for ByTwoWords {
     fn checks_of(&self, command: &str) -> CommandChecks {
-        let knows = [("test", CheckKind::Test), ("lint", CheckKind::Lint)];
-        let knows = knows.iter().filter(|(word, _)| command.contains(word));
+        let knows = [
+            ("lint", CheckKind::Lint),
+            ("types", CheckKind::Typecheck),
+            ("test", CheckKind::Test),
+            ("cargo", CheckKind::RustTest),
+        ];
+        let kinds: Vec<KindOfCheck> = knows
+            .iter()
+            .filter(|(word, _)| command.contains(word))
+            .map(|(_, kind)| KindOfCheck {
+                kind: *kind,
+                edits_first: command.contains("--fix"),
+            })
+            .collect();
         CommandChecks {
-            kinds: knows.map(|(_, kind)| *kind).collect(),
-            end_is_proof: !command.contains('|'),
-            takes_away: command.starts_with("rm "),
+            end_is_proof: !command.contains(['|', ';']),
+            sum_is_proof: kinds.len() == 1 && !command.contains("grep"),
+            ends_with_a_check: !command.contains(['|', ';']) && !command.contains("&& git"),
+            kinds,
+            files: if command.starts_with("rm ") {
+                FilesAfter::TakenAway
+            } else if command.starts_with("git restore") {
+                FilesAfter::PutBack
+            } else {
+                FilesAfter::AsTheyWere
+            },
         }
     }
 }
@@ -38,6 +58,7 @@ fn step(name: &str, state: StepState, given: Option<Wanted>, returned: Option<&s
         detail: StepDetail {
             given: given.map(Arc::new),
             returned: returned.map(str::to_owned),
+            ..StepDetail::default()
         },
     }
 }
@@ -71,6 +92,19 @@ impl Agent {
         self.says(&step(&name, state, given(), Some(returned)));
     }
 
+    /// The same, in a folder, and with an end that tells as much as `tells`.
+    fn ends(&mut self, line: &str, folder: &str, tells: EndTells, state: StepState) {
+        let name = format!("call-{}", self.at);
+        for state in [StepState::Runs, state] {
+            let mut said = step(&name, state, Some(command(line, false)), Some(""));
+            if let Said::Step { detail, .. } = &mut said {
+                detail.end_tells = tells;
+                detail.folder = Some(folder.to_owned());
+            }
+            self.says(&said);
+        }
+    }
+
     fn kept(&mut self) -> KeptChecks {
         let mut kept = KeptChecks::new(false);
         kept.take_in(self.hears.taken(), 1);
@@ -95,63 +129,291 @@ const fn failed(tests: Option<Count>) -> CheckOutcome {
     CheckOutcome::Failed { tests }
 }
 
+const SUM: &str = "Test Files  2 passed (2)\nTests  20 passed (20)";
+
+#[track_caller]
+fn all_are(cases: &[(&str, StepState, &str)], expected: CheckOutcome) {
+    for (line, state, printed) in cases {
+        assert_eq!(
+            outcome(line, *state, printed),
+            expected,
+            "{line}: {printed}"
+        );
+    }
+}
+
 #[test]
 fn passed_is_said_only_where_nothing_could_hide_a_failure() {
     use StepState::{Done, Failed, NotTold, Stopped};
-    let some = |count| Some(Count::of(count));
-    assert_eq!(outcome("test", Done, ""), passed(None));
+    let twenty = passed(Some(Count::of(20)));
+    all_are(
+        &[("test", Done, ""), ("test", Done, "1 example")],
+        passed(None),
+    );
+    all_are(
+        &[
+            ("test", Done, SUM),
+            // The end is the one of `tail`, and the sum the one of the test program.
+            ("test | tail", Done, SUM),
+            // What failed is what ran behind the tests.
+            ("test && git push", Failed, SUM),
+        ],
+        twenty,
+    );
+    all_are(
+        &[
+            ("test | tail", Done, ""),
+            ("test | tail", Done, "all tests passed"),
+            ("test | tail", Done, "  20 passed (2.0s)"),
+            ("test | tail", Done, "Tests  20 passed (20)"),
+            ("test | grep Tests", Done, SUM),
+            (
+                "test | tail",
+                Done,
+                "20 passed in 3.01s\nFAIL Required test coverage of 90% not reached.",
+            ),
+            (
+                "test | tail",
+                Done,
+                "20 passed in 3.01s\n ELIFECYCLE  Test failed. See above for more details.",
+            ),
+            ("test && git push", Failed, ""),
+            ("test", Stopped, ""),
+            ("test", NotTold, SUM),
+            ("lint | tail", Done, ""),
+            ("lint", Failed, "sh: eslint: command not found"),
+        ],
+        CheckOutcome::NotKnown,
+    );
+}
+
+#[test]
+fn a_printed_failure_counts_against_a_good_end_and_a_good_sum() {
+    use StepState::{Done, Failed};
+    let one = failed(Some(Count::of(1)));
+    all_are(
+        &[
+            ("test", Failed, "Tests  1 failed | 2 passed (3)"),
+            ("test", Done, "Tests  1 failed | 2 passed (3)"),
+            ("test | tail", Done, "Tests  1 failed | 2 passed (3)"),
+            ("test && git push", Done, "Tests  1 failed | 2 passed (3)"),
+        ],
+        one,
+    );
+    all_are(
+        &[
+            ("test", Failed, ""),
+            // Too little coverage fails a run whose tests all passed.
+            ("test", Failed, SUM),
+            (
+                "test | tail",
+                Done,
+                "Test Files  1 failed | 1 passed (2)\nTests  2 passed (2)",
+            ),
+            (
+                "test | tail",
+                Done,
+                "Test Suites: 1 failed, 2 passed\nTests: 20 passed, 20 total",
+            ),
+            (
+                "test | tail",
+                Done,
+                "test result: ok. 3 passed; 0 failed\nerror: could not compile `b`",
+            ),
+            ("lint | tail", Done, "✖ 1 problem (1 error, 0 warnings)"),
+        ],
+        failed(None),
+    );
+}
+
+#[test]
+fn a_command_that_ran_no_test_passed_none() {
+    use StepState::{Done, Failed};
+    all_are(
+        &[
+            (
+                "test one",
+                Done,
+                "test result: ok. 0 passed; 0 failed; 9 filtered out",
+            ),
+            ("test", Done, "No projects matched the filters in /shop"),
+            ("test", Done, "No test files found, exiting with code 0"),
+            (
+                "test",
+                Done,
+                "Test Files  1 skipped (1)\nTests  2 skipped (2)",
+            ),
+            (
+                "cd web && test",
+                Failed,
+                "(eval):cd:1: no such file or directory: web",
+            ),
+            (
+                "test",
+                Failed,
+                "==== no tests ran in 0.01s ====\nERROR: not found: tests/test_cart.py::test_ad",
+            ),
+            ("test", Failed, "Exit code 127\ncommand not found: pytest"),
+        ],
+        CheckOutcome::RanNone,
+    );
+}
+
+#[test]
+fn in_a_chain_only_the_check_that_failed_has_failed() {
+    use StepState::Failed;
+    let of = |line: &str, printed: &str| {
+        let mut agent = Agent::default();
+        agent.runs(line, Failed, printed);
+        let mut told = agent.kept().told().runs;
+        told.sort_by_key(|run| run.kind as u8);
+        told.iter()
+            .map(|run| (run.kind, run.outcome))
+            .collect::<Vec<_>>()
+    };
+    let chain = "lint && types && test";
     assert_eq!(
-        outcome("test", Done, "Tests  20 passed (20)"),
-        passed(some(20))
+        of(chain, "✖ 1 problem (1 error, 0 warnings)"),
+        [(CheckKind::Lint, failed(None))]
     );
     assert_eq!(
-        outcome("test", Failed, "Tests  1 failed | 2 passed (3)"),
-        failed(some(1))
+        of(chain, "a.ts(1,2): error TS2322: no"),
+        [
+            (CheckKind::Typecheck, failed(None)),
+            (CheckKind::Lint, passed(None))
+        ]
     );
-    assert_eq!(outcome("test", Failed, ""), failed(None));
-    // The end is the one of `tail`, and the sum the one of the test program.
-    assert_eq!(
-        outcome("test | tail", Done, "Tests  20 passed (20)"),
-        passed(some(20))
-    );
-    assert_eq!(
-        outcome("test | tail", Done, "Tests  1 failed | 2 passed (3)"),
-        failed(some(1))
-    );
-    for printed in ["", "all tests passed", "  20 passed (2.0s)"] {
-        assert_eq!(
-            outcome("test | tail", Done, printed),
-            CheckOutcome::NotKnown,
-            "{printed}"
-        );
-    }
-    let uncovered = "82 passed in 3.01s\nFAIL Required test coverage of 100.0% not reached.";
-    assert_eq!(
-        outcome("test | tail", Done, uncovered),
-        CheckOutcome::NotKnown
-    );
-    let goes_on = "test --no-fail-fast | tail";
-    assert_eq!(
-        outcome(goes_on, Done, "test result: ok. 2 passed; 0 failed"),
-        CheckOutcome::NotKnown
+    assert!(
+        of(chain, "something else")
+            .iter()
+            .all(|(_, outcome)| *outcome == CheckOutcome::NotKnown)
     );
     assert_eq!(
-        outcome(
-            "test one",
-            Done,
-            "test result: ok. 0 passed; 0 failed; 9 filtered out"
+        of(
+            "test && cargo",
+            &format!("{SUM}\ntest result: FAILED. 3 passed; 1 failed")
         ),
-        CheckOutcome::RanNone
+        [
+            (CheckKind::Test, passed(None)),
+            (CheckKind::RustTest, failed(Some(Count::of(1))))
+        ]
     );
-    let mistyped = "==== no tests ran in 0.01s ====\nERROR: not found: tests/test_cart.py::test_ad";
-    assert_eq!(outcome("test", Failed, mistyped), CheckOutcome::RanNone);
-    assert_eq!(outcome("test", Stopped, ""), CheckOutcome::NotKnown);
-    assert_eq!(outcome("test", NotTold, ""), CheckOutcome::NotKnown);
+}
+
+#[test]
+fn an_end_that_does_not_tell_how_it_went_is_no_proof() {
+    for (tells, expected) in [
+        (EndTells::HowItWent, passed(None)),
+        (EndTells::NotHowItWent, CheckOutcome::NotKnown),
+        (EndTells::ItStillRuns, CheckOutcome::NotKnown),
+        (EndTells::ItWasCutShort, CheckOutcome::NotKnown),
+    ] {
+        let mut agent = Agent::default();
+        agent.ends("test", "/shop", tells, StepState::Done);
+        assert_eq!(agent.kept().told().runs[0].outcome, expected, "{tells:?}");
+    }
+    let mut agent = Agent::default();
+    agent.ends("test", "/shop", EndTells::ItNeverRan, StepState::Failed);
+    assert!(agent.kept().told().runs.is_empty(), "nobody allowed it");
+}
+
+#[test]
+fn a_pass_in_one_folder_does_not_undo_the_failure_in_another() {
+    let mut agent = Agent::default();
+    agent.ends("test", "/shop/a", EndTells::HowItWent, StepState::Failed);
+    agent.ends("test", "/shop/b", EndTells::HowItWent, StepState::Done);
+    let outcomes = |agent: &mut Agent| -> Vec<CheckOutcome> {
+        let runs = agent.kept().told().runs;
+        runs.iter().map(|run| run.outcome).collect()
+    };
+    assert_eq!(outcomes(&mut agent), [passed(None), failed(None)]);
+    agent.ends("test", "/shop/a", EndTells::HowItWent, StepState::Done);
+    assert_eq!(outcomes(&mut agent), [passed(None)]);
+    let long = "é".repeat(LONGEST_COMMAND);
+    agent.runs(&format!("test {long} a"), StepState::Failed, "");
+    agent.runs(&format!("test {long} b"), StepState::Done, "");
+    assert_eq!(outcomes(&mut agent), [passed(None), failed(None)]);
+}
+
+#[test]
+fn what_git_puts_back_and_what_a_fix_writes_is_told() {
+    let mut agent = Agent::default();
+    agent.runs("lint --fix", StepState::Done, "");
+    agent.runs("git restore a.ts", StepState::Done, "");
+    let told = agent.kept().told();
+    assert!(told.runs[0].edits_first);
+    assert!(told.edited_at > Some(told.runs[0].ended_at));
+}
+
+/// An edit by a tool, and whether that is told as an edit.
+fn edits(agent: &mut Agent, file: &str, made_its_files: bool, state: StepState) -> bool {
+    let name = format!("edit-{}", agent.at);
+    for state in [StepState::Runs, state] {
+        let mut said = step(&name, state, None, None);
+        if let Said::Step { what, detail, .. } = &mut said {
+            detail.made_its_files = made_its_files;
+            if let Some(what) = what {
+                what.does = Does::Change;
+                what.files = vec![file.to_owned()];
+            }
+        }
+        agent.says(&said);
+    }
+    agent.kept().told().edited_at.is_some()
+}
+
+#[test]
+fn an_edit_that_puts_a_file_back_is_told_and_one_of_a_trial_is_not() {
+    let mut agent = Agent::default();
+    assert!(edits(&mut agent, "src/b.ts", false, StepState::Done));
+    assert!(!edits(&mut agent, "src/b.ts", false, StepState::Failed));
+    assert!(!edits(&mut agent, "trial.ts", true, StepState::Done));
+    assert!(!edits(&mut agent, "trial.ts", false, StepState::Done));
+    assert!(!edits(&mut agent, "/tmp/notes.md", false, StepState::Done));
+    let told = agent.kept().told();
+    assert_eq!((told.commands, told.heard), (Count::of(0), HeardOf::All));
+}
+
+#[test]
+fn of_two_checks_the_one_that_ran_nothing_did_not_pass() {
+    use StepState::{Done, Failed};
+    let of = |line: &str, state: StepState, printed: &str| {
+        let mut agent = Agent::default();
+        agent.runs(line, state, printed);
+        let mut told = agent.kept().told().runs;
+        told.sort_by_key(|run| run.kind as u8);
+        told.iter().map(|run| run.outcome).collect::<Vec<_>>()
+    };
     assert_eq!(
-        outcome("lint | tail", Done, "✖ 1 problem (1 error, 0 warnings)"),
-        failed(None)
+        of(
+            "test && lint",
+            Done,
+            "No projects matched the filters in /shop"
+        ),
+        [CheckOutcome::RanNone, CheckOutcome::NotKnown]
     );
-    assert_eq!(outcome("lint | tail", Done, ""), CheckOutcome::NotKnown);
+    assert_eq!(
+        of("types && test", Done, "Tests  2 skipped (2)"),
+        [CheckOutcome::RanNone, passed(None)]
+    );
+    assert_eq!(
+        of(
+            "test && cargo",
+            Failed,
+            "Tests  2 skipped (2)\ntest result: FAILED. 3 passed; 1 failed"
+        ),
+        [CheckOutcome::RanNone, failed(Some(Count::of(1)))]
+    );
+}
+
+#[test]
+fn a_turn_that_an_older_build_heard_leaves_a_gap() {
+    let mut kept = KeptChecks::new(false);
+    kept.take_in(NewlyHeard::default(), 1);
+    kept.take_in(NewlyHeard::default(), 2);
+    assert_eq!(kept.told().heard, HeardOf::All);
+    kept.take_in(NewlyHeard::default(), 4);
+    assert_eq!(kept.told().heard, HeardOf::Parts);
 }
 
 #[test]

@@ -3,7 +3,7 @@
 //! the commands it foresees, are left out: Claude Code takes none of them for leave.
 
 use agent_talk::program::{Places, ToolGiven};
-use agent_talk::{AskedOption, AskedQuestion, Field, Wanted};
+use agent_talk::{AskedOption, AskedQuestion, EndTells, Field, Wanted};
 use atlas_contract::Millis;
 use masked_words::masked_value;
 use serde_json::{Map, Value};
@@ -154,6 +154,26 @@ fn fields(input: Map<String, Value>) -> Vec<Field> {
         },
     });
     fields.collect()
+}
+
+/// By the form its reference gives of the answer of Bash (`BashOutput`,
+/// <https://code.claude.com/docs/en/agent-sdk/typescript>).
+pub(super) fn end_tells(response: &Value) -> EndTells {
+    let says = |name: &str| {
+        !matches!(
+            response.get(name),
+            None | Some(Value::Null | Value::Bool(false))
+        )
+    };
+    if says("backgroundTaskId") || says("backgroundedByUser") {
+        EndTells::ItStillRuns
+    } else if says("interrupted") || says("timedOutAfterMs") {
+        EndTells::ItWasCutShort
+    } else if says("returnCodeInterpretation") {
+        EndTells::NotHowItWent
+    } else {
+        EndTells::HowItWent
+    }
 }
 
 /// What a tool gave back as a person would read it: what a command printed, a text, or else all of it.

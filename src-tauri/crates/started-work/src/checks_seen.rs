@@ -1,20 +1,26 @@
 //! Which checks the agents of a task ran, as Atlas heard them run, and not as an agent tells of them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
-use agent_talk::{Does, ItemKey, Said, StepState, Wanted};
+use agent_talk::{Does, EndTells, ItemKey, Said, StepDetail, StepState, Wanted};
 use atlas_contract::{Count, Moment, wire};
 use masked_words::masked;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::test_counts::{counted, found_no_test, names_a_failed_run, names_an_error};
+use crate::test_counts::{
+    SumsOf, could_not_begin, counted, found_no_test, names_a_failed_run, names_an_error_of_lint,
+    names_an_error_of_types, sums_up_a_failure,
+};
 use crate::what_came::OfATurn;
 
 /// One more begins to push out the oldest.
 const MOST_RUNS: usize = 12;
 /// A call that never ended stays open here.
 const MOST_OPEN: usize = 64;
+/// Files that the agents made, whose later edits may be those of a trial.
+const MOST_MADE: usize = 256;
 const LONGEST_COMMAND: usize = 300;
 
 #[wire(output)]
@@ -36,11 +42,32 @@ impl CheckKind {
 /// What a command runs, as its words tell.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CommandChecks {
-    pub kinds: Vec<CheckKind>,
+    /// Each once, in the order they run.
+    pub kinds: Vec<KindOfCheck>,
     /// The command ends well only if each check did.
     pub end_is_proof: bool,
-    /// It removes or moves files, which no time of a file on the disk tells.
-    pub takes_away: bool,
+    /// There is one check, and the sum its program prints comes back whole.
+    pub sum_is_proof: bool,
+    /// The end of the command is the end of a check.
+    pub ends_with_a_check: bool,
+    pub files: FilesAfter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KindOfCheck {
+    pub kind: CheckKind,
+    /// The command may write files before it.
+    pub edits_first: bool,
+}
+
+/// What a command does to files that the time of no file on the disk tells.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FilesAfter {
+    #[default]
+    AsTheyWere,
+    TakenAway,
+    /// Git puts them back, or brings in those of others.
+    PutBack,
 }
 
 /// Knows checks by the words of a command.
@@ -59,6 +86,9 @@ pub struct ChecksSeen {
     pub heard: HeardOf,
     /// When a command last removed or moved files.
     pub took_away_at: Option<Moment>,
+    /// When a tool of the agents last edited a file that was there, or Git put files back or brought in those of
+    /// others: a file that is now as it was before the work stands in no list of changes.
+    pub edited_at: Option<Moment>,
 }
 
 #[wire(output)]
@@ -76,6 +106,8 @@ pub struct CheckRun {
     pub command: String,
     pub began_at: Moment,
     pub ended_at: Moment,
+    /// The command may write files before the check, so what was written while it ran was there for it.
+    pub edits_first: bool,
     pub outcome: CheckOutcome,
 }
 
@@ -136,6 +168,10 @@ struct KeptRun {
     outcome: KeptOutcome,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tests: Option<u64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    edits_first: bool,
+    /// Tells one command in one folder from another whose line is cut to the same.
+    same: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -160,6 +196,8 @@ pub(crate) struct KeptChecks {
     has_gaps: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     took_away_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    edited_at: Option<i64>,
     #[serde(flatten)]
     later: Map<String, Value>,
 }
@@ -188,24 +226,26 @@ impl KeptChecks {
             commands: 0,
             has_gaps,
             took_away_at: None,
+            edited_at: None,
             later: Map::new(),
         }
     }
 
-    /// With what was heard up to the end of `turn`.
+    /// With what was heard up to the end of `turn`. A turn between that nobody noted the checks of, as in an older
+    /// build, leaves a gap.
     pub(crate) fn take_in(&mut self, heard: NewlyHeard, turn: u64) {
+        self.has_gaps |= heard.has_gaps || (self.turn > 0 && turn > self.turn + 1);
         self.turn = self.turn.max(turn);
         self.commands = self.commands.saturating_add(heard.commands);
-        self.has_gaps |= heard.has_gaps;
         self.took_away_at = self.took_away_at.max(heard.took_away_at);
+        self.edited_at = self.edited_at.max(heard.edited_at);
         for run in heard.runs {
-            self.runs
-                .retain(|one| (one.kind, &one.command) != (run.kind, &run.command));
-            self.runs.push(run);
+            keep(&mut self.runs, run);
         }
-        self.runs.sort_by_key(|run| run.began_at);
-        let too_many = self.runs.len().saturating_sub(MOST_RUNS);
-        self.runs.drain(..too_many);
+    }
+
+    pub(crate) const fn tells_up_to(&self, turn: u64) -> bool {
+        self.turn >= turn
     }
 
     pub(crate) fn has_a_gap(&mut self) {
@@ -214,7 +254,8 @@ impl KeptChecks {
 
     /// As it is read from a file, which anybody may have written in.
     pub(crate) fn short(mut self) -> Self {
-        self.runs.truncate(MOST_RUNS);
+        let too_many = self.runs.len().saturating_sub(MOST_RUNS);
+        self.runs.drain(..too_many);
         for run in &mut self.runs {
             run.command = on_one_line(&run.command);
         }
@@ -229,6 +270,7 @@ impl KeptChecks {
                 command: run.command.clone(),
                 began_at: Moment::at_epoch_ms(run.began_at)?,
                 ended_at: Moment::at_epoch_ms(run.ended_at)?,
+                edits_first: run.edits_first,
                 outcome: match run.outcome {
                     KeptOutcome::Passed => CheckOutcome::Passed { tests },
                     KeptOutcome::Failed => CheckOutcome::Failed { tests },
@@ -246,8 +288,18 @@ impl KeptChecks {
                 HeardOf::All
             },
             took_away_at: self.took_away_at.and_then(Moment::at_epoch_ms),
+            edited_at: self.edited_at.and_then(Moment::at_epoch_ms),
         }
     }
+}
+
+/// Of each command in each folder its newest run, the newest at the end.
+fn keep(runs: &mut Vec<KeptRun>, run: KeptRun) {
+    runs.retain(|one| (one.kind, one.same) != (run.kind, run.same));
+    let place = runs.partition_point(|one| one.began_at <= run.began_at);
+    runs.insert(place, run);
+    let too_many = runs.len().saturating_sub(MOST_RUNS);
+    runs.drain(..too_many);
 }
 
 /// What was heard since the line was written last.
@@ -257,31 +309,54 @@ pub(crate) struct NewlyHeard {
     commands: u64,
     has_gaps: bool,
     took_away_at: Option<i64>,
+    edited_at: Option<i64>,
 }
 
 impl NewlyHeard {
     pub(crate) fn is_nothing(&self) -> bool {
-        self.runs.is_empty() && self.commands == 0 && !self.has_gaps && self.took_away_at.is_none()
+        self.runs.is_empty() && self.commands == 0 && !self.has_gaps && self.edited_at.is_none()
     }
+}
+
+enum OpenStep {
+    Command(OpenCommand),
+    /// The files that it names, none where nobody knows.
+    Change(Vec<String>),
 }
 
 struct OpenCommand {
     began_at: i64,
-    command: String,
+    /// `None` where it runs no check.
+    line: Option<Line>,
     in_background: bool,
-    goes_on_after_a_failure: bool,
     checks: CommandChecks,
+}
+
+struct Line {
+    shown: String,
+    same: u64,
+}
+
+impl Line {
+    fn of(command: &str, folder: Option<&str>) -> Self {
+        let words = masked(command);
+        Self {
+            same: same_command(folder.unwrap_or_default(), &words),
+            shown: on_one_line(&words),
+        }
+    }
 }
 
 /// Hears the commands of one agent and its helpers.
 #[derive(Default)]
 pub(crate) struct HearsChecks {
-    open: HashMap<String, OpenCommand>,
+    open: HashMap<String, OpenStep>,
+    made: HashSet<String>,
     new: NewlyHeard,
 }
 
 impl HearsChecks {
-    /// Whether a command ended with it, which may be after the turn it was of.
+    /// Whether a command or an edit ended with it, which may be after the turn it was of.
     pub(crate) fn note(&mut self, said: &Said, at: i64, reads: &dyn ReadsCommands) -> bool {
         match said {
             Said::Step {
@@ -292,11 +367,16 @@ impl HearsChecks {
                 ..
             } => {
                 let is_known = self.open.contains_key(of.as_str());
-                let is_command = what.as_ref().is_some_and(|step| step.does == Does::Run);
-                if !is_known && is_command {
-                    self.begins(of, detail.given.as_deref(), at, reads);
+                match what {
+                    Some(step) if !is_known && step.does == Does::Run => {
+                        self.begins(of, detail, at, reads);
+                    }
+                    Some(step) if !is_known && step.does == Does::Change => {
+                        self.opens(of, OpenStep::Change(step.files.clone()));
+                    }
+                    _ => {}
                 }
-                *state != StepState::Runs && self.ends(of, *state, detail.returned.as_deref(), at)
+                *state != StepState::Runs && self.ends(of, *state, detail, at)
             }
             Said::Missed { .. } | Said::TellsNothing | Said::HeardNoMore => {
                 self.new.has_gaps = true;
@@ -313,7 +393,7 @@ impl HearsChecks {
     fn begins(
         &mut self,
         of: &ItemKey,
-        given: Option<&Wanted>,
+        detail: &StepDetail,
         began_at: i64,
         reads: &dyn ReadsCommands,
     ) {
@@ -321,92 +401,237 @@ impl HearsChecks {
             command,
             in_background,
             ..
-        }) = given
+        }) = detail.given.as_deref()
         else {
             // What it ran stays unknown, and it may have been a check.
             self.new.has_gaps = true;
             return;
         };
+        let checks = reads.checks_of(command);
+        let open = OpenCommand {
+            began_at,
+            line: (!checks.kinds.is_empty()).then(|| Line::of(command, detail.folder.as_deref())),
+            in_background: *in_background,
+            checks,
+        };
+        self.opens(of, OpenStep::Command(open));
+    }
+
+    fn opens(&mut self, of: &ItemKey, step: OpenStep) {
         if self.open.len() == MOST_OPEN {
             self.open.clear();
             self.new.has_gaps = true;
         }
-        let checks = reads.checks_of(command);
-        let open = OpenCommand {
-            began_at,
-            command: on_one_line(&masked(command)),
-            in_background: *in_background,
-            goes_on_after_a_failure: command.contains("--no-fail-fast"),
-            checks,
-        };
-        self.open.insert(of.as_str().to_owned(), open);
+        self.open.insert(of.as_str().to_owned(), step);
     }
 
-    fn ends(&mut self, of: &ItemKey, state: StepState, returned: Option<&str>, at: i64) -> bool {
+    /// An edit of a file outside the folder changes nothing that was checked, and one of a file that the agents
+    /// made is seen on the disk as long as that is there.
+    fn edited(&mut self, files: Vec<String>, made_its_files: bool, at: i64) -> bool {
+        let is_outside = |file: &str| file.starts_with('~') || Path::new(file).is_absolute();
+        if made_its_files {
+            if self.made.len() + files.len() > MOST_MADE {
+                self.made.clear();
+            }
+            self.made.extend(files);
+            return false;
+        }
+        let is_known = !files.is_empty();
+        if is_known
+            && files
+                .iter()
+                .all(|file| is_outside(file) || self.made.contains(file))
+        {
+            return false;
+        }
+        self.new.edited_at = self.new.edited_at.max(Some(at));
+        true
+    }
+
+    fn ends(&mut self, of: &ItemKey, state: StepState, detail: &StepDetail, at: i64) -> bool {
         let Some(open) = self.open.remove(of.as_str()) else {
             return false;
         };
-        if state == StepState::Refused {
+        let open = match open {
+            OpenStep::Command(open) => open,
+            // One that failed wrote nothing.
+            OpenStep::Change(_) if matches!(state, StepState::Refused | StepState::Failed) => {
+                return false;
+            }
+            OpenStep::Change(files) => return self.edited(files, detail.made_its_files, at),
+        };
+        if state == StepState::Refused || detail.end_tells == EndTells::ItNeverRan {
             return false;
         }
         self.new.commands += 1;
-        if open.checks.takes_away {
-            self.new.took_away_at = self.new.took_away_at.max(Some(at));
+        match open.checks.files {
+            FilesAfter::AsTheyWere => {}
+            FilesAfter::TakenAway => {
+                self.new.took_away_at = self.new.took_away_at.max(Some(at));
+            }
+            FilesAfter::PutBack => self.new.edited_at = self.new.edited_at.max(Some(at)),
         }
-        for kind in &open.checks.kinds {
-            let (outcome, tests) = outcome_of(*kind, &open, state, returned.unwrap_or_default());
-            self.new.runs.push(KeptRun {
-                kind: (*kind).into(),
-                command: open.command.clone(),
+        let Some(line) = &open.line else {
+            return true;
+        };
+        let end = End {
+            checks: &open.checks,
+            state,
+            tells: if open.in_background {
+                EndTells::ItStillRuns
+            } else {
+                detail.end_tells
+            },
+            printed: detail.returned.as_deref().unwrap_or_default(),
+        };
+        for (one, (outcome, tests)) in open.checks.kinds.iter().zip(end.outcomes()) {
+            let run = KeptRun {
+                kind: one.kind.into(),
+                command: line.shown.clone(),
                 began_at: open.began_at,
                 ended_at: at,
                 outcome,
                 tests,
-            });
+                edits_first: one.edits_first,
+                same: line.same,
+            };
+            keep(&mut self.new.runs, run);
         }
         true
     }
 }
 
-/// `Passed` is said only where nothing could hide a failure: by the end of the command, or by the sum that
-/// the test program itself printed.
-fn outcome_of(
-    kind: CheckKind,
-    open: &OpenCommand,
+type Outcome = (KeptOutcome, Option<u64>);
+
+/// How a command ended, as far as Atlas heard it.
+struct End<'a> {
+    checks: &'a CommandChecks,
     state: StepState,
-    returned: &str,
-) -> (KeptOutcome, Option<u64>) {
-    if open.in_background {
-        return (KeptOutcome::NotKnown, None);
+    tells: EndTells,
+    printed: &'a str,
+}
+
+impl End<'_> {
+    /// One for each kind of check, up to the one that failed: in a chain of `&&` nothing runs behind it, and all
+    /// before it passed.
+    fn outcomes(&self) -> Vec<Outcome> {
+        let mut outcomes: Vec<Outcome> = Vec::new();
+        for one in &self.checks.kinds {
+            let outcome = self.outcome_of(one.kind);
+            let has_failed = outcome.0 == KeptOutcome::Failed;
+            if has_failed && self.checks.end_is_proof {
+                for (before, one) in outcomes.iter_mut().zip(&self.checks.kinds) {
+                    if before.0 != KeptOutcome::RanNone && !self.may_have_run_none(one.kind) {
+                        *before = (KeptOutcome::Passed, None);
+                    }
+                }
+                outcomes.push(outcome);
+                return outcomes;
+            }
+            outcomes.push(outcome);
+        }
+        outcomes
     }
-    let counts = kind.is_of_tests().then(|| counted(returned)).flatten();
-    let failed = counts
-        .map(|counts| counts.failed)
-        .filter(|failed| *failed > 0);
-    let passed = counts.map(|counts| counts.passed);
-    // Cargo goes on behind a failure with this, so the last sums do not speak for the ones before.
-    let sum_is_proof = counts.is_some_and(|counts| counts.tells_failures)
-        && !open.goes_on_after_a_failure
-        && !names_a_failed_run(returned);
-    match state {
-        StepState::Failed if counts.is_none() && kind.is_of_tests() && found_no_test(returned) => {
-            (KeptOutcome::RanNone, None)
+
+    /// `Passed` is said only where nothing could hide a failure: by the end of the command, or by the sum that
+    /// the test program itself printed. A failure it printed counts against both.
+    fn outcome_of(&self, kind: CheckKind) -> Outcome {
+        const NOT_KNOWN: Outcome = (KeptOutcome::NotKnown, None);
+        let is_over = matches!(self.state, StepState::Done | StepState::Failed);
+        let goes_on = matches!(self.tells, EndTells::ItStillRuns | EndTells::ItWasCutShort);
+        if !is_over || goes_on {
+            return NOT_KNOWN;
         }
-        StepState::Failed => (KeptOutcome::Failed, failed),
-        StepState::Done if failed.is_some() && !open.checks.end_is_proof => {
-            (KeptOutcome::Failed, failed)
+        let has_ended_badly = self.state == StepState::Failed;
+        let is_alone = self.checks.kinds.len() == 1;
+        let sums_of = self.sums_of(kind);
+        let counts = kind
+            .is_of_tests()
+            .then(|| counted(self.printed, sums_of))
+            .flatten();
+        let failed = counts
+            .map(|counts| counts.failed)
+            .filter(|failed| *failed > 0);
+        let names_a_failure = match kind {
+            CheckKind::Typecheck => names_an_error_of_types(self.printed),
+            CheckKind::Lint => names_an_error_of_lint(self.printed),
+            _ => sums_up_a_failure(self.printed, sums_of),
+        };
+        if failed.is_some() || names_a_failure {
+            return (KeptOutcome::Failed, failed);
         }
-        StepState::Done if passed == Some(0) && (open.checks.end_is_proof || sum_is_proof) => {
-            (KeptOutcome::RanNone, None)
+        let ran_none = match counts {
+            Some(counts) => counts.passed == 0,
+            None => {
+                found_no_test(self.printed) || (has_ended_badly && could_not_begin(self.printed))
+            }
+        };
+        // A sum is of one of those that share it, and words without a sum of any.
+        let may_be_of = |of: SumsOf| {
+            let mut tests = self
+                .checks
+                .kinds
+                .iter()
+                .filter(|one| one.kind.is_of_tests());
+            tests.all(|one| one.kind == kind || (counts.is_some() && self.sums_of(one.kind) != of))
+        };
+        if ran_none {
+            return if kind.is_of_tests() && may_be_of(sums_of) {
+                (KeptOutcome::RanNone, None)
+            } else {
+                NOT_KNOWN
+            };
         }
-        StepState::Done if open.checks.end_is_proof || sum_is_proof => {
-            (KeptOutcome::Passed, passed)
+        if self.may_have_run_none(kind) {
+            return NOT_KNOWN;
         }
-        StepState::Done if !kind.is_of_tests() && names_an_error(returned) => {
-            (KeptOutcome::Failed, None)
+        let sum_is_proof = self.checks.sum_is_proof
+            && counts.is_some_and(|counts| counts.tells_failures)
+            && !names_a_failed_run(self.printed);
+        let end_is_proof =
+            !has_ended_badly && self.checks.end_is_proof && self.tells == EndTells::HowItWent;
+        // A bad end behind a good sum is the one of what ran after the tests.
+        if end_is_proof || (sum_is_proof && !(has_ended_badly && self.checks.ends_with_a_check)) {
+            return (KeptOutcome::Passed, counts.map(|counts| counts.passed));
         }
-        _ => (KeptOutcome::NotKnown, None),
+        if has_ended_badly && is_alone && self.checks.ends_with_a_check {
+            return (KeptOutcome::Failed, None);
+        }
+        NOT_KNOWN
     }
+
+    /// Of several programs in one command one said that it ran no test, and not which.
+    fn may_have_run_none(&self, kind: CheckKind) -> bool {
+        let sums_of = self.sums_of(kind);
+        let shares =
+            |one: &&KindOfCheck| one.kind.is_of_tests() && self.sums_of(one.kind) == sums_of;
+        let counts = || counted(self.printed, sums_of);
+        found_no_test(self.printed)
+            || (kind.is_of_tests()
+                && self.checks.kinds.iter().filter(shares).count() > 1
+                && counts().is_some_and(|counts| counts.has_an_empty_sum))
+    }
+
+    /// Where the tests of Cargo and of another program run in one command, each has its own sums.
+    fn sums_of(&self, kind: CheckKind) -> SumsOf {
+        let has = |rust: bool| {
+            let mut kinds = self.checks.kinds.iter().map(|one| one.kind);
+            kinds.any(|kind| kind.is_of_tests() && (kind == CheckKind::RustTest) == rust)
+        };
+        match (has(true) && has(false), kind) {
+            (false, _) => SumsOf::Every,
+            (true, CheckKind::RustTest) => SumsOf::Cargo,
+            (true, _) => SumsOf::Others,
+        }
+    }
+}
+
+/// FNV-1a, which stays the same from build to build as the number is kept.
+fn same_command(folder: &str, command: &str) -> u64 {
+    let bytes = folder.bytes().chain([0]).chain(command.bytes());
+    bytes.fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 fn on_one_line(command: &str) -> String {

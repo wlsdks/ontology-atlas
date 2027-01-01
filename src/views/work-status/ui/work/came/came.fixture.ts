@@ -22,6 +22,6 @@ export const endOf = (patch: Partial<WhatCame> = {}, report: ReportAsked = 'yes'
 /** A run that began `minutes` before `NOW_MS` and took ten seconds. */
 export const runOf = (kind: CheckRun['kind'], outcome: CheckRun['outcome'], minutes: number, command = 'pnpm test -- cart'): CheckRun => {
   const at = NOW_MS - minutes * 60_000;
-  return { kind, command, outcome, beganAt: new Date(at).toISOString(), endedAt: new Date(at + 10_000).toISOString() };
+  return { kind, command, outcome, editsFirst: false, beganAt: new Date(at).toISOString(), endedAt: new Date(at + 10_000).toISOString() };
 };
-export const seenOf = (runs: CheckRun[], patch: Partial<ChecksSeen> = {}): ChecksSeen => ({ runs, commands: 14, heard: 'all', tookAwayAt: null, ...patch });
+export const seenOf = (runs: CheckRun[], patch: Partial<ChecksSeen> = {}): ChecksSeen => ({ runs, commands: 14, heard: 'all', tookAwayAt: null, editedAt: null, ...patch });

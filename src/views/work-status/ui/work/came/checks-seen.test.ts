@@ -58,6 +58,12 @@ it('keeps a pass since the last edit when a later command found no test', () => 
   expect(standsOf(seenOf(runs), [fileAt('a.ts', 20)])).toEqual(['test passed']);
 });
 
+it('does not let an older pass stand for a newer run whose result nobody saw', () => {
+  const runs = [runOf('test', { kind: 'not-known' }, 5, 'pnpm test > o.txt; echo $?'), runOf('test', PASSED, 8, 'pnpm vitest run cart')];
+  expect(standsOf(seenOf(runs), [fileAt('a.ts', 20)])).toEqual(['test not-known']);
+  expect(standsOf(seenOf(runs.toReversed()), [fileAt('a.ts', 20)])).toEqual(['test passed']);
+});
+
 it('asks for the worst first, and for nothing where all passed', () => {
   const askOf = (...runs: ReturnType<typeof runOf>[]) => checkAskOf({ ...seenChecksOf(seenOf(runs), [fileAt('a.ts', 20)]), files: [{ kind: 'code' }] })?.do ?? null;
   expect(askOf(runOf('test', FAILED, 5), runOf('lint', PASSED, 30))).toBe('fix');
@@ -65,4 +71,15 @@ it('asks for the worst first, and for nothing where all passed', () => {
   expect(askOf(runOf('lint', PASSED, 5))).toBe('test');
   expect(askOf()).toBe('test');
   expect(askOf(runOf('test', PASSED, 5))).toBeNull();
+});
+
+it('takes what Git put back for an edit, though the file left the list', () => {
+  expect(standsOf(seenOf([runOf('test', PASSED, 10)], { editedAt: ago(5) }), [fileAt('a.ts', 20)])).toEqual(['test outdated']);
+});
+
+it('does not call a check outdated for what its own command wrote before it', () => {
+  const run = { ...runOf('test', PASSED, 10), endedAt: ago(8) };
+  expect(standsOf(seenOf([run]), [fileAt('a.ts', 9)])).toEqual(['test outdated']);
+  expect(standsOf(seenOf([{ ...run, editsFirst: true }]), [fileAt('a.ts', 9)])).toEqual(['test passed']);
+  expect(standsOf(seenOf([{ ...run, editsFirst: true }]), [fileAt('a.ts', 7)])).toEqual(['test outdated']);
 });
