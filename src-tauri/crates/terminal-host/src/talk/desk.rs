@@ -141,6 +141,7 @@ impl HookDesk {
             folder: folder.to_path_buf(),
             terminal: of.terminal.clone(),
             talk: Arc::clone(&talk),
+            passing: Mutex::default(),
         };
         let mut to_do = self.shared.to_do();
         if !to_do.is_heard {
@@ -299,6 +300,8 @@ pub(crate) struct HookDoor {
     folder: PathBuf,
     terminal: String,
     talk: Arc<dyn HearsTalk>,
+    /// Held while something typed is on its way to the program.
+    passing: Mutex<()>,
 }
 
 fn locked(door: &Mutex<Door>) -> MutexGuard<'_, Door> {

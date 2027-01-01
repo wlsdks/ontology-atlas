@@ -466,7 +466,8 @@ impl Terminals {
         Ok(())
     }
 
-    /// Types `text`, after all that was typed before. Never waits for the program.
+    /// Types `text`, after all that was typed before. Never waits for the program, and a quarter of a second at the
+    /// most for what stands to be looked at before a key that may answer a question, so not for a thread that draws.
     pub fn write(&self, id: &str, text: &str) -> Result<(), Refusal> {
         let terminal = self.find(id)?;
         terminal.note_a_first_line(text);

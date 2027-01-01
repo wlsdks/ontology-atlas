@@ -68,8 +68,8 @@ use windows::{account, agent_marks, beside_shell, carrier, launch, pseudo_termin
 
 pub use agent_talk::program::{Attaches, Effort, Mode, ModelName, Settings, SignIn, Tools};
 pub use judging::{
-    CallEnd, CallLetGo, CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves,
-    LeftText, MayWrite, OfATurn, Stands, StoodUntilThen,
+    AnswerKey, CallEnd, CallLetGo, CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns,
+    Leaves, LeftText, MayWrite, OfATurn, Parted, Stands, StoodUntilThen,
 };
 pub use opening::{
     AccountFolder, Agent, Arrived, HearsTalk, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed,
