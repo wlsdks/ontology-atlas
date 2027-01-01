@@ -42,7 +42,7 @@
   },
   "loadingTitle": "正在加载自动化",
   "malformedTitle": "计划文件需要处理",
-  "malformedDescription": "Atlas 无法读取本地计划文件，已保持原样。请修复后刷新。",
+  "malformedDescription": ".ontology-atlas/rounds.json 的格式已损坏，无法读取，已保持原样。请修复后刷新。",
   "unavailableTitle": "Atlas 无法读取此文件夹的计划",
   "unavailableDescription": "Atlas 无法读取此文件夹中的 .ontology-atlas/rounds.json，因此无法显示或运行其中的计划。请确认文件夹仍在 Atlas 打开时的位置，然后刷新。",
   "unrecorded": {
@@ -318,7 +318,7 @@
     "nothingFound": "已对照 {checked, number} 个概念。这次检查没有发现待审阅的内容。",
     "notDated": "有 {count, number} 个概念无法对照。",
     "partlyListed": "有些文件夹没有读取，所以没有对照其中的概念。",
-    "noCode": "这个文件夹没有连接代码，所以 Atlas 只对照了每个领域的说明和它的概念列表。",
+    "noCode": "没有概念写明代码文件，所以 Atlas 只对照了每个领域的说明和它的概念列表。",
     "noGit": "这个文件夹不在 Git 仓库里，所以什么都无法对照。",
     "otherBranch": "上次检查是在 {branch} 分支上进行的，所以“新出现”是那个分支与当前分支对照的结果。",
     "tooMany": "发现的内容超过 {limit, number} 项，所以 Atlas 只统计了数量，没有标出哪些是新出现的。",
