@@ -247,7 +247,9 @@ test('tells in Needs you of a task that asks in another project, and opens it th
   await page.getByTestId('app-nav-rail').getByRole('link', { name: /Needs you/ }).click();
   const row = page.getByTestId('for-you-row').first();
   await expect(row).toContainText('blog · ');
-  await expect(page.getByTestId('for-you-fact-asks')).toContainText('pnpm test --run');
+  const card = page.getByTestId('for-you-card');
+  await expect(card.getByRole('button', { name: 'Allow once' })).toBeVisible();
+  await expect(card).toContainText('pnpm test --run');
   await page.getByRole('button', { name: 'Show in Work' }).click();
   await expect(workRowOf(page, FIVE[1]!.name!).getByRole('button').first()).toHaveAttribute('aria-current', 'true');
   await expect(page).toHaveURL(new RegExp(`task=${blog.id}`));
