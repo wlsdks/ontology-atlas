@@ -39,7 +39,7 @@ routes: []
   - **New task**, **Terminal** and **Notifications**: see below.
   - **Map**: its view (the View menu's own choice, Flat · Hex · Neural, the Hex relief row only while Hex is
     the view, and Replay how it was built, which closes the sheet and plays on Flat), then Canvas (drag
-    and zoom speed, INDEX default only where the map injects it, and The path you walked On · Off, on by
+    and zoom speed, whether the concept list starts open, and The path you walked On · Off, on by
     default, kept on this computer as `ontology-atlas:walked-path:v1`).
   - **Shortcuts**: the keys that work on the screens this folder shows, from the list the `?` sheet draws
     (`src/shared/config/keyboard-shortcuts.ts`).

@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { TooltipProvider } from '@/shared/ui/hints/tooltip';
 import { waitFor } from '@/tests/helpers/wait-for';
 import type { ReactNode } from 'react';
+
+import { changedSettingIds, resetChangedSettings } from '@/shared/lib/settings/setting-preference';
+import { SETTINGS_CATALOG } from '../model/catalog';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestSettingsOpen, requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { readMapView, writeMapView } from '@/shared/lib/preferences/map-view-preferences';
@@ -526,22 +529,14 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
   });
 });
 
-describe('AppSettingsMenu screenControls injection', () => {
-  it('draws view mode on every screen and INDEX default only where the map injects it', () => {
-    openSheet();
-    expect(screen.getByTestId('app-settings-view-mode')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('app-settings-nav-map'));
-    expect(screen.queryByTestId('app-settings-index-default')).not.toBeInTheDocument();
-  });
-
-  it('reports the INDEX choice to the map', () => {
-    const onIndexCollapsedChange = vi.fn();
-    openSheet(
-      <AppSettingsMenu mode="no-folder" screenControls={{ indexCollapsed: false, onIndexCollapsedChange }} />,
-      'map',
-    );
+describe('the concept list default', () => {
+  it('is chosen on every screen, counted as changed, and put back with the others', () => {
+    openSheet(<AppSettingsMenu mode="no-folder" />, 'map');
     fireEvent.click(screen.getByRole('radio', { name: 'nav.settingsMenu.indexDefaultCollapsed' }));
-    expect(onIndexCollapsedChange).toHaveBeenCalledWith(true);
+    expect(window.localStorage.getItem('demo:index-panel-collapsed:v1')).toBe('1');
+    expect(changedSettingIds(SETTINGS_CATALOG)).toEqual(['index-default']);
+    act(() => void resetChangedSettings(SETTINGS_CATALOG));
+    expect(screen.getByRole('radio', { name: 'nav.settingsMenu.indexDefaultExpanded' })).toBeChecked();
   });
 });
 

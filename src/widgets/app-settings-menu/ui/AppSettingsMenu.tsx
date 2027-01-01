@@ -98,17 +98,10 @@ function consumeSettingsLocaleFocus(
   return resolveSettingsSection(intent.section) ?? 'screen';
 }
 
-interface AppSettingsScreenControls {
-  indexCollapsed: boolean;
-  onIndexCollapsedChange: (next: boolean) => void;
-}
-
 export interface AppSettingsMenuProps {
   mode: 'no-folder' | 'local';
   open?: boolean;
   onOpenChange?: (next: boolean) => void;
-  /** The map's INDEX default; the Map pane draws that row only where the map injects it. */
-  screenControls?: AppSettingsScreenControls;
   triggerVariant?: SettingsTriggerVariant;
 }
 
@@ -123,7 +116,6 @@ export function AppSettingsMenu({
   mode,
   open: openProp,
   onOpenChange,
-  screenControls,
   triggerVariant = 'header-pill',
 }: AppSettingsMenuProps) {
   const t = useTranslations('nav.settingsMenu');
@@ -520,7 +512,6 @@ export function AppSettingsMenu({
                         <SectionPane
                           section={section}
                           mode={mode}
-                          screenControls={screenControls}
                           onArrive={landAgain}
                           onClose={closePanel}
                           onLeave={leave}

@@ -1,9 +1,7 @@
-import { useLocalStorageBoolean } from "@/shared/lib/preferences/preference-storage/use-local-storage-boolean";
+import { indexCollapsedPreference } from "@/shared/lib/preferences/index-panel-preference";
 import { resolveIndexPanelState, type IndexPanelState } from "@/widgets/topology-index-panel";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type OutsideRealm, enterRealmRouteState, exitRealmRouteState, toggleExpandedParent } from "./url-state";
-import { writeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
-const INDEX_PANEL_COLLAPSED_KEY = "demo:index-panel-collapsed:v1";
 interface Options {
   expandedParentSlugs: string[];
   expandAllActive: boolean;
@@ -62,10 +60,7 @@ export function useTopologyRouteControls({
   }, [setRouteState]);
   // INDEX is the default left occupant: localStorage holds the preference and `?index=` wins
   // (`resolveIndexPanelState`).
-  const indexPanelCollapsedStored = useLocalStorageBoolean(
-    INDEX_PANEL_COLLAPSED_KEY,
-    false,
-  );
+  const indexPanelCollapsedStored = indexCollapsedPreference.use();
   const indexPreference: IndexPanelState = resolveIndexPanelState(
     indexState,
     indexPanelCollapsedStored ? "collapsed" : "expanded",
@@ -76,19 +71,21 @@ export function useTopologyRouteControls({
   const [indexManualExpandWhileEmpty, setIndexManualExpandWhileEmpty] = useState(false);
   const setIndexPreference = useCallback(
     (next: IndexPanelState) => {
-      writeStoredText(INDEX_PANEL_COLLAPSED_KEY, next === "collapsed" ? "1" : "0");
+      indexCollapsedPreference.write(next === "collapsed");
       setRouteState((current) => ({ ...current, indexState: next }));
     },
     [setRouteState],
   );
+  // A choice made or put back in Settings shows on the map at once, over what its address says.
+  const shownStored = useRef(indexPanelCollapsedStored);
+  useEffect(() => {
+    if (shownStored.current === indexPanelCollapsedStored) return;
+    shownStored.current = indexPanelCollapsedStored;
+    const next: IndexPanelState = indexPanelCollapsedStored ? "collapsed" : "expanded";
+    setRouteState((current) => (current.indexState === next ? current : { ...current, indexState: next }));
+  }, [indexPanelCollapsedStored, setRouteState]);
   const handleIndexCollapse = useCallback(
     () => setIndexPreference("collapsed"),
-    [setIndexPreference],
-  );
-  // Uses the same `setIndexPreference` as the panel's own controls, so it persists and applies
-  // now.
-  const handleChangeIndexDefaultCollapsed = useCallback(
-    (next: boolean) => setIndexPreference(next ? "collapsed" : "expanded"),
     [setIndexPreference],
   );
   // `--map-safe-inset-left` assumes INDEX's width, so collapsing flips the
@@ -102,7 +99,7 @@ export function useTopologyRouteControls({
     [selectedSlug, renderProjects],
   );
   return {
-    selectedProject, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed, expandedParentSet,
+    selectedProject, expandedParentSet,
     setIndexPreference, setIndexManualExpandWhileEmpty, indexPreference, indexManualExpandWhileEmpty,
     handleExitRealm, handleEnterRealm, handleIndexCollapse, handleToggleCluster
   };

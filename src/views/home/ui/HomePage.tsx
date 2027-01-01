@@ -224,7 +224,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     expandedParentSlugs, expandAllActive, setExpandAllActive, setRouteState, setFitViewToken, indexState,
     selectedSlug, renderProjects
   });
-  const { selectedProject, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
+  const { selectedProject } = topologyRouteControls;
   const topologyVaultReadModel = useTopologyVaultReadModel({
     recentWindow, pathSourceSlug, pathTargetSlug, expandedParents: expandedParentSlugs, realmSlug, expandAllActive, setRouteState,
     selectedSlug, projectsQuery, toast, topologyRouteControls, topologyPreferences
@@ -245,17 +245,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       <AppSettingsMenu
         mode={vaultStatus === 'loaded' ? 'local' : 'no-folder'}
         triggerVariant="rail-tile"
-        screenControls={{
-          indexCollapsed: indexPanelCollapsedStored,
-          onIndexCollapsedChange: handleChangeIndexDefaultCollapsed,
-        }}
       />
     ),
-    [
-      indexPanelCollapsedStored,
-      handleChangeIndexDefaultCollapsed,
-      vaultStatus,
-    ],
+    [vaultStatus],
   );
   useNavRailSettingsSlot(navRailSettingsSlot);
   // With no folder open a quiet "switch to my data ⌘O" pill stays in the top row until a vault

@@ -7,7 +7,7 @@ import { FeatureSettings } from '../FeatureSettings';
 import { SettingsPaneHead } from '../settings-primitives';
 import { AboutPane } from './AboutPane';
 import { AgentsPane } from './AgentsPane';
-import { MapPane, type MapPaneScreenControls } from './MapPane';
+import { MapPane } from './MapPane';
 import { NewTaskFileNote, NewTaskPane } from './NewTaskPane';
 import { PrivacyLead, PrivacyPane } from './PrivacyPane';
 import { ScreenPane } from './ScreenPane';
@@ -17,7 +17,6 @@ import { WorkspacePane } from './WorkspacePane';
 interface SectionPaneProps {
   section: Exclude<SettingsSectionId, 'terminal'>;
   mode: 'no-folder' | 'local';
-  screenControls?: MapPaneScreenControls;
   onArrive: () => void;
   onClose: (returnFocus?: boolean) => void;
   onLeave: () => void;
@@ -25,10 +24,10 @@ interface SectionPaneProps {
   onShowSection: (section: SettingsSectionId) => void;
 }
 
-function Rows({ section, mode, screenControls, onArrive, onClose, onLeave, onLocaleSwitchStart, onShowSection }: SectionPaneProps) {
+function Rows({ section, mode, onArrive, onClose, onLeave, onLocaleSwitchStart, onShowSection }: SectionPaneProps) {
   switch (section) {
     case 'screen': return <ScreenPane onClose={onClose} onLocaleSwitchStart={onLocaleSwitchStart} />;
-    case 'map': return <MapPane screenControls={screenControls} onClose={onClose} />;
+    case 'map': return <MapPane onClose={onClose} />;
     case 'shortcuts': return <ShortcutsPane />;
     case 'newTask': return <NewTaskPane onArrive={onArrive} />;
     case 'notify': return <AgentActivitySettings />;
