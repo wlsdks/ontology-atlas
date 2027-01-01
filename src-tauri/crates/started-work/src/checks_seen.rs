@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 
 use crate::test_counts::{
     SumsOf, could_not_begin, counted, found_no_test, names_a_failed_run, names_an_error_of_lint,
-    names_an_error_of_types, sums_up_a_failure,
+    names_an_error_of_types, only_files_passed, sums_up_a_failure,
 };
 use crate::what_came::OfATurn;
 
@@ -22,6 +22,8 @@ const MOST_OPEN: usize = 64;
 /// Files that the agents made, whose later edits may be those of a trial.
 const MOST_MADE: usize = 256;
 const LONGEST_COMMAND: usize = 300;
+/// With these Node.js runs only some tests of a file.
+const PICKS_TESTS: [&str; 3] = ["--test-name-pattern", "--test-only", "--test-skip-pattern"];
 
 #[wire(output)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -329,6 +331,7 @@ struct OpenCommand {
     /// `None` where it runs no check.
     line: Option<Line>,
     in_background: bool,
+    picks_tests: bool,
     checks: CommandChecks,
 }
 
@@ -412,6 +415,7 @@ impl HearsChecks {
             began_at,
             line: (!checks.kinds.is_empty()).then(|| Line::of(command, detail.folder.as_deref())),
             in_background: *in_background,
+            picks_tests: PICKS_TESTS.iter().any(|option| command.contains(option)),
             checks,
         };
         self.opens(of, OpenStep::Command(open));
@@ -476,6 +480,7 @@ impl HearsChecks {
         };
         let end = End {
             checks: &open.checks,
+            picks_tests: open.picks_tests,
             state,
             tells: if open.in_background {
                 EndTells::ItStillRuns
@@ -506,6 +511,7 @@ type Outcome = (KeptOutcome, Option<u64>);
 /// How a command ended, as far as Atlas heard it.
 struct End<'a> {
     checks: &'a CommandChecks,
+    picks_tests: bool,
     state: StepState,
     tells: EndTells,
     printed: &'a str,
@@ -561,7 +567,9 @@ impl End<'_> {
             return (KeptOutcome::Failed, failed);
         }
         let ran_none = match counts {
-            Some(counts) => counts.passed == 0,
+            Some(counts) => {
+                counts.passed == 0 || (self.picks_tests && only_files_passed(self.printed))
+            }
             None => {
                 found_no_test(self.printed) || (has_ended_badly && could_not_begin(self.printed))
             }

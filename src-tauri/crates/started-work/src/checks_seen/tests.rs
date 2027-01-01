@@ -239,6 +239,11 @@ fn a_command_that_ran_no_test_passed_none() {
             ("test", Done, "No projects matched the filters in /shop"),
             ("test", Done, "No test files found, exiting with code 0"),
             (
+                "node --test --test-name-pattern=honey",
+                Done,
+                "✔ test/cart.test.js (48.5ms)\nℹ pass 1\nℹ fail 0",
+            ),
+            (
                 "test",
                 Done,
                 "Test Files  1 skipped (1)\nTests  2 skipped (2)",

@@ -131,6 +131,31 @@ pub(crate) fn could_not_begin(printed: &str) -> bool {
     printed.len() < SHORT && says.iter().any(|words| printed.contains(words))
 }
 
+/// Whether all that passed for Node.js were files: it counts each file of which a filter left no test as one that
+/// passed.
+pub(crate) fn only_files_passed(printed: &str) -> bool {
+    const ENDS: [&str; 8] = [".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"];
+    let plain = without_colour(printed);
+    let passed: Vec<&str> = plain
+        .lines()
+        .map(str::trim)
+        .filter_map(passed_of_node)
+        .collect();
+    !passed.is_empty()
+        && passed
+            .iter()
+            .all(|name| ENDS.iter().any(|end| name.ends_with(end)))
+}
+
+/// What passed by `✔ adds two (1.2ms)`, or in TAP by `ok 3 - adds two`.
+fn passed_of_node(line: &str) -> Option<&str> {
+    if let Some(name) = line.strip_prefix("✔ ") {
+        return Some(name.rsplit_once(" (").map_or(name, |(name, _)| name));
+    }
+    let (number, name) = line.strip_prefix("ok ")?.split_once(" - ")?;
+    number.parse::<u64>().ok().map(|_| name)
+}
+
 /// Whether a test program said that it found no test to run, which some end as a failure.
 pub(crate) fn found_no_test(printed: &str) -> bool {
     let plain = without_colour(printed);
@@ -369,6 +394,24 @@ mod tests {
             |printed| counted(printed, SumsOf::Every).is_some_and(|sum| sum.has_an_empty_sum);
         assert!(has_an_empty_sum("Tests  2 skipped (2)\n  4 passed (2.0s)"));
         assert!(!has_an_empty_sum("# pass 19\n# fail 0"));
+    }
+
+    #[test]
+    fn a_file_that_passed_without_a_test_is_told_from_a_test() {
+        for printed in [
+            "✔ test/cart.test.js (48.5ms)\nℹ pass 1\nℹ fail 0",
+            "# Subtest: /shop/test/cart.test.mjs\nok 1 - /shop/test/cart.test.mjs\n# pass 1",
+        ] {
+            assert!(only_files_passed(printed), "{printed}");
+        }
+        for printed in [
+            "",
+            "✔ test/cart.test.js (48.5ms)\n✔ adds two (1.2ms)",
+            "ok 1 - adds two\n# pass 1",
+            "ok\tshop/cart\t0.01s",
+        ] {
+            assert!(!only_files_passed(printed), "{printed}");
+        }
     }
 
     #[test]
