@@ -21,6 +21,7 @@ mod organization_document;
 mod organization_graph;
 pub mod organization_map;
 pub mod organization_report;
+mod organization_sheet;
 mod overview;
 mod place_of_jobs;
 mod process_flow;
