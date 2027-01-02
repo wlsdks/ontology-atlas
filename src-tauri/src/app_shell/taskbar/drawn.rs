@@ -19,7 +19,7 @@ use tokio::time::{sleep, timeout_at};
 
 use super::outings::{Face, Outings, Surroundings, Wants};
 use super::page::{PANEL_LABEL, Press, SCHEME};
-use super::places::{Area, Screen};
+use super::places::{Area, Room, Screen};
 use super::tasks::Tasks;
 use super::told::{OfMoru, OfPanel, spoken};
 use crate::MAIN_WINDOW_LABEL;
@@ -30,7 +30,7 @@ use crate::app_shell::outside_window::said::Said;
 use crate::app_shell::outside_window::sessions::OfTask;
 use crate::app_shell::outside_window::words::Language;
 use crate::app_shell::quit::ask_to_quit;
-use crate::app_shell::system_calls::windows::is_screen_free;
+use crate::app_shell::system_calls::windows::{is_screen_free, stands_in_one_step};
 use crate::app_shell::window::show_main_window;
 
 const ICON_ID: &str = "ontology-atlas-taskbar";
@@ -41,8 +41,10 @@ const QUITS: &str = "ontology-atlas-taskbar-quits";
 const LOOKS_AGAIN: Duration = Duration::from_secs(1);
 /// The panel says how long ago something was.
 const PANEL_GOES_ON: Duration = Duration::from_secs(20);
-/// He climbs back behind the taskbar.
-const LEAVES: Duration = Duration::from_millis(900);
+/// He comes to himself and climbs back behind the taskbar (`page/moru.js`).
+const LEAVES: Duration = Duration::from_millis(1_300);
+/// The card or the panel fades out (`--goes` in `page/shared.css`), before its window changes.
+const FADES: Duration = Duration::from_millis(160);
 /// A press on the icon takes the focus off the panel first, which closes it, and then asks for it.
 const SAME_PRESS: Duration = Duration::from_millis(300);
 /// More presses at once are none of a person.
@@ -91,7 +93,7 @@ struct Taskbar {
 struct MoruWindow {
     page: Page,
     number: u64,
-    has_card: bool,
+    room: Room,
 }
 
 struct PanelWindow {
@@ -184,7 +186,8 @@ impl Taskbar {
         let busy = outings.is_busy().then(|| now + LOOKS_AGAIN);
         let panel = self.panel.as_ref().map(|_| now + PANEL_GOES_ON);
         let due = outings.due_at().map(|at| at.max(now));
-        [busy, panel, due].into_iter().flatten().min()
+        let narrows = self.moru.as_ref().and_then(|moru| moru.room.narrows_at());
+        [busy, panel, due, narrows].into_iter().flatten().min()
     }
 
     fn wants(&self) -> Wants {
@@ -276,7 +279,8 @@ impl Taskbar {
         let number = out.map(|out| out.number);
         if let Some(moru) = self.moru.take_if(|moru| number != Some(moru.number)) {
             self.is_pointed_at = false;
-            moru.page.leaves(is_in_sight);
+            moru.page
+                .leaves(if is_in_sight { LEAVES } else { Duration::ZERO });
         }
         let Some(out) = out else {
             return Ok(());
@@ -287,8 +291,7 @@ impl Taskbar {
         };
         let place = screen.of_moru(out.has_card);
         if let Some(moru) = &mut self.moru {
-            if moru.has_card != out.has_card {
-                moru.has_card = out.has_card;
+            if moru.room.changes(out.has_card, Instant::now(), FADES) {
                 moru.page.stands_at(place)?;
             }
             moru.page.is_told(&says);
@@ -299,7 +302,7 @@ impl Taskbar {
             self.moru = Some(MoruWindow {
                 page,
                 number: out.number,
-                has_card: out.has_card,
+                room: Room::new(out.has_card),
             });
         }
         Ok(())
@@ -348,7 +351,7 @@ impl Taskbar {
     fn closes_the_panel(&mut self) {
         if let Some(panel) = self.panel.take() {
             self.panel_closed_at = Some(Instant::now());
-            let _ = panel.page.window.destroy();
+            panel.page.leaves(FADES);
         }
     }
 
@@ -446,21 +449,21 @@ impl Page {
         told.now = now;
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "rounded places on a screen"
+    )]
     fn stands_at(&self, place: Area) -> tauri::Result<()> {
-        self.window
-            .set_size(PhysicalSize::new(place.wide, place.high))?;
-        self.window
-            .set_position(PhysicalPosition::new(place.left, place.top))
+        let at = (place.left as i32, place.top as i32);
+        let size = (place.wide as i32, place.high as i32);
+        stands_in_one_step(self.window.hwnd()?.0, at, size);
+        Ok(())
     }
 
-    fn leaves(self, is_seen: bool) {
-        if !is_seen {
-            let _ = self.window.destroy();
-            return;
-        }
+    fn leaves(self, goes_on_for: Duration) {
         let _ = self.window.eval("window.leaves?.()");
         tauri::async_runtime::spawn(async move {
-            sleep(LEAVES).await;
+            sleep(goes_on_for).await;
             let _ = self.window.destroy();
         });
     }

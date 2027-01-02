@@ -9,6 +9,9 @@
   --edge: rgb(255 255 255 / 12%);
   --wash: rgb(255 255 255 / 10%);
   --wash-pointed: rgb(255 255 255 / 16%);
+  --comes: 180ms;
+  --goes: 120ms;
+  --easing: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: dark;
 }
 

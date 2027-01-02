@@ -488,7 +488,7 @@ tower-watch = { path = "crates/tower-watch" }
 # Whether an app fills the screen, before Moru comes out over the taskbar (`src/app_shell/system_calls/windows.rs`).
 # The release `machine-calls` and others here link already; no new crate enters the graph.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Shell"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 # objc2 is a transitive dep already pulled by tauri — zero new supply-chain surface.
 # Used for WKWebView's 60fps rAF release (ProMotion 120Hz), the running macOS version an update's

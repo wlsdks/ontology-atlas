@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { MASCOT_MOTION_ROWS } from '../../../scripts/brand/build-brand-assets.mjs';
 import { MENU_BAR_ICONS, menuBarIcons } from '../../../scripts/brand/build-menu-bar-icons.mjs';
+import { TASKBAR_ICONS } from '../../../scripts/brand/build-moru-taskbar.mjs';
 
 const ROOT = join(import.meta.dirname, '../../..');
 const readText = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -85,8 +86,9 @@ describe('pixel mascot brand outputs', () => {
 
   it('every committed Tauri PNG is owned by the installation plan', () => {
     const plan = readText('scripts/brand/install-brand-icons.mjs');
-    // The menu bar's own are held to their sources above.
-    const planned = (path: string) => plan.includes(`'${path}'`) || path.startsWith(MENU_BAR_ICONS);
+    // Held to their sources above, and in `build-moru-taskbar.test.mjs`.
+    const drawn = [MENU_BAR_ICONS, TASKBAR_ICONS];
+    const planned = (path: string) => plan.includes(`'${path}'`) || drawn.some((folder) => path.startsWith(folder));
     const orphans = pngFiles('src-tauri/icons').filter((path) => !planned(path));
     expect(orphans, 'an unplanned platform icon will keep the retired brand').toEqual([]);
   });

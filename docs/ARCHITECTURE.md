@@ -761,7 +761,8 @@ icon beside the clock, and Moru, who comes out over the taskbar for a wait, a fa
 work. Windows has no view of its own for a transparent window with a moving picture, so he and the panel are
 two pages compiled into the app (`taskbar/page/`), each in a window that exists only while it is seen. They
 get finished words as data, may load nothing else (their CSP) and call no command: a press is an address
-that Rust reads and never opens. What both shells tell, and when, is in `app_shell/outside_window.rs`.
+that Rust reads and never opens. A page fades or climbs out of sight before Rust takes its window away or
+makes it smaller (`LEAVES`, `FADES`). What both shells tell, and when, is in `app_shell/outside_window.rs`.
 
 **Quitting.** The app menu's Quit is Atlas's own item in place of macOS's, which ends the app
 without a word to it. It, the menu-bar item's Quit and, where closing quits Atlas (Windows, Linux, and a Mac

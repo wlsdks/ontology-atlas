@@ -18,6 +18,8 @@ export class Figure {
   #element;
   #size;
   #turn = 0;
+  /** The cell that stands now. */
+  now = { clip: '', cell: 0 };
 
   constructor(element, size) {
     this.#element = element;
@@ -25,6 +27,7 @@ export class Figure {
   }
 
   shows(clip, cell) {
+    this.now = { clip, cell };
     const cut = clip === 'peeks' ? COMING : ALONE, size = evenSize(this.#size), { style } = this.#element;
     style.width = `${cut.wide * size}px`;
     style.height = `${cut.floor * size}px`;

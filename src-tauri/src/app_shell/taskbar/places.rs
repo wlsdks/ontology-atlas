@@ -1,6 +1,8 @@
 //! Where Moru and the panel stand over the taskbar, in pixels of the screen. The work area is the screen
 //! without the taskbar, so its lower edge is the floor he stands on.
 
+use std::time::{Duration, Instant};
+
 /// In the pixels of a screen shown at 100 %.
 const MORU: (f64, f64) = (320.0, 260.0);
 /// Once he says nothing: what lies beside him can be pressed again.
@@ -93,9 +95,53 @@ impl Screen {
     }
 }
 
+/// Whether his window has room for the card: before it comes, and until it has faded.
+#[derive(Debug)]
+pub(super) struct Room {
+    is_wide: bool,
+    narrows_at: Option<Instant>,
+}
+
+impl Room {
+    pub(super) const fn new(is_wide: bool) -> Self {
+        Self {
+            is_wide,
+            narrows_at: None,
+        }
+    }
+
+    pub(super) const fn narrows_at(&self) -> Option<Instant> {
+        self.narrows_at
+    }
+
+    /// `true` where the window is to change now.
+    pub(super) fn changes(&mut self, has_card: bool, now: Instant, fades: Duration) -> bool {
+        let is_to_narrow = self.is_wide && !has_card;
+        if is_to_narrow && now < *self.narrows_at.get_or_insert(now + fades) {
+            return false;
+        }
+        self.narrows_at = None;
+        std::mem::replace(&mut self.is_wide, has_card) != has_card
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_window_narrows_once_the_card_has_faded_and_never_under_one_that_came_back() {
+        const FADES: Duration = Duration::from_millis(160);
+        let (mut room, start) = (Room::new(true), Instant::now());
+        let after = |millis| start + Duration::from_millis(millis);
+        assert!(!room.changes(false, start, FADES));
+        assert_eq!(room.narrows_at(), Some(after(160)));
+        assert!(!room.changes(true, after(100), FADES), "it came back");
+        assert!(!room.changes(false, after(200), FADES));
+        assert!(room.changes(false, after(360), FADES));
+        assert!(!room.changes(false, after(400), FADES), "once");
+        assert!(room.changes(true, after(500), FADES), "at once for a card");
+    }
 
     fn screen(scale: f64, icon_at: Option<f64>) -> Screen {
         let (wide, high) = (1920.0 * scale, 1080.0 * scale);

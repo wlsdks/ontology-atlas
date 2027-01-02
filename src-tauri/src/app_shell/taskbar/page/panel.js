@@ -40,6 +40,9 @@ window.takes = async (now) => {
   await figure.plays(clip, 0, last);
 };
 
+/** Atlas takes the window away right after. */
+window.leaves = () => document.documentElement.classList.add('goes');
+
 by('opens').addEventListener('click', () => presses('atlas'));
 by('quits').addEventListener('click', () => presses('quit'));
 document.addEventListener('keydown', (event) => event.key === 'Escape' && presses('close'));
