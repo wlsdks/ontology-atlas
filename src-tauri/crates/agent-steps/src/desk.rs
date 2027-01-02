@@ -581,7 +581,6 @@ impl StepDesk {
         changed: &'a Changed,
     ) -> impl Iterator<Item = String> + 'a {
         let gone = changed.texts_gone();
-        let beside = self.settings.folder.join(MERGES);
         changed
             .files
             .iter()
@@ -589,8 +588,7 @@ impl StepDesk {
             .filter(move |file| !(file.before.is_none() && file.became_one_of(&gone)))
             .filter(move |file| {
                 let on_disk = top.join(&file.path);
-                self.last_writers
-                    .is_another(&beside, self.mark_on, &on_disk)
+                self.last_writers.is_another(self.mark_on, &on_disk)
             })
             .map(|file| file.path.clone())
     }

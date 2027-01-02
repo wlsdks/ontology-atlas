@@ -203,12 +203,12 @@ newer_case = "a_newer_place_of_a_repository_is_kept_as_it_is"
 place = "app-data"
 path = "agent-steps/merges/merge-<name>/<text>"
 owner = "agent_steps::merge"
-written_by = ["merged", "private_folder"]
+written_by = ["merged"]
 kind = "scratch"
 
 [[file]]
-place = "app-data"
-path = "agent-steps/merges/merge-<name>/<empty file>"
+place = "scratch"
+path = "<temporary folder>/.tmp<name>"
 owner = "agent_steps::last_writer"
 written_by = ["LastWriters::is_another"]
 kind = "scratch"
