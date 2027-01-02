@@ -14,6 +14,7 @@ pub mod claude_run;
 mod codex;
 pub mod command_changes;
 mod on_a_line;
+mod plain_agents;
 pub mod plan_use;
 mod shell_commands;
 mod shell_word;
@@ -25,6 +26,7 @@ pub use codex::{
     ASKED_BY as CODEX_ASKED_BY, CallsOfCodex, Codex, address_may_be_seen, command_may_be_seen,
     offered as codex_models, plan_use as codex_plan_use,
 };
+pub use plain_agents::{PLAIN_AGENTS, plain_agent};
 pub use tool::Tool;
 
 /// An agent program Atlas knows.
@@ -101,3 +103,8 @@ pub const CLAUDE_WITH_A_LINE: &str = include_str!("claude/claude_with_a_line.pl"
 /// written into `does` has it do something, and `did` tells what a key did.
 #[cfg(any(test, feature = "test-hooks"))]
 pub const CODEX_WITH_HOOKS: &str = include_str!("codex/codex_with_hooks.pl");
+
+/// A stand-in for one of [`PLAIN_AGENTS`], run by Perl: it tells what it was given, asks whether the terminal knows
+/// OSC 7501, and then says of itself each line with a `=` that is typed. `quit <status>` ends it.
+#[cfg(any(test, feature = "test-hooks"))]
+pub const PLAIN_WITH_STATUS: &str = include_str!("plain_with_status.pl");

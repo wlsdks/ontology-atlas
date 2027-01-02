@@ -2081,6 +2081,7 @@ mod codex_talk;
 mod codex_typing;
 mod ending;
 mod other_rules;
+mod plain;
 mod real_claude_code;
 mod ruled;
 mod typing;

@@ -3,10 +3,11 @@
 
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::agent_marks::AgentMarks;
 use crate::history::History;
+use crate::program_status::{HearsStatus, ToldByAgent, UNDERSTOOD};
 use crate::{Agent, Page, Refusal, Size};
 
 /// A page that has this much to draw is sent no more until it says what it drew.
@@ -38,6 +39,8 @@ pub(crate) struct Flow {
     program: Life,
     /// None for a plain shell.
     marks: Option<AgentMarks>,
+    /// Of an agent that is heard by what it draws alone.
+    hears_status: Option<HearsStatus>,
     /// Nobody will ask for this terminal again.
     is_dismissed: bool,
 }
@@ -94,6 +97,14 @@ impl Flow {
             marks,
             ..Self::default()
         }
+    }
+
+    pub(crate) fn hears_its_status(&mut self) {
+        self.hears_status = Some(HearsStatus::default());
+    }
+
+    pub(crate) fn told(&self) -> Option<ToldByAgent> {
+        self.hears_status.as_ref().map(HearsStatus::told)
     }
 
     pub(crate) fn began_anew(&self) -> bool {
@@ -180,9 +191,12 @@ impl Flow {
     }
 
     #[cfg(any(windows, test))]
-    pub(crate) const fn agent_stands(&mut self, agent: Agent) {
+    pub(crate) fn agent_stands(&mut self, agent: Agent) {
         if let Some(marks) = &mut self.marks {
             marks.stands(agent);
+        }
+        if let (Agent::Left(_), Some(hears)) = (agent, &mut self.hears_status) {
+            hears.agent_left(SystemTime::now());
         }
     }
 
@@ -221,9 +235,31 @@ impl Flow {
     }
 
     pub(crate) fn drew(&mut self, bytes: &[u8]) {
-        match &mut self.marks {
-            Some(marks) => self.history.add(&marks.take_from(bytes)),
-            None => self.history.add(bytes),
+        let Some(marks) = &mut self.marks else {
+            self.history.add(bytes);
+            return;
+        };
+        let ran = marks.agent() == Agent::Running;
+        let drawn = marks.take_from(bytes);
+        self.history.add(&drawn);
+        self.hears(&drawn, ran);
+    }
+
+    /// What the shell before and after the agent draws says nothing of it.
+    fn hears(&mut self, drawn: &[u8], ran: bool) {
+        let stands = self.agent();
+        let Some(hears) = &mut self.hears_status else {
+            return;
+        };
+        let now = SystemTime::now();
+        let runs = stands == Some(Agent::Running);
+        let asks = (ran || runs) && hears.hears(drawn, now);
+        if matches!(stands, Some(Agent::Left(_))) {
+            hears.agent_left(now);
+        }
+        let waits_already = self.input.len() > MOST_INPUT / 2;
+        if asks && runs && !waits_already {
+            self.input.extend(UNDERSTOOD.as_bytes());
         }
     }
 

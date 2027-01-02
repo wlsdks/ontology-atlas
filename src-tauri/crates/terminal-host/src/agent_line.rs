@@ -93,7 +93,7 @@ fn refused_early(status: u8) -> String {
 /// 127 says that no agent was started, so one that is there and leaves with it says 126,
 /// as one does that was paused before. An update may take it away or bring it while the line runs, so
 /// the shell must have known none before and after.
-fn not_there(knows: &str) -> String {
+pub(crate) fn not_there(knows: &str) -> String {
     format!("[ $atlas_left -eq 127 ] && {{ [ $atlas_knew -eq 0 ] || {knows}; }} && atlas_left=126")
 }
 
@@ -129,6 +129,19 @@ fn is_since(call: &str, since: [u16; 3]) -> String {
     )
 }
 
+pub(crate) fn is_carried(message: &str) -> Result<(), Refusal> {
+    let is_carried = message.len() <= LONGEST_FIRST_MESSAGE && !message.contains('\0');
+    is_carried.then_some(()).ok_or(Refusal::MessageNotCarried)
+}
+
+/// Makes the message `$1` of the line. No option of a shell exports a positional parameter to all it starts.
+pub(crate) fn takes_the_message(there_is_one: bool) -> String {
+    if !there_is_one {
+        return String::new();
+    }
+    format!("set -- \"${FIRST_MESSAGE}\"; unset {FIRST_MESSAGE}; ")
+}
+
 /// What the line does with the settings of the run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HandsOver {
@@ -154,9 +167,7 @@ pub(crate) fn agent_line(
         | TalkStart::GoOnWith { message, .. } => message.as_str(),
         TalkStart::ContinueOrSpare { .. } => "",
     };
-    if message.len() > LONGEST_FIRST_MESSAGE || message.contains('\0') {
-        return Err(Refusal::MessageNotCarried);
-    }
+    is_carried(message)?;
     let has_message = !message.trim().is_empty();
     let command = program.command();
     let of_the_list = program
@@ -215,12 +226,7 @@ pub(crate) fn agent_line(
             and_after(&refused_early(status), &marks.begins_anew(), &begin(spare))
         ),
     };
-    let taken = if has_message {
-        // No option of a shell exports a positional parameter to all it starts.
-        format!("set -- \"${FIRST_MESSAGE}\"; unset {FIRST_MESSAGE}; ")
-    } else {
-        String::new()
-    };
+    let taken = takes_the_message(has_message);
     let account = of_the_list.map(|variable| format!("{}; ", take_chosen_folder(variable)));
     let account = account.unwrap_or_default();
     let afterwards = afterwards(marks, program.name(), Then::TheirShell);

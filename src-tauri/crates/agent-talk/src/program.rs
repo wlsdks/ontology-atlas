@@ -8,6 +8,7 @@
 
 mod call;
 mod drawn;
+mod plain;
 mod record;
 mod report;
 mod run;
@@ -24,6 +25,7 @@ use crate::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
 
 pub use call::{Called, ON_THE_ACCOUNT, OnAccount, SETTINGS_OF_THE_LINE, on_the_path};
 pub use drawn::{DrawnCell, DrawnRow, Escape, InputLine, Look, in_one_line};
+pub use plain::{Conversations, MessageOption, PlainAgent, TellsItself};
 pub use record::{FollowsRecord, Record};
 pub use report::{By, Named, NamedSession, OfferMade, Report, Request, ToolCall, Wrote, WroteOver};
 pub use run::{

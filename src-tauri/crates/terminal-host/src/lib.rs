@@ -47,6 +47,9 @@ mod own_folder;
 mod own_shell;
 mod pictures;
 #[cfg(unix)]
+mod plain_line;
+mod program_status;
+#[cfg(unix)]
 #[expect(
     unsafe_code,
     reason = "a started program is made ready between fork and exec, which has no safe form"
@@ -73,12 +76,13 @@ pub use judging::{
 };
 pub use opening::{
     AccountFolder, Agent, Arrived, HearsTalk, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed,
-    MOST_TERMINALS, Opening, OtherRules, Page, Program, Refusal, Size, State, StatusLine,
-    TalkStart, Tell, Usage,
+    MOST_TERMINALS, Opening, OtherRules, Page, PlainStart, Program, Refusal, Size, State,
+    StatusLine, TalkStart, Tell, Usage,
 };
 #[cfg(unix)]
 pub use own_shell::in_own_shell;
 pub use pictures::{KeptPicture, LARGEST_PICTURE};
+pub use program_status::{BlockedBy, ProgramState, ToldByAgent};
 pub use ruled_run::{RuledRun, RuledStart, RulesFor, Servers};
 pub use sending::{EnteredBy, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
 pub use sign_in::{Answered, By, Question, SignIns};

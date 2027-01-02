@@ -11,6 +11,7 @@ use crate::account::Account;
 use crate::agent_line::{HandsOver, account_variables, agent_line};
 use crate::agent_marks::AgentMarks;
 use crate::environment::environment;
+use crate::plain_line::plain_line;
 use crate::pseudo_terminal::{Start, Started, start};
 use crate::ruled_line::ruled_line;
 use crate::talk::Reporter;
@@ -53,6 +54,10 @@ impl Launch {
                 let told = agent_line(shell, *program, start, on, model, hands_over, &marks)?;
                 (Some(*program), Some(told))
             }
+            Program::Plain(agent, start) => (
+                None,
+                Some(plain_line(&account.shell, agent, start, &marks)?),
+            ),
             Program::Ruled(run) => {
                 let told = ruled_line(&account.shell, run, on, &marks)?;
                 (Some(run.program), Some(told))

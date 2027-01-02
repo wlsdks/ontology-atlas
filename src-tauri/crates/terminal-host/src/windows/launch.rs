@@ -7,7 +7,7 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-use agent_talk::program::{HOOK_PROGRAM, TalkProgram};
+use agent_talk::program::{HOOK_PROGRAM, MessageOption, PlainAgent, TalkProgram};
 use confined_files::real_path;
 use uuid::Uuid;
 
@@ -23,7 +23,7 @@ use crate::opening::LONGEST_FIRST_MESSAGE;
 use crate::ruled_run::{NO_PROGRAM, RuledRun, RuledStart};
 use crate::talk::Reporter;
 use crate::terminals::OfTheLine;
-use crate::{Opening, Program, Refusal, TalkStart};
+use crate::{Opening, PlainStart, Program, Refusal, TalkStart};
 
 pub(crate) struct Launch {
     pub(crate) agent: Option<&'static dyn TalkProgram>,
@@ -61,7 +61,7 @@ impl Launch {
             of_the_shell.set(variable, &of.folder);
         }
         let agent: Option<&'static dyn TalkProgram> = match &opening.program {
-            Program::Shell => None,
+            Program::Shell | Program::Plain(..) => None,
             Program::Talk(program, _) => Some(*program),
             Program::Ruled(run) => Some(run.program),
         };
@@ -80,9 +80,10 @@ impl Launch {
             let no_logo = [OsString::from("-NoLogo")];
             CommandLine::of(&account.shell, &no_logo).ok_or(Refusal::MessageNotCarried)
         };
-        let found = agent.map(|agent| {
+        let command = opening.program.agent_command();
+        let found = command.map(|command| {
             let folders = of_the_shell.folders_of_programs(account);
-            find(agent.command(), &folders)
+            find(command, &folders)
         });
         let (file, before) = match found {
             None | Some(AgentFile::NotThere) => (None, Vec::new()),
@@ -98,6 +99,10 @@ impl Launch {
             Program::Talk(program, talk) => {
                 let calls = talk_calls(*program, talk, starts.as_ref(), run_folder)?;
                 (calls, Some(their_shell()?))
+            }
+            Program::Plain(agent, start) => {
+                let call = plain_call(agent, start, starts.as_ref())?;
+                (call.into_iter().collect(), Some(their_shell()?))
             }
             Program::Ruled(run) => {
                 let folder = run_folder.ok_or_else(|| refused(ErrorKind::NotFound))?;
@@ -120,7 +125,7 @@ impl Launch {
         };
         Ok(Self {
             agent,
-            marks: agent.is_some().then(AgentMarks::new),
+            marks: command.is_some().then(AgentMarks::new),
             steps,
         })
     }
@@ -215,6 +220,32 @@ fn talk_calls(
         ],
     };
     calls.into_iter().collect()
+}
+
+/// `None` where its program is not there.
+fn plain_call(
+    agent: &PlainAgent,
+    start: &PlainStart,
+    starts: Option<&Starts<'_>>,
+) -> Result<Option<Call>, Refusal> {
+    is_carried(&start.message)?;
+    let Some(starts) = starts else {
+        return Ok(None);
+    };
+    let arguments = agent.arguments(&start.session.to_string(), start.goes_on);
+    let mut arguments: Vec<OsString> = arguments.into_iter().map(Into::into).collect();
+    if !start.message.trim().is_empty() {
+        match agent.first_message {
+            MessageOption::Behind(option) => {
+                arguments.extend([option.into(), OsString::from(&start.message)]);
+            }
+            MessageOption::Joined(option) => {
+                arguments.push(format!("{option}{}", start.message).into());
+            }
+        }
+    }
+    let line = starts.with(&arguments)?;
+    Ok(Some(Call { line, after: None }))
 }
 
 /// `None` where its program is not there.

@@ -5,10 +5,11 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
 use agent_talk::Heard;
-use agent_talk::program::{AgentProgram, ModelName, TalkProgram};
+use agent_talk::program::{AgentProgram, ModelName, PlainAgent, TalkProgram};
 use uuid::Uuid;
 
 use crate::judging::JudgesCalls;
+use crate::program_status::ToldByAgent;
 use crate::ruled_run::RuledRun;
 
 /// In bytes: the message is one argument of the agent. macOS starts no program with more than 1 MiB of
@@ -141,6 +142,17 @@ pub enum Program {
     Shell,
     Talk(&'static dyn TalkProgram, TalkStart),
     Ruled(Box<RuledRun>),
+    Plain(&'static PlainAgent, PlainStart),
+}
+
+/// What an agent that Atlas only starts is to begin with.
+#[derive(Clone)]
+pub struct PlainStart {
+    /// By which it is found again, where the program takes a name.
+    pub session: Uuid,
+    pub goes_on: bool,
+    /// An empty one opens the program and sends nothing.
+    pub message: String,
 }
 
 #[derive(Clone)]
@@ -182,6 +194,7 @@ impl Program {
             Self::Shell => None,
             Self::Talk(program, _) => Some(program.command()),
             Self::Ruled(run) => Some(run.program.command()),
+            Self::Plain(agent, _) => Some(agent.command),
         }
     }
 }
@@ -196,6 +209,7 @@ impl fmt::Debug for Program {
             Self::Talk(_, TalkStart::GoOnWith { .. }) => "Talk(GoOnWith)",
             Self::Talk(_, TalkStart::ContinueOrSpare { .. }) => "Talk(ContinueOrSpare)",
             Self::Ruled(run) => return run.fmt(f),
+            Self::Plain(..) => "Plain",
         })
     }
 }
@@ -251,6 +265,8 @@ pub struct Listed {
     /// What the person's shell opens for the agent's name may not take [`Opening::other_rules`], so no agent was
     /// started. It can be forged alike.
     pub takes_no_other_rules: bool,
+    /// Of a [`Program::Plain`] alone.
+    pub told: Option<ToldByAgent>,
 }
 
 /// Where a terminal's output goes: bytes to draw, then once an empty message for its end. `false`

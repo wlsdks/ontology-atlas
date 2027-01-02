@@ -92,7 +92,9 @@ struct Held {
 struct Terminal {
     id: String,
     folder: PathBuf,
-    /// `None` for a plain shell.
+    /// The command of its agent. `None` for a plain shell.
+    command: Option<&'static str>,
+    /// Of an agent whose conversation can be heard and answered beside its terminal.
     agent: Option<&'static dyn TalkProgram>,
     root: ProcessKey,
     /// The terminal's own thread closes it, and nobody keeps it open longer than a listing takes.
@@ -185,7 +187,7 @@ impl Terminal {
         if !text.contains(['\r', '\n']) {
             return;
         }
-        if self.agent.is_some() {
+        if self.command.is_some() {
             if self.has_ended_agent() {
                 self.typed_since_the_agent.store(true, Ordering::Relaxed);
             }
@@ -200,7 +202,7 @@ impl Terminal {
 
     /// Atlas opens one by itself in each project the person comes to.
     fn is_an_untouched_shell(&self) -> bool {
-        self.agent.is_none() && self.before_the_first_line.get().is_none()
+        self.command.is_none() && self.before_the_first_line.get().is_none()
     }
 
     /// The agent itself, for whoever lets nobody else in: its shell runs what stands in the person's own files too.
@@ -340,15 +342,19 @@ impl Terminals {
             _ => None,
         };
         let mut launch = Launch::of(account, &opening, of_the_line, reporter.as_ref())?;
-        let agent = launch.agent;
+        let (command, agent) = (opening.program.agent_command(), launch.agent);
         let carried = Carried::new(launch.marks.take());
         let (carried, listener) = carried.map_err(Refusal::NotStarted)?;
+        if matches!(opening.program, Program::Plain(..)) {
+            carried.flow().hears_its_status();
+        }
         let started = launch.start(&opening).map_err(Refusal::NotStarted)?;
         let key = started.key().map_err(Refusal::NotStarted)?;
         let side = Arc::new(started.atlas_side);
         let terminal = Arc::new(Terminal {
             id,
             folder: opening.folder,
+            command,
             agent,
             root: key,
             side: Arc::downgrade(&side),
@@ -395,7 +401,7 @@ impl Terminals {
         let of_the_list = opening.account.as_ref().map(|one| one.folder.as_path());
         // Without it nothing is known of the plan and the conversation is on the terminal alone.
         Ok(match opening.program {
-            Program::Shell => None,
+            Program::Shell | Program::Plain(..) => None,
             Program::Talk(program, ref start) => {
                 let other_rules = opening.other_rules.as_ref();
                 let made = HandedOver::new(
@@ -602,7 +608,7 @@ impl Terminals {
 
     fn runs_a_program_for(&self, id: &str, limit: Duration) -> Result<Option<bool>, Refusal> {
         let terminal = self.find(id)?;
-        if terminal.agent.is_some() {
+        if terminal.command.is_some() {
             let is_left = terminal.has_ended_agent()
                 && !terminal.typed_since_the_agent.load(Ordering::Relaxed);
             return Ok((is_left || terminal.has_ended()).then_some(false));
@@ -667,7 +673,7 @@ impl Terminals {
             let flow = terminal.carried.flow();
             Listed {
                 id: terminal.id.clone(),
-                kind: match terminal.agent {
+                kind: match terminal.command {
                     Some(_) => Kind::Agent,
                     None => Kind::Shell,
                 },
@@ -680,6 +686,7 @@ impl Terminals {
                 began_anew: flow.began_anew(),
                 is_spare: flow.is_spare(),
                 takes_no_other_rules: flow.took_no_other_rules(),
+                told: flow.told(),
             }
         });
         Ok(listed.collect())

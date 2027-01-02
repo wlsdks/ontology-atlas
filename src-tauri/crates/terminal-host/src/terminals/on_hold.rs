@@ -51,7 +51,7 @@ impl Terminals {
     pub fn agents_called(&self, command: &str) -> Vec<AgentInTerminal> {
         let terminals = self.held().terminals.clone();
         let agents = terminals.into_iter().filter_map(|terminal| {
-            if terminal.has_ended() || terminal.agent?.command() != command {
+            if terminal.has_ended() || terminal.command? != command {
                 return None;
             }
             let stands = terminal.carried.flow().agent()?;
