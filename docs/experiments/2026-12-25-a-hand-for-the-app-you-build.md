@@ -1,5 +1,5 @@
 ---
-title: A borrowed hand ended 5 of 20 app tasks, our small one 16
+title: Allowed to press chosen apps only, our tool finished 16 of 20 tasks and a borrowed one 5
 doc_type: experiment
 status: historical
 area: agents
@@ -43,104 +43,127 @@ links:
   - decision c0c52617-d997-4159-9a8a-3f960f54fc8b
 ---
 
-# A borrowed hand ended 5 of 20 app tasks, our small one 16
+# Allowed to press chosen apps only, our tool finished 16 of 20 tasks and a borrowed one 5
 
-## Question
+## In short
 
-Can an agent use the desktop app a person is building, with a permission for that app only and without disturbing
-the person? The narrow permission holds, and 50 presses changed the front app 0 times and moved the pointer 0 times.
-Reach is the problem: with the app behind other windows, the open-source hand we borrowed ended 5 of 20 tasks. The
-line was 14. A probe of our own, about 200 lines long, ended 16.
+Can an AI agent use the desktop app that a person is building, without reaching other apps or disturbing the person?
+The narrow permission held, and 50 presses never changed the app in front or moved the pointer. Getting work done was
+harder. With the app behind other windows, an open-source tool that we had borrowed finished 5 of 20 tasks, and we had
+asked for 14. A small tool of our own finished 16. Claude Code drove the borrowed one, and what drove ours was not
+recorded, so this does not compare the tools alone.
 
-## Why it mattered
+Nothing is built yet. The agent session that wrote our tool also judged it, in one trial.
 
-The plan (decision `c0c52617-d997-4159-9a8a-3f960f54fc8b`) lets any agent press the app a project builds, through a
-borrowed hand. That is only acceptable if no other app is opened to the agent and the person can keep working.
+## Why we asked
 
-## Method
+In our plan, any AI agent may press buttons and type in the app that a project builds, and a borrowed tool does the
+pressing (decision `c0c52617-d997-4159-9a8a-3f960f54fc8b`). The plan is for Ontology Atlas, our desktop app for work
+that is handed to agents. Letting an agent press is acceptable only if it can reach no other app and the person can go
+on working.
 
-macOS can limit its Accessibility permission to chosen apps. One helper, signed with a self-made certificate, got it
-for four: samples in SwiftUI, in the Tauri® framework and in Electron 40.9.3, and a copy of Atlas.
+## How we tested
 
-- **Borrowed hand:** agent-desktop 1.4.1 (Apache-2.0), driven by Claude Code with Sonnet 5.6.
-- **Our probe:** two tools. One looks; the other acts on a part by its number and answers with what is new and what
-  is gone.
+Programs on macOS can read and press the windows of others through a permission called Accessibility. It can be
+limited to chosen apps. We gave it to one helper program, signed with a certificate we had made ourselves, for four
+apps. They were a sample in SwiftUI, one in the Tauri® framework, one in Electron 40.9.3, and a copy of Atlas.
 
-Both got the same 20 tasks, five for each app. The probe's results were read from the app's own state or files. The
-seven pass lines were fixed before the runs and never changed.
+Two tools did the same 20 tasks, five in each app:
 
-**No person typed.** The typing was system key events made by the trial.
+- The borrowed tool was agent-desktop 1.4.1 (Apache-2.0), driven by Claude Code with Claude Sonnet 5.6.
+- Our own is about 200 lines long and can do two things. It looks at the app, or it acts on a part by its number and
+  answers what is new and what is gone. We did not record who or what drove it.
 
-Environment: one Mac, one evening, on battery, with other agent sessions at work. The load in the frontmatter covers
-the whole evening. The models' effort settings were not recorded.
+The plan for the trial lists the kinds of task: add, change and remove an entry, find one by its words, pick from a
+pop-up menu, open a dialog and cancel it, save and open again, and one that has to fail. We read the results of our
+tool from the app's own state or files. How those of the borrowed one were read was not recorded. We had fixed seven
+conditions before the runs and never changed them.
 
-## Results
+No person typed. The typing was system key events made by the trial.
 
-| Line | Measured | Passed |
-|---|---|---|
-| 1. Narrow permission | chosen app read (160 parts) and pressed; TextEdit, not chosen, refused; the bare program without the permission untrusted | yes |
-| 2. Web content | 19 of 20 parts do what a click does (18 needed); 10 of 10 Korean sentences saved (9 needed) | yes |
-| 3. Nobody disturbed | 50 presses that took effect: front app 0 changes, pointer 0; 270 keys and 205 writes into TextEdit all arrived | yes, typed by events; Electron left out |
-| 4. It lasts | three re-signed versions, no new question; no restart; setup not found at the first try | partly |
-| 5. Fast and gone | 557 parts, 20 looks: median 301 ms, longest 324 ms; no process 60 s after the last call | yes |
-| 6. Far enough, for any agent | borrowed hand 5 of 20 (14 needed) | **no** |
-| 7. Better than Claude Code's own function | not measured | not judged |
+**Environment.** One Mac with an Apple M5 Pro (18 cores, 64 GB) and macOS 27.3, on battery, for one evening. Seven
+agent sessions were open. Over the whole evening the 1-minute load was 5.7 at the start and 11.8 at most. The effort
+settings of the models were not recorded.
 
-| App, 5 tasks each | Borrowed hand | Our probe |
+## What we found
+
+### The borrowed tool missed the mark for tasks
+
+The borrowed tool needed 14 of 20. The table counts the tasks that each tool finished:
+
+| App, 5 tasks each | Borrowed tool | Our tool |
 |---|---|---|
 | SwiftUI sample | 2 | 5 |
 | Tauri sample | 3 | 5 |
-| Atlas copy | 0, its hidden window was not found | 5 |
-| Electron sample | 0, not read, also with 40 s | 1 |
+| Copy of Atlas | 0, it did not find the hidden window | 5 |
+| Electron sample | 0, it could not read the app, even with 40 s | 1 |
+| All | 5 of 20 | 16 of 20 |
 
-**Menus and dialogs (shown).** In the SwiftUI and Tauri samples, pop-up menus and dialogs opened with the plain
-accessibility press while the app stayed behind. Our plan, like the borrowed hand, had said that they need the front.
+Our plan had said, like the borrowed tool, that pop-up menus and dialogs need the app in front. That is not so. In the
+SwiftUI and Tauri samples they opened with a plain accessibility press while the app stayed behind.
 
-**Electron (unknown).** Writing works. A press answers "done", but watched from inside the page no click arrives,
-not even in front or with the broad permission. It had worked once earlier that evening.
+In the Electron sample our tool finished only 1 of 5 tasks, and we do not know why. Writing text works. A press
+answers "done", but when we watched from inside the page, no click arrived, not even in front or with the permission
+for the whole Mac. It had worked once earlier that evening.
 
-**Line 4 (shown).** The question for one app put no entry in the system's list, so the maintainer found nothing to
-switch on and had to say so. After the general question the entry was there, and the setup took under 2 minutes.
+### Four of the seven conditions were met
 
-**"Done" is no proof (shown).** WebKit takes a text only in a focused field; otherwise it answers "done" and writes
-nothing. Look at the app again after every act.
+Conditions 2 and 6 give in brackets what we had asked for:
+
+| Condition | Measured | Met |
+|---|---|---|
+| 1. The permission is narrow | It read a chosen app (160 parts) and pressed it. Access to TextEdit, which was not chosen, was refused. The bare program without the permission was not trusted | yes |
+| 2. It works on web content | 19 of 20 parts do what a click does (18 needed). 10 of 10 Korean sentences were saved (9 needed) | yes |
+| 3. Nobody is disturbed | 50 presses that took effect changed the app in front 0 times and moved the pointer 0 times. All 270 keys and 205 writes that the trial itself sent to TextEdit arrived | yes, with typing by events and Electron left out |
+| 4. It lasts | Three versions, each signed again, brought no new question. We did not restart the Mac, and the setup was not found at the first try | partly |
+| 5. It is fast, and gone afterwards | 20 looks at 557 parts: median 301 ms, longest 324 ms. No process was left 60 s after the last call | yes |
+| 6. It gets far enough, for any agent | The borrowed tool finished 5 of 20 tasks (14 needed) | **no** |
+| 7. It is better than the function built into Claude Code | Not measured | not judged |
+
+The setup for condition 4 went wrong at first. Asking for a permission for one app put no entry in the system's list.
+The maintainer found nothing to switch on and had to tell us. After the general question the entry was there, and the
+setup took under 2 minutes.
+
+### "Done" does not prove that anything happened
+
+WebKit, the engine that shows web pages, takes a text only in a field that has the focus. Otherwise it answers "done"
+and writes nothing. So a tool should look at the app again after every act.
 
 ## What we changed
 
-The figures went into the plan's research file and the plan was revised, both in the pull
-request that brought this post. The plan says
-that if only the borrowed hand fails, the probe is grown into Atlas's own. That would overturn the maintainer's
-choice of the hand, so it waits for the maintainer. Nothing was built.
+We built nothing. Pull request #5301, which also brought this post, put the figures into the research file of the plan
+and revised the plan. The plan says what follows when only the borrowed tool fails: our own small tool is grown into a
+part of Atlas. That would overturn the maintainer's choice of the borrowed one, so it waits for the maintainer.
 
-## What it does not show
+## What this does not show
 
-**Not judged at all:**
+- Only Claude Code drove the borrowed tool. The sign-in of Codex had run out, and we left out OpenCode with the
+  maintainer's leave.
+- We did not test the function for this that Claude Code has itself, so condition 7 is open. Switching it on would
+  have held for all of the maintainer's projects, and we stopped there.
+- We did not run the tasks with the app in front, where the mark is 17, and we did not restart the Mac.
+- The figures 5 and 16 do not compare the two tools alone. Claude Code drove the borrowed one, and we did not record
+  what drove ours.
+- The session that wrote our tool also judged it. We did not record repeats of the tasks, so 5 and 16 have no spread.
+- 5 of 20 describes one version under this narrow permission, and not the borrowed tool in general.
+- No person typed beside it, and our helper was not signed with a Developer ID, the usual certificate for Mac apps.
 
-- **Any agent but Claude Code.** Codex's sign-in had run out; OpenCode was left out with the maintainer's leave.
-- **Claude Code's own function.** Its documentation says it cannot click or type reliably with chosen apps and asks
-  for the whole Mac. Switching it on would have held for all of the maintainer's projects, so we stopped there and
-  did not test that statement.
-- **Tasks with the app in front**, where the line is 17.
-- **A restart of the Mac.**
-
-**Thin:**
-
-- The session that wrote the probe also judged it. Repeats of the tasks were not recorded, so 5 and 16 carry no
-  spread.
-- 5 of 20 describes one version under this narrow permission, not the borrowed tool in general.
-- No person typed beside it. One Mac, one evening, no Developer ID.
-
-The result holds for macOS 27.3 and these versions. To test it again, give a helper one chosen app, let it look at
-an app that was not chosen, and expect a refusal. The trial code was deleted.
+The result holds for macOS 27.3 and these versions. To test it again, give a helper one chosen app, let it look at an
+app that was not chosen, and expect a refusal. We deleted the code of the trial.
 
 ## Sources
 
-- The trial session's facts file of 2026-12-25: every figure above.
-- Pull request #5285: the plan and its pass lines, before the runs.
-- Decision `c0c52617-d997-4159-9a8a-3f960f54fc8b`: the choice of a borrowed hand.
+- The facts file of the trial of 25 December 2026, for every figure above. It is not public.
+- Pull request #5285: the plan, its conditions and the kinds of task, before the runs. Pull request #5301: what
+  changed afterwards.
+- Decision `c0c52617-d997-4159-9a8a-3f960f54fc8b`: the choice of a borrowed tool.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-25, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 
 Tauri® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

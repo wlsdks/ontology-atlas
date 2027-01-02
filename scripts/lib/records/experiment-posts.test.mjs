@@ -13,9 +13,12 @@ import {
   ENVIRONMENT_REQUIRED_FROM,
   ENVIRONMENT_STRINGS,
   isExperimentPost,
+  POST_SECTIONS,
   postHistoryProblems,
   postSchemaProblems,
+  postShapeProblems,
   readExperimentPosts,
+  rewordingProblem,
 } from './experiment-posts.mjs';
 import { parseFrontmatter } from '../frontmatter-codec.mjs';
 import { environmentYaml, parseArguments, readEnvironment } from '../../records/experiment-env.mjs';
@@ -86,6 +89,45 @@ test('a Follow-up line ends at its link and links another post of the same day o
   assert.match(appendOnlyProblem(base, line('2026-12-18-older.md'), { self }), /older than the post itself/);
   assert.match(appendOnlyProblem(base, line('2026-12-19-bar.md'), { self }), /links the post itself/);
   assert.equal(appendOnlyProblem(base, line('2026-12-19-a-later-run.md'), { self }), null, 'a post of the same day whose name sorts first');
+});
+
+test('a rewording keeps every field but the title, every dated line and the numbers', () => {
+  const follow = 'Follow-up (2026-12-20): a second round [newer post](2026-12-20-bar-two.md).';
+  const base = post('2026-12-19-bar', { body: `It caught 0 of 4 in 1,200 s, at 12:30.\n\n${follow}` });
+  const reworded = (body, options) => post('2026-12-19-bar', { body: `${body}\n\n${follow}\n\nReworded (2027-01-02): an earlier version is in the history.`, ...options });
+  assert.equal(rewordingProblem(base, reworded('Of 4 faults it caught 0. That took 1200 s.')), null);
+  assert.equal(rewordingProblem(base, reworded('Of 4 faults it caught 0.').replace('title: Probe 2026-12-19-bar', 'title: The bar caught none')), null);
+  assert.equal(rewordingProblem(base, reworded('It caught 0 of 4 (#4700, `65ffe2242a`). Text CC BY 4.0.')), null, 'a reference is not a figure');
+  assert.match(rewordingProblem(base, reworded('It caught 3 of 4.')), /numbers the committed post did not: 3/);
+  assert.equal(rewordingProblem(base, `${reworded('It caught 3 of 4.')}\nCorrection (2027-01-02): it said 0 of 4; the run log says 3.\n`), null);
+  const corrected = `${reworded('It caught 3 of 4, 75% of them.')}\nCorrection (2027-01-02): it said 0 of 4; the run log says 3.\n`;
+  assert.match(rewordingProblem(base, corrected), /did not: 75/, 'a correction lets in only the numbers it gives');
+  const later = 'Follow-up (2027-01-02): a third round [newer post](2027-01-02-bar-three.md).';
+  assert.equal(rewordingProblem(base, `${reworded('None.')}\n${later}\n`, { self: 'docs/experiments/2026-12-19-bar.md' }), null, 'a new follow-up may come with it');
+  assert.match(rewordingProblem(base, `${reworded('None.')}\n${later}\n`, { postExists: () => false }), /does not exist/);
+  assert.match(rewordingProblem(base, reworded('None.', { metrics: 'metrics:\n  faults_planted: 4' })), /`metrics` changed/);
+  assert.match(rewordingProblem(base, reworded('None.').replace('verdict: rejected', 'verdict: adopted')), /`verdict` changed/);
+  assert.match(rewordingProblem(base, reworded('None.').replace(follow, '')), /lost a dated line: Follow-up/);
+  assert.match(rewordingProblem(base, base.replace('It caught', 'It found')), /without a line `Reworded/);
+});
+
+test('a post has the title, sections, summary and closing line of the template', () => {
+  const summary = 'It held in each of the ten runs we made. '.repeat(5).trim();
+  const sections = POST_SECTIONS.filter((section) => section !== 'Details').map((section) => `## ${section}\n\n${section === 'In short' ? summary : 'Text.'}`);
+  const asOf = 'This post describes our code and our ways of working as they were on 2026-12-19, except where it names a later day.';
+  const body = `# It held\n\n${sections.join('\n\n')}\n\nWritten by AI agents from the sources above.\n\n${asOf}\n`;
+  const first = (title, text) => postShapeProblems({ title, date: '2026-12-19' }, text)[0];
+  assert.deepEqual(postShapeProblems({ title: 'It held', date: '2026-12-19' }, body), []);
+  assert.deepEqual(postShapeProblems({ title: 'It held', date: '2026-12-19' }, body.replace('## Sources', '## Details\n\nMore.\n\n## Sources')), []);
+  assert.deepEqual(postShapeProblems({ title: 'It held', date: '2026-12-19' }, body.replace('Text.', '```md\n## Not a section\n```')), []);
+  assert.match(first('Did it hold?', body.replace('# It held', '# Did it hold?')), /title asks/);
+  assert.match(first('It did', body), /first line is not/);
+  assert.match(first(`It ${'really '.repeat(13)}held`, body), /letters, at most 90/);
+  assert.match(first('It held', body.replace('## How we tested', '## Method')), /its sections are/);
+  assert.match(first('It held', body.replace(summary, 'It held.')), /has 2 words; it takes 35 to 120/);
+  assert.match(first('It held', body.replace(summary, `- ${summary}`)), /without a list/);
+  assert.match(first('It held', body.replace('Written by AI agents from the sources above.', '')), /closing line/);
+  assert.match(first('It held', body.replace('on 2026-12-19,', 'on 2026-12-20,')), /as they were on 2026-12-19/);
 });
 
 test('any change to a committed post other than an append is refused, whatever its git status', () => {
@@ -191,7 +233,12 @@ test('decisions:check refuses a deleted, renamed or rewritten post and accepts a
     commit('rewrite');
     result = gate();
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /committed text changed/);
+    assert.match(result.stderr, /without a line `Reworded/);
+    restore();
+
+    writeFileSync(path.join(root, 'docs/experiments/2026-12-19-bar.md'), post('2026-12-19-bar', { body: 'A better story.\n\nReworded (2027-01-02): an earlier version is in the history.' }));
+    commit('reword');
+    assert.equal(gate().status, 0, gate().stderr);
     restore();
 
     rmSync(path.join(root, 'docs/experiments/2026-12-19-bar.md'));

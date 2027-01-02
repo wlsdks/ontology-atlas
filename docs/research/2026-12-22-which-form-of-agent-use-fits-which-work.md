@@ -47,7 +47,7 @@ The choice is our reading; the last column grades what lies under it.
 
 | Form | Wins on | Gain | Cost | Fails when | Evidence | Try |
 |---|---|---|---|---|---|---|
-| One long-running agent | Connected steps | Equals or beats several at equal reasoning tokens, on multi-hop reasoning questions (S1) | Lowest; a formation cost us 2.4 to 18.8 times more tokens | Its context degrades (S1) | measured | T4 |
+| One long-running agent | Connected steps | Equals or beats several at equal reasoning tokens, on multi-hop reasoning questions (S1) | Lowest; a formation took about 16.9 times the tokens in one of our comparisons and more, by an unknown factor, in the other | Its context degrades (S1) | measured | T4 |
 | Lead plus subagents | Independent, wide reading | 90.2 % better on an internal research test (S5) | About 15 times a chat's tokens, against 4 for one agent (S5) | Subagents rebuild the same understanding, or whole transcripts return to the lead (S11) | gain measured; clean context is a belief (S11) | T6 |
 | Parallel attempts, one chosen | Checkable tasks | From 22.9 to 32.3 % with a reviewer as gate (S4) | 8.9 attempts on average (S4) | The selector is weak: one critic fell below the start (S4) | measured, small models | T5 |
 | Generator plus verifier | Work with a signal to check | Revising after review: 22.9 to 38.4 % (S4); one production check added 1.5 points (S7) | 2.44 samples on average (S4) | Nothing can be run: judges then fail together (S6) | measured | T3 |

@@ -1,5 +1,5 @@
 ---
-title: "Two reviews of one real job: 5 serious faults, then 1"
+title: An agent that checked three reviews found a serious fault that all three had missed
 doc_type: experiment
 status: historical
 area: formation
@@ -58,122 +58,157 @@ links:
   - docs/experiments/2026-12-23-which-places-a-review-needs.md
 ---
 
-# Two reviews of one real job: 5 serious faults, then 1
+# An agent that checked three reviews found a serious fault that all three had missed
 
-## Question
+## In short
 
-What does our new agent team find on real work? In one job, its first review listed 5 serious faults and its
-second, of a larger change, 1. Whether one escaped is open: we count on 2027-01-06.
+A team of AI agents built and reviewed one real change to our app. We wanted to see what its reviews find outside a
+test. Three reviewers read the change, each from its own viewpoint, and a fourth checked and joined their reports. We
+did this twice. The first list had 5 serious faults. All three reviewers had missed one of them, and the fourth had
+found it. The second list, for a larger version of the change, had 1.
 
-One run, one task, no control group.
+The change is merged, and nobody reviewed the last repairs. Whether a serious fault got through is open. We will
+count those found by 2027-01-06, 14 days after the merge. This is one run of one job, without a comparison.
 
-## Why it mattered
+## Why we asked
 
-Atlas, a desktop app, installs AI agents, signs people in, and repairs or removes both. Shipped versions
-deleted past chats on Remove and Reconnect. We had tested these reviews on exams.
+Our desktop app, Ontology Atlas, lets people work with AI agents. It installs the agents, signs people in, and repairs
+or removes both. In versions we had shipped, two buttons, Remove and Reconnect, also deleted the person's past chats.
 
-## Method
+That had to be repaired, and it gave us a real job for the team. We had tried these reviews [on
+tests](2026-12-22-review-by-places-exam.md).
 
-**The rule,** fixed at 07:50, before work began:
+## How we tested
 
-- One builder makes and repairs everything. Three reviewers work alone, one place each: the person; time and
-  machines; whoever gains when it fails. A fourth checks and joins their reports.
-- One serious fault from this change found within 14 days of the merge means the method is not enough.
-- If reviewers find nothing real, one might have sufficed.
+At 07:50, before the work began, we wrote down how to do it and how to judge it:
+
+- One agent writes everything and repairs everything.
+- Three reviewers work alone. One looks from the side of the person, one at time and machines, and one from the side of
+  whoever gains when the change fails. A fourth checks and joins their reports.
+- If a serious fault from this change turns up within 14 days of the merge, the method is not enough.
+- If the reviewers find nothing real, one of them might have been enough.
 - Cost alone decides nothing.
 
-**Departures.** To save time, three builders worked in parallel. A planner, a designer and a content-designer
-were added.
+We did not keep to the first point. To save time, three agents wrote code in parallel. We also added one that plans
+features, one that designs screens and one that writes the texts in the app.
 
-**Counting.** Serious: loses or misstates a person's data, reveals something without consent, or blocks them.
-Counts come from the fourth's joined list.
+A fault was serious if it loses or misstates a person's data, reveals something without consent, or blocks the person.
+All counts come from the list that the fourth reviewer joined.
 
-**Environment.** One Apple M5 Pro Mac, macOS 27.2.1, 13,541 tracked files, 2026-12-23, 07:51 to 11:54 KST (243
-minutes, one interruption). Every agent below was Claude Opus 5.6. Load was not recorded.
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, and 13,541 tracked files, on 2026-12-23 from 07:51 to
+11:54 KST. That is 243 minutes, with one interruption. Every agent in the cost table under "Details" ran on Claude
+Opus 5.6. We did not record the load.
 
-## Results
+## What we found
 
-**Cost.** The agents cost $117.09, the two reviews $26.61 of it; the lead cost $19.88 more.
-
-| Work | Dollars | Seconds, where logged |
-|---|---|---|
-| First builder: build, repairs, merging | 44.00 | 1,159; 6,584; 2,085 |
-| Chat builder: build, screen repairs | 15.43 | 2,381; 1,734; 509 |
-| Install builder | 11.93 | |
-| Review 1: person, time, gainer | 3.18; 2.96; 2.29 | 402; 383; 337 |
-| Review 1: fourth | 3.45 | 651 |
-| Review 2: person, time, gainer | 3.45; 3.71; 3.30 | 390; 507; 545 |
-| Review 2: fourth | 4.27 | 614 |
-| Planner, designer, content-designer | 2.84; 6.95; 6.54 | last looks of the latter two: 109; 67 |
-| Bug-fixer, stalled tests | 2.79 | 1,525 |
-
-Dollars: token counts at the repository's prices. Left out: this post's writer, a short lookup on another
-model, and the lead's work after the pull request opened. The 1,159 seconds start after the interruption.
-
-**The two reviews**
+The second list had fewer serious faults, but it is no before and after, because the second review read more code. The
+table counts the findings in the list that the fourth reviewer joined each time:
 
 | Joined list | Serious | Medium | Low | All |
 |---|---|---|---|---|
-| First | 5 | 9 | 6 | 20 |
-| Second | 1 | 12 | 11 | 24 |
+| First review | 5 | 9 | 6 | 20 |
+| Second review | 1 | 12 | 11 | 24 |
 
-The second read more code, so this is no before and after.
+Our mark for the whole method, no serious fault within 14 days, is still open. The rule about finding nothing real does
+not apply, because the reviewers did find real faults.
 
-**Three alone against the fourth**
+### What the fourth reviewer added
 
-- *First review.* The fourth found one serious fault that all three had missed: the first build took a working
-  chat from people whose sign-in covers the whole computer.
-- *Second review.* No reviewer reported a serious fault. Two rated a stuck sign-in button medium; the fourth
-  followed it to chats that could stay blocked for ten minutes. The first list had that as medium.
-- *Each place counted.* Only one of the three reported 13 of the first 20: person 6, time 4, gainer 3. In
-  the second it was 5, 6 and 6 of 24.
+In the first review, the fourth reviewer found one serious fault that the other three had all missed. Some people sign in
+to an agent once for the whole computer, and their chats already worked. The first version of the change took that
+working chat away from them.
 
-**Planner, designer, content-designer.** The planner listed ten uncomfortable moments and overturned three of
-its own proposals. Only the designer said that Remove deleted without asking; it later refused three of nine
-screens. The content-designer changed five texts, one false.
+In the second review, no single reviewer reported a serious fault. Two had called a stuck sign-in button a medium one.
+The fourth followed it further and saw that chats could stay blocked for ten minutes. The first list had held the same
+button as medium.
 
-**The lead, using the app.** With empty homes and real installs, the lead met six problems. Five entered the
-second list; no reviewer reported them.
+The viewpoints did differ in what they saw. Of the first 20 findings, 13 came from only one of the three reviewers: 6
+from the person's side, 4 from time and machines, and 3 from the side of whoever gains. In the second review it was 5, 6
+and 6 of 24.
 
-**Repairs wrong or replaced**
+### What use and the other agents added
 
-- The fourth replaced or dropped eight of the reviewers' proposed repairs, then five, and found four lead
-  decisions that would have made the screen untrue.
-- One accepted repair was built, then replaced: Try again ended a waiting sign-in. The designer objected that
-  this cuts off a person signing in; the button now rests meanwhile.
-- Two accepted repairs had gaps: Cancel did nothing in the first moments, and the Remove dialog named Node.js®
-  even when the person's own copy would stay.
+The main session, the agent that hands out the work, used the app itself, with real installs in empty home folders. It
+met six problems. Five of them went into the second list, and no reviewer had reported those.
 
-**After the reviews, GitHub's checks** went red three times, on five causes: two tests that expected a Mac's
-paths on Windows, a Linux lane setting, a rare older fault in the search index, and a list the lead had not
-updated. No reviewer had named any; none was a fault in the new setup code.
+Only the agent that designs screens said that Remove deleted without asking. It later refused three of nine screens.
+The planning agent listed ten uncomfortable moments for a person and took back three of its own proposals. The agent
+that writes texts changed five of the app's texts, and one of those had said something false.
 
-**Against the rule.** The first mark is open. The reviewers found real faults, so the second does not apply.
+### Repairs that were wrong
+
+The fourth reviewer replaced or dropped eight of the repairs that the others proposed in the first review, and five in
+the second. It also found four decisions of the main session that would have made the screen say something untrue.
+
+Three repairs that we had accepted still went wrong:
+
+- **Try again.** The repair made this button end a sign-in that was waiting. The designing agent objected that this cuts
+  off a person who is just signing in. The button now rests in the meantime.
+- **Cancel.** It did nothing in the first moments.
+- **The Remove dialog.** It said that the Node.js® runtime would be deleted, even when that was the person's own copy,
+  which stays.
+
+### What the reviews did not see
+
+After the reviews, the checks on GitHub failed three times, for five causes. Two were tests that expected the paths of a
+Mac on Windows. The others were a setting of the checks on Linux, a rare older fault in the search index, and a list that
+the main session had not updated. No reviewer had named any of them. None was a fault in the new setup code.
+
+### What it cost
+
+The agents cost $117.09, and $26.61 of that went to the two reviews. The main session cost another $19.88.
 
 ## What we changed
 
-Pull request #4961, merged at 13:22 KST the same day, holds the work; decision `2984c40f` keeps past chats.
-After the last repairs the lead used the app again in four situations, instead of a third review; all passed.
-Three past chats from release 2.17.13 survived the update and Remove unchanged.
+Pull request #4961 holds the work and was merged at 13:22 KST the same day. Decision `2984c40f` says that past chats
+stay. After the last repairs, the main session used the app again in four situations instead of asking for a third
+review. All four passed. Three past chats from release 2.17.13 came through the update and Remove unchanged.
 
-## What it does not show
+## What this does not show
 
-- **That this team beats another.** Nobody else did the job.
-- **That nothing serious is left.** No reviewer read the last repairs; the lead only used them.
-- **How it compares with the feature's first version,** as the rule planned: its 51 faults came from an answer
-  key, ours from reviews.
-- **How often a builder's "done" was untrue.** Nobody totalled it.
-- **An independent view.** Every agent is one model. Most findings were read in code, not run.
-- **Other systems.** Nobody signed in for real, or used Windows or Linux by hand.
+- That this team does better than another. Nobody else did the job.
+- That nothing serious is left. No reviewer read the last repairs, and the main session only used them.
+- How this compares with the first version of the same feature, which our plan had asked for. The 51 faults of that
+  version came from a prepared list, and ours came from reviews.
+- How often an agent said "done" when it was not. Nobody counted.
+- An independent view. Every agent is the same model, and most findings came from reading the code and not from running
+  it.
+- Other systems. Nobody signed in for real, and nobody used Windows or Linux by hand.
+
+## Details
+
+The cost of each agent in dollars, and its time where the log has it:
+
+| Work | Dollars | Seconds |
+|---|---|---|
+| First coding agent: writing, repairs, merging | 44.00 | 1,159; 6,584; 2,085 |
+| Coding agent for the chat: writing, repairs of the screen | 15.43 | 2,381; 1,734; 509 |
+| Coding agent for the installs | 11.93 | not in the log |
+| First review: person, time, whoever gains | 3.18; 2.96; 2.29 | 402; 383; 337 |
+| First review: fourth reviewer | 3.45 | 651 |
+| Second review: person, time, whoever gains | 3.45; 3.71; 3.30 | 390; 507; 545 |
+| Second review: fourth reviewer | 4.27 | 614 |
+| Planning, designing, writing texts | 2.84; 6.95; 6.54 | last looks of the latter two: 109; 67 |
+| Agent that repaired stalled tests | 2.79 | 1,525 |
+
+Dollars are token counts at the prices this repository uses. Left out are the agent that wrote this post, a short lookup
+on another model, and the work of the main session after the pull request was opened. The 1,159 seconds start after the
+interruption.
 
 ## Sources
 
-The rule, log, review reports and lead's notes; pull request #4961, merged as
-`995d7bf026`, and its check runs. Reviewed: `808606d302`, then `adaf4e380f`; replaced repair: `6cf4080439`.
+- The rules, the log, the review reports and the notes of the main session. They are not public.
+- Pull request #4961, merged as `995d7bf026`, and its check runs.
+- The versions that were reviewed, `808606d302` and then `adaf4e380f`, the repair that was replaced, `6cf4080439`, and
+  the one of the Remove dialog, `99c28da3fa`.
 
-Where they differ, the reports win over the log, which counts six repairs replaced in the second review
-(report: five).
+Where the reports and the log differ, we follow the reports. The log counts six repairs replaced in the second review,
+and the report five.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-23, except where it names a later day.
 
 Text CC BY 4.0; code MIT. Node.js® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

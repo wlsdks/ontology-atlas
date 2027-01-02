@@ -1,5 +1,5 @@
 ---
-title: A term audit of 9,007 strings found 10 drift families
+title: Our app's 9,007 texts mixed up terms in 10 ways; one label had 5 Korean translations
 doc_type: experiment
 status: historical
 area: product
@@ -54,103 +54,159 @@ environment:
   base_commit: "7d9d62510aba0158226f952430c969611b9378aa"
 ---
 
-# A term audit of 9,007 strings found 10 drift families
+# Our app's 9,007 texts mixed up terms in 10 ways; one label had 5 Korean translations
 
-## Question
+## In short
 
-Does every word Atlas shows mean one thing, in words its first users already
-use? Not yet. Of 9,007 strings per locale, 1,380 keys hold term-like labels;
-the audit found 10 families of inconsistency, including "Needs review" in 5
-Korean forms. Five pre-registered tests with 156 model readers then decided
-5 terms by rule, left 3 ties for the planner, and failed both wordings of
-the workarounds chip's change. Two terms outside the tests stood out:
-Harness, unknown to 72 of 72 rail readers, and Review overlapping Git® for
-about 57 of 72. The verdict waits for the planner's decisions and a check
-with people.
+Every word in our app should mean one thing that new users know. On 20 December 2026 it was not so. In its
+9,007 texts, each in English and Korean, we found 10 groups of inconsistent terms. "Needs review" alone had 5 Korean
+forms.
 
-## Why it mattered
+We then tested words on 156 AI readers, by rules set beforehand. That settled 5 words, left 3 ties, and
+failed both versions of one label. None of the 72 readers of our menu knew what its item "Harness" was, the screen for rules and checks that guide AI agents. Nothing in the app had changed when this was written. The
+readers were a language model, 6 for most words, so one can turn a result.
 
-The workarounds retest showed a name can pass while the number beside it
-confuses, and that an internal word, "lens", had reached the owner without
-ever appearing on screen
-([retest](2026-12-20-workarounds-name-first-contact-retest.md)).
+## Why we asked
 
-## Method
+Ontology Atlas is a desktop app in which people and AI agents keep one map of a codebase. It has words of its own
+for the things on that map and for its screens.
 
-1. **Personas,** by the marketer: a developer who hands work to coding agents
-   (first), an engineer learning an unfamiliar codebase, and a planner who
-   reads the map without code. Team size and tool familiarity are
-   assumptions; no visitor has been observed.
-2. **Inventory,** by script over the English and Korean catalogs at commit
-   7d9d62510a, with an exposure count per term (strings containing it).
-3. **Verdict and tests,** by the product-planner: keep, redefine, unify,
-   remove, or test. Each test gave 6 fresh readers (`claude -p --model
-   sonnet`, no tools) one candidate on a text stand-in of the real surface;
-   12 per wording for the chip. Rules were written before any reader ran;
-   ties keep the current word. An independent agent scored the answers.
+Another [name test](2026-12-20-workarounds-name-first-contact-retest.md) had just shown two problems. Readers
+understood the name of a label and were still confused by the number beside it. And "lens", a word of our own, had
+reached the maintainer through the reports of the main session, the agent that hands out the work, although it never
+stood on a screen.
 
-Korean terms appear by their English gloss.
+## How we tested
 
-## Results
+**Whom the words are for.** An agent that writes the app's texts described three users. The first is a developer who
+hands work to coding agents. The others are an engineer who learns an unfamiliar codebase, and a planner who reads
+the map without reading code. These are assumptions, since we had not observed any visitor.
 
-**Exposure of internal model words** (English / Korean strings; Korean
-counts are substring matches): Concept 404 / 442, Ontology 202 / 171,
-Project 144 / 128, Relation 118 / 133, Domain 84 / 80, Capability 66 / 66,
-Element 39 / 40. Ten code names, "lens" among them, appear in no string.
+**Counting.** A script read all English and Korean texts at commit 7d9d62510a and counted in how many of them each
+term stands.
 
-**Inconsistencies,** among the 10 families: route and label disagree on 8
-destinations; 45 English labels have several Korean translations; relation
-names and agent permission modes are each defined twice; English is left
-inside Korean labels. The planner ranked 10 redefinitions by harm (exposure
-times confusion), first the first-run action; schema words stay, only display
-names may change.
+**Testing.** An agent that plans the product decided for each term whether to keep it, explain it better, unify it,
+remove it or test it. Five tests followed. Each reader was a new session of the model Sonnet without tools. It saw
+one word in a text that stood in for the real screen, and there were 6 readers for each word. One test, of a label
+with a number, had 12 for each version. The rules were written before any reader ran, and in a tie the old word stays. How many of the 6 had to understand a word was not recorded in the first version of this post. An agent that
+had no part in the work scored the answers.
 
-**Term tests** (understood out of 6; chip: unsure whether good or bad, out
-of 12):
+We give Korean words by their meaning in English.
 
-| Test | Candidates and scores | Decided by rule |
+**Environment.** A Mac with an Apple M5 Pro and macOS 27.2.1, readers started with `claude -p --model sonnet`. The
+exact model version was not recorded.
+
+## What we found
+
+### Ten groups of inconsistent terms
+
+Of the 9,007 texts in each language, 1,380 hold something like a term. We found 10 groups of
+trouble. Five examples:
+
+- "Needs review" has 5 different Korean forms.
+- At 8 places, the address of a page and its label use different words.
+- 45 English labels have more than one Korean translation.
+- The names of the relations on the map are defined twice, and so are the names of the modes that say what an agent
+  may do.
+- Some Korean labels still held English words.
+
+The planning agent ranked 10 terms that need a better explanation by how often they appear and how much they
+confuse. The label of the very first action came first. Ten of our internal code names, "lens" among them, stood in
+no text at all.
+
+### What the readers understood
+
+The table gives, for each word, how many of its 6 readers understood it. The last column says what the rule decided:
+
+| What was tested | Readers who understood it, of 6 | Decision |
 |---|---|---|
-| T1 Capability kind | Capability 6, Feature 6; Korean competency word 5, feature word 6 | English keeps Capability; Korean tie, rule silent |
-| T2 Element kind | Element 6, Component 6, Code 6; Korean element 5, component 6, code 6 | English keeps Element; Korean tie without the current word, undecided |
-| T3 For you | For you 2 (6 of 6 read a recommendation feed), Waiting on you 6, Your turn 6; Korean: all three 6 | English must change, tie undecided; Korean keeps "your turn" |
-| T4 Workshop | Workshop 0, Running agents 6, Worktrees 0; Korean the same pattern | switch to "Running agents" in both |
-| T5 Change chip | current "+3 in 8 weeks": 12 unsure; proposed "3 more than 8 weeks ago" in a warning colour: 10 unsure | both fail; no rule for that case |
+| "Capability", a kind of thing on the map, in English | Capability 6, Feature 6 | Capability stays |
+| The same in Korean | "competency" 5, "feature" 6 | Counted as a tie; the rule did not settle it |
+| "Element", another kind, in English | Element 6, Component 6, Code 6 | Element stays |
+| The same in Korean | "element" 5, "component" 6, "code" 6 | Tie between the two new words |
+| "For you", the page of decisions that wait for the person, in English | For you 2, Waiting on you 6, Your turn 6 | Has to change, tie between the two others |
+| The same in Korean | All three 6 | "Your turn" stays |
+| "Workshop", the page of running agents, in both languages | Workshop 0, Running agents 6, Worktrees 0 | Changes to "Running agents" |
 
-The Korean competency word passed T1 yet read as a person's skill to 8 of
-the 24 Korean readers who saw it across T1 and T2. One reader decides T2's
-Korean result. In T5, 8 of the 10 unsure readers knew the direction was bad
-but not whether 12 is a good level; 2 doubted the direction.
+"For you" shows how a word can mislead. The page holds what only the person can decide. All 6 readers described a
+feed of recommendations, even the 2 whose answer was scored as right.
 
-**Outside the tests,** across the 72 readers of the navigation rail: 72 did
-not know what Harness is, and about 57 saw Review and Git as overlapping, a
-keyword estimate.
+A word can also pass and still be a poor one. 5 of 6 readers understood the Korean "competency" in its own test, but
+over two tests 8 of the 24 readers who saw it took it for a skill of a person.
+
+### A label that failed in both versions
+
+The fifth test was on a label that counts workarounds in the code and says how the number changed. We asked whether
+the reader can tell if the change is good or bad:
+
+| Version | Readers who were unsure, of 12 |
+|---|---|
+| "+3 in 8 weeks", the one in use then | 12 |
+| "3 more than 8 weeks ago", in a warning colour | 10 |
+
+Both failed, and we had no rule for that case. With the new version, 8 of the 10 unsure readers knew that the
+direction was bad, but could not say whether 12, the total in the test, is many. The other 2 doubted the direction
+itself.
+
+### What the readers said about the rest of the menu
+
+72 readers saw our whole menu. None of them knew what Harness is. About 57 of the 72 saw Review and Git® as
+overlapping. That figure is an estimate, from a count of keywords in their answers.
 
 ## What we changed
 
-Nothing in the product yet. By rule, "Running agents" replaces Workshop and
-For you must change; the planner decides the three ties, the chip after its
-double fail, and what to do about Harness and the Review–Git overlap.
+Nothing in the app when this was written. By the rules, "Running agents" was to replace "Workshop", and "For you"
+needed another name. The planning agent had still to decide the three ties, the label that failed twice, and what to
+do about Harness and about Review and Git. We also wanted to check the words with people, so the result is
+undecided.
 
-## What it does not show
+## What this does not show
 
-- **Model readers, 6 per candidate:** one reader can flip a result.
-- **Stimulus effects.** The rail marked the tested label with brackets:
-  Workshop readers took them for "selected" or beta, and most wrong readings
-  of the Korean workroom word read them as a name placeholder. About 10 of
-  36 Korean rail readers could not find the marked label. The chip was a
-  text stand-in; its colour was described in words, and all 12 cited it.
-- **No screen was opened** for the inventory; exposure counts strings, not
-  views.
-- **The personas are assumptions** until people read the terms.
+- All readers were a language model, and most words had 6. One reader decides the Korean result for "Element".
+- Our texts for the test steered some answers. Brackets marked the tested word in the menu. Readers of "Workshop"
+  took them to mean "selected" or "beta", and most who misread the Korean word for it took it for a placeholder.
+  About 10 of 36 Korean readers of the menu did not find the marked word at all.
+- The label was shown as text, with its colour described in words. All 12 readers of that version mentioned the
+  colour.
+- We opened no screen to count the terms. The counts are of texts, which says nothing about how often people see
+  them.
+- The three users are assumptions until people have read the words.
+
+## Details
+
+At commit 7d9d62510a, the texts stand in 93 files for each language. The 1,380 that hold a term have 1,142 different
+English labels.
+
+In how many texts our words for the map stand. The Korean counts also find a word inside a longer one:
+
+| Word | English texts | Korean texts |
+|---|---|---|
+| Concept | 404 | 442 |
+| Ontology | 202 | 171 |
+| Project | 144 | 128 |
+| Relation | 118 | 133 |
+| Domain | 84 | 80 |
+| Capability | 66 | 66 |
+| Element | 39 | 40 |
+
+The words that stand in the files themselves were to stay as they are. Only the names shown on screen were open to
+change.
+
+The five words settled by the rules are Capability and Element in English, "Your turn" in Korean, and "Running
+agents" in both languages.
 
 ## Sources
 
-- The personas, the term inventory and its script output, the planner's
-  verdict, the tests' pre-registration, the 156 answers and the independent
-  scoring.
-- Decision 25afd00f and
-  [the rail-tab name test](2026-12-19-rail-tab-names-five-second-test.md).
+- The three users, the counts with the script's output, the planning agent's decisions, the rules of the tests, the
+  156 answers and their scores. They are not public.
+- Decision 25afd00f and the [test of the menu's names](2026-12-19-rail-tab-names-five-second-test.md).
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
+
+Follow-up (2027-01-02): a second test of the menu's words led to new names for two pages and moved the setup of agents into Harness [newer post](2026-12-20-rail-words-round-2-and-tree-tests.md).
+
+Reworded (2027-01-02): the first version is in the repository's history.
