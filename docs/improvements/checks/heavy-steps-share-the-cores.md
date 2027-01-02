@@ -28,7 +28,7 @@ Since 2026-12-26 one step runs at a time, with the same share. Two gave more wor
 heard three times that day, and a setting for one step gave that step twice the share. The build of `site-data`,
 which a landing makes in a folder of its own, had run beside them without a turn; it now takes one.
 
-Since 2027-01-02 a step holds that one turn only while it compiles Rust, and up to three steps run where
+Since 2027-01-02 there is no turn: all Rust builds share the jobs of one, and up to six steps run where
 there is room: [Builds share their jobs](builds-share-their-jobs.md).
 
 ## What it saved

@@ -1,88 +1,89 @@
 ---
-title: "Only the build takes a turn"
+title: "Builds share their jobs"
 doc_type: improvement
 status: current
 area: process
 date: 2027-01-02
-result: "six Rust steps of three sessions waited 41 s together in place of 190, and were all done in 86 s in place of 126"
+result: "27 checks of one branch took 2 min 12 s on a quiet Mac, where they had taken 40 min behind other sessions; three checkouts at once are still to be measured"
 ---
 
-# Only the build takes a turn
+# Builds share their jobs
 
 ## The problem
 
 Several agents work on one Mac, and one heavy step ran at a time. From 30 December to 2 January the saved
 outputs of our check runs hold 180 waits for that turn, 503 minutes together, 32 minutes the longest.
-Seen every two seconds on 2 January, the step that had the turn compiled for about a third of that time.
-For the rest it ran its tests, or prepared, and nobody else could compile.
+Within one run, each check also waited for the one before it, so a light one stood behind a Rust test that
+stood behind another agent.
 
-Who came first did not go first either: the system lets any of the waiting programs in.
+Our first repair, of the same day, gave the turn to the build alone: tests ran beside the next build. It
+took away 78% of the waiting in one round and brought the end forward by 31%. Then the recorder showed what
+was left. Of 68 steps that held the turn to compile, 20 compiled nothing and 13 compiled for at most four
+seconds, and a build of one second waited 140 s behind a large one. A turn is the wrong shape for that.
 
 ## What we did
 
-The turn is for compiling alone. A heavy step finds a `cargo` of ours first on its `PATH`. It asks cargo
-to build without running (`--no-run`), gives the turn back, and then runs the tests
-(`scripts/lib/cargo-turn.mjs`). `clippy`, `build` and anything it does not know keep the turn to the end.
+- **One pool of compile jobs.** Cargo and rustc start a further job only with a token from a pipe, the
+  jobserver of GNU make. Every heavy step now names the same pipe (`scripts/lib/build-jobs.mjs`). Builds run
+  side by side and share the jobs one build had before, so none waits for another to end.
+- **Lanes.** One run does its Rust steps, its script tests and the rest at the same time
+  (`scripts/lib/ci/check-lanes.mjs`).
+- **One command for one crate.** Named tests of one crate go in one cargo call and not one each.
+- **Room and a line.** Up to six steps run while the computer keeps a sixth of its cores and a quarter of its
+  memory free, and who came first goes first (`scripts/lib/heavy-queue.mjs`). Contract and script tests are
+  counted too: they use as many cores as a build. A step that measures time runs alone.
 
-Other steps run beside it, three at most, while the computer keeps a sixth of its cores and a quarter of
-its memory free (`scripts/lib/heavy-queue.mjs`). A Rust step counts for five cores, what its tests use, and
-any other for six. A step that measures time runs alone. Who came first goes first. So there is still one
-Rust build at a time, as before.
-
-Two checkouts that share a build folder do not test in it at once: one would test the other's programs.
+No check is left out, and a failure in any lane fails the run.
 
 ## What it saved
 
-Three checkouts ran two Rust test steps each, all started at once, with real builds on an 18-core Mac.
-Other sessions were at work, so the two ways ran one after the other, in turn:
+Three checkouts at once: to be measured again. A first pair of rounds is withdrawn, since a fault of the new
+way skipped three rule tests in it.
 
-| Round | Waited, all steps together | All six done | Cores busy |
-|---|---|---|---|
-| one step at a time | 157 s | 109 s | 7.6 |
-| only the build takes a turn, a Rust step counted as two cores | 8 s | 83 s | 11.6 |
-| one step at a time | 190 s | 126 s | 10.7 |
-| only the build takes a turn, counted as five, as it is now | 41 s | 86 s | 10.7 |
+A single run of 27 checks with nothing kept took 40 min 24 s in the morning and 2 min 12 s in the
+afternoon. **Do not read that as eighteen times faster**: the first stood in a busy line behind other
+sessions, and behind our own trials, while the second ran on a quiet computer. It shows what the line
+could cost a run, and nothing about how fast a run is.
 
-The waiting fell by 78% with the rule as it is now, and the work was done 31% sooner. That is one round.
-The second figure is the one a person feels, and it is much smaller, because tests that run side by side
-slow each other down: one crate's took 22 s alone and 37 s beside others. No test failed in these rounds.
+## What it costs the computer
 
-Seven recorded minutes, in which 13 steps of several sessions came at once, went through both programs
-again, ten times as fast and with a cargo that only waits for as long as each build and each test had taken:
-1,997 s of waiting became 840, the longest 470 became 140. Ten times as fast also makes the start of a
-program count ten times, so the true figure is lower. With one build at a time it cannot fall under 258 to
-534 s in these minutes, by how much of a step is counted as building: what is left is builds that wait
-for builds.
+Three cold builds at once: to be measured.
 
-Two other repairs of the same day make fewer steps to wait for. A slice is compared with the integration
-branch it grew from and not with `main`: one branch tested 2 crates instead of 35. And one run lists every
-failure: of 99 finished runs 58 had stopped at a failure, with 16 checks not run in the median.
+An agent's build in an older checkout knows no pool and may start six compilers of its own beside ours. A
+build that was killed took its tokens with it, so the next step makes a new pool, and until the builds
+with the old pipe end both count. The worst case is counted in
+[Development checks](../../DEVELOPMENT-CHECKS.md).
 
 ## What we compared it with
 
-- Two whole steps at once. It gave 8 to 14% more work, and the person heard the fans: both compiled
-  ([earlier measurement](heavy-steps-share-the-cores.md)).
-- Room for six cores before a step starts, the share a build gets, with a third of the computer free. It took
-  away 45% of the waiting in a trial with real builds: light checks alone used 11.5 of 18 cores in the
-  median, so nearly every step waited for room.
-- Counting a Rust step as two cores. It waited least, and was our mistake: looking every two seconds misses
-  the short programs tests start. By the use of the whole computer a run of tests takes about five.
-- Five or eight places. They changed nothing: 778 and 831 s against 840.
-- The shortest build first. It would take away another third of what is left, and a long build could wait for
-  ever; not built.
+- Two whole steps at once. It gave 8 to 14% more work, and the person heard the fans: both compiled with a
+  full share ([earlier measurement](heavy-steps-share-the-cores.md)).
+- The turn to compile, above.
+- No turn when nothing compiles, by asking cargo first. Tokens made the question needless.
+- Filling the pool again at the end of a stopped step. The step closed the only open end, and the jobs were
+  gone once more. It leaves word for the next step now.
+- Counting a Rust step as two cores. Its tests use about five, by the use of the whole computer.
+
+## What went wrong on the way
+
+Joining the tests of one crate in one command reported three of four rule tests as passed, and they had never
+started. The command was joined after the step that runs it had been read from the first part. The reviewer
+found it by looking at what started and not at what was printed; our own test had looked at the text of the
+command. It holds what starts now.
 
 ## What it can miss, and when to go back
 
 - A test that fails only when another step runs beside it. CI runs each job alone, so a test that fails
   here and passes there points to this.
 - Programs other than cargo that compile, as a Swift build. They are held back by the room alone.
-- The fans. If the person hears them again, `ATLAS_HEAVY_SLOTS=1` gives back one step at a
-  time, in the sessions that set it: such a step starts beside nothing, but a session without it may start
-  a step beside that one.
+- The fans. If the person hears them again, `ATLAS_HEAVY_SLOTS=1` gives back one step at a time, in the
+  sessions that set it.
+- Once every core is busy, waiting less ends nothing sooner. What is left is work: most of it is the tests
+  of the changed crate, and the contract tests that every change runs.
 
 ## Where the idea came from
 
-GNU make's jobserver and the lock of a build folder in cargo: what is scarce is held only while it is used.
+GNU make's jobserver, which cargo and rustc already speak.
 
 ## Commits or pull requests
 
