@@ -14,6 +14,7 @@
 use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io;
+use std::ops::ControlFlow;
 use std::os::windows::ffi::OsStringExt;
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::AsRawHandle;
@@ -32,6 +33,7 @@ use windows_sys::Win32::Storage::FileSystem::{
     FileFullDirectoryInfo, FileFullDirectoryRestartInfo, GetFileInformationByHandleEx, SYNCHRONIZE,
 };
 
+use crate::cloud_only::says_only_in_the_cloud;
 use crate::literal_path::{plain_path, verbatim_path};
 use crate::plain_file::path_of;
 use crate::relative_open::{Relative, open_relative};
@@ -52,30 +54,26 @@ pub enum NameKind {
     Folder,
     /// It leads elsewhere, in this folder or out of it.
     Link,
-    /// A cloud client keeps it, whether its bytes are on this disk or not.
+    /// A cloud client keeps it and its bytes are not on this disk, so that reading it would download it.
     Cloud,
     /// A special file of another kind, such as a pipe of WSL.
     Other,
 }
 
-/// One name in a listed folder.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NameInFolder {
-    pub name: OsString,
-    pub kind: NameKind,
-}
-
 /// Why a name was not opened.
 #[derive(Debug, thiserror::Error)]
 pub enum WalkRefusal {
-    /// Nothing is there, or a name on the way to it is a file, or no file can have the name.
+    /// Nothing is there, or no file can have the name.
     #[error("nothing is there")]
     Missing,
+    /// A name on the way to it is a file.
+    #[error("a file is on the way")]
+    NotAFolder,
     /// A link stands at the name or on the way to it. Where it leads was not asked.
     #[error("a link is on the way")]
     Link,
-    /// A cloud client keeps the file or a folder on the way to it.
-    #[error("a cloud client keeps it")]
+    /// The file, or a folder on the way to it, is only in the cloud.
+    #[error("it is only in the cloud")]
     Cloud,
     /// The folder is no longer where it was when it was opened, or the file no longer in it.
     #[error("it moved while it was opened")]
@@ -196,32 +194,28 @@ impl Walked {
         self.is_folder
     }
 
-    /// The open file, or the open folder.
-    pub fn into_file(self) -> File {
-        self.handle
+    /// The open file, or the open folder. Every one it gives out reads on from the same place.
+    pub fn file(&self) -> io::Result<File> {
+        self.handle.try_clone()
     }
 
-    /// The names in the folder, in no order, or `None` when there are more than `most`.
-    pub fn names(&self, most: usize) -> Result<Option<Vec<NameInFolder>>, WalkRefusal> {
-        let mut found = Vec::new();
-        let mut is_over = false;
+    /// Calls `take` with each name in the folder and what it is, in no order, until it answers
+    /// [`ControlFlow::Break`].
+    pub fn each_name<B>(
+        &self,
+        mut take: impl FnMut(&OsStr, NameKind) -> ControlFlow<B>,
+    ) -> Result<Option<B>, WalkRefusal> {
         for_each_entry(&self.handle, |name, attributes| {
-            if found.len() == most {
-                is_over = true;
-                return false;
-            }
             let kind = if attributes & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
                 kind_by(attributes, 0)
             } else {
                 // The entry does not say which special file it is, so the few there are get asked.
-                open_name(&self.handle, &name, FILE_READ_ATTRIBUTES)
+                open_name(&self.handle, name, FILE_READ_ATTRIBUTES)
                     .and_then(|special| Ok(kind_of(&special)?))
                     .unwrap_or(NameKind::Other)
             };
-            found.push(NameInFolder { name, kind });
-            true
-        })?;
-        Ok((!is_over).then_some(found))
+            take(name, kind)
+        })
     }
 }
 
@@ -253,9 +247,10 @@ fn open_from_the_drive(path: &Path) -> Result<File, WalkRefusal> {
         let next = open_name(&folder, name, access)?;
         folder = match refuse_special(kind_of(&next)?) {
             Ok(NameKind::Folder) => next,
-            Ok(_) => return Err(WalkRefusal::Missing),
-            Err(WalkRefusal::Link) if is_a_mounted_disk(&at) => {
-                open_mounted(&at).map_err(refused_by)?
+            Ok(_) => return Err(WalkRefusal::NotAFolder),
+            Err(WalkRefusal::Link) => {
+                let disk = mounted_disk(&at).ok_or(WalkRefusal::Link)?;
+                open_disk(&disk).map_err(refused_by)?
             }
             Err(refusal) => return Err(refusal),
         };
@@ -263,31 +258,38 @@ fn open_from_the_drive(path: &Path) -> Result<File, WalkRefusal> {
     Ok(folder)
 }
 
-/// Whether the junction at `path` is where Windows shows another disk of this computer. A disk without a
-/// letter is reached that way alone, and the real path of its folders goes through the junction.
-fn is_a_mounted_disk(path: &Path) -> bool {
-    let Ok(target) = std::fs::read_link(verbatim_path(path)) else {
-        return false;
-    };
+/// The disk of this computer that the junction at `path` shows, by its own name. A disk without a letter
+/// is reached that way alone, and the real path of its folders goes through the junction. The disk is opened
+/// by that name and not through the junction, which could lead elsewhere by then.
+fn mounted_disk(path: &Path) -> Option<PathBuf> {
+    let target = std::fs::read_link(verbatim_path(path)).ok()?;
     let mut parts = target.components();
     let Some(Component::Prefix(prefix)) = parts.next() else {
-        return false;
+        return None;
     };
     let Prefix::Verbatim(named) = prefix.kind() else {
-        return false;
+        return None;
     };
     let is_a_disk = named
         .to_string_lossy()
         .to_ascii_lowercase()
         .starts_with("volume{");
-    is_a_disk && parts.all(|part| part == Component::RootDir)
+    if !is_a_disk || parts.any(|part| part != Component::RootDir) {
+        return None;
+    }
+    // Without the last `\\` the name is the device the disk is on.
+    let mut root = target.into_os_string();
+    if !root.to_string_lossy().ends_with('\\') {
+        root.push("\\");
+    }
+    Some(PathBuf::from(root))
 }
 
-fn open_mounted(path: &Path) -> io::Result<File> {
+fn open_disk(named: &Path) -> io::Result<File> {
     std::fs::OpenOptions::new()
         .access_mode(FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY | SYNCHRONIZE)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        .open(verbatim_path(path))
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(named)
 }
 
 fn open_as_itself(path: &Path) -> io::Result<File> {
@@ -302,7 +304,7 @@ fn open_folder(folder: &File, name: &OsStr) -> Result<File, WalkRefusal> {
     let next = open_name(folder, name, FILE_READ_ATTRIBUTES)?;
     match refuse_special(kind_of(&next)?)? {
         NameKind::Folder => Ok(next),
-        _ => Err(WalkRefusal::Missing),
+        _ => Err(WalkRefusal::NotAFolder),
     }
 }
 
@@ -349,15 +351,17 @@ fn refuse_special(kind: NameKind) -> Result<NameKind, WalkRefusal> {
     }
 }
 
+/// A cloud client marks every file and folder it keeps, also one that lies whole on this disk. Such a mark
+/// leads nowhere else, so the file is the one of its name, and the rest of the app reads it the same way.
 fn kind_by(attributes: u32, tag: u32) -> NameKind {
-    if attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-        if tag & NAME_SURROGATE_BIT != 0 {
-            NameKind::Link
-        } else if tag & !CLOUD_TAG_VARIANT == CLOUD_TAG || tag == ONEDRIVE_TAG {
-            NameKind::Cloud
-        } else {
-            NameKind::Other
-        }
+    let is_special = attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0;
+    let is_kept_by_a_cloud = tag & !CLOUD_TAG_VARIANT == CLOUD_TAG || tag == ONEDRIVE_TAG;
+    if is_special && tag & NAME_SURROGATE_BIT != 0 {
+        NameKind::Link
+    } else if is_special && !is_kept_by_a_cloud {
+        NameKind::Other
+    } else if says_only_in_the_cloud(attributes) {
+        NameKind::Cloud
     } else if attributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
         NameKind::Folder
     } else {
@@ -384,12 +388,12 @@ fn kind_of(file: &File) -> io::Result<NameKind> {
     Ok(kind_by(file.metadata()?.file_attributes(), 0))
 }
 
-/// Calls `take` with each name in `folder` and its attributes until it answers `false`. A listing goes on
-/// where the last one of the same handle stopped, so this one begins anew by name.
-fn for_each_entry(
+/// Calls `take` with each name in `folder` and its attributes until it breaks. A listing goes on where the
+/// last one of the same handle stopped, so this one begins anew by name.
+fn for_each_entry<B>(
     folder: &File,
-    mut take: impl FnMut(OsString, u32) -> bool,
-) -> Result<(), WalkRefusal> {
+    mut take: impl FnMut(&OsStr, u32) -> ControlFlow<B>,
+) -> Result<Option<B>, WalkRefusal> {
     // 64 KiB, aligned for the structures in it.
     let mut buffer = vec![0u64; 8 * 1024];
     let size = u32::try_from(std::mem::size_of_val(buffer.as_slice())).unwrap_or(u32::MAX);
@@ -412,7 +416,7 @@ fn for_each_entry(
                 .and_then(|code| u32::try_from(code).ok())
                 .is_some_and(|code| code == ERROR_NO_MORE_FILES || code == ERROR_FILE_NOT_FOUND);
             return if is_the_end {
-                Ok(())
+                Ok(None)
             } else {
                 Err(error.into())
             };
@@ -433,8 +437,11 @@ fn for_each_entry(
                     (&raw const (*facts).NextEntryOffset).read() as usize,
                 )
             };
-            if name != "." && name != ".." && !take(name, attributes) {
-                return Ok(());
+            if name != "."
+                && name != ".."
+                && let ControlFlow::Break(why) = take(&name, attributes)
+            {
+                return Ok(Some(why));
             }
             if next == 0 {
                 break;

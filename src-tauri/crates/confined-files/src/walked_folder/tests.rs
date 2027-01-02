@@ -55,29 +55,33 @@ fn junction(at: &Path, to: &Path) {
     );
 }
 
-fn text_of(walked: Walked) -> String {
+fn text_of(walked: &Walked) -> String {
     let mut text = String::new();
-    walked.into_file().read_to_string(&mut text).unwrap();
+    walked.file().unwrap().read_to_string(&mut text).unwrap();
     text
 }
 
 fn read(folder: &WalkedFolder, relative: &str) -> Result<String, WalkRefusal> {
     folder
         .at(Path::new(relative), WalkedFor::Reading)
-        .map(text_of)
+        .map(|walked| text_of(&walked))
+}
+
+fn listed(opened: &Walked) -> Vec<(String, NameKind)> {
+    let mut names = Vec::new();
+    let ended = opened
+        .each_name(|name, kind| {
+            names.push((name.to_string_lossy().into_owned(), kind));
+            ControlFlow::<()>::Continue(())
+        })
+        .unwrap();
+    assert_eq!(ended, None);
+    names.sort_by(|a, b| a.0.cmp(&b.0));
+    names
 }
 
 fn names_of(folder: &WalkedFolder, relative: &str) -> Vec<(String, NameKind)> {
-    let opened = folder.at(Path::new(relative), WalkedFor::Reading).unwrap();
-    let mut names: Vec<_> = opened
-        .names(10_000)
-        .unwrap()
-        .unwrap()
-        .into_iter()
-        .map(|entry| (entry.name.into_string().unwrap(), entry.kind))
-        .collect();
-    names.sort_by(|a, b| a.0.cmp(&b.0));
-    names
+    listed(&folder.at(Path::new(relative), WalkedFor::Reading).unwrap())
 }
 
 #[test]
@@ -90,7 +94,7 @@ fn a_file_is_read_and_told_as_the_disk_spells_it() {
         .unwrap();
     assert!(!file.is_folder());
     assert_eq!(file.relative(), Path::new("Src\\문서\\결제.ts"));
-    assert_eq!(text_of(file), "const 금액 = 1;");
+    assert_eq!(text_of(&file), "const 금액 = 1;");
     let whole = folder.at(Path::new(""), WalkedFor::Asking).unwrap();
     assert!(whole.is_folder());
     assert_eq!(whole.relative(), Path::new(""));
@@ -100,7 +104,7 @@ fn a_file_is_read_and_told_as_the_disk_spells_it() {
     ));
     assert!(matches!(
         read(&folder, "src/문서/결제.ts/under"),
-        Err(WalkRefusal::Missing)
+        Err(WalkRefusal::NotAFolder)
     ));
 }
 
@@ -165,7 +169,7 @@ fn a_root_below_a_link_is_refused() {
     ));
     assert!(matches!(
         WalkedFolder::open(&places.outside().join("leak.ts")),
-        Err(WalkRefusal::Missing)
+        Err(WalkRefusal::NotAFolder)
     ));
 }
 
@@ -192,7 +196,7 @@ fn a_folder_swapped_for_a_junction_on_the_way_never_leads_out() {
             Ok(file) => {
                 assert_eq!(swapped_before, "leak.ts");
                 assert_eq!(file.relative(), Path::new("moved\\leak.ts"));
-                assert_eq!(text_of(file), "own");
+                assert_eq!(text_of(&file), "own");
             }
             other => panic!("{swapped_before}: {other:?}"),
         }
@@ -354,20 +358,30 @@ fn a_file_with_a_second_name_outside_is_read_by_its_own() {
 
 /// One handle keeps its place in a listing, so a second listing by it used to go on where the first ended.
 #[test]
-fn a_folder_is_listed_whole_each_time_and_not_past_the_limit() {
+fn a_folder_is_listed_whole_each_time_and_as_far_as_asked() {
     let places = Places::new();
     for number in 0..3_000 {
         places.put(&format!("many/a-name-of-some-length-{number:04}.md"), "");
     }
     places.put("many/folder/a.md", "");
     let folder = places.open();
-    let listed = names_of(&folder, "many");
-    assert_eq!(listed.len(), 3_001);
-    assert_eq!(listed[3_000], ("folder".to_string(), NameKind::Folder));
+    let names = names_of(&folder, "many");
+    assert_eq!(names.len(), 3_001);
+    assert_eq!(names[3_000], ("folder".to_string(), NameKind::Folder));
     let many = folder.at(Path::new("many"), WalkedFor::Reading).unwrap();
-    assert_eq!(many.names(3_001).unwrap().unwrap().len(), 3_001);
-    assert_eq!(many.names(3_001).unwrap().unwrap().len(), 3_001);
-    assert_eq!(many.names(3_000).unwrap(), None);
+    for _ in 0..2 {
+        let mut seen = 0;
+        let stopped = many.each_name(|_, _| {
+            seen += 1;
+            if seen == 2_000 {
+                ControlFlow::Break("enough")
+            } else {
+                ControlFlow::Continue(())
+            }
+        });
+        assert_eq!((stopped.unwrap(), seen), (Some("enough"), 2_000));
+        assert_eq!(listed(&many).len(), 3_001);
+    }
     std::fs::create_dir(places.repo().join("empty")).unwrap();
     assert!(names_of(&folder, "empty").is_empty());
     for _ in 0..2 {
@@ -386,13 +400,13 @@ fn nothing_read_is_held() {
         .at(Path::new("src/a.ts"), WalkedFor::Reading)
         .unwrap();
     std::fs::remove_file(places.repo().join("src/a.ts")).unwrap();
-    assert_eq!(text_of(file), "own");
+    assert_eq!(text_of(&file), "own");
     std::fs::rename(places.repo(), places.base.join("renamed")).unwrap();
     let moved = folder
         .at(Path::new("src/b.ts"), WalkedFor::Reading)
         .unwrap();
     assert_eq!(moved.relative(), Path::new("src\\b.ts"));
-    assert_eq!(text_of(moved), "other");
+    assert_eq!(text_of(&moved), "other");
     assert!(matches!(
         WalkedFolder::open(&places.repo()),
         Err(WalkRefusal::Missing)
@@ -458,6 +472,7 @@ fn a_disk_mounted_in_a_folder_is_passed_and_a_junction_to_a_folder_is_not() {
 #[test]
 fn a_tag_tells_a_link_from_a_file_of_a_cloud_client() {
     const SPECIAL: u32 = FILE_ATTRIBUTE_REPARSE_POINT;
+    const RECALL: u32 = 0x0040_0000;
     for (attributes, tag, kind) in [
         (0, 0, NameKind::File),
         (FILE_ATTRIBUTE_DIRECTORY, 0, NameKind::Folder),
@@ -469,13 +484,19 @@ fn a_tag_tells_a_link_from_a_file_of_a_cloud_client() {
         ),
         // A link of WSL.
         (SPECIAL, 0xA000_001D, NameKind::Link),
-        (SPECIAL, 0x9000_001A, NameKind::Cloud),
+        // Kept by a cloud client, and on this disk.
+        (SPECIAL, 0x9000_001A, NameKind::File),
+        (SPECIAL, 0x8000_0021, NameKind::File),
         (
             SPECIAL | FILE_ATTRIBUTE_DIRECTORY,
             0x9000_701A,
-            NameKind::Cloud,
+            NameKind::Folder,
         ),
-        (SPECIAL, 0x8000_0021, NameKind::Cloud),
+        // Only in the cloud, also where Windows hides the mark from the program.
+        (SPECIAL | RECALL, 0x9000_701A, NameKind::Cloud),
+        (SPECIAL | RECALL, 0x8000_0021, NameKind::Cloud),
+        (RECALL, 0, NameKind::Cloud),
+        (SPECIAL | RECALL, 0xA000_000C, NameKind::Link),
         // A socket, a pipe of WSL, and a tag nobody could read.
         (SPECIAL, 0x8000_0023, NameKind::Other),
         (SPECIAL, 0x8000_0024, NameKind::Other),

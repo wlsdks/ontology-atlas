@@ -19,10 +19,16 @@ pub fn is_only_in_the_cloud(metadata: &Metadata) -> bool {
 #[cfg(windows)]
 pub fn is_only_in_the_cloud(metadata: &Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
+    says_only_in_the_cloud(metadata.file_attributes())
+}
+
+/// [`is_only_in_the_cloud`] of the attributes alone, for a folder read by its handle.
+#[cfg(windows)]
+pub(crate) fn says_only_in_the_cloud(attributes: u32) -> bool {
     const FILE_ATTRIBUTE_OFFLINE: u32 = 0x0000_1000;
     const FILE_ATTRIBUTE_RECALL_ON_OPEN: u32 = 0x0004_0000;
     const FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
-    metadata.file_attributes()
+    attributes
         & (FILE_ATTRIBUTE_OFFLINE
             | FILE_ATTRIBUTE_RECALL_ON_OPEN
             | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS)

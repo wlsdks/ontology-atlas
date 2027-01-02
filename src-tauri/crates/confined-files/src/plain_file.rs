@@ -468,6 +468,12 @@ pub(crate) fn open_read(path: &Path) -> io::Result<File> {
     platform::open_read(path)
 }
 
+/// Whether the open regular file has a second name: a hard link, whose bytes another name may guard.
+pub fn has_another_name(file: &File) -> io::Result<bool> {
+    let facts = facts_of(file)?;
+    Ok(facts.regular && !facts.plain)
+}
+
 /// Opens the regular file at `path`, never through a link, and refuses one that has another name as well: its
 /// bytes may be those of a file whose own name says that nobody may read it.
 pub fn open_the_only_name(path: &Path) -> io::Result<File> {
@@ -539,6 +545,12 @@ pub fn open_at_real_path(real: &Path) -> io::Result<File> {
 /// The facts of the file at `path`, following a link. On Unix one `stat` and no open.
 pub(crate) fn facts_at(path: &Path) -> io::Result<FileFacts> {
     platform::facts_at(path)
+}
+
+/// What tells the file or folder at `path` from every other on this computer, whatever it is called by then:
+/// the disk and the number on it.
+pub fn identity_at(path: &Path) -> io::Result<(u64, u64)> {
+    facts_at(path).map(|facts| facts.identity)
 }
 
 /// Whether a regular file is at `path`, also where a link leads to it.

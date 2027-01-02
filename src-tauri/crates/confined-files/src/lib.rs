@@ -121,7 +121,9 @@ pub use own_log::{Durable, InTurn, OwnLog, OwnLogRefused, lock_in_turn};
 pub use place::{Place, is_one_repository, repository_folder};
 #[cfg(windows)]
 pub use plain_file::open_at_real_path;
-pub use plain_file::{FileIdentity, leads_to_file, open_the_only_name};
+pub use plain_file::{
+    FileIdentity, has_another_name, identity_at, leads_to_file, open_the_only_name,
+};
 pub use plain_parts::{PlainParts, PlainPartsRefusal};
 pub use private_names::{
     folded_name, is_credential_name, is_hidden_name, names_hidden_or_credential_file,
@@ -189,7 +191,7 @@ pub use vault_walk::{
     vault_walk_skips_name, walk_vault, walk_vault_files, walked_kind,
 };
 #[cfg(windows)]
-pub use walked_folder::{NameInFolder, NameKind, WalkRefusal, Walked, WalkedFolder, WalkedFor};
+pub use walked_folder::{NameKind, WalkRefusal, Walked, WalkedFolder, WalkedFor};
 pub use write_plan::{
     Applied, ApplyOptions, PlanEntry, PlannedChange, PlannedOperation, Reservations,
     ReservedForPerson, apply_all_or_nothing, may_be_written_in,
