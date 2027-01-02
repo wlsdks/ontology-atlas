@@ -53,9 +53,9 @@ links:
 
 ## In short
 
-In a picture of work tickets over time, what may stand as a line between two of them? That both changed the same
-files is not enough. A reader found only 10 of 25 such pairs (40%) to be a follow-up or a repair, and we had asked
-for 70%.
+A work ticket says what an agent set out to do. In a picture of tickets over time, when may a line join two? That
+both changed the same files is not enough. A reader found only 10 of 25 such pairs (40%) to be a follow-up or a
+repair, and we had asked for 70%.
 
 We now draw a line where a later ticket replaced or removed lines of code that the earlier one had added. That is a
 fact from Git® history. It is not proved that such tickets are related either, because too few of these pairs were
@@ -63,9 +63,9 @@ judged. The reader was a single AI agent, and the tickets came from one reposito
 
 ## Why we asked
 
-A **ticket** says what an agent set out to do in one piece of work. Ontology Atlas, our desktop app for work with AI
-agents, keeps them. We were about to draw its tickets as one picture, with time running down. A line that joins
-unrelated work would mislead at a glance.
+Agents write a **ticket** for a piece of work, and Ontology Atlas, our desktop app for work with AI agents, keeps
+them. We were about to draw its tickets as one picture, with time running down. A line that joins unrelated work
+would mislead at a glance.
 
 ## How we tested
 
@@ -94,7 +94,7 @@ on the same machine.
 
 ### Shared files missed the mark
 
-Almost half of the strongest joins led to an unrelated ticket:
+Almost half of the strongest joins led to an unrelated ticket. Each row counts pairs by the reader's answer:
 
 | Pairs | Related | Same area | Unrelated |
 |---|---|---|---|
@@ -102,9 +102,9 @@ Almost half of the strongest joins led to an unrelated ticket:
 | Weaker join, 12 | 2 | 5 | 5 |
 | No join, 8 | 1 | 0 | 7 |
 
-It is likely that shared files are too weak a sign, but this was one reader and one set of tickets. Ten of the 12
-unrelated pairs involve one ticket, T-2, whose range of commits also holds the work of other tickets. Without T-2,
-10 of 15 pairs are related (67%). We made that cut after we had seen the result, so it does not count.
+Shared files are probably too weak a sign, but this was one reader and one set of tickets. Ten of the 12 unrelated
+pairs involve one ticket, T-2, whose range of commits also holds the work of other tickets. Without T-2, 10 of 15
+pairs are related (67%). We made that cut after we had seen the result, so it does not count.
 
 ### Rewritten lines give few joins, each of which can be checked
 
@@ -149,8 +149,9 @@ maintainer looks at, more than three would have to join work that they call unre
 - It does not show that rewritten lines are better than shared files. The judged pairs are few, and they were not
   drawn at random from that rule.
 - It was one repository and five days, and the team that built the second rule also chose it.
-- We do not know how often joined tickets stand far apart. We saw 21 joins, and 10 of them were copied by hand from
-  the app's screen.
+- We do not know how often joined tickets stand far apart. We looked at 21 joins in the designer's copy of the page,
+  and 10 of them were copied by hand from the app's screen. These are not the 11 in the table above. There were 41
+  tickets when the app first drew the picture, and which of them the copy held was not recorded.
 
 The scripts are not in the repository, so no command repeats this.
 
@@ -158,8 +159,8 @@ The scripts are not in the repository, so no command repeats this.
 
 **Whose commit it is.** The prototype was wrong at first. A merge had put the commits of T-1 into the range of T-2,
 and the prototype gave them to T-2. So T-1 had 178 added lines and T-2 had 19,992. We then took the owner of a
-commit from the first-parent line, which is a branch's own line of commits. That gave 7,679 and 12,506. The cause is
-shown, because only that rule changed.
+commit from the first-parent line, which is a branch's own line of commits. That gave 7,679 and 12,506. Our data
+show the cause, since only that rule changed.
 
 **Long lines.** When the program first ran, the repository had 41 tickets. Lines from three new ones ran down the
 window side by side like tubes, the longest of them 1,460 px. In the designer's copy, 10 of 21 joins were far, which

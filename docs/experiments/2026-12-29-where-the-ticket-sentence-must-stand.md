@@ -1,5 +1,5 @@
 ---
-title: "Claude Code followed a request near the front in 4 of 4 runs; at the end, in 0 of 4"
+title: "If asked early on, Claude Code wrote a ticket in 4 of 4 runs; if asked last, in 0 of 4"
 doc_type: experiment
 status: historical
 area: agents
@@ -50,7 +50,7 @@ links:
   - docs/records/decisions/2026-12-29-ticket-rule-stands-first-1853c887-a842-4e2e-bbd5-1c1e8257c5e7.md
 ---
 
-# Claude Code followed a request near the front in 4 of 4 runs; at the end, in 0 of 4
+# If asked early on, Claude Code wrote a ticket in 4 of 4 runs; if asked last, in 0 of 4
 
 ## In short
 
@@ -59,8 +59,8 @@ that sentence must stand. Near the front of the server's instructions, Claude Co
 all on the larger of two tasks. At the end, it did so in 0 of 4. As a rule in the repository's `AGENTS.md`, it
 worked in 4 of 4.
 
-We moved it there. Codex wrote no ticket in 7 runs with it at or near the front, and one in its single run with the
-rule. Each setup ran once or twice on a task, and the wording changed with the place.
+We moved it near the front. Codex, another agent, wrote none in 7 runs with it there or in the first line, and one
+in its one run with the rule. Each setup ran once or twice a task, and the wording changed too.
 
 ## Why we asked
 
@@ -92,15 +92,15 @@ The sentence stood in one of five places:
 
 **Environment.** Claude Code 2.1.358 with `claude-opus-5-6` at high effort, and Codex CLI 0.180.0 with `gpt-6-luna`
 at medium effort. One Mac with an Apple M5 Pro (18 cores, 64 GB) and macOS 27.3, on 29 December 2026 from 10:47 to
-11:29 KST. The repository has about 18,300 files. Claude Code also had the maintainer's global instructions. Load,
-sessions and worktrees were not sampled.
+11:29 KST. The repository has about 18,300 files. Claude Code also had the maintainer's global instructions. The
+load, other sessions and other working copies were not recorded.
 
 ## What we found
 
 ### Claude Code
 
-Whether a ticket was written followed the place of the sentence in every run. On the small task we did not try the
-front:
+Whether a ticket was written followed the place of the sentence in every run. The table counts the runs that wrote
+one. On the small task we did not try the front:
 
 | Setup | Small task | Larger task |
 |---|---|---|
@@ -109,8 +109,8 @@ front:
 | Front, by proxy | not run | 2 of 2 |
 | Front, built in | not run | 2 of 2 |
 
-For these runs it is shown that the sentence was followed at the front and not at the end. The session records hold
-the last sentence in full, so it had not been cut off. That the place alone did it is only likely, because the
+In these runs the sentence was followed near the front and not at the end. The session records hold the last
+sentence in full, so it had not been cut off. The place alone probably did it, but we cannot be sure, because the
 wording changed too.
 
 All 8 tickets came before the first edit. With the sentence built in, the agents opened the ticket at tool calls 28
@@ -133,9 +133,9 @@ leave the commit to the person:
 | Front, built in, no commit asked | 0 of 2 |
 | First line, by proxy, no commit asked | 0 of 2 |
 
-That Codex did not see the sentence at the start is shown. Its session record lists the server by the first line of
-its instructions only, and our sentence is the second. The full text came with the descriptions of the tools. The
-run with the rule looked those up, and the run with the sentence built in never did.
+Our data show that Codex did not see the sentence at the start. Its session record lists the server by the first
+line of its instructions only, and our sentence is the second. The full text came with the descriptions of the
+tools. The run with the rule looked those up, and the run with the sentence built in never did.
 
 Showing the sentence was not enough either. With it in the first line, 1 of 4 runs called `start_ticket` before its
 first change. The call was refused, because Codex worked in a copy that it had made to get around the read-only
@@ -146,9 +146,18 @@ and gave a reason, after it had already edited files there. It closed the ticket
 
 ## What we changed
 
-By decision `1853c887`, the sentence now stands near the front of the server's instructions, as in the setup "front,
-built in". The app still offers the rule for `AGENTS.md`, for agents such as Codex. This repository's own
-`AGENTS.md` got the rule in one sentence. We did not test that wording on its own.
+By decision `1853c887`, the sentence moved within one text, the instructions that our tool server sends to an agent
+that connects (`7a3e9d4453`). That text begins with a line that says what the server is. The sentence is now the
+second paragraph, right after that line and before the points about building a map, as in the setup "front, built
+in". It used to stand behind those points. The wording changed as well:
+
+| | The sentence |
+|---|---|
+| Before, at the end | `Before you change files for a task: start_ticket; at its end update_ticket({close}).` |
+| Now, near the front | `A task that changes files begins with start_ticket, before the first edit, and ends with update_ticket({close}): the person follows it there. Questions need none.` |
+
+The app still offers the rule for `AGENTS.md`, for agents such as Codex. This repository's own `AGENTS.md` got the
+rule in one sentence. We did not test that wording on its own.
 
 ## What this does not show
 
@@ -186,6 +195,7 @@ We did not count one start of Codex that ended after 2 seconds, on a model that 
 - Decision `1853c887`, for the missing tickets and the 7 branches. The count was taken from the maintainer's working
   ticket of that day, which is not public.
 - Decision `4c537888`, for what a ticket keeps.
+- Commit `7a3e9d4453`, for the two wordings and where they stand.
 
 The event streams and session records are not public, and the raw files are not kept.
 

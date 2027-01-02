@@ -63,14 +63,14 @@ links:
 
 ## In short
 
-When code changes, text that describes it may become wrong. An AI agent can propose a correction, which can be false
-too. We wanted to know how often, and whether a second agent that tries to refute each one stops the false ones. In
-one trial 3 of 45 corrections were false, in the next 4 of 37. There the second agent doubted all 4 false and 6 of
-the 33 right ones.
+An AI agent can correct text that a code change made wrong, but may itself be wrong. We tested how often, and
+whether a second agent that tries to refute it helps. In one trial 3 of 45 corrections by Claude Opus and 9 of 42 by
+Claude Sonnet were false, in the next 4 of 37 by Opus. There the second agent doubted all 4, and 6 of the 33 right
+ones.
 
-We ship both agents, and a person accepts each correction. The app is stricter and would hold back 11 of the 33,
-more than our limit. The 27 that passed were all right, too few to say under 5% are false. The judge was another AI
-agent.
+We ship both, and a person accepts each correction. The app is stricter and would hold back 11 of the 33,
+over our limit of 25%. The 27 that passed were all right, too few to say under 5% are false. The judge was another
+AI agent.
 
 ## Why we asked
 
@@ -118,9 +118,9 @@ not add up to all:
 | Second trial, passed by the second agent | 27 | 0 | 27 |
 | Second trial, doubted by the second agent | 10 | 4 | 6 |
 
-It is shown that the doubts found the false ones. If 10 of the 37 had been doubted at random, all 4 false ones would
-be among them about 0.3% of the time. In 3 of the 4, the second agent and the judge named the same fault. In the
-fourth, the second agent doubted a sentence that the judge called correct.
+Our data show that the doubts found the false ones. If 10 of the 37 had been doubted at random, all 4 false ones
+would be among them about 0.3% of the time. In 3 of the 4, the second agent and the judge named the same fault. In
+the fourth, the second agent doubted a sentence that the judge called correct.
 
 The new warning did not visibly lower the share of false corrections: 3 of 45 before it and 4 of 37 after, on
 different questions. We do not know why. In 3 of the 4, the false claim already stood in the old sentence.
@@ -136,7 +136,8 @@ the mark.
 
 The second agent reads corrections only. Where the first agent calls a document accurate, no second agent looks. In
 the first trial Opus said so of 12 documents, and the judge found 5 of them outdated. In the second trial it was 3
-of 10. In all, this post's data counts 31 of the 38 documents of that trial as outdated.
+of 10. Together with the 28 that the first agent itself had called outdated, 31 of the 38 documents of that trial
+were called outdated by one or the other.
 
 ## What we changed
 
@@ -151,7 +152,8 @@ with an Undo.
 - 27 corrections are few. If about 10% were false in truth, we would still see none about one time in twenty.
 - It was one repository with one run for each setup, and the authors of the feature ran the trials.
 - Seven of the 38 documents in the second trial had been in the first, as older versions ("Details").
-- We tried no second agent on the corrections by Sonnet, and no check that does nothing beside the real one.
+- We tried no second agent on the corrections by Sonnet, and did not compare the second agent with a check that does
+  nothing.
 - The agents used plain file tools and not those of the app. They saw the change of one file per document.
 
 The result holds while the instructions of both agents read as in commit `2e54efd1e5`.

@@ -58,24 +58,25 @@ When an agent takes a feature out of an app, parts of it can stay behind while t
 how much could stay, and whether two repairs of the same day had made it less. For one feature drawn by lot, 2 of 12
 places (17%) could have been forgotten without one of our checks failing. Our limit was 30%.
 
-That the repairs lowered the number is not shown. An older removal, run again after them, went only from 7 such
+We cannot say that the repairs lowered the number. An older removal, run again after them, went only from 7 such
 places of 12 to 6 (50%), above the limit. So the result is undecided. A new command counts this and can judge the
 next removal. All this is one drawn feature and one run.
 
 ## Why we asked
 
-An [earlier trial](2027-01-01-adding-and-taking-out-real-features.md) had found that our checks miss many leftovers
-of a removed feature.
+An [earlier trial](2027-01-01-adding-and-taking-out-real-features.md) had found that the checks of our desktop app,
+Ontology Atlas, miss many leftovers of a removed feature.
 
-Two repairs followed the same day. The check for texts that no code reads became stricter. And in our app, the list
-of tasks on the Work screen got a **seat**, which is a fixed place where a feature plugs in.
+Two repairs followed the same day. The check for texts that no code reads became stricter. And the list of tasks on
+the Work screen got a **seat**, which is a fixed place where a feature plugs in.
 
 ## How we tested
 
 The command `pnpm removal:drill` takes a finished removal. In a temporary copy, it puts back one edited place at a
-time and runs the type check, the search for unused code, the lint, the contract tests and the related tests. A
-place is one file, or one group of texts in four languages. If no check fails, the place is **silent**: an agent
-could forget it and nobody would know. The command does not judge documents, Rust code or browser tests.
+time and runs the type check, the search for unused code, the lint, the tests of the repository's own rules
+(contract tests) and the tests related to the file. A place is one file, or one group of texts in four languages. If
+no check fails, the place is **silent**: an agent could forget it and nobody would know. The command does not judge
+documents, Rust code or browser tests.
 
 **The drawn feature.** The command drew from 955 feature commits of the last 30 days, and we used the first of three
 draws (`4c13864d13`). With this feature, the search also lists the app's screens, and it offers the agent when
@@ -92,7 +93,7 @@ a third of the files.
 
 **Environment.** Claude Sonnet 5.6 at medium effort for the agents and Claude Opus 5.6 for the main session, on one
 Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1. The load, 15.68, was read about a minute into the run.
-Sessions and worktrees were counted while we wrote.
+There were 6 sessions of agents and 14 working copies of the repository, counted while we wrote.
 
 ## What we found
 
@@ -109,7 +110,7 @@ and not a new run.
 
 ### The older removal: 7, then 6
 
-The same removal was judged three times, over the same 12 places:
+The same removal was judged three times, over the same 12 places. The table counts the silent ones:
 
 | "Recent work" | Silent |
 |---|---|
@@ -153,7 +154,8 @@ rewritten tests. The command can judge none of the 4 files that one of them miss
 it means deleting two folders and one line, apart from mentions in the guide. The drawn feature is not in that list,
 so the seat cannot explain its result.
 
-**The two agents:**
+**The two agents.** Here each file counts for itself, while a place above can hold four files, one for each
+language:
 
 | | A | B |
 |---|---|---|

@@ -50,7 +50,8 @@ links:
 
 Claude Code reads rule files from the folder it works in. Can it work by another set of rules that lies beside them,
 while the folder's own rules stay unchanged? In one real task it did. It loaded the 6 files we had picked and none
-of the folder's own. A second session without our exclusions loaded both sets, the same 6 and 7 of the folder's own.
+of the folder's own. A second session, which we had not told to leave out the folder's files, loaded both sets, the
+same 6 and 7 of the folder's own.
 
 We keep to this way. The result is one task with one model and one version of Claude Code. The last lines of "What
 this does not show" say how to check a newer one.
@@ -95,11 +96,12 @@ instructions held. An agent that knows a planted word has read a rule file of th
 
 **Environment.** Claude Code 2.1.358 with Claude Sonnet 5.6 at high effort, on one Mac with an Apple M5 Pro (18
 cores, 48 GB) and macOS 27.2.1, on 29 December 2026 from 10:21 to 10:28 KST. We read the machine after the run. The
-load, open sessions and worktrees were not sampled.
+load, other sessions and other working copies were not recorded.
 
 ## What we found
 
-All conditions were met. The planted words show the difference most plainly:
+All conditions were met. The planted words show the difference most plainly. The first two rows count files, the
+others the words that an agent could name:
 
 | | Folder's rules left out | For comparison, not left out |
 |---|---|---|
@@ -108,12 +110,13 @@ All conditions were met. The planted words show the difference most plainly:
 | Planted words the session knew | 0 of 4 | 4 of 4 |
 | Planted words its helper agent knew | 0 of 4 | not run |
 
-That the exclusions keep the originals out is shown. The two sessions differed in that setting, and otherwise only
-in that the second was fresh and not resumed. The log shows none of the folder's files at any start of the task
+Our data show that the setting keeps the originals out. The two sessions differed in that setting, and otherwise
+only in that the second was fresh and not resumed. The log shows none of the folder's files at any start of the task
 session.
 
 `/memory` listed the 6 picked files and none of the originals. It also listed the user's own global files, which
-were loaded too.
+were loaded too. One line of it can mislead. In the third session, in the folder without a `CLAUDE.md`, `/memory`
+still named that file under "Project instructions". So that line does not mean that the file was read.
 
 Some rules apply only to certain paths. One of these, the picked rule for documents, loaded when the document was
 opened.
@@ -141,8 +144,8 @@ originals out. No product code had changed when the first version of this post w
 - We did not measure whether an older set of rules makes the work better or worse.
 - No check of the corrected sentence by a second reader is recorded.
 
-To check again after an update, start `claude --settings=<file>` with the exclusions in a folder that has a picked
-set, and open `/memory`. If one original is in the list, the result no longer holds.
+To check again after an update, start `claude --settings=<file>` with the same setting in a folder that has a picked
+set, and open `/memory`. If one original is in the list of loaded files, the result no longer holds.
 
 ## Details
 
@@ -150,9 +153,6 @@ The folder was commit `284f061a37` plus one local commit with a `CLAUDE.md` that
 document. The picked rules were those of commit `e17b98b9e2` of 14 December 2026. That commit holds no `CLAUDE.md`,
 so we added one. A status line and the recording hooks ran beside the settings file. The helper agent was Claude
 Code's own Explore subagent.
-
-One line of `/memory` can mislead. It names `CLAUDE.md` under "Project instructions" even in the folder that has no
-such file, so the line does not mean that the file was read.
 
 ## Sources
 

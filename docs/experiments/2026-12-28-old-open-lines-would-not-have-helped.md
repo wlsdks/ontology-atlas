@@ -1,5 +1,5 @@
 ---
-title: "Telling an agent what an earlier one left open would have changed 0 of 20 later tasks"
+title: "In 20 pairs of tasks, one reader saw none where an earlier agent's leftovers would help"
 doc_type: experiment
 status: historical
 area: agents
@@ -48,7 +48,7 @@ links:
   - docs/specs/2026-12-28-tickets-agents-write.md
 ---
 
-# Telling an agent what an earlier one left open would have changed 0 of 20 later tasks
+# In 20 pairs of tasks, one reader saw none where an earlier agent's leftovers would help
 
 ## In short
 
@@ -77,7 +77,8 @@ down:
 | Changed a file of the app, of its tool server for agents or of the scripts | 464 |
 | Text holds a phrase such as "not tried", "not checked", "left out" or "did not run" | 261 |
 | A pull request opened after the merge changed at least two of the same source files | 195 |
-| One of those later pull requests names it by number | 23 |
+
+For 23 of the 195, one of those later pull requests names the earlier one by number.
 
 We paired each of the 195 with the first such later pull request, and drew 20 pairs at random.
 
@@ -92,17 +93,17 @@ the load of the machine were not recorded.
 ## What we found
 
 With 0 of 20, the idea missed its mark of 7. In 12 pairs, what was left open concerned another part of the shared
-files:
+files. The table counts the 20 pairs by the reader's verdict and its reason:
 
 | Verdict | Reason | Pairs |
 |---|---|---|
 | Yes | | 0 |
 | No | It was about another part of the shared files | 12 |
 | No | The later agent already knew it | 6 |
-| No | It cannot be settled by reading, since it needs a signing certificate held in GitHub's secrets | 1 |
+| No | It could not be settled at a desk, since it needs a signing certificate held in GitHub's secrets | 1 |
 | Unclear | | 1 |
 
-The likely cause lies in the way we made the pairs. Two shared files say little about a shared subject, which
+The cause probably lies in the way we made the pairs. Two shared files say little about a shared subject, which
 accounts for 12 of the 19. We did not try a second way of pairing.
 
 ### Two of the pairs
@@ -126,8 +127,8 @@ The second pair came nearest to a yes:
 ### How sure 0 of 20 is
 
 If the reader judged rightly, the true share among the 195 pairs could still be about 14% (the upper end of a
-one-sided 95% bound). With the unclear pair counted as a yes, it could be about 22%. Both are below the 35% that our
-mark asks for.
+one-sided 95% bound). With the unclear pair counted as a yes, it could be about 22%. Both are below the 35% (7 of 20)
+that our mark asks for.
 
 In 5 pairs the later work had begun before the earlier pull request was merged, so a line handed over at the merge
 would have come too late. The other 15 were all no.

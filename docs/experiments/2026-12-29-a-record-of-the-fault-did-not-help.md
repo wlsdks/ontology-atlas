@@ -91,16 +91,21 @@ not recorded.
 
 ## What we found
 
-The record met none of the three conditions:
+The record met none of the three conditions. The second row sets the right files against all the files that were
+counted for that group:
 
 | | With the record | Without it | Script |
 |---|---|---|---|
 | Kinds found, of 18 | 8 | 11 | 6 |
 | Right files, of files counted | 14 of 166 | 17 of 154 | not counted |
 
-The two groups differed on four kinds. Three were found only without the record, and none only with it:
+An agent could name up to ten files for a kind. Why the two groups have 166 and 154 files, and which named files
+were left out of the count, if any, was not recorded.
 
-| Kind of bug | Right files there were | Named with the record | Named without it |
+The two groups differed on four kinds. Three were found only without the record, and none only with it. The first
+column of figures says how many files would have been right:
+
+| Kind of bug | Files that would be right | Named with the record | Named without it |
 |---|---|---|---|
 | A check fails with nothing broken, because the program or built site it needs is missing | 3 | 0 | 1 |
 | The app asks Git® about the wrong folder or branch | 7 | 0 | 2 |
@@ -108,8 +113,8 @@ The two groups differed on four kinds. Three were found only without the record,
 | A change is merged because the check that would catch it was not chosen | 9 | 3 | 2 |
 
 Take the second row. Both groups saw the same two repairs of it. Seven other files counted as right. The agent
-without the record named two of them, and the agent with it named none. Why the record went with a miss in these
-three kinds is unknown.
+without the record named two of them, and the agent with it named none. We do not know why the record went with a
+miss in these three kinds.
 
 Seven kinds tied, with one or two right files on each side. The other seven were found by neither.
 

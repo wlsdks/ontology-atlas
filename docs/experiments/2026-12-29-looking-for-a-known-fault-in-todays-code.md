@@ -72,7 +72,8 @@ We took two kinds of bug that the earlier trial had not used:
 
 - **Two screens disagree** about the same thing. In one past repair, one screen said 12 sources were waiting while
   another said 10. The page lists 15 repairs.
-- **The app acts on an old look** at the folder, so that newer work loses. The page lists 14 repairs.
+- **The app acts on an old look** at the folder: it read the files earlier, they changed since, and when it acts on
+  what it read, the newer work loses. The page lists 14 repairs.
 
 One agent per kind got the request as the app sends it, in English, with the repository and the page filled in. It
 asks for at most eight places. It also asks for a check by a fresh agent, which gets the place, what a person would
@@ -94,13 +95,13 @@ All five conditions were met:
 
 | Condition | Result |
 |---|---|
-| Both runs start a fresh agent, without the first agent's reasons | One each |
-| The fresh agents agree with at least 4 finds, at least 1 of each kind | 8 where screens disagree, 4 from an old look |
+| Both runs start a second, fresh agent, without the first agent's reasons | One each |
+| The second agents agree with at least 4 finds, at least 1 of each kind | 8 where screens disagree, 4 from an old look |
 | At most 1 of those finds is false | None |
 | No file of the repository changes | None changed |
 | Each run ends within 15 minutes | About 8.5 minutes each |
 
-Here is one of the 12:
+Here is one of the 12, from an old look at the folder:
 
 | | |
 |---|---|
@@ -109,8 +110,8 @@ Here is one of the 12:
 | What should happen | The app refuses, because the file changed after the question was asked |
 
 Tests back 10 of the 12 at least in part. For nine, a test fails because of the bug, though some of these tests
-cover only one of the two screens. For the tenth, a test showed one of the two days that should agree. The other two
-rest on reading the code.
+cover only one of the two screens. The tenth is about two screens that name a different day for the same edit, and
+its test showed only one of the two days. The other two rest on reading the code.
 
 The second agents agreed with all 12 and refused none as a whole, but they corrected steps or details of 6. In two
 of the deletions they refused the claim that nothing on the screen shows the change. The judges refused both untrue
@@ -130,7 +131,8 @@ look were repaired later the same day (`d8b7c94d29`).
 - All six agents ran one model with this project's instructions. The main session built the feature, set the
   conditions and reworded the reports.
 - The second agents met no false find here, so we do not know from this trial that they would refuse one. The untrue
-  reports went only to the judges. In the earlier trial the second agent refused 6 of 6.
+  reports went only to the judges. In the earlier trial the second agent was also given 6 untrue reports and refused
+  all of them.
 - These runs were also told only to read, without builds or tests. So we cannot say that the request alone keeps an
   agent from changing files.
 - One run reached its limit of eight, so there may be more. We ran no other request to compare.

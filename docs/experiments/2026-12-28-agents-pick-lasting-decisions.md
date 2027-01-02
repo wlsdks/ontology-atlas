@@ -100,10 +100,10 @@ Both agents found the most cited of the 80 decisions and passed over the second:
 
 | Decision | Cited by | Picked |
 |---|---|---|
-| The app gets a second kind of folder, for notes about an organization instead of code (`4a783c06`) | 35 files | By both |
-| The app ends leftover processes and removes merged working copies only when a person presses a button (`ed30a160`) | 32 files | By neither |
+| The app gets a second kind of folder, for notes about an organization instead of code (decision `4a783c06`) | 35 files | By both |
+| The app ends leftover processes and removes merged working copies only when a person presses a button (decision `ed30a160`) | 32 files | By neither |
 
-Why they missed the second is unknown.
+We do not know why they missed the second.
 
 Each agent answered within 15 seconds. Each conversation ended at about 81,000 tokens, which is its final size and
 not what was billed.

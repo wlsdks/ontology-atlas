@@ -76,10 +76,10 @@ failed.
 
 ## How we tested
 
-We took the first 400 runs of an open data set of agent runs. They are not a random sample. Each run holds the
-agent's commands with their output and exit code, 13,228 in all. We passed every command through the app's own rule,
-which decides whether a check passed, failed or cannot be told. A script then compared the results with the recorded
-edits and judged the end of each run:
+We took the first 400 runs of an open data set of agent runs, SWE-rebench OpenHands trajectories (link under
+"Sources"). They are not a random sample. Each run holds the agent's commands with their output and exit code,
+13,228 in all. We passed every command through the app's own rule, which decides whether a check passed, failed or
+cannot be told. A script then compared the results with the recorded edits and judged the end of each run:
 
 - **Passed:** after the last edit, at least one test command passed and none failed. The result of another may not
   be known.
@@ -98,7 +98,8 @@ The script only imitates the step that finds outdated tests. The app itself comp
 
 **Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and Rust 1.101.0, on 2027-01-02. The
 main session ran Claude Opus 5.6. We replayed the rule as of commit `58b60bc85a` and, for comparison, `50e4109db9`,
-which is two repairs earlier. The load was not recorded. Sessions and worktrees were counted just after the replay.
+which is two repairs earlier. The load was not recorded. There were 5 sessions of agents and 13 working copies of
+our repository, counted just after the replay.
 
 ## What we found
 
@@ -118,8 +119,8 @@ first:
 Some of these messages name a failure as well. If we count only those without any word of failure, 66 of 210 did not
 end with passed tests.
 
-An outdated test may still pass, and a failed one may have failed before the agent began. Why the failures were left
-is unknown.
+An outdated test may still pass, and a failed one may have failed before the agent began. We do not know why the
+failures were left.
 
 ### The replay showed no failed test called passed
 
@@ -170,7 +171,7 @@ The result holds for the rule at `58b60bc85a`. A changed rule needs a new replay
 By single check, the rule called 1,663 passed, 480 failed and 149 without any test found. For 127 the result was not
 known. All were tests, and none was a type check or a lint.
 
-Both versions of the rule gave the same answers, byte for byte. That is likely because no command in these runs
+Both versions of the rule gave the same answers, byte for byte. That is probably because no command in these runs
 holds `node --test`, `git merge` or `git pull`, which are the cases of the two repairs between them.
 
 The replay used a test that is not committed.

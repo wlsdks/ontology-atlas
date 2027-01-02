@@ -65,9 +65,10 @@ links:
 We had built a fixed way to add a small feature to our app: one folder, and one line in a list. Do real features
 come in that way, and what does it cost to take one out again? None of 74 feature pull requests used it.
 
-AI agents took three features out in 4.0 to 15.9 minutes, once each. For two of them, a script put 25 edited places
-back one by one. At 15, none of the checks that we ran failed. Three of those are tests that we did not run. We
-first changed only our documents. Whether a fixed place to plug features in lowers the cost is not tested.
+AI agents took three features out in 4.0 to 15.9 minutes, once each. For two, a script then put back 25 edited
+places one at a time, to see whether a check notices a forgotten one. At 15 none did; three of those are tests,
+which we did not run. In response we changed only our documents. Whether a fixed place to plug features in lowers
+the cost is not tested.
 
 ## Why we asked
 
@@ -77,28 +78,32 @@ call the way wrong: if the next ten features still go round it.
 
 ## How we tested
 
-**Adding.** We took the pull requests marked as a feature (`feat`) that were merged after commit `570f3d555f`. For
-each, we asked Git® which of its lines still stand at `c69d00cfa9`, without tests and generated files. A **place**
-is one unbroken run of such lines in a file that existed before.
+**Adding.** We took the pull requests marked as a feature (`feat`) that were merged after commit `570f3d555f` of 27
+December 2026. For each, we asked Git® which of its lines still stand at `c69d00cfa9`, without tests and generated
+files. A **place** is one unbroken run of such lines in a file that existed before.
 
-**Undoing with Git.** We reverted each feature pull request since 27 December 2026, and each feature or repair
-commit since 20 December, onto `c69d00cfa9` with `git merge-tree`.
+**Undoing with Git.** We reverted each feature pull request since the start of 27 December, and each feature or
+repair commit since 20 December, onto `c69d00cfa9` with `git merge-tree`. These are 87 pull requests and not 74,
+because they include those merged earlier on that day.
 
 **Taking out with agents.** Three agents each removed one feature in a throwaway copy of the repository. Each got
-the same request of one sentence. For the two smaller features, a script then put back each edited place alone. It
-ran the type check, a search for unused code (`knip`) and the tests for the app's texts. A place is **silent** when
-none of them fails, so that none of them would tell an agent that forgot it. Nothing was merged.
+the same request of one sentence. For the two smaller features, a script then put back each edited place alone. Here
+a place is an edited file, and the same texts in four languages are one place. Documents do not count. So there are
+fewer places (25) than edited files (33). The script ran the type check, a search for unused code (`knip`) and the
+tests for the app's texts. A place is **silent** when none of them fails, so that none of them would tell an agent
+that forgot it. Nothing was merged.
 
 **Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, the Node.js® runtime 24.24.0 and Rust
 1.101.0. The removing agents ran Claude Opus at medium effort. The load was about 16 and came from other sessions.
+There were 6 sessions of agents and 11 working copies of the repository.
 
 ## What we found
 
 ### No feature used the list
 
-The list has held the same two features since 26 December. Our sign that the way is wrong was ten features going
-round it. The 74 pull requests are not 74 new features, since many change an existing one. They left lines in many
-existing files:
+The list has held the same two features since 26 December. Our sign that the way is wrong was the next ten features
+going round it, and we count it as met. The 74 pull requests are not 74 new features, though, since many change an
+existing one. They left lines in many existing files:
 
 | Median per pull request | All 74 | The 47 that touched at most 12 modules |
 |---|---|---|
@@ -116,11 +121,12 @@ Of 87 feature pull requests, 2 could be reverted with no conflict, and 3 with no
 
 ### Agents take a feature out in minutes
 
-Each removal ran once:
+Each removal ran once. "Own lines" are the lines that belong to the feature alone, and "existing files" are files
+that stay and had to be edited:
 
 | | Notices from agents | Recent work on the start page | A person's own project folders |
 |---|---|---|---|
-| How it was built | our way, in the list | light | woven into a screen |
+| How it was built | our way, in the list | noted only as "light" | woven into a screen |
 | Own lines, with tests | 2,742 | 606 | 381 |
 | Existing files edited | 42 | 18 | 15 |
 | Minutes | 15.9 | 4.6 | 4.0 |
@@ -140,7 +146,7 @@ out both too little and too much:
 
 ### At 15 of 25 places, no check failed
 
-For the two smaller features, 10 of the 25 places were noticed and 15 (60%) were silent:
+For the two smaller features, 10 of the 25 places were noticed and 15 (60%) were silent. The table sorts the 15:
 
 | What the silent places were | Places |
 |---|---|
@@ -178,22 +184,29 @@ The result holds until features arrive through the list. `git log` of that list 
 
 **Where the lines went.** The cost is spread thin: the ten most touched files hold 17% of the 2,491 places, which
 lie in 440 files. A rough classifier calls about half of the lines that the 41 left in one file logic, and 6%
-imports. Of the 87 feature pull requests since 27 December, 34 changed the Work screen and 32 changed
+imports. Of the 87 feature pull requests since 27 December, 34 changed the Work screen and 32 changed one Rust file,
 `src-tauri/src/lib.rs`. That file grew from 1,838 to 2,486 lines in five days.
+
+**How places were counted.** Our notes on the 25 places say that documents are left out and that four languages
+count as one. That an edited file is otherwise one place is the rule of the command that we wrote afterwards
+(`455df7eb17`). It counts the same 12 places for recent work as we did by hand.
 
 **What history tells.** Past commits are a hint and not a list. In 33 past removals, we took the commits that had
 written the removed files, and the files that import them. Together they named 26% of the code files that were
 edited, and 31% of the files they named were right. Many of those 33 removals dropped unused code and not a feature.
 For two of our three features, history named 12 of 15 files (project folders) and 10 of 18 (recent work).
 
-**Words nobody reads.** We could not count them well. Of 14,449 message keys, 186 have a last name that is nowhere
-in product code. But 164 of those fit a name that is put together while the app runs, and 6 are read as a group.
+**Words nobody reads.** We could not count them well. The app's texts have 14,449 keys. Of these, 186 have a last
+name that is nowhere in product code. But 164 of those fit a name that is put together while the app runs, and 6 are
+read as a group.
 
 ## Sources
 
 - The trial's own archive, which is not public: `feat.json`, `blame.json`, `backtest.json`, the logs of the places
   put back (`s2.txt` and `s3.txt`), the three patches and the scripts.
 - The run notes of the main session: minutes, tokens and the removal by the guide. They are not public.
+- #5580, for what followed from the trial, and the commit of that change, which says that our sign is met
+  (`d429bef256`).
 
 Written by AI agents from the sources above.
 
