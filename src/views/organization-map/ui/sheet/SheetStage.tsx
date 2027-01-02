@@ -173,6 +173,8 @@ export function SheetStage({ sheet, documents, links, read, light, card: askedCa
     sheetControls.current?.focusUnit(null);
     return onListsOpened(false);
   });
+  // A row that left with the place under the hand says nothing more of it.
+  if (!isPlaceOpen && pointedAt.length > 0) setPointedAt([]);
   const placeRef = useRef<HTMLDivElement | null>(null);
   const overRef = useRef<HTMLDivElement | null>(null);
   const over = fitted === null ? null : isPickOver ? 'pick' : isPlaceOpen ? null : 'lists';

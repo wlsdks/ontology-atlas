@@ -44,6 +44,17 @@ export interface UnitSheet {
 /** Half a line stands between two lines of departments. */
 export const LINE_BREAK = 0.5;
 
+/** The lines of a division but the last ones, which hold its units without teams under its departments. */
+export function withoutUnitsUnder(division: SheetDivision, lines: readonly SheetLine[]): readonly SheetLine[] {
+  let from = 0;
+  const under = lines.findIndex((line, at) => {
+    const first = division.departments[from];
+    from += line.departments;
+    return at > 0 && first.id !== null && first.teams.length === 0;
+  });
+  return under < 0 ? lines : lines.slice(0, under);
+}
+
 /** A division's departments in columns and lines. */
 export function divisionShape(division: SheetDivision, lines: readonly SheetLine[]): { columns: number; lines: number; emptyCells: number } {
   let from = 0;

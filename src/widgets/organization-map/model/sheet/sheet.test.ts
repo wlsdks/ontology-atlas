@@ -93,6 +93,18 @@ describe('the sheet of a large organization', () => {
     expect([...before.units.values()].every((unit) => after.units.get(unit.slug)!.column === unit.column)).toBe(true);
   });
 
+  it('stands a new unit without teams under its division, and every other unit keeps its column', () => {
+    const frame = { width: 1660, height: 1400 };
+    const withNew: UnitSheet = {
+      ...SHEET,
+      divisions: SHEET.divisions.map((division, at) => (at === 3 ? { ...division, departments: [...division.departments, { id: 'new', span: 1, teams: [] }] } : division)),
+      packings: SHEET.packings.map((packing) => ({ ...packing, divisionLines: packing.divisionLines.map((lines, at) => (at === 3 ? [...lines, { departments: 1, lines: 1 }] : lines)) })),
+    };
+    const [before, after] = [SHEET, withNew].map((sheet) => placeSheet(sheet, fitSheet(sheet, NAMES, frame, 1)!));
+    expect(after.units.get('new')!.y).toBeGreaterThan(after.units.get('d3p0t4')!.y);
+    expect([...before.units.values()].every((unit) => after.units.get(unit.slug)!.column === unit.column)).toBe(true);
+  });
+
   it('walks a column by the arrows and lands on the nearest line of the next one', () => {
     const [, places] = fit(1660, 1000);
     expect(nextUnit(places, 'd0p1', 'down')).toBe('d0p1t0');

@@ -391,7 +391,7 @@ where not even the least size fits, the sheet scrolls. The top unit's name
 stands over the sheet. A unit that is part of none yet, such as one just
 added, stands in a row of its own at the foot, Not placed yet, and moves no other
 unit; once it is part of one it stands there. A division's few units without teams
-share a line under its departments, so a new one makes no column more. Rows of divisions keep the folder's order
+share a line under its departments, so a new one moves no division. Rows of divisions keep the folder's order
 where they fit as well, so a department more moves few divisions.
 
 At rest nothing is joined. A unit carries `≠` where the accounts of something it

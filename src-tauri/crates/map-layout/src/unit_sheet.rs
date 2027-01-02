@@ -209,6 +209,7 @@ fn division(at: usize, units: &[SheetUnit], tree: &Tree) -> SheetDivision {
 struct Shape {
     lines: Vec<SheetLine>,
     columns: usize,
+    /// Of its departments alone: the units in a line under them leave every division where it stands.
     height: f64,
 }
 
@@ -246,10 +247,16 @@ fn shape(division: &SheetDivision, columns: usize) -> Shape {
             )),
         }
     }
-    let breaks = lines.len().saturating_sub(1) as f64 * BREAK_LINES;
+    let mut height = 0.0;
+    for (at, (line, _)) in lines.iter().enumerate() {
+        let first: usize = lines[..at].iter().map(|(line, _)| line.departments).sum();
+        if at == 0 || !stands_under(&division.departments[first]) {
+            height += line.lines as f64 + if at == 0 { 0.0 } else { BREAK_LINES };
+        }
+    }
     Shape {
         columns: lines.iter().map(|(_, wide)| *wide).max().unwrap_or(1),
-        height: lines.iter().map(|(line, _)| line.lines as f64).sum::<f64>() + breaks,
+        height,
         lines: lines.into_iter().map(|(line, _)| line).collect(),
     }
 }
@@ -686,16 +693,11 @@ mod tests {
         let before = lay_out_sheet(&units).unwrap();
         units.push(unit("new", "d1"));
         let after = lay_out_sheet(&units).unwrap();
-        let of = |sheet: &UnitSheet| {
-            sheet
-                .packings
-                .iter()
-                .find(|each| each.columns == 9)
-                .cloned()
-                .unwrap()
-        };
-        assert_eq!(of(&after).rows, of(&before).rows);
-        let lines: Vec<(usize, usize)> = of(&after).division_lines[1]
+        for (after, before) in after.packings.iter().zip(&before.packings) {
+            assert_eq!(after.rows, before.rows, "{} columns", after.columns);
+        }
+        let wide = after.packings.iter().find(|each| each.columns == 9);
+        let lines: Vec<(usize, usize)> = wide.unwrap().division_lines[1]
             .iter()
             .map(|line| (line.departments, line.lines))
             .collect();

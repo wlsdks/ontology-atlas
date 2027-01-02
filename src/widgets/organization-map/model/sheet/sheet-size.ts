@@ -1,4 +1,4 @@
-import { divisionShape, type SheetPacking, type UnitSheet } from './unit-sheet';
+import { divisionShape, withoutUnitsUnder, type SheetPacking, type UnitSheet } from './unit-sheet';
 
 export type SheetStepKey = 'large' | 'normal' | 'close' | 'narrow';
 
@@ -130,8 +130,19 @@ interface Packed {
   cost: number;
 }
 
-/** The tallest whole line in which `packing` stays within `height`; what is left goes to the titles alike. */
+/**
+ * How well `packing` stands, judged without the units that stand under a division's departments unless they make it
+ * too tall: one more of them then moves no division. O(units).
+ */
 function packed(sheet: UnitSheet, packing: SheetPacking, step: SheetStep, height: number): Packed {
+  const all = stood(sheet, packing, step, height);
+  const divisionLines = packing.divisionLines.map((lines, at) => withoutUnitsUnder(sheet.divisions[at], lines));
+  if (all.contentHeight > height || divisionLines.every((lines, at) => lines === packing.divisionLines[at])) return all;
+  return { ...all, cost: stood(sheet, { ...packing, divisionLines }, step, height).cost };
+}
+
+/** The tallest whole line in which `packing` stays within `height`; what is left goes to the titles alike. */
+function stood(sheet: UnitSheet, packing: SheetPacking, step: SheetStep, height: number): Packed {
   const shapes = packing.divisionLines.map((lines, at) => divisionShape(sheet.divisions[at], lines));
   const lines = shapes.map((shape) => shape.lines);
   const tall = (linePx: number, titlePx: number) =>
