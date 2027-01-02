@@ -411,9 +411,13 @@ fn figures(percent: f64, read_at: i64) -> Figures {
 }
 
 impl Desk {
-    fn usage(&self, id: AccountId) -> Usage {
+    fn row(&self, id: AccountId) -> AccountRow {
         let rows = self.accounts.list(None).unwrap().accounts;
-        rows.into_iter().find(|row| row.id == id).unwrap().usage
+        rows.into_iter().find(|row| row.id == id).unwrap()
+    }
+
+    fn usage(&self, id: AccountId) -> Usage {
+        self.row(id).usage
     }
 }
 
@@ -447,6 +451,7 @@ fn each_account_keeps_its_last_figures_until_their_window_starts_anew() {
     passed.read_at += 1;
     desk.accounts.told_usage(work, AFTER, Some(passed));
     assert_eq!(desk.usage(work), Usage::AfterAnswer);
+    assert_eq!(desk.row(work).last_told, Some(passed));
     desk.accounts.told_usage(work, AFTER, None);
     assert_eq!(desk.usage(work), Usage::NotGiven);
     let file = fs::read_to_string(desk.at("data/usage.json")).unwrap();

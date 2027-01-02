@@ -11,7 +11,8 @@ export type RowStanding =
   /** `ask`: `null` where nothing but the terminal tells what is asked. */
   | { is: 'waits'; ask: RowAsk | null }
   | { is: 'done'; atMs: number }
-  | { is: 'failed'; atMs: number | null }
+  /** `metLimit`: the plan's limit was met, which is a rest and no fault. */
+  | { is: 'failed'; atMs: number | null; metLimit?: true }
   /** `atMs`: `null` where nobody saw when. */
   | { is: 'stopped'; atMs: number | null };
 
@@ -32,7 +33,15 @@ function standing(stands: TalkStanding, endedAt: Moment | null, ask: RowAsk | nu
 
 /** `null`: the conversation says no more than the row knows by itself. */
 export const rowStandingOf = ({ stands, turns, asks }: Pick<TalkView, 'stands' | 'turns' | 'asks'>): RowStanding | null =>
-  standing(stands, turns.at(-1)?.endedAt ?? null, asks[0] ?? null);
+  withLimit(standing(stands, turns.at(-1)?.endedAt ?? null, asks[0] ?? null), metLimitOf({ stands, turns }) !== null);
+
+export const withLimit = (stands: RowStanding | null, metLimit: boolean): RowStanding | null => (stands?.is === 'failed' && metLimit ? { ...stands, metLimit } : stands);
+
+/** When the last turn met the plan's limit; `null` where it did not, or nobody heard when. */
+export function metLimitOf({ stands, turns }: Pick<TalkView, 'stands' | 'turns'>): number | null {
+  const last = stands === 'failed' ? turns.at(-1) : undefined;
+  return last?.ended?.kind === 'failed' && last.ended.by === 'rate-limit' && last.endedAt !== null ? Date.parse(last.endedAt) : null;
+}
 
 /** The same of a task whose conversation is not open. `null` where its agent was never heard. */
 export function rowStandingApart(told: AgentStanding | undefined, asks: readonly TaskAsk[]): RowStanding | null {

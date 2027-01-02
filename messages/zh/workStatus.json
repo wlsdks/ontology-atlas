@@ -1398,7 +1398,32 @@
     },
     "files": "{count, number} 个文件",
     "before": "之前的 {count, number} 步",
-    "outputGone": "内容没有保留下来。"
+    "outputGone": "内容没有保留下来。",
+    "limit": {
+      "met": "已达到使用上限，{time} 重置",
+      "again": "再次达到上限，{time} 重置",
+      "metUnknown": "已达到使用上限",
+      "over": "上限已重置",
+      "goesOnItself": "重置后 Claude Code 会自行继续。如果没有继续，这里会出现按钮。",
+      "thenHere": "重置后可以在这里继续。",
+      "starts": "正在等待 Claude Code 继续。",
+      "noTime": "Claude Code 没有说明何时重置。按下后会发送“{words}”。",
+      "sends": "按下后会向此对话发送“{words}”。",
+      "words": "从停下的地方继续",
+      "goOn": "继续",
+      "tryIt": "尝试继续",
+      "left": {
+        "days": "剩余 {days} 天{hours, plural, =0 {} other { # 小时}}",
+        "hours": "剩余 {hours} 小时{minutes, plural, =0 {} other { # 分钟}}",
+        "minutes": "剩余 {minutes} 分钟"
+      },
+      "row": {
+        "waits": "已达上限，休息中 · {time}",
+        "starts": "上限已重置",
+        "canGoOn": "可以继续",
+        "unknown": "已达上限，休息中"
+      }
+    }
   },
   "pass": {
     "copy": "复制",

@@ -1398,7 +1398,32 @@
     },
     "files": "파일 {count, number}개",
     "before": "앞서 한 일 {count, number}개",
-    "outputGone": "내용이 남아 있지 않아요."
+    "outputGone": "내용이 남아 있지 않아요.",
+    "limit": {
+      "met": "사용 한도가 찼어요. {time}에 풀려요",
+      "again": "한도가 또 찼어요. {time}에 풀려요",
+      "metUnknown": "사용 한도가 찼어요",
+      "over": "한도가 풀렸어요",
+      "goesOnItself": "풀리면 Claude Code가 스스로 이어서 해요. 못 하면 여기에 버튼이 나와요.",
+      "thenHere": "풀리면 여기서 이어서 할 수 있어요.",
+      "starts": "Claude Code가 이어서 하기를 기다리고 있어요.",
+      "noTime": "언제 풀리는지 Claude Code가 알려 주지 않았어요. 누르면 「{words}」라고 보내요.",
+      "sends": "누르면 이 대화에 「{words}」라고 보내요.",
+      "words": "멈춘 곳부터 이어서 해 줘",
+      "goOn": "이어서 하기",
+      "tryIt": "이어서 해 보기",
+      "left": {
+        "days": "{days}일{hours, plural, =0 {} other { #시간}} 남음",
+        "hours": "{hours}시간{minutes, plural, =0 {} other { #분}} 남음",
+        "minutes": "{minutes}분 남음"
+      },
+      "row": {
+        "waits": "한도가 차서 쉬어요 · {time}",
+        "starts": "한도가 풀렸어요",
+        "canGoOn": "이어서 할 수 있어요",
+        "unknown": "한도가 차서 쉬어요"
+      }
+    }
   },
   "pass": {
     "copy": "복사",

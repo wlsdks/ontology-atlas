@@ -13,6 +13,8 @@ import { TalkWords, type TalkWordsProps } from './TalkWords';
 import { TaskFolder } from './use-shown-command';
 
 export interface TaskConversationProps extends Omit<TalkWordsProps, 'goesOut' | 'children'> {
+  /** The account of Claude Code it runs on; `null` for the terminal's own. */
+  account: string | null;
   answer: TaskAnswerView;
   titleRef: RefObject<HTMLHeadingElement | null>;
   focusFile: () => boolean;
@@ -26,7 +28,7 @@ export interface TaskConversationProps extends Omit<TalkWordsProps, 'goesOut' | 
 }
 
 /** What was said to one agent and what it said and did, over its terminal, with what it does now at the foot. */
-export function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, saidIn, isAskedInTerminal, onOpenTerminal, onSentToTerminal, rests, nowMs }: TaskConversationProps) {
+export function TaskConversation({ of, account, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, saidIn, isAskedInTerminal, onOpenTerminal, onSentToTerminal, rests, nowMs }: TaskConversationProps) {
   const { talk } = useSyncExternalStore(store.subscribe, store.read);
   const isHere = talk !== null;
   const nextStep = useContext(NextStepRow);
@@ -55,7 +57,7 @@ export function TaskConversation({ of, folder, talk: store, name, isShown, answe
       <TalkWords of={saidIn ?? of} folder={folder} talk={store} name={name} isShown={isShown} file={file} nowMs={nowMs} goesOut={box.state.outgoing?.id}>
         {(told) => talk ? (
           <>
-            <TaskFolder value={folder}><TalkStands talk={talk} nowMs={nowMs} told={told} isMessageUnderWay={underWayOf(box.state, talk.sending).length > 0} onOpenTerminal={onOpenTerminal} /></TaskFolder>
+            <TaskFolder value={folder}><TalkStands of={of} account={account} talk={talk} nowMs={nowMs} told={told} isMessageUnderWay={underWayOf(box.state, talk.sending).length > 0} onOpenTerminal={onOpenTerminal} /></TaskFolder>
             <MessagesUnderWay isOfWork box={box} view={talk} />
           </>
         ) : null}

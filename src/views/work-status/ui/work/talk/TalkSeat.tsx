@@ -10,9 +10,12 @@ import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { Button } from '@/shared/ui';
 
 import { seatOf, silentFrom, type FailureHelp, type TalkSeat as Seat } from '../../../model/talk/talk-seat';
+import { metLimitOf } from '../../../model/talk/row-standing';
 import { AskedThing, type RowGlyph, StateGlyph, useAgeWords, useTitleOf } from '@/widgets/work-monitor';
+import { TalkLimit } from '../limit/TalkLimit';
 import { Figures } from './Figures';
 import { RunningAge } from './StepRows';
+import type { TalkOf } from './use-agent-talk';
 import { useShownCommand } from './use-shown-command';
 import { TALK_CARD_CLASS } from './talk-classes';
 
@@ -105,7 +108,7 @@ function useSaid(seat: Seat, nowMs: number): string {
     case 'step': case 'works': return t('group.working');
     case 'answered': return t('conversation.answered', { time: clock(Date.parse(seat.at)) });
     case 'stopped': return t('startWork.stopped');
-    case 'failed': return seat.at === null ? t('state.failed') : t('conversation.failedAt', { time: clock(Date.parse(seat.at)) });
+    case 'failed': return seat.help === 'usageLimit' ? t('conversation.limit.metUnknown') : seat.at === null ? t('state.failed') : t('conversation.failedAt', { time: clock(Date.parse(seat.at)) });
     case 'asksThere': return seat.ask?.answerable === 'here' ? '' : t('conversation.inTerminal');
   }
 }
@@ -131,7 +134,10 @@ const OpenTerminal = ({ onPress }: { onPress: () => void }) => {
 };
 
 /** What the agent does now, or came to, under the last words. Nothing stands here where nobody knows, and where those words say it. */
-export function TalkStands({ talk, nowMs, told, isMessageUnderWay = false, onOpenTerminal }: {
+export function TalkStands({ of, account, talk, nowMs, told, isMessageUnderWay = false, onOpenTerminal }: {
+  of: TalkOf;
+  /** Of Claude Code, which it runs on; `null` for the terminal's own. */
+  account: string | null;
   talk: TalkView;
   nowMs: number;
   told: ToldAbove;
@@ -141,6 +147,7 @@ export function TalkStands({ talk, nowMs, told, isMessageUnderWay = false, onOpe
 }) {
   const seat = useSeat(talk, nowMs);
   if (seat === null || seat.is === 'asksThere') return null;
+  if (metLimitOf(talk) !== null) return isMessageUnderWay ? null : <TalkLimit of={of} talk={talk} account={account} />;
   if (seat.is === 'answered' && (told.answer || isMessageUnderWay)) return null;
   if (told.work && (seat.is === 'step' || (seat.is === 'works' && seat.silentSince === null))) return null;
   return <div data-testid="talk-seat" data-is={seat.is} className="@container -mt-5"><SeatLine seat={seat} nowMs={nowMs} open={<OpenTerminal onPress={onOpenTerminal} />} /></div>;

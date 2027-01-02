@@ -81,13 +81,19 @@ export interface UsageLimit {
   resetsAt: number;
 }
 
+export interface UsageFigures {
+  fiveHour: UsageLimit | null;
+  weekly: UsageLimit | null;
+  readAt: number;
+}
+
 /** How much of an account's plan is used, as Claude Code said last in a terminal Atlas opened. */
 export type AccountUsage =
   /**
    * A window that started anew since is null; one of the two is there. `readAt` is when Claude Code last
    * had an answer with them, which may be days ago.
    */
-  | { is: 'figures'; fiveHour: UsageLimit | null; weekly: UsageLimit | null; readAt: number }
+  | ({ is: 'figures' } & UsageFigures)
   /** No answer came yet, or both windows started anew since the last one. */
   | { is: 'afterAnswer' }
   /** An answer came without a figure: another plan, a key, or a status line of the person's that Atlas leaves alone. */
@@ -110,6 +116,8 @@ export interface AccountRow {
   /** The folders of the projects that have this account for their own. */
   usedIn: string[];
   usage: AccountUsage;
+  /** As told last, with each window that started anew since. */
+  lastTold: UsageFigures | null;
 }
 
 /** What a new task of a project opens on. */

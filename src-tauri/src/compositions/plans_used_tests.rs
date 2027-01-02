@@ -17,6 +17,7 @@ fn row(name: Option<&str>, usage: Usage) -> AccountRow {
         opens_new_tasks: true,
         used_in: Vec::<PathBuf>::new(),
         usage,
+        last_told: None,
     }
 }
 

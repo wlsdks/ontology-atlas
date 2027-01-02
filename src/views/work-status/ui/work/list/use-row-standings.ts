@@ -1,10 +1,10 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { AgentStanding } from '@/shared/contract/task-asks';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { agentTerminalOf, type Monitor, pageAsks, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
 
-import { asksSinceDone, rowStandingApart, withThoseAtWork, type RowStanding } from '../../../model/talk/row-standing';
+import { asksSinceDone, rowStandingApart, withLimit, withThoseAtWork, type RowStanding } from '../../../model/talk/row-standing';
 import { answeredAgentsOf } from '../../../model/work/answered-agents';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import type { DeskState } from '../../../model/work/work-desk';
@@ -42,10 +42,20 @@ export interface RowStandingsParts {
 export function useRowStandings({ monitor, state, rows, standings, spellOf, changesOf, open }: RowStandingsParts) {
   const { sessionsReadAtMs, nowMs } = monitor;
   const asks = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().asks);
+  // Only an open conversation tells that it was the limit, which its row goes on saying once another task is open.
+  const [limitsMet] = useState(() => new Map<string, number>());
+  const { task: openTask, says: openSays } = open;
+  useEffect(() => {
+    if (openTask !== null && openSays?.is === 'failed' && openSays.metLimit && openSays.atMs !== null) limitsMet.set(openTask, openSays.atMs);
+  }, [limitsMet, openTask, openSays]);
+  const apartOf = (task: StartedTask): RowStanding | null => {
+    const says = rowStandingApart(standings[agentTerminalOf(task)?.id ?? ''], asks);
+    return withLimit(says, says?.is === 'failed' && says.atMs !== null && limitsMet.get(task.id) === says.atMs);
+  };
   const standsOf = (row: WorkRow): RowStanding | null => {
     if (row.kind !== 'task' || isFolderAway(row.task)) return null;
     // Of the open task its conversation tells it first.
-    const says = (row.key === open.task ? open.says : null) ?? rowStandingApart(standings[agentTerminalOf(row.task)?.id ?? ''], asks);
+    const says = (row.key === openTask ? openSays : null) ?? apartOf(row.task);
     return withThoseAtWork(says, row.session?.agent.allSubagents ?? [], sessionsReadAtMs);
   };
   const isAsked = (row: WorkRow) => asks.some((ask) => ask.task === row.key);

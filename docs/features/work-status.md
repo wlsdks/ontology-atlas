@@ -388,6 +388,13 @@ on the right, under
 - **End, and quit.** The menu at the task's name holds its branch, Rename,
   End and [Delete task](#the-card-of-a-worktree). End stops the task's programs and asks while one runs, naming the agent, what runs in
   the task's terminals, or both; the folder and the branch stay. Quitting with terminals open asks first.
+- **Go on after the usage limit.** A Claude Code task whose last turn met its plan's limit rests; it did not fail. The foot of its
+  conversation says when the limit resets, with the weekday or date where that is not today, how long is left, and a ring that fills until
+  then; its row has the same ring and time. The time is what Claude Code told of the task's own account, and where it told none the foot says so. Claude Code
+  waits in its open terminal and goes on by itself for a reset less than a day away, so Atlas sends nothing there. Only where the task still rests
+  two minutes after the reset, or the reset was further away, does **Continue** stand there: one press sends the sentence it shows to this
+  conversation alone, on the same account, past the message box and what is half written in it. Until an open conversation told Atlas that it was the limit, the row of a
+  task says Failed.
 - **Go on with all of them.** Where tasks had their agent open as Atlas closed, by a quit, an update or a crash, a card over
   the list says how many stopped. One press opens them one after another: an agent cut off in the middle of its
   work is told, in one fixed sentence that the card shows on a press, that Atlas closed and to look at what is done first; one at rest is only opened. The

@@ -27,6 +27,7 @@ export const twoAccounts: AccountList = {
       opensNewTasks: true,
       usedIn: [],
       usage: { is: 'afterAnswer' },
+      lastTold: null,
     },
     {
       id: workAccount,
@@ -44,6 +45,7 @@ export const twoAccounts: AccountList = {
         weekly: { percent: 12, resetsAt: Date.UTC(2026, 11, 28, 0, 0) },
         readAt: Date.UTC(2026, 11, 25, 5, 20),
       },
+      lastTold: null,
     },
   ],
   chosen: { is: 'account', id: workAccount, isOwn: true },

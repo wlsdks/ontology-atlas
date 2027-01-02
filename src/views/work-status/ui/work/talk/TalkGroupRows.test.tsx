@@ -165,7 +165,7 @@ it('says that a command that failed passed since', () => {
 const ended = (by: FailedBy) => talkOf({ stands: 'failed', turns: [turnOf('one', { endedAt: momentAt(5), ended: { kind: 'failed', by } })] });
 const isOffered = (talk: TalkView, nowMs = 0) => {
   cleanup();
-  render(<IntlProvider locale="en" timeZone="UTC" messages={en}><TalkStands talk={talk} nowMs={nowMs} told={{ work: false, answer: false }} onOpenTerminal={() => {}} /></IntlProvider>);
+  render(<IntlProvider locale="en" timeZone="UTC" messages={en}><TalkStands of={{ task: 'a', terminal: 't' }} account={null} talk={talk} nowMs={nowMs} told={{ work: false, answer: false }} onOpenTerminal={() => {}} /></IntlProvider>);
   return screen.queryByTestId('talk-open-terminal') !== null;
 };
 
@@ -184,7 +184,7 @@ it('offers the terminal after every failure and after a long silence, and not to
 it('says once that the agent works and that it answered: where the row or the end of the answer does not', () => {
   const stands = (talk: TalkView, told: { work: boolean; answer: boolean }) => {
     cleanup();
-    render(<IntlProvider locale="en" timeZone="UTC" messages={en}><TalkStands talk={talk} nowMs={START} told={told} onOpenTerminal={() => {}} /></IntlProvider>);
+    render(<IntlProvider locale="en" timeZone="UTC" messages={en}><TalkStands of={{ task: 'a', terminal: 't' }} account={null} talk={talk} nowMs={START} told={told} onOpenTerminal={() => {}} /></IntlProvider>);
     return screen.queryByTestId('talk-seat') !== null;
   };
   const answered = talkOf({ stands: 'answered', turns: [turnOf('one', { endedAt: momentAt(5) })] });

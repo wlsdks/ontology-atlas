@@ -25,7 +25,7 @@ export const PASSER = "fix-free-shipping";
 export const namesOf = (locale: TalkLocale) => NAMES[locale];
 
 const accountRow = (id: string, name: string): AccountRow => ({
-  id, name, folder: id === "computer" ? null : `/Users/dana/.claude-${id}`, address: null, shellDecides: false, isSignedOut: false, folderIsThere: true, opensNewTasks: id === "computer", usedIn: [], usage: { is: "neverSeen" } as unknown as AccountRow["usage"],
+  id, name, folder: id === "computer" ? null : `/Users/dana/.claude-${id}`, address: null, shellDecides: false, isSignedOut: false, folderIsThere: true, opensNewTasks: id === "computer", usedIn: [], usage: { is: "neverSeen" } as unknown as AccountRow["usage"], lastTold: null,
 });
 const LINE = "─".repeat(90);
 const atItsLine = (said: string) => [...Array(18).fill(""), `● ${said}`, "", LINE].join("\r\n");

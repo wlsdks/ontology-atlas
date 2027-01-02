@@ -267,7 +267,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
       {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust && agentTalk.offer !== 'both' ? <StageStrip testId="work-trust" text={agentTalk.offer === 'first' ? ofTalk('first') : t('trust')} /> : null}
       {agentTalk.offer === 'off' ? <HooksOffStrip task={task} /> : null}
-      <AgentTerminal task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} isAskedInTerminal={isAskedInTerminal} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} record={record} rests={rests} beginning={isAnswered || ended ? null : <BeginningTask task={task} says={t('agentOpens')} />} nowMs={nowMs} />
+      <AgentTerminal task={task.id} account={task.account?.id ?? null} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} isAskedInTerminal={isAskedInTerminal} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} record={record} rests={rests} beginning={isAnswered || ended ? null : <BeginningTask task={task} says={t('agentOpens')} />} nowMs={nowMs} />
       {agentTalk.place === 'terminal' && !ended ? <SignInStrip key={agent.id} account={task.account} terminal={agent.id} talk={agentTalk.talk} onFocusTerminal={() => desk.terminal(agent.id).focus()} /> : null}
       {agentTalk.place === 'terminal' ? <PassedStrip talk={agentTalk.talk} hasEnded={ended} onOpenTask={onOpenTask} /> : null}
       {isRestSaid ? null : refused ? <StageStrip testId="work-refused" text={refused} /> : null}
@@ -312,6 +312,7 @@ function OwnTerminal({ task, name, refused, desk, onLeave, file }: Pick<TaskStag
 
 interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsReadAtMs' | 'onLeave' | 'file' | 'filePath' | 'focusFile' | 'agentTalk' | 'record' | 'isAskedInTerminal' | 'nowMs'> {
   task: string;
+  account: string | null;
   folder: string;
   id: string;
   terminal: OpenTerminal;
@@ -323,7 +324,7 @@ interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsRe
 }
 
 /** The agent's terminal, and over it its conversation, or over its top what the agent asks or the changed file that is open. */
-function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, record, isAskedInTerminal, rests, beginning, nowMs }: AgentTerminalProps) {
+function AgentTerminal({ task, account, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, record, isAskedInTerminal, rests, beginning, nowMs }: AgentTerminalProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   /** Of the card over it: how far the terminal moves down for it, and where the card ends. */
   const [{ shift, end }, setCover] = useState({ shift: 0, end: 0 });
@@ -381,7 +382,7 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
           <SilentSuspense>
             {/* A file or a subagent's record over it takes it off the screen too. */}
             <WordsOnShow value={record === null}>
-              <Conversation is="task" of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} saidIn={agentTalk.resumes?.saidIn} isAskedInTerminal={isAskedInTerminal} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} rests={rests} nowMs={nowMs} />
+              <Conversation is="task" of={of} account={account} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} saidIn={agentTalk.resumes?.saidIn} isAskedInTerminal={isAskedInTerminal} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} rests={rests} nowMs={nowMs} />
             </WordsOnShow>
           </SilentSuspense>
         </>

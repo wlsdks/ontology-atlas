@@ -1398,7 +1398,32 @@
     },
     "files": "{count, number}ファイル",
     "before": "これより前の作業{count, number}件",
-    "outputGone": "内容は残っていません。"
+    "outputGone": "内容は残っていません。",
+    "limit": {
+      "met": "使用上限に達しました。{time}に解除されます",
+      "again": "また上限に達しました。{time}に解除されます",
+      "metUnknown": "使用上限に達しました",
+      "over": "上限が解除されました",
+      "goesOnItself": "解除されるとClaude Codeが自動で続けます。続けられないときは、ここにボタンが出ます。",
+      "thenHere": "解除されたら、ここから続けられます。",
+      "starts": "Claude Codeが続けるのを待っています。",
+      "noTime": "いつ解除されるか、Claude Codeから知らされていません。押すと「{words}」と送ります。",
+      "sends": "押すと、この会話に「{words}」と送ります。",
+      "words": "止まったところから続けて",
+      "goOn": "続ける",
+      "tryIt": "続けてみる",
+      "left": {
+        "days": "残り{days}日{hours, plural, =0 {} other {#時間}}",
+        "hours": "残り{hours}時間{minutes, plural, =0 {} other {#分}}",
+        "minutes": "残り{minutes}分"
+      },
+      "row": {
+        "waits": "上限で休止中・{time}",
+        "starts": "上限が解除されました",
+        "canGoOn": "続けられます",
+        "unknown": "上限で休止中"
+      }
+    }
   },
   "pass": {
     "copy": "コピー",

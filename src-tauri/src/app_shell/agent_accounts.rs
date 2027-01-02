@@ -431,7 +431,7 @@ mod tests {
                     "id": "computer", "name": null, "folder": null, "address": null,
                     "shellDecides": false, "isSignedOut": false, "folderIsThere": true,
                     "opensNewTasks": true, "usedIn": [],
-                    "usage": { "is": "afterAnswer" },
+                    "usage": { "is": "afterAnswer" }, "lastTold": null,
                 }],
                 "chosen": { "is": "account", "id": "computer", "isOwn": false },
             }})

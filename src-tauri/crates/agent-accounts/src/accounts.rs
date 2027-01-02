@@ -104,6 +104,8 @@ pub struct AccountRow {
     /// The projects that are still on the disk and have this account for their own.
     pub used_in: Vec<PathBuf>,
     pub usage: Usage,
+    /// As told last, with each window that started anew since: whether a limit that was met has reset.
+    pub last_told: Option<Figures>,
 }
 
 /// What a new task of a project opens on.
@@ -349,7 +351,7 @@ impl Accounts {
     pub fn list(&self, repository: Option<&Path>) -> Result<Listed, Refusal> {
         self.write_what_was_told();
         let list = self.load()?;
-        let usage = self.usage();
+        let (usage, last_told) = (self.usage(), self.last_told());
         let of_the_shell = self.memory().of_the_shell.clone();
         let row = |id: AccountId, account: Option<&Account>| AccountRow {
             id,
@@ -375,6 +377,7 @@ impl Accounts {
                 .map(|project| project.repository.clone())
                 .collect(),
             usage: usage(id),
+            last_told: last_told(id),
         };
         let own = list.accounts.iter();
         let own = own.map(|account| row(AccountId::Own(account.id), Some(account)));
@@ -387,24 +390,28 @@ impl Accounts {
     }
 
     fn usage(&self) -> impl Fn(AccountId) -> Usage + use<> {
+        let last_told = self.last_told();
+        let without = self.memory().without_figures.clone();
+        let now = epoch_milliseconds(SystemTime::now());
+        move |id| match last_told(id).and_then(|figures| figures.at(now)) {
+            Some(figures) => Usage::Figures(figures),
+            None if without.contains(&id) => Usage::NotGiven,
+            None => Usage::AfterAnswer,
+        }
+    }
+
+    /// None of another sign-in.
+    fn last_told(&self) -> impl Fn(AccountId) -> Option<Figures> + use<> {
         let kept = self
             .0
             .usage_file
             .get()
             .map_or_default(|file| kept_usage::load(file));
-        let (without, of_another) = {
-            let memory = self.memory();
-            (memory.without_figures.clone(), memory.of_another.clone())
-        };
-        let now = epoch_milliseconds(SystemTime::now());
+        let of_another = self.memory().of_another.clone();
         move |id| {
             let known = kept.iter().find(|(known, _)| *known == id);
-            let known = known.filter(|_| !of_another.contains(&id));
-            match known.and_then(|(_, figures)| figures.at(now)) {
-                Some(figures) => Usage::Figures(figures),
-                None if without.contains(&id) => Usage::NotGiven,
-                None => Usage::AfterAnswer,
-            }
+            let (_, figures) = known.filter(|_| !of_another.contains(&id))?;
+            Some(*figures)
         }
     }
 

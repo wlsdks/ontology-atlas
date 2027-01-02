@@ -1398,7 +1398,32 @@
     },
     "files": "{count, plural, one {# file} other {# files}}",
     "before": "{count, plural, one {# earlier step} other {# earlier steps}}",
-    "outputGone": "What it gave back is not kept."
+    "outputGone": "What it gave back is not kept.",
+    "limit": {
+      "met": "Usage limit reached. It resets at {time}",
+      "again": "Limit reached again. It resets at {time}",
+      "metUnknown": "Usage limit reached",
+      "over": "The limit has reset",
+      "goesOnItself": "Claude Code continues by itself then. If it can’t, a button appears here.",
+      "thenHere": "You can continue here once it resets.",
+      "starts": "Waiting for Claude Code to continue.",
+      "noTime": "Claude Code didn’t say when it resets. A press sends “{words}”.",
+      "sends": "A press sends “{words}” to this conversation.",
+      "words": "Continue from where you stopped",
+      "goOn": "Continue",
+      "tryIt": "Try to continue",
+      "left": {
+        "days": "{days} d{hours, plural, =0 {} other { # h}} left",
+        "hours": "{hours} h{minutes, plural, =0 {} other { # min}} left",
+        "minutes": "{minutes} min left"
+      },
+      "row": {
+        "waits": "Resting at the limit · {time}",
+        "starts": "The limit has reset",
+        "canGoOn": "Ready to continue",
+        "unknown": "Resting at the limit"
+      }
+    }
   },
   "pass": {
     "copy": "Copy",

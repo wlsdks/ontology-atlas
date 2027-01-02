@@ -2,7 +2,7 @@ import type { LimitWindow } from '@/entities/agent-usage';
 
 const HOUR_MS = 3_600_000;
 
-const LENGTH_MS: Record<LimitWindow, number> = { fiveHour: 5 * HOUR_MS, weekly: 7 * 24 * HOUR_MS };
+export const LENGTH_MS: Record<LimitWindow, number> = { fiveHour: 5 * HOUR_MS, weekly: 7 * 24 * HOUR_MS };
 
 /** Figures read longer ago are drawn back and say when they were read. */
 const OLD_AFTER_MS = HOUR_MS;
