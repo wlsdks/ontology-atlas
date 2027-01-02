@@ -59,7 +59,7 @@ export interface SessionChecks {
   running: readonly RunningCheck[];
   /** The newest first. */
   ended: readonly EndedCheck[];
-  /** Its check that ended after the last reading of the programs: whose turn it is now is not read yet. */
+  /** Its newest ended check as it last ran, where that had a turn to give on. */
   handingOver: RunningCheck | null;
   /** The files changed since the last check began, by when each was last: by the agent's own tools, or as Git tells it of its worktree. */
   edits: ReadonlyMap<string, number>;
@@ -212,7 +212,6 @@ function afterReading(before: SessionChecks | undefined, steps: readonly Step[],
   const ended = withEnded(before?.ended ?? [], over);
   const newest = ended[0];
   const left = before?.running.find(({ key, cameAtMs }) => cameAtMs !== null && over.some((check) => check.key === key)) ?? before?.handingOver ?? null;
-  const leftAtMs = ended.find(({ key }) => key === left?.key)?.endedAtMs;
   const edits = new Map(before?.edits);
   const note = (file: string, atMs: number) => edits.set(file, Math.max(edits.get(file) ?? 0, atMs));
   for (const [file, atMs] of editsOf(steps, worktree)) note(file, atMs);
@@ -220,7 +219,7 @@ function afterReading(before: SessionChecks | undefined, steps: readonly Step[],
   for (const { path, changedAt } of activity?.files ?? []) if (newest !== undefined && changedAt !== null && changedAt * 1000 > newest.endedAtMs) note(path, changedAt * 1000);
   return {
     running, ended,
-    handingOver: sample !== null && leftAtMs !== undefined && sample.atMs < leftAtMs ? left : null,
+    handingOver: left !== null && left.key === newest?.key ? left : null,
     edits: new Map([...edits].filter(([, atMs]) => newest === undefined || atMs >= newest.beganAtMs).sort((a, b) => b[1] - a[1]).slice(0, MOST_EDITS)),
     seenFromMs: before !== undefined && knownSinceMs <= before.seenToMs ? before.seenFromMs : knownSinceMs,
     seenToMs: nowMs,

@@ -53,12 +53,11 @@ describe('the checks of a session', () => {
     expect(of(read(running, 10, [step(0, 9)], [])).ended).toMatchObject([{ outcome: 'passed', waitedMs: 6 * MIN, beganAtMs: at(6), endedAtMs: at(9) }]);
   });
 
-  it('hand their turn over until the programs were read after their end', () => {
+  it('keep how the last one ran that had a turn to give on', () => {
     const running = read(NO_CHECKS, 7, [step(0, null)], [command(0, 6, waits(0, 6))]);
-    const over = read(running, 7, [step(0, 7.05)], [command(0, 6, waits(0, 6))]);
-    expect(of(over)).toMatchObject({ running: [], handingOver: { cameAtMs: at(6) } });
-    expect(of(read(over, 7, [step(0, 7.05)], [])).handingOver).not.toBeNull();
-    expect(of(read(over, 8, [step(0, 7.05)], [])).handingOver).toBeNull();
+    const over = read(running, 8, [step(0, 7)], []);
+    expect(of(over)).toMatchObject({ running: [], handingOver: { cameAtMs: at(6), cores: 6 } });
+    expect(of(read(over, 9, [step(0, 7), step(8, 8.5, { words: 'pnpm lint', kind: 'lint' })], [])).handingOver).toBeNull();
   });
 
   it('are said to wait by nobody once the programs are read no more', () => {

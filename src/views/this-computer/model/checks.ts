@@ -7,7 +7,7 @@ import { USES_FROM, type CheckRecord, type EndedCheck, type RunningCheck, type S
 const IDLE_AFTER_MS = 5 * 60_000;
 /** Under this a check has just begun, and its cores are not measured yet. */
 export const FRESH_MS = 10_000;
-/** Programs are read again within this. */
+/** Programs are read again at least once within this. */
 const HANDS_OVER_WITHIN_MS = 10_000;
 
 export interface Runs {
@@ -67,7 +67,7 @@ export function checkBoardOf(sessions: readonly SessionFacts[], record: CheckRec
   const leaving = waiting.length === 0 || holders.length > 0 ? [] : sessions.flatMap((of): Runs[] => {
     const known = record.get(of.session.key);
     const end = known?.ended[0];
-    if (!known?.handingOver || end?.key !== known.handingOver.key || known.running.length > 0 || nowMs - end.endedAtMs >= HANDS_OVER_WITHIN_MS) return [];
+    if (!known?.handingOver || !end || known.running.length > 0 || nowMs - end.endedAtMs >= HANDS_OVER_WITHIN_MS) return [];
     return [{ of, check: known.handingOver, over: { of, check: end, changed: [] } }];
   });
   const running = [...programs, ...leaving].sort((a, b) => beganOf(a.check) - beganOf(b.check));
