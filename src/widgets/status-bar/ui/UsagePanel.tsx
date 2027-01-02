@@ -61,9 +61,9 @@ export function UsagePanel({ accounts, codex, nowMs, onManageAccounts }: UsagePa
   );
 }
 
-function Account({ account: { id, name, opensNewTasks, usage }, nowMs }: { account: AccountUse; nowMs: number }) {
+function Account({ account: { id, name, address, opensNewTasks, usage }, nowMs }: { account: AccountUse; nowMs: number }) {
   const t = useTranslations('statusBar');
-  const called = name ?? t('terminalAccount');
+  const called = name ?? address ?? t('terminalAccount');
   return (
     <li data-account={id} className="col-span-full grid grid-cols-subgrid items-start">
       <div className="min-w-0">

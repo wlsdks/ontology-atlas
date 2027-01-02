@@ -116,6 +116,15 @@ it('names in the line only accounts with figures, the one of new tasks first', a
   expect(usage.getAttribute('aria-label')).not.toMatch(/Left|Gone/);
 });
 
+it('calls an account nobody named by its address', async () => {
+  told.accounts = [{ ...terminal, name: null, address: 'sam@x', usage: figures(43) }, { ...work, usage: { is: 'afterAnswer' } }];
+  draw();
+  fireEvent.click(await screen.findByTestId('status-bar-usage'));
+  const row = screen.getByTestId('usage-panel').querySelector('[data-account="computer"]');
+  expect(row).toHaveTextContent('sam@x');
+  expect(row).not.toHaveTextContent(en.statusBar.terminalAccount);
+});
+
 it('raises what each account has left over the screen, and leads to the accounts only by its own press', async () => {
   told.accounts = [
     { ...work, id: 'old', usage: { is: 'figures', fiveHour: null, weekly: { percent: 88, resetsAt: Date.now() + 86_400_000 }, readAt: Date.now() - 2 * 3_600_000 } },
@@ -164,11 +173,11 @@ it('takes the panel away on Escape, a press beside it and the other panel, and g
   expect([isUp(), computerPanel.isOpen()]).toEqual([true, false]);
 });
 
-it("calls the terminal's account by the name it was given, as soon as it is given", async () => {
+it("calls the terminal's account by its address until it is given a name", async () => {
   told.accounts = [{ ...terminal, usage: figures(43) }, { ...work, usage: figures(91.4) }];
   draw();
   const usage = await screen.findByTestId('status-bar-usage');
-  expect(usage).toHaveTextContent('Terminal account');
+  expect(usage).toHaveTextContent('sam@home.example');
   told.accounts = [{ ...terminal, name: 'Home', usage: figures(43) }, { ...work, usage: figures(91.4) }];
   const { result } = renderHook(() => useAgentAccounts());
   await waitFor(() => expect(result.current?.list.is).toBe('read'));

@@ -7,6 +7,7 @@ use crate::grants::find_repositories_with;
 use crate::grants::{EnforcedScope, is_source_granted, is_vault_granted};
 use crate::taking_off::{forget_every_grant, take_row_off};
 use crate::test_folder::TestFolder;
+use crate::{FoldersInUse, ListMoment, OffTheList, code_read_by};
 
 /// A person's folders, and beside them the two records of what they granted.
 struct Desk {
@@ -620,4 +621,184 @@ fn a_picked_folder_does_not_hold_what_merely_lies_in_it() {
         assert_eq!(places.len(), stays.len(), "{told:?}");
         assert!(folders_of_choices.is_none() || told.is_empty(), "{told:?}");
     }
+}
+
+fn in_use(vault: &Path, code: Option<&Path>) -> FoldersInUse {
+    FoldersInUse::since(ListMoment::now(), vault, code.map(Path::to_path_buf))
+}
+
+#[test]
+fn what_was_open_as_its_folder_left_the_list_knows_it_also_once_the_folder_is_back() {
+    let desk = Desk::new("in-use");
+    let [one, two] = ["one", "two"].map(|name| desk.folder(name));
+    desk.granted(&[&one, &two], &[]);
+    let _launch = desk.launch();
+    let (in_one, in_two) = (in_use(&one, None), in_use(&two, None));
+    assert!(!in_one.one_left_the_list() && !in_two.one_left_the_list());
+    take_off(&one, &[&two]);
+    assert!(in_one.one_left_the_list());
+    assert!(!in_two.one_left_the_list(), "the other folder goes on");
+    assert!(in_use(&one, None).off_the_list().is_some(), "nothing opens");
+    assert!(in_use(&two, None).off_the_list().is_none());
+    crate::allow_as_one(&one);
+    crate::opened(&one, Some(&one));
+    assert!(in_one.one_left_the_list());
+    let anew = in_use(&one, None);
+    assert!(!anew.one_left_the_list() && anew.off_the_list().is_none());
+    take_off(&one, &[&two]);
+    assert!(anew.one_left_the_list() && anew.off_the_list().is_some());
+}
+
+#[test]
+fn what_is_open_with_a_code_folder_knows_when_that_alone_left_the_list() {
+    let desk = Desk::new("in-use-code");
+    let [map, code] = ["map", "code"].map(|name| desk.folder(name));
+    desk.granted(&[&map, &code], &[]);
+    let _launch = desk.launch();
+    let (on_map, with_code) = (in_use(&map, None), in_use(&map, Some(&code)));
+    take_off(&code, &[&map]);
+    assert!(with_code.one_left_the_list() && !on_map.one_left_the_list());
+    assert_eq!(with_code.off_the_list(), Some(OffTheList::Code));
+    crate::grant_source_root(&code);
+    assert!(with_code.one_left_the_list() && with_code.off_the_list().is_none());
+}
+
+#[test]
+fn code_that_a_listed_map_is_connected_to_stays_as_its_own_row_goes() {
+    let desk = Desk::new("in-use-connected");
+    let [map, code] = ["map", "code"].map(|name| desk.folder(name));
+    bind(&map, &code);
+    desk.granted(&[&map, &code], &[&code]);
+    let _launch = desk.launch();
+    let with_code = in_use(&map, Some(&code));
+    take_off(&code, &[&map]);
+    assert!(!with_code.one_left_the_list());
+}
+
+#[test]
+fn what_is_open_on_a_map_ends_with_the_code_it_is_connected_to_also_since_it_was_opened() {
+    let desk = Desk::new("in-use-bound");
+    let [map, code] = ["map", "code"].map(|name| desk.folder(name));
+    desk.granted(&[&map, &code], &[]);
+    let _launch = desk.launch();
+    let before = in_use(&map, None);
+    bind(&map, &code);
+    let after = FoldersInUse::since(ListMoment::now(), &map, code_read_by(&map));
+    take_off(&code, &[&map]);
+    assert!(before.one_left_the_list() && after.one_left_the_list());
+    assert_eq!(after.off_the_list(), Some(OffTheList::Code));
+}
+
+#[test]
+fn a_folder_that_left_is_not_back_with_one_beside_it_or_with_leave_to_read_around_it() {
+    let desk = Desk::new("in-use-beside");
+    let [one, two, mono] = ["mono/one", "mono/two", "mono"].map(|name| desk.folder(name));
+    desk.granted(&[&one], &[]);
+    find_repositories_with(|place| place.parent().map(Path::to_path_buf));
+    let _launch = desk.launch();
+    take_off(&one, &[]);
+    crate::grants::grant_picked_root(&two);
+    assert!(is_source_granted(&mono), "its repository can be read");
+    crate::grant_source_root(&mono);
+    assert_eq!(in_use(&one, None).off_the_list(), Some(OffTheList::Vault));
+    assert!(in_use(&two, None).off_the_list().is_none());
+}
+
+#[test]
+fn in_the_app_s_own_folder_one_that_left_is_back_only_once_it_is_made_again() {
+    use crate::grants::{grant_app_container, opens_in_app_container};
+    let desk = Desk::new("in-use-own");
+    let [own, left, made] = ["own", "own/left", "own/made"].map(|name| desk.folder(name));
+    desk.granted(&[], &[]);
+    let _launch = desk.launch();
+    grant_app_container(&own);
+    let is_off = |folder: &Path| in_use(folder, None).off_the_list().is_some();
+    take_off(&left, &[]);
+    grant_app_container(&own);
+    assert!(is_off(&left) && !is_off(&made));
+    opens_in_app_container(&own, &own);
+    assert!(is_off(&left), "nothing was made");
+    opens_in_app_container(&own, &left);
+    assert!(!is_off(&left));
+    forget_every_grant(|| Ok(())).unwrap();
+    grant_app_container(&own);
+    assert!(is_off(&made));
+    opens_in_app_container(&own, &made);
+    assert!(!is_off(&made));
+}
+
+#[test]
+fn code_in_the_app_s_own_folder_leaves_with_its_row() {
+    let desk = Desk::new("in-use-own-code");
+    let [map, own, code] = ["map", "own", "own/code"].map(|name| desk.folder(name));
+    desk.granted(&[&map], &[]);
+    let _launch = desk.launch();
+    crate::grants::grant_app_container(&own);
+    let with_code = in_use(&map, Some(&code));
+    take_off(&code, &[&map]);
+    assert_eq!(with_code.off_the_list(), Some(OffTheList::Code));
+}
+
+#[test]
+fn a_map_that_leaves_takes_no_code_that_another_still_reads() {
+    let desk = Desk::new("in-use-shared");
+    let [one, two, code] = ["one", "two", "code"].map(|name| desk.folder(name));
+    bind(&one, &code);
+    bind(&two, &code);
+    desk.granted(&[&one, &two], &[&code]);
+    let _launch = desk.launch();
+    let in_two = in_use(&two, Some(&code));
+    take_off(&one, &[&two]);
+    assert!(!in_two.one_left_the_list());
+}
+
+#[test]
+fn a_folder_that_leaves_while_one_around_it_stays_is_left_all_the_same() {
+    let desk = Desk::new("in-use-inside");
+    let map = desk.folder("shop/atlas");
+    let shop = desk.folder("shop");
+    desk.granted(&[&shop, &map], &[]);
+    let _launch = desk.launch();
+    let (in_map, in_shop) = (in_use(&map, None), in_use(&shop, None));
+    take_off(&map, &[&shop]);
+    assert!(in_map.one_left_the_list() && !in_shop.one_left_the_list());
+}
+
+#[test]
+fn a_folder_goes_on_where_the_folder_around_it_leaves_and_it_has_a_row() {
+    let desk = Desk::new("in-use-around");
+    let [notes, map] = ["shop/notes", "shop/atlas"].map(|name| desk.folder(name));
+    let shop = desk.folder("shop");
+    desk.granted(&[&shop], &[]);
+    let _launch = desk.launch();
+    let [in_notes, in_map, in_shop] = [&notes, &map, &shop].map(|folder| in_use(folder, None));
+    take_off(&shop, &[&notes, &map]);
+    assert!(in_shop.one_left_the_list() && !in_notes.one_left_the_list());
+    assert!(in_map.one_left_the_list(), "it is the map of what left");
+    crate::allow_as_one(&notes);
+    assert!(in_shop.off_the_list().is_some(), "a folder in it is not it");
+    crate::allow_as_one(&shop);
+    assert!(in_shop.off_the_list().is_none());
+}
+
+#[test]
+fn a_removal_that_was_put_back_took_nothing() {
+    let desk = Desk::new("in-use-put-back");
+    let one = desk.folder("one");
+    desk.granted(&[&one], &[]);
+    let _launch = desk.launch();
+    let in_one = in_use(&one, None);
+    let staying = crate::taking_off::Staying::of_rows(&[]);
+    let known = crate::taking_off::Known::ByItsGrant;
+    let refuses = |_: &crate::launch::Leaving| {
+        assert!(in_one.one_left_the_list(), "nothing goes on meanwhile");
+        Err(std::io::Error::other("the disk"))
+    };
+    let named = one.to_string_lossy();
+    crate::taking_off::forget_folder(&named, &staying, known, refuses, |_| Ok(())).unwrap_err();
+    assert!(!in_one.one_left_the_list());
+    forget_every_grant(|| Err(std::io::Error::other("the disk"))).unwrap_err();
+    assert!(!in_one.one_left_the_list());
+    forget_every_grant(|| Ok(())).unwrap();
+    assert!(in_one.one_left_the_list());
 }

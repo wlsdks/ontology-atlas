@@ -87,7 +87,7 @@ pub trait HearsTalk: Send + Sync {
 pub enum Arrived {
     /// the agent has it, and takes the first answer of the two places.
     Sent,
-    /// The question waits here no more, or its hook took no answer.
+    /// The question waits here no more, its hook took no answer, or a yes came after every call was refused.
     NotTaken,
 }
 

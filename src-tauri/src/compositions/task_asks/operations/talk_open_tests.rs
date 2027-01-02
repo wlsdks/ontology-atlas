@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
+use agent_talk::{Ended, FailedBy};
 use serde_json::{Map, Value, json};
 use turn_engine::{Hears, LineBody, TalkStanding, TalkView};
 use uuid::Uuid;
@@ -14,7 +15,7 @@ use crate::compositions::task_asks::panel_run::OfTheApp;
 use crate::compositions::task_asks::tests::panel::{PanelDesk, TOKEN, nothing_of_the_app};
 use crate::compositions::task_asks::tests::{act, asked_of, one, until};
 use crate::compositions::task_asks::unseen::Ceilings;
-use crate::vault::EnforcedScope;
+use crate::vault::{EnforcedScope, take_row_off};
 
 type Change<'a> = &'a dyn Fn(&mut Value);
 
@@ -266,6 +267,66 @@ fn a_folder_nobody_opened_is_refused_and_so_is_a_code_folder_nobody_picked() {
         looked(desk.vault(), Some(other)),
         Err(TalkOpenFailure::NoFolder)
     );
+}
+
+#[test]
+fn nothing_opens_in_a_folder_that_left_the_list_until_it_is_picked_again() {
+    let desk = PanelDesk::new();
+    let code = desk.vault().with_file_name("other");
+    let _grants = EnforcedScope::granting(&[desk.vault(), code.clone()]);
+    let looked = |with_code: bool| {
+        let mut asked = desk.new_talk();
+        if with_code {
+            asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": code });
+        }
+        let target = TalkOpenTarget {
+            id: Uuid::new_v4(),
+            asked: serde_json::from_value(asked).unwrap(),
+        };
+        Performs::<TalkOpen>::look(&desk.reads, &target).map(|_| ())
+    };
+    let take_off = |folder: &Path, staying: PathBuf| {
+        let rows = [staying.to_string_lossy().into_owned()];
+        take_row_off(&folder.to_string_lossy(), &rows, |_| Ok(())).unwrap();
+    };
+    assert_eq!(looked(true), Ok(()));
+    take_off(&code, desk.vault());
+    assert_eq!(looked(true), Err(TalkOpenFailure::CodeNotOpen));
+    assert_eq!(looked(false), Ok(()), "the map itself stays open");
+    take_off(&desk.vault(), code.clone());
+    assert_eq!(looked(false), Err(TalkOpenFailure::NoFolder));
+    crate::vault::allow_as_one(&desk.vault());
+    assert_eq!(looked(false), Ok(()));
+}
+
+#[test]
+fn a_talk_ends_at_once_with_its_folder_and_says_why_and_another_folder_s_goes_on() {
+    let desk = PanelDesk::new();
+    let other = desk.vault().with_file_name("other");
+    let _grants = EnforcedScope::granting(&[desk.vault(), other.clone()]);
+    desk.has_agents_work_on();
+    let in_the_folder = desk.opens(&desk.new_talk()).unwrap();
+    let mut asked = desk.new_talk();
+    asked["folder"] = json!(other);
+    let in_the_other = desk.opens(&asked).unwrap();
+    let [terminal, other_terminal] = [&in_the_folder, &in_the_other].map(|told| &told["terminal"]);
+    let works = |view: &TalkView| view.stands == TalkStanding::Works;
+    desk.waits("both work", terminal, works);
+    desk.waits("both work", other_terminal, works);
+    desk.reads.end_off_the_list();
+    assert!(desk.runs(terminal), "nothing left the list yet");
+
+    let staying = [other.to_string_lossy().into_owned()];
+    take_row_off(&desk.vault().to_string_lossy(), &staying, |_| Ok(())).unwrap();
+    desk.reads.end_off_the_list();
+    until("its agent is gone", || !desk.runs(terminal));
+    desk.waits("it ended", terminal, |view| {
+        view.stands == TalkStanding::Ended
+    });
+    let ended = desk.view(terminal, |view| view.turns.last().unwrap().ended);
+    let by = FailedBy::FolderLeftTheList;
+    assert_eq!(ended, Some(Ended::Failed { by }));
+    assert!(desk.runs(other_terminal) && desk.view(other_terminal, works));
 }
 
 #[test]

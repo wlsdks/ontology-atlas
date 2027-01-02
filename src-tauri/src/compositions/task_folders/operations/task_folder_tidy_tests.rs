@@ -69,7 +69,7 @@ impl Desk {
             conversation: None,
             report: ReportAsked::No,
             ticket: None,
-            account: AccountId::Terminal,
+            account: AccountId::Terminal.into(),
             size: SIZE,
         };
         let task = match self.work.start(&Turns::shared_with_nobody(), &ask) {

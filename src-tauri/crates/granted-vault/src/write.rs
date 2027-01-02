@@ -765,7 +765,13 @@ pub async fn ensure_vault_directory(
     root_path: String,
     relative_path: String,
 ) -> Result<(), String> {
-    run_blocking(move || ensure_vault_directory_blocking(&root_path, &relative_path)).await
+    run_blocking(move || {
+        ensure_vault_directory_blocking(&root_path, &relative_path)?;
+        let container = Path::new(&root_path);
+        super::grants::opens_in_app_container(container, &container.join(&relative_path));
+        Ok(())
+    })
+    .await
 }
 
 pub fn ensure_vault_directory_blocking(root_path: &str, relative_path: &str) -> Result<(), String> {

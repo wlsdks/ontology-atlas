@@ -29,12 +29,13 @@ const GO_ON: &str = "ended_session_go_on";
 const STILL_RUNS: u32 = 7;
 
 /// Tells who is signed in out of `~/who`, writes what else it was started with into `~/calls`, and knows no
-/// conversation where `~/forgot` is there.
+/// conversation where `~/forgot` is there. A script that names the variable of the config home would decide it.
 const CLAUDE: &str = r#"#!/bin/sh
 case "$1 $2" in
   "--version ") echo "2.1.358 (Claude Code)"; exit ;;
   "auth status") cat "$HOME/who"; [ -e "$HOME/slow" ] && : > "$HOME/opened-elsewhere"; exit 0 ;;
 esac
+env | grep _CONFIG_DIR= >> "$HOME/homes"
 echo "$*" >> "$HOME/calls"
 [ -e "$HOME/forgot" ] && exit 1
 read -r typed
@@ -49,6 +50,7 @@ pub(crate) struct Desk {
     pub(crate) work: StartedWork,
     pub(crate) conversation: Uuid,
     ran_in: PathBuf,
+    ran_with: PathBuf,
 }
 
 impl Desk {
@@ -69,6 +71,7 @@ impl Desk {
         git(&shop, &["worktree", "add", "-qb", "fix/login", there]);
         Self {
             work: Self::run_of_atlas(&root),
+            ran_with: root.join("home/.claude"),
             root,
             conversation: Uuid::new_v4(),
             ran_in: beside,
@@ -104,7 +107,7 @@ impl Desk {
         let ended = EndedSession {
             session: self.conversation,
             folder: self.ran_in.clone(),
-            home: self.root.join("home/.claude"),
+            home: self.ran_with.clone(),
         };
         let opened_elsewhere = self.root.join("home/opened-elsewhere");
         let ended_of = move |pid| match pid {
@@ -112,11 +115,15 @@ impl Desk {
             _ if opened_elsewhere.exists() => Err(NotEnded::Runs),
             _ => Ok(ended.clone()),
         };
-        let account_of = |_: &EndedSession, worktree: &Path| {
-            if worktree.join("other-account").exists() {
-                return Err(EndedSessionFailure::OtherAccount);
+        let account_of = |ended: &EndedSession, worktree: &Path| {
+            if worktree.join("account-gone").exists() {
+                return Err(EndedSessionFailure::AccountGone);
             }
-            Ok(AccountId::Terminal)
+            if ended.home.ends_with(".claude") {
+                return Ok(AccountId::Terminal.into());
+            }
+            let its = Accounts::of_the_app().of_a_session(&ended.home);
+            its.unwrap().ok_or(EndedSessionFailure::AccountGone)
         };
         let reads = Reads::of(self.work.clone(), Arc::new(ended_of), account_of);
         register(&mut catalogue, &reads);
@@ -211,9 +218,9 @@ fn nothing_opens_while_it_runs_or_where_it_cannot_be_found() {
         offer.unwrap_err().to_string()
     };
     assert_eq!(refused(&desk, STILL_RUNS), "ended-session-runs");
-    fs::write(desk.ran_in.join("other-account"), "").unwrap();
-    assert_eq!(refused(&desk, 41), "ended-session-other-account");
-    fs::remove_file(desk.ran_in.join("other-account")).unwrap();
+    fs::write(desk.ran_in.join("account-gone"), "").unwrap();
+    assert_eq!(refused(&desk, 41), "ended-session-account-gone");
+    fs::remove_file(desk.ran_in.join("account-gone")).unwrap();
     for name in ["a", "b"] {
         git(&desk.ran_in, &["commit", "-qm", name, "--allow-empty"]);
     }
@@ -315,6 +322,44 @@ fn nothing_opens_with_another_sign_in_than_the_session_s() {
     assert_eq!(refused(), "ended-session-other-sign-in");
     assert_eq!(desk.work.list().unwrap().len(), 0);
     assert!(!home("calls").exists(), "Claude Code was never opened");
+}
+
+#[test]
+fn a_session_of_a_home_on_no_list_goes_on_in_that_home() {
+    let mut desk = Desk::new();
+    desk.ran_with = desk.root.join("profile/home");
+    fs::create_dir_all(&desk.ran_with).unwrap();
+    fs::write(desk.ran_with.join(".claude.json"), "{}").unwrap();
+    let acts = desk.acts();
+    let press = || {
+        let offer = acts.offer(GO_ON, &desk.asked(41, Uuid::new_v4())).unwrap();
+        acts.pressed(&offer).unwrap()
+    };
+    // Without an address nothing would tell another person who signs in there later.
+    let signed_in = |address: Value| {
+        let home = desk.ran_with.to_str().unwrap();
+        let told = json!({ "loggedIn": true, "authMethod": "claude.ai", "email": address, "configDirectory": home });
+        fs::write(desk.root.join("home/who"), told.to_string()).unwrap();
+    };
+    signed_in(Value::Null);
+    let refused = press();
+    let why = &refused[0]["failure"]["code"];
+    assert_eq!(why, "ended-session-sign-in-not-told", "{refused}");
+    signed_in("sam@x".into());
+    let ended = press();
+    assert_eq!(ended[0]["did"]["kind"], "in-a-terminal", "{ended}");
+    let calls = || fs::read_to_string(desk.root.join("home/calls")).unwrap_or_default();
+    let until = Instant::now() + Duration::from_secs(20);
+    while calls().is_empty() {
+        assert!(Instant::now() < until, "Claude Code opens");
+        sleep(Duration::from_millis(20));
+    }
+    assert!(calls().contains(&desk.conversation.to_string()));
+    let homes = fs::read_to_string(desk.root.join("home/homes")).unwrap();
+    let told = format!("CLAUDE_CONFIG_DIR={}", desk.ran_with.display());
+    assert_eq!(homes.trim_end(), told);
+    let account = desk.work.list().unwrap().remove(0).account.unwrap();
+    assert_eq!(account.name, "sam@x", "its row names who is signed in");
 }
 
 #[test]

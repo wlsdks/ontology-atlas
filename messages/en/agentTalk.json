@@ -420,6 +420,10 @@
     },
     "again": "If it keeps failing, press \"New chat\" below.",
     "notReopened": "The earlier chat could not be reopened. The agent starts again from here and does not remember it.",
+    "folderLeft": {
+      "title": "The folder was taken off the list, so Atlas ended the agent",
+      "hint": "This folder, or the code connected to it, is no longer on the list. To go on, open that folder again and send your message."
+    },
     "talkGone": {
       "title": "{program} cannot go on with this conversation",
       "hint": "A new conversation does not know what is said here."
@@ -669,7 +673,8 @@
       "not-for-a-helper": "Only the agent you talk to can use Mac apps",
       "not-judged": "Atlas could not check it in time",
       "not-of-the-round": "This is not part of what the round may do",
-      "not-a-read": "The name of this tool does not say that it only reads"
+      "not-a-read": "The name of this tool does not say that it only reads",
+      "folder-left-the-list": "This folder, or the code connected to it, was taken off the list"
     },
     "outsidePlace": "This file is outside what this screen works on.",
     "offer": {

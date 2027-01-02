@@ -145,6 +145,8 @@ export interface AgentTalkPanelBodyProps extends AgentTalkPanelProps {
   dropHandedRequests?: (inBox: readonly HeldRequest[]) => void;
 }
 
+const STARTS_AGAIN_ON_SEND: ReadonlySet<string> = new Set(['folderLeft', 'talkOpen']);
+
 /** What a conversation has under way before its terminal is heard. */
 const NOTHING_SENT = { sending: null, stands: 'no-turn' } as const;
 
@@ -394,6 +396,7 @@ export function AgentTalkPanelBody({
   });
 
   const trouble = error ? readTalkTrouble(error) : null;
+  const startsAgainOnSend = status === 'error' && trouble !== null && STARTS_AGAIN_ON_SEND.has(trouble.kind);
   const canChooseAnotherTool = runtimes.length > 1 && Boolean(onRuntimeChange);
   const failed = useMemo(() => (error && !talk.isTerminalRefused ? failedRequest(events, error) : null), [error, events, talk.isTerminalRefused]);
 
@@ -621,7 +624,7 @@ export function AgentTalkPanelBody({
     if (pending !== null && words.trim() !== '') return setIsEnterRefused(true);
     if (doReturnedWordsWait || goingRequest || (status === 'thinking' && (!queues || pending !== null))) return;
     const files = sessionId === null ? [] : undoneFiles.in(sessionId);
-    const plan = planSubmit({ draft: words, status: status === 'thinking' ? 'ready' : status, connecting, mustWait, request: seatedRequest, selected: selectedConcept, undone: files.length > 0 ? t('filesUndone', filesInLine(files)) : null });
+    const plan = planSubmit({ draft: words, status: status === 'thinking' ? 'ready' : status, connecting: connecting || startsAgainOnSend, mustWait, request: seatedRequest, selected: selectedConcept, undone: files.length > 0 ? t('filesUndone', filesInLine(files)) : null });
     if (!plan) return;
     const undone = plan.tellsUndone && sessionId !== null ? { conversationId: sessionId, files } : null;
     setDraft('');
@@ -636,10 +639,11 @@ export function AgentTalkPanelBody({
     }
     if (plan.hold) {
       holdRequest({ text: plan.text, lead: plan.lead, request: seatedRequest, undone });
+      if (startsAgainOnSend) void retry();
       return;
     }
     sendRequest({ text: plan.text, lead: plan.lead, request: seatedRequest, undone });
-  }, [connecting, goingRequest, holdRequest, doReturnedWordsWait, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionId, status, setBox, setDraft, t, talk]);
+  }, [connecting, goingRequest, holdRequest, doReturnedWordsWait, mustWait, pending, queues, retry, seatedRequest, selectedConcept, sendRequest, sessionId, startsAgainOnSend, status, setBox, setDraft, t, talk]);
 
   const canType = status !== 'exited';
   const submit = useCallback(() => submitText(draft), [draft, submitText]);
@@ -1417,7 +1421,7 @@ export function AgentTalkPanelBody({
             void stop();
             requestComposerFocus();
           }}
-          sendDisabled={(!canSend && !connecting && !(busy && queues && pending === null)) || (busy && !queues) || doReturnedWordsWait || goingRequest !== null || saysNothing(draft)}
+          sendDisabled={(!canSend && !connecting && !startsAgainOnSend && !(busy && queues && pending === null)) || (busy && !queues) || doReturnedWordsWait || goingRequest !== null || saysNothing(draft)}
           onSend={() => { if (!commandList.enter()) submit(); }}
           sendKeys={sendKey === 'enter' ? t('composerHint') : t('composerHintCommand', { key: commandKey() })}
         />

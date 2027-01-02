@@ -1,6 +1,10 @@
 //! The same judge over the calls of Codex, in the names its hooks give them. No Codex runs here.
 
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
+#![expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
 
 use std::fs;
 
@@ -12,6 +16,7 @@ use terminal_host::CallEnd;
 
 use super::*;
 use crate::compositions::task_asks::tests::panel::PanelDesk;
+use crate::vault::{EnforcedScope, ListMoment, take_row_off};
 
 struct Run {
     desk: PanelDesk,
@@ -20,12 +25,28 @@ struct Run {
 
 impl Run {
     fn opened() -> Self {
-        let desk = PanelDesk::new();
-        let asked: TalkOpenInput = serde_json::from_value(desk.new_talk()).unwrap();
+        Self::on(PanelDesk::new(), None)
+    }
+
+    fn on(desk: PanelDesk, code: Option<&Path>) -> Self {
+        let mut asked = desk.new_talk();
+        if let Some(code) = code {
+            asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": code });
+        }
+        let asked: TalkOpenInput = serde_json::from_value(asked).unwrap();
         let place = PlaceOfRun::Folder(desk.vault());
         let notes = NotesOf::of(&asked, Uuid::nil(), None);
         let server = Some("atlas-vault-k3");
-        let judge = JudgeOfPanel::of(&CallsOfCodex, &asked, &place, None, server, notes, None);
+        let judge = JudgeOfPanel::of(
+            &CallsOfCodex,
+            &asked,
+            &place,
+            code.and_then(Path::to_str),
+            server,
+            notes,
+            None,
+            crate::compositions::task_asks::panel_run::folders_of(&asked, ListMoment::now()),
+        );
         let judge = judge.unwrap();
         Self { desk, judge }
     }
@@ -393,4 +414,68 @@ fn a_patch_over_a_source_is_refused() {
         run.goes("apply_patch", &input, TurnLimit::Follows),
         Goes::OnlyAsked
     );
+}
+
+/// One that reads, one that runs, one that writes, one of the map and one of another server.
+fn goes_of_each(run: &Run, limit: TurnLimit) -> Vec<Goes> {
+    let patch = "*** Begin Patch\n*** Add File: new.md\n+a\n*** End Patch";
+    let calls = [
+        ("Read", json!({ "file_path": "a.md" })),
+        ("Bash", json!({ "command": "ls" })),
+        ("apply_patch", json!({ "command": patch })),
+        ("mcp__atlas-vault-k3__list_concepts", json!({})),
+        ("mcp__other__search", json!({ "query": "a" })),
+    ];
+    let goes = calls
+        .iter()
+        .map(|(tool, input)| run.goes(tool, input, limit));
+    goes.collect()
+}
+
+fn take_off(folder: &Path, staying: &[&Path]) {
+    let rows: Vec<String> = staying
+        .iter()
+        .map(|row| row.to_string_lossy().into_owned())
+        .collect();
+    take_row_off(&folder.to_string_lossy(), &rows, |_| Ok(())).unwrap();
+}
+
+const LIMITS: [TurnLimit; 2] = [TurnLimit::Follows, TurnLimit::ReadsOnly];
+
+fn refuses_all(run: &Run) -> bool {
+    let all = LIMITS.iter().flat_map(|limit| goes_of_each(run, *limit));
+    all.into_iter()
+        .all(|goes| goes == Goes::No(WhyHeldBack::FolderLeftTheList))
+}
+
+fn refuses_none_for_it(run: &Run) -> bool {
+    let mut all = LIMITS.iter().flat_map(|limit| goes_of_each(run, *limit));
+    !all.any(|goes| goes == Goes::No(WhyHeldBack::FolderLeftTheList))
+}
+
+#[test]
+fn no_tool_goes_once_the_folder_left_the_list_and_another_folder_s_talk_goes_on() {
+    let (desk, other) = (PanelDesk::new(), PanelDesk::new());
+    let (vault, other_vault) = (desk.vault(), other.vault());
+    let _grants = EnforcedScope::granting(&[vault.clone(), other_vault.clone()]);
+    let (run, in_other) = (Run::on(desk, None), Run::on(other, None));
+    assert!(refuses_none_for_it(&run));
+    take_off(&vault, &[&other_vault]);
+    assert!(refuses_all(&run));
+    assert!(refuses_none_for_it(&in_other));
+    crate::vault::allow_as_one(&vault);
+    assert!(refuses_all(&run), "also once the folder is back");
+}
+
+#[test]
+fn no_tool_goes_once_the_connected_code_alone_left_the_list() {
+    let (desk, without) = (PanelDesk::new(), PanelDesk::new());
+    let code = desk.vault().with_file_name("other");
+    let (vault, without_vault) = (desk.vault(), without.vault());
+    let _grants = EnforcedScope::granting(&[vault.clone(), without_vault.clone(), code.clone()]);
+    let (run, without) = (Run::on(desk, Some(&code)), Run::on(without, None));
+    assert!(refuses_none_for_it(&run));
+    take_off(&code, &[&vault, &without_vault]);
+    assert!(refuses_all(&run));
+    assert!(refuses_none_for_it(&without));
 }
