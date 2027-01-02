@@ -63,7 +63,7 @@ thread_local! {
 
 fn mark_in_practice(file: &Path) -> WriterMark {
     let told = MARKS.with_borrow(|marks| marks.get(file).cloned());
-    told.unwrap_or(WriterMark::Of(vec![1]))
+    told.unwrap_or_else(|| WriterMark::Of(vec![1]))
 }
 
 pub fn is_marked(file: &Path, mark: WriterMark) {
