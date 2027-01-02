@@ -60,18 +60,25 @@ struct Removal {
     left: HashSet<PathBuf>,
     vaults_after: HashSet<PathBuf>,
     code_after: HashSet<PathBuf>,
+    /// The app's own folder of vaults, which each launch grants.
+    own: Option<PathBuf>,
     /// The maps still listed that read code which left, by what they are connected to then.
     maps_without_code: HashSet<PathBuf>,
 }
 
 impl Removal {
     fn took_vault(&self, place: &Path) -> bool {
-        self.left.contains(place) || !covers(paths(&self.vaults_after), place)
+        self.left.contains(place)
+            || !(self.is_in_own(place) || covers(paths(&self.vaults_after), place))
     }
 
     fn took_code(&self, place: &Path) -> bool {
         let after = paths(&self.vaults_after).chain(paths(&self.code_after));
-        !covers(after, place)
+        !covers(after, place) && (self.left.contains(place) || !self.is_in_own(place))
+    }
+
+    fn is_in_own(&self, place: &Path) -> bool {
+        covers(self.own.as_deref(), place)
     }
 }
 
@@ -83,7 +90,7 @@ impl Registry {
     pub(super) fn note_removal(&mut self, off: &TakenOff) -> RemovalId {
         let mut vaults_after = self.vaults.clone();
         off.vaults(paths(&self.vaults)).apply(&mut vaults_after);
-        // What is still chosen in a picked folder stays, and each launch grants the app's own folder.
+        // What is still chosen in a picked folder stays.
         let chosen = off
             .staying
             .iter()
@@ -94,7 +101,6 @@ impl Registry {
                 .filter(|place| covers(paths(&self.vaults), place))
                 .map(Path::to_path_buf),
         );
-        vaults_after.extend(self.container.clone());
         let mut code_after = self.sources.clone();
         off.sources(paths(&self.sources)).apply(&mut code_after);
         let mut removal = Removal {
@@ -102,6 +108,7 @@ impl Registry {
             left: off.places_left().collect(),
             vaults_after,
             code_after,
+            own: self.container.clone(),
             maps_without_code: HashSet::new(),
         };
         let before = || paths(&self.vaults).chain(paths(&self.sources));
@@ -123,6 +130,7 @@ impl Registry {
             left: HashSet::new(),
             vaults_after: HashSet::new(),
             code_after: HashSet::new(),
+            own: None,
             maps_without_code: HashSet::new(),
         })
     }

@@ -442,7 +442,7 @@ fn a_question_from_before_every_call_was_refused_cannot_be_let_go_any_more() {
     until("a question", || first().is_some(), String::new);
     is_over.store(true, Ordering::Relaxed);
     let order = allow(&first().unwrap().id);
-    assert_eq!(panel.desk.terminals.answer(order), Arrived::Sent);
+    assert_eq!(panel.desk.terminals.answer(order), Arrived::NotTaken);
     let answer: Value = serde_json::from_str(&panel.told("answer-0")).unwrap();
     assert_eq!(answer["hookSpecificOutput"]["decision"]["behavior"], "deny");
 }

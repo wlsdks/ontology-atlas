@@ -91,7 +91,7 @@ describe('a folder the switcher could not take off the list', () => {
     await act(async () => answer({ removals: [{ maps: ['/work/shop/docs/ontology'], codeFolders: ['/work/code'], unchecked: true }], unlisted: 0, undoLeft: false }));
     expect(vault.tellRemovals).toHaveBeenCalledExactlyOnceWith([[atlas]]);
     const question = screen.getByTestId('recent-vault-forget-question');
-    expect(question).toHaveTextContent('shop/docs/ontology stays on the list, but after a restart Atlas can no longer read its code');
+    expect(question).toHaveTextContent('shop/docs/ontology stays on the list, but no new agent chat starts there until you choose the code folder again or restart Atlas');
     expect(question).toHaveTextContent('After a restart Atlas can no longer read the code in work/code');
     expect(question).toHaveTextContent(enMessages.settingsFolder.recentForgetUnchecked);
     fireEvent.click(forget);

@@ -476,9 +476,12 @@ pub(crate) fn grant_app_container(container: &Path) {
 
 /// A folder made, or opened by its name, in the app's own folder of vaults, on the person's press.
 pub(crate) fn opens_in_app_container(container: &Path, folder: &Path) {
+    // The disk may spell it in other letters than the person did.
+    let [container, folder] = [container, folder].map(place_of);
+    let [container, folder] = [&container, &folder].map(|place| comparable(place));
     with_registry(|registry| {
-        if registry.container.as_deref() == Some(comparable(container)) {
-            registry.removals.opens_anew(comparable(folder));
+        if registry.container.as_deref() == Some(container) && folder != container {
+            registry.removals.opens_anew(folder);
         }
     });
 }

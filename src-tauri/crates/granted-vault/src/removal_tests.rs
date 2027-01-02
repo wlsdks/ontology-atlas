@@ -716,6 +716,8 @@ fn in_the_app_s_own_folder_one_that_left_is_back_only_once_it_is_made_again() {
     take_off(&left, &[]);
     grant_app_container(&own);
     assert!(is_off(&left) && !is_off(&made));
+    opens_in_app_container(&own, &own);
+    assert!(is_off(&left), "nothing was made");
     opens_in_app_container(&own, &left);
     assert!(!is_off(&left));
     forget_every_grant(|| Ok(())).unwrap();
@@ -723,6 +725,18 @@ fn in_the_app_s_own_folder_one_that_left_is_back_only_once_it_is_made_again() {
     assert!(is_off(&made));
     opens_in_app_container(&own, &made);
     assert!(!is_off(&made));
+}
+
+#[test]
+fn code_in_the_app_s_own_folder_leaves_with_its_row() {
+    let desk = Desk::new("in-use-own-code");
+    let [map, own, code] = ["map", "own", "own/code"].map(|name| desk.folder(name));
+    desk.granted(&[&map], &[]);
+    let _launch = desk.launch();
+    crate::grants::grant_app_container(&own);
+    let with_code = in_use(&map, Some(&code));
+    take_off(&code, &[&map]);
+    assert_eq!(with_code.off_the_list(), Some(OffTheList::Code));
 }
 
 #[test]
