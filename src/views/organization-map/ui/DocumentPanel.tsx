@@ -16,7 +16,7 @@ import { BasisStrokeSample, DiffersMark, TypeGlyphSvg, type OrganizationMapDocum
 import type { AnswerRef } from '../model/use-hand-writes';
 import { isAsked, NotSoButton, NotSoQuestion, type NotSo } from './NotSoQuestion';
 import { RemoveConfirm } from './RemoveConfirm';
-import { PLACE_CARD, PlaceBody } from './sheet/PlaceCard';
+import { PLACE_CARD, PLACE_CLOSE, PlaceBody } from './sheet/PlaceCard';
 import { DOCUMENT_PANEL_INSET_REM, DOCUMENT_PANEL_WIDTH_REM } from '../model/use-map-room';
 import { withoutOwnPlace } from '../model/sheet/sheet-eyebrow';
 import { claimIdsOf, documentPanelModel, readableQuote, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
@@ -146,6 +146,22 @@ export function DocumentPanel({
   const summary = document ? ownSummary(document) : null;
   const inOrganization = { to: '/$locale/organization/', search: { view: 'list', document: mapDocument.slug } } as const;
 
+  const removeButton = removal ? (
+    <IconButton
+      ref={removeRef}
+      label={t('map.hand.remove.action')}
+      title={writeBlocked ?? t('map.hand.remove.action')}
+      size="sm"
+      hoverInk="strong"
+      hoverSurface="lift"
+      disabled={writeBlocked !== null || removing !== null}
+      onClick={() => setRemoving(removal.look())}
+      data-testid="organization-map-remove"
+    >
+      <Trash2 size={ICON_SIZE.sm} aria-hidden />
+    </IconButton>
+  ) : null;
+
   return (
     <aside
       ref={panelRef}
@@ -165,22 +181,8 @@ export function DocumentPanel({
           </h2>
         </div>
         <div className="flex flex-none items-center gap-1">
-          {removal ? (
-            <IconButton
-              ref={removeRef}
-              label={t('map.hand.remove.action')}
-              title={writeBlocked ?? t('map.hand.remove.action')}
-              size="sm"
-              hoverInk="strong"
-              hoverSurface="lift"
-              disabled={writeBlocked !== null || removing !== null}
-              onClick={() => setRemoving(removal.look())}
-              data-testid="organization-map-remove"
-            >
-              <Trash2 size={ICON_SIZE.sm} aria-hidden />
-            </IconButton>
-          ) : null}
-          <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-map-panel-close" />
+          {place ? null : removeButton}
+          <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-map-panel-close" className={place ? PLACE_CLOSE : undefined} />
         </div>
       </header>
       {removal && removing && !writeBlocked ? (
@@ -203,7 +205,7 @@ export function DocumentPanel({
           }}
         />
       ) : null}
-      <PlaceBody className="flex flex-col gap-5 px-4 pb-4">
+      <PlaceBody hasFade={Boolean(place)} className="flex flex-col gap-5 px-4 pb-4">
         {onDescribe && document && !writeBlocked ? (
           <InlineEditable
             as="div"
@@ -328,9 +330,12 @@ export function DocumentPanel({
               </Button>
             ) : null}
           </div>
-          <Link {...inOrganization} data-testid="organization-map-open-in-organization" className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}>
-            {t('map.openInOrganization')}
-          </Link>
+          <div className={place ? 'flex w-full items-center justify-between' : 'contents'}>
+            <Link {...inOrganization} data-testid="organization-map-open-in-organization" className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}>
+              {t('map.openInOrganization')}
+            </Link>
+            {place ? removeButton : null}
+          </div>
         </div>
       </footer>
     </aside>

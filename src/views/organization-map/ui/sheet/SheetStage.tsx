@@ -1,4 +1,4 @@
-import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { TEXT_SIZE_ROOT_PERCENT, useTextSize } from '@/shared/lib/preferences/text-size';
@@ -146,8 +146,14 @@ export function SheetStage({ sheet, documents, links, read, light, card: askedCa
       {sign}{title}<span className="tabular-nums text-[color:var(--color-text-secondary)]">{count}</span>
     </button>
   );
+  /** Escape lets the open row go once nothing stands over the lists; the page takes every other one. */
+  const letGoOfRow = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || askedCard || openRow === null) return;
+    event.stopPropagation();
+    onOpen(null);
+  };
   return (
-    <div ref={frameRef} data-testid="organization-sheet-stage" data-place={fitted?.listsStand ? 'standing' : isPlaceOpen ? 'open' : 'closed'} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+    <div ref={frameRef} onKeyDown={letGoOfRow} data-testid="organization-sheet-stage" data-place={fitted?.listsStand ? 'standing' : isPlaceOpen ? 'open' : 'closed'} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
       {fitted && places && frame ? (
         <>
           <OrganizationSheet
@@ -168,9 +174,9 @@ export function SheetStage({ sheet, documents, links, read, light, card: askedCa
             controlsRef={sheetControls}
           />
           {isPickOver ? (
-            <div className="absolute right-0 top-0 z-[3] flex items-center bg-[color:var(--color-canvas)] pl-4" style={{ height: fitted.step.head - fitted.step.gapDown, paddingRight: margin, maxWidth: '75%' }}>{pickLine}</div>
+            <div className="absolute right-0 top-0 z-[3] flex items-center bg-[color:var(--color-canvas)] pl-4" style={{ height: fitted.step.head - fitted.step.gapDown, paddingTop: fitted.step.gapDown + 2, paddingRight: margin, maxWidth: '75%' }}>{pickLine}</div>
           ) : !isPlaceOpen ? (
-            <div className="absolute right-0 top-0 z-[3] flex items-center gap-1.5" style={{ height: fitted.step.head - fitted.step.gapDown, paddingRight: margin }}>
+            <div className="absolute right-0 top-0 z-[3] flex items-center gap-1.5" style={{ height: fitted.step.head - fitted.step.gapDown, paddingTop: fitted.step.gapDown + 2, paddingRight: margin }}>
               {model.differing.length > 0 ? listPress(<DiffersMark size={14} />, t(model.areAllDecisions ? 'map.sheet.differingDecisions' : 'map.sheet.differing'), model.differing.length, 'organization-sheet-open-differing') : null}
               {model.late.length > 0 ? listPress(<PastDueMark size={14} />, t('pastDue'), model.late.length, 'organization-sheet-open-late') : null}
               {model.unknown.count > 0 ? listPress(null, t('map.sheet.unknownWork'), model.unknown.count, 'organization-sheet-open-unknown') : null}

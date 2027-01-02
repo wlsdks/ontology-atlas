@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { controlClass } from '@/shared/ui';
-import { DocumentMark, lightOfPress, lightOfWays, unitOf, type MapPicking, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type UnitSheet } from '@/widgets/organization-map';
+import { DocumentMark, lightOfMeeting, lightOfPress, lightOfWays, meetingUnit, unitOf, type MapPicking, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type UnitSheet } from '@/widgets/organization-map';
 
 import type { Connection } from '../../model/document-panel';
 import { sheetEyebrow } from '../../model/sheet/sheet-eyebrow';
@@ -83,10 +83,13 @@ export function SheetView({ sheet, rootPath, documents, read, connections, selec
     showsLine: isRelation,
   } : null;
 
+  /** Nothing but the chart joins the two, so no way is drawn. */
+  const meets = ways?.ways[0] ? meetingUnit(ways.ways[0], documents) : null;
   const light = useMemo(() => {
     if (selected) return lightOfPress(selected.slug, documents, links);
+    if (ways && meets !== null) return lightOfMeeting([ways.ends[0], ways.ends[1]], meets);
     return ways ? lightOfWays([ways.ends[0], ways.ends[1]], ways.ways, documents, sheet.above) : null;
-  }, [documents, links, selected, sheet, ways]);
+  }, [documents, links, meets, selected, sheet, ways]);
 
   const press = (unit: string | null, via?: 'keyboard') => {
     if (mapPicking) {
@@ -164,6 +167,7 @@ export function SheetView({ sheet, rootPath, documents, read, connections, selec
         card={wayCard}
         from={from}
         to={to}
+        meets={meets === null ? null : documents.get(meets) ?? null}
         joinsNothing={links.length === 0}
         documentOf={(slug) => documents.get(slug) ?? null}
         relationLabel={relationLabel}

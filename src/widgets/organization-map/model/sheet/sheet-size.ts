@@ -40,7 +40,11 @@ const SIGN_GAP = 4;
 export const SHEET_PLACE_WIDTH = 320;
 /** A column fits all names but the longest in a hundred, and is never wider than this many letters for them. */
 const NAMES_THAT_FIT = 0.99;
-const LETTERS_AT_MOST = 14;
+const LETTERS_AT_MOST = 16;
+/** The least type keeps the lists beside the sheet only where the units still have this much. */
+const LEAST_TYPE_BESIDE_LISTS = 1000;
+/** So a sign, its margin within its own box and all, is as wide as it is drawn beside a name. */
+const SIGN_MARGIN = 1;
 
 /** What a sheet of one step costs: a line too many a thousand, a pixel left under it one for each column, an empty cell its height. */
 const OVER_COST = 1000;
@@ -85,7 +89,8 @@ const scaled = (step: SheetStep, scale: number): SheetStep => ({
 
 /** Between two columns, whether of one division or of two, so every column stands on one grid. */
 export const gutterOf = (step: SheetStep) => 2 * step.pad + step.gapAcross;
-export const signWidth = (step: SheetStep) => 2 * step.sign + SIGN_GAP;
+export const signSize = (step: SheetStep) => 2 * (step.sign + SIGN_MARGIN);
+export const signWidth = (step: SheetStep) => signSize(step) + SIGN_GAP;
 export const signGap = SIGN_GAP;
 
 /** How tall a stack of divisions is, each of so many lines. */
@@ -99,7 +104,8 @@ export function rowHeight(row: SheetPacking['rows'][number], divisionLines: read
 /** The narrowest column in which all names but the longest in a hundred stand whole, their signs after them. */
 function leastColumn(sheet: UnitSheet, names: SheetNames, step: SheetStep): number {
   const widths: number[] = [];
-  const add = (slug: string, weight: NameWeight) => widths.push(names.widthOf(slug, weight, step.nameSize) + names.signsOf(slug) * signWidth(step));
+  // A department's own ground ends after its name; a team's name runs up to the next column's.
+  const add = (slug: string, weight: NameWeight) => widths.push(names.widthOf(slug, weight, step.nameSize) + names.signsOf(slug) * signWidth(step) + step.nameInset + (weight === 'department' ? step.nameInset : 1 - step.pad));
   for (const division of sheet.divisions) {
     for (const department of division.departments) {
       if (department.id !== null) add(department.id, 'department');
@@ -108,7 +114,7 @@ function leastColumn(sheet: UnitSheet, names: SheetNames, step: SheetStep): numb
   }
   widths.sort((a, b) => a - b);
   const longest = widths[Math.floor(NAMES_THAT_FIT * (widths.length - 1))] ?? 0;
-  return Math.min(longest + step.nameInset - step.pad + 1, step.nameSize * LETTERS_AT_MOST);
+  return Math.min(longest, step.nameSize * LETTERS_AT_MOST);
 }
 
 interface Packed {
@@ -147,12 +153,13 @@ function packed(sheet: UnitSheet, packing: SheetPacking, step: SheetStep, height
  */
 export function fitSheet(sheet: UnitSheet, names: SheetNames, frame: { width: number; height: number }, scale: number): FittedSheet | null {
   let last: FittedSheet | null = null;
-  const tries = [...STEPS.slice(0, -1).map((step) => ({ step, listsStand: true })), ...STEPS.map((step) => ({ step, listsStand: false }))];
+  const tries = [...STEPS.map((step) => ({ step, listsStand: true })), ...STEPS.map((step) => ({ step, listsStand: false }))];
   for (const { step: unscaled, listsStand } of tries) {
     const step = scaled(unscaled, scale);
     // Neither an organization without one top unit nor the lists' own presses need a line over it.
     if (sheet.above.length === 0 && listsStand) step.head = step.margin;
     const areaWidth = frame.width - (listsStand ? 3 * step.margin + SHEET_PLACE_WIDTH * scale : 2 * step.margin);
+    if (listsStand && step.key === 'narrow' && areaWidth < LEAST_TYPE_BESIDE_LISTS * scale) continue;
     const height = frame.height - step.head - step.margin;
     const gutter = gutterOf(step);
     const most = Math.max(1, Math.floor((areaWidth - 2 * step.pad + gutter) / (leastColumn(sheet, names, step) + gutter)));

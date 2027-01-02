@@ -22,8 +22,9 @@ interface WayPick {
  * "Find the way to…" on the organization map: the pick of the other end, which starts from a
  * document, and the answer, each held for the folder they began in. Asking ends the pick; a
  * newer question, or ending the answer, drops an answer still on its way.
+ * `apartFromChart`: the sheet shows the organization chart, so it asks for another way first.
  */
-export function useMapWay(rootPath: string | null, onFailed: () => void) {
+export function useMapWay(rootPath: string | null, apartFromChart: boolean, onFailed: () => void) {
   const [heldPick, setPick] = useState<WayPick | null>(null);
   const [heldAnswer, setAnswer] = useState<WayAnswer | null>(null);
   const asked = useRef(0);
@@ -40,7 +41,7 @@ export function useMapWay(rootPath: string | null, onFailed: () => void) {
     setPick(null);
     if (from === to || rootPath === null) return;
     const question = ++asked.current;
-    nativeOrganizationMapWays(rootPath, todayStamp(), from, to).then(
+    nativeOrganizationMapWays(rootPath, todayStamp(), from, to, apartFromChart).then(
       (ways) => {
         if (question !== asked.current || !ways) return;
         setAnswer({ rootPath, from, to, answer: ways });
@@ -49,7 +50,7 @@ export function useMapWay(rootPath: string | null, onFailed: () => void) {
         if (question === asked.current) onFailed();
       },
     );
-  }, [onFailed, rootPath]);
+  }, [apartFromChart, onFailed, rootPath]);
   const end = useCallback(() => {
     asked.current += 1;
     setAnswer(null);

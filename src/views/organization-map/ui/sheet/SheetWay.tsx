@@ -6,15 +6,17 @@ import { CloseButton, controlClass } from '@/shared/ui';
 import { DocumentMark, type OrganizationMapDocument } from '@/widgets/organization-map';
 
 import type { WayCard, WayCardRow } from '../../model/way-card';
-import { PlaceCard } from './PlaceCard';
+import { PLACE_CLOSE, PlaceCard } from './PlaceCard';
 
 const DOCUMENT = controlClass({ shape: 'row', size: 'sm', hoverInk: 'strong', hoverSurface: 'lift', className: '-mx-2 min-h-7 w-[calc(100%+1rem)] gap-2 px-2 text-left text-body leading-body text-[color:var(--color-text-primary)]' });
 
 /** The answered ways beside the sheet: one document a line, and between two of them the relation, its arrow in its own direction. */
-export function SheetWay({ card, from, to, joinsNothing, documentOf, relationLabel, basisWord, onSelect, onClose, headingRef, cardRef }: {
+export function SheetWay({ card, from, to, meets, joinsNothing, documentOf, relationLabel, basisWord, onSelect, onClose, headingRef, cardRef }: {
   card: WayCard;
   from: OrganizationMapDocument;
   to: OrganizationMapDocument;
+  /** The unit both are in, when nothing else joins them. */
+  meets: OrganizationMapDocument | null;
   /** The folder has no line at all. */
   joinsNothing: boolean;
   documentOf: (slug: string) => OrganizationMapDocument | null;
@@ -27,7 +29,7 @@ export function SheetWay({ card, from, to, joinsNothing, documentOf, relationLab
 }) {
   const t = useTranslations('organization');
   const title = t('map.sheet.wayTitle', { from: from.title, to: to.title });
-  const facts = card.kind === 'ways'
+  const facts = card.kind === 'ways' && !meets
     ? [t('map.way.ways', { count: card.rows.length }), t('map.way.hops', { count: card.hops })]
     : [];
   return (
@@ -46,11 +48,13 @@ export function SheetWay({ card, from, to, joinsNothing, documentOf, relationLab
             ) : null}
             <h2 ref={headingRef} tabIndex={-1} className="break-words text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] outline-hidden [word-break:keep-all]">{title}</h2>
           </div>
-          <CloseButton label={t('map.way.close')} onClick={onClose} data-testid="organization-map-way-close" />
+          <CloseButton label={t('map.way.close')} onClick={onClose} data-testid="organization-map-way-close" className={PLACE_CLOSE} />
         </>
       )}
     >
-      {card.kind === 'ways' ? (
+      {meets ? (
+        <p data-testid="organization-map-way-meets">{t('map.sheet.onlyMeets', { unit: meets.title })}</p>
+      ) : card.kind === 'ways' ? (
         <div className="flex flex-col gap-3">
           {card.rows.map((row, at) => <WayLines key={row.documents.join(' ')} row={row} isFirst={at === 0} documentOf={documentOf} relationLabel={relationLabel} basisWord={basisWord} onSelect={onSelect} />)}
           {card.more ? <p className="text-[color:var(--color-text-tertiary)]">{t('map.way.more')}</p> : null}

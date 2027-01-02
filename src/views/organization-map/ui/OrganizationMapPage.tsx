@@ -256,7 +256,7 @@ export function OrganizationMapPage() {
   const wayFailed = useCallback(() => {
     toast.show(t('map.way.failed'), 'error');
   }, [t, toast]);
-  const way = useMapWay(rootPath, wayFailed);
+  const way = useMapWay(rootPath, shownSheet !== null, wayFailed);
   const findRef = useRef<HTMLInputElement | null>(null);
   const wayPickingDocument = way.pickingFrom ? mapDocuments.get(way.pickingFrom) ?? null : null;
   const mapPicking = useMemo<MapPicking | null>(

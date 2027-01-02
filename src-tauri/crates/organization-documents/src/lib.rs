@@ -129,6 +129,9 @@ pub use today::{
     QUESTIONS_SHOWN, SeatCount, ToAsk, TodayPromise, TodayQuestion, WaitingDraft,
     organization_today,
 };
-pub use ways::{NoWay, UnknownEnd, WAY_HOPS_MAX, WAYS_MAX, Way, WayHop, Ways, ways_between};
+pub use ways::{
+    NoWay, UnknownEnd, WAY_HOPS_MAX, WAYS_MAX, Way, WayHop, Ways, ways_apart_from_chart,
+    ways_between,
+};
 pub use work_bands::{BandJob, HeldDocument, WorkBand};
 pub use write_judgement::{CurrentFile, WriteJudgement, judge_write};

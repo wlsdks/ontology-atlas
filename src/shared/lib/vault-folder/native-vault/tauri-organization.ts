@@ -734,11 +734,14 @@ export interface OrganizationWays {
   none: { beyond: boolean; nearest: [string, string] | null } | null;
 }
 
-/** Every shortest way from `from` to `to` in the folder at `rootPath` on `today`; `null` outside the installed app. */
-export async function nativeOrganizationMapWays(rootPath: string, today: string, from: string, to: string): Promise<OrganizationWays | null> {
+/**
+ * Every shortest way from `from` to `to` in the folder at `rootPath` on `today`; `null` outside the installed app.
+ * `apartFromChart`: one that does not run along the organization chart comes first, even when it is longer.
+ */
+export async function nativeOrganizationMapWays(rootPath: string, today: string, from: string, to: string, apartFromChart: boolean): Promise<OrganizationWays | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
-  return invoke<OrganizationWays>('organization_map_ways', { rootPath, today, from, to });
+  return invoke<OrganizationWays>('organization_map_ways', { rootPath, today, from, to, apartFromChart });
 }
 
 /** A document Find lists: `score` 7 for the whole title down to 3 for Hangul typed in progress. */

@@ -65,6 +65,17 @@ export function lightOfListed(slug: string, sign: 'differs' | 'pastDue', answers
   return { from, isPressed: false, units, joins: from === null ? [] : at.filter((unit) => unit !== from).map((to) => ({ from, to, ink: sign })) };
 }
 
+/** The unit two others meet in, where their only way runs along the organization chart; otherwise `null`. */
+export function meetingUnit(way: readonly { from: string; to: string; forward: boolean }[], documents: Documents): string | null {
+  if (way.length === 0 || !way.every((hop) => documents.get(hop.from)?.type === 'unit' && documents.get(hop.to)?.type === 'unit')) return null;
+  return way.findLast((hop) => hop.forward)?.to ?? way[0].from;
+}
+
+/** Two units that meet only in a unit over both: the three are lit, and nothing joins them. */
+export function lightOfMeeting(ends: readonly [string, string], meets: string): SheetLight {
+  return { from: ends[0], isPressed: false, units: new Map([...ends, meets].map((unit) => [unit, null])), joins: [] };
+}
+
 /** The answered ways: a line between each two units that follow each other, a step whose accounts differ in its ink. A unit `above` the sheet has no line of its own, so the way runs on past it. O(hops). */
 export function lightOfWays(ends: readonly [string, string], ways: readonly (readonly { from: string; to: string; differs: boolean }[])[], documents: Documents, above: readonly string[]): SheetLight {
   const from = unitOf(ends[0], documents);

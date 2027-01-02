@@ -113,7 +113,7 @@ export function SheetLists({ model, height, scale, isCollapsed, openKey, onOpen,
           count={section.count}
           isFirst={at === 0}
           rowsHeight={isCollapsed ? 0 : heights[at]}
-          hint={section.key === 'unknown' && !isCollapsed ? <p className="flex-none px-4 pb-1.5 pl-9.5 text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{t('map.sheet.unknownWorkHint')}</p> : null}
+          hint={section.key === 'unknown' && !isCollapsed ? <p className="flex-none px-4 pb-1.5 pl-9.5 text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{t('map.sheet.unknownWorkHint')}<br />{t('map.sheet.unknownWorkAsk')}</p> : null}
           onShow={isCollapsed ? onShow : undefined}
           close={at === 0 && onClose ? <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-sheet-lists-close" /> : null}
           openKey={openKey}

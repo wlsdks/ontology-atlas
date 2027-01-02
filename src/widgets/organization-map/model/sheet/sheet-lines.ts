@@ -17,12 +17,17 @@ const middleBetween = (places: SheetPlaces, gapDown: number) => ({
 /**
  * The turns of a line from one unit to another: out at its left edge, down the gutters and across the
  * gaps between rows of divisions, in at the other's left edge. A gutter holds no name, so a line
- * crosses none. `null` where one of the two is not on the sheet. O(rows · lanes).
+ * crosses none. `columnsOn` says how many columns a division's title has moved on to stay in view.
+ * `null` where one of the two is not on the sheet. O(rows · lanes).
  */
-export function sheetLine(places: SheetPlaces, step: { pad: number; gapAcross: number; gapDown: number }, from: string, to: string, isBeside: boolean, isNarrow: boolean): Point[] | null {
-  const start = places.units.get(from);
-  const end = places.units.get(to);
-  if (!start || !end || start === end) return null;
+export function sheetLine(places: SheetPlaces, step: { pad: number; gapAcross: number; gapDown: number }, from: string, to: string, isBeside: boolean, isNarrow: boolean, columnsOn: (slug: string) => number = () => 0): Point[] | null {
+  const shown = (slug: string) => {
+    const unit = places.units.get(slug);
+    const on = columnsOn(slug);
+    return unit && on > 0 ? { ...unit, x: unit.x + on * places.columnStep, column: unit.column + on } : unit;
+  };
+  const [start, end] = [shown(from), shown(to)];
+  if (!start || !end || from === to) return null;
   const halfGutter = step.pad + step.gapAcross / 2;
   const [leaves, arrives] = [start.x - halfGutter, end.x - halfGutter];
   const gap = middleBetween(places, step.gapDown);

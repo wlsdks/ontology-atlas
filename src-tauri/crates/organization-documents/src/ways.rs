@@ -3,7 +3,7 @@
 //! folder's standing links, and each hop reports its link's own direction, relation, basis and
 //! whether its accounts differ.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use serde::Serialize;
 
@@ -118,9 +118,13 @@ struct Reach<'a> {
 }
 
 impl<'a> Reach<'a> {
-    fn new(graph: &'a OrganizationGraph, index: &HashMap<&str, usize>) -> Self {
+    fn new(
+        graph: &'a OrganizationGraph,
+        index: &HashMap<&str, usize>,
+        keeps: impl Fn(&OrganizationLink) -> bool,
+    ) -> Self {
         let mut best: HashMap<(usize, usize), &'a OrganizationLink> = HashMap::new();
-        for link in &graph.links {
+        for link in graph.links.iter().filter(|link| keeps(link)) {
             let (Some(&a), Some(&b)) = (index.get(link.from.as_str()), index.get(link.to.as_str()))
             else {
                 continue;
@@ -220,10 +224,44 @@ fn slug_in(graph: &OrganizationGraph, at: usize) -> &str {
     graph.nodes.get(at).map_or("", |node| node.slug.as_str())
 }
 
+/// As [`ways_between`], but a way that does not run along the organization chart is answered before
+/// one that does, however much shorter: where a unit stands already says what it is part of. Only
+/// where no other way is short enough are the chart's own links walked too.
+pub fn ways_apart_from_chart(
+    graph: &OrganizationGraph,
+    from: &str,
+    to: &str,
+) -> Result<Ways, UnknownEnd> {
+    let units: HashSet<&str> = graph
+        .nodes
+        .iter()
+        .filter(|node| node.kind == DocumentType::Unit)
+        .map(|node| node.slug.as_str())
+        .collect();
+    let is_of_chart = |link: &OrganizationLink| {
+        units.contains(link.from.as_str()) && units.contains(link.to.as_str())
+    };
+    let apart = ways_over(graph, from, to, |link| !is_of_chart(link))?;
+    if apart.none.is_none() {
+        return Ok(apart);
+    }
+    ways_between(graph, from, to)
+}
+
 /// Every shortest way from `from` to `to` in `graph`, at most [`WAY_HOPS_MAX`] hops and
 /// [`WAYS_MAX`] ways. The same document twice answers no way and no reason; an end that names no
 /// document is refused. Linear in the folder's links per basis tier, plus the ways listed.
 pub fn ways_between(graph: &OrganizationGraph, from: &str, to: &str) -> Result<Ways, UnknownEnd> {
+    ways_over(graph, from, to, |_| true)
+}
+
+/// [`ways_between`] over the links `keeps` answers true for.
+fn ways_over(
+    graph: &OrganizationGraph,
+    from: &str,
+    to: &str,
+    keeps: impl Fn(&OrganizationLink) -> bool,
+) -> Result<Ways, UnknownEnd> {
     let index: HashMap<&str, usize> = graph
         .nodes
         .iter()
@@ -242,7 +280,7 @@ pub fn ways_between(graph: &OrganizationGraph, from: &str, to: &str) -> Result<W
     if start == end {
         return Ok(nothing);
     }
-    let reach = Reach::new(graph, &index);
+    let reach = Reach::new(graph, &index, keeps);
     let hops = hops_to(&reach.distances(start, NO_BASIS, WAY_HOPS_MAX), end);
     if hops == UNREACHED {
         let beyond = hops_to(&reach.distances(start, NO_BASIS, usize::MAX), end) != UNREACHED;
@@ -414,6 +452,28 @@ mod tests {
     }
 
     use Basis::{Said, Seen, Written};
+
+    #[test]
+    fn a_way_apart_from_the_chart_comes_before_a_shorter_one_along_it() {
+        let links = vec![
+            link("u1", "part_of", "u0", &[Seen]),
+            link("u2", "part_of", "u0", &[Seen]),
+            link("u3", "part_of", "u0", &[Seen]),
+            link("r1", "in", "u1", &[Seen]),
+            link("r2", "in", "u2", &[Seen]),
+            link("w", "done_by", "r1", &[Said]),
+            link("w", "approved_by", "r2", &[Said]),
+        ];
+        let graph = graph(&["r1", "r2", "u0", "u1", "u2", "u3", "w"], links);
+        let apart = ways_apart_from_chart(&graph, "u1", "u2").unwrap();
+        assert_eq!(documents(&apart), [["u1", "r1", "w", "r2", "u2"]]);
+        let along = ways_apart_from_chart(&graph, "u1", "u3").unwrap();
+        assert_eq!(documents(&along), [["u1", "u0", "u3"]]);
+        assert_eq!(
+            documents(&ways_between(&graph, "u1", "u2").unwrap()),
+            [["u1", "u0", "u2"]]
+        );
+    }
 
     #[test]
     fn two_equal_ways_answer_both_and_a_longer_way_is_not_answered() {

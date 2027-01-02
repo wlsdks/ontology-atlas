@@ -7,6 +7,8 @@ const PLACE_LEAST = 300;
 export interface SheetSlide {
   /** Whole columns the sheet moves to the left. */
   columns: number;
+  /** Whole columns in view. */
+  seen: number;
   /** What is left of the sheet to see, and of the frame for what opened. */
   viewWidth: number;
   placeWidth: number;
@@ -31,5 +33,5 @@ export function slideSheet(places: SheetPlaces, { step }: FittedSheet, frameWidt
     if (from <= to) [least, most] = [from, to];
   }
   const viewWidth = left + seen * places.columnStep - gutter / 2;
-  return { columns: least, viewWidth, placeWidth: frameWidth - step.margin - viewWidth };
+  return { columns: least, seen, viewWidth, placeWidth: frameWidth - step.margin - viewWidth };
 }

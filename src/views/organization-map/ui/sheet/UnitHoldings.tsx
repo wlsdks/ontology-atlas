@@ -39,7 +39,7 @@ export function UnitHoldings({ holdings, late, relationLabel, onSelect }: {
                 </div>
               ))}
               {due || lines.length > 0 ? (
-                <dl className="mt-0.5 flex w-full flex-col gap-0.5">
+                <dl className={cn('flex w-full flex-col gap-0.5', differing.length > 0 ? 'mt-2' : 'mt-0.5')}>
                   {due ? <Line label={relationLabel('due')}><span className="text-[color:var(--organization-map-past-due)]">{due}</span></Line> : null}
                   {lines.map((line) => (
                     <Line key={`${line.says} ${line.isOutgoing}`} label={!line.isOutgoing && line.says === 'uses' ? t('map.sheet.usedBy') : relationLabel(line.says)}>
@@ -59,7 +59,7 @@ export function UnitHoldings({ holdings, late, relationLabel, onSelect }: {
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-2">
-      <dt className="w-22 flex-none truncate text-[color:var(--color-text-tertiary)]" title={label}>{label}</dt>
+      <dt className="w-22 flex-none truncate pt-0.5 text-[color:var(--color-text-tertiary)]" title={label}>{label}</dt>
       <dd className="flex min-w-0 flex-1 flex-col items-start">{children}</dd>
     </div>
   );
