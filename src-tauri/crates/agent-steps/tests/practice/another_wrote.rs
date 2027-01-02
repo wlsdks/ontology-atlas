@@ -3,9 +3,9 @@
 use std::fs;
 use std::path::Path;
 
-use agent_steps::{CallWrites, WriterMark};
+use agent_steps::{CallWrites, FileCopy, FileKind, Limits, WriterMark};
 
-use crate::stand_in::{Practice, is_marked, left, lines, over, sh};
+use crate::stand_in::{Practice, desk_with, is_marked, left, lines, over, sh};
 
 fn editor() -> WriterMark {
     WriterMark::Of(vec![2])
@@ -56,6 +56,56 @@ fn a_file_that_an_editor_saved_after_the_command_wrote_it_stays_whole() {
     practice.take(&practice.of("claude"));
     let text = practice.text("a.txt");
     assert!(text.contains("PERSON") && text.contains("AGENT"));
+}
+
+/// The undo leaves the file, so what the command wrote over is in this copy alone.
+#[test]
+fn what_stood_before_is_kept_through_a_sweep_where_an_editor_wrote_last() {
+    let small = Limits {
+        days: 14,
+        bytes: 400_000,
+    };
+    let opened = |practice: Practice| {
+        let root = practice.root.path().to_owned();
+        let Practice { root: kept, desk } = practice;
+        drop(desk);
+        let desk = desk_with(&root, small);
+        Practice { root: kept, desk }
+    };
+    let practice = opened(Practice::new());
+    let shop = practice.shop();
+    let copy_of = |name: &str| FileCopy {
+        kind: FileKind::Plain,
+        hash: Some(
+            sh(&shop, &format!("shasum -a 256 < {name} | cut -c1-64"))
+                .trim()
+                .to_owned(),
+        ),
+    };
+    sh(&shop, &over("a.txt", 3, "NOT COMMITTED"));
+    sh(&shop, "head -c 100000 /dev/urandom > of-no-step.bin");
+    let mine = practice.text("a.txt");
+    let (before, of_no_step) = (copy_of("a.txt"), copy_of("of-no-step.bin"));
+    a_command_runs_while(&practice, |shop| {
+        fs::write(shop.join("a.txt"), "SAVED BY THE EDITOR\n").unwrap();
+        is_marked(&shop.join("a.txt"), editor());
+    });
+    assert_eq!(unsure(&practice), ["a.txt"]);
+    let shared = shop.join(".git");
+    assert!(practice.desk.copied(&shared, &of_no_step).is_some());
+
+    let practice = opened(practice);
+    assert_eq!(unsure(&practice), ["a.txt"]);
+    assert_eq!(
+        practice.desk.copied(&shared, &of_no_step),
+        None,
+        "a sweep went by"
+    );
+    let kept = practice.desk.copied(&shared, &before);
+    assert!(
+        kept.as_deref() == Some(mine.as_bytes()),
+        "the text before is kept"
+    );
 }
 
 #[test]

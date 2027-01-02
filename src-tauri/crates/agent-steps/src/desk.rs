@@ -179,6 +179,8 @@ struct Since {
     is_unsure: bool,
     /// The same of these files alone.
     unsure: BTreeSet<String>,
+    /// Those of them that another program wrote last.
+    by_another: BTreeSet<String>,
     /// What the calls that ended in the meantime were given to write.
     ended: Vec<(CallKey, OpenCall)>,
     /// The calls that waited for the look.
@@ -547,9 +549,8 @@ impl StepDesk {
                 unsure.extend(changed.names().filter(is_late).map(str::to_owned));
             }
             if let Ok(changed) = &changed {
-                since
-                    .unsure
-                    .extend(self.written_by_another(&folder.top, changed));
+                since.by_another = self.written_by_another(&folder.top, changed).collect();
+                since.unsure.extend(since.by_another.iter().cloned());
                 let asked = folder.open.values_mut();
                 for call in asked.filter(|call| call.runs == Runs::IsAsked) {
                     call.maybe.extend(changed.names().map(str::to_owned));
@@ -569,6 +570,7 @@ impl StepDesk {
             is_late: false,
             is_unsure: false,
             unsure,
+            by_another: BTreeSet::new(),
             ended: Vec::new(),
             let_go: BTreeMap::new(),
         });
@@ -792,6 +794,9 @@ impl Span<'_> {
                 untold.is_of_others_too(file);
             } else if since.is_late || since.is_unsure || since.unsure.contains(path) {
                 untold.is_unsure_of(file);
+                if since.by_another.contains(path) {
+                    untold.keeps_what_stood_before(file);
+                }
             } else if is_written {
                 files.push(file.clone());
             } else {
