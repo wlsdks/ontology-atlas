@@ -34,12 +34,12 @@ links:
 ## In short
 
 The maintainer could not tell what three tabs of our app do, so we tried new names on AI agents that had never seen
-it. "Review" was read correctly in all 3 of its readings. "Domains" also worked. For the third tab we tried four
-names, the current one among them, and none told its reader that an agent checks the listed lines against the code.
+it. "Review" was read correctly in all 3 of its readings. For a tab that shows a project by its business areas,
+"Domains" worked too. For the third tab we tried four names, the current one among them, and none told its reader
+that an agent checks the listed lines against the code.
 
-That tab is now part of Review, where one sentence on the screen says what it does. Each set of names was shown
-once, to one language model, and no person took the test. Our record describes only two of the three readings of
-"Review".
+That tab is now part of Review, where a sentence says what it does. Each set of names was shown once, to one
+language model, and no person took the test. Our record describes only two of the three readings of "Review".
 
 ## Why we asked
 
@@ -71,12 +71,13 @@ their own.
 
 Recheck was half understood. Its reader expected to check the map against the code again, and wondered whether the
 tab was a queue for approvals. The new name did better. One reader of "Review" said that it is the place to approve
-or reject what an agent changed, to be opened when the agent says it is done. We counted that as right. All 3
-readings of the name were correct.
+or reject what an agent changed, to be opened when the agent says it is done. We counted that as right. Our notes
+count all 3 readings of the name as correct, but describe only two of them.
 
 ### No name said what Unknowns does
 
-A good name would have said that an agent checks these lines against the code. None did:
+A good name would have said that an agent checks these lines against the code. None did. "Least sure of this one"
+means that the reader, asked which name it was least sure of, picked this one:
 
 | Name | What the reader took it for |
 |---|---|
@@ -87,13 +88,13 @@ A good name would have said that an agent checks these lines against the code. N
 
 ### Domains was the clearest name for Overview
 
-The tab shows a project by its business areas:
+The tab shows a project by its business areas. "Project" stood in two of the four sets, so it had two readers:
 
 | Name | What the reader took it for |
 |---|---|
 | Overview (the current name) | A dashboard of the project, which is close |
 | Summary | A dashboard, so no better |
-| Project, in two sets | Something for picking a repository. Least sure of this one once |
+| Project | Both took it for something for picking a repository. One was least sure of this name |
 | Structure | A tree of folders, which is wrong. Only the first sentence of the screen put it right |
 | Domains | Business areas such as payments or orders, which is correct |
 

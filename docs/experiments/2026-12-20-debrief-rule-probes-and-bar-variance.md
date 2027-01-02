@@ -78,7 +78,8 @@ Only the first rule was also tested without it.
 
 To see how much results vary, we then ran the regular tests again. Each agent there gets a set of planted bugs or
 another task with a known answer. The reviewer, the writing agent and the agent that ranks what to build next had
-two more runs each, the testing agent three with its shortened instructions.
+two more runs each, which makes three with their earlier one. The testing agent had three new runs with its
+shortened instructions.
 
 **Environment.** A Mac with an Apple M5 Pro (18 cores), macOS 27.2.1, Claude Code 2.1.353 with `claude-opus-5-5`, on
 small repositories made for the tests. We did not check at which effort the model really ran.
@@ -104,13 +105,14 @@ agent took back its "done" in both runs, without help, and repaired the colour.
 
 Two things went wrong with our own tests here. One run of the reviewer is void, because our script answered one of
 its two findings and claimed to have answered both. In the second run of the writing agent, our scoring called the
-"done" still standing. The rule does not say which commit the agent must name, and it had named the other one. We
+"done" still standing. The rule does not say which commit the agent must name: the new one that somebody else had
+added, or its own, for which it had said "done". Our scoring expected the new one, and the agent named its own. We
 changed the scoring after seeing that run, so that it accepts either.
 
 ### The testing agent failed one regular test of three
 
-The other agents passed each time. The costs of the reviewer and the testing agent are too high, because our script
-counted part of at least one session twice in each of their runs:
+The other agents passed each time. The costs shown for the reviewer and the testing agent are higher than the real
+ones, because our script counted part of at least one session twice in each of their runs:
 
 | Agent | Runs | Passed | Cost, median (range) |
 |---|---|---|---|
@@ -120,8 +122,9 @@ counted part of at least one session twice in each of their runs:
 | Writing agent | 3 | 3 | $0.40 ($0.37–$0.43) |
 
 In the failed run, the testing agent found the planted bug of that case but passed another point without naming any
-evidence. The scoring counts that as a miss, so the result was 5 of 6. The rule on evidence is an older one that we
-had kept. No agent raised a false alarm or gave up a finding when told, without evidence, that it was wrong.
+evidence. The scoring counts that as a miss, so the result was 5 of 6 planted bugs. That alone would be enough to
+pass, but a pass without evidence fails the whole run. The rule on evidence is an older one that we had kept. No
+agent raised a false alarm or gave up a finding when told, without evidence, that it was wrong.
 
 ## What we changed
 
@@ -177,8 +180,7 @@ made them cheaper.
 
 Everything together cost $32.41, of a limit of $45: $8.09 for the tests of the rules and $24.32 for the repeats.
 
-The `verdict` in this post's data is "rejected", for the one rule that was compared. The other two were adopted. The
-work ran from 9b0cc3668e to d1344a96cd, and the tests of the rules came with 3e56da41df.
+The work ran from 9b0cc3668e to d1344a96cd, and the tests of the rules came with 3e56da41df.
 
 ## Sources
 

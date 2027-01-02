@@ -57,7 +57,8 @@ Two agent sessions shared one working folder. At 18:35 Korean time, the other se
 `main`. The writing agent's commit (64946f7057) therefore landed on the local `main`, while the spec and the
 decision record were on the feature branch.
 
-The reviewer was told to review the feature branch. It found only documents there.
+The reviewer was told to review the feature branch. It found only documents there, and saw that the code stood on
+`main`.
 
 ### A hidden tab kept a request for permission to itself
 
@@ -70,8 +71,8 @@ check the map's open questions against the code, and a running check goes on whe
 | The agent asks for permission | No notice appeared, because the hidden tab still counted as the one on screen |
 | What should have happened | The app shows the request where the person is |
 
-In the same way, finished work was marked as seen although nobody had seen it. The cause is shown: the code asked
-whether the agent was open, and never whether the tab was hidden.
+In the same way, finished work was marked as seen although nobody had seen it. The code itself shows the cause: it
+asked whether the agent was open, and never whether the tab was hidden.
 
 ### Three smaller faults
 
@@ -82,8 +83,8 @@ that a hidden tab kept reading the folder again.
 
 Our CI plans which checks a change needs. Some checks need a helper program to be built first, and a list kept by
 hand said which. After a change on 18 December, the check of our instructions for agents needed the program too, and
-nobody added it to the list. Full runs hid the gap. It came out with the first pull request that ran a narrow plan
-(#4691).
+nobody added it to the list. Runs of all checks hid the gap, because they also hold checks that stood on the list,
+and so they built the program in any case. It came out with the first pull request that ran a narrow plan (#4691).
 
 The other fault held up the tab change itself. After `main` had moved, the run that should have merged it timed out
 in all three parts of the unit tests. A later commit on the same pull request names the cause: a search pattern in
@@ -102,8 +103,8 @@ cases. The pattern that never finished is replaced by a test of each file name a
 
 ## What this does not show
 
-These are two faults in one pull request. They are no rate: we cannot say how often a reviewer with a fresh context
-finds what the writer's tests miss.
+All that the reviewer found, two serious faults and three smaller ones, comes from one pull request. That is no
+rate: we cannot say how often a reviewer with a fresh context finds what the writer's tests miss.
 
 We also did not compare reviewers. Nobody else looked at the same change, and no reviewer with the writing agent's
 context did.
@@ -112,7 +113,8 @@ context did.
 
 - The reviewer's report and the record of the main session of 19 December 2026, as the main session summarized them
   for this post. They are not public.
-- Commit 64946f7057: the change that landed on the local `main`.
+- Commit 64946f7057: the change that landed on the local `main`. The spec `2026-12-19-agent-one-team` tells how the
+  reviewer noticed it.
 - [#4692](https://github.com/wlsdks/ontology-atlas/pull/4692): the change to the tabs, the fix of the hidden tab
   (72a0001fd1) with its test, and the cause of the timeout (425583536d).
 - [#4691](https://github.com/wlsdks/ontology-atlas/pull/4691): the first narrow plan, and the fix of the list

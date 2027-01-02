@@ -111,12 +111,14 @@ total:
 On 16 December there were 5 pushes, and 2 failed. On 20 December, the failed pushes alone took 802 s. The unit tests
 failed 13 times that day, and the tests of our scripts 7 times.
 
-In half of the 87 runs over those days, the unit tests were done in 38 s. One run in ten took 105 s or more, which
-is over our limit for all checks together. The longest took 265 s.
+The unit tests did not run at each push, since the hook leaves out what it knows to have passed. In half of their 87
+runs over those days, they were done in 38 s. One run in ten took 105 s or more, which is over our limit for all
+checks together. The longest took 265 s.
 
-Much of this was repetition. Pushing the same branch again made up 58% of the time. The hook remembers what has
-passed, but it forgets that too easily. It ignored its memory on branches that change the app's texts (38% of the
-time). On branches that join others (32%), any change outside the app's own code wiped it. These shares overlap.
+Much of this was repetition. Pushing the same branch again made up 58% of the time that the unit tests took. The
+hook remembers what has passed, but it forgets that too easily. It ignored its memory on branches that change the
+app's texts (38% of the time). On branches that join others (32%), any change outside the app's own code wiped it.
+These shares overlap.
 
 ### They caught at most about one real failure
 
@@ -139,7 +141,8 @@ Part of the load came from how the main session handed out work:
 | Measured all tests that need a stand-in for a browser | About 700 s of processor time a run. One run hung for 21 min |
 | Tried failed pushes again | Every group of checks ran again |
 
-Pushes themselves rarely met each other: for 156 of 3,731 s. We believe that the fans are loudest when one push,
+Pushes themselves rarely ran at the same moment: for 156 of 3,731 s. Our notes do not say which pushes these 3,731 s
+cover. They are fewer than the 4,059 s of 20 December alone. We believe that the fans are loudest when one push,
 which uses 6 to 8.5 cores, meets other work.
 
 ## What we changed
@@ -149,8 +152,8 @@ one in three days with pushes, shows up later, in CI. We had also read how [seve
 projects](2026-12-20-how-fast-shipping-projects-split-local-and-ci-checks.md) do it, and none of their guides
 describes such a hook.
 
-Checks on the Mac, including those before a push, may now use only two thirds of the cores (#4817). The peak is
-about 26% lower. The work stays the same, so a run takes longer.
+Checks on the Mac, including those before a push, may now use only two thirds of the cores (#4817). With this limit,
+the unit tests used about 26% fewer cores on average. The work stays the same, so a run takes longer.
 
 The main session sets up one or two working folders at a time. It does not let several agents run heavy checks at
 once, and it measures heavy things only when the Mac is idle. It stops a measurement that takes about three times as
@@ -211,5 +214,7 @@ Written by AI agents from the sources above.
 Text CC BY 4.0; code MIT.
 
 Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it said that the limit on cores lowers the peak by about 26%. What #4817 measured is an average, and of the unit tests alone: 6.4 cores in use instead of 8.7, which is about 26% fewer. Such a run took a third longer, for the same processor time.
 
 Correction (2027-01-02): it said that none of the seven projects tests before a push. Three of their guides ask contributors to run tests by hand before a pull request, as the corrected post on those projects shows. None describes a hook that runs unit tests.

@@ -1,5 +1,5 @@
 ---
-title: One kind of Windows path bug took at least 4 fixes in a month; our Mac checks hid it
+title: One kind of Windows path bug took at least 5 fixes in a month; our Mac checks hid it
 doc_type: experiment
 status: historical
 area: harness
@@ -48,13 +48,13 @@ environment:
   base_commit: "06010a369e2c4a7b825d2ed7577725fc0be5aa88"
 ---
 
-# One kind of Windows path bug took at least 4 fixes in a month; our Mac checks hid it
+# One kind of Windows path bug took at least 5 fixes in a month; our Mac checks hid it
 
 ## In short
 
 We develop our app on a Mac, and it also runs on Windows. When three faults for other systems got past our local
 checks, we searched the code for habits that let them through. We found seven. The first concerns file paths: the
-same kind of bug had been fixed at least 4 times in a month, and 63 calls in the product's code could still cause
+same kind of bug had been fixed at least 5 times in a month, and 63 calls in the product's code could still cause
 it.
 
 The three faults are fixed. For the seven habits we wrote proposals, and all but one were built later the same day.
@@ -89,22 +89,26 @@ The load of the machine and the exact model version were not recorded.
 
 ## What we found
 
-Seven habits let such faults through or hide them:
+Seven habits let such faults through or hide them. The counts are those of the audit:
 
 | Habit | What we counted |
 |---|---|
 | Asking the system for a path and keeping its Windows spelling | 293 calls of `canonicalize`, 81 of them in the product. 63 of those do not use our function that removes the prefix |
 | Running a failed CI job again before a merge | 13 such reruns, and 8 failed again |
 | Tests that read the developer's own repository | One needs an old commit, which CI now fetches in 2 places. Another lists the working folders, and fails when a parallel session changes them |
-| Setting the line ending file by file | 28 rules. 4 of 22 commits to that file repaired line endings on Windows |
+| Setting the line ending file by file | 28 rules in `.gitattributes`. 4 of the 22 commits to that file repaired line endings on Windows |
 | Reading the home folder straight from `HOME` | 10 places in the product. One always runs, and fails where `HOME` is not set |
 | Not writing down how CI differs from a Mac | Our guide to the checks did not mention the full copy or the tests that run on macOS only |
-| Copying steps in CI | One installation step stood there 3 times. 17 runs on Windows took 352 minutes of machine time |
+| Copying steps in CI | One installation step stood there 3 times, each time in the workflow for Windows. 17 runs on Windows took 352 minutes of machine time |
 
 ### The path bug that kept coming back
 
-Bugs from the `\\?\` spelling had been fixed on 22, 24 and 29 November and again on 20 December. The history holds at least one more such fix, which our count had missed (cf40833791). The bugs came back because every local check runs on a
-Mac and no rule forbade the call.
+The audit counted fixes of bugs from the `\\?\` spelling on four days: 22, 24 and 29 November and 20 December. The
+history holds at least one more, of 17 December, which our count had missed (cf40833791). That makes at least 5.
+Some of them repaired a test and not the product.
+
+Every local check runs on a Mac, where this spelling does not exist, and no rule forbade the call. We take that for
+the reason why the bugs came back. It comes from reading the checks and the code.
 
 There is a common practice against this, which our second agent found. A project forbids the system's own call and
 allows only its wrapper.
@@ -126,12 +130,13 @@ shown that the sandbox works (7d9d62510a). Elsewhere it starts without the sandb
 
 For each of the seven habits we wrote a proposal; they stand under "Details". The first is to forbid `canonicalize`
 in the app's main package. A Mac can check such a rule, so the mistake would show before CI. None of them was built
-when the first version of this post was written. Later the same day #4813 built all but the second.
+when the first version of this post was written. Later the same day #4813 built all but one, the proposal on running
+failed CI jobs again.
 
 ## What this does not show
 
-- Nothing ran on Windows. That saved permissions would no longer match, and that the code fails without `HOME`, we
-  concluded from reading.
+- Nothing ran on Windows. We concluded two things from reading alone: that a permission saved for a folder under one
+  spelling of its path would not match the other spelling, and that the code fails without `HOME`.
 - We did not check whether each of the places that read `HOME` can be reached on Windows.
 - The split into product and tests is a simple rule and can be wrong for single files. Some counts may be too low:
   #4813 later found more places that read `HOME`, and more copies of the installation step.
@@ -174,4 +179,4 @@ Reworded (2027-01-02): the first version is in the repository's history.
 
 Correction (2027-01-02): it said that commit 7d9d62510a limited the commands of a repair to macOS, and that saved permissions could therefore not fail on Windows yet. That commit limits only the sandbox to macOS; elsewhere a repair starts without it and asks before each command. An earlier limit on the commands (1d78eff8c7) was already gone when the audit ran (afa089fa95).
 
-Correction (2027-01-02): its first title said that the bug came back 4 times, where its text counts 4 fixes, of 22, 24 and 29 November and 20 December. The history holds at least one more fix of the same kind, of 17 December (cf40833791).
+Correction (2027-01-02): its first title said that the bug came back 4 times, where its text counts 4 fixes, of 22, 24 and 29 November and 20 December. The history holds at least one more fix of the same kind, of 17 December (cf40833791). That makes at least 5.

@@ -63,8 +63,9 @@ should be marked.
 ## How we tested
 
 We went through the records of 232 agent sessions from 11 to 19 December 2026. The window is that short, 8 days,
-because we kept such records for only 7 days at the time. For each kind of document we counted how often agents
-opened it and how much text that gave them. Then we checked each kind for text that no longer held.
+because such records were deleted after 7 days at the time. Our notes do not say why it has 8 days and not 7. For
+each kind of document we counted how often agents opened it and how much text that gave them. Then we checked each
+kind for text that no longer held.
 
 **Environment.** The machine and the model versions were not recorded.
 
@@ -92,7 +93,7 @@ led to files that no longer exist. The instructions for single agents had none.
 | Kind | Checked | Out of date |
 |---|---|---|
 | Decision records | 461 | About 79 overturned without a mark |
-| Specs | 94 | 85 marked "draft", about 35 of all cited as built |
+| Specs | 94 | 85 still marked "draft". About 35 of the 94 were cited as built |
 | Paths to files in the specs | not given | 424 led nowhere |
 | Our commands named in the specs | not given | 22 no longer exist |
 
@@ -113,9 +114,11 @@ All of this is merged (#4690):
 
 - The search now says that a record was overturned, narrowed or replaced, by which record and when. It works this
   out from the later records, so the old ones stay as they are. After the change, 175 of 1,088 records carry such a
-  warning.
+  warning. The audit had counted 461 records. We do not know where the difference comes from.
 - On the way we found a bug that would have hidden each of these warnings, and fixed it.
-- We marked 54 specs as historical and 2 as replaced, each with the evidence. Another 27 stay drafts.
+- We marked 54 specs as historical and 2 as replaced, each with the evidence. The other 30 drafts stayed as they
+  were. Together that is one more than the 85 of the audit. Specs were added on the same day, which probably
+  explains it.
 - The 2 dead paths are repaired. Nothing was deleted.
 
 ## What this does not show
@@ -123,9 +126,8 @@ All of this is merged (#4690):
 We saw one case of harm. From the records we cannot tell how often an agent followed an old line without anybody
 noticing. The audit shows that old text was common and cheap to mark, and it does not prove that it was costly.
 
-The numbers "about 79" and "about 35" are estimates. The audit counted 461 decision records, while the search
-reported 1,088 records after the change. The two counts come from different steps, and we did not work out the
-difference.
+The numbers "about 79" and "about 35" are estimates. The 461 decision records of the audit and the 1,088 of the
+search come from different steps of the work, and we did not work out the difference.
 
 The window was 8 days. A longer one might show something else. We now keep the records for 30 days.
 
@@ -150,3 +152,5 @@ Written by AI agents from the sources above.
 Text CC BY 4.0; code MIT.
 
 Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it said that 27 specs stayed drafts. The merged change (73cbd29c69) leaves 30 of 95 specs marked as drafts: 28 that its own branch held and 2 that `main` had gained meanwhile.

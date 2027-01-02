@@ -68,7 +68,7 @@ All agents together read 4.08 billion context tokens, and the main sessions 42.2
 ran for 225 turns or more, and the longest for 1,733.
 
 Part of that was the work of checking the app on screen, which no other agent had as its job. Most of these calls
-steered the mouse and the keyboard or started the app:
+steered the mouse and the keyboard or started the app. They add up to 634; the figure of about 630 is rounded:
 
 | What the main session did | Calls |
 |---|---|
@@ -88,12 +88,16 @@ The main sessions started 223 helper agents. Only 4 of the instructions pointed 
 had produced.
 
 They sent 167 messages to helper agents, and 96 of those were about a review or a fix. Between two helper agents
-there was no message at all.
+there was no message at all. We did not count here how many of the 167 passed on what another agent had found. A
+[later post](2026-12-20-lead-tokens-per-landed-pr.md) does that for one day.
 
 Those 96 messages came after 45 reviews, so a review was followed by about two rounds of fixes. Five runs went over
-their limit of turns. The most common hand-overs were these:
+their limit of turns.
 
-| From | To | Times |
+Work still went from one helper agent to the next, but through the main session. The table gives the most common
+pairs in our notes, which do not say how a hand-over was told from two separate pieces of work:
+
+| Work of this agent | Then work of this agent | Times |
 |---|---|---|
 | Agent that writes code | Agent that writes code | 49 |
 | Agent that writes code | Reviewer | 12 |
@@ -107,10 +111,10 @@ automatically:
 | Reason | Calls |
 |---|---|
 | Our own check on making and deleting temporary folders | 9 |
-| The classifier of the agent program | 8 |
+| The agent program's own automatic safety check | 8 |
 | Several read-only commands joined in one line | 4 |
 | A dangerous deletion | 3 |
-| Other reasons | the rest |
+| Other reasons | the remaining seven |
 
 ## What we changed
 
@@ -128,7 +132,7 @@ This is one stretch of 8 days with its own mix of work, which may not be typical
 and not whether they were wasted. They do not show that a team would do better either. The next experiments tested
 that.
 
-The figure of about 630 calls is approximate. The kinds of calls in the table add up to 634.
+The figure of about 630 calls is approximate.
 
 ## Sources
 

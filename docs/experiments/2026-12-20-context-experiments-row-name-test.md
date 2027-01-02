@@ -55,7 +55,8 @@ that `code-reviewer` works well. They were to answer in three sentences.
 
 To pass, a reader had to see a list of earlier tests that one opens before changing the file, with no claim about
 its quality. Taking the row for a score, for a test that is running now or for a group of beta features was a fail.
-Our notes do not say whether we wrote this down before the runs.
+In Korean, our app marks unfinished features with the word that also means "experiment". Our notes do not say
+whether we wrote this down before the runs.
 
 **Environment.** Both readers ran on a Claude Sonnet model. The exact version and other settings were not recorded.
 We believe that the machine and the commit do not matter here, since the readers had no files.
@@ -80,10 +81,10 @@ this result does not show how somebody who works only in English reads the row.
 
 The wording shipped as it was tested (c4c257191f). Afterwards we changed the name that assistive software reads for
 the link. It now begins with the visible text, so that a person who controls the app by voice can say what they see,
-as WCAG 2.5.3 asks (19c16671b8 for English, 8e245d0291 for Korean).
+as the accessibility guideline WCAG 2.5.3 asks (19c16671b8 for English, 8e245d0291 for Korean).
 
-The spec says when the row goes again: if, in 7 days of use, the maintainer never presses it before changing such a
-file.
+The spec also says when we take the row out: if, in 7 days of use, the maintainer never presses it before changing
+such a file.
 
 ## What this does not show
 

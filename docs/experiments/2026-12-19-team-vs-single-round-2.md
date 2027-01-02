@@ -43,7 +43,7 @@ links:
 Earlier the same day, a team of AI agents had fixed no more bugs than one agent, in a task whose spec pointed to
 every bug. So we repeated the comparison with a spec that named none. Both fixed 3 of the 4 bugs we had planted and
 missed the same one. The team used more tokens: 1,968k against 811k by our script, which counted part of them twice.
-How many times as many it really used, we do not know.
+We do not know the true ratio.
 
 One agent therefore stays our default, also for work on screens. This was one run each. The single agent also
 followed rules that we had learned from the team, and one of them helped it here.
@@ -51,8 +51,8 @@ followed rules that we had learned from the team, and one of them helped it here
 ## Why we asked
 
 In a [first comparison](2026-12-19-membership-bar-and-team-vs-single-round-1.md), a team of AI agents had cost many
-times the tokens of one agent (18.8 times, by a count with the same fault as the one below), and neither left any of
-the planted bugs. But the team had also come upon 2 real bugs that nobody had planted.
+times the tokens of one agent (18.8 times by our script, which counted part of the team's tokens twice), and neither
+left any of the planted bugs. But the team had also come upon 2 real bugs that nobody had planted.
 
 This hinted that a team is worth its price where nobody knows beforehand what will go wrong. If so, we would use it
 for such work. If not, one agent would be the default.
@@ -89,9 +89,9 @@ the figures below are as it gave them:
 | Other real bugs, as counted | 0 | 0 |
 
 Both writing agents stopped once to ask. The team's went on in the same session after an answer, and the single
-agent very likely did too. A session that goes on reports its total from
-its start. Our script added that total to the first part, which was then in the sum twice. Without it, the team's
-figure is still higher than the single agent's. We cannot say whether the team stayed within three times the tokens.
+agent very likely did too. A session that goes on reports its total from its start. Our script added that total to
+the first part, which was then in the sum twice. Without it, the team's figure is still higher than the single
+agent's. We cannot say whether the team stayed within three times the tokens.
 
 The 0 in the last row says little. The script counts such a bug only when we have kept a test for it, and for this
 task there was none.
@@ -145,7 +145,7 @@ right.
 
 ## Details
 
-The tokens of the team in this comparison:
+The tokens of the team in this comparison, as counted. They add up to 1,968k but for rounding:
 
 | Agent | Tokens |
 |---|---|
@@ -164,8 +164,8 @@ The same for the first comparison:
 | Tester, 84 turns | 1,212k | $1.06 |
 
 The 593k hold the 369k once more, because the writer went on in the same session. In the first comparison the writer
-answered the findings in its old session too, so the 730k hold the 315k, and the $0.69 hold the $0.41. For this one we had changed that step to a
-fresh session.
+answered the findings in its old session too, so the 730k hold the 315k, and the $0.69 hold the $0.41. For this one
+we had changed that step to a fresh session.
 
 By the same count, this comparison cost $3.16, and both together about $37.9.
 

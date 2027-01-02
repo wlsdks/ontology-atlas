@@ -28,7 +28,7 @@ links:
 Our Git® hook ran the unit tests of each change before it was pushed, and CI ran the same tests again. Before we
 took them out of the hook, we read the contributor guides of seven open-source projects. None describes a hook that
 runs unit tests before a push. Ruff, Deno and Orca do ask people to run tests by hand before they open a pull
-request.
+request, and Zed asks them to try the change in the editor they built.
 
 Our unit tests now run in CI only, and the hook keeps the quick checks. We picked the seven projects ourselves.
 Their guides do not show what contributors really do.
@@ -48,27 +48,29 @@ An agent read public guides and tool documentation on the web on 20 December 202
 main session added one project from its repository on the same day. We chose the projects by hand, for frequent
 releases or for a large CI.
 
-We did not run or time anything. Each statement below is our summary of the linked page on that day.
+We did not run or time anything. Each statement below is our summary of the linked page on that day. For the table
+we read the seven guides again when we reworded this post, as they stood on that day.
 
 **Environment.** None applies, because nothing was run. The model of the reading agent was not recorded.
 
 ## What we found
 
-None of the seven guides describes a hook that runs unit tests before a push. Ruff's guide offers a hook for format
-and style. Orca has such a hook in its repository, and its guide does not mention it. Both run when somebody makes a
-commit. This is what the guides said on 20 December 2026:
+None of the seven guides describes a hook that runs unit tests before a push. Two offer a hook for other checks: the
+Rust compiler's for style before each push, and Ruff's for format and style at each commit. Orca has a hook of the
+second kind in its repository, and its guide does not mention it.
 
-| Project | What its guide says about checks before a push |
+Three of the seven, Ruff, Deno and Orca, ask for tests by hand before a pull request. This is what the guides said
+on 20 December 2026 about checks on one's own machine:
+
+| Project | What its guide says |
 |---|---|
-| [Rust compiler](https://rustc-dev-guide.rust-lang.org/tests/ci.html) | The linked page names nothing that everybody has to run by hand. CI runs part of the tests at each push to a pull request, and all of them in the queue before a merge |
+| Rust compiler, on [pull requests](https://rustc-dev-guide.rust-lang.org/pr-lifecycle.html) and [CI](https://rustc-dev-guide.rust-lang.org/tests/ci.html) | Style by hand before a pull request, or by a hook that one may add. It advises against running all the tests on one's own machine. CI runs part of them at each push to a pull request, and all of them in the queue before a merge |
 | [Ruff](https://github.com/astral-sh/ruff/blob/main/CONTRIBUTING.md) | A hook for format and style, which one may leave out. Style and tests by hand before a pull request |
-| [Deno](https://github.com/denoland/deno/blob/main/.github/CONTRIBUTING.md) | Format and style by hand, then only the tests that belong to the change |
-| [Biome](https://github.com/biomejs/biome/blob/main/CONTRIBUTING.md) | No hook mentioned |
-| [uv](https://github.com/astral-sh/uv/blob/main/CONTRIBUTING.md) | No hook mentioned |
-| [Zed](https://github.com/zed-industries/zed/blob/main/CONTRIBUTING.md) | No hook mentioned |
-| [Orca](https://github.com/stablyai/orca/blob/main/.github/CONTRIBUTING.md) | Style, types, tests and a build by hand, the same checks that CI runs. Chosen tests do not replace CI. Its repository also has a hook that checks the style of the files in a commit and formats them |
-
-The Rust compiler's guide says that all the tests run in CI, before a merge.
+| [Deno](https://github.com/denoland/deno/blob/main/.github/CONTRIBUTING.md) | Format and style by hand before a pull request, then only the tests that belong to the change |
+| [Biome](https://github.com/biomejs/biome/blob/main/CONTRIBUTING.md) | Format and style by hand before a pull request, and generated code for some changes. It explains how to run tests, and does not name them among these checks. No hook mentioned |
+| [uv](https://github.com/astral-sh/uv/blob/main/CONTRIBUTING.md) | It explains how to run tests, format and style, and does not say when to. No hook mentioned |
+| [Zed](https://github.com/zed-industries/zed/blob/main/CONTRIBUTING.md) | Build the editor and try the change by hand before a pull request. No hook mentioned |
+| [Orca](https://github.com/stablyai/orca/blob/main/.github/CONTRIBUTING.md) | Style, types, tests and a build by hand before a pull request, the same checks that CI runs. The guide says that running only some of the tests does not replace CI. Its repository also has a hook that checks the style of the files in a commit and formats them |
 
 We also looked for figures on how much processor time, battery or heat several agents on one computer cost. We found
 none. The notes on how projects keep their merges and builds cheap stand under "Details".
@@ -82,6 +84,7 @@ tests of how the screens behave.
 
 ## What this does not show
 
+- We read the guides linked in the table. Other pages of these projects may ask for more.
 - A guide says what a project asks for. Contributors may run more on their own machines, and we did not look at any
   hook or CI at work.
 - Seven projects picked by hand are no sample of all projects that ship often.
@@ -130,7 +133,7 @@ How some keep their tests few and light:
 ## Sources
 
 - The pages linked above, read on 20 December 2026. For Orca, the guide and the repository.
-- For the rewording, the contributor guides once more, in the versions of that day.
+- For the rewording, the seven guides once more, in the versions of 20 December 2026.
 - The [post on the load of our Mac](2026-12-20-local-cpu-fan-load.md) and decision fda56087.
 
 Written by AI agents from the sources above.
@@ -141,4 +144,4 @@ Git® is a trademark of its respective owner.
 
 Reworded (2027-01-02): the first version is in the repository's history.
 
-Correction (2027-01-02): its first title said that no checked project runs unit tests before a push. The guides of three, Ruff, Deno and Orca, as they stood on the day of reading, ask contributors to run tests by hand before a pull request; the table left this out for Ruff and named only chosen tests for Orca. It also gave Orca's hook as part of its guide, and the hook stands only in its repository. What none of the guides describes is a hook that runs unit tests.
+Correction (2027-01-02): its first title said that no checked project runs unit tests before a push. The guides of three, Ruff, Deno and Orca, as they stood on the day of reading, ask contributors to run tests by hand before a pull request; the table left this out for Ruff and named only chosen tests for Orca. It also gave Orca's hook as part of its guide, and the hook stands only in its repository. What none of the guides describes is a hook that runs unit tests. For the Rust compiler the post named no check on one's own machine, and for Biome, uv and Zed only that no hook is mentioned. The Rust compiler's guide asks for a style check before a pull request and offers a hook for it, Biome's asks for format and style, and Zed's asks people to build the editor and try the change by hand.

@@ -45,10 +45,11 @@ filter, misunderstands what the app did with their files.
 
 ## How we tested
 
-Each of three fresh agents, without files or tools, saw the names on that page as text, in Korean. This post gives
-them in English. The page had a title, which said that it shows what blocks an action, what asks first and what lets
-the agent skip asking. Below it stood three groups: the name we were testing, "Permission rules" and "Blocking
-hooks". Beside the first group stood "2 of 11", which meant that 2 of 11 such settings were on.
+Each of three fresh agents, without files or tools, saw the names on the page that was to hold the list, as plain
+text in Korean. This post gives them in English. The page had a title, which said that it shows what blocks an
+action, what asks first and what lets the agent skip asking. Below it stood three groups: the name we were testing,
+"Permission rules" and "Blocking hooks". Beside the first group stood "2 of 11", which meant that 2 of 11 such
+settings were on.
 
 We asked what the group shows, when one would open it, and whether the settings can be changed there. The answer was
 to have three sentences. The names were these:

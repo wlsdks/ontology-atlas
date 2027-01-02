@@ -47,7 +47,8 @@ the team, the main session used 12.0M tokens for its change. In the two sessions
 and 8.5M for each.
 
 With the team, the main session passed on no findings between agents, but it did not write less. So we no longer
-expect the team to save work there. This is one day and one tiny team task, whose fixed costs weigh heavily.
+expect the team to save work there. This is one day and one tiny team task, whose fixed costs probably weigh
+heavily.
 
 ## Why we asked
 
@@ -67,16 +68,20 @@ merged it. When a main session worked on several changes, we split its tokens by
 was opened. The figures for a single change are therefore approximate. We compare whole sessions, which this split
 does not touch.
 
-One reader then judged each of the 44 messages of the main sessions by hand: does it pass on an agent's finding, or
-something else?
+One reader judged 44 messages of the main sessions by hand: does the message pass on an agent's finding, or
+something else? The main sessions had sent 4 more. Our notes do not name them, but the number fits the 4 messages
+that the trial's main session sent after its change was merged. They are described below.
 
-**Environment.** One trial with a team and two main sessions that worked as usual, here called A and B. The machine
-and the model versions were not recorded.
+We compare three main sessions. One led the trial with the team. The other two, here called A and B, worked as
+usual. Session A also coordinated the trial from outside, but the trial ran in a session of its own. So A's figures
+do not hold the trial's tokens.
+
+**Environment.** The machine and the model versions were not recorded.
 
 ## What we found
 
 26 pull requests were merged that day. We could assign 17 of them: 1 to the trial, 7 to A and 9 to B. For the other
-9, no record names a session.
+9, no record names a session. So "usual" stands for the 16 changes of A and B.
 
 ### The team did not lower the tokens of the main session
 
@@ -109,16 +114,16 @@ team is at work.
 
 ## What we changed
 
-We gave up the idea that the team lowers the load of the main session, for this day's data. Nothing else changed
-about when we use a team. A repair of the command was being made in another pull request, and both earlier posts now
-link here.
+We no longer assume that the team lowers the load of the main session. Nothing else changed about when we use a
+team. A repair of the command was being made in another pull request, and both earlier posts now link here.
 
 ## What this does not show
 
 - This is one day of one person's work, and one trial: a fix of one line. A planted bug, a reproduction of the real
-  one and a look back at the end are fixed costs, and they make up much of its figures. We cannot say how much these
-  would vary.
-- Session A also ran the trial, the count of the 8 days and the posts about them.
+  one and a look back at the end are fixed costs, and they probably make up much of its figures. We cannot say how
+  much these would vary.
+- Session A also coordinated the trial, and did the count of the 8 days and the posts about them. Our notes do not
+  say that this work was taken out, so A's 7.6M for each change probably hold it.
 - The split by time gives too little to a pull request that stays open long, and too much to its neighbour.
 - We do not know where the 9 pull requests without a session belong, and did not guess.
 - One reader judged the messages. Where a new agent was started with words from an earlier one, we did not count
@@ -134,7 +139,8 @@ the 8 days left out what the models wrote. Here that is 1–2%, so the two can b
 and 127.0M in B's that belong to no merged pull request.
 
 The post on the trial counts 6 messages of the main session. Our script finds 9 before the merge, and 3 of these
-belong to the closing of the trial (looking back, reporting or ending an agent). We did not settle the difference.
+belong to the closing of the trial (looking back, reporting or ending an agent). Without those 3 it would be 6 as
+well, but we did not check that they are the same 6.
 
 ## Sources
 
