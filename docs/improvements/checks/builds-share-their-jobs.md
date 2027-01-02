@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2027-01-02
-result: "No saving is claimed yet: three checkouts at once are still to be timed. Three cold builds at once used 8.3 GB at most and no swap"
+result: "Three checkouts checked at once on a quiet Mac were all done after 140 s in the mean and not 157 s, 11% less; one checkout in the mean after 133 s and not 136 s. A busy line with large builds is not measured"
 ---
 
 # Builds share their jobs
@@ -37,8 +37,30 @@ No check is left out, and a failure in any lane fails the run.
 
 ## What it saved
 
-Three checkouts at once: to be measured again. A first pair of rounds is withdrawn, since a fault of the new
-way skipped three rule tests in it.
+**Little, where nobody else builds.** Three fresh checkouts got a small edit each in the crate `agent-steps`, and
+their checks started together. Three rounds of each way ran in turn on 2 January 2027, after one round of each
+that was not counted: the old way is commit `21a6c09bd1`, the new one `83d721647d`.
+
+| Seconds | Old way | New way |
+|---|---|---|
+| Until all three were done, by round | 165, 156, 151 | 149, 138, 132 |
+| The same, mean | 157 | 140 (11% less) |
+| Until one was done, mean of nine | 136 | 133 (2% less) |
+| Cores in use, mean of 18 | 7.1 | 9.1 |
+
+The last one ends sooner and the first one later. Each checkout ran the same nine checks in every round, none
+failed and none was taken from an earlier pass; we counted checks and not single tests. No other session held a
+place during the six rounds. What other programs used of the processor was not recorded.
+
+Builds hardly stood in each other's way here: at most five compilers were at work at once. The new way has a wait
+of its own. In each checkout the rule tests of the Rust lane stood 38 s in the mean for room, and that lane ends
+last. Between the fifth and the fiftieth second 8.9 of 18 cores were in use, so the steps were held back more
+than the computer asked for. Why is not known yet. The rest is the work of the checks: the tests of `agent-steps`
+alone take 113 s of processor time.
+
+**Not measured:** a busy line with large builds, which is where the long waits came from.
+
+An earlier pair of rounds is withdrawn, since a fault of the new way skipped three rule tests in it.
 
 A single run of 27 checks with nothing kept took 40 min 24 s in the morning and 2 min 12 s in the
 afternoon. **Do not read that as eighteen times faster**: the first stood in a busy line behind other
