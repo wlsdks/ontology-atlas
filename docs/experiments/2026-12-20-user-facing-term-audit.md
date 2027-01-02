@@ -100,7 +100,7 @@ exact model version was not recorded.
 
 ### Ten groups of inconsistent terms
 
-Of the 9,007 texts in each language, 1,380 hold something like a term. At that commit, we found 10 groups of
+Of the 9,007 texts in each language, 1,380 hold something like a term. We found 10 groups of
 trouble. Five examples:
 
 - "Needs review" has 5 different Korean forms.
