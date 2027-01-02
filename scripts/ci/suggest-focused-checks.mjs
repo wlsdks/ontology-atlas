@@ -320,7 +320,7 @@ export function withoutQuarantinedChecks(commands, registry) {
 
 const CRATE_TESTS = /^(cargo test --manifest-path src-tauri\/Cargo\.toml -p [a-z0-9_-]+)((?: --test [a-z0-9_]+)+)$/;
 
-/** Named tests of one crate in one command, so they wait for one turn to compile and not for one each. */
+/** Named tests of one crate in one command, so they wait for one place and not for one each. */
 export function collapseCrateTests(commands) {
   const rows = new Map();
   for (const row of commands) {

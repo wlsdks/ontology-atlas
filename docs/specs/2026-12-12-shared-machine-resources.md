@@ -410,4 +410,4 @@ first). No new read (reverse: Later 4 or 8 under a record).
 - 2026-12-19: status set to historical. Slice 1 and Later 8 built 2026-12-12 with review fixes; the rest is named as Later.
 - 2027-01-02: `rules.takeTurns.body` says to hold the lock only while the command builds. Held to the
   end of the tests, it made every other session of this repository wait
-  (`docs/improvements/checks/only-the-build-takes-a-turn.md`).
+  (`docs/improvements/checks/builds-share-their-jobs.md`).

@@ -1,5 +1,5 @@
 /**
- * The checks of one local run in lanes that go side by side: a step that waits for its turn to compile
+ * The checks of one local run in lanes that go side by side: a step that waits for a place
  * holds up no check that needs none.
  *
  * Each lane is the runner itself on its part of the commands, so a check runs, is kept and fails as it
@@ -17,7 +17,7 @@ const NODE_TESTS = /\bnode --test\b/;
 const STEP_ENDED = /^\[focused-checks\] (?:PASS|FAIL) [\d.]+s\n/m;
 const WAITS = /^\[heavy-slots\] .*\n/gm;
 
-/** The commands by what they wait for: a turn to compile or a place, this repository's script tests, and the rest. */
+/** The commands by what they wait for: a place for Rust, this repository's script tests, and the rest. */
 export function lanesOf(commands, scripts) {
   const lanes = { rust: [], scripts: [], rest: [] };
   for (const row of commands) {

@@ -29,7 +29,7 @@ heard three times that day, and a setting for one step gave that step twice the 
 which a landing makes in a folder of its own, had run beside them without a turn; it now takes one.
 
 Since 2027-01-02 a step holds that one turn only while it compiles Rust, and up to three steps run where
-there is room: [Only the build takes a turn](only-the-build-takes-a-turn.md).
+there is room: [Builds share their jobs](builds-share-their-jobs.md).
 
 ## What it saved
 

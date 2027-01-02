@@ -99,33 +99,38 @@ at run time from parts no source names, and a crate that compiles only beside
 the others of the whole workspace. Every pull request and release runs whole, so
 such a pass costs a local surprise; when one happens, correct the key.
 
-**Heavy slots.** A real `--run` gives each slow step (Playwright, cargo, the
-builds, `desktop:check`) a place on this computer's processor, and so do
-`pnpm rust:test` by itself and the MCP program build after a pull or before a
-push (`scripts/lib/heavy-slots.mjs`). Give any other heavy command its place
-with `node scripts/lib/heavy-slots.mjs run -- '<command>'`: a bare `cargo test`
-or `cargo clippy` is counted by nobody, and three sessions that type it start
-three builds with a process per core each. Four rules decide who runs:
+**Heavy slots.** A real `--run` gives each step that uses many cores (Playwright,
+cargo, the builds, `desktop:check`, Vitest and `node --test`) a place on this
+computer's processor, and so do `pnpm rust:test` by itself and the MCP program
+build after a pull or before a push (`scripts/lib/heavy-slots.mjs`). Give any
+other heavy command its place with
+`node scripts/lib/heavy-slots.mjs run -- '<command>'`: a bare `cargo test` or
+`cargo clippy` is counted by nobody, and three sessions that type it start three
+builds with a process per core each. Four rules decide who runs:
 
-1. **One Rust build at a time.** A step finds a `cargo` of ours first on its
-   PATH (`scripts/lib/cargo-turn.mjs`). It asks cargo for the build alone
-   (`--no-run`) in the one turn to compile, gives the turn back, and then runs
-   the tests. `clippy`, `build` and whatever it does not know keep the turn to
-   their end.
-2. **Other work while there is room.** The first step always starts. At most
-   three are at work (`ATLAS_HEAVY_SLOTS`), and a further one starts once the
-   computer, whoever uses it, keeps a sixth of its cores and a quarter of its
+1. **All Rust builds share one pool of compile jobs**, a third of the cores
+   (`scripts/lib/build-jobs.mjs`). Cargo and rustc start a further job only with
+   a token from the pipe named in `CARGO_MAKEFLAGS`, and each build has one job
+   that needs none. So no build waits for another to end, and several start
+   hardly more compilers than one.
+2. **Steps run beside each other while there is room.** The first always starts.
+   At most six are at work (`ATLAS_HEAVY_SLOTS`), and a further one starts once
+   the computer, whoever uses it, keeps a sixth of its cores and a quarter of its
    memory free with it. A Rust step counts for five cores, what its tests use; any
    other for a third of the computer.
-3. **Who came first goes first**, for a place and for the turn to compile.
-4. **A step that measures time runs alone**: Playwright and `*.perf.*`, with no
-   other step and no Rust build.
+3. **Who came first goes first.**
+4. **A step that measures time runs alone**: Playwright and `*.perf.*`.
 
-Two checkouts that share one build folder do not test in it at once, since one
-would test the programs of the other. A test that starts cargo itself gets
-cargo as it is: waiting for a turn would fail it for being slow.
+Two checkouts given one build folder (`CARGO_TARGET_DIR`) take turns for the
+whole step, since one would test the programs of the other.
 
-Each place and the turn is a lock file in `/tmp/atlas-heavy-slots/` taken
+A build that is killed takes its tokens with it. The pool is made anew when a
+step starts and no other is at work, when it finds what a killed step left, and
+after a step that a signal ended. With an empty pool a build goes on with one
+job; with no pipe cargo makes a pool of its own, as large as `CARGO_BUILD_JOBS`.
+Neither waits for ever.
+
+Each place is a lock file in `/tmp/atlas-heavy-slots/` taken
 through `lockf`; the operating system gives it back when the step ends or dies.
 A step that waits says for whom and how many are before it, every minute, and
 then how many seconds it waited. A step at work runs with
@@ -133,13 +138,18 @@ then how many seconds it waited. A step at work runs with
 waiting for its own parent; under `CI`, or without `lockf`, nothing waits.
 `pnpm heavy:who` lists the holders. `ATLAS_HEAVY_WAIT_SECONDS`, default 7200,
 bounds a wait, after which the step runs anyway. A checkout from before
-2027-01-02 takes the turn to compile for its whole step; the two keep out of
-each other's builds. What was measured is in
-[`docs/improvements/checks/only-the-build-takes-a-turn.md`](improvements/checks/only-the-build-takes-a-turn.md).
+2027-01-02 holds slot 0 for its whole step and knows no pool; the others start
+beside it where there is room. What was measured is in
+[`docs/improvements/checks/builds-share-their-jobs.md`](improvements/checks/builds-share-their-jobs.md).
+
+**Lanes.** With `--keep-going` or `--slice`, and not under `CI`, a run makes its
+generated files first and then goes in three lanes at once: Rust, script tests,
+and the rest (`scripts/lib/ci/check-lanes.mjs`). Each lane names its failures,
+and the run fails if any lane does.
 
 A step also gets a share of the cores, so that it leaves the
 rest to the person instead of starting a process per core: a third of the cores,
-and less where more than three places are set (6 on an 18-core Mac), as `CARGO_BUILD_JOBS`,
+and less where `ATLAS_HEAVY_SLOTS` is set above three (6 on an 18-core Mac), as `CARGO_BUILD_JOBS`,
 `RUST_TEST_THREADS` and `VITEST_MAX_WORKERS`, and twice that as `NEXTEST_TEST_THREADS`,
 whose tests mostly wait for a process they started; Vitest
 reads it everywhere, and the pre-push lanes get it too. The cap lowers the peak, not the work: Vitest at 6 workers
@@ -157,7 +167,7 @@ kept three days under the temporary folder (`scripts/lib/ci/step-output.mjs`).
 **Silent steps.** A real `--run` ends a step that prints nothing for five
 minutes, with every process it started, counts it as failed and lists it with
 its silence (`scripts/lib/ci/watched-step.mjs`). A shipped-profile release
-build may be silent for fifteen. Waiting for a place or to compile is not silence, and
+build may be silent for fifteen. Waiting for a place is not silence, and
 neither is the time a Mac sleeps. Steps are not watched on Windows.
 
 **Programs left behind.** A step that passed fails when a program of its process

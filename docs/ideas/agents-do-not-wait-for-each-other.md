@@ -46,7 +46,7 @@ Observed on one computer, the owner's, on 2027-01-02. Nobody else has been watch
 | A run stopped at the first failure | 58 of 99 runs, with a median of 16 checks not run | One run lists every failure |
 
 The figures of the turns are in
-[Only the build takes a turn](../improvements/checks/only-the-build-takes-a-turn.md).
+[Builds share their jobs](../improvements/checks/builds-share-their-jobs.md).
 
 ## What Atlas could do in any repository
 
