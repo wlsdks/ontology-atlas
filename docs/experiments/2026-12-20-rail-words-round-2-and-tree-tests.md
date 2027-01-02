@@ -54,34 +54,39 @@ environment:
 
 ## In short
 
-Our app's side menu has an item called Harness and another called Agents, and we looked for a name for the first that
-keeps the two apart. None of 7 names did. All 42 AI readers said that Agents sounds like the same thing. We also
-asked where a reader would go to install a coding agent. With that setup placed under Harness, 12 of 12
-went there first in each of five menus. In the present menu, 11 of 12 found it.
+Our app's side menu has the items Harness and Agents, and we looked for a name for the first that keeps the two
+apart. None of 7 names did. All 42 AI readers said that Agents sounds like the same thing. We also asked where a
+reader would go to install a coding agent. With that setup under Harness, 12 of 12 went there first in each of five
+menus. In the present menu, where it is the item Agents, 11 of 12 found it.
 
-We moved the setup there, although no menu passed its whole test, because each still held two items that readers
-mixed up. All readers were one language model, and none was a person.
+We moved the setup there, although no menu passed its whole test. In each, readers still mixed up two items, and one
+task went wrong. All readers were a language model.
 
 ## Why we asked
 
 Harness is the screen for what guides and checks the AI agents in a codebase, such as rules and CI. Agents was the
-screen where a person installs an agent and picks its model. An [earlier check of our words](2026-12-20-user-facing-term-audit.md)
-had found that the menu's words for agents overlap. It had also found Korean labels that follow a software maker's
-translations where Korean developers use the English word.
+screen where a person installs an agent and picks its model. An [earlier check of our
+words](2026-12-20-user-facing-term-audit.md) had found many terms used inconsistently. We had also noticed two
+things that its post does not report. The menu's words for agents overlap, and some Korean labels follow a software
+maker's translations where Korean developers use the English word.
 
 The menu is the first thing a new user meets, so we wanted figures before we renamed anything in it.
 
 ## How we tested
 
-**Names.** 150 readers took part, 6 for each name we considered. Each read the menu as a list of words, in English or
-Korean, with one item renamed. It then said what that item holds, what it does not hold, and whether another item
-sounds as if it holds the same thing. For Harness there were 7 names, 3 English and 4 Korean, with the present one in
-each language among them. That made 42 readers.
+**Names.** 150 readers took part, 6 for each name we considered. Each read the menu as a list of words, in English
+or Korean, with one item renamed. It then said what that item holds, what it does not hold, and whether another item
+sounds as if it holds the same thing. For Harness there were 7 names, 3 English and 4 Korean, with the present one
+in each language among them. That made 42 readers, each with one name. The others judged names for other items of
+the menu. The first version of this post did not report their answers, so they are missing here too, but for one
+result told in Details.
 
-**Menus.** Two tests had 36 readers each, 12 for each menu, half of them in English and half in Korean. A reader saw a
-whole menu with its tabs and named the item it would open first for each of 6 tasks, or 9 in the second test. One task
-was to install Codex and choose its model. The first test compared two new menus with the present one, and the second
-compared three new ones. All five new menus had the setup as the first tab of Harness.
+**Menus.** Two tests had 36 readers each, 12 for each menu, half of them in English and half in Korean. A reader saw
+a whole menu with its tabs and named the item it would open first for each of 6 tasks, or 9 in the second test. One
+task was to install Codex and choose its model. The first test compared two new menus with the present one, and the
+second compared three new ones. In the present menu, two more items were about agents: "Agent sessions", by its name
+the page of running agents, and "Needs input", the page of decisions that wait for the person. All five new menus
+had the setup as the first tab of Harness.
 
 The rules for passing and the right answers were written down before the readers ran. The main session, which also
 handed out the work, scored the menu tests.
@@ -90,21 +95,23 @@ handed out the work, scored the menu tests.
 2026-12-20, and compared words of the same meaning.
 
 **Environment.** Each reader was a new session of the model Sonnet without tools, started from an empty folder
-(`claude -p --model sonnet --tools ""`). The exact model version was not recorded. The tests ran on a Mac with an Apple
-M5 Pro and macOS 27.2.1.
+(`claude -p --model sonnet --tools ""`). The exact model version was not recorded. The tests ran on a Mac with an
+Apple M5 Pro and macOS 27.2.1.
 
 ## What we found
 
 ### No name kept Harness and Agents apart
 
-Whichever name stood in the place of Harness, all its readers pointed to Agents as holding the same thing, 42 of 42 in
-all. No name passed. Since the name made no difference, we take the cause to be the plain word "Agents" beside it.
+Whichever name stood in the place of Harness, all its readers pointed to Agents as holding the same thing, 42 of 42
+in all. No name passed. Since the name made no difference, we take the cause to be the plain word "Agents" beside
+it.
 
 ### Readers looked for the setup under Harness
 
-For the task of installing Codex and choosing its model, every new menu sent its readers to the right place:
+For the task of installing Codex and choosing its model, every new menu sent its readers to the right place. The
+table counts the readers whose first choice was right:
 
-| Menu | First choice was right |
+| Menu | Readers who were right |
 |---|---|
 | Each of the five with the setup under Harness | 12 of 12, under Harness |
 | The present one, with a separate Agents item | 11 of 12, under Agents |
@@ -113,15 +120,19 @@ One reader is no real difference. What the result shows is that the move does no
 
 ### The new menus removed some mix-ups and kept others
 
-With the present menu, 8 of 12 readers took "Agent sessions" and "Agents" for one place, and 5 of 12 took "Needs input"
-and "Agent sessions" for one. Neither pair exists in the two new menus of that test.
+With the present menu, 8 of 12 readers took "Agent sessions" and "Agents" for one place, and 5 of 12 took "Needs
+input" and "Agent sessions" for one. Neither pair exists in the two new menus of that test.
 
-No menu passed, for two reasons. To pass, at most 2 of 12 readers might mix up any two items, and every menu had a pair
-above that. One task also went wrong with all of them. In the second test, about 10 of 12 readers of one menu took two
-tabs for the same place, the one with work to review and the one with changes not yet committed. In Korean, 2 to 4 of 12
-readers of each menu mixed up the tab for hooks and CI with Automations.
+No menu passed, for two reasons. To pass, at most 2 of 12 readers might mix up any two items, and every menu had a
+pair above that. One task also went wrong with all of them. Which one was not recorded. In the first test it was
+probably the task that asks what a change affects, where our own right answer was arguably wrong, as told below. In
+the second test, about 10 of 12 readers of one menu took two tabs for the same place, the one with work to review
+and the one with changes not yet committed. Of the 12 readers of each menu, 2 to 4 mixed up the tab for hooks and
+CI, under its Korean name, with the item Automations.
 
 ### Korean developers write the English words
+
+In titles on GitHub, the English word in Korean letters is more common than the native Korean one:
 
 | Meaning | English word in Korean letters | Native Korean word |
 |---|---|---|
@@ -130,30 +141,32 @@ readers of each menu mixed up the tab for hooks and CI with Automations.
 
 ## What we changed
 
-The setup is now the first tab of Harness when a codebase is open, and every pointer to it says "Agent setup" (decision
-31719ca2). The page of running agents is called Agents, and the page of decisions that wait for the person is called
-Needs input (decision 3c3c2560). In Korean, the app uses the developers' words for the kinds of things on the map and
-for Review (decision 420f0dea).
+The setup is now the first tab of Harness when a codebase is open, and every pointer to it says "Agent setup"
+(decision 31719ca2). The page of running agents is called Agents, and the page of decisions that wait for the person
+is called Needs input (decision 3c3c2560). In Korean, the app uses the developers' words for the kinds of things on
+the map and for Review (decision 420f0dea).
 
 ## What this does not show
 
 - All readers were the model Sonnet, and they read words, not a picture of the app. Six readers for each name and
-  language are few. In the second menu test, two menus were right 102 and 101 times, which is a tie.
-- In the test of names, every reader answered in Korean, those of the English menu too, because our own settings reached
-  them. They still saw only English labels. The menu tests kept those settings out.
-- One of our right answers was arguably wrong. We had said that a reader should open Review to see what a change affects,
-  and 35 of 36 opened Map, which does show that.
+  language are few. In the second menu test, 12 readers did 9 tasks with each menu. With two of the menus they were
+  right 102 and 101 times, which is a tie.
+- In the test of names, every reader answered in Korean, those of the English menu too, because our own settings
+  reached them. They still saw only English labels. The menu tests kept those settings out.
+- One of our right answers was arguably wrong. We had said that a reader should open Review to see what a change
+  affects, and 35 of 36 opened Map, which does show that.
 - The counts on GitHub find a word anywhere in a title, which inflates common words. Some Korean titles of 2026 were
   written by agents.
 
 ## Details
 
-The first menu test had the options A, B and the present menu, the second A1, A2 and B1. The tie is between B1 (102) and
-A2 (101), and the menu with about 10 of 12 was B1. The menu tests added `--setting-sources ""` to the command, which
-keeps our settings out.
+The first menu test had the options A, B and the present menu, the second A1, A2 and B1. The tie is between B1 (102)
+and A2 (101), and the menu with about 10 of 12 was B1. The menu tests added `--setting-sources ""` to the command,
+which keeps our settings out.
 
-Decision 3c3c2560 cites this post for 18 of 18 readers who took Needs input and Agents for one list. The first version
-did not hold that figure, and we have not traced it.
+The same test also tried names for the page now called Needs input. Every reader of those named Agents as holding
+the same thing, as a [later test](2026-12-20-needs-input-rail-order-check.md) says. Decision 3c3c2560 gives this as
+18 of 18. The first version of this post did not hold that figure, and we have not traced it.
 
 For the Korean word for a capability, the Korean documentation of a large software maker uses the plain word for a
 feature. Three Korean sites and one search statistic gave us no counts.
@@ -163,8 +176,8 @@ feature. Three Korean sites and one search statistic gave us no counts.
 - The scored answers of the 150 readers of names and of the 72 readers of menus, with the questions and the right
   answers, 2026-12-20. They are not public.
 - The counts from GitHub's search (`gh api search/issues?q="term"+in:title`, `total_count`).
-- Notes on Korean usage, from microsoft/vscode-loc and a page on domain analysis in the Korean Microsoft Learn (updated
-  2026-09). Velog, Tistory, OKKY and Google Trends gave no counts.
+- Notes on Korean usage, from microsoft/vscode-loc and a page on domain analysis in the Korean Microsoft Learn
+  (updated 2026-09). Velog, Tistory, OKKY and Google Trends gave no counts.
 - Decisions 31719ca2, 3c3c2560 and 420f0dea.
 
 Written by AI agents from the sources above.

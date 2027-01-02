@@ -45,8 +45,8 @@ environment:
 
 ## In short
 
-Two items in our app's side menu, Needs input and Agents, had sounded like the same place to every AI reader we asked
-about the first. Mail programs put the inbox on top, so we tried the same with Needs input and asked 24 new AI
+Two items in our app's side menu, Needs input and Agents, had sounded like the same place to every AI reader we
+asked about the first. Mail programs put the inbox on top, so we tried the same with Needs input and asked 24 new AI
 readers. It made no difference. With the new order, 6 of 6 readers in English and 6 of 6 in Korean still said that
 Agents holds the same thing, exactly as with the old order.
 
@@ -58,10 +58,11 @@ the menu as text. We have not asked developers.
 In our app, a person hands work to AI agents. Needs input is the page with what waits for the person's answer, and
 Agents is the page with the agents at work. The two names were new and stood side by side.
 
-In the [test of those names](2026-12-20-rail-words-round-2-and-tree-tests.md), every reader who was asked about the
-Needs input item had said that Agents holds the same thing. Links between the two pages were planned in any case.
-Moving Needs input to the top would be a bigger step, since it reorders the menu and needs a recorded decision, so it
-had to show its worth first.
+In our [test of names for the menu](2026-12-20-rail-words-round-2-and-tree-tests.md), every reader who was asked
+about the Needs input item had said that Agents holds the same thing. The post on that test is about another item,
+and says in its Details how far this result can be traced. Links between the two pages were planned in any case.
+Moving Needs input to the top would be a bigger step, since it reorders the menu and needs a recorded decision, so
+it had to show its worth first.
 
 ## How we tested
 
@@ -80,44 +81,45 @@ Six readers saw each order in each language, 24 in all.
 We had fixed the mark before the run. The new order would be adopted only if at most 1 of 6 readers in each language
 confused the two, and if at least 3 of 6 did so with the current order in one of the languages.
 
-**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1. The readers ran with
-`claude -p --model sonnet`, six at a time. The exact model version was not recorded.
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1. The readers ran with `claude -p
+--model sonnet`, six at a time. The exact model version was not recorded.
 
 ## What we found
 
 The new order missed its mark by five readers in each language. The current order gave the same result as in the
-earlier test:
+earlier test. The table counts the readers who said that Agents holds the same thing:
 
 | Order | Confused with Agents, English | Confused with Agents, Korean |
 |---|---|---|
 | Current | 6 of 6 | 6 of 6 |
 | Needs input first | 6 of 6 | 6 of 6 |
 
-All 24 readers gave the same reason. An agent that waits for its person is also an agent, so it would appear in a list
-of agents too.
+All 24 readers gave the same reason. An agent that waits for its person is also an agent, so it would appear in a
+list of agents too.
 
-In the same answer, all 24 also mentioned Review. To some it overlapped as well, to others the border was unclear for
-changes that wait for approval.
+In the same answer, all 24 also mentioned Review. To some it overlapped as well, to others the border was unclear
+for changes that wait for approval.
 
 ## What we changed
 
-The order of the menu stays. Since the place made no difference, we take the confusion to come from what the two names
-mean, and the next change therefore lets the pages point at each other. On the Agents page, the number of waiting
-sessions reads "Needs input N" and opens the other page. There, the state on each waiting card opens its session on the
-Agents page.
+The order of the menu stays. Since the place made no difference, we take the confusion to come from what the two
+names mean, and the next change therefore lets the pages point at each other. On the Agents page, the number of
+waiting sessions reads "Needs input N" and opens the other page. There, the state on each waiting card opens its
+session on the Agents page.
 
 ## What this does not show
 
-- The readers were a language model and no developers. With six readers for each order and language, one reader moves a
-  result by a sixth.
+- The readers were a language model and no developers. With six readers for each order and language, one reader
+  moves a result by a sixth.
 - They read a list of words. The icons, the number beside the item and the size of the gaps were not shown.
-- We have not shown that the links clear up the doubt. A check with three developers is planned for that. A further
-  idea, a group of waiting agents at the top of the Agents page that can only be read, waits for its result.
+- We have not shown that the links clear up the doubt. A check with three developers is planned for that. We also
+  have the idea to list the waiting agents at the top of the Agents page, without a way to answer them there. We
+  will decide on it after that check.
 
 ## Sources
 
-- The questions and the 24 answers, which are not public. The questions are those of the
-  [earlier test](2026-12-20-rail-words-round-2-and-tree-tests.md).
+- The questions and the 24 answers, which are not public. The questions are those of the [earlier
+  test](2026-12-20-rail-words-round-2-and-tree-tests.md).
 
 Written by AI agents from the sources above.
 

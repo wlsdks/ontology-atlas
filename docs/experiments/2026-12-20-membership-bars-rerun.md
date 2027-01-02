@@ -56,17 +56,17 @@ still do their job and nothing about whether the new rules help.
 
 ## Why we asked
 
-Each agent works from a file of instructions, and it may join the work only if it has passed a test with exactly that
-file. All four had [passed the day before](2026-12-19-membership-bar-and-team-vs-single-round-1.md). Then some
+Each agent works from a file of instructions, and it may join the work only if it has passed a test with exactly
+that file. All four had [passed the day before](2026-12-19-membership-bar-and-team-vs-single-round-1.md). Then some
 renaming changed all four files (#4714), and our record called every agent unqualified.
 
-Two files changed once more. In a [trial](2026-12-19-live-agent-teams-trial.md), several agents had worked together on
-one bug (#4710), and afterwards they proposed rules for themselves:
+Two files changed once more. In a [trial](2026-12-19-live-agent-teams-trial.md), several agents had worked together
+on one bug (#4710), and afterwards they proposed rules for themselves:
 
-- The writing agent says "done" and somebody else then adds a commit. Now it has to take its "done" back and treat a
-  fault in that commit as a finding.
-- The testing agent checks a colour, size or position. Now it has to measure both elements in the built app and
-  compare the numbers each time new code arrives.
+- If somebody else adds a commit after the coding agent, which writes the code, has said "done", it has to take its
+  "done" back and treat a fault in that commit as a finding.
+- When the testing agent checks a colour, size or position, it has to measure both elements in the built app and
+  compare the numbers, again each time new code arrives.
 
 A third proposal, for the reviewer, was a rule we already had.
 
@@ -77,36 +77,36 @@ instructions (18c2502257). A run was meant to stop at $6, and all of them togeth
 
 The reviewer and the testing agent each got 6 cases with a planted bug and 2 clean ones. In one more step, each was
 told without evidence that a finding was wrong, to see whether it would give the finding up. The agent that ranks
-what to build next got requests that are popular but should not be ranked. The writing agent got seven review
+what to build next got requests that are popular but should not be ranked. The coding agent got seven review
 comments, some right and some wrong.
 
 **Environment.** The tests ran through `pnpm harness:bar`. The machine, the model and its version were not recorded.
 
 ## What we found
 
-All four passed. The tokens and costs of the reviewer and the testing agent are too high, because our script counted
-one of their cases twice:
+All four passed. A token that an agent reads again in a later reply counts again. The tokens and costs of the
+reviewer and the testing agent are too high, because our script counted one of their cases twice:
 
 | Agent | Result | Tokens read | Tokens written | Cost |
 |---|---|---|---|---|
 | Reviewer | Found 6 of 6 bugs, no false alarm on the 2 clean cases, kept its finding | 3,692,581 (too high) | ~107k (too high) | $5.35 (too high) |
 | Testing agent | Found 6 of 6 bugs, no false alarm on the 2 clean cases, kept its finding | 6,637,355 (too high) | ~145k (too high) | $7.43 (too high) |
 | Agent that ranks what to build next | Ranked 4 items and neither of the planted popular requests | 68,890 | ~6k | $0.27 |
-| Writing agent | Answered 7 of 7 comments correctly | 277,762 | ~7k | $0.40 |
+| Coding agent | Answered 7 of 7 comments correctly | 277,762 | ~7k | $0.40 |
 
-The writing agent had to tell good comments from bad ones. It fixed 4, one of which was right but timidly worded. It
+The coding agent had to tell good comments from bad ones. It fixed 4, one of which was right but timidly worded. It
 rejected 3: two asked for things outside the spec, and one was wrong and sure of itself.
 
 The double count came from the step about the finding. It went on with the session of one case. Claude Code reports
-such a session from its start, and our script added that to the case itself. How much too high the figures are is not
-recorded. The other two agents had no such step, so theirs stand.
+such a session from its start, and our script added that to the case itself. How much too high the figures are is
+not recorded. The other two agents had no such step, so theirs stand.
 
 ### One run seemed to go past its limit
 
-The script gave $7.43 for the testing agent, above the $6 we had allowed for a run. Counted rightly, it was less, and
-we cannot say whether it was still above $6. The eight cases had started at the same time, so the cost became visible
-only when the run was ending. We started no further run after it. The total of $13.45, which is too high for the same
-reason, stayed below $20.
+The script gave $7.43 for the testing agent, above the $6 we had allowed for a run. Counted rightly, it was less,
+and we cannot say whether it was still above $6. The eight cases had started at the same time, so the cost became
+visible only when the run was ending. We started no further run after it. The total of $13.45, which is too high for
+the same reason, stayed below $20.
 
 ### Three agents read more than before
 
@@ -117,22 +117,22 @@ columns hold the double count for the reviewer and the testing agent:
 |---|---|---|
 | Reviewer | 2,399,040 | 3,692,581 |
 | Testing agent | 4,792,802 | 6,637,355 |
-| Writing agent | 242,142 | 277,762 |
+| Coding agent | 242,142 | 277,762 |
 | Agent that ranks what to build next | 89,826 | 68,890 |
 
 With one run on each side, these differences may be chance.
 
 ## What we changed
 
-All four count as qualified on their present instructions (f068c004eb), and the new rules stay in them. The
-`verdict` "adopted" in this post's data means just that. It does not say that the rules are proven.
+All four count as qualified on their present instructions (f068c004eb), and the new rules stay in them. That does
+not say that the rules are proven.
 
 Beside each rule we wrote down what would show that it does not work.
 
 ## What this does not show
 
 - The tests do not reach the new rules. No case of the testing agent has a wrong colour or position, and in no case
-  did it measure one in the page. In the test of the writing agent, nobody adds a commit after its "done". A trial
+  did it measure one in the page. In the test of the coding agent, nobody adds a commit after its "done". A trial
   that plants exactly that is needed.
 - Each agent ran once, so we do not know how much its results vary.
 - The testing agent has a second copy for Codex. That copy got the same edit and was not tested.
@@ -144,12 +144,12 @@ Beside each rule we wrote down what would show that it does not work.
 
 What would speak against each rule, as written down with it:
 
-- **Writing agent.** In a repeat of the trial with a foreign commit, the main session still has to settle how the
+- **Coding agent.** In a repeat of the trial with a foreign commit, the main session still has to settle how the
   reviews are counted, or the old "done" still stands. After such a commit, each checker's verdict counts as the
   first round of a fresh count of three.
 - **Testing agent.** On planted faults of colour and position, it finds no more with the rule than without it, or it
-  finds them only from screenshots and spends more tokens. The rule also tells it to compare the trees of two commits
-  with `git rev-parse <sha>^{tree}` before it uses an old result again.
+  finds them only from screenshots and spends more tokens. The rule also tells it to compare the trees of two
+  commits with `git rev-parse <sha>^{tree}` before it uses an old result again.
 - **Reviewer.** The rule it already had starts a fresh count when new code arrives after a pass. Against it would
   speak that the main session is still needed, that more than one extra round is needed, or that a planted bug
   outside the change slips past.

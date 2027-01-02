@@ -63,33 +63,33 @@ environment:
 
 Each of our 713 interface test files starts its own jsdom window, a simulated browser. We wanted to know whether
 sharing one window per worker thread would save processor time. It broke the tests instead. In the one run we made,
-115 files had failed when we stopped it after 21 minutes, while two normal runs took 151.32 s and 141.50 s and passed
-every test.
+115 files had failed when we stopped it after 21 minutes, while two normal runs took 151.32 s and 141.50 s and
+passed every test.
 
-Every file keeps its own window, and we changed nothing. Because the run was stopped, 115 is the least that fails, and
-we do not know the full number.
+Every file keeps its own window, and we changed nothing. Because the run was stopped, 115 is the least that fails,
+and we do not know the full number.
 
 ## Why we asked
 
-Several AI agents work on this repository at once, all on one Mac, and each runs tests. The Mac's fans spin.
+Several AI agents work on this repository at once, all on one Mac, and each runs tests. The Mac's fans can be heard.
 
-One group of tests had become cheaper by sharing. When the files that check our repository's own rules stopped
-starting from a clean state each, they went from 128 s to 82 s of processor time. Vitest has one setting for this,
-`isolate: false`. The interface tests looked like the next place to use it, since a simulated page has to be set up
-for every one of their files.
+One group of tests had become cheaper by sharing. The files that check our repository's own rules once each started
+from a clean state. When we let them share one, they went from 128 s to 82 s of processor time. Vitest has one
+setting for this, `isolate: false`. The interface tests looked like the next place to use it, since a simulated page
+has to be set up for every one of their files.
 
 We also wanted to know whether leaving debug information out of our Rust dependencies makes builds cheaper. We did
 not get to it.
 
 ## How we tested
 
-First we measured the normal setting. We ran 332 files of a smaller part of the code twice, and then all 713 interface
-test files twice, and kept the result of every test.
+First we measured the normal setting. We ran 332 files of a smaller part of the code twice, and then all 713
+interface test files twice, and kept the result of every test.
 
-Then we set `isolate: false` for the interface tests alone and ran them all in one shuffled order. The plan was to try
-up to three orders, compare each test with its normal result, and move the files that fail only when they share to a
-list of their own. To be worth a second list of hundreds of files, sharing had to halve the time spent on setting up
-windows.
+Then we set `isolate: false` for the interface tests alone and ran them all in one shuffled order. The plan was to
+try up to three orders, compare each test with its normal result, and move the files that fail only when they share
+to a list of their own. To be worth a second list of hundreds of files, sharing had to halve the time spent on
+setting up windows.
 
 Every timed run used four Vitest workers. Wall time and processor time come from `/usr/bin/time -p`, and the seconds
 for each phase from the line Vitest prints at the end.
@@ -97,24 +97,25 @@ for each phase from the line Vitest prints at the end.
 We also searched the text of the 713 files for habits that can leak from one file to the next, such as replacing a
 module, writing a global or faking the clock. An existing check refuses these in our test groups that share.
 
-**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, the Node.js® runtime v24.24.0 and Vitest
-4.1.12. Other sessions were working beside it. The load over one minute stood between 7.6 and 14.5 when the runs
-started, and we did not sample it while they ran.
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, the Node.js® runtime v24.24.0 and
+Vitest 4.1.12. Other sessions were working beside it. The load over one minute stood between 7.6 and 14.5 when the
+runs started, and we did not sample it while they ran.
 
 ## What we found
 
 Sharing failed before its savings could be measured. All 6,226 tests had passed in both normal runs. In the shared
-run, 1,833 tests in 115 files had failed by the time we stopped it:
+run, 1,833 tests in 115 files had failed by the time we stopped it. Processor time and the time for setting up
+windows are sums over the four workers:
 
 | Run of all 713 files | Wall time | Processor time | Setting up windows | Tests |
 |---|---|---|---|---|
 | Own window, run 1 | 151.32 s | 739.45 s | 189.16 s | all passed |
 | Own window, run 2 | 141.50 s | 691.15 s | 172.52 s | all passed |
-| Shared window, one order | stopped at 21 min | not measured | not measured | 1,833 failed so far |
+| Shared window, one order | stopped at 21 min | not measured | not measured | 1,833 tests in 115 of 713 files failed so far |
 
 We stopped it because it was the largest load on a Mac whose fans were already loud, although it kept only about two
 cores busy. Of the failed tests, 153 had waited out the full 15 s that our setup allows a test to wait for something
-to appear. That is the likely reason why the run crawled along and did not fail fast.
+to appear. Such waits probably made the run slow, but we did not check whether they explain all of it.
 
 ### Why files break each other
 
@@ -135,11 +136,11 @@ would still need a window each, so the setup could fall by about 42% at most, wh
 
 ## What we changed
 
-Nothing. The interface tests stay isolated. The Rust development profile stays as it was too: it already keeps only
-line tables, and we did not measure the further step.
+Nothing. The interface tests stay isolated. Our Rust development builds stay as they were too. For debugging they
+already keep only the line numbers, and we did not measure what leaving those out of the dependencies would save.
 
-The next idea is a lighter simulated page with every file still isolated, which would avoid the leaks. It needs a new
-dependency and a comparison of every interface test, and we have not tried it.
+The next idea is a lighter simulated page with every file still isolated, which would avoid the leaks. It needs a
+new dependency and a comparison of every interface test, and we have not tried it.
 
 ## What this does not show
 

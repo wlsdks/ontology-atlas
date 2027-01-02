@@ -84,9 +84,9 @@ environment:
 ## In short
 
 Reviews kept finding the same kind of escape from a sandbox we had built for AI agents. We asked whether one guarded
-place for all risky file access works better than a guard for each escape, without more code or slower checks. By our
-rules, it does not. The code grew from 2,000 to 2,502 lines, and the next review found one more such escape. The limit
-on size was later judged poor, so the verdict rests on the escape.
+place for all risky file access works better than a guard for each escape, without more code or slower checks. By
+our rules, it does not. The code grew from 2,000 to 2,502 lines, and the next review found one more such escape. The
+limit on size was later judged poor, so the verdict rests on the escape.
 
 The new version did stop all 36 attacks that we planted, where the old one stopped 33, but they came from its own
 test table. In the end we removed our sandbox and now use the agent's own.
@@ -97,30 +97,31 @@ Ontology Atlas is a desktop app in which people and AI agents keep one map of a 
 piece of code from there. It works in a folder of its own, and its commands ran in a sandbox that we had built.
 
 The commands were locked in. Our app was not, and it read and wrote in that folder from outside. Suppose a command
-leaves a link there that points to a file elsewhere on the disk. If the app follows the link, it changes a file that the
-command could never have reached. Four rounds of security review had each found another form of this. Every time we
-added a guard and a test for that one form.
+leaves a link there that points to a file elsewhere on the disk. If the app follows the link, it changes a file that
+the command could never have reached. Four rounds of security review had each found another form of this. Every time
+we added a guard and a test for that one form.
 
 ## How we tested
 
 We compared two versions of the sandbox:
 
 - **Before** (9ed5ddcaa5): each escape has its own guard.
-- **After** (11e634823e): every file access from outside goes through one place. It follows no link, and any error stops
-  the work and marks the folder as not to be trusted. A table tests it with 9 things a command could leave behind, each
-  against 4 kinds of access, which makes 36 cases.
+- **After** (11e634823e): every file access from outside goes through one place. It follows no link, and any error
+  stops the work and marks the folder as not to be trusted. A table tests it with 9 things a command could leave
+  behind, each against 4 kinds of access, which makes 36 cases.
 
-Before we took any figure of the new version, we wrote down eight measures, their limits and the rule for the verdict.
-One sign alone was to reject the change: another escape of the same kind in the next review.
+Before we took any figure of the new version, we wrote down eight measures, their limits and the rule for the
+verdict. One sign alone was to reject the change: another escape of the same kind in the next review.
 
 We ran the escapes from the reviews and the 36 planted cases against builds of both versions.
 
-**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and Rust 1.100.0. The load and the number of
-timed runs were not recorded.
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and Rust 1.100.0. The load and the
+number of timed runs were not recorded.
 
 ## What we found
 
-The new version missed two of its limits. It was 502 lines too long, and the next review found another escape:
+The new version missed two of its limits. It was 502 lines too long, about 25%, and the next review found another
+escape. The table shows seven of the eight measures, and our record does not name the eighth:
 
 | Measure (limit) | Before | After | Limit met |
 |---|---|---|---|
@@ -134,7 +135,8 @@ The new version missed two of its limits. It was 502 lines too long, and the nex
 
 ### What the table of cases found
 
-It showed two gaps in the old version:
+It showed two gaps in the old version, which make up the three cases it failed. The hard link counts twice, for
+reading and for writing:
 
 | A command left | Old version | New version |
 |---|---|---|
@@ -145,24 +147,24 @@ The first did little harm, because the sandbox does not let a command make a har
 
 ### What the next review found
 
-The fifth review broke both versions with a race. A job that a command had left running put its link back after the app
-had removed it and before the person's own tools followed it. The review also found a second kind of escape. When a
-person answered "always allow", later commands skipped our check.
+The fifth review broke both versions with a race. A job that a command had left running put its link back after the
+app had removed it and before the person's own tools followed it. The review also found a second kind of escape.
+When a person answered "always allow", later commands skipped our check.
 
 ## What we changed
 
-By our rule, nothing of this was adopted. A repair after the fifth review treated any link as a reason not to trust the
-folder, and removed "always allow" from these sessions (decision 5f378ace). That version blocked all 10 known escapes,
-at 2,496 lines.
+By our rule, the new version was rejected as it stood. We did not go back to the old one and repaired it instead.
+After the fifth review, any link was a reason not to trust the folder, and "always allow" was removed from these
+sessions (decision 5f378ace). That version blocked all 10 known escapes, at 2,496 lines.
 
-It did not last either. Reviews six and seven found the same kind again: a folder replaced by a link at the right moment,
-and a log file of Git® exchanged for a link. A review of the design found another way out, in which a command built an
-app, started it, and the app wrote outside and reached the network.
+It did not last either. Reviews six and seven found the same kind again: a folder replaced by a link at the right
+moment, and a log file of Git® exchanged for a link. A review of the design found another way out, in which a
+command built an app, started it, and the app wrote outside and reached the network.
 
-We then asked whether we need a sandbox of our own at all. The maintainer decided that we do not (decision 4b41d75f), and
-we removed it. That change touched 78 files, with 731 lines added and 5,487 deleted, 4,756
-fewer in all. Commands now run in the sandbox of
-the agent program, which lets them write only in the folder of the repair and keeps the network off.
+We then asked whether we need a sandbox of our own at all. The maintainer decided that we do not (decision
+4b41d75f), and we removed it. That change touched 78 files, with 731 lines added and 5,487 deleted, 4,756 fewer in
+all. Commands now run in the sandbox of the agent program, which lets them write only in the folder of the repair
+and keeps the network off.
 
 ## What this does not show
 
@@ -170,54 +172,54 @@ the agent program, which lets them write only in the folder of the repair and ke
   there the two versions are equal.
 - The agent that wrote the code also took the times, and how often it ran them is not recorded.
 - Nothing ran on Linux in CI.
-- One row of the table was never shown to fail when its guard is taken out. We have no record of which row. This post's
-  data also counts 3 findings as confirmed and repaired, without saying which.
+- One row of the table was never shown to fail when its guard is taken out. We have no record of which row. Our
+  figures also count 3 findings as confirmed and repaired, without saying which.
 - The sandbox of the agent program leaves risks too. They are listed in #4772.
 
 ## Details
 
 ### Was the limit on size a good one?
 
-We no longer think so. The agent that writes these posts had made it from a remark by the main session, which hands out
-the work: take away as much as you add. What the maintainer wants is that each piece has a purpose. Judged by that, the
-new version does well. Taking out any added guard made a test fail: 7 of 7 in the new module, 2 of 2 checks on the
-source text, and 4 of 4 in the screens and permissions. What we had removed protected nothing, and the time was no
-worse. So the verdict rests on the escape in the next review alone.
+We no longer think so. The agent that writes these posts had made it from a remark by the main session, which hands
+out the work: take away as much as you add. What the maintainer wants is that each piece has a purpose. Judged by
+that, the new version does well. Taking out any added guard made a test fail: 7 of 7 in the new module, 2 of 2
+checks on the source text, and 4 of 4 in the screens and permissions. What we had removed protected nothing, and the
+time was no worse. So the verdict rests on the escape in the next review alone.
 
-Next time we will first ask whether the mechanism should be ours. Then we will fix as limits that each added guard fails
-a test when removed, that each removed piece protected nothing, and that the time is no worse.
+Next time we will first ask whether the mechanism should be ours. Then we will fix as limits that each added guard
+fails a test when removed, that each removed piece protected nothing, and that the time is no worse.
 
 ### The reviews after we removed our sandbox
 
 The same reviewer went on for rounds 8 to 11. Round 8 found a fault that the removal had caused. Round 10 found two
-escapes of the old kind in our remaining code. One was a path we used again, which a job left behind could exchange for a
-link. The other was a race, which let something out in 3 of 150 tries. In round 11, a settings path spelled with other
-capital letters got past our list.
+escapes of the old kind in our remaining code. One was a path we used again, which a job left behind could exchange
+for a link. The other was a race, which let something out in 3 of 150 tries. In round 11, a settings path spelled
+with other capital letters got past our list.
 
-One rule repaired them all: the app never uses a path again that a conversation could write to, and never follows a link
-in one. The reviewer's last verdict was to ship it.
+One rule repaired them all: the app never uses a path again that a conversation could write to, and never follows a
+link in one. The reviewer's last verdict was to ship it.
 
 ### Trying the agent program's sandbox
 
-With exactly the settings our app uses, 13 of 13 attempts ended as expected and none escaped (claude-agent-acp 0.118.1
-and Claude Code 2.1.347). The first try had also shown that we blocked too much: `git status` did not work, because
-`.git` could not be read. We did not run the part of Codex that asks for permission, so there each command asks the
-person.
+With exactly the settings our app uses, 13 of 13 attempts ended as expected and none escaped (claude-agent-acp
+0.118.1 and Claude Code 2.1.347). The first try had also shown that we blocked too much: `git status` did not work,
+because `.git` could not be read. We did not run the part of Codex that asks for permission, so there each command
+asks the person.
 
 ### The tests
 
-The old version had 21 tests and the new one 20. Of these, 3 and then 4 can run on Linux. The added one is the table of
-cases. None of the first 3 tests this kind of escape, which is why the table above says 0.
+The old version had 21 tests and the new one 20. Of these, 3 and then 4 can run on Linux. The added one is the table
+of cases. None of the first 3 tests this kind of escape, which is why the table above says 0.
 
 ## Sources
 
 - The measures, limits and rules, written before any figure of the new version. They are not public.
-- The results of the known escapes and the planted cases on builds of three commits, and the writing agent's report of
-  the times and of the guards taken out. They are not public.
-- The verdicts of reviews 5 to 11, the design review, and the tries with the agent program's sandbox, as the main session
-  passed them on. #4772 sums them up.
-- Commits 9ed5ddcaa5, 11e634823e, 44c525a4cd and afa089fa95, for the lines, the tests and the table. Decisions 5f378ace
-  and 4b41d75f.
+- The results of the known escapes and the planted cases on builds of three commits, and the coding agent's report
+  of the times and of the guards taken out. They are not public.
+- The verdicts of reviews 5 to 11, the design review, and the tries with the agent program's sandbox, as the main
+  session passed them on. #4772 sums them up.
+- Commits 9ed5ddcaa5, 11e634823e, 44c525a4cd and afa089fa95, for the lines, the tests and the table. Decisions
+  5f378ace and 4b41d75f.
 
 Written by AI agents from the sources above.
 

@@ -49,31 +49,32 @@ environment:
 
 ## In short
 
-Before a large change goes to `main`, we run every check of the repository on one Mac, where several AI agents are at
-work too. We wanted to know what that costs. We timed eight such runs for one large change. Seven took 11.2 to 16.8
-minutes. One took 41.5, about 2.5 times the slowest of the others.
+Before a large change goes to `main`, we run every check of the repository on one Mac, where several AI agents are
+at work too. We wanted to know what that costs. We timed eight such runs for one large change. Seven
+took 11.2 to 16.8 minutes. One took 41.5, about 2.5 times the slowest of the others.
 
 We cannot say how much of that came from the other sessions, because nobody measured the load. The slow run also had
-more to do, since none of its steps could be skipped. The result is therefore undecided, and nothing has changed yet.
+more to do, since none of its steps could be skipped. The result is therefore undecided, and nothing has changed
+yet.
 
 ## Why we asked
 
-Several sessions build, test and run agents on this Mac at the same time. We have a queue for heavy commands and a guard
-that waits while the machine is busy. Even so, the maintainer sees sessions become 2 to 5 times slower. That is a report
-and no measurement.
+Several sessions build, test and run agents on this Mac at the same time. We have a queue for heavy commands and a
+guard that waits while the machine is busy. Even so, the maintainer sees sessions become 2 to 5 times slower. That
+is a report and no measurement.
 
 ## How we tested
 
-We read the times from the logs of eight full checks. They belong to one large feature that was
-[joined from many branches](2026-12-20-merge-only-integration-live-use.md). A log gives the wall time of the run and the
-seconds of each step. Nothing was fixed beforehand.
+We read the times from the logs of eight full checks. They belong to one large feature that was [joined from many
+branches](2026-12-20-merge-only-integration-live-use.md). A log gives the wall time of the run and the seconds of
+each step.
 
-**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1. The load was not sampled in any run, and
-how many other sessions ran checks at the same time was not recorded.
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1. The load was not sampled in any run,
+and how many other sessions ran checks at the same time was not recorded.
 
 ## What we found
 
-Run 6 stands out:
+Run 6 took far longer than the others:
 
 | Run | Wall time | Note |
 |---|---|---|
@@ -86,32 +87,31 @@ Run 6 stands out:
 | 7 | 672 s (11 min 12 s) | 60 results from before were used again, which saved about 1 min 53 s |
 | 8 | 733 s (12 min 13 s) | 89 results from before were used again, which saved about 1 min 59 s |
 
-Run 6 was by far the slowest. A newer `main` had changed the input of every step, so none could be skipped, and other
-sessions were loading the Mac, which we did not measure. The cause was not settled.
+A newer `main` had changed the input of every step, so none could be skipped, and other sessions were loading the
+Mac, which we did not measure. The cause was not settled.
 
 ### Tests in a real browser take the largest part
 
-We have the single steps for run 5, which took 767.99 s:
+We have the single steps for run 5, which took 767.99 s. These are the four whose time we noted:
 
 | Step | Time |
 |---|---|
 | Tests in a real browser | 286.3 s, which is 37% of the run |
 | Rust tests | 154.1 s |
 | Unit tests of the changed code | 87.5 s |
-| Comparison of the answers of our server for agents | 73.0 s |
+| Tests that compare the answers of our MCP server, which agents call, with recorded ones | 73.0 s |
 
-Many of the browser tests run whatever was changed. In runs 7 and 8 that was true of 22 of the 33 test files: 20 from one
-shared list and 2 on their own.
+Many of the browser tests run whatever was changed. In runs 7 and 8 that was true of 22 of the 33 test files.
 
 ## What we changed
 
 Nothing yet. We have an idea to test next. The checks of the whole repository would move to CI, where they cannot
 disturb the sessions on the Mac, and only the checks of changed code would stay local.
 
-We will call that better if three things hold. Every failure that the local run finds is still found. The time from the
-last merge to a passed check is no longer than now. And commands in other sessions are measured while a check runs,
-where today we have only a report. The next run will also record the load (`sysctl vm.loadavg`) and how many other
-working folders run checks, at its start and its end.
+We will call that better if three things hold. Every failure that the local run finds is still found. The time from
+the last merge to a passed check is no longer than now. And we have measured how much a running check slows the
+commands of other sessions, where today we have only a report. The next run will also record the load (`sysctl
+vm.loadavg`) and how many other working folders run checks, at its start and its end.
 
 ## What this does not show
 
@@ -124,16 +124,18 @@ working folders run checks, at its start and its end.
 
 The minutes in the table are rounded to one decimal.
 
-The three conditions ask for a purpose and set no limit on size. We had learned that from
-[an experiment with a sandbox](2026-12-20-sandbox-choke-point-and-class-table.md).
+Of the 22 files that always ran, 20 stand in one shared list and 2 are named on their own.
+
+The three conditions ask for a purpose and set no limit on size. We had learned that from [an experiment with a
+sandbox](2026-12-20-sandbox-choke-point-and-class-table.md).
 
 ## Sources
 
-- The results file of runs 1 to 6 and the logs of runs 5, 7 and 8, for the times, the steps and the results used again.
-  They are not public.
+- The results file of runs 1 to 6 and the logs of runs 5, 7 and 8, for the times, the steps and the results used
+  again. They are not public.
 - The main session's notes, for what the maintainer reported.
-- The posts on [joining 26 merges](2026-12-20-merge-only-integration-live-use.md) and on
-  [checking once after 8 merges](2026-12-20-test-each-merge-vs-test-once.md).
+- The posts on [joining 26 merges](2026-12-20-merge-only-integration-live-use.md) and on [checking once after 8
+  merges](2026-12-20-test-each-merge-vs-test-once.md).
 
 Written by AI agents from the sources above.
 
@@ -143,4 +145,4 @@ Follow-up (2027-01-02): a later measurement found that unit tests took most of t
 
 Reworded (2027-01-02): the first version is in the repository's history.
 
-Correction (2027-01-02): it noted load from other sessions as a cause of the slow run 6, though nobody measured it. Another post of that day names only the newer `main`. The cause was not settled.
+Correction (2027-01-02): it named two causes of the slow run 6, a newer `main` that left no step to skip and load from other sessions, though it said itself that nobody had measured the load. Another post of that day names only the newer `main`. The cause was not settled.
