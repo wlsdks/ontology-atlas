@@ -57,6 +57,10 @@ impl std::fmt::Debug for TrailLine {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(any(test, feature = "typescript"), derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(dead_code, reason = "only macOS reads how a command ended")
+)]
 pub(crate) enum BehindEnd {
     Completed,
     Failed,
