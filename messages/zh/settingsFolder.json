@@ -25,6 +25,7 @@
   "recentForget": "从列表中移除",
   "recentForgetArmed": "再按一次以移除，并删除智能体撤销记录、过往对话列表和尚未发送的文字",
   "recentForgetMapsStay": "{names} 的地图会留在列表中，但在您重新选择代码文件夹或重启 Atlas 之前，无法与智能体开始新对话。重启后，需要重新选择代码文件夹才能读取其代码。",
+  "recentForgetMapsPause": "{names} 的地图会留在列表中，其代码也仍可读取，但在您重新选择代码文件夹或重启 Atlas 之前，无法与智能体对话。",
   "recentForgetStopsWork": "智能体正在使用此文件夹工作。移除后，这项工作也会停止。",
   "recentForgetCodeToo": "重启 Atlas 后，将无法再读取 {names} 中的代码。列表中没有其他地图使用这些代码。",
   "recentForgetChecking": "正在检查会一并失去什么…",

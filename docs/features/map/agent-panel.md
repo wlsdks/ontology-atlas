@@ -379,8 +379,8 @@ Codex chat beside the map that works in it or in the code connected to it, on
 whatever screen it is. From that moment each further tool call of the agent is
 refused, whatever the limit or the mode, also where its process takes a few
 seconds to go; a command that already ran is ended with the terminal. The turn
-that ran is marked as failed and the chat says that the folder was taken off
-the list. Chats in other folders go on, and so does a chat whose folder keeps a
+that ran says under its answer that the folder was taken off the list, also where
+the chat was not on screen then; on screen, a card says it too. Chats in other folders go on, and so does a chat whose folder keeps a
 row of its own inside the removed one, unless it is the map of that one.
 
 The code is what the map is connected to, whoever serves the map to the agent
@@ -389,16 +389,20 @@ a picked folder still lists did not leave. A question that stood on the screen
 can no longer be answered with a yes: the agent is told no.
 
 The grant itself lasts until Atlas quits, as before. What changed is that Atlas
-remembers which folders left the list in this run
+remembers which folders left the list in this run, by what the list itself holds
+before and after
 (`src-tauri/crates/granted-vault/src/grants/left_the_list.rs`). Nothing opens
 there, and an old chat does not go on, until the person opens the folder again:
 opening one beside it in the same repository, or picking a folder around it as
-code to read, is not that. Then the chat can be taken up as any past one, with a new agent: the next
+code to read, is not that. Connected code is back once the person opens or picks
+a folder that lets Atlas read it, such as another map in its repository. Then the chat can be taken up as any past one, with a new agent: the next
 message starts it, also from under the card that says why it ended, which has no Try again for that
 reason. Sent before the folder is open again, the message goes back in the box and the card says so. A
 removal that could not be finished counts as none. The question before the removal says when
-an agent is at work there, for a picked folder in any of its projects, and the
-one before Clear all says that the chats end. Agents of tasks in Work are not ended by it.
+an agent is at work there, for a picked folder in any of its projects, and names
+each map that stays and whose chats end with its code, also where that code lies in
+`~/Ontology Atlas` and Atlas can read it again after a restart; where a map cannot
+tell what it reads, it says that this could not be checked. The one before Clear all says that the chats end. Agents of tasks in Work are not ended by it.
 
 #### Work an agent has under way is not ended silently (2026-12-24, desktop app only)
 The map's talk stays where it is behind every other screen: a visit to Git and

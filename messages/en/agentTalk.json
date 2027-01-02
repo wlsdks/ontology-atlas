@@ -451,6 +451,8 @@
   "notice": {
     "turnFailed": "The answer failed before it finished. What you see is everything that arrived.",
     "turnFailedBeforeAnswer": "There was no answer: the turn failed before it began.",
+    "turnFolderLeft": "Atlas ended the agent before the answer finished, because the folder or the code connected to it was taken off the list. What you see is everything that arrived.",
+    "turnFolderLeftBeforeAnswer": "There was no answer: Atlas ended the agent, because the folder or the code connected to it was taken off the list.",
     "turnWithoutModel": "This account does not have that model, so there was no answer.",
     "turnCutOff": "The answer was cut off before it finished. What you see is everything that arrived.",
     "modeMoved": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first.",

@@ -25,6 +25,7 @@
   "recentForget": "Remove from list",
   "recentForgetArmed": "Press again to remove, with the agent's undo history, the list of past chats and your unsent message",
   "recentForgetMapsStay": "{count, plural, one {{names} stays on the list, but no new agent chat starts there until you choose the code folder again or restart Atlas. After a restart Atlas can no longer read its code until you choose it again.} other {{names} stay on the list, but no new agent chat starts there until you choose the code folders again or restart Atlas. After a restart Atlas can no longer read their code until you choose them again.}}",
+  "recentForgetMapsPause": "{count, plural, one {{names} stays on the list and Atlas can still read its code, but no agent chat goes on there until you choose the code folder again or restart Atlas.} other {{names} stay on the list and Atlas can still read their code, but no agent chat goes on there until you choose the code folders again or restart Atlas.}}",
   "recentForgetStopsWork": "An agent is at work with this folder. Removing it stops that work.",
   "recentForgetCodeToo": "After a restart Atlas can no longer read the code in {names}, which no other listed map uses.",
   "recentForgetChecking": "Checking what goes with it…",
