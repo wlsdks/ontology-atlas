@@ -66,7 +66,8 @@ one author, and both features of this trial were built to be removed again.
 ## Why we asked
 
 We expect to add and drop many small features in Ontology Atlas, our desktop app for mapping codebases. Its pages are
-written in TypeScript and ask a part in Rust for everything on the disk.
+written in TypeScript and ask a part in Rust for everything on the disk. In the new structure of the app, each such
+question stands in one list, and the types that the page uses are generated from Rust.
 
 In [the first trial](2026-12-24-architecture-change-trial.md), a new kind of error without a sentence for the person
 went through every check. So did an error code misspelt on the page. Repairs followed. The rest of our plan rests on
@@ -74,9 +75,10 @@ small changes being cheap and safe, so we had to know what the repairs had done.
 
 ## How we tested
 
-An agent repeated the three changes of the first trial in its own copy of the code. A page got a new question to
-ask of Rust, an answer got one more field, and a question got one more way to fail. The agent also repeated the merge,
-growth and removal parts of that trial. It counted what had to be written by hand, without generated files.
+An agent repeated the three changes of the first trial in its own copy of the code. A page got a new question to ask
+of Rust, an answer got one more field, and a question got one more way to fail. The agent also repeated three other
+parts of that trial: merging two branches, rebuilding with 120 more questions, and taking a feature out. It counted
+what had to be written by hand, without generated files.
 
 Then it built a harder case: a feature that finds second copies in a folder and removes one when the person presses a
 button.
@@ -94,7 +96,7 @@ them, with 4 agent sessions and a load average of 5 at the start and 10 at most.
 
 ### Two silent mistakes are refused, and the changes are no smaller
 
-We made both mistakes again, and both were refused. This is shown:
+We made both mistakes again, and both were refused:
 
 | Mistake | First trial | Now |
 |---|---|---|
@@ -102,11 +104,11 @@ We made both mistakes again, and both were refused. This is shown:
 | An error code is misspelt on the page | passed unseen | refused by the type check |
 
 The same changes cost about what they had cost before or more. Only the shared files, which every feature has to edit,
-went down:
+went down. The lines are added lines, unless the cell says otherwise:
 
 | Change, by hand | First trial | Now |
 |---|---|---|
-| Add a question | 5 files, 81 lines | 5 files, 123 lines; a command wrote the start of them |
+| Add a question | 5 files, 81 lines | 5 files, 123 lines, including those that a command wrote |
 | Shared files edited for it | 6 lines in 2 files | 1 line in 1 file |
 | Add a field | 3 files, 11 to 13 lines | 4 files, 14 lines added, 5 removed |
 | Add a kind of error | 8 files, 68 lines | 9 files, 74 lines added, 17 removed |
@@ -122,8 +124,9 @@ The new kind of error costs the most, because its sentence is written in four la
 | Rebuild after an edit, median of 3 | 8.0 s | 9.7 s (8.8 to 13.5) |
 | The same with 120 more questions | 10.9 s | 10.8 s (9.4 to 11.2) |
 
-The first two rows are not like for like. In the first trial, a helper that the merge tool calls was not installed.
-The notices had been built the old way then, and had been moved to the new way before we took them out again.
+The first two rows are not like for like. Our tool is a program that settles some merge conflicts by itself, and in
+the first trial a helper that it calls was not installed. The notices had been built the old way then, and had been
+moved to the new way before we took them out again.
 
 A plain rebuild took longer than in the first trial, and we have no explanation for it. As far as we can tell, the
 time does not grow with the number of questions, since the two ranges of today overlap.
@@ -139,7 +142,7 @@ was not one of them. This is what the agent met:
 | Read a path that the page had sent, without asking | passed | refused |
 
 No feature that we ship does the second. We also looked at 56 feature commits made since the frame existed, and none
-had used it. That the missing permission is the reason is likely, but we did not show it.
+had used it. The missing permission is probably the reason, but we did not show it.
 
 ### After the repair, a feature could read the folder
 
@@ -158,7 +161,8 @@ and then the type check named the one screen that still drew it.
 We also built a place for listed features on another screen, called Needs you, and did not keep it. It took 184 added
 lines in 21 files. Of 600 feature commits, 2% had touched that screen, and no listed feature asks for it.
 
-This holds until the next ten features. If they still go round the frame, the frame is wrong.
+We will look again after the next ten features. If they do not use the frame either, we will take the frame to be
+wrong.
 
 ## What this does not show
 

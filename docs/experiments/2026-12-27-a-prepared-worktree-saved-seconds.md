@@ -87,7 +87,8 @@ of the machine, other sessions and the effort setting were not recorded.
 
 ## What we found
 
-The mark was not met. The gain is far below 60 s on either measure, and nobody was asked anything:
+The mark was not met. The gain is far below 60 s on either measure, and nobody was asked anything. "Prepared" is the
+worktree with the packages installed beforehand, "bare" the one without:
 
 | Measure | Prepared | Bare | Difference |
 |---|---|---|---|
@@ -103,17 +104,17 @@ Both sessions passed all 8 tests and the type check.
 ### Where the seconds likely went
 
 In the bare worktree, the agent saw at 21.1 s that the packages were missing. It made its edit and looked up how this
-repository installs them. At 33.4 s it sent one command that held the install, the tests and the type check. The install
-took 4.9 s of that, as pnpm reported. The other cost we can see is one more reply of the model, about 3.5 s. That these
-two make up the difference is likely, not shown.
+repository installs them. At 33.4 s it sent one command that held the install, the tests and the type check. The
+install took 4.9 s of that, as pnpm reported. The other cost we can see is one more reply of the model, about 3.5 s.
+These two probably make up the difference, but our data do not prove it.
 
 Preparing takes time too. The install beforehand took 3.2 s. If a person has to wait for it, the gain of 9.1 s shrinks
 to about 6 s.
 
 ### A gain of 60 s was out of reach
 
-This is shown. The bare session had its checks after 47.6 s, so nothing could have brought them 60 s sooner. Only a
-question, or a much slower install, could have met the mark.
+The bare session had its checks after 47.6 s, so nothing could have brought them 60 s sooner. Only a question, or a
+much slower install, could have met the mark.
 
 The result also fits our count. The count says how often a worktree needs to be set up, and this test says what it
 costs when an agent does it. The need is common, the agents had typed those commands themselves, and here one such step

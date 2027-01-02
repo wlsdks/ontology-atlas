@@ -103,8 +103,9 @@ not recorded. The runs took place on 2026-12-25 from 11:16 to 11:38 KST, two at 
 
 ## What we found
 
-Every run met the marks for features, deletions and cost. Both pairs failed the mark for citations. The
-first three rows hold what was gained and what was harmed:
+Every run met the marks for features, deletions and cost. Both pairs failed the mark for citations. In the table, each
+column is one run. A claim is a statement in a note, a citation is the line of code it names, and July notes are those
+of the old map. The first three rows hold what was gained and what was harmed:
 
 | | With titles, run 1 | With titles, run 2 | Request only, run 1 | Request only, run 2 |
 |---|---|---|---|---|
@@ -123,12 +124,12 @@ still stand in another note. One run also turned two statements of July from tru
 
 ### Nearly all the harm sits in old notes that the agent edited
 
-This much is shown: all 31 losses, and 10 of the 11 false statements, are in July notes that the run had edited. One
-of those 10 repeats an error that the July map already had.
+The comparison of the maps shows it: all 31 losses, and 10 of the 11 false statements, are in July notes that the run
+had edited. One of those 10 repeats an error that the July map already had.
 
-The likely reason is that the request also asks to extend existing concepts. The runs do not prove it. A July claim
-can only be lost from a July note, and no run was limited to adding new ones. We do not know whether a request that
-only adds would pass.
+This is probably because the request also asks to extend existing concepts. The runs do not prove it. A July claim can
+only be lost from a July note, and no run was limited to adding new ones. We do not know whether a request that only
+adds would pass.
 
 ### The list of titles brought no extra feature
 
@@ -150,13 +151,13 @@ missing features. Their results are under "Details".
   split between new and old notes.
 - The map was rebuilt from its recorded writes. Its concepts have other internal identifiers than the original.
 
-The result holds for this request, this model and this version of the map server. To show that it no longer does,
-repeat the runs and the judging, and lose no true claim.
+The result holds for this request, this model and this version of the map server. It would no longer hold if the same
+runs, judged in the same way, lost no true claim.
 
 ## Details
 
-The rule that reads titles had been right on 12 of 15 rows in an earlier check, where the mark was 16 of 20. The
-rule that looks for new words in file names missed two of these seven features.
+The rule that reads titles had been right on 12 of the 15 rows it was tried on in an earlier check, where the mark was
+16 of 20. The rule that looks for new words in file names missed two of these seven features.
 
 To get the map of July back, we replayed its recorded writes. Every write that had succeeded did so again.
 

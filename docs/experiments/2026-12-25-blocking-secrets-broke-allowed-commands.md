@@ -46,9 +46,9 @@ links:
 ## In short
 
 A coding agent that works in a project can read the passwords and keys that lie in it. We tried to make the sandbox of
-Codex on macOS refuse those files without costing a person's ordinary work, and did not manage it. The sandbox refused
-all 16 secrets we had planted. It also broke four ordinary commands that had worked until then, and allowing them did
-not help.
+Codex on macOS refuse those files without costing a person's ordinary work, and did not manage it. In the chat itself
+it refused all 16 secrets we had planted, but a second conversation, which only names the chat, ran without our rules
+and read `.env`. The rules also broke four ordinary commands, and allowing them did not help.
 
 We built the change, had it reviewed and dropped it. The agent was driven by a stand-in with fixed commands, not by a
 real model, and most commands ran once in each setting.
@@ -84,11 +84,13 @@ The main session, an agent on `claude-opus-5-6`, built the change and ran the te
 
 ### The block held, with one gap
 
-None of the 16 secrets reached the model. The block also held after a chat was loaded again, in a second agent that
-the first one started, and under four settings files that we had written into the project to undo it.
+In the chat itself, which ran with the full list, none of the 16 secrets reached the model. The block also held after
+a chat was loaded again, in a second agent that the first one started, and under four settings files that we had
+written into the project to undo it.
 
 The gap was the name of a chat. The adapter asks for it in a second conversation, which starts without our rules, and
-that one read `.env`. When we gave the chat a title first, the second conversation did not start.
+that one read `.env`. The list covered the first conversation and not this one. When we gave the chat a title first,
+the second conversation did not start.
 
 ### Allowed commands broke
 
@@ -104,9 +106,9 @@ This decided the matter. Every command failed under the full list, and three of 
 Take the third row. A person allows `git ls-remote`, which only asks a server for its branches. With no deny rule it
 answers. With a rule about `.env`, a file the command does not need, it fails.
 
-The cause is shown, by the runs and by the source code of `codex`. Once any read is denied, an allowed command stays
-in the sandbox, and the sandbox has no network. The comments in the code say that this is deliberate, because leaving
-the sandbox would drop the denial. Neither answer that the person can give gets past it. Under the one rule, an allowed
+Our runs and the source code of `codex` show the cause. Once any read is denied, an allowed command stays in the
+sandbox, and the sandbox has no network. The comments in the code say that this is deliberate, because leaving the
+sandbox would drop the denial. Neither answer that the person can give gets past it. Under the one rule, an allowed
 command could neither read `.env` nor listen on a local port, so the development server had two reasons to fail.
 
 We tried two settings of `codex` that might have saved the change, and neither did. They are under "Details".
@@ -122,13 +124,14 @@ The same 990 file names made a search slow or quick, depending on how they were 
 | The same 990 names in 17 rules | 0.43 s |
 | The form with 17 rules, English words only | 0.20-0.22 s |
 
-Both forms with all names refused all 990 files that we had planted, one for each name. That the form matters is
-shown. Why it does is unknown.
+Both forms with all names refused all 990 files that we had planted, one for each name. So the form of the rules
+matters. We do not know why.
 
 ### Rules caught ordinary files too
 
 The rule `*.pem` also refused the certificate file of the system, so `git` over HTTPS failed even with the network on.
-Another rule was written to spare one Korean syllable and did not, so it refused a list of equipment numbers.
+Another rule used a character class to leave one Korean syllable alone. The class did not work as meant, so the rule
+also refused a harmless list of equipment numbers.
 
 ## What we changed
 
@@ -136,7 +139,8 @@ Nothing in the product. The user guide already said to keep secrets out of a pro
 
 We made three mistakes along the way:
 
-- We noted it as a benefit that a read was refused even in an allowed command. That was the fault.
+- We noted it as a benefit that a read was refused even in an allowed command. That refusal was the very thing that
+  broke the commands.
 - We timed one `cat`, which took 0.1 s, and let it stand for every command. The reviewer found the search that took
   12.9 s.
 - Our first trials covered secrets and ordinary files. They left out ordinary work after the person allows it.

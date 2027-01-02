@@ -1,5 +1,5 @@
 ---
-title: Cutting 26 crates from our Rust app sped up edits in one area; full builds take more work
+title: Splitting 26 crates out of our Rust app sped up edits in one area; full builds cost more
 doc_type: experiment
 status: historical
 area: product
@@ -55,16 +55,16 @@ environment:
   base_commit: "8533ebd88c"
 ---
 
-# Cutting 26 crates from our Rust app sped up edits in one area; full builds take more work
+# Splitting 26 crates out of our Rust app sped up edits in one area; full builds cost more
 
 ## In short
 
-Rust compiles code in units called crates. We cut 26 out of the large one of our desktop app to see what that saves. A
-one-line edit inside one area now reaches its built tests in 2.1 s instead of 10.4 s. A real change rebuilds the app
+Rust compiles code in units called crates. We split 26 out of the large one of our desktop app to see what that saves.
+A one-line edit inside one area now reaches its built tests in 2.1 s instead of 10.4 s. A real change rebuilds the app
 no quicker, 7.7 s against 7.8 s, and its builds use more processor time. A build from nothing takes 6 to 20% more
 work, and we had allowed 5%.
 
-We had hoped for nine tenths less and reached it nowhere. The cut stays, but we make no more for speed until full
+We had hoped for nine tenths less; no median reached it. The cut stays, but we make no more for speed until full
 builds are back within 5%. All ran on one busy Mac, and 54 other merges lie between the two versions.
 
 ## Why we asked
@@ -94,7 +94,9 @@ instructions (G, a thousand million), because other work on the machine moves th
 
 ## What we found
 
-An edit inside an area got much quicker. It is the only row with a clear gain in both seconds and work:
+An edit inside an area got much quicker. It is the only row with a clear gain in both seconds and work. In the marks,
+"large: a tenth" means that at most a tenth of the time or work before the cut is left, and "none: over three
+quarters" that more than three quarters of it is left:
 
 | | Before | After | Mark set beforehand | Result |
 |---|---|---|---|---|
@@ -104,7 +106,7 @@ An edit inside an area got much quicker. It is the only row with a clear gain in
 | From nothing: the app | 89 s, 3,902 G | 80 s, 4,142 G | at most 5% dearer | **failed**, 6% |
 | From nothing: then all tests | 81 s, 4,710 G | 96 s, 5,632 G | the same | **failed**, 20% |
 | New feature: files edited, two agents | 16, 16 | 13, 16 | fewer files, no more tokens | **none** |
-| New feature: thousand tokens, two agents | 230, 210 | 237, 244 | | |
+| New feature: thousand tokens, two agents | 230, 210 | 237, 244 | the same | **none** |
 | Open a folder in the app | 0.46 s | 0.44 s | at most 5% dearer | passed |
 | Size of the program | 71.5 MB | 73.2 MB | the same | passed, 2.4% |
 
@@ -127,7 +129,8 @@ of the 12 runs also had failing tests. The other three took 133 to 169 s.
 
 The app and all tests together took as long as before, 174.3 s against 174.7 s, with 14% more instructions.
 
-A new feature is no cheaper for an agent. Two of the three files fewer were stand-ins for tests, which one agent forgot.
+A new feature is no cheaper for an agent. One agent edited 13 files instead of 16, but two of the three it did not
+edit were stand-ins used by tests, which it had forgotten.
 
 Nothing was lost in the cut. All 337 commands and 60 operations of the app remain. Eight names of tests are gone, each
 renamed or replaced. A tester that had not seen the change used every moved area of the app and found no fault from it.

@@ -49,11 +49,11 @@ links:
 
 Our app counts workarounds, which are pieces of code that put a problem off instead of fixing its cause, and shows
 each line on the part of the map it belongs to. We wanted to know whether it picks the right part in a repository that
-is not ours. It did not: 36 of 41 lines stood on an unrelated one. We changed the rule, and the same judge then found
-none misplaced.
+is not ours. It did not: 36 of 41 lines stood on an unrelated one. We changed the rule, and the AI model that judged
+them then found none misplaced.
 
 That does not mean that the lines now stand where they belong. Only 5 of the 23 lines still counted are on a part of
-the map, and the other 18 are shown as off it. One AI model wrote the repair and judged the lines.
+the map, and the other 18 are shown as off it. The judge also wrote the repair.
 
 ## Why we asked
 
@@ -68,10 +68,10 @@ The rule that places the lines had been written around the folders of our own re
 The input was usememos/memos, an open-source repository under the MIT licence, with its web code as of 2026-12-24. An
 agent had built a map of it with 75 concepts from the code of July.
 
-An AI model, working as our main session, opened the folder in the app. It listed all 41 lines with the app's own
-counter and compared each file with its concept. We then changed the rule. A small program ran the old and the new
-rule over the same 41 lines and over our own repository. Last, the same model opened the folder in an app built with
-the change.
+An AI model was the judge. It was the agent of our main session, which talks with the person and hands out work. It
+opened the folder in the app, listed all 41 lines with the app's own counter and compared each file with its concept.
+We then changed the rule. A small program ran the old and the new rule over the same 41 lines and over our own
+repository. Last, the same model opened the folder in an app built with the change.
 
 Each step ran once. We compared only with our own earlier rule, on the same machine, code and map.
 
@@ -82,7 +82,8 @@ the load was not recorded.
 ## What we found
 
 The old rule put 28 of the 41 lines on a single concept. The new rule takes every wrong line off and puts none of them
-on a better concept:
+on a better concept. The columns count lines. The last one has 23 and not 41, because the changed app no longer counts
+the 18 lines in generated files:
 
 | Place on the map | Old rule, 41 lines | New rule, the same 41 | In the app afterwards, 23 lines |
 |---|---|---|---|
@@ -100,12 +101,13 @@ fault.
 
 ### Why 28 lines stood on one concept
 
-This cause is shown. Seven concepts share one part, the web client, whose file lies directly in the root of the source
-folder. The old rule let that file claim everything below the root, and the concept whose name came first took it all.
-One file in `lib` and one in `hooks` claimed their neighbours in the same way, which gave the 6 and the 2.
+Our data show this cause. Seven concepts of the map share one part, the web client. The file that stands for it lies
+directly in the root of the source folder. The old rule let that file claim everything below the root, and the concept
+whose name came first took it all. One file in `lib` and one in `hooks` claimed their neighbours in the same way,
+which gave the 6 and the 2.
 
 Of the 28 lines, 18 should not have been counted at all. They turned lint rules off at the top of protobuf files that
-a program had generated. The changed app no longer counts generated files, which is why 23 lines remain of the 41.
+a program had generated.
 
 One of the 36 is open to argument, and so is one file among the 5. Both are under "Details", and the figures stay as they
 were judged.

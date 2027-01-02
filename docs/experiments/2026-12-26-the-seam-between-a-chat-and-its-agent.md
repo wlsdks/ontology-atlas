@@ -1,5 +1,5 @@
 ---
-title: Our own message format kept all 9 rows of a test chat; posing as a protocol kept 4
+title: Our own message format kept all 9 rows of a test chat; imitating a protocol kept 4
 doc_type: experiment
 status: historical
 area: product
@@ -61,14 +61,14 @@ links:
   - docs/experiments/2026-12-25-a-chat-panel-over-the-real-claude-code.md
 ---
 
-# Our own message format kept all 9 rows of a test chat; posing as a protocol kept 4
+# Our own message format kept all 9 rows of a test chat; imitating a protocol kept 4
 
 ## In short
 
 Our app shows a conversation with a coding agent that runs in a person's terminal. We had to choose how the agent's
 reports reach that conversation: dressed up as a protocol the app already knew, or in a small message format of our
-own. We built both as throwaway code and ran one made-up task. Our own format showed all 9 rows that
-were true, the disguise only 4. When one report was lost, our format said nothing false in any of 17 runs, and the
+own. We built both as throwaway code and ran one made-up task. Our own format showed all 9 rows of the conversation
+correctly, the disguise only 4. When one report was lost, our format said nothing false in any of 17 runs, and the
 disguise did in 5.
 
 We chose our own format, although it needs more code and did worse when two reports arrived swapped: 3 of 10 runs
@@ -94,8 +94,9 @@ One agent built two versions:
 
 We judged a third way, a separate state for terminal agents, by reading only.
 
-Both versions played the same 23 steps. Two messages were sent from the app, one was typed in the terminal, and the
-agent asked for permission twice. We wrote the hooks by hand from the public reference for Claude Code 2.1.358.
+Both versions played the same 23 steps. A correct app shows them as 9 rows, one for each entry of the conversation.
+Two messages were sent from the app, one was typed in the terminal, and the agent asked for permission twice. We wrote
+the hooks by hand from the public reference for Claude Code 2.1.358.
 
 Then we broke the reports on purpose. We dropped each hook but the first, one in each run (17 runs). We swapped
 neighbours where one of them is a line of the agent's text (10 runs). And we said every message twice (1 run). A
@@ -107,7 +108,8 @@ during the first is unknown. The builder ran on `claude-opus-5-6`.
 
 ## What we found
 
-Our own format was better in every test but the swaps, and it costs more code:
+Our own format was better in every test but the swaps, and it costs more code. The better value of each row is in
+bold:
 
 | | Disguise | Our own format |
 |---|---|---|
@@ -121,27 +123,28 @@ Our own format was better in every test but the swaps, and it costs more code:
 
 ### Why the disguise lost rows
 
-This is shown. The app sent a second message, which should have got a row. The conversation code refused it instead,
-because in its view a turn of the agent was still open. Words typed in the terminal had no row at all, and three
-answers ran into one.
+Our data show why. The app sent a second message, which should have got a row. The conversation code refused it
+instead, because in its view a turn of the agent was still open. Words typed in the terminal had no row at all, and
+three answers ran into one.
 
-A separate test sent Stop and let nothing answer. With the disguise, the conversation code ordered the end of the
-person's own program. With our format, the app only pressed Escape.
+In a separate test, the app sent Stop and the agent did not answer. With the disguise, the conversation code then
+ordered the program in the person's own terminal to end. With our format, the app only sent that program the Escape
+key.
 
 ### Why our format did worse on swaps
 
-This is shown too. Twice it put the message typed in the terminal on the wrong side of an answer, and once it showed
-the last answer twice. The disguise never shows the typed message, so it cannot misplace it.
+Our data show this cause too. Twice our format put the message typed in the terminal on the wrong side of an answer,
+and once it showed the last answer twice. The disguise never shows the typed message, so it cannot misplace it.
 
 ### Recorded protocol conversations fit our format too
 
 We replayed 53 recorded conversations through our format, once plainly and once with messages repeated. The rows, the
-number of open questions and the state were the same as in the app's present code every time. A reader who joined at
-any of 2,054 points, over both passes, ended with the same page.
+number of open questions and the state were the same as in the app's present code every time. A page opened partway,
+at any of 2,054 points over both passes, ended with the same content.
 
 ### Our format was faster
 
-For a conversation of 2,000 items and one reader:
+This is the time to put together a conversation of 2,000 items for one open page:
 
 | | Disguise | Our own format |
 |---|---|---|
@@ -153,9 +156,9 @@ The time of the disguise leaves out the translation of the hooks, and ours inclu
 
 ## What we changed
 
-We chose our own format. Nothing shipped with it: the code of this test is not product code and will not be merged. The
-fault with swapped reports is open. Until the app's present code gives up turns and questions, a conversation that
-uses the protocol is put together twice.
+We chose our own format. Nothing shipped with it: the code of this test is not product code and will not be merged.
+The fault with swapped reports is open. The app's present code still keeps its own list of turns and questions. As
+long as it does, a conversation that uses the protocol is put together twice, once there and once in our format.
 
 ## What this does not show
 
@@ -167,7 +170,7 @@ uses the protocol is put together twice.
 - Any mark of doubt counted as a hint, so a hint may not explain the gap. The joined answers of the disguise did not
   count as false.
 - The recordings reached our format through the app's present code, so it has not read the protocol alone.
-- We tested no page, no battery and no real sleep.
+- We did not test the screen itself, the use of battery, or a Mac that really goes to sleep.
 - Other work ran on the Mac.
 
 ## Details
@@ -178,7 +181,7 @@ Other costs, measured for our own format only:
 - From the start of a hook to its row took 4.6 ms in the median, and 95% took under 9.6 ms. Three more runs gave
   medians of 4.4, 4.4 and 8.3 ms. We cannot explain the last. Each hook starts two processes, and a version with one
   took 2.9 ms.
-- Copying the state for a new reader took 0.3 ms. Writing it as 3 MB of JSON took about 3 ms.
+- Copying the state for a newly opened page took 0.3 ms. Writing it as 3 MB of JSON took about 3 ms.
 
 To check the result again at commit 9265febcd0, run `cargo test -p turn-engine -- --nocapture` and then
 `cargo run --release --example seam_cost -p turn-engine`.

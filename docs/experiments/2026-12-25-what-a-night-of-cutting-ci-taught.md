@@ -120,7 +120,7 @@ includes. The large fall came before this night:
 | 24 December, 19:28 to 20:15 | 9, four of them ours | 12.9 |
 
 The separate security scan is left out of every row. The first row covers five windows, whose means lie between 69 and
-115. Versions differ in size, so the last three rows show neither a gain nor that there is none.
+115. The pull requests differ in size, so the last three rows show neither a gain nor that there is none.
 
 Most of the large fall is the Rust jobs on Windows and macOS, which left pull requests that day. An earlier count gave
 them 45 of 71 minutes a version. They run on `main` instead, so part of that work moved and did not end.
@@ -129,17 +129,17 @@ The nine changes cost machine time themselves: 80.9 minutes for their final vers
 
 ### What nobody needed, or had piled up
 
-Each cause in this table is shown:
+Our data show the cause in each row. The last column says how we know the effect, in the three kinds named above:
 
 | What we found | Cause | Effect of the change |
 |---|---|---|
 | A change to one Rust package (a crate) selected 22.8 of 52 for testing, on average | A comment that named a folder counted as a dependency. What only tests need spread to everything above | Counted: 7.3. Calculated: 65 s of tests, not 129, for each merge with Rust (#5201) |
-| One cache entry grew from 1.47 to 3.64 GB in ten days, and the store was over its 10 GB | Each new build setting left the old libraries inside | Two caches dropped. Calculated: about 8 machine minutes less over four runs (#5200) |
-| 38 of our crates compiled again, in 99 and 131 s | The cache leaves our own crates out, and a checkout dates every file as new | On one Mac: 11 s, not 56 and 65. For a crate that most others use: 55 s, not 78 (#5199) |
+| One cache entry grew from 1.47 to 3.64 GB in ten days, and the store that GitHub keeps for all our caches was over its 10 GB | Each new build setting left the old libraries inside | Two caches dropped. Calculated: about 8 machine minutes less over four runs (#5200) |
+| 38 of our crates compiled again, in 99 s for one pull request and 131 s for another | The cache leaves our own crates out, and a checkout dates every file as new | On one Mac, after a change to one crate: 11 s instead of 56, and for another crate 11 s instead of 65. For a crate that most others use: 55 s instead of 78 (#5199) |
 | 166 commits in 36 hours changed one generated list | Every improvement added a line to it | The list is gone, and a command prints it (#5192) |
-| Tests far from a change ran each time | Many screens share one file | Calculated: 3,953 s of tests, not 5,419, over eight pull requests (#5188) |
+| Tests that reach the changed file only through several other files ran each time | Many screens share one file | Calculated: 3,953 s of tests, not 5,419, over eight pull requests (#5188) |
 | Tests that only read our Rust source files were compiled each time | They stood beside the code | On one Mac: 9 s of processor time, not 80 (#5193) |
-| The tests of the map asked 820 of 2,326 layout questions twice | No answer was kept | Measured on a Mac: 1,506 program starts. Calculated: 36 of 1,605 s less (#5187) |
+| The tests of the map asked 820 of 2,326 layout questions twice | No answer was kept | Measured on a Mac: 1,506 program starts instead of 2,326. Calculated: 36 of 1,605 s less (#5187) |
 
 ### Two small faults had made one large one
 
@@ -162,8 +162,9 @@ All nine changes are merged. This night suggests three questions for any check:
 
 - It shows no saving on ordinary pull requests. We have not seen #5199 or #5201 at work on one. `main` saved the first
   compiled crates, 76 MB, at 20:12 UTC, and no pull request had used them yet.
-- The rule that leaves out far tests (#5188) may miss a fault. It missed none of 21 past ones, which still allows about
-  one in seven. `pnpm main:health` shows a red `main`. We accept two such faults in 14 days, and a third ends the rule.
+- The rule that leaves out those distant tests (#5188) may miss a fault. It missed none of 21 past ones, which still
+  allows about one in seven. `pnpm main:health` shows a red `main`. We accept two such faults in 14 days, and a third
+  ends the rule.
 - The times from the Mac come from one busy machine, and #5193 was run once.
 - We do not know what the full store had cost other runs. `gh cache list` shows whether the entries grow again.
 - The agents that built these changes also measured them.
@@ -174,8 +175,8 @@ All nine changes are merged. This night suggests three questions for any check:
 
 - We had compared 22.9 with 12.9 machine minutes. That was wrong, because the 22.9 also held the checks of `main` and
   the security scan.
-- The rule about far tests saves 27%, not the 56% we first noted. The first sum had left out tests that show a changed
-  text.
+- The rule about distant tests saves 27%, not the 56% we first noted. The first sum had left out tests that show a
+  changed text.
 - We had noted that a third of the tests are started by imports of types alone. They are not. Our reader had missed
   some data files, and the planned and the executed tests agree.
 - ARM machines are not a third faster. Three runs each gave 34%, and six gave 22%. Likely, two of the first three had

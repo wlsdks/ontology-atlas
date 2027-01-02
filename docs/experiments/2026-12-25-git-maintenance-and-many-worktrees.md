@@ -64,8 +64,8 @@ working pace and saw no damage.
 A worktree is a second folder for the same repository, and all worktrees share one store of objects. The users of
 Ontology Atlas, our desktop app, run several agents at once, each in a worktree of its own.
 
-An agent met the loss while it was studying how Atlas should read many worktrees. The main session, which is the agent
-that hands out the work, then repeated it.
+An agent first saw objects go missing while it was studying how Atlas should read many worktrees. The main session,
+which is the agent that hands out the work, then repeated it.
 
 ## How we tested
 
@@ -87,7 +87,9 @@ runs the load was 10 to 45. For those of the main session it was not kept.
 ## What we found
 
 Damage appeared only with Git 2.54.0 and its default settings. The last column counts the pack files left at the end.
-A pack is a sign that maintenance had gathered objects into a larger file, which is called a repack:
+A pack is a sign that maintenance had gathered objects into a larger file, which is called a repack. Geometric
+repacking, the default strategy, joins the smallest packs and leaves as many of the larger ones alone as it can. The
+`gc` strategy runs the command `git gc` instead:
 
 | Git | Setting | Runs damaged | Packs left |
 |---|---|---|---|
@@ -97,7 +99,7 @@ A pack is a sign that maintenance had gathered objects into a larger file, which
 | 2.54.0 | geometric repacking off | 0 of 3 | 0 |
 | 2.54.0 | `maintenance.autoDetach=false` | 0 of 3 | 2 to 3 |
 | 2.98.0 | default | 0 of 4 | 0 |
-| 2.98.0 | made to pack | 0 of 3 | 3 to 5 |
+| 2.98.0 | made to repack | 0 of 3 | 3 to 5 |
 
 In 7 of the 8 damaged runs, Git could no longer walk the history of at least one worktree, and of up to four.
 
@@ -112,10 +114,11 @@ This does not show that `gc` is safe while it runs.
 
 With `autoDetach=false`, maintenance did run, but not in the background. Packs were made, and nothing was lost.
 
-Git 2.98.0 made no pack by default, so those four runs prove little. When we made it pack, it lost nothing in three
-runs. In one of them 7 of 550 commits failed, and we did not look at why.
+Git 2.98.0 made no pack by default, so those four runs prove little. When we made it repack, it lost nothing in three
+runs. In one of those runs 7 of 550 commits failed, and we did not look at why. How we made it repack was not recorded
+in this post.
 
-### The cause is likely, not shown
+### We know a probable cause, without proof
 
 We read the release notes of Git, not its source code. Those for 2.54.0 make geometric repacking the default. Those
 for 2.55.0 say that maintenance had gone to the background without using the lock file that keeps two from running at
@@ -132,8 +135,8 @@ Nothing at the time. Whether Atlas should set any of this for agents was left as
 
 ## What this does not show
 
-- Ordinary work may not be at risk, since nobody commits at this pace. Our real repository was whole when we checked
-  it with `git fsck`.
+- The runs do not show a risk in ordinary work, since nobody commits at this pace. Our real repository was whole when
+  we checked it with `git fsck`.
 - Pace may not be all that matters. The calm script also used six worktrees and not ten.
 - The rates are not firm. Each setup has three or four runs, and the default has ten.
 - The two versions were not a fair match. The newer one made 3 to 5 packs, and the older one 2 to 26 by default.
@@ -158,7 +161,7 @@ The runs of the main session, one row for each batch:
 | 2.54.0 | geometric repacking off | 12 | 0 of 3 | 0, 0, 0 | `tasks.txt` |
 | 2.54.0 | `maintenance.autoDetach=false` | 12 | 0 of 3 | 2, 2, 3 | `tasks.txt` |
 | 2.98.0 | default | 12 | 0 of 4 | 0, 0, 0, 0 | `versions.txt` |
-| 2.98.0 | made to pack | 10 | 0 of 3 | 3, 5, 3 | `new-packing.txt` |
+| 2.98.0 | made to repack | 10 | 0 of 3 | 3, 5, 3 | `new-packing.txt` |
 
 Before the check, `tasks.py` and `versions.py` waited for the lock file of the maintenance and then 4 seconds. But the
 release notes say that this version did not hold that lock in the background. In `out.txt`, the script waited for the
@@ -173,7 +176,10 @@ None of the files is public.
   `tasks.py`, `versions.py` and `new.py`.
 - `collide2.py`, `collide_env.py` and `calm.py`: the scripts that commit.
 - `note.md`: the counts of the agent that first met the loss, its load, and the check of our real repository.
-- The release notes of Git for 2.54.0, 2.55.0 and 2.56.0, in this post's `links`.
+- The release notes of Git for [2.54.0](https://www.kernel.org/pub/software/scm/git/docs/RelNotes/2.54.0.adoc),
+  [2.55.0](https://www.kernel.org/pub/software/scm/git/docs/RelNotes/2.55.0.adoc) and
+  [2.56.0](https://www.kernel.org/pub/software/scm/git/docs/RelNotes/2.56.0.adoc). The manual of Git 2.54.0, for the
+  two strategies.
 - The [second trial](2026-12-25-git-commits-at-a-working-pace.md): its result and what followed.
 
 Written by AI agents from the sources above.

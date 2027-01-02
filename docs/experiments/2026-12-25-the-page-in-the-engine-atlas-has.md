@@ -71,7 +71,7 @@ its memory back.
 We built a small app that held two web views in one window, and fixed eight marks before the runs. They never changed.
 Safari showed the same scrolling page on the same Mac, as a reference.
 
-The plan had asked a person to type the Korean sentences. In the trial, no person typed. The app made system key
+The plan had asked a person to type the Korean sentences. In the trial, no person typed. The trial app made system key
 events and sent them to its own window, and the Korean input method of macOS turned them into letters.
 
 For the divider, we recorded the window while the divider was dragged for 5 seconds at 400 points a second, and counted
@@ -85,19 +85,20 @@ effort setting was not recorded.
 
 ## What we found
 
-The divider is the one mark that failed, in both runs:
+The divider is the one mark that failed, in both runs. The table has one row for each of the eight marks, and a second
+one for the divider. A gap is given in points (pt):
 
 | Mark | Measured | Met |
 |---|---|---|
 | Scroll through 5,000 rows, 3 runs of 10 s | 60.0, 60.1 and 60.1 frames a second; longest frame 18 ms, no gap over 25 ms | yes |
 | Korean, 5 sentences in a field and 5 in an editor | 10 of 10 exact | yes, typed by events |
-| Open an `http` page of this computer in the bundled, hardened app | opens on `localhost` and `127.0.0.1`, and so does our own development page | yes, signed ad hoc |
+| Open an `http` page of this computer in the app, bundled and with the protections that macOS asks of a released app | opens on `localhost` and `127.0.0.1`, and so does our own development page | yes, signed without a developer certificate |
 | The view follows the divider without a visible gap, run 1 | gap in 322 of 629 frames, typically 3 to 7 pt, widest 14 pt | **no** |
 | The same after a new start, run 2 | gap in 237 of 616 frames, median 4 pt, widest 10 pt | **no** |
 | Take a picture of the page within 300 ms | median 4.4 ms, longest 11.3 ms; 28 ms as PNG, 1744x1800 px | yes |
 | Give back 90% of the memory within 60 s | 78 MB before, 179 MB open, 78 MB again within 5 s, three times | yes |
 | Our own page answers while the other one hangs | median 1.6 ms, longest 1.7 ms, 20 of 20 | yes |
-| The page takes real pointer events | file chooser opens, copying works; the pointer and the front app stayed as they were 6 of 6 times | yes |
+| The page takes real pointer events | file chooser opens, copying works; the pointer and the app in front stayed as they were 6 of 6 times | yes |
 
 ### The gap at the divider
 
@@ -128,8 +129,9 @@ research were revised with these figures in the pull request that brought this p
 
 - This was one Mac on one evening, with other work running.
 - We do not know how it is when a person types. Every key was an event made by the trial.
-- The app was signed ad hoc. There was no Developer ID on this Mac, so a released build was not tried.
-- We do not know whether the divider can be repaired. Nothing that moved it closed the gap.
+- The app was signed without a developer certificate, since there was none on this Mac. So a released build was not
+  tried.
+- We do not know whether the divider can be repaired. The one repair we wrote was never tried on a moving divider.
 
 The result holds for these versions of macOS, Tauri and wry. To test it again, drag the divider while the window is
 recorded, check first that it moved, then count the frames with a gap. The code of the trial was kept outside the
