@@ -7,13 +7,13 @@ import { openGit, sideRow } from "./git-bridge";
 /** A branch gets another name from its row or from the band, and its old one again from the card that says so. */
 
 const at = (n: number) => String(n).padStart(40, "0");
-const followed = (name: string, hash: string) => ({ kind: "held" as const, name: `origin/${name}`, hash, apart: { ahead: 0, behind: 0 } });
+const followed = (name: string) => ({ kind: "held" as const, name: `origin/${name}`, apart: { ahead: 0, behind: 0 } });
 const refs = () =>
   refsWith({
     head: { kind: "branch", name: "main", hash: at(1) },
     branches: [
-      branchLike("main", at(1), { isCurrent: true, upstream: followed("main", at(1)) }),
-      branchLike("feat/login", at(2), { upstream: followed("feat/login", at(2)) }),
+      branchLike("main", at(1), { isCurrent: true, upstream: followed("main") }),
+      branchLike("feat/login", at(2), { upstream: followed("feat/login") }),
       branchLike("feat/local", at(3)),
       branchLike("docs/held", at(4), { openIn: "/work/held", openInWorktreeId: "held" }),
     ],

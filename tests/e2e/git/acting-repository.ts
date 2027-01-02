@@ -189,7 +189,7 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
       const before = renamed.upstream?.kind === "held" ? renamed.upstream.name : null;
       const unfollowed = before?.endsWith(`/${branch}`) ? before.slice(0, -branch.length - 1) : null;
       if (unfollowed !== null) renamed.upstream = null;
-      if (follow) renamed.upstream = { kind: "held", name: `${follow}/${name}`, hash: renamed.hash, apart: { ahead: 0, behind: 0 } };
+      if (follow) renamed.upstream = { kind: "held", name: `${follow}/${name}`, apart: { ahead: 0, behind: 0 } };
       renamed.name = name;
       if (renamed.isCurrent) refs.head = { kind: "branch", name, hash: renamed.hash };
       return { kind: "renamed", branch: name, before: branch, unfollowed };
