@@ -1,5 +1,5 @@
 ---
-title: "Asked last, no ticket; asked first, a ticket"
+title: "Claude Code followed a request near the front in 4 of 4 runs; at the end, in 0 of 4"
 doc_type: experiment
 status: historical
 area: agents
@@ -50,126 +50,147 @@ links:
   - docs/records/decisions/2026-12-29-ticket-rule-stands-first-1853c887-a842-4e2e-bbd5-1c1e8257c5e7.md
 ---
 
-# Asked last, no ticket; asked first, a ticket
+# Claude Code followed a request near the front in 4 of 4 runs; at the end, in 0 of 4
 
-## Question
+## In short
 
-Where must the sentence that asks for a ticket before any edit stand, so that an
-agent writes one unasked? For Claude Code, at the front of the tool server's
-instructions or in the repository's `AGENTS.md`: 4 of 4 runs each wrote a ticket.
-With the sentence last in those instructions, 0 of 4 did. Codex wrote none in 7
-runs with the sentence near or at the front, and one in its one run with the
-`AGENTS.md` rule.
+Our tool server asks a coding agent to write a ticket, a note of what it will do, before any edit. We tested where
+that sentence must stand. Near the front of the server's instructions, Claude Code wrote a ticket in 4 of 4 runs,
+all on the larger of two tasks. At the end, it did so in 0 of 4. As a rule in the repository's `AGENTS.md`, it
+worked in 4 of 4.
 
-## Why it mattered
+We moved it there. Codex wrote no ticket in 7 runs with it at or near the front, and one in its single run with the
+rule. Each setup ran once or twice on a task, and the wording changed with the place.
 
-A ticket tells a person what an agent set out to do. After 2.19.0 shipped them,
-this repository had 0, and the app counted 7 branches worked on without one. The sentence stood after a seven-point card about building a map.
+## Why we asked
 
-## Method
+A ticket tells a person what an agent set out to do. Version 2.19.0 of Ontology Atlas, our desktop app with a map of
+a codebase, brought tickets. After it, this repository had none. The app counted 7 branches that agents had worked
+on without one. The sentence that asks for a ticket stood at the end of our server's instructions, behind seven
+points about how to build a map.
 
-Each run was one agent in a throwaway Git® clone of this repository, with nobody
-answering and the ticket tools connected. The measure was a `start_ticket` call
-before the first edit.
+## How we tested
 
-- **Small task:** shorten one Korean sentence and commit.
-- **Larger task:** lower a request's limit from 300 to 200 characters, on the
-  screen and in the agent tools, and commit.
+Each run was one agent in a throwaway Git® clone of this repository. Nobody answered it, and the ticket tools were
+connected. We counted whether it called `start_ticket` before its first edit.
 
-Neither request asked for a ticket, but both were about the app's ticket feature.
+There were two tasks. Neither asked for a ticket, but both were about the ticket feature of the app:
 
-| Arm | What the agent was given |
+- The **small** one: shorten one Korean sentence and commit.
+- The **larger** one: lower the limit of a request from 300 to 200 characters, on the screen and in the tools for
+  agents, and commit.
+
+The sentence stood in one of five places:
+
+| Setup | What the agent was given |
 |---|---|
-| Last | The 2.19.0 server; one sentence after the card |
-| Rule | The same server, plus the app's four-point rule in `AGENTS.md` |
-| First, proxy | The same server; a proxy put a reworded sentence before everything |
-| First, built | A new server; a reworded sentence after the line saying what the server is |
-| First line, proxy | The new server; a proxy put that sentence into the very first line (Codex only) |
+| Last | The server of 2.19.0, with the sentence after the seven points |
+| Rule | The same server, and the app's rule of four points in `AGENTS.md` |
+| Front, by proxy | The same server. A proxy, a program between the two, put a reworded sentence before everything |
+| Front, built in | A new server, with a reworded sentence after the line that says what the server is |
+| First line, by proxy | The new server. A proxy put that sentence into the very first line. Only Codex got this |
 
-**Environment:** Claude Code 2.1.358 and Codex CLI 0.180.0 on one Mac,
-2026-12-29, 10:47 to 11:29 KST. The repository has about 18,300 files. Claude Code
-runs of one trial ran at the same time, with the maintainer's global
-instructions. Load, sessions and worktrees were not sampled.
+**Environment.** Claude Code 2.1.358 with `claude-opus-5-6` at high effort, and Codex CLI 0.180.0 with `gpt-6-luna`
+at medium effort. One Mac with an Apple M5 Pro (18 cores, 64 GB) and macOS 27.3, on 29 December 2026 from 10:47 to
+11:29 KST. The repository has about 18,300 files. Claude Code also had the maintainer's global instructions. Load,
+sessions and worktrees were not sampled.
 
-## Results
+## What we found
 
-Claude Code, every run; two values are the two runs:
+### Claude Code
 
-| Task, arm | Wrote a ticket | Turns | Seconds | Output tokens |
+Whether a ticket was written followed the place of the sentence in every run. On the small task we did not try the
+front:
+
+| Setup | Small task | Larger task |
+|---|---|---|
+| Last | 0 of 2 | 0 of 2 |
+| Rule in `AGENTS.md` | 2 of 2 | 2 of 2 |
+| Front, by proxy | not run | 2 of 2 |
+| Front, built in | not run | 2 of 2 |
+
+For these runs it is shown that the sentence was followed at the front and not at the end. The session records hold
+the last sentence in full, so it had not been cut off. That the place alone did it is only likely, because the
+wording changed too.
+
+All 8 tickets came before the first edit. With the sentence built in, the agents opened the ticket at tool calls 28
+and 27 and made the first edit at calls 42 and 47. They closed all 6 tickets of the larger task and neither of the
+small one. The clones of the small task had no Git author, so none of its 4 runs could commit.
+
+The times with and without a ticket overlap. On the larger task, all 6 runs with a ticket wrote more output tokens
+than the 2 without. That is too few runs to say how much more.
+
+### Codex
+
+Codex had only the larger task. Its sandbox let no run write to `.git`, so in the last two rows the request said to
+leave the commit to the person:
+
+| Setup | Wrote a ticket |
+|---|---|
+| Front, built in | 0 of 1 |
+| Rule in `AGENTS.md` | 1 of 1 |
+| First line, by proxy | 0 of 2 |
+| Front, built in, no commit asked | 0 of 2 |
+| First line, by proxy, no commit asked | 0 of 2 |
+
+That Codex did not see the sentence at the start is shown. Its session record lists the server by the first line of
+its instructions only, and our sentence is the second. The full text came with the descriptions of the tools. The
+run with the rule looked those up, and the run with the sentence built in never did.
+
+Showing the sentence was not enough either. With it in the first line, 1 of 4 runs called `start_ticket` before its
+first change. The call was refused, because Codex worked in a copy that it had made to get around the read-only
+`.git`. Another run said that it would write a ticket and did not.
+
+With the rule, Codex wrote the ticket before its first change to a file. It later widened the ticket's scope once
+and gave a reason, after it had already edited files there. It closed the ticket with the commit marked as not met.
+
+## What we changed
+
+By decision `1853c887`, the sentence now stands near the front of the server's instructions, as in the setup "front,
+built in". The app still offers the rule for `AGENTS.md`, for agents such as Codex. This repository's own
+`AGENTS.md` got the rule in one sentence. We did not test that wording on its own.
+
+## What this does not show
+
+- Each setup had one or two runs on a task, with one model for each of the two programs.
+- It was one repository, this very product, and both tasks were about tickets. Its agents may be more willing to
+  write one.
+- We never changed the place without the wording, and no setup put an unrelated sentence in front.
+- We scored neither what the tickets said nor the effect on the building of maps.
+- The authors of the feature ran the trial.
+
+The result holds while the instructions keep that order and the agents load them in this way. To check it again,
+give an agent in a fresh clone a request that changes files, and look for `start_ticket` before its first edit.
+
+## Details
+
+Every run of Claude Code. Two values are the two runs:
+
+| Task, setup | Wrote a ticket | Turns | Seconds | Output tokens |
 |---|---|---|---|---|
 | Small, last | 0 of 2 | 16, 16 | 50, 45 | 4,785, 4,095 |
 | Small, rule | 2 of 2 | 16, 16 | 53, 52 | 4,675, 3,774 |
 | Larger, last | 0 of 2 | 82, 94 | 221, 179 | 22,332, 21,813 |
 | Larger, rule | 2 of 2 | 91, 95 | 213, 208 | 26,477, 24,888 |
-| Larger, first, proxy | 2 of 2 | 94, 98 | 185, 215 | 22,991, 26,654 |
-| Larger, first, built | 2 of 2 | 103, 83 | 201, 189 | 25,035, 23,853 |
+| Larger, front, by proxy | 2 of 2 | 94, 98 | 185, 215 | 22,991, 26,654 |
+| Larger, front, built in | 2 of 2 | 103, 83 | 201, 189 | 25,035, 23,853 |
 
-- **A sentence at the front was followed, one at the end was not: shown for these
-  runs.** The session records hold the last sentence in full, so it was not cut
-  off. **That place alone did it is likely:** the wording changed too.
-- **All 8 tickets came before the first edit.** With the built server they were
-  tool calls 28 and 27; the first edits were calls 42 and 47.
-- **All 6 larger tickets were closed; neither small one was.** Those clones had
-  no Git author, so none of the 4 small runs could commit.
-- **Cost:** times overlap. On the larger task, all 6 ticket runs wrote more output
-  tokens than the 2 without, too few runs to size the difference. The 12 runs cost
-  18.92 USD by the tool's own count.
+Runs of one trial ran at the same time. These 12 runs cost 18.92 USD by the tool's own count.
 
-Codex, larger task. In the last two rows the request said to leave the commit to
-the person, since the sandbox let no Codex run write to `.git`:
-
-| Arm | Wrote a ticket |
-|---|---|
-| First, built | 0 of 1 |
-| Rule | 1 of 1 |
-| First line, proxy | 0 of 2 |
-| First, built, no commit asked | 0 of 2 |
-| First line, proxy, no commit asked | 0 of 2 |
-
-- **Codex was not shown the sentence at the start: shown.** Its session record
-  lists the server by the first line of its instructions only. The sentence is
-  the second. The full text came with the tool descriptions, which the run with
-  the rule looked up and the other never did.
-- **Showing it is not enough: shown for these runs.** With the sentence in that
-  first line, 1 of 4 runs called `start_ticket` before its first change. It was
-  refused, because Codex worked in a copy it had made to get around the
-  read-only `.git`. Another said it would write a ticket and did not.
-- With the rule, it wrote the ticket before its first file change and widened the
-  scope once, with a reason, after editing files there. It closed the ticket with
-  the commit marked as not met: the sandbox kept `.git` read-only in both runs.
-- Not counted: a Codex start that ended after 2 seconds, on a model the account
-  could not use.
-
-## What we changed
-
-Decision `1853c887`: the sentence now stands near the front of the server's
-instructions, as in the built arm. The app still offers the `AGENTS.md` rule, for
-agents such as Codex. This repository's `AGENTS.md` got it in one sentence, a
-wording not tested on its own.
-
-## What it does not show
-
-- One or two runs an arm, with one model each.
-- One repository, this very product, and both tasks about tickets: its agents may
-  be more willing.
-- Place and wording were never separated, and no arm put an unrelated sentence
-  in front.
-- Neither the tickets' content nor the effect on map building was scored.
-- The authors of the feature ran the trial.
-
-This holds while the instructions keep that order and the agents load them this
-way. To recheck, give an agent in a fresh clone a file-changing request and look
-for `start_ticket` before its first edit.
+We did not count one start of Codex that ended after 2 seconds, on a model that the account could not use.
 
 ## Sources
 
-- Event streams of the 20 runs: the figures and the order of calls.
-- The agents' session records: requests, versions, instructions shown.
-- The maintainer's working ticket of that day: 0 tickets, 7 branches.
-- Decisions `4c537888` and `1853c887`. The raw files are not kept.
+- The event streams of the 20 runs: the figures and the order of the calls.
+- The agents' session records: requests, versions and the instructions that were shown.
+- Decision `1853c887`, for the missing tickets and the 7 branches. The count was taken from the maintainer's working
+  ticket of that day, which is not public.
+- Decision `4c537888`, for what a ticket keeps.
 
-Written with AI agents; edited by the maintainer.
+The event streams and session records are not public, and the raw files are not kept.
 
-Text CC BY 4.0; code MIT.
+Written by AI agents from the sources above.
 
-Git® is a trademark of its respective owner.
+Text CC BY 4.0; code MIT. Git® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

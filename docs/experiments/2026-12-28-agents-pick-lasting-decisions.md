@@ -1,5 +1,5 @@
 ---
-title: "Agents fell short at picking lasting decisions"
+title: "Of 16 picks each, two AI agents got 9 and 8 lasting decisions right; we had asked for 10"
 doc_type: experiment
 status: historical
 area: product
@@ -43,124 +43,124 @@ links:
   - docs/experiments/2026-12-29-a-record-of-the-fault-did-not-help.md
 ---
 
-# Agents fell short at picking lasting decisions
+# Of 16 picks each, two AI agents got 9 and 8 lasting decisions right; we had asked for 10
 
-## Question
+## In short
 
-Can an agent tell, from the text of a decision alone, which decisions later
-work will come back to? Not well enough here. Of 16 picks each, one agent got 9
-right and the other 8. The mark was 10; an even draw expects 4.8.
+When a team writes a decision down, can an AI agent tell from the text alone whether later work will come back to
+it? We gave two agents the same 80 decisions from our repository and had each pick 16. One got 9 right and the other 8.
+We had asked for at least 10, and a random draw would get 4.8 on average.
 
-## Why it mattered
+So no agent will pick the important decisions for us at the moment they are written. Each agent ran once. The
+project's current instructions were loaded in both, and they restate some of the decisions, which probably helped.
 
-A project memory that keeps only the core needs someone to pick that core when
-it is written. A core does exist here: the most cited fifth of 655 decision
-records holds 59% of the citations counted as below, and 155 have none.
+## Why we asked
 
-## Method
+We keep a record of each decision about Ontology Atlas, a desktop app in which people and AI agents keep one map of
+a codebase. There were 655 of them. A smaller memory, with only the decisions that later work comes back to, needs
+somebody to choose those when they are written.
 
-**Input.** 80 decision records, drawn at random from the 109 dated 2026-11-19
-to 2026-12-05. The agents saw each one's title, with its date, and at most the
-first 700 characters of its decision. References to other records were blanked.
+There is a group worth choosing. Counted as described below, the most cited fifth of the 655 records holds 59% of
+the citations, and 155 records have none.
 
-**Core.** A record that at least 5 other files cite: 24 of the 80. Change and
-release records and generated files were not counted as citing. Another 24 were
-cited by one file or none; the post calls these little cited.
+## How we tested
 
-**Task.** Name the 16 that later work is most likely to need again.
+We drew 80 records at random from the 109 that were written between 19 November and 5 December 2026. The agents saw
+the title and date of each, and at most the first 700 characters of the decision. We blanked out every reference to
+another record. The task was to name the 16 that later work is most likely to need again.
 
-**The mark.** At least 10 core records, and at most 2 little cited ones. It was
-written down seconds before the agents started, after the citation counts had
-been seen but before any pick.
+To score the picks, we counted how many other files cite each record. Records of changes and releases and generated
+files did not count. A **lasting** decision is one that at least 5 files cite, which was true of 24 of the 80.
+Another 24 were cited by one file or none. We call those **little cited**.
 
-**Runs.** Two agents, once each, with the same prompt. Their logs show that
-each opened only the file with the 80 texts.
+To pass, an agent had to name at least 10 lasting decisions and at most 2 little cited ones. We wrote this down
+seconds before the agents started. We had already seen the citation counts by then, but no pick.
 
-**Environment.** Claude Code 2.1.358 at high effort, on one computer, on
-2026-12-28 at 23:49 KST. Agent A ran `claude-opus-5-6`, agent B
-`claude-sonnet-5-6`. Hardware and system were read after the run. Load and
-other sessions were not recorded.
+Two agents ran once each with the same prompt. Their logs show that each opened only the file with the 80 texts.
 
-## Results
+**Environment.** Claude Code 2.1.358 at high effort on one Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS
+27.2.1, on 28 December 2026 at 23:49 KST. Agent A ran `claude-opus-5-6` and agent B `claude-sonnet-5-6`. We read the
+hardware and the system after the run. The load and other sessions were not recorded.
 
-| | Core, of 16 | Little cited, of 16 | Even draw does as well on core |
+## What we found
+
+Neither agent passed. Agent A named too few lasting decisions, and agent B failed on both counts:
+
+| | Lasting, of 16 picks | Little cited, of 16 picks | Chance that a random draw gets at least as many lasting ones |
 |---|---|---|---|
-| Mark | at least 10 | at most 2 | |
+| Needed | at least 10 | at most 2 | |
 | Agent A | 9 | 2 | 1.4% |
 | Agent B | 8 | 3 | about 5% |
-| Even draw, expected | 4.8 | 4.8 | |
+| Random draw, on average | 4.8 | 4.8 | |
 
-**Neither agent met the mark.** A missed on core records, B on both parts.
+Both did better than a random draw does on average. For agent B the margin is thin, since about one draw in 20 does
+as well. The two are also not independent answers, because 14 of their 16 picks were the same.
 
-**Both did better than an even draw expects.** For B the margin is thin: about
-one draw in 20 does as well.
+Both agents found the most cited of the 80 decisions and passed over the second:
 
-**The agents mostly agreed.** 14 of their 16 picks were the same, so they are
-not two independent answers.
-
-**Both missed a big one.** They picked the most cited of the 80, with 35 citing
-files, but not the second, with 32. Why is **unknown**.
-
-**Cost.** Each agent answered within 15 seconds, and its conversation ended at
-about 81,000 tokens. That is final size, not what was billed.
-
-### Found afterwards, on the same data
-
-This was not predicted and is a lead to test, not a result.
-
-A second script asked whether early use tells more than the text. Its yardstick
-was different, so its figures do not compare with the table above: at least two
-citations in dated documents more than seven days after the decision. 34 of the
-80 records had them.
-
-| Choice | Records | Used again later |
+| Decision | Cited by | Picked |
 |---|---|---|
-| Even draw, expected | 16 | 6.8 |
-| Most cited in the first seven days, ties drawn by lot | 16 | 11 on average |
-| Agent A's picks | 16 | 11 |
-| Agent B's picks | 16 | 9 |
-| A's picks also cited in the first seven days | 11 | 9 |
-| B's picks also cited in the first seven days | 11 | 7 |
+| The app gets a second kind of folder, for notes about an organization instead of code (`4a783c06`) | 35 files | By both |
+| The app ends leftover processes and removes merged working copies only when a person presses a button (`ed30a160`) | 32 files | By neither |
 
-Early use alone did no better than agent A. The two together look better, but
-on 11 records each.
+Why they missed the second is unknown.
+
+Each agent answered within 15 seconds. Each conversation ended at about 81,000 tokens, which is its final size and
+not what was billed.
 
 ## What we changed
 
-No product code. Atlas will not have an agent pick the core at the moment of
-writing. Letting a decision rise once it is used again is untested; that needs
-new records and a mark fixed first.
+No product code changed. Atlas will not have an agent pick the lasting decisions while they are being written.
 
-## What it does not show
+A decision could instead gain weight once later work uses it again. We have not tested that. It needs new records,
+and a mark that is set before the test.
 
-- **A blind pick.** The project's current instructions were loaded in both
-  agents, and agent A reported that they restate several of the decisions. On
-  the day a decision is written, no later rule restates it yet. This probably
-  helped both.
-- **Variance.** One run per agent. The gap between 9 and 8 says nothing about
-  the models.
-- **Real use.** A citation stands in for use. One made because an agent was told
-  to cite counts too; a record followed without a citation does not.
-- **Equal time.** The oldest records had 39 days to be cited, the newest 23. The
-  main count did not check that a citing file was younger than the record.
-- **Other material.** One repository, with finished records. Picking from raw
-  conversation was not tried.
-- **An outside check.** The same agent set the mark, wrote the scripts and
-  scored the picks.
+## What this does not show
+
+- The agents did not pick blind. The project's current instructions were loaded in both, and agent A reported that
+  they restate several of the decisions. On the day a decision is written, no later rule restates it yet.
+- Each agent ran once. The gap between 9 and 8 says nothing about the two models.
+- A citation only stands in for use. One that was made because an agent was told to cite counts too, and a decision
+  that was followed without a citation does not.
+- The records did not have equal time. The oldest had 39 days to be cited and the newest 23. The count did not check
+  that a citing file was younger than the record.
+- This was one repository with finished records. We did not try picking from raw conversations.
+- The same agent set the mark, wrote the scripts and scored the picks.
+
+## Details
+
+### A look at early use, after the result
+
+We did not predict this, so it is an idea to test and no result. A second script asked whether early use tells more
+than the text. It counted a record as used again when it had at least two citations in dated documents more than
+seven days after the decision. That was true of 34 of the 80. Because this measure differs, its figures cannot be
+compared with those above.
+
+| Choice | Records | Used again later |
+|---|---|---|
+| Random draw, on average | 16 | 6.8 |
+| Most cited in the first seven days, ties drawn by lot | 16 | 11 on average |
+| Agent A | 16 | 11 |
+| Agent B | 16 | 9 |
+| Picked by A and also cited in the first seven days | 11 | 9 |
+| Picked by B and also cited in the first seven days | 11 | 7 |
+
+Early use alone did no better than agent A. The two together look better, but on 11 records each.
 
 ## Sources
 
-- The decision records at commit `d7b66dff6e`: the texts and the citations.
-- The output of the drawing script, in the lead's log: the 655 records, their
-  spread and the sample.
-- The mark, and the output of the two scoring scripts, run again for this post
-  with the same figures. A separate recount of the 80 citation counts agreed.
-- The logs of the two agents: model, effort, version, files opened, picks and
-  tokens.
+- The decision records at commit `d7b66dff6e`, for the texts and the citations. The two examples come from a new
+  count at that commit, which gives the same 35 and 32.
+- The output of the script that drew the sample: the 655 records, their spread and the 80.
+- The mark, and the output of the two scoring scripts, which were run again for the first version of this post with
+  the same figures. A separate recount of the 80 citation counts agreed.
+- The logs of the two agents: model, effort, version, files opened, picks and tokens.
 
-The scripts, the texts and the answers were in a session folder that is removed
-after the work.
+The output, the mark and the logs are not public. The scripts, the texts and the answers were in a session folder
+that is removed after the work.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

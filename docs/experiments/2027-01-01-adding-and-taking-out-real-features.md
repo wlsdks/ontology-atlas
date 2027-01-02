@@ -1,5 +1,5 @@
 ---
-title: "No real feature came in by our frame, and taking one out leaves parts no check names"
+title: "None of 74 feature pull requests used our prescribed way to add a feature"
 doc_type: experiment
 status: historical
 area: product
@@ -58,112 +58,145 @@ links:
   - docs/research/2027-01-01-adding-and-removing-features.md
 ---
 
-# No real feature came in by our frame, and taking one out leaves parts no check names
+# None of 74 feature pull requests used our prescribed way to add a feature
 
-## Question
+## In short
 
-Atlas offers one way to add a small feature: one folder and one line in a list, a **listed feature**. Do real
-ones come in that way, and what does taking one out whole cost? None of 74 feature pull requests did.
-Agents took three features out in 4.0 to 15.9 minutes, but in two of them 15 of 25 edited places could have
-been forgotten with no check failing.
+We had built a fixed way to add a small feature to our app: one folder, and one line in a list. Do real features
+come in that way, and what does it cost to take one out again? None of 74 feature pull requests used it.
 
-## Why it mattered
+AI agents took three features out in 4.0 to 15.9 minutes, once each. For two of them, a script put 25 edited places
+back one by one. At 15, none of the checks that we ran failed. Three of those are tests that we did not run. We
+first changed only our documents. Whether a fixed place to plug features in lowers the cost is not tested.
 
-[The last trial](2026-12-25-architecture-change-trial-repeated.md) set its own test: if the next ten features
-still go round the frame, the frame is wrong.
+## Why we asked
 
-## Method
+In [the last trial](2026-12-25-architecture-change-trial-repeated.md) we tried our way to add small features to
+Ontology Atlas, a desktop app with a map of a codebase. The features were made for the test. We wrote down when to
+call the way wrong: if the next ten features still go round it.
 
-**Adding.** We asked Git® which lines of each `feat` pull request merged after `570f3d555f` still stand at
-`c69d00cfa9`, tests and generated files left out. A **place** is one unbroken run of such lines in a file that
-existed before.
+## How we tested
 
-**Undoing.** We reverted each feature pull request since 2026-12-27, and each `feat` or `fix` commit since
-2026-12-20, onto that commit with `git merge-tree`.
+**Adding.** We took the pull requests marked as a feature (`feat`) that were merged after commit `570f3d555f`. For
+each, we asked Git® which of its lines still stand at `c69d00cfa9`, without tests and generated files. A **place**
+is one unbroken run of such lines in a file that existed before.
 
-**Taking out.** Three agents each removed one feature in a throwaway worktree, from the same one-sentence brief.
-For the two smaller ones a script then put back each edited place alone and ran the type check, `knip` and the
-message contracts. Nothing was merged. Load, about 16, came from other sessions.
+**Undoing with Git.** We reverted each feature pull request since 27 December 2026, and each feature or repair
+commit since 20 December, onto `c69d00cfa9` with `git merge-tree`.
 
-## Results
+**Taking out with agents.** Three agents each removed one feature in a throwaway copy of the repository. Each got
+the same request of one sentence. For the two smaller features, a script then put back each edited place alone. It
+ran the type check, a search for unused code (`knip`) and the tests for the app's texts. A place is **silent** when
+none of them fails, so that none of them would tell an agent that forgot it. Nothing was merged.
 
-**No feature used the frame.** Shown. The list has held the same two since 2026-12-26.
+**Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, the Node.js® runtime 24.24.0 and Rust
+1.101.0. The removing agents ran Claude Opus at medium effort. The load was about 16 and came from other sessions.
 
-| Median per pull request | All 74 | 47 that touched at most 12 modules |
+## What we found
+
+### No feature used the list
+
+The list has held the same two features since 26 December. Our sign that the way is wrong was ten features going
+round it. The 74 pull requests are not 74 new features, since many change an existing one. They left lines in many
+existing files:
+
+| Median per pull request | All 74 | The 47 that touched at most 12 modules |
 |---|---|---|
 | New files still standing | 7 | 4 |
-| Existing files it left lines in | 20 (75th percentile 45) | 11 (19) |
-| Places | 69 | 48 |
+| Existing files with its lines | 20 (75th percentile 45) | 11 (75th percentile 19) |
+| Places in existing files | 69 | 48 |
 
-- The 47 are the nearest to single features. 79% of their lines stand in files of their own, yet 41 left ten or
-  more lines in one existing file. A rough classifier calls about half of those left lines logic and 6% imports.
-- The cost is spread thin: the ten most touched files hold 17% of 2,491 places, in 440 files.
-- Of 87 feature pull requests since 2026-12-27, 34 changed the Work screen and 32 `src-tauri/src/lib.rs`, which
-  grew from 1,838 to 2,486 lines in five days.
+The 47 are the nearest to single features. Of their lines, 79% stand in files of their own. Yet 41 of them left ten
+or more lines in one existing file.
 
-**Git does not undo a feature.** Shown. Of the 87, 2 reverted with no conflict and 3 with none in code. Of single
-commits, 72 of 860 `feat` and 991 of 3,240 `fix` reverted clean in code.
+### Git does not undo a feature
 
-**Agents take one out in minutes.** One run each:
+Of 87 feature pull requests, 2 could be reverted with no conflict, and 3 with none in code. Of single commits, 72 of
+860 feature commits and 991 of 3,240 repairs reverted without a conflict in code.
 
-| | Agent notices | Recent work on the start page | Own project folders in Work |
+### Agents take a feature out in minutes
+
+Each removal ran once:
+
+| | Notices from agents | Recent work on the start page | A person's own project folders |
 |---|---|---|---|
-| How it was built | listed | light | woven in |
+| How it was built | our way, in the list | light | woven into a screen |
 | Own lines, with tests | 2,742 | 606 | 381 |
 | Existing files edited | 42 | 18 | 15 |
 | Minutes | 15.9 | 4.6 | 4.0 |
 | Tokens | 335k | 202k | 199k |
 
-The listed one is the largest and oldest, so the ways are not compared.
+The notices are the largest and oldest of the three, so the table does not compare the ways of building.
 
-**The guide took too much and too little.** Shown. The lead first removed the notices by the guide alone. The checks
-named the page's leftovers, but not two things. The notices sent while the window is closed stand elsewhere, and
-would have stayed as dead code. The folder also held a disk notice and the switches of Moru, the app's companion,
-which would have gone without a word. The agent moved those two out first.
+Our guide says how to remove a listed feature. The main session first followed it alone for the notices, and it took
+out both too little and too much:
 
-**Of 25 places put back, 10 were noticed and 15 were silent (60%).** Shown. The silent ones:
-
-| Kind | Places |
+| | |
 |---|---|
-| Shared code widened for the feature | 6 |
+| What the guide said to remove | The feature's folder and its line. The checks then name what is left |
+| What would have stayed | The part that sends notices while the window is closed. It stands elsewhere, as dead code that no check named |
+| What would have gone without a word | A notice about disk space and the switches of Moru, the app's companion. They stood in the same folder |
+| What the agent did | It moved those two out first |
+
+### At 15 of 25 places, no check failed
+
+For the two smaller features, 10 of the 25 places were noticed and 15 (60%) were silent:
+
+| What the silent places were | Places |
+|---|---|
+| Shared code that had been widened for the feature | 6 |
 | Scripts and words of sample pictures | 3 |
 | Tests, which this run did not execute | 3 |
-| Words, four languages counted as one | 2 |
+| Words, four languages counted as one place | 2 |
 | A comment | 1 |
 
-**History is a hint, not a list.** In 33 past removals, the commits that wrote the removed files, plus whoever
-imports them, named 26% of the code files edited; 31% of the files named were right. For the two Work features
-they named 12 of 15 (folders) and 10 of 18 (recent work).
+The three tests would probably fail if they were run.
 
 ## What we changed
 
-Documents only, in the pull request of this post:
+We changed documents only:
 
-- The guide no longer says the checks name all that is left, and asks what else lives in the folder first.
-- Refit-3, the planned repair of these seams, puts the first seat in the list of Work and asks for two checks.
-- An idea proposes this drill before each release.
+- The guide no longer says that the checks name all that is left. It first asks what else lives in the folder.
+- The planned repair makes the first fixed place for features in the list of the Work screen, where agents' tasks
+  are shown. It also asks for two new checks.
+- A new idea proposes to take one feature out before each release, as a drill.
 
-This holds until features arrive through the list; `git log` of it shows that.
+The result holds until features arrive through the list. `git log` of that list shows when they do.
 
-## What it does not show
+## What this does not show
 
-- **Whether a seat in Work lowers the cost.** Untested, hence the verdict.
-- One agent per feature, no variance; we measured a frame we built.
-- No removal was seen in the running app, and the agents compiled no Rust.
-- A `feat` pull request often changes an existing feature. Many join several slices, which overstates conflicts.
-- The put-back count leaves out documents, stored choices and published pictures. The three tests would probably
-  fail if run.
-- **How many words are unread.** The last name of 186 of 14,449 message keys is nowhere in product code, but 164 fit
-  a name built at run time and 6 are read as a group.
-- Many of the 33 past removals dropped unused code, not a feature.
+- We did not test whether a fixed place in the Work screen lowers the cost. That is why we call the result
+  undecided.
+- One agent removed each feature, so we know nothing about the variance. We measured a way that we had built
+  ourselves.
+- Nobody looked at a removal in the running app, and the agents compiled no Rust.
+- A feature pull request often changes an existing feature. Many join several pieces of work, which overstates the
+  conflicts.
+- The count of silent places leaves out documents, stored choices and published pictures.
+
+## Details
+
+**Where the lines went.** The cost is spread thin: the ten most touched files hold 17% of the 2,491 places, which
+lie in 440 files. A rough classifier calls about half of the lines that the 41 left in one file logic, and 6%
+imports. Of the 87 feature pull requests since 27 December, 34 changed the Work screen and 32 changed
+`src-tauri/src/lib.rs`. That file grew from 1,838 to 2,486 lines in five days.
+
+**What history tells.** Past commits are a hint and not a list. In 33 past removals, we took the commits that had
+written the removed files, and the files that import them. Together they named 26% of the code files that were
+edited, and 31% of the files they named were right. Many of those 33 removals dropped unused code and not a feature.
+For two of our three features, history named 12 of 15 files (project folders) and 10 of 18 (recent work).
+
+**Words nobody reads.** We could not count them well. Of 14,449 message keys, 186 have a last name that is nowhere
+in product code. But 164 of those fit a name that is put together while the app runs, and 6 are read as a group.
 
 ## Sources
 
-- The trial's local archive: `feat.json`, `blame.json`, `backtest.json`, the put-back logs `s2.txt` and `s3.txt`,
-  the three patches and the scripts.
-- The lead's run notes: minutes, tokens and the removal by the guide.
+- The trial's own archive, which is not public: `feat.json`, `blame.json`, `backtest.json`, the logs of the places
+  put back (`s2.txt` and `s3.txt`), the three patches and the scripts.
+- The run notes of the main session: minutes, tokens and the removal by the guide. They are not public.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT.
-Git® is a trademark of its respective owner.
+Text CC BY 4.0; code MIT. Node.js® and Git® are trademarks of their respective owners.
+
+Reworded (2027-01-02): the first version is in the repository's history.

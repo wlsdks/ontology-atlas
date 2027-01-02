@@ -1,5 +1,5 @@
 ---
-title: "First removal drill: 2 of 12 places could be forgotten unseen"
+title: "In one feature removal our checks missed 2 of 12 leftovers, in another 6 of 12"
 doc_type: experiment
 status: historical
 area: product
@@ -50,66 +50,110 @@ links:
   - docs/specs/2026-12-27-refit.md
 ---
 
-# First removal drill: 2 of 12 places could be forgotten unseen
+# In one feature removal our checks missed 2 of 12 leftovers, in another 6 of 12
 
-## Question
+## In short
 
-When a feature is taken out, how much could stay behind with every check green, and did the day's repairs make that
-less? For one feature drawn by lot, 2 of 12 places (17%), under the limit of 30% set beforehand. That the repairs
-lowered it is not shown: an older removal, run again after them, went only from 7 silent places of 12 to 6 (50%),
-above the limit.
+When an agent takes a feature out of an app, parts of it can stay behind while the checks stay green. We measured
+how much could stay, and whether two repairs of the same day had made it less. For one feature drawn by lot, 2 of 12
+places (17%) could have been forgotten without one of our checks failing. Our limit was 30%.
 
-## Why it mattered
+That the repairs lowered the number is not shown. An older removal, run again after them, went only from 7 such
+places of 12 to 6 (50%), above the limit. So the result is undecided. A new command counts this and can judge the
+next removal. All this is one drawn feature and one run.
 
-[An earlier trial](2027-01-01-adding-and-taking-out-real-features.md) found that checks missed many leftovers. Two
-repairs followed the same day. The check for words no code reads became stricter, and the list of tasks on the Work
-screen got a **seat**: a fixed place where a feature plugs in.
+## Why we asked
 
-## Method
+An [earlier trial](2027-01-01-adding-and-taking-out-real-features.md) had found that our checks miss many leftovers
+of a removed feature.
 
-- **The drill.** `pnpm removal:drill` puts each file that a removal edited back alone in a temporary copy, then runs
-  the type check, dead-code check, lint, contract tests and related tests. A place is one file, or one group of words
-  in four languages. If no check names it, it is **silent**: an agent could forget it and nobody would know.
-  Documents, Rust and browser tests are not judged.
-- **The feature.** `--pick` drew from 955 feature commits of the last 30 days. We used the first of three draws, `4c13864d13`:
-  the search palette lists the app's screens, and offers the agent when nothing matches.
-- **The removals.** Two agents, A and B, got the same brief and did not see each other. Only B's removal went through
-  the drill, once. We compared A with B by reading the diffs.
-- **The replay.** The drill also ran twice on an older hand-made removal, "recent work" on the New task page.
+Two repairs followed the same day. The check for texts that no code reads became stricter. And in our app, the list
+of tasks on the Work screen got a **seat**, which is a fixed place where a feature plugs in.
 
-**Environment.** Agents ran Claude Sonnet 5.6, the lead Claude Opus 5.6. Load was read about a minute into the drill;
-sessions and worktrees were counted while writing.
+## How we tested
 
-## Results
+The command `pnpm removal:drill` takes a finished removal. In a temporary copy, it puts back one edited place at a
+time and runs the type check, the search for unused code, the lint, the contract tests and the related tests. A
+place is one file, or one group of texts in four languages. If no check fails, the place is **silent**: an agent
+could forget it and nobody would know. The command does not judge documents, Rust code or browser tests.
 
-**The drawn feature: 2 of 12 silent.** Shown. B edited 21 places (82 hunks) and deleted 3 files whole. Of the 21, 12
-were judged, 8 were documents or browser tests, and 1 differed only in comments. The drill took 257 s. The silent two:
+**The drawn feature.** The command drew from 955 feature commits of the last 30 days, and we used the first of three
+draws (`4c13864d13`). With this feature, the search also lists the app's screens, and it offers the agent when
+nothing matches.
 
-- A callback that a hook still returns and nobody reads.
-- A file of measured test durations, which its own command writes again. The drill now skips such files. Counted that
-  way, this run gives 1 of 11 (9%): a recount, not a new run.
+**The removals.** Two agents, A and B, removed it with the same instructions and did not see each other. Only the
+removal by B went through the command, once. We compared A with B by reading both changes.
 
-**The older removal: no change, then one place fewer.** The same patch each time:
+**The older removal.** We also ran the command twice on a removal that the earlier trial had checked by hand: the
+"recent work" part of the New task page.
 
-| "Recent work" | Silent, of the same 12 places |
+We had set two limits beforehand. At most 30% of the places may be silent, and the two agents may differ in at most
+a third of the files.
+
+**Environment.** Claude Sonnet 5.6 at medium effort for the agents and Claude Opus 5.6 for the main session, on one
+Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1. The load, 15.68, was read about a minute into the run.
+Sessions and worktrees were counted while we wrote.
+
+## What we found
+
+### The drawn feature: 2 of 12 silent
+
+Agent B edited 21 places and deleted 3 files. Of the 21, 12 could be judged. Another 8 were documents or browser
+tests, and 1 differed only in comments. The two silent places were:
+
+- A function that a shared part of the page still hands out and that nobody reads any more.
+- A file of measured test times, which its own command writes again.
+
+The command now skips files like the second. Counted that way, this run gives 1 of 11 (9%), but that is a recount
+and not a new run.
+
+### The older removal: 7, then 6
+
+The same removal was judged three times, over the same 12 places:
+
+| "Recent work" | Silent |
 |---|---|
-| By hand, before the repairs | 7 (58%) |
-| The drill at `455df7eb17`, after them | 7 (58%), the same seven |
-| The drill at `3bfe00d9b3` and its own repair, with the later word check | 6 (50%) |
+| By hand, before the two repairs | 7 (58%) |
+| By the command at `455df7eb17`, after them | 7 (58%), the same seven |
+| By the command at `3bfe00d9b3`, after the text check was repaired once more | 6 (50%) |
 
-- The first replay took 398 s. Its copy lacked the built Rust program, so 428 findings failed from the start and could
-  not name a place. The second took 394 s with the program in place and none failing: the other six stayed silent, so
-  they were not due to that.
-- Of the six left, three are the staged pictures of the website and three are screens of Work.
-- One silent place held five words. Shown: another file builds a name from `start.${choice}`, which excused every word
-  under `start`. The word check now reads what `choice` can be and names all five.
+The place that the last repair caught held five texts. Another file builds the name of a text from
+`start.${choice}`, and that had excused every text under `start`. The check now reads what `choice` can be, and it
+names all five.
 
-**The earlier 44% is on another scale.** That trial counted 15 of 25 places silent over two removals, or 11 (44%)
-without three tests not run and one comment, still divided by 25. Divided by the remaining 21, it is 52%. The drill
-divides by judged places and runs more checks.
+Of the six silent places that are left, three are staged pictures for the website and three are screens of Work.
 
-**Two agents agreed on 29 of 33 files.** Shown. One agent alone touched the other 4 (12%); the limit was a third. They
-took the same things out of the product code, and differ in names, comments and rewritten tests.
+### Two agents took out nearly the same things
+
+The two agents agreed on 29 of 33 files. Each of the other 4 (12%) was touched by one agent alone, which is within
+the limit of a third. In the product code they took out the same things. They differ in names, comments and
+rewritten tests. The command can judge none of the 4 files that one of them missed ("Details").
+
+## What we changed
+
+- The check for unread texts reads the possible values of a built name (`3bfe00d9b3`). It also named 18 more texts
+  that no screen can show, and they are gone in four languages.
+- The command puts the built Rust program in its copy and skips measured data.
+
+`pnpm removal:drill` on the next removal shows whether the result still holds.
+
+## What this does not show
+
+- It does not show that the repairs caused the lower number. The drawn feature is another one, in another part of
+  the app, and the way of counting changed.
+- It was one drawn feature and one run, so we know nothing about the variance. One more silent place would make it
+  25%.
+- Both agents may have missed the same thing, since they shared a model and instructions. Nobody tried either
+  removal in the app.
+- We built the command, the repairs and the limits ourselves.
+
+## Details
+
+**What the seat changed.** Taking the project folders out of the Work list had meant editing 15 existing files. Now
+it means deleting two folders and one line, apart from mentions in the guide. The drawn feature is not in that list,
+so the seat cannot explain its result.
+
+**The two agents:**
 
 | | A | B |
 |---|---|---|
@@ -119,37 +163,30 @@ took the same things out of the product code, and differ in names, comments and 
 | Files changed | 32 | 30 |
 | Missed, found by the other | 1 document | 2 documents, 1 browser test |
 
-The drill can judge none of the four misses. The missed browser test types into the removed rows, so it would likely
-fail; nobody ran it. Both agents ended with types, dead code and 2,765 contract tests green.
+Agent B's change had 82 separate parts. The missed browser test types into the removed rows, so it would likely
+fail, but nobody ran it. Both agents ended with the type check, the search for unused code and 2,765 contract tests
+green.
 
-**The seat in Work.** Taking project folders out of the list had meant editing 15 existing files. It now means
-deleting two folders and one line, the guide's mentions aside. The drawn feature is not in that list, so the seat
-cannot explain its result.
+**The runs of the command.** The run on the drawn feature took 257 s. The first run on the older removal took 398 s.
+Its copy lacked the built Rust program, so 428 findings failed from the start and could not name a place. The second
+took 394 s with the program in place and none failing. The other six places stayed silent there, so the missing
+program was not the cause.
 
-## What we changed
-
-- The word check reads the possible values of a built name (`3bfe00d9b3`). It also named 18 more words that no screen
-  can show; they are gone in four languages.
-- The drill puts the built Rust program in its copy and skips measured data.
-
-`pnpm removal:drill` on the next removal shows whether this still holds.
-
-## What it does not show
-
-- **That the repairs caused the drop.** The drawn feature is another one, in another part of the app, and the counting
-  changed.
-- One drawn feature, one drill run, no variance. One more silent place would make it 25%.
-- **What both agents missed.** They shared a model and a brief, so perhaps a blind spot. Nobody tried either removal in
-  the app.
-- We built the drill, the repairs and the limit ourselves.
+**The figure of the earlier trial is on another scale.** It counted 15 of 25 places silent over two removals.
+Without three tests that were not run and one comment, that is 11 (44%), still divided by 25. Divided by the 21 that
+remain, it is 52%. The command divides by the places it can judge, and it runs more checks.
 
 ## Sources
 
-- Local files: `drill-b.txt`, `drill-a.patch`, `drill-b.patch`, `t3.patch`, and the hand-made logs `s2.txt` and
-  `s3.txt`.
-- The lead's transcript: the draw, the replay, agent times and tokens, the load.
-- Commits `45a997360d` (first word check), `3d7c3dfa87` (the seat), `455df7eb17` (the drill) and `3bfe00d9b3`.
+- Files of the trial, which are not public: `drill-b.txt`, `drill-a.patch`, `drill-b.patch`, `t3.patch`, and the
+  logs made by hand, `s2.txt` and `s3.txt`.
+- The transcript of the main session: the draw, the runs on the older removal, the agents' times and tokens, and the
+  load. It is not public.
+- Commits `45a997360d` (the first repair of the text check), `3d7c3dfa87` (the seat), `455df7eb17` (the command) and
+  `3bfe00d9b3`.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

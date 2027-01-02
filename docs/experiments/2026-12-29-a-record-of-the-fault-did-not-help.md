@@ -1,5 +1,5 @@
 ---
-title: "A record of the fault did not help find the next one"
+title: "Given a record of a past bug, agents found the next one in 8 of 18 cases; without it, 11"
 doc_type: experiment
 status: historical
 area: product
@@ -45,120 +45,123 @@ links:
   - "#5478"
 ---
 
-# A record of the fault did not help find the next one
+# Given a record of a past bug, agents found the next one in 8 of 18 cases; without it, 11
 
-## Question
+## In short
 
-Does a written record of a kind of fault help an agent name the files where
-that kind comes up next? This trial did not show that it does. Agents with the
-record hit 8 of 18 kinds, agents without it hit 11, and the best script without
-a model hit 6. The record had to reach at least 9.
+Some kinds of bug come back. We wanted to know whether a short written record of such a kind helps an AI agent name
+the files where it comes up next. This trial did not show that it does. Agents with the record were right for 8 of
+18 kinds of bug, and agents without it for 11. A plain script was right for 6. The record had to reach at least 9.
 
-## Why it mattered
+We did not build the feature that depended on it. Each agent answered once per kind, so a small gain or a small loss
+would not have shown, and the trial does not prove that a record does harm.
 
-Atlas was to show an agent that closes a repair the nearest kinds of fault,
-with their records. That is only worth building if the record leads the agent
-to more of the right places.
+## Why we asked
 
-## Method
+An agent has just finished a repair. At that moment our app, Ontology Atlas, was to show it the nearest kinds of
+past bug, each with its record. That is only worth building if the record leads the agent to more of the right
+places.
 
-**Kinds.** This repository keeps pages on 23 kinds of fault that were repaired
-more than once. In 18 of them a later repair could be scored.
+## How we tested
 
-**Input.** For each kind, both arms got the first two repairs, as diffs with
-their commit messages, and the code as it stood at the second repair, without
-history. One arm also got a record of at most 180 words. Other agents had
-written it from those two repairs alone: the rule that was broken, why nothing
-stopped it, how to recognise it, and where else it can stand.
+This repository keeps a page on each of 23 kinds of bug that were repaired more than once. For 18 of them, a later
+repair existed that we could score against.
 
-**Task.** Name at most ten other files where the fault still stands or is most
-likely to come up next.
+For each kind, every agent got the first two repairs, as changes with their commit messages, and the code as it
+stood at the second repair, without its later history. Half of the agents also got a record of at most 180 words.
+Other agents had written it from those two repairs alone. It said which rule was broken, why nothing stopped it, how
+to recognise it and where else it can stand.
 
-**A hit.** At least one named file that stood there already, that neither
-repair touched, and that a repair more than a day later changed.
+The task was to name at most ten other files where the bug still stands or is most likely to come up next. A kind
+counted as **found** when at least one named file was right. A right file already stood there, neither repair had
+touched it, and a repair more than a day later changed it.
 
-**The mark.** At least 9 kinds with the record, at least 3 more than without
-it, and at least 3 more than the script. It was corrected before any answer
-existed, last from 8 to 9 kinds when a stronger script was found. That
-correction was committed about 3 minutes before the first answer.
+We also compared with a script that uses no model. It names the files that were most often changed together with
+those of the first two repairs.
 
-**The script.** It names the files most often changed together with those of
-the first two repairs. It was the best of four variants on these same kinds.
+The record had to meet three conditions: at least 9 kinds found, at least 3 more than without it, and at least 3
+more than the script. This was fixed before any answer existed ("Details").
 
-**Runs.** Three agents wrote six records each, and three agents per arm
-answered six kinds each, once. A script graded the answers.
+Three agents wrote six records each. Three agents with the record and three without it answered six kinds each,
+once. A script scored the answers.
 
-**Environment.** Claude Code 2.1.358 with `claude-sonnet-5-6` at high effort,
-on one computer. Its hardware and system were read after the run. Load and
-other sessions were not recorded.
+**Environment.** Claude Code 2.1.358 with `claude-sonnet-5-6` at high effort, on one Mac with an Apple M5 Pro (18
+cores, 48 GB) and macOS 27.2.1. We read the hardware and the system after the run. The load and other sessions were
+not recorded.
 
-## Results
+## What we found
+
+The record met none of the three conditions:
 
 | | With the record | Without it | Script |
 |---|---|---|---|
-| Kinds hit, of 18 | 8 | 11 | 6 |
+| Kinds found, of 18 | 8 | 11 | 6 |
 | Right files, of files counted | 14 of 166 | 17 of 154 | not counted |
 
-**The mark was not met,** on any of its three parts.
+The two groups differed on four kinds. Three were found only without the record, and none only with it:
 
-Four kinds differed:
-
-| Kind | Files that count | With | Without |
+| Kind of bug | Right files there were | Named with the record | Named without it |
 |---|---|---|---|
-| checks-miss-their-program | 3 | 0 | 1 |
-| git-asked-about-wrong-place | 7 | 0 | 2 |
-| keyboard-place-lost | 6 | 0 | 1 |
-| right-check-not-chosen | 9 | 3 | 2 |
+| A check fails with nothing broken, because the program or built site it needs is missing | 3 | 0 | 1 |
+| The app asks Git® about the wrong folder or branch | 7 | 0 | 2 |
+| After a press, the keyboard loses its place on the screen | 6 | 0 | 1 |
+| A change is merged because the check that would catch it was not chosen | 9 | 3 | 2 |
 
-Seven kinds tied at one or two right files in each arm, and the other seven
-were hit by neither.
+Take the second row. Both groups saw the same two repairs of it. Seven other files counted as right. The agent
+without the record named two of them, and the agent with it named none. Why the record went with a miss in these
+three kinds is unknown.
 
-**This does not show harm.** Three kinds were hit only without the record and
-none only with it. If the record made no difference, a split that uneven would
-still come up one time in four. Why those three were missed is **unknown**.
+Seven kinds tied, with one or two right files on each side. The other seven were found by neither.
 
-**Seen, not predicted.** Without the record, agents hit 11 kinds against the
-script's 6. Nobody predicted that, and it ran once. Whether asking an agent to
-look, given two linked repairs, is worth it needs its own test.
+This is no proof of harm. If the record made no difference at all, a split as uneven as three to none would still
+come up one time in four.
 
-**Cost.** The conversations ended at about 408,000 tokens for writing the
-records, 692,000 without the record and 774,000 with it, summed over three
-agents each. That is their final size, not what was billed; no price was read.
+One result we had not predicted. Agents without the record found 11 kinds and the script found 6. It ran once.
+Whether it is worth simply asking an agent to look, given two linked repairs, needs a test of its own.
 
 ## What we changed
 
-The feature is not built. The decision holds until a new trial, with its mark
-fixed before the first answer, shows a gain. The spec names one: give one agent
-an earlier repair of the same kind, and the other only its own repair.
+The feature is not built. That holds until a new trial, with its mark set before the first answer, shows a gain. The
+plan names one such trial: one agent gets an earlier repair of the same kind, and the other gets only its own
+repair.
 
-## What it does not show
+## What this does not show
 
-- **One run per arm and kind.** A small gain or a small loss would not be seen.
-- **Whether finding the link helps.** Both arms were handed two repairs already
-  known to be of one kind.
-- **What a record adds to bare code.** Commit messages can explain the cause,
-  and both arms could read them.
-- **Other records.** These were short, written by one model, and one was marked
-  weak by its writer.
-- **Faults nobody repaired.** A named file that has the fault but was never
-  repaired scores nothing.
-- **Other projects or labels.** One repository, with kinds labelled by one
+- Each kind was answered once with the record and once without it.
+- Both groups were handed two repairs already known to be of one kind. Whether finding that link helps was not
+  tested.
+- Commit messages can explain a cause, and both groups could read them. So we do not know what a record adds to bare
+  code.
+- The records were short and written by one model. Its writer marked one of them as weak.
+- A named file that has the bug but was never repaired counts as wrong.
+- This was one repository, and one agent had sorted the bugs into kinds.
+- Six kinds shared one conversation, in both groups alike, and the project's instructions were loaded in every
   agent.
-- **Clean separation.** Six kinds shared one conversation, in both arms alike,
-  and the project's instructions were loaded in every agent. Three of the 36
-  diffs were cut at 60,000 characters.
+- Three of the 36 changes that the agents got were cut off at 60,000 characters.
+
+## Details
+
+We corrected the mark more than once before the trial. The last correction raised it from 8 to 9 kinds, because we
+had found a stronger script. It was committed about 3 minutes before the first answer. That script was the best of
+four variants on these same 18 kinds.
+
+The conversations ended at about 408,000 tokens for writing the records, 692,000 without the record and 774,000 with
+it, each summed over three agents. That is their final size and not what was billed. We did not read a price.
 
 ## Sources
 
-- The spec "Rules that grow stronger" of 2026-12-29: the mark and its
-  corrections, in commits `2d273b5713`, `58836e6fe3` and `6e3c3cd9fa`.
-- The history up to commit `78e9dee4dc`, on the branch of pull request #5478,
-  not merged at the time: the repairs and the pages.
-- The grader's output: every hit and file count. The script's output: its hits.
+- The plan "Rules that grow stronger" of 29 December 2026: the mark and its corrections, in commits `2d273b5713`,
+  `58836e6fe3` and `6e3c3cd9fa`.
+- The history up to commit `78e9dee4dc`, on the branch of #5478, which was not merged at the time: the repairs and
+  the pages on the kinds of bug.
+- The output of the scoring script, with every hit and file count, and the output of the script without a model.
 - The logs of the nine agents: model, effort, version and tokens.
 
-The scripts, the answers and the records were in a session folder and are gone.
+The output and the logs are not public. The scripts, the answers and the records were in a session folder and are
+gone.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT.
+Text CC BY 4.0; code MIT. Git® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

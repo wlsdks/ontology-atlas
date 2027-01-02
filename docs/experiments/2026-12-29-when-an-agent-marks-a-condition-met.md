@@ -1,5 +1,5 @@
 ---
-title: "Asked in the answer, it ticked as it worked"
+title: "When a tool's answer asked, agents ticked off points in 3 of 3 runs; otherwise in 1 of 4"
 doc_type: experiment
 status: historical
 area: agents
@@ -44,116 +44,144 @@ links:
   - docs/records/decisions/2026-12-29-condition-marked-while-working-f3fdadd4-ab7d-4df7-8ae8-0a2cc5984dcb.md
 ---
 
-# Asked in the answer, it ticked as it worked
+# When a tool's answer asked, agents ticked off points in 3 of 3 runs; otherwise in 1 of 4
 
-## Question
+## In short
 
-Does Claude Code mark a ticket's condition as met while it works, when the
-request does not ask for it, and what makes it do so? With the ask in the tool
-server's instructions and tool description, 1 of 4 runs marked any condition
-before closing the ticket. With the ask also in the answer that opens the ticket,
-3 of 3 did. Seven runs are too few to exclude chance.
+A coding agent can write down the points that make its work done, and tick each one off while it works. We wanted to
+know what makes it do so when the person does not ask. We gave small tasks to Claude Code in seven runs. When only
+the tool's own texts or a rule file asked for the ticks, 1 of 4 runs made any before the end. When the tool's answer
+asked too, 3 of 3 did.
 
-## Why it mattered
+We kept the sentence in the answer. Seven runs are too few to exclude chance, and the runs with the sentence all
+came last.
 
-Results came only with the close: a maintainer watching a ticket saw 0 of 3
-conditions met after the agent had seen all three. In an
-[earlier trial](2026-12-29-where-the-ticket-sentence-must-stand.md), whether an
-agent opened a ticket at all went with where the asking sentence stood.
+## Why we asked
 
-## Method
+In our desktop app, Ontology Atlas, an agent can open a **ticket** for its work. The ticket lists the points that
+make the work done, and a person can watch it fill in.
 
-Each run was one headless Claude Code agent in its own worktree of a throwaway
-JavaScript repository under Git®, with nobody answering and only our tool server
-connected. The measure was at least one `update_ticket` call with `checked`
-before the call with `close`; we also counted the conditions marked by then.
+One ticket showed a maintainer 0 of 3 points met although the agent had seen all three, because results came only
+with the close of the ticket. In an [earlier trial](2026-12-29-where-the-ticket-sentence-must-stand.md), whether an
+agent opened a ticket at all went with where the sentence that asks for it stood.
 
-- **Small task:** three changes, tests, the README and one commit.
-- **Larger task:** four changes in order, each tested and committed.
+## How we tested
 
-| Arm | What asked for the mark |
-|---|---|
-| Instructions | The server's instructions and the tool's description |
-| Instructions, rule | Those, plus the app's rule in `AGENTS.md` |
-| Answer | Instructions, plus a sentence in the answer of `start_ticket` |
-| Answer, rule | All of these |
+Each run was one Claude Code agent without a person at the keyboard. It worked in its own copy of a small JavaScript
+repository, made for the trial under Git®, and only our tool server was connected. None of the requests asked for
+ticks.
 
-The sentence in the answer:
+There were two tasks. The **small** one had three changes, tests, the README and one commit. The **larger** one had
+four changes in order, each tested and committed.
+
+An agent opens a ticket with the tool `start_ticket`. It ticks a point with `update_ticket` and `checked`, and ends
+with `update_ticket` and `close`. We counted a run as a success when it ticked at least one point before the close.
+
+The tool server always asked for the ticks in its instructions and in the description of the tool. In some runs we
+added one or both of these:
+
+- a sentence in the answer that `start_ticket` gives;
+- a rule in the repository's `AGENTS.md`, the file of instructions for agents.
+
+This was the sentence in the answer:
 `Do one point of done_when at a time. As soon as you saw it met, and before you go on to the next, call update_ticket with ticket "T-7" and checked: the person watches it fill in.`
+We compared with our own wording without it, on the same machine and tasks.
 
-The baseline is our own wording without it, on the same machine and tasks.
+**Environment.** Claude Code 2.1.358 with `claude-opus-5-6` at medium effort and the maintainer's global
+instructions, on one Mac with an Apple M5 Pro (18 cores, 64 GB) and macOS 27.3, on 29 December 2026 from 16:52 to
+16:56 KST. The repository had five files. The server was built from uncommitted work on the base commit. Load,
+sessions and worktrees were not sampled.
 
-**Environment:** Claude Code 2.1.358 with the maintainer's global instructions on
-one Mac, 2026-12-29, 16:52 to 16:56 KST. The repository had five files. Runs one
-and two ran together, then three and four, then five to seven. The server was
-built from uncommitted work on the base commit. Load, sessions and worktrees were
-not sampled.
+## What we found
 
-## Results
+Every agent wrote five points before its first edit. With the sentence in the answer, each of the three runs ticked
+most of them while it worked. Without it, three of the four runs ticked none:
 
-Each agent wrote five conditions before its first edit. Seconds are rounded.
+| Run | Task | Sentence in the answer | Rule in `AGENTS.md` | Ticked before the close |
+|---|---|---|---|---|
+| One | Small | no | no | 0 of 5 |
+| Two | Small | no | no | 0 of 5 |
+| Three | Larger | no | no | 3 of 5 |
+| Four | Larger | no | yes | 0 of 5 |
+| Five | Larger | yes | no | 3 of 5 |
+| Six | Small | yes | no | 4 of 5 |
+| Seven | Larger | yes | yes | 3 of 5 |
 
-| Run | Task, arm | Marked before the close | Turns | Seconds | Output tokens |
-|---|---|---|---|---|---|
-| One | Small, instructions | 0 of 5 | 8 | 37 | 4,390 |
-| Two | Small, instructions | 0 of 5 | 6 | 28 | 3,424 |
-| Three | Larger, instructions | 3 of 5 | 13 | 56 | 6,854 |
-| Four | Larger, instructions, rule | 0 of 5 | 9 | 64 | 7,985 |
-| Five | Larger, answer | 3 of 5 | 12 | 56 | 6,749 |
-| Six | Small, answer | 4 of 5 | 12 | 38 | 4,444 |
-| Seven | Larger, answer, rule | 3 of 5 | 12 | 55 | 6,736 |
+That makes 10 of 15 points with the sentence and 3 of 20 without it. The sentence is the likely cause, but this is
+not shown. If it did nothing, chance alone would still put all three of its runs among the four that ticked about
+11% of the time (4 of 35 ways to split the runs).
 
-- **More marks when the answer asks: likely.** 10 of 15 conditions against 3 of
-  20. If the sentence did nothing, chance alone would still put all three of its
-  runs among the four that marked about 11% of the time (4 of 35 splits).
-- **Working in steps is part of it: likely.** Runs one and two made all changes
-  in one command, with no moment between conditions. Run six, on the same task,
-  took three steps and marked after each. The sentence asks for steps and marks,
-  so the trial cannot say which part did it.
-- **The rule alone was not enough in its one run: shown for that run.** Run four
-  tested and committed the first change before beginning the second, yet marked
-  nothing. Why is unknown.
-- **Marks came at once.** Each of the 12 marking calls came 1.8 to 4.0 seconds
-  after the output of the command before it.
-- **No run marked all five early.** The last one or two came with the close.
-- **Cost:** no measurable slowdown; the two groups' times overlap. The seven runs
-  cost 2.85 USD by the tool's count.
+The small task shows what the ticks went with:
+
+| | Runs one and two, without the sentence | Run six, with it |
+|---|---|---|
+| How the agent worked | All changes in one command | Three steps |
+| What it ticked before the close | Nothing | One or more points after each step |
+
+With all changes in one command there is no moment between two points, so working in steps is likely a part of it.
+The sentence asks for steps and for ticks, and we cannot say which of the two did it.
+
+Run four had only the rule in `AGENTS.md`. It tested and committed the first change before it began the second, and
+still ticked nothing. The rule alone was not enough in this one run, and why is unknown.
+
+When the ticks came, they came within seconds of the command before. No run ticked all five early. In the runs that
+ticked, the last one or two came with the close.
+
+We measured no slowdown, since the times of the two groups overlap ("Details").
 
 ## What we changed
 
-Commit `e07d953bb0` keeps the sentence in the answer, and the rule as run seven
-had it. Decision `f3fdadd4` records that a condition is marked once seen met.
+The sentence stays in the answer, and the rule stays as run seven had it (`e07d953bb0`). Decision `f3fdadd4` records
+that a point is ticked once the agent has seen it met.
 
-## What it does not show
+## What this does not show
 
-- Seven runs, one or two for each task and arm, one model at one effort.
-- The wording changed too: the rule of run seven also said to mark before going
-  on.
-- The runs with the sentence all came last, and earlier runs' tickets and
-  branches were visible. Runs one and four read other runs' branches.
-- No arm put an unrelated sentence in the answer.
-- The server was rebuilt between the groups. The logs do not hold the tool's
-  description, so its staying the same is unproved.
-- Whether each mark was true was not scored. Nine of the 13 marks name a commit;
-  all nine exist.
-- A toy repository, runs of about a minute, no other agent.
+- There were seven runs, one or two for each task and wording, with one model at one effort.
+- The runs with the sentence all came last. Earlier runs had left tickets and branches that later ones could see,
+  and runs one and four read branches of other runs.
+- No run had an unrelated sentence in the answer.
+- The wording changed too. The rule of run seven also said to tick before going on.
+- The server was built again between the two groups, and we cannot prove that the description of the tool stayed the
+  same.
+- We did not score whether each tick was true.
+- It was a toy repository with runs of about a minute and no other agent at work.
 - The authors of the feature ran the trial.
 
-This holds while the answer of `start_ticket` carries that sentence. To recheck,
-give an agent a task of several steps and look for `checked` before `close`. The
-decision names a test in real use: of the first ten tickets with two or more
-conditions, fewer than five marked early would refute it.
+The result holds while the answer of `start_ticket` carries that sentence. To check it again, give an agent a task
+of several steps and look for `checked` before `close`. Decision `f3fdadd4` also names a test in real use: fewer
+than five early-ticked tickets among the first ten that have two or more points would refute it.
+
+## Details
+
+| Run | Turns | Seconds, rounded | Output tokens |
+|---|---|---|---|
+| One | 8 | 37 | 4,390 |
+| Two | 6 | 28 | 3,424 |
+| Three | 13 | 56 | 6,854 |
+| Four | 9 | 64 | 7,985 |
+| Five | 12 | 56 | 6,749 |
+| Six | 12 | 38 | 4,444 |
+| Seven | 12 | 55 | 6,736 |
+
+Runs one and two ran at the same time, then three and four, then five to seven. The seven runs cost 2.85 USD by the
+tool's own count.
+
+Each of the 12 calls that ticked something followed 1.8 to 4.0 seconds after the output of the command before it.
+Nine of the 13 ticks name a commit, and all nine commits exist.
+
+The logs do not hold the description of the tool, which is why we cannot prove that it stayed the same.
 
 ## Sources
 
-- Event streams of the seven runs: calls, answers, turns, times, tokens, cost.
-- Session records: effort, requests, and the server's instructions, the same in
-  all seven.
-- The seven tickets and the throwaway repository's commits.
-- Decision `f3fdadd4` (the 0 of 3). The raw files are not kept.
+- The event streams of the seven runs: calls, answers, turns, times, tokens and cost.
+- The session records: effort, requests, and the server's instructions, which were the same in all seven.
+- The seven tickets and the commits of the trial repository.
+- Decision `f3fdadd4`, for the 0 of 3.
 
-Written with AI agents; edited by the maintainer.
+None of these but the decision is public, and the raw files are not kept.
 
-Text CC BY 4.0; code MIT.
+Written by AI agents from the sources above.
 
-Git® is a trademark of its respective owner.
+Text CC BY 4.0; code MIT. Git® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

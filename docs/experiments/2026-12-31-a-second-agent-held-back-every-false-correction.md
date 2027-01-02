@@ -1,5 +1,5 @@
 ---
-title: "All 4 false corrections held back, with 6 right ones"
+title: "A second AI agent doubted all 4 false corrections, and 6 of the 33 right ones"
 doc_type: experiment
 status: historical
 area: agents
@@ -59,108 +59,128 @@ links:
   - docs/records/decisions/2026-12-31-review-read-by-an-agent-first-aa8a4f06-c5df-4c00-94cc-246f6c71a12d.md
 ---
 
-# All 4 false corrections held back, with 6 right ones
+# A second AI agent doubted all 4 false corrections, and 6 of the 33 right ones
 
-## Question
+## In short
 
-When an agent proposes a correction to a description whose code moved, how often is
-the correction false, and does a second agent that tries to disprove each one
-stop the false ones without holding back too many right ones? With Opus, a blind
-judge found a false statement in 3 of 45 corrections in one trial and 4 of 37 in
-the next. The second agent, tried only in the second trial, doubted all 4 false
-ones and 6 of the 33 right ones; the 27 it passed were all right, too few to call
-the false rate under 5 %.
+When code changes, text that describes it may become wrong. An AI agent can propose a correction, which can be false
+too. We wanted to know how often, and whether a second agent that tries to refute each one stops the false ones. In
+one trial 3 of 45 corrections were false, in the next 4 of 37. There the second agent doubted all 4 false and 6 of
+the 33 right ones.
 
-## Why it mattered
+We ship both agents, and a person accepts each correction. The app is stricter and would hold back 11 of the 33,
+more than our limit. The 27 that passed were all right, too few to say under 5% are false. The judge was another AI
+agent.
 
-Review asks a person about each description whose cited code changed. An agent that
-reads them first leaves only what is wrong, with words to accept, and a false
-sentence could be accepted that way.
+## Why we asked
 
-## Method
+Ontology Atlas, our desktop app, keeps a map of a codebase as documents that describe the code. When code that a
+document cites has changed, a page called Review asks a person whether the document still holds.
 
-Both trials used this repository's own concept documents and code. The first
-agent got each document and the diff of its cited file, could read code but not
-write, and answered accurate, outdated or cannot tell, with up to three
-replacements. The pass marks were written down before each trial.
+An agent that reads these documents first could leave the person only what is wrong, with new words to accept. That
+way the person might also accept a false sentence.
 
-- **Trial 1**: 40 questions on 39 concepts, for Opus and Sonnet: 20 past commits
-  that changed a document and its code together, picked by hand from 34 drawn, and
-  20 open questions drawn at random.
-- **Trial 2**: the 38 other open questions with a diff under 30 kB, read by Opus
-  with a brief that now warned against "always" and "every". A second Opus run
-  got only the old and new words and the file names, and tried to break each claim.
+## How we tested
 
-A third Opus run judged every document and correction against the code, not told
-which model wrote a correction or which were doubted. Each arm ran once. The
-machine in `environment` was read after the trials; the load, which the times
-depend on, and the Claude Code version were not logged. Trial 2 read commit `3fcd88f386`.
+Both trials used the documents and the code of our own repository. The first agent got each document and the change
+in the file it cites. It could read code and write nothing. It answered accurate, outdated or cannot tell, and could
+propose up to three new sentences.
 
-## Results
+- **First trial:** 40 questions on 39 documents, answered once by Claude Opus and once by Claude Sonnet. Twenty came
+  from past commits that had changed a document and its code together, picked by hand from 34 drawn. The other 20
+  were open questions drawn at random.
+- **Second trial:** the 38 other open questions whose change was under 30 kB, answered by Opus. The false
+  corrections of the first trial had mostly claimed more than the code does, with words such as "always" and
+  "every". The instructions now warned against those words. A second Opus agent then tried to break each correction.
+  It saw only the old and new words and the file names.
+
+A third Opus agent judged every document and every correction against the code. Nobody told it which model had
+written a correction or which ones had been doubted.
+
+We wrote the marks down before each trial. At most 5% of the corrections may be false, and at least 80% must be
+right as written. The second agent may hold back at most 25% of the right ones.
+
+**Environment.** `claude-opus-5-6` and `claude-sonnet-5-6` at their default effort, and the judge at high effort, on
+one Mac with an Apple M5 Pro (18 cores, 64 GB) and macOS 27.3. The machine was read after the trials. The load, on
+which the times depend, and the version of Claude Code were not logged. The second trial read commit `3fcd88f386`.
+
+## What we found
+
+Without a second agent, neither model met the mark of 5% false corrections. Of those that the second agent let pass,
+none was false. A correction could also be neither false nor right as written, so the figures of the first trial do
+not add up to all:
 
 | Corrections | Proposed | False | Right as written |
 |---|---|---|---|
-| Trial 1, Opus | 45 | 3 (7 %) | 41 (91 %) |
-| Trial 1, Sonnet | 42 | 9 (21 %) | 32 (76 %) |
-| Trial 2, Opus, all | 37 | 4 (11 %) | 33 (89 %) |
-| Trial 2, passed by the second agent | 27 | 0 | 27 |
-| Trial 2, doubted by it | 10 | 4 | 6 |
+| First trial, Opus | 45 | 3 (7%) | 41 (91%) |
+| First trial, Sonnet | 42 | 9 (21%) | 32 (76%) |
+| Second trial, Opus, all | 37 | 4 (11%) | 33 (89%) |
+| Second trial, passed by the second agent | 27 | 0 | 27 |
+| Second trial, doubted by the second agent | 10 | 4 | 6 |
 
-The marks were at most 5 % false and at least 80 % right. No arm met the first
-without a second agent.
+It is shown that the doubts found the false ones. If 10 of the 37 had been doubted at random, all 4 false ones would
+be among them about 0.3% of the time. In 3 of the 4, the second agent and the judge named the same fault. In the
+fourth, the second agent doubted a sentence that the judge called correct.
 
-**The doubts found the false ones (shown).** Had 10 of 37 been doubted at random,
-all 4 false ones would be among them about 0.3 % of the time. In 3 of the 4 both
-named the same fault; in the fourth the second agent doubted a sentence the judge
-called correct.
+The new warning did not visibly lower the share of false corrections: 3 of 45 before it and 4 of 37 after, on
+different questions. We do not know why. In 3 of the 4, the false claim already stood in the old sentence.
 
-**The new wording did not visibly lower the false rate (unknown why).** It was
-3 of 45 before and 4 of 37 after, on different questions. In 3 of the 4, the false
-claim already stood in the old sentence.
+### How many right corrections it held back
 
-**Withholding by document costs more.** Counted by correction, 6 of 33 right ones
-were withheld (18 %; the mark was at most 25 %). The shipped rule withholds all of
-a document's corrections once one is doubted. On the same answers it offers 22,
-all right, and withholds 11 of 33 right ones (33 %), missing that mark.
+Counted one by one, it held back 6 of 33 right corrections (18%), which is within the mark of 25%. The app is
+stricter. Once one correction is doubted, it holds back all corrections of that document. With that rule the same
+answers give 22 corrections to accept, all of them right, and hold back 11 of the 33 right ones (33%). That misses
+the mark.
 
-**"Accurate" is the weaker answer.** The judge found 5 of the 12 documents Opus
-called accurate in trial 1 outdated, and 3 of 10 in trial 2, where it called 31 of
-38 outdated.
+### "Accurate" is the weaker answer
 
-Trial 1 cost $32.13: Opus $10.13, Sonnet $3.94, judge $18.06. Trial 2 cost $13.69
-for both agents (first $7.11, second $6.58) and $12.33 for the judge. There, a
-batch of 8 or 10 took 94 to 123 s to read and 55 to 114 s to doubt.
+The second agent reads corrections only. Where the first agent calls a document accurate, no second agent looks. In
+the first trial Opus said so of 12 documents, and the judge found 5 of them outdated. In the second trial it was 3
+of 10. In all, this post's data counts 31 of the 38 documents of that trial as outdated.
 
 ## What we changed
 
-Decision `aa8a4f06-c5df-4c00-94cc-246f6c71a12d` adopts both agents. A person
-accepts each correction; a doubted one shows the reason in place of the button.
-"Accurate" is shown as "Nothing wrong after this change", with an Undo.
+Decision `aa8a4f06-c5df-4c00-94cc-246f6c71a12d` adopts both agents. A person accepts each correction. Where one is
+doubted, the reason stands in the place of the button. "Accurate" is shown as "Nothing wrong after this change",
+with an Undo.
 
-## What it does not show
+## What this does not show
 
-- The judge is a model of the same family as both agents, not a person, and may
-  share their mistakes. Nobody settled the 6 doubts it did not share.
-- 27 is few: a true false rate of about 10 % would still show none about one
-  time in twenty.
-- One repository, one run per arm. The feature's authors ran the trials.
-- Seven of trial 2's 38 concepts had appeared in trial 1 as older versions.
-  Without them, 24 passed, all right, and 9 were doubted, 3 of them false.
-- No second agent was tried on Sonnet's corrections, nor a do-nothing check.
-- The agents used plain file tools, not the app's own, and saw one file's diff
-  per document.
+- The judge is not a person but a model of the same family as both agents, and it may share their mistakes. It
+  disagreed with 6 of the doubts, and nobody settled those.
+- 27 corrections are few. If about 10% were false in truth, we would still see none about one time in twenty.
+- It was one repository with one run for each setup, and the authors of the feature ran the trials.
+- Seven of the 38 documents in the second trial had been in the first, as older versions ("Details").
+- We tried no second agent on the corrections by Sonnet, and no check that does nothing beside the real one.
+- The agents used plain file tools and not those of the app. They saw the change of one file per document.
 
-The result holds while both briefs read as in commit `2e54efd1e5`;
-`git diff 2e54efd1e5 HEAD -- '*recheck-brief.ts' '*recheck-second-reader.ts'`
-shows whether they do.
+The result holds while the instructions of both agents read as in commit `2e54efd1e5`.
+`git diff 2e54efd1e5 HEAD -- '*recheck-brief.ts' '*recheck-second-reader.ts'` shows whether they do.
+
+## Details
+
+What the trials cost:
+
+| | First agent | Second agent | Judge | Together |
+|---|---|---|---|---|
+| First trial | Opus $10.13, Sonnet $3.94 | none | $18.06 | $32.13 |
+| Second trial | $7.11 | $6.58 | $12.33 | $13.69 without the judge |
+
+In the second trial, a batch of 8 or 10 took 94 to 123 s to read and 55 to 114 s to doubt.
+
+Without the seven documents that had been in the first trial, 24 corrections passed in the second, all right. Nine
+were doubted, 3 of them false.
 
 ## Sources
 
-- Both trials' marks, questions, agent replies, judge files and logs, recounted for
-  this post and kept outside the repository. Withholding by document is computed
-  from them.
-- Decision `aa8a4f06-c5df-4c00-94cc-246f6c71a12d` and its spec.
+- The marks, questions, replies, judge files and logs of both trials, counted again for the first version of this
+  post and kept outside the repository, not public. What is held back by document is computed from them.
+- Decision `aa8a4f06-c5df-4c00-94cc-246f6c71a12d` and its plan, "Review read by an agent first".
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it said that the first agent called 31 of the 38 documents of the second trial outdated. It called 28 outdated and 10 accurate, as the plan's table says. That the 31 is the judge's count is inferred: the 28 and the 3 of 10 that the judge found outdated make 31. The judge's files are not public and were not read again.
