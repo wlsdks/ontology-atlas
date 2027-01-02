@@ -88,6 +88,23 @@ impl TakenNames {
         self.all.iter().any(|(_, there)| there == name)
     }
 
+    /// The form two names have in common where the disk takes them for one file.
+    pub(crate) fn form(&self, name: &str) -> String {
+        self.compared.form(name)
+    }
+
+    /// Another branch in a folder of `name` that is spelled in other letters. On a disk that takes both
+    /// for one folder Git would give the branch that folder's spelling, and its settings the asked one.
+    pub(crate) fn in_folder_of_other_letters(&self, name: &str, branch: &str) -> Option<&str> {
+        let others = self.all.iter().map(|(_, there)| there.as_str());
+        let mut others = others.filter(|there| *there != branch);
+        others.find(|there| {
+            folders_of(there).zip(folders_of(name)).any(|(one, other)| {
+                one != other && self.compared.form(one) == self.compared.form(other)
+            })
+        })
+    }
+
     /// The disk takes two names for one file.
     pub(crate) fn is_one_file(&self, one: &str, other: &str) -> bool {
         self.compared.form(one) == self.compared.form(other)
@@ -103,6 +120,11 @@ impl TakenNames {
         let mut asked = self.all.iter().filter(|(_, name)| is_asked(name));
         asked.find(taken).map(|(_, name)| name.as_str())
     }
+}
+
+/// `a` and `a/b` of `a/b/c`.
+fn folders_of(name: &str) -> impl Iterator<Item = &str> {
+    name.match_indices('/').map(|(at, _)| &name[..at])
 }
 
 fn all(top: &Path) -> Result<Vec<String>, String> {

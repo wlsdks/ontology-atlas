@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use act_door::{Became, Claim, Cleared, OfferOf, Performs, Record, Turn};
 use atlas_contract::{Budget, Halt, wire};
+use confined_files::is_same_folder;
+use git_calls::branch_checkout::branches_in_use;
 use git_calls::changed::Changed;
 use git_calls::runner::run_git;
 use granted_vault::AskedVault;
@@ -17,7 +19,7 @@ use crate::git_answers::{change, commit_of, is_made, require_unlocked_settings};
 use crate::here::{require_nothing_unfinished, top_of};
 use crate::operations::{BranchRename, BranchRenameInput};
 use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen};
-use crate::switching::{branch_settings, claims_of, elsewhere};
+use crate::switching::{branch_settings, claims_of};
 
 #[cfg(test)]
 mod tests;
@@ -52,6 +54,8 @@ pub(crate) struct Renameable {
     tip: String,
     /// The two names differ in their letters' case alone, on a disk that takes them for one file.
     shares_its_file: bool,
+    /// `HEAD` of this checkout names it as it was typed, which Git would not take along.
+    here_in_other_letters: bool,
     /// The remote whose branch of this very name it follows.
     followed: Option<String>,
     /// Never an address the page named: one of the repository's own remotes.
@@ -84,22 +88,47 @@ impl ToRename {
             let branch = other.to_string();
             return Err(BranchRefusal::NameTaken { branch }.into());
         }
-        elsewhere::require_not_open(&top, &self.branch)?;
+        if let Some(other) = taken.in_folder_of_other_letters(&self.name, &self.branch) {
+            let branch = other.to_string();
+            return Err(BranchRefusal::NameTaken { branch }.into());
+        }
+        let here_as = self.name_here(&top, &taken)?;
         // An unfinished rebase here gives the branch back by the name it noted.
-        if elsewhere::opened_in(&top, &self.branch, None)?.is_some() {
+        if here_as.is_some() {
             require_nothing_unfinished(&top)?;
         }
         require_unlocked_settings(&top)?;
         Ok(Renameable {
             tip,
             followed: followed_by_name(&top, &self.branch)?,
+            here_in_other_letters: here_as.is_some_and(|name| name != self.branch),
             follow: match &self.follow {
-                Some(remote) => is_remote(&top, remote)?.then(|| remote.clone()),
-                None => None,
+                Some(remote) if is_remote(&top, remote)? => Some(remote.clone()),
+                _ => None,
             },
             shares_its_file: taken.is_one_file(&self.name, &self.branch),
             top,
         })
+    }
+
+    /// How `HEAD` of this checkout spells the branch, where it has it. Refused where another one has it.
+    fn name_here(&self, top: &Path, taken: &TakenNames) -> Result<Option<String>, Halted> {
+        let wanted = taken.form(&self.branch);
+        let in_use = branches_in_use(top).map_err(|_| BranchActFailure::GitStopped)?;
+        let having = in_use.into_iter();
+        let mut having = having.filter(|(name, _)| taken.form(name) == wanted);
+        let mut here = None;
+        having.try_for_each(|(name, folder)| {
+            if is_same_folder(&folder, top) {
+                here = Some(name);
+                return Ok(());
+            }
+            Err(BranchRefusal::OpenElsewhere {
+                branch: self.branch.clone(),
+                folder: folder.to_string_lossy().into_owned(),
+            })
+        })?;
+        Ok(here)
     }
 
     fn rename(
@@ -125,10 +154,20 @@ impl ToRename {
                 None => return Became::Unknown,
             }
         }
+        // The same branch still, so `HEAD` names no other one should this be cut off.
+        let own = reference(&self.branch);
+        let respells = ["symbolic-ref", "HEAD", &own];
+        if renameable.here_in_other_letters && is_made(turn, top, &respells) != Some(true) {
+            return Became::NotDone(BranchActFailure::GitStopped);
+        }
         // Forced, Git writes over the file both names share, which no third branch can have.
         let way = if *shares_its_file { "-M" } else { "-m" };
         let args = ["branch", way, &self.branch, &self.name];
         if let Changed::Done = change(turn, top, &args, || ()) {
+            // A folder left on the disk in other letters would have given it those.
+            if !TakenNames::read(top).is_ok_and(|taken| taken.has(&self.name)) {
+                return Became::Unknown;
+            }
             return Became::Done(BranchRenamed::Renamed {
                 branch: self.name.clone(),
                 before: self.branch.clone(),
@@ -163,7 +202,12 @@ impl ToRename {
         let unfollowed = followed
             .clone()
             .filter(|_| is_made(turn, top, &lets_go) == Some(true));
-        if let Some(remote) = follow {
+        let follows_another = || {
+            let merge = format!("branch.{}.merge", self.name);
+            let settings = branch_settings(top, &self.name);
+            settings.map_or(true, |all| all.iter().any(|(key, _)| *key == merge))
+        };
+        if let Some(remote) = follow.as_ref().filter(|_| !follows_another()) {
             let key = |last: &str| format!("branch.{}.{last}", self.name);
             for (key, value) in [
                 (key("remote"), remote.clone()),

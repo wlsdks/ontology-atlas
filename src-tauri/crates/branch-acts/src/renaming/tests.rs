@@ -235,3 +235,66 @@ fn a_branch_is_never_set_to_follow_an_address_the_page_names() {
     let listed = repo.git(&["config", "--local", "--list"]);
     assert!(!listed.contains("branch.two"), "{listed}");
 }
+
+/// Whether the disk of the tests folds letters, as on a Mac and on Windows.
+fn folds_letters(repo: &Planted) -> bool {
+    repo.git(&["config", "--get", "core.ignorecase"]) == "true"
+}
+
+/// Git compares the name `HEAD` was given with the branch's letter by letter, and would leave a checkout on
+/// a branch that is gone, with every file as new.
+#[test]
+fn a_branch_switched_to_in_other_letters_takes_the_checkout_along() {
+    let repo = planted("rename-letters");
+    if !folds_letters(&repo) {
+        return;
+    }
+    repo.branch_with("Feature", &[("b.md", "b\n")]);
+    repo.git(&["switch", "-q", "feature"]);
+    assert_eq!(repo.rename("Feature", "done"), renamed("Feature", "done"));
+    assert_eq!(repo.git(&["symbolic-ref", "HEAD"]), "refs/heads/done");
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_branch_open_elsewhere_in_other_letters_keeps_its_name() {
+    let repo = planted("rename-letters-held");
+    if !folds_letters(&repo) {
+        return;
+    }
+    repo.branch_with("Feature", &[]);
+    repo.git(&["worktree", "add", "-q", "../held-letters", "feature"]);
+    assert!(matches!(
+        repo.keeps("Feature", "done"),
+        BranchRefusal::OpenElsewhere { .. }
+    ));
+}
+
+/// Git keeps the spelling of a folder another branch lies in, and writes the settings under the asked one.
+#[test]
+fn a_folder_another_branch_spells_in_other_letters_is_refused() {
+    let repo = planted("rename-folder-letters");
+    if !folds_letters(&repo) {
+        return;
+    }
+    repo.branch_with("Feat/x", &[]);
+    repo.branch_with("Feat/z", &[]);
+    assert_eq!(repo.keeps("Feat/x", "feat/x"), taken("Feat/z"));
+    assert_eq!(repo.keeps("Feat/x", "feat/y"), taken("Feat/z"));
+    repo.git(&["branch", "-D", "Feat/z"]);
+    assert_eq!(repo.rename("Feat/x", "feat/x"), renamed("Feat/x", "feat/x"));
+    assert!(repo.names().contains(&"feat/x".to_string()));
+}
+
+#[test]
+fn a_remote_branch_it_was_given_since_stays() {
+    let repo = planted("rename-follows-since");
+    repo.branch_with("two", &[]);
+    repo.git(&["remote", "add", "origin", "/nowhere"]);
+    repo.git(&["config", "branch.two.remote", "other"]);
+    repo.git(&["config", "branch.two.merge", "refs/heads/main"]);
+    let back = repo.rename_to_follow("two", "one", Some("origin"));
+    assert_eq!(back, renamed("two", "one"));
+    assert_eq!(repo.setting("branch.one.remote"), "other");
+    assert_eq!(repo.setting("branch.one.merge"), "refs/heads/main");
+}
