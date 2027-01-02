@@ -60,7 +60,19 @@ it('knows an earlier run of the same command as a check, and says of it no more 
 it('knows a check again after Atlas was closed, where the file of the program tells only when it ended', () => {
   const checks = seen([runOf('pnpm test cart', 60, { kind: 'passed', tests: 24 })]);
   const readAgain = (state: StepState, at: number) => stopsOf([ran('pnpm test cart', state, at, at)], ENDED, { checks })[0];
-  expect([readAgain('done', 66), readAgain('failed', 66), readAgain('done', 40)]).toEqual([check('passed', 24, true), check('failed', null, false), check('not-known', null, false)]);
+  expect([readAgain('done', 66), readAgain('failed', 66), readAgain('done', 40)]).toEqual([check('passed', 24, true), { is: 'failed', what: 'command', about: 'pnpm test cart' }, check('not-known', null, false)]);
+});
+
+it('says that a command failed whose tests passed before the rest of it did not', () => {
+  const command = 'pnpm test && git push';
+  const checks = seen([runOf(command, 0, { kind: 'passed', tests: 24 })]);
+  expect(stopsOf([ran(command, 'failed')], ENDED, { checks })).toEqual([{ is: 'failed', what: 'command', about: command }]);
+});
+
+it('gives a check only to its own command, also where that is kept cut or with a secret hidden', () => {
+  const given = (command: string, kept: string) => stopsOf([ran(command)], ENDED, { checks: seen([runOf(kept, 0, { kind: 'passed', tests: 24 })]) })[0];
+  expect([given('ls', 'pnpm test'), given('pnpm test cart', 'pnpm test')]).toEqual([null, null]);
+  expect([given('KEY=abc pnpm test', 'KEY=•••• pnpm test'), given('pnpm test cart and more', 'pnpm test cart…')]).toEqual([check('passed', 24, true), check('passed', 24, true)]);
 });
 
 it('says the worst of a command that ran several checks', () => {

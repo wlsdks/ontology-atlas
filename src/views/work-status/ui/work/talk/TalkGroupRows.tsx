@@ -6,6 +6,7 @@ import { spelledOutInProse } from '@/features/agent-talk';
 import { QueuedMark } from '@/features/talk-box';
 import type { TaskEnd } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
+import { MaskedWords } from '@/shared/ui/agent-dock/masked-words';
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 
@@ -60,8 +61,17 @@ export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isNewest, 
       case 'person': return <OnTheWay key={row.id} testId="talk-reason"><span className="whitespace-pre-wrap">{spelledOutInProse(row.text)}</span></OnTheWay>;
       case 'words': return (
         <OnTheWay key={row.id} testId="talk-words-before">
-          <div className={cn(CHAT_MARKDOWN, 'select-text')}><ChatMarkdown text={spelledOutInProse(row.told ? row.told.others : row.text)} components={markdown} /></div>
-          {row.told ? <LeftOpen report={row.told.report} end={null} isNewest={isNewest} /> : null}
+          <MaskedWords shown={row.text} original={row.original}>
+            {(text, showOriginal) => {
+              const told = text === row.text ? row.told : undefined;
+              return (
+                <>
+                  <div className={cn(CHAT_MARKDOWN, 'select-text')}><ChatMarkdown text={spelledOutInProse(told ? told.others : text)} components={markdown} />{showOriginal}</div>
+                  {told ? <LeftOpen told={told} end={null} isNewest={isNewest} /> : null}
+                </>
+              );
+            }}
+          </MaskedWords>
         </OnTheWay>
       );
       case 'steps': return <StepRow key={row.id} of={of} row={row} stops={work.stops} doing={row.id === last?.id ? doing : null} onPress={onPress} />;

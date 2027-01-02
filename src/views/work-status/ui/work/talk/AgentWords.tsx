@@ -75,7 +75,7 @@ export function AgentWords({ row, markdown, isAnswer, foot, taskEnd, isNewest }:
               <ChatMarkdown text={parted ? parted.rest : words} components={markdown} />
               {showOriginal}
             </div>
-            {told ? <LeftOpen report={told.report} end={taskEnd} isNewest={isNewest} /> : null}
+            {told ? <LeftOpen told={told} end={taskEnd} isNewest={isNewest} /> : null}
             {foot ? <AnswerFoot text={text} masked={row.text} original={row.original} end={foot.end} isNewest={isNewest} /> : null}
           </>
         );

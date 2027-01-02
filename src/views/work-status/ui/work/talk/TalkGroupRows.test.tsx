@@ -327,7 +327,9 @@ it('draws the report under the answer, what may be left to do first, and gives t
   const answer: LineBody = { kind: 'words', text: whole, shown: null, told: { others: 'The fee is rounded down.', report: reportOf({ did: told('x'), leftOut: none, notChecked: notSaid, decided: told('The newest coupon wins') }) }, heard: { kind: 'whole' } };
   render(<Page><Turn group={groupOf([answer], WHOLE)} /></Page>);
   expect(screen.getByTestId('talk-words').textContent).toBe('The fee is rounded down.');
-  expect(screen.getAllByTestId('talk-left-open-section').map(({ textContent }) => textContent)).toEqual(['Not checkednot said', 'DecidedThe newest coupon wins']);
+  expect(screen.getAllByTestId('talk-left-open-section').map(({ textContent }) => textContent)).toEqual(['Not checkednot said', 'DecidedThe newest coupon wins', 'Did']);
+  fireEvent.click(screen.getByRole('button', { name: 'Did', expanded: false }));
+  expect(screen.getAllByTestId('talk-left-open-section').at(-1)).toHaveTextContent('Didx');
   await act(async () => { fireEvent.click(screen.getByTestId('talk-answer-copy')); });
   expect(copied).toEqual([whole]);
 });
@@ -336,8 +338,29 @@ it('has no row for what the agent did not say it decided, and a list only where 
   const report = reportOf({ did: told('x'), leftOut: told('The mail'), notChecked: told('Safari', 'A phone'), decided: notSaid });
   render(<Page><Turn group={groupOf([{ kind: 'words', text: 'Done.', shown: null, told: { others: 'Done.', report }, heard: { kind: 'whole' } }], WHOLE)} /></Page>);
   const sections = screen.getAllByTestId('talk-left-open-section');
-  expect(sections.map(({ dataset }) => dataset.section)).toEqual(['notChecked', 'leftOut']);
-  expect(sections.map((section) => section.querySelector('ul')!.classList.contains('list-disc'))).toEqual([true, false]);
+  expect(sections.map(({ dataset }) => dataset.section)).toEqual(['notChecked', 'leftOut', 'did']);
+  expect(sections.slice(0, 2).map((section) => section.querySelector('ul')!.classList.contains('list-disc'))).toEqual([true, false]);
+});
+
+it('has what was done open where the report is all that the agent said', () => {
+  const report = reportOf({ did: told('Opened the pull request'), leftOut: none, notChecked: none, decided: none });
+  render(<Page><Turn group={groupOf([{ kind: 'words', text: 'Did: x', shown: null, told: { others: '', report }, heard: { kind: 'whole' } }], WHOLE)} /></Page>);
+  expect(screen.getByTestId('talk-left-open-section')).toHaveTextContent('DidOpened the pull request');
+});
+
+it('shows the original of a masked message on the way too', () => {
+  render(<Page><Turn group={groupOf([{ kind: 'words', text: 'TOKEN=abc123', shown: 'TOKEN=••••', told: null, heard: { kind: 'whole' } }, ran('ls'), saidOf('Done.')], WHOLE)} /></Page>);
+  fireEvent.click(screen.getByRole('button', { name: /^What it did/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show original' }));
+  expect(screen.getByTestId('talk-way')).toHaveTextContent('TOKEN=abc123');
+});
+
+it('calls a command failed whose tests passed before the rest of it did not', () => {
+  const command = 'pnpm test && git push';
+  const checks = { runs: [{ kind: 'test' as const, command, outcome: { kind: 'passed' as const, tests: 24 }, editsFirst: false, beganAt: momentAt(0), endedAt: momentAt(5) }], rows: [] };
+  render(<Page><Turn group={groupOf([ran(command, 'failed', 0, 9), saidOf('The push was refused.')], WHOLE)} checks={checks} /></Page>);
+  expect(document.body).toHaveTextContent(/failed/);
+  expect(document.body).not.toHaveTextContent(/24 tests passed/);
 });
 
 it('sets the first sentence of an answer apart, and no sentence of a turn that goes on or was stopped', () => {

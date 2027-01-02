@@ -5,7 +5,9 @@ const NARROWEST_WIDE_LETTERS = 44;
 const WIDEST = 160;
 
 const BEGINS_A_BLOCK = /^(?: {4}|\t|\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>|\||```|~~~|!\[|<))/;
-const HOLDS_A_LIST_OR_UNDERLINE = /\n\s*(?:[-*+]\s|\d+[.)]\s|=+\s*$|-+\s*$)/;
+const IS_AN_UNDERLINE = /^\s*(?:=+|-+|[\s|:-]*\|[\s|:-]*)$/;
+/** Joined, the lines would lose it. */
+const BREAKS_THE_LINE = /(?: {2}|\\)\n/;
 const ENDS_A_SENTENCE = /[.!?。！？]$/;
 const STANDS_TWO_WIDE = /[\u1100-\u11ff\u2e80-\ud7af\uf900-\ufaff\uff00-\uff60]/;
 const IS_IN_WIDE_LETTERS = /[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/;
@@ -21,7 +23,8 @@ export function leadOf(markdown: string): { lead: string; rest: string } | null 
   const text = markdown.replace(/^(?:[ \t]*\n)+/, '');
   const end = /\n[ \t]*\n/.exec(text)?.index ?? text.length;
   const block = text.slice(0, end);
-  if (BEGINS_A_BLOCK.test(block) || HOLDS_A_LIST_OR_UNDERLINE.test(block)) return null;
+  const isMoreThanProse = (said: string) => BEGINS_A_BLOCK.test(said) || IS_AN_UNDERLINE.test(said);
+  if (block.split('\n').some(isMoreThanProse) || BREAKS_THE_LINE.test(block)) return null;
   const line = block.trim().replace(/\s*\n\s*/g, ' ');
   const lead = [...sentences.segment(line)][0]?.segment.trim() ?? '';
   const width = widthOf(lead);

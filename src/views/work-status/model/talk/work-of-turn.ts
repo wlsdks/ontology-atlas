@@ -25,14 +25,22 @@ const msOf = (moment: string | null): number | null => (moment === null ? null :
 /** A program writes the end of a command to its file a moment after Atlas heard of it. */
 const WRITTEN_WITHIN_MS = 2_000;
 
+/** A kept command ends in `…` where it was cut, and has dots where a secret stood. */
+function isCommandOf(run: CheckRun, command: string): boolean {
+  const [said = ''] = run.command.split(/[…•]/);
+  return said === run.command ? said === command : command.startsWith(said);
+}
+
 function checkOf({ body: { step, state, startedAt, endedAt } }: StepLine, checks: ChecksOfTask): Stop | null {
   if (step.does !== 'run' || step.command === null) return null;
   const [began, ended] = [msOf(startedAt), msOf(endedAt)];
   const command = step.isCut ? null : onOneLine(step.command);
   // A conversation that is read again from the program's file tells only when a command ended.
-  const isReadAgain = (run: CheckRun) => run.command === command && ended !== null && Math.abs(Date.parse(run.endedAt) - ended) < WRITTEN_WITHIN_MS && !(state === 'failed' && run.outcome.kind === 'passed');
-  const own = checks.runs.filter((run) => Date.parse(run.beganAt) === began || (began === ended && isReadAgain(run)));
+  const isReadAgain = (run: CheckRun) => run.command === command && ended !== null && Math.abs(Date.parse(run.endedAt) - ended) < WRITTEN_WITHIN_MS;
+  const own = checks.runs.filter((run) => (Date.parse(run.beganAt) === began && (command === null || isCommandOf(run, command))) || (began === ended && isReadAgain(run)));
   const told = WORST_FIRST.flatMap((kind) => own.filter((run) => run.outcome.kind === kind))[0];
+  // Its tests passed and something behind them failed, as in `pnpm test && git push`: the command failed.
+  if (told?.outcome.kind === 'passed' && state === 'failed') return null;
   if (told) {
     const { outcome } = told;
     const isAs = (run: CheckRun) => checks.rows.some((row) => row.stands === run.outcome.kind && row.run.beganAt === run.beganAt && row.run.kind === run.kind);
