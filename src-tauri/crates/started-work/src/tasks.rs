@@ -4,7 +4,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
 use act_door::{LineStands, Turn, Turns};
-use agent_accounts::{Account, AccountId, Accounts};
+use agent_accounts::{Account, Accounts, OpensOn};
 use agent_talk::program::TalkProgram;
 use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
@@ -139,7 +139,7 @@ pub struct Ask {
     /// `None` where the person wants none.
     pub ticket: Option<TicketAsked>,
     /// The account the box showed. The task keeps it for good.
-    pub account: AccountId,
+    pub account: OpensOn,
     pub size: Size,
 }
 
@@ -715,7 +715,7 @@ impl StartedWork {
             let most = self.host.limit_reached();
             return Err(Refusal::TooManyTerminals { most }.into());
         }
-        let account = self.accounts.to_open(ask.account);
+        let account = self.accounts.to_open(&ask.account);
         let account = account.map_err(|why| Refusal::Account { why })?;
         let project = Project::read(&ask.repository, &self.settings, |shared| {
             self.wanted(shared, &ask.own)

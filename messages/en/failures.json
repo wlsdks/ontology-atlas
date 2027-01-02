@@ -347,7 +347,7 @@
   "ended-session-another-there": "Another Claude Code runs in this folder. Atlas cannot tell whether it has this conversation open, so it was not opened. End that Claude Code, then press again.",
   "ended-session-not-granted": "Atlas may not open the main folder of this project. Open that folder in Atlas, then press again.",
   "ended-session-main-checkout": "This session ended in the project’s main folder, which is not open in Atlas. Open that folder as a project, then press again.",
-  "ended-session-other-account": "This session ran with an account that is not on Atlas’s list. It was not opened, so that nothing said is sent with another account. Add that account in Settings, then press again.",
+  "ended-session-account-gone": "The Claude sign-in folder this session used was not found. It was not opened, so that nothing said is sent with another account. Check whether that account was removed in the app it ran in.",
   "ended-session-ran-with-a-key": "This session ran with an API key or another server. No record says which key it was, so it was not opened: what was said could be sent with another account. Go on in the app it ran in.",
   "ended-session-other-sign-in": "Claude Code would open now with another sign-in than this session used. It was not opened, so that nothing said is sent with another account. Check the sign-in with claude auth status in a terminal.",
   "ended-session-sign-in-not-told": "Atlas could not tell which sign-in this session used. It was not opened, so that nothing said is sent with another account. A conversation of an older Claude Code can lack this.",

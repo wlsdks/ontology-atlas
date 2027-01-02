@@ -9,7 +9,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use agent_accounts::{Account, AccountId, Refusal as AccountRefusal, SignedIn};
+use agent_accounts::{Account, AccountId, OpensOn, Refusal as AccountRefusal, SignedIn};
 use terminal_host::{Answered, Question, SignIn};
 
 use super::{StartedWork, Uuid};
@@ -78,8 +78,13 @@ fn may_start(
 
 impl StartedWork {
     /// Whether an agent in `folder` would open with the sign-in of `account`, for who goes on with what was said
-    /// under it before. Nobody signed in is a refusal too: whoever signs in then may be someone else.
-    pub fn opens_signed_in(&self, account: AccountId, folder: &Path) -> Result<(), AccountRefusal> {
+    /// under it before, and the address it opens with. Nobody signed in is a refusal too: whoever signs in then may
+    /// be someone else.
+    pub fn opens_signed_in(
+        &self,
+        account: &OpensOn,
+        folder: &Path,
+    ) -> Result<Option<String>, AccountRefusal> {
         let account = self.accounts.to_open(account)?;
         let question = Question {
             tool: self.settings.program,
@@ -89,7 +94,10 @@ impl StartedWork {
         let answer = self.ask_anew(&question, LONGEST_CHECK, || self.held().is_over);
         let listed = account.as_ref().and_then(|own| own.address.as_ref());
         match may_start(listed, answer.as_ref())? {
-            OpensWith::TheAccount => Ok(()),
+            OpensWith::TheAccount => match signed_in(answer.as_ref()) {
+                SignedIn::As(address) => Ok(address),
+                _ => Ok(None),
+            },
             OpensWith::ASignInToCome => Err(AccountRefusal::NotSignedIn),
         }
     }
