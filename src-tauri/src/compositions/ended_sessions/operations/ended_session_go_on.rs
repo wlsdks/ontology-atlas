@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::agent_sessions::EndedSession;
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turn};
-use agent_accounts::AccountId;
+use agent_accounts::OpensOn;
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 use started_work::{
     Ask, EarlierConversation, ForThisTask, LinkedWorktree, Opens, ReportAsked, StartAnswer,
@@ -59,7 +59,7 @@ pub(crate) struct Wanted {
 pub(crate) struct ToGoOnWith {
     ended: EndedSession,
     place: WhereItRan,
-    account: AccountId,
+    account: OpensOn,
 }
 
 impl Operation for EndedSessionGoOn {
@@ -136,10 +136,14 @@ impl Performs<EndedSessionGoOn> for Reads {
     ) -> Became<EndedSessionWentOn, EndedSessionFailure> {
         let (wanted, seen) = (cleared.target(), cleared.seen());
         // Asked at the press alone, as the person's shell starts for it.
-        let signed_in = self.work.opens_signed_in(seen.account, seen.place.top());
-        if let Err(why) = signed_in {
-            return Became::NotDone(EndedSessionFailure::of_account(&why));
-        }
+        let signed_in = self.work.opens_signed_in(&seen.account, seen.place.top());
+        let account = match signed_in {
+            Ok(address) => seen.account.clone().held_to(address),
+            Err(why) => return Became::NotDone(EndedSessionFailure::of_account(&why)),
+        };
+        let Some(account) = account else {
+            return Became::NotDone(EndedSessionFailure::SignInNotTold);
+        };
         // That can take seconds, in which it may have been opened elsewhere.
         match (self.ended_of)(wanted.pid) {
             Ok(ended) if ended == seen.ended => {}
@@ -147,9 +151,11 @@ impl Performs<EndedSessionGoOn> for Reads {
             Err(why) => return Became::NotDone(EndedSessionFailure::of_session(why)),
         }
         let went_on = match &seen.place {
-            WhereItRan::Worktree(worktree) => self.in_a_task(wanted, seen, worktree),
-            WhereItRan::WithoutBranch(_) => self.on_a_new_branch(wanted, seen, cleared.turn()),
-            WhereItRan::OwnFolder(folder) => self.in_own_folder(wanted, seen, folder),
+            WhereItRan::Worktree(worktree) => self.in_a_task(wanted, seen, account, worktree),
+            WhereItRan::WithoutBranch(_) => {
+                self.on_a_new_branch(wanted, seen, account, cleared.turn())
+            }
+            WhereItRan::OwnFolder(folder) => self.in_own_folder(wanted, seen, &account, folder),
         };
         went_on.map_or_else(Became::NotDone, Became::Done)
     }
@@ -178,7 +184,13 @@ impl Reads {
         place.map_err(|why| EndedSessionFailure::of_start(&why))
     }
 
-    fn in_a_task(&self, wanted: &Wanted, seen: &ToGoOnWith, worktree: &LinkedWorktree) -> WentOn {
+    fn in_a_task(
+        &self,
+        wanted: &Wanted,
+        seen: &ToGoOnWith,
+        account: OpensOn,
+        worktree: &LinkedWorktree,
+    ) -> WentOn {
         let branch = Text::of(worktree.branch.clone()).ok_or(EndedSessionFailure::WorktreeGone)?;
         let ask = Ask {
             id: wanted.task,
@@ -196,7 +208,7 @@ impl Reads {
             }),
             report: ReportAsked::No,
             ticket: None,
-            account: seen.account,
+            account,
             size: wanted.size,
         };
         match self.work.start_in_what_is_there(&ask) {
@@ -210,7 +222,13 @@ impl Reads {
     }
 
     /// Where no task came of it, the worktree stands without a branch again.
-    fn on_a_new_branch(&self, wanted: &Wanted, seen: &ToGoOnWith, turn: &Turn) -> WentOn {
+    fn on_a_new_branch(
+        &self,
+        wanted: &Wanted,
+        seen: &ToGoOnWith,
+        account: OpensOn,
+        turn: &Turn,
+    ) -> WentOn {
         // The question who is signed in can take seconds, in which somebody may have gone to another commit.
         let WhereItRan::WithoutBranch(worktree) = self
             .place_of(wanted, &seen.ended)
@@ -222,7 +240,7 @@ impl Reads {
         };
         let on_it = self.work.puts_on_a_branch(turn, &worktree);
         let on_it = on_it.map_err(|why| EndedSessionFailure::of_start(&why))?;
-        let went_on = self.in_a_task(wanted, seen, &on_it);
+        let went_on = self.in_a_task(wanted, seen, account, &on_it);
         // A task that Atlas's own end broke off as it opened stays on the list, and so does its branch.
         if went_on.is_err() && self.work.task(wanted.task).is_none() {
             self.work.takes_off_the_branch(turn, &worktree, &on_it);
@@ -230,11 +248,17 @@ impl Reads {
         went_on
     }
 
-    fn in_own_folder(&self, wanted: &Wanted, seen: &ToGoOnWith, folder: &Path) -> WentOn {
+    fn in_own_folder(
+        &self,
+        wanted: &Wanted,
+        seen: &ToGoOnWith,
+        account: &OpensOn,
+        folder: &Path,
+    ) -> WentOn {
         let session = seen.ended.session;
         let opened = self
             .work
-            .goes_on_in_own_folder(folder, seen.account, session, wanted.size);
+            .goes_on_in_own_folder(folder, account, session, wanted.size);
         Ok(EndedSessionWentOn::InOwnFolder {
             terminal: opened.map_err(|why| EndedSessionFailure::of_start(&why))?,
             folder: folder.to_string_lossy().into_owned(),

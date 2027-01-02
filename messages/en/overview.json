@@ -147,7 +147,7 @@
       "head1": "Tests can pass while work",
       "head2": "is still missing.",
       "lead": "In this example all 214 tests passed. The agent still wrote that it did not fix the order history page.",
-      "step1": "What the agent says it left out is on top",
+      "step1": "The report starts with what the agent says it left out",
       "step2": "What it did not check or decided by itself is listed too",
       "step3": "Open the changed files right under the report",
       "note": "The agent writes the report. Atlas does not check it, and does not find what the agent did not mention."

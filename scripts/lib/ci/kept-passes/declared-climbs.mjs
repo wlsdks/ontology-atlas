@@ -23,20 +23,9 @@ export const DECLARED_CLIMBS = {
     climbs: ['let above = test .ancestors() .map(|folder| folder.join("examples/stand_in_agent"))'],
   },
   'src-tauri/crates/agent-programs/tests/no_name_outside.rs': {
-    why: 'looks for the ids of agent programs in the shipped source of the app crate, of `agent-setup` and of the page',
+    why: 'looks for the names of agent programs in the shipped source of every crate, of the app crate and of the page',
     climbs: ['let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")'],
-    reads: [
-      'src',
-      'src-tauri/src',
-      'src-tauri/crates/agents-at-work/src',
-      'src-tauri/crates/build-output-clearing/src',
-      'src-tauri/crates/computer-load/src',
-      'src-tauri/crates/session-reading/src',
-      'src-tauri/crates/agent-setup/src',
-      'src-tauri/crates/work-screen/src',
-      'src-tauri/crates/worktree-cleanup/src',
-      'src-tauri/crates/worktree-files/src',
-    ],
+    reads: ['src', 'src-tauri/src', 'src-tauri/crates'],
     notRead: ['tests'],
   },
   [`${boundary}/src/absorbed_file.rs`]: {

@@ -48,6 +48,26 @@ impl Reads {
             .remember(talk, |terminal| self.talks.holds(terminal))
     }
 
+    /// Ends the agent of each conversation in a panel whose folder, or the code connected to it, was taken off the
+    /// list. Nothing waits for it: each was refused every step since.
+    pub(crate) fn end_off_the_list(&self) {
+        let talks = self.panels.all();
+        for talk in talks.iter().filter(|talk| talk.has_lost_its_folder()) {
+            if let Some(terminal) = talk.terminal() {
+                self.end_as_its_folder_left(&terminal);
+            }
+        }
+    }
+
+    pub(super) fn end_as_its_folder_left(&self, terminal: &str) {
+        self.talks.lost_its_folder(terminal);
+        self.work.end_unseen(terminal, |has_ended| {
+            if !has_ended {
+                log::warn!("an agent whose folder left the list could not be ended");
+            }
+        });
+    }
+
     /// Ends every conversation a panel holds for the fix, whose lines go with it. `Err` where one may go on.
     pub(crate) fn end_of_fix(&self, fix: &str) -> Result<(), String> {
         let terminals = self.talks.of_fix(fix);
