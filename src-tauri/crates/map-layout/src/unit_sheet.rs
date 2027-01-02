@@ -23,6 +23,9 @@ const BREAK_LINES: f64 = 0.5;
 /// divisions, squared, in lines.
 const STACKED_COST: f64 = 0.1;
 const EMPTY_COLUMN_COST: f64 = 0.6;
+/// What a row costs for each division between two of its own, in lines: of rows as good, the ones
+/// that keep the divisions' order, so a department more moves few divisions.
+const APART_COST: f64 = 0.01;
 /// Every way to share this many divisions out over rows is tried: 116,000 ways at nine. Above it
 /// the rows are cut from the divisions in order of height.
 const EVERY_WAY_UP_TO: usize = 9;
@@ -265,7 +268,12 @@ impl Row {
     fn cost(&self, columns: usize) -> f64 {
         let under: usize = self.stacks.iter().map(|stack| stack.len() - 1).sum();
         let empty = (columns - self.columns) as f64;
-        self.height + STACKED_COST * under as f64 + EMPTY_COLUMN_COST * empty * empty
+        let places = || self.stacks.iter().flatten().copied();
+        let spread = places().max().unwrap_or(0) - places().min().unwrap_or(0);
+        self.height
+            + STACKED_COST * under as f64
+            + EMPTY_COLUMN_COST * empty * empty
+            + APART_COST * spread as f64
     }
 }
 
@@ -423,25 +431,17 @@ fn packing(divisions: &[SheetDivision], columns: usize) -> Option<SheetPacking> 
     } else {
         rows_by_height(&shapes, columns)
     }?;
-    let teams = |row: &Row| -> usize {
-        row.stacks
-            .iter()
-            .flatten()
-            .flat_map(|&at| &divisions[at].departments)
-            .map(|department| department.teams.len())
-            .sum()
-    };
     for row in &mut rows {
         row.stacks.sort_by(|a, b| {
+            let (first_a, first_b) = (a.iter().min(), b.iter().min());
             let (a, b) = (&shapes[a[0]], &shapes[b[0]]);
-            b.columns
-                .cmp(&a.columns)
-                .then(b.height.total_cmp(&a.height))
+            b.columns.cmp(&a.columns).then(first_a.cmp(&first_b))
         });
     }
     rows.sort_by(|a, b| {
         let widest = |row: &Row| shapes[row.stacks[0][0]].columns;
-        widest(b).cmp(&widest(a)).then(teams(b).cmp(&teams(a)))
+        let first = |row: &Row| row.stacks.iter().flatten().copied().min();
+        widest(b).cmp(&widest(a)).then(first(a).cmp(&first(b)))
     });
     Some(SheetPacking {
         columns,
@@ -640,6 +640,26 @@ mod tests {
         assert_eq!(held.divisions[..3], before.divisions);
         assert_eq!(held.divisions[3].id, "new");
         assert_every_packing_holds_each_division_once(&held);
+    }
+
+    #[test]
+    fn a_department_more_leaves_the_rows_of_the_other_divisions_as_they_were() {
+        let rows = |departments: usize| {
+            let (wide, added) = (vec![4; 5], vec![4; departments]);
+            let sizes: [&[usize]; 6] = [&wide, &wide, &[4; 4], &[5; 4], &wide, &added];
+            let sheet = lay_out_sheet(&company(&sizes)).unwrap();
+            let packing = sheet.packings.into_iter().find(|each| each.columns == 10);
+            packing.unwrap().rows
+        };
+        let with = |rows: &[Vec<Vec<usize>>], division: usize| {
+            rows.iter()
+                .position(|row| row.iter().flatten().any(|&at| at == division))
+        };
+        let (before, after) = (rows(4), rows(5));
+        let moved = (0..5)
+            .filter(|&at| with(&before, at) != with(&after, at))
+            .count();
+        assert!(moved <= 1, "{before:?} {after:?}");
     }
 
     #[test]
