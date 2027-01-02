@@ -1,5 +1,5 @@
 ---
-title: A choke point for sandbox escapes grew the code 25%
+title: One guarded path for our sandbox still let an escape through and grew the code by 25%
 doc_type: experiment
 status: historical
 area: product
@@ -79,112 +79,148 @@ environment:
   base_commit: "9ed5ddcaa5df9fe712c29de391cb7c90d8a1149b"
 ---
 
-# A choke point for sandbox escapes grew the code 25%
+# One guarded path for our sandbox still let an escape through and grew the code by 25%
 
-## Question
+## In short
 
-Does one choke point and a class table guard the fix sandbox better than
-per-escape tests, without being slower or bigger? By the pre-registered rule,
-no, twice: the crate grew from 2,000 to 2,502 lines (+502, about 25%), and
-the next security review found 1 more same-class escape, meeting the
-falsifier. Coverage did not regress, the table found 2 baseline gaps, and the
-end-of-command check got faster. In the end Atlas's own sandbox was removed
-(net −4,756 lines) for the agent's native one.
+Reviews kept finding the same kind of escape from a sandbox we had built for AI agents. We asked whether one guarded
+place for all risky file access works better than a guard for each escape, without more code or slower checks. By our
+rules, it does not. The code grew from 2,000 to 2,502 lines, and the next review found one more such escape. The limit
+on size was later judged poor, so the verdict rests on the escape.
 
-## Why it mattered
+The new version did stop all 36 attacks that we planted, where the old one stopped 33, but they came from its own
+test table. In the end we removed our sandbox and now use the agent's own.
 
-Four review rounds found one escape class in the fix sandbox: Atlas's code
-outside it following what an agent's command planted, such as a link out.
-Each got its own guard and test.
+## Why we asked
 
-## Method
+Ontology Atlas is a desktop app in which people and AI agents keep one map of a codebase. An agent can also repair a
+piece of code from there. It works in a folder of its own, and its commands ran in a sandbox that we had built.
 
-A pre-registration, written before any after-number, fixed eight metrics,
-thresholds, a verdict rule and a falsifier.
+The commands were locked in. Our app was not, and it read and wrote in that folder from outside. Suppose a command
+leaves a link there that points to a file elsewhere on the disk. If the app follows the link, it changes a file that the
+command could never have reached. Four rounds of security review had each found another form of this. Every time we
+added a guard and a test for that one form.
 
-- **Before:** commit 9ed5ddcaa5, escapes guarded case by case.
-- **After:** commit 11e634823e. (1) One choke point for outside file
-  operations on sandbox-writable folders: no link followed; any error refuses
-  and marks the fix untrusted. (2) A class table: 9 planted leftovers × 4
-  host operations, 36 cases.
+## How we tested
 
-Repros and planted cases ran against builds of each commit; lines were
-counted from Git® history. Environment in the frontmatter; load and timing
-run counts not reported.
+We compared two versions of the sandbox:
 
-## Results
+- **Before** (9ed5ddcaa5): each escape has its own guard.
+- **After** (11e634823e): every file access from outside goes through one place. It follows no link, and any error stops
+  the work and marks the folder as not to be trusted. A table tests it with 9 things a command could leave behind, each
+  against 4 kinds of access, which makes 36 cases.
 
-| Metric (pre-registered threshold) | Before | After | Result |
+Before we took any figure of the new version, we wrote down eight measures, their limits and the rule for the verdict.
+One sign alone was to reject the change: another escape of the same kind in the next review.
+
+We ran the escapes from the reviews and the 36 planted cases against builds of both versions.
+
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and Rust 1.100.0. The load and the number of
+timed runs were not recorded.
+
+## What we found
+
+The new version missed two of its limits. It was 502 lines too long, and the next review found another escape:
+
+| Measure (limit) | Before | After | Limit met |
 |---|---|---|---|
-| Review repros r1–r4 blocked (all) | 9 of 9 | 9 of 9 | pass |
-| Planted cases stopped (all, after) | 33 of 36 | 36 of 36 | pass |
-| Lines, total (≤ 2,000) | 2,000 | 2,502 | **fail** |
-| Test wall time, macOS (≤ max(+10%, +1 s)) | 1.80 s | 1.83 s | pass |
-| End-of-command check median, 1,000-file commit (≤ max(+10%, +20 ms)) | 125–133 ms | 103–106 ms | pass |
-| Escape-class tests on Linux CI (> 0) | 0 | no CI log | unmeasured |
-| Same-class findings, next review (0) | 4 rounds before | 1 | **fail** |
+| Escapes found in the first four reviews, now blocked (all) | 9 of 9 | 9 of 9 | Yes |
+| Planted cases stopped (all) | 33 of 36 | 36 of 36 | Yes |
+| Lines of code with tests (at most 2,000) | 2,000 | 2,502 | **No** |
+| Time of the tests on macOS (at most 10% or 1 s more) | 1.80 s | 1.83 s | Yes |
+| Check after each command, on a commit of 1,000 files, median (at most 10% or 20 ms more) | 125–133 ms | 103–106 ms | Yes |
+| Tests of this kind of escape that ran on Linux in CI (more than 0) | 0 | No CI run to read | Not measured |
+| Escapes of the same kind in the next review (0) | Found in each of 4 reviews | 1 | **No** |
 
-On the baseline, a hard link let a read and a write reach an outside file
-(low impact: the sandbox cannot hard-link a file it cannot write), and a fifo
-write hung. Round 5's race, a tenth repro, escaped both versions; round 5
-also found a new class, approve-always skipping the check.
+### What the table of cases found
 
-## What the line-count criterion missed
+It showed two gaps in the old version:
 
-The 2,000-line cap was a proxy the tech-writer made of the lead's "subtract
-as much as you add"; the owner's aim is meaning. Read that way, added pieces
-protected something (removing each turned a test red: 7 of 7 module guards, 2
-of 2 contract checks, 4 of 4 UI and permission guards), removed pieces
-protected nothing, and time was not worse. The verdict stands on the
-same-class finding alone.
+| A command left | Old version | New version |
+|---|---|---|
+| A hard link, a second name for a file outside | Reading and writing reached the outside file | Reading is refused, writing stays in the folder |
+| A pipe in place of a file | Writing waited for ever | Writing replaces it inside the folder |
+
+The first did little harm, because the sandbox does not let a command make a hard link to a file it cannot write.
+
+### What the next review found
+
+The fifth review broke both versions with a race. A job that a command had left running put its link back after the app
+had removed it and before the person's own tools followed it. The review also found a second kind of escape. When a
+person answered "always allow", later commands skipped our check.
 
 ## What we changed
 
-Nothing is adopted by this rule. The round-5 fix made any link untrusted and
-dropped approve-always in fix sessions (decision 5f378ace).
+By our rule, nothing of this was adopted. A repair after the fifth review treated any link as a reason not to trust the
+folder, and removed "always allow" from these sessions (decision 5f378ace). That version blocked all 10 known escapes,
+at 2,496 lines.
 
-## What happened next
+It did not last either. Reviews six and seven found the same kind again: a folder replaced by a link at the right moment,
+and a log file of Git® exchanged for a link. A review of the design found another way out, in which a command built an
+app, started it, and the app wrote outside and reached the network.
 
-Rounds 6 and 7 found the same class again (a timed link-folder move; a rename
-swap turning a Git log file into a link), and a design review found a new
-class: a command launched an app bundle it built, which wrote outside and
-reached the network. Asked whether Atlas needs its own sandbox, the owner
-removed it (decision 4b41d75f); commit afa089fa95: 78 files, +731/−5,487.
-Fix commands now run in the agent's native sandbox, fix folder only, network
-off.
+We then asked whether we need a sandbox of our own at all. The maintainer decided that we do not (decision 4b41d75f), and
+we removed it. That change touched 78 files, with 731 lines added and 5,487 deleted, 4,756
+fewer in all. Commands now run in the sandbox of
+the agent program, which lets them write only in the folder of the repair and keeps the network off.
 
-The same reviewer ran rounds 8–11 on that design: a regression from the
-removal (round 8), two same-class holes (round 10: a reused path a leftover
-job could swap for a link; a staging race leaking 3 of 150 tries), and a
-case-insensitive bypass of a settings-path exclusion (round 11). One rule
-fixed all: Atlas never reuses a path a conversation could write, and never
-follows a link in one. The final verdict: ship.
+## What this does not show
 
-A real-run probe with claude-agent-acp 0.118.1 and Claude Code 2.1.347 under
-Atlas's exact settings gave 13 of 13 expected results, 0 escapes; its first
-run also caught a read deny on `.git` that broke `git status` in the fix.
-Codex's approval layer was not run, so Codex fixes ask per command.
+- The 36 planted cases come from the new version's own table. The escapes from the reviews are the fairer test, and
+  there the two versions are equal.
+- The agent that wrote the code also took the times, and how often it ran them is not recorded.
+- Nothing ran on Linux in CI.
+- One row of the table was never shown to fail when its guard is taken out. We have no record of which row. This post's
+  data also counts 3 findings as confirmed and repaired, without saying which.
+- The sandbox of the agent program leaves risks too. They are listed in #4772.
 
-Next time: ask first whether Atlas should own the mechanism, then
-pre-register meaning, not a size cap: each added guard red when removed, each
-removed piece protecting nothing, time not worse.
+## Details
 
-## What it does not show
+### Was the limit on size a good one?
 
-- **The planted cases come from the after arm's own table,** so they favour
-  it; the review repros are the fairer test, and there the arms tie.
-- **Thin timing, by the author; no Linux CI run.**
-- **The native sandbox's residual risks** are listed in PR #4772, not here.
+We no longer think so. The agent that writes these posts had made it from a remark by the main session, which hands out
+the work: take away as much as you add. What the maintainer wants is that each piece has a purpose. Judged by that, the
+new version does well. Taking out any added guard made a test fail: 7 of 7 in the new module, 2 of 2 checks on the
+source text, and 4 of 4 in the screens and permissions. What we had removed protected nothing, and the time was no
+worse. So the verdict rests on the escape in the next review alone.
+
+Next time we will first ask whether the mechanism should be ours. Then we will fix as limits that each added guard fails
+a test when removed, that each removed piece protected nothing, and that the time is no worse.
+
+### The reviews after we removed our sandbox
+
+The same reviewer went on for rounds 8 to 11. Round 8 found a fault that the removal had caused. Round 10 found two
+escapes of the old kind in our remaining code. One was a path we used again, which a job left behind could exchange for a
+link. The other was a race, which let something out in 3 of 150 tries. In round 11, a settings path spelled with other
+capital letters got past our list.
+
+One rule repaired them all: the app never uses a path again that a conversation could write to, and never follows a link
+in one. The reviewer's last verdict was to ship it.
+
+### Trying the agent program's sandbox
+
+With exactly the settings our app uses, 13 of 13 attempts ended as expected and none escaped (claude-agent-acp 0.118.1
+and Claude Code 2.1.347). The first try had also shown that we blocked too much: `git status` did not work, because
+`.git` could not be read. We did not run the part of Codex that asks for permission, so there each command asks the
+person.
+
+### The tests
+
+The old version had 21 tests and the new one 20. Of these, 3 and then 4 can run on Linux. The added one is the table of
+cases. None of the first 3 tests this kind of escape, which is why the table above says 0.
 
 ## Sources
 
-- The pre-registration, written before any after-number.
-- The repro and planted-case results file (builds of three commits).
-- Review verdicts of rounds 5–11, the design review, the probe, and the
-  owner's feedback and decision, relayed by the lead.
-- The implementer's reports: timings, mutation checks.
-- Git history at 9ed5ddcaa5, 11e634823e, 44c525a4cd and afa089fa95; PR #4772.
+- The measures, limits and rules, written before any figure of the new version. They are not public.
+- The results of the known escapes and the planted cases on builds of three commits, and the writing agent's report of
+  the times and of the guards taken out. They are not public.
+- The verdicts of reviews 5 to 11, the design review, and the tries with the agent program's sandbox, as the main session
+  passed them on. #4772 sums them up.
+- Commits 9ed5ddcaa5, 11e634823e, 44c525a4cd and afa089fa95, for the lines, the tests and the table. Decisions 5f378ace
+  and 4b41d75f.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

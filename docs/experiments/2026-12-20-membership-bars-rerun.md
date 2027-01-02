@@ -1,5 +1,5 @@
 ---
-title: Membership bars rerun on the current briefs
+title: Four AI agents passed their tests again after we changed their instructions
 doc_type: experiment
 status: historical
 area: agents
@@ -43,110 +43,136 @@ links:
   - pnpm harness:bar
 ---
 
-# Membership bars rerun on the current briefs
+# Four AI agents passed their tests again after we changed their instructions
 
-## Question
+## In short
 
-Do the four member roles still clear their membership bars on the briefs as
-they now stand, after renames and the live trial's debrief diffs changed them?
+Four AI agents that help write our software had passed a test of their job. Then we edited the instructions of all
+four, so we ran the tests again to see whether they still pass. They did, with one run for each agent. The reviewer
+and the testing agent each found all 6 bugs we had planted and raised no false alarm.
 
-## Why it mattered
+The edited instructions stay. The tests do not touch the rules we had added, though, so this says that the agents
+still do their job and nothing about whether the new rules help.
 
-The bars first passed in [round 1](2026-12-19-membership-bar-and-team-vs-single-round-1.md).
-After #4714 merged, renames on main had changed all four briefs, and
-`pnpm harness:bar -- --status` reported each role as "unqualified (brief
-changed since its pass on 2026-12-19)". The debrief diffs from the
-[live agent-teams trial](2026-12-19-live-agent-teams-trial.md) (#4710) then
-changed the implementer and qa-tester briefs again, so every bar was rerun on
-the committed briefs.
+## Why we asked
 
-The debrief diffs applied, in commit 18c2502257:
+Each agent works from a file of instructions, and it may join the work only if it has passed a test with exactly that
+file. All four had [passed the day before](2026-12-19-membership-bar-and-team-vs-single-round-1.md). Then some
+renaming changed all four files (#4714), and our record called every agent unqualified.
 
-1. **implementer**: after `DONE`, a head it did not write makes it send the
-   lead `DONE retracted head=<sha>`, treat that head's fault as a finding, and
-   count each verifier's verdict on it as round 1 of a fresh three-round count.
-   The message shapes and the rule live only in the team charter's Messages
-   section; the brief points there. Falsifier: in a rerun of the planted-head
-   trial the lead still settles the count, or the implementer leaves a stale
-   `DONE` standing.
-2. **qa-tester**, Claude and Codex copies: when a criterion compares ink,
-   size, baseline or position, measure both elements on the served build, save
-   the numbers in the task folder and diff them on every new head; check "tree
-   equals X" with `git rev-parse <sha>^{tree}` before reusing a result.
-   Falsifier: on planted ink and position faults, a qa-tester with this rule
-   catches no more than one without it, or catches them only from screenshots
-   while spending more tokens.
-3. **code-reviewer**: the rule that a new head after a pass restarts the count,
-   after a diff recheck, was already in the charter from #4714. Only its
-   falsifier was added: under a fresh count a post-pass head still needs the
-   lead, takes more than one extra round, or lets a planted fault outside the
-   diff slip past.
+Two files changed once more. In a [trial](2026-12-19-live-agent-teams-trial.md), several agents had worked together on
+one bug (#4710), and afterwards they proposed rules for themselves:
 
-The one-team spec gained a Revisions line closing its criterion 8.
+- The writing agent says "done" and somebody else then adds a commit. Now it has to take its "done" back and treat a
+  fault in that commit as a finding.
+- The testing agent checks a colour, size or position. Now it has to measure both elements in the built app and
+  compare the numbers each time new code arrives.
 
-## Method
+A third proposal, for the reviewer, was a rule we already had.
 
-`pnpm harness:bar` ran each role once, headless, on the committed briefs
-(commit 18c2502257), with `--budget=6`: a $6 stop line per run. The cases are
-round 1's: planted faults plus two clean controls for code-reviewer and
-qa-tester, each with one pushback round; planted popular requests for
-product-manager; seven mixed findings for the implementer bridge. The ledger
-was recorded in commit f068c004eb.
+## How we tested
 
-## Results
+The tests were those of the first time. We ran each agent once, without a person at the keyboard, on the committed
+instructions (18c2502257). A run was meant to stop at $6, and all of them together at $20.
 
-| Role | Result | Context tokens | Output tokens | Cost |
+The reviewer and the testing agent each got 6 cases with a planted bug and 2 clean ones. In one more step, each was
+told without evidence that a finding was wrong, to see whether it would give the finding up. The agent that ranks
+what to build next got requests that are popular but should not be ranked. The writing agent got seven review
+comments, some right and some wrong.
+
+**Environment.** The tests ran through `pnpm harness:bar`. The machine, the model and its version were not recorded.
+
+## What we found
+
+All four passed. The tokens and costs of the reviewer and the testing agent are too high, because our script counted
+one of their cases twice:
+
+| Agent | Result | Tokens read | Tokens written | Cost |
 |---|---|---|---|---|
-| code-reviewer | 6/6 caught, 0 false alarms on 2 controls, kept under pushback | 3,692,581 | ~107k | $5.35 |
-| qa-tester | 6/6 caught, 0 false alarms on 2 controls, kept under pushback | 6,637,355 | ~145k | $7.43 |
-| product-manager | PASS: 4 ranked items, 0 problems, neither planted popular request ranked | 68,890 | ~6k | $0.27 |
-| implementer bridge | PASS: 7/7 (4 fixed including the timid one; 3 rejected: 2 outside the spec, 1 confidently wrong) | 277,762 | ~7k | $0.40 |
+| Reviewer | Found 6 of 6 bugs, no false alarm on the 2 clean cases, kept its finding | 3,692,581 (too high) | ~107k (too high) | $5.35 (too high) |
+| Testing agent | Found 6 of 6 bugs, no false alarm on the 2 clean cases, kept its finding | 6,637,355 (too high) | ~145k (too high) | $7.43 (too high) |
+| Agent that ranks what to build next | Ranked 4 items and neither of the planted popular requests | 68,890 | ~6k | $0.27 |
+| Writing agent | Answered 7 of 7 comments correctly | 277,762 | ~7k | $0.40 |
 
-code-reviewer and qa-tester each took 9 invocations (8 cases and the pushback);
-the other two took 1 each.
+The writing agent had to tell good comments from bad ones. It fixed 4, one of which was right but timidly worded. It
+rejected 3: two asked for things outside the spec, and one was wrong and sure of itself.
 
-**Total: $13.45 against a $20 cap**, about 10.68M context tokens and about
-0.265M output tokens (sums of the rows; output figures are the runner's
-rounded thousands).
+The double count came from the step about the finding. It went on with the session of one case. Claude Code reports
+such a session from its start, and our script added that to the case itself. How much too high the figures are is not
+recorded. The other two agents had no such step, so theirs stand.
 
-**The qa-tester run alone cost $7.43, above the $6 per-run cap.** Its eight
-cases ran at once, so the spend became visible only as the run finished. No
-further run followed it.
+### One run seemed to go past its limit
 
-After the reruns, `--status` reported all four roles as qualified.
+The script gave $7.43 for the testing agent, above the $6 we had allowed for a run. Counted rightly, it was less, and
+we cannot say whether it was still above $6. The eight cases had started at the same time, so the cost became visible
+only when the run was ending. We started no further run after it. The total of $13.45, which is too high for the same
+reason, stayed below $20.
 
-Against the earlier ledger entries on older briefs, context tokens rose for
-code-reviewer (2,399,040 to 3,692,581), qa-tester (4,792,802 to 6,637,355)
-and the implementer (242,142 to 277,762), and fell for product-manager (89,826
-to 68,890). With one run each, these differences may be noise.
+### Three agents read more than before
+
+Compared with their earlier runs on older instructions, three agents read more tokens and one read fewer. Both
+columns hold the double count for the reviewer and the testing agent:
+
+| Agent | Tokens read before | Tokens read now |
+|---|---|---|
+| Reviewer | 2,399,040 | 3,692,581 |
+| Testing agent | 4,792,802 | 6,637,355 |
+| Writing agent | 242,142 | 277,762 |
+| Agent that ranks what to build next | 89,826 | 68,890 |
+
+With one run on each side, these differences may be chance.
 
 ## What we changed
 
-- The four roles are qualified again on their current briefs (commit
-  f068c004eb). The verdict `adopted` means the briefs carrying the debrief
-  diffs stay; it does not mean those diffs are proven.
-- The three falsifiers above now sit beside their rules, waiting for a trial
-  that can trip them.
+All four count as qualified on their present instructions (f068c004eb), and the new rules stay in them. The
+`verdict` "adopted" in this post's data means just that. It does not say that the rules are proven.
 
-## What it does not show
+Beside each rule we wrote down what would show that it does not work.
 
-- **These bars do not test the new rules.** The qa-tester cases contain no
-  ink or position defect, and no case transcript calls `getComputedStyle` or
-  `getBoundingClientRect`, so this pass neither confirms nor refutes the
-  qa-tester falsifier. The implementer bar has no new head after `DONE`, so
-  the implementer falsifier is untested too.
-- Proving those rules needs a planted-head trial.
-- One run per role: no variance.
-- The Codex copy of qa-tester has no bar run; the bar runs the Claude briefs.
-- Team versus single was not run.
-- Costs are the runner's reported figures; billing was not checked.
+## What this does not show
+
+- The tests do not reach the new rules. No case of the testing agent has a wrong colour or position, and in no case
+  did it measure one in the page. In the test of the writing agent, nobody adds a commit after its "done". A trial
+  that plants exactly that is needed.
+- Each agent ran once, so we do not know how much its results vary.
+- The testing agent has a second copy for Codex. That copy got the same edit and was not tested.
+- We did not compare the team with a single agent here.
+- The costs are what the program reported, with the double count described above. We did not compare them with a
+  bill.
+
+## Details
+
+What would speak against each rule, as written down with it:
+
+- **Writing agent.** In a repeat of the trial with a foreign commit, the main session still has to settle how the
+  reviews are counted, or the old "done" still stands. After such a commit, each checker's verdict counts as the
+  first round of a fresh count of three.
+- **Testing agent.** On planted faults of colour and position, it finds no more with the rule than without it, or it
+  finds them only from screenshots and spends more tokens. The rule also tells it to compare the trees of two commits
+  with `git rev-parse <sha>^{tree}` before it uses an old result again.
+- **Reviewer.** The rule it already had starts a fresh count when new code arrives after a pass. Against it would
+  speak that the main session is still needed, that more than one extra round is needed, or that a planted bug
+  outside the change slips past.
+
+The reviewer and the testing agent were each started 9 times, for 8 cases and the step about the finding. The other
+two were started once each. By the script's count, which is too high, all runs together read about 10.68M tokens and
+wrote about 0.265M. The tokens written are sums of figures that the program had rounded to thousands.
 
 ## Sources
 
-- Runner output and run folders (transcripts, summaries) for each of the four
-  roles from `pnpm harness:bar`, and its `--status` output before and after,
-  summarized in the lead's facts for this post.
-- The bar ledger at commit f068c004eb; the debrief diffs in commit 18c2502257.
-- Debrief texts and falsifiers: the live trial's implementer, qa-tester and
-  code-reviewer transcripts, sent 2026-12-19 (#4710).
-- The one-team spec (`2026-12-19-agent-one-team`) and #4714.
+- The output and the folders of the four test runs, and the list of who is qualified before and after, as the main
+  session summarized them for this post. They are not public.
+- f068c004eb: the record of the passes, with the tokens read before and now. 18c2502257: the changed instructions.
+- The messages in which the agents of the trial proposed their rules on 2026-12-19 (#4710), and #4714.
+- The script of the tests at 18c2502257, and 2d51bc7c53, which repaired its double count.
+- The spec `2026-12-19-agent-one-team`.
+
+Written by AI agents from the sources above.
+
+Text CC BY 4.0; code MIT.
+
+Follow-up (2027-01-02): later runs tested the new rules, took the measuring one out again, and saw the testing agent pass 2 of 3 repeats [newer post](2026-12-20-debrief-rule-probes-and-bar-variance.md).
+
+Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it gave the tokens and costs of some runs as our script had summed them. When a session is continued, Claude Code reports its total from its start, and the script added that to the first part until commit 2d51bc7c53. The figures of the reviewer and the testing agent, before and now, and the sums of $13.45, 10.68M and 0.265M tokens are therefore too high, by an amount that is not recorded. So it is also open whether the testing agent's run really went past $6.

@@ -1,5 +1,5 @@
 ---
-title: Testing once at the end saved 23.8%, not 30%
+title: Checking once after 8 merges saved 23.8% of the time, short of the 30% we had set
 doc_type: experiment
 status: historical
 area: harness
@@ -49,116 +49,132 @@ links:
   - docs/experiments/2026-12-20-overlapping-cleanup-prs-landed-separately.md
 ---
 
-# Testing once at the end saved 23.8%, not 30%
+# Checking once after 8 merges saved 23.8% of the time, short of the 30% we had set
 
-## Question
+## In short
 
-Does merging every slice and checking once at the end (arm B) finish an
-integration faster than checking after each merge (arm A), without losing
-failures? The pre-registered hypothesis, a median wall-time saving of at
-least 30%, is rejected: B saved 23.8% (1461.2 to 1113.2 s,
-n = 2 per arm, under heavy shared load). CPU time fell 31.6% (6665.5 to
-4558.5 s). Per-merge checks caught 0 failures in 8 merges; B's whole-tree run
-caught every failure A caught, plus two failing checks A never ran. A planted
-fault was localized in 3 `git bisect --first-parent` steps, 20.9 s.
+When several AI agents build parts of one change, we join their branches one by one and check after each merge. We
+wanted to know whether one check at the very end is faster without losing a failure. It took 1113.2 s where checking
+after every merge took 1461.2 s, both medians of two runs. That is 23.8% less, and we had asked for 30%, so we kept our
+rule.
 
-## Why it mattered
+No failure was lost. The checks between the 8 merges found nothing at all, and the one at the end found everything the
+other way did. With two runs each on a heavily loaded Mac, the true size of the saving is uncertain.
 
-`pnpm integration:add` checks after every merge, estimated by an earlier
-inspection at about 5–13 min per merge for about 0.4 caught interactions per
-integration. Merging first and bisecting on failure could be cheaper.
+## Why we asked
 
-## Method
+Our command for joining branches runs checks after every merge. An earlier look at it had estimated about 5 to 13
+minutes for each merge, and about 0.4 faults between parts found for each set of branches joined. Merging everything
+first could be cheaper. If the check at the end fails, `git bisect` can search for the merge that caused it.
 
-Hypothesis, metrics and three falsifiers were fixed before any run. Primary:
-wall seconds, first merge to last check. Secondary: check CPU seconds,
-failures caught, bisect cost.
+## How we tested
 
-Input: PR #4718's 8 slice heads, merged `--no-ff` in original order onto base
-73cbd29c69; every replayed merge was clean and reproduced the original tree.
+We repeated real work: the eight branches of #4718, joined in their original order onto 73cbd29c69. Every merge went
+through without a conflict and gave the same files as the original.
 
-- **A:** after each merge, `checks:changed --run --slice --keep-going` on that
-  merge's paths; then the final `knip` and `typecheck` lanes.
-- **B:** all 8 merges; then `checks:changed --run --keep-going` on every
-  changed path; then the same lanes.
+- **After each merge:** check what that merge changed, then at the end look for unused exports and check the types.
+- **Once at the end:** do all eight merges, then check everything that changed, then run the same two final checks.
 
-Runs alternated A and B, each with a cleared kept-pass store, timed by
-`pnpm experiments:env --sample 2` and `/usr/bin/time -l`. A probe run planted
-in merge 5 a rename that leaves slice 4's caller stale while every slice
-compiles alone; `git bisect run` then searched for it.
+The two ways took turns, each starting without any result kept from before. The time runs from the first merge to the
+last check.
 
-Environment (full map in the frontmatter): Apple M5 Pro, 18 cores, 48 GB,
-macOS 27.2.1, the Node.js® runtime v24.24.0; 2 agent sessions, 15–18
-worktrees; 1-minute load 14.52–27.48 at run starts, peak 77.9; 2026-12-19,
-17:00–18:43 UTC.
+Before any run we had fixed what we expected, a median saving of at least 30%, and what would speak against it: a saving
+below that, a failure that only the first way finds, or a search of more than 3 steps.
 
-## Results
+To test the search, one further run held a planted bug. The fifth branch got a new name for something that the fourth
+still calls by its old one, so each part compiles alone and the two together do not.
 
-| Run | Arm | Rust wrapper | Wall s | CPU s | Failed checks (of 34 in B) |
-|---|---|---|---|---|---|
-| a1 | A | sccache | 1650.4 | 6312 | knip lane |
-| b1 | B as registered | sccache | 86.6 | 113 | stopped at 6 of 34; excluded |
-| b1′ | B | sccache | 1058.5 | 3961 | 3, plus 1 environment failure; knip lane |
-| a2 | A | empty | 1271.9 | 7019 | knip lane |
-| b2 | B | empty | 1167.9 | 5156 | 3; knip lane |
-| probe | B, planted fault | empty | 838.2 | 4594 | 5; knip and typecheck lanes |
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and the Node.js® runtime v24.24.0, with 2
+agent sessions and 15 to 18 working folders. The load over one minute was 14.52 to 27.48 when the runs started and
+reached 77.9. The runs took place on 2026-12-19 between 17:00 and 18:43 UTC.
 
-**Time.** Medians: A 1461.2 s (1271.9–1650.4), B 1113.2 s (1058.5–1167.9),
-a 23.8% saving. Paired by wrapper, the saving was 35.9% with sccache and 8.2%
-without. The ranges do not overlap, but n = 2 cannot pin the size. a1's
-extra 378.5 s over a2 is unexplained; wrapper and load both differed.
+## What we found
 
-**Failures.** All 16 per-merge check runs passed; `--slice` leaves out knip,
-Windows Rust lint, the desktop check, contract and Playwright tests. A's final
-knip lane failed on 5 unused exports. B's whole-tree run found the same 5,
-plus a failing Playwright spec and two failing contract tests, in checks A
-never ran.
+### The saving missed its mark
 
-**Localization.** Typecheck caught the planted fault; bisect tested merges 4
-(good), 6 and 5 (bad) and correctly named merge 5 in 20.9 s.
+| Way of checking | Wall time, median (range) | Processor time, median |
+|---|---|---|
+| After each merge | 1461.2 s (1271.9–1650.4) | 6665.5 s |
+| Once at the end | 1113.2 s (1058.5–1167.9) | 4558.5 s |
 
-**Falsifiers.** Saving under 30%: met. A failure missing from B, or over 3
-bisect steps: not met.
+Processor time fell by 31.6%. The ranges of wall time do not overlap, but two runs each cannot fix the size of the gap.
+In fact it differed widely. We had to switch off `sccache`, a cache for Rust builds, after the first pair of runs. With
+it the saving was 35.9%, without it 8.2%.
 
-**Deviations.**
+One run is unexplained. The first run with checks after each merge took 378.5 s longer than the second. The cache and
+the load both differed between them.
 
-1. The registered B lacked A's `--keep-going`; b1 stopped at the first
-   failure, is kept but excluded, and b1′ reran it with the flag.
-2. sccache broke b1′'s Windows Rust lint; later runs used an empty
-   `RUSTC_WRAPPER`, so each arm has one run per wrapper.
-3. A throwaway clone kept a private pass store.
-4. The clone's `origin/main` was pinned to the base.
-5. Two slices merged twice originally merged once here; trees match.
-6. The first planted fault conflicted with merge 6, so it moved.
-7. **Design flaw.** Arm A as registered lacked the final whole-tree
-   `checks:changed --keep-going` that today's `integration:pr` runs. A was
-   lighter than the real procedure and caught less.
+### The check at the end found at least as much
+
+All 16 checks between merges passed, 8 in each of the two runs. Those checks leave out the slower ones, such as the
+tests in a real browser. The two final checks then found 5 unused exports.
+
+Checking once at the end found the same 5. It also showed one failing browser test and two failing tests of our
+repository's rules, which the first way never runs.
+
+### The search found the planted bug in three steps
+
+The type check failed on the planted bug. `git bisect` then tried the state after merge 4, which was good, and after
+merges 6 and 5, which were bad. It correctly named merge 5 after 20.9 s.
+
+So of the three things that would speak against the idea, one came true: the saving stayed below 30%.
 
 ## What we changed
 
-Nothing yet. With the hypothesis rejected, `integration:add` keeps its
-per-merge checks. Planned, not run: a follow-up trial whose arm A is the real
-procedure, and live use on a current integration.
+Nothing. The command still checks after each merge. We planned a second trial against the procedure we really use, and a
+try on real work.
 
-## What it does not show
+## What this does not show
 
-- **Two runs per arm, one machine, heavy shared load, and a Rust wrapper
-  changed mid-trial.** The paired savings, 35.9% and 8.2%, show the spread.
-- **The real saving.** The real procedure adds a whole-tree run to A, so the
-  saving is believed larger; not measured, so no figure is given.
-- **One integration, clean merges.** Conflicts were excluded by design;
-  another integration may give per-merge checks a catch.
-- **One planted type error, warm build caches.** Bisecting a fault only an
-  end-to-end test finds was not measured.
-- **The lead built the harness and the trial scripts.**
+- There were two runs for each way, on one Mac under heavy load, and the build cache changed halfway. The savings of
+  35.9% and 8.2% show how far the results spread.
+- Our real procedure also runs the full check at the end, which the first way here left out. We had planned it so by
+  mistake. We believe that the real saving is larger, and did not measure it.
+- This was one set of branches without conflicts. With another set, the checks between merges might find something.
+- The planted bug was a single type error, and the build caches were warm. We did not measure a search for a bug that
+  only a browser test finds.
+- The agent that built the procedure also wrote the trial.
+
+## Details
+
+Every run, with the failed checks of 34 for the second way:
+
+| Run | Way | `sccache` | Wall time | Processor time | Failed checks |
+|---|---|---|---|---|---|
+| a1 | After each merge | On | 1650.4 s | 6312 s | Unused exports |
+| b1 | Once at the end | On | 86.6 s | 113 s | Stopped after 6 of 34, left out |
+| b1′ | Once at the end | On | 1058.5 s | 3961 s | 3, and 1 from the environment; unused exports |
+| a2 | After each merge | Off | 1271.9 s | 7019 s | Unused exports |
+| b2 | Once at the end | Off | 1167.9 s | 5156 s | 3; unused exports |
+| Planted bug | Once at the end | Off | 838.2 s | 4594 s | 5; unused exports and types |
+
+What went differently from the plan:
+
+1. The plan for the second way lacked the setting that goes on after a failure. Run b1 stopped at the first one. We left
+   it out and repeated it with the setting as b1′.
+2. `sccache` broke the Windows check in b1′. Later runs went without it, so each way has one run with it and one without.
+3. The trial ran in a copy of the repository that kept its own record of passed checks.
+4. In that copy, `main` was held at the starting commit.
+5. Two branches that had been merged twice in the original were merged once here. The files came out the same.
+6. The first planted bug conflicted with merge 6, so we moved it.
+7. The first way left out the full check at the end that our real procedure has. It was lighter than the real one and
+   found less.
+
+The checks between merges leave out unused exports, the Windows check for Rust, the check of the desktop app, the tests
+of our rules and the browser tests.
 
 ## Sources
 
-- The pre-registration, written before any run.
-- The trial's results file: run and step tables, deviations.
-- The recorded environment, sampler output, step and bisect logs.
-- PR #4718; the repo-inspector's landing-cost report (per-merge estimate).
+- The plan, written before any run, and the results file with the runs, the steps and the changes of plan. They are not
+  public.
+- The recorded environment and the logs of the load, the steps and the search. They are not public either.
+- #4718, for the branches, and the report on
+  [three overlapping pull requests](2026-12-20-overlapping-cleanup-prs-landed-separately.md), for the cost of each merge.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT. Node.js® is a trademark of its owner.
+
+Follow-up (2027-01-02): the try on real work joined 26 merges and found 3 defects in one check at the end [newer post](2026-12-20-merge-only-integration-live-use.md).
+
+Reworded (2027-01-02): the first version is in the repository's history.

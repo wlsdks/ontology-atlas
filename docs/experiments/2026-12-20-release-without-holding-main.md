@@ -1,5 +1,5 @@
 ---
-title: "Releasing without holding main: pre-registration"
+title: Our last five releases blocked every merge for about 57 minutes on average
 doc_type: experiment
 status: historical
 area: harness
@@ -59,108 +59,130 @@ environment:
   base_commit: "a6f6c6c4cef139a8ec7cdfff8ec7ec1e8c545aa4"
 ---
 
-# Releasing without holding main: pre-registration
+# Our last five releases blocked every merge for about 57 minutes on average
 
-## Question
+## In short
 
-Can Atlas ship several small releases a day without ever freezing main? This
-post registers the test before the change lands; it holds a baseline and
-rules, no result. Baseline: over v2.17.6 to v2.17.10, a release held main
-for 284 min, about 57 min each; 5 of the last 10 versions were cut again.
+While we release our desktop app, nothing else can be merged. We want to release several times a day without that wait,
+and before changing how releases work, we measured what they cost now. The last five releases blocked merging for 284
+minutes together, about 57 on average. Of the last 10 versions, 5 had to be made a second time.
 
-## Why it mattered
+This post holds the measurement and the rules by which we will judge the change. It holds no result, because the
+change had not been made. One release, which waited hours for an approval, weighs heavily in the average.
 
-Today a release is admitted only from a tag at main's head, so landing waits
-while a release runs, and a failed release is cut again from whatever main
-gained since. The owner wants main never frozen.
+## Why we asked
 
-## Method
+A release can start only from the newest commit on `main`. So while one is running, every other change has to wait.
+When a release fails, it is made again from whatever `main` has gained by then.
 
-**The change, as planned.** Admit any commit on main's first-parent history
-whose CI is green, build exactly that commit, and delete the hold that stops
-landing during a release. Landing reruns only jobs that failed for
-infrastructure reasons (cancelled, no runner), never a failed test or lint.
+The maintainer wants several small releases a day, and `main` never blocked.
 
-**Window.** The first 3 UTC days after the change lands, against the
-baseline below.
+## How we tested
 
-**Metrics and how each is read.**
+**The planned change.** A release may be built from any commit that `main` has had, if CI passed on it. Exactly that
+commit is built, and the block on merging is deleted. Our merge command also repeats failed CI jobs today. From then on it
+repeats only those that failed for a fault of the CI itself, such as a cancelled job or a missing machine, and never a
+failed test or lint.
 
-| Metric | Read from | Baseline |
-|---|---|---|
-| Releases published per UTC day (stable, not pre-release) | release list | 12-17: 3, 12-18: 3, 12-19: 1, 12-20 to 03:18: 1; tags cut 2, 4, 3, 2; 4 tagged versions never published |
-| Minutes main held by a release | landing logs, which will now record every wait and its cause | 284 min over 5 releases (run data); 579 min over 9 (see limits); 234 min on 12-18 and 211 min on 12-19 UTC |
-| Merge wait per pull request, landing start to merge | landing logs, which will log each wait and its cause | not measured: landing logs did not persist |
-| Versions cut again | release list and runs | 5 of 10 |
-| Defects after release, per published release | see the definition below | 1 known in 8 published releases; 12 fix merges unknown; 0 bug issues |
-| Job-minutes rerun on deterministic failures | CI run attempts | 13 reruns: 8 red again (about 33 job-minutes), 3 turned a flaky test green |
+**The comparison.** We take the first 3 days, in UTC, after the change lands, and compare them with the present figures
+below.
 
-**Defect after release,** fixed before the window: a later release's `fix`
-commit whose body names a cause introduced in an earlier published release,
-plus issues labelled bug opened in the window. A fix whose body names no cause
-counts as unknown. Baseline, 12-17 to 12-20, on the first-parent history from
-v2.16.0 to v2.17.10: 15 fix merges; 1 names a cause in published v2.16.0; 2
-name causes that stopped unpublished releases and do not count; 12 name no
-cause. The issue search found 0 bug issues.
+**What counts as a defect after release.** We fixed this beforehand too. It is a repair in a later release whose commit
+names a cause that came in with an earlier published release. An issue with the label "bug" opened in those days counts
+as well. A repair that names no cause counts as unknown.
 
-**Criteria of meaning, not size targets.** Following
-[the sandbox post](2026-12-20-sandbox-choke-point-and-class-table.md)'s
-lesson:
+**How we will decide.** The change stays if none of the signs against it appears and all of these hold:
 
-1. The deleted hold must be shown to protect nothing once a release builds a
-   pinned commit: every published release's built tree equals its tagged
-   commit's tree.
-2. Each added guard must go red when removed: the first-parent check, the
-   green-CI check, the "contains the latest stable release" check and the
-   workflow-skew refusal each have a test that fails without it.
-3. Time and quality not worse: minutes main is held fall to 0; versions cut
-   again and defects per release do not rise above the baseline rates.
+1. What each release ships is the same as the commit it is tagged with. That shows that the block protected nothing.
+2. Each new safeguard has a test that fails when the safeguard is removed. There are four: the commit was on `main`, its
+   CI passed, it contains the newest stable release, and its workflow files match.
+3. Merging is blocked for 0 minutes, and neither the share of versions made again nor the defects per release rise.
 
-**Falsifiers.** Any one of these rejects the change:
+It is rejected if one of these signs appears:
 
-- A release ships code other than its tagged commit.
-- A release is admitted from a commit that is not on main's first-parent
-  history, not CI-green, or older than the newest stable release.
-- Defects after release, per release, rise above the baseline rate.
-- Landing reruns a deterministic failure, or a flaky test turns green by
-  rerun without being reported.
+- A release ships something other than its tagged commit.
+- A release is built from a commit that `main` never had, that did not pass CI, or that is older than the newest stable
+  release.
+- Defects per release rise above the present rate.
+- The merge command repeats a failure that would fail every time, or a test that fails at random passes on a repeat
+  without being reported.
 
-**Verdict rule.** Adopted if no falsifier fires and criteria 1–3 hold.
-Rejected if a falsifier fires. Inconclusive if fewer than 3 releases ship in
-the window, or if unknown fixes keep the defect comparison open.
+With fewer than 3 releases in the three days, or if too many repairs name no cause, the result is undecided.
 
-## Results
+**Environment.** Releases and CI run on GitHub Actions. The figures were read at commit a6f6c6c4ce on a Mac with an Apple
+M5 Pro and macOS 27.2.1.
 
-Pending: the window has not opened.
+## What we found
+
+There is no result yet. These are the figures before the change:
+
+| What | Before the change |
+|---|---|
+| Merging blocked by a release | 284 min over five releases, from the records of the runs |
+| The same, with older releases estimated | 579 min, given for 9 releases |
+| On single days (UTC) | 234 min on 12-18, 211 min on 12-19 |
+| Versions made a second time | 5 of 10 |
+| Releases published (UTC) | 3 on 12-17, 3 on 12-18, 1 on 12-19, 1 on 12-20 until 03:18 |
+| Versions tagged on the same days | 2, 4, 3 and 2 |
+| Versions tagged and never published | 4 |
+| Known defects after a release | 1 in 8 published releases |
+| CI jobs run again | 13 |
+| Wait of each pull request | Not measured, since the logs were not kept |
+
+The average hides one extreme case. Version 2.17.8 waited 7 h 46 min for its approval. A block is
+counted up to 120 minutes, so it stands in the sum with that.
+
+Most repairs do not say what caused the fault. Of 15 repairs between v2.16.0 and v2.17.10, 1 names a cause in a published
+release, v2.16.0. Another 2 name causes that stopped a release before it was published, which do not count. The other 12
+name no cause. We found 0 issues with the label "bug".
+
+Running failed jobs again was mostly wasted. Of the 13 repeats, 8 failed again, which cost about 33 minutes of machine
+time. 3 passed, which hid a test that fails at random, and 2 were cancelled.
 
 ## What we changed
 
-Nothing yet; the change is being built.
+Nothing at the time of the measurement; the change was being built. The same day, decision b8536310 recorded it: a
+release may be built from a commit `main` had, and the block is deleted. We know of no later post that gives the
+comparison planned here.
 
-## What it does not show
+## What this does not show
 
-- **The 579-minute figure is partly estimated:** for v2.17.1 to v2.17.5 the
-  run records no longer exist, so their holds are modelled from release
-  times; only v2.17.6 to v2.17.10 come from run data.
-- **One baseline outlier dominates:** v2.17.8 waited 7 h 46 min at the
-  release approval, and the hold stopped counting at its 120-min cap.
-- **How many pull requests actually waited is unknown** for the baseline.
-- **The defect baseline is mostly unknown:** 12 of 15 fixes name no cause,
-  and classifying the rest was the tech-writer's reading of commit bodies.
-- **Three days is short;** a handful of releases cannot show a rare defect.
-- **The rerun baseline counts CI-wide reruns,** not only landing's; who
-  triggered each was not identified. The lead reports about 10 more minutes
-  lost to one rerun on PR #4772 today, outside the measured set.
+- The 579 minutes are partly an estimate. The records for v2.17.1 to v2.17.5 no longer exist, so we worked out their
+  blocks from the release times. Only v2.17.6 to v2.17.10 come from records. Those are ten versions, while the figure is
+  given for 9 releases, and we do not know which one is left out.
+- We do not know how many pull requests really waited.
+- The rate of defects is mostly unknown, with 12 of 15 repairs naming no cause. The agent that wrote this post sorted
+  them by reading the commits.
+- Three days and a handful of releases cannot show a rare defect.
+- The 13 repeats are from all of CI and not only from merging. Who started each was not found out. The main session, the
+  agent that hands out the work, reports about 10 more minutes lost to a repeat on #4772, which is not among them.
+
+## Details
+
+Where each figure will be read after the change:
+
+| Figure | Source |
+|---|---|
+| Releases published each day, without trial versions | The list of releases |
+| Minutes blocked, and the wait of each pull request from the merge command to the merge | The log of the merge command, which will record each wait and its cause |
+| Versions made again | The list of releases and their runs |
+| Repeated jobs | The attempts of each CI run |
+
+Rules 1 to 3 ask what a safeguard protects and set no size, which we had learned from
+[an experiment with a sandbox](2026-12-20-sandbox-choke-point-and-class-table.md).
 
 ## Sources
 
-- The release-flow audit at main a6f6c6c4ce: hold model, per-release table,
-  totals and the code paths that enforce the hold.
-- The release list and tag dates (lead's facts); the bug-issue search and
-  the fix merges' bodies from v2.16.0 to v2.17.10 (Git® history).
-- [The cross-platform audit](2026-12-20-cross-platform-antipattern-audit.md)
-  for the rerun counts; the lead's facts for PR #4772.
+- A review of the release process at a6f6c6c4ce: how the block works, the table for each release and the sums. It is not
+  public.
+- The list of releases and the dates of their tags, the search for issues, and the commits from v2.16.0 to v2.17.10.
+- The [search for habits that hide faults](2026-12-20-cross-platform-antipattern-audit.md), for the repeated jobs.
+- The main session's notes, for #4772. Decision b8536310, for what followed.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
+Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it gave 579 minutes over 9 releases without saying that the versions it names, v2.17.1 to v2.17.10, are ten. It also left out that 2 of the 13 repeated jobs were cancelled, as the post on habits that hide faults shows.

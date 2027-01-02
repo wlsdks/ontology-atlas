@@ -1,5 +1,5 @@
 ---
-title: One Mac ran every whole-tree check; one run took 41.5 min
+title: One full check took 41.5 min on a shared Mac; seven others took 11.2 to 16.8
 doc_type: experiment
 status: historical
 area: harness
@@ -45,84 +45,102 @@ environment:
   base_commit: none
 ---
 
-# One Mac ran every whole-tree check; one run took 41.5 min
+# One full check took 41.5 min on a shared Mac; seven others took 11.2 to 16.8
 
-## Question
+## In short
 
-How much does running repository-wide checks on the developer's own Mac,
-shared with other agent sessions, cost? Seven of eight timed whole-tree runs of
-the lens integration took 11.2 to 16.8 min; one run, made while other
-sessions loaded the machine, took 41.5 min, about 2.5 times the slowest of
-the others. The owner reports sessions slowing 2 to 5 times; neither that
-nor the load was measured, so the verdict is inconclusive.
+Before a large change goes to `main`, we run every check of the repository on one Mac, where several AI agents are at
+work too. We wanted to know what that costs. We timed eight such runs for one large change. Seven took 11.2 to 16.8
+minutes. One took 41.5, about 2.5 times the slowest of the others.
 
-## Why it mattered
+We cannot say how much of that came from the other sessions, because nobody measured the load. The slow run also had
+more to do, since none of its steps could be skipped. The result is therefore undecided, and nothing has changed yet.
 
-Every repository-wide lane of `integration:pr` runs locally, on the same
-machine where several sessions build, test and run agents at once. The
-machine already has a heavy-command slot and a load gate, yet the owner sees
-sessions slow down.
+## Why we asked
 
-## Method
+Several sessions build, test and run agents on this Mac at the same time. We have a queue for heavy commands and a guard
+that waits while the machine is busy. Even so, the maintainer sees sessions become 2 to 5 times slower. That is a report
+and no measurement.
 
-Each whole-tree run's log gives its wall time and, per step, a pass line
-with seconds. Load was not sampled during any run, and how many other
-sessions or worktrees ran checks at the time was not recorded.
+## How we tested
 
-## Results
+We read the times from the logs of eight full checks. They belong to one large feature that was
+[joined from many branches](2026-12-20-merge-only-integration-live-use.md). A log gives the wall time of the run and the
+seconds of each step. Nothing was fixed beforehand.
 
-| Run | Wall time | Load note |
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1. The load was not sampled in any run, and
+how many other sessions ran checks at the same time was not recorded.
+
+## What we found
+
+Run 6 stands out:
+
+| Run | Wall time | Note |
 |---|---|---|
 | 1 | 905.92 s (15.1 min) | |
 | 2 | 1009.83 s (16.8 min) | |
 | 3 | 811.93 s (13.5 min) | |
 | 4 | 911.20 s (15.2 min) | |
 | 5 | 767.99 s (12.8 min) | |
-| 6 | 2487.16 s (41.5 min) | other sessions' load; a newer main changed every step's inputs, so nothing was skipped |
-| 7 | 672 s (11 min 12 s) | 60 kept passes saved about 1 min 53 s |
-| 8 | 733 s (12 min 13 s) | 89 kept passes saved about 1 min 59 s |
+| 6 | 2487.16 s (41.5 min) | Nothing could be skipped, and other sessions were at work |
+| 7 | 672 s (11 min 12 s) | 60 results from before were used again, which saved about 1 min 53 s |
+| 8 | 733 s (12 min 13 s) | 89 results from before were used again, which saved about 1 min 59 s |
 
-Minutes are rounded to one decimal.
+Run 6 was by far the slowest. A newer `main` had changed the input of every step, so none could be skipped, and other
+sessions were loading the Mac, which we did not measure. The cause was not settled.
 
-**Where the time goes** (run 5's log): the end-to-end step took 286.3 s,
-37% of its 767.99 s; Rust tests 154.1 s; related unit tests 87.5 s; the MCP
-differential 73.0 s. In runs 7 and 8, 22 of the 33 end-to-end specs ran as
-time samples whatever changed: 20 from one shared list, 2 on their own.
+### Tests in a real browser take the largest part
 
-Run 6 mixes two causes, a full rerun and machine load, so its 41.5 min does
-not measure load alone.
+We have the single steps for run 5, which took 767.99 s:
+
+| Step | Time |
+|---|---|
+| Tests in a real browser | 286.3 s, which is 37% of the run |
+| Rust tests | 154.1 s |
+| Unit tests of the changed code | 87.5 s |
+| Comparison of the answers of our server for agents | 73.0 s |
+
+Many of the browser tests run whatever was changed. In runs 7 and 8 that was true of 22 of the 33 test files: 20 from one
+shared list and 2 on their own.
 
 ## What we changed
 
-Nothing yet. Hypothesis for the next test, not run: moving repository-wide
-lanes to CI runners, which are isolated from local sessions, and keeping
-local runs to changed-scope checks, makes integrations no slower end to end
-and stops slowing other sessions. The next run records the 1-minute load
-(`sysctl vm.loadavg`) and the number of other worktrees running checks, at
-start and end. Following the lesson of
-[the sandbox post](2026-12-20-sandbox-choke-point-and-class-table.md), its
-criteria should be meaning, not a size target: every failure the local run
-catches is still caught; wall time from last merge to a green result is not
-worse; and other sessions' command times while it runs, measured, not
-reported.
+Nothing yet. We have an idea to test next. The checks of the whole repository would move to CI, where they cannot
+disturb the sessions on the Mac, and only the checks of changed code would stay local.
 
-## What it does not show
+We will call that better if three things hold. Every failure that the local run finds is still found. The time from the
+last merge to a passed check is no longer than now. And commands in other sessions are measured while a check runs,
+where today we have only a report. The next run will also record the load (`sysctl vm.loadavg`) and how many other
+working folders run checks, at its start and its end.
 
-- **Load was not measured,** nor were concurrent sessions: no slowdown is
-  attributed to load with a number, and the owner's 2 to 5 times is a
-  report, not a measurement.
-- **One run's per-step breakdown;** step shares may differ between runs.
-- **Runs differ in inputs:** each merged a different main, so their times
-  are not repeated measurements of one tree.
+## What this does not show
+
+- Nobody measured the load or counted the other sessions. We can put no number on how much they slow a check, or how
+  much a check slows them.
+- The times of single steps come from one run and may be different in others.
+- Each run had another state of `main` to check, so the eight times are not repeats of one measurement.
+
+## Details
+
+The minutes in the table are rounded to one decimal.
+
+The three conditions ask for a purpose and set no limit on size. We had learned that from
+[an experiment with a sandbox](2026-12-20-sandbox-choke-point-and-class-table.md).
 
 ## Sources
 
-- The integration's results file (runs 1–6) and the whole-tree logs of
-  runs 5, 7 and 8 (step times, sample count, wall times, kept passes).
-- The lead's facts for the owner's report.
-- [The merge-only integration post](2026-12-20-merge-only-integration-live-use.md)
-  and [the A/B trial](2026-12-20-test-each-merge-vs-test-once.md).
+- The results file of runs 1 to 6 and the logs of runs 5, 7 and 8, for the times, the steps and the results used again.
+  They are not public.
+- The main session's notes, for what the maintainer reported.
+- The posts on [joining 26 merges](2026-12-20-merge-only-integration-live-use.md) and on
+  [checking once after 8 merges](2026-12-20-test-each-merge-vs-test-once.md).
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Follow-up (2027-01-02): a later measurement found that unit tests took most of the time of local pushes, and moved them to CI [newer post](2026-12-20-local-cpu-fan-load.md).
+
+Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it noted load from other sessions as a cause of the slow run 6, though nobody measured it. Another post of that day names only the newer `main`. The cause was not settled.

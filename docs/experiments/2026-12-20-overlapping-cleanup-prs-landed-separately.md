@@ -1,5 +1,5 @@
 ---
-title: Three overlapping pull requests cost two ejections
+title: Landing three overlapping pull requests separately threw one out of the queue twice
 doc_type: experiment
 status: historical
 area: formation
@@ -48,121 +48,132 @@ links:
   - docs/experiments/2026-12-20-test-each-merge-vs-test-once.md
 ---
 
-# Three overlapping pull requests cost two ejections
+# Landing three overlapping pull requests separately threw one out of the queue twice
 
-## Question
+## In short
 
-What did it cost to land three parallel cleanup slices as three separate pull
-requests when each pair shared 6 to 17 files, instead of through one
-integration branch? One pull request was ejected from the landing queue
-twice; 14 conflicted files, one lint-rule interaction and one doubled import
-were fixed by hand in five commits; and the round had used 157.6 CI
-runner-minutes before two of its three pull requests landed.
+Three AI agents cleaned up our code at the same time, and each cleanup went to `main` as its own pull request although
+every two of them shared 6 to 17 files. We wanted to know what that cost. One pull request was thrown out of the merge
+queue twice. It took five commits to resolve 14 conflicted files and two smaller clashes by hand, and CI had used 157.6
+minutes of machine time before two of the three landed.
 
-## Why it mattered
+A written rule already said to join such work on one branch first. We follow it again, and nothing enforces it. This
+was one incident, and what a joined branch would have saved is only an estimate.
 
-The repository's written rule already sends parallel work to `main` through
-one integration branch. This round broke it unintentionally; why did no
-guard fire in time?
+## Why we asked
 
-## Method
+When several agents work in parallel on files that overlap, our rule says that their branches are joined first and
+reach `main` together. In this case the rule was broken without intent. Several tools of ours are meant to notice an
+overlap, so we also wanted to know why none of them had stopped it in time.
 
-A read-only repo-inspector agent measured the round at 16:47 UTC on
-2026-12-19, against `origin/main` at 9b0cc3668e. Sources: each pull request's
-GitHub timeline; `gh run list` job durations summed per run, skipped runs as
-0; the `pr:land` logs; `git merge-tree` on each conflict merge, with every
-conflicted file attributed by `git log`. Overlap is the intersection of each
-pair's changed files. The later second ejection comes from the lead's landing
-log and #4736's timeline.
+## How we tested
 
-Environment: an Apple M5 Pro, 18 cores, 48 GB, macOS 27.2.1, pnpm 10.34.9,
-Git® for the merges; CI on GitHub Actions hosted runners. Nothing ran locally
-under measurement, so the load fields are `none`.
+An agent that only reads measured the case on 2026-12-19 at 16:47 UTC, against `main` at 9b0cc3668e. It took the times
+from each pull request's history on GitHub and from the log of our merge command. The machine time is the sum of the
+CI jobs, with skipped ones as 0. For the conflicts it repeated each merge with `git merge-tree` and traced every
+conflicted file to the change it came from.
 
-## Results
+Two pull requests share a file when both changed it. The second ejection came after the measurement, and we took it
+from the log of the main session, which hands out the work, and from the history of #4736.
 
-**Overlap.** #4731 (failure handling, part a) and #4736 (timers) shared 17
-files; each shared 6 with #4738 (failure handling, part b); together they
-touched 286 files. Every conflict in #4736 and #4738 came from a
-sibling.
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and pnpm 10.34.9. CI ran on the hosted
+runners of GitHub Actions. We measured nothing that ran on the Mac, so its load does not matter here.
 
-**Timeline (UTC).**
+## What we found
+
+Together the three pull requests touched 286 files:
+
+| Pull request | What it cleaned up | Files shared |
+|---|---|---|
+| #4731 | Failures that were hidden, first part | 17 with #4736, 6 with #4738 |
+| #4736 | Timers | 17 with #4731, 6 with #4738 |
+| #4738 | Failures that were hidden, second part | 6 with each |
+
+Every conflict in #4736 and #4738 came from one of the other two.
+
+### What happened
+
+#4736 shows the pattern. It entered the queue at 16:01. When #4731 landed, #4736 no longer fitted and was thrown out.
+Its agent resolved nine files and it queued again. Then #4738 landed, and the same happened once more, this time over
+three import lines. All times are UTC:
 
 | Time | Event | Source |
 |---|---|---|
-| 15:39 | Timers slice starts while both failure slices are live | #4736 commits |
-| 15:43–15:49 | Overlap warning prints in slice check logs: 17, 6, 6 shared files | slice check logs |
-| 15:56:52–16:30:03 | A desktop release holds all merges | release run, `pr:land` log |
-| 16:01:11 | #4736 queued | #4736 timeline |
-| 16:30:34 / 16:30:47 | #4731 merges; #4736 ejected | timelines |
-| 16:33:40 | #4736 resolves 9 files from #4731 | commit ba9e6efd0 |
-| before 16:41:21 | #4738 resolves 2 files, a lint rule and a doubled import from #4731 | e1ab779f6, 28d4f2b89, ef7274052 |
-| 16:49:29 / 16:49:43 | #4738 merges; #4736 ejected again | timelines |
-| 16:50:43 | #4736 resolves 3 import lines from #4738 | commit 9e27c5ea52 |
-| 17:01:21 | #4736 merges | #4736 timeline |
+| 15:39 | Work on the timers starts while both parts of the other cleanup are under way | Commits of #4736 |
+| 15:43–15:49 | Our check warns of 17, 6 and 6 shared files, in the agents' logs | Logs of the checks |
+| 15:56:52–16:30:03 | A release of the desktop app holds all merges | Release run, log of the merge command |
+| 16:01:11 | #4736 enters the queue | History of #4736 |
+| 16:30:34 | #4731 lands | Its history |
+| 16:30:47 | #4736 is thrown out | Its history |
+| 16:33:40 | #4736 resolves 9 files that #4731 had changed | ba9e6efd0 |
+| before 16:41:21 | #4738 resolves 2 files, a new lint rule and a doubled import, all from #4731 | e1ab779f6, 28d4f2b89, ef7274052 |
+| 16:49:29 | #4738 lands | Its history |
+| 16:49:43 | #4736 is thrown out again | Its history |
+| 16:50:43 | #4736 resolves 3 import lines that #4738 had changed | 9e27c5ea52 |
+| 17:01:21 | #4736 lands | Its history |
 
-**Impact.** #4736 took 60.2 min from queue to merge, with two ejections and
-two conflict merges; #4731 took 52.7 min from ready to merge. By 16:47 the
-round had used 157.6 runner-minutes (#4731 105.4, #4736 33.3, #4738 18.9); the
-final total was not measured.
+#4736 took 60.2 minutes from the queue to `main`. #4731 took 52.7 minutes from being ready.
 
-**What the release caused.** The 29.7-minute release hold delayed #4731 and
-would have delayed one integration pull request equally. The control, docs
-pull request #4734 with no overlap, waited through it too: 45.3 min and 16.6
-runner-minutes.
+By 16:47, CI had used 157.6 minutes of machine time: 105.4 for #4731, 33.3 for #4736 and 18.9 for #4738. We did not
+measure the final total.
 
-**When separate was right.** In round two, #4723 and #4725 shared 0 files;
-#4725 merged 11.5 min after it was marked ready.
+### What the release caused
 
-**Why the guards did not stop it.**
+Part of the waiting had nothing to do with the overlap. The release held every merge, and one joined pull request would
+have waited just as long. A change to the documents, #4734, shared no file with the others and waited through it too.
+It took 45.3 minutes and 16.6 minutes of machine time.
+
+Our measurement put the hold at 29.7 minutes. The times in the table make it 33 min 11 s. The two do not agree, and we
+found no source that explains the difference.
+
+### When separate pull requests were right
+
+In the cleanup before this one, #4723 and #4725 shared no file. #4725 landed 11.5 minutes after it was ready.
+
+### Why nothing stopped it
 
 - The written rule has no check behind it.
-- The overlap warning in `checks:changed` fired late: in a slice agent's
-  check log, after the code was written, saying `Nothing is blocked` and
-  advising to land the smaller change early.
-- The round-three briefs were written by hand without `brief:new`, so no
-  owned-files list fenced the slices apart.
-- `brief:new` itself does not check overlap with live slices; the lead
-  confirmed this by running it.
-- `pr:land` routed #4736 to the queue at 16:01 (inferred; that log was
-  overwritten). It routes overlap; it does not refuse it.
-- `conflicts:scan` runs only on demand and left no output (inferred).
+- Our check did warn of the overlap, but only after the code was written. The warning stood in an agent's log, said
+  `Nothing is blocked`, and advised to land the smaller change early.
+- We have a tool that writes an agent's task together with the files it owns. These tasks were written by hand, so no
+  such list kept the agents apart. The tool would not have compared the files with work under way either; the main
+  session confirmed that by running it.
+- The merge command seems to have sent #4736 to the queue because of the overlap. It handles an overlap and does not
+  refuse it. This is an inference, since that log was overwritten.
+- A further tool that searches for conflicts runs only when asked. It left no output, so we infer that nobody ran it.
 
 ## What we changed
 
 | Step | State |
 |---|---|
-| Lead's working rule: overlapping parallel slices go through one integration branch | In use, not enforced |
-| A guard at fan-out checking a new slice's files against live slices | Not built |
+| The main session joins overlapping work on one branch first | In use, enforced by nothing |
+| A check that compares the files of a new task with the work under way before an agent starts | Not built |
 
-The failure recurred after the measurement (the 16:49:43 ejection). The
-verdict is inconclusive: nothing is fixed, and the only change is a working
-rule restating a written rule that already failed once, untested by any later
-round.
+The `verdict` in this post's data is "inconclusive". Nothing is repaired. The first step repeats a rule that had failed
+once, and no later work had tested it when this was written.
 
-## What it does not show
+## What this does not show
 
-- **One incident, one day.** No variance; these are one round's costs, not a
-  rate.
-- **The counterfactual is an estimate.** The inspector estimated that one
-  integration branch would have saved about 80–180 runner-minutes and about
-  20–30 min of wall time. Not measured; the conflict work would only have
-  moved to the integration merge.
-- **The integration branch's own costs were not measured.** One red slice
-  holds all three (16.4% of pull requests went red in the queue), and one
-  review of 286 files mixes two topics.
-- **CI minutes are a snapshot** before two landings; `main` push runs are
-  excluded.
-- **Transcripts were not read**; what the lead ran or saw is inferred.
+- This is one incident on one day. The figures are the cost of this case and no rate.
+- We did not measure the other way. The reading agent estimated that one joined branch would have saved about 80 to 180
+  minutes of machine time and about 20 to 30 minutes of waiting. The work on the conflicts would only have moved.
+- A joined branch has costs of its own, which we did not measure. One failing part holds up all three, and 16.4% of pull
+  requests failed in the queue. One review of 286 files would also have mixed two subjects.
+- The machine time was read before two of the three landed, and it leaves out the runs on `main`.
+- We did not read the agents' conversations. What the main session ran or saw is an inference.
 
 ## Sources
 
-- The repo-inspector's landing-cost report, 2026-12-19 16:47 UTC: times,
-  overlap, runner-minutes, release hold, guards.
-- Timelines of #4723, #4725, #4731, #4734, #4736 and #4738.
-- Commits ba9e6efd0, e1ab779f6, 28d4f2b89, ef7274052, 9e27c5ea52.
-- The lead's landing log, for the second ejection.
+- The report of the reading agent of 2026-12-19, 16:47 UTC: the times, the overlap, the machine time, the hold and the
+  tools. It is not public.
+- The histories of #4723, #4725, #4731, #4734, #4736 and #4738.
+- Commits ba9e6efd0, e1ab779f6, 28d4f2b89, ef7274052 and 9e27c5ea52.
+- The main session's log of its merges, for the second ejection. It is not public.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
+Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it gave 29.7 minutes for the release hold without comment. Its own timeline, 15:56:52 to 16:30:03, makes 33 min 11 s. Where the 29.7 comes from is not known.
