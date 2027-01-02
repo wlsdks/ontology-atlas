@@ -16,7 +16,7 @@ const MARK_CLASS = {
   // eslint-disable-next-line no-restricted-syntax -- 4 px wide, so the smallest radius of the ramp would make a pill of it
   edit: 'top-0.5 h-3 rounded-[2px] bg-[color:var(--color-text-tertiary)]',
   asked: 'top-[3px] h-2.5',
-  stop: 'top-0 grid h-4 place-items-center rounded-micro bg-[color:color-mix(in_srgb,var(--color-text-quaternary)_30%,var(--color-elevated))]',
+  stop: 'top-0 grid h-4 place-items-center rounded-micro bg-[color:color-mix(in_srgb,var(--color-text-tertiary)_26%,var(--color-elevated))]',
 } as const;
 
 function MarkShape({ mark }: { mark: Mark }) {
@@ -43,7 +43,7 @@ function Figure({ line, took, wordsOf }: { line: Exclude<Line, { form: 'nothing'
       <span className="flex h-5 items-center gap-1.5 overflow-hidden">
         {line.shown.map((part, at) => (
           <Fragment key={`${part.is} ${at}`}>
-            {at > 0 ? <ChevronRight size={11} className="flex-none text-[color:var(--color-text-quaternary)]" /> : null}
+            {at > 0 ? <ChevronRight size={11} className="flex-none stroke-[color:var(--color-text-quaternary)]" /> : null}
             <span className={cn('truncate', inkOf(part.is))}>{wordsOf(part)}</span>
           </Fragment>
         ))}

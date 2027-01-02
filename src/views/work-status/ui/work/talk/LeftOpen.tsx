@@ -55,7 +55,7 @@ export function LeftOpen({ report, end, isNewest }: { report: Report; /** Of the
                 <dt className={cn('text-body leading-body', isQuiet ? 'text-[color:var(--color-text-tertiary)]' : 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]')}>{t(`section.${name}`)}</dt>
                 {said === 'not-said' ? <dd className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('notSaid')}</dd> : (
                   <dd className={cn('text-body-lg leading-body-lg', name === 'decided' ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-primary)]')}>
-                    <ul className={cn('grid gap-1.5', lines.length > 1 && 'list-disc pl-4.5 marker:text-[color:var(--color-text-quaternary)]')}>
+                    <ul className={cn('grid gap-1.5', lines.length > 1 && 'list-disc pl-4.5 marker:text-[color:var(--color-text-tertiary)]')}>
                       {lines.map((pieces, at) => <li key={at} dir="auto" className={lines.length > 1 ? 'pl-0.5' : undefined}><SaidText pieces={pieces} files={files} titleOf={titleOf} /></li>)}
                     </ul>
                   </dd>
