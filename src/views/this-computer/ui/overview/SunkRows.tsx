@@ -68,6 +68,8 @@ function portsBy(rows: readonly PortRow[] | null): (program: ProgramFacts['progr
 
 export interface SunkRowsProps {
   facts: Facts;
+  /** The agents of other folders, in the order of their rows. */
+  agents: Facts['agents'];
   /** The memory of the heaviest row, which has the longest bar. */
   most: number;
   /** No strip above names the columns yet. */
@@ -83,14 +85,14 @@ export interface SunkRowsProps {
 }
 
 /** What runs outside the sessions of this page: agents in other folders, then macOS and the programs, the heaviest first. */
-export function SunkRows({ facts, most, needsHeads, order, ports, areAgentsOpen, onAgents, showsAll, onAll, onLight }: SunkRowsProps) {
+export function SunkRows({ facts, agents, most, needsHeads, order, ports, areAgentsOpen, onAgents, showsAll, onAll, onLight }: SunkRowsProps) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer');
   const nameOf = useProgramName();
   const portsOf = portsBy(ports);
   const lit = { most, onLight };
-  const agents = areAgentsOpen ? facts.agents : facts.agents.slice(0, AGENTS_SHOWN);
-  const agentsBeside = facts.agents.slice(AGENTS_SHOWN);
+  const agentsNamed = areAgentsOpen ? agents : agents.slice(0, AGENTS_SHOWN);
+  const agentsBeside = agents.slice(AGENTS_SHOWN);
 
   const standing = new Set(order);
   const byKey = new Map((facts.programs ?? []).map((program) => [program.key, program]));
@@ -102,11 +104,11 @@ export function SunkRows({ facts, most, needsHeads, order, ports, areAgentsOpen,
   const heads = needsHeads ? <FigureHeads /> : <span className="pl-2 [grid-area:lane]">{t('timeline.memory')}</span>;
   return (
     <>
-      {facts.agents.length === 0 ? null : (
+      {agents.length === 0 ? null : (
         <>
           <Strip label={own('elsewhere')}>{heads}</Strip>
-          <Box tone="sunk" rows={agents.length + (agentsBeside.length > 0 ? 1 : 0)} heights={HEIGHTS} label={own('elsewhere')} testId="computer-agents">
-            {agents.map(({ key, agent, uses }) => (
+          <Box tone="sunk" rows={agentsNamed.length + (agentsBeside.length > 0 ? 1 : 0)} heights={HEIGHTS} label={own('elsewhere')} testId="computer-agents">
+            {agentsNamed.map(({ key, agent, uses }) => (
               <SunkRow key={key} {...lit} id={`agent:${key}`} testId="computer-agent" lights="elsewhere" uses={uses} ink={PROGRAM_INK}
                 sign={<AgentMark tool={agent.tool} size="control" />} name={agent.folder.join('/') || t('resources.unnamedFolder')} fact={t(`tool.${agent.tool}`)} />
             ))}
@@ -118,7 +120,7 @@ export function SunkRows({ facts, most, needsHeads, order, ports, areAgentsOpen,
           </Box>
         </>
       )}
-      <Strip label={t('resources.programs')}>{facts.agents.length === 0 ? heads : null}</Strip>
+      <Strip label={t('resources.programs')}>{agents.length === 0 ? heads : null}</Strip>
       <Box tone="sunk" rows={order.length + (hasOthers ? 1 : 0)} heights={HEIGHTS} label={t('resources.programs')} testId="computer-programs">
         {order.map((key) => {
           if (key === SYSTEM) return <SunkRow key={key} {...lit} id="system" testId="computer-system" lights={facts.programs === null ? 'unnamed' : 'system'} uses={facts.system} ink={TOGETHER_INK} sign={<Laptop aria-hidden className={DRAWN} strokeWidth={1.6} />} name={t(facts.programs === null ? 'resources.system' : 'resources.macos')} />;

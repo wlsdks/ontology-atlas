@@ -70,6 +70,14 @@ function useListWidth() {
   return { inside, width, ...glanceSizesOf(width) };
 }
 
+/** `ranked`; while `isHeld`, as the pointer is on the list, no row leaves its place, and a new one comes last. */
+function useHeldOrder(ranked: readonly string[], isHeld: boolean): readonly string[] {
+  const [order, setOrder] = useState<readonly string[]>([]);
+  const arranged = isHeld ? [...order.filter((key) => ranked.includes(key)), ...ranked.filter((key) => !order.includes(key))] : ranked;
+  if (arranged.join('\0') !== order.join('\0')) setOrder(arranged);
+  return arranged;
+}
+
 const List = ({ inside, isBarsOnly, onPointed, children }: { inside: React.RefObject<HTMLDivElement | null>; isBarsOnly: boolean; onPointed?: (isPointed: boolean) => void; children: ReactNode }) => (
   <div ref={inside} data-testid="computer-overview" data-bars-only={isBarsOnly || undefined} className="relative flex flex-auto flex-col" onPointerEnter={() => onPointed?.(true)} onPointerLeave={() => onPointed?.(false)}>{children}</div>
 );
@@ -131,13 +139,12 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   // Sessions have a bar only where they have no lane, and share the scale there.
   const mostGb = facts ? Math.max(heaviestGb(facts, now), ...(isBarsOnly ? [...groups.active.map(({ uses }) => uses?.gb ?? 0), sumOf(groups.quiet.map(({ uses }) => uses), facts).gb] : [])) : 0;
 
-  // By memory; while the pointer is on the list no row leaves its place.
+  // By memory.
   const gbOf = new Map([...(facts ? [[SYSTEM, facts.system.gb] as const] : []), ...(facts?.programs ?? []).map(({ key, uses }) => [key, uses.gb] as const)]);
   const ranked = [SYSTEM, ...now.standing, ...(showsAll ? now.others : [])].filter((key) => gbOf.has(key)).toSorted((a, b) => gbOf.get(b)! - gbOf.get(a)!);
-  const [order, setOrder] = useState<readonly string[]>([]);
-  const arranged = isPointed ? [...order.filter((key) => ranked.includes(key)), ...ranked.filter((key) => !order.includes(key))] : ranked;
-  if (arranged.join('\0') !== order.join('\0')) setOrder(arranged);
-  useRowGlide(inside, [...groups.active.map(({ session }) => session.key), '|', ...arranged].join('\0'));
+  const arranged = useHeldOrder(ranked, isPointed);
+  const agentOf = new Map((facts?.agents ?? []).map((agent) => [agent.key, agent]));
+  const agents = useHeldOrder([...agentOf.keys()], isPointed).map((key) => agentOf.get(key)!);
 
   const [pointedMs, setPointedMs] = useState<number | null>(null);
   const [askedMs, setHeldMs] = useState(chart.at);
@@ -191,6 +198,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   const deedsEach = deedRoom(height, telling.length, groups.active.length - telling.length + (groups.quiet.length > 0 ? 1 : 0) + (isQuietOpen ? groups.quiet.length : 0), ended.length);
   const deeds = new Map(deedsEach === 0 ? [] : telling.map(({ session: { key } }) => [key, lastDeeds!.get(key)!.slice(0, deedsEach)] as const));
   const rows = deeds.size === 0 ? groups : { ...groups, active: [...groups.active.filter((each) => !isTelling(each)), ...telling] };
+  useRowGlide(inside, [rows.active.map(({ session }) => session.key), agents.map(({ key }) => key), arranged].map((keys) => keys.join('\0')).join('\0|\0'));
   const openInWork = (session: string) => go.openTab('sessions', { session });
   const hasRows = facts !== null || isOff || hasFailed;
   const count = groups.active.length + groups.quiet.length;
@@ -232,7 +240,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
             </>
           )}
           {facts === null ? null : (
-            <SunkRows facts={facts} most={mostGb} needsHeads={count === 0 || hasFailed} order={arranged} ports={shown?.sample.ports ?? null} areAgentsOpen={areAgentsOpen} onAgents={() => setAgentsOpen(!areAgentsOpen)}
+            <SunkRows facts={facts} agents={agents} most={mostGb} needsHeads={count === 0 || hasFailed} order={arranged} ports={shown?.sample.ports ?? null} areAgentsOpen={areAgentsOpen} onAgents={() => setAgentsOpen(!areAgentsOpen)}
               showsAll={showsAll} onAll={() => onShowAll(!showsAll)} onLight={setLit} />
           )}
           {isOff || isBarsOnly || moment !== null || high === null ? null : line(high.moment.atMs, highTo, 'computer-high-line', DASHED)}

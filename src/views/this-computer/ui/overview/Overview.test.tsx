@@ -131,6 +131,30 @@ it('has macOS and the programs by their memory, and the others last', () => {
   expect(rows.at(-1)).toHaveAttribute('data-testid', 'computer-programs-rest');
 });
 
+it('glides the agents of other folders to their new places, and moves none while the pointer is on the list', () => {
+  const elsewhere = (heaviest: string): LoadRead => ({
+    ...SAMPLE,
+    outsidePrograms: { ...SAMPLE.outsidePrograms!, agents: ['first', 'second'].map((folder) => ({ tool: 'claudeCode' as const, folder: [folder], load: { cpuCores: folder === heaviest ? 2 : 1, memoryBytes: GB, groups: [] } })) },
+  });
+  const names = () => screen.getAllByTestId('computer-agent').map((row) => row.dataset.glide);
+  const glided: (string | undefined)[] = [];
+  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function offsetTop(this: HTMLElement) { return [...this.parentElement!.children].indexOf(this) * 32; });
+  Object.assign(HTMLElement.prototype, { getAnimations: () => [], animate(this: HTMLElement) { glided.push(this.dataset.glide); return {}; } });
+  const [first, second] = ['agent:claudeCode:first', 'agent:claudeCode:second'];
+
+  const { rerender } = render(<Page sample={elsewhere('first')} root="/agents" />);
+  expect(names()).toEqual([first, second]);
+  rerender(<Page sample={elsewhere('second')} root="/agents" />);
+  expect(names()).toEqual([second, first]);
+  expect(glided).toEqual([second, first]);
+
+  fireEvent.pointerEnter(screen.getByTestId('computer-overview'));
+  rerender(<Page sample={elsewhere('first')} root="/agents" />);
+  expect(names()).toEqual([second, first]);
+  fireEvent.pointerLeave(screen.getByTestId('computer-overview'));
+  expect(names()).toEqual([first, second]);
+});
+
 it('with the reading off names the sessions that ended under those at work', () => {
   render(<Page sessions={[sessionOf(1), sessionOf(2, {}, { endedAtMs: FIXTURE_NOW_MS - 60_000 })]} sample={null} load={{ ...LOAD_PENDING, status: 'off' }} root="/off" />);
   expect(within(screen.getByTestId('computer-list')).getByTestId('computer-ended')).toHaveTextContent('Sample session 2');
