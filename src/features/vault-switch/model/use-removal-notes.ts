@@ -43,8 +43,9 @@ export function useRemovalNote(tellRemovals: TellRemovals): (record: LocalFsHand
     async (record) => {
       const told = await tellRemovals([[record]]).catch(() => 'untold' as const);
       const taken = told === 'untold' ? told : (told.removals[0] ?? 'untold');
-      const losing = [record.desktopRootPath, ...(taken === 'untold' ? [] : taken.maps)];
-      const stopsWork = folderHolds.read().some(({ folder }) => losing.includes(folder));
+      const leaving = [record, ...(record.choice?.records ?? [])].map(({ desktopRootPath }) => desktopRootPath);
+      const losing = new Set([...leaving, ...(taken === 'untold' ? [] : taken.maps)]);
+      const stopsWork = folderHolds.read().some(({ folder }) => losing.has(folder));
       return [stopsWork ? t('recentForgetStopsWork') : null, sentenceOf(taken)].filter(Boolean).join(' ') || null;
     },
     [tellRemovals, sentenceOf, t],

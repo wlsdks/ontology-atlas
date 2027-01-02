@@ -108,6 +108,18 @@ describe('a folder the switcher could not take off the list', () => {
     expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(enMessages.settingsFolder.recentForgetUnchecked);
   });
 
+  it('says that an agent at work in any project of a picked folder stops', async () => {
+    const project = { ...atlas, id: 'recent:shop', desktopRootPath: '/Users/dana/dev/shop' };
+    const choice = { folder: '/Users/dana/dev', name: 'dev', count: 2, alsoIn: [], records: [atlas, project] };
+    vault.recentVaults = [{ ...atlas, choice }];
+    folderHolds.tell('test', [{ key: 'talk', folder: project.desktopRootPath, waiting: false, stop: null, yields: true }]);
+    render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip /></IntlProvider>);
+    fireEvent.click(screen.getByTestId('vault-switch-chip'));
+    await act(async () => { fireEvent.click(screen.getByTestId('recent-vault-forget')); });
+    expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(enMessages.settingsFolder.recentForgetStopsWork);
+    folderHolds.tell('test', []);
+  });
+
   it.each([
     ['the folder itself', '/Users/dana/atlas', []],
     ['a map that loses its code', '/work/shop/atlas', ['/work/shop/atlas']],

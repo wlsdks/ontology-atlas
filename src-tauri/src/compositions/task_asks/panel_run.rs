@@ -26,7 +26,7 @@ use uuid::Uuid;
 
 use crate::turn_keeper::{RECEIPTS_VARIABLE, ReceiptsFile};
 use crate::vault::{
-    AskedVault, FoldersInUse, GrantedSource, ListMoment, OffTheList, opened_project,
+    AskedVault, FoldersInUse, GrantedSource, ListMoment, OffTheList, code_read_by, opened_project,
 };
 use crate::workarounds::CommandsHere;
 use crate::workarounds::fix_folders::{NoFolderOfFix, PlaceOfFix};
@@ -263,11 +263,9 @@ fn connected_code(asked: &TalkOpenInput) -> Option<String> {
 
 pub(crate) fn folders_of(asked: &TalkOpenInput, since: ListMoment) -> FoldersInUse {
     let vault = Path::new(asked.folder.as_named());
-    FoldersInUse::since(
-        since,
-        vault,
-        connected_code(asked).as_deref().map(Path::new),
-    )
+    let handed = connected_code(asked).map(PathBuf::from);
+    // The agent may read what its map is connected to, whoever serves it.
+    FoldersInUse::since(since, vault, handed.into_iter().chain(code_read_by(vault)))
 }
 
 /// By each name it has: a rule holds for a link only where both do.

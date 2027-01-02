@@ -89,8 +89,11 @@ impl Judging {
         } = call;
         let judged = match &tool {
             ToJudge::Seen(tool) => self.found_of(tool, limit),
-            ToJudge::NotSeen(_) if self.judge.may_hold_back() => not_seen(limit),
-            ToJudge::NotSeen(_) => heard_alone(),
+            ToJudge::NotSeen(_) => match self.judge.refuses_all() {
+                Some(why) => refused(why),
+                None if self.judge.may_hold_back() => not_seen(limit),
+                None => heard_alone(),
+            },
         };
         let tool = match tool {
             ToJudge::Seen(tool) => Some(tool),
@@ -179,6 +182,14 @@ fn not_seen(limit: TurnLimit) -> Judged {
     }
 }
 
+fn refused(why: WhyHeldBack) -> Judged {
+    Judged {
+        goes: Goes::No(why),
+        notes: Vec::new(),
+        may_write: MayWrite::Nothing,
+    }
+}
+
 fn heard_alone() -> Judged {
     Judged {
         goes: Goes::AsTheProgramFinds,
@@ -210,7 +221,7 @@ fn line_for(program: &dyn TalkProgram, goes: &Goes, asks: Option<String>) -> Str
 }
 
 /// The agent reads it, and nobody else.
-fn for_the_agent(why: &WhyHeldBack) -> String {
+pub(super) fn for_the_agent(why: &WhyHeldBack) -> String {
     match why {
         WhyHeldBack::ReadsOnly => {
             "The person limited this to reading, so nothing is written or run. Tell them what you would change."

@@ -39,6 +39,7 @@ struct ByName {
     before_takes: Duration,
     looks_at_a_key: LooksAtAKey,
     never_says_no: bool,
+    refuses_all: bool,
     undo: Undo,
     /// What it hears beside the calls, and each call in between.
     heard: Arc<Mutex<Vec<String>>>,
@@ -99,6 +100,11 @@ impl JudgesCalls for ByName {
 
     fn may_hold_back(&self) -> bool {
         !self.never_says_no
+    }
+
+    fn refuses_all(&self) -> Option<WhyHeldBack> {
+        let why = WhyHeldBack::FolderLeftTheList;
+        self.refuses_all.then_some(why)
     }
 
     fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>> {
@@ -752,6 +758,21 @@ fn a_call_whose_report_cannot_be_read_asks_and_says_that_nobody_looked() {
         });
         assert_eq!(scene.call("c", "Read"), None, "the next one is judged");
     }
+}
+
+#[test]
+fn where_every_call_is_refused_one_that_cannot_be_read_is_too() {
+    let scene = Scene::new(ByName {
+        refuses_all: true,
+        ..ByName::default()
+    });
+    scene.prompt("write");
+    let asked = said(starts_with(
+        scene.folder.path(),
+        BEFORE_A_CALL,
+        &unreadable("a"),
+    ));
+    assert_eq!(decision(asked.as_ref()).as_deref(), Some("deny"));
 }
 
 #[test]

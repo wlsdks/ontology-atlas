@@ -533,10 +533,15 @@ impl JudgeOfPanel {
 }
 
 impl JudgesCalls for JudgeOfPanel {
+    fn refuses_all(&self) -> Option<WhyHeldBack> {
+        let is_off = self.in_use.one_left_the_list();
+        is_off.then_some(WhyHeldBack::FolderLeftTheList)
+    }
+
     fn judge(&self, call: &CallToJudge<'_>, limit: TurnLimit) -> Judged {
-        if self.in_use.one_left_the_list() {
+        if let Some(why) = self.refuses_all() {
             return Judged {
-                goes: Goes::No(WhyHeldBack::FolderLeftTheList),
+                goes: Goes::No(why),
                 notes: Vec::new(),
                 may_write: MayWrite::Nothing,
             };

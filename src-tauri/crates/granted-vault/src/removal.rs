@@ -120,6 +120,11 @@ fn code_of(place: &Path) -> MapCode {
     }
 }
 
+/// The code folders that the map at `vault` reads, as a removal finds them.
+pub fn code_read_by(vault: &Path) -> Vec<PathBuf> {
+    code_of(&place_of(vault)).likely().to_vec()
+}
+
 /// The project of a map kept where Atlas or a person puts one: `atlas`, or `docs/ontology`.
 fn project_around(place: &Path) -> Option<&Path> {
     let project = if place.ends_with("docs/ontology") {
