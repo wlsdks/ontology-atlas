@@ -54,6 +54,8 @@
     --organization-map-dot-below-px: 5;
     /* A press within this many pixels of a mark too small to aim at still takes it. */
     --organization-map-pick-min-px: 6;
+    /* A unit's name on the sheet where the window leaves no more. */
+    --organization-sheet-name-narrow: 0.6875rem;
     --organization-map-title-px: 11;
     --organization-map-title-gap-px: 4;
     /* Titles are drawn at the layout's size times the zoom, so the room it kept holds; below this

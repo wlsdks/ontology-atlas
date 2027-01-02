@@ -7,9 +7,9 @@ const link = (from: string, says: string, to: string): OrganizationMapLink => ({
 const LINKS = [link('a', 'in', 'b'), link('c', 'owned_by', 'b'), link('c', 'in', 'd'), link('x', 'in', 'y')];
 // Two ways from a to d: a - b - c - d, the second hop running against its link.
 const WAY = [
-  { from: 'a', to: 'b', says: 'in', forward: true },
-  { from: 'b', to: 'c', says: 'owned_by', forward: false },
-  { from: 'c', to: 'd', says: 'in', forward: true },
+  { from: 'a', to: 'b', says: 'in', forward: true, differs: false },
+  { from: 'b', to: 'c', says: 'owned_by', forward: false, differs: false },
+  { from: 'c', to: 'd', says: 'in', forward: true, differs: false },
 ];
 
 describe('the light on the answered ways', () => {

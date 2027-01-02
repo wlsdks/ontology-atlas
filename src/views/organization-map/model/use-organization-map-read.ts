@@ -3,10 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   nativeOrganizationMap,
   nativeOrganizationOverview,
+  type AccountsDiffer,
   type OrganizationMap,
   type OrganizationMapHeldPosition,
   type OrganizationProblem,
   type OverviewDocument,
+  type PastDue,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
@@ -41,9 +43,12 @@ export interface OrganizationMapRead {
   details: ReadonlyMap<string, OverviewDocument>;
   /** What the folder's reading set aside, so the map can say which files it could not draw. */
   problems: readonly OrganizationProblem[];
+  /** Each place where accounts differ, and each promise past its day. */
+  accountsDiffer: readonly AccountsDiffer[];
+  pastDue: readonly PastDue[];
 }
 
-const NOTHING: OrganizationMapRead = { map: { documents: [], links: [], extent: { minX: 0, minY: 0, maxX: 0, maxY: 0 } }, details: new Map(), problems: [] };
+const NOTHING: OrganizationMapRead = { map: { documents: [], links: [], extent: { minX: 0, minY: 0, maxX: 0, maxY: 0 }, sheet: null }, details: new Map(), problems: [], accountsDiffer: [], pastDue: [] };
 
 async function readFolder(rootPath: string): Promise<OrganizationMapRead | null> {
   try {
@@ -53,7 +58,7 @@ async function readFolder(rootPath: string): Promise<OrganizationMapRead | null>
       nativeOrganizationOverview(rootPath, today),
     ]);
     if (!map) return NOTHING;
-    return { map, details: new Map((overview?.documents ?? []).map((document) => [document.slug, document])), problems: overview?.problems ?? [] };
+    return { map, details: new Map((overview?.documents ?? []).map((document) => [document.slug, document])), problems: overview?.problems ?? [], accountsDiffer: overview?.accountsDiffer ?? [], pastDue: overview?.pastDue ?? [] };
   } catch {
     return null;
   }

@@ -25,6 +25,7 @@ export function MapFind({
   picking,
   onChoose,
   onEscape,
+  onMark,
   inputRef,
 }: {
   documents: readonly OrganizationMapDocument[];
@@ -34,6 +35,8 @@ export function MapFind({
   picking: { title: string; purpose: 'way' | 'relation' } | null;
   onChoose: (slug: string) => void;
   onEscape: () => void;
+  /** The row the arrows or the pointer are on, `null` with the list closed; stable. */
+  onMark?: (slug: string | null) => void;
   inputRef?: Ref<HTMLInputElement>;
 }) {
   const t = useTranslations('organization');
@@ -110,6 +113,11 @@ export function MapFind({
   };
   const optionId = (index: number) => `${listId}-option-${index}`;
   const open = list.open && query.trim() !== '';
+  const marked = open && list.active >= 0 ? rows[list.active] ?? null : null;
+  useEffect(() => {
+    onMark?.(marked);
+    return () => onMark?.(null);
+  }, [marked, onMark]);
   const label = !picking ? t('map.find.label') : t(picking.purpose === 'way' ? 'map.find.pickingLabel' : 'map.find.joiningLabel', { title: picking.title });
   const placeholder = !picking ? t('map.find.placeholder') : t(picking.purpose === 'way' ? 'map.find.pickingPlaceholder' : 'map.find.joiningPlaceholder', { title: picking.title });
 

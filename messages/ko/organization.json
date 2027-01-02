@@ -733,6 +733,25 @@
       "unitsLabel": "조직 단위",
       "showUnit": "지도에서 {title} 보기, 문서 {count}개"
     },
+    "sheet": {
+      "atOnce": "한눈에",
+      "freely": "자유 배치",
+      "layoutLabel": "지도 배치",
+      "differingDecisions": "답이 어긋난 결정",
+      "differing": "답이 어긋난 것",
+      "moreAnswers": "외 {count}",
+      "unknownWork": "하는 일을 아직 모르는 곳",
+      "unknownWorkHint": "지도에 흐리게 적힌 이름이에요. 많이 남은 자리부터 물어보세요.",
+      "places": "{count}곳",
+      "nothingWrong": "아직 어긋난 답이나 기한 지난 약속은 없어요",
+      "showDescription": "설명 보기",
+      "usedBy": "쓰는 업무",
+      "wayTitle": "{from}에서 {to}까지",
+      "placeLabel": "지도에서 볼 것",
+      "sheetLabel": "{title} 조직도",
+      "unitDiffers": "답이 어긋남",
+      "unitLate": "기한 지난 약속 있음"
+    },
     "caption": {
       "count": "{type} {count}",
       "total": "문서 {count}",

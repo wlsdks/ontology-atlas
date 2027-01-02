@@ -733,6 +733,25 @@
       "unitsLabel": "組織単位",
       "showUnit": "地図で{title}を表示、文書{count}件"
     },
+    "sheet": {
+      "atOnce": "一覧",
+      "freely": "自由配置",
+      "layoutLabel": "地図の配置",
+      "differingDecisions": "答えが食い違う決定",
+      "differing": "答えが食い違うもの",
+      "moreAnswers": "ほか{count}件",
+      "unknownWork": "仕事がまだ分からない部署",
+      "unknownWorkHint": "地図で薄く書かれた名前です。残りが多い役職から聞いてみてください。",
+      "places": "{count}か所",
+      "nothingWrong": "食い違う答えや期限を過ぎた約束はまだありません",
+      "showDescription": "説明を見る",
+      "usedBy": "使う業務",
+      "wayTitle": "{from}から{to}まで",
+      "placeLabel": "地図で見ること",
+      "sheetLabel": "{title}の組織図",
+      "unitDiffers": "答えが食い違っています",
+      "unitLate": "期限を過ぎた約束があります"
+    },
     "caption": {
       "count": "{type} {count}",
       "total": "文書{count}",

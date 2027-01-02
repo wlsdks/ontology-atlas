@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { daysSince } from '@/shared/lib/organization/today-stamp';
 import { useDayWords } from '@/shared/lib/organization/use-day-words';
 import type { OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
@@ -8,18 +9,8 @@ import { holderOf, ownSummary, standingAnswers } from '@/widgets/organization-cl
 
 import type { ListRow } from '../model/organization-lists';
 import { missingLine } from '../model/what-to-ask';
-import { todayStamp } from '../model/use-organization-overview';
 import { problemReasonKey } from '@/shared/lib/organization/problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
-
-const DAY_MS = 86_400_000;
-
-/** Whole days from `due` to today, both `YYYY-MM-DD` in the person's calendar. */
-function daysSince(due: string, today = todayStamp()): number {
-  const from = Date.parse(`${due}T00:00:00Z`);
-  const to = Date.parse(`${today}T00:00:00Z`);
-  return Number.isNaN(from) || Number.isNaN(to) ? 0 : Math.max(0, Math.round((to - from) / DAY_MS));
-}
 
 const DIM = 'text-label text-[color:var(--color-text-tertiary)]';
 

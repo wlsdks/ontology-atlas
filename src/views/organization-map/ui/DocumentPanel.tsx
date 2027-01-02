@@ -1,5 +1,5 @@
 import { Route, Spline, Trash2 } from 'lucide-react';
-import { Fragment, useEffect, useId, useRef, useState, type Ref } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import type { FileLook } from '@/entities/vault-session';
@@ -16,7 +16,9 @@ import { BasisStrokeSample, DiffersMark, TypeGlyphSvg, type OrganizationMapDocum
 import type { AnswerRef } from '../model/use-hand-writes';
 import { isAsked, NotSoButton, NotSoQuestion, type NotSo } from './NotSoQuestion';
 import { RemoveConfirm } from './RemoveConfirm';
+import { PLACE_CARD, PlaceBody } from './sheet/PlaceCard';
 import { DOCUMENT_PANEL_INSET_REM, DOCUMENT_PANEL_WIDTH_REM } from '../model/use-map-room';
+import { withoutOwnPlace } from '../model/sheet/sheet-eyebrow';
 import { claimIdsOf, documentPanelModel, readableQuote, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
 
 /** A row that selects the document at a line's other end; its inset sits in the margin, so its text lines up with the text around it. */
@@ -55,6 +57,7 @@ export function DocumentPanel({
   removal,
   ruling,
   handUndo,
+  place = null,
 }: {
   mapDocument: OrganizationMapDocument;
   document: OverviewDocument | null;
@@ -99,6 +102,8 @@ export function DocumentPanel({
   };
   /** The last hand write of this session touched this document: its Undo. */
   handUndo?: (() => void) | null;
+  /** It stands in the sheet's place and fills it, instead of floating over the map. */
+  place?: { eyebrow: string; holdings: ReactNode } | null;
 }) {
   const t = useTranslations('organization');
   const format = useFormatter();
@@ -136,7 +141,7 @@ export function DocumentPanel({
   useEffect(() => {
     if (takeFocus) titleRef.current?.focus({ preventScroll: true });
   }, [takeFocus]);
-  const model = documentPanelModel(document, connections);
+  const model = documentPanelModel(place && document && mapDocument.type === 'unit' ? withoutOwnPlace(document) : document, connections);
   const basisWord = (basis: Basis) => (basis === 'written' ? t('map.onPaper') : t(basis));
   const summary = document ? ownSummary(document) : null;
   const inOrganization = { to: '/$locale/organization/', search: { view: 'list', document: mapDocument.slug } } as const;
@@ -146,16 +151,16 @@ export function DocumentPanel({
       ref={panelRef}
       data-testid="organization-map-panel"
       aria-label={mapDocument.title}
-      style={{ right: `${DOCUMENT_PANEL_INSET_REM}rem`, width: `min(${DOCUMENT_PANEL_WIDTH_REM}rem, calc(100% - ${2 * DOCUMENT_PANEL_INSET_REM}rem))` }}
-      className="absolute bottom-4 top-4 flex flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)]"
+      style={place ? undefined : { right: `${DOCUMENT_PANEL_INSET_REM}rem`, width: `min(${DOCUMENT_PANEL_WIDTH_REM}rem, calc(100% - ${2 * DOCUMENT_PANEL_INSET_REM}rem))` }}
+      className={place ? PLACE_CARD : 'absolute bottom-4 top-4 flex flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)]'}
     >
       <header className="flex items-start gap-3 px-4 pb-2 pt-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className={cn('flex items-center gap-1.5', HEADING)}>
-            <TypeGlyphSvg type={mapDocument.type} size={12} />
-            {t(`types.${mapDocument.type}`)}
+          <span className={cn('flex items-center gap-1.5', place ? 'text-body leading-body text-[color:var(--color-text-tertiary)]' : HEADING)}>
+            {place && mapDocument.type === 'unit' ? null : <TypeGlyphSvg type={mapDocument.type} size={12} className="flex-none" />}
+            <span className="min-w-0 truncate">{place?.eyebrow ?? t(`types.${mapDocument.type}`)}</span>
           </span>
-          <h2 ref={titleRef} tabIndex={-1} data-testid="organization-map-panel-title" className="text-body-lg leading-body-lg outline-hidden font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+          <h2 ref={titleRef} tabIndex={-1} data-testid="organization-map-panel-title" className={cn(place ? 'text-title leading-title' : 'text-body-lg leading-body-lg', 'outline-hidden font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]')}>
             {mapDocument.title}
           </h2>
         </div>
@@ -198,7 +203,7 @@ export function DocumentPanel({
           }}
         />
       ) : null}
-      <div className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
+      <PlaceBody className="flex flex-col gap-5 px-4 pb-4">
         {onDescribe && document && !writeBlocked ? (
           <InlineEditable
             as="div"
@@ -221,6 +226,7 @@ export function DocumentPanel({
           </p>
         ) : null}
         {holderUnread ? <p data-testid="organization-map-holder-unread" className={HEADING}>{t('unread.holder')}</p> : null}
+        {place?.holdings}
         {model.rows.length > 0 || model.openQuestions > 0 ? (
           <div className="flex flex-col">
             {model.rows.length > 0 ? (
@@ -280,7 +286,7 @@ export function DocumentPanel({
             {model.moreSources > 0 ? <p className={HEADING}>{t('map.moreSources', { count: model.moreSources })}</p> : null}
           </section>
         ) : null}
-      </div>
+      </PlaceBody>
       <footer className="flex flex-col gap-2 border-t border-[color:var(--color-divider)] px-4 py-3">
         {handUndo ? (
           <p data-testid="organization-map-hand-line" className="flex flex-wrap items-center gap-x-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">

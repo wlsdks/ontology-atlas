@@ -733,6 +733,25 @@
       "unitsLabel": "组织单位",
       "showUnit": "在地图上显示 {title}，文档 {count} 份"
     },
+    "sheet": {
+      "atOnce": "一览",
+      "freely": "自由布局",
+      "layoutLabel": "地图布局",
+      "differingDecisions": "答案不一致的决定",
+      "differing": "答案不一致之处",
+      "moreAnswers": "另有 {count} 个",
+      "unknownWork": "尚不清楚工作的单位",
+      "unknownWorkHint": "地图上颜色较淡的名称。请先询问剩余最多的职位。",
+      "places": "{count} 处",
+      "nothingWrong": "目前没有不一致的答案或逾期的承诺",
+      "showDescription": "查看说明",
+      "usedBy": "使用它的工作",
+      "wayTitle": "从 {from} 到 {to}",
+      "placeLabel": "地图上要看的内容",
+      "sheetLabel": "{title} 组织图",
+      "unitDiffers": "答案不一致",
+      "unitLate": "有逾期的承诺"
+    },
     "caption": {
       "count": "{type} {count}",
       "total": "文档 {count}",

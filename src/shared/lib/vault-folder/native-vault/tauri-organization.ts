@@ -672,6 +672,17 @@ export interface OrganizationMap {
   documents: OrganizationMapDocument[];
   links: OrganizationMapLink[];
   extent: { minX: number; minY: number; maxX: number; maxY: number };
+  /** The units as one sheet where the whole map could not name them all; otherwise `null`. */
+  sheet: OrganizationUnitSheet | null;
+}
+
+/** The sheet's order and packing (`map-layout`'s `unit_sheet`), in columns and lines. */
+export interface OrganizationUnitSheet {
+  /** The units over every division, the top one first. */
+  above: string[];
+  divisions: { id: string; departments: { id: string | null; span: number; teams: { id: string; depth: number }[] }[] }[];
+  /** One for each number of columns the sheet may have. */
+  packings: { columns: number; divisionLines: { departments: number; lines: number }[][]; rows: number[][][] }[];
 }
 
 /** A position the map shows a document at, which the next layout keeps. */

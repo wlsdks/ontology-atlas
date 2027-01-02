@@ -155,7 +155,7 @@ type MapNodeJson = {
 };
 type MapLinkJson = { from: string; says: string; to: string; bases: string[]; differs: boolean };
 type MapExtentJson = { minX: number; minY: number; maxX: number; maxY: number };
-export type OrganizationMapGraphJson = { nodes: MapNodeJson[]; links: MapLinkJson[]; extent?: MapExtentJson };
+export type OrganizationMapGraphJson = { nodes: MapNodeJson[]; links: MapLinkJson[]; extent?: MapExtentJson; sheet?: unknown };
 
 type ChartRef = { slug: string; title: string };
 type ChartHoldingJson = { slug: string; title: string; short: string; type: string; hold: string; differs: boolean; others: ChartRef[]; paperOnly: ChartRef[] };
@@ -331,7 +331,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
           const y = kept?.y ?? node.y ?? Math.sin(angle) * ring / Math.PI;
           return { ...node, x, y, degree: node.degree ?? degree.get(node.slug) ?? 0, titleSide: node.titleSide ?? "right" };
         });
-        return later({ documents, links: structuredClone(graph.links), extent: graph.extent ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 } });
+        return later({ documents, links: structuredClone(graph.links), extent: graph.extent ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 }, sheet: graph.sheet ?? null });
       }
       if (command === "organization_map_find") {
         // The name matcher's ladder as far as Latin titles reach it: the whole title, a prefix, a part.
