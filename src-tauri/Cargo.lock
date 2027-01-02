@@ -170,6 +170,7 @@ dependencies = [
  "agent-undo",
  "confined-files",
  "hardened-git",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",

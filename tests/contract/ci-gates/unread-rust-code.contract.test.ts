@@ -15,6 +15,7 @@ const WORKSPACE = path.join(process.cwd(), 'src-tauri');
 
 /** Public only for tests, each with what it lets them do; an entry goes when shipped code reads it or its item does. */
 const FOR_TESTS: Record<string, string> = {
+  'agent-steps: with_marks_from': 'files that programs installed another way wrote last, which no test can start',
   'automation-flow: write_automation': 'the automation editor of a draft spec writes the file with it (docs/specs/2026-12-05-block-automations.md)',
   'build-output-clearing: on_a_made_up_disk': 'a clear on a disk of a made-up size, for the app\'s own tests of two acts at once',
   'confined-files: check_current_text': 'the rule of a changed text, which the planted writes hold to real files',
