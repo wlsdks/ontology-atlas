@@ -1,5 +1,5 @@
 ---
-title: "The app's tests halved; the day's total is unmeasured"
+title: Our app's tests now take 107 s instead of 206, but the day's total saving is unmeasured
 doc_type: experiment
 status: historical
 area: gate
@@ -84,58 +84,107 @@ links:
   - docs/experiments/2026-12-24-checks-and-landings-before-the-changes.md
 ---
 
-# The app's tests halved; the day's total is unmeasured
+# Our app's tests now take 107 s instead of 206, but the day's total saving is unmeasured
 
-## Question
+## In short
 
-What still makes this repository's checks slow, on GitHub and on the Mac where the agents work? On the
-Mac, the app's 3,671 Rust tests now take 107 s, not 206, and three other checks lost waits or repeats.
-**What all this saves together is not measured yet, so we give no total.** On GitHub a merged pull request
-costs 0.52 machine hours, not 2.4, likely through changes made before this day.
+We looked for what still makes the checks of this repository slow, on GitHub and on the Mac where our coding agents
+work. On the Mac, the 3,671 Rust tests of our app now take 107 s instead of 206, because twice as many of them run at
+once. Four other checks now take less time or run less often. We have not measured what all this saves together, so we
+give no total.
 
-## Why it mattered
+On GitHub, a merged pull request costs 0.52 machine hours instead of 2.4. That fall likely comes from changes made
+before this day. Most times are one or two runs on one busy Mac.
 
-The goal is 80 % less. [The night before](2026-12-25-what-a-night-of-cutting-ci-taught.md) dealt with
-GitHub; this day turned to the Mac. An account about 7 January 2027 will compare with
+## Why we asked
+
+Our goal is to spend 80% less on checks. [The night before](2026-12-25-what-a-night-of-cutting-ci-taught.md) had dealt
+with the machines at GitHub. This day turned to the Mac on which the agents work.
+
+## How we tested
+
+We worked on one Mac on 25 December 2026, from about 09:00 Korean time. We timed the long steps, looked for the reason,
+changed it, and timed again. **Measured** means timed or read from a record. **Calculated** means worked out from past
+runs.
+
+For GitHub we added up the hours of all jobs in three windows of time and divided them by the pull requests merged in
+each. A later count, about 7 January 2027, will compare with
 [the figures from before](2026-12-24-checks-and-landings-before-the-changes.md).
 
-## Method
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 64 GB) and macOS 27.3, with Rust 1.100.1, Node.js® 24.16.0 and
+pnpm 10.34.9. Other sessions worked on it, and the load average was 12 to 40. At GitHub the jobs ran on
+`ubuntu-latest`, `windows-2022` and `macos-15`. The agents ran on `claude-opus-5-6`.
 
-One Mac, 25 December 2026 from about 09:00 Korean time, other sessions working (load 12 to 40).
-**Measured** means timed or read from a record; **calculated** means worked out from past runs. Causes
-are **shown** or **likely**.
+## What we found
 
-## Results
+### What each change saved on the Mac
 
-**GitHub, machine hours for each merged pull request** (hours measured, UTC)
+Our data show the cause of each row. "Usable after" counts the merges, of the last 150, after which a stored test
+result would still have been valid:
 
-| Window | Hours | Pull requests merged | Hours each | Merges into `main` | Hours each |
+| Change | Before | After | Kind | Cause |
+|---|---|---|---|---|
+| Run twelve waiting tests at once, not six (#5219) | app 206 s, our other Rust packages 166 s | 107 s and 101 s | measured, one run each | They mostly wait. The tests of the app kept 3.1 cores busy, and now 6.1 |
+| Keep the result of the app's tests until a file they read changes (#5219) | usable after 0 of 150 merges | after 67 | calculated | Some tests read files that nobody had declared, so a change to any of the 15,486 files discarded the result. Three tests also tied it to the commit |
+| Compare the answers of our MCP program, which agents ask about the map, without copying every file (#5226) | 70 s | 28 s | measured | 78 of 100 processor seconds went to files, as a profile showed |
+| Look for unused code in six parts at once (#5226) | 39.3 and 21.9 s | 9.5 and 9.6 s | measured, two pairs | It took 26 s of processor time both ways |
+| Check the list of the app's operations once (#5226) | two parts ran twice in 47 runs | once | calculated, about 17 s a run | The same commands stood twice in one run |
+| Check the size of the MCP program only when its dependencies change (#5229) | 96 s in 16 of 113 runs | none after an edit of the source | cost measured, saving calculated: 26 min | The check had never found a program over the limit |
+
+Before this day's changes were merged, the app's tests had taken 178 of 791 minutes of checks, or 22.5%, in 113 local
+runs of all sessions. Of those runs 42 were red.
+
+### A green run had left thousands of files behind
+
+Each run of the comparison of answers left its working folder in the temporary folder of the Mac. The one run that we
+measured by itself left 113,000 files. When we removed 51 such folders, the disk went from 12.6 to 10.0 million files,
+so on average they held fewer. Other tests had left 34,157 small folders with 0.4 GB.
+
+No check looked there, so a run was green whatever it left. The clean-up job waits a day and knew only two patterns of
+names. The comparison now removes its folder, but still no check fails when a test leaves one.
+
+### On GitHub, a merged pull request costs about 78% less
+
+"Hours each" divides the machine hours by the count in the column before it:
+
+| Window (UTC) | Machine hours, measured | Pull requests merged | Hours each | Merges into `main` | Hours each |
 |---|---|---|---|---|---|
 | 23 Dec 20:48 to 24 Dec 08:10 | 159.2 | 67 | 2.4 | 30 | 5.3 |
 | 24 Dec 15:00 to 25 Dec 00:00 | 33.2 | 49 | 0.68 | 49 | 0.68 |
 | 25 Dec 00:00 to 03:25 | 7.8 | 15 | 0.52 | 15 | 0.52 |
 
-That is about 78 % less for each pull request. For each merge into `main` it looks like 90 %, because in the
-first window one merge often carried several pull requests. Likely, earlier changes brought the fall: this
-day's are for the Mac. The last window is small, the kinds of change differ, and the first was not recounted
-for jobs that never got a machine.
+For each merge into `main`, the fall looks like 90%. That is misleading, because in the first window one merge often
+carried several pull requests.
 
-**What each change saved on the Mac**
+Earlier changes likely brought the fall, since those of this day are for the Mac. The last window is small, and the
+kinds of change differ between the windows. From the later windows we took out 43 jobs that never got a machine. We
+did not recount the first window for such jobs, so its hours may be too high.
 
-| Change | Before | After | Kind | Cause |
-|---|---|---|---|---|
-| Keep the app's test result until a file it reads changes (#5219) | usable after 0 of 150 merges | 67 | calculated | Shown: undeclared reads made all 15,486 files count, and three tests tied it to the commit |
-| Twelve waiting tests at once, not six (#5219) | app 206 s, other crates 166 | 107, 101 | measured, one run each | Shown: they mostly wait; the app's kept 3.1 cores busy, now 6.1 |
-| Compare the MCP program's answers (#5226) | 70 s | 28 s | measured | Shown by a profile: 78 of 100 processor seconds went to files |
-| Unused-code check, six parts at once (#5226) | 39.3 and 21.9 s | 9.5 and 9.6 | measured, two pairs | Shown: 26 s of processor time both ways |
-| Check the operation catalogue once (#5226) | two parts ran twice in 47 runs | once | calculated, about 17 s a run | Shown: the same commands twice in one run |
-| Weigh the MCP program only when its dependencies change (#5229) | 96 s in 16 of 113 runs | none after a source edit | cost measured, saving calculated: 26 min | Shown: it never found a program over the limit |
+## What we changed
 
-**What piled up unseen.** Each run of the answer comparison left its folder in the temporary folder: 113,000
-files in the one run we measured. Removing 51 such folders took the disk from 12.6 to 10.0 million files.
-Other tests had left 34,157 small folders, 0.4 GB. No check looked there, so a run was green whatever it
-left. The clean-up job waits a day and knew only two name patterns. The comparison now removes its
-folder, but still no check fails when a test leaves one.
+#5219, #5226 and #5229 are merged. A test now refuses a Rust package that reads a file nobody declared. We take three
+questions with us:
+
+1. A stored result that is never used looks like a slow test. How often is it used?
+2. Is the step computing or waiting? Compare processor time with the clock.
+3. What does a green run leave behind?
+
+## What this does not show
+
+- There is no total for the Mac. The savings overlap and depend on what a change touches, so only recorded runs after
+  the merges can tell.
+- The times are not steady. Each is one or two runs on one busy machine. In the recorded runs, the app's test step
+  took 172 s in the median with no other run beside it, and 286 s with three or more.
+- We have not seen the kept results used. The 67 comes from lists of files, not from observed runs.
+- Tests that measure time may fail when twelve run at once. The test runner names each one that passed only on a second
+  try.
+- The 113 runs are not all local runs. They come from output saved by 10:29 on 25 December. A wider and later search
+  found 178, likely some of them twice: there the app's tests took 204 of 974 minutes (21%), and 56 runs were red.
+- The agents that built these changes also measured them.
+
+`pnpm test:contracts` turns red when the files declared for the app no longer hold.
+
+## Details
 
 **Tried or weighed, then dropped**
 
@@ -143,58 +192,38 @@ folder, but still no check fails when a test leaves one.
 |---|---|---|
 | Rust checks beside the others | 4m42 and 4m10 in turn; 3m46 and 4m41 together | The ranges overlap, for some 250 more lines |
 | No forced disk writes (`core.fsync=none`) in test repositories | 36 to 42 ms a commit, with and without | No difference |
-| Twice the test threads on GitHub's Mac | 640 s, not 713; summed test time 2,126 to 3,773 s | Two timed tests failed; its three cores were already busy |
+| Twice the test threads on GitHub's Mac | 640 s, not 713; summed test time 2,126 to 3,773 s | Two timed tests failed, and its three cores were already busy |
 | Cheap checks first | First failure after 362 min in all, not 407, over 73 failed runs (calculated) | Too little |
-| One test program for each crate | After an edit, 26 test programs were linked again in 3.3 s (measured, one run) | Not built: joining those 26 could save at most that |
+| One test program for each Rust package | After an edit, 26 test programs were linked again in 3.3 s (measured, one run on one Mac) | Not built: joining those 26 could save at most that |
 
-**Wrong at first**
+**What we had said wrongly at first**
 
 | Said | Right | What misled us |
 |---|---|---|
-| GitHub hours fell 90 % for each merge | 78 % for each pull request | Joined pull requests counted as one merge |
-| This Mac spends about 37 % less | Withdrawn | The base held runs of an older way of testing |
-| Rust checks beside the others save 43 % | 14 % calculated, no clear gain measured | One row's wait for the other was left out |
+| GitHub hours fell 90% for each merge | 78% for each pull request | Joined pull requests counted as one merge |
+| This Mac spends about 37% less | Withdrawn | The base held runs of an older way of testing |
+| Rust checks beside the others save 43% | 14% calculated, no clear gain measured | One row's wait for the other was left out |
 | 7 million leftover files, over half the disk | About 3 million, a quarter | The largest folder was multiplied |
-| 68 of 150 merges keep the app's result | 67, and none when we said it | Three tests still tied it to the commit; a review found it |
-| Machine hours of the later windows | 3.3 h less | 43 jobs that never got a machine were counted |
+| 68 of 150 merges keep the app's result | 67, and none when we said it | Three tests still tied it to the commit, as a review found |
+| The machine hours of the later windows, as first added up | 3.3 h less | 43 jobs that never got a machine were counted |
 
-The 90 % had already been reported to the maintainer. Checking the figures for this post found it.
+We had already reported the 90% to the maintainer. Checking the figures for this post found the error.
 
-**What is still large.** The app's Rust tests took 178 of 791 check minutes, 22.5 %, in 113 recorded local runs
-of all sessions. Their records date from 24 December 20:25 to 25 December 09:26 Korean time, 13.0 hours,
-before this day's changes were merged. Of those runs 42 were red.
-
-## What we changed
-
-#5219, #5226 and #5229 are merged. A contract test now refuses a crate that reads a file nobody declared. Three
-questions to carry on:
-
-1. A stored result that is never used looks like a slow test. How often is it used?
-2. Is the step computing or waiting? Compare processor time with the clock.
-3. What does a green run leave behind?
-
-## What it does not show
-
-- **A total for the Mac.** The savings overlap and depend on what a change touches. Only recorded runs after
-  the merges can tell.
-- **Steady times.** One or two runs each, on one busy machine. In the recorded runs the app's test step took
-  172 s in the median with no other run beside it, and 286 s with three or more.
-- **That kept results are used.** The 67 comes from file lists, not from observed runs.
-- **Safety over time.** Tests that measure time may fail with twelve at once; the test runner names each that
-  passed only on a second try.
-- **All local runs.** The 113 come from check output saved by 10:29 on 25 December. A wider and later search
-  for this post found 178, likely some of them twice: the app's tests took 204 of 974 minutes (21 %), 56 red.
-- **Linking in other crates.** The 3.3 s is one run on one Mac.
-- **A neutral eye.** The agents that built this also measured it.
-
-`pnpm test:contracts` turns red when the app's declared files no longer hold.
+The 113 local runs were recorded from 24 December 20:25 to 25 December 09:26 Korean time, which is 13.0 hours.
 
 ## Sources
 
-Pull requests #5219, #5226 and #5229 and the six improvement records in `links`; GitHub's job records and merge
-list; run 51705413147 for the threads on GitHub; the recorded local runs; the lead agent's notes of the day and
-its link measurement of 25 December.
+- Pull requests #5219, #5226 and #5229, and the six records of improvements that they added or changed.
+- GitHub's job records and its list of merges. Run 51705413147, for the test threads on GitHub's Mac.
+- The recorded local runs, and the notes of the agent that led the day, with its measurement of linking. They are not
+  public.
 
-Written with AI agents; not reviewed by the maintainer before it was committed.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT.
+This post describes our code and our ways of working as they were on 2026-12-25, except where it names a later day.
+
+The maintainer did not review the first version before it was committed.
+
+Text CC BY 4.0; code MIT. Node.js® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

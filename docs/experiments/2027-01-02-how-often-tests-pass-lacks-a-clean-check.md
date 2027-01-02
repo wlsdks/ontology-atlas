@@ -1,5 +1,5 @@
 ---
-title: "115 of 312 \"tests pass\" messages lacked a clean last check"
+title: "In 115 of 312 runs where the agent said tests pass, its last tests did not show it"
 doc_type: experiment
 status: historical
 area: product
@@ -54,119 +54,147 @@ links:
   - docs/research/2027-01-02-why-choose-atlas-over-an-ade.md
 ---
 
-# 115 of 312 "tests pass" messages lacked a clean last check
+# In 115 of 312 runs where the agent said tests pass, its last tests did not show it
 
-## Question
+## In short
 
-When a coding agent finishes, how often does what Atlas would say of its checks
-differ from what the agent said, and does Atlas ever call a failed check passed?
+A coding agent ends its work with a message such as "all tests pass". Our app can show beside it what it saw of the
+tests. We counted how often the two differ. In 400 public runs, 312 last messages matched a pattern for "tests
+pass". For 115 of those, the app would not have said "passed". In 65 of the 115, the newest run of a test command
+had failed.
 
-In 400 public runs, 312 last messages matched "tests pass". For 115 of those
-Atlas would not have said passed; in 65 the newest run of a test command had
-failed. The replay showed no failed check called passed, but a reviewer and use
-of the app found faults it had not shown.
+A difference is not yet a false statement, since an older test may still hold. We built the display. The replay
+showed no failed test that our rule called passed, but a reviewer and use of the app found faults it had not shown.
 
-## Why it mattered
+## Why we asked
 
-Showing the checks Atlas saw above the agent's report is worth the space only if
-the two differ often enough, and does harm if Atlas says "passed" wrongly.
+Our desktop app, Ontology Atlas, runs coding agents for a person. We wanted it to show, above an agent's own report,
+which tests, type checks and lints it saw the agent run.
 
-## Method
+That is worth the space only if the two differ often enough. It does harm if the app says "passed" where a test
+failed.
 
-On 2027-01-02 the lead agent (Claude Opus 5.6) took the first 400 runs of an
-open set, not a random sample. A test that is not committed passed each of their
-13,228 commands, with output and exit code, through Atlas's own rule. A script
-then set the results against the recorded edits and judged each ending:
+## How we tested
 
-- **Outdated**: no test ran after the last edit, leaving out edits to files that
-  a removal command named.
-- **Failed**: after that edit, the newest result of at least one test command
-  was a failure.
-- **Passed**: at least one passed and none failed; another may be "not known".
-- **None**: no test command. **Ran none**: it found no test. **Not known**: the
-  result could not be told.
+We took the first 400 runs of an open data set of agent runs, SWE-rebench OpenHands trajectories (link under
+"Sources"). They are not a random sample. Each run holds the agent's commands with their output and exit code,
+13,228 in all. We passed every command through the app's own rule, which decides whether a check passed, failed or
+cannot be told. A script then compared the results with the recorded edits and judged the end of each run:
 
-The script imitates this step; the app compares the times of changed files.
+- **Passed:** after the last edit, at least one test command passed and none failed. The result of another may not
+  be known.
+- **Failed:** after the last edit, the newest result of at least one test command was a failure.
+- **Outdated:** no test ran after the last edit. Edits to files that a removal command named do not count.
+- **No test:** there was no test command.
+- **Found none:** the test command found no test.
+- **Not known:** the result could not be told.
 
-"Says tests pass" is a pattern over the last message: "test pass" or "tests
-pass" (so also "passed"), or "all", "existing" or "unit", then "test", then
-"pass" close together in one sentence. A second pattern looked for a word of
-failure: "fail", "not run", "not pass", "unrelated" or "pre-existing".
+A pattern decided whether the last message says that tests pass. It looks for "test pass" or "tests pass", which
+also finds "passed". It also looks for "all", "existing" or "unit", then "test", then "pass" close together in one
+sentence. A second pattern looked for a word of failure: "fail", "not run", "not pass", "unrelated" or
+"pre-existing".
 
-The replay ran on commit 58b60bc85a and, for comparison, on 50e4109db9, two
-fixes earlier.
+The script only imitates the step that finds outdated tests. The app itself compares the times of changed files.
 
-## Results
+**Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and Rust 1.101.0, on 2027-01-02. The
+main session ran Claude Opus 5.6. We replayed the rule as of commit `58b60bc85a` and, for comparison, `50e4109db9`,
+which is two repairs earlier. The load was not recorded. There were 5 sessions of agents and 13 working copies of
+our repository, counted just after the replay.
 
-| Atlas's answer at the end | Runs | Says tests pass | Of these, no word of failure |
+## What we found
+
+Of the 312 runs that say tests pass, 197 end with passed tests by our rule. The other 115 are in the rows below the
+first:
+
+| End of the run, by our rule | Runs | Message says tests pass | Of these, without a word of failure |
 |---|---|---|---|
 | Passed | 208 | 197 | 144 |
 | Failed | 85 | 65 | 39 |
 | Outdated | 93 | 43 | 21 |
-| None | 10 | 6 | 5 |
-| Ran none | 3 | 1 | 1 |
+| No test | 10 | 6 | 5 |
+| Found none | 3 | 1 | 1 |
 | Not known | 1 | 0 | 0 |
-| Total | 400 | 312 | 210 |
+| All | 400 | 312 | 210 |
 
-Counting only messages without a word of failure, 66 of 210 lacked a passed
-ending. A difference is not a false statement: an outdated test may still pass,
-and a failed one may have failed before the agent began. Why failures were left
-is **unknown**.
+Some of these messages name a failure as well. If we count only those without any word of failure, 66 of 210 did not
+end with passed tests.
 
-Per check, Atlas called 1,663 passed, 480 failed, 149 ran none and 127 not known.
-All were tests; none was a type check or lint.
+An outdated test may still pass, and a failed one may have failed before the agent began. We do not know why the
+failures were left.
 
-All 1,663 exited 0, but the rule reads exit codes and output itself, so this is
-no independent proof. Five had a word of failure in the output (a count
-of failures, "FAILED", a traceback, a missing module or command). Read by hand,
-three were skipped tests and two were errors printed during passing tests; none
-was a failure.
+### The replay showed no failed test called passed
 
-Both commits gave the same answers, byte for byte, **likely** because no command
-in the input holds `node --test`, `git merge` or `git pull`, the cases of the two
-fixes.
+The rule called 1,663 checks passed, and all of them had exit code 0. That is no independent proof, because the rule
+itself reads the exit code and the output. So we looked for a word of failure in the output of these checks. Five
+had one. We read them by hand: three had skipped tests, two had printed errors while their tests passed, and none
+had failed.
+
+The replay did not show what other looks found:
+
+| Found by | Fault in the rule | Repaired in |
+|---|---|---|
+| A reviewer who had not written it | Seven ways in which a failure could hide, such as a test file that did not load while the command ended in `tail` | `50e4109db9` |
+| Use of the built app | "Passed" although no test had run | `57bfd19892` |
+| Use of the built app | A merge in another folder counted as an edit, so passed tests read as outdated | `58b60bc85a` |
+
+Here is the second of them:
+
+| | |
+|---|---|
+| The command | `node --test --test-name-pattern=<name>`, with a name that no test of the file has |
+| What it printed | `✔ test/cart.test.js` and `pass 1`, because it counts the file itself as one pass |
+| What the app said | Passed |
+| What it should have said | No test ran |
 
 ## What we changed
 
-Pull request 5607, open at the time of writing, shows the checks beside the
-agent's report. The faults came from other looks:
+The app now shows the checks beside the agent's report (#5607, still open when the first version of this post was
+written). The faults above are repaired.
 
-| Found by | Fault | Repaired in |
-|---|---|---|
-| A reviewer who had not written it | Seven ways a failure could hide, such as a test file that did not load behind `tail` | 50e4109db9 |
-| Use of the built app | A false "passed": with a name filter that leaves no test, `node --test` counts the file itself as one pass | 57bfd19892 |
-| Use of the built app | A merge made in another folder was told as an edit, so passed tests read as outdated | 58b60bc85a |
+The replay on public runs told us how often the two differ. The faults came from using the app and from a reader who
+had not written the rule.
 
-The lesson: a replay on public runs shows how often; using the app, and a reader
-who did not write it, found the faults.
+## What this does not show
 
-## What it does not show
+- A pattern does not read. A message that says one test file passes and names a failure elsewhere still counts as
+  "tests pass". Of the 65 over failed tests, 26 hold a word of failure and 39 none. Other wordings are missed.
+- Nearly all of these runs are Python tests and come from one agent program. It is not Claude Code or Codex in our
+  app, so the shares are no forecast for them.
+- A failure with exit code 0 and no word about it would not be seen.
+- We had mended the rule after earlier replays of these same runs, so they are no fresh test.
+- The main session built the rule, wrote the script and read the five outputs.
 
-- **The pattern is not a reading.** A message that says one test file passes
-  while naming another failure counts as "says tests pass"; 26 of the 65 hold a
-  word of failure, and 39 none. Other wordings are missed.
-- **Other agents.** These are nearly all Python tests and one agent harness,
-  not Claude Code or Codex in Atlas; the shares are no forecast for them.
-- **Silent failures.** A failure behind exit 0 with no word of it would not be seen.
-- **Seen data.** The rule was mended after earlier replays of these same runs, so
-  they are no fresh test.
-- **One judge.** The lead agent that built this also wrote the script and read
-  the five outputs.
-- **Environment.** Load was not recorded; sessions and worktrees were counted
-  just after the replay.
+The result holds for the rule at `58b60bc85a`. A changed rule needs a new replay.
 
-The result holds for the rule at 58b60bc85a; a changed rule needs a new replay.
+## Details
+
+By single check, the rule called 1,663 passed, 480 failed and 149 without any test found. For 127 the result was not
+known. All were tests, and none was a type check or a lint.
+
+Both versions of the rule gave the same answers, byte for byte. That is probably because no command in these runs
+holds `node --test`, `git merge` or `git pull`, which are the cases of the two repairs between them.
+
+The replay used a test that is not committed.
+
+The five outputs held a count of failures, "FAILED", a traceback, or a missing module or command.
 
 ## Sources
 
-- The replay's judging script and its output; the totals, 115, 66 and 26 are
-  sums and differences of its counts.
-- The replay's input and two answer files, searched and compared by script.
+- The script that judged the replay, and its output. The totals, 115, 66 and 26 are sums and differences of its
+  counts.
+- The input of the replay and the two files of answers, searched and compared by script.
 - [SWE-rebench OpenHands trajectories](https://huggingface.co/datasets/nebius/SWE-rebench-openhands-trajectories),
-  revision 35455389, CC BY 4.0; code inside keeps its licence. Only counts here.
-- Commits 50e4109db9, 57bfd19892 and 58b60bc85a; pull request 5607 and the
-  research note it adds. The count of seven is the lead's; the commit gives none.
+  revision 35455389, CC BY 4.0. Code inside keeps its own licence. Only counts are given here.
+- Commits `50e4109db9`, `57bfd19892` and `58b60bc85a`, and #5607 with the research note it adds. The example of the
+  false "passed" follows the test in `57bfd19892`. The count of seven comes from the main session; the commit gives
+  none.
 
-Written with AI agents; edited by the maintainer.
+The script, its output, the two files of answers and the record of the main session are not public.
+
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2027-01-02, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

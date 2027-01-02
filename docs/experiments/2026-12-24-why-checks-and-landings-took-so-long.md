@@ -1,5 +1,5 @@
 ---
-title: "Why checks took so long: waiting for a Mac"
+title: The slowest tenth of our Rust check runs waited 47.2 of 71.5 minutes for a Mac
 doc_type: experiment
 status: historical
 area: gate
@@ -71,98 +71,130 @@ links:
   - https://docs.github.com/en/actions/reference/limits
 ---
 
-# Why checks took so long: waiting for a Mac
+# The slowest tenth of our Rust check runs waited 47.2 of 71.5 minutes for a Mac
 
-## Question
+## In short
 
-Our [figures before the changes](2026-12-24-checks-and-landings-before-the-changes.md) say how long
-checks and landings took. Why? In the slowest tenth of the Rust checks, 47.2 of 71.5 minutes went into
-waiting for a Mac. GitHub's own notice on those jobs names its capacity.
+One in ten of our Rust check runs took 57.7 minutes or more, and we wanted to know why. We went through 68 green runs,
+moment by moment. In the slowest tenth, which is seven runs, 47.2 of 71.5 minutes on average went into waiting for a
+Mac. Most of the jobs that got no Mac carry a notice from GitHub that it had no capacity. In a typical run, the checks
+themselves take the time.
 
-## Why it mattered
+Mac checks have left pull requests since. All of this comes from about three days in December 2026, and the jobs that
+got no Mac fall on two of them.
 
-A change helps only if it acts on the cause. **Shown** means the data separates a cause from others,
-**likely** that others are not excluded, **unknown** that we cannot tell.
+## Why we asked
 
-## Method
+The [figures before the changes](2026-12-24-checks-and-landings-before-the-changes.md) say how long our checks and
+landings took, but not why. The Rust code that we check is that of Ontology Atlas, a desktop app, and it is checked on
+Linux, Windows and macOS. A change helps only if it acts on the cause.
 
-Same jobs and period as the first post: 2026-12-21 00:00 to 12-23 20:48 UTC. We gave every moment
-of the 68 green Rust runs one state, and read GitHub's messages on all lost Mac jobs and the logs of all
-74 failed jobs. The median group is the eight runs nearest the median.
+## How we tested
 
-## Results
+We used the same jobs and the same period as in that post, from 21 December 00:00 to 23 December 20:48 UTC. Every
+moment of the 68 green Rust runs got one label: which jobs were running, or what the run was waiting for. We also read
+GitHub's message on every Mac job that never started, and the logs of all 74 failed jobs.
 
-**Where the time went in a Rust run** (mean minutes)
+To describe a typical run, we took the eight runs nearest the median. Where the data could not separate a cause from
+others, the text says "probably".
 
-| State | Median group (8) | Slowest tenth (7) |
+**Environment.** CI ran on GitHub-hosted Linux, Windows and macOS machines. The local checks ran on a Mac with an
+Apple M5 Pro (18 cores, 64 GB) and macOS 27.3. The load was not recorded.
+
+## What we found
+
+### The slowest runs waited for a Mac that did not come
+
+Nearly the whole difference between a typical run and a slow one stands in the third row:
+
+| Mean minutes in which | Typical run (8 runs) | Slowest tenth (7 runs) |
 |---|---|---|
-| Linux or Windows jobs run | 12.3 | 10.5 |
-| Only Mac jobs run | 7.4 | 12.3 |
-| Only waiting, for a Mac | 0.6 | 47.2 |
-| Other waiting, and gaps before a rerun | 0.6 | 1.4 |
+| Linux or Windows jobs ran | 12.3 | 10.5 |
+| only Mac jobs ran | 7.4 | 12.3 |
+| the run only waited, for a Mac | 0.6 | 47.2 |
+| the run waited for something else, or for a rerun to begin | 0.6 | 1.4 |
 | Whole run | 20.8 | 71.5 |
 
-- **Slowest tenth: lost Macs. Shown.** All seven lost at least one; 32 of the 68 did. The same 68 runs
-  without their Mac jobs end after 11.4 minutes (median) and 14.5 (90th percentile), not 21.1 and 57.7.
-- **Median run: the checks themselves. Shown.**
+The data shows that the Macs were the cause. All seven slow runs lost at least one Mac job, which means that the job
+was cancelled without ever getting a machine. So did 32 of the 68. Without their Mac jobs, the same 68 runs would have
+ended after 11.4 minutes in the median and not 21.1. At the 90th percentile it is 14.5 and not 57.7.
 
-**Why no Mac came: capacity, by GitHub's own notice. Shown.** Of 229 Mac jobs that never started, 224
-carry that notice. The limit on Mac
-jobs at once, five on the free plan, is excluded: at most four of ours ran while these waited. What lay behind it is
-unknown.
+No Mac came because GitHub had no capacity, by its own notice. Of 229 Mac jobs that never started, 224 carry its
+notice about capacity. Our own limit is ruled out: the free plan allows five Mac jobs at once, and at most four of
+ours ran while these waited. We do not know what lay behind the missing capacity.
 
-**Twenty jobs at once: seldom reached. Shown.** That is the documented limit of that plan. We never ran
-more, and stood at 20 for 0.3 of 68.8 hours, so it did not make this period slow. On a fuller day it can.
-Runs of joined pull requests used 94.8 machine hours, the pull requests' own runs 82.7. After joined
-requests were closed unmerged, 36 of their runs went on for 7.5 machine hours.
+### The limit of 20 jobs did not slow this period
 
-**A Windows part takes 521 s (median of 198): compiling. Shown.** Compiling takes 211 s, running the
-tests 130, fetching the stored build 45 and a helper program 34. The rest is setup.
+GitHub also limits the free plan to 20 jobs at once. We never ran more, and we stood at 20 for only 0.3 of 68.8 hours.
+On a fuller day the limit can matter.
 
-**Landings: the shared test run ("train"). Shown.** The ten landings around the median spent 10.1 of
-11.6 minutes waiting for CI or a train. The five slowest took 137.2 minutes on average, 103.6 of them
-waiting for trains. For 65 % of their time no active train had anything but Mac jobs left. Trains
-that lost a Mac took 51.0 minutes (median of 43), the others 13.0 (32). Nine trains were active during
-the longest landing, 257.6 minutes; all nine lost a Mac.
+### The slowest landings waited for shared test runs
 
-**The 42 commits with a failed job**
+Before changes reach `main`, a shared run tests several pull requests together. Those runs used 94.8 machine hours,
+and the pull requests' own runs 82.7. When a shared pull request was closed without a merge, its runs went on. There
+were 36 of them, and they used 7.5 machine hours.
 
-| What the logs show | Commits | Word |
+The command that brings a pull request to `main` waits for such a shared run. Ten landings around the median spent
+10.1 of 11.6 minutes waiting for CI or for a shared run. The five slowest took 137.2 minutes on average, 103.6 of them
+waiting for shared runs. For 65% of their time, no shared run had anything left but Mac jobs.
+
+Shared runs that lost a Mac took 51.0 minutes (median of 43), and the others 13.0 (median of 32). During the longest
+landing, of 257.6 minutes, nine shared runs were active, and all nine lost a Mac.
+
+### On Windows, compiling takes longer than testing
+
+One part of the Windows checks takes 521 s, the median of 198. Compiling takes 211 s of that and running the tests
+130. Fetching the stored build takes 45 and a helper program 34, and the rest is setup.
+
+### Why 42 commits turned red
+
+A lost machine was never the reason, because such a job ends as cancelled and not as failed. The logs show this:
+
+| What the logs show | Commits | How sure |
 |---|---|---|
-| Steady fault: failed again on this or another commit of the branch, or a compiler or list check named the code | 17 | Not chance: shown. Caused by the change: likely |
-| A check that judged something else: an outside version list, or a wrong date rule | 9 | Shown; both rules are repaired (#4988) |
-| Unsteady test or a missing file of the run | 5 | Shown for two (passed again; #5009), likely for three |
-| Failed once, nothing to compare with | 11 | Unknown |
-
-None is a lost machine: such a job ends as cancelled, not failed.
-
-**Local checks: why 43.0 hours**
-
-| Cause | What we see | Word |
-|---|---|---|
-| Wide selection | A unit test step ran 303 test files (median); 7 import the changed files directly. Replayed: 35.7 hours of test time against 3.4 | Shown for test time |
-| Repeats | The same two commands, every Rust crate and its lint, ran 117 and 139 times: 13.6 hours. Of 56 branches the outputs name, 32 were checked more than once | Likely; who ran them, and how often nothing relevant had changed, is unknown |
-| Load | Every Rust crate took 336 s alone and 392 s beside four or more other check runs | Likely; the ranges overlap |
+| A steady fault: it failed again on this or another commit of the branch, or a compiler or a list check named the code | 17 | It was not chance. The change probably caused it |
+| A check that judged something outside the change: a version list kept by others, or a wrong rule about dates | 9 | Certain. Both rules are repaired (#4988) |
+| An unsteady test, or a file missing in the run | 5 | Certain for two, which passed when run again (#5009). Probable for three |
+| It failed once, and there is nothing to compare it with | 11 | We do not know |
 
 ## What we changed
 
-Mac checks left pull requests (#4980), which acts on the largest shown cause. The hourly run on `main`
-still waits for them.
+Mac checks left pull requests (#4980). That acts on the largest cause we could show. The run on `main`, once an hour,
+still waits for a Mac.
 
-## What it does not show
+## What this does not show
 
-- Other weeks. The lost Macs fall on 22 and 23 December; 21 December had none.
-- Which train a landing waited for. We took every train active during it.
-- Which plan the account has.
-- Our own rework of everything: the wide selection and the Windows compile and test seconds come from the
-  engineer's tables.
-- Every branch: 145 of 250 outputs name one.
+- Other weeks may differ. The lost Macs fall on 22 and 23 December, and 21 December had none.
+- We do not know which shared run a landing was waiting for. We counted every one that was active during it.
+- We do not know which plan the account has, and the limits above are those of the free plan.
+- We did not work out everything again ourselves. The number of selected tests and the seconds on Windows come from
+  the tables of somebody in the role of an engineer, and we did not record whether that was a person or an AI agent.
+- The figures under "Details" for checks on our own computer are not complete for every branch. Of 250 outputs, 145
+  name one.
+
+## Details
+
+Checks on our own computer took 43.0 hours. We found three causes, and only for the first does the data rule out
+others:
+
+| Cause | What we saw | How sure |
+|---|---|---|
+| Too many tests selected | A step with unit tests ran 303 test files in the median, and 7 of them import the changed files directly. Replayed, that is 35.7 hours of test time against 3.4 | Certain for the test time |
+| Repeats | Two commands, the tests of all Rust packages and their lint, ran 117 and 139 times and took 13.6 hours. Of the 56 branches that the outputs name, 32 were checked more than once | Probable. We do not know who ran them, or how often nothing relevant had changed |
+| Load | The tests of all Rust packages took 336 s alone and 392 s beside four or more other runs | Probable. The ranges overlap |
 
 ## Sources
 
-The raw data of the first post; GitHub's job lists, notices, logs and page on Actions limits, read on
-2026-12-24; pull requests #4980, #4988 and #5009.
+- The raw data of the post with the figures before the changes, which is not public.
+- GitHub's lists of jobs, its notices and logs, and its page on the limits of Actions, read on 24 December 2026.
+- Pull requests #4980, #4988 and #5009.
 
-Written with AI agents; not reviewed by the maintainer before it was committed.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-24, except where it names a later day.
+
+The maintainer did not review the first version before it was committed.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

@@ -1,5 +1,5 @@
 ---
-title: A late exit wiped the wiki's selection bar under load
+title: A closing toolbar could remove the next one; 24 reruns under load never showed it again
 doc_type: experiment
 status: historical
 area: product
@@ -37,78 +37,79 @@ environment:
   base_commit: "06010a369e2c4a7b825d2ed7577725fc0be5aa88"
 ---
 
-# A late exit wiped the wiki's selection bar under load
+# A closing toolbar could remove the next one; 24 reruns under load never showed it again
 
-## Question
+## In short
 
-What failed when an end-to-end test of the wiki's selection bar went red in
-whole-tree run 7, and is it fixed? A race: when one selection's bar finished
-closing after a new selection had already placed its own bar, the closing
-bar's exit cleared the new placement, leaving the page dimmed with no bar.
-It failed once and could not be reproduced in 24 runs under load. It is
-fixed by no longer clearing the placement on exit, a 5-line change.
+When somebody selects text in our app, a small toolbar should appear. In one test run it did not, and the page
+stayed dimmed without it. We repeated the scenario 24 times on a busy machine and never saw this again, so we looked
+for the cause in the code. A toolbar that finished closing could erase the position of the one that had just
+replaced it.
 
-## Why it mattered
+We removed the line that did this. The explanation fits the failure, but it comes from reading. No test has shown
+the fault or proves that it is gone.
 
-Selecting text in the wiki raises a bar for asking about it. Losing the bar
-while the page stays dimmed leaves a person with no visible way forward. The
-failure showed only in a whole-tree run, on a machine shared with other
-sessions.
+## Why we asked
 
-## Method
+When somebody selects text in the wiki of our desktop app, Ontology Atlas, the page dims and a toolbar offers to ask
+a question about the selection. If the toolbar is missing, the page stays dimmed and the person sees no way to go
+on.
 
-The failure came from whole-tree run 7 of the lens integration. The lead
-reran the scenario 24 times under machine load; none failed. The cause was
-found by reading the code: the order of the closing bar's exit and the next
-selection's placement, not by a reproduction.
+The failure came up in a run of all our checks, on a machine that other sessions were using at the same time. It was
+the only failed step of 36.
 
-## Results
+## How we tested
 
-**Timeline** (time zone +09:00, from the commit record):
+We repeated the failing scenario 24 times while the machine was under load. None of these runs failed. We then read
+the code for the order in which one toolbar closes and the next one opens.
 
-- Whole-tree run 7 (11 min 12 s): 35 of 36 steps passed; the failure was
-  an end-to-end test of the wiki's selection flow.
-- 24 loaded reruns: 0 failures.
-- 2026-12-20 16:48:39: commit 741e0d2110 lands the fix on the integration
-  branch.
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, at commit 06010a369e. The main session
+ran on Opus. The load of the machine was not recorded.
 
-**Cause.** The closing bar's exit cleared the shared placement. A selection
-made after the exit was committed, but before its effect ran, had already set
-a new placement; the effect then wiped it. The next selection measures its
-own placement, so clearing on exit protected nothing.
+## What we found
 
-**Fix.** One component file, +3/−2 lines: the exit no longer clears the
-placement.
+The likely cause is a race between two toolbars. This is the order of events that leads to the empty page:
 
-| Measure | Value |
+| Order | What happens |
 |---|---|
-| Failures seen | 1 (run 7) |
-| Loaded reproduction attempts | 24 |
-| Reproduced | 0 |
-| Fix size | 1 file, +3/−2 |
+| First | A toolbar stands beside some selected text and closes. Its last step is still waiting to run |
+| Then | The person selects other text, and the new toolbar gets its position |
+| Last | The last step of the old toolbar runs and erases the position. Both toolbars share one place to keep it |
+| What comes out | The page is dimmed, and there is no toolbar |
+| What should come out | The page is dimmed, and the new toolbar stands beside the text |
+
+The old toolbar had no need to erase anything. Each selection measured its own position anyway.
+
+We believe that the load of the machine made this order of events possible. We did not measure that.
 
 ## What we changed
 
-| Prevention step | State |
-|---|---|
-| Stop clearing the placement on exit | done, 741e0d2110 |
-| A regression test that fails when the fix is reverted | not added: the fix commit touches no test |
+We took out the line with which a closing toolbar erased the position (741e0d2110). The change touches one file,
+with 2 lines removed and a comment of 3 lines added that says why.
 
-## What it does not show
+We did not add a test that would fail without the fix.
 
-- **The cause is inferred from reading,** not reproduced: 0 of 24 reruns
-  failed, so no test proves the fix.
-- **One failure,** from one run on one machine under unrecorded load.
-- **Whether load caused the ordering** is believed from the timing, not
-  measured.
+## What this does not show
+
+The cause comes from reading the code. Since 24 runs did not bring the fault back, they do not prove the fix either:
+the old code might have passed them as well.
+
+We saw the fault once, on one machine, and do not know how busy the machine was then.
+
+## Details
+
+The run that failed was the seventh run of all checks while we joined several branches. It took 11 min 12 s, and 35
+of 36 steps passed. The fix was committed on 20 December 2026 at 16:48:39 (+09:00).
 
 ## Sources
 
-- Commit 741e0d2110: the fix, its file and its cause as stated in the commit
-  body.
-- Whole-tree run 7's log (steps, wall time); the lead's facts on the 24
-  loaded reruns.
+- Commit 741e0d2110: the fix, and the cause as its message gives it.
+- The log of the failed run, and the main session's notes on the 24 reruns. They are not public.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

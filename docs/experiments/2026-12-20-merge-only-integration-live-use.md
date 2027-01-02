@@ -1,5 +1,5 @@
 ---
-title: Merge-only integration: the end run caught 3 defects
+title: One full check after 26 merges found 3 defects that the parts' own checks had missed
 doc_type: experiment
 status: historical
 area: harness
@@ -61,98 +61,134 @@ environment:
   base_commit: "ee806f0571e78a33e6587d8f1a77887631640e1e"
 ---
 
-# Merge-only integration: the end run caught 3 defects
+# One full check after 26 merges found 3 defects that the parts' own checks had missed
 
-## Question
+## In short
 
-On a real feature, does merging each returned slice without a check per merge
-(here called merge-only integration) keep integration cheap without letting
-failures slip? Merging was cheap: 26 `git merge --no-ff` runs took a median
-of 2 s (0 to 5 s), 51 s in all, with one conflict. The first whole-tree run
-failed 4 steps: 3 real cross-slice defects no slice check showed, and 1 false
-failure. Five more runs followed as main moved; apart from one formatting
-miss in a slice, every failure in runs 3–5 involved main.
-Verdict: inconclusive: nothing was pre-registered, no arm checked per merge,
-and the pull request has not landed.
+Several AI agents built one large feature in parallel, and we joined their branches without the checks that we
+usually ran after each merge. We wanted to know whether that stays cheap without letting failures slip through. The
+26 merges took a median of 2 s each and 51 s in all. The first full check at the end then failed in 4 steps. Three
+were real defects, which no agent's own check had shown, and one was a false alarm.
 
-## Why it mattered
+We call the result undecided. We had set no mark beforehand, did not run the feature the other way for comparison,
+and the pull request had not landed when this was first written.
 
-[The A/B trial](2026-12-20-test-each-merge-vs-test-once.md) found checking
-once at the end saved 23.8% of wall time, below its 30% bar, and planned live
-use next. The workarounds lens, built as parallel slices, was that use.
+## Why we asked
 
-## Method
+Checking the joined code after each merge costs minutes every time. In a
+[trial](2026-12-20-test-each-merge-vs-test-once.md) that was still running when these merges began, checking once at
+the end saved 23.8% of the time. That was below the 30% we had asked for, so our rule stayed as it was. We also
+wanted to see the cheaper way on real work.
 
-The lead merged each returned slice `--no-ff` into the integration branch
-and logged time (UTC), branch, head, seconds, conflicts, checks (`none` on
-every line) and 1-minute load. Between merges the lead ran only targeted
-checks; each slice had run its own slice check. Whole-tree runs went through
-`integration:pr`, which keeps going past a failure.
+The real work was a view that counts workarounds in a codebase and marks the worst places on a map (#4772). It was
+built as parallel parts.
 
-Environment (full map in the frontmatter): Apple M5 Pro, 18 cores, 48 GB,
-macOS 27.2.1, the Node.js® runtime v24.24.0. Sessions, worktrees and agent
-effort were not recorded.
+## How we tested
 
-## Results
+The main session, the agent that hands out the work, merged each branch with `git merge --no-ff` as it came back. It
+wrote down the time, the branch, the seconds, the conflicts and the load of the machine. Between merges it ran none
+of the usual checks, only single ones that it had a reason for. Each agent had checked its own branch before handing
+it over.
 
-**Merges.** 26 logged merges of 10 branches (9 lens slices, 1 timer cleanup)
-on 2026-12-19, 17:33 to 19:48 UTC; the first, contract merge was not logged.
+The full check, `pnpm integration:pr`, ran at the end. It went on after a failed step, so one run showed all
+failures. Because `main` kept moving, it had to run again and again. This post covers the first six runs.
 
-| Measure | Value |
-|---|---|
-| Merge seconds, median (range) | 2 (0–5) |
-| Merge seconds, total | 51 |
-| Conflicts | 1 of 26 (an import line; both sides kept) |
-| Checks per merge | 0 |
-| 1-minute load at merge times, median (range) | about 14.7 (3.35–28.25) |
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and the Node.js® runtime v24.24.0. The
+load over one minute had a median of about 14.7 at the merges (3.35 to 28.25). How many other sessions and working
+folders were active was not recorded.
 
-**Before the end,** a timer-cleanup commit broke a frame-loop unit test (14
-of 14 cases), unseen by its slice check, which had stopped at an earlier
-failing lane.
+## What we found
 
-**Whole-tree runs.**
+### Merging cost under a minute
 
-| Run | Wall s | Failed steps | Cause |
+The log holds 26 merges of 10 branches, made on 2026-12-19 between 17:33 and 19:48 UTC. A branch that had gained new
+commits was merged again. Nine branches belonged to the feature and one cleaned up timers. A merge took 0 to 5 s.
+One of them had a conflict, in an import line, and both sides were kept.
+
+### The first full check found what the parts could not show
+
+The first full check had 37 steps. Of these 4 failed, and 3 of the failures were real:
+
+- 18 exports were used by nobody.
+- The app did not compile for Windows, with 26 errors.
+- Two tests in a real browser failed, although each of the parts involved had passed alone.
+
+The browser tests are the clearest case of parts that break each other. In one, two changes together hid a row of
+the ranked list. In the other, the timer cleanup made the map's camera overshoot for 20 to 25 frames. An agent that
+repairs bugs found both causes in 22 minutes, and each repair has a test that fails when the repair is taken out.
+
+The fourth step was a false alarm: a server that the test needs was being rebuilt at that moment.
+
+### Later failures mostly came with a newer `main`
+
+The table gives the failed steps of all steps in a run. Their number differs, because the check picked its steps by
+what had changed:
+
+| Run | Wall time | Failed steps | Cause |
 |---|---|---|---|
-| 1 | 905.92 | 4 of 37 | 18 unused exports; app crate broken for Windows (26 errors); 2 end-to-end interactions of slices that passed alone; 1 false (MCP server rebuilding) |
-| 2 | 1009.83 | 0 of 39 | |
-| 3 | 811.93 | 2 of 39 | rule bytes 20,003 over a 20,000 limit (main × lens); an end-to-end wait helper already flaky on main (6 of 25 there alone) |
-| 4 | 911.20 | 2 of 36 | a Windows-check path missing, caught by main's new test; rustfmt on the lens slice's own fix-session files. A rule-file conflict with main resolved by intent, bytes 19,999 |
-| 5 | 767.99 | 1 of 36 | a test-only export that came from main about 1 h earlier |
-| 6 | 2,487.16 | 0 of 36 | slowest: a newer main merged first changed every step's inputs, so nothing was skipped. The push then failed on a network reset; a rerun after newer main ran 16 steps and skipped 60 already passed |
+| 1 | 905.92 s | 4 of 37 | The three defects and the false alarm above |
+| 2 | 1009.83 s | 0 of 39 | |
+| 3 | 811.93 s | 2 of 39 | The rules our agents load came to 20,003 bytes, over our limit of 20,000, once the feature met `main`. A browser test failed on a helper that was unreliable on `main` too (it failed 6 of 25 times there, on its own) |
+| 4 | 911.20 s | 2 of 36 | A new test on `main` found a path missing from the Windows check. One part's files were not formatted |
+| 5 | 767.99 s | 1 of 36 | An export used only by tests, which had come from `main` about 1 h earlier |
+| 6 | 2,487.16 s | 0 of 36 | |
 
-The bug-fixer root-caused run 1's end-to-end failures in 22 min: two changes
-that together hid a ranked row, and a camera overshoot of 20–25 frames from
-the timer cleanup. Each fix has a test that fails when reverted.
+Apart from the unformatted files, every failure in runs 3 to 5 involved `main`.
+
+Run 6 was by far the slowest. A newer `main` had changed the input of every step, so none could be skipped, and
+other sessions were loading the Mac, which we did not measure. The cause was not settled.
+
+### One failure showed before the end
+
+The timer cleanup had also broken a unit test of the loop that runs animation frames, in all 14 of its cases. This
+was seen before the first full check; what showed it was not recorded. That branch's own check had not shown it,
+because the check stopped at the first failing step and had stopped earlier.
 
 ## What we changed
 
-The lead fixed every real failure on the integration branch; it became draft
-PR #4772. The lead also tried a reviewer's one-line extra check, wrote a test
-for it, found the test passed with the line removed (an existing check
-already covered it) and dropped both: the "red when removed" test from
-[the sandbox post](2026-12-20-sandbox-choke-point-and-class-table.md).
+The real failures were repaired on the joined branch, which became the draft pull request #4772. We did not change
+our rule for merging.
 
-## What it does not show
+A reviewer had proposed one more check of a single line. We wrote a test for it, and the test still passed with the
+line taken out, since an existing check covered the case. We dropped both.
 
-- **What per-merge checks would have caught.** Slice checks leave out knip,
-  the app crate's Windows lint and Playwright (per the A/B trial), so are
-  believed to miss run 1's three defects; not measured.
-- **Total cost:** targeted and slice checks, fixes and conflict resolution
-  were not timed.
-- **The frame-loop failure needed a whole-tree run:** the lead's belief; a
-  slice check that kept going would also have reached it.
-- **One integration, one machine, shared load; the lead built the procedure
-  and judged the failures.**
+## What this does not show
+
+- We do not know what checks after each merge would have caught. Our usual check for a part left out the search for
+  unused exports, the Windows check and the browser tests. We believe it would have missed all three defects, and
+  did not measure it.
+- The total cost is unknown. The single checks, each branch's own check, the repairs and the conflict were not
+  timed.
+- The main session believed that only a full check could show the broken frame loop. That is not so, since the
+  branch's own check would have reached it too, had it gone on after its first failure.
+- This is one feature on one busy machine. The same agent built the procedure, used it and judged the failures.
+
+## Details
+
+In run 4, a rule file also conflicted with `main`. It was resolved by what each side meant and came to 19,999 bytes.
+
+After run 6 the push failed because the network connection was reset. A further run, on a still newer `main`, ran 16
+steps and skipped 60 that had passed before.
+
+The first merge, which brought in the shared definitions, is not in the log. The branch's history therefore holds 27
+merges on top of ee806f0571.
 
 ## Sources
 
-- The live merge log: 26 lines; medians and totals computed from it.
-- The integration branch's history: 27 merges, base ee806f0571.
-- The integration's results file, whole-tree runs 1–6, and the lead's facts
-  on the conflict, the frame-loop failure, runs 3–6 and the dropped check.
-- [The A/B trial](2026-12-20-test-each-merge-vs-test-once.md); PR #4772.
+- The log of the 26 merges; we computed the median and the sum from it. It is not public.
+- The results file of the full checks 1 to 6, and the main session's notes on the conflict, the frame loop, runs 3
+  to 6 and the dropped check. They are not public either.
+- #4772: the merges, the conflicts and the causes of the failures.
+- The [trial](2026-12-20-test-each-merge-vs-test-once.md) of the same day, with its times.
+- The [post on full checks on one Mac](2026-12-20-verification-contention-on-one-mac.md), for the other sessions
+  during run 6.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT. Node.js® is a trademark of its owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it gave a newer `main` as the one cause of the slow run 6. Another post of that day also names load from other sessions, which nobody measured. The cause was not settled.

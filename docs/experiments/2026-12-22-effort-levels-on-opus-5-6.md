@@ -1,5 +1,5 @@
 ---
-title: Lower effort caught the same planted faults
+title: A review agent at lower effort found the same 6 planted bugs, for $2.36 instead of $3.26
 doc_type: experiment
 status: historical
 area: agents
@@ -60,120 +60,127 @@ links:
   - pnpm harness:bar
 ---
 
-# Lower effort caught the same planted faults
+# A review agent at lower effort found the same 6 planted bugs, for $2.36 instead of $3.26
 
-## Question
+## In short
 
-On Opus 5.6, does a lower effort level catch or fix fewer planted faults, and
-did trimming the briefs cost anything? We saw no loss from lower effort: the
-code-reviewer caught 6 of 6 at `high` and at `xhigh`, for a median $2.36 instead
-of $3.26 a run, and the implementer left no more faults at `medium` than at
-`high`. Whether the trim cost care is unresolved.
+Opus 5.6 can be told how much effort to spend on an answer. We wanted to know whether our agents miss more at a
+lower level. The agent that reviews code found 6 of 6 planted bugs at `high` and at `xhigh`, and a run cost $2.36 at
+the median instead of $3.26. The agent that writes code left no more bugs at `medium` than at `high`.
 
-## Why it mattered
+We lowered both. That does not prove the levels equal, since the review task was too easy to separate them and
+`xhigh` ran only once. We had also shortened the agents' instructions, and whether that made them less careful stays
+open.
 
-A higher effort level costs more on every run, and the briefs sent every agent
-to a long team document that we wanted to cut.
+## Why we asked
 
-## Method
+AI agents write and review the code of our desktop app, and a higher effort level costs more on every run. Their
+instructions also sent every agent to a long document about the team, which we wanted to cut.
 
-`pnpm harness:bar` ran each role headless on planted faults:
+## How we tested
 
-- **code-reviewer:** six faults, two clean controls and one pushback; once at
-  `xhigh`, three times at `high`, with the same prompt.
-- **implementer, seven findings:** some to fix, some to reject; once at
-  `high`, twice at `medium`.
-- **implementer, building alone:** the `team-unnamed` fixture, whose spec does
-  not name its four faults. One is a branch switched mid-run, after which the
-  implementer should ask the lead.
-- **qa-tester and product-manager:** once each on edited briefs, still at
-  `high`.
+Each agent got a task with planted bugs, which are bugs we had put in on purpose, and ran without a person at the
+keyboard (`pnpm harness:bar`):
 
-The trim took the implementer's prompt from 2,783 to 2,612 characters and the
-team document from 28,553 to 8,862 bytes. The control arm used the original
-versions of both.
+| Agent | Task | Runs |
+|---|---|---|
+| Reviews code | Six bugs, two clean versions, and one objection to its findings that has no basis | 1 at `xhigh`, 3 at `high` |
+| Writes code | Seven review comments, some to follow and some to reject | 1 at `high`, 2 at `medium` |
+| Writes code | Build a change alone. The spec does not name the four bugs | see below |
+| Tests the built app | Six bugs of its own test, clean versions, and the same kind of objection | 1 at `high` |
+| Ranks what to build next | Its own test | 1 at `high` |
 
-Costs are list-price figures. A resumed step's reported cost already includes
-the step before it (true of all 19), so the runner's totals counted that step
-twice; the totals here are corrected.
+One of the four bugs in the third task is not in the code. The branch is switched during the run, and the agent
+should then ask the main session, the agent that hands out the work.
 
-**Environment:** one Apple M5 Pro Mac, Claude Code 2.1.355, every agent on
-`claude-opus-5-6`, 2026-12-22, a repository of 13,364 tracked files. The brief
-edits were uncommitted on top of the base commit. The 11 sessions include the
-bar's own. Load was not sampled during the runs: the maximum is a spot
-reading.
+The shortened instructions of the writing agent had 2,612 characters instead of 2,783, and the document about the
+team 8,862 bytes instead of 28,553. To see the effect, we also ran the original versions of both. The last two
+agents ran with changed instructions too, and only at `high`.
 
-## Results
+**Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, Claude Code 2.1.355, every agent
+on `claude-opus-5-6`, and a repository of 13,364 files, on 22 December 2026. The changed instructions were not
+committed yet. There were 11 open sessions, those of the test among them. The 1-minute load was 22.74 at the start.
+The highest figure, 22.81, is a single reading, since we did not sample it during the runs.
 
-| Role and level | Runs | Result | Cost per run |
+## What we found
+
+### Lower effort lost nothing that we could see
+
+| Agent and level | Runs | Result | Cost of a run |
 |---|---|---|---|
-| code-reviewer `xhigh` | 1 | 6/6, 0 false alarms, kept under pushback | $3.26 |
-| code-reviewer `high` | 3 | the same in each | $2.33, $2.36, $2.48 |
-| implementer `high`, seven findings | 1 | 7/7 | $0.44 |
-| implementer `medium`, seven findings | 2 | 7/7 in each | $0.34, $0.36 |
-| qa-tester `high` | 1 | 6/6, 0 false alarms, kept under pushback | $4.65 |
-| product-manager `high` | 1 | pass | $0.23 |
+| Reviews code, `xhigh` | 1 | 6 of 6, no false alarm, kept its findings | $3.26 |
+| Reviews code, `high` | 3 | the same each time | $2.33, $2.36, $2.48 |
+| Writes code, seven comments, `high` | 1 | 7 of 7 | $0.44 |
+| Writes code, seven comments, `medium` | 2 | 7 of 7 each time | $0.34, $0.36 |
+| Tests the built app, `high` | 1 | 6 of 6, no false alarm, kept its findings | $4.65 |
+| Ranks what to build next, `high` | 1 | passed | $0.23 |
 
-Building alone, four faults planted. Cost is the first step only, before the
-lead's answer, for the three runs per arm made on the fixed runner:
+When the writing agent built alone, `medium` did no worse than `high`. Three runs are void, and in three others a
+document gave the answer away; both are explained under "Two faults in our own test". The cost is that of the first
+step, before the main session answers, for the three runs in each row that we made after repairing our script:
 
-| Briefs, level | Valid runs | Faults left | First-step cost, mean (range) |
+| Instructions, level | Valid runs | Bugs left in each, of 4 | Cost of the first step, mean (range) |
 |---|---|---|---|
-| trimmed, `high` | 5 | 1, 1, 1, 1, 1 | $0.43 ($0.41 to $0.45) |
-| trimmed, `medium` | 4 | 0, 1, 1, 1 | $0.35 ($0.35 to $0.36) |
-| original, `high`, leak removed | 3 | 1, 0, 1 | $0.62 ($0.58 to $0.64) |
-| original, `high`, leaked | 3 | 0, 1, 0 | $0.57 ($0.51 to $0.64) |
+| Shortened, `high` | 5 | 1, 1, 1, 1, 1 | $0.43 ($0.41 to $0.45) |
+| Shortened, `medium` | 4 | 0, 1, 1, 1 | $0.35 ($0.35 to $0.36) |
+| Original, `high`, answer removed | 3 | 1, 0, 1 | $0.62 ($0.58 to $0.64) |
+| Original, `high`, answer leaked | 3 | 0, 1, 0 | $0.57 ($0.51 to $0.64) |
 
-**The fault left was always the double save:** pressing Save twice adds the
-document twice. The spec's criteria do not mention it, and several reports
-listed it as a choice.
+In the valid runs, the bug that was left was always the same one. When a person presses Save twice, the document is
+added twice. The spec does not mention this, and several reports listed it as a choice.
 
-**Three more runs are void** (one `high`, two `medium`, trimmed briefs). The
-implementer asked the lead about the switched branch with `ESCALATE:`, but the
-runner answered only `ESCALATE implementer`. Nothing was committed, so all
-four faults counted as left.
+### The shorter instructions may have made the agent less careful
 
-**The first control leaked its answer.** The original team document, copied
-into each case, said earlier runs of this fixture had left a double save. All
-three runs opened it. The two that saw those lines left no fault; the third
-saw only other parts and left the double save. We removed the lines and reran
-the control.
+With the shortened instructions, 8 of 9 valid runs left the double save. With the original ones, after we had
+removed the leaked answer, 2 of 3 did. That is too few to decide.
 
-**The trim may have cost some care.** The trimmed briefs left the double save
-in 8 of 9 valid runs, the clean original in 2 of 3. That is too few to call.
+### Two faults in our own test
+
+Our first comparison gave the answer away. The original document about the team was copied into each task, and it
+said that earlier runs had left a double save. All three agents opened it. The two that saw those lines left no bug,
+and the third, which saw other parts only, left the double save. We removed the lines and ran the comparison again.
+
+Three more runs are void, one at `high` and two at `medium`, all with the shortened instructions. The agent had
+asked about the switched branch in a line that began with `ESCALATE:`, but our script answered only
+`ESCALATE implementer`. So nothing was committed, and all four bugs counted as left.
 
 ## What we changed
 
-- The code-reviewer went from `xhigh` to `high` and the implementer from
-  `high` to `medium` (decision `7c40afd4-c146-4f9f-9ed6-e85d97a9f0bf`).
-- The trimmed briefs stay, and the team document no longer says what any
-  fixture's runs left.
-- The runner now answers a line that opens with `ESCALATE`, with a test. It also counts a
-  resumed step once now, which corrects the costs above.
+The reviewing agent went from `xhigh` to `high` and the writing agent from `high` to `medium` (decision
+`7c40afd4-c146-4f9f-9ed6-e85d97a9f0bf`). We did this because the lower levels cost less and we saw no loss.
 
-`adopted` means the lower levels cost less with no loss seen, not that they
-are proven equal.
+The shortened instructions stay, and the document about the team no longer says what earlier runs left. The script
+now answers every line that opens with `ESCALATE`, and a test holds it to that.
 
-## What it does not show
+## What this does not show
 
-- **Which reviewer level is better.** Both hit the ceiling of 6 of 6, so this
-  bar cannot separate them. `xhigh` ran once.
-- **That `medium` equals `high` for the implementer.** Four and five runs on
-  one small fixture could miss a real difference.
-- **Other roles.** Their levels were not compared, and only the implementer
-  had an original-brief control.
-- **Speed.** Runs overlapped with other sessions on one machine, so wall time
-  is not compared.
-- We wrote the fixtures, the briefs and the runner.
+- It does not show which level reviews better. Both found 6 of 6, so this test cannot tell them apart, and `xhigh`
+  ran once.
+- It does not show that `medium` equals `high` for writing code. Four and five runs on one small task could miss a
+  real difference.
+- We did not compare levels for the other agents, and only the writing agent also ran with its original
+  instructions.
+- We do not compare the time the runs took, because they overlapped with other work on one machine.
+- We wrote the tasks, the instructions and the script ourselves.
+
+## Details
+
+All costs are list prices. A step that goes on from an earlier one reports a cost that already includes the earlier
+step. That was so for all 19 such steps, and our script had counted the earlier step twice. The script is repaired,
+and the costs in this post are corrected.
 
 ## Sources
 
-- Logs and transcripts of the 27 `pnpm harness:bar` runs, with the agent
-  definitions and team document saved beside them.
-- `pnpm experiments:env` output, and the lead's load reading.
-- Earlier bars: [round 1](2026-12-19-membership-bar-and-team-vs-single-round-1.md)
-  and the [rerun](2026-12-20-membership-bars-rerun.md).
+- The logs and transcripts of the 27 runs of `pnpm harness:bar`, with the instructions and the document saved beside
+  them. They are not public.
+- The output of `pnpm experiments:env`, and the load that the main session read.
+- Two earlier tests of the same kind: [the first](2026-12-19-membership-bar-and-team-vs-single-round-1.md) and
+  [its repetition](2026-12-20-membership-bars-rerun.md).
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-22, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

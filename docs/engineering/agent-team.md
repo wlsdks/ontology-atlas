@@ -76,8 +76,9 @@ The default is one agent; at most five run at once.
 | Broad research | one `web-researcher` per public-source question, one `repo-inspector` per repository audit | every citation resolves; every number names its command |
 
 One implementer is the default because the verifier formation left no fewer
-planted faults on either fixture (0 of 4 both ways at 18.8 times the tokens; 1
-of 4 both ways at 2.4 times; one run each, 2026-12-19).
+planted faults on either fixture (0 of 4 both ways at about 16.9 times the
+tokens; 1 of 4 both ways at more tokens, by a factor the double count of that
+day leaves open; one run each, 2026-12-19).
 
 `principal-engineer`, `product-designer`, `usability-inspector` and
 `work-splitter` are on probation: a role is removed at its third debrief when
