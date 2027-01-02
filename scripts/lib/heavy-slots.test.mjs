@@ -224,6 +224,16 @@ describe('who goes next', needsLockf, () => {
     assert.equal((await next).slot, 1);
   }));
 
+  it('asks for room beside the whole step of an older checkout too', () => inScratch(async ({ directory, take }) => {
+    const older = holdLock(path.join(directory, 'slot-0.lock'), { wait: false });
+    await older.ready;
+    writeFileSync(path.join(directory, 'slot-0.json'), JSON.stringify(holder('cargo test')));
+    const asked = [];
+    await take({ holder: holder('a'), room: (needs, beside) => { asked.push(beside.length); return true; } });
+    older.release();
+    assert.deepEqual(asked, [1]);
+  }));
+
   it('goes on beside the whole step of an older checkout, but not beside one that measures time', () => inScratch(async ({ directory, take }) => {
     const older = holdLock(path.join(directory, 'slot-0.lock'), { wait: false });
     await older.ready;
@@ -304,6 +314,28 @@ describe('running a heavy command', () => {
         assert.equal(code, 4);
       }
     } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves word of a step that was stopped or fell silent, so that the next one makes the pool of jobs anew', needsLockf, async () => {
+    const directory = scratch();
+    let beside;
+    try {
+      const env = leasing(directory);
+      beside = await acquireSlot({ directory, count: 6, holder: { pid: process.pid, worktree: 'wt', command: 'beside', startedAt: new Date().toISOString() }, room: () => true });
+      // A build that is killed has taken every token.
+      const takesAll = `cat < ${path.join(directory, 'build-jobs')} & sleep 0.3; kill %1;`;
+      for (const code of [124, 143]) {
+        assert.equal(await runHeavy({ command: `${takesAll} exit ${code}`, env, out: quiet, room: () => true }), code);
+        const counted = path.join(directory, `counted-${code}`);
+        const counts = `node -e "const fs = require('fs'); const pipe = fs.openSync('${path.join(directory, 'build-jobs')}', fs.constants.O_RDWR | fs.constants.O_NONBLOCK); fs.writeFileSync('${counted}', String(fs.readSync(pipe, Buffer.alloc(99))))"`;
+        assert.equal(await runHeavy({ command: counts, env, out: quiet, room: () => true }), 0);
+        assert.equal(readFileSync(counted, 'utf8'), String(shareOfMachine(env).CARGO_BUILD_JOBS - 1), `after ${code}`);
+        rmSync(path.join(directory, 'build-jobs'), { force: true });
+      }
+    } finally {
+      beside?.release();
       rmSync(directory, { recursive: true, force: true });
     }
   });

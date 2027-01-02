@@ -47,8 +47,8 @@ const LOCKF_BUSY = 75;
 const HOLD = 'echo held; exec cat >/dev/null';
 /** What a checkout from before 2027-01-02 holds for a whole step. */
 const WHOLE_STEP_SLOT = 0;
-/** Exit codes from here on tell of a signal. */
-const STOPPED_FROM = 128;
+/** Exit codes from here on tell of a step that was ended: for its silence (`SILENT_EXIT`), or by a signal. */
+const ENDED_FROM = 124;
 
 /**
  * Heavy steps at work at once unless `ATLAS_HEAVY_SLOTS` says more; the room holds
@@ -87,7 +87,8 @@ const buildJobs = (env) => Number(env.CARGO_BUILD_JOBS) || Math.max(2, Math.floo
 
 /** What the tests of a Rust step use, by the use of the whole computer, which is hardly less than its share of the compile jobs. */
 const RUST_TESTS_NEED = 5;
-const needsOf = (command) => (/\bcargo\b|\brust:test\b/.test(command) ? RUST_TESTS_NEED : Math.floor(availableParallelism() / PARTS));
+const isRust = (command) => /\bcargo\b|\brust:/.test(command);
+const needsOf = (command) => (isRust(command) ? RUST_TESTS_NEED : Math.floor(availableParallelism() / PARTS));
 
 /** A browser or timing step measures frames, so it keeps the priority of ordinary work. */
 export const measuresTime = (command) => /(?:^|[\s/])(?:run-)?playwright(?:-ci\.mjs)?(?:\s|$)|\.perf\.|\bpnpm (?:run )?perf:|\/perf\/perf-/.test(command);
@@ -195,7 +196,7 @@ export async function acquireSlot({
     const besideOnes = others.filter(({ slot }) => slot !== WHOLE_STEP_SLOT);
     const wantsNobody = others.some((one) => one.alone || (one.slot === WHOLE_STEP_SLOT && measuresTime(one.command ?? '')));
     if (besideOnes.length >= count || (others.length > 0 && (alone || wantsNobody))) return null;
-    if (besideOnes.length > 0 && !room(needs, besideOnes.map((one) => ({ needs: one.needs ?? needs, startedAt: Date.parse(one.startedAt) })))) return null;
+    if (others.length > 0 && !room(needs, others.map((one) => ({ needs: one.needs ?? needs, startedAt: Date.parse(one.startedAt) })))) return null;
     for (const slot of alone ? [WHOLE_STEP_SLOT] : places.filter((place) => besideOnes.every((one) => one.slot !== place))) {
       const lock = holdLock(lockFile(directory, slot), { wait: false });
       if (!await lock.ready) continue;
@@ -220,8 +221,8 @@ export async function acquireSlot({
   return {
     slot: taken.slot,
     waitedMs: Date.now() - started,
-    release() {
-      removeHolder(directory, taken.slot, holder.pid);
+    release({ wasEnded = false } = {}) {
+      if (!wasEnded) removeHolder(directory, taken.slot, holder.pid);
       taken.lock.release();
     },
   };
@@ -339,7 +340,7 @@ function runCommand(command, { cwd, env }) {
 }
 
 /** Awaits `run(env)` in a heavy slot (or at once, by `leasePlan`), with the environment it is to give what it starts. */
-export async function inHeavySlot({ name, env = process.env, cwd = process.cwd(), out = process.stdout, lockf, alone = false, needs = needsOf(name), room }, run) {
+export async function inHeavySlot({ name, env = process.env, cwd = process.cwd(), out = process.stdout, lockf, alone = false, needs = needsOf(name), buildsRust = isRust(name), room }, run) {
   const plan = leasePlan(env, lockf ? { lockf } : {});
   if (!plan.lease) return run(env);
   const count = slotCount(env);
@@ -349,7 +350,7 @@ export async function inHeavySlot({ name, env = process.env, cwd = process.cwd()
     const held = rows.filter((row) => row.state === 'held' && row.holder).map((row) => `${row.holder.command} in ${row.holder.worktree}`);
     out.write(`[heavy-slots] ${name} waits for room${held.length ? ` beside ${held.join('; ')}` : ''}${before > 0 ? `, ${before} before it` : ''}. \`pnpm heavy:who\` lists them.\n`);
   };
-  const leaveFolder = await holdSharedFolder({ env, directory, name, out });
+  const leaveFolder = !buildsRust ? () => {} : await holdSharedFolder({ env, directory, name, out });
   let pool = null;
   const lease = await acquireSlot({
     directory, count, holder, waitMs: waitLimit(env), onWait, alone, needs, ...(room ? { room } : {}),
@@ -361,15 +362,17 @@ export async function inHeavySlot({ name, env = process.env, cwd = process.cwd()
   } else if (lease.waitedMs >= WAIT_WORTH_SAYING_MS) {
     out.write(`[heavy-slots] waited ${waited}s for a place; ${name} runs in place ${lease.slot} of ${count}.\n`);
   }
+  // An ended build takes its jobs with it. What it leaves tells the next step to make the pool anew.
+  let wasEnded = false;
   const release = () => {
     pool?.leave();
-    lease.release();
+    lease.release({ wasEnded });
     leaveFolder();
   };
   process.on('exit', release);
   try {
     const code = await run({ ...env, ...shareOfMachine(env), ...pool?.env, ATLAS_HEAVY_LOCK_HELD: '1' });
-    if (code > STOPPED_FROM) pool?.renew();
+    wasEnded = code >= ENDED_FROM;
     return code;
   } finally {
     process.off('exit', release);
@@ -379,7 +382,7 @@ export async function inHeavySlot({ name, env = process.env, cwd = process.cwd()
 
 /** Runs a shell command in a heavy slot (or at once, by `leasePlan`) and resolves its exit code. */
 export function runHeavy({ command, name = commandName(command), cwd = process.cwd(), ...options } = {}) {
-  return inHeavySlot({ alone: measuresTime(command), needs: needsOf(command), ...options, name, cwd }, (env) => runCommand(command, { cwd, env }));
+  return inHeavySlot({ alone: measuresTime(command), needs: needsOf(command), buildsRust: isRust(command), ...options, name, cwd }, (env) => runCommand(command, { cwd, env }));
 }
 
 /** `text` as one word of a shell command line. */

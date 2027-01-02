@@ -12,11 +12,13 @@ import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.
 
 import {
   branchRangePathsFromGit,
+  changesToCheck,
   sliceBaseFromGit,
   changedPathsFromGit,
   collapsePlaywrightCommands,
   collapseCoveredNodeTests,
   collapseCrateTests,
+  plannedSteps,
   runFocusedChecks,
   runSuggestFocusedChecks,
   stripLeadingSeparator,
@@ -28,6 +30,8 @@ import {
   vitestFileOutcomes,
   withoutQuarantinedChecks,
 } from './suggest-focused-checks.mjs';
+import { checkout, diskSnapshot, GRAPH } from '../lib/ci/kept-passes/fixture-checkout.mjs';
+import { runSlowStep } from '../lib/ci/kept-passes/slow-steps.mjs';
 
 describe('what a slice is compared with', () => {
   /** `main`, an integration branch on it that holds another slice, and the branch of this one. */
@@ -48,7 +52,7 @@ describe('what a slice is compared with', () => {
       git('switch', '-qc', 'fix/mine');
       writes('mine');
       const own = () => branchRangePathsFromGit({ cwd: root, baseRef: sliceBaseFromGit({ cwd: root }) }).paths;
-      run({ git, writes, own, base: () => sliceBaseFromGit({ cwd: root }) });
+      run({ root, git, writes, own, base: () => sliceBaseFromGit({ cwd: root }) });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -73,6 +77,15 @@ describe('what a slice is compared with', () => {
     writes('alone');
     assert.equal(base(), 'origin/main');
     assert.deepEqual(own(), ['alone']);
+  }));
+
+  it('asks about what it committed and what it did not together', () => slices(({ root, git }) => {
+    git('rm', '-q', 'of-another-slice');
+    writeFileSync(join(root, 'start'), 'edited');
+    writeFileSync(join(root, 'new.md'), 'new');
+    const asked = (slice) => { const { paths, deletedPaths, scope } = changesToCheck({ cwd: root, slice }); return [paths.sort(), deletedPaths, scope.replace(/^[0-9a-f]+/, 'base')]; };
+    assert.deepEqual(asked(true), [['mine', 'new.md', 'start'], ['of-another-slice'], 'base...HEAD and the working tree']);
+    assert.deepEqual(asked(false), [['new.md', 'start'], ['of-another-slice'], 'the working tree']);
   }));
 });
 
@@ -428,6 +441,17 @@ describe('collapseCrateTests', () => {
       [tests('rules', 'a', 'b', 'c'), ...others],
     );
   });
+
+  it('starts every test it joined, since a kept pass is asked of the joined command', () => checkout((ctx) => {
+    const started = [];
+    for (const row of plannedSteps([tests('base', 'a'), tests('base', 'b', 'c')])) {
+      runSlowStep(row, {
+        root: ctx.root, env: {}, store: createPassStore(join(ctx.root, '.git/passes')), run: (command) => { started.push(command); return 0; }, say() {},
+        snapshotOf: diskSnapshot, options: { version: 'v24', listening: () => null, versions: () => '1', siteData: () => '1', tools: () => '1', workspace: () => GRAPH, personal: () => '' },
+      });
+    }
+    assert.deepEqual(started.flatMap((command) => [...command.matchAll(/--test (\w+)/g)].map(([, name]) => name)), ['a', 'b', 'c']);
+  }));
 });
 
 describe('where the merged e2e run renders', () => {

@@ -6,8 +6,7 @@
  * to end, and all together start hardly more than one build alone would.
  *
  * A build that is killed takes the tokens it held with it. So the pool is made anew by a step that finds no
- * other at work or finds what a killed one left, and after a step that was stopped. With an empty pool, or
- * none, a build goes on with its own job or with `CARGO_BUILD_JOBS`, and never waits.
+ * other at work, or finds the holder file that a killed or stopped one left. With an empty pool, or none, a build goes on with its own job or with `CARGO_BUILD_JOBS`, and never waits.
  */
 import { spawnSync } from 'node:child_process';
 import { closeSync, constants, openSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
@@ -45,10 +44,5 @@ export function joinPool({ directory, jobs, isNew }) {
   return {
     env: pool === null ? {} : { CARGO_MAKEFLAGS: `-j${jobs} --jobserver-auth=fifo:${pipeOf(directory)}` },
     leave,
-    /** For a step that was stopped with tokens in its hands. */
-    renew() {
-      leave();
-      pool = makePool(directory, jobs);
-    },
   };
 }

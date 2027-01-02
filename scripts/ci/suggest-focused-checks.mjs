@@ -127,6 +127,23 @@ export function sliceBaseFromGit({ cwd = process.cwd(), spawn = spawnSync } = {}
   return shared.sort((a, b) => a.own - b.own)[0]?.commit ?? 'origin/main';
 }
 
+/**
+ * The changes a run asks about when no path is named: the uncommitted ones, or the branch's where there
+ * are none. The checks of a slice stand for its whole branch, so a slice takes both.
+ */
+export function changesToCheck({ cwd = process.cwd(), spawn = spawnSync, slice = false } = {}) {
+  const open = { paths: changedPathsFromGit({ cwd, spawn }), deletedPaths: deletedPathsFromGit({ cwd, spawn }), scope: 'the working tree' };
+  const isClean = open.paths.length + open.deletedPaths.length === 0;
+  if (!slice && !isClean) return open;
+  const branch = branchRangePathsFromGit({ cwd, spawn, ...(slice ? { baseRef: sliceBaseFromGit({ cwd, spawn }) } : {}) });
+  if (branch.paths.length + branch.deletedPaths.length === 0) return open;
+  return {
+    paths: [...new Set([...branch.paths, ...open.paths])],
+    deletedPaths: [...new Set([...branch.deletedPaths, ...open.deletedPaths])],
+    scope: isClean ? branch.base : `${branch.base} and the working tree`,
+  };
+}
+
 export function hooksPathWarning({ cwd = process.cwd(), spawn = spawnSync } = {}) {
   const read = (args) => {
     const result = spawn('git', args, { cwd, encoding: 'utf-8' });
@@ -319,6 +336,10 @@ export function withoutQuarantinedChecks(commands, registry) {
 }
 
 const CRATE_TESTS = /^(cargo test --manifest-path src-tauri\/Cargo\.toml -p [a-z0-9_-]+)((?: --test [a-z0-9_]+)+)$/;
+
+/** The rows a run starts, in order. Commands of one crate are joined first: a row's slow step is read from its command. */
+export const plannedSteps = (commands, { scripts = {}, recentFailures } = {}) =>
+  orderSteps(splitEachFile(splitSlowSteps(collapseCrateTests(commands), scripts)), { recentFailures });
 
 /** Named tests of one crate in one command, so they wait for one place and not for one each. */
 export function collapseCrateTests(commands) {
@@ -565,7 +586,7 @@ export function runFocusedChecks({
   // A pull request and a release prove the whole change, so CI neither reads nor writes a record.
   if (env.CI && env.CI !== 'false') store = null;
   const recentFailures = store ? store.recentFailures() : new Set();
-  commands = orderSteps(collapseCrateTests(splitEachFile(splitSlowSteps(commands, scripts))), { recentFailures });
+  commands = plannedSteps(commands, { scripts, recentFailures });
   const failures = [];
   const silenceNote = (command, code) =>
     silentLimit && code === SILENT_EXIT ? `  # ended after ${describeSilence(silentLimit(command))} without output` : '';
@@ -798,18 +819,10 @@ export function runSuggestFocusedChecks({
     // Asked what a plan would need, a path may name a file nobody wrote yet. To run the checks, a path
     // without a file is a deleted one out of a list of changes, and a linter or a test run fails on it.
     const gone = run ? pathArgs.filter((path) => !exists(resolve(cwd, path))) : [];
-    let paths = explicit ? pathArgs.filter((path) => !gone.includes(path)) : changedPathsFromGit({ cwd, spawn });
-    let deletedPaths = explicit ? [...deletedArgs, ...gone] : deletedPathsFromGit({ cwd, spawn });
+    const { paths, deletedPaths, scope } = explicit
+      ? { paths: pathArgs.filter((path) => !gone.includes(path)), deletedPaths: [...deletedArgs, ...gone], scope: '' }
+      : changesToCheck({ cwd, spawn, slice });
     if (gone.length > 0) stdout.write(`[focused-checks] no such file, so read as deleted: ${gone.join(', ')}\n`);
-    let scope = explicit ? '' : 'the working tree';
-    if (!explicit && paths.length === 0 && deletedPaths.length === 0) {
-      const branch = branchRangePathsFromGit({ cwd, spawn, ...(slice ? { baseRef: sliceBaseFromGit({ cwd, spawn }) } : {}) });
-      if (branch.paths.length > 0 || branch.deletedPaths.length > 0) {
-        paths = branch.paths;
-        deletedPaths = branch.deletedPaths;
-        scope = branch.base;
-      }
-    }
     if (!explicit) stdout.write(hooksPathWarning({ cwd, spawn }));
     if (!explicit && !process.env.CI) stdout.write(formatWorktreeOverlaps(worktreeOverlaps({ cwd, spawn })));
     if (scope) stdout.write(`[focused-checks] scope: ${scope}\n`);

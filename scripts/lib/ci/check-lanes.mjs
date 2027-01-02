@@ -58,10 +58,26 @@ export async function runLanes(count, { write, start }) {
   return ends.find(({ code }) => code !== 0)?.code ?? 0;
 }
 
+/**
+ * Ends every lane, with what it runs, when this process is told to stop or when the run that started it is
+ * gone: that run waits without hearing a signal, so it dies and cannot pass one on.
+ */
+function endWithTheRun(lanes) {
+  const end = (signal) => { for (const { pid } of lanes) try { process.kill(-pid, signal); } catch { /* it ended */ } };
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => end(signal));
+  const run = process.ppid;
+  setInterval(() => { if (process.ppid !== run) end('SIGTERM'); }, 500).unref();
+}
+
 if (import.meta.main) {
   const plan = process.argv[2];
+  const lanes = [];
+  endWithTheRun(lanes);
   process.exitCode = await runLanes(JSON.parse(readFileSync(plan, 'utf8')).length, {
     write: (text) => process.stdout.write(text),
-    start: (at) => spawn(process.execPath, [RUNNER, '--lane', plan, String(at)], { stdio: ['ignore', 'pipe', 'inherit'] }),
+    start(at) {
+      lanes.push(spawn(process.execPath, [RUNNER, '--lane', plan, String(at)], { stdio: ['ignore', 'pipe', 'inherit'], detached: process.platform !== 'win32' }));
+      return lanes.at(-1);
+    },
   });
 }
