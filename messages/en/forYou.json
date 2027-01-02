@@ -125,6 +125,10 @@
         "title": "Atlas closed before it recorded whether the ticket rule was added",
         "look": "Look at the end of AGENTS.md and CLAUDE.md in the project. A file that got the rule has a part called “Tickets” there."
       },
+      "tickets_rule_take_back": {
+        "title": "Atlas closed before it recorded whether the ticket rule was taken out again",
+        "look": "Look at the end of AGENTS.md and CLAUDE.md in the project. Where a part called “Tickets” is still there, delete that part."
+      },
       "auto_pull_set": {
         "title": "Atlas closed before it recorded your Auto-pull switch",
         "look": "The bar in Git shows whether it is on now."

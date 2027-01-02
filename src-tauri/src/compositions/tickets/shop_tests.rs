@@ -465,6 +465,11 @@ pub(crate) mod crash {
             "ticket_settle" => (json!({ "lines": [line], "how": "not-needed" }), file),
             "ticket_remove" => (json!({ "number": "T-1", "how": "remove" }), file),
             "tickets_rule_add" => (json!({ "seen": seen() }), shop.at("shop/AGENTS.md")),
+            "tickets_rule_take_back" => {
+                let added = shop.press("tickets_rule_add", json!({ "seen": seen() }));
+                assert_eq!(added.unwrap()["kind"], "done");
+                (json!({}), shop.at("shop/AGENTS.md"))
+            }
             _ => panic!("{act} is no act on tickets"),
         };
         input["repositoryPath"] = json!(shop.at("shop"));

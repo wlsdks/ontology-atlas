@@ -34,7 +34,9 @@ declare module '@/shared/lib/atlas-client/call' {
     /** Writes a ticket in the person's own words, for an agent to take, and settles by it what others left. */
     ticket_write: { kind: 'act'; input: TicketWriteInput; shown: null; did: TicketWritten; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-needs-map' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
     /** Adds the rule that asks agents to write tickets at the end of each instruction file of the repository that agents read. */
-    tickets_rule_add: { kind: 'act'; input: TicketsRuleAddInput; shown: null; did: null; code: 'tickets-rule-already-there' | 'tickets-rule-file-changed' | 'tickets-rule-file-unread' | 'tickets-rule-no-repository' | 'tickets-rule-not-granted' | 'tickets-rule-not-saved' };
+    tickets_rule_add: { kind: 'act'; input: TicketsRuleAddInput; shown: null; did: null; code: 'tickets-rule-already-there' | 'tickets-rule-file-changed' | 'tickets-rule-file-unread' | 'tickets-rule-no-repository' | 'tickets-rule-not-granted' | 'tickets-rule-not-saved' | 'tickets-rule-nothing-added' };
+    /** Takes the rule for tickets out again where the person's last press added it, and a file away that the press made and that holds nothing else. */
+    tickets_rule_take_back: { kind: 'act'; input: TicketsRuleTakeBackInput; shown: null; did: null; code: 'tickets-rule-already-there' | 'tickets-rule-file-changed' | 'tickets-rule-file-unread' | 'tickets-rule-no-repository' | 'tickets-rule-not-granted' | 'tickets-rule-not-saved' | 'tickets-rule-nothing-added' };
   }
 }
 
@@ -956,6 +958,11 @@ files: Array<string>,
  */
 havingIt: Array<string>,
 /**
+ * Those that `tickets_rule_take_back` takes the rule out of again: the last press since Atlas opened
+ * added it there, and it stands there still.
+ */
+takesBackFrom: Array<string>,
+/**
  * The part of the first of them that tells the rule, as it stands there, twelve lines at most.
  */
 linesThere: string | null,
@@ -971,6 +978,12 @@ text: string,
  * Given back to `tickets_rule_add`, which refuses once one of the files is another.
  */
 seen: string, } | { "kind": "file-unread", file: string, } | { "kind": "unread", why: TicketsUnread, };
+
+export type TicketsRuleTakeBackInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string, };
 
 export type TicketsSearchInput = {
 /**

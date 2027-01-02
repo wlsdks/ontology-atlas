@@ -49,7 +49,7 @@ export function shopTicket({ ticket: words, outside }: CoreWords): PlantedTicket
     list: { kind: "read", rows: [{ kind: "ticket", row }], keeps: { groups: [] }, withoutTicket: [], older: 0, isStillReading: false, map: "read", stamp: "" },
     opened: { [TICKET]: { kind: "open", ticket } },
     without: { kind: "read", map: "read", work: [] },
-    rule: { kind: "read", files: ["AGENTS.md"], havingIt: ["AGENTS.md"], linesThere: null, isNew: false, seen: "seen", text: "" },
+    rule: { kind: "read", files: ["AGENTS.md"], havingIt: ["AGENTS.md"], takesBackFrom: [], linesThere: null, isNew: false, seen: "seen", text: "" },
     asks: [], outside: { kind: "told", standing: { kind: "none" } } as never,
     sessions: { status: "read", readSerial: 1, rows: [] }, steps: { serial: 1, whole: true, gone: [], hands: [] },
   };

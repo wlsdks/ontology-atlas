@@ -55,6 +55,33 @@ impl RuleFile {
     fn has_it(&self) -> bool {
         self.text().contains(TOLD_BY)
     }
+
+    /// The rule with an empty line before it, in the line ends of the file.
+    fn to_add(&self) -> Added {
+        let text = self.text();
+        let has_returns = text.contains("\r\n");
+        let before = if text.is_empty() || text.ends_with("\n\n") || text.ends_with("\r\n\r\n") {
+            ""
+        } else {
+            match (text.ends_with('\n'), has_returns) {
+                (true, false) => "\n",
+                (true, true) => "\r\n",
+                (false, false) => "\n\n",
+                (false, true) => "\r\n\r\n",
+            }
+        };
+        let rule = if has_returns {
+            RULE.replace('\n', "\r\n")
+        } else {
+            RULE.to_string()
+        };
+        Added {
+            name: self.name.clone(),
+            before,
+            rule,
+            is_made: self.read.is_none(),
+        }
+    }
 }
 
 impl RuleFiles {
@@ -136,7 +163,7 @@ impl RuleFiles {
 
     /// Adds the rule at the end of each that does not have it, over the texts that were read alone. Each file
     /// is written whole: a program that ends between two leaves the second as it was, still to be written.
-    pub(super) fn add_it(&self) -> Result<(), NotAdded> {
+    pub(super) fn add_it(&self) -> Result<AddedRule, NotAdded> {
         let entry = |file: &RuleFile| -> Result<PlanEntry, NotAdded> {
             let Some(read) = &file.read else {
                 let new = writable_at_top(&self.top, &file.name);
@@ -144,20 +171,114 @@ impl RuleFiles {
                 return Ok(PlanEntry::write(new, RULE.to_string()).expecting_absent());
             };
             let text = read.text();
-            let content = format!("{text}{}", added_to(text));
+            let Added { before, rule, .. } = file.to_add();
+            let content = format!("{text}{before}{rule}");
             Ok(PlanEntry::write(read.writable_source(), content)
                 .expecting_text(text.to_string())
                 .expecting_identity(read.identity()))
         };
-        let plan = self.missing().map(entry).collect::<Result<_, NotAdded>>()?;
-        let options = ApplyOptions::new(Reservations::AllowReserved);
-        match apply_all_or_nothing(plan, &options) {
-            Ok(_) => Ok(()),
-            Err(
-                WriteError::ChangedOnDisk(_) | WriteError::Appeared(_) | WriteError::Conflict(_),
-            ) => Err(NotAdded::Changed),
-            Err(error) => Err(not_saved(&error)),
+        written(self.missing().map(entry).collect::<Result<_, NotAdded>>()?)?;
+        Ok(AddedRule {
+            top: self.top.clone(),
+            files: self.missing().map(RuleFile::to_add).collect(),
+        })
+    }
+}
+
+/// What one press put into one file.
+struct Added {
+    name: String,
+    /// The line ends that set the rule apart from the text it was added to.
+    before: &'static str,
+    rule: String,
+    /// The file was not there before.
+    is_made: bool,
+}
+
+impl Added {
+    /// `text` without what was added: to the byte as it was where nobody changed it since, else with every
+    /// other word as it stands now. `None` where the rule is not there word for word.
+    fn taken_from(&self, text: &str) -> Option<String> {
+        let (head, tail) = text.rsplit_once(self.rule.as_str())?;
+        if tail.is_empty() {
+            return Some(head.strip_suffix(self.before).unwrap_or(head).to_string());
         }
+        let after = tail.strip_prefix("\r\n").or(tail.strip_prefix('\n'));
+        Some(format!("{head}{}", after.unwrap_or(tail)))
+    }
+}
+
+/// What the last press added to a repository, so that it can be taken back.
+pub(super) struct AddedRule {
+    top: PathBuf,
+    files: Vec<Added>,
+}
+
+/// A file that has what was added still.
+struct ToClear<'a> {
+    added: &'a Added,
+    read: AbsorbedFile,
+    becomes: String,
+}
+
+impl AddedRule {
+    fn still_there(&self) -> impl Iterator<Item = ToClear<'_>> {
+        self.files.iter().filter_map(|added| {
+            let path = self.top.join(&added.name);
+            let grounded = AbsorbRepository::Grounded(&self.top);
+            let read = AbsorbedFile::open(&path.to_string_lossy(), grounded).ok()?;
+            if read.is_outside_repository() {
+                return None;
+            }
+            let becomes = added.taken_from(read.text())?;
+            Some(ToClear {
+                added,
+                read,
+                becomes,
+            })
+        })
+    }
+
+    /// The names of the files it can still be taken from.
+    pub(super) fn names(&self) -> Vec<String> {
+        self.still_there()
+            .map(|file| file.added.name.clone())
+            .collect()
+    }
+
+    /// Another word once one of those files is another, or its text is.
+    pub(super) fn seen(&self) -> String {
+        let each: Vec<String> = self
+            .still_there()
+            .map(|file| sha256_hex([&file.added.name, file.read.text()].join("\0").as_bytes()))
+            .collect();
+        sha256_hex(each.join("\0").as_bytes())
+    }
+
+    /// Takes the rule out of each file that has it still. One that the press made and that holds nothing else goes.
+    pub(super) fn take_back(&self) -> Result<(), NotAdded> {
+        let entry = |file: ToClear<'_>| {
+            let path = file.read.writable_source();
+            let planned = if file.added.is_made && file.becomes.is_empty() {
+                PlanEntry::delete(path)
+            } else {
+                PlanEntry::write(path, file.becomes)
+            };
+            planned
+                .expecting_text(file.read.text().to_string())
+                .expecting_identity(file.read.identity())
+        };
+        written(self.still_there().map(entry).collect())
+    }
+}
+
+fn written(plan: Vec<PlanEntry>) -> Result<(), NotAdded> {
+    match apply_all_or_nothing(plan, &ApplyOptions::new(Reservations::AllowReserved)) {
+        Ok(_) => Ok(()),
+        Err(WriteError::ChangedOnDisk(_) | WriteError::Appeared(_) | WriteError::Conflict(_)) => {
+            Err(NotAdded::Changed)
+        }
+        Err(error) => Err(not_saved(&error)),
     }
 }
 
@@ -192,21 +313,4 @@ fn part_that_tells(text: &str) -> Option<String> {
 fn not_saved(error: &dyn std::fmt::Display) -> NotAdded {
     log::warn!("the rule for tickets was not saved: {error}");
     NotAdded::NotSaved
-}
-
-/// The rule with an empty line before it, in the line ends of `text`.
-fn added_to(text: &str) -> String {
-    let before = if text.is_empty() || text.ends_with("\n\n") || text.ends_with("\r\n\r\n") {
-        ""
-    } else if text.ends_with('\n') {
-        "\n"
-    } else {
-        "\n\n"
-    };
-    let added = format!("{before}{RULE}");
-    if text.contains("\r\n") {
-        added.replace('\n', "\r\n")
-    } else {
-        added
-    }
 }

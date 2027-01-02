@@ -125,6 +125,10 @@
         "title": "Atlas 在记录是否加入工单规则之前就关闭了",
         "look": "请查看项目中 AGENTS.md 和 CLAUDE.md 的末尾。加入了规则的文件里有名为“Tickets”的部分。"
       },
+      "tickets_rule_take_back": {
+        "title": "Atlas 在记录是否去掉已加入的工单规则之前就关闭了",
+        "look": "请查看项目中 AGENTS.md 和 CLAUDE.md 的末尾。如果还有名为“Tickets”的部分，删掉这一部分即可。"
+      },
       "auto_pull_set": {
         "title": "Atlas 在记录自动拉取的开关之前就关闭了",
         "look": "Git 页面顶部会显示现在是否已打开。"

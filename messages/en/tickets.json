@@ -357,6 +357,14 @@
     "addTo": "Add to {file}",
     "adding": "Adding…",
     "added": "The rule is in {file}",
+    "undo": {
+      "label": "Undo",
+      "press": "Undo adding the rule",
+      "taking": "Undoing…",
+      "done": "The rule is out of {file} again",
+      "changed": "The text added to {file} was changed since, so it was left as it is.",
+      "failed": "The rule could not be taken out of {file}."
+    },
     "write": "Write one yourself",
     "there": {
       "title": "The rule is in <file></file> already",

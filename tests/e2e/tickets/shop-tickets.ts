@@ -128,7 +128,7 @@ export function shopTickets(nowMs: number): PlantedTickets {
       "T-15": { kind: "damaged", path: "/shop/.git/ontology-atlas/tickets/T-15.md", text: "---\nformat: ontology-atlas-ticket/v1\nnumber: 15\nmay_change:\n  - capabilities/che", isCut: false },
     },
     without: { kind: "read", map: "read", work: [{ of: without, places: [{ place: owned("capabilities/account-closure", "Account Closure"), files: [file("src/account/closure.tsx", 40, 12), file("messages/en.json", 4, 4)] }] }] },
-    rule: { kind: "read", files: ["AGENTS.md"], havingIt: [], linesThere: null, isNew: false, seen: "seen", text: "## Tickets\n\nBefore changing files, write a ticket with `start_ticket`.\n" },
+    rule: { kind: "read", files: ["AGENTS.md"], havingIt: [], takesBackFrom: [], linesThere: null, isNew: false, seen: "seen", text: "## Tickets\n\nBefore changing files, write a ticket with `start_ticket`.\n" },
     ...steps,
     outside: outsideAnswers(nowMs)["no-line"],
     overTime: { rewrites: [{ later: "T-20", earlier: "T-18", lines: 46 }, { later: "T-20", earlier: "T-19", lines: 12 }, { later: "T-23", earlier: "T-19", lines: 31 }, { later: "T-22", earlier: "T-18", lines: 4 }] },

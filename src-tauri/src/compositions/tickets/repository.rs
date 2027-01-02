@@ -27,6 +27,7 @@ use super::outside_scope::ties_read::TiesRead;
 use super::over_time::rewrites_read::RewritesRead;
 use super::reads::{Needs, Tops, now_ms};
 use super::row::{AgentNow, TicketState, TicketsStamp};
+use super::rule::AddedRule;
 
 /// How long one look may ask Git; the tickets it did not come to are first in the next one.
 const LONGEST_LOOK: Duration = Duration::from_mins(1);
@@ -61,6 +62,8 @@ pub(super) struct Repository {
     is_looking: AtomicBool,
     /// Those a person removed since Atlas opened.
     pub(super) removed: Mutex<HashMap<TicketNumber, Removed>>,
+    /// What the person's last press since Atlas opened added to the instruction files.
+    pub(super) rule_added: Mutex<Option<AddedRule>>,
     /// What the last questions about files that wait for a commit found.
     pub(super) uncommitted: Mutex<Kept>,
     pub(super) ties: Arc<TiesRead>,

@@ -51,6 +51,7 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   ticket_settle: TICKETS,
   ticket_remove: { ...TICKETS, namesTicket: true },
   tickets_rule_add: TICKETS,
+  tickets_rule_take_back: TICKETS,
   agent_changes_take_back: GIT,
   auto_pull_set: GIT,
   git_github_follow_set: { address: withSearch(DESTINATION_ADDRESS.git, { tab: 'github' }), button: 'git', shows: 'inOpenFolder' },

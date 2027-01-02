@@ -125,6 +125,10 @@
         "title": "チケットのルールを加えたかどうかを記録する前に、Atlasが閉じました",
         "look": "プロジェクトのAGENTS.mdとCLAUDE.mdの最後を確認してください。ルールが入ったファイルには「Tickets」という部分があります。"
       },
+      "tickets_rule_take_back": {
+        "title": "加えたチケットのルールを外したかどうかを記録する前に、Atlasが閉じました",
+        "look": "プロジェクトのAGENTS.mdとCLAUDE.mdの最後を確認してください。「Tickets」という部分が残っていれば、その部分を削除してください。"
+      },
       "auto_pull_set": {
         "title": "自動プルのスイッチを記録する前に、Atlasが閉じました",
         "look": "今オンかどうかは、Git画面の上部に表示されます。"

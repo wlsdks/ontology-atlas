@@ -5,9 +5,14 @@ import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { call } from '@/shared/lib/atlas-client/call';
 
 export type RuleAdded = 'added' | 'file-changed' | 'failed';
+/** `changed`: what was added does not stand there as it was added, or a file changed at that moment. */
+export type RuleTakenBack = 'taken-back' | 'changed' | 'failed';
 
-/** The rule that asks agents to write tickets; `null` until it is read. A file that changed since is read again and nothing is added. */
-export function useTicketsRule(repositoryPath: string): { rule: TicketsRuleOutput | null; add: () => Promise<RuleAdded> } {
+/**
+ * The rule that asks agents to write tickets; `null` until it is read. A file that changed since is read again and nothing is added.
+ * `takeBack` is its Undo, for as long as Atlas stays open.
+ */
+export function useTicketsRule(repositoryPath: string): { rule: TicketsRuleOutput | null; add: () => Promise<RuleAdded>; takeBack: () => Promise<RuleTakenBack> } {
   const [rule, setRule] = useState<TicketsRuleOutput | null>(null);
   const read = useCallback(async () => {
     const reply = await call('tickets_rule', { repositoryPath });
@@ -30,5 +35,13 @@ export function useTicketsRule(repositoryPath: string): { rule: TicketsRuleOutpu
     if (became?.kind === 'done' || code === 'tickets-rule-already-there') return 'added';
     return code === 'tickets-rule-file-changed' ? 'file-changed' : 'failed';
   };
-  return { rule, add };
+  const takeBack = async (): Promise<RuleTakenBack> => {
+    const pressed = await offerAndPress('tickets_rule_take_back', { repositoryPath });
+    const became = pressed.kind === 'ok' ? pressed.value[0] : null;
+    const code = pressed.kind === 'failed' ? pressed.failure.code : became?.kind === 'not-done' ? became.failure.code : null;
+    setRule(await read());
+    if (became?.kind === 'done') return 'taken-back';
+    return code === 'tickets-rule-file-changed' || code === 'tickets-rule-nothing-added' ? 'changed' : 'failed';
+  };
+  return { rule, add, takeBack };
 }

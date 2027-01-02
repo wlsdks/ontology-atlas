@@ -169,6 +169,9 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("tickets_rule_add", |door| {
         ticket_scene("tickets_rule_add", door)
     }),
+    ("tickets_rule_take_back", |door| {
+        ticket_scene("tickets_rule_take_back", door)
+    }),
     ("work_status_cleanup", removal_scene),
     ("work_status_cleanup_put_back", put_back_scene),
 ];

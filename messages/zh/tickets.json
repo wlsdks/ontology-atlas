@@ -357,6 +357,14 @@
     "addTo": "加入 {file}",
     "adding": "正在加入…",
     "added": "已把规则加入 {file}",
+    "undo": {
+      "label": "撤销",
+      "press": "撤销加入的规则",
+      "taking": "正在撤销…",
+      "done": "已从 {file} 中去掉规则",
+      "changed": "加入 {file} 的文字后来有变化，所以保持原样。",
+      "failed": "没能从 {file} 中去掉规则。"
+    },
     "write": "自己写工单",
     "there": {
       "title": "规则已经在 <file></file> 里了",

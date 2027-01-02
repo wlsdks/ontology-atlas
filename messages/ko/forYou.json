@@ -125,6 +125,10 @@
         "title": "티켓 규칙을 더했는지 기록하기 전에 Atlas가 닫혔어요",
         "look": "프로젝트의 AGENTS.md와 CLAUDE.md 끝을 확인해 주세요. 규칙이 들어간 파일에는 “Tickets”라는 부분이 있어요."
       },
+      "tickets_rule_take_back": {
+        "title": "더한 티켓 규칙을 뺐는지 기록하기 전에 Atlas가 닫혔어요",
+        "look": "프로젝트의 AGENTS.md와 CLAUDE.md 끝을 확인해 주세요. “Tickets”라는 부분이 남아 있으면 그 부분을 지우면 돼요."
+      },
       "auto_pull_set": {
         "title": "자동 Pull 스위치를 기록하기 전에 Atlas가 닫혔어요",
         "look": "지금 켜져 있는지는 Git 화면 위쪽에 보여요."

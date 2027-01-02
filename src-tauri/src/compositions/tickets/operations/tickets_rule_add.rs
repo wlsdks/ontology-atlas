@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{
@@ -6,6 +7,7 @@ use atlas_contract::{
 };
 
 use crate::compositions::tickets::reads::Reads;
+use crate::compositions::tickets::repository::{Repository, locked};
 use crate::compositions::tickets::row::{LONGEST_PATH, TicketsUnread};
 use crate::compositions::tickets::rule::{NotAdded, RuleFiles};
 
@@ -29,6 +31,8 @@ pub(crate) enum TicketsRuleAddFailure {
     /// A file is another than the person was shown.
     FileChanged,
     AlreadyThere,
+    /// Nothing that Atlas added since it was opened stands there any more.
+    NothingAdded,
     FileUnread,
     NotSaved,
 }
@@ -41,6 +45,7 @@ impl FailureCode for TicketsRuleAddFailure {
             Self::NoRepository => "tickets-rule-no-repository",
             Self::FileChanged => "tickets-rule-file-changed",
             Self::AlreadyThere => "tickets-rule-already-there",
+            Self::NothingAdded => "tickets-rule-nothing-added",
             Self::FileUnread => "tickets-rule-file-unread",
             Self::NotSaved => "tickets-rule-not-saved",
         }
@@ -49,7 +54,10 @@ impl FailureCode for TicketsRuleAddFailure {
     fn class(&self) -> FailureClass {
         match self {
             Self::NotGranted => FailureClass::NotAllowed,
-            Self::NoRepository | Self::FileChanged | Self::AlreadyThere => FailureClass::Changed,
+            Self::NoRepository
+            | Self::FileChanged
+            | Self::AlreadyThere
+            | Self::NothingAdded => FailureClass::Changed,
             Self::FileUnread | Self::NotSaved => FailureClass::Outside,
         }
     }
@@ -69,11 +77,12 @@ impl Act for TicketsRuleAdd {
 
 pub(crate) struct AddTo {
     top: PathBuf,
+    repository: Arc<Repository>,
 }
 
 /// The files as they stood, by [`RuleFiles::seen`].
 #[derive(PartialEq)]
-pub(crate) struct FilesSeen(String);
+pub(crate) struct FilesSeen(pub(super) String);
 
 fn files_to_add_to(top: &Path) -> Result<RuleFiles, TicketsRuleAddFailure> {
     let files = RuleFiles::of(top).map_err(|_| TicketsRuleAddFailure::FileUnread)?;
@@ -97,7 +106,13 @@ impl Performs<TicketsRuleAdd> for Reads {
         }
         Ok(Offered {
             shown: (),
-            targets: vec![(AddTo { top }, FilesSeen(seen))],
+            targets: vec![(
+                AddTo {
+                    top,
+                    repository: asked.repository,
+                },
+                FilesSeen(seen),
+            )],
         })
     }
 
@@ -112,21 +127,29 @@ impl Performs<TicketsRuleAdd> for Reads {
     }
 
     fn perform(&self, cleared: Cleared<'_, AddTo, FilesSeen>) -> Became<(), TicketsRuleAddFailure> {
-        let added = files_to_add_to(&cleared.target().top).and_then(|files| {
-            files.add_it().map_err(|why| match why {
-                NotAdded::Changed => TicketsRuleAddFailure::FileChanged,
-                NotAdded::NotSaved => TicketsRuleAddFailure::NotSaved,
-            })
-        });
+        let AddTo { top, repository } = cleared.target();
+        let mut last = locked(&repository.rule_added);
+        let added = files_to_add_to(top)
+            .and_then(|files| files.add_it().map_err(TicketsRuleAddFailure::of_unwritten));
         match added {
-            Ok(()) => Became::Done(()),
+            Ok(added) => {
+                *last = Some(added);
+                Became::Done(())
+            }
             Err(why) => Became::NotDone(why),
         }
     }
 }
 
 impl TicketsRuleAddFailure {
-    const fn of_unread(why: TicketsUnread) -> Self {
+    pub(super) const fn of_unwritten(why: NotAdded) -> Self {
+        match why {
+            NotAdded::Changed => Self::FileChanged,
+            NotAdded::NotSaved => Self::NotSaved,
+        }
+    }
+
+    pub(super) const fn of_unread(why: TicketsUnread) -> Self {
         match why {
             TicketsUnread::NotGranted => Self::NotGranted,
             TicketsUnread::NoRepository => Self::NoRepository,

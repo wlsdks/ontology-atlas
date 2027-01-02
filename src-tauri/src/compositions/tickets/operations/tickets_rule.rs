@@ -4,8 +4,9 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 
 use crate::compositions::tickets::reads::Reads;
+use crate::compositions::tickets::repository::locked;
 use crate::compositions::tickets::row::{LONGEST_PATH, TicketsUnread};
-use crate::compositions::tickets::rule::{RULE, RuleFiles};
+use crate::compositions::tickets::rule::{AddedRule, RULE, RuleFiles};
 
 pub(crate) struct TicketsRule;
 
@@ -24,6 +25,9 @@ pub(crate) enum TicketsRuleOutput {
         files: Vec<String>,
         /// Those that have the rule already.
         having_it: Vec<String>,
+        /// Those that `tickets_rule_take_back` takes the rule out of again: the last press since Atlas opened
+        /// added it there, and it stands there still.
+        takes_back_from: Vec<String>,
         /// The part of the first of them that tells the rule, as it stands there, twelve lines at most.
         lines_there: Option<String>,
         /// `files` is one file that is not there yet. Where it is two, `AGENTS.md` may still have to be made.
@@ -72,6 +76,9 @@ impl Fetches<TicketsRule> for Reads {
             Ok(files) => TicketsRuleOutput::Read {
                 files: files.to_write(),
                 having_it: files.having_it(),
+                takes_back_from: locked(&asked.repository.rule_added)
+                    .as_ref()
+                    .map_or_else(Vec::new, AddedRule::names),
                 lines_there: files.lines_there(),
                 is_new: files.is_new(),
                 text: RULE.to_string(),

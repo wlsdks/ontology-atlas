@@ -20,6 +20,7 @@ act_door::operations! {
     act ticket_settle::TicketSettle;
     act ticket_write::TicketWrite;
     act tickets_rule_add::TicketsRuleAdd;
+    act tickets_rule_take_back::TicketsRuleTakeBack;
     cue ticket_file_show::TicketFileShow;
     fetch ticket_links::TicketLinks;
     fetch ticket_open::TicketOpen;

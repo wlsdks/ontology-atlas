@@ -31,7 +31,7 @@ const held = vi.hoisted(() => ({ map: null as { openId: number; revision: number
 vi.mock('@/entities/vault-session', async (original) => ({ ...(await original<object>()), useAskedMap: () => held.map }));
 
 const LANGUAGES = { en, ja, ko, zh };
-const RULE: Extract<TicketsRuleOutput, { kind: 'read' }> = { kind: 'read', files: ['AGENTS.md'], havingIt: [], linesThere: null, isNew: false, text: 'Write a ticket first.', seen: 'x' };
+const RULE: Extract<TicketsRuleOutput, { kind: 'read' }> = { kind: 'read', files: ['AGENTS.md'], havingIt: [], takesBackFrom: [], linesThere: null, isNew: false, text: 'Write a ticket first.', seen: 'x' };
 const closed = { kind: 'closed', closedAt: '2026-12-28T05:52:00.000Z', left: 0 } as const;
 
 /** Goes on from test to test, so that no answer of an earlier one still stands. */
@@ -433,6 +433,29 @@ describe('the first screen', () => {
     fireEvent.click(screen.getByRole('link', { name: press }), { detail: 2 });
     await act(async () => undefined);
     expect(router.state.location.pathname).toMatch(/tickets/);
+  });
+
+  it.each([['the button on the page', 'tickets-rule-take-back'], ['the notice', null]])('takes the added rule back by %s, and offers to add it again', async (_, button) => {
+    shop([]);
+    let isThere = false;
+    const sets = (to: boolean) => ({ offer: () => ({ shown: null }), press: () => { isThere = to; return [{ kind: 'done', did: null }]; } });
+    const answers = invoke.now;
+    const rules = invokeOf({
+      tickets_rule: () => (isThere ? { ...RULE, files: [], havingIt: RULE.files, takesBackFrom: RULE.files, linesThere: RULE.text } : RULE),
+      tickets_rule_add: sets(true) as never,
+      tickets_rule_take_back: sets(false) as never,
+    }, answers);
+    invoke.now = rules;
+    await show();
+    for (let time = 0; time < 2; time += 1) {
+      fireEvent.click(await screen.findByTestId('tickets-rule-add'));
+      const undo = await screen.findByTestId('tickets-rule-take-back');
+      const notice = (await screen.findByText('AGENTS.md에 규칙을 더했어요')).closest('li')!;
+      fireEvent.click(button ? undo : within(notice).getByRole('button', { name: '되돌리기' }));
+      expect(await screen.findByText('AGENTS.md에서 규칙을 뺐어요')).toBeTruthy();
+      await waitFor(() => expect(screen.queryByText('AGENTS.md에 규칙을 더했어요'), 'the offer goes with the rule').toBeNull());
+      expect(screen.queryByTestId('tickets-rule-take-back')).toBeNull();
+    }
   });
 
   it.each([
