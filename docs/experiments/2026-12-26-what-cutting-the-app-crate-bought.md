@@ -1,5 +1,5 @@
 ---
-title: Splitting 26 crates out of our Rust app sped up edits in one area; full builds cost more
+title: Splitting 26 crates off our Rust app sped up edits in one area; full builds take more work
 doc_type: experiment
 status: historical
 area: product
@@ -55,7 +55,7 @@ environment:
   base_commit: "8533ebd88c"
 ---
 
-# Splitting 26 crates out of our Rust app sped up edits in one area; full builds cost more
+# Splitting 26 crates off our Rust app sped up edits in one area; full builds take more work
 
 ## In short
 

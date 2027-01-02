@@ -213,7 +213,7 @@ The 113 local runs were recorded from 24 December 20:25 to 25 December 09:26 Kor
 
 ## Sources
 
-- Pull requests #5219, #5226 and #5229, and the six records of improvements that they added.
+- Pull requests #5219, #5226 and #5229, and the six records of improvements that they added or changed.
 - GitHub's job records and its list of merges. Run 51705413147, for the test threads on GitHub's Mac.
 - The recorded local runs, and the notes of the agent that led the day, with its measurement of linking. They are not
   public.

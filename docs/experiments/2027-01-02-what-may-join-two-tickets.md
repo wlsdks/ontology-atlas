@@ -150,7 +150,7 @@ maintainer looks at, more than three would have to join work that they call unre
   drawn at random from that rule.
 - It was one repository and five days, and the team that built the second rule also chose it.
 - We do not know how often joined tickets stand far apart. We looked at 21 joins in the designer's copy of the page,
-  and 10 of them were copied by hand from the app's screen. These are not the 11 in the table above. There were 41
+  and 10 of them were copied by hand from the app's screen. This is another count than the 11 in the table above. There were 41
   tickets when the app first drew the picture, and which of them the copy held was not recorded.
 
 The scripts are not in the repository, so no command repeats this.

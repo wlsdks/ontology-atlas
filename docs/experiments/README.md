@@ -64,7 +64,8 @@ internal name, or more than the runs showed.
 Explain a word of ours where it first stands, or use the plain one. One idea a
 sentence, one point a paragraph. All posts use the same words: **main session**
 (the agent that talks with the person and hands out work), **helper agent**,
-**coding agent**, **planted bug** (one put in on purpose), **reply** (one answer
+**coding agent**, **writing agent** (the one of a team that writes the
+code), **planted bug** (one put in on purpose), **reply** (one answer
 of a model, with its tool calls). Names of `metrics` stay as they are.
 
 The reader sees the title and the text, and nothing else. So the text never
@@ -73,7 +74,8 @@ to be understood: it gives the value. What a column counts, in what unit and of
 how many, stands above the table. A title's figures can be read off the table
 below it. For each thing that acted, say who or what it was: a person, an agent,
 a script. Two places that seem to disagree are explained where the second one
-stands.
+stands. "Now", "still" and "today" stand with a date or a commit, because a post
+stays and the code goes on.
 
 Every number comes from a named source. A rounded or estimated figure says so
 (`~` or "about"); none is invented. Keep a post under 900 words without tables

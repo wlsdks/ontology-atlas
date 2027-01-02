@@ -157,8 +157,9 @@ The time of the disguise leaves out the translation of the hooks, and ours inclu
 ## What we changed
 
 We chose our own format. Nothing shipped with it: the code of this test is not product code and will not be merged.
-The fault with swapped reports is open. The app's present code still keeps its own list of turns and questions. As
-long as it does, a conversation that uses the protocol is put together twice, once there and once in our format.
+The fault with swapped reports is open. When we chose, the app's own code kept a list of turns and questions. As long as it did, a conversation that used the
+protocol would be put together twice, once there and once in our format. That code was removed later the same day
+(9bedcce429).
 
 ## What this does not show
 
@@ -192,6 +193,7 @@ To check the result again at commit 9265febcd0, run `cargo test -p turn-engine -
   counts, and `seam_cost` prints the times and the memory.
 - The builder's report, which is not public: the first times, and the lines of code without blanks and comments.
 - The second run: one run of the tests, three of `seam_cost`, and one that printed every row.
+- Commit 9bedcce429, for the removal of the code that spoke the protocol.
 
 Written by AI agents from the sources above.
 

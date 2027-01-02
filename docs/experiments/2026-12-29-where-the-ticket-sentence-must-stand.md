@@ -154,7 +154,9 @@ in". It used to stand behind those points. The wording changed as well:
 | | The sentence |
 |---|---|
 | Before, at the end | `Before you change files for a task: start_ticket; at its end update_ticket({close}).` |
-| Now, near the front | `A task that changes files begins with start_ticket, before the first edit, and ends with update_ticket({close}): the person follows it there. Questions need none.` |
+| After, near the front | `A task that changes files begins with start_ticket, before the first edit, and ends with update_ticket({close}): the person follows it there. Questions need none.` |
+
+The wording was changed twice more that day (`6ca4880fc6`, `e07d953bb0`). The place stayed.
 
 The app still offers the rule for `AGENTS.md`, for agents such as Codex. This repository's own `AGENTS.md` got the
 rule in one sentence. We did not test that wording on its own.
