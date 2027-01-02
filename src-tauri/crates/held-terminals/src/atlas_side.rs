@@ -264,3 +264,35 @@ fn clear_a_dead_one(folder: &Path) {
         let _ = fs::remove_dir_all(folder);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::os::fd::AsFd as _;
+
+    use super::*;
+
+    #[test]
+    fn a_holder_of_another_version_is_told_that_it_may_go_and_its_terminals_close() {
+        let (ours, its) = UnixStream::pair().unwrap();
+        let (left_open, mut hears_the_end) = UnixStream::pair().unwrap();
+        let later = thread::spawn(move || {
+            hear::<OfTheNext>(&its).unwrap();
+            let gives = OfTheHolder::Gives {
+                version: VERSION + 1,
+                left_at: 7,
+                terminals: 1,
+            };
+            say(&its, &gives, b"", &[]).unwrap();
+            let words = serde_json::json!({ "is": "somethingNew" });
+            say(&its, &words, b"drawn", &[left_open.as_fd()]).unwrap();
+            drop(left_open);
+            hear::<OfTheNext>(&its).unwrap().words
+        });
+        let taken = taken(ours).unwrap().unwrap();
+        assert!(taken.terminals.is_empty());
+        assert!(matches!(later.join().unwrap(), OfTheNext::Took));
+        hears_the_end.set_read_timeout(Some(ANSWERS_WITHIN)).unwrap();
+        let read = io::Read::read(&mut hears_the_end, &mut [0]);
+        assert_eq!(read.unwrap(), 0, "the terminal is still open");
+    }
+}

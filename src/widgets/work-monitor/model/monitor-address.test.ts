@@ -27,6 +27,11 @@ describe("Monitor's address", () => {
     expect(written('?task=a-1', { ...PLAIN_ADDRESS, tab: 'worktrees' })).toBe('?view=worktrees');
   });
 
+  it('has a place for what happened while Atlas was closed', () => {
+    expect(read('?view=while-closed&task=a-1')).toEqual({ ...PLAIN_ADDRESS, tab: 'while-closed' });
+    expect(written('?view=while-closed', PLAIN_ADDRESS)).toBe('');
+  });
+
   it('takes the address of this computer for the tasks its panel stands over', () => {
     expect(read('?view=resources&task=a-1')).toEqual({ ...PLAIN_ADDRESS, task: 'a-1' });
   });

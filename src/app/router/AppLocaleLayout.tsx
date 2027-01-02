@@ -1,5 +1,5 @@
 import { Outlet } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode } from 'react';
 import { IntlProvider, useTranslations } from 'use-intl';
 
 import { MotionProvider } from '@/app-providers/providers/MotionProvider';
@@ -13,6 +13,7 @@ import { useWorkbenchMessages, type MessageCatalog } from '@/i18n/workbench-cata
 import type { AppLocale } from '@/i18n/locales';
 import { LINUX_SHIPPED } from '@/shared/config/site/release-platforms.generated';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
+import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { AppOnlyPage } from '@/views/app-only';
 import { AgentTalkPanelKeeper } from '@/widgets/agent-talk-panel';
 import { VaultAgentConversationKeeper } from '@/widgets/vault-agent-panel';
@@ -22,7 +23,8 @@ import { BootFrameRemover } from './BootFrameRemover';
 import { LeaveQuestion } from './LeaveQuestion';
 import { LocaleDocumentChrome } from './LocaleDocumentChrome';
 import { PressedSessionArrival } from './PressedSessionArrival';
-import { WhileClosedArrival } from './WhileClosedArrival';
+
+const WhileClosedArrival = lazy(() => import('./WhileClosedArrival').then((module) => ({ default: module.WhileClosedArrival })));
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -65,7 +67,9 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
                   <AgentTalkPanelKeeper />
                   <VaultAgentConversationKeeper />
                   <PressedSessionArrival />
-                  <WhileClosedArrival />
+                  <SilentSuspense>
+                    <WhileClosedArrival />
+                  </SilentSuspense>
                   <LeaveQuestion />
                   <BackClosesLayer />
                   <TalkProvider>

@@ -372,6 +372,7 @@ describe('quitting while words are held', () => {
     runsThere([PHOTOS, SHOP]);
     await askToQuit();
     const asked = await question();
+    await waitFor(() => expect(asked).not.toBeEmptyDOMElement());
     expect(asked).toHaveTextContent('Smaller photosWaiting for you for 3 minOrder searchWorking');
     expect(screen.getByRole('button', { name: en.leaveQuestion.agents.goOn })).toHaveFocus();
     press('cancel');

@@ -1,9 +1,8 @@
 import { useBlocker } from '@tanstack/react-router';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { hasStoredDrafts } from '@/entities/docs-vault';
-import { AgentsAtQuit } from './AgentsAtQuit';
 import { answerQuit, followQuitAsks, followWhatRustKnows, tellQuitAsks } from './tauri-quit';
 import { knowForClosedWindow } from '@/shared/lib/desktop-shell/closed-window';
 import { dropGrowthReplayRequest } from '@/shared/lib/map-canvas/growth-replay-request';
@@ -31,6 +30,9 @@ import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { agentsAfterQuitPreference } from '@/shared/lib/preferences/agents-after-quit-preference';
 import { Button, Dialog } from '@/shared/ui';
+import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
+
+const AgentsAtQuit = lazy(() => import('./AgentsAtQuit').then((module) => ({ default: module.AgentsAtQuit })));
 
 const TITLE_ID = 'leave-question-title';
 
@@ -179,17 +181,19 @@ export function LeaveQuestion() {
   if (agents.length > 0) {
     return (
       <Dialog open={open} onClose={stay} role="alertdialog" labelledBy={TITLE_ID} size="md" initialFocus="none" testId="leave-question">
-        <AgentsAtQuit
-          titleId={TITLE_ID}
-          rows={agents}
-          onStay={stay}
-          onEnd={(goOn) => {
-            goesOnRef.current = goOn;
-            leave();
-          }}
-        >
-          {stopped}
-        </AgentsAtQuit>
+        <SilentSuspense>
+          <AgentsAtQuit
+            titleId={TITLE_ID}
+            rows={agents}
+            onStay={stay}
+            onEnd={(goOn) => {
+              goesOnRef.current = goOn;
+              leave();
+            }}
+          >
+            {stopped}
+          </AgentsAtQuit>
+        </SilentSuspense>
       </Dialog>
     );
   }
