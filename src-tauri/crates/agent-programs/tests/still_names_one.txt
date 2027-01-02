@@ -68,8 +68,6 @@ src/features/agent-talk/model/trouble/use-unseen-failure.ts
 src/features/agent-talk/ui/AnswererChoice.tsx
 src/features/mac-hand/ui/MacHandAsk.tsx
 src/features/mcp-connectors/model/discovered-groups.ts
-src/features/talk-box/ui/MessagesUnderWay.tsx
-src/features/talk-box/ui/TalkBox.tsx
 src/shared/contract/agent-harness.ts
 src/shared/contract/task-asks.ts
 src/shared/contract/work-status.ts
