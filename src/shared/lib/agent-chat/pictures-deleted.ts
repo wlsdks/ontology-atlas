@@ -1,4 +1,4 @@
-const PICTURES_DELETED_EVENT = 'atlas:pictures-deleted';
+const PICTURES_DELETED_EVENT = 'ontology-atlas:pictures-deleted';
 
 /** Settings holds no part of a conversation, so it tells whoever shows pictures instead of loading it. */
 export const tellPicturesDeleted = (): void => void window.dispatchEvent(new Event(PICTURES_DELETED_EVENT));

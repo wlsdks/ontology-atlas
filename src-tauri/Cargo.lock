@@ -6368,7 +6368,7 @@ name = "sent-pictures"
 version = "0.1.0"
 dependencies = [
  "confined-files",
- "tempfile",
+ "test-tempfile",
  "uuid",
 ]
 

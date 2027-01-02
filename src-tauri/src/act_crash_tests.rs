@@ -22,7 +22,7 @@ use crate::compositions::new_tasks::operations::{
     delete_scene, keep_scene, save_scene, start_over_scene, use_scene,
 };
 use crate::compositions::projects_folder::operations::change_scene;
-use crate::compositions::sent_pictures::operations::picture_tests::{
+use crate::compositions::sent_pictures::operations::picture_tests::crash::{
     delete_scene as pictures_delete_scene, keep_scene as picture_keep_scene,
 };
 #[cfg(target_os = "macos")]

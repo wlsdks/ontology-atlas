@@ -1,11 +1,12 @@
 import { X } from 'lucide-react';
-import { lazy, Suspense, useState, type ClipboardEvent } from 'react';
+import { lazy, useState, type ClipboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { holdsPictureOnly, keepPictures, usePicturesIn, withMarks, withoutPicture, type ShownPicture } from '@/shared/lib/agent-chat/chat-pictures';
 import { cn } from '@/shared/lib/cn';
 
 import { IconButton } from '../controls/controls';
+import { SilentSuspense } from '../fallbacks/silent-suspense';
 import { ICON_SIZE } from '../tokens/icon-size';
 
 const EarlierPictures = lazy(() => import('./EarlierPictures').then((module) => ({ default: module.EarlierPictures })));
@@ -36,9 +37,9 @@ export function MessagePictures({ text, onRemove, className }: { text: string; o
     <>
       <PictureRow pictures={pasted} onRemove={onRemove} className={className} />
       {earlier.length > 0 ? (
-        <Suspense fallback={null}>
+        <SilentSuspense>
           <EarlierPictures pictures={earlier}>{(shown) => <PictureRow pictures={shown} className={className} />}</EarlierPictures>
-        </Suspense>
+        </SilentSuspense>
       ) : null}
     </>
   );
