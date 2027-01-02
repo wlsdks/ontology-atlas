@@ -814,11 +814,10 @@ impl StartedWork {
             return Err(Refusal::AlreadyStarting.into());
         }
         let reserved = held.being_made(&project.shared);
-        let destination = if let Some(destination) = going_on {
-            held.still_free(&reserved, destination)?
-        } else {
-            let branch = chosen_branch(&project, &reserved, &message, ask.branch.as_deref())?;
-            Destination::new_branch(&project, branch)
+        let destination = match going_on {
+            Some(destination) => held.still_free(&reserved, destination)?,
+            None => chosen_branch(&project, &reserved, &message, ask.branch.as_deref())
+                .map(|branch| Destination::new_branch(&project, branch))?,
         };
         let earlier = earlier_one(ask, &destination)?;
         let is_new = destination.makes == Makes::BranchAndWorktree;
