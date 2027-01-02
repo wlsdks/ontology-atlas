@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use crate::HardeningError;
 use crate::direct_read::is_repository_mode;
-use crate::named_programs::{NamedPrograms, ReadRepository};
+use crate::named_programs::{InsideRepository, NamedPrograms, ReadRepository};
 use crate::pre_read::{Environment, Place, pre_read, printed_path};
 use crate::repository_files::{Watched, rev_parse_path};
 
@@ -99,11 +99,13 @@ pub(crate) fn programs_in_reach(
     limit: usize,
 ) -> Result<NamedPrograms, HardeningError> {
     let first = ReadRepository::at(&outer, environment)?;
+    let mut programs = NamedPrograms::clone(&first.programs);
+    programs.folders = first.checkout_folders();
     let mut walk = Walk {
         cwd: outer.path().to_path_buf(),
         environment,
         budget: Budget::new(limit),
-        programs: NamedPrograms::clone(&first.programs),
+        programs,
         seen: HashSet::new(),
         module_folders: Vec::new(),
         named_git_dirs: Vec::new(),
@@ -141,8 +143,12 @@ impl Walk<'_> {
         let Some(nested) = ReadRepository::inside(place, self.environment)? else {
             return Ok(None);
         };
-        self.programs
-            .merge(&nested.programs, &shown_below(&self.cwd, place.path()));
+        let inside = InsideRepository {
+            shown: shown_below(&self.cwd, place.path()),
+            folders: nested.checkout_folders(),
+        };
+        self.programs.merge(&nested.programs);
+        self.programs.name_those_inside(&nested.programs, &inside);
         Ok(Some(nested))
     }
 

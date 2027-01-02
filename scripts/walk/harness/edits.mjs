@@ -230,6 +230,7 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/projects_folder.rs", "rfd::FileDialog::new().set_title(title).pick_folder()", "crate::hidden_walk::picked(title)"),
   edit("src-tauri/src/app_shell/save_text_file.rs", "panel.save_file()", 'crate::hidden_walk::picked("save")'),
   edit("src-tauri/src/app_shell/concept_code_file.rs", "panel.pick_file()", 'crate::hidden_walk::picked("code file")'),
+  edit("src-tauri/src/app_shell/git_key_place.rs", "panel.pick_file()", "crate::hidden_walk::picked(&dialog_title)"),
   edit("src-tauri/crates/agent-harness/src/lib.rs", "pub mod harness_scopes;\n", `pub mod harness_scopes;\n${PANEL_OF_A_CRATE}`),
   edit("src-tauri/crates/agent-harness/src/harness_scopes.rs", "rfd::FileDialog::new().set_title(title).pick_file()", "crate::hidden_walk::picked(title)"),
   edit("src-tauri/crates/source-library/src/lib.rs", "pub mod library;\n", `pub mod library;\n${PANEL_OF_A_CRATE}`),

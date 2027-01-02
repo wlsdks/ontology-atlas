@@ -55,6 +55,9 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   auto_pull_set: GIT,
   git_github_follow_set: { address: withSearch(DESTINATION_ADDRESS.git, { tab: 'github' }), button: 'git', shows: 'inOpenFolder' },
   main_forward: GIT,
+  git_account_choose: GIT,
+  git_account_put_back: GIT,
+  git_key_accept: GIT,
   branches_delete: GIT,
   branches_restore: GIT,
 };

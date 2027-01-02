@@ -14,9 +14,12 @@ import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import type { LeftTree } from '../../../model/work/left-to-do';
 import type { RecentWork } from '../../../model/work/recent-work';
 import { canGoOn } from '../../../model/work/task-terminals';
+import { checksBeside } from '../came/checks-seen';
 import { blocksOfWords, piecesOf, piecesOfWords } from '../came/said-pieces';
 import { SaidText, type NamedFiles } from '../came/SaidText';
+import { CheckMark } from '../came/SeenChecksCard';
 import { useHeadWords } from '../came/use-came-words';
+import { useCheckWords } from '../came/use-check-words';
 import { headOf } from '../came/what-came';
 import { Lines } from '../Lines';
 import { usePlaceName } from '../result/ChangedFiles';
@@ -100,6 +103,27 @@ function Came({ end: { came }, titleOf, nowMs }: { end: TaskEnd; titleOf: TitleO
   );
 }
 
+/** How the checks stand that Atlas saw, above what the agent says of them. Their commands, and whom to ask, are in the task. */
+function Checks({ checks, changes }: { checks: TaskEnd['checks']; changes: TaskChangesRead | null }) {
+  const t = useTranslations('workStatus.startWork.came.checks');
+  const words = useCheckWords();
+  const rows = checksBeside(checks, changes)?.rows ?? [];
+  if (rows.length === 0) return null;
+  return (
+    <section data-testid="work-recent-checks">
+      <h4 className={HEADING_CLASS}>{t('head')}</h4>
+      <ul className="mt-1 grid gap-1 text-body-lg leading-body-lg">
+        {rows.map((check) => (
+          <li key={check.kind} data-stands={check.stands} className={cn('flex gap-2', check.stands === 'failed' ? 'text-[color:var(--workshop-act-text)]' : 'text-[color:var(--color-text-secondary)]')}>
+            <CheckMark stands={check.stands} isQuiet={false} className="mt-1" />
+            <span className="min-w-0 wrap-anywhere">{check.stands === 'passed' ? t('passed', { names: words.counted([check]) }) : words.of(check)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 interface ChangedPlace extends LineSum {
   key: string;
   name: string;
@@ -155,6 +179,7 @@ export function TaskCard({ name, task, changes, end, left, baseBranch, titleOf, 
       : state.is === 'checking' ? ofLeft('says.checking') : ofLeft(`says.${state.is}`, { count: state.count, base: baseBranch });
   return (
     <Card name={name} asked={task.title === name ? null : task.title} act={<Act says={t(canGoOn(task) ? 'continue' : 'start.open')} onPress={onOpen} />} foot={<><BranchName name={task.branch} />{says ? <span>{says}</span> : null}</>}>
+      {end ? <Checks checks={end.checks} changes={changes} /> : null}
       {end ? <Came end={end} titleOf={titleOf} nowMs={nowMs} /> : null}
       {read ? <ChangedPlaces title={t(read.total.extent === 'whole' ? 'pane.total' : 'pane.atLeast', { count: read.total.files })} total={read.total} places={parts.map((part) => ({ key: part.key, name: placeName(part.of), added: part.added, removed: part.removed }))} /> : null}
     </Card>

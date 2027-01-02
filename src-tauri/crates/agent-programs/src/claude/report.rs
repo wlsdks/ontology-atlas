@@ -3,13 +3,13 @@
 
 use agent_talk::program::{By, Named, NamedSession, Report, Request, ToolCall, Wrote, WroteOver};
 use agent_talk::{
-    Earlier, Ended, FailedBy, KeptSession, PartPlace, RunsOn, SessionName, StepState,
+    Earlier, EndTells, Ended, FailedBy, KeptSession, PartPlace, RunsOn, SessionName, StepState,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::offers::offers;
-use super::tool_words::returned;
+use super::tool_words::{end_tells, returned};
 
 /// Of a tool, an agent, a turn or a message. A longer one is a form this does not know.
 const LONGEST_NAME: usize = 512;
@@ -116,11 +116,14 @@ impl CallWritten {
     fn told(self) -> ToolCall {
         let server = self.mcp_server.as_ref();
         let response = self.tool_response.as_ref();
+        let wrote = response.and_then(|response| wrote(&self.tool_name, response));
         ToolCall {
-            wrote: response.and_then(|response| wrote(&self.tool_name, response)),
+            made_its_files: matches!(&wrote, Some(wrote) if matches!(wrote.over, WroteOver::NoFile)),
+            wrote,
             id: self.tool_use_id,
             tool: self.tool_name,
             input: self.tool_input,
+            end_tells: response.map_or(EndTells::HowItWent, end_tells),
             returned: self.error.or_else(|| self.tool_response.map(returned)),
             mode: self.permission_mode,
             folder: self.cwd,
@@ -189,6 +192,8 @@ pub(super) fn call_in(head: &[u8], tail: &[u8]) -> Option<ToolCall> {
         tool: named("tool_name")?,
         input: Map::new(),
         returned: None,
+        end_tells: EndTells::NotHowItWent,
+        made_its_files: false,
         wrote: None,
         mode: None,
         folder: None,
@@ -345,7 +350,11 @@ impl Written {
             // Claude goes on without it, so its reason stands where that of a failure does.
             Self::PermissionDenied(mut tool) => {
                 tool.error = tool.reason.take();
-                Report::CallRefused(tool.told())
+                Report::CallRefused(ToolCall {
+                    end_tells: EndTells::ItNeverRan,
+                    made_its_files: false,
+                    ..tool.told()
+                })
             }
             Self::PermissionRequest(request) => Report::Asks(request.told()),
             Self::Notification { notification_type } => match notification_type.as_deref() {
@@ -462,5 +471,53 @@ mod tests {
             let expected = expected.map(|(over, leaves)| (over.to_owned(), leaves));
             assert_eq!(told(tool, response), expected, "{tool}: {response}");
         }
+    }
+
+    fn end_of(event: &str, beside: &Value) -> EndTells {
+        let mut written = json!({
+            "hook_event_name": event, "tool_use_id": "a", "tool_name": "Bash",
+            "tool_input": { "command": "pnpm test" },
+        });
+        let fields = beside.as_object().unwrap().clone();
+        written.as_object_mut().unwrap().extend(fields);
+        match report(written.to_string().as_bytes()) {
+            Some(Report::CallEnded(call, _) | Report::CallRefused(call)) => call.end_tells,
+            _ => panic!("{written} ends no call"),
+        }
+    }
+
+    #[test]
+    fn a_command_that_goes_on_or_was_cut_short_does_not_end_as_one_that_went_well() {
+        let answered = |more: Value| {
+            let mut answer = json!({ "stdout": "", "stderr": "", "interrupted": false });
+            let more = more.as_object().unwrap().clone();
+            answer.as_object_mut().unwrap().extend(more);
+            end_of("PostToolUse", &json!({ "tool_response": answer }))
+        };
+        assert_eq!(answered(json!({})), EndTells::HowItWent);
+        assert_eq!(
+            answered(json!({ "backgroundTaskId": "b1" })),
+            EndTells::ItStillRuns
+        );
+        assert_eq!(
+            answered(json!({ "backgroundedByUser": true })),
+            EndTells::ItStillRuns
+        );
+        assert_eq!(
+            answered(json!({ "interrupted": true })),
+            EndTells::ItWasCutShort
+        );
+        assert_eq!(
+            answered(json!({ "timedOutAfterMs": 120_000 })),
+            EndTells::ItWasCutShort
+        );
+        let none_found = json!({ "returnCodeInterpretation": "No matches found" });
+        assert_eq!(answered(none_found), EndTells::NotHowItWent);
+    }
+
+    #[test]
+    fn a_command_that_was_denied_never_ran() {
+        let denied = json!({ "reason": "not allowed" });
+        assert_eq!(end_of("PermissionDenied", &denied), EndTells::ItNeverRan);
     }
 }

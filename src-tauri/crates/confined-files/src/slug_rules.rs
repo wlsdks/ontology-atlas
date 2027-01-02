@@ -84,6 +84,15 @@ pub fn without_invisible_characters(text: &str) -> Cow<'_, str> {
     INVISIBLE_CHARACTER.replace_all(text, "")
 }
 
+/// Whether the text has a character that is not seen or that turns the order of the others, so that two
+/// names could look the same. Beside the controls, a few letters and signs are drawn as nothing.
+pub fn has_invisible_characters(text: &str) -> bool {
+    const DRAWN_AS_NOTHING: [char; 6] = [
+        '\u{34f}', '\u{115f}', '\u{1160}', '\u{2800}', '\u{3164}', '\u{ffa0}',
+    ];
+    INVISIBLE_CHARACTER.is_match(text) || text.contains(DRAWN_AS_NOTHING)
+}
+
 /// A slug is a vault-relative name; the raw-source folder is not a place for nodes.
 pub fn is_vault_source_path(relative_path: &str) -> bool {
     relative_path.starts_with("sources/")

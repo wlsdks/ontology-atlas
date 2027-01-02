@@ -5,16 +5,16 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use act_door::Turn;
+use hardened_git::CheckoutFolders;
 
-use super::super::repo::read_plain_file;
-use super::super::runner::{LocalRun, run_git};
-use super::settings::{Entry, Field, Settings, Source, Surroundings};
+use super::settings::{Entry, Settings, Source, Surroundings, as_printed};
 use super::{SettingsElsewhere, Why};
-use crate::classify::refused_by_git;
 use atlas_contract::coded_error::coded;
+use git_calls::classify::refused_by_git;
+use git_calls::runner::{LocalRun, run_git};
 
 /// Where the settings of a repository stand.
-pub(super) enum Place {
+pub(crate) enum Place {
     /// In a plain file of the repository's own Git folder.
     Own(PathBuf),
     /// In a file that is not the listed repository's to write.
@@ -24,7 +24,7 @@ pub(super) enum Place {
 impl Place {
     /// A `.git` that names a folder is trusted only where that folder names this one back: a file
     /// received with the documents could name any repository of the person.
-    pub(super) fn of(repo_root: &Path, settings: &Settings<'_>) -> Result<Self, String> {
+    pub(crate) fn of(repo_root: &Path, settings: &Settings<'_>) -> Result<Self, String> {
         let asked = run_git(repo_root, &["rev-parse", "--git-dir", "--git-common-dir"])?;
         let printed: Vec<&str> = asked.stdout.lines().collect();
         let &[git_dir, common] = printed.as_slice() else {
@@ -42,15 +42,18 @@ impl Place {
             .file_type();
         let answers = if link_type.is_dir() {
             git_dir == link && common == link
-        } else if !link_type.is_file() {
-            false
-        } else if git_dir == common {
+        } else if link_type.is_file() && git_dir == common {
             // A submodule: its own settings say where it is checked out, and Git put the top there.
             settings
                 .last("core.worktree")
                 .is_some_and(|entry| [Source::Repository, Source::Worktree].contains(&entry.source))
         } else {
-            git_dir.parent() == Some(&common.join("worktrees")) && names_back(&git_dir, &link)
+            let checkout = CheckoutFolders {
+                git_dir,
+                common_dir: common.clone(),
+                dot_git: Some(link),
+            };
+            link_type.is_file() && checkout.are_of_one_repository()
         };
         let config = common.join("config");
         let is_plain = fs::symlink_metadata(&config).is_ok_and(|file| file.is_file());
@@ -65,7 +68,7 @@ impl Place {
         })
     }
 
-    pub(super) fn own(&self) -> Option<&Path> {
+    pub(crate) fn own(&self) -> Option<&Path> {
         match self {
             Self::Own(config) => Some(config),
             Self::Elsewhere(_) => None,
@@ -73,32 +76,22 @@ impl Place {
     }
 }
 
-/// Whether the worktree whose settings `git_dir` holds is the one with this `.git`.
-fn names_back(git_dir: &Path, link: &Path) -> bool {
-    let named = read_plain_file(&git_dir.join("gitdir")).ok();
-    let Some(named) = named.and_then(|named| String::from_utf8(named).ok()) else {
-        return false;
-    };
-    let named = git_dir.join(named.trim_end_matches(['\r', '\n']));
-    confined_files::real_path(&named).is_ok_and(|named| named == link)
-}
-
 /// A repository's settings file, held as Git itself holds it: the new text is written to
 /// `config.lock`, which keeps every other Git from changing the file, and then takes its place.
 /// Dropped before that, the file is as it was.
-pub(super) struct LockedConfig<'a> {
+pub(crate) struct LockedConfig<'a> {
     turn: &'a Turn,
     repo_root: &'a Path,
     surroundings: &'a Surroundings,
-    pub(super) config: PathBuf,
+    pub(crate) config: PathBuf,
     lock: PathBuf,
     /// The settings as they stood.
-    pub(super) before: Vec<u8>,
+    pub(crate) before: Vec<u8>,
     is_placed: bool,
 }
 
 impl<'a> LockedConfig<'a> {
-    pub(super) fn of(
+    pub(crate) fn of(
         turn: &'a Turn,
         repo_root: &'a Path,
         surroundings: &'a Surroundings,
@@ -148,8 +141,9 @@ impl<'a> LockedConfig<'a> {
         spelled.ok_or_else(|| coded("git-command-failed", self.lock.display()))
     }
 
-    /// What the new text says, with the files it includes or alone.
-    pub(super) fn entries(&self, with_includes: bool) -> Result<Vec<Entry>, String> {
+    /// What the new text says, with the files it includes or alone. Its own lines are told as of the
+    /// file it takes the place of.
+    pub(crate) fn entries(&self, with_includes: bool) -> Result<Vec<Entry>, String> {
         let includes = if with_includes {
             "--includes"
         } else {
@@ -157,47 +151,54 @@ impl<'a> LockedConfig<'a> {
         };
         let options = ["--file", self.lock_for_git()?, includes, "--show-origin"];
         let fields = self.surroundings.config(self.repo_root, &options)?;
-        let entries = fields
-            .as_chunks()
-            .0
-            .iter()
-            .map(|[origin, line]| Entry::new(self.repo_root, Source::Repository, origin, line));
+        let entries = fields.as_chunks().0.iter().map(|[origin, line]| {
+            let mut entry = Entry::new(self.repo_root, Source::Repository, origin, line);
+            if entry.is_in(&self.lock) {
+                entry.place.clone_from(&self.config);
+            }
+            entry
+        });
         Ok(entries.collect())
     }
 
-    /// The values that `field` has in this file alone.
-    pub(super) fn values(&self, field: Field) -> Result<Vec<Option<Vec<u8>>>, String> {
+    /// The values that `key` has in this file alone.
+    pub(crate) fn values(&self, key: &str) -> Result<Vec<Option<Vec<u8>>>, String> {
+        let key = as_printed(key);
         let entries = self.entries(false)?.into_iter();
-        let same = entries.filter(|entry| entry.key == field.key());
+        let same = entries.filter(|entry| entry.key == key);
         Ok(same.map(|entry| entry.value).collect())
     }
 
     /// `value` alone, wherever the file had others.
-    pub(super) fn set(&mut self, field: Field, value: &str) -> Result<(), String> {
-        self.git_config(&["--replace-all", field.key(), value])
+    pub(crate) fn set(&mut self, key: &str, value: &str) -> Result<(), String> {
+        self.git_config(&["--replace-all", key, value])
     }
 
     /// `values` in their order in place of what stands there now, or no such setting.
-    pub(super) fn replace(&mut self, field: Field, values: &[&str]) -> Result<(), String> {
+    pub(crate) fn replace(&mut self, key: &str, values: &[&str]) -> Result<(), String> {
         let Some((first, others)) = values.split_first() else {
-            return self.git_config(&["--unset-all", field.key()]);
+            return if self.values(key)?.is_empty() {
+                Ok(())
+            } else {
+                self.git_config(&["--unset-all", key])
+            };
         };
-        self.set(field, first)?;
+        self.set(key, first)?;
         for value in others {
-            self.git_config(&["--add", field.key(), value])?;
+            self.git_config(&["--add", key, value])?;
         }
         Ok(())
     }
 
-    pub(super) fn text(&self) -> Result<Vec<u8>, String> {
+    pub(crate) fn text(&self) -> Result<Vec<u8>, String> {
         fs::read(&self.lock).map_err(|error| not_written(&error))
     }
 
-    pub(super) fn write_whole(&mut self, text: &[u8]) -> Result<(), String> {
+    pub(crate) fn write_whole(&mut self, text: &[u8]) -> Result<(), String> {
         fs::write(&self.lock, text).map_err(|error| not_written(&error))
     }
 
-    pub(super) fn take_place(mut self) -> Result<(), String> {
+    pub(crate) fn take_place(mut self) -> Result<(), String> {
         fs::rename(&self.lock, &self.config).map_err(|error| not_written(&error))?;
         self.is_placed = true;
         Ok(())
@@ -213,7 +214,7 @@ impl Drop for LockedConfig<'_> {
 }
 
 /// A new file that nobody can read, from its first moment, whom `permissions` keep out.
-pub(super) fn create_with(
+pub(crate) fn create_with(
     place: &Path,
     permissions: &fs::Permissions,
 ) -> std::io::Result<fs::File> {

@@ -361,7 +361,7 @@ impl<'a> Telling<'a> {
             state: StepState::Runs,
             detail: StepDetail {
                 given: wanted(&given).map(Arc::new),
-                returned: None,
+                ..StepDetail::default()
             },
         });
     }
@@ -398,8 +398,8 @@ impl<'a> Telling<'a> {
                     (false, None) => StepState::Done,
                 },
                 detail: StepDetail {
-                    given: None,
                     returned,
+                    ..StepDetail::default()
                 },
             });
             if let Some(why) = why {

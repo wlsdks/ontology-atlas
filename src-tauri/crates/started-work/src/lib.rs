@@ -10,6 +10,7 @@
 
 mod answers;
 mod branch_name;
+mod checks_seen;
 mod chosen_place;
 mod destination;
 mod git;
@@ -25,6 +26,7 @@ mod report;
 mod secrets_tests;
 mod tasks;
 mod terminals;
+mod test_counts;
 mod tidied;
 mod what_came;
 
@@ -35,6 +37,10 @@ pub use answers::{
     TaskRules, TaskTerminal, TerminalKind, UnopenedAgent, WhyLost,
 };
 pub use branch_name::kept_words;
+pub use checks_seen::{
+    CheckKind, CheckOutcome, CheckRun, ChecksSeen, CommandChecks, FilesAfter, HeardOf, KindOfCheck,
+    ReadsCommands,
+};
 pub use destination::Makes;
 pub use git::{BaseLine, FindBase};
 pub use project_commands::ProjectCommand;

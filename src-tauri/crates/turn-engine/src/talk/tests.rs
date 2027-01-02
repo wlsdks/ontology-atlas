@@ -155,6 +155,7 @@ fn step(turn: &str, of: &str, what: Option<Step>, state: StepState) -> Said {
         detail: StepDetail {
             given: None,
             returned: is_told(state).then(|| "out".to_owned()),
+            ..StepDetail::default()
         },
     }
 }
@@ -565,6 +566,7 @@ fn what_a_step_gave_back_is_kept_within_a_bound_and_says_what_it_lacks() {
         detail: StepDetail {
             given: None,
             returned: Some(returned),
+            ..StepDetail::default()
         },
     };
     let mut scene = scene();
@@ -654,6 +656,7 @@ fn all_that_one_talk_holds_stays_within_one_number() {
     let given = |text: String| StepDetail {
         given: Some(Arc::new(Wanted::Plan { plan: text })),
         returned: Some("o".repeat(MIB / 4)),
+        ..StepDetail::default()
     };
     let mut most = 0;
     for number in 0..40_u32 {

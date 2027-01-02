@@ -85,7 +85,7 @@ On a page under 704 the names are only spoken.
   ([below](#auto-pull)).
 - **Connect a remote** appears only when the repository has none. It writes the
   address into the repository's settings and sends nothing.
-- **The remote's address** stands under *Commit author*, in the panel at the end of the bar,
+- **The remote's address** stands under the accounts, in the panel at the end of the bar,
   with *Change*, which takes another one under the same checks and sends nothing. A Fetch, Pull
   or Push that could not reach the remote, or was refused a sign-in, leads there too, unless the branch follows another remote than `origin`. What signs in with an address, a
   user name or a token, is never shown, and the panel says so; a changed address keeps only
@@ -98,10 +98,11 @@ On a page under 704 the names are only spoken.
   the person, its mark and a word say which, its hint names the acts that wait for it, and
   a press opens Work. One that is merely open holds nothing back and is not named here. Other tools are not seen, and none seen is not proof of none. It
   follows Work's own switch.
-- **The commit author** ends the bar: the name the next commit here carries. Its press
-  opens the name, the email and the file they are set in, and *Change* sets both for this
-  repository alone. The mark is amber while none of the last 200 commits carries that
-  email; before the first commit it is not. Settings has the same row under the open folder.
+- **The account** ends the bar: the label of the account chosen here, else the name the next
+  commit carries. Its press opens the accounts ([below](#git-accounts)). The mark is amber while
+  no account is chosen and none of the last 200 commits carries that email, and while the
+  repository's settings no longer match the chosen account; before the first commit it is not.
+  Settings has the name and email alone under the open folder.
 
 ### Push
 
@@ -184,6 +185,57 @@ branches at once, or a rename or `-X` option with a Git older than 2.38. The
 look runs no merge driver. A file with one counts as written, and the merge
 itself runs the person's driver once. The rules are in
 `src-tauri/crates/git-review/src/remote/in_way.rs` and `merge_terms.rs`.
+
+### Git accounts
+
+An account is a label, a name, an email and a way to sign in: as this computer does by
+itself, with an SSH key the person has, or with a sign-in the computer's own password store
+holds for a user name at a host. The list is for the computer; the choice is for a
+repository. This computer's default, what Git's own settings say, heads the list and is
+never saved.
+
+- **Choose.** One press on a row. What it does stands over the rows before it: the name and
+  email go on commits made here, Push, Pull and Fetch first try the sign-in shown at the
+  row's right, and terminals
+  and agents here do the same. Commits not yet pushed keep their email, and are counted. A
+  row says where the remote's address changes. *Show what changes* has the exact lines. The
+  result has the way back until Atlas closes, and only for the repository's latest choice. It
+  names the account it leads to, or this computer's default, where one of them was in use. What
+  any other press came to is gone once the panel is closed. A
+  setting that another program changed since stays, and is named. A name and email that the
+  repository had of its own, and that no account and not the default has, go into the list
+  first and stay there, also after the way back. The row says *from a repository* until the
+  person edits it, for it may look like an account of theirs. What no form would take, half a
+  name, a name that another program set after a choice, the name of an account since removed
+  and a sign-in of the repository's own return by the way back alone, as the result says.
+  A list without room for the name refuses the choice. No account may have a character that
+  cannot be seen or that turns the order of the text, but for the joiners that Persian, Sinhala and
+  some emoji are written with in a name.
+- **Add.** The email is the one empty field; *Edit* opens the rest. *Save and use here* does
+  both. For a key only the place of its file is kept, and Atlas never opens it. A key needs an
+  SSH address: an HTTPS one of GitHub, GitLab or Bitbucket is changed to it, and for another
+  host the person types it. Atlas asks for no passphrase: a key that has one works while it is
+  unlocked elsewhere.
+- **What stays.** Where the remote's address holds or may hold a sign-in, or there is a
+  separate address to push to, only the name and email change, and the panel says why. A
+  sign-in user that Atlas did not write stays: choosing the default says that it remains.
+- **Refused before it writes.** Where a Git rule (`url.*.insteadOf`, `pushInsteadOf`) leads
+  `origin` another way than the account signs in, or another settings file or line of the
+  repository names a sign-in that would win.
+- **Changed elsewhere.** When a terminal or an agent changed the name, the email or the
+  sign-in since, or the remote's address, the commit form and the row say what the next commit
+  would carry and offer *Use … again*, and the bar reads *Wrong account*.
+- **A repository that names its own way to sign in.** Atlas starts no such program. Where it
+  is `ssh` with a key in the one form Atlas writes, and nothing else, *Use this key* accepts
+  it for that repository. While the key's file is gone, or others on the computer can open it so
+  that `ssh` skips it, Fetch, Pull and Push start nothing. A submodule needs its own choice;
+  the parent's Fetch runs with what was accepted for that folder.
+- **Settings › Git accounts** lists, adds, edits and removes them. That changes no
+  repository: each keeps its lines until an account is chosen there again.
+
+The `gh` command keeps an active account of its own, which Atlas neither reads nor changes.
+Not built yet: making a key, checking the connection, and proposing an account for the next
+repository of the same owner.
 
 ### Auto-pull
 
@@ -295,8 +347,11 @@ less often.
 - A press at the right end of the band folds the sidebar and brings it back: while it is
   folded the band stands on over the list, with the press where it was. In a window under
   1360 it starts folded, and the press brings the sidebar over the list until something is
-  chosen, Escape is pressed or the page beside it is. The name over the list keeps its
-  mark, and the search for a commit is then an icon in that line and opens over it.
+  chosen, Escape is pressed or the page beside it is. Its places, such as Changes, History
+  and GitHub, then stand side by side over the list, each with its number, one press away and
+  in the same spot whichever is open. Each keeps its whole name at every width, and what the
+  list has no room for stands on a second line. A branch, a tag, a stash or a worktree has its own
+  head there instead. The search for a commit is then an icon in that line and opens over it.
 
 **A press on a name reads and changes nothing on disk.** A branch, a remote's
 branch, a tag or a worktree opens its commits under a head that names it and says
@@ -585,15 +640,18 @@ macOS; elsewhere the page shows the file in its folder.
 A row is one line that begins with the time. Then come the lines of the branches with the
 commit's place on them, the names on the commit (where the remote stands, its tags, where it was
 deployed), what it did as it was written, and at the end its short hash. Another person's name
-stands after the sentence; the sentence is cut before it. The pull request's number is on the
-opened commit. No line names today, which stands once over the times, beside the name of the
+has a column of its own before the hash, where the list is wide, and stands after the sentence
+where it is not; the sentence is cut before it. The pull request's number is on the
+opened commit. At the top no line names today, which stands over the times beside the name of the
 checked-out branch. Each older day has a line of its own over its first commit. A commit out of
 its day's order, as on another branch, says its month and day in place of the time; a hover on
-either says the whole date.
+either says the whole date. Under such a branch, or what an opened merge brought, the next commit
+that says a time has the name of its day over it once more, today too.
 
 The list has the whole page until a commit is opened. A press on a commit
 opens it beside the list; its cross, or Escape, closes it and gives the list the page back.
-Beside it a row leaves out the type and the hash, and one name stands for all that are on a
+Beside it a row leaves out the type, the hash and the author, who stays in what a screen
+reader says and is drawn where a search found the commit by that name; one name stands for all that are on a
 commit, with the number of the others. Nothing else moves.
 Coming back to the screen finds a commit that was open still open.
 
@@ -650,7 +708,7 @@ screen from the rail gives back the place and the commit that were open last.
 The commits of another branch, a tag or a worktree are read the same way.
 
 An opened commit is a page of its own beside the list: what it did, on one line under it its kind
-and scope, who made it, when, its pull request and its hash, then its reason. Under a line stand
+and scope, who made it and under which email, when, its pull request and its hash, then its reason. Under a line stand
 its files against its first parent, each in a box of its own. A press on a file's heading folds its
 lines away and brings them back, in Changes and in a stash too; one press beside the number of files
 does so for all of them.

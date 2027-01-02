@@ -16,6 +16,7 @@ import { BRANCH_INK } from "../branch-ink";
 import { CheckCounts } from "../github/CheckCounts";
 import { ListLine } from "../ListLine";
 import { PLACE_GLYPH, SECTION_GLYPH } from "./place-glyph";
+import { usePlaceName } from "./place-name";
 import { BESIDE, GROUP_EDGE, INK, LINE, LINE_CARD, LINE_OPEN, LINE_REST, LINE_STILL, MARK_SEAT, NAME_STEP } from "./side-class";
 import { AgentMark, HereMark, LaneMark, MergedMark, PlainBranchMark } from "./side-marks";
 import { isNameCut, SideName } from "./SideName";
@@ -102,6 +103,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
 }) {
   const t = useTranslations("atlasGit");
   const heldWords = useHeldWords();
+  const placeName = usePlaceName(reading);
   const stop = { "data-row-index": index, tabIndex, onFocus: () => onFocus(index) };
   const frame = { ...placeOf(line, isLeaving), ...(isLeaving ? {} : { "data-testid": "git-side-row", "data-side": row.key }), className: cn(isLeaving && LEAVING) };
 
@@ -145,12 +147,11 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
   switch (row.kind) {
     case "place": {
       const Glyph = PLACE_GLYPH[row.place.kind];
-      const name = row.place.kind === "ontology" ? t(`tabs.${reading ?? "ontology"}`) : row.place.kind === "agents" ? t("agents.place") : row.place.kind === "github" ? t("github.place") : t(row.place.kind === "changes" ? "side.changes" : "side.history");
       return (
         <ListLine {...frame}>
           {press(INK.plain, "", <>
             <Mark ink={isOpen ? INK.strong : INK.quiet}><Glyph size={ICON_SIZE.md} /></Mark>
-            <span className="min-w-0 flex-1 truncate">{name}</span>
+            <span className="min-w-0 flex-1 truncate">{placeName(row.place)}</span>
             {row.count === null ? null : <span data-side-beside="" className={cn(BESIDE, INK.strong)}>{t("side.files", { count: row.count })}</span>}
             {row.place.kind === "github" ? <CheckCounts /> : null}
           </>)}

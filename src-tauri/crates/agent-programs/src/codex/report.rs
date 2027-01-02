@@ -2,9 +2,11 @@
 //! beside these fields is not read. No report tells words but the last ones of a turn.
 
 use agent_talk::program::{By, Named, NamedSession, Report, Request, ToolCall};
-use agent_talk::{Earlier, Ended, KeptSession, SessionName, StepState};
+use agent_talk::{Earlier, EndTells, Ended, KeptSession, SessionName, StepState};
 use serde::Deserialize;
 use serde_json::{Map, Value};
+
+use super::step::makes_its_files;
 
 /// Of a tool, an agent, a turn or a session. A longer one is a form this does not know.
 const LONGEST_NAME: usize = 512;
@@ -148,10 +150,15 @@ impl CallWritten {
     }
 
     fn told(self, by: By) -> Option<ToolCall> {
+        let input = self.input();
+        let made_its_files = makes_its_files(&self.tool_name, &input);
         Some(ToolCall {
-            input: self.input(),
+            input,
             id: named_well(self.tool_use_id)?,
             returned: self.tool_response.map(as_read),
+            // A command that failed comes in the same report.
+            end_tells: EndTells::NotHowItWent,
+            made_its_files,
             wrote: None,
             mode: named_well(self.permission_mode),
             folder: self.cwd,

@@ -402,6 +402,11 @@
       "beyond": "マージ前のコミット{count}件",
       "merged": "マージ済み",
       "unchanged": "変更なし"
+    },
+    "merged": {
+      "title": "{base}にマージされました",
+      "says": "このタスクは削除できます。変更は{base}に残ります。",
+      "remove": "作業を削除"
     }
   },
   "state": {
@@ -719,7 +724,8 @@
       "partlyLanded": "コミットの一部がメインブランチにマージ済みです。",
       "undo": "エージェントの変更を元に戻す",
       "undoFiles": "{count, number}ファイル",
-      "undoOthers": "この作業のほかの変更ファイル{count, number}件はそのままです"
+      "undoOthers": "この作業のほかの変更ファイル{count, number}件はそのままです",
+      "undoMerged": "この作業はすでに{base}にマージされています。ここで元に戻してもこのワークツリーだけが変わり、{base}はそのままです。"
     },
     "leftBefore": "この作業を前に開始しようとしたときのものを、すべて片付けられませんでした。残っているものは下にあります。",
     "fail": {
@@ -998,6 +1004,76 @@
         "failed": "失敗、報告なし",
         "left": "作業中のまま終了",
         "not-heard": "Atlasが閉じ、終わりを確認できず"
+      },
+      "checks": {
+        "label": "Atlasが見たチェック",
+        "head": "Atlasが見たチェック",
+        "headSoFar": "ここまでにAtlasが見たチェック",
+        "join": "、",
+        "kind": {
+          "test": "テスト",
+          "browser-test": "ブラウザーテスト",
+          "rust-test": "Rustテスト",
+          "typecheck": "型チェック",
+          "lint": "リント"
+        },
+        "allPassed": "<who>Atlasが見た</who>{names}は成功",
+        "allPassedSoFar": "<who>ここまでにAtlasが見た</who>{names}は成功",
+        "countOf": {
+          "test": "テスト{count}件",
+          "browser-test": "ブラウザーテスト{count}件",
+          "rust-test": "Rustテスト{count}件"
+        },
+        "passed": "{names}は成功",
+        "passedCount": "{first}、{count}件成功",
+        "failed": "{first}が失敗",
+        "failedCount": {
+          "test": "テスト{count}件が失敗",
+          "browser-test": "ブラウザーテスト{count}件が失敗",
+          "rust-test": "Rustテスト{count}件が失敗",
+          "typecheck": "型チェックが失敗",
+          "lint": "リントが失敗",
+          "none": "{kind}は0件実行"
+        },
+        "outdated": {
+          "one": "{kind}の後に{file}を変更",
+          "many": "{kind}の後に{count}個のファイルを変更",
+          "uncounted": "{kind}の後にファイルを変更"
+        },
+        "outdatedFailed": {
+          "one": "{first}が失敗した後に{file}を変更",
+          "many": "{first}が失敗した後に{count}個のファイルを変更",
+          "uncounted": "{first}が失敗した後にファイルを変更"
+        },
+        "notKnown": "{first}を実行、結果は未確認",
+        "noTests": "テストの実行なし",
+        "none": "<who>Atlasが見た</who>{count}個のコマンドにチェックなし",
+        "noneUncounted": "<who>Atlasが見た</who>チェックなし",
+        "noneWhy": "スクリプト内で実行したチェックはここに表示されません。",
+        "heardParts": "Atlasはこの作業のすべてを確認できていません。",
+        "row": {
+          "failedMany": "チェック{count}件が失敗",
+          "outdatedMany": "チェック{count}件の後にファイルを変更"
+        },
+        "first": {
+          "test": "テスト",
+          "browser-test": "ブラウザーテスト",
+          "rust-test": "Rustテスト",
+          "typecheck": "型チェック",
+          "lint": "リント"
+        },
+        "ask": {
+          "fix": "修正を頼む",
+          "again": "再チェックを頼む",
+          "test": "テストを頼む"
+        },
+        "askWords": {
+          "fix": "最後に実行した{names}が失敗しています。原因を調べて直し、もう一度実行して",
+          "again": "{names}をもう一度実行する必要があります。今のファイルで実行して結果を教えて",
+          "test": "変更したコードのテストを実行して結果を教えて"
+        },
+        "justNow": "たった今",
+        "removedAfter": "そのあとファイルが削除または移動されました"
       }
     },
     "keep": {

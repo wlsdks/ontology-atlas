@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore, type ReactNode, type Ref } from 'react';
-import { Bell, GitBranchPlus, HardDrive, Info, Keyboard, Monitor, ShieldCheck, SquareTerminal, type LucideIcon } from 'lucide-react';
+import { Bell, CircleUser, GitBranchPlus, HardDrive, Info, Keyboard, Monitor, ShieldCheck, SquareTerminal, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useIsHandOffered } from '@/features/mac-hand';
@@ -20,6 +20,7 @@ const SECTION_ICON: Record<SettingsSectionId, LucideIcon | AtlasIconName> = {
   screen: Monitor,
   map: DESTINATION_ICON.map,
   newTask: GitBranchPlus,
+  gitAccounts: CircleUser,
   terminal: SquareTerminal,
   notify: Bell,
   shortcuts: Keyboard,

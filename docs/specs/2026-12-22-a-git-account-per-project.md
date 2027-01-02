@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: git
 date: 2026-12-22
-decisions: [304ae050]
+decisions: [304ae050, 6127df66]
 ---
 
 # A Git account per project
@@ -199,16 +199,19 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 | Key | Where | English |
 |---|---|---|
 | `account.line`, `account.defaultShort` | the commit form's line; its {label} for this computer's default | Commit/push: {label} · {email} · Default |
-| `account.effectList`, `account.effectListNameOnly` | above the rows of *Change*; where the sign-in stays, with its reason | Choose an account and commits here will carry its email. Push, Pull and Fetch will try that account first. Terminals and agents here do the same. · Choose an account and commits here will carry its email. Terminals and agents here do the same. |
-| `account.effect`, `account.effectKey`, `account.effectNameOnly` | add form and proposal: a saved sign-in; a key; an account that signs in as this computer does | With {label}, commits here will carry {email}, and Push, Pull and Fetch will sign in as this account. Terminals and agents here do the same. · With {label}, commits here will carry {email}, and Push, Pull and Fetch will try this account's key first. Terminals and agents here do the same. · With {label}, commits here will carry {email}, and Push, Pull and Fetch will sign in the way this computer does by default. Terminals and agents here do the same. |
+| `account.effectList`, `account.effectListNameOnly` | above the rows of *Change*; where the sign-in stays, with its reason | Choose an account and commits here will carry its name and email. Push, Pull and Fetch will first try the sign-in shown at its right. Terminals and agents here do the same. Other repositories stay as they are. · The same without the sentence on Push, Pull and Fetch |
+| `account.effect`, `account.effectKey`, `account.effectNameOnly` | add form and proposal: a saved sign-in; a key; an account that signs in as this computer does | With {label}, commits here will carry {email}, and Push, Pull and Fetch will try this account first. Terminals and agents here do the same. · With {label}, commits here will carry {email}, and Push, Pull and Fetch will try this account's key first. Terminals and agents here do the same. · With {label}, commits here will carry {email}, and Push, Pull and Fetch will sign in the way this computer does by default. Terminals and agents here do the same. |
 | `account.addressChanges`, `account.unpushed` | with either, only when true | The remote's address changes from {from} to {to}. · {count} {unpushed commit keeps its email/unpushed commits keep their email}. |
 | `account.wayKey`, `account.waySaved`, `account.wayDefault` | every row of *Change* | SSH key · Saved sign-in · Default sign-in |
 | `account.showLines`, `account.hideLines` | under the rows | Show what changes · Hide what changes |
 | `account.saveHere`, `account.keyWarning` | add form; under *Make a new key* | Save and use here · This key has no passphrase. Any person or program that can open your files on this computer can use it. |
-| `account.undone` | after Undo | This repository is back on the earlier account. |
+| `account.undone`, `account.stillListed` | after Undo; where the choice had added an account | This repository is back on the earlier account. · {label} stays in the list. |
+| `account.personFromRepository` | the second line of a row whose name a repository had, until it is edited | {name}, {email} · from a repository |
 | `account.done`; `account.doneKey`; `account.doneDefault`; `account.undo` | after choosing; with a key whose file is there; the default; its Undo | This repository now uses {label}. · This repository now uses {label}. If you go back to the earlier account, the key stays. · This repository now uses this computer's default. · Use the earlier account here |
+| `account.earlierKept`; `account.earlierName`, `account.earlierSignIn`, `account.earlierBoth` | in that result, for a repository that had a name of its own; where only Undo brings back the name, the sign-in, or both | The name used here before stays in the list as {label}. · Only “{undo}” brings back the name or email this repository had before. · Only “{undo}” brings back how this repository signed in before. · Only “{undo}” brings back the name or email and the sign-in this repository had before. |
+| `account.wrongAccount` | the bar's press, in the warning ink, while the chosen account is not in use | Wrong account |
 | `account.proposed`, `account.useHere`, `account.notHere` | commit form | You use {label} for {owner}. · Use it here · Not here |
-| `account.mismatch`, `account.useAgain` | commit form, in place of `account.line`; its press, beside *Change* | {label} is chosen here, but the next commit would be by {name} · {email}. · Use {label} again |
+| `account.mismatch`, `account.useAgain` | commit form, in place of `account.line`; its press, beside *Change* | {label} is chosen here, but the next commit would be by {name} · {email}. Where only the sign-in differs: {label} is chosen here, but Push, Pull and Fetch would sign in another way. · Use {label} again |
 | `account.cliOwn` | in the result after choosing, for a remote at GitHub | The gh command has its own active account. A pull request an agent opens with it may come from another account. |
 | `account.addKeyThere`, `account.copyAndOpen`, `account.keyCopied` | after Save; its press; after that press | Sign in to {host} as {label} ({email}) and add the public key. · Copy key and open {host} · Public key copied. Paste it at {host}, then check. |
 | `account.copyKey`, `account.keyCopiedNoHost` | Settings, and a host whose page is not known | Copy public key · Public key copied. Add it to your account at the site that hosts the repository. |
@@ -221,6 +224,9 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 | `account.program`, `account.useKey` | beside Push, Pull, Fetch | This repository names its own way to sign in, and Atlas has not started it. · Use this key |
 | `account.addressPassword`, `account.pushAddress`, `account.pathRefused` | the reason beside `effectListNameOnly`; beside a picked file | The remote's address holds a password, so Atlas leaves the address and the sign-in as they are. · This repository pushes to a separate address, so Atlas leaves the sign-in as it is. · Atlas cannot use a key at this path: {path} |
 | `account.keyGoneHere`; `account.keyGone` | in place of Push, Pull, Fetch and Check; the row in Settings | The key file this repository uses is gone from {path}, so Atlas does not connect to the remote. · The key file for {label} is gone from {path}. |
+| `account.keyOpenHere`; `account.keyOpen` | the same places, for a key file that `ssh` skips | Other users of this computer can open the key file {path}, so ssh skips it and Atlas does not connect to the remote. In a terminal, run chmod 600 on that file. · the same for {label} |
+| `account.keyLocked` | where a key is picked | Atlas does not ask for a passphrase. A key that has one works only while it is unlocked, for example in ssh-agent. |
+| `account.leftUserAt`, `account.undonePart` | under the rows, with the default chosen; after an Undo that left something | This repository's Git settings still name a user to sign in as at {host}. Atlas did not write that line, so it stays. · Put back, except what another program has changed since: {settings}. |
 | `account.purpose` | Settings | Use a different account in each repository. Atlas keeps no passwords or tokens. |
 
 ## Edge cases
@@ -274,6 +280,8 @@ English and Korean stand in the task's `repository-strings.json` and enter `mess
 ## Later
 
 1. **An account for a whole folder of projects** (`includeIf`): when an agent has committed under the wrong email in a clone Atlas had not opened.
+2. **An acceptance bound to the host it was given for**, in the slice that adds *Check*: it is kept by place and never ends, so another repository at a deleted
+   one's path that names the same key passes.
 
 ## Owner question
 
@@ -290,3 +298,20 @@ None.
   words are the content-designer's. An alias host is no longer a special case; a chosen key whose file is gone starts nothing.
 - 2026-12-22, from two studies of other Git programs, decided by the lead: the choice can be set again on the line that shows the mismatch, as people ask in the
   tracker of a large client; and one line says that GitHub's command line keeps its own account (110 comments and more ask it to follow the folder).
+- 2027-01-02, first slice built: accounts are saved, listed, edited and removed, and one is chosen for a repository and put back; an accepted key signs in.
+  Left for the next slices: making a key, *Copy key and open*, *Check* with `known_hosts`, and the proposal for an owner's next repository. So *Signs in with*
+  starts at *Default sign-in*. The code is in
+  `src-tauri/crates/git-accounts/src/`.
+- 2027-01-02, after an independent review of the first slice: an account counts as in use only where `origin`, as Git resolves it for fetch and for push
+  (`url.*.insteadOf`, `pushInsteadOf`), is reached the way the account signs in, and where nothing else in the repository's settings names a sign-in; else the
+  choice is refused before it writes, or the mismatch is told. The mismatch and its press stand in the commit form and in the panel. A key file that `ssh` skips
+  because others can open it starts nothing. An account chosen inside a submodule lets the parent's Fetch run, as accepted for that folder. An earlier Undo
+  than the repository's latest choice is refused. An acceptance counts only for a checkout whose Git folder is the repository's own or is kept by it for that
+  very checkout, so a planted folder that shares another repository's settings borrows no key.
+- 2027-01-02, from using the built app: a choice first keeps the name and email that a repository had of its own as an account of the list, so they can be chosen
+  again after Undo is gone. With no room in the list the choice is refused. The sentence over the rows points at each row's own sign-in, and the bar's press
+  says *Wrong account* where two accounts share a name.
+- 2027-01-02, after a review of that: the kept name passes the rules of a typed one and is at most 300 characters; else the choice stands, nothing is kept and
+  the result says that only Undo brings it back. It says so too for half a name, a name set after an earlier choice and the name of a removed account. A kept
+  name says that it came from a repository until it is edited, and no account may have a character that cannot be seen,
+  but for the joiners a name's script needs.

@@ -138,9 +138,9 @@ pub use set_aside::{
 };
 pub use settle_rule::{SETTLE_NANOSECONDS, epoch_milliseconds, is_settled_at, now_nanoseconds};
 pub use slug_rules::{
-    AGENT_INSTRUCTION_FILE_STEMS, UnwritableReason, VAULT_SOURCES_DIR, is_vault_source_path,
-    names_agent_instructions, raw_source_file_for_slug, unwritable_slug_reason,
-    without_invisible_characters,
+    AGENT_INSTRUCTION_FILE_STEMS, UnwritableReason, VAULT_SOURCES_DIR, has_invisible_characters,
+    is_vault_source_path, names_agent_instructions, raw_source_file_for_slug,
+    unwritable_slug_reason, without_invisible_characters,
 };
 pub use source_access::{
     DirectoryEntry, DirectoryListing, EntryKind, Refusal, SourceFiles, SourceReadError,

@@ -90,6 +90,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   const wordsOfEnd = useRowWords(came?.says ?? null, nowMs);
   const cameWords = isCutOffAtWork ? t('cutOff.row') : wordsOfEnd;
   const isUnread = came?.isUnread === true;
+  const isCheckFailed = came?.says?.is === 'checks' && came.says.checks.stands === 'failed';
   const isUnseen = task ? isUnseenEnd({ task, session, spell, came }) : isUnread;
   const agentGlyph = came?.glyph ?? glyphOf(task, session, spell, stands);
   const restsWell = task !== null && !waits && !isStopping && saysLeft(task, { came, glyph: agentGlyph, stands, isReopened: spell.isReopened });
@@ -145,7 +146,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
         } : undefined}
         className={cn('grid min-h-13 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.75', rowPressClass, stem && rowOnGroundClass(chosen), stem === 'worktree' && 'pl-1.75')}
       >
-        <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={restsWell ? !isUnread && left === null : came?.isUnread === false} /> : null}</span>
+        <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={restsWell ? !isUnread && left === null : came?.isUnread === false || came?.says?.is === 'checks'} /> : null}</span>
         <span className={cn('truncate text-body leading-body', isRenaming && 'invisible', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
         <span className={cn('flex max-w-30 items-center gap-1.5 text-label leading-label tabular-nums', chosen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
           {project ? <span className="min-w-0 truncate">{project}</span> : null}
@@ -156,7 +157,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
             <span className="flex items-center gap-1.5">
               {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />}
               {agentName === null ? null : <span data-testid="work-row-agent" title={agentName} className={isAgentNameSeen ? 'max-w-20 flex-none truncate text-label leading-label text-[color:var(--color-text-secondary)]' : 'sr-only'}>{agentName}</span>}
-              <span className="min-w-0 flex-1">{leftWords !== null && !isRemoving && !isNotDeleted && !stayedListed ? <CameState says={leftWords} isRed={false} isStrong={chosen || isUnread} isForYou={unsentNotes !== null} /> : cameWords !== null && !isRemoving && !isNotDeleted ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} isRemoving={isRemoving} stayedListed={stayedListed} isNotDeleted={isNotDeleted} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
+              <span className="min-w-0 flex-1">{leftWords !== null && !isRemoving && !isNotDeleted && !stayedListed ? <CameState says={leftWords} isRed={false} isStrong={chosen || isUnread} isForYou={unsentNotes !== null} /> : cameWords !== null && !isRemoving && !isNotDeleted ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at' || isCheckFailed} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} isRemoving={isRemoving} stayedListed={stayedListed} isNotDeleted={isNotDeleted} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
               {leftWords === null && (glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
             </span>
           )}

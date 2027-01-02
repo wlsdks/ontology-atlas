@@ -20,7 +20,7 @@ afterEach(() => {
 let count = 0;
 const taskIn = (repository: string, name: string): StartedTask => ({ ...startedTask, id: `${name}-${(count += 1)}`, repository, folder: `${repository}-worktrees/${name}` });
 type Of = Parameters<typeof useLeftOfTasks>[1];
-const openProject: Of = { worktrees: [], activity: new Map(), baseBranch: 'main', visible: true, reading: false };
+const openProject: Of = { worktrees: [], activity: new Map(), baseBranch: 'main', visible: true, reading: false, readNext: () => {} };
 const row = { id: 'cart', branch: 'cart', missing: false, standing: 'ahead', ahead: 1, agentProcesses: [] as unknown[] };
 const holds = (uncommitted: number | null, whole = true) => ({ kind: 'ok', value: { uncommitted, whole, onBase: false, inBase: false, commits: [{}], unpushed: 1 } });
 const answers = (tasks: readonly StartedTask[], patch: Partial<typeof row> = {}) =>
@@ -87,6 +87,22 @@ it('asks nothing itself for a task of the open project, and nothing while the wi
   expect(result.current(here)).toMatchObject({ base: 'main', trees: [{ id: 'cart', left: { is: 'uncommitted', count: 1 } }] });
   renderHook(() => useLeftOfTasks(read([there]), { ...openProject, visible: false }, noChanges));
   expect(git.readWorkStatus).not.toHaveBeenCalled();
+});
+
+it('has Monitor read the open task next once its changes say that it was committed, once for each answer', () => {
+  const here = taskIn('/dev/atlas', 'cart');
+  const readNext = vi.fn();
+  const activity = new Map([['cart', { ...holds(1).value, readAtMs: 1_000 }]]) as unknown as Of['activity'];
+  const monitor = { ...openProject, worktrees: [{ ...row, path: here.folder }] as unknown as Of['worktrees'], activity, readNext };
+  const committedAt = (askedAtMs: number): TaskChangesRead => ({ ...changesIn([]), askedAtMs });
+  const { result, rerender } = renderHook((changes: TaskChangesRead | null) => useLeftOfTasks(read([here], { open: here, changes: changes ?? undefined }), monitor, () => changes), { initialProps: null as TaskChangesRead | null });
+  expect(readNext).not.toHaveBeenCalled();
+  rerender(committedAt(2_000));
+  expect(result.current(here).trees[0]?.left).toEqual({ is: 'checking' });
+  rerender(committedAt(2_000));
+  expect(readNext.mock.calls).toEqual([['cart']]);
+  rerender(committedAt(3_000));
+  expect(readNext).toHaveBeenCalledTimes(2);
 });
 
 it('reads a task of the open project itself where Monitor did not read its worktree, as after a restart', async () => {

@@ -620,7 +620,7 @@ describe('AppSettingsMenu appearance pickers', () => {
     const groups = ['computer', 'folder', 'app'].map((scope) =>
       screen.getByTestId(`app-settings-nav-group-${scope}`),
     );
-    expect(groups.map((group) => group.querySelectorAll('button').length)).toEqual([6, 1, 1]);
+    expect(groups.map((group) => group.querySelectorAll('button').length)).toEqual([7, 1, 1]);
     for (const [index, scope] of ['computer', 'folder', 'app'].entries()) {
       expect(groups[index]!.querySelector('p')).toHaveTextContent(`nav.settingsMenu.scope.${scope}`);
     }

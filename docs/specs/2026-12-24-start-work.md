@@ -372,6 +372,12 @@ box shows the sentence.
 - **A report stands until the next report.** Plain words after it do not push it out; it then says that the agent went on, and
   how the newest turn ended (`lastEnded`). A report the person put away stands for nobody: the next end takes its place as a
   new one, whatever it says.
+- **The checks are what ran, not what was said** (`checksSeen`). A command of the agent or a helper is known by its words
+  (`session_reading::for_tasks`), its end by the hook. It counts as passed by the command's end only where each check had to end
+  well for that, else by the test program's own sum where it is the
+  only check and nothing but `tail` stands behind it; a sent-off one is never known. A failure it printed counts against both. The page holds each run against when the
+  changed files were written: an edit, or a listed file that went or moved, after a run began makes it outdated. A trial
+  file that came and went is no edit. Replayed on 400 open runs of another agent, no failed test was called passed.
 - **Turns are counted on the line**, not ordered by their times, since a clock may be set back.
 - **An end has an id**, also after a restart. Read and put away belong to that id, so what came since is new.
 - **What Git shows beside it** is `started_work_changes`: the files, and now `landed`, whether the commits made in the task are in

@@ -4,6 +4,7 @@ use std::{fs, io};
 
 use started_work::StartedWork;
 
+use super::checks_of_tasks::ChecksOfTasks;
 use super::panel_run::OfTheApp;
 use super::panels::{LinesFor, PanelTalk, Panels, RunKind};
 use super::talks::{HeldTalks, OfTasks};
@@ -26,6 +27,7 @@ impl Reads {
     pub(crate) fn of(work: StartedWork, app: OfTheApp) -> Self {
         let talks = Arc::new(HeldTalks::new());
         let app = Arc::new(app);
+        ChecksOfTasks::stand_by(&work);
         work.tell_talks(Arc::new(OfTasks {
             talks: Arc::clone(&talks),
             app: Arc::clone(&app),

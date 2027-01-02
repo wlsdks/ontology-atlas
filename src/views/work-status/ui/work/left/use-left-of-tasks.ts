@@ -68,7 +68,7 @@ function questionsOf({ tasks, open, changes, standings, elsewhere, listedAtMs }:
  * shown or worked in; every other one is read here as Work opens or the window comes back, and as an agent of it comes
  * to rest.
  */
-export function useLeftOfTasks(read: TasksToRead, monitor: Pick<Monitor, 'worktrees' | 'activity' | 'baseBranch' | 'visible' | 'reading'>, changesOf: (task: StartedTask) => TaskChangesRead | null): (task: StartedTask) => LeftOfTask {
+export function useLeftOfTasks(read: TasksToRead, monitor: Pick<Monitor, 'worktrees' | 'activity' | 'baseBranch' | 'visible' | 'reading' | 'readNext'>, changesOf: (task: StartedTask) => TaskChangesRead | null): (task: StartedTask) => LeftOfTask {
   const state = useSyncExternalStore(reader.subscribe, reader.read, reader.read);
   const isHere = ({ folder }: StartedTask) => monitor.worktrees.some(({ id, path }) => path === folder && monitor.activity.has(id));
   const asks = monitor.visible && !monitor.reading;
@@ -79,8 +79,18 @@ export function useLeftOfTasks(read: TasksToRead, monitor: Pick<Monitor, 'worktr
     if (!asks) return undefined;
     return () => reader.stop();
   }, [asks]);
-  return (task) => {
+  const leftOf = (task: StartedTask): LeftOfTask => {
     const { trees, base } = isHere(task) ? { trees: leftAt(task.folder, monitor), base: monitor.baseBranch ?? '' } : (state.get(task.id) ?? NOTHING);
     return { trees: trees.map((tree) => asOfChanges(tree, changesOf(task))), base };
   };
+  const { open, changes } = read;
+  const isChecking = open !== null && isHere(open) && leftOf(open).trees.some(({ left }) => left.is === 'checking');
+  const worktree = isChecking ? monitor.worktrees.find(({ path }) => path === open.folder)?.id : undefined;
+  const changesAtMs = changes?.kind === 'read' ? changes.askedAtMs : null;
+  const { readNext } = monitor;
+  // Once for each answer about its changes, so a Git that does not answer is not asked over and over.
+  useEffect(() => {
+    if (worktree !== undefined) readNext(worktree);
+  }, [worktree, changesAtMs, readNext]);
+  return leftOf;
 }

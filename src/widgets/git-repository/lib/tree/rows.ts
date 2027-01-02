@@ -1,4 +1,5 @@
 import type { Below, BranchTwig, DrawnTree, GitPastCommit } from "@/shared/contract/git-history";
+import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
 
 import { daysOfLine } from "../days-of-line";
 import { COMMIT_HEIGHT, OVER_A_LINE, type ListItem } from "../list-items";
@@ -68,6 +69,8 @@ export interface TreeSection {
   of: SectionOf;
   /** The trunk's go on after branches that hang on neither line. */
   isFurther: boolean;
+  /** Its heading names what is checked out. */
+  isCheckedOut: boolean;
   rows: TreeRow[];
 }
 
@@ -136,18 +139,18 @@ export function treeSections(read: TreeRead, opened: OpenedInTree, live: readonl
     const state = opened.states.get(MINE) ?? null;
     const rows = lineRows("mine", [...named(mine.rows), ...(own?.commits ?? [])]);
     if (below.rows > 0) rows.push({ kind: "more", key: "more of mine", line: "mine", more: { of: "line", name: MINE }, under: null, count: below.commits, state });
-    sections.push({ of: "mine", isFurther: false, rows });
+    sections.push({ of: "mine", isFurther: false, isCheckedOut: true, rows });
   }
   const shared = trunk === null ? [] : lineRows("trunk", named(trunk.rows));
-  if (shared.length > 0) sections.push({ of: "trunk", isFurther: false, rows: shared });
+  if (shared.length > 0) sections.push({ of: "trunk", isFurther: false, isCheckedOut: isTrunkMine(tree), rows: shared });
   for (const of of ["nothing", "unknown"] as const) {
     const rows = twigsAt("alone", placeOf({ kind: of }));
-    if (rows.length > 0) sections.push({ of, isFurther: false, rows });
+    if (rows.length > 0) sections.push({ of, isFurther: false, isCheckedOut: false, rows });
   }
   const further = lineRows("trunk", older);
   const last = sections.at(-1);
   if (further.length > 0 && last?.of === "trunk") last.rows.push(...further);
-  else if (further.length > 0) sections.push({ of: "trunk", isFurther: true, rows: further });
+  else if (further.length > 0) sections.push({ of: "trunk", isFurther: true, isCheckedOut: false, rows: further });
   return sections;
 }
 
@@ -161,10 +164,17 @@ export function rowHeight(row: TreeRow): number {
   return row.kind === "twig" ? NAME_HEIGHT + COMMIT_HEIGHT : row.kind === "live" ? NAME_HEIGHT : COMMIT_HEIGHT;
 }
 
-/** The rows of `sections` as one column of known heights, the name of each line over its newest commit and each older day over its first one. */
+/** The heading over the checked-out branch's commits says today itself, where the first of them is of today. */
+export function beginsToday({ isCheckedOut, rows }: TreeSection, now = new Date()): boolean {
+  const newest = rows.find((row) => row.kind === "commit");
+  return isCheckedOut && newest?.kind === "commit" && calendarDaysBetween(Date.parse(newest.commit.isoTime), now.getTime()) === 0;
+}
+
+/** The rows of `sections` as one column of known heights, the name of each line over its newest commit and the days as `daysOfLine` names them. */
 export function treeItems(sections: readonly TreeSection[], now = new Date()): { items: ListItem[]; rows: TreeRow[] } {
   const items: ListItem[] = [];
   const rows: TreeRow[] = [];
+  const days = daysOfLine(now);
   for (const [at, section] of sections.entries()) {
     const name = section.isFurther ? "further" : section.of;
     const heading: ListItem = { kind: "section", key: `section ${name}`, height: NAME_HEIGHT, at };
@@ -172,11 +182,14 @@ export function treeItems(sections: readonly TreeSection[], now = new Date()): {
     // The checked-out branch has nothing of its own: a line says so in the place of its commits.
     if (section.rows.length === 0) items.push(heading, { kind: "held", key: `held ${name}`, height: COMMIT_HEIGHT });
     const own = ownFrom(section);
-    const days = daysOfLine(now);
+    if (at > 0) days.beginsLine();
     for (const [place, row] of section.rows.entries()) {
-      if (place === own) items.push(heading);
+      if (place === own) {
+        items.push(heading);
+        if (beginsToday(section, now)) days.saysToday();
+      }
       if (row.kind === "commit" && days.begins(row.commit.isoTime)) items.push({ kind: "day", key: `above ${row.key}`, height: COMMIT_HEIGHT, isoTime: row.commit.isoTime, at });
-      const isOffDay = row.kind !== "more" && row.kind !== "live" && days.isOff(row.commit.isoTime);
+      const isOffDay = row.kind === "commit" ? days.isOff(row.commit.isoTime) : (row.kind === "twig" || row.kind === "inner") && days.beside(row.commit.isoTime);
       items.push({ kind: "row", key: row.key, height: rowHeight(row), index: rows.length, isOffDay });
       rows.push(row);
     }

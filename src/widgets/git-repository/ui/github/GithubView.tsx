@@ -20,9 +20,10 @@ import type { LaneInk } from "../../lib/tree/inks";
 import type { Github } from "../../model/github/use-github";
 import { NONE_MEANWHILE, useOpenedCommit, type NameCommit } from "../../model/use-opened-commit";
 import type { ListHandle } from "../files/use-file-rows";
-import { useIsSideFolded } from "../HeadLine";
+import { HeadLine } from "../HeadLine";
 import { CommitPane } from "../pane/CommitPane";
 import { readingPlace } from "../pane/reading-place";
+import { useIsSideFolded } from "../PlacesOver";
 import { LIST_ALONE, LIST_AND_PAGE } from "../section-class";
 import { BranchCheckRows, rowKey } from "./BranchCheckRows";
 import { CommitElsewhere } from "./CommitElsewhere";
@@ -189,6 +190,7 @@ export function GithubView({ vaultPath, ownName, github, inks, commit: addressed
         onClickCapture={list.onClickCapture}
         className={cn("@container/list", gitListColumn(isSideFolded), commitShown === null && LIST_ALONE, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-[calc(var(--git-edge)-var(--area-gap))]" : "@max-fold/page:mb-0 @max-fold/page:px-0")}
       >
+        <HeadLine kind="github" className={away} />
         <div
           ref={keptScroll}
           data-testid="git-column"

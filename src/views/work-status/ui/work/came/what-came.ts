@@ -1,6 +1,9 @@
 import type { Report, ReportAsked, Section, TaskEnd, WhatCame } from '@/shared/contract/task-asks';
 import type { RowGlyph } from '@/widgets/work-monitor';
 
+import type { TaskChangesRead } from '../../../model/work/changes-reader';
+import { rowChecksOf, type RowChecks } from './checks-seen';
+
 
 /** How the block's head names the end. `atMs` is `null` where the kept time is that of the beginning. */
 export type CameHead = EndedHead | { is: 'worked-on'; atMs: number };
@@ -67,6 +70,8 @@ export const isCalm = (says: RowSays | null): boolean =>
   says === null || says.is === 'finished-at' || (says.is === 'report' && says.leftOut.is === 'none' && says.notChecked.is === 'none');
 
 export type RowSays =
+  /** `report`: what the agent says is missing, where it says something. */
+  | { is: 'checks'; checks: RowChecks; report: Extract<RowSays, { is: 'report' }> | null }
   | { is: 'report'; leftOut: RowSection; notChecked: RowSection }
   | { is: 'failed' | 'left' | 'not-heard' }
   | { is: 'failed-at' | 'stopped-at' | 'finished-at'; atMs: number };
@@ -93,6 +98,18 @@ export function rowCameOf({ came, report: asked }: Pick<TaskEnd, 'came' | 'repor
   if (!isUnread(came)) return { isUnread: false, glyph: tellsEnd ? glyph : null, says: tellsEnd ? readSays(head) : null, ageOfMs: null };
   const says = unreadSays(came, head, asked);
   return { isUnread: true, glyph, says, ageOfMs: says === null || 'atMs' in says ? null : head.atMs };
+}
+
+const TELLS_ITS_END: ReadonlySet<RowSays['is']> = new Set<RowSays['is']>(['failed', 'left', 'not-heard', 'failed-at', 'stopped-at']);
+
+/** `came` with the checks that stand against it ahead: what Atlas saw weighs more than what the agent says. An end that went wrong comes first. */
+export function withChecks(came: RowCame | null, { came: end, checks }: Pick<TaskEnd, 'came' | 'checks'>, changes: TaskChangesRead | null): RowCame | null {
+  const says = came?.says ?? null;
+  if (says !== null && TELLS_ITS_END.has(says.is)) return came;
+  const seen = rowChecksOf(checks, changes, isUnread(end));
+  if (seen === null) return came;
+  const report = says?.is === 'report' && !isCalm(says) ? says : null;
+  return { isUnread: came?.isUnread ?? false, glyph: came?.glyph ?? null, says: { is: 'checks', checks: seen, report }, ageOfMs: came?.ageOfMs ?? Date.parse((end.lastEnded ?? end).at) };
 }
 
 /** The report behind it was given, so the row says how the later turn ended and not that a report is missing. */

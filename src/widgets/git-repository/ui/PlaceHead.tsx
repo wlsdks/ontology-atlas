@@ -8,7 +8,8 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import type { AgentState } from "../lib/agents-on-branches";
 import type { GitPlace } from "../lib/git-place";
 import { CutName } from "./CutName";
-import { HEAD_NAME, UNDER_SEARCH, useIsSideFolded } from "./HeadLine";
+import { HEAD_NAME, UNDER_SEARCH } from "./HeadLine";
+import { useIsSideFolded } from "./PlacesOver";
 import { PLACE_GLYPH } from "./side/place-glyph";
 
 /** How much of its end a name cut in the middle keeps. */

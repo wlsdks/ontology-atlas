@@ -1,10 +1,12 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import type { AgentStanding } from '@/shared/contract/task-asks';
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { agentTerminalOf, type Monitor, pageAsks, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
 
 import { asksSinceDone, rowStandingApart, withThoseAtWork, type RowStanding } from '../../../model/talk/row-standing';
 import { answeredAgentsOf } from '../../../model/work/answered-agents';
+import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import type { DeskState } from '../../../model/work/work-desk';
 import { workDesk } from '../desk';
 import { sawStandings } from '../left/NextStep';
@@ -31,12 +33,13 @@ export interface RowStandingsParts {
   rows: readonly WorkRow[];
   standings: Standings;
   spellOf: (row: WorkRow) => TaskSpell;
+  changesOf: (task: StartedTask) => TaskChangesRead | null;
   /** The open task, and what its conversation says of it. */
   open: { task: string | null; says: RowStanding | null };
 }
 
 /** What each row says of its agent: how it stands, whether it waits for the person, and what came of it. */
-export function useRowStandings({ monitor, state, rows, standings, spellOf, open }: RowStandingsParts) {
+export function useRowStandings({ monitor, state, rows, standings, spellOf, changesOf, open }: RowStandingsParts) {
   const { sessionsReadAtMs, nowMs } = monitor;
   const asks = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().asks);
   const standsOf = (row: WorkRow): RowStanding | null => {
@@ -59,7 +62,7 @@ export function useRowStandings({ monitor, state, rows, standings, spellOf, open
     const heard = standsOf(row);
     const stands = asksSinceDone(heard, waitsForPerson(row.session), sessionsReadAtMs, nowMs) ? null : heard;
     const isWaiting = stands ? stands.is === 'waits' : waitsForPerson(row.session) || isAsked(row);
-    return cameInRow(row.task, ends.get(row.key), { session: row.session, spell: spellOf(row), stands, waits: isWaiting, isStopping: state.stopping.has(row.key) });
+    return cameInRow(row.task, ends.get(row.key), { session: row.session, spell: spellOf(row), stands, waits: isWaiting, isStopping: state.stopping.has(row.key) }, changesOf(row.task));
   };
   const thatRun = useTasksThatRun(rows, monitor);
   const restOf = (row: WorkRow) => {

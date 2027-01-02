@@ -22,7 +22,7 @@ import { ListNotice } from "./files/ListNotice";
 import { useFileRows, type ListHandle } from "./files/use-file-rows";
 import { NO_WORDS, type RowWords } from "./files/use-row-words";
 import { ListLine } from "./ListLine";
-import { useIsSideFolded } from "./HeadLine";
+import { useIsSideFolded } from "./PlacesOver";
 import { LinesPane, type PaneHandle } from "./pane/LinesPane";
 import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
 import { useWidth } from "./use-width";

@@ -22,6 +22,7 @@ use crate::answers::{
     TaskAccount, TaskRules, TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{kept_words, proposed, typed};
+use crate::checks_seen::{KeptChecks, ReadsCommands};
 use crate::destination::{Destination, Makes, Occupied, uncommitted_in};
 use crate::git::FindBase;
 use crate::kept_lines::{KeptLine, KeptLines};
@@ -209,6 +210,8 @@ pub struct StartedWork {
     tickets: Arc<OnceLock<Arc<dyn WritesTickets>>>,
     /// The same.
     watch: Arc<OnceLock<Arc<dyn WatchesCalls>>>,
+    /// The same. Without it no check is known.
+    commands: Arc<OnceLock<Arc<dyn ReadsCommands>>>,
 }
 
 #[derive(Default)]
@@ -287,6 +290,8 @@ struct Task {
     opens: Opens,
     last_turn: Option<KeptTurn>,
     came: Option<KeptEnd>,
+    /// `None` for one that no agent ran a turn in, and for one of a build that did not note them.
+    checks: Option<KeptChecks>,
     branch: String,
     folder: PathBuf,
     account: Option<Account>,
@@ -380,6 +385,7 @@ impl StartedWork {
             talks: Arc::default(),
             tickets: Arc::default(),
             watch: Arc::default(),
+            commands: Arc::default(),
         }
     }
 
@@ -396,6 +402,11 @@ impl StartedWork {
     /// Has `watch` hear the calls of every agent that is opened from then on, once for a run of Atlas.
     pub fn watch_calls_with(&self, watch: Arc<dyn WatchesCalls>) {
         let _ = self.watch.set(watch);
+    }
+
+    /// Has `commands` tell the checks of every agent that is opened from then on, once for a run of Atlas.
+    pub fn read_commands_with(&self, commands: Arc<dyn ReadsCommands>) {
+        let _ = self.commands.set(commands);
     }
 
     fn write_ticket(&self, ask: &Ask, folder: &Path) {
@@ -425,6 +436,7 @@ impl StartedWork {
             task,
             folder.to_path_buf(),
             talks,
+            self.commands.get().cloned(),
             Arc::downgrade(&self.held),
         )))
     }
@@ -755,6 +767,7 @@ impl StartedWork {
             opens,
             last_turn: None,
             came: None,
+            checks: None,
             folder: destination.folder.clone(),
             branch,
             account,

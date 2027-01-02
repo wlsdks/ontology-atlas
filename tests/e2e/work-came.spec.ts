@@ -18,7 +18,7 @@ const longReport: WhatCame["told"] = {
     whole: "yes",
   },
 };
-const endOf = (id: string): TaskEnd => ({ task: TASK, report: "yes", came: { id, at: new Date(Date.now() - 720_000).toISOString(), how: { kind: "at-rest", stillRuns: "nothing" }, told: longReport, settled: "not", since: "nothing", lastEnded: null } });
+const endOf = (id: string): TaskEnd => ({ task: TASK, report: "yes", checks: null, came: { id, at: new Date(Date.now() - 720_000).toISOString(), how: { kind: "at-rest", stillRuns: "nothing" }, told: longReport, settled: "not", since: "nothing", lastEnded: null } });
 const standing = (patch: Partial<AgentStanding>): AgentStanding => ({ task: TASK, terminal: TERMINAL, hears: "yes", stands: "works", turnEndedAt: null, ...patch });
 
 test("an end shows as the stream says that the agent rests, leaves the files in sight, and opens a named one", async ({ page }) => {
@@ -52,4 +52,31 @@ test("behind a report that still stands, the block and the row say how the later
   await expect(page.getByTestId("work-came-lines")).toHaveText("It worked on after this and failed 6 min ago. It gave no new report.");
   await expect(page.getByTestId("work-came-section").first()).toBeVisible();
   await expect(workRows(page).first().getByTestId("work-task-state")).toHaveText(/failed 6 min/i);
+});
+
+test("what Atlas saw of the checks stands above the report and ahead of it in the row, and leaves the files in sight", async ({ page }) => {
+  await openShop(page, { width: 1512, height: 800 });
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const end = endOf("one");
+  await setTold(page, { ends: [{ ...end, checks: {
+    runs: [
+      { kind: "typecheck", command: "pnpm typecheck", beganAt: at(0), endedAt: at(0), editsFirst: false, outcome: { kind: "passed", tests: null } },
+      { kind: "test", command: "pnpm test -- cart 2>&1 | tail -20", beganAt: at(0), endedAt: at(0), editsFirst: false, outcome: { kind: "failed", tests: 3 } },
+    ],
+    commands: 14, heard: "all", tookAwayAt: null, editedAt: null,
+  } }] });
+  await standsNow(page, standing({ stands: "answered", turnEndedAt: new Date().toISOString() }));
+
+  const checks = page.getByTestId("work-checks");
+  await expect(checks.getByTestId("work-checks-row")).toContainText("3 tests failed");
+  await expect(workRows(page).first().getByTestId("work-task-state")).toHaveText(/^3 tests failed/);
+  // A failure is settled before the work is committed, and what the agent says comes behind both.
+  const cards = [checks, page.getByTestId("work-left"), page.getByTestId("work-came")];
+  const [seen, left, came] = await Promise.all(cards.map(async (each) => (await each.boundingBox())!));
+  expect(left.y - seen.y - seen.height, "a gap between the two cards").toBeCloseTo(8, 0);
+  expect(came.y - left.y - left.height, "a gap between the two cards").toBeCloseTo(8, 0);
+  await expect(page.getByTestId("work-file").last()).toBeInViewport({ ratio: 1 });
+  await checks.getByTestId("work-checks-passed").click();
+  await expect(checks.getByTestId("work-checks-command")).toHaveText(["pnpm test -- cart 2>&1 | tail -20", "pnpm typecheck"]);
+  await expect(page.getByTestId("work-file").last()).toBeInViewport({ ratio: 1 });
 });
