@@ -204,7 +204,7 @@ export async function acquireSlot({
       // One that was killed took the jobs it had with it.
       const killed = rows.filter((row) => row.state === 'stale' && row.slot !== WHOLE_STEP_SLOT);
       for (const row of killed) if (row.slot !== slot) rmSync(holderFile(directory, row.slot), { force: true });
-      onTaken({ needsNewPool: besideOnes.length === 0 || killed.length > 0 });
+      onTaken({ isFirst: besideOnes.length === 0, needsNewPool: besideOnes.length === 0 || killed.length > 0 });
       return { slot, lock };
     }
     return null;
@@ -354,7 +354,7 @@ export async function inHeavySlot({ name, env = process.env, cwd = process.cwd()
   let pool = null;
   const lease = await acquireSlot({
     directory, count, holder, waitMs: waitLimit(env), onWait, alone, needs, ...(room ? { room } : {}),
-    onTaken: ({ needsNewPool }) => { pool = joinPool({ directory, jobs: buildJobs(env), isNew: needsNewPool }); },
+    onTaken: ({ isFirst, needsNewPool }) => { pool = joinPool({ directory, jobs: buildJobs(env), isNew: needsNewPool, isFirst }); },
   });
   const waited = (lease.waitedMs / 1000).toFixed(1);
   if (lease.slot === null) {

@@ -51,7 +51,14 @@ Three cold builds at once: to be measured.
 
 An agent's build in an older checkout knows no pool and may start six compilers of its own beside ours. A
 build that was killed took its tokens with it, so the next step makes a new pool, and until the builds
-with the old pipe end both count. The worst case is counted in
+with the old pipe end both count.
+
+Each pool has a name of its own. At first a new one took the old one's name, and a measurement showed what
+that does: a step with several builds held the old pipe, another step made the new one and left, and a pipe
+that nobody holds open loses its tokens. The long step's next build opened the name, found no token and
+compiled one crate at a time for minutes. Nothing was wrong in its result, so no check could fail.
+
+The worst case is counted in
 [Development checks](../../DEVELOPMENT-CHECKS.md).
 
 ## What we compared it with

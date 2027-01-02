@@ -6,43 +6,63 @@
  * to end, and all together start hardly more than one build alone would.
  *
  * A build that is killed takes the tokens it held with it. So the pool is made anew by a step that finds no
- * other at work, or finds the holder file that a killed or stopped one left. With an empty pool, or none, a build goes on with its own job or with `CARGO_BUILD_JOBS`, and never waits.
+ * other at work, or finds the holder file that a killed or stopped one left. With an empty pool, or none, a
+ * build goes on with its own job or with `CARGO_BUILD_JOBS`, and never waits.
+ *
+ * Each pool has a name of its own, and `build-jobs` is a link to the newest. A step keeps to the pool it
+ * joined: a pipe that nobody holds open loses its tokens, so the newest may be empty once its step has left.
  */
 import { spawnSync } from 'node:child_process';
-import { closeSync, constants, openSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { closeSync, constants, lstatSync, openSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeSync } from 'node:fs';
 import path from 'node:path';
 
-const pipeOf = (directory) => path.join(directory, 'build-jobs');
+const NEWEST = 'build-jobs';
+const newestOf = (directory) => path.join(directory, NEWEST);
 
-const isPipe = (file) => statSync(file, { throwIfNoEntry: false })?.isFIFO() === true;
+/** The pipe the link names, or null where there is none. */
+function newestPipe(directory) {
+  const link = newestOf(directory);
+  if (lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink() !== true) return null;
+  const pipe = path.join(directory, readlinkSync(link));
+  return statSync(pipe, { throwIfNoEntry: false })?.isFIFO() === true ? pipe : null;
+}
 
 /** Opened for both, so that the pipe keeps its tokens while this process lives and neither end waits. */
 const open = (file) => openSync(file, constants.O_RDWR);
 
-/** Puts a full pool in the place of the one that is there; what uses that one goes on with it. */
+/** Makes a full pool the newest; what uses an older one goes on with that. */
 function makePool(directory, jobs) {
-  const made = `${pipeOf(directory)}.${process.pid}`;
-  rmSync(made, { force: true });
-  if (spawnSync('mkfifo', ['-m', '600', made]).status !== 0) return null;
-  const pool = open(made);
+  const pipe = `${newestOf(directory)}-${randomUUID()}`;
+  if (spawnSync('mkfifo', ['-m', '600', pipe]).status !== 0) return null;
+  const pool = open(pipe);
   // A build has one job of its own.
   writeSync(pool, '+'.repeat(Math.max(0, jobs - 1)));
-  renameSync(made, pipeOf(directory));
-  return pool;
+  symlinkSync(path.basename(pipe), `${pipe}.link`);
+  renameSync(`${pipe}.link`, newestOf(directory));
+  return { pipe, pool };
+}
+
+function removePools(directory) {
+  for (const name of readdirSync(directory)) if (name.startsWith(NEWEST)) rmSync(path.join(directory, name), { force: true });
 }
 
 /**
- * Joins the pool of `directory`, or makes it where `isNew` or where there is none. `env` tells cargo of
- * it, and is empty where no pipe can be made: cargo then counts its jobs by itself.
+ * Joins the newest pool of `directory`, or makes one where `isNew` or where there is none. The first
+ * step, with nobody beside it, clears the older ones. `env` tells cargo of the pool, and is empty where no
+ * pipe can be made: cargo then counts its jobs by itself.
  */
-export function joinPool({ directory, jobs, isNew }) {
-  let pool = !isNew && isPipe(pipeOf(directory)) ? open(pipeOf(directory)) : makePool(directory, jobs);
+export function joinPool({ directory, jobs, isNew, isFirst = false }) {
+  if (isFirst) removePools(directory);
+  const newest = isNew ? null : newestPipe(directory);
+  const joined = newest === null ? makePool(directory, jobs) : { pipe: newest, pool: open(newest) };
+  let pool = joined?.pool ?? null;
   const leave = () => {
     if (pool !== null) closeSync(pool);
     pool = null;
   };
   return {
-    env: pool === null ? {} : { CARGO_MAKEFLAGS: `-j${jobs} --jobserver-auth=fifo:${pipeOf(directory)}` },
+    env: joined === null ? {} : { CARGO_MAKEFLAGS: `-j${jobs} --jobserver-auth=fifo:${joined.pipe}` },
     leave,
   };
 }

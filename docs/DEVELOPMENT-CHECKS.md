@@ -128,8 +128,8 @@ Rust step, since one would test the programs of the other.
 
 A build that is killed takes its tokens with it. The pool is made anew when a
 step starts and no other is at work, or when it finds the holder file that a
-killed, stopped or silent step left. With an empty pool a build goes on with one
-job; with no pipe cargo makes a pool of its own, as large as `CARGO_BUILD_JOBS`.
+killed, stopped or silent step left. Each pool has a name of its own, and a step
+keeps to the one it joined. With an empty pool a build goes on with one job; with no pipe cargo makes a pool of its own, as large as `CARGO_BUILD_JOBS`.
 Neither waits for ever.
 
 How many compilers that gives on an 18-core Mac: the pool's five tokens, and one

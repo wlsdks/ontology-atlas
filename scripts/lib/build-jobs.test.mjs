@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { closeSync, constants, mkdtempSync, openSync, readSync, rmSync } from 'node:fs';
+import { closeSync, constants, mkdtempSync, openSync, readdirSync, readSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -37,6 +37,23 @@ describe('the pool of compile jobs', { skip: process.platform === 'win32' && 'no
     assert.equal(takesAll(next), 5);
     killed.leave();
     next.leave();
+  }));
+
+  it('stays full for a step at work when another made one anew and left', inScratch((directory) => {
+    const long = joinPool({ directory, jobs: 6, isNew: true });
+    const next = joinPool({ directory, jobs: 6, isNew: true });
+    next.leave();
+    assert.equal(takesAll(long), 5);
+    long.leave();
+  }));
+
+  it('goes once a step finds nobody beside it', inScratch((directory) => {
+    for (const isNew of [true, true, true]) joinPool({ directory, jobs: 6, isNew }).leave();
+    assert.equal(readdirSync(directory).length, 4);
+    const first = joinPool({ directory, jobs: 6, isNew: true, isFirst: true });
+    assert.equal(readdirSync(directory).length, 2);
+    assert.equal(takesAll(first), 5);
+    first.leave();
   }));
 
   it('is made where there is none yet', inScratch((directory) => {
