@@ -55,13 +55,13 @@ environment:
 
 ## In short
 
-We rewrote the instructions of seven AI agents around their own past failures, to see whether they would do better.
-This pilot ran old and new instructions twice each in eight cases. The new ones had the higher mean in seven, and in
-five of these both new runs beat both old ones. The agent that audits the repository did not improve.
+To see whether AI agents would do better, we changed the instructions of seven around their own past failures. This
+pilot ran old and new instructions twice each in eight cases, and once each in two more. In the eight, the new ones
+had the higher mean in seven, and in five both new runs beat both old ones. The repository auditor did not improve.
 
-Three of the eight no longer count. The planner's and the auditor's scores were withdrawn the same day, because their
-lists of right answers were unsound. In the other five the new instructions lead, but their author already knew those
-cases. That shows that an agent follows a new rule, not that it copes with new work.
+Three of the eight no longer count: the planner's and the auditor's scores were withdrawn the same day, because their
+answer lists were unsound. In the other five the new instructions lead, but their author knew those cases. That shows
+that agents follow a new rule, not that they cope with new work.
 
 ## Why we asked
 
@@ -90,8 +90,9 @@ measure the load.
 
 ## What we found
 
-The new instructions are ahead in every row but the last. Each cell gives points, then their share of full marks in
-percent. Shares of different cases are not on one scale:
+The new instructions are ahead in every row but the last. Ten cases are listed. Eight have two runs of each text, and
+two have one. The five agents of the title are the rows without a star, whose scores still stand. Each cell gives
+points, then their share of full marks in percent. Shares of different cases are not on one scale:
 
 | Role and case | Full marks | Old instructions | New instructions | Both new ahead of both old |
 |---|---|---|---|---|
@@ -108,18 +109,19 @@ percent. Shares of different cases are not on one scale:
 
 \* Withdrawn later the same day. In the planner's lists, some lines paid for doing what the new instructions say. The
 auditor's list took past deletions for the truth. A judge that had passed a test of its own later preferred the old
-planner's plans 8 times and the new one's 6. The Follow-up at the end links that test.
+planner's plans 8 times and the new one's 6. The Follow-up at the end links that test. It says "repo-inspector" for
+the auditor, "brief" for the instructions and "answer keys" for the lists.
 
 ### What the new instructions did not repair
 
 The code reviewer shows how far the gain goes. Its case was one page of the app. With the old instructions it earned 1
 and 0 of 5 points, with the new ones 3 and 3. But no reviewer, old or new, saw that opening a conversation could end
-the work of another one, or that the last row left no way on.
+the work of another one, or that the last row offered no way to go on.
 
 Other faults stayed too:
 
-- No plan for splitting the work weighed the agent's own sandbox against building one. The real feature later removed
-  the one it had built.
+- A coding agent comes with a sandbox, which limits what it can touch. No plan for splitting the work weighed using
+  that against building one of our own. The real feature later removed the one it had built.
 - No plan for the improvements tab showed every measured habit against its limit.
 - The auditor found 2 to 4 of 46 files with either text.
 
@@ -141,18 +143,20 @@ again from the judges' remarks, so the text in use is not the text that was scor
 branch when we wrote this.
 
 The next comparison has to use the fixed exam that we wrote afterwards, with five subjects of 100 points each and a
-list of answers that never changes. It needs three runs of each text, two judges, and ranges that do not overlap. A
-subject that the author of the instructions has read does not count.
+list of answers that never changes. It needs three runs of each text and two judges, and the lowest score of the
+better text must lie above the highest of the other. A subject that the author of the instructions has read does not
+count.
 
 ## What this does not show
 
-- That the new instructions help with new work. Eight of ten cases were known to their author, and the scores of the
-  other two are withdrawn. So are those of two known cases of the planner and of the auditor's only case.
-- How much results vary. Each text had one or two runs in a case, and mostly one judge, which is the same model as the
-  agents it judged.
-- An outside view. The main session wrote both the instructions and the lists.
-- Anything about the auditor. Many of the deleted files may have protected something, so its list is in dispute. Two
-  other lines of its list were not scored.
+- The pilot does not show that the new instructions help with new work. Eight of ten cases were known to their author,
+  and the scores of the other two are withdrawn. So are those of two known cases of the planner and of the auditor's
+  only case.
+- We do not know how much results vary. Each text had one or two runs in a case, and mostly one judge, which is the
+  same model as the agents it judged.
+- The main session wrote both the instructions and the lists.
+- The auditor's result says little. Many of the deleted files may have protected something, so its list is in dispute.
+  Besides the 46 files, its list had two other lines, which were not scored.
 
 ## Details
 

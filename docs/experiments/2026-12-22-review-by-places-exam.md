@@ -81,8 +81,8 @@ way ran three times, and no two teams shared a member.
 
 The list of faults was fixed before these runs. It holds 51 faults worth 88 points: 19 faults of weight 1, 27 of
 weight 2 and 5 of weight 3. Two judges marked the reports without knowing who had written them, each in an order of
-its own. A fault counted 1, a half or 0, and a false claim cost 2 points. The scores below are averages of the two
-judges, as shares of 100.
+its own. A fault earned its full weight, half of it or nothing, and a false claim cost 2 points. The scores below are
+averages of the two judges, as shares of 100.
 
 We had also fixed how to decide. Overlapping ranges mean that no difference was shown, and the team is used only if
 its range stands clear of the single reviewer with three viewpoints.
@@ -94,7 +94,7 @@ files, and the runs ended between 22:26 and 22:52 KST on 2026-12-22. We did not 
 ## What we found
 
 The team met the condition. Its lowest run, 69.6, is above the highest run of the single reviewer with three
-viewpoints, 62.5:
+viewpoints, 62.5. Scores are shares of 100, and each way has three runs:
 
 | Way | Score of each run | Mean | Mean cost | Minutes |
 |---|---|---|---|---|
@@ -120,31 +120,37 @@ The nine reviews cost $62.51, without the judges.
 
 Commit 6cc06a83f9 makes the team our way to review a change that cannot be taken back, such as a public contract or
 what an agent may write. Every other change that needs a review kept one reviewer at this point. Two later tests moved
-that line, and they stand at the end of this post.
+that line. In the first, one reviewer that got the viewpoints one message at a time scored 63.1 against 70.7 for the
+team, whose reports new judges had marked again, and since then every review that we require goes to the team. In the
+second, no pair of viewpoints scored more than 64.0 where all three scored 73.6, so we keep three. The 73.6 counts
+everything that the three reports hold together, which is why it is above the 70.9 of the team's final report. The
+main session, the agent that hands out the work, now joins the reports and drops nothing. The fourth agent is added
+only where a change cannot be taken back. The Follow-up lines at the end link both tests. They say "places" for the
+viewpoints, "finisher" for the fourth agent and "one-way changes" for those that cannot be taken back.
 
 ## What this does not show
 
-- That the order holds for other changes. This is one change, and we claim nothing beyond it.
-- A list of faults that is neutral. It was collected from eight earlier reviews of this change, and some of those came
-  from teams with these same viewpoints. By our record, 15 to 16 % of what those reviews had found came only from such
-  teams.
-- What made the team better. It spent about 2.5 times the money of the single reviewer with three viewpoints. No
-  single reviewer got that budget, and no three reviewers ran without viewpoints, so separate agents, money and the
-  joining step cannot be told apart.
-- Fully blind judging. Six lines in three team reports mentioned "report 1" and the like. We removed them within three
-  minutes of the judges' start, and a judge may have seen some.
-- The setting we use now. The reviewers' instructions have since gone down to effort `high`, which was not tested.
-- Anything about plans. A second part of the test, on a product plan, was stopped before any report was scored,
-  because [its list had turned out to pay for form](2026-12-22-a-ruler-that-paid-obedience.md). What those runs cost
-  was not recorded.
-- The view of an outsider. The judges are the same model as the reviewers.
+- This is one change, and we claim nothing beyond it.
+- The list of faults leans towards teams. It was collected from eight earlier reviews of this change, and some of
+  those came from teams with these same viewpoints. By our record, 15 to 16% of what those reviews had found came only
+  from such teams.
+- We cannot say what made the team better. It spent about 2.5 times the money of the single reviewer with three
+  viewpoints. No single reviewer got that budget, and no three reviewers ran without viewpoints, so separate agents,
+  money and the joining step cannot be told apart.
+- The judging was not fully blind. Six lines in three team reports mentioned "report 1" and the like. We removed them
+  within three minutes of the judges' start, and a judge may have seen some.
+- The reviewers' instructions have since gone down to effort `high`, which was not tested here.
+- Half of the test did not run. A second part of the test, on a product plan, was stopped before any report was
+  scored, because [its list had turned out to pay for form](2026-12-22-a-ruler-that-paid-obedience.md). What those
+  runs cost was not recorded.
+- The judges are the same model as the reviewers.
 
 ## Sources
 
 - The local experiment archive, which is not public: the rule as fixed, the scripts that set up, ran, blinded and
   scored the test, the list of faults, the marks of both judges, and the logs of the runs. Scores, costs and minutes
   were computed again from these.
-- The running notes of the experiment, for the lines that gave the teams away and for the 15 to 16 %.
+- The running notes of the experiment, for the lines that gave the teams away and for the 15 to 16%.
 
 Written by AI agents from the sources above.
 

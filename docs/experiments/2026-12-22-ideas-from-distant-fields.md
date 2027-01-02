@@ -54,8 +54,8 @@ app page than looking close to the problem. AI agents built ten working pages fo
 idea, and four judges, also AI agents, each kept three. All 12 picks went to the nearby ideas. A second step, taking
 things away from the finished pages, came out level at 10 judgements to 10.
 
-We adopted neither. This was one practice case to try the method, which by our own rule is no result, and finding the
-distant ideas had cost $5.76 against $15.57 for the nearby ones.
+We adopted neither. This was one practice case to try the method, which by our own rule is no result. The race was
+also uneven: we spent $5.76 on finding the distant ideas and $15.57 on the nearby ones.
 
 ## Why we asked
 
@@ -87,8 +87,8 @@ The four judges took the person's place. Each saw the ten shortened pages in an 
 hid where the idea came from, pressed things, and chose three to keep. Separately, each page was compared with its own
 version from before the removal, in both orders.
 
-We had fixed the rule for winning first. Over four cases, distant ideas would win only with more than 60 % of the
-picks, and only if the most chosen page was both distant and new in at least two cases. Under 40 % was a loss. Before
+We had fixed the rule for winning first. Over four cases, distant ideas would win only with more than 60% of the
+picks, and only if the most chosen page was both distant and new in at least two cases. Under 40% was a loss. Before
 those four came one pilot, which was allowed to change the method and would then not count. It did change it: before
 any page was judged, we added the removal and made the condition for winning stricter.
 
@@ -98,7 +98,8 @@ load.
 
 ## What we found
 
-All four judges kept the same three pages, and all three came from nearby ideas:
+All four judges kept the same three pages, and all three came from nearby ideas. A pick is one page that one judge
+kept, so there are 12. Each judge also named one page as the worst and one as a new way of seeing the work:
 
 | | Nearby ideas | Distant ideas |
 |---|---|---|
@@ -107,7 +108,7 @@ All four judges kept the same three pages, and all three came from nearby ideas:
 | Votes for worst page | 0 | 4, all for one page |
 | Votes for a new way of seeing the work | 0 | 4, all for one page |
 
-No pick at all is far under the 40 % that our rule calls a loss, though a pilot could not decide that. Because the
+No pick at all is far under the 40% that our rule calls a loss, though a pilot could not decide that. Because the
 judges chose alike, the result is closer to one opinion than to twelve. If the two kinds were equally good, one judge
 would pick three nearby pages by chance 1 time in 12.
 
@@ -117,34 +118,36 @@ and says little about the work as a whole.
 
 ### Taking things away
 
-Removal came out level over all pages. The nearby pages were liked more after it and the distant pages less:
+Each of the ten pages was compared with its earlier version twice, once in each order. Over all pages the removal came
+out level. The nearby pages were liked more after it and the distant pages less:
 
-| | Preferred after removal | Preferred before | Split |
+| | Preferred after removal | Preferred before | The two orders disagreed |
 |---|---|---|---|
 | Judgements, all pages | 10 | 10 | |
 | Judgements, nearby pages | 7 | 3 | |
 | Judgements, distant pages | 3 | 7 | |
-| Pages where both orders agreed | 4 | 4 | 2 |
+| Pages, by both orders together | 4 | 4 | 2 |
 
 The pilot cost $68.27: $47.27 to build the pages, $13.77 for the removal, $1.63 for the four judges and $5.60 for
-comparing each page with its earlier version.
+comparing each page with its earlier version. Our record does not say whether the cost of finding the ideas is part of
+the $47.27.
 
 ## What we changed
 
 Nothing. Neither the distant fields nor the removal became a step in our work or a job for an agent.
 
-We also did not run the four cases that would have counted. After 0 of 12 we saw little chance of passing 60 %, and
+We also did not run the four cases that would have counted. After 0 of 12 we saw little chance of passing 60%, and
 they would have cost an estimated $250. That was a decision about money, and it settles nothing about the idea.
 
 ## What this does not show
 
-- That distant fields are useless. This is one case with five pages of each kind.
-- A fair race. The rule promised both sides the same money. Up to the choice of the five ideas, the nearby side spent
-  $15.57 in 21 calls and the distant side $5.76 in 24.
-- How the distant pages would have done untouched. The judges saw the pages after the removal, which may have hurt the
-  distant ones. The ten original pages were never judged together.
-- What a person would choose. The judges are the same model as the makers and may like what is familiar to it.
-- Whether the distant ideas were new. Our rule asks for that check, and we did not make it in the pilot.
+- The pilot cannot say that distant fields are useless. It is one case with five pages of each kind.
+- The race was not fair. The rule promised both sides the same money. Up to the choice of the five ideas, the nearby
+  side spent $15.57 in 21 calls and the distant side $5.76 in 24.
+- We do not know how the distant pages would have done untouched. The judges saw the pages after the removal, which
+  may have hurt the distant ones. The ten original pages were never judged together.
+- No person chose. The judges are the same model as the makers and may like what is familiar to it.
+- We did not check whether the distant ideas were new, although our rule asks for it.
 
 ## Sources
 

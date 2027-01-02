@@ -54,10 +54,10 @@ environment:
 
 ## In short
 
-We wanted to know whether an AI agent that plans a page does better when it is asked again, one question per message.
-On paper it does: a judge that did not know which plan was which preferred the last plan to the first 18 to 0. The
-same questions written into its instructions made hardly any difference. Pages built from both plans came out level, 6
-to 6. So our judge of plans does not tell which page a person would keep.
+We wanted to know whether an AI agent that plans a page does better when asked again, one question per message. On
+paper it does: a judge that did not know which plan was which preferred the last plan to the first 18 to 0. The same
+questions written into its instructions made hardly any difference. Pages built from both plans came out level, 6
+to 6. So our judge of plans does not tell which page is kept by a judge in the person's place.
 
 We now ask the questions one by one and keep both plans. Trying both as pages is untested. The test covers three
 requests, and every judge was the same model as the planner.
@@ -88,7 +88,7 @@ problem is, seen from another place:
 | Old instructions | The instructions of that morning; one message |
 
 The judge of the plans had earlier passed a test of its own, in which it had to turn down plans without substance. It
-read every two plans in both orders, so 18 judgements are nine pairs. To see whether the mere mention of the places
+read each pair of plans in both orders, so 18 judgements are nine pairs. To see whether the mere mention of the places
 would win it over, we also gave it plans with empty mentions. They did not sway it in 8 of 8 trials.
 
 For two of the three runs of each request, we then had one page built from the first plan and one from the last, both
@@ -105,7 +105,7 @@ did not measure the load.
 
 Plans written after the three messages beat the first plan and the old instructions in every judgement. They also beat
 the plans whose instructions already held the three places. Written into the instructions, the places made hardly any
-difference:
+difference. Each row counts 18 judgements, and "won" means that the plan named first was preferred:
 
 | Judging the plans | Won | Lost | Equal |
 |---|---|---|---|
@@ -116,6 +116,9 @@ difference:
 | Places written down against the old instructions | 6 | 4 | 8 |
 
 ### As pages, the two plans drew
+
+Two pairs of pages were built for each request, and each pair was judged in both orders. Added up, the last plan won 6
+judgements and lost 6, but the requests differ:
 
 | Using the pages: last plan against first | Won | Lost |
 |---|---|---|
@@ -150,16 +153,17 @@ had added up the turns.
 
 ## What this does not show
 
-- That led plans make better pages. The pages came from the planner without instructions, and none was built from a
-  led plan.
-- A small difference between the pages. Three requests with two pairs of pages each could hide one.
-- What one long message would do. We only tested the places inside the role's instructions.
-- Why the single agent beat the team. No single agent had that money without the messages, and only two of the eight
-  sections got all four of them. Under an earlier wording of the question, the first five sections went 6 to 4 to the
-  single agent, and under the later one 4 to 6.
-- That the messages alone made the led plans better than the old instructions. The two sets of instructions differ in
-  other lines too.
-- What a person would say. No person judged, and all agents are one model.
+- We do not know whether led plans make better pages. The pages came from the planner without instructions, and none
+  was built from a led plan.
+- The pages may still differ. Three requests with two pairs of pages each could hide a small difference.
+- We did not try one long message that holds all the questions. We only tested the places inside the role's
+  instructions.
+- We do not know why the single agent beat the team. No single agent had that money without the messages, and only two
+  of the eight sections got all four of them. Under an earlier wording of the question, the first five sections went 6
+  to 4 to the single agent, and under the later one 4 to 6.
+- The messages may not be the only reason why led plans beat those from the old instructions. The two sets of
+  instructions differ in other lines too.
+- No person judged, and all agents are one model.
 
 ## Details
 

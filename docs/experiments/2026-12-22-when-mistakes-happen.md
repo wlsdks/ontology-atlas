@@ -91,8 +91,8 @@ of the record and up to four file names, and not the code. It filed 21 records a
 leaves 3,191.
 
 A mistake counts as serious if it loses data or gets it wrong, exposes something or is unsafe, or blocks the person.
-As a check, Opus filed 180 of the records again. It gave the same cause for 82.2% of them and the same moment for
-85.6%, and agreed on serious or not for 93.3%.
+As a check, Opus filed 180 of the records again. It gave the same cause for 82.2% of them and the same moment
+for 85.6%, and agreed on serious or not for 93.3%.
 
 Of the 2,862 repairs, 2,724 name an AI agent as co-author. That does not say who wrote which line.
 
@@ -101,9 +101,17 @@ Of the 2,862 repairs, 2,724 name an AI agent as co-author. That does not say who
 
 ## What we found
 
-Using a change once on the author's own machine shows 654 of all 3,191 mistakes (20.5%), but only 82 of the 883
-serious ones (9.3%). Among the serious ones are 304 that lost data or got it wrong. Four moments account for 215 of
-these (70.7%), and none of the four is the ordinary path. The table has the five commonest moments:
+Serious mistakes hide from the first look more often than others do. The last column counts those that show every
+time, at the first use on the author's own machine:
+
+| Mistakes | Found | Of these, show every time |
+|---|---|---|
+| All | 3,191 | 654 (20.5%) |
+| Serious | 883 | 82 (9.3%) |
+| Serious, with lost or wrong data | 304 | 25 (8.2%) |
+
+For the 304 with lost or wrong data, four moments account for 215 (70.7%), and none of the four is the ordinary path.
+The table has the five commonest moments:
 
 | When lost or wrong data shows | Mistakes, of 304 | Share |
 |---|---|---|
@@ -119,8 +127,8 @@ is gone without a word. It should have saved nothing over the new line until the
 
 ### Causes
 
-The causes are spread widely. These five are the commonest. All 18 stand under "Details", each with a question to ask
-or a check to run:
+The causes are spread widely. These five are the commonest, as shares of all 3,191 mistakes. All 18 stand under
+"Details", each with a question to ask or a check to run:
 
 | Cause | Mistakes | Share |
 |---|---|---|
@@ -133,7 +141,8 @@ or a check to run:
 ### Parts of the code
 
 How many of the repairs were serious differs widely between parts of the code. In the Rust code that reads Git and
-files, 69.9% of the repairs were for serious mistakes. In the code that draws the map it was 8.7%:
+files, 69.9% of the repairs were for serious mistakes. In the code that draws the map it was 8.7%. A repair that
+touches two parts counts in both, so the columns add up to more than the 2,862 repairs and the 883 serious mistakes:
 
 | Part | Repairs | Serious | Share | Share without security repairs |
 |---|---|---|---|---|
@@ -159,21 +168,20 @@ by the part of the code.
 
 ## What this does not show
 
-- Mistakes that nobody found.
-- What a person would meet. Several repairs came from deliberate searches, security audits above all. That enlarges
-  the class for tested protections and most of the serious shares by part.
-- How risky a part is to change. We counted repairs, and neither lines nor changes.
-- Small differences. The two models disagree on 32 of 180 causes and on 26 of 180 moments, so a few percent between
-  classes mean nothing. No person checked the filing.
-- The cause itself. The model read what the author had written about the mistake, cut short when long, and not the
-  code.
-- Several mistakes in one commit. Each message got one cause and one moment. A mistake that was found in a review and
-  repaired later can appear twice.
-- Blind reviews in general. Their shares describe four tasks, and one of these had been reviewed for only one model by
+- Mistakes that nobody found are missing.
+- The figures do not say what a person would meet. Several repairs came from deliberate searches, security audits
+  above all. That enlarges the class for tested protections and most of the serious shares by part.
+- A part's share does not say how risky the part is to change. We counted repairs, and neither lines nor changes.
+- Small differences should be ignored. The two models disagree on 32 of 180 causes and on 26 of 180 moments, so a few
+  percent between classes mean nothing. No person checked the filing.
+- The causes are second-hand. The model read what the author had written about the mistake, cut short when long, and
+  not the code.
+- A commit may hold several mistakes. Each message got one cause and one moment. A mistake that was found in a review
+  and repaired later can appear twice.
+- The shares of the blind reviews describe only four tasks, and one of these had been reviewed for only one model by
   then.
-- A trend. The window opens late on 23 October, and we compare no months.
-- Other projects. This is one repository, one machine and one run of the filing, and we wrote the app, the agents and
-  the scripts.
+- We show no trend. The window opens late on 23 October, and we compare no months.
+- This is one repository, one machine and one run of the filing, and we wrote the app, the agents and the scripts.
 
 ## Details
 

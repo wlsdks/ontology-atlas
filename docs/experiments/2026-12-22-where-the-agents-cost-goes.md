@@ -60,28 +60,28 @@ links:
 ## In short
 
 We wanted to know which part of two weeks of work by AI agents cost most, and what in it was waste. The agents that
-write code cost most: about $1,381 in 164 runs, and 52% of it paid for reading their own conversation again. The
-main sessions that hand out the work cost about $1,017, a fifth of it for merging, waiting and watching checks. No
-single large waste showed.
+write code cost most: about $1,381 in 164 runs, and 52% of it paid for reading their own conversation again. The main
+sessions that hand out the work cost about $1,017, a fifth of it for merging, waiting and watching checks. No single
+large waste showed.
 
-A main session now merges in the background and does not watch. We have not measured the effect. The figures are
-list prices, and the count has gaps: it holds no cost for four of the days and only ~$16 for three more, although
-pull requests merged then.
+A main session now merges in the background and does not watch. We have not measured the effect. The figures are list
+prices, and the count has gaps: it holds no cost for four of the days and only ~$16 for three more, although pull
+requests merged then.
 
 ## Why we asked
 
-Ontology Atlas is a desktop app in which people and AI agents keep one map of a codebase. AI agents also write it. A
-main session talks with the person, hands out work to helper agents and merges the result. It also edits some files
-itself. We wanted to cut cost where it is, not where we guessed it was.
+AI agents mostly write our app, Ontology Atlas, in which people and agents keep one map of a codebase. A main session
+talks with the person, hands out work to helper agents and merges the result. It also edits some files itself. We
+wanted to cut cost where it is, not where we guessed it was.
 
 ## How we tested
 
-Read-only scripts counted the local Claude Code transcripts of this repository for the 14 days to 2026-12-22,
-21:57 KST. Test runs of the agents themselves were left out.
+Read-only scripts counted the local Claude Code transcripts of this repository for the 14 days to 2026-12-22, 21:57
+KST. Test runs of the agents themselves were left out.
 
-We used list prices per million input tokens: $4 for Claude Opus 5.5 and 5.6, $2 for Claude Sonnet 5.5. Output costs
-5 times as much as input. A reply is one answer of the model, with its tool calls, and the scripts sorted each reply
-by patterns in the tools it called.
+We used list prices per million input tokens: $4 for Claude Opus 5.5 and 5.6, $2 for Claude Sonnet 5.5. Output costs 5
+times as much as input. A reply is one answer of the model, with its tool calls, and the scripts sorted each reply by
+patterns in the tools it called.
 
 At each reply the model reads the whole conversation again. What it has read before comes from a cache, at 0.05 times
 the input price. Writing new text to the cache costs 1.25 times the input price if it is kept for five minutes, and
@@ -92,8 +92,9 @@ files. We did not read the load.
 
 ## What we found
 
-Helper agents cost $2,378, and the coding agents took about $1,381 of it. Main sessions cost about $1,017. For both,
-reading the conversation again was more than half of the cost:
+Helper agents of all kinds cost $2,378. The coding agents, which are one kind, took about $1,381 of it. The rest went
+to other kinds, such as agents that review, plan or look things up. Main sessions cost about $1,017. For both, reading
+the conversation again was more than half of the cost. Each share is a part of its own column:
 
 | What was paid for | Coding agents | Main sessions |
 |---|---|---|
@@ -108,9 +109,9 @@ table has the corrected figures.
 ### Coding agents
 
 Of their 22,338 replies, 21,072 (94%) made exactly one tool call, and each of them read the whole conversation again.
-Joining calls would save less than that suggests, because new text and replies still have to be paid for. If replies
-that only read, followed by another reply, cost no reading again, the saving would be at most 13%. With half as many
-replies of every kind, it would be at most 26%.
+Joining calls would save less than that suggests, because new text and replies still have to be paid for. Suppose that
+every reply that only reads had been joined to the reply after it. That would save at most 13%. Half as many replies
+of every kind would save at most 26%.
 
 Our first count said that 41% of the cost came before an agent's first edit. It had missed the edits made through the
 shell. The right share is 13% ($183). Most of the cost, $1,080 (78%), lies between the first and the last edit, and
@@ -120,8 +121,8 @@ In 57 of the 164 runs, a further message came from the main session or another a
 cost after such a message was $399 (29%), and $197 of that (14%) followed a review that had found defects. Some
 messages brought new work, so this is not all rework.
 
-In 110 replies the cache was lost: they wrote again over 30% of what the reply before them had stored. That cost
-about $107 (7.8%). We did not establish why.
+In 110 replies the cache was lost: they wrote again over 30% of what the reply before them had stored. That cost about
+$107 (7.8%). We did not establish why.
 
 ### Main sessions
 
@@ -129,32 +130,32 @@ Merging, waiting and watching checks cost $211 (21%). The largest parts were loo
 ($61) and reading the log of a merge in progress ($50). $65 of the $211 went on replies that came straight after
 another reply of the same kind.
 
-Editing files themselves cost the main sessions $145 (14%). Ten of the 35 sessions held 90% of the cost. Reading again
-what lay above 200K tokens in a conversation cost $118.
+Editing files themselves cost the main sessions $145 (14%). Ten of the 35 sessions held 90% of the cost. Some
+conversations grew beyond 200K tokens. Reading the part above that again cost $118.
 
 ## What we changed
 
-A rule now tells a main session to run a merge in the background and not to watch it (commit `3e86555649`). The
-verdict `adopted` in this post's data means only that the rule is in place.
+A rule now tells a main session to run a merge in the background and not to watch it (commit `3e86555649`). Our
+records call this "adopted", which means only that the rule is in place.
 
 ## What this does not show
 
-- How much is waste. The savings are upper limits, and they overlap.
-- A cost per pull request. The transcripts hold no cost for 8 to 10 or 18 December (UTC) and only ~$16 for 15 to 17,
-  yet pull requests merged on those days. Work in other tools or profiles is not counted.
-- Exact kinds of work. Words in the text sorted messages and commands, so those splits are approximate.
-- Exact totals. The transcripts grew while we counted, and this session's were among them. Two outputs can differ by
-  a few dollars or replies.
-- What was billed, since these are list prices. The $1,381 also prices two Sonnet 5.5 runs as Opus. The table by role
-  below prices them right and adds up to $1,377.
-- Other projects. This is one repository, one machine and one window, and we wrote both the scripts and the agents.
+- We cannot say how much is waste. The savings are upper limits, and they overlap.
+- We give no cost per pull request. The transcripts hold no cost for 8 to 10 or 18 December (UTC) and only ~$16 for 15
+  to 17, yet pull requests merged on those days. Work in other tools or profiles is not counted.
+- The kinds of work are approximate. Words in the text sorted messages and commands.
+- The totals are not exact. The transcripts grew while we counted, and this session's were among them. Two outputs can
+  differ by a few dollars or replies.
+- These are list prices, and not what was billed. The $1,381 also prices two Sonnet 5.5 runs as Opus. The table by
+  role below prices them right and adds up to $1,377.
+- This is one repository, one machine and one window, and we wrote both the scripts and the agents.
 
 ## Details
 
 ### Helper agents by role and model: $2,378
 
-Each cell gives runs and cost. The script printed its 24 largest rows, which add up to $2,360. The other ~$18
-is not broken down. Five roles were renamed during the two weeks, so they stand here twice.
+Each cell gives runs and cost. The script printed its 24 largest rows, which add up to $2,360. The other ~$18 is not
+broken down. Five roles were renamed during the two weeks, so they stand here twice.
 
 | Role | What it does | Opus 5.5 | Opus 5.6 | Sonnet 5.5 |
 |---|---|---|---|---|
@@ -231,15 +232,15 @@ name of a role are not in it. Input that did not pass through the cache rounds t
 | Cut off: network, restart, limit | 5 | $17 | 1% |
 | A failed check | 9 | $15 | 1% |
 
-The runs also held 118 notices from their own background jobs, 61 reminders, 33 automatic summaries, 33 other
-texts and 2 interruptions.
+The runs also held 118 notices from their own background jobs, 61 reminders, 33 automatic summaries, 33 other texts
+and 2 interruptions.
 
 ### Main sessions: 35 sessions, 12,336 replies
 
-The scripts price every cache write at the five-minute rate. All those of the main sessions were of the one-hour
-kind, and all those of helper agents of the five-minute kind. The costs that five test runs reported themselves
-match only at twice the input price for the one-hour kind. We ran the scripts for the main sessions again at
-that price, over 12,347 replies by then. The "Corrected" columns hold the result.
+The scripts price every cache write at the five-minute rate. All those of the main sessions were of the one-hour kind,
+and all those of helper agents of the five-minute kind. The costs that five test runs reported themselves match only
+at twice the input price for the one-hour kind. We ran the scripts for the main sessions again at that price, over
+12,347 replies by then. The "Corrected" columns hold the result.
 
 | What was paid for | First count | Corrected |
 |---|---|---|
@@ -265,8 +266,8 @@ that price, over 12,347 replies by then. The "Corrected" columns hold the result
 | 200K to 300K | 4,627 | $349 (38%) | $380 (37%) |
 | Over 300K | 2,785 | $258 (28%) | $280 (28%) |
 
-Terminal sessions were 21 of the 35 ($888), desktop ones 2 ($15) and scripted ones 12 ($3). Reading again what
-lay above 100K tokens cost $312. Writing a whole conversation to the cache again cost $30 ($49 corrected).
+Terminal sessions were 21 of the 35 ($888), desktop ones 2 ($15) and scripted ones 12 ($3). Reading again what lay
+above 100K tokens cost $312. Writing a whole conversation to the cache again cost $30 ($49 corrected).
 
 | Merging, waiting, watching checks | Replies | First count | Corrected |
 |---|---|---|---|
@@ -294,24 +295,21 @@ The next table adds up to more than "Read and look" above. We did not note why.
 
 ### Counts we got wrong first
 
-- **Cost before the first edit: 41%.** The first script put $565 of the coding agents' cost there, because it
-  missed edits made through the shell. Counting those gives $183 (13%), and the median first edit moves from
-  reply 46 to 20.
-- **Runs that were continued.** The first count, 109 on a rerun, included automatic summaries and notices. A
-  second one skipped entries marked as automatic and found 27 runs and $241 (17%). Sorting by who sent the text
-  gives 57.
-- **Cost per pull request.** We divided $3,284 by 177, about $18.55. But 177 counts only commits on the main
-  branch whose title says that they merge a pull request. GitHub lists 601 merged, which gives about $5.46
-  each. We trust neither, for the reason under the limits.
+- **Cost before the first edit: 41%.** The first script put $565 of the coding agents' cost there, because it missed
+  edits made through the shell. Counting those gives $183 (13%), and the median first edit moves from reply 46 to 20.
+- **Runs that were continued.** The first count, 109 on a rerun, included automatic summaries and notices. A second
+  one skipped entries marked as automatic and found 27 runs and $241 (17%). Sorting by who sent the text gives 57.
+- **Cost per pull request.** We divided $3,284 by 177, about $18.55. But 177 counts only commits on the main branch
+  whose title says that they merge a pull request. GitHub lists 601 merged, which gives about $5.46 each. We trust
+  neither, for the reason under the limits.
 
 ## Sources
 
-- The output of the counting scripts: cost by role and model, replies and cache by role, messages to coding
-  agents and their reasons, cost of the main sessions, and their waiting. The transcripts are not public.
+- The output of the counting scripts: cost by role and model, replies and cache by role, messages to coding agents and
+  their reasons, cost of the main sessions, and their waiting. The transcripts are not public.
 - Reruns on the same evening: the scripts for the main sessions at the one-hour price, the first versions of the
   scripts for coding agents, and counts of cache writes by kind and of cost by day.
-- Pull requests: GitHub's list of merged ones and the history of the main branch, 2026-12-08 to 2026-12-22,
-  22:00 KST.
+- Pull requests: GitHub's list of merged ones and the history of the main branch, 2026-12-08 to 2026-12-22, 22:00 KST.
 - The new names of the five roles: the spec `2026-12-19-agent-one-team`.
 - An earlier count: [lead tokens per landed pull request](2026-12-20-lead-tokens-per-landed-pr.md).
 

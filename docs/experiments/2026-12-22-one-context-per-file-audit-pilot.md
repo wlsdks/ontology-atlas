@@ -55,12 +55,12 @@ environment:
 ## In short
 
 We wanted to know whether an audit goes better when each file gets its own AI agent. Of 93 test files, a review had
-deleted 46. In three passes, no small agent voted to delete 33 of these. Their majority matched 11 deletions, no more
-than one pass had, and 79 % of its marks were right. The best of four agents that read every file matched 4, at 100 %.
-So the small agents missed the precision we had required.
+deleted 46. In three passes, no such agent voted to delete 33 of these. Their majority matched 11 deletions, no more
+than one pass had, and 79% of its marks were right. The best of four agents that read every file matched 4, at 100%.
+So the agents with one file each missed the precision we had required.
 
 We adopted nothing. The scores of the agents that read every file were withdrawn the same day, because a past deletion
-does not prove that a test could go. The same doubt holds for the small agents.
+does not prove that a test could go. The same doubt holds for the others.
 
 ## Why we asked
 
@@ -80,30 +80,32 @@ files that the review had deleted (pull request 4831).
   ran four times, twice with its old instructions and twice with new ones.
 - **One agent per file.** Claude Sonnet got one file, a written rule for what may be deleted, and tools to read and
   search only. No agent saw another's verdict. We made three passes over all files, 279 agents in total, and also
-  counted the majority of the three.
+  counted the majority of the three. Below we call them the one-file agents.
 
 Before the run we fixed what a win needs: at least twice as many of the 46 files as the best single auditor, and a
 share of right marks that is no lower. The single auditor is our own, so this compares two ways of ours.
 
-**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355 for the single auditors, 14 small
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355 for the single auditors, 14 one-file
 agents at a time, on 2026-12-22. The exact Sonnet version and the load were not recorded. The tool versions were read
 afterwards.
 
 ## What we found
 
-The small agents met the first half of the mark, with about 2.7 times the share of the best single auditor. They
-missed the second, at 79 % right marks against 100 %:
+The one-file agents met the first half of the mark. Their majority matched 11 of the 46 files against 4 for the best
+single auditor, which is 24% against 9%, or about 2.7 times the share. They missed the second half, with 79% right
+marks against 100%. In the table, a marked file is right if the review had deleted it, and "right marks" gives the
+right files as a share of the marked ones:
 
-| | Marked | Right, of 46 | Share of the 46 | Right marks | Cost |
+| | Files marked for deletion | Right, of 46 | Share of the 46 | Right marks | Cost |
 |---|---|---|---|---|---|
-| Single auditor, old instructions, run 1 | 4 | 4 | 9 % | 100 % | $2.19 |
-| Single auditor, old instructions, run 2 | 4 | 3 | 7 % | 75 % | $2.55 |
-| Single auditor, new instructions, run 1 | 2 | 2 | 4 % | 100 % | $4.20 |
-| Single auditor, new instructions, run 2 | 2 | 2 | 4 % | 100 % | $3.09 |
-| One agent per file, pass 1 | 15 | 10 | 22 % | 67 % | $8.25 |
-| One agent per file, pass 2 | 14 | 11 | 24 % | 79 % | $6.29 |
-| One agent per file, pass 3 | 12 | 10 | 22 % | 83 % | $6.51 |
-| One agent per file, majority of three | 14 | 11 | 24 % | 79 % | $21.04 |
+| Single auditor, old instructions, run 1 | 4 | 4 | 9% | 100% | $2.19 |
+| Single auditor, old instructions, run 2 | 4 | 3 | 7% | 75% | $2.55 |
+| Single auditor, new instructions, run 1 | 2 | 2 | 4% | 100% | $4.20 |
+| Single auditor, new instructions, run 2 | 2 | 2 | 4% | 100% | $3.09 |
+| One agent per file, pass 1 | 15 | 10 | 22% | 67% | $8.25 |
+| One agent per file, pass 2 | 14 | 11 | 24% | 79% | $6.29 |
+| One agent per file, pass 3 | 12 | 10 | 22% | 83% | $6.51 |
+| One agent per file, majority of three | 14 | 11 | 24% | 79% | $21.04 |
 
 Paying for three passes did not help. The majority has the same counts as the second pass alone. Nor did disagreement
 point to the hard files: where the passes split, the review had deleted 6 of 9 files, and where all three said delete,
@@ -111,14 +113,16 @@ point to the hard files: where the passes split, the review had deleted 6 of 9 f
 
 ### The 33 files that nobody wanted to delete
 
-Of the 46 deleted files, 33 got no vote for deletion in any pass. Each time, the agent named something the test
-protects. In one of them it was this: when an agent dies in the middle of its answer, the screen says so, and the
-person does not take a cut answer for a complete one. The review had deleted that test.
+Of the 46 deleted files, 33 got no vote for deletion in any pass. The others got at least one, and 11 of them got a
+majority. For each of the 33, the agent named something the test protects. In one of them it was this: when an agent
+dies in the middle of its answer, the screen says so, and the person does not take a cut answer for a complete one.
+The review had deleted that test.
 
-Either the small agents were too timid, or the review had removed tests that guarded something. We asked again, for
+Either the one-file agents were too timid, or the review had removed tests that guarded something. We asked again, for
 $3.81. For each of the 33 files, a new agent got that day's source and had to say whether a remaining test would fail
-if the promise broke. It read 7 promises as still guarded and 26 as unguarded, and none as one the app no longer
-makes. Nine of the 26 got the highest weight for harm.
+if the app stopped doing what the deleted test had protected. We call that the promise of the test. It read 7 promises
+as still guarded and 26 as unguarded, and none as one the app no longer makes. For nine of the 26, the agent rated the
+harm of a break as the highest on its scale.
 
 That is an agent's reading of the code and proves nothing yet. When we wrote this, a test was under way that breaks
 each promise in the code, and whether the review had dropped anything was open.
@@ -130,20 +134,21 @@ breaks each promise. The decision behind the review (e8d44581) already says what
 ships within 30 days and that a deleted file would have caught.
 
 A fair comparison has to wait for that test, because it settles the right answers. It then needs three runs of each
-way, two judges, equal instructions, and ranges that do not overlap. Audits are also not yet part of our fixed exam,
-in which every subject has 100 points and a list of answers that never changes.
+way, two judges and equal instructions, and the lowest score of the better way must lie above the highest of the
+other. Audits are also not yet part of our fixed exam, in which every subject has 100 points and a list of answers
+that never changes.
 
 ## What this does not show
 
-- Whether the right answers are right. If some of the 33 files should have stayed, every share of the 46 in the table
-  is too low, for both ways. The scores of the single auditor were
+- The right answers may be wrong. If some of the 33 files should have stayed, every share of the 46 in the table is
+  too low, for both ways. The scores of the single auditor were
   [withdrawn the same day](2026-12-22-role-brief-rewrites-pilot.md), because that list takes past deletions for the
   truth.
-- That splitting the work made the difference. The two ways also differ in model, effort and tools. The small agents
-  had the rule for deletion spelled out, and the single auditor was only pointed to it.
-- Anything beyond this set of files in one repository. The four single runs also mix two versions of the instructions.
-- That 26 promises are unguarded. The agents of the second run were told what the promise was, which invites them to
-  agree.
+- We cannot say that splitting the work made the difference. The two ways also differ in model, effort and tools. The
+  one-file agents had the rule for deletion spelled out, and the single auditor was only pointed to it.
+- This is one set of files in one repository. The four single runs also mix two versions of the instructions.
+- It is not proved that 26 promises are unguarded. The agents of the second run were told what the promise was, which
+  invites them to agree.
 
 ## Sources
 

@@ -61,13 +61,13 @@ links:
 
 ## In short
 
-We wanted to know which AI model should build a small change, and whether extra advice helps. Four small screen
-repairs were built again, 64 builds in 13 setups. Claude Sonnet 5.6 at effort `high` cost $0.98 a build on average,
-and Claude Opus 5.6 at `medium` $1.84. In 8 builds each, a reviewer reported 1 serious defect with Sonnet and 4 with
-Opus, too close to call. A later test withdrew such counts as evidence.
+We wanted to know which AI model should build a small change, and whether extra advice helps. Four small repairs were
+built again, 64 builds in 13 setups. Claude Sonnet 5.6 at effort `high` cost $0.98 a build on average, and Claude
+Opus 5.6 at `medium` $1.84. In 8 builds each, a reviewer reported 1 serious defect with Sonnet and 4 with Opus, too
+close to call. A later test withdrew such counts as evidence of quality.
 
-No advice we added showed a gain, and taking our instructions away showed no effect either way. We changed nothing in
-who builds. Every setup is a pilot, the repairs were far smaller than our usual work, and the test was flawed.
+No advice we added showed a gain, and taking our instructions away showed no effect either way. Who builds stays the
+same. No setup built a repair more than twice, the repairs were smaller than our usual work, and the test was flawed.
 
 ## Why we asked
 
@@ -104,8 +104,9 @@ is only a pilot. Where the ranges of two setups overlap, the difference counts a
 ## What we found
 
 By that rule every setup is a pilot, since none built a repair more than twice. Cost separates Sonnet at `high` from
-Opus at `medium`, because their ranges do not touch. Serious defects separate nothing, because every range starts at
-0:
+Opus at `medium`, because their ranges do not touch. Serious defects, which the reviewer labels "high", separate
+nothing, because every range starts at 0. The table has all 64 builds. Haiku is Claude Haiku 5.5, Sonnet is Claude
+Sonnet 5.6, Opus is Claude Opus 5.6, and the word after the name is the effort level:
 
 | Setup | Builds | Cost of a build, mean (range) | High findings, all builds | High findings a build, range |
 |---|---|---|---|---|
@@ -123,9 +124,9 @@ Opus at `medium`, because their ranges do not touch. Serious defects separate no
 | Opus `medium`, no instructions | 4 | $1.80 (1.37 to 2.23) | 0 | 0 |
 | Opus `medium`, fewer turns | 4 | $1.78 (1.43 to 2.19) | 2 | 0 to 1 |
 
-"High" is the reviewer's label for its most serious findings. Each of the four additions overlaps with the same model
-without it, in cost and in high findings. So do the builds without our instructions. These repairs never needed our
-rules on approvals, secrets, merging or several agents at once.
+Each of the four additions overlaps with the same model without it, in cost and in high findings. So do the builds
+without our instructions. These repairs never needed our rules on approvals, secrets, merging or several agents at
+once.
 
 Almost every build passed the hidden tests: 63 of 64 at the first try. Those tests turned out to be thin. On the code
 before the repair, only 9 of the 96 fail.
@@ -137,8 +138,8 @@ the previous screen lost the words. The agents were asked to save them, once, wh
 this repair passed its 38 hidden tests at the first try. Yet the reviews of 10 builds named the same defect, which we
 rate as high: leaving a field that nobody has touched writes its old text over a newer value.
 
-The repair we had merged ourselves does the same. Of the five new serious defects that the reviews of this repair
-turned up, the merged code has three.
+The repair we had merged ourselves does the same. The reviews of this repair turned up six different serious defects.
+One had been in the code before. Of the other five, the merged repair has three.
 
 All of this cost $177.84: $72.95 for builds, $94.32 for reviews and $10.57 for letting 19 builds answer their review.
 One of those answers broke a hidden test.
@@ -155,16 +156,18 @@ The Follow-up at the end gives the answer.
 
 ## What this does not show
 
-- Larger work. The median build took 26 turns and about $1.05. Our 164 real builds in 14 days had a median of 105
-  turns, $5.9 and 38.6 minutes. Small screen-only builds were 14 of the 164 and 2% of the cost.
-- That instructions are useless, or that Sonnet is better. One or two builds of a repair in each setup cannot show
-  either. All instructions were removed together, so nothing is known about any one of them.
-- Quality as such. It is the opinion of one Opus reviewer that read each build once, and it fails our own merged code
-  too.
-- A clean test. We dropped one hidden test after seeing results, left out five finished builds, and switched off one
-  score because it was circular. Two setups knew more than they should have. "Details" lists all nine faults.
-- The full price. The $177.84 leaves out the discarded builds, the builds sent back, and the work on lists of defects.
-- Other projects. This is one repository on one machine, and we wrote the tasks, the setups and the scripts.
+- The result covers small repairs only. The median build took 26 turns and about $1.05. Our 164 real builds in 14 days
+  had a median of 105 turns, $5.9 and 38.6 minutes. Small screen-only builds were 14 of the 164 and 2% of the cost.
+- We cannot say that instructions are useless, or that Sonnet is better. One or two builds of a repair in each setup
+  cannot show either. All instructions were removed together, so nothing is known about any one of them.
+- Quality was not measured as such. It is the opinion of one Opus reviewer that read each build once, and it fails our
+  own merged code too.
+- The test was not clean. We dropped one hidden test after seeing results, left out five finished builds, and switched
+  off one score because its list of defects was made from the same findings that the agents had been given. Two setups
+  knew more than they should have. "Details" lists all nine faults.
+- The full price is higher. The $177.84 leaves out the discarded builds, the builds sent back, and the work on lists
+  of defects.
+- This is one repository on one machine, and we wrote the tasks, the setups and the scripts.
 
 ## Details
 

@@ -58,8 +58,8 @@ environment:
 ## In short
 
 We needed a new name for the screen of our app that gathers everything waiting for the person, called "Needs input"
-until then. AI readers picked one in four rounds of tests. English was clear: "Needs you" took 20 of 24 votes and the
-old name 1. In Korean, a label meaning "needs checking" won with 24 of 48 votes, and only afterwards did we notice
+until then. We let AI readers choose, in four rounds of tests. English was clear: "Needs you" took 20 of 24 votes and
+the old name 1. In Korean, a label meaning "needs checking" won with 24 of 48 votes, and only afterwards did we notice
 that our own word rules forbid it. We shipped the runner-up, "my turn", which had 13.
 
 Next time the candidates go through the word rules before any reader sees them. All 470 readers were runs of one
@@ -91,14 +91,16 @@ The rule for round 4 was that a new Korean candidate replaces "my turn" if its s
 leads by 4 of 24.
 
 **Environment.** One Mac with an Apple M5 Pro, macOS 27.3, Claude Code (`claude -p --model sonnet`). The versions were
-read later that day. The load, the exact Sonnet version and the cost were not recorded.
+read later that day. Other posts of the same day name an M5 Pro with an older macOS, and our record does not say
+whether that was a second computer. The load, the exact Sonnet version and the cost were not recorded.
 
 ## What we found
 
 ### The Korean winner changed with the other names on the list
 
 "Needs checking" led by 14 in the last round, well over the 4 that our rule asked for. In the two rounds before it,
-"my turn" had been ahead and then almost level:
+"my turn" had been ahead and then almost level. Each cell gives the votes for best name, then those for worst. Added
+up, "needs checking" has 24 of the 48 best votes and "my turn" 13:
 
 | Best votes / worst votes | Needs checking | My turn |
 |---|---|---|
@@ -112,7 +114,7 @@ Between rounds 3 and 4 only the candidates changed. Between rounds 2 and 3 the p
 
 All 8 readers of the old label, "input needed", thought of an empty field or of typing when they were asked openly,
 while the screen holds whatever waits for the person. The two new ones were misread too, and both were confused with
-Review, another page of the app:
+Review, another page of the app. The figures count readers, of the 8 or 16 who were asked about a label:
 
 | Korean label | Most common misreading | Named Review as confusing |
 |---|---|---|
@@ -136,27 +138,28 @@ remember, 0 of 6 readers opened "Needs input" and 6 of 6 opened "Needs you".
 
 ## What we changed
 
-The English label is now "Needs you". Japanese and Chinese have the words for "waiting for a check" and "waiting for
-you to decide" (decision 6dbe4b61).
+The English label is now "Needs you". The Japanese label now means "waiting for a check" and the Chinese one "waiting
+for you to decide" (decision 6dbe4b61).
 
 The Korean label is "my turn", against the rule of round 4. An automated check of the app's words, in force since
 2026-12-20 (pull request 4818), bans "needs checking" as a label because it blurs with review. We had never held our
-candidates against it, although 16 of 16 open answers raised the same confusion.
+candidates against it. The readers had warned us too: 16 of 16 open answers named the same confusion.
 
 The screen also keeps the sentence in its title bar that says what waits, since neither Korean label settled the doubt
 about Review. In the next test of names we will replace the tool's system prompt from the first round.
 
 ## What this does not show
 
-- What people think. Only the maintainer has read these names. Repeated runs of one model are not independent people,
-  so the counts compare labels and are no failure rates.
-- That "my turn" is a good label. It lost the last vote and raised the doubt about Review almost as often as the
-  winner did.
-- Reading without a hint. The developer's description itself says "AI agent". Of 104 open answers in Korean, 50 named
-  an AI or an agent, and 47 of those came from readers with that description.
-- How strong the confusion with Review is. We asked what was odd and showed Review in the same menu, which invites
-  that answer.
-- Much about Japanese and Chinese. Each had 12 votes and no described person, and the lead in Chinese was 7 to 5.
+- The votes do not show what people think. The maintainer is the only person who has read these names. Repeated runs
+  of one model are not independent people, so the counts compare labels and are no failure rates.
+- "My turn" is no clear winner. It lost the last vote and raised the doubt about Review almost as often as the winner
+  did.
+- The readers did not answer without a hint. The developer's description itself says "AI agent". Of 104 open answers
+  in Korean, 50 named an AI or an agent, and 47 of those came from readers with that description.
+- The confusion with Review may be weaker than it looks. We asked what was odd and showed Review in the same menu,
+  which invites that answer.
+- Which label is best in Japanese and Chinese stays open. Each language had only 12 votes and no described person, and
+  the lead in Chinese was 7 to 5.
 
 ## Sources
 

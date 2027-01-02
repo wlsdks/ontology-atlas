@@ -87,14 +87,16 @@ gained a sentence saying that it never tells what was planted, and two Opus revi
 description of their role.
 
 Costs are list prices as the tool reported them. When a session is resumed, its cost and tokens include the step
-before, so each session counts once here. The Opus logs are older than that correction and print higher totals.
+before, so we count each session once. The logs of the Opus runs were written before we did that, and print higher
+totals.
 
 **Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355, `claude-sonnet-5-6` against
 `claude-opus-5-6`, on 2026-12-22. We did not read the load or the number of other sessions.
 
 ## What we found
 
-In the review and the findings test, every run of both models got full marks:
+In the review and the findings test, every run of both models got full marks. The result counts planted bugs found, or
+comments answered correctly:
 
 | Test and level | Model | Runs | Result | Cost of each run |
 |---|---|---|---|---|
@@ -106,8 +108,9 @@ In the review and the findings test, every run of both models got full marks:
 | Findings, `high` | Sonnet 5.6 | 1 | 7 of 7 | $0.17 |
 | Findings, `high` | Opus 5.6 | 1 | 7 of 7 | $0.44 |
 
-Building alone, nearly every run left one of the four bugs, whichever model it was. The first step is the build. The
-whole run adds the step after an answer from the main session, the agent that hands out the work:
+Building alone, nearly every run left one of the four bugs, whichever model it was. The second column has one figure
+for each run. The first step is the build. The whole run adds the step after an answer from the main session, the
+agent that hands out the work:
 
 | Model and level | Bugs left, by run | First step, mean (range) | Whole run, mean (range) |
 |---|---|---|---|
@@ -130,13 +133,14 @@ Nothing. No agent changed its model on this evidence, and choosing a model needs
 
 ## What this does not show
 
-- That the models are equal. Full marks on both sides hide every difference above the level of the test.
-- That Opus avoids the double save more often. Its one clean run in six is a single run.
-- How much results vary. Sonnet ran the review and the findings test once at each level.
-- A match for Sonnet's $1.06. We did not run an Opus reviewer at `medium`.
-- The cost of real work. These tasks are small, and a model that needs more rework could cost more in the end.
-- Speed. Runs overlapped, so we do not compare times.
-- An outside view. We wrote the tasks, the instructions and the program that runs them.
+- The models may still differ. Full marks on both sides hide every difference above the level of the test.
+- We cannot say that Opus avoids the double save more often. Its one clean run in six is a single run.
+- We do not know how much results vary. Sonnet ran the review and the findings test once at each level.
+- Sonnet's $1.06 has no match, because we did not run an Opus reviewer at `medium`.
+- Real work may cost something else. These tasks are small, and a model that needs more rework could cost more in the
+  end.
+- Runs overlapped, so we do not compare times.
+- We wrote the tasks, the instructions and the program that runs them.
 
 ## Details
 
