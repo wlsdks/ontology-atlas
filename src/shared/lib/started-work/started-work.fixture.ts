@@ -51,6 +51,7 @@ export const startedTask: StartedTask = {
   otherConversation: null,
   isWithoutAgent: false,
   canContinue: false,
+  mayBeHeld: false,
   holdsMessage: false,
   conversationNotFound: false,
   unsent: null,

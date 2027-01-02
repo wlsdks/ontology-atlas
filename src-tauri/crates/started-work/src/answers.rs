@@ -340,6 +340,9 @@ pub struct StartedTask {
     pub from_earlier_run: Option<EarlierRun>,
     /// Its agent was open as an earlier Atlas ended. Gone once one is opened again, or the person lets it be.
     pub cut_off: Option<CutOff>,
+    /// Its agent may still run where it was left as Atlas closed, and Atlas asks there again. Nothing is opened in
+    /// its folder until that is known.
+    pub may_be_held: bool,
     /// Where its folder stands. `None` until Git made one; the list has always looked.
     pub place: Option<Place>,
     /// `None` while the folder stands and has everything.
@@ -592,6 +595,7 @@ mod tests {
             }),
             from_earlier_run: Some(EarlierRun::NoAgentOpened),
             cut_off: Some(CutOff::AtWork),
+            may_be_held: false,
             tidied: None,
             is_kept: true,
             other_conversation: Some(OtherConversation {
@@ -653,6 +657,7 @@ mod tests {
             "place": { "is": "gone", "branchIsThere": true },
             "fromEarlierRun": "noAgentOpened",
             "cutOff": "atWork",
+                "mayBeHeld": false,
             "isKept": true,
             "otherConversation": {
                 "session": "00000000-0000-0000-0000-000000000000",

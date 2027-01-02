@@ -24,6 +24,8 @@ serde_json = "1.0.157"
 rustix = { version = "1", default-features = false, features = ["std", "event", "fs", "net", "process"] }
 # The folder of the holder's socket, for this account alone.
 tempfile = "3"
+# A word nobody can have said before they were asked for it.
+uuid = { version = "1", default-features = false, features = ["v4"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Whether the program that asks for the terminals is signed as this one is.

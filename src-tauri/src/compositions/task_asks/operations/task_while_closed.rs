@@ -14,7 +14,7 @@ pub(crate) struct TaskWhileClosedInput {}
 
 #[wire(output)]
 pub(crate) struct TaskWhileClosedOutput {
-    /// `None` where no agent went on without Atlas.
+    /// `None` where nothing went on without Atlas.
     while_closed: Option<WhileClosed>,
 }
 

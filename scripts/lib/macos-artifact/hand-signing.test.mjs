@@ -57,7 +57,7 @@ const signed = (changes = {}) => ({
   isInApp: true,
   identifier: ATLAS,
   app: { identifier: ATLAS, team: TEAM, entitlements: entitlements(), certificate: SIGNER },
-  inner: [{ name: "Atlas Hand.app", entitlements: {} }, { name: "ontology-atlas-mcp", entitlements: {} }],
+  inner: [{ name: "Atlas Hand.app", entitlements: {} }, { name: "ontology-atlas-mcp", entitlements: {}, identifier: "ontology-atlas-mcp" }],
   profile: profile(),
   now: NOW,
   ...changes,
@@ -137,6 +137,7 @@ test("the entitlement, the profile, the team and the name of a signed app have t
     [{ app: { ...app, certificate: null } }, /certificate that signed/],
     [{ profile: profile({ expires: "2020-01-01T00:00:00Z" }) }, /expired/],
     [{ inner: [{ ...inner[0], entitlements: app.entitlements }, inner[1]] }, /Atlas Hand\.app has the entitlement/],
+    [{ inner: [inner[0], { ...inner[1], identifier: "ontology-atlas-mcp-aarch64" }] }, /would take no agent back/],
     [{ isInApp: false }, /built without/],
   ]) {
     assert.match(signedProblems(signed(changes)).join("\n"), says);
@@ -175,7 +176,7 @@ test("an app is read as codesign tells it, with nothing signed", (t) => {
     if (prefix) writeFileSync(`${prefix}0`, "a certificate");
     const isApp = at === appPath;
     const xml = isApp ? entitlementsFor(TEMPLATE, profile(), ATLAS) : "";
-    return { status: 0, stdout: args.includes("--xml") ? xml : "", stderr: `Executable=${at}\nIdentifier=${isApp ? ATLAS : "x"}\nTeamIdentifier=${TEAM}\n` };
+    return { status: 0, stdout: args.includes("--xml") ? xml : "", stderr: `Executable=${at}\nIdentifier=${isApp ? ATLAS : path.basename(at)}\nTeamIdentifier=${TEAM}\n` };
   };
   const facts = { appPath, program, identifier: ATLAS, now: NOW, run };
   assert.deepEqual(signedAppProblems(facts), []);

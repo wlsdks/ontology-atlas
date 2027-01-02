@@ -13,10 +13,12 @@ pub mod history;
 #[cfg(unix)]
 mod holder;
 #[cfg(unix)]
+mod talk;
+#[cfg(unix)]
 mod wire;
 
 #[cfg(unix)]
-pub use atlas_side::{Found, Leaves, Taken, leave, take};
+pub use atlas_side::{Found, Leaves, NotTaken, Taken, leave, take};
 #[cfg(unix)]
 pub use holder::run;
 #[cfg(unix)]
@@ -25,3 +27,13 @@ pub use wire::Span;
 /// In the holder's folder, which only this account can open.
 #[cfg(unix)]
 const SOCKET: &str = "held";
+
+#[cfg(unix)]
+fn is_ours_alone(folder: &std::path::Path) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    std::fs::symlink_metadata(folder).is_ok_and(|entry| {
+        entry.is_dir()
+            && entry.uid() == rustix::process::getuid().as_raw()
+            && entry.mode().trailing_zeros() >= 6
+    })
+}

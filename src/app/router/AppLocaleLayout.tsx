@@ -22,8 +22,8 @@ import { BackClosesLayer } from './BackClosesLayer';
 import { BootFrameRemover } from './BootFrameRemover';
 import { LeaveQuestion } from './LeaveQuestion';
 import { LocaleDocumentChrome } from './LocaleDocumentChrome';
+import { PressedSessionArrival } from './PressedSessionArrival';
 
-const PressedSessionArrival = lazy(() => import('./PressedSessionArrival').then((module) => ({ default: module.PressedSessionArrival })));
 const WhileClosedArrival = lazy(() => import('./WhileClosedArrival').then((module) => ({ default: module.WhileClosedArrival })));
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -66,8 +66,8 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
                   <OntologyLiveBaselineInit />
                   <AgentTalkPanelKeeper />
                   <VaultAgentConversationKeeper />
+                  <PressedSessionArrival />
                   <SilentSuspense>
-                    <PressedSessionArrival />
                     <WhileClosedArrival />
                   </SilentSuspense>
                   <LeaveQuestion />

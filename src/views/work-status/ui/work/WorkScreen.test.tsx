@@ -597,6 +597,18 @@ it('says how to get kept files back where something else stands in the way, and 
   expect(said.querySelectorAll('button')).toHaveLength(0);
 });
 
+it('says that an agent is not back yet, and offers no second one beside it', async () => {
+  listed = [{ ...kept, title: 'first', canContinue: false, mayBeHeld: true }];
+  await workDesk.refresh();
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={choosing(kept)} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  expect(await screen.findByTestId('work-resting')).toHaveTextContent(words.mayBeHeld);
+  expect(screen.queryByTestId('work-continue')).toBeNull();
+});
+
 it('offers no second Claude Code while one runs in the folder outside Atlas, and Continue once it has ended', async () => {
   listed = [{ ...kept, title: 'first' }];
   await workDesk.refresh();

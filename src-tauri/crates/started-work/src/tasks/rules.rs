@@ -566,6 +566,7 @@ impl Task {
     fn may_have_left_rules(&self, all: &[TaskTerminal]) -> bool {
         let mut own = all.iter().filter(|one| self.terminals.contains(&one.id));
         !self.is_cleared_of_rules
+            && !self.may_be_held()
             && !self.is_opening
             && !self.is_folder_claimed
             && !own.any(terminals::holds_agent)

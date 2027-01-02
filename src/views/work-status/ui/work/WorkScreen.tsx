@@ -76,6 +76,8 @@ import { WorkList } from './WorkList';
 const TABS = 'work';
 
 /** The chosen folder cannot be read, or none is chosen. A task that was started keeps its row and its terminals. */
+export const refreshTasks = async (): Promise<void> => void (await workDesk.refresh());
+
 export interface UnusableFolder {
   /** Why no new task can start in it. */
   says: string;

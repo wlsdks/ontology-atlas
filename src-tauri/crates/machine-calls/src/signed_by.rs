@@ -1,5 +1,6 @@
 //! Whether the program at the other end of a socket is the other half of this Atlas: Atlas Hand asks it
-//! of Atlas and Atlas of Atlas Hand, by this one function in every build.
+//! of Atlas and Atlas of Atlas Hand, and so do Atlas and the program that holds its terminals while it is
+//! closed, by this one function in every build.
 //!
 //! The other half has the signing certificate this program has, the identifier of its side, and the
 //! hardened runtime. A program without a certificate, signed ad hoc or not at all, has nobody it can
@@ -19,12 +20,16 @@ pub const ATLAS: &str = match option_env!("ATLAS_APP_IDENTIFIER") {
 /// What the name of the group ends in; `scripts/lib/macos-artifact/hand-signing.mjs` signs with the same.
 const OF_THE_CHOICES: &str = ".hand-choices";
 
-/// The two programs that talk to each other.
+/// What the program is signed as that answers agents, and holds their terminals while Atlas is closed.
+const HOLDER: &str = "ontology-atlas-mcp";
+
+/// The programs that talk to each other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
     Atlas,
     /// Its identifier is Atlas's with `.hand` behind it.
     Hand,
+    Holder,
 }
 
 impl Side {
@@ -32,6 +37,7 @@ impl Side {
         match self {
             Self::Atlas => identifier == ATLAS,
             Self::Hand => identifier.strip_suffix(".hand") == Some(ATLAS),
+            Self::Holder => identifier == HOLDER,
         }
     }
 }
@@ -84,6 +90,33 @@ pub fn is_signed_for_the_hand() -> bool {
     own_signature().is_some_and(|own| own.certificate.is_some() && own.is_closed_to_others)
 }
 
+/// What macOS says of this program itself. One that outlives its file, as over an update of Atlas, reads it as it
+/// starts and goes by that.
+#[derive(Debug)]
+pub struct OwnSignature(CodeSignature);
+
+impl OwnSignature {
+    /// `None` where it cannot be read, which says nothing of whether there is a certificate.
+    pub fn read() -> Option<Self> {
+        own_signature().map(Self)
+    }
+
+    pub const fn has_a_certificate(&self) -> bool {
+        self.0.certificate.is_some()
+    }
+
+    /// As [`SignedPeer::of`].
+    ///
+    /// # Errors
+    /// As there.
+    pub fn knows(&self, socket: &impl AsFd, side: Side) -> Result<SignedPeer, NotServed> {
+        let token = peer_token(socket.as_fd()).ok_or(NotServed::Stranger)?;
+        // A signature is read after the token, so it is that program's or, if it has gone, none.
+        let its = signature_of(token).ok_or(NotServed::Stranger)?;
+        judge(&self.0, &its, side).map(|()| SignedPeer(token))
+    }
+}
+
 /// A program that was found to be the other half.
 ///
 /// A socket can be handed on: a stranger may write to it and then start the real Atlas with it, so that
@@ -96,11 +129,8 @@ impl SignedPeer {
     /// # Errors
     /// The other end is not `side` of this same Atlas, and nothing may be told or done.
     pub fn of(socket: &impl AsFd, side: Side) -> Result<Self, NotServed> {
-        let own = own_signature().ok_or(NotServed::OwnSignature)?;
-        let token = peer_token(socket.as_fd()).ok_or(NotServed::Stranger)?;
-        // A signature is read after the token, so it is that program's or, if it has gone, none.
-        let its = signature_of(token).ok_or(NotServed::Stranger)?;
-        judge(&own, &its, side).map(|()| Self(token))
+        let own = OwnSignature::read().ok_or(NotServed::OwnSignature)?;
+        own.knows(socket, side)
     }
 
     /// Whether what was just read came from this program and from none it shares the socket with.
@@ -149,7 +179,13 @@ mod tests {
         assert_eq!(judge(&atlas, &hand, Side::Hand), Ok(()));
         assert_eq!(judge(&hand, &atlas, Side::Atlas), Ok(()));
 
+        let holder = signed(HOLDER, Some(b"ours"));
+        assert_eq!(judge(&atlas, &holder, Side::Holder), Ok(()));
+        assert_eq!(judge(&holder, &atlas, Side::Atlas), Ok(()));
+
         let stranger = Err(NotServed::Stranger);
+        assert_eq!(judge(&atlas, &hand, Side::Holder), stranger);
+        assert_eq!(judge(&hand, &holder, Side::Atlas), stranger);
         assert_eq!(judge(&hand, &hand, Side::Atlas), stranger);
         assert_eq!(judge(&atlas, &atlas, Side::Hand), stranger);
         for name in ["dev.jinan.ontology-atlas.walk", "dev.jinan.other.hand", ""] {

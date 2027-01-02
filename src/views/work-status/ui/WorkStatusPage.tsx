@@ -35,6 +35,9 @@ export const loadWorkScreen = (): Promise<WorkScreenPart> =>
     hereAlready = part.default;
     return part;
   });
+/** Reads the started tasks without the screen, so that what runs in them is known from then on. */
+export const lookAtTasks = (): Promise<void> => loadWorkScreen().then(({ refreshTasks }) => refreshTasks());
+
 const WorkScreenToCome = lazy(loadWorkScreen);
 
 /** Drawn at once where it is here: a lazy one shows its fallback for a frame even then. */

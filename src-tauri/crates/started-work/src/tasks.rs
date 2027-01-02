@@ -54,6 +54,8 @@ use cut_off::ItsAgent;
 use ends::{AgentTalksIn, OfTask};
 pub use ends::{EndedTask, NotSettled, TaskEnd};
 pub use for_a_panel::CheckedAccount;
+#[cfg(unix)]
+pub use goes_on::TakenBack;
 use program_is_there::LONGEST_LOOK;
 use project_folder::OwnFolder;
 pub use project_folder::{OwnTerminal, ProjectFolder, RunningThere, TerminalPlace};
@@ -227,9 +229,9 @@ pub struct StartedWork {
     watch: Arc<OnceLock<Arc<dyn WatchesCalls>>>,
     /// The same. Without it no check is known.
     commands: Arc<OnceLock<Arc<dyn ReadsCommands>>>,
-    /// Of whom terminals may still be held that an earlier Atlas left. Locked until they are back.
+    /// What an earlier Atlas left. Locked while it is asked for the first time.
     #[cfg(unix)]
-    takes_back_from: Arc<Mutex<Option<PathBuf>>>,
+    taking_back: Arc<Mutex<goes_on::TakingBack>>,
 }
 
 #[derive(Default)]
@@ -412,7 +414,7 @@ impl StartedWork {
             watch: Arc::default(),
             commands: Arc::default(),
             #[cfg(unix)]
-            takes_back_from: Arc::default(),
+            taking_back: Arc::default(),
         }
     }
 
@@ -1102,6 +1104,8 @@ impl StartedWork {
     pub fn list(&self) -> Result<Vec<StartedTask>, Refusal> {
         terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         self.bring_back();
+        #[cfg(unix)]
+        self.are_seen();
         self.see_what_is_kept();
         self.see_who_left();
         self.forget_sent_messages();
@@ -1496,6 +1500,7 @@ impl Task {
                 EarlierRun::NoAgentOpened
             }),
             cut_off: self.its_agent.cut_off(),
+            may_be_held: self.may_be_held(),
             place: self.looked.as_ref().map(|looked| looked.place.clone()),
             tidied: self.told_as_tidied(),
             is_kept: self.is_kept,
@@ -1505,6 +1510,7 @@ impl Task {
             is_without_agent: self.is_without_agent(),
             can_continue: self.phase == Phase::Ready
                 && !runs_agent
+                && !self.may_be_held()
                 && !is_elsewhere
                 && self.account_is_there
                 && self.conversation != InTheAccount::OtherFolder,

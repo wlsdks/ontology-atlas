@@ -288,6 +288,8 @@ export interface StartedTask {
    * in the middle of a turn. Null for every other.
    */
   cutOff: 'atWork' | 'atRest' | null;
+  /** Its agent may still run where it was left as Atlas closed. Atlas asks there again, and opens nothing until it knows. */
+  mayBeHeld: boolean;
   /** In the order they were opened. A plain shell that ended is gone; an agent's terminal stays, with what it last showed. */
   terminals: TaskTerminal[];
   /**

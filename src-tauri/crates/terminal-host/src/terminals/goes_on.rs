@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use agent_talk::program::{AgentProgram, Look, TalkProgram};
 use held_terminals::history::{History, Parts};
-use held_terminals::{Found, Leaves, Span, leave, take};
+use held_terminals::{Found, Leaves, NotTaken, Span, leave, take};
 use machine_calls::process_key::ProcessKey;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -30,6 +30,11 @@ use crate::{Agent, OtherRules, Size};
 
 /// A thread that reads its terminal is done with a turn in far less.
 const STOPS_READING_WITHIN: Duration = Duration::from_secs(1);
+/// No window is so large. A page that attaches says its own size.
+const LARGEST: Size = Size {
+    cols: 1_000,
+    rows: 1_000,
+};
 
 /// What the next Atlas is told of a terminal. Another version may read it: what it lacks or cannot read makes
 /// the terminal an unknown one.
@@ -72,6 +77,51 @@ pub struct CameBack {
     pub agent: Option<Agent>,
     /// What stands on its screen, where that is a question or a menu.
     pub asks: Option<Vec<String>>,
+}
+
+/// What [`Terminals::take_back`] found.
+#[derive(Debug, Default)]
+pub struct TookBack {
+    pub came_back: Vec<CameBack>,
+    /// So many that a holder gave could not be gone on with, and were closed.
+    pub lost: usize,
+    /// Why some of them are still with their holder, whatever runs in them. Another try may get them.
+    pub stays_held: Option<io::Error>,
+}
+
+/// One that can be gone on with, as far as that is known while its holder still reads it.
+struct Ready {
+    found: Found,
+    note: Note,
+    root: ProcessKey,
+    side: Arc<AtlasSide>,
+}
+
+impl Ready {
+    fn new(mut found: Found) -> io::Result<Self> {
+        let note: Note = serde_json::from_value(found.note.take())?;
+        let root = ProcessKey::found_again(note.root);
+        let root = root.map_err(|error| io::Error::other(error.to_string()))?;
+        let side = AtlasSide::of(File::from(found.side.try_clone()?))?;
+        if !runs_in(root, &side.file) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(Self {
+            found,
+            note,
+            root,
+            side: Arc::new(side),
+        })
+    }
+}
+
+/// What is ended as a terminal's first program has to be one of that terminal, whatever a note says.
+fn runs_in(program: ProcessKey, side: &File) -> bool {
+    let pid = i32::try_from(program.pid()).ok();
+    let session = pid
+        .and_then(rustix::process::Pid::from_raw)
+        .and_then(|pid| rustix::process::getsid(Some(pid)).ok());
+    session.is_some() && session == rustix::termios::tcgetsid(side).ok()
 }
 
 impl Terminal {
@@ -120,7 +170,8 @@ impl Terminal {
 struct LetGo {
     terminal: Arc<Terminal>,
     side: Arc<AtlasSide>,
-    note: Value,
+    /// `None` where the next Atlas could not go on with it.
+    note: Option<Value>,
     lock: Option<File>,
 }
 
@@ -131,12 +182,12 @@ impl LetGo {
             return None;
         }
         // Only now: a mark may have come with what was read last.
-        let (note, lock) = terminal.note(belongs).unwrap_or_default();
+        let (note, lock) = terminal.note(belongs).unzip();
         Some(Self {
             terminal: Arc::clone(terminal),
             side,
             note,
-            lock,
+            lock: lock.flatten(),
         })
     }
 }
@@ -162,6 +213,8 @@ impl Terminals {
                 None => ending.push(terminal),
             }
         }
+        let (mut going_on, mut not_left): (Vec<_>, Vec<_>) =
+            going_on.into_iter().partition(|one| one.note.is_some());
         let have_gone = !going_on.is_empty() && hand_over(holder, of, &going_on).is_ok();
         if have_gone {
             if let Some(pictures) = pictures {
@@ -180,7 +233,8 @@ impl Terminals {
             }
             going_on.clear();
         }
-        let of_the_held = end_let_go(going_on);
+        not_left.append(&mut going_on);
+        let of_the_held = end_let_go(not_left);
         let of_the_others = end_these(&ending);
         for terminal in ending {
             terminal.finish();
@@ -195,20 +249,29 @@ impl Terminals {
         &self,
         of: &Path,
         mut whose: impl FnMut(&Value) -> Option<Resumes>,
-    ) -> Vec<CameBack> {
-        let mut came_back = Vec::new();
+    ) -> TookBack {
+        let mut all = TookBack::default();
         for taken in take(of) {
-            // Their holder reads them until it hears this, and two that read one terminal get half of it each.
-            if taken.has_them().is_err() {
+            let mut taken = match taken {
+                Ok(taken) => taken,
+                Err(NotTaken::Stranger) => continue,
+                Err(NotTaken::StaysHeld(why)) => {
+                    all.stays_held = Some(why);
+                    continue;
+                }
+            };
+            let found = std::mem::take(&mut taken.terminals).into_iter();
+            // One that is none of these is closed, and its programs are hung up.
+            let (ready, lost): (Vec<_>, Vec<_>) = found.map(Ready::new).partition(Result::is_ok);
+            if let Err(why) = taken.has_them() {
+                all.stays_held = Some(why);
                 continue;
             }
+            all.lost += lost.len();
             let left_at = UNIX_EPOCH + Duration::from_millis(taken.left_at);
-            for found in taken.terminals {
+            for ready in ready.into_iter().flatten() {
+                let Ready { found, note, .. } = &ready;
                 let drew = found.drew.clone();
-                // One that nobody can read the note of is closed here, and its programs are hung up.
-                let Ok(note) = serde_json::from_value::<Note>(found.note.clone()) else {
-                    continue;
-                };
                 let belongs = note.belongs.clone();
                 // Before the caller reads what was said: of what comes later this tells again.
                 if let Some((left, lock)) = note.handed_over.as_ref().zip(found.lock.as_ref()) {
@@ -219,7 +282,8 @@ impl Terminals {
                     program == note.agent.as_deref()
                 });
                 let is_known = resumes.is_some();
-                let Ok(terminal) = self.goes_on(found, note, resumes) else {
+                let Ok(terminal) = self.goes_on(ready, resumes) else {
+                    all.lost += 1;
                     continue;
                 };
                 if !is_known {
@@ -227,6 +291,10 @@ impl Terminals {
                     continue;
                 }
                 let agent = terminal.carried.flow().agent();
+                if matches!(agent, Some(Agent::Left(_))) {
+                    // Its thread tells it only of what is drawn from now on.
+                    terminal.agent_left();
+                }
                 let drawn = terminal.hand().drawn();
                 let asks = (drawn.look() == Look::Menu).then(|| drawn.rows());
                 let hooks = terminal.handed_over.as_ref().and_then(HandedOver::hooks);
@@ -235,7 +303,7 @@ impl Terminals {
                 }
                 let id = terminal.id.clone();
                 self.held().terminals.push(terminal);
-                came_back.push(CameBack {
+                all.came_back.push(CameBack {
                     terminal: id,
                     belongs,
                     left_at,
@@ -245,18 +313,16 @@ impl Terminals {
                 });
             }
         }
-        came_back
+        all
     }
 
-    fn goes_on(
-        &self,
-        found: Found,
-        note: Note,
-        resumes: Option<Resumes>,
-    ) -> io::Result<Arc<Terminal>> {
-        let root = ProcessKey::found_again(note.root);
-        let root = root.map_err(|error| io::Error::other(error.to_string()))?;
-        let side = Arc::new(AtlasSide::of(File::from(found.side))?);
+    fn goes_on(&self, ready: Ready, resumes: Option<Resumes>) -> io::Result<Arc<Terminal>> {
+        let Ready {
+            found,
+            note,
+            root,
+            side,
+        } = ready;
         let Resumes {
             program,
             talk,
@@ -291,7 +357,10 @@ impl Terminals {
             side: Arc::downgrade(&side),
             before_the_first_line: before.map_or_else(OnceLock::new, OnceLock::from),
             typed_since_the_agent: AtomicBool::new(note.typed_since_the_agent),
-            size: Mutex::new(note.size),
+            size: Mutex::new(Size {
+                cols: note.size.cols.min(LARGEST.cols),
+                rows: note.size.rows.min(LARGEST.rows),
+            }),
             carried,
             handed_over,
             other_rules: Mutex::new(laid.map(|laid| OtherRules {
@@ -321,12 +390,14 @@ fn flow_of(held: &History, read_to: usize, is_whole: bool, mut marks: Option<Age
 }
 
 fn hand_over(holder: &Path, of: &Path, going_on: &[LetGo]) -> io::Result<()> {
-    let leaving = going_on.iter().map(|one| Leaves {
-        id: &one.terminal.id,
-        side: one.side.file.as_fd(),
-        lock: one.lock.as_ref().map(File::as_fd),
-        note: one.note.clone(),
-        drawn: one.terminal.carried.flow().history().parts(),
+    let leaving = going_on.iter().filter_map(|one| {
+        Some(Leaves {
+            id: &one.terminal.id,
+            side: one.side.file.as_fd(),
+            lock: one.lock.as_ref().map(File::as_fd),
+            note: one.note.clone()?,
+            drawn: one.terminal.carried.flow().history().parts(),
+        })
     });
     leave(holder, of, &leaving.collect::<Vec<_>>())
 }

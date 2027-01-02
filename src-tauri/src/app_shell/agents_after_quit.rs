@@ -3,11 +3,19 @@
 //! Quit, and nothing was chosen, they end with Atlas as they always did.
 
 use std::sync::{Mutex, PoisonError};
+#[cfg(unix)]
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use started_work::StartedWork;
 use tauri::{AppHandle, Manager, RunEvent};
 use terminal_host::Terminals;
+
+/// Where the holder of what went on did not answer, as on a computer that has too much to do.
+#[cfg(unix)]
+const ASKS_AGAIN_AFTER: Duration = Duration::from_secs(2);
+#[cfg(unix)]
+const ASKS_AGAIN_AT_LEAST_EVERY: Duration = Duration::from_secs(30);
 
 /// What the person chose in Settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -68,12 +76,22 @@ pub(crate) fn leave_or_end(app: &AppHandle, event: &RunEvent) {
         event,
         RunEvent::ExitRequested { code: Some(code), .. } if *code == tauri::RESTART_EXIT_CODE
     );
-    let usual = super::closed_window::agents_after_quit(app);
+    let usual = usual_of(app);
     if app.state::<AnsweredAtQuit>().goes_on(usual, is_restart) {
         leave(app);
     }
     // What was left is not held here any more.
     super::terminal::end_all(&app.state::<Terminals>());
+}
+
+fn usual_of(app: &AppHandle) -> AgentsAfterQuit {
+    let chosen = super::closed_window::agents_after_quit(app);
+    // A page asks only about what it knows runs, and these were left running on purpose.
+    #[cfg(unix)]
+    if chosen == AgentsAfterQuit::Ask && app.state::<StartedWork>().has_come_back_unseen() {
+        return AgentsAfterQuit::GoOn;
+    }
+    chosen
 }
 
 #[cfg(unix)]
@@ -101,7 +119,24 @@ pub(crate) fn finds_what_went_on(app: &AppHandle) {
     let work = app.state::<StartedWork>().inner().clone();
     work.takes_back_from(&store);
     // An agent may wait for an answer while nobody looks at Work.
-    tauri::async_runtime::spawn_blocking(move || work.while_closed());
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut asks_again_after = ASKS_AGAIN_AFTER;
+        loop {
+            let taken = work.take_back_what_was_left();
+            if taken.lost > 0 {
+                log::error!(
+                    "terminal: {} that went on could not be taken back, and ended",
+                    taken.lost
+                );
+            }
+            let Some(why) = taken.stays_held else {
+                return;
+            };
+            log::warn!("terminal: what went on without Atlas is still held: {why}");
+            std::thread::sleep(asks_again_after);
+            asks_again_after = (asks_again_after * 2).min(ASKS_AGAIN_AT_LEAST_EVERY);
+        }
+    });
 }
 
 #[cfg(not(unix))]

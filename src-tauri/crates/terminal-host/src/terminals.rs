@@ -29,7 +29,7 @@ use ends::Ends;
 #[cfg(windows)]
 use ends_on_windows::Ends;
 #[cfg(unix)]
-pub use goes_on::{CameBack, Resumes};
+pub use goes_on::{CameBack, Resumes, TookBack};
 pub use on_hold::{AgentInTerminal, StartsOnHold};
 
 use crate::account::Account;

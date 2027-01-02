@@ -3,19 +3,22 @@
 //! the last terminal it holds, or once the next Atlas has them.
 
 use std::ffi::OsString;
-use std::fs::{self, File};
+use std::fs::{self, DirBuilder, File};
 use std::io::{self, Read as _};
 use std::os::fd::{AsFd as _, OwnedFd};
+use std::os::unix::fs::DirBuilderExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde_json::Value;
+use uuid::Uuid;
 
-use crate::SOCKET;
 use crate::history::History;
+use crate::talk::{Other, Own, Talk};
 use crate::wire::{OfItsAtlas, OfTheHolder, OfTheNext, Received, Span, VERSION, hear, say};
+use crate::{SOCKET, is_ours_alone};
 
 /// Before the holder's own folder.
 pub(crate) const HOLDS: &str = "--hold-terminals";
@@ -24,8 +27,12 @@ const READ_AT_ONCE: usize = 64 * 1024;
 /// A program that says nothing for so long had stopped: an agent at work draws every second.
 const PAUSE: u64 = 20_000;
 const MOST_SPANS: usize = 400;
-/// The next Atlas hears or says each part within this, or the terminals stay here.
+/// Nobody reads the terminals meanwhile, so one that asks for them has to say soon who it is.
 const SAYS_WITHIN: Duration = Duration::from_secs(5);
+/// And then hears all of them, and answers, within this. An Atlas gives up before.
+const TAKES_WITHIN: Duration = Duration::from_secs(30);
+/// An Atlas leaves the last word of a few terminals within far less.
+const LEAVES_WITHIN: Duration = Duration::from_mins(1);
 /// The system clears its temporary folder of what nobody touched for three days.
 const TOUCHES_EVERY: Duration = Duration::from_hours(1);
 
@@ -42,7 +49,9 @@ struct Terminal {
 
 struct Holder {
     /// `None` once it has left.
-    its_atlas: Option<UnixStream>,
+    its_atlas: Option<Talk>,
+    /// As it was when this program started: its file may be another one by the time somebody comes.
+    own: Own,
     listener: UnixListener,
     terminals: Vec<Terminal>,
     left_at: u64,
@@ -68,27 +77,45 @@ pub fn run(mut arguments: impl Iterator<Item = OsString>) -> Option<i32> {
 
 fn hold(folder: &Path) -> io::Result<()> {
     let its_atlas = UnixStream::from(io::stdin().as_fd().try_clone_to_owned()?);
-    // Refused where Atlas is gone already, and then neither waits.
-    let _ = its_atlas.set_read_timeout(Some(SAYS_WITHIN));
-    let _ = its_atlas.set_write_timeout(Some(SAYS_WITHIN));
-    let listener = UnixListener::bind(folder.join(SOCKET))?;
-    listener.set_nonblocking(true)?;
     let mut holder = Holder {
-        its_atlas: Some(its_atlas),
-        listener,
+        its_atlas: Some(Talk::within(its_atlas, LEAVES_WITHIN)),
+        own: Own::read(),
+        listener: listens_in(folder)?,
         terminals: Vec::new(),
         left_at: 0,
     };
     let mut buffer = vec![0; READ_AT_ONCE];
-    let mut touched_at = Instant::now();
+    // Not by a clock that stands still while the computer sleeps.
+    let mut touched_at = SystemTime::now();
     while holder.its_atlas.is_some() || !holder.terminals.is_empty() {
         holder.goes_on(&mut buffer)?;
-        if touched_at.elapsed() >= TOUCHES_EVERY {
+        if touched_at.elapsed().is_ok_and(|age| age < TOUCHES_EVERY) {
+            continue;
+        }
+        touched_at = SystemTime::now();
+        if folder.join(SOCKET).exists() {
             touch(folder);
-            touched_at = Instant::now();
+        } else if let Ok(listener) = listens_again_in(folder) {
+            holder.listener = listener;
         }
     }
     Ok(())
+}
+
+fn listens_in(folder: &Path) -> io::Result<UnixListener> {
+    let listener = UnixListener::bind(folder.join(SOCKET))?;
+    listener.set_nonblocking(true)?;
+    Ok(listener)
+}
+
+/// The system cleared it away, and without it nobody would ever find what runs here.
+fn listens_again_in(folder: &Path) -> io::Result<UnixListener> {
+    match DirBuilder::new().mode(0o700).create(folder) {
+        Err(error) if error.kind() != io::ErrorKind::AlreadyExists => return Err(error),
+        _ if is_ours_alone(folder) => {}
+        _ => return Err(io::ErrorKind::PermissionDenied.into()),
+    }
+    listens_in(folder)
 }
 
 impl Holder {
@@ -111,7 +138,7 @@ impl Holder {
             && let Ok((next, _)) = self.listener.accept()
         {
             // One that breaks off leaves all as it was.
-            let _ = self.gives_to(&next);
+            let _ = self.gives_to(next);
         }
         Ok(())
     }
@@ -119,7 +146,7 @@ impl Holder {
     fn wait(&self) -> io::Result<Happened> {
         let mut sources = vec![PollFd::new(&self.listener, PollFlags::IN)];
         if let Some(its_atlas) = &self.its_atlas {
-            sources.push(PollFd::new(its_atlas, PollFlags::IN));
+            sources.push(PollFd::new(&its_atlas.socket, PollFlags::IN));
         } else {
             let sides = self.terminals.iter().map(|one| &one.side);
             sources.extend(sides.map(|side| PollFd::new(side, PollFlags::IN)));
@@ -182,30 +209,37 @@ impl Holder {
     }
 
     /// All of them or none: until the next Atlas says that it has them, they are held here as well.
-    fn gives_to(&mut self, next: &UnixStream) -> io::Result<()> {
+    fn gives_to(&mut self, next: UnixStream) -> io::Result<()> {
         next.set_nonblocking(false)?;
-        next.set_read_timeout(Some(SAYS_WITHIN))?;
-        next.set_write_timeout(Some(SAYS_WITHIN))?;
+        let mut next = Talk::within(next, SAYS_WITHIN);
         if self.its_atlas.is_some() {
-            return say(next, &OfTheHolder::Busy, b"", &[]);
+            return say(&next, &OfTheHolder::Busy, b"", &[]);
         }
-        if !is_an_atlas(next) {
-            return Err(io::ErrorKind::PermissionDenied.into());
-        }
-        let OfTheNext::Takes { .. } = hear::<OfTheNext>(next)?.words else {
-            return Err(io::ErrorKind::InvalidData.into());
+        next.is_with(Other::Atlas, &self.own)?;
+        let asks = Uuid::new_v4().to_string();
+        say(&next, &OfTheHolder::Asks { word: asks.clone() }, b"", &[])?;
+        let word = match hear::<OfTheNext>(&next)?.words {
+            OfTheNext::Takes {
+                word, asks: its, ..
+            } if word == asks => its,
+            _ => return Err(io::ErrorKind::PermissionDenied.into()),
         };
+        next.goes_on_for(TAKES_WITHIN);
         let gives = OfTheHolder::Gives {
             version: VERSION,
+            word,
             left_at: self.left_at,
             terminals: self.terminals.len(),
         };
-        say(next, &gives, b"", &[])?;
+        say(&next, &gives, b"", &[])?;
         for terminal in &self.terminals {
-            terminal.goes_to(next)?;
+            terminal.goes_to(&next)?;
         }
-        if let OfTheNext::Took = hear::<OfTheNext>(next)?.words {
+        if let OfTheNext::Took = hear::<OfTheNext>(&next)?.words {
             self.terminals.clear();
+            say(&next, &OfTheHolder::LetGo, b"", &[])?;
+            // Once this program is gone macOS names nobody for what it said, so it waits until that is heard.
+            let _ = (&next).read(&mut [0]);
         }
         Ok(())
     }
@@ -234,7 +268,7 @@ impl Terminal {
         }
     }
 
-    fn goes_to(&self, next: &UnixStream) -> io::Result<()> {
+    fn goes_to(&self, next: &Talk) -> io::Result<()> {
         let parts = self.history.parts();
         let words = OfTheHolder::Terminal {
             id: self.id.clone(),
@@ -281,18 +315,6 @@ fn join_the_nearest(drew: &mut Vec<Span>) {
     }
 }
 
-/// A build without a certificate knows nobody by one, and there the folder of the socket alone keeps others out.
-#[cfg(target_os = "macos")]
-fn is_an_atlas(next: &UnixStream) -> bool {
-    use machine_calls::signed_by::{NotServed, Side, SignedPeer};
-    !matches!(SignedPeer::of(next, Side::Atlas), Err(NotServed::Stranger))
-}
-
-#[cfg(not(target_os = "macos"))]
-const fn is_an_atlas(_next: &UnixStream) -> bool {
-    true
-}
-
 fn now() -> u64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |since| {
@@ -323,7 +345,24 @@ fn touch(folder: &Path) {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt as _;
+
     use super::*;
+
+    #[test]
+    fn a_folder_that_was_cleared_away_is_there_again_for_this_account_alone() {
+        let above = tempfile::tempdir().unwrap();
+        let folder = above.path().join("atlas-held");
+        for _ in 0..2 {
+            let listener = listens_again_in(&folder).unwrap();
+            UnixStream::connect(folder.join(SOCKET)).unwrap();
+            drop(listener);
+            fs::remove_dir_all(&folder).unwrap();
+        }
+        fs::create_dir(&folder).unwrap();
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(listens_again_in(&folder).is_err());
+    }
 
     #[test]
     fn a_pause_parts_two_spans_and_a_long_night_keeps_its_longest_pauses() {

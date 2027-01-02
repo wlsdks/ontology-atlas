@@ -63,7 +63,7 @@ export function MeanwhileCard({ name, now, act, isFirst, isLow, bars, screen, wo
       <div className={cn('col-start-1 row-start-1 min-w-0', !isLow && 'pt-1')}>
         <h3 title={name} className="truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{name}</h3>
         {line !== null && (isLow || !waits) ? (
-          <p className={cn(isLow ? 'truncate' : 'mt-1.5 line-clamp-3 whitespace-pre-line', isCode ? 'font-terminal text-code leading-code [font-variant-ligatures:none]' : 'text-body leading-body', 'text-[color:var(--color-text-secondary)]')}>{isLow ? plain(line.trim().split('\n')[0]!) : line}</p>
+          <p className={cn(isLow ? 'truncate' : 'mt-1.5 line-clamp-3 whitespace-pre-line', isCode ? 'font-terminal text-code leading-code [font-variant-ligatures:none]' : 'text-body leading-body', 'text-[color:var(--color-text-secondary)]')}>{plain(isLow ? line.trim().split('\n')[0]! : line)}</p>
         ) : null}
       </div>
       <div className="col-span-2 row-start-2 min-w-0 @min-[56rem]/while-closed:col-span-1 @min-[56rem]/while-closed:col-start-2 @min-[56rem]/while-closed:row-start-1">

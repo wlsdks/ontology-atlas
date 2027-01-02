@@ -888,6 +888,7 @@
     },
     "notKept": "After a restart of Atlas this task is not in the list. Its worktree and branch stay.",
     "agentEndedUnknown": "Claude Code ended. Continue opens it again in this worktree. If there was no conversation yet, write there again what to do.",
+    "mayBeHeld": "Atlas has not got this agent back yet from while it was closed. It keeps checking.",
     "runsElsewhere": "Claude Code is already running in this worktree, in another terminal or app. End it there, and you can continue here.",
     "neverBegan": "Claude Code has not started in this task yet. What you typed was not kept, and the setup may be unfinished. Continue starts Claude Code in this worktree; type what to do there again.",
     "panels": {

@@ -51,9 +51,9 @@ pub use tasks::{
     KeptBranch, KeptConversation, KeptFolder, KeptPlace, KeptStart, LinkedWorktree, NewTaskChoices,
     NewTaskSetting, NotSettled, Opens, OwnStatusLine, OwnTerminal, PlaceStands, ProjectFolder,
     RulesListUnread, RulesNotKept, RunningThere, SavedRules, SavedRulesVersion, SettingChange,
-    SettingName, SettingNotKept, SettingUndo, Settings, SettingsFile, Standing, StartedWork, Talks,
-    TaskBranch, TaskEnd, TaskFolder, TaskFolders, TaskMeanwhile, TaskWorktree, TerminalPlace,
-    TicketAsked, UsualRules, WatchesCalls, WhereItRan, WhileClosed, WhyRulesNotRead,
+    SettingName, SettingNotKept, SettingUndo, Settings, SettingsFile, Standing, StartedWork,
+    TakenBack, Talks, TaskBranch, TaskEnd, TaskFolder, TaskFolders, TaskMeanwhile, TaskWorktree,
+    TerminalPlace, TicketAsked, UsualRules, WatchesCalls, WhereItRan, WhileClosed, WhyRulesNotRead,
     WorkToWriteDown, WorkedSpan, WorktreeWithoutBranch, WritesTickets, signed_in,
 };
 pub use terminal_host::{

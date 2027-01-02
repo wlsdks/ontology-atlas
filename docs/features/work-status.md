@@ -394,7 +394,8 @@ on the right, under
   meanwhile. Where one asked, failed or finished, Work opens on **While closed**: every task along the time Atlas was closed,
   those that wait for the person first with the screen they wait on, and one press each, **Answer in terminal**, **Continue**
   or **See changes**. It stands as a tab until it is put away. One task alone opens by itself, and after less than a minute
-  nothing is told. A crash or a restart of the computer ends the agents, and the next point holds
+  nothing is told. Where the small program does not answer, such a task says that its agent is not back yet, offers no Continue
+  beside it, and is asked for again. A crash or a restart of the computer ends the agents, and the next point holds
   (`src-tauri/crates/held-terminals/`, `src/shared/lib/started-work/while-closed.ts`, `ui/work/while-closed/`).
 - **Go on with all of them.** Where tasks had their agent open as Atlas closed, by a quit, an update or a crash, a card over
   the list says how many stopped. One press opens them one after another: an agent cut off in the middle of its

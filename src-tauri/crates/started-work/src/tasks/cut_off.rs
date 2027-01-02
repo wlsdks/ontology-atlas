@@ -16,6 +16,9 @@ pub(super) enum ItsAgent {
     Open,
     /// It was open as an earlier run of Atlas ended, and none was opened since.
     CutOff(CutOff),
+    /// The same, but the holder that Atlas left its agents to has not answered, so it may still be open there. A
+    /// second one beside it would write in the same worktree.
+    MayBeHeld(CutOff),
 }
 
 impl ItsAgent {
@@ -30,8 +33,17 @@ impl ItsAgent {
     pub(super) fn cut_off(self) -> Option<CutOff> {
         match self {
             Self::CutOff(how) => Some(how),
-            Self::Gone | Self::Open => None,
+            Self::Gone | Self::Open | Self::MayBeHeld(_) => None,
         }
+    }
+
+    /// Whether what the holder did not give back may be this one's. Known one way or the other, it is cut off.
+    pub(super) fn may_be_held(&mut self, may_be: bool) {
+        *self = match *self {
+            Self::CutOff(how) if may_be => Self::MayBeHeld(how),
+            Self::MayBeHeld(how) if !may_be => Self::CutOff(how),
+            as_it_was => as_it_was,
+        };
     }
 }
 
@@ -44,6 +56,10 @@ pub struct CutOffTask {
 }
 
 impl Task {
+    pub(super) fn may_be_held(&self) -> bool {
+        matches!(self.its_agent, ItsAgent::MayBeHeld(_))
+    }
+
     /// Whether its agent left since it was seen last.
     fn sees_its_agent_gone(&mut self, all: &[TaskTerminal]) -> bool {
         let is_gone = self.its_agent == ItsAgent::Open

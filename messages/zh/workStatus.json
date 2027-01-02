@@ -888,6 +888,7 @@
     },
     "notKept": "重新打开 Atlas 后，这个任务不会在列表中。工作树和分支会保留。",
     "agentEndedUnknown": "Claude Code 已结束。点“继续”会在这个工作树里重新打开。如果之前还没有对话，请在那里重新写下要做的事。",
+    "mayBeHeld": "Atlas 关闭期间托管的智能体还没有取回。正在继续确认。",
     "runsElsewhere": "Claude Code 正在另一个终端或应用中，在这个工作树里运行。在那里结束后，就可以在这里继续。",
     "neverBegan": "这个任务中 Claude Code 还没有启动。你写的内容没有保留，工作树的准备工作也可能没有完成。按“继续”会在这个工作树中启动 Claude Code，请在那里重新写下要做的事。",
     "panels": {

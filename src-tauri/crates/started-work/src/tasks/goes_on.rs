@@ -5,7 +5,7 @@ mod said_meanwhile;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use agent_talk::SaidAt;
@@ -14,7 +14,7 @@ use confined_files::epoch_milliseconds;
 use rule_versions::hold_again;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use terminal_host::{CameBack, Resumes, Span};
+use terminal_host::{CameBack, Resumes, Span, TookBack};
 use uuid::Uuid;
 
 use super::cut_off::ItsAgent;
@@ -53,6 +53,34 @@ struct LeftAgent {
     sends_message: bool,
     is_on_the_account: bool,
     talks_in: AgentTalksIn,
+}
+
+#[derive(Default)]
+pub(super) struct TakingBack {
+    first: Option<PathBuf>,
+    /// Some stayed held there.
+    again: Option<PathBuf>,
+    told: TakenBack,
+    /// Something came back, and nobody listed the tasks since.
+    is_unseen: bool,
+}
+
+impl TakingBack {
+    fn took(&mut self, of: PathBuf, taken: TakenBack) {
+        self.is_unseen |= taken.came_back > 0;
+        self.again = taken.stays_held.is_some().then_some(of);
+        self.told = taken;
+    }
+}
+
+/// What came of taking back what an Atlas left.
+#[derive(Debug, Default)]
+pub struct TakenBack {
+    pub came_back: usize,
+    /// So many could not be gone on with, and were closed.
+    pub lost: usize,
+    /// Why a holder still has some.
+    pub stays_held: Option<String>,
 }
 
 impl Task {
@@ -135,29 +163,72 @@ impl StartedWork {
     /// Has the first who asks for the tasks take back what an Atlas with the same `of` [left](Self::leave). Called
     /// after everybody who hears their agents is set.
     pub fn takes_back_from(&self, of: &Path) {
-        let mut from = (self.takes_back_from.lock()).unwrap_or_else(PoisonError::into_inner);
-        *from = Some(of.to_path_buf());
+        self.taking_back().first = Some(of.to_path_buf());
+    }
+
+    fn taking_back(&self) -> MutexGuard<'_, TakingBack> {
+        (self.taking_back.lock()).unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Nothing below it may ask for the tasks, which waits for it.
     pub(super) fn take_back_once(&self) {
-        let mut from = (self.takes_back_from.lock()).unwrap_or_else(PoisonError::into_inner);
-        if let Some(of) = from.take() {
-            self.take_back(&of);
+        let mut state = self.taking_back();
+        if let Some(of) = state.first.take() {
+            let taken = self.take_back(&of);
+            state.took(of, taken);
         }
     }
 
-    fn take_back(&self, of: &Path) {
+    /// Takes back what the Atlas before this one left, and tells what came of it. As long as some stays held another
+    /// call asks for it again.
+    pub fn take_back_what_was_left(&self) -> TakenBack {
+        self.bring_back();
+        let again = self.taking_back().again.take();
+        if let Some(of) = again {
+            // Who asks for the tasks meanwhile does not wait.
+            let taken = self.take_back(&of);
+            self.taking_back().took(of, taken);
+        }
+        std::mem::take(&mut self.taking_back().told)
+    }
+
+    /// Whether something runs here that came back and that no list showed yet, so that no page can ask about it.
+    pub fn has_come_back_unseen(&self) -> bool {
+        self.taking_back().is_unseen
+    }
+
+    pub(super) fn are_seen(&self) {
+        self.taking_back().is_unseen = false;
+    }
+
+    fn take_back(&self, of: &Path) -> TakenBack {
         let mut last_said = HashMap::new();
-        let came_back = self.host.take_back(of, |belongs| {
+        let TookBack {
+            came_back,
+            lost,
+            stays_held,
+        } = self.host.take_back(of, |belongs| {
             self.resumes(Belongs::deserialize(belongs).ok()?, &mut last_said)
         });
+        let taken = TakenBack {
+            came_back: came_back.len(),
+            lost,
+            stays_held: stays_held.map(|why| why.to_string()),
+        };
+        self.tells_while_closed(came_back, &last_said);
+        for task in &mut self.held().tasks {
+            task.its_agent.may_be_held(taken.stays_held.is_some());
+        }
+        taken
+    }
+
+    fn tells_while_closed(&self, came_back: Vec<CameBack>, last_said: &HashMap<Uuid, SaidAt>) {
         let Some(left_at) = came_back.iter().map(|one| one.left_at).min() else {
             return;
         };
         let mut tasks: Vec<(Uuid, TaskMeanwhile)> = came_back
             .into_iter()
-            .filter_map(|one| self.came_back(one, &last_said))
+            .filter_map(|one| self.came_back(one, last_said))
             .collect();
         let moment = |at| Moment::at_epoch_ms(epoch_milliseconds(at));
         let (Some(closed_at), Some(opened_at)) = (moment(left_at), moment(SystemTime::now()))
@@ -166,7 +237,7 @@ impl StartedWork {
         };
         let mut held = self.held();
         tasks.sort_by_key(|(id, _)| held.tasks.iter().position(|task| task.id == *id));
-        held.while_closed = (!tasks.is_empty()).then(|| WhileClosed {
+        held.while_closed = Some(WhileClosed {
             closed_at,
             opened_at,
             tasks: tasks.into_iter().map(|(_, did)| did).collect(),

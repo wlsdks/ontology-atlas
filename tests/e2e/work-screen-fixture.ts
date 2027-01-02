@@ -29,6 +29,7 @@ export const taskOf = (nowMs: number, sample: SampleSession, patch: Partial<Star
     setUp: null,
     terminals: [{ id: `terminal-${sample.pid}`, kind: "claude", isRunning: true, agent: { is: "running" } }],
     canContinue: false,
+    mayBeHeld: false,
     holdsMessage: false,
     conversationNotFound: false,
     otherConversation: null,

@@ -24,7 +24,7 @@ export function shownOf(whileClosed: WhileClosed | null): MeanwhileShown | null 
 
 /** `undefined` until Rust answered. */
 let told: WhileClosed | null | undefined;
-let asking: Promise<WhileClosed | null> | null = null;
+let asking: Promise<WhileClosed | null | undefined> | null = null;
 const listeners = new Set<() => void>();
 
 interface Kept {
@@ -44,12 +44,12 @@ function keep(is: Kept['is']) {
 
 const tell = () => listeners.forEach((listener) => listener());
 
-/** What the agents did while Atlas was closed. Atlas finds it once as it opens, so it is asked once. */
-export function askWhileClosed(): Promise<WhileClosed | null> {
+/** What the agents did while Atlas was closed, `undefined` where Atlas gave no answer. It finds that once as it opens, so it is asked once. */
+export function askWhileClosed(): Promise<WhileClosed | null | undefined> {
   asking ??= call('task_while_closed', {}).then((reply) => {
     if (reply.kind !== 'ok') {
       asking = null;
-      return null;
+      return undefined;
     }
     told = reply.value.whileClosed;
     tell();

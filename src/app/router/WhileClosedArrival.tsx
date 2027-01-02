@@ -12,8 +12,7 @@ export function WhileClosedArrival() {
   const { restoreAttempted } = useLocalVault('restoreAttempted');
   const navigate = useNavigate({ from: '/$locale' });
   const arrive = useEffectEvent(async () => {
-    const whileClosed = await askWhileClosed();
-    if (whileClosed === null) return;
+    if ((await askWhileClosed()) === null) return;
     // What runs is known to the question at a quit only once Work was loaded.
     const { lookAtTasks } = await import('@/views/work-status');
     void lookAtTasks();

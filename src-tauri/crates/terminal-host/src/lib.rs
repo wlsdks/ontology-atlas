@@ -83,4 +83,7 @@ pub use sign_in::{Answered, By, Question, SignIns};
 pub use talk::{EarlierTalk, FileState};
 pub use terminals::{AgentInTerminal, StartsOnHold, Terminals};
 #[cfg(unix)]
-pub use {held_terminals::Span, talk::TurnUnderWay, terminals::CameBack, terminals::Resumes};
+pub use {
+    held_terminals::Span, talk::TurnUnderWay, terminals::CameBack, terminals::Resumes,
+    terminals::TookBack,
+};

@@ -137,7 +137,8 @@ export const entitlementsFor = (template, profile, identifier) =>
  */
 export function signedProblems({ isInApp, identifier, app, inner, profile, now }) {
   const problems = [];
-  for (const { name, entitlements } of inner) {
+  for (const { name, entitlements, identifier: signedAs } of inner) {
+    if (name === MCP_BINARY_NAME && signedAs !== MCP_BINARY_NAME) problems.push(`${name} is signed as ${signedAs}, so Atlas would take no agent back from it that went on while Atlas was closed`);
     if (GROUPS in entitlements || APP_ID in entitlements) problems.push(`${name} has the entitlement that is the app's alone`);
   }
   if (!isInApp && profile) problems.push("the app holds a provisioning profile, and was built without the hand");

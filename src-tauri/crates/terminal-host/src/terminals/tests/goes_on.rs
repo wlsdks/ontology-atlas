@@ -3,7 +3,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::terminals::goes_on::{CameBack, Resumes};
+use crate::terminals::goes_on::{CameBack, Resumes, TookBack};
 
 const ASKS_LATER: &str = r#"#!/bin/bash
 echo "at work $$"
@@ -32,7 +32,13 @@ impl Desk {
                 ..Resumes::default()
             })
         };
-        self.terminals.take_back(self.folder.path(), program)
+        let TookBack {
+            came_back,
+            lost,
+            stays_held,
+        } = self.terminals.take_back(self.folder.path(), program);
+        assert!(lost == 0 && stays_held.is_none(), "{lost} {stays_held:?}");
+        came_back
     }
 
     fn has(&self, file: &str) -> bool {
@@ -116,7 +122,7 @@ fn an_agent_that_left_is_not_kept_for_its_shell() {
 }
 
 fn take_nothing(desk: &Desk) -> bool {
-    held_terminals::take(desk.folder.path()).is_empty()
+    held_terminals::take(desk.folder.path()).next().is_none()
 }
 
 #[test]

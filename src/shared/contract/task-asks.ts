@@ -1083,7 +1083,7 @@ export type TaskWhileClosedInput = Record<symbol, never>;
 
 export type TaskWhileClosedOutput = {
 /**
- * `None` where no agent went on without Atlas.
+ * `None` where nothing went on without Atlas.
  */
 whileClosed: WhileClosed | null, };
 
@@ -1124,7 +1124,7 @@ lastEnded: LastEnded | null, };
 
 export type WhileClosed = { closedAt: Moment, openedAt: Moment,
 /**
- * Of each whose agent went on, the first started first.
+ * Of each whose agent went on, the first started first. None where only a project's own terminals did.
  */
 tasks: Array<TaskMeanwhile>, };
 

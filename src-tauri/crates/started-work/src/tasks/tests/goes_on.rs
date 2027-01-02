@@ -290,6 +290,49 @@ fn one_that_nobody_takes_back_is_cut_off_as_ever() {
     assert_eq!(desk.running(), 0, "no agent runs that nobody can see");
 }
 
+/// Tests beside this one have holders too, and a folder says whose it is by a hash of this path.
+fn holder_of(root: &Path) -> rustix::process::Pid {
+    let hash = root.as_os_str().as_encoded_bytes().iter();
+    let hash = hash.fold(0x811c_9dc5_u32, |hash, byte| {
+        (hash ^ u32::from(*byte)).wrapping_mul(0x0100_0193)
+    });
+    let listed = std::process::Command::new("/usr/bin/pgrep")
+        .args(["-f", &format!("atlas-held-{hash:08x}-")])
+        .output()
+        .unwrap();
+    let pid = String::from_utf8(listed.stdout).unwrap();
+    rustix::process::Pid::from_raw(pid.trim().parse().unwrap()).unwrap()
+}
+
+#[test]
+fn while_their_holder_does_not_answer_nothing_is_opened_beside_them() {
+    let mut desk = Desk::with_agents_at_work();
+    let id = desk.open("fix login");
+    agent_of(&desk, id).hear("t", vec![works(now())], Instant::now());
+    desk.closes();
+    let holder = holder_of(&desk.root);
+    rustix::process::kill_process(holder, rustix::process::Signal::STOP).unwrap();
+    desk.opens_again(Vec::new());
+    let first = desk.work.take_back_what_was_left();
+    rustix::process::kill_process(holder, rustix::process::Signal::CONT).unwrap();
+    assert!(
+        first.came_back == 0 && first.stays_held.is_some(),
+        "{first:?}"
+    );
+    let row = desk.work.list().unwrap().remove(0);
+    assert!(row.may_be_held && !row.can_continue && row.cut_off.is_none());
+
+    let again = desk.work.take_back_what_was_left();
+    assert!(
+        again.came_back == 1 && again.stays_held.is_none(),
+        "{again:?}"
+    );
+    assert!(desk.work.has_come_back_unseen());
+    let row = desk.work.list().unwrap().remove(0);
+    assert!(!row.may_be_held && !desk.work.has_come_back_unseen());
+    assert_eq!(row.terminals[0].agent, Some(Agent::Running));
+}
+
 #[test]
 fn a_server_in_a_project_s_own_folder_goes_on_and_an_idle_shell_does_not() {
     let mut desk = Desk::new();
@@ -300,7 +343,8 @@ fn a_server_in_a_project_s_own_folder_goes_on_and_an_idle_shell_does_not() {
     until(|| desk.at("began").exists(), || "it serves".into());
     desk.closes();
     desk.opens_again(Vec::new());
-    assert_eq!(desk.work.while_closed(), None, "no task did anything");
+    let meanwhile = desk.work.while_closed().unwrap();
+    assert_eq!(meanwhile.tasks, [], "no task did anything");
     let project = desk.work.project_folder(&desk.at("shop")).unwrap();
     let there: Vec<_> = project.terminals.iter().map(|one| &one.id).collect();
     assert_eq!(there, [&serves]);

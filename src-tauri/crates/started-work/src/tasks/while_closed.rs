@@ -10,7 +10,7 @@ use super::ends::EndedTask;
 pub struct WhileClosed {
     pub closed_at: Moment,
     pub opened_at: Moment,
-    /// Of each whose agent went on, the first started first.
+    /// Of each whose agent went on, the first started first. None where only a project's own terminals did.
     pub tasks: Vec<TaskMeanwhile>,
 }
 
@@ -56,7 +56,7 @@ pub enum DidMeanwhile {
 }
 
 impl StartedWork {
-    /// What the tasks did while Atlas was closed. `None` where none came back.
+    /// What the tasks did while Atlas was closed. `None` where nothing came back.
     pub fn while_closed(&self) -> Option<WhileClosed> {
         self.bring_back();
         self.held().while_closed.clone()

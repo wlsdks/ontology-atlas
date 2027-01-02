@@ -3,9 +3,10 @@
 
 use std::fs;
 use std::io;
+use std::net::Shutdown;
 use std::os::fd::{BorrowedFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt as _;
-use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -15,13 +16,20 @@ use std::time::{Duration, Instant, SystemTime};
 use serde::de::IgnoredAny;
 use serde_json::Value;
 use tempfile::TempDir;
+use uuid::Uuid;
 
-use crate::SOCKET;
 use crate::history::{History, Parts};
 use crate::holder::HOLDS;
+use crate::talk::{Other, Own, Talk};
 use crate::wire::{OfItsAtlas, OfTheHolder, OfTheNext, Received, Span, VERSION, hear, say};
+use crate::{SOCKET, is_ours_alone};
 
+/// To a first word. The holder reads its terminals between two words at most.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
+/// For all that is said after it. The holder waits longer.
+const GIVES_WITHIN: Duration = Duration::from_secs(20);
+/// Far more than a person has open. So many bytes more than they draw are read from none.
+const MOST_TERMINALS: usize = 256;
 /// An Atlas that an update started may come while the one before it still closes.
 const LEAVES_WITHIN: Duration = Duration::from_secs(3);
 const LOOKS_AGAIN_AFTER: Duration = Duration::from_millis(50);
@@ -58,14 +66,39 @@ pub struct Taken {
     /// In milliseconds since the Unix epoch.
     pub left_at: u64,
     pub terminals: Vec<Found>,
-    from: UnixStream,
+    from: Talk,
 }
 
 impl Taken {
-    /// Said once every one of them is read here.
-    pub fn has_them(&self) -> io::Result<()> {
-        say(&self.from, &OfTheNext::Took, b"", &[])
+    /// Said once every one of them can be read here, and before any is: two that read one terminal get half of it
+    /// each. An error means that the holder may still read them.
+    pub fn has_them(&mut self) -> io::Result<()> {
+        self.from.goes_on_for(ANSWERS_WITHIN);
+        say(&self.from, &OfTheNext::Took, b"", &[])?;
+        match hear::<OfTheHolder>(&self.from) {
+            Ok(Received {
+                words: OfTheHolder::LetGo,
+                ..
+            }) => {
+                // It waits for that, and then ends.
+                let _ = self.from.socket.shutdown(Shutdown::Both);
+                Ok(())
+            }
+            Ok(_) => Err(io::ErrorKind::InvalidData.into()),
+            // It is gone, and nobody else reads them.
+            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => Ok(()),
+            Err(error) => Err(error),
+        }
     }
+}
+
+/// Why nothing came of a folder that may be a holder's.
+#[derive(Debug)]
+pub enum NotTaken {
+    /// The program there is no holder of this Atlas.
+    Stranger,
+    /// A holder is there, and keeps what it holds.
+    StaysHeld(io::Error),
 }
 
 /// Leaves the terminals to a program of their own, which reads them from here on: the caller reads none of them
@@ -83,7 +116,7 @@ pub fn leave(program: &Path, of: &Path, leaving: &[Leaves<'_>]) -> io::Result<()
     left
 }
 
-fn leave_to(to: &UnixStream, leaving: &[Leaves<'_>]) -> io::Result<()> {
+fn leave_to(to: &Talk, leaving: &[Leaves<'_>]) -> io::Result<()> {
     for one in leaving {
         let leaves = OfItsAtlas::Leaves {
             id: one.id.to_owned(),
@@ -105,7 +138,7 @@ fn leave_to(to: &UnixStream, leaving: &[Leaves<'_>]) -> io::Result<()> {
 
 struct Starting {
     program: Child,
-    to: UnixStream,
+    to: Talk,
     folder: PathBuf,
 }
 
@@ -116,8 +149,7 @@ impl Starting {
             .permissions(fs::Permissions::from_mode(0o700))
             .tempdir()?;
         let (to, its_end) = UnixStream::pair()?;
-        to.set_read_timeout(Some(ANSWERS_WITHIN))?;
-        to.set_write_timeout(Some(ANSWERS_WITHIN))?;
+        let program = stays_there(program, folder.path())?;
         let program = Command::new(program)
             .arg(HOLDS)
             .arg(folder.path())
@@ -130,10 +162,24 @@ impl Starting {
         // From here on the folder is the holder's, which takes it away as it ends.
         Ok(Self {
             program,
-            to,
+            to: Talk::within(to, GIVES_WITHIN),
             folder: TempDir::keep(folder),
         })
     }
+}
+
+/// An AppImage's own files go as its app ends, so the holder runs from a copy beside its socket.
+fn stays_there(program: &Path, folder: &Path) -> io::Result<PathBuf> {
+    if !cfg!(target_os = "linux") || std::env::var_os("APPIMAGE").is_none() {
+        return Ok(program.to_path_buf());
+    }
+    copied(program, folder)
+}
+
+fn copied(program: &Path, folder: &Path) -> io::Result<PathBuf> {
+    let copy = folder.join("holds");
+    fs::copy(program, &copy)?;
+    Ok(copy)
 }
 
 /// The next Atlas may be another version, so the name follows from the path by FNV-1a, which stays as it is.
@@ -147,59 +193,72 @@ fn prefix(of: &Path) -> String {
     format!("atlas-held-{hash:08x}-")
 }
 
-/// What an Atlas of the same app data left, a holder each: two where one of them could not be taken before.
-pub fn take(of: &Path) -> Vec<Taken> {
+/// What an Atlas of the same app data left, a holder each: two where one of them could not be taken before. Each is
+/// asked only as the iterator comes to it, since it waits for [`Taken::has_them`] and no other one may keep it.
+pub fn take(of: &Path) -> impl Iterator<Item = Result<Taken, NotTaken>> + use<> {
     let prefix = prefix(of);
-    let Ok(entries) = fs::read_dir(std::env::temp_dir()) else {
-        return Vec::new();
-    };
-    let named = entries.flatten().filter(|entry| {
+    let entries = fs::read_dir(std::env::temp_dir());
+    let named = entries.into_iter().flatten().flatten().filter(|entry| {
         entry
             .file_name()
             .to_str()
             .is_some_and(|name| name.starts_with(&prefix))
     });
-    named
+    let folders: Vec<_> = named
         .map(|entry| entry.path())
         .filter(|folder| is_ours_alone(folder))
-        .filter_map(|folder| take_from(&folder))
-        .collect()
+        .collect();
+    let own = Own::read();
+    folders
+        .into_iter()
+        .filter_map(move |folder| take_from(&folder, &own).transpose())
 }
 
-fn is_ours_alone(folder: &Path) -> bool {
-    fs::symlink_metadata(folder).is_ok_and(|entry| {
-        entry.is_dir()
-            && entry.uid() == rustix::process::getuid().as_raw()
-            && entry.mode().trailing_zeros() >= 6
-    })
-}
-
-fn take_from(folder: &Path) -> Option<Taken> {
+/// `None` where nobody is there.
+fn take_from(folder: &Path, own: &Own) -> Result<Option<Taken>, NotTaken> {
     let since = Instant::now();
     loop {
-        let Ok(from) = UnixStream::connect(folder.join(SOCKET)) else {
+        let Ok(socket) = UnixStream::connect(folder.join(SOCKET)) else {
             clear_a_dead_one(folder);
-            return None;
+            return Ok(None);
         };
+        let mut from = Talk::within(socket, ANSWERS_WITHIN);
+        from.is_with(Other::Holder, own)
+            .map_err(|_| NotTaken::Stranger)?;
         match taken(from) {
             Ok(None) if since.elapsed() < LEAVES_WITHIN => thread::sleep(LOOKS_AGAIN_AFTER),
-            Ok(taken) => return taken,
-            Err(_) => return None,
+            Ok(None) => return Err(NotTaken::StaysHeld(io::ErrorKind::WouldBlock.into())),
+            Ok(taken) => return Ok(taken),
+            Err(error) => return Err(NotTaken::StaysHeld(error)),
         }
     }
 }
 
 /// `None` while the one that leaves is still there.
-fn taken(from: UnixStream) -> io::Result<Option<Taken>> {
-    from.set_read_timeout(Some(ANSWERS_WITHIN))?;
-    from.set_write_timeout(Some(ANSWERS_WITHIN))?;
-    say(&from, &OfTheNext::Takes { version: VERSION }, b"", &[])?;
-    let (left_at, count) = match hear::<OfTheHolder>(&from)?.words {
+fn taken(mut from: Talk) -> io::Result<Option<Taken>> {
+    let broken = || io::Error::from(io::ErrorKind::InvalidData);
+    let word = match hear::<OfTheHolder>(&from)?.words {
         OfTheHolder::Busy => return Ok(None),
+        OfTheHolder::Asks { word } => word,
+        _ => return Err(broken()),
+    };
+    let asks = Uuid::new_v4().to_string();
+    let takes = OfTheNext::Takes {
+        version: VERSION,
+        word,
+        asks: asks.clone(),
+    };
+    say(&from, &takes, b"", &[])?;
+    from.goes_on_for(GIVES_WITHIN);
+    let (left_at, count) = match hear::<OfTheHolder>(&from)?.words {
+        OfTheHolder::Gives {
+            word, terminals, ..
+        } if word != asks || terminals > MOST_TERMINALS => return Err(broken()),
         OfTheHolder::Gives {
             version: VERSION,
             left_at,
             terminals,
+            ..
         } => (left_at, terminals),
         // Nobody else would ever take them, and they would run on with no one who sees them.
         OfTheHolder::Gives {
@@ -215,7 +274,7 @@ fn taken(from: UnixStream) -> io::Result<Option<Taken>> {
                 from,
             }));
         }
-        _ => return Err(io::ErrorKind::InvalidData.into()),
+        _ => return Err(broken()),
     };
     let terminals = (0..count)
         .map(|_| found(hear::<OfTheHolder>(&from)?))
@@ -275,10 +334,20 @@ mod tests {
     fn a_holder_of_another_version_is_told_that_it_may_go_and_its_terminals_close() {
         let (ours, its) = UnixStream::pair().unwrap();
         let (left_open, mut hears_the_end) = UnixStream::pair().unwrap();
+        // macOS refuses it once the other end is gone.
+        let limit = Some(ANSWERS_WITHIN);
+        hears_the_end.set_read_timeout(limit).unwrap();
         let later = thread::spawn(move || {
-            hear::<OfTheNext>(&its).unwrap();
+            let its = Talk::within(its, ANSWERS_WITHIN);
+            let asks = OfTheHolder::Asks { word: "one".into() };
+            say(&its, &asks, b"", &[]).unwrap();
+            let OfTheNext::Takes { word, asks, .. } = hear(&its).unwrap().words else {
+                panic!("another word");
+            };
+            assert_eq!(word, "one");
             let gives = OfTheHolder::Gives {
                 version: VERSION + 1,
+                word: asks,
                 left_at: 7,
                 terminals: 1,
             };
@@ -288,11 +357,42 @@ mod tests {
             drop(left_open);
             hear::<OfTheNext>(&its).unwrap().words
         });
-        let taken = taken(ours).unwrap().unwrap();
+        let taken = taken(Talk::within(ours, ANSWERS_WITHIN)).unwrap().unwrap();
         assert!(taken.terminals.is_empty());
         assert!(matches!(later.join().unwrap(), OfTheNext::Took));
-        hears_the_end.set_read_timeout(Some(ANSWERS_WITHIN)).unwrap();
         let read = io::Read::read(&mut hears_the_end, &mut [0]);
         assert_eq!(read.unwrap(), 0, "the terminal is still open");
+    }
+
+    #[test]
+    fn a_copy_runs_once_the_program_it_was_made_of_is_gone() {
+        let folder = tempfile::tempdir().unwrap();
+        let program = folder.path().join("image");
+        fs::write(&program, "#!/bin/sh\nexit 7\n").unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        let copy = copied(&program, folder.path()).unwrap();
+        fs::remove_file(&program).unwrap();
+        assert_eq!(Command::new(copy).status().unwrap().code(), Some(7));
+    }
+
+    #[test]
+    fn one_that_does_not_say_the_word_again_gives_nothing() {
+        let (ours, its) = UnixStream::pair().unwrap();
+        let its = Talk::within(its, ANSWERS_WITHIN);
+        let asks = OfTheHolder::Asks { word: "one".into() };
+        say(&its, &asks, b"", &[]).unwrap();
+        // Written before it could know what it has to say.
+        let gives = OfTheHolder::Gives {
+            version: VERSION,
+            word: "guessed".into(),
+            left_at: 7,
+            terminals: 0,
+        };
+        say(&its, &gives, b"", &[]).unwrap();
+        let refused = taken(Talk::within(ours, ANSWERS_WITHIN));
+        assert_eq!(
+            refused.err().map(|why| why.kind()),
+            Some(io::ErrorKind::InvalidData)
+        );
     }
 }

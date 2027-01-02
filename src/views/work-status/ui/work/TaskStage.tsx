@@ -118,7 +118,7 @@ export function TaskStage({ name, task, plain, idPrefix, ...rest }: TaskStagePro
   );
 }
 
-function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isAskedInTerminal, isElsewhere, nowMs, onChooseFolder, onLeave, file, filePath, goesOn, sessionsReadAtMs, focusFile, agentTalk, record, onOpenTask }: Omit<TaskStageProps, 'plain' | 'idPrefix'>) {
+function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isAskedInTerminal, isElsewhere: runsInAnother, nowMs, onChooseFolder, onLeave, file, filePath, goesOn, sessionsReadAtMs, focusFile, agentTalk, record, onOpenTask }: Omit<TaskStageProps, 'plain' | 'idPrefix'>) {
   const t = useTranslations('workStatus.startWork');
   const ofAccount = useTranslations('workStatus.taskAccount');
   const ofTalk = useTranslations('workStatus.conversation');
@@ -127,6 +127,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const wordsOf = useRefusalWords();
   const placeWords = usePlaceWords();
   const accountWords = useAccountWords();
+  const isElsewhere = runsInAnother || task.mayBeHeld;
   const agent = agentTerminalOf(task);
   const lost = hasEnded(task) || isFolderAway(task) ? lostPlaceOf(task) : null;
   const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
@@ -189,7 +190,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const copyInBox = inBox.length > 0 ? <CopyWords text={[...(isWordsLeft ? [task.unsent!] : []), ...inBox.map(({ text }) => text)].join('\n\n')} /> : null;
   // The message is forgotten only once its conversation began, but a new run of Atlas never had it.
   const hasBegun = hasAnswered || task.fromEarlierRun === null;
-  const endedWords = isElsewhere ? t('runsElsewhere') : task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : isUntold && !isBoxDrawn ? t('agentEndedUntold') : agent?.isRunning ? t(hasBegun ? 'agentEnded' : 'agentEndedUnknown') : t('ended');
+  const endedWords = task.mayBeHeld ? t('mayBeHeld') : isElsewhere ? t('runsElsewhere') : task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : isUntold && !isBoxDrawn ? t('agentEndedUntold') : agent?.isRunning ? t(hasBegun ? 'agentEnded' : 'agentEndedUnknown') : t('ended');
 
   const place = lost && placeWords(task, lost);
   const placeAction = !place ? null : place.next === 'copy' ? <CopyWords text={place.lines[0]!.text} word={t('copyCommand')} />

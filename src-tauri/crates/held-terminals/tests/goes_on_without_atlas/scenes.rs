@@ -142,12 +142,17 @@ fn leaves(of: &Path, leaving: &[Leaves<'_>]) {
 }
 
 fn taken_one(of: &Path) -> (Taken, Found) {
-    let mut taken = take(of);
-    assert_eq!(taken.len(), 1);
-    let mut taken = taken.remove(0);
+    let mut taken = only_one(of);
     assert_eq!(taken.terminals.len(), 1);
     let found = taken.terminals.remove(0);
     (taken, found)
+}
+
+fn only_one(of: &Path) -> Taken {
+    let mut all = take(of);
+    let taken = all.next().unwrap().unwrap();
+    assert!(all.next().is_none());
+    taken
 }
 
 fn ends(mut terminal: Terminal) {
@@ -170,7 +175,7 @@ fn what_is_drawn_meanwhile_comes_back() {
     fs::write(&go, "").unwrap();
     thread::sleep(Duration::from_millis(500));
 
-    let (taken, mut found) = taken_one(&of);
+    let (mut taken, mut found) = taken_one(&of);
     assert!(taken.left_at > 0);
     assert_eq!(found.note, json!({ "folder": "/shop" }));
     assert!(found.is_whole);
@@ -211,7 +216,7 @@ fn one_that_is_not_left_whole_is_not_left_at_all() {
     assert!(refused.is_err());
     until(|| holders() == 0);
     assert!(
-        take(&of).is_empty(),
+        take(&of).next().is_none(),
         "nobody else has a terminal that Atlas still has"
     );
     ends(terminal);
@@ -222,8 +227,8 @@ fn a_taker_that_breaks_off_loses_nothing() {
     let (first, second) = (Terminal::runs("sleep 60"), Terminal::runs("sleep 60"));
     let none = History::default();
     leaves(&of, &[first.left("one", &none), second.left("two", &none)]);
-    assert_eq!(take(&of).remove(0).terminals.len(), 2);
-    let taken = take(&of).remove(0);
+    assert_eq!(only_one(&of).terminals.len(), 2);
+    let mut taken = only_one(&of);
     let ids: Vec<_> = taken.terminals.iter().map(|one| one.id.as_str()).collect();
     assert_eq!(ids, ["one", "two"]);
     taken.has_them().unwrap();
@@ -259,7 +264,7 @@ fn a_killed_holder_hangs_up() {
         assert!(since.elapsed() < SOON, "nobody hung up");
         thread::sleep(Duration::from_millis(20));
     }
-    assert!(take(&of).is_empty());
+    assert!(take(&of).next().is_none());
 }
 
 fn what_cannot_be_left_stays() {

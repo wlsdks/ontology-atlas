@@ -4,7 +4,6 @@
 use std::io::{self, IoSlice, IoSliceMut, Read as _, Write as _};
 use std::mem::MaybeUninit;
 use std::os::fd::{BorrowedFd, OwnedFd};
-use std::os::unix::net::UnixStream;
 
 use rustix::net::{
     RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, SendAncillaryBuffer,
@@ -14,6 +13,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::talk::Talk;
+
 /// Raised where an older program would take a message for something else. What only adds a field keeps it.
 pub(crate) const VERSION: u32 = 1;
 /// The terminal itself, and the lock of its run's folder.
@@ -21,8 +22,14 @@ const MOST_FILES: usize = 2;
 const MOST_WORDS: usize = 1024 * 1024;
 const MOST_BYTES: usize = 4 * 1024 * 1024;
 const HEAD: usize = 9;
+/// A program that is started at this moment does not get them. macOS has no such word, and marks them after.
+#[cfg(target_os = "linux")]
+const CLOSED_IN_CHILDREN: RecvFlags = RecvFlags::CMSG_CLOEXEC;
+#[cfg(not(target_os = "linux"))]
+const CLOSED_IN_CHILDREN: RecvFlags = RecvFlags::empty();
 
-/// From the Atlas that leaves.
+/// From the Atlas that leaves. An update puts the new holder in place before the old Atlas closes, so this one is
+/// read by a holder that is newer than who says it, and stays as it is.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "is", rename_all = "camelCase")]
 pub(crate) enum OfItsAtlas {
@@ -44,6 +51,10 @@ pub(crate) enum OfItsAtlas {
 pub(crate) enum OfTheNext {
     Takes {
         version: u32,
+        /// What [`OfTheHolder::Asks`] said.
+        word: String,
+        /// For [`OfTheHolder::Gives`] to say.
+        asks: String,
     },
     /// It has all of them, and the holder lets go of its own.
     Took,
@@ -56,9 +67,12 @@ pub(crate) enum OfTheHolder {
     Has { terminals: usize },
     /// That one still says what it leaves.
     Busy,
-    /// So many terminals follow.
+    /// To one that comes back, which says the word again: whoever wrote before it was known does not know it.
+    Asks { word: String },
+    /// So many terminals follow. The word is the one of [`OfTheNext::Takes`].
     Gives {
         version: u32,
+        word: String,
         left_at: u64,
         terminals: usize,
     },
@@ -73,6 +87,8 @@ pub(crate) enum OfTheHolder {
         is_whole: bool,
         drew: Vec<Span>,
     },
+    /// It reads none of them any more.
+    LetGo,
 }
 
 /// Output came without a longer pause, in milliseconds since the Unix epoch.
@@ -89,7 +105,7 @@ pub(crate) struct Received<T> {
 }
 
 pub(crate) fn say(
-    to: &UnixStream,
+    to: &Talk,
     words: &impl Serialize,
     bytes: &[u8],
     files: &[BorrowedFd<'_>],
@@ -111,14 +127,20 @@ pub(crate) fn say(
 }
 
 /// The files go with the first byte that is taken.
-fn send_head(to: &UnixStream, head: &[u8], files: &[BorrowedFd<'_>]) -> io::Result<usize> {
+fn send_head(to: &Talk, head: &[u8], files: &[BorrowedFd<'_>]) -> io::Result<usize> {
+    to.may_wait_to_write()?;
     let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(MOST_FILES))];
     let mut beside = SendAncillaryBuffer::new(&mut space);
     if !files.is_empty() && !beside.push(SendAncillaryMessage::ScmRights(files)) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
     loop {
-        match sendmsg(to, &[IoSlice::new(head)], &mut beside, SendFlags::empty()) {
+        match sendmsg(
+            &to.socket,
+            &[IoSlice::new(head)],
+            &mut beside,
+            SendFlags::empty(),
+        ) {
             Err(rustix::io::Errno::INTR) => {}
             sent => return Ok(sent?),
         }
@@ -126,7 +148,7 @@ fn send_head(to: &UnixStream, head: &[u8], files: &[BorrowedFd<'_>]) -> io::Resu
 }
 
 /// An end before the first byte is [`io::ErrorKind::UnexpectedEof`], as one in the middle is.
-pub(crate) fn hear<T: DeserializeOwned>(mut from: &UnixStream) -> io::Result<Received<T>> {
+pub(crate) fn hear<T: DeserializeOwned>(mut from: &Talk) -> io::Result<Received<T>> {
     let mut head = [0; HEAD];
     let (read, files) = receive_head(from, &mut head)?;
     from.read_exact(head.get_mut(read..).unwrap_or_default())?;
@@ -149,12 +171,13 @@ pub(crate) fn hear<T: DeserializeOwned>(mut from: &UnixStream) -> io::Result<Rec
     })
 }
 
-fn receive_head(from: &UnixStream, head: &mut [u8]) -> io::Result<(usize, Vec<OwnedFd>)> {
+fn receive_head(from: &Talk, head: &mut [u8]) -> io::Result<(usize, Vec<OwnedFd>)> {
+    from.may_wait_to_read()?;
     let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(MOST_FILES))];
     let mut beside = RecvAncillaryBuffer::new(&mut space);
     let received = loop {
         let mut into = [IoSliceMut::new(head)];
-        match recvmsg(from, &mut into, &mut beside, RecvFlags::empty()) {
+        match recvmsg(&from.socket, &mut into, &mut beside, CLOSED_IN_CHILDREN) {
             Err(rustix::io::Errno::INTR) => {}
             received => break received?,
         }
@@ -171,6 +194,7 @@ fn receive_head(from: &UnixStream, head: &mut [u8]) -> io::Result<(usize, Vec<Ow
     if received.bytes == 0 {
         return Err(io::ErrorKind::UnexpectedEof.into());
     }
+    from.heard_the_one_it_knows()?;
     Ok((received.bytes, files))
 }
 
@@ -178,12 +202,20 @@ fn receive_head(from: &UnixStream, head: &mut [u8]) -> io::Result<(usize, Vec<Ow
 mod tests {
     use std::fs::File;
     use std::os::fd::AsFd as _;
+    use std::os::unix::net::UnixStream;
+    use std::time::{Duration, Instant};
 
     use super::*;
 
+    fn pair() -> (Talk, Talk) {
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        let talk = |socket| Talk::within(socket, Duration::from_secs(5));
+        (talk(ours), talk(theirs))
+    }
+
     #[test]
     fn a_file_arrives_open_beside_words_and_bytes() {
-        let (ours, theirs) = UnixStream::pair().unwrap();
+        let (ours, theirs) = pair();
         let mut file = tempfile::tempfile().unwrap();
         file.write_all(b"held").unwrap();
         let leaves = OfItsAtlas::Leaves {
@@ -209,9 +241,39 @@ mod tests {
 
     #[test]
     fn a_length_past_the_bound_is_refused_before_it_is_read() {
-        let (mut ours, theirs) = UnixStream::pair().unwrap();
-        ours.write_all(&[0xff; HEAD]).unwrap();
+        let (ours, theirs) = pair();
+        (&ours).write_all(&[0xff; HEAD]).unwrap();
         let refused = hear::<OfItsAtlas>(&theirs).err().map(|error| error.kind());
         assert_eq!(refused, Some(io::ErrorKind::InvalidData));
+    }
+
+    #[test]
+    fn what_the_first_version_of_an_atlas_says_as_it_leaves_is_understood() {
+        let leaves = r#"{"is":"leaves","id":"one","note":{},"settings":3,"seen":4}"#;
+        let OfItsAtlas::Leaves { settings, seen, .. } = serde_json::from_str(leaves).unwrap()
+        else {
+            panic!("another word");
+        };
+        assert_eq!((settings, seen), (3, 4));
+        let is_all = serde_json::from_str(r#"{"is":"isAll"}"#).unwrap();
+        assert!(matches!(is_all, OfItsAtlas::IsAll));
+        let has = serde_json::to_value(OfTheHolder::Has { terminals: 2 }).unwrap();
+        assert_eq!(has, serde_json::json!({ "is": "has", "terminals": 2 }));
+    }
+
+    #[test]
+    fn one_that_says_a_byte_now_and_then_is_heard_no_longer_than_the_talk_lasts() {
+        let (ours, theirs) = UnixStream::pair().unwrap();
+        let drips = std::thread::spawn(move || {
+            while (&ours).write_all(&[0]).is_ok() {
+                std::thread::sleep(Duration::from_millis(30));
+            }
+        });
+        let since = Instant::now();
+        let theirs = Talk::within(theirs, Duration::from_millis(150));
+        (&theirs).read_exact(&mut [0; 1024]).unwrap_err();
+        assert!(since.elapsed() < Duration::from_secs(2));
+        drop(theirs);
+        drips.join().unwrap();
     }
 }
