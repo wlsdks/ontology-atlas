@@ -6,7 +6,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { Link } from '@/shared/ui/routing/link';
 import { controlClass, Surface } from "@/shared/ui";
 import { menuItemForKey } from "@/shared/lib/keyboard/menu-keys";
-import { menuRow, menuSurface } from "@/shared/ui/surfaces/menu-surface";
+import { menuRow, menuRowNote, menuSurface } from "@/shared/ui/surfaces/menu-surface";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { panelActionClass } from "./PanelFooter";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
@@ -19,6 +19,8 @@ export interface DetailActionItem {
   title?: string;
   address?: AppAddress;
   onSelect?: () => void;
+  /** Why it cannot be pressed here: it stands with these words under its label. */
+  lacks?: string | null;
 }
 
 const TRIGGER_SKIN =
@@ -102,8 +104,8 @@ export function DetailActionMenu({
   };
 
   if (items.length === 0) return null;
-  if (items.length === 1) {
-    const [only] = items as [DetailActionItem];
+  const [only] = items as [DetailActionItem];
+  if (items.length === 1 && !only.lacks) {
     return only.address ? (
       <Link {...only.address} data-testid={only.testId} className={panelActionClass(false)}>
         {only.label}
@@ -178,16 +180,23 @@ export function DetailActionMenu({
               role="menuitem"
               tabIndex={-1}
               data-testid={item.testId}
+              aria-disabled={item.lacks ? true : undefined}
               onClick={() => {
+                if (item.lacks) return;
                 onOpenChange(false);
                 // What the action opens takes focus from here and gives it back here.
                 triggerRef.current?.focus();
                 item.onSelect?.();
               }}
-              className={itemClass}
+              className={cn(itemClass, item.lacks && "cursor-default")}
             >
               {item.icon}
-              <span className="min-w-0 truncate">{item.label}</span>
+              {item.lacks ? (
+                <span className={cn("flex max-w-60 min-w-0 flex-col", menuRowNote("map"))}>
+                  <span className="text-body">{item.label}</span>
+                  <span className="[word-break:keep-all]">{item.lacks}</span>
+                </span>
+              ) : <span className="min-w-0 truncate">{item.label}</span>}
             </button>
           ),
         )}

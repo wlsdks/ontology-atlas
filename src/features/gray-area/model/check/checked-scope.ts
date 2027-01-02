@@ -16,6 +16,14 @@ export function checkedScope(documents: readonly string[], docs: readonly VaultD
   return project ? { project, concepts } : null;
 }
 
+/** What keeps concepts of a map with projects from a check; `null` where there is none to check, or nothing is lacking. */
+export function lackingForCheck(documents: readonly string[], docs: readonly VaultDoc[]): 'uid' | 'oneProject' | null {
+  const chosen = new Set(documents);
+  const concepts = docs.filter((doc) => chosen.has(doc.slug) && typeof doc.frontmatter.kind === 'string');
+  if (concepts.length === 0 || !docs.some((doc) => doc.frontmatter.kind === 'project') || checkedScope(documents, docs) !== null) return null;
+  return concepts.some((doc) => typeof doc.frontmatter.uid === 'string') ? 'oneProject' : 'uid';
+}
+
 export function selectionOf(
   { key, chosen, kept }: MapPanelProps['opening'],
   docs: readonly VaultDoc[],
