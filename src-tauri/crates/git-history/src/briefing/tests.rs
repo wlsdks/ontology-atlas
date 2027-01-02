@@ -105,6 +105,8 @@ const START: i64 = 1_767_225_600;
 
 #[test]
 fn reads_inclusive_start_exclusive_end_and_literal_hangul_newline_paths() {
+    #[cfg(not(windows))]
+    tempfile::allow_names_windows_cannot_have();
     let f = Fixture::new();
     let _scope = f.grant();
     f.write("before.ts", "before");
@@ -365,6 +367,8 @@ fn bound_briefing_refuses_reads_without_supported_metadata_confinement() {
 }
 #[test]
 fn patch_requires_issued_endpoints_and_a_literal_returned_path() {
+    #[cfg(not(windows))]
+    tempfile::allow_names_windows_cannot_have();
     let f = Fixture::new();
     let _scope = f.grant();
     let literal_path = if cfg!(windows) {

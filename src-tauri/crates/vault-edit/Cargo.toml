@@ -26,7 +26,7 @@ thiserror = "2"
 [dev-dependencies]
 # Lists with comments in random places, patched to random values: no comment leaves unsaid.
 proptest = "1"
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 
 [lints]
 workspace = true

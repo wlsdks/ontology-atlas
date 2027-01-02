@@ -60,7 +60,7 @@ name-match = { path = "../name-match" }
 
 [dev-dependencies]
 # The DOCX source test plants a temporary folder.
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 
 [lints]
 workspace = true

@@ -1,0 +1,23 @@
+[package]
+name = "test-tempfile"
+version = "0.1.0"
+description = "The temporary folders of tests, which fail a test that leaves a file name Windows cannot have"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+# Tests alone take it, under the name `tempfile`; no shipped program links it.
+stands_on = ["tempfile"]
+
+[lib]
+doctest = false
+
+[dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

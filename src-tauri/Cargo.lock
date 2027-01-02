@@ -18,7 +18,7 @@ dependencies = [
  "hardened-git",
  "serde",
  "serde_json",
- "tempfile",
+ "test-tempfile",
  "thiserror 2.0.21",
  "tokio",
  "ts-rs",
@@ -61,7 +61,7 @@ dependencies = [
  "confined-files",
  "serde",
  "serde_json",
- "tempfile",
+ "test-tempfile",
  "uuid",
 ]
 
@@ -127,7 +127,7 @@ dependencies = [
  "secret-text",
  "serde",
  "serde_json",
- "tempfile",
+ "test-tempfile",
  "toml",
  "turn-judge",
  "wiki-pages",
@@ -156,9 +156,9 @@ dependencies = [
  "serde_json",
  "sha2",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "vault-document",
  "vault-index",
 ]
@@ -198,8 +198,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
  "vault-index",
 ]
 
@@ -222,9 +222,9 @@ dependencies = [
  "serde_json",
  "started-work",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "ts-rs",
  "unicode-segmentation",
  "vault-index",
@@ -284,7 +284,7 @@ dependencies = [
  "indexmap 2.15.0",
  "serde",
  "serde_json",
- "tempfile",
+ "test-tempfile",
  "thiserror 2.0.21",
 ]
 
@@ -554,7 +554,7 @@ dependencies = [
  "objc2-app-kit",
  "quiet-hand",
  "serde_json",
- "tempfile",
+ "test-tempfile",
  "tokio",
 ]
 
@@ -579,7 +579,7 @@ dependencies = [
  "saphyr-parser",
  "serde",
  "serde_json",
- "tempfile",
+ "test-tempfile",
  "url",
  "vault-document",
 ]
@@ -854,7 +854,7 @@ dependencies = [
  "serde_json",
  "source-reads",
  "source-scan",
- "tempfile",
+ "test-tempfile",
  "vault-document",
 ]
 
@@ -882,9 +882,9 @@ dependencies = [
  "serde_json",
  "sha2",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "tokio",
  "ts-rs",
  "vault-index",
@@ -1184,8 +1184,8 @@ dependencies = [
  "serde_json",
  "similar",
  "task-changes",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
 ]
 
 [[package]]
@@ -1337,10 +1337,10 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
- "tempfile",
  "test-acts",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "tokio",
  "ts-rs",
  "vault-index",
@@ -1375,7 +1375,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "tempfile",
+ "test-tempfile",
  "thiserror 2.0.21",
  "windows-sys 0.101.0",
 ]
@@ -1397,8 +1397,8 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
- "tempfile",
  "test-folder",
+ "test-tempfile",
  "vault-index",
 ]
 
@@ -2316,7 +2316,7 @@ dependencies = [
  "raw-source-text",
  "serde",
  "serde_json",
- "tempfile",
+ "test-tempfile",
  "ts-rs",
  "vault-document",
  "vault-validation",
@@ -2334,8 +2334,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
 ]
 
 [[package]]
@@ -2835,9 +2835,9 @@ dependencies = [
  "serde",
  "serde_json",
  "shown-changes",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "tokio",
  "vault-index",
 ]
@@ -2867,9 +2867,9 @@ dependencies = [
  "serde_json",
  "source-scan",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "vault-index",
 ]
 
@@ -2901,9 +2901,9 @@ dependencies = [
  "sha2",
  "shown-changes",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "ts-rs",
  "vault-index",
 ]
@@ -2933,9 +2933,9 @@ dependencies = [
  "serde_json",
  "shown-changes",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "ts-rs",
  "uuid",
  "vault-document",
@@ -3050,8 +3050,8 @@ dependencies = [
  "serde_json",
  "sha2",
  "tauri",
- "tempfile",
  "test-folder",
+ "test-tempfile",
  "tokio",
  "ts-rs",
  "turn-judge",
@@ -3086,9 +3086,9 @@ dependencies = [
  "sha2",
  "shown-changes",
  "source-scan",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "vault-document",
  "vault-index",
 ]
@@ -3175,8 +3175,8 @@ dependencies = [
  "dunce",
  "hardened-git",
  "rustix",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
  "thiserror 2.0.21",
 ]
 
@@ -3269,7 +3269,7 @@ dependencies = [
 name = "hook-relay"
 version = "0.1.0"
 dependencies = [
- "tempfile",
+ "test-tempfile",
  "windows-sys 0.101.0",
 ]
 
@@ -4070,7 +4070,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-security",
  "rustix",
- "tempfile",
+ "test-tempfile",
  "tokio",
  "windows-sys 0.101.0",
 ]
@@ -4082,8 +4082,8 @@ dependencies = [
  "actor-kit",
  "atlas-contract",
  "machine-calls",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
  "tokio",
 ]
 
@@ -4107,8 +4107,8 @@ checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
 name = "main-line"
 version = "0.1.0"
 dependencies = [
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
  "uuid",
 ]
 
@@ -4199,8 +4199,8 @@ dependencies = [
  "source-scan",
  "strsim",
  "task-changes",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
  "thiserror 2.0.21",
  "uuid",
  "vault-document",
@@ -4218,7 +4218,7 @@ dependencies = [
  "answer-format",
  "confined-files",
  "regex",
- "tempfile",
+ "test-tempfile",
  "vault-document",
 ]
 
@@ -5067,11 +5067,11 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
- "tempfile",
  "terminal-host",
  "test-acts",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "ticket-ties",
  "time",
  "tokenizers 1.0.0",
@@ -5112,7 +5112,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "strsim",
- "tempfile",
+ "test-tempfile",
  "thiserror 2.0.21",
  "vault-document",
 ]
@@ -5151,7 +5151,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "tempfile",
+ "test-tempfile",
  "thiserror 2.0.21",
  "ts-rs",
  "vault-document",
@@ -5215,7 +5215,7 @@ dependencies = [
  "saphyr-parser",
  "serde",
  "serde_json",
- "tempfile",
+ "test-tempfile",
  "vault-document",
 ]
 
@@ -5527,7 +5527,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
- "tempfile",
+ "test-tempfile",
  "vault-document",
 ]
 
@@ -5544,7 +5544,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "tempfile",
+ "test-tempfile",
  "thiserror 2.0.21",
  "ts-rs",
  "vault-document",
@@ -5922,8 +5922,8 @@ dependencies = [
  "serde",
  "serde_json",
  "source-scan",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
 ]
 
 [[package]]
@@ -6023,7 +6023,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "tempfile",
+ "test-tempfile",
  "uuid",
 ]
 
@@ -6237,7 +6237,7 @@ dependencies = [
  "confined-files",
  "serde",
  "serde_json",
- "tempfile",
+ "test-tempfile",
  "vault-document",
 ]
 
@@ -6540,9 +6540,9 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "tower-watch",
  "ts-rs",
  "unicode-segmentation",
@@ -6556,7 +6556,7 @@ name = "session-signals"
 version = "0.1.0"
 dependencies = [
  "notify",
- "tempfile",
+ "test-tempfile",
 ]
 
 [[package]]
@@ -6592,9 +6592,9 @@ dependencies = [
  "model-calls",
  "serde",
  "serde_json",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "unicode-segmentation",
  "vault-document",
  "vault-index",
@@ -6743,9 +6743,9 @@ dependencies = [
  "serde_json",
  "sha2",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "ts-rs",
  "vault-document",
  "vault-index",
@@ -6764,7 +6764,7 @@ dependencies = [
  "repository-survey",
  "serde_json",
  "source-scan",
- "tempfile",
+ "test-tempfile",
  "thiserror 2.0.21",
 ]
 
@@ -6777,7 +6777,7 @@ dependencies = [
  "serde",
  "serde_json",
  "syn 2.0.119",
- "tempfile",
+ "test-tempfile",
  "toml",
 ]
 
@@ -6793,8 +6793,8 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
  "thiserror 2.0.21",
  "tree-sitter",
  "tree-sitter-go",
@@ -6832,8 +6832,8 @@ dependencies = [
  "hardened-git",
  "rayon",
  "repository-survey",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
 ]
 
 [[package]]
@@ -6855,9 +6855,9 @@ dependencies = [
  "secret-text",
  "serde",
  "serde_json",
- "tempfile",
  "terminal-host",
  "test-git-settings",
+ "test-tempfile",
  "uuid",
 ]
 
@@ -7119,8 +7119,8 @@ dependencies = [
  "atlas-contract",
  "confined-files",
  "hardened-git",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
 ]
 
 [[package]]
@@ -7601,7 +7601,7 @@ dependencies = [
  "dunce",
  "machine-calls",
  "rustix",
- "tempfile",
+ "test-tempfile",
  "tokio",
  "vault-index",
  "windows-sys 0.101.0",
@@ -7613,6 +7613,13 @@ version = "0.1.0"
 dependencies = [
  "ctor",
  "rustix",
+ "tempfile",
+]
+
+[[package]]
+name = "test-tempfile"
+version = "0.1.0"
+dependencies = [
  "tempfile",
 ]
 
@@ -7666,8 +7673,8 @@ dependencies = [
  "serde",
  "serde_json",
  "task-changes",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
  "thiserror 2.0.21",
  "work-tickets",
 ]
@@ -7992,7 +7999,7 @@ dependencies = [
  "atlas-contract",
  "control-tower",
  "session-signals",
- "tempfile",
+ "test-tempfile",
  "tokio",
 ]
 
@@ -8374,9 +8381,9 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "tokio",
  "ts-rs",
  "turn-judge",
@@ -8427,7 +8434,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "tempfile",
+ "test-tempfile",
  "thiserror 2.0.21",
 ]
 
@@ -8439,7 +8446,7 @@ dependencies = [
  "confined-files",
  "proptest",
  "regex",
- "tempfile",
+ "test-tempfile",
  "thiserror 2.0.21",
  "vault-document",
 ]
@@ -8454,7 +8461,7 @@ dependencies = [
  "miniz_oxide 0.9.1",
  "rusqlite",
  "sha2",
- "tempfile",
+ "test-tempfile",
  "vault-index",
  "windows-sys 0.101.0",
 ]
@@ -8507,9 +8514,9 @@ dependencies = [
  "serde_json",
  "shown-changes",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "tokio",
  "ts-rs",
  "uuid",
@@ -8535,8 +8542,8 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
- "tempfile",
  "test-folder",
+ "test-tempfile",
  "vault-index",
 ]
 
@@ -8553,8 +8560,8 @@ dependencies = [
  "serde_json",
  "sha2",
  "source-scan",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
  "vault-document",
 ]
 
@@ -9448,9 +9455,9 @@ dependencies = [
  "serde_json",
  "session-reading",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "time",
  "tokio",
  "ts-rs",
@@ -9473,8 +9480,8 @@ dependencies = [
  "secret-text",
  "serde",
  "serde_json",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
  "thiserror 2.0.21",
  "uuid",
 ]
@@ -9517,9 +9524,9 @@ dependencies = [
  "sha2",
  "source-scan",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "time",
  "tokio",
  "turn-judge",
@@ -9569,8 +9576,8 @@ dependencies = [
  "hardened-git",
  "serde",
  "serde_json",
- "tempfile",
  "test-git-settings",
+ "test-tempfile",
 ]
 
 [[package]]
@@ -9593,9 +9600,9 @@ dependencies = [
  "serde_json",
  "sha2",
  "tauri",
- "tempfile",
  "test-folder",
  "test-git-settings",
+ "test-tempfile",
  "tokio",
  "ts-rs",
  "vault-index",

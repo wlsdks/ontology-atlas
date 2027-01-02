@@ -167,6 +167,7 @@ fn the_desktop_walk_dates_documents_by_their_bytes_as_the_shared_cases_say() {
 #[cfg(unix)]
 #[test]
 fn a_vault_git_cannot_name_dates_no_document_rather_than_the_repository_tops() {
+    test_folder::allow_names_windows_cannot_have();
     let scratch = shown_changes::test_support::Scratch::new("evidence-unnameable");
     std::fs::create_dir_all(scratch.work.join("domains")).unwrap();
     scratch.commit("domains/sample.md", "the top's own note");

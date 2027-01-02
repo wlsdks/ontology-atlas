@@ -442,6 +442,7 @@ fn a_profile_folder_name_is_shown_without_bidi_or_format_characters() {
 #[cfg(unix)]
 #[test]
 fn a_profile_folder_name_with_a_control_character_has_no_path_to_copy() {
+    test_folder::allow_names_windows_cannot_have();
     let scratch = Scratch::new();
     let repository = scratch.repository();
     scratch.profile("x\n\u{1b}[201~echo pwned\n", Some("{}"));
