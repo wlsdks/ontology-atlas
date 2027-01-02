@@ -751,6 +751,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const ownTerminals: string[] = [];
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
+      task_while_closed: () => ({ whileClosed: null }),
       task_ends: () => ({ ends: structuredClone(told.ends) }),
       task_earlier_talk: ({ task }) => ({ terminal: earlierTalks[task] ?? null }),
       // The masking itself is proven in Rust; here one made-up value stands for what it takes out.
