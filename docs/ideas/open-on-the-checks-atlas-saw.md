@@ -54,7 +54,10 @@ The belief is that the card often has something to say. Replay public Claude Cod
 the same rule: of at least 50 last messages that say tests pass, 15 % or more must end failed or out of
 date, and in at least half of 20 read by hand the tests must be able to reach the changed code. Below
 either, the present opening stays and the card comes second. The one fitting set found so far asks for
-an account and consent to its terms, so this has not been run.
+an account and consent to its terms, so this has not been run. In 400 public runs of another agent, 108 of
+312 such messages (~35 %) ended failed or out of date
+(`docs/experiments/2027-01-02-how-often-tests-pass-lacks-a-clean-check.md`), which does not settle it: that
+agent is not Claude Code and has its own habits, and nobody read whether its tests could reach the changed code.
 
 Later, of the first ten people who finish five tasks, at least three should name a time this line
 changed what they did next.
