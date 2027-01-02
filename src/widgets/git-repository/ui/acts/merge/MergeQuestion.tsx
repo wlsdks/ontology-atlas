@@ -15,7 +15,7 @@ import { BRANCH_INK } from "../../branch-ink";
 import { MergeDrawing } from "./MergeDrawing";
 import type { MergeAsked } from "./merge-asked";
 import { MergeName } from "./MergeName";
-import { useGrowingAnswer } from "./use-growing-answer";
+import { useGrowingBox } from "@/shared/lib/render-timing/use-growing-box";
 
 /** An answer this quick is shown at once, without the look before it. */
 const QUICK_ANSWER_MS = 200;
@@ -56,7 +56,7 @@ function Asked({ vaultPath, titleId, asked, onMerge, onCancel, onAgain, onStop, 
   useFirstPress(root, theirs);
   const needsName = kind === "blocked" && answer.needsName === true;
   const [isNaming, setNaming] = useState(false);
-  const { box, words, isStill } = useGrowingAnswer(needsName && isNaming ? "naming" : kind);
+  const { box, words, isStill } = useGrowingBox(needsName && isNaming ? "naming" : kind);
   const files = "files" in answer ? answer.files : [];
   const unlisted = "unlisted" in answer ? answer.unlisted : 0;
   const count = files.length + unlisted;
