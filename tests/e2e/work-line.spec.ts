@@ -33,7 +33,11 @@ for (const width of [1280, 1512, 1728]) {
 
 test("says once what the work leaves open, under its answer, and opens the line to the work with the keyboard", async ({ page }) => {
   await openCoupon(page, "answered", 1512);
-  await expect(page.getByTestId("talk-left-open-section")).toHaveCount(3);
+  const sections = page.getByTestId("talk-left-open-section");
+  await expect(sections).toHaveCount(4);
+  await expect(sections.last().locator("dd"), "what was done stands folded").toHaveCount(0);
+  await page.getByTestId("talk-did").click();
+  await expect(sections.last().locator("dd")).toBeVisible();
   await expect(page.getByTestId("work-came"), "the panel beside it does not say it again").toHaveCount(0);
   await expect(page.getByTestId("talk-lead")).toHaveText(COUPON.lead);
   await line(page).focus();
