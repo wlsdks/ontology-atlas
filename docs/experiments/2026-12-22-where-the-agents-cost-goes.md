@@ -93,8 +93,8 @@ files. We did not read the load.
 ## What we found
 
 Helper agents of all kinds cost $2,378. The coding agents, which are one kind, took about $1,381 of it. The rest went
-to other kinds, such as agents that review, plan or look things up. Main sessions cost about $1,017. For both, reading
-the conversation again was more than half of the cost. Each share is a part of its own column:
+to other kinds, such as agents that review, plan or look things up. Main sessions cost about $1,017. For the coding agents and for the main sessions, reading the conversation again was
+more than half of the cost. Each share is a part of its own column:
 
 | What was paid for | Coding agents | Main sessions |
 |---|---|---|
@@ -109,8 +109,8 @@ table has the corrected figures.
 ### Coding agents
 
 Of their 22,338 replies, 21,072 (94%) made exactly one tool call, and each of them read the whole conversation again.
-Joining calls would save less than that suggests, because new text and replies still have to be paid for. Suppose that
-every reply that only reads had been joined to the reply after it. That would save at most 13%. Half as many replies
+Joining calls would save less than that suggests, because new text and replies still have to be paid for. Suppose that no reply that only reads, and is followed by another such reply, had to
+read the conversation again. That would save at most 13%. Half as many replies
 of every kind would save at most 26%.
 
 Our first count said that 41% of the cost came before an agent's first edit. It had missed the edits made through the
@@ -205,7 +205,7 @@ name of a role are not in it. Input that did not pass through the cache rounds t
 | Replies with 3 tool calls | 98 | 43 | 11 | 6 | 21 | 93 |
 | Replies with 4 tool calls | 25 | 19 | 11 | 1 | 7 | 44 |
 | Replies with 5 or more tool calls | 6 | 6 | 5 | 0 | 5 | 129 |
-| Replies that only read, followed by another reply | 6,738: $375 (27%) | 1,982: $110 (49%) | 347: $27 (39%) | 382: $24 (35%) | 280: $9 (25%) | 91: $5 (10%) |
+| Replies that only read, followed by another such reply | 6,738: $375 (27%) | 1,982: $110 (49%) | 347: $27 (39%) | 382: $24 (35%) | 280: $9 (25%) | 91: $5 (10%) |
 | Cache reads in those replies | $179 (13%) | $40 (18%) | $6 (9%) | $10 (15%) | $5 (12%) | $2 (3%) |
 | Replies before the first edit, median | 20 | 36 | 21 | 35 | 19 | 22 |
 | Conversation at the start, median tokens | 20,541 | 19,429 | 26,042 | 24,777 | 21,660 | 22,126 |

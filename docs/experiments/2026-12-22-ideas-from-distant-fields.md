@@ -128,9 +128,9 @@ out level. The nearby pages were liked more after it and the distant pages less:
 | Judgements, distant pages | 3 | 7 | |
 | Pages, by both orders together | 4 | 4 | 2 |
 
-The pilot cost $68.27: $47.27 to build the pages, $13.77 for the removal, $1.63 for the four judges and $5.60 for
-comparing each page with its earlier version. Our record does not say whether the cost of finding the ideas is part of
-the $47.27.
+The pilot cost $68.27: $47.27 to find the ideas and build the pages, $13.77 for the removal, $1.63 for the four judges and $5.60 for
+comparing each page with its earlier version. Of the $47.27,
+a little under half went on finding the ideas and the rest on building.
 
 ## What we changed
 

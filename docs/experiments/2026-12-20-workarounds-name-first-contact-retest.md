@@ -1,5 +1,5 @@
 ---
-title: All 6 AI readers understood "bypass code"; the "+3" beside it was unclear to 9 of 24
+title: 'All 6 AI readers understood "bypass code"; the "+3" beside a name was unclear to 9 of 24'
 doc_type: experiment
 status: historical
 area: naming
@@ -42,7 +42,7 @@ environment:
   base_commit: none
 ---
 
-# All 6 AI readers understood "bypass code"; the "+3" beside it was unclear to 9 of 24
+# All 6 AI readers understood "bypass code"; the "+3" beside a name was unclear to 9 of 24
 
 ## In short
 
