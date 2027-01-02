@@ -1,10 +1,11 @@
 import { notFound } from '@tanstack/react-router';
 import { PanelLeftOpen, PenLine, Plus } from 'lucide-react';
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope, type FileLook } from '@/entities/vault-session';
 import { useActiveTurn } from '@/features/work-run';
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useIsLaidOutFreely, writeIsLaidOutFreely } from '@/shared/lib/preferences/organization-map-layout-preference';
 import { CHROME_GROUP_ON_BAR, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
@@ -406,33 +407,18 @@ export function OrganizationMapPage() {
     select(slug, 'keyboard');
   };
 
+  // Heard wherever the focus is, as it is on the page's heading after a return.
+  useScreenEscape(picking !== null || way.pickingFrom !== null || shownDocument !== null || Boolean(wayAnswer), () => {
+    if (picking || way.pickingFrom) {
+      leavePicking();
+      way.leavePicking();
+    } else if (shownDocument !== null) closePanel();
+    else endWay();
+  });
+
   // Another folder's address answers as an unknown one does; thrown after every hook has run.
   if (mode === 'local' && vault.status === 'loaded' && !organizationFolder) throw notFound();
 
-  const letGoOnEscape = (event: KeyboardEvent) => {
-    // The description's field let its own edit go with this press.
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (picking || way.pickingFrom) {
-      event.stopPropagation();
-      leavePicking();
-      way.leavePicking();
-      return;
-    }
-    if (shownDocument !== null) {
-      event.stopPropagation();
-      closePanel();
-      return;
-    }
-    if (wayAnswer) {
-      event.stopPropagation();
-      endWay();
-      return;
-    }
-    if (!shownSheet || !areListsOpened) return;
-    event.stopPropagation();
-    controls.current?.focusDocument(null);
-    setAreListsOpened(false);
-  };
   const basisWord = (basis: Basis) => t(basis);
   const addButton = (testId: string) => (
     <Button
@@ -526,7 +512,6 @@ export function OrganizationMapPage() {
       tabIndex={-1}
       data-testid="organization-map-page"
       data-organization-map-state={state}
-      onKeyDown={letGoOnEscape}
       className="on-map-ground flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
     >
       <PageHeaderBar

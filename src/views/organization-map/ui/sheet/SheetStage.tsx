@@ -1,7 +1,10 @@
-import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { TEXT_SIZE_ROOT_PERCENT, useTextSize } from '@/shared/lib/preferences/text-size';
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
+import { afterPaint } from '@/shared/lib/scheduling/after-paint';
+import { LeavingCopy } from '@/shared/motion/leaving-copy';
 import { controlClass } from '@/shared/ui';
 import { DiffersMark, fitSheet, lightOfListed, OrganizationSheet, PastDueMark, placeSheet, readingOrder, SHEET_PLACE_WIDTH, slideSheet, unitOf, unitSigns, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapLink, type OrganizationSheetControls, type SheetLight, type SheetPicking, type UnitSheet } from '@/widgets/organization-map';
 
@@ -27,8 +30,18 @@ function useSize(): [Ref<HTMLDivElement>, { width: number; height: number } | nu
   return [ref, size];
 }
 
+/** Whether the element was seen before this frame: what it holds as it arrives does not unfold in it. */
+function useHasStood(): [Ref<HTMLDivElement>, boolean] {
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const [stood, setStood] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (element) afterPaint(() => setStood(element));
+  }, [element]);
+  return [setElement, element !== null && stood === element];
+}
+
 /** The height the card in the box would take with nothing of it cut, or `null` without one. */
-function useCardNeeds(card: ReactNode): [Ref<HTMLDivElement>, number | null] {
+function useCardNeeds(card: ReactNode): [(box: HTMLDivElement | null) => void, HTMLDivElement | null, number | null] {
   // A state, not a ref: on a return the card is there before the place that holds it.
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [needs, setNeeds] = useState<number | null>(null);
@@ -57,15 +70,19 @@ function useCardNeeds(card: ReactNode): [Ref<HTMLDivElement>, number | null] {
       parts.disconnect();
     };
   }, [box, hasCard]);
-  return [setBox, hasCard ? needs : null];
+  return [setBox, box, hasCard ? needs : null];
 }
+
+const ARRIVES = 'transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] starting:opacity-0 motion-reduce:transition-none';
+/** The card and the lists under it share the place's height, and a change of it moves both alike. */
+const PLACE_MOVES = 'transition-none motion-safe:group-data-[moves]/place:transition-[height,margin-bottom,visibility] motion-safe:group-data-[moves]/place:duration-[var(--motion-base)]';
 
 /**
  * A large organization seen at once: the sheet, and at its right one place that holds what needs an eye
  * and, over it, what is pressed. So a press never moves the sheet, except where the window is too narrow
  * to keep the place standing: there it opens beside the sheet, which slides by whole columns.
  */
-export function SheetStage({ sheet, documents, links, read, light, card: askedCard, pickLine, marked, picking, openKey, onOpen, onPress, onDescribe, onLetGoOfCard, controlsRef, areListsOpened, onListsOpened }: {
+export function SheetStage({ sheet, documents, links, read, light, card: askedCard, cardKey: askedCardKey, pickLine, marked, picking, openKey, onOpen, onPress, onDescribe, onLetGoOfCard, controlsRef, areListsOpened, onListsOpened }: {
   sheet: UnitSheet;
   documents: ReadonlyMap<string, OrganizationMapDocument>;
   links: readonly OrganizationMapLink[];
@@ -74,6 +91,8 @@ export function SheetStage({ sheet, documents, links, read, light, card: askedCa
   light: SheetLight | null;
   /** What is pressed or asked, over the lists. */
   card: ReactNode;
+  /** What the card is about: another one dissolves into it, the same one stays. */
+  cardKey: string | null;
   /** What is being picked, when no more is asked: a narrow window says it over the sheet, so every unit stays in reach. */
   pickLine: ReactNode;
   /** The document the row under the hand in Find names. */
@@ -99,7 +118,9 @@ export function SheetStage({ sheet, documents, links, read, light, card: askedCa
   const fitted = useMemo(() => (frame && frame.width > 0 ? fitSheet(sheet, names, frame, scale) : null), [frame, names, scale, sheet]);
   const isPickOver = pickLine !== null && fitted?.listsStand === false;
   const card = isPickOver ? null : askedCard;
-  const [cardRef, cardNeeds] = useCardNeeds(card);
+  const cardKey = card ? askedCardKey : null;
+  const [cardRef, cardBox, cardNeeds] = useCardNeeds(card);
+  const [cardPlaceRef, hasStood] = useHasStood();
   const places = useMemo(() => (fitted ? placeSheet(sheet, fitted) : null), [fitted, sheet]);
   const model = useMemo(
     () => sheetLists({ documents, details: read.details, accountsDiffer: read.accountsDiffer, pastDue: read.pastDue, signs, orderOf: places ? readingOrder(places) : () => 0, today: todayStamp() }),
@@ -146,14 +167,17 @@ export function SheetStage({ sheet, documents, links, read, light, card: askedCa
       {sign}{title}<span className="tabular-nums text-[color:var(--color-text-secondary)]">{count}</span>
     </button>
   );
-  /** Escape lets the open row go once nothing stands over the lists; the page takes every other one. */
-  const letGoOfRow = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || askedCard || openRow === null) return;
-    event.stopPropagation();
-    onOpen(null);
-  };
+  // The page lets go of what stands over the lists; then the open row goes, then the lists a narrow window opened.
+  useScreenEscape(!askedCard && (openRow !== null || areListsOpened), () => {
+    if (openRow) return onOpen(null);
+    sheetControls.current?.focusUnit(null);
+    return onListsOpened(false);
+  });
+  const placeRef = useRef<HTMLDivElement | null>(null);
+  const overRef = useRef<HTMLDivElement | null>(null);
+  const over = fitted === null ? null : isPickOver ? 'pick' : isPlaceOpen ? null : 'lists';
   return (
-    <div ref={frameRef} onKeyDown={letGoOfRow} data-testid="organization-sheet-stage" data-place={fitted?.listsStand ? 'standing' : isPlaceOpen ? 'open' : 'closed'} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+    <div ref={frameRef} data-testid="organization-sheet-stage" data-place={fitted?.listsStand ? 'standing' : isPlaceOpen ? 'open' : 'closed'} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
       {fitted && places && frame ? (
         <>
           <OrganizationSheet
@@ -173,24 +197,33 @@ export function SheetStage({ sheet, documents, links, read, light, card: askedCa
             onWalk={(to) => setWalked({ under: shownLight, to })}
             controlsRef={sheetControls}
           />
+          <LeavingCopy of={() => overRef.current} shows={over} />
+          <LeavingCopy of={() => placeRef.current} shows={isPlaceOpen ? 'open' : null} way="toTheRight" />
           {isPickOver ? (
-            <div className="absolute right-0 top-0 z-[3] flex items-center bg-[color:var(--color-canvas)] pl-4" style={{ height: fitted.step.head - fitted.step.gapDown, paddingTop: fitted.step.gapDown + 2, paddingRight: margin, maxWidth: '75%' }}>{pickLine}</div>
+            <div key="pick" ref={overRef} className={`${ARRIVES} absolute right-0 top-0 z-[3] flex items-center bg-[color:var(--color-canvas)] pl-4`} style={{ height: fitted.step.head - fitted.step.gapDown, paddingTop: fitted.step.gapDown + 2, paddingRight: margin, maxWidth: '75%' }}>{pickLine}</div>
           ) : !isPlaceOpen ? (
-            <div className="absolute right-0 top-0 z-[3] flex items-center gap-1.5" style={{ height: fitted.step.head - fitted.step.gapDown, paddingTop: fitted.step.gapDown + 2, paddingRight: margin }}>
+            <div key="lists" ref={overRef} className={`${ARRIVES} absolute right-0 top-0 z-[3] flex items-center gap-1.5`} style={{ height: fitted.step.head - fitted.step.gapDown, paddingTop: fitted.step.gapDown + 2, paddingRight: margin }}>
               {model.differing.length > 0 ? listPress(<DiffersMark size={14} />, t(model.areAllDecisions ? 'map.sheet.differingDecisions' : 'map.sheet.differing'), model.differing.length, 'organization-sheet-open-differing') : null}
               {model.late.length > 0 ? listPress(<PastDueMark size={14} />, t('pastDue'), model.late.length, 'organization-sheet-open-late') : null}
               {model.unknown.count > 0 ? listPress(null, t('map.sheet.unknownWork'), model.unknown.count, 'organization-sheet-open-unknown') : null}
             </div>
           ) : (
             <div
+              key="place"
+              ref={placeRef}
               data-testid="organization-sheet-place"
-              className={`absolute flex flex-col ${fitted.listsStand ? '' : 'transition-[translate,opacity] duration-[var(--motion-settle)] ease-[var(--motion-ease)] starting:translate-x-4 starting:opacity-0 motion-reduce:transition-none'}`}
-              style={{ right: margin, top: placeTop, height: placeHeight, width: slide ? slide.placeWidth : SHEET_PLACE_WIDTH * scale, gap: PLACE_GAP_PX }}
+              data-moves={hasStood || undefined}
+              className={`group/place absolute flex flex-col ${fitted.listsStand ? '' : 'transition-[translate] duration-[var(--motion-slow)] ease-[var(--motion-ease)] starting:translate-x-[calc(100%+1rem)] motion-reduce:transition-none'}`}
+              style={{ right: margin, top: placeTop, height: placeHeight, width: slide ? slide.placeWidth : SHEET_PLACE_WIDTH * scale }}
             >
-              <div ref={cardRef} hidden={card === null} style={{ height: split.card }} className="flex-none">{card}</div>
+              <div ref={cardPlaceRef} data-testid="organization-sheet-card" style={{ height: split.card, marginBottom: card === null ? 0 : PLACE_GAP_PX }} className={`relative flex-none overflow-hidden rounded-card ${PLACE_MOVES}`}>
+                <div key={card === null ? 'none' : 'card'} ref={cardRef} className={`h-full ${ARRIVES}`}>{card}</div>
+                <LeavingCopy of={() => cardBox} shows={cardKey} />
+              </div>
               <SheetLists
                 model={model}
                 height={split.lists}
+                moves={PLACE_MOVES}
                 scale={scale}
                 isCollapsed={split.areListsCollapsed}
                 openKey={openRow?.key ?? null}

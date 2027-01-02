@@ -584,7 +584,16 @@ test.describe("a large organization", () => {
       await page.getByRole("link", { name: "Map", exact: true }).click();
       await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Sales Team 24");
       await expect(page.getByTestId("organization-map-panel-title")).toBeInViewport({ ratio: 1 });
-      await unit(page, unitSlug(0, 1, 3)).click();
+      // The return left the keyboard on the page's heading.
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("organization-map-panel-title")).toHaveCount(0);
+
+      // Let go while it still opens: what leaves is out of reach at once, then gone.
+      await unit(page, unitSlug(0, 1, 2)).click();
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("organization-sheet-line")).toHaveCount(0);
+      await expect(page.locator("[data-leaving]")).toHaveCount(0);
+      expect(await covered()).toEqual([]);
 
       await page.getByTestId("organization-map-freely").click();
       await expect(page.getByTestId("organization-map-list")).toBeVisible();

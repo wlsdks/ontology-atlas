@@ -166,7 +166,8 @@ fn department(id: Option<String>, teams: Vec<SheetTeam>) -> SheetDepartment {
     }
 }
 
-/// The fullest department first; the units with none of their own last.
+/// The fullest department first; the units with none of their own last: a few in a line of their own
+/// under the departments, so they make no column more, and otherwise together in columns.
 fn division(at: usize, units: &[SheetUnit], tree: &Tree) -> SheetDivision {
     let (whole, alone): (Vec<usize>, Vec<usize>) = tree.children[at]
         .iter()
@@ -181,7 +182,14 @@ fn division(at: usize, units: &[SheetUnit], tree: &Tree) -> SheetDivision {
         })
         .collect();
     departments.sort_by_key(|department| std::cmp::Reverse(department.teams.len()));
-    if !alone.is_empty() {
+    let beside: usize = departments.iter().map(|each| each.span).sum();
+    if alone.len() <= beside {
+        departments.extend(
+            alone
+                .into_iter()
+                .map(|child| department(Some(units[child].id.clone()), Vec::new())),
+        );
+    } else {
         let teams = alone
             .into_iter()
             .map(|child| SheetTeam {
@@ -207,14 +215,24 @@ struct Shape {
 /// The division's departments in as few lines as `columns` allow, the lines alike in width.
 /// O(departments).
 fn shape(division: &SheetDivision, columns: usize) -> Shape {
-    let all: usize = division.departments.iter().map(|each| each.span).sum();
+    let stands_under =
+        |department: &SheetDepartment| department.id.is_some() && department.teams.is_empty();
+    let all: usize = division
+        .departments
+        .iter()
+        .filter(|each| !stands_under(each))
+        .map(|each| each.span)
+        .sum();
     let widest = all.div_ceil(all.div_ceil(columns).max(1));
     let mut lines: Vec<(SheetLine, usize)> = Vec::new();
+    let mut is_under = false;
     for department in &division.departments {
+        let starts_under = stands_under(department) && !is_under;
+        is_under = stands_under(department);
         let tall =
             department.teams.len().div_ceil(department.span) + usize::from(department.id.is_some());
         match lines.last_mut() {
-            Some((line, wide)) if *wide + department.span <= widest => {
+            Some((line, wide)) if !starts_under && *wide + department.span <= widest => {
                 line.departments += 1;
                 line.lines = line.lines.max(tall);
                 *wide += department.span;
@@ -660,6 +678,28 @@ mod tests {
             .filter(|&at| with(&before, at) != with(&after, at))
             .count();
         assert!(moved <= 1, "{before:?} {after:?}");
+    }
+
+    #[test]
+    fn a_new_unit_of_a_division_stands_under_its_departments_and_moves_no_other_division() {
+        let mut units = company(&[&[4; 5], &[4; 4], &[4; 5], &[4; 4]]);
+        let before = lay_out_sheet(&units).unwrap();
+        units.push(unit("new", "d1"));
+        let after = lay_out_sheet(&units).unwrap();
+        let of = |sheet: &UnitSheet| {
+            sheet
+                .packings
+                .iter()
+                .find(|each| each.columns == 9)
+                .cloned()
+                .unwrap()
+        };
+        assert_eq!(of(&after).rows, of(&before).rows);
+        let lines: Vec<(usize, usize)> = of(&after).division_lines[1]
+            .iter()
+            .map(|line| (line.departments, line.lines))
+            .collect();
+        assert_eq!(lines, [(4, 5), (1, 1)]);
     }
 
     #[test]

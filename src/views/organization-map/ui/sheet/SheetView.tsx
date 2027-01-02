@@ -191,6 +191,7 @@ export function SheetView({ sheet, rootPath, documents, read, connections, selec
       read={read}
       light={light}
       card={card}
+      cardKey={pick ? `pick ${choosingIn}` : selected?.slug ?? (ways ? `way ${ways.ends.join(' ')}` : null)}
       pickLine={pick && choosingIn === null ? <div data-testid={pick.testId} className="flex min-w-0 items-center gap-3 text-body leading-body">{pickLine(pick)}</div> : null}
       marked={marked}
       picking={picking}

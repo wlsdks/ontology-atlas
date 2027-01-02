@@ -385,11 +385,13 @@ were, and 79, 117 and 200 always did.
 The screen takes the largest of four type sizes (14.5, 13, 11.5 and 11 px) in
 which every unit has its line, with the lists beside the sheet while the units
 keep 1000 px, without them in a narrower window (`model/sheet/sheet-size.ts`). A
-name longer than 16 letters' width may be cut and then shows whole on hover;
+name longer than 16 letters' width may be cut and then shows whole on hover; one
+only a little too long stands a hair closer, its sign nearer or before it;
 where not even the least size fits, the sheet scrolls. The top unit's name
 stands over the sheet. A unit that is part of none yet, such as one just
 added, stands in a row of its own at the foot, Not placed yet, and moves no other
-unit; once it is part of one it stands there. Rows of divisions keep the folder's order
+unit; once it is part of one it stands there. A division's few units without teams
+share a line under its departments, so a new one makes no column more. Rows of divisions keep the folder's order
 where they fit as well, so a department more moves few divisions.
 
 At rest nothing is joined. A unit carries `≠` where the accounts of something it
@@ -414,6 +416,13 @@ it stands open. A
 window too narrow for the place shows two buttons over the sheet; what they open
 stands beside it while the sheet slides by whole columns.
 
+Nothing appears or goes in one frame. On a press the lines draw, signs and inks
+fade, and the card opens while the lists give it the room; another press
+dissolves one card into the next. Letting go draws the lines back. In a
+narrow window the place slides in on the edge the sheet gives up, and out again
+(`LeavingCopy`). The next press or key turns it round from where it is;
+reduced motion shows the end at once.
+
 Find stands in the title bar. Picking the other end of a way or a relation takes
 a unit; for a relation, a unit that holds several fitting documents asks which.
 Since the sheet already shows the chart, a way asks first for one that does not
@@ -422,7 +431,7 @@ run from unit to unit along it (`apartFromChart`, `ways_apart_from_chart` in
 which unit the two meet in, and no line is drawn.
 One tab stop holds the sheet: the arrows walk a column and go to the nearest line
 of the next, Home and End its ends. Escape lets go of the pick, then of what is
-pressed, then of the open row. All at once and Free layout, beside Add, choose
+pressed, then of the open row, wherever the keyboard is on the screen. All at once and Free layout, beside Add, choose
 between the sheet and the free map; the choice is kept for the folder on this
 computer (`ontology-atlas:organization-map-free:v1`).
 

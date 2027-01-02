@@ -21,9 +21,11 @@ const TITLE = 'min-w-0 flex-1 truncate font-[var(--font-weight-signature)] text-
 const BETWEEN = 'px-0.5 font-[var(--font-weight-strong)] text-[color:var(--organization-map-differs)]';
 
 /** What opens a list, and how the lists end: the rows that differ, the ones that are late, or what nobody has told yet. */
-export function SheetLists({ model, height, scale, isCollapsed, openKey, onOpen, onPoint, onDescribe, onPressUnit, onShow, onClose }: {
+export function SheetLists({ model, height, moves, scale, isCollapsed, openKey, onOpen, onPoint, onDescribe, onPressUnit, onShow, onClose }: {
   model: SheetListsModel;
   height: number;
+  /** How a change of height is drawn: with what stands over the lists. */
+  moves: string;
   /** The reader's text size over the ordinary one. */
   scale: number;
   /** No room but for the headings; pressing one lets go of what covers the lists. */
@@ -107,8 +109,7 @@ export function SheetLists({ model, height, scale, isCollapsed, openKey, onOpen,
       aria-label={t('map.sheet.placeLabel')}
       data-testid="organization-sheet-lists"
       data-collapsed={isCollapsed || undefined}
-      style={{ height }}
-      className="flex flex-none flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--frame-elevated)] text-body leading-body text-[color:var(--color-text-secondary)]"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--frame-elevated)] text-body leading-body text-[color:var(--color-text-secondary)]"
     >
       {sections.map((section, at) => (
         <ListSection
@@ -118,8 +119,9 @@ export function SheetLists({ model, height, scale, isCollapsed, openKey, onOpen,
           title={section.title}
           count={section.count}
           isFirst={at === 0}
+          moves={moves}
           rowsHeight={isCollapsed || !isShown(section.key) ? 0 : heights[at]}
-          hint={section.key === 'unknown' && !isCollapsed && isUnknownShown ? <p className="flex-none px-4 pb-1.5 pl-9.5 text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{t('map.sheet.unknownWorkHint')}<br />{t('map.sheet.unknownWorkAsk')}</p> : null}
+          hint={section.key === 'unknown' ? <UnknownHint open={!isCollapsed && isUnknownShown}>{t('map.sheet.unknownWorkHint')}<br />{t('map.sheet.unknownWorkAsk')}</UnknownHint> : null}
           isAsked={section.key === 'unknown' && !isCalm && !isCollapsed ? isUnknownAsked : undefined}
           onShow={isCollapsed ? onShow : section.key === 'unknown' && !isCalm ? () => setIsUnknownAsked(!isUnknownAsked) : undefined}
           close={at === 0 && onClose ? <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-sheet-lists-close" /> : null}
@@ -133,7 +135,15 @@ export function SheetLists({ model, height, scale, isCollapsed, openKey, onOpen,
   );
 }
 
-function ListSection({ testId, sign, title, count, isFirst, rowsHeight, hint, isAsked, onShow, close, openKey, children }: { testId: string; sign: ReactNode; title: string; count: number; isFirst: boolean; rowsHeight: number; hint: ReactNode; /** Of a list that opens by its heading, whether it is open. */ isAsked?: boolean; onShow?: () => void; close: ReactNode; openKey: string | null; children: ReactNode }) {
+function UnknownHint({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <div className="flex-none">
+      <RowDisclosure open={open} id={useId()}><p className="px-4 pb-1.5 pl-9.5 text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{children}</p></RowDisclosure>
+    </div>
+  );
+}
+
+function ListSection({ testId, sign, title, count, isFirst, moves, rowsHeight, hint, isAsked, onShow, close, openKey, children }: { testId: string; sign: ReactNode; title: string; count: number; isFirst: boolean; moves: string; rowsHeight: number; hint: ReactNode; /** Of a list that opens by its heading, whether it is open. */ isAsked?: boolean; onShow?: () => void; close: ReactNode; openKey: string | null; children: ReactNode }) {
   const headingId = useId();
   const listRef = useRef<HTMLUListElement | null>(null);
   const edges = useScrollEdges(listRef);
@@ -168,7 +178,7 @@ function ListSection({ testId, sign, title, count, isFirst, rowsHeight, hint, is
         {close}
       </div>
       {hint}
-      <ul ref={listRef} hidden={rowsHeight === 0} style={{ height: rowsHeight, ...scrollEdgeMask(edges === 'both' || edges === 'bottom' ? 'bottom' : null, FADE) }} className="atlas-scroll-quiet relative overflow-y-auto px-2">
+      <ul ref={listRef} style={{ height: rowsHeight, ...scrollEdgeMask(edges === 'both' || edges === 'bottom' ? 'bottom' : null, FADE) }} className={cn('atlas-scroll-quiet relative overflow-y-auto px-2', moves, rowsHeight === 0 && 'invisible')}>
         {children}
       </ul>
     </div>

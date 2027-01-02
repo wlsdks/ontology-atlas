@@ -1,6 +1,7 @@
 import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type Ref } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { LeavingCopy } from '@/shared/motion/leaving-copy';
 import { MOTION } from '@/shared/motion/tokens';
 
 import type { OrganizationMapDocument } from '../../model/organization-map-input';
@@ -30,7 +31,10 @@ const KEY_MOVE: Partial<Record<string, SheetMove>> = { ArrowDown: 'down', ArrowU
 /** A glyph at a row's end keeps this far from the name, or it is left out. */
 const MARK_CLEAR = 4;
 const SAME_SPOT_PX = 4;
-const PRESSABLE = 'absolute flex items-center whitespace-nowrap text-left outline-hidden transition-[background-color,color] duration-[var(--motion-base)] ease-[var(--motion-ease)] hover:duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-[color:var(--organization-map-focus-ring)]';
+/** A name a little too long for its column stands closer, by no more than this much of its size a letter, its sign nearer. */
+const CLOSER_AT_MOST = 0.035;
+const CLOSER_SIGN_GAP = 2;
+const PRESSABLE = 'absolute flex items-center whitespace-nowrap text-left outline-hidden transition-[background-color,color,box-shadow,font-weight] duration-[var(--motion-base)] ease-[var(--motion-ease)] hover:duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-[color:var(--organization-map-focus-ring)]';
 
 const HEAD_STATE: Partial<Record<UnitState, string>> = {
   pressed: 'bg-[color:var(--color-raised)]',
@@ -39,6 +43,11 @@ const HEAD_STATE: Partial<Record<UnitState, string>> = {
   pointed: 'bg-[color:var(--frame-card)]',
   receded: 'text-[color:var(--color-text-quaternary)]',
 };
+
+/** A narrow sheet and what opens beside it move as one. */
+const SLIDE = 'duration-[var(--motion-slow)] ease-[var(--motion-ease)] motion-reduce:transition-none';
+/** What belongs to one state of a unit comes and goes with that state's ground. */
+const COMES_AND_GOES = 'transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none';
 
 /** How one unit stands: at rest, lit by a press, out of it, or under a hovered line of the lists. */
 type UnitState = 'rest' | 'pressed' | 'start' | 'touched' | 'pointed' | 'receded';
@@ -124,7 +133,7 @@ export function OrganizationSheet({
   useEffect(() => {
     const root = rootRef.current;
     if (!root || startY === undefined || (startY - linePx > root.scrollTop + step.head && startY + linePx < root.scrollTop + root.clientHeight)) return;
-    root.scrollTop = startY - root.clientHeight / 2;
+    root.scrollTo({ top: startY - root.clientHeight / 2, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }, [linePx, startY, step.head]);
   const titleOf = (slug: string) => documents.get(slug)?.title ?? slug;
   const hasSigns = !light && !picking;
@@ -145,6 +154,8 @@ export function OrganizationSheet({
     });
   }, [columnsOn, hovered, isNarrow, light, picking, places, step]);
 
+  const linesRef = useRef<SVGGElement | null>(null);
+  const drawn = lines.length === 0 ? null : lines.map((line) => `${light?.from} ${line.from} ${line.to} ${line.ink}${line.isPreview}`).join();
   const lastPress = useRef<{ x: number; y: number; columns: number } | null>(null);
   const press = (event: MouseEvent<HTMLElement>) => {
     const unit = (event.target as HTMLElement).closest<HTMLElement>('[data-unit]');
@@ -184,6 +195,7 @@ export function OrganizationSheet({
     const cutRight = slide ? Math.max(0, division.left + division.width - (first + slide.seen * places.columnStep - step.gapAcross)) : 0;
     return `inset(0 ${cutRight}px 0 ${cutLeft}px round var(${isNarrow ? '--radius-chip' : '--radius-card'}))`;
   };
+  const width = fitted.areaWidth + 2 * step.margin;
   return (
     // The units are the controls; a press beside them lets go of what is pressed, as Escape does.
     <div
@@ -196,8 +208,8 @@ export function OrganizationSheet({
       onFocus={(event) => setFocused((event.target as HTMLElement).dataset.unit ?? null)}
       onPointerOver={(event) => setHovered((event.target as HTMLElement).closest<HTMLElement>('[data-unit]')?.dataset.unit ?? null)}
       onPointerLeave={() => setHovered(null)}
-      className="atlas-scroll-quiet absolute inset-y-0 left-0 overflow-x-clip overflow-y-auto"
-      style={{ width: slide ? slide.viewWidth : fitted.areaWidth + 2 * step.margin }}
+      className={`atlas-scroll-quiet absolute inset-y-0 left-0 overflow-x-clip overflow-y-auto transition-[clip-path] ${SLIDE}`}
+      style={{ width, clipPath: `inset(0 ${slide ? Math.max(0, width - slide.viewWidth) : 0}px 0 0)` }}
     >
       <div className="sticky top-0 z-[2] flex items-center gap-1.5 bg-[color:var(--color-canvas)]" style={{ height: step.head - step.gapDown, marginBottom: step.gapDown, paddingTop: above.length > 0 ? step.gapDown + 2 : 0, paddingLeft: step.margin + step.pad }}>
         {above.map((slug, at) => (
@@ -218,7 +230,7 @@ export function OrganizationSheet({
       <div
         role="group"
         aria-label={label}
-        className="relative transition-transform duration-[var(--motion-settle)] ease-[var(--motion-ease)] motion-reduce:transition-none"
+        className={`relative transition-transform ${SLIDE}`}
         style={{ height: places.height - step.head, transform: `translateX(${-shift}px)` }}
       >
         {/* Places count from the frame's top; the head line above them stays while the sheet scrolls. */}
@@ -227,7 +239,7 @@ export function OrganizationSheet({
             <div
               key={division.slug}
               aria-hidden
-              className="absolute bg-[color:var(--frame-canvas)] transition-[clip-path] duration-[var(--motion-settle)] ease-[var(--motion-ease)] motion-reduce:transition-none"
+              className={`absolute bg-[color:var(--frame-canvas)] transition-[clip-path] ${SLIDE}`}
               style={{ left: division.left, top: division.top, width: division.width, height: division.height, clipPath: shownGround(division) }}
             />
           ))}
@@ -245,7 +257,6 @@ export function OrganizationSheet({
             const sign = signs.get(unit.slug);
             const state = stateOf(unit.slug);
             const title = titleOf(unit.slug);
-            const weight = unit.kind === 'team' ? 'team' : 'department';
             return (
               <UnitPress
                 key={unit.slug}
@@ -255,11 +266,12 @@ export function OrganizationSheet({
                 state={unit.kind === 'division' && state === 'receded' && !picking && light?.ends.some((end) => places.units.get(end)?.division === unit.slug) ? 'rest' : state}
                 isDisabled={picking !== null && state === 'receded'}
                 isTabStop={unit.slug === tabStop}
-                differs={(hasSigns || state === 'pressed') && Boolean(sign?.differs)}
-                pastDue={(hasSigns || state === 'pressed') && Boolean(sign?.pastDue)}
+                differs={Boolean(sign?.differs)}
+                pastDue={Boolean(sign?.pastDue)}
+                hasSigns={hasSigns || state === 'pressed'}
                 isUnknown={unit.kind !== 'division' && Boolean(sign?.isUnknown)}
                 mark={state === 'touched' ? light?.units.get(unit.slug) ?? null : null}
-                nameWidth={names.widthOf(unit.slug, weight, unit.kind === 'division' ? step.titleSize : step.nameSize)}
+                nameWidth={names.widthOf(unit.slug, 'department', unit.kind === 'division' ? step.titleSize : step.nameSize)}
                 fitted={fitted}
                 titleRoom={unit.kind === 'division' ? titleRoom(unit) : 0}
                 titleShift={columnsOn(unit.slug) * places.columnStep}
@@ -269,7 +281,7 @@ export function OrganizationSheet({
             );
           })}
           <svg aria-hidden width="100%" height={places.height} className="pointer-events-none absolute left-0 top-0 overflow-visible">
-            {lines.map((line, at) => (
+            <g ref={linesRef}>{lines.map((line, at) => (
               <path
                 key={`${light?.from} ${line.from} ${line.to} ${line.ink}`}
                 data-testid="organization-sheet-line"
@@ -285,7 +297,8 @@ export function OrganizationSheet({
                     : cn(INK[line.ink], '[stroke-dashoffset:0] starting:[stroke-dashoffset:1] [transition:stroke-dashoffset_var(--motion-settle)_var(--motion-ease)] motion-reduce:transition-none'),
                 )}
               />
-            ))}
+            ))}</g>
+            <LeavingCopy of={() => linesRef.current} shows={drawn} way="drawingBack" />
           </svg>
         </div>
       </div>
@@ -302,6 +315,7 @@ function lineDelay(at: number, count: number, isInTurn: boolean): string | undef
 
 /** The middle of a name's letters stands half a pixel over the middle of its line. */
 const SIGN = 'flex-none -translate-y-[0.5px]';
+const signOf = (differs: boolean, size: number) => (differs ? <DiffersMark size={size} /> : <PastDueMark size={size} />);
 
 const GROUND: Record<UnitState, string> = {
   rest: 'hover:text-[color:var(--color-text-primary)]',
@@ -321,8 +335,9 @@ const UnitPress = memo(function UnitPress({
   isTabStop,
   differs,
   pastDue,
+  hasSigns,
   isUnknown,
-  mark,
+  mark: askedMark,
   nameWidth,
   fitted,
   titleRoom,
@@ -339,8 +354,11 @@ const UnitPress = memo(function UnitPress({
   isTabStop: boolean;
   differs: boolean;
   pastDue: boolean;
+  /** Its signs are seen; they keep their room while they are not, so no name moves. */
+  hasSigns: boolean;
   isUnknown: boolean;
   mark: SheetMark | null;
+  /** In the weight it has while lit, so that a press cuts nothing. */
   nameWidth: number;
   fitted: FittedSheet;
   titleRoom: number;
@@ -349,6 +367,10 @@ const UnitPress = memo(function UnitPress({
   titlePx: number;
 }) {
   const { step } = fitted;
+  // A mark that goes fades as what it was.
+  const [lastMark, setLastMark] = useState<SheetMark | null>(askedMark);
+  if (askedMark !== null && askedMark !== lastMark) setLastMark(askedMark);
+  const mark = askedMark ?? lastMark;
   const isDivision = unit.kind === 'division';
   const isNarrow = step.key === 'narrow';
   const isLit = state === 'pressed' || state === 'start' || state === 'touched' || state === 'pointed';
@@ -357,9 +379,18 @@ const UnitPress = memo(function UnitPress({
   const signsWidth = (Number(differs) + Number(pastDue)) * signWidth(step);
   const markSize = isNarrow ? 10 : 14;
   // A team's name has the room up to the next column's ground; on ground of its own a name ends inside it.
-  const room = unit.width - inset + (unit.kind === 'department' ? -step.nameInset : isLit ? 0 : step.pad - 1) - signsWidth;
+  const end = unit.width - inset + (unit.kind === 'department' ? -step.nameInset : step.pad - 1);
+  const over = nameWidth - (end - signsWidth);
+  const nearer = signsWidth > 0 ? signGap - CLOSER_SIGN_GAP : 0;
+  const closer = isDivision ? 0 : Math.max(0, over - nearer) / [...title].length;
+  const isCloser = !isDivision && over > 0 && closer <= CLOSER_AT_MOST * step.nameSize;
+  // A longer one takes its sign before it, where the lines of a press end: the pressed unit's own lines then say it.
+  const isSignFirst = unit.kind === 'team' && !isCloser && differs !== pastDue && over > 0;
+  const room = isSignFirst ? end : end - signsWidth + (isCloser ? nearer : 0);
+  const isCut = !isDivision && !isCloser && nameWidth > room;
+  const runsOver = !isDivision && inset + nameWidth + (isSignFirst ? 0 : signsWidth) + MARK_CLEAR > unit.width;
+  const spill = runsOver ? step.pad + 1 : 0;
   const hasMark = mark !== null && (isDivision || inset + nameWidth + MARK_CLEAR + markSize + MARK_CLEAR <= unit.width);
-  const isCut = !isDivision && nameWidth > room;
   const ink = isLit
     ? 'text-[color:var(--color-text-primary)]'
     : state === 'receded' || isUnknown
@@ -371,7 +402,7 @@ const UnitPress = memo(function UnitPress({
     height,
     lineHeight: `${height}px`,
     paddingLeft: inset,
-    ...(isDivision ? { maxWidth: titleRoom, paddingRight: hasMark ? markSize + 3 * MARK_CLEAR : inset, transform: titleShift ? `translateX(${titleShift}px)` : undefined } : { width: unit.width }),
+    ...(isDivision ? { maxWidth: titleRoom, paddingRight: hasMark ? markSize + 3 * MARK_CLEAR : inset, transform: `translateX(${titleShift}px)` } : { width: unit.width + spill }),
   };
   return (
     <button
@@ -389,7 +420,7 @@ const UnitPress = memo(function UnitPress({
       className={cn(
         PRESSABLE,
         isNarrow ? 'rounded-micro' : 'rounded-chip',
-        isDivision ? cn(TITLE_TEXT[step.key], 'font-[var(--font-weight-strong)] motion-safe:transition-[background-color,color,transform] duration-[var(--motion-settle)]') : NAME_TEXT[step.key],
+        isDivision ? cn(TITLE_TEXT[step.key], 'font-[var(--font-weight-strong)] motion-safe:transition-[background-color,color,box-shadow,transform] duration-[var(--motion-base),var(--motion-base),var(--motion-base),var(--motion-slow)]') : NAME_TEXT[step.key],
         !isDivision && (unit.kind === 'department' || isLit ? 'font-[var(--font-weight-emphasis)]' : 'font-normal'),
         unit.kind === 'department' && !isLit && 'bg-[color:var(--frame-elevated)] hover:bg-[color:var(--frame-card)]',
         unit.kind !== 'department' && !isLit && 'hover:bg-[color:var(--frame-elevated)]',
@@ -398,11 +429,12 @@ const UnitPress = memo(function UnitPress({
         GROUND[state],
       )}
     >
-      <span data-testid="organization-sheet-name" className={cn('min-w-0 truncate', isNarrow && !isDivision && 'pt-px')} style={isDivision ? undefined : { maxWidth: room }}>{title}</span>
-      {differs ? <span className={SIGN} style={{ marginLeft: signGap }}><DiffersMark size={signSize(step)} /></span> : null}
-      {pastDue ? <span className={SIGN} style={{ marginLeft: signGap }}><PastDueMark size={signSize(step)} /></span> : null}
+      {isSignFirst ? <span className={cn('absolute', SIGN, COMES_AND_GOES, (!hasSigns || state === 'pressed') && 'opacity-0')} style={{ left: inset - signSize(step) - 1 }}>{signOf(differs, signSize(step))}</span> : null}
+      <span data-testid="organization-sheet-name" className={cn('min-w-0 truncate', isNarrow && !isDivision && 'pt-px')} style={isDivision ? undefined : { maxWidth: room, letterSpacing: isCloser ? -closer : undefined }}>{title}</span>
+      {differs && !isSignFirst ? <span className={cn(SIGN, COMES_AND_GOES, !hasSigns && 'opacity-0')} style={{ marginLeft: isCloser ? CLOSER_SIGN_GAP : signGap }}>{signOf(true, signSize(step))}</span> : null}
+      {pastDue && !isSignFirst ? <span className={cn(SIGN, COMES_AND_GOES, !hasSigns && 'opacity-0')} style={{ marginLeft: isCloser ? CLOSER_SIGN_GAP : signGap }}>{signOf(false, signSize(step))}</span> : null}
       {hasMark ? (
-        <span className="absolute" style={{ right: MARK_CLEAR }}>
+        <span className={cn('absolute starting:opacity-0', COMES_AND_GOES, askedMark === null && 'opacity-0')} style={{ right: MARK_CLEAR + spill }}>
           {mark === 'differs' ? <DiffersMark size={isNarrow ? 9 : 12} /> : mark === 'pastDue' ? <PastDueMark size={isNarrow ? 10 : 13} /> : <DocumentMark type={mark} size={markSize} />}
         </span>
       ) : null}
