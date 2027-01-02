@@ -2,8 +2,8 @@
 /**
  * Decision-record gate, two mechanical rows: a user-facing route added or removed, or the MCP tool
  * or CLI command set changing. Each needs a decision fragment. A third row keeps committed
- * experiment posts permanent: none is deleted or renamed, and the only edit is an appended
- * `Follow-up` line (`scripts/lib/records/experiment-posts.mjs`).
+ * experiment posts permanent: none is deleted or renamed, and an edit either appends a dated line
+ * or rewords the text over the same measurements (`scripts/lib/records/experiment-posts.mjs`).
  */
 
 import { readFileSync } from "node:fs";
@@ -148,9 +148,13 @@ if (postProblems.length > 0) {
   console.error("[decisions] a committed experiment post changed:");
   for (const problem of postProblems) console.error(`[decisions]   - ${problem}`);
   console.error(`
-[decisions] Posts in docs/experiments/ are permanent (docs/experiments/README.md). Restore the
-[decisions] post from ${base.slice(0, 12)}; record a changed result as a new post that cites it, and
-[decisions] append one line to the old post: Follow-up (YYYY-MM-DD): <why> [newer post](YYYY-MM-DD-slug.md)`);
+[decisions] What a post in docs/experiments/ measured is permanent (docs/experiments/README.md).
+[decisions] Base: ${base.slice(0, 12)}. One of these:
+[decisions]   1. a changed result: a new post that cites this one, and one line below this one:
+[decisions]      Follow-up (YYYY-MM-DD): <why> [newer post](YYYY-MM-DD-slug.md)
+[decisions]   2. better words: same frontmatter but the title, no new number, and below the text:
+[decisions]      Reworded (YYYY-MM-DD): the first version is in the Git history.
+[decisions]   3. a wrong statement: also Correction (YYYY-MM-DD): <what it said, what is true, the source>`);
   process.exit(1);
 }
 

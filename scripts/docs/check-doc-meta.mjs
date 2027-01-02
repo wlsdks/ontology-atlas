@@ -26,7 +26,7 @@ import {
 import { collectMarkdownLinks, collectProseDocRefs, isExternalTarget } from '../lib/docs/doc-links.mjs';
 import { parseFrontmatter } from '../lib/frontmatter-codec.mjs';
 import { researchProblems } from '../research/check.mjs';
-import { postSchemaProblems } from '../lib/records/experiment-posts.mjs';
+import { postSchemaProblems, postShapeProblems } from '../lib/records/experiment-posts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -102,7 +102,7 @@ function hasRevisionLog(raw) {
 export function checkDoc(repoPath, raw, { root = ROOT, decisions = decisionIds(root), guideRegistry = '' } = {}) {
   const problems = [];
   const report = (key, message) => problems.push({ file: repoPath, key, message });
-  const { frontmatter } = parseFrontmatter(raw);
+  const { frontmatter, body } = parseFrontmatter(raw);
   if (!raw.replace(/^﻿/, '').startsWith('---')) {
     report('frontmatter', 'has no frontmatter; run `pnpm doc:new` for a new document, or add title, doc_type, status and area');
     return problems;
@@ -125,6 +125,7 @@ export function checkDoc(repoPath, raw, { root = ROOT, decisions = decisionIds(r
   }
   if (docType === 'experiment') {
     for (const { key, message } of postSchemaProblems(repoPath, frontmatter)) if (key !== 'area') report(key, message);
+    for (const message of postShapeProblems(frontmatter.title, body)) report('template', message);
   }
   const allowed = allowedKeys(docType);
   for (const key of Object.keys(frontmatter)) {

@@ -15,16 +15,25 @@ links: []
 
 # {{title}}
 
-## Question
+## In short
 
-## Why it mattered
+- **We asked:** the question, as a stranger would ask it.
+- **We found:** the answer with its size, its unit and how often it ran.
+- **So:** what we do now, or that nothing changed.
+- **How far to trust it:** the limit that weighs most.
 
-## Method
+## Why we asked
 
-## Results
+## How we tested
+
+## What we found
 
 ## What we changed
 
-## What it does not show
+## What this does not show
 
 ## Sources
+
+Written by AI agents from the sources above.
+
+Text CC BY 4.0; code MIT.

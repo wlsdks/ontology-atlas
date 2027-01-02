@@ -1,10 +1,11 @@
 // Experiment posts (`docs/experiments/*.md`): one permanent post per measured test. Two facts
 // live here so the gate, the metadata check and the metrics listing agree: what a post's
 // frontmatter may say, including the machine it ran on, and the only edit a committed post
-// accepts (an appended `Follow-up` line).
+// accepts: an appended `Follow-up` line, or a rewording that keeps what was measured.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import { parseFrontmatter } from '../frontmatter-codec.mjs';
 
@@ -18,8 +19,8 @@ export const EXPERIMENT_KEYS = Object.freeze(['id', 'date', 'subjects', 'method'
 export const EXPERIMENT_OPTIONAL_KEYS = Object.freeze(['environment']);
 
 /**
- * The first post date that must name its environment. Posts are never rewritten, so the ones
- * written before the key existed stay valid without it.
+ * The first post date that must name its environment. Nobody can measure a past run's machine, so
+ * the posts written before the key existed stay valid without it.
  */
 export const ENVIRONMENT_REQUIRED_FROM = '2026-12-21';
 /** Environment keys that hold a number, or `none` when they do not apply. */
@@ -54,7 +55,7 @@ const normalize = (text) => text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
 export function appendOnlyProblem(base, head, { postExists = () => true, self = '' } = {}) {
   const before = normalize(base).trimEnd();
   const after = normalize(head);
-  if (!after.startsWith(before)) return 'its committed text changed; only an appended `Follow-up (YYYY-MM-DD): ... [newer post](YYYY-MM-DD-slug.md)` line is allowed';
+  if (!after.startsWith(before)) return 'its committed text changed';
   const added = after.slice(before.length).split('\n').filter((line) => line.trim() !== '');
   for (const line of added) {
     const match = FOLLOW_UP.exec(line.trim());
@@ -65,6 +66,38 @@ export function appendOnlyProblem(base, head, { postExists = () => true, self = 
     if (!postExists(`${EXPERIMENTS_DIR}/${match[2]}`)) return `its follow-up links ${match[2]}, which does not exist`;
   }
   return null;
+}
+
+/** Says that a post was reworded, or what it stated wrongly. Both stand below the text. */
+const REWORDED = /^Reworded \(\d{4}-\d{2}-\d{2}\): ./;
+const CORRECTION = /^Correction \(\d{4}-\d{2}-\d{2}\): ./;
+const NUMBER = /\d+(?:[.,:]\d+)*/g;
+const REWORDABLE_KEYS = new Set(['title']);
+
+const numbersIn = (text) => new Set((text.match(NUMBER) ?? []).map((number) => number.replace(/,(?=\d{3}(?!\d))/g, '')));
+const linesOf = (text) => text.split('\n').map((line) => line.trim());
+
+/**
+ * Why `head` is not `base` in better words, or null when it is. What was measured stays: every
+ * frontmatter key but the title, each dated line below the text, and no number the committed post
+ * did not have. A number that was wrong is put right by a `Correction` line that says so.
+ */
+export function rewordingProblem(base, head) {
+  const before = parseFrontmatter(normalize(base)).frontmatter;
+  const after = parseFrontmatter(normalize(head)).frontmatter;
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (!REWORDABLE_KEYS.has(key) && !isDeepStrictEqual(before[key], after[key])) return `its \`${key}\` changed; a rewording keeps every frontmatter key but the title`;
+  }
+  const lines = linesOf(normalize(head));
+  if (!lines.some((line) => REWORDED.test(line))) return 'its text changed without a line `Reworded (YYYY-MM-DD): ...`';
+  const kept = new Set(lines);
+  const dropped = linesOf(normalize(base)).find((line) => (FOLLOW_UP.test(line) || CORRECTION.test(line)) && !kept.has(line));
+  if (dropped) return `it lost a dated line: ${dropped.slice(0, 80)}`;
+  const known = numbersIn(normalize(base));
+  const corrected = numbersIn(lines.filter((line) => CORRECTION.test(line)).join('\n'));
+  const told = lines.filter((line) => !REWORDED.test(line)).join('\n');
+  const invented = [...numbersIn(told)].filter((number) => !known.has(number) && !corrected.has(number));
+  return invented.length > 0 ? `it states numbers the committed post did not: ${invented.slice(0, 8).join(', ')}` : null;
 }
 
 /**
@@ -79,7 +112,10 @@ export function postHistoryProblems(entries, { readBase, readHead, postExists })
     if (status === 'D') problems.push(`${file}: a committed experiment post was deleted or renamed; posts are permanent`);
     else if (status !== 'M') problems.push(`${file}: a committed experiment post changed its file type or state (git status ${status}); posts are permanent`);
     else {
-      const problem = appendOnlyProblem(readBase(file), readHead(file), { postExists, self: file });
+      const [base, head] = [readBase(file), readHead(file)];
+      const appended = appendOnlyProblem(base, head, { postExists, self: file });
+      const isReworded = appended !== null && !normalize(head).startsWith(normalize(base).trimEnd());
+      const problem = isReworded ? rewordingProblem(base, head) : appended;
       if (problem) problems.push(`${file}: ${problem}`);
     }
   }
@@ -153,6 +189,32 @@ export function postSchemaProblems(repoPath, frontmatter) {
   }
   if (id) for (const message of environmentProblems(frontmatter.environment, id.slice(0, 10))) report('environment', message);
   if (frontmatter.status !== 'historical') report('status', 'a post is `historical`: it records a measurement on its date and is never re-statused');
+  return problems;
+}
+
+/** The reading order of every post; the template is `docs/.templates/experiment.md`. */
+export const POST_SECTIONS = Object.freeze([
+  'In short', 'Why we asked', 'How we tested', 'What we found', 'What we changed', 'What this does not show', 'Details', 'Sources',
+]);
+const OPTIONAL_SECTIONS = new Set(['Details']);
+export const SUMMARY_LABELS = Object.freeze(['We asked', 'We found', 'So', 'How far to trust it']);
+const MOST_TITLE_LETTERS = 90;
+const FOOTER = 'Written by AI agents from the sources above.';
+
+/** What keeps a post from the template's shape, as messages; `body` is its text below the frontmatter. */
+export function postShapeProblems(title, body) {
+  const problems = [];
+  const lines = linesOf(normalize(body).replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1.*$/gm, ''));
+  if (String(title).length > MOST_TITLE_LETTERS) problems.push(`its title has ${String(title).length} letters, at most ${MOST_TITLE_LETTERS}`);
+  if (/\?$/.test(String(title))) problems.push('its title asks; it has to say what was found');
+  if (lines.find((line) => line !== '') !== `# ${title}`) problems.push('its first line is not `# ` and the title');
+  const sections = lines.filter((line) => line.startsWith('## ')).map((line) => line.slice(3));
+  const wanted = POST_SECTIONS.filter((section) => !OPTIONAL_SECTIONS.has(section) || sections.includes(section));
+  if (!isDeepStrictEqual(sections, wanted)) problems.push(`its sections are "${sections.join('", "')}"; the template has "${wanted.join('", "')}"`);
+  const summary = lines.slice(lines.indexOf('## In short') + 1, lines.indexOf('## Why we asked'));
+  const labels = summary.map((line) => /^- \*\*(.+?):\*\* \S/.exec(line)?.[1]).filter(Boolean);
+  if (!isDeepStrictEqual(labels, [...SUMMARY_LABELS])) problems.push(`"In short" has to hold four lines, in this order: ${SUMMARY_LABELS.map((label) => `"- **${label}:** ..."`).join(', ')}`);
+  if (!lines.includes(FOOTER)) problems.push(`it lacks the closing line "${FOOTER}"`);
   return problems;
 }
 
