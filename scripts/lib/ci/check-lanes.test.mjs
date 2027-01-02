@@ -20,6 +20,13 @@ describe('lanesOf', () => {
     ]);
   });
 
+  it('loses no check and runs none twice, whatever it is', () => {
+    const commands = ['x', 'pnpm build', 'node --test a', 'cargo fmt', 'pnpm exec vitest run a', 'pnpm walk', 'bash a.sh'].map((command) => row(command));
+    const ran = lanesOf(commands, {}).flat();
+    assert.deepEqual(new Set(ran), new Set(commands));
+    assert.equal(ran.length, commands.length);
+  });
+
   it('makes no lane without a check', () => {
     assert.deepEqual(lanesOf([row('pnpm typecheck')], {}), [[row('pnpm typecheck')]]);
   });
