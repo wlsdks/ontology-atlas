@@ -756,6 +756,13 @@ window is closed. What this Mac spends is read for it by `src-tauri/src/app_shel
 tray permission, or website equivalent. A row's press reaches the page as a pressed install link
 does, by the address Rust keeps until the page takes it; no link from outside names such an address.
 
+The Windows shell has the same news in `src-tauri/src/app_shell/taskbar.rs`, built and not started yet: an
+icon beside the clock, and Moru, who comes out over the taskbar for a wait, a failure or the end of long
+work. Windows has no view of its own for a transparent window with a moving picture, so he and the panel are
+two pages compiled into the app (`taskbar/page/`), each in a window that exists only while it is seen. They
+get finished words as data, may load nothing else (their CSP) and call no command: a press is an address
+that Rust reads and never opens. What both shells tell, and when, is in `app_shell/outside_window.rs`.
+
 **Quitting.** The app menu's Quit is Atlas's own item in place of macOS's, which ends the app
 without a word to it. It, the menu-bar item's Quit and, where closing quits Atlas (Windows, Linux, and a Mac
 with the setting on Quit), the window's close button all go through `src-tauri/src/app_shell/quit.rs`. On a Mac
