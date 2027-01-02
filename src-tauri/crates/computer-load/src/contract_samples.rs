@@ -6,6 +6,7 @@ use agents_at_work::sampled_answers::{NOW_MS, assert_answers_and_hides_names};
 
 use crate::load::agents_elsewhere::AgentElsewhere;
 use crate::load::attribute::{LoadGroup, SessionLoad, ToolGroup};
+use crate::load::commands::{CommandLoad, Turn};
 use crate::load::folders::ServerWorktreeId;
 use crate::load::ports::{PortHolder, PortRow};
 use crate::load::programs::{OutsideProgram, OutsidePrograms, ProgramSum, RestOfPrograms};
@@ -32,6 +33,7 @@ fn agent_elsewhere() -> AgentElsewhere {
                 memory_bytes: 2 * GIB,
                 cpu_cores: Some(1.5),
             }],
+            commands: vec![],
             step_cpu_cores: None,
         },
     }
@@ -110,6 +112,15 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                     count: 4,
                     memory_bytes: 3 * GIB,
                     cpu_cores: Some(2.25),
+                }],
+                commands: vec![CommandLoad {
+                    started_at_ms: NOW_MS - 90_000,
+                    memory_bytes: GIB,
+                    cpu_cores: Some(1.75),
+                    turn: Some(Turn {
+                        waited_from_ms: NOW_MS - 89_000,
+                        came_at_ms: Some(NOW_MS - 30_000),
+                    }),
                 }],
                 step_cpu_cores: Some(Some(1.75)),
             },

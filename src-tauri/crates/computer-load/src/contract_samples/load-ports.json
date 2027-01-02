@@ -24,7 +24,8 @@
               "tool": "rust"
             }
           ],
-          "memoryBytes": 2147483648
+          "memoryBytes": 2147483648,
+          "commands": []
         },
         "tool": "codex"
       }
@@ -133,7 +134,18 @@
         }
       ],
       "memoryBytes": 3221225472,
-      "stepCpuCores": 1.75
+      "stepCpuCores": 1.75,
+      "commands": [
+        {
+          "startedAtMs": 1766399910000,
+          "memoryBytes": 1073741824,
+          "cpuCores": 1.75,
+          "turn": {
+            "waitedFromMs": 1766399911000,
+            "cameAtMs": 1766399970000
+          }
+        }
+      ]
     }
   },
   "status": "read",

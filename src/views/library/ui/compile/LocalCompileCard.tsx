@@ -71,8 +71,11 @@ export function LocalCompileCard({
     >
       <div className="atlas-scroll-quiet flex min-h-0 shrink flex-col gap-3 overflow-y-auto">
         <h4 className="text-body font-[var(--font-weight-emphasis)] leading-title text-[color:var(--color-text-primary)]">
-          {t("localCompile.title")}
+          {t(card.rows.length === 0 ? "localCompile.nothingTitle" : "localCompile.title")}
         </h4>
+        {card.rows.length > 0 && session.endedBy === "round-cap" ? (
+          <p data-testid="library-local-compile-cut-short" className="text-label leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">{t("localCompile.cutShort")}</p>
+        ) : null}
         {card.rows.map((row) => (
           <CompileRow
             key={row.path}
@@ -86,19 +89,20 @@ export function LocalCompileCard({
           />
         ))}
         {card.rows.length === 0 ? (
-          <p className="text-label leading-body text-[color:var(--color-text-tertiary)]">
-            {t("localCompile.nothing")}
+          <p data-testid="library-local-compile-nothing" className="text-label leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">
+            {t(session.endedBy ? `localCompile.nothingBy.${session.endedBy}` : "localCompile.nothing")}
           </p>
-        ) : null}
-        <p className="text-caption leading-body text-[color:var(--color-text-quaternary)] [word-break:keep-all]">
-          {t("localCompile.noSnapshot")}
-        </p>
+        ) : (
+          <p className="text-caption leading-body text-[color:var(--color-text-quaternary)] [word-break:keep-all]">
+            {t("localCompile.noSnapshot")}
+          </p>
+        )}
       </div>
 
       {/* Outside the scroller: the two decisions must never scroll away from the reading. */}
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" onClick={session.dismiss} disabled={session.status === 'applying'} data-testid="library-local-compile-deny">
-          {t("localCompile.deny")}
+          {t(card.rows.length === 0 ? "localCompile.close" : "localCompile.deny")}
         </Button>
         {card.proposal ? (
           <Button

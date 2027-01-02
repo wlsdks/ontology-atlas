@@ -60,6 +60,7 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   git_key_accept: GIT,
   branches_delete: GIT,
   branches_restore: GIT,
+  branch_rename: GIT,
 };
 
 /** The screen of a change without an ending, and whether it was made in what that screen shows of the open project. */

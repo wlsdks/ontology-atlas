@@ -862,7 +862,7 @@ fn only_a_notification_of_the_users_own_text_ends_a_subagent() {
         let text = json!({"type": kind, "message": {"content": content}}).to_string();
         read_record(text.as_bytes(), false)
             .and_then(|record| record.task_end)
-            .map(|end| (end.id, end.known_status))
+            .map(|end| (end.id, end.end.is_some()))
     };
     assert_eq!(
         end(json!(notification("a01", "killed")), "user"),

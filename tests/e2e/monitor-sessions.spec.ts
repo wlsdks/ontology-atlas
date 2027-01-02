@@ -201,7 +201,7 @@ test.describe("Work's agents", () => {
       // A 25-minute step with no record since; its child uses 0.2 core.
       { branch: "feat/long-build", pid: 312, name: "Long build", steps: [{ words: ["cargo", "build", "--release"], kind: "build", startedAgoS: 1_500, endedAgoS: null }] },
     ];
-    const session = (stepCpuCores: number, groups: ReturnType<typeof loadGroup>[]) => ({ memoryBytes: GB, cpuCores: 1, groups, stepCpuCores });
+    const session = (stepCpuCores: number, groups: ReturnType<typeof loadGroup>[]) => ({ memoryBytes: GB, cpuCores: 1, commands: [], groups, stepCpuCores });
     const agentProgram = loadGroup("agent", 1, 300 * MB, 0.05);
     const loadWith = (building: ReturnType<typeof session>): LoadAnswer => ({ status: "read", mac: null, ports: null, outsidePrograms: null, weights: [], sessions: { 311: session(0, [loadGroup("agent", 1, 600 * MB, 1), loadGroup("node", 2, 400 * MB, 0.9)]), 312: building } });
     const building = (cores: number) => session(cores, [agentProgram, loadGroup("rust", 1, 2 * GB, cores)]);
@@ -250,7 +250,7 @@ test.describe("Work's agents", () => {
     const world = monitorWorld(nowMs, [gone, stays]);
     await openWorkStatus(page, world.rows, world.activity, { system: "macos", sessions: world.sessions, width: 1440, height: 900 });
     const line = { words: ["cat", "src/kept.ts"], description: null, scriptLines: null, kind: null };
-    await setTrail(page, { serial: 9, whole: true, gone: [], hands: [{ pid: gone.pid, subagent: null, knownSinceMs: 0, firstSeq: 0, steps: [{ seq: 0, tool: "Bash", line, startedAtMs: nowMs - 60_000, endedAtMs: nowMs - 59_000, failed: false }] }] });
+    await setTrail(page, { serial: 9, whole: true, gone: [], hands: [{ pid: gone.pid, subagent: null, knownSinceMs: 0, firstSeq: 0, steps: [{ seq: 0, tool: "Bash", line, startedAtMs: nowMs - 60_000, endedAtMs: nowMs - 59_000, failed: false, behind: null, endIsProof: false }] }] });
     const opened = page.getByTestId("monitor-opened");
     await openElsewhere(page, gone.name);
     await expect(opened.getByTestId("monitor-opened-step"), "the steps set here are read").toHaveCount(1, { timeout: 20_000 });

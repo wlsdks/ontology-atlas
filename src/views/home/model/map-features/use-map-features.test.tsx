@@ -10,8 +10,8 @@ import { useMapFeatures } from './use-map-features';
 const { translate } = vi.hoisted(() => ({ translate: (key: string) => key }));
 vi.mock('use-intl', async (importOriginal) => ({ ...(await importOriginal<typeof import('use-intl')>()), useTranslations: () => translate }));
 vi.mock('@/features/listed', () => {
-  const part = (id: string, offers: (chosen: ChosenConcepts) => boolean) => ({ id, map: { action: { labelKey: `${id}.entry`, icons: {}, offers }, panel: () => Promise.resolve(() => null) } });
-  return { FEATURES: [{ id: 'noSeat' }, part('deskLamp', () => true), part('setClock', ({ setName }) => setName !== null)] };
+  const part = (id: string, offers: (chosen: ChosenConcepts) => boolean, lacks: (chosen: ChosenConcepts) => string | null = () => null) => ({ id, map: { action: { labelKey: `${id}.entry`, icons: {}, offers, lacks }, panel: () => Promise.resolve(() => null) } });
+  return { FEATURES: [{ id: 'noSeat' }, part('deskLamp', () => true), part('setClock', ({ setName }) => setName !== null), part('tideTable', () => false, ({ documents }) => (documents.includes('capabilities/b') ? 'tideTable.lacks.moon' : null))] };
 });
 afterEach(clearArrivalMemory);
 /** What the hook needs beside the choice on the map. */
@@ -45,6 +45,13 @@ function setup(initial: Context) {
   expect(hook.result.current.open).toBe(true);
   return { ...hook, nextRoute: () => nextRoute! };
 }
+
+it('keeps an action that lacks something in sight with its reason, and opens nothing on a press', () => {
+  const hook = renderHook(() => useMapFeatures({ ...rest, docs, selectedSlug: 'capabilities/b', memberSlugs: null, memberSetName: null, routeState: parseHomeRouteState({}) }));
+  expect(hook.result.current.actions.map(({ id, lacks }) => [id, lacks])).toEqual([['deskLamp', null], ['tideTable', 'tideTable.lacks.moon']]);
+  press(hook, 'tideTable');
+  expect(hook.result.current.open).toBe(false);
+});
 
 describe('how long a panel stands over what was chosen', () => {
   it.each(['switch', 'clear'] as const)('invalidates the previous Concept set on %s', change => {

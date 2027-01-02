@@ -13,6 +13,7 @@ use granted_vault::GrantedSource;
 use super::repo::{checked_out_ref, find_repo_root, read_head, repository_of_code};
 use super::runner::{run_git_while, run_git_with_input};
 
+pub(crate) mod landed;
 mod named;
 pub(crate) mod past_default;
 mod stashes;

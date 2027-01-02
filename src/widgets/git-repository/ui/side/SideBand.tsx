@@ -54,7 +54,7 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
   );
   const seat = cn("h-full w-full pb-0 pl-(--git-name)", isAlone ? "items-center pt-0" : "items-start pt-2.75", fold === null ? "pr-5 @max-[30rem]/git:pr-1" : "pr-12 @max-[44rem]/git:pr-10");
   return (
-    <div ref={ref} data-testid="git-band" className={cn("relative h-16", isInBar ? cn("min-w-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5", SIDE_INSET) : "shrink-0")}>
+    <div ref={ref} data-testid="git-band" data-band={isCommit ? undefined : ""} className={cn("relative h-16", isInBar ? cn("min-w-0", GIT_LIST_WIDTH, "@max-fold/page:w-62.5", SIDE_INSET) : "shrink-0")}>
       {picker === null ? (
         <div className={cn("flex", seat)}>{words}</div>
       ) : (

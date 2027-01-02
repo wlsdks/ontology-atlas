@@ -187,6 +187,21 @@ pub const KEYS: &[&str] = &[
 
 /// A second set, written after the mask passed the others.
 pub const LATER: &[(&str, &str)] = &[
+    ("password: correct horse battery staple", "horse"),
+    ("Password: correct horse battery staple.", "staple"),
+    ("- **Password:** correct horse battery staple", "battery"),
+    ("PASSPHRASE = correct horse battery staple", "staple"),
+    (
+        "the passphrase: Correct-Horse Battery 9 staple, then log in",
+        "staple",
+    ),
+    ("비밀번호: 파란 하늘 넓은 바다", "바다"),
+    (
+        "비밀번호: correct horse battery staple 로그인 완료",
+        "staple",
+    ),
+    ("密码：correct horse battery staple", "staple"),
+    ("パスワード: correct horse battery staple", "horse"),
     (
         "The temporary password I gave the test account is hunter2x",
         "hunter2x",

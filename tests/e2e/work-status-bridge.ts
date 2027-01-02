@@ -1384,7 +1384,7 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
     },
   ];
 
-  const sessionLoad = (memoryBytes: number, cpuCores: number, groups: ReturnType<typeof loadGroup>[], stepCpuCores: number | null) => ({ memoryBytes, cpuCores, groups, stepCpuCores });
+  const sessionLoad = (memoryBytes: number, cpuCores: number, groups: ReturnType<typeof loadGroup>[], stepCpuCores: number | null) => ({ memoryBytes, cpuCores, commands: [], groups, stepCpuCores });
   const load: LoadRead = {
     status: "read",
     sessions: {
@@ -1440,7 +1440,7 @@ export function monitorFour(nowMs: number, root = REPO_ROOT): MonitorFour {
   const session = (worktreeId: string, pid: number, state: AgentSessionState, name: string, steps: StepFixture[], running: SubagentRun[] = []): AgentSessionRow => ({
     worktreeId, pid, state, name, model: "claude-opus", subagents: { status: "read", running, unknown: 0 }, steps: stepsAt(nowMs, steps, { contextTokens: 64_000 }),
   });
-  const own = (memoryBytes: number, cpuCores: number, stepCpuCores: number | null) => ({ memoryBytes, cpuCores, groups: [{ tool: "node" as const, count: 2, memoryBytes, cpuCores }], stepCpuCores });
+  const own = (memoryBytes: number, cpuCores: number, stepCpuCores: number | null) => ({ memoryBytes, cpuCores, commands: [], groups: [{ tool: "node" as const, count: 2, memoryBytes, cpuCores }], stepCpuCores });
   const sampled = sampleAnswer<LoadRead>("load-ports", nowMs);
   return {
     rows: [

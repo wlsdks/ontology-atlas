@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { Button } from '@/shared/ui';
-import { isOnlyRunning, sessionColour, SessionTile, sumOf, useAgeWords, type Facts, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
+import { type CheckRecord, isOnlyRunning, sessionColour, SessionTile, sumOf, useAgeWords, type Facts, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
 
 import { DEED_ROW, ENDED_ROW_AT_LEAST, type SessionGroups } from '../../model/glance';
 import type { Deed } from '../../model/session-feed';
@@ -26,18 +26,25 @@ export function useSince() {
   return (sinceMs: number, nowMs: number) => words(stepAgeOf(sinceMs, nowMs, 'active').text);
 }
 
-/** What holds first: it waits for a person, it failed, it is quiet, it works. */
-function State({ of: { session: { agent }, quietSinceMs }, nowMs }: { of: SessionFacts; nowMs: number }) {
+/** What holds first: it waits for a person, it failed, it checks or waits to, it is quiet, it works. */
+function State({ of: { session: { key, agent }, quietSinceMs }, checks, nowMs }: { of: SessionFacts; checks: CheckRecord; nowMs: number }) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer');
   const since = useSince();
   if (agent.group === 'needsYou') return <span data-testid="computer-state" className={cn(STATE, 'text-[color:var(--color-status-warning)]')}>{t('timeline.wait')}</span>;
   if (agent.state === 'failed') return <span data-testid="computer-state" className={cn(STATE, 'text-[color:var(--color-danger-text-strong)]')}>{t('state.failed')}</span>;
+  const running = checks.get(key)?.running ?? [];
+  if (running.length > 0) {
+    const isWaiting = running.every((check) => check.isWaiting);
+    return <span data-testid="computer-state" className={cn(STATE, !isWaiting && 'text-[color:var(--color-text-primary)]')}>{own(isWaiting ? 'checks.waits' : 'checks.runs')}</span>;
+  }
+  if (quietSinceMs === null && (agent.group === 'finished' || agent.group === 'idle')) return <span data-testid="computer-state" className={STATE}>{t('group.idle')}</span>;
   return <span data-testid="computer-state" className={STATE}>{quietSinceMs === null ? t(isOnlyRunning(agent) && newestStepOf(agent) === null ? 'startWork.runs' : 'group.working') : own('quietFor', { age: since(quietSinceMs, nowMs) })}</span>;
 }
 
 export interface SessionBoxProps {
   groups: SessionGroups;
+  checks: CheckRecord;
   /** `null` while nothing is read: the rows then have no figures. */
   facts: Facts | null;
   isFolded: boolean;
@@ -71,7 +78,7 @@ function walk(event: React.KeyboardEvent<HTMLElement>) {
   rows[rows.indexOf(event.currentTarget) + step]?.focus();
 }
 
-export function SessionBox({ groups: { active, quiet }, facts, isFolded, deeds, isStale, mostGb, story, laneWidth, nowMs, chosen, canOpen, isQuietOpen, onQuiet, onOpen, onLight, onBlock, onWork, firstRow }: SessionBoxProps) {
+export function SessionBox({ groups: { active, quiet }, checks, facts, isFolded, deeds, isStale, mostGb, story, laneWidth, nowMs, chosen, canOpen, isQuietOpen, onQuiet, onOpen, onLight, onBlock, onWork, firstRow }: SessionBoxProps) {
   const own = useTranslations('thisComputer');
   const since = useSince();
   const eventOf = useDeedWords(nowMs);
@@ -107,7 +114,7 @@ export function SessionBox({ groups: { active, quiet }, facts, isFolded, deeds, 
         <div className={cn('computer-columns pointer-events-none', did ? 'h-14' : 'h-full')}>
           <span className="flex [grid-area:sign]"><SessionTile number={session.number} hue={session.hue} size={20} /></span>
           <Name className={cn(EMPHASIS, 'text-[color:var(--color-text-primary)]')}>{session.name}</Name>
-          <State of={of} nowMs={nowMs} />
+          <State of={of} checks={checks} nowMs={nowMs} />
           <span className={cn('contents', isStale && '[&>*]:text-[color:var(--color-text-tertiary)]')}><Figures uses={uses} /></span>
           {mostGb !== null ? uses && <MemoryBar gb={uses.gb} most={mostGb} ink={sessionColour(session.hue)} /> : lane && laneWidth > 0 ? <LaneOf session={session} lane={lane} window={story.window} width={laneWidth} onPress={onBlock} /> : null}
         </div>

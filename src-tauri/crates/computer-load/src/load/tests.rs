@@ -249,7 +249,8 @@ fn the_payload_speaks_the_page_contract() {
                 "groups": [
                     {"tool": "node", "count": 1, "memoryBytes": 2 * MIB, "cpuCores": null},
                     {"tool": "agent", "count": 1, "memoryBytes": MIB, "cpuCores": null}
-                ]
+                ],
+                "commands": []
             }
         })
     );

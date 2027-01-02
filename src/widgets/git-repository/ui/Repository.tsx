@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useState, type Ref } from "react";
+import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { useTranslations } from "use-intl";
 
 import { useCommitName } from "@/features/commit-author";
@@ -8,9 +8,11 @@ import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { Button } from "@/shared/ui";
 
 import type { AgentState } from "../lib/agents-on-branches";
+import type { BranchesPast } from "../lib/branches-by-need";
 import { placeId, type GitPlace } from "../lib/git-place";
 import { commitAlone, lookedAt } from "../lib/looked-at";
 import { holderOf } from "../lib/tree/checked-out";
+import { withoutLanded } from "../lib/tree/open-branches";
 import { useGithubAnswer } from "../model/github/use-github";
 import { useFork } from "../model/use-fork";
 import { useBranchInks } from "../model/tree/use-branch-inks";
@@ -45,12 +47,13 @@ const NO_NAMES: ReadonlyMap<string, string> = new Map();
  * The list and the page of what the sidebar has open: the uncommitted files, the commits of a branch, tag
  * or worktree, or a stash. The files are read whichever stands, for the bar tells of no other commit than they do.
  */
-export function Repository({ ref, vaultPath, place, refs, agents, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onCommitGone, onOpenInHistory, readBar, onActed, onPull, branchActs, onMerge, onNewBranch, onOpenWork, onSeeChanges, listSeat }: {
+export function Repository({ ref, vaultPath, place, refs, past, agents, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onCommitGone, onOpenInHistory, readBar, onActed, onPull, branchActs, onMerge, onNewBranch, onOpenWork, onSeeChanges, listSeat }: {
   ref?: Ref<RepositoryHandle>;
   vaultPath: string;
   place: Exclude<GitPlace, { kind: "ontology" }>;
   /** What the repository names; `null` until it is read. */
   refs: ListedRefs | null;
+  past: BranchesPast | null | undefined;
   /** The agents seen on each branch, by its name. */
   agents: ReadonlyMap<string, AgentState>;
   documentNames?: ReadonlyMap<string, string>;
@@ -107,6 +110,9 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   /** The checked-out commit: until the files are read, as the repository names it. */
   const headNow = shown === null ? refs?.head.hash : shown.head;
   const tree = useBranchTree(vaultPath, { refs, acts });
+  const { read: treeRead } = tree;
+  const landedAs = past?.landedAs;
+  const openTree = useMemo(() => (treeRead === null || landedAs === undefined ? treeRead : withoutLanded(treeRead, landedAs)), [treeRead, landedAs]);
   const isTreeSettled = tree.read !== null || tree.isRefused;
   const isTreeLate = useDelayedVisible(place.kind === "branch" && !isTreeSettled, TREE_WAITED_FOR_MS);
   const commits = looked?.kind !== "commits" ? null : place.kind === "branch" ? { ...looked, heldBy: holderOf(tree.read?.tree ?? null, place.name) } : looked;
@@ -186,6 +192,8 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         files={shown?.total ?? 0}
         acts={branchActs}
         merged={merged}
+        landedAs={(place.kind === "branch" && past?.landedAs?.[place.name]) || null}
+        onOpenCommit={(hash) => onOpenInHistory({ hash, changedMeanwhile: [] })}
         onMerge={onMerge}
         onNewBranch={onNewBranch}
         onOpenWork={onOpenWork}
@@ -197,7 +205,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
       key={id}
       vaultPath={vaultPath}
       of={isHere ? { id: null, head: headNow } : { id, head: commits === null ? undefined : commits.start }}
-      tree={isHere ? tree : null}
+      tree={isHere ? { ...tree, read: openTree } : null}
       agents={agents}
       fork={fork}
       isBranch={isHere ? shown?.branch != null : place.kind !== "worktree" || commits?.branch != null}

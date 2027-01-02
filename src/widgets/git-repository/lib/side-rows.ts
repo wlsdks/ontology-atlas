@@ -13,7 +13,8 @@ export type SideSection = "branches" | FootSection;
 export type SideLevel = 0 | 1 | 2;
 
 /** The rest of a list too long for one look, and the groups of branches that fold. */
-type FoldedBranches = "moreAgents" | "moreBranches" | "elsewhere" | "merged";
+type FoldedBranches = "moreAgents" | "moreBranches" | BranchGroup;
+export type BranchGroup = "elsewhere" | "merged" | "landed";
 
 export interface NameRow {
   kind: "name";
@@ -70,7 +71,7 @@ const AGENTS_AT_A_LOOK = 5;
 /** A longer list of merged branches is folded at first. */
 const MERGED_AT_A_LOOK = 5;
 
-const FOLD_KEY: Readonly<Record<FoldedBranches, string>> = { moreAgents: "branches/agents", moreBranches: "branches/more", elsewhere: "branches/elsewhere", merged: "branches/merged" };
+const FOLD_KEY: Readonly<Record<FoldedBranches, string>> = { moreAgents: "branches/agents", moreBranches: "branches/more", elsewhere: "branches/elsewhere", merged: "branches/merged", landed: "branches/landed" };
 
 /** What a place is folded into, which opens when it does. */
 export function foldsOver(refs: ListedRefs, need: BranchesByNeed, place: GitPlace): string[] {
@@ -81,6 +82,7 @@ export function foldsOver(refs: ListedRefs, need: BranchesByNeed, place: GitPlac
       if (isAt(need.notMerged, BRANCHES_AT_A_LOOK)) return ["branches", FOLD_KEY.moreBranches];
       if (isAt(need.elsewhere)) return ["branches", FOLD_KEY.elsewhere];
       if (isAt(need.merged)) return ["branches", FOLD_KEY.merged];
+      if (isAt(need.landed)) return ["branches", FOLD_KEY.landed];
       return refs.branches.some((branch) => branch.name === place.name && !branch.isCurrent) ? ["branches"] : [];
     }
     case "remote": {
@@ -146,7 +148,7 @@ export function sideRows({ refs, need, past, folds, typed, dropped = [], left = 
   const words = typed.trim().toLowerCase();
   const isLooking = words !== "";
 
-  const merged = new Set(need.merged);
+  const merged = new Set([...need.merged, ...need.landed]);
   const notMerged = new Set(need.isParted ? need.notMerged : []);
   const standingOf = (branch: LocalBranch) => (merged.has(branch) ? "merged" : notMerged.has(branch) ? "notMerged" : undefined);
   const branchRow = (branch: LocalBranch, more: Partial<NameRow> = {}) =>
@@ -173,7 +175,7 @@ export function sideRows({ refs, need, past, folds, typed, dropped = [], left = 
       ...leftRows.filter((row) => matches(row.title)),
       ...current.filter((branch) => matches(branch.name)).map((branch) => branchRow(branch)),
       ...need.withAgent.filter(({ branch }) => matches(branch.name)).map(({ branch, agent }) => branchRow(branch, { agent })),
-      ...[...(need.defaultBranch ? [need.defaultBranch] : []), ...need.notMerged, ...need.elsewhere, ...need.merged].filter((branch) => matches(branch.name)).map((branch) => branchRow(branch)),
+      ...[...(need.defaultBranch ? [need.defaultBranch] : []), ...need.notMerged, ...need.elsewhere, ...need.merged, ...need.landed].filter((branch) => matches(branch.name)).map((branch) => branchRow(branch)),
       ...refs.remotes.flatMap((remote) => remote.branches.filter((branch) => matches(`${remote.name}/${branch.name}`)).map((branch) => remoteRow(remote.name, branch.name, { name: `${remote.name}/${branch.name}` }))),
       ...tags.filter((row) => matches(row.name)),
       ...[...stashes, ...gone].filter((row) => matches(row.name)),
@@ -200,6 +202,7 @@ export function sideRows({ refs, need, past, folds, typed, dropped = [], left = 
       ...fold("moreBranches", others.slice(BRANCHES_AT_A_LOOK)),
       ...fold("elsewhere", need.elsewhere.map((branch) => branchRow(branch))),
       ...fold("merged", need.merged.map((branch) => branchRow(branch)), need.merged.length <= MERGED_AT_A_LOOK),
+      ...fold("landed", need.landed.map((branch) => branchRow(branch)), need.landed.length <= MERGED_AT_A_LOOK),
     ];
   };
 
@@ -263,7 +266,7 @@ const CARD_HEIGHT = 48;
 const UNDER_A_CARD = 4;
 const UNDER_THE_CARDS = 6;
 
-export const isGroupOf = (holds: FoldedBranches): holds is "elsewhere" | "merged" => holds === "elsewhere" || holds === "merged";
+export const isGroupOf = (holds: FoldedBranches): holds is BranchGroup => holds === "elsewhere" || holds === "merged" || holds === "landed";
 const isCard = (row: SideRow | undefined) => row?.kind === "name" && row.isCard === true;
 
 /** The lines of one list with their heights. `sayLeads` words what stands over the branches that are not merged. */

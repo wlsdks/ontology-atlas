@@ -24,7 +24,9 @@
           },
           "seq": -1,
           "startedAtMs": 1766399400000,
-          "tool": "Read"
+          "tool": "Read",
+          "behind": null,
+          "endIsProof": false
         },
         {
           "endedAtMs": 1766399881000,
@@ -39,10 +41,12 @@
           },
           "seq": 0,
           "startedAtMs": 1766399880000,
-          "tool": "Edit"
+          "tool": "Edit",
+          "behind": null,
+          "endIsProof": false
         },
         {
-          "endedAtMs": null,
+          "endedAtMs": 1766399956000,
           "failed": false,
           "line": {
             "description": "Run the export tests",
@@ -57,7 +61,12 @@
           },
           "seq": 1,
           "startedAtMs": 1766399955000,
-          "tool": "Bash"
+          "tool": "Bash",
+          "behind": {
+            "endedAtMs": 1766399995000,
+            "end": "completed"
+          },
+          "endIsProof": true
         }
       ],
       "subagent": null
@@ -80,7 +89,9 @@
           },
           "seq": 0,
           "startedAtMs": 1766399910000,
-          "tool": "Bash"
+          "tool": "Bash",
+          "behind": null,
+          "endIsProof": false
         }
       ],
       "subagent": 1

@@ -20,6 +20,6 @@ export function stepOf({ tool = 'Bash', words = 'pnpm test', command = words, ki
     isOfSubagent: false,
     command,
     place,
-    step: { tool, line: { words: words.split(' '), description: null, scriptLines: scriptLines ?? null, kind }, startedAtMs, endedAtMs: tookMs === null ? null : startedAtMs + tookMs, failed },
+    step: { tool, line: { words: words.split(' '), description: null, scriptLines: scriptLines ?? null, kind }, startedAtMs, endedAtMs: tookMs === null ? null : startedAtMs + tookMs, failed, behind: null, endIsProof: false },
   };
 }

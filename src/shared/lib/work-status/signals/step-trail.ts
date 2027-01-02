@@ -23,7 +23,10 @@ export interface StepTrailState {
 /** A hand's key in `HeldHands`: subagents are numbered from 1, so 0 is the session's lead. */
 export const handKeyOf = ({ pid, subagent }: HandKey): string => `${pid}:${subagent ?? 0}`;
 
-const inWindow = (step: TrailStep, nowMs: number) => step.endedAtMs === null || step.endedAtMs >= nowMs - TRAIL_WINDOW_MS;
+/** When all of it was over: a command sent to the background goes on after its step; `null` while it runs. */
+export const overAtOf = ({ behind, endedAtMs }: TrailStep): number | null => (behind === null ? endedAtMs : behind.endedAtMs);
+
+const inWindow = (step: TrailStep, nowMs: number) => (overAtOf(step) ?? Infinity) >= nowMs - TRAIL_WINDOW_MS;
 
 /**
  * What the page holds after one answer: the hands gone leave first, since one that is also answered

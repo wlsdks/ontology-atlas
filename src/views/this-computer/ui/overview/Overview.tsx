@@ -7,7 +7,7 @@ import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { Button } from '@/shared/ui';
-import { factsOf, sumOf, useFrozen, useRoundAge, useShownReading, useToldFacts, type DiskRun, type Monitor, type SessionFacts } from '@/widgets/work-monitor';
+import { factsOf, sumOf, useCheckRecord, useFrozen, useRoundAge, useShownReading, useToldFacts, type DiskRun, type Monitor, type SessionFacts } from '@/widgets/work-monitor';
 
 import type { Chart } from '../../model/chart-choice';
 import { DEED_ROW, deedRoom, endedLately, heaviestGb, holdGlance, NOTHING_HELD, OVER_THE_ROWS, programRoom, sessionGroupsOf, sessionsAlone, SYSTEM } from '../../model/glance';
@@ -95,14 +95,16 @@ interface OverviewProps {
   onPort: (port: number) => void;
   onCleanUp: () => void;
   onWork: () => void;
+  onChecks: () => void;
 }
 
 /** This computer now and in its last minutes: how much is taken, by whom, and what each session did. */
-export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, onCleanUp, onWork }: OverviewProps) {
+export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, onCleanUp, onWork, onChecks }: OverviewProps) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer');
   const { load, nowMs, go, selected } = monitor;
   const { unit, span } = chart;
+  const checks = useCheckRecord(monitor.root);
   const { shown, latest, withCores, isStale, leftReadAtMs } = useShownReading(monitor);
   const told = useToldFacts();
   const chosen = selected?.key ?? null;
@@ -123,7 +125,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   const facts = useMemo(() => shown && !isOff ? factsOf(shown.sample, shown.sessions) : null, [shown, isOff]);
   const before = useMemo(() => (shown && withCores && isCoreless(shown.sample) ? factsOf(withCores, shown.sessions) : null), [shown, withCores]);
   const alone = useMemo(() => sessionsAlone(monitor.sessions.filter(({ endedAtMs }) => endedAtMs === null)), [monitor.sessions]);
-  const groups = sessionGroupsOf(facts?.sessions ?? alone, nowMs, chosen);
+  const groups = sessionGroupsOf(facts?.sessions ?? alone, nowMs, chosen, checks);
   const [held, setHeld] = useState(NOTHING_HELD);
   const now = facts ? holdGlance(held, facts, programRoom(height, groups.active.length + (groups.quiet.length > 0 ? 1 : 0), Math.min(facts.agents.length, 6))) : held;
   if (now !== held) setHeld(now);
@@ -162,8 +164,8 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   const [endedServers, setEndedServers] = useState(endedRead);
   // Another list at each render: the story is made again only for another server.
   if (endedRead.map(({ key }) => key).join() !== endedServers.map(({ key }) => key).join()) setEndedServers(endedRead);
-  const story = useMemo(() => storyOf({ sessions, activity, hands, history, ports, endedServers }, unit, { fromMs, toMs }), [sessions, activity, hands, history, ports, endedServers, unit, fromMs, toMs]);
-  const lastDeeds = useMemo(() => (isOff ? lastDeedsOf({ sessions, activity, hands }, { fromMs, toMs }, DEED_ROW.most) : null), [isOff, sessions, activity, hands, fromMs, toMs]);
+  const story = useMemo(() => storyOf({ sessions, activity, hands, checks, history, ports, endedServers }, unit, { fromMs, toMs }), [sessions, activity, hands, checks, history, ports, endedServers, unit, fromMs, toMs]);
+  const lastDeeds = useMemo(() => (isOff ? lastDeedsOf({ sessions, activity, hands, checks }, { fromMs, toMs }, DEED_ROW.most) : null), [isOff, sessions, activity, hands, checks, fromMs, toMs]);
   const { moments, high } = story;
   // A moment this history does not hold, as after a reload, is let go.
   if (heldMs !== null && moments.length > 0 && momentAt(moments, heldMs) === null) setHeldMs(null);
@@ -185,6 +187,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   const waiting = groups.active.filter(({ session }) => session.agent.group === 'needsYou').map(({ session }) => session).sort((a, b) => (a.agent.ask?.sinceMs ?? Infinity) - (b.agent.ask?.sinceMs ?? Infinity) || a.number - b.number);
   const nextWaiting = waiting[(waiting.findIndex(({ key }) => key === chosen) + 1) % waiting.length];
   const ended = endedLately(monitor.sessions);
+  const queued = groups.active.reduce((sum, { session }) => sum + (checks.get(session.key)?.running.filter(({ isWaiting }) => isWaiting).length ?? 0), 0);
   // With the reading off no program takes the room of the list, so the sessions say what they did last; those that did nothing stand first.
   const isTelling = ({ session }: SessionFacts) => lastDeeds?.has(session.key) ?? false;
   const telling = groups.active.filter(isTelling);
@@ -210,7 +213,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
     <Panes listRef={list} listLabel={own('glance.list')} areaLabel={own('glance.details')}
       list={(
         <List inside={inside} isBarsOnly={isBarsOnly} onPointed={setPointed}>
-          <TopBox facts={facts ?? told} before={before} nowMs={nowMs} track={track} isOff={isOff} isStale={isDim} chosen={chosen} lit={lit} disk={disk} onCleanUp={onCleanUp}>
+          <TopBox facts={facts ?? told} before={before} nowMs={nowMs} track={track} isOff={isOff} isStale={isDim} chosen={chosen} checks={checks} lit={lit} disk={disk} onCleanUp={onCleanUp}>
             {isOff || timeWidth === 0 ? null : (
               <div className="absolute top-0" style={{ left: timeFrom }}>
                 <TimeChart story={story} unit={unit} minutes={span} width={timeWidth} isStale={isDim} chosen={chosen} recordedFromMs={history.startedAtMs} usesRead={monitor.switches.list} crosshair={{ shown: moment, heldMs, onPoint: setPointedMs, onHold: hold }} />
@@ -222,11 +225,16 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
               <Strip label={own('sessions')} count={count}
                 note={hasFailed ? <span role="status" className="text-[color:var(--color-danger-text)]">{t('tower.failed')}</span>
                   : leftReadAtMs !== null ? <LeftAge readAtMs={leftReadAtMs} nowMs={nowMs} />
-                  : count === 0 ? undefined : nextWaiting ? <Button size="xs" variant="fill" data-testid="computer-waiting" disabled={!canOpen} onClick={() => go.select(nextWaiting.key)} className="text-[color:var(--color-status-warning)]">{own('glance.waiting', { count: waiting.length })}</Button>
-                  : <span data-testid="computer-waiting">{own('glance.noneWaiting')}</span>}>
+                  : count === 0 ? undefined : (
+                    <span className="flex items-center gap-2">
+                      {nextWaiting ? <Button size="xs" variant="fill" data-testid="computer-waiting" disabled={!canOpen} onClick={() => go.select(nextWaiting.key)} className="text-[color:var(--color-status-warning)]">{own('glance.waiting', { count: waiting.length })}</Button>
+                        : queued === 0 ? <span data-testid="computer-waiting">{own('glance.noneWaiting')}</span> : null}
+                      {queued === 0 ? null : <Button size="xs" variant="fill" data-testid="computer-queued" onClick={onChecks}>{own('glance.queued', { count: queued })}</Button>}
+                    </span>
+                  )}>
                 {isOff || hasFailed || count === 0 ? null : <FigureHeads />}
               </Strip>
-              <SessionBox groups={rows} facts={facts} isFolded={isFolded} deeds={deeds} isStale={isDim} mostGb={isBarsOnly ? mostGb : null} story={story} laneWidth={timeWidth} nowMs={nowMs} chosen={chosen} canOpen={canOpen} isQuietOpen={isQuietOpen}
+              <SessionBox groups={rows} checks={checks} facts={facts} isFolded={isFolded} deeds={deeds} isStale={isDim} mostGb={isBarsOnly ? mostGb : null} story={story} laneWidth={timeWidth} nowMs={nowMs} chosen={chosen} canOpen={canOpen} isQuietOpen={isQuietOpen}
                 onQuiet={() => setQuietOpen(!isQuietOpen)} onOpen={go.select} onLight={setLit} onBlock={openAt} onWork={onWork} firstRow={setFirstRow} />
               {isOff ? <EndedBox sessions={ended} nowMs={nowMs} onOpen={openInWork} /> : null}
             </>
@@ -247,7 +255,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
       area={(
         <div key={chosen ?? ''} className="motion-swap-in flex min-h-0 flex-1 flex-col">
           {selected
-            ? <SessionArea monitor={monitor} session={selected} unit={unit} of={(facts?.sessions ?? alone).find(({ session }) => session.key === chosen) ?? null} nowMs={nowMs} onClose={close} onOpen={() => openInWork(selected.key)} />
+            ? <SessionArea monitor={monitor} checks={checks} session={selected} unit={unit} of={(facts?.sessions ?? alone).find(({ session }) => session.key === chosen) ?? null} nowMs={nowMs} onClose={close} onOpen={() => openInWork(selected.key)} />
             : hasRows ? <HappenedArea story={story} unit={unit} minutes={span} nowMs={frozen.nowMs} ended={isOff || alone.length > 0 ? [] : ended} onSession={openAt} onMoment={isBarsOnly ? null : hold} onPort={onPort} onOpen={openInWork} />
               : <AreaHead title={own('glance.happened', { minutes: span })} />}
         </div>

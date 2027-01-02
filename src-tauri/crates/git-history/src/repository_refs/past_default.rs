@@ -213,7 +213,7 @@ pub(crate) fn ref_fork(
     }))
 }
 
-fn default_branch(git: &Asked<'_>) -> Option<BaseLine> {
+pub(super) fn default_branch(git: &Asked<'_>) -> Option<BaseLine> {
     base_line(&|args: &[&str]| git.answer(args, None).ok().flatten())
 }
 

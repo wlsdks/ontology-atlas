@@ -109,6 +109,8 @@ export interface MapPart<Id extends string> {
     readonly icons: { readonly row: LucideIcon; readonly chip: LucideIcon };
     /** Asked whenever the choice or a document changes, so it reads no more than the documents' fields. */
     offers(chosen: ChosenConcepts, docs: readonly VaultDoc[]): boolean;
+    /** What a choice it does not offer lacks, where the person can add it: the action then stands unpressable with these words. */
+    lacks?(chosen: ChosenConcepts, docs: readonly VaultDoc[]): `${Id}.${string}` | null;
   };
   /**
    * Loads the panel, since `feature.ts` is read before the first screen. Mounted from its first opening for as long as
@@ -126,6 +128,8 @@ export interface MapFeatureAction {
   /** Its id as the test ids of those places name it. */
   readonly testId: string;
   readonly label: string;
+  /** Why it cannot be pressed here. */
+  readonly lacks: string | null;
   readonly icons: MapPart<string>['action']['icons'];
   readonly onOpen: () => void;
 }

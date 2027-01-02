@@ -149,7 +149,16 @@ impl<'a> Window<'a> {
         let letter = self.letters.at(self.at);
         let next = self.letters.at(self.at + 1);
         if self.letters.is_mask(self.at) {
-            self.at += secret_text::MASK.chars().count();
+            let behind = self.at + secret_text::MASK.chars().count();
+            if self.sureness == Sureness::Sure && self.may_be_a_phrase() {
+                // The first word went by the shape of a setting, before this was read.
+                let to = self.phrase_end(behind);
+                if to > behind {
+                    self.hides(Span { from: self.at, to }, hidden);
+                    return true;
+                }
+            }
+            self.at = behind;
             self.given = Given::No;
             self.is_by_the_name = false;
             self.words += 1;
@@ -333,6 +342,8 @@ impl<'a> Window<'a> {
             if is_below {
                 // `admin: hunter2x` has it at the end of the line.
                 value.to = self.letters.line_end(value.from);
+            } else if self.may_be_a_phrase() {
+                value.to = value.to.max(self.phrase_end(value.from));
             }
             value.to = value.to.max(value.from + 1);
             self.hides(value, hidden);
@@ -357,6 +368,65 @@ impl<'a> Window<'a> {
             }
         }
         self.passes(run, is_far);
+    }
+
+    /// On the line of the name and by it. What follows `TOKEN=abc123` is a command.
+    fn may_be_a_phrase(&self) -> bool {
+        self.given == Given::ByTheName && !self.is_below && self.letters.before(self.at) != '='
+    }
+
+    /// Where the words behind a `:` end, when they read as a pass phrase and as no sentence: one that has a
+    /// small word of a sentence in it is not told from one, and only its first word goes.
+    fn phrase_end(&self, from: usize) -> usize {
+        const OF_A_SENTENCE: [&str; 44] = [
+            "is", "are", "was", "were", "be", "been", "has", "have", "if", "when", "while", "then",
+            "and", "or", "but", "not", "no", "so", "for", "from", "with", "without", "to", "in",
+            "on", "at", "of", "by", "as", "into", "before", "after", "that", "this", "it", "you",
+            "we", "use", "must", "should", "will", "can", "see", "please",
+        ];
+        const KOREAN_ENDS: [&str; 15] = [
+            "요", "니다", "었다", "았다", "했다", "한다", "된다", "까", "죠", "음", "함", "됨",
+            "을", "를", "로",
+        ];
+        const LONGEST: usize = 160;
+        let line = self.letters.line_end(from).min(from + LONGEST);
+        let is_of_a_word = |it: &char| it.is_alphanumeric() || matches!(it, '-' | '_' | '\'');
+        let mut at = self
+            .letters
+            .while_of(from, LONGEST, |it| matches!(it, ' ' | '\t'));
+        let mut to = from;
+        // In another writing a sentence goes on behind the value.
+        let is_far_writing = is_far(self.letters.at(from));
+        while at < line {
+            let end = self
+                .letters
+                .while_of(at, line - at, |it| !it.is_whitespace());
+            let word = self.letters.part(Span { from: at, to: end });
+            let marks = word.iter().rev().take_while(|it| !is_of_a_word(it)).count();
+            let bare = word.get(..word.len() - marks).unwrap_or_default();
+            let is_a_label = word.last().is_some_and(|it| matches!(it, ':' | '='));
+            if is_a_label
+                || bare.is_empty()
+                || !bare.iter().all(is_of_a_word)
+                || is_far(self.letters.at(at)) != is_far_writing
+            {
+                break;
+            }
+            let read: String = bare.iter().collect();
+            if OF_A_SENTENCE.contains(&read.to_ascii_lowercase().as_str())
+                || KOREAN_ENDS.iter().any(|it| read.ends_with(it))
+            {
+                return from;
+            }
+            // A setting's value goes with the stop behind it, and so does this one.
+            let is_stop = word.last().is_some_and(|it| matches!(it, '.' | '!' | '?'));
+            to = if is_stop { end } else { end - marks };
+            if marks > 0 {
+                break;
+            }
+            at = self.letters.while_of(end, line - end, char::is_whitespace);
+        }
+        to
     }
 
     /// `482 913` behind a `:` or `=`.

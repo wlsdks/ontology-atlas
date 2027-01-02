@@ -9,18 +9,20 @@ mod merged_since_tests;
 
 #[cfg(test)]
 pub(crate) use {
-    branch_line::BranchLine, branch_tree::BranchTree, code_folder_refs::CodeFolderRefs,
-    commits_past_default::CommitsPastDefault, fork_of_ref::ForkOfRef,
-    git_github_deployment::GitGithubDeployment, git_github_deployments::GitGithubDeployments,
-    git_github_follow::GitGithubFollow, git_github_follow_set::GitGithubFollowSet,
-    git_github_place::GitGithubPlace, git_github_run::GitGithubRun, git_github_runs::GitGithubRuns,
-    merged_commits::MergedCommits, repository_refs::RepositoryRefs,
+    branch_line::BranchLine, branch_tree::BranchTree, branches_landed::BranchesLanded,
+    code_folder_refs::CodeFolderRefs, commits_past_default::CommitsPastDefault,
+    fork_of_ref::ForkOfRef, git_github_deployment::GitGithubDeployment,
+    git_github_deployments::GitGithubDeployments, git_github_follow::GitGithubFollow,
+    git_github_follow_set::GitGithubFollowSet, git_github_place::GitGithubPlace,
+    git_github_run::GitGithubRun, git_github_runs::GitGithubRuns, merged_commits::MergedCommits,
+    repository_refs::RepositoryRefs,
 };
 
 act_door::operations! {
     pub register for Reads;
     fetch branch_line::BranchLine;
     fetch branch_tree::BranchTree;
+    fetch branches_landed::BranchesLanded;
     fetch code_folder_refs::CodeFolderRefs;
     fetch commits_past_default::CommitsPastDefault;
     fetch fork_of_ref::ForkOfRef;

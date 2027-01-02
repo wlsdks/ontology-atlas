@@ -88,6 +88,8 @@ export interface RepositoryAnswers {
   histories?: Record<string, GitPastCommit[]>;
   /** Commits that the default branch does not hold, by branch; no default branch when absent. */
   past?: PastDefault;
+  /** The commit of the default branch that has the changes of a tip, by the hash of that tip. */
+  landed?: Readonly<Record<string, string>>;
   /** Where the commits from one left the default branch, by its hash. */
   forks?: Record<string, RefFork>;
   /** The branch tree, asked each time; without one it cannot be read, and the plain list stands in. */
@@ -203,6 +205,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
     repository_refs: () => ({ kind: "read", refs }),
     set_aside_found: () => ({ back: [], beside: [], kept: [], stashes: [] }),
     commits_past_default: () => later({ kind: "read", past: answers.past ?? null }),
+    branches_landed: ({ tips }) => later({ kind: "read", landed: { base: refs.branches.find(({ name }) => name === answers.past?.defaultBranch)?.hash ?? "", tips: tips.map((tip) => ({ tip, landedAs: answers.landed?.[tip] ?? null })) } }),
     fork_of_ref: ({ hash }) => later({ kind: "read", fork: answers.forks?.[hash] ?? null }),
     branch_tree: () => (answers.tree ? { kind: "read", tree: answers.tree() } : { kind: "unread", why: "unreadable" }),
     branch_line: ({ hash, skip, take }) => {

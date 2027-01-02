@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences';
 import { Button } from '@/shared/ui';
-import { diskFiguresOf, diskNow, FREE_INK, sessionColour, type DiskRun, type Facts } from '@/widgets/work-monitor';
+import { diskFiguresOf, diskNow, FREE_INK, NO_CHECKS, sessionColour, type CheckRecord, type DiskRun, type Facts } from '@/widgets/work-monitor';
 
 import { OVER_THE_ROWS, sessionGroupsOf } from '../../model/glance';
 import { textWidth } from '../../model/lane-words';
@@ -109,6 +109,7 @@ interface TopBoxProps {
   isOff?: boolean;
   isStale?: boolean;
   chosen?: string | null;
+  checks?: CheckRecord;
   lit?: string | null;
   disk: DiskRun | null;
   onCleanUp: (() => void) | null;
@@ -117,11 +118,11 @@ interface TopBoxProps {
 }
 
 /** How much of this computer is taken, by whom, and beside it the last minutes. */
-export function TopBox({ facts, before = null, nowMs, track, isOff = false, isStale = false, chosen = null, lit = null, disk, onCleanUp, children }: TopBoxProps) {
+export function TopBox({ facts, before = null, nowMs, track, isOff = false, isStale = false, chosen = null, checks = NO_CHECKS, lit = null, disk, onCleanUp, children }: TopBoxProps) {
   const t = useTranslations('workStatus.resources');
   const own = useTranslations('thisComputer.glance');
   const unread = useTranslations('workStatus.computer.verdict');
-  const splitAt = (from: Facts | null, measure: Measure) => from && splitOf(from, sessionGroupsOf(from.sessions, nowMs, chosen), measure);
+  const splitAt = (from: Facts | null, measure: Measure) => from && splitOf(from, sessionGroupsOf(from.sessions, nowMs, chosen, checks), measure);
   const [read, gb] = [splitAt(facts, 'cores'), splitAt(facts, 'gb')];
   const isMeasuring = facts !== null && read === null;
   const cores = read ?? splitAt(before, 'cores');

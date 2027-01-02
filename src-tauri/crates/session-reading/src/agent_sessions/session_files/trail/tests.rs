@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::super::records::read_record;
 use super::{BACKGROUND_KEPT, RECENT_KEPT, STEPS_KEPT, Trail};
-use crate::step_trail::WINDOW_MS;
+use crate::step_trail::{Behind, BehindEnd, WINDOW_MS};
 
 const AT: i64 = 1_800_000_000_000;
 
@@ -33,8 +33,12 @@ fn result(at_ms: i64, id: &str, is_error: bool) -> Value {
 }
 
 fn notification(at_ms: i64, task: &str, tool_use: &str) -> Value {
+    ends_as("completed", at_ms, task, tool_use)
+}
+
+fn ends_as(status: &str, at_ms: i64, task: &str, tool_use: &str) -> Value {
     json!({"type": "user", "timestamp": stamp(at_ms), "message": {"content": format!(
-        "<task-notification>\n<task-id>{task}</task-id>\n<tool-use-id>{tool_use}</tool-use-id>\n<status>completed</status>\n</task-notification>")}})
+        "<task-notification>\n<task-id>{task}</task-id>\n<tool-use-id>{tool_use}</tool-use-id>\n<status>{status}</status>\n</task-notification>")}})
 }
 
 fn says(at_ms: i64, text: &str) -> Value {
@@ -150,6 +154,51 @@ fn a_background_command_runs_until_its_notification() {
             .all(|step| step.line.words != ["x"]),
         "a failed start is not running"
     );
+}
+
+#[test]
+fn a_check_sent_behind_is_held_past_the_window_until_its_end_is_told() {
+    let mut trail = Trail::default();
+    let test = json!({"command": "pnpm test:run", "run_in_background": true});
+    take(&mut trail, uses(AT, json!([tool("toolu_t", "Bash", test)])));
+    take(&mut trail, result(AT + 1000, "toolu_t", false));
+    for index in (0_i64..).take(RECENT_KEPT) {
+        take(&mut trail, read_step(&format!("toolu_r{index}"), AT + 2000));
+    }
+    let late = AT + 2 * WINDOW_MS;
+    trail.settle(late);
+    let held = |trail: &Trail| {
+        let steps = trail.known_steps();
+        let step = steps.values().find(|step| step.behind.is_some());
+        step.map(|step| (step.behind.expect("behind"), step.end_is_proof))
+    };
+    assert_eq!(held(&trail), Some((Behind::default(), true)));
+
+    take(&mut trail, ends_as("failed", late, "bbx", "toolu_t"));
+    let over = Behind {
+        ended_at_ms: Some(late),
+        end: Some(BehindEnd::Failed),
+    };
+    assert_eq!(held(&trail), Some((over, true)));
+    trail.settle(late + WINDOW_MS + 1);
+    assert_eq!(held(&trail), None);
+}
+
+#[test]
+fn an_end_proves_a_check_only_where_nothing_can_hide_its_failure() {
+    let proves = |command: &str| {
+        let mut trail = Trail::default();
+        let input = json!({"command": command});
+        take(
+            &mut trail,
+            uses(AT, json!([tool("toolu_a", "Bash", input)])),
+        );
+        trail.known_steps()[&0].end_is_proof
+    };
+    assert!(proves("pnpm test:run"));
+    assert!(!proves("pnpm test:run | tail -5"));
+    assert!(!proves("pnpm test:run || true"));
+    assert!(!proves("ls"));
 }
 
 #[test]

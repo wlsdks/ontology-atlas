@@ -15,7 +15,7 @@ function programs(...kinds: KindFixture[]): SessionLoad {
   return {
     memoryBytes: groups.reduce((sum, group) => sum + group.memoryBytes, 0),
     cpuCores: groups.reduce((sum, group) => sum + (group.cpuCores ?? 0), 0),
-    groups,
+    commands: [], groups,
     stepCpuCores: null,
   };
 }

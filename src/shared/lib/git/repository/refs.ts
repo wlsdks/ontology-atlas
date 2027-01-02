@@ -1,4 +1,4 @@
-import type { ListedRefs, PastDefault, RefFork } from "@/shared/contract/git-history";
+import type { LandedTips, ListedRefs, PastDefault, RefFork } from "@/shared/contract/git-history";
 import { call } from "@/shared/lib/atlas-client/call";
 import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
 
@@ -38,6 +38,17 @@ export async function commitsPastDefault(vaultPath: string): Promise<PastDefault
   if (reply.kind === "failed") throw new Error(reply.failure.code);
   if (reply.value.kind === "unread") throw new Error(reply.value.why);
   return reply.value.past;
+}
+
+/**
+ * Which of `tips` the default branch has the changes of as one commit of its own; at most 16 at once. `null` where
+ * there is no default branch; throws the code of the reason when it could not be read.
+ */
+export async function branchesLanded(vaultPath: string, tips: string[]): Promise<LandedTips | null> {
+  const reply = await call("branches_landed", { vaultPath, tips });
+  if (reply.kind === "failed") throw new Error(reply.failure.code);
+  if (reply.value.kind === "unread") throw new Error(reply.value.why);
+  return reply.value.landed;
 }
 
 /**

@@ -273,8 +273,8 @@ export function OntologyMapDetailPanel({
     ...(showInlineHandoff
       ? [{ label: labels.actionCopyHandoff, icon: <Copy size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-handoff", onSelect: () => onCopyHandoff(handoffText) }]
       : []),
-    ...featureActions.map(({ testId, label, icons, onOpen }) => (
-      { label, icon: <icons.row size={ICON_SIZE.sm} aria-hidden />, testId: `map-detail-panel-action-${testId}`, onSelect: onOpen }
+    ...featureActions.map(({ testId, label, lacks, icons, onOpen }) => (
+      { label, lacks, icon: <icons.row size={ICON_SIZE.sm} aria-hidden />, testId: `map-detail-panel-action-${testId}`, onSelect: onOpen }
     )),
     ...(documentAddress && !isDocument
       ? [{ label: labels.actionDocument, icon: <FileText size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-document", address: documentAddress }]

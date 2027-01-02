@@ -73,6 +73,7 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("auto_pull_set", |door| pull_scene("auto_pull_set", door)),
     ("branch_create", |door| branch_scene("branch_create", door)),
     ("branch_merge", |door| branch_scene("branch_merge", door)),
+    ("branch_rename", |door| branch_scene("branch_rename", door)),
     ("branch_switch", |door| branch_scene("branch_switch", door)),
     ("branches_delete", |door| {
         branch_scene("branches_delete", door)

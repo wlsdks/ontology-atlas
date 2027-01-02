@@ -18,7 +18,7 @@ const failed: LoadRead = { ...read(null), status: 'failed', mac: null };
 
 describe('load history', () => {
   it('keeps each session by pid beside the whole computer', () => {
-    const history = withLoadSample(EMPTY_LOAD_HISTORY, read(4, { 301: { cpuCores: 2.5, memoryBytes: 7, groups: [] } }), T0);
+    const history = withLoadSample(EMPTY_LOAD_HISTORY, read(4, { 301: { cpuCores: 2.5, memoryBytes: 7, commands: [], groups: [] } }), T0);
     expect(history).toEqual({
       startedAtMs: T0,
       moments: [{ atMs: T0, mac: { cores: 4, memoryBytes: 32 }, sessions: new Map([[301, { cores: 2.5, memoryBytes: 7 }]]) }],

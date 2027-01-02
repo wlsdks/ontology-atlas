@@ -53,6 +53,31 @@ impl std::fmt::Debug for TrailLine {
     }
 }
 
+/// How a command sent to the background ended, by its agent's word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(any(test, feature = "typescript"), derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(dead_code, reason = "only macOS reads how a command ended")
+)]
+pub(crate) enum BehindEnd {
+    Completed,
+    Failed,
+    Stopped,
+}
+
+/// A command sent to the background. The step that sent it ends at once; the command does not.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(any(test, feature = "typescript"), derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Behind {
+    /// `null` while no end was heard.
+    pub(crate) ended_at_ms: Option<i64>,
+    /// `null` too for an end told in a word Atlas does not know.
+    pub(crate) end: Option<BehindEnd>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(any(test, feature = "typescript"), derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -65,6 +90,9 @@ pub(crate) struct TrailStep {
     pub(crate) started_at_ms: i64,
     pub(crate) ended_at_ms: Option<i64>,
     pub(crate) failed: bool,
+    pub(crate) behind: Option<Behind>,
+    /// It runs a check, and it ends well only if each of its checks did.
+    pub(crate) end_is_proof: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
