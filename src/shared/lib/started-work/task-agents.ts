@@ -8,6 +8,9 @@ export type AgentCommand = AgentFacts['command'];
 /** `null` for the program of a task that another build of Atlas started. */
 export const agentOf = (program: string): AgentFacts | null => AGENT_PROGRAMS.find(({ command }) => command === program) ?? null;
 
+/** Whether its maker's mark may stand for it on Work. Any other is told by its name. */
+export const hasItsMark = (tool: string | null): boolean => AGENT_PROGRAMS.some((agent) => agent.tool === tool && agent.hasItsMark);
+
 /** Who works on a task where nobody else was picked. */
 export const USUAL_AGENT = AGENT_PROGRAMS[0];
 

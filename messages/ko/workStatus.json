@@ -1215,7 +1215,7 @@
       "enlarge": "터미널 크게 보기",
       "setUp": "에이전트 설치",
       "accountOnce": "고른 계정은 이번 작업에만 써요.",
-      "hooksOnce": "처음 한 번은 {program}가 Atlas의 훅을 믿을지 물어요. 믿으면 질문과 끝난 소식이 여기에 보여요.",
+      "hooksFirst": "처음에는 이 폴더와 Atlas의 훅을 믿을지 물어요",
       "terminalAccount": "터미널 계정",
       "fiveHour": "5시간",
       "weekly": "주간",
@@ -1355,7 +1355,7 @@
       "terminalHint": "같은 에이전트를 터미널로 봐요"
     },
     "first": "여기서 답하면 대화가 열려요. 이 폴더를 믿으면 Yes를 골라 주세요. 처음에는 No가 골라져 있어서 Enter만 누르면 Claude Code가 끝나요.",
-    "firstHooks": "{program}가 먼저 묻는 것에 여기서 답하면 대화가 열려요. Atlas의 훅을 믿어야 질문과 끝난 소식이 Atlas에 보여요. 먼저 읽어 보려면 “Review hooks”를 고르세요. “Trust all”을 고르면 이 저장소의 훅까지 믿게 돼요.",
+    "firstHooks": "{program}가 이 폴더나 Atlas의 훅을 믿을지 물으면 여기서 답하세요. 훅을 먼저 읽어 보려면 “Review hooks”를 고르세요. “Trust all”은 이 저장소의 훅까지 믿어요. Atlas의 훅을 믿어야 {program}가 묻거나 일을 끝냈을 때 Atlas가 알려 줘요.",
     "inTerminal": "에이전트가 터미널에서 묻고 있어요.",
     "open": "터미널 열기",
     "off": "이 대화는 터미널에서만 볼 수 있어요.",

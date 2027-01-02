@@ -1215,7 +1215,7 @@
       "enlarge": "Enlarge the terminal",
       "setUp": "Install an agent",
       "accountOnce": "The account you pick is for this task alone.",
-      "hooksOnce": "The first time, {program} asks whether you trust Atlas’s hooks. With them, its questions and its end show here.",
+      "hooksFirst": "At first it asks whether you trust this folder and Atlas’s hooks",
       "terminalAccount": "Terminal account",
       "fiveHour": "5 hours",
       "weekly": "Week",
@@ -1355,7 +1355,7 @@
       "terminalHint": "Shows the same agent in its terminal"
     },
     "first": "Answer here, and the conversation opens. Choose Yes if you trust this folder. No is selected at first, so Enter alone ends Claude Code.",
-    "firstHooks": "Answer here what {program} asks first, and the conversation opens. Its questions and its end show in Atlas only while you trust Atlas’s hooks. To read them first, choose “Review hooks”; “Trust all” trusts this repository’s hooks too.",
+    "firstHooks": "If {program} asks to trust this folder or Atlas’s hooks, answer here. “Review hooks” shows them first; “Trust all” also trusts this repository’s. Atlas needs its hooks to show {program}’s questions and end.",
     "inTerminal": "The agent is asking something in the terminal.",
     "open": "Open the terminal",
     "off": "This conversation shows only in the terminal.",

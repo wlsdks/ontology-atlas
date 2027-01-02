@@ -1215,7 +1215,7 @@
       "enlarge": "放大终端",
       "setUp": "安装代理",
       "accountOnce": "所选账户仅用于本次任务。",
-      "hooksOnce": "第一次使用时，{program} 会询问是否信任 Atlas 的钩子。信任后，它的提问和结束会显示在这里。",
+      "hooksFirst": "最初会询问是否信任此文件夹和 Atlas 的钩子",
       "terminalAccount": "终端账户",
       "fiveHour": "5 小时",
       "weekly": "每周",
@@ -1355,7 +1355,7 @@
       "terminalHint": "在终端中查看同一个智能体"
     },
     "first": "在这里回答后，对话就会打开。如果信任此文件夹，请选择 Yes。一开始选中的是 No，只按 Enter 会结束 Claude Code。",
-    "firstHooks": "在这里回答 {program} 最先提出的问题，对话就会打开。只有信任 Atlas 的钩子，它的提问和结束才会显示在 Atlas 中。想先查看内容，请选择“Review hooks”；选择“Trust all”也会信任此仓库的钩子。",
+    "firstHooks": "如果 {program} 询问是否信任此文件夹或 Atlas 的钩子，请在这里回答。“Review hooks”可先查看内容；“Trust all”也会信任此仓库的钩子。Atlas 需要自己的钩子才能显示 {program} 的提问和结束。",
     "inTerminal": "智能体正在终端中提问。",
     "open": "打开终端",
     "off": "这段对话只能在终端中查看。",

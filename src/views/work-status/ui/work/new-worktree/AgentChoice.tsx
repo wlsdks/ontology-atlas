@@ -10,7 +10,7 @@ import { cn } from '@/shared/lib/cn';
 import { type AgentCommand, agentOf, nextAgentPreference, USUAL_AGENT } from '@/shared/lib/started-work/task-agents';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
 import { Select } from '@/shared/ui/fields/select';
-import { menuRow, menuRule } from '@/shared/ui/surfaces/menu-surface';
+import { menuRow, menuRowNote, menuRule } from '@/shared/ui/surfaces/menu-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { TaskAgentMark, useTaskAgentName, WorkAgentMark } from '@/widgets/work-monitor';
 
@@ -39,7 +39,6 @@ export function AgentChoice({ form, onChosen }: { form: WorktreeForm; onChosen: 
   const { box, press, isMaking, savedRules, lostRules, edit } = form;
   const { accounts, opensOn } = form.startAccounts;
   const isMissing = form.lacksAgent;
-  const facts = agentOf(box.agent);
   const isOnUsual = box.agent === USUAL_AGENT.command;
   const rows = accounts.length > 0 ? accounts : [ANY];
   const opens = accounts.length > 0 ? (accounts.find(({ id }) => id === (box.account ?? opensOn)) ?? null) : ANY;
@@ -85,7 +84,7 @@ export function AgentChoice({ form, onChosen }: { form: WorktreeForm; onChosen: 
                 onChosen();
               }}
             />
-            {facts?.asksToTrustHooks && !box.opensTerminalOnly ? <p data-testid="new-worktree-hooks-note" className={NOTE}>{t('start.hooksOnce', { program: nameOfAgent(box.agent) })}</p> : accounts.length > 1 ? <p className={NOTE}>{t('start.accountOnce')}</p> : null}
+            {accounts.length > 1 ? <p className="px-2.5 pb-1.5 pt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('start.accountOnce')}</p> : null}
             {rules ? <ModelAndRules form={form} saved={rules} /> : null}
           </>
         );
@@ -93,8 +92,6 @@ export function AgentChoice({ form, onChosen }: { form: WorktreeForm; onChosen: 
     </ChoicePopover>
   );
 }
-
-const NOTE = 'break-keep px-2.5 pb-1.5 pt-1 text-label leading-label text-[color:var(--color-text-tertiary)]';
 
 function Agents({ rows, others, chosen, nameOf, onChoose, onPress }: { rows: readonly StartAccount[]; others: readonly AgentCommand[]; chosen: string | null; nameOf: (account: StartAccount) => string; onChoose: (id: string) => void; onPress: () => void }) {
   const t = useTranslations('workStatus.startWork');
@@ -126,9 +123,12 @@ function Agents({ rows, others, chosen, nameOf, onChoose, onPress }: { rows: rea
         </button>
       ))}
       {others.map((agent) => (
-        <button key={agent} type="button" data-testid="new-worktree-other-agent" data-agent={agent} {...radio(idOfAgent(agent))} className={menuRow('app', { className: 'min-h-10' })}>
+        <button key={agent} type="button" data-testid="new-worktree-other-agent" data-agent={agent} {...radio(idOfAgent(agent))} className={menuRow('app', { className: agentOf(agent)?.asksToTrustHooks ? 'min-h-12' : 'min-h-10' })}>
           <TaskAgentMark program={agent} size="control" />
-          <span className="min-w-0 truncate">{nameOfAgent(agent)}</span>
+          <span className="grid min-w-0">
+            <span className="truncate">{nameOfAgent(agent)}</span>
+            {agentOf(agent)?.asksToTrustHooks ? <span data-testid="new-worktree-hooks-note" className={menuRowNote('app')}>{t('start.hooksFirst')}</span> : null}
+          </span>
           {chosen === idOfAgent(agent) ? checked : null}
         </button>
       ))}

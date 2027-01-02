@@ -47,7 +47,6 @@ vi.mock('../desk', async () => {
 });
 
 const words = withProgram(en.workStatus.startWork);
-const ofCodex = withProgram(en.workStatus.startWork, 'Codex');
 const at = (n: number) => String(n).padStart(40, '0');
 const HELD = '/code/shop-worktrees/fix-login';
 
@@ -587,6 +586,7 @@ const TWO_ACCOUNTS = { accounts: [{ id: 'terminal', name: null, canOpen: true, l
 const openAgents = () => fireEvent.click(screen.getByTestId('new-worktree-agent'));
 const pickCodex = () => {
   openAgents();
+  expect(screen.getByTestId('new-worktree-hooks-note'), 'before it is picked').toHaveTextContent(words.start.hooksFirst);
   fireEvent.click(screen.getByTestId('new-worktree-other-agent'));
 };
 
@@ -598,8 +598,6 @@ it('gives a task to Codex, with nothing of Claude Code beside it, and the next t
   write(field, 'fix login');
   pickCodex();
   expect(screen.getByTestId('new-worktree-agent')).toHaveTextContent('Codex');
-  openAgents();
-  expect(screen.getByTestId('new-worktree-hooks-note')).toHaveTextContent(ofCodex.start.hooksOnce);
   await planned();
   fireEvent.click(button());
   await waitFor(() => expect(start).toHaveBeenCalledOnce());
