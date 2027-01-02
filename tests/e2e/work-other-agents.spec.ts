@@ -45,6 +45,7 @@ test.describe("A task for another agent", () => {
     await open(page, { agentsHere: ["copilot", "opencode"], hasCodex: true });
     await pickAgent(page);
     const group = page.getByRole("radiogroup", { name: "Agent" });
+    await expect(group.getByTestId("new-worktree-other-agent"), "read once the computer has answered").toHaveCount(3);
     const order = await group.innerText();
     const at = (words: string) => order.indexOf(words);
     expect([at("Tell you when they end or ask"), at("Codex"), at("GitHub Copilot"), at("You look whether they ended or ask"), at("OpenCode")].every((place, i, all) => place >= 0 && (i === 0 || place > all[i - 1]!)), order).toBe(true);
