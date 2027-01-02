@@ -11,7 +11,7 @@ const MINUTE = 60_000;
 const given = (told: Partial<ToldByAgent>, { tellsByItself = true, agent = { is: 'running' } as TaskTerminal['agent'], ...task }: { tellsByItself?: boolean; agent?: TaskTerminal['agent'] } & Partial<StartedTask> = {}): StartedTask => ({
   ...startedTask,
   startedAt: NOW - 10 * MINUTE,
-  otherAgent: { id: 'copilot', name: 'GitHub Copilot', tellsByItself },
+  otherAgent: { id: 'copilot', name: 'GitHub Copilot', tellsByItself, opened: null },
   terminals: [{ id: 'terminal', kind: 'agent', isRunning: true, agent, told: { state: null, since: null, drewAt: NOW - 1000, ...told } }],
   ...task,
 });
@@ -27,6 +27,8 @@ it('calls silence unknown and never done', () => {
   expect(toldStanding(given({}), NOW)).toMatchObject({ is: 'untold', at: 'begins' });
   expect(toldStanding(given({}, { tellsByItself: false }), NOW)).toMatchObject({ is: 'untold', at: 'runs' });
   expect(toldStanding(given({}, { tellsByItself: false, startedAt: NOW - 5_000 }), NOW)).toMatchObject({ is: 'untold', at: 'begins' });
+  const goneOnWith = { id: 'antigravity', name: 'Antigravity', tellsByItself: false, opened: { at: NOW - 5_000, hasWords: false } };
+  expect(toldStanding(given({}, { otherAgent: goneOnWith }), NOW), 'an old task that was opened again just now').toMatchObject({ is: 'untold', at: 'begins' });
 });
 
 it('believes one that forgets to tell of its end only while it draws', () => {

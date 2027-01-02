@@ -1748,6 +1748,7 @@
     },
     "stage": {
       "trust": "If it asks whether to trust this folder, choose in the terminal. It then starts on what you wrote.",
+      "writeThere": "Write what to do next in the terminal.",
       "signIn": "Sign in in the terminal. If your message is not there afterwards, copy it and paste it in.",
       "signedIn": "If your message is not in the terminal, copy it and paste it there.",
       "copyWords": "Copy message",

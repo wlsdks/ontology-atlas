@@ -19,8 +19,9 @@ use uuid::Uuid;
 
 use crate::answers::{
     AccountCheck, Agent, BaseGone, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine,
-    OtherAgent, Phase, Place, Preview, Refusal, RulesUnusable, SetUp, SetUpEnd, StartAnswer,
-    StartedTask, TaskAccount, TaskRules, TaskTerminal, TerminalKind, ToldByAgent, UnopenedAgent,
+    OtherAgent, OtherAgentOpened, Phase, Place, Preview, Refusal, RulesUnusable, SetUp, SetUpEnd,
+    StartAnswer, StartedTask, TaskAccount, TaskRules, TaskTerminal, TerminalKind, ToldByAgent,
+    UnopenedAgent,
 };
 use crate::branch_name::{kept_words, proposed, typed};
 use crate::checks_seen::{KeptChecks, ReadsCommands};
@@ -352,6 +353,8 @@ struct Task {
 struct LastAgent {
     terminal: String,
     opened_at: i64,
+    /// Words went with it.
+    was_told: bool,
     way: Way,
     with: OpensWith,
 }
@@ -1000,11 +1003,11 @@ impl StartedWork {
             LastAgent {
                 terminal: terminal.clone(),
                 opened_at,
+                was_told,
                 way,
                 with,
             },
             before,
-            was_told,
         )?;
         Ok(terminal)
     }
@@ -1046,10 +1049,11 @@ impl StartedWork {
         let last = LastAgent {
             terminal: terminal.clone(),
             opened_at,
+            was_told,
             way,
             with: OpensWith::ASignInToCome,
         };
-        self.has_opened(id, last, None, was_told)?;
+        self.has_opened(id, last, None)?;
         Ok(terminal)
     }
 
@@ -1059,9 +1063,8 @@ impl StartedWork {
         id: Uuid,
         last: LastAgent,
         before: Option<u64>,
-        was_told: bool,
     ) -> Result<(), UnopenedAgent> {
-        let terminal = last.terminal.clone();
+        let (terminal, was_told) = (last.terminal.clone(), last.was_told);
         let mut held = self.held();
         held.own(id, &terminal);
         if let Some(task) = held.find(id) {
@@ -1597,7 +1600,13 @@ impl Task {
                 conversation: self.conversation,
                 check: self.account_check.clone(),
             }),
-            other_agent: self.opens.other().map(OtherAgent::from),
+            other_agent: self.opens.other().map(|agent| OtherAgent {
+                opened: self.last_agent.as_ref().map(|last| OtherAgentOpened {
+                    at: last.opened_at,
+                    has_words: last.was_told,
+                }),
+                ..agent.into()
+            }),
             model: self.model_told(),
             rules: self.rules_told(all),
             commit: self.commit.clone(),

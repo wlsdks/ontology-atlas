@@ -382,6 +382,16 @@ pub struct OtherAgent {
     pub name: String,
     /// Whether it says by itself as it ends and asks. Else the person looks.
     pub tells_by_itself: bool,
+    /// How its newest terminal was opened in this run of Atlas.
+    pub opened: Option<OtherAgentOpened>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OtherAgentOpened {
+    pub at: i64,
+    /// Else the person writes what to do in the terminal.
+    pub has_words: bool,
 }
 
 impl From<&PlainAgent> for OtherAgent {
@@ -390,6 +400,7 @@ impl From<&PlainAgent> for OtherAgent {
             id: agent.id.into(),
             name: agent.name.into(),
             tells_by_itself: agent.tells == TellsItself::Whole,
+            opened: None,
         }
     }
 }

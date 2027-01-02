@@ -73,7 +73,14 @@ fn a_task_has_its_agent_for_good_also_after_a_restart() {
     desk.write_program("home/bin/copilot", PLAIN_WITH_STATUS);
     let task = started(&desk, "copilot", "fix login");
     let agent = Some(OtherAgent::from(plain_agent("copilot").unwrap()));
-    assert_eq!((&task.other_agent, &task.account), (&agent, &None));
+    let named = |task: &StartedTask| {
+        let agent = task.other_agent.clone()?;
+        Some(OtherAgent {
+            opened: None,
+            ..agent
+        })
+    };
+    assert_eq!((named(&task), &task.account), (agent.clone(), &None));
     drawn(&desk, task.id, "--interactive=fix login]");
     wait_for(&desk, task.id, Some(ToldState::Working));
     desk.work.list().unwrap();
@@ -82,7 +89,7 @@ fn a_task_has_its_agent_for_good_also_after_a_restart() {
     wait_for(&desk, task.id, Some(ToldState::Done));
     desk.restart();
     let back = desk.work.list().unwrap().pop().unwrap();
-    assert_eq!((back.id, &back.other_agent), (task.id, &agent));
+    assert_eq!((back.id, named(&back)), (task.id, agent));
     assert!(back.can_continue && back.cut_off.is_some());
     desk.work
         .continue_with(task.id, "and logout", SIZE)
@@ -102,8 +109,17 @@ fn one_that_names_its_conversations_itself_goes_on_with_the_last_of_the_folder()
     desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
     wait_for(&desk, task.id, None);
     desk.work.list().unwrap();
+    let has_words = |id| {
+        let opened = desk.row(id).other_agent.unwrap().opened;
+        opened.unwrap().has_words
+    };
+    assert!(has_words(task.id));
     desk.work.continue_with(task.id, "", SIZE).unwrap();
     drawn(&desk, task.id, "given=[--continue]");
+    assert!(
+        !has_words(task.id),
+        "what comes next is the person's to write"
+    );
 }
 
 #[test]

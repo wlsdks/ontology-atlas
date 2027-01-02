@@ -876,8 +876,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       // The first task again, as what was asked for; a page without one has nothing to make it of.
       started_work_start: ({ task, branch, otherAgent }) => {
         const like = tasks[0]!;
+        const agent = otherAgents.find(({ id }) => id === otherAgent);
         const name = String(branch ?? "feat/started");
-        const started = { ...structuredClone(like), id: String(task), name, branch: name, folder: `${like.folder}-started`, startedAt: Date.now(), otherAgent: otherAgents.find(({ id }) => id === otherAgent) ?? null, terminals: [{ id: `started-${String(task)}`, kind: "agent" as const, isRunning: true, agent: { is: "running" as const }, told: otherAgent ? { state: null, since: null, drewAt: null } : null }] };
+        const started = { ...structuredClone(like), id: String(task), name, branch: name, folder: `${like.folder}-started`, startedAt: Date.now(), otherAgent: agent ? { ...agent, opened: { at: Date.now(), hasWords: true } } : null, terminals: [{ id: `started-${String(task)}`, kind: "agent" as const, isRunning: true, agent: { is: "running" as const }, told: otherAgent ? { state: null, since: null, drewAt: null } : null }] };
         tasks.push(started);
         return { is: "started", task: started };
       },

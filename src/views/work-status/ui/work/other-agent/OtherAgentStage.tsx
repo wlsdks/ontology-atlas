@@ -81,7 +81,7 @@ export function OtherAgentStage({ task, agent, name, desk, refused, place, place
         {hasEnded(task) ? null : <WhileBlank terminal={desk.terminal(terminal.id)}><BeginningTask task={task} says={t('opens', of)} /></WhileBlank>}
         <div className="pointer-events-none absolute inset-0 z-1">{file}</div>
       </div>
-      {begins ? <StageStrip isUnder testId="work-trust" text={t('trust')} /> : null}
+      {begins ? <StageStrip isUnder testId="work-trust" text={t(agent.opened?.hasWords === false ? 'writeThere' : 'trust')} /> : null}
       {waitsForSignIn ? <StageStrip isUnder testId="work-sign-in" text={t('signIn')} action={copy} /> : null}
       {stands?.is === 'rests' && copy && !hasEnded(task) ? <StageStrip isUnder testId="work-signed-in" text={t('signedIn')} action={copy} /> : null}
       {refused ? <StageStrip isUnder testId="work-refused" text={refused} /> : null}

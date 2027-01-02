@@ -22,7 +22,7 @@ async function open(page: Page, { agentsHere, task, told }: World, size = { widt
     ...given,
     account: null,
     startedAt: now - 10 * MINUTE,
-    otherAgent: { id: "copilot", name: "GitHub Copilot", tellsByItself: true },
+    otherAgent: { id: "copilot", name: "GitHub Copilot", tellsByItself: true, opened: null },
     terminals: given.terminals.map((terminal) => ({ ...terminal, told: { state: null, since: null, drewAt: now - 3 * MINUTE, ...told?.(now) } })),
     ...task?.(now),
   };
@@ -100,7 +100,7 @@ test.describe("A task for another agent", () => {
   });
 
   test("says of a silent one that nobody knows, and gives the last signs of life", async ({ page }) => {
-    await open(page, { task: () => ({ otherAgent: { id: "antigravity", name: "Antigravity", tellsByItself: false } }) });
+    await open(page, { task: () => ({ otherAgent: { id: "antigravity", name: "Antigravity", tellsByItself: false, opened: null } }) });
     await page.getByTestId("work-row").first().click();
     await expect(page.getByTestId("work-task-state").first()).toContainText("State unknown");
     const card = page.getByTestId("work-told");

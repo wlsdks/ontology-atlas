@@ -184,6 +184,8 @@ export interface OtherAgent {
   name: string;
   /** It says by itself as it ends and asks. Else the person looks. */
   tellsByItself: boolean;
+  /** How its newest terminal was opened in this run of Atlas; without words, the person writes there what to do. */
+  opened: { at: number; hasWords: boolean } | null;
 }
 
 /** Read from what the agent draws, so a program it runs can forge it: it words a row and decides nothing. */
