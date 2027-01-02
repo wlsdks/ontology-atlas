@@ -389,14 +389,17 @@ name longer than 16 letters' width may be cut and then shows whole on hover;
 where not even the least size fits, the sheet scrolls. The top unit's name
 stands over the sheet. A unit that is part of none yet, such as one just
 added, stands in a row of its own at the foot, Not placed yet, and moves no other
-unit; once it is part of one it stands there.
+unit; once it is part of one it stands there. Rows of divisions keep the folder's order
+where they fit as well, so a department more moves few divisions.
 
 At rest nothing is joined. A unit carries `≠` where the accounts of something it
 holds differ and a solid diamond where a promise of its seats is past due; a unit
 that holds nothing but seats is dimmed, since what it does is not known. A press
 lights the units it touches, each with the sign of the document that reaches it,
-(or the warning, where accounts differ or a promise is late), and draws the lines down the gutters between columns and across the gaps between
-rows of divisions, where no name stands. The units under a pressed one keep their ink; everything else recedes in its place.
+or the warning where accounts differ or a promise is late, and draws the lines
+down the gutters between columns and across the gaps between rows of divisions,
+where no name stands. The units under a pressed one keep their ink; everything
+else recedes in its place.
 
 The place at the right (320 px) holds two lists: decisions with two answers, in
 the sheet's reading order, and promises past due, the latest first. A row opens
