@@ -189,7 +189,7 @@ line (`pnpm architecture:check`, against the merge base), but for a command that
 | **R9** | withdrawn: a count of files over 800 lines asks for a split by length, which `architecture.md` forbids; whether a long file is one job is a reading (R-SIZE-1) | | | |
 | **R10** | withdrawn: the app's own logs of acts became one, that of the door; `llm-audit.jsonl` and `activity.jsonl` are public vault contracts and stay | | | |
 | **R11** | the app crate's module graph: its top-level modules outside the shell, the transports, the compositions and the features; the edges between its modules | 45 modules; 221 edges, 196 of them left by S31 | reached on 2026-12-26: 0 and 0, so the two lists are gone and one edge fails at once; a module outside the named places fails by T20 | S04 |
-| **R12** | lists of agent programs outside `agent-programs` | about 29 (N23) | 0 | Refit-2, with the lists the page's client reads |
+| **R12** | lists of agent programs outside `agent-programs` | about 29 (N23); 163 files name one in code (2027-01-02) | 0 | Refit-2, with the lists the page's client reads |
 | **R13** | lists of model providers outside `model-providers` | 12 (N24) | 0 | S23 |
 | **R14** | places that state a tool's kind | 5 (N25) | 1, its line in `tools.json` | S23 |
 | **R15** | withdrawn: a count alone holds nothing, and the generated types refuse a wrong typed fake | | | |
