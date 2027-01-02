@@ -65,7 +65,7 @@ A fact the source can answer comes from a script: run or extend the `pnpm`
 command (`docs/DEVELOPMENT-CHECKS.md` lists them) and read its output.
 An undecided feature goes in `docs/ideas/`, research in `docs/research/`, a
 decided plan in a `docs/specs/` spec with a dated `## Revisions` log. A measured
-experiment gets one post in `docs/experiments/`, its figures permanent, by
+experiment gets one post in `docs/experiments/`, figures fixed, by
 `tech-writer`. Write no other plans or notes into the repository or `~/scratch`;
 reasons go in commits and pull requests, working files in the session
 scratchpad. Images and recordings go on the pull request: Git keeps only
