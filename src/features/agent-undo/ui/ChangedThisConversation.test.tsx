@@ -123,6 +123,7 @@ describe('Changed this conversation', () => {
 
   it('offers the rest of a refused request when no earlier request has a row for it', async () => {
     const { undo, store } = await afterRequest([], [group('1', 1, ['wiki/a.md']), group('2', 1, [{ path: 'wiki/b.md', change: 'created', heldBack: 'edited' }])]);
+    expect(await screen.findByTestId('agent-undo-request-button'), 'the edited one stays').toHaveTextContent(/^Undo 1$/);
     undo.mockImplementation((id) => ({ restored: [], refused: [{ id, files: [{ path: 'wiki/b.md', reason: 'edited' }] }], changes: store.changes }));
     fireEvent.click(await screen.findByTestId('agent-undo-request-button'));
     fireEvent.click(await screen.findByTestId('agent-undo-all'));
@@ -470,7 +471,7 @@ describe('Changed this conversation', () => {
     it('say why Atlas cannot tell, the reason of the newest first', async () => {
       const { why } = en.agentUndo.cannotTell;
       const reasons = [[null, why.byAnEarlierAtlas], ['not-heard', why.notHeard], ['not-copied', why.notCopied], ['tool-without-proof', why.toolWithoutProof], ['over-the-agents', why.overTheAgents], ['since-a-command', why.sinceACommand]] as const;
-      holding(reasons.map(([reason], at) => unsure({ id: `u-${at}`, turn: at, why: reason })));
+      holding(reasons.map(([reason], at) => unsure({ id: `u-${at}`, path: `notes/${at}.md`, turn: at, why: reason })));
       show();
       const said = [...(await screen.findByTestId('agent-undo-cannot-tell')).querySelectorAll('div > p + ul')].map((list) => list.previousElementSibling!.textContent);
       expect(said).toEqual(reasons.map(([, words]) => words).toReversed());
@@ -488,7 +489,7 @@ describe('Changed this conversation', () => {
     });
 
     it('go back together only after a second press, which leaves what cannot be compared or is held', async () => {
-      const store = holding([...many(2), unsure({ id: 'new', change: 'created', before: { kind: 'no-file' } }), unsure({ id: 'held', heldBack: 'laterWrite' }), unsure({ id: 'long', after: { kind: 'too-long' } }), unsure({ id: 'back', undone: true })]);
+      const store = holding([...many(2), unsure({ id: 'new', path: 'new.md', change: 'created', before: { kind: 'no-file' } }), unsure({ id: 'held', path: 'held.md', heldBack: 'laterWrite' }), unsure({ id: 'long', path: 'long.md', after: { kind: 'too-long' } }), unsure({ id: 'back', path: 'back.md', undone: true })]);
       show();
       fireEvent.click(await screen.findByTestId('agent-undo-cannot-tell-all'));
       expect(screen.getByTestId('agent-undo-cannot-tell-ask')).toHaveTextContent('All 3 files go back to their earlier text. What you wrote in them since then goes too, and cannot be brought back here. 1 of them did not exist before and is removed.');
@@ -498,8 +499,46 @@ describe('Changed this conversation', () => {
       fireEvent.click(screen.getByTestId('agent-undo-cannot-tell-all'));
       fireEvent.click(screen.getByTestId('agent-undo-cannot-tell-all-confirm'));
       await waitFor(() => expect(store.pressed).toEqual(['new', 'u-1', 'u-0']));
-      await waitFor(() => expect(screen.getByTestId('agent-undo-cannot-tell')).toHaveTextContent('2 files to check before undoing'));
+      await waitFor(() => expect(screen.getByTestId('agent-undo-cannot-tell')).toHaveTextContent('No files left to check'));
+      expect(screen.getByTestId('agent-undo-cannot-go-back')).toHaveTextContent('2 files Atlas cannot put back');
       expect(screen.queryByTestId('agent-undo-cannot-tell-all')).toBeNull();
+    });
+
+    it('stand once however often they changed, each change with its own press, the newest first', async () => {
+      const older = unsure({ id: 'older', turn: 1, heldBack: 'edited', change: 'created', before: { kind: 'no-file' }, after: { kind: 'text', text: 'one\n' } });
+      const newer = unsure({ id: 'newer', turn: 2, before: { kind: 'text', text: 'one\n' } });
+      const store = holding([older, newer, unsure({ id: 'other', path: 'wiki/other.md' })]);
+      show();
+      expect(await screen.findByTestId('agent-undo-cannot-tell')).toHaveTextContent('2 files to check before undoing');
+      const rows = screen.getAllByTestId('agent-undo-cannot-tell-file');
+      expect(rows.map((row) => row.textContent)).toEqual(['Addedwiki/plan.md', 'Changedwiki/other.md']);
+      fireEvent.click(within(rows[0]!).getByRole('button'));
+      const [first, second] = screen.getAllByTestId('agent-undo-cannot-tell-change');
+      expect(second).toHaveTextContent(en.agentUndo.cannotTell.afterTheLater);
+      expect(within(second!).getByTestId('agent-undo-cannot-tell-button')).toBeDisabled();
+      fireEvent.click(within(first!).getByTestId('agent-undo-cannot-tell-button'));
+      await waitFor(() => expect(store.pressed).toEqual(['newer']));
+    });
+
+    it('are not called files to undo where nothing puts them back', async () => {
+      tauri.invoke.mockResolvedValue(listing([], { cannotTell: [unsure({ before: { kind: 'not-kept' } }), unsure({ id: 'u-2', path: 'wiki/mine.md', heldBack: 'edited' })] }));
+      show();
+      const list = await screen.findByTestId('agent-undo-cannot-tell');
+      expect(list).toHaveAccessibleName('2 files Atlas cannot put back');
+      expect(list).not.toHaveTextContent('before undoing');
+    });
+
+    it('that the agent wrote too stand where a press puts them back, and no count names them twice', async () => {
+      const formatted = unsure({ path: 'wiki/a.md', why: 'over-the-agents' });
+      const held = (path: string) => ({ path, change: 'modified' as const, heldBack: 'edited' as const });
+      tauri.invoke.mockResolvedValue(listing(
+        [group('1', 1, [held('wiki/a.md')]), group('2', 1, ['wiki/b.md']), group('3', 1, [held('wiki/c.md')])],
+        { cannotTell: [formatted, unsure({ id: 'u-2', path: 'wiki/c.md', before: { kind: 'not-kept' } })] },
+      ));
+      show();
+      expect((await screen.findAllByTestId('agent-undo-file')).map((row) => row.textContent)).toEqual(['Addedwiki/b.md', `Changedwiki/c.md${en.agentUndo.editedSince}`]);
+      expect(screen.getAllByTestId('agent-undo-cannot-tell-file').map((row) => row.textContent)).toEqual(['Changedwiki/a.md']);
+      expect(screen.getByTestId('agent-undo-all')).toHaveTextContent(/^Undo 1$/);
     });
 
     it('of a list that changed since give nothing back and say so, and the others go back', async () => {

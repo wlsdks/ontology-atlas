@@ -58,7 +58,7 @@ export interface RequestFile {
   heldBack: UndoHeldBack | null;
 }
 
-function changeAfter(before: RequestFile['change'] | null, change: WrittenChange): RequestFile['change'] {
+export function changeAfter(before: RequestFile['change'] | null, change: WrittenChange): RequestFile['change'] {
   if (before === 'created') return change === 'deleted' ? 'madeAndRemoved' : 'created';
   if (before === 'madeAndRemoved') return change === 'deleted' ? 'madeAndRemoved' : 'created';
   // A file that stood before and was written anew is a changed one.
@@ -87,6 +87,19 @@ export function filesOfRequest(groups: readonly UndoChangedGroup[]): RequestFile
 /** How many files the groups still hold changed. */
 export const standingFiles = (groups: readonly UndoChangedGroup[]): number =>
   filesOfRequest(groups).filter((file) => !file.undone).length;
+
+/**
+ * How many of them an Undo gives back: a write goes back whole or not at all, so a file held back keeps
+ * those written with it. O(files of the groups).
+ */
+export function undoableFiles(groups: readonly UndoChangedGroup[]): number {
+  const files = filesOfRequest(groups).filter((file) => !file.undone);
+  const held = new Set(files.filter((file) => file.heldBack !== null).map(({ path }) => path));
+  for (const group of groups) {
+    if (!group.undone && group.files.some(({ path }) => held.has(path))) for (const { path } of group.files) held.add(path);
+  }
+  return files.filter(({ path }) => !held.has(path)).length;
+}
 
 export interface OthersChanges {
   /** Files only someone else changed while the request ran: Undo leaves them. */

@@ -31,6 +31,12 @@
   "othersMayBeInside": "这些文件是智能体工作了一段时间后改动的。如果您在此期间用其他编辑器保存过其中的文件，那些内容也会一并撤销。",
   "cannotTell": {
     "heading": "{count, plural, =0 {没有需要查看的文件了} other {# 个文件请先查看再撤销}}",
+    "thenLegend": "− 此改动之前的内容，+ 此改动之后的内容",
+    "thenNoFile": "此改动删除了该文件。",
+    "thenLine": "改动后的行：",
+    "cannotGoBack": "Atlas 无法恢复的文件 {count} 个",
+    "earlierChange": "同一文件更早的改动。",
+    "afterTheLater": "先恢复较晚的改动，才能恢复它。",
     "why": {
       "sinceACommand": "在命令运行期间或之后发生了变化：可能是命令、你或其他程序改动的。",
       "overTheAgents": "智能体写入之后又被改动：可能是格式化工具、你或其他程序改动的。",
