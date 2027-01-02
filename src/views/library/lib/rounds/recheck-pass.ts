@@ -65,6 +65,8 @@ export interface RecheckPassInput {
   previous: readonly RoundPassEntry[];
   /** By slug, the basis on which a concept is not sent again. */
   parked: ReadonlyMap<string, string>;
+  /** By slug, which run took it last: what none took goes first. */
+  lastTaken: ReadonlyMap<string, number>;
   /** Slugs a person raised with `review_state: human_decides`. */
   raised: ReadonlySet<string>;
   /** Told of a run with marks committed before a second agent reads its corrections, which may take long: whatever becomes of that, the marks are in the history. */
@@ -198,6 +200,7 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
     isUncommitted,
     raised: input.raised,
     left: input.parked,
+    lastTaken: input.lastTaken,
   });
   record.skippedUncommitted = skippedUncommitted;
   if (ordered.length === 0) return finish("held");

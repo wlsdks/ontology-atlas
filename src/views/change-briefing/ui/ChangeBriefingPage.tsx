@@ -168,9 +168,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const listRead = !recheck.reading && !board.readingCauses && agent.isRead;
   const queue = useReviewQueue(board, listRead, agent);
   const askedConcepts = useMemo(() => new Set(queue.heaps.flatMap(({ questions }) => questions.map(({ key }) => key))), [queue.heaps]);
-  // What an agent is still to read does not wait for the person yet.
-  const stillToRead = agent.handover === null ? 0 : (queue.heaps.find(({ name }) => name === 'unread')?.questions.length ?? 0);
-  const recheckTab = useRecheckTabLabel(recheck, board.triage.total - stillToRead);
+  const recheckTab = useRecheckTabLabel(recheck, board.triage.total);
   /*
    * The page opens on To review (decision 11505f44); Merged is the evidence behind it, two tabs over.
    * With no tab chosen and nothing to ask there, it opens on Merged, which begins with the last work

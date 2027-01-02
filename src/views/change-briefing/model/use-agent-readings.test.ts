@@ -55,4 +55,9 @@ describe('standingReadings', () => {
     const waiting = (count: number) => standingReadings([run('a-1', [], { recheck: { concepts: [], waiting: count } })], notes(), NOW).leavesUnread;
     expect([waiting(3), waiting(0)]).toEqual([true, false]);
   });
+
+  it('counts what the last run read, while it left some waiting and was not cut short', () => {
+    const after = (recheck: object, more: object = {}) => standingReadings([run('a', [], { recheck: { concepts: [concept('pay', 'accurate'), concept('fee', 'left', { leftReason: 'no-answer' })], ...recheck }, ...more })], notes(), NOW).readSoFar;
+    expect([after({ waiting: 3 }), after({ waiting: 0 }), after({ waiting: 3 }, { note: 'stopped' })]).toEqual([1, null, null]);
+  });
 });

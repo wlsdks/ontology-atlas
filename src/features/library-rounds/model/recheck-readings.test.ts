@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RecheckConcept, RoundPassEntry } from '@/entities/library-round';
 
-import { RECHECK_HANDOVER_ROUND, handoverPassId, latestHandover, readingsOf } from './recheck-readings';
+import { RECHECK_HANDOVER_ROUND, lastTakenIn, readingsOf } from './recheck-readings';
 
 const concept = (slug: string, outcome: RecheckConcept['outcome'], more: Partial<RecheckConcept> = {}) => ({ slug, path: `${slug}.md`, outcome, files: [], basis: `basis of ${slug}`, ...more }) as unknown as RecheckConcept;
 const run = (id: string, concepts: RecheckConcept[], more: object = {}) => ({ id, roundId: RECHECK_HANDOVER_ROUND, endedAt: '2026-12-31T00:00:00Z', outcome: 'rechecked', recheck: { concepts, ...more } }) as unknown as RoundPassEntry;
@@ -24,11 +24,10 @@ describe('what agents said, from the run history', () => {
   });
 });
 
-describe('latestHandover', () => {
-  it('holds every run of the handover started last, and none of a schedule', () => {
-    const scheduled = { ...run('s-1', []), roundId: 'nightly' };
-    const entries = [run(handoverPassId('old', 1), []), run(handoverPassId('new', 1), []), scheduled, run(handoverPassId('new', 2), [])];
-    expect(latestHandover(entries).map(({ id }) => id)).toEqual(['new-1', 'new-2']);
-    expect(latestHandover([scheduled])).toEqual([]);
+describe('lastTakenIn', () => {
+  it('holds the latest of Review\'s runs that took a concept, answered or not, and none of a schedule', () => {
+    const scheduled = { ...run('s', [concept('fee', 'left')]), roundId: 'nightly' };
+    const taken = lastTakenIn([run('a', [concept('pay', 'left', { leftReason: 'no-answer' }), concept('ship', 'accurate')]), scheduled, run('b', [concept('pay', 'outdated')])]);
+    expect([...taken]).toEqual([['pay', 1], ['ship', 0]]);
   });
 });

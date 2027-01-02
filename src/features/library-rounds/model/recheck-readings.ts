@@ -5,9 +5,8 @@ import { isAnswerOfAgent, isUnchecked } from './recheck-selection';
 /** The schedule id of a run Review started: no schedule has it, so the clock starts none. */
 export const RECHECK_HANDOVER_ROUND = 'recheck-review';
 
-/** A handover is several runs, each told by the ids of both. */
-export const handoverPassId = (handoverId: string, batch: number) => `${handoverId}-${batch}`;
-const handoverOf = ({ id }: RoundPassEntry) => id.slice(0, id.lastIndexOf('-'));
+/** Concepts one press has an agent read. */
+export const HANDOVER_BATCH = 10;
 
 /** What an agent last said of a concept, and in which run. */
 export interface RecheckReadingOfAgent {
@@ -51,9 +50,7 @@ export function settledBases(entries: readonly RoundPassEntry[]): Map<string, st
 /** The runs Review started, of every handover. */
 export const handoverRuns = (entries: readonly RoundPassEntry[]) => entries.filter((entry) => entry.roundId === RECHECK_HANDOVER_ROUND && !entry.recheck?.undoOf);
 
-/** The runs of the handover started last, oldest first. */
-export function latestHandover(entries: readonly RoundPassEntry[]): RoundPassEntry[] {
-  const runs = handoverRuns(entries);
-  const last = runs.at(-1);
-  return last ? runs.filter((entry) => handoverOf(entry) === handoverOf(last)) : [];
+/** By slug, the place among Review's runs of the last one that took the concept: what none took goes first, so one that gets no answer holds up no other. */
+export function lastTakenIn(entries: readonly RoundPassEntry[]): Map<string, number> {
+  return new Map(handoverRuns(entries).flatMap(({ recheck }, place) => (recheck?.concepts ?? []).map(({ slug }) => [slug, place] as const)));
 }

@@ -74,6 +74,7 @@ export function chooseRecheckCandidates({
   isUncommitted,
   raised,
   left,
+  lastTaken,
 }: {
   candidates: readonly RecheckCandidate[];
   /** Whether the document or a moved file of it has uncommitted changes. */
@@ -81,6 +82,8 @@ export function chooseRecheckCandidates({
   /** Slugs carrying `review_state: human_decides`. */
   raised: ReadonlySet<string>;
   left: ReadonlyMap<string, string>;
+  /** By slug, which run took it last; one that is not here was never taken and goes first. */
+  lastTaken: ReadonlyMap<string, number>;
 }): { ordered: RecheckCandidate[]; skippedUncommitted: number } {
   let skippedUncommitted = 0;
   const ordered = candidates.filter((candidate) => {
@@ -91,6 +94,7 @@ export function chooseRecheckCandidates({
     if (raised.has(candidate.slug)) return false;
     return left.get(candidate.slug) !== candidate.basis;
   });
-  ordered.sort((a, b) => Date.parse(a.docChangedAt) - Date.parse(b.docChangedAt) || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+  const takenIn = ({ slug }: RecheckCandidate) => lastTaken.get(slug) ?? -1;
+  ordered.sort((a, b) => takenIn(a) - takenIn(b) || Date.parse(a.docChangedAt) - Date.parse(b.docChangedAt) || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
   return { ordered, skippedUncommitted };
 }

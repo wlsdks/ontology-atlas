@@ -78,7 +78,7 @@ function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: R
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
 const untoldIn = (source: CodeSource, count: number): RecheckReading['untold'] => new Map(Array.from({ length: count }, (_, at) => [`capability:untold-${at}`, source]));
-const UNREAD_BY_AGENTS = { ...NO_READINGS, confirmed: [], handover: null, cutShort: null, isRead: true };
+const UNREAD_BY_AGENTS = { ...NO_READINGS, confirmed: [], handover: null, cutShort: null, readSoFar: null, isRead: true };
 const onOpenFolder = vi.fn();
 function Reviewed(props: { reading: RecheckReading; board: RecheckBoard; onSeeMerged: () => void }) {
   const queue = useReviewQueue(props.board, !props.reading.reading && !props.board.readingCauses, NO_READINGS);

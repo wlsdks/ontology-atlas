@@ -125,7 +125,7 @@
     "name": "先读待审阅内容",
     "open": "打开审阅",
     "endedTitle": "{count, plural, =0 {没有需要审阅的内容了} other {还有 # 项待审阅}}",
-    "endedBody": "代理读了 {count, number} 份说明。其余的在这次变更后没有问题。",
+    "endedBody": "代理读了 {count, number} 份说明。{unread, plural, =0 {其余的在这次变更后没有问题。} other {还有 # 项未读，留在审阅里。}}",
     "failedBody": "原因在审阅界面里。到那时读过的内容都保留着。"
   }
 }

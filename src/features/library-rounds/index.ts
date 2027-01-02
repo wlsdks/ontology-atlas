@@ -9,7 +9,7 @@ export type { PassPages } from './model/pass-pages';
 export { TICK_MS, afterPass, isLongOverdue, planTick, triggerFor } from './model/round-schedule';
 export { applyRecheckReply } from './model/recheck-apply';
 export type { RecheckApplied, TakenConcept } from './model/recheck-apply';
-export { RECHECK_HANDOVER_ROUND, handoverPassId, handoverRuns, isSettled, latestHandover, readingsOf, settledBases } from './model/recheck-readings';
+export { HANDOVER_BATCH, RECHECK_HANDOVER_ROUND, handoverRuns, isSettled, lastTakenIn, readingsOf, settledBases } from './model/recheck-readings';
 export type { RecheckReadingOfAgent } from './model/recheck-readings';
 export { withEdits } from './model/recheck-edits';
 export { areShownWhole, type ProposedEdit, type RecheckEdit } from './model/recheck-edits';
@@ -19,6 +19,7 @@ export {
   RECHECK_DIFF_MAX_LINES,
   RECHECK_MAX_SENT_BYTES,
   chooseRecheckCandidates,
+  isAnswerOfAgent,
   leftBefore,
   recheckBasis,
 } from './model/recheck-selection';

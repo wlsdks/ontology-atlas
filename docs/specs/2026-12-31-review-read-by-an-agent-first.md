@@ -9,7 +9,7 @@ decisions: [aa8a4f06-c5df-4c00-94cc-246f6c71a12d]
 
 # Review read by an agent first
 
-**One sentence.** Press once in Review, and an agent reads every description whose code moved; you are left with the ones that are wrong, each with
+**One sentence.** Press in Review, and an agent reads the next ten descriptions whose code moved; you are left with the ones that are wrong, each with
 the words that would replace them, and the ones it could not tell.
 
 ## The person and the moment
@@ -28,11 +28,10 @@ the reason stands in the place of the button; the heap of what was marked is cal
 1. **Before.** A card over the list says how many wait, which agent reads and that the descriptions and the changed code go to the service it is
    connected to. It is offered from three questions on; fewer a person answers sooner. After a hand-over that was cut short
    it is offered from one on, and says why the last one ended.
-2. **While it reads.** Ten concepts a run, one run after another, until nothing waits, a run fails or the person stops it. Each run's results come
-   as it ends. The person may go on answering, leave and come back; the rail's Review tile shows the progress, and a card tells the end elsewhere.
-   No concept is sent twice in one hand-over.
-3. **After.** The questions stand in heaps: no longer right, cannot tell, then what no agent read. The tab counts these alone; while a hand-over
-   runs it leaves out what is still to be read.
+2. **While it reads.** One press reads up to ten concepts and stops. The card then says how many were read and how many are left, and the next ten
+   take another press. The person may go on answering, leave and come back, or stop it; a card tells the end elsewhere.
+   A concept the agent answered is not sent again, and one that got no answer goes behind those no run took.
+3. **After.** The questions stand in heaps: no longer right, cannot tell, then what no agent read. The tab counts all of them.
 4. **Nothing wrong after this change** is folded under them. Each opens with the agent's reason over its document, what was not checked, and
    **Undo, I will look**, which makes it a question again. It stays a week. The page draws what
    changed in the code from the commits and the source folder its run recorded, so it shows what the agent read. Once the mark is merged there is no
@@ -145,3 +144,5 @@ that this change made nothing wrong, and why each can be opened.
 - 2026-12-31: after the third review and a walk in the built app: lines that came and went are not taken for changed ones, nor one that moved under another heading, a left-out correction is told
   while the default branch has the text it was left out of, also with nothing else to merge, one that was merged is never told, and a passage in a
   block of code is refused at the press too.
+- 2027-01-02: one press reads one run of up to ten, where it read on until nothing waited. The owner asked for a press before each batch, so that
+  what goes to the agent's service is what a person just pressed for. Of 53 questions that is six presses.

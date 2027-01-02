@@ -29,17 +29,24 @@ describe('which concepts a recheck takes', () => {
       isUncommitted: ({ path, moved }) => path === 'elements/edited.md' || moved.includes('src/wip.ts'),
       raised: new Set(['capabilities/raised']),
       left: new Map(),
+      lastTaken: new Map(),
     });
     expect(ordered.map((item) => item.slug)).toEqual(['domains/old', 'capabilities/new']);
     expect(skippedUncommitted).toBe(2);
   });
 
+  it('takes what no run took before what one took, however long that waits', () => {
+    const candidates = ['twice', 'once', 'new'].map((slug, at) => candidate(slug, `2026-01-0${at + 1}T00:00:00Z`));
+    const { ordered } = chooseRecheckCandidates({ candidates, isUncommitted: () => false, raised: new Set(), left: new Map(), lastTaken: new Map([['twice', 1], ['once', 0]]) });
+    expect(ordered.map(({ slug }) => slug)).toEqual(['new', 'once', 'twice']);
+  });
+
   it('does not send again a concept left undecided until its document or files change', () => {
     const same = candidate('capabilities/pay', '2026-01-01T00:00:00Z');
     const left = leftBefore([run('r1', [{ slug: 'capabilities/pay', outcome: 'left', basis: same.basis }])], 'r1');
-    expect(chooseRecheckCandidates({ candidates: [same], isUncommitted: () => false, raised: new Set(), left }).ordered).toEqual([]);
+    expect(chooseRecheckCandidates({ candidates: [same], isUncommitted: () => false, raised: new Set(), left, lastTaken: new Map() }).ordered).toEqual([]);
     const moved = { ...same, basis: recheckBasis('c-pay', [{ path: 'src/capabilities/pay.ts', commit: 'y' }]) };
-    expect(chooseRecheckCandidates({ candidates: [moved], isUncommitted: () => false, raised: new Set(), left }).ordered).toEqual([moved]);
+    expect(chooseRecheckCandidates({ candidates: [moved], isUncommitted: () => false, raised: new Set(), left, lastTaken: new Map() }).ordered).toEqual([moved]);
   });
 
   it('reads only this schedule\'s runs, and a later answer replaces an earlier "left"', () => {

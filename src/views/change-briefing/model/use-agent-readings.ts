@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { handoverRuns, latestHandover, readingsOf, recheckBasis, type RecheckHandover, type RecheckReadingOfAgent, type SchedulesRunnerValue } from '@/features/library-rounds';
+import { handoverRuns, isAnswerOfAgent, readingsOf, recheckBasis, type RecheckHandover, type RecheckReadingOfAgent, type SchedulesRunnerValue } from '@/features/library-rounds';
 import type { RoundPassEntry } from '@/entities/library-round';
 import type { StaleNote } from '@/shared/lib/open-vault/evidence-protocol';
 
@@ -17,6 +17,8 @@ export interface AgentReading extends AgentReadings {
   handover: RecheckHandover | null;
   /** The last run of the last handover, when it did not end whole or passed something over. */
   cutShort: RoundPassEntry | null;
+  /** How many the last handover read, when it ended whole and left some waiting for another press. */
+  readSoFar: number | null;
   isRead: boolean;
 }
 
@@ -24,15 +26,18 @@ export interface AgentReading extends AgentReadings {
 const isOfNow = ({ concept }: RecheckReadingOfAgent, note: StaleNote | undefined) => note !== undefined && concept.basis === recheckBasis(note.commit, note.moved);
 
 /** Of what recheck runs said, the part that still stands beside Review's questions. O(ledger + stale notes). */
-export function standingReadings(passes: readonly RoundPassEntry[], notes: ReadonlyMap<string, StaleNote>, now: number): Pick<AgentReading, 'byDocument' | 'confirmed' | 'cutShort' | 'leavesUnread'> {
+export function standingReadings(passes: readonly RoundPassEntry[], notes: ReadonlyMap<string, StaleNote>, now: number): Pick<AgentReading, 'byDocument' | 'confirmed' | 'cutShort' | 'readSoFar' | 'leavesUnread'> {
   const readings = readingsOf(passes);
   const byDocument = new Map([...readings.values()].filter((reading) => isOfNow(reading, notes.get(reading.concept.slug))).map((reading) => [reading.concept.path, reading]));
-  const runs = new Set(handoverRuns(passes).map(({ id }) => id));
+  const handovers = handoverRuns(passes);
+  const runs = new Set(handovers.map(({ id }) => id));
   const confirmed = [...readings.values()].filter((reading) => reading.concept.outcome === 'accurate' && !reading.isTakenBack && runs.has(reading.runId)
     && !notes.has(reading.concept.slug) && now - Date.parse(reading.readAt) < CONFIRMED_STAY_MS);
-  const end = latestHandover(passes).at(-1);
+  const end = handovers.at(-1);
   const isCutShort = end !== undefined && (end.outcome === 'failed' || end.note === 'stopped' || Boolean(end.recheck?.hold) || (end.recheck?.skippedUncommitted ?? 0) > 0);
-  return { byDocument, confirmed, cutShort: isCutShort ? end : null, leavesUnread: isCutShort || (end?.recheck?.waiting ?? 0) > 0 };
+  const leavesWaiting = (end?.recheck?.waiting ?? 0) > 0;
+  const readSoFar = leavesWaiting && !isCutShort ? end!.recheck!.concepts.filter(isAnswerOfAgent).length : null;
+  return { byDocument, confirmed, cutShort: isCutShort ? end : null, readSoFar, leavesUnread: isCutShort || leavesWaiting };
 }
 
 /** What agents said of the open folder's concepts, from the run history alone. */

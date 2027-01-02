@@ -9,7 +9,7 @@ import { SMALLEST_WINDOW } from "./page-fit";
 import { waitForPageSettled } from "./settle";
 
 /**
- * Review handed to an agent: it reads what waits, ten documents a run, and leaves a person what is wrong and what it
+ * Review handed to an agent: one press has it read up to ten documents, and it leaves a person what is wrong and what it
  * could not tell. What it writes is the mark alone; a document's words change only on a person's press.
  */
 
@@ -71,6 +71,14 @@ async function openReview(page: Page, locale: string, agent: (brief: string) => 
 
 const readsAll = (brief: string) => (isSecondRead(brief) ? secondRead(brief) : answerTo(brief));
 
+/** The fourteen questions take two presses. */
+async function readInTwoPresses(page: Page) {
+  await page.getByTestId("review-handover-start").click();
+  await expect(page.getByTestId("review-handover")).toHaveAttribute("data-state", "more", { timeout: 30_000 });
+  await page.getByTestId("review-handover-start").click();
+  await expect(page.getByTestId("review-handover")).toHaveCount(0, { timeout: 30_000 });
+}
+
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   await waitForPageSettled(page);
   await expect(page.locator('[data-testid="review-answers"] [aria-disabled="true"]'), "the list has stood long enough to be pressed").toHaveCount(0);
@@ -95,12 +103,26 @@ for (const locale of FIT_LOCALES) {
     await expectToFit(page, '[data-testid="recheck-section"]', `the hand-over in ${locale}`);
     await page.setViewportSize({ width: 1728, height: 1085 });
 
+    await expect(page.getByTestId("review-handover-start")).toHaveText(t("handover.press", { agent: "Claude Code", count: 10 }));
     await page.getByTestId("review-handover-start").click();
-    await expect(heap(page, "wrong")).toContainText(t("heaps.wrong"), { timeout: 30_000 });
+    const card = page.getByTestId("review-handover");
+    await expect(card).toHaveAttribute("data-state", "more", { timeout: 30_000 });
+    await expect(card).toContainText(t("handover.progress", { read: 10, left: 4 }));
+    await expect(page.getByTestId("review-handover-start")).toHaveText(t("handover.again", { agent: "Claude Code", count: 4 }));
+    await expect(heap(page, "unread"), "what waits for another press keeps its name").toContainText("4");
+    await capture(page, testInfo, `${locale}-1-one-press`);
+    expect(talks.asked.filter((brief) => !isSecondRead(brief)), "nothing more goes out before another press").toHaveLength(1);
+    await expectToFit(page, '[data-testid="recheck-section"]', `what one press left in ${locale}`);
+    await page.setViewportSize({ width: 1728, height: 1085 });
+
+    await page.getByTestId("review-handover-start").click();
+    await expect(card).toHaveCount(0, { timeout: 30_000 });
+    const sent = talks.asked.filter((brief) => !isSecondRead(brief)).flatMap((brief) => [...brief.matchAll(/^## Concept \d+: (\S+)$/gm)].map(([, slug]) => slug));
+    expect(new Set(sent).size, "no description is sent twice").toBe(sent.length);
+    await expect(heap(page, "wrong")).toContainText(t("heaps.wrong"));
     await expect(heap(page, "unsure")).toContainText(t("heaps.unsure"));
     await expect(page.getByTestId("review-confirmed")).toContainText("11");
     await expect(heap(page, "unread")).toHaveCount(0);
-    await expect(page.getByTestId("review-handover")).toHaveCount(0);
     await expect(page.getByTestId("changes-tab-recheck")).toContainText("3");
     expect(talks.asked, "ten documents a run, and each run's corrections read once more").toHaveLength(4);
     expect(await fileOf(page, "capabilities/refund.md"), "the agent changes no sentence").toContain("over 500");
@@ -116,7 +138,7 @@ for (const locale of FIT_LOCALES) {
 test("a correction goes into the document on a press, and a doubted one gives way to the reason", async ({ page }, testInfo) => {
   const t = words("en", "changeBriefing.review");
   await openReview(page, "en", readsAll);
-  await page.getByTestId("review-handover-start").click();
+  await readInTwoPresses(page);
   await expect(heap(page, "wrong")).toContainText("2", { timeout: 30_000 });
   await page.getByTestId("review-row").filter({ hasText: "Give money back" }).click();
   const edited = page.getByTestId("review-question").locator("[data-edited]");
@@ -161,7 +183,7 @@ test("a correction goes into the document on a press, and a doubted one gives wa
 
 test("what is right stays to be looked at, and Undo makes it a question again", async ({ page }, testInfo) => {
   await openReview(page, "en", readsAll);
-  await page.getByTestId("review-handover-start").click();
+  await readInTwoPresses(page);
   await expect(page.getByTestId("review-confirmed")).toContainText("11", { timeout: 30_000 });
   await page.getByTestId("review-confirmed").getByRole("button").first().click();
   await page.getByTestId("review-confirmed-row").filter({ hasText: "Keep the basket" }).click();
@@ -177,8 +199,9 @@ test("a person answers while the agent reads, leaves, comes back and stops it", 
   let runs = 0;
   const talks = await openReview(page, "en", (brief) => (isSecondRead(brief) ? secondRead(brief) : (runs += 1) === 1 ? answerTo(brief) : null));
   await page.getByTestId("review-handover-start").click();
+  await expect(page.getByTestId("review-handover")).toHaveAttribute("data-state", "more", { timeout: 30_000 });
+  await page.getByTestId("review-handover-start").click();
   await expect(page.getByTestId("review-handover")).toHaveAttribute("data-state", "reading");
-  await expect(page.getByTestId("review-handover")).toContainText("10", { timeout: 30_000 });
   await capture(page, testInfo, "6-reading");
   await page.getByTestId("review-row").filter({ hasText: "Keep the key" }).click();
   await page.getByTestId("review-still-right").click();
@@ -199,7 +222,7 @@ test("with main checked out the answers wait on a branch of their own", async ({
   await expect(page.getByTestId("review-aside-dropped")).toContainText("corrected words of these documents were left out");
   await expect(page.getByTestId("review-aside-dropped").getByRole("link", { name: "Keep the basket" })).toBeVisible();
   await expect(page.getByTestId("review-aside-merge"), "there is nothing to merge yet").toHaveCount(0);
-  await page.getByTestId("review-handover-start").click();
+  await readInTwoPresses(page);
   await expect(page.getByTestId("review-aside")).toContainText("11", { timeout: 30_000 });
   expect(await fileOf(page, "capabilities/basket.md"), "the checkout stays as it was").not.toContain("evidence_checked");
   await expect(page.getByTestId("review-aside")).toContainText("atlas/recheck");
@@ -216,7 +239,7 @@ test("when nothing is wrong, the page says who read it and leads to what was rea
   await openReview(page, "en", allRight);
   const list = page.getByTestId("review-list");
   const at = (await list.boundingBox())!.x;
-  await page.getByTestId("review-handover-start").click();
+  await readInTwoPresses(page);
   await expect(page.getByTestId("review-nothing-left")).toContainText("Claude Code found nothing this change made wrong in 14 descriptions", { timeout: 30_000 });
   expect((await list.boundingBox())!.x, "the list stays where it was").toBe(at);
   await capture(page, testInfo, "11-all-right");
@@ -228,7 +251,7 @@ test("when nothing is wrong, the page says who read it and leads to what was rea
 test("a narrow pane keeps the reason, the words that would change and the code together", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1200, height: 1050 });
   await openReview(page, "en", readsAll);
-  await page.getByTestId("review-handover-start").click();
+  await readInTwoPresses(page);
   await expect(heap(page, "wrong")).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("review-row").filter({ hasText: "Give money back" }).click();
   await expect(page.getByTestId("review-asked")).toBeInViewport();
@@ -245,7 +268,7 @@ test("the hand-over fits the smallest window", async ({ page }, testInfo) => {
   await openReview(page, "en", readsAll);
   await expect(page.getByTestId("review-handover-start")).toBeInViewport();
   await capture(page, testInfo, "9-smallest");
-  await page.getByTestId("review-handover-start").click();
+  await readInTwoPresses(page);
   await expect(heap(page, "wrong")).toBeVisible({ timeout: 30_000 });
   await capture(page, testInfo, "10-smallest-after");
 });

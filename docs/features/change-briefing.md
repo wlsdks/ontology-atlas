@@ -110,8 +110,9 @@ the questions that can be told are still asked.
   could be compared and when the nightly check last finished, each with its next step; what that check found follows the
   questions.
 - **An agent reads them first** (`ui/recheck/agent/`, `docs/specs/2026-12-31-review-read-by-an-agent-first.md`): from three questions on, a card over the
-  list hands them to Claude Code in one press and says what goes to its service. It reads ten a run
-  (`src/views/library/lib/rounds/recheck-handover.ts`), each run's results come as it ends, and the person may go on answering, leave or stop it.
+  list hands up to ten of them to Claude Code in one press and says what goes to its service
+  (`src/views/library/lib/rounds/recheck-handover.ts`). Then it stops: the card says how many were read and how many are left, and the next ten take
+  another press. What no run took goes first, so one that got no answer holds up no other. Meanwhile the person may go on answering, leave or stop it.
   The questions then stand as **No longer right**, **Cannot tell** and what no agent read, and the tab counts these alone. What it called accurate is
   marked and folded under **Nothing wrong after this change**, for a week, each with its reason, the code change it was read against and **Undo, I will
   look** until its mark is merged. A reading counts only while document and code are the ones it was made of (`model/use-agent-readings.ts`). A

@@ -39,13 +39,10 @@ export type RunHistory =
 /** Whether a guarded coding agent can take a turn. `unknown`: the check failed or could not tell; only `none` says there is none. */
 export type AgentReadiness = 'checking' | 'unknown' | 'none' | 'ready';
 
-/** The agent reading every waiting concept before the person does, a few at a time. */
+/** The agent reading the next few waiting concepts before the person does. */
 export interface RecheckHandover {
   id: string;
   startedAt: string;
-  read: number;
-  /** `null` until the first few are read. */
-  left: number | null;
   isStopping: boolean;
 }
 

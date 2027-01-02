@@ -123,7 +123,7 @@ export function RecheckSection({ reading, board, queue, agent, runner, addressed
       <h2 id={headingId} className="sr-only">{t('title')}</h2>
       <div id={listId} onClickCapture={list.onClickCapture} className={cn('flex w-77 flex-none flex-col px-2 @max-fold/page:w-auto @max-fold/page:flex-1 @max-fold/page:px-7', !list.isShown && FOLDED_AWAY)}>
         <div ref={listScroll} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto pt-3">
-          {runner && board.canWrite ? <div className="px-1 pb-4 empty:hidden"><HandOverCard runner={runner} waiting={waitsForAgent(queue, board).length} hold={board.hold} cutShort={agent.cutShort} /></div> : null}
+          {runner && board.canWrite ? <div className="px-1 pb-4 empty:hidden"><HandOverCard runner={runner} waiting={waitsForAgent(queue, board).length} hold={board.hold} cutShort={agent.cutShort} readSoFar={agent.readSoFar} /></div> : null}
           <div className="space-y-4 px-3 pb-4 empty:hidden">{notices}</div>
           <ReviewList queue={drawn} heightsKey={`${folder}:review-list`} onEnter={enter} />
           <ConfirmedList confirmed={confirmed} chosen={shown?.concept.slug ?? null} isOpen={isConfirmedOpen} onOpen={setConfirmedOpen} onChoose={(slug) => {

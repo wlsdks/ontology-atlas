@@ -19,6 +19,11 @@ describe('the card of a run Review started', () => {
     expect(stageOf(run)).toBe('review');
   });
 
+  it('says how many wait for another press', () => {
+    const result = { outcome: 'rechecked' as const, checked: 10, stale: 7, unread: 4, written: 7, summary: '' };
+    expect(copyOf({ ...run, phase: 'ended', result }).line).toBe('An agent read 10 descriptions. 4 are not read yet and wait in Review.');
+  });
+
   it('counts what is left for the person, and speaks of no next scheduled time', () => {
     expect(copyOf(ended('rechecked'))).toMatchObject({ title: '3 left for you to review', tint: 'success' });
     expect(copyOf(ended('failed'))).toMatchObject({ line: en.workCard.review.failedBody, tint: 'amber' });

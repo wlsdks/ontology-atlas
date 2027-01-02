@@ -38,6 +38,7 @@ import {
 import { appendWikiLog, buildCompileBrief, deleteWikiFile, keepCopy, replaceWikiFile } from "@/features/library";
 import {
   TICK_MS,
+  HANDOVER_BATCH,
   RECHECK_HANDOVER_ROUND,
   afterPass,
   settledBases,
@@ -47,6 +48,7 @@ import {
   createLandings,
   createPassPages,
   isLongOverdue,
+  lastTakenIn,
   leftBefore,
   planTick,
   readOrMissing,
@@ -87,7 +89,7 @@ import { runRoundTalkTurn } from "./round-talk-turn";
 import { unallowedRoundIds } from "./round-allowance";
 import { reconcileRoundDueTimes } from "./round-due-times";
 import { recheckPorts } from "./recheck-ports";
-import { HANDOVER_BATCH, runHandover } from "./recheck-handover";
+import { runHandover } from "./recheck-handover";
 import {
   type RecheckPassResult,
   buildInterruptedRecheckEntry,
@@ -114,6 +116,7 @@ interface PassData {
 }
 
 const EMPTY_ROUNDS: RoundRecord[] = [];
+const NEVER_TAKEN: ReadonlyMap<string, number> = new Map();
 const NO_UNRECORDED: ReadonlyMap<string, RoundUnrecorded> = new Map();
 const EMPTY_MAP_CHECKS: MapCheckSchedule[] = [];
 const HISTORY_READING: RunHistory = { status: "reading" };
@@ -686,6 +689,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           agentReady: Boolean(agentReady && runtimeId),
           previous,
           parked: leftBefore(previous, round.id),
+          lastTaken: NEVER_TAKEN,
           raised: raisedIn(docs),
           keep: (kept) => ledger.append(buildRecheckPassEntry({ start, endedAt: new Date(), result: kept })).catch((error: unknown) => reportWebviewError("unhandledrejection", error)),
         });
@@ -773,16 +777,16 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     await settlingRef.current;
     if (!passesRef.current) await refresh();
     if (!ledger || !rootPath || !agentReady || !runtimeId || !passesRef.current || !isOpenFolder() || runningRef.current) return;
-    const settled = settledBases(passesRef.current);
+    const passes = passesRef.current;
     const startedAt = new Date();
     const id = newId();
     const round = handoverRound(handoverName, startedAt);
     const claim = claimTurn(round, startedAt, () => true);
     const seat = { key: claim.seatKey, counts: false };
     seatRef.current = seat;
-    setHandover({ id, startedAt: startedAt.toISOString(), read: 0, left: null, isStopping: false });
+    setHandover({ id, startedAt: startedAt.toISOString(), isStopping: false });
     const openDocs = () => (isOpenFolder() ? manifestRef.current?.docs : undefined);
-    let runs: RoundPassEntry[] = [];
+    let run: RoundPassEntry | null = null;
     try {
       const ports = recheckPorts({
         rootPath,
@@ -794,10 +798,10 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           return { ...(await talkTurn(round, brief, claim.aborted, () => {})), stopped: claim.stopped };
         },
       });
-      runs = await runHandover({
-        readNext: (passId, parked, keep) => runRecheckPass({
+      run = await runHandover({
+        readNext: (keep) => runRecheckPass({
           ports: { ...ports, commit: async (input) => (await answersEnd(rootPath, claim.aborted), ports.commit(input)) },
-          roundId: round.id, limit: HANDOVER_BATCH, trigger: "manual", passId, vaultRoot: rootPath, locale, agentReady: true, previous: NO_ENTRIES, parked, raised: raisedIn(openDocs() ?? []), keep,
+          roundId: round.id, limit: HANDOVER_BATCH, trigger: "manual", passId: id, vaultRoot: rootPath, locale, agentReady: true, previous: NO_ENTRIES, parked: settledBases(passes), lastTaken: lastTakenIn(passes), raised: raisedIn(openDocs() ?? []), keep,
         }),
         record: async (entry) => {
           await ledger.append(entry).catch((error: unknown) => reportWebviewError("unhandledrejection", error));
@@ -805,21 +809,19 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           await refresh();
         },
         isStopped: () => claim.stopped,
-        onProgress: (progress) => setHandover((now) => now && { ...now, ...progress }),
-      }, { id, name: handoverName, settled });
+      }, { id, name: handoverName });
     } finally {
       abortRef.current = null;
       if (seatRef.current === seat) seatRef.current = null;
       setHandover(null);
       releaseTurn();
-      const concepts = runs.flatMap((run) => run.recheck?.concepts ?? []);
-      const last = runs.at(-1);
-      const hasFailed = last?.outcome === "failed" || last?.recheck?.hold !== undefined;
-      const unread = (last?.recheck?.waiting ?? 0) + (last?.recheck?.skippedUncommitted ?? 0);
+      const concepts = run?.recheck?.concepts ?? [];
+      const hasFailed = run?.outcome === "failed" || run?.recheck?.hold !== undefined;
+      const unread = (run?.recheck?.waiting ?? 0) + (run?.recheck?.skippedUncommitted ?? 0);
       const forThePerson = concepts.filter((concept) => concept.outcome !== "accurate").length + unread;
-      if (!claim.stopped && last) knowForClosedWindow({ lastRun: { id, name: handoverName, result: hasFailed ? "failed" : "toCheck", count: forThePerson } });
+      if (!claim.stopped && run) knowForClosedWindow({ lastRun: { id, name: handoverName, result: hasFailed ? "failed" : "toCheck", count: forThePerson } });
       workRuns.finishScheduled(claim.seatKey, claim.stopped ? { stopped: true }
-        : { stopped: false, result: { outcome: hasFailed ? "failed" : "rechecked", checked: concepts.length, stale: forThePerson, written: runs.reduce((sum, run) => sum + run.written.length, 0), summary: "" } }, Date.now());
+        : { stopped: false, result: { outcome: hasFailed ? "failed" : "rechecked", checked: concepts.length, stale: forThePerson, unread, written: run?.written.length ?? 0, summary: "" } }, Date.now());
     }
   }, [agentReady, claimTurn, handoverName, isOpenFolder, ledger, locale, manifestRef, refresh, releaseTurn, revisionPast, rootPath, runtimeId, talkTurn]);
   const stopHandover = useCallback(() => {

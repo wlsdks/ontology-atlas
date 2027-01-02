@@ -50,7 +50,7 @@ export function useScheduledRunCopy(run: ScheduledRun, elapsed: string | null, m
     if (run.phase === 'running' || !result) return { ...facts, title: name, line: run.phase === 'running' ? t(run.step) : t('stopped') };
     return result.outcome === 'failed'
       ? { ...facts, title: t('failedTitle', { name }), line: review('failedBody') }
-      : { ...facts, title: review('endedTitle', { count: result.stale }), line: review('endedBody', { count: result.checked }) };
+      : { ...facts, title: review('endedTitle', { count: result.stale }), line: review('endedBody', { count: result.checked, unread: result.unread ?? 0 }) };
   }
   if (run.phase === 'running') {
     const count = run.checkedCount;

@@ -23,6 +23,8 @@ export interface ScheduledRunResult {
   outcome: Exclude<RoundPassOutcome, 'asleep'>;
   checked: number;
   stale: number;
+  /** Of `stale`, what a run for Review did not take. */
+  unread?: number;
   written: number;
   summary: string;
 }
