@@ -12,8 +12,10 @@ record shows such an edit. The rule "never rewritten" kept it from being put rig
 only an appended `Follow-up` line. Its purpose stands: data accumulates and no result is replaced.
 **Decision**: a committed post is never deleted or renamed, and its frontmatter stays but for the title.
 Its text may be reworded under a dated `Reworded` line, without a number the committed post did not
-have; a wrong statement is put right under a dated `Correction` line that names its source.
-`decisions:check` enforces both. Every post follows one template (title that says what was found, "In
+have; a wrong statement is put right under a dated `Correction` line that names its source. A number
+that such a line gives, read or worked out, may stand in the text too, and a pull request, commit or
+link may be added as a source. `decisions:check` enforces both for figures; numbers in words, and
+whether the source bears the figure out, are for the reader who compares. Every post follows one template (title that says what was found, "In
 short", fixed sections), which `docs:meta` checks. Two closing lines say who wrote it, and as of which
 day it describes our code.
 **Dissent**: a frozen text cannot be made to look better after the fact; a reworded one can lose a

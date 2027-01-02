@@ -27,8 +27,8 @@ line of its own after the footer, in this order:
 | Edit | Line | Rule |
 |---|---|---|
 | A later post says more | `Follow-up (YYYY-MM-DD): <what changed> [newer post](YYYY-MM-DD-slug.md).` | The rest stays as it is |
-| Better words | `Reworded (YYYY-MM-DD): the first version is in the repository's history.` | No number that the committed post did not have; no limit, lost arm or failed run left out |
-| A wrong statement | `Correction (YYYY-MM-DD): <what it said, what is true, where that stands>`, beside a `Reworded` line | The text is put right too; only this line may bring a new number |
+| Better words | `Reworded (YYYY-MM-DD): the first version is in the repository's history.` | No number that the committed post did not have; what it lists may be counted in words, and a pull request, commit or link may be added as a source. No limit, lost arm or failed run left out |
+| A wrong statement | `Correction (YYYY-MM-DD): <what it said, what is true, where that stands>`, beside a `Reworded` line | The text is put right too. Only this line may bring a new number, with its source or the sum it comes from; the text may then use it |
 
 `pnpm decisions:check` enforces the mechanical part against the branch base (CI
 runs it when a post changes), and `pnpm docs:move` never rewrites a post.

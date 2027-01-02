@@ -100,6 +100,8 @@ test('a rewording keeps every field but the title, every dated line and the numb
   assert.equal(rewordingProblem(base, reworded('It caught 0 of 4 (#4700, `65ffe2242a`). Text CC BY 4.0.')), null, 'a reference is not a figure');
   assert.match(rewordingProblem(base, reworded('It caught 3 of 4.')), /numbers the committed post did not: 3/);
   assert.equal(rewordingProblem(base, `${reworded('It caught 3 of 4.')}\nCorrection (2027-01-02): it said 0 of 4; the run log says 3.\n`), null);
+  const corrected = `${reworded('It caught 3 of 4, 75% of them.')}\nCorrection (2027-01-02): it said 0 of 4; the run log says 3.\n`;
+  assert.match(rewordingProblem(base, corrected), /did not: 75/, 'a correction lets in only the numbers it gives');
   const later = 'Follow-up (2027-01-02): a third round [newer post](2027-01-02-bar-three.md).';
   assert.equal(rewordingProblem(base, `${reworded('None.')}\n${later}\n`, { self: 'docs/experiments/2026-12-19-bar.md' }), null, 'a new follow-up may come with it');
   assert.match(rewordingProblem(base, `${reworded('None.')}\n${later}\n`, { postExists: () => false }), /does not exist/);
