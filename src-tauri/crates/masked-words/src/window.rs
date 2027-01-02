@@ -395,7 +395,7 @@ impl<'a> Window<'a> {
             .letters
             .while_of(from, LONGEST, |it| matches!(it, ' ' | '\t'));
         let mut to = from;
-        // `密码：hunter 修复登录`: in another writing a sentence goes on.
+        // In another writing a sentence goes on behind the value.
         let is_far_writing = is_far(self.letters.at(from));
         while at < line {
             let end = self

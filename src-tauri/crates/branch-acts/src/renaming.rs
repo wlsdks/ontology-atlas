@@ -261,7 +261,7 @@ impl Performs<BranchRename> for BranchActs {
             input.vault_path,
             input.branch.as_str(),
             input.name.as_str(),
-            input.follow.as_ref().map(|it| it.as_str()),
+            input.follow.as_ref().map(atlas_contract::Text::as_str),
         );
         let looked = seen(asked.read()).map_err(Halt::Refused)?;
         Ok(offered(asked, looked))
