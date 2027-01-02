@@ -1,9 +1,11 @@
 //! Claude Code as a panel has it opened: past what the person made of its name, under rules it cannot leave,
 //! with servers that nobody else reads of.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use agent_programs::CLAUDE_WITH_A_LINE;
 use agent_talk::program::{Attaches, Mode, Settings, Tools};
-use agent_talk::{KeptSession, SessionName, TurnLimit, WhyNotBegun};
+use agent_talk::{KeptSession, SessionName, TurnLimit, WhyHeldBack, WhyNotBegun};
 use serde_json::{Map, Value, json};
 use turn_engine::{Hears, SentState, Talk};
 
@@ -420,6 +422,46 @@ fn what_claude_code_offers_beside_a_question_can_be_taken_with_its_leave() {
         answer["hookSpecificOutput"]["decision"],
         json!({ "behavior": "allow", "updatedPermissions": [accepts] })
     );
+}
+
+#[test]
+fn a_question_from_before_every_call_was_refused_cannot_be_let_go_any_more() {
+    let panel = Panel::new("/bin/zsh");
+    let asked = json!({
+        "tool_name": "Write", "tool_input": { "file_path": "/work/a.md", "content": "a" },
+    });
+    panel.reports(&[report("PermissionRequest", "s1", &asked)]);
+    let is_over = Arc::new(AtomicBool::new(false));
+    let mut asks = run("a");
+    asks.judge = Some(Arc::new(RefusesOnceOver(Arc::clone(&is_over))));
+    panel.open(asks);
+    let first = || {
+        let talk = panel.heard.talk.lock().unwrap();
+        talk.view().asks.first().cloned()
+    };
+    until("a question", || first().is_some(), String::new);
+    is_over.store(true, Ordering::Relaxed);
+    let order = allow(&first().unwrap().id);
+    assert_eq!(panel.desk.terminals.answer(order), Arrived::NotTaken);
+    let answer: Value = serde_json::from_str(&panel.told("answer-0")).unwrap();
+    assert_eq!(answer["hookSpecificOutput"]["decision"]["behavior"], "deny");
+}
+
+struct RefusesOnceOver(Arc<AtomicBool>);
+
+impl JudgesCalls for RefusesOnceOver {
+    fn judge(&self, call: &CallToJudge<'_>, limit: TurnLimit) -> Judged {
+        LeavesAll.judge(call, limit)
+    }
+
+    fn refuses_all(&self) -> Option<WhyHeldBack> {
+        let why = WhyHeldBack::FolderLeftTheList;
+        self.0.load(Ordering::Relaxed).then_some(why)
+    }
+
+    fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>> {
+        None
+    }
 }
 
 #[test]

@@ -36,7 +36,7 @@ declare module '@/shared/lib/atlas-client/call' {
     /** Holds a panel's conversation to a limit from now on, as a setting that was switched does. */
     talk_hold: { kind: 'act'; input: TalkHoldInput; shown: null; did: TalkHeld; code: 'talk-hold-no-talk' | 'talk-hold-not-held' };
     /** Opens a conversation of a panel with an agent, in a terminal of its own. */
-    talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-account-folder-gone' | 'talk-open-account-is-another' | 'talk-open-account-key-used' | 'talk-open-account-left-folder-gone' | 'talk-open-account-left-is-another' | 'talk-open-account-list-unreadable' | 'talk-open-account-no-program' | 'talk-open-account-not-listed' | 'talk-open-account-not-told' | 'talk-open-account-shell-decides' | 'talk-open-account-too-old' | 'talk-open-cannot-go-on' | 'talk-open-connector-changed' | 'talk-open-connector-name-taken' | 'talk-open-connector-needs-claude-code' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-needs-claude-code' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-project-not-told' | 'talk-open-runs-elsewhere' | 'talk-open-too-long' | 'talk-open-unknown-program-file' };
+    talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-account-folder-gone' | 'talk-open-account-is-another' | 'talk-open-account-key-used' | 'talk-open-account-left-folder-gone' | 'talk-open-account-left-is-another' | 'talk-open-account-list-unreadable' | 'talk-open-account-no-program' | 'talk-open-account-not-listed' | 'talk-open-account-not-told' | 'talk-open-account-shell-decides' | 'talk-open-account-too-old' | 'talk-open-cannot-go-on' | 'talk-open-code-not-open' | 'talk-open-connector-changed' | 'talk-open-connector-name-taken' | 'talk-open-connector-needs-claude-code' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-needs-claude-code' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-project-not-told' | 'talk-open-runs-elsewhere' | 'talk-open-too-long' | 'talk-open-unknown-program-file' };
     /** Types what the agent of one task said into the input line of another's, for the person to enter. */
     talk_pass: { kind: 'act'; input: TalkPassInput; shown: null; did: TalkPassed; code: 'talk-pass-agent-asks' | 'talk-pass-agent-gone' | 'talk-pass-busy' | 'talk-pass-empty' | 'talk-pass-half-typed' | 'talk-pass-just-typed' | 'talk-pass-line-not-found' | 'talk-pass-menu-stands' | 'talk-pass-no-id' | 'talk-pass-no-talk' | 'talk-pass-not-beside' | 'talk-pass-not-heard' | 'talk-pass-too-long' };
     /** Keeps a pasted picture in a private temporary folder until Atlas ends, for an agent to read. */
@@ -191,7 +191,7 @@ export type EndedTask = string;
 /**
  * Why a turn failed, as far as its agent tells.
  */
-export type FailedBy = "rate-limit" | "sign-in" | "not-allowed" | "account-on-hold" | "billing" | "request" | "no-such-model" | "server" | "too-long" | "cloud-sign-in" | "unknown";
+export type FailedBy = "rate-limit" | "sign-in" | "not-allowed" | "account-on-hold" | "billing" | "request" | "no-such-model" | "server" | "too-long" | "cloud-sign-in" | "folder-left-the-list" | "unknown";
 
 /**
  * What a tool was given under one name.
@@ -1108,7 +1108,7 @@ export type WhyHeldBack = { "kind": "reads-only" } | { "kind": "persons-words",
 /**
  * From the conversation's folder.
  */
-file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-for-a-helper" } | { "kind": "not-of-the-round" } | { "kind": "not-a-read" } | { "kind": "not-judged" };
+file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-for-a-helper" } | { "kind": "not-of-the-round" } | { "kind": "not-a-read" } | { "kind": "folder-left-the-list" } | { "kind": "not-judged" };
 
 export type WhyNoUndo = "other-conversation" | "too-slow" | "no-copy";
 

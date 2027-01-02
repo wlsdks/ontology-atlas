@@ -19,13 +19,14 @@ use turn_engine::{TalkStanding, TalkView};
 use uuid::Uuid;
 
 use super::super::operations::{TalkOpenFailure, TalkOpenInput};
-use super::super::panel_run::{OfOpening, OfTheApp, PlaceOfRun, check};
+use super::super::panel_run::{OfOpening, OfTheApp, PlaceOfRun, check, folders_of};
 use super::super::tests::act;
 use super::super::tests::panel::{PanelDesk, nothing_of_the_app};
 use super::super::tests::until;
 use super::{HandOfRun, PanelHand};
 use crate::mac_hand::{HandTool, SERVER};
 use crate::test_folder::TestFolder;
+use crate::vault::ListMoment;
 
 const DID: &str = "it was done";
 
@@ -333,6 +334,7 @@ fn has_hand(app: &OfTheApp, folder: &Path, change: impl FnOnce(&mut Value)) -> b
         id: Uuid::nil(),
         conversation: Uuid::nil(),
         account: None,
+        in_use: &folders_of(&asked, ListMoment::now()),
     };
     matches!(PanelHand::of(app, &asked, &place, of), HandOfRun::Given(..))
 }

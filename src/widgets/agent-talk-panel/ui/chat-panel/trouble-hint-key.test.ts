@@ -4,6 +4,7 @@ import en from '../../../../../messages/en.json';
 import ja from '../../../../../messages/ja.json';
 import ko from '../../../../../messages/ko.json';
 import zh from '../../../../../messages/zh.json';
+import { readTalkTrouble } from '@/features/agent-talk';
 import { troubleHintKeysOf, troubleTitleKeyOf } from './trouble-hint-key';
 
 const card = { canChooseAnotherTool: false, program: 'claude-code', failedAgain: false, areWordsBack: false, begun: false } as const;
@@ -27,6 +28,12 @@ describe('troubleHintKeysOf', () => {
     expect(troubleHintKeysOf({ ...card, trouble: { kind: 'exited' }, begun: true })).toEqual(['trouble.exited.hint', 'trouble.exited.kept']);
     expect(troubleHintKeysOf({ ...card, trouble: { kind: 'exited' }, failedAgain: true })).toEqual(['trouble.exited.hint', 'trouble.again']);
     expect(troubleHintKeysOf({ ...card, trouble: null })).toEqual(['trouble.unknown.hint']);
+  });
+
+  it('says how to go on once the folder left the list, and never New chat', () => {
+    const left = { ...card, trouble: readTalkTrouble('folder-left-the-list') };
+    expect(troubleTitleKeyOf(left)).toBe('trouble.folderLeft.title');
+    expect(troubleHintKeysOf({ ...left, failedAgain: true })).toEqual(['trouble.folderLeft.hint']);
   });
 
   it('names the buttons and the commands by the words on them, in every language', () => {

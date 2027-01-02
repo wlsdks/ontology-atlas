@@ -31,7 +31,7 @@ impl Desk {
     #[track_caller]
     fn started_on(&self, account: AccountId) -> StartedTask {
         let ask = Ask {
-            account,
+            account: account.into(),
             ..self.ask("fix login")
         };
         match self.work.start(&Turns::of_the_app(), &ask) {
@@ -220,7 +220,7 @@ fn nothing_is_made_for_an_account_that_cannot_be_opened() {
     desk.move_folder("first", "moved");
     let refused = |account: Uuid| {
         let ask = Ask {
-            account: AccountId::Own(account),
+            account: AccountId::Own(account).into(),
             ..desk.ask("fix login")
         };
         match desk.work.start(&Turns::of_the_app(), &ask) {
@@ -234,6 +234,44 @@ fn nothing_is_made_for_an_account_that_cannot_be_opened() {
     assert_eq!(refused(Uuid::new_v4()), AccountRefusal::NotListed);
     assert_eq!(desk.work.list().unwrap(), []);
     assert!(!desk.at("shop-worktrees").exists());
+}
+
+#[test]
+fn a_home_on_no_list_is_held_to_who_was_signed_in_at_the_press() {
+    let desk = Desk::new();
+    let home = desk.at("profile");
+    fs::create_dir(&home).unwrap();
+    fs::write(home.join(".claude.json"), "{}").unwrap();
+    fs::write(home.join("who"), "sam@x").unwrap();
+    let on = desk.work.accounts.of_a_session(&home).unwrap().unwrap();
+    let address = desk.work.opens_signed_in(&on, &desk.at("shop")).unwrap();
+    assert_eq!(address.as_deref(), Some("sam@x"));
+    // Somebody else signs in between the press and the start.
+    fs::write(home.join("who"), "kim@x").unwrap();
+    let ask = Ask {
+        account: on.held_to(address).unwrap(),
+        ..desk.ask("fix login")
+    };
+    let why = AccountRefusal::OtherAccount {
+        listed: Some("sam@x".into()),
+        now: Some("kim@x".into()),
+    };
+    match desk.work.start(&Turns::of_the_app(), &ask) {
+        StartAnswer::WithoutAgent {
+            why: UnopenedAgent::Account { why: told },
+            ..
+        } => assert_eq!(told, why),
+        other => panic!("{other:?}"),
+    }
+
+    // The home is listed once it is that other person's.
+    let accounts = &desk.work.accounts;
+    let found = accounts.found_one(&home).unwrap();
+    let kim = SignedIn::As(Some("kim@x".into()));
+    accounts.add(found.id, &kim, None).unwrap();
+    let task = desk.work.list().unwrap().remove(0);
+    let refused = Err(Refusal::Account { why });
+    assert_eq!(desk.work.continue_with(task.id, "", SIZE), refused);
 }
 
 /// Hands the status line of its settings what `<account's folder>.usage` holds, once `answer` is there.
@@ -356,7 +394,7 @@ impl Desk {
     #[track_caller]
     fn refused_on(&self, account: Uuid) -> (Uuid, AccountRefusal) {
         let ask = Ask {
-            account: AccountId::Own(account),
+            account: AccountId::Own(account).into(),
             ..self.ask("fix login")
         };
         let before = self.said("calls");
@@ -517,7 +555,7 @@ fn a_key_no_program_and_no_answer_start_nothing_and_signed_out_does() {
     assert_eq!(desk.work.continue_with(id, "", SIZE), refused);
     let before = desk.all_there_is();
     let ask = Ask {
-        account: AccountId::Own(account),
+        account: AccountId::Own(account).into(),
         ..desk.ask("fix login")
     };
     let answer = desk.work.start(&Turns::of_the_app(), &ask);
@@ -543,7 +581,7 @@ fn while_the_account_is_checked_the_row_says_so_and_end_stops_it() {
         let (work, ask) = (
             desk.work.clone(),
             Ask {
-                account: AccountId::Own(account),
+                account: AccountId::Own(account).into(),
                 ..desk.ask("fix login")
             },
         );
