@@ -101,7 +101,8 @@ export function couponStory(stands: CouponStands, { task, nowMs = Date.now() }: 
     task, report: "yes", checks: { runs, commands: 4, heard: "all", tookAwayAt: null, editedAt: at(isShort ? 118 : 210) },
     came: { id: "end", at: turns[0]!.endedAt!, how: { kind: "at-rest", stillRuns: "nothing" }, told: { kind: "report", report: last.told.report }, settled: stands === "works" ? "read" : "not", since: stands === "works" ? "went-on" : "nothing", lastEnded: null },
   }];
-  return { talk, asks, ends, changedAt: at(100) };
+  const files = couponFiles(at(100));
+  return { talk, asks, ends, files: stands === "works" ? [...files, fileIn("src/order/OrderDone.tsx", rowsOf([...many("+", 9), ...many("-", 2)]), { changedAt: at(26, nowMs - 41_000) })] : files };
 }
 
 const many = (sign: string, count: number) => Array.from({ length: count }, (_, at) => `${sign}line ${at}`);

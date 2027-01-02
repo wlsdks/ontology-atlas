@@ -166,6 +166,8 @@ test("loads earlier parts above without moving what is read, and says where ther
 
 test("keeps the words of the turn in view on top, and a press goes to them", async ({ page }) => {
   await openTalk(page, { talk: answeredTalk("en"), width: 1040, height: 440 });
+  await scroller(page).hover();
+  await page.mouse.wheel(0, 2_000);
   await expect(page.getByTestId("talk-pinned")).toHaveText(SAID.en.second);
   await page.getByTestId("talk-pinned").click();
   await expect(page.getByTestId("talk-pinned")).toHaveCount(0);
@@ -191,8 +193,8 @@ test("shows what happened while the person was on another screen", async ({ page
   const answer = page.getByTestId("talk-words").last();
   const [box, view] = [(await answer.boundingBox())!, (await scroller(page).boundingBox())!];
   expect(box.height, "an answer longer than the view").toBeGreaterThan(view.height);
-  await expect.poll(async () => Math.round((await answer.boundingBox())!.y - view.y), { message: "is read from its first line, under the words it answers" }).toBe(44);
-  await expect(page.getByTestId("talk-pinned")).toHaveText(SAID.en.second);
+  await expect.poll(async () => Math.round((await page.getByTestId("talk-person").last().boundingBox())!.y - view.y), { message: "is read from what was asked" }).toBe(12);
+  await expect(page.getByTestId("talk-pinned")).toHaveCount(0);
 });
 
 test("leaves the terminal in front where no conversation is heard", async ({ page }) => {
@@ -218,7 +220,7 @@ test("keeps 36 letters' width for the middle at twice the text size", async ({ p
 
 test("brings a reader back to the end when the person writes again, and not for an earlier part", async ({ page }) => {
   const now = shopTalk("en");
-  await openTalk(page, { talk: now, height: 700 });
+  await openTalk(page, { talk: now, height: 560 });
   const tell = teller(page, now);
   await scroller(page).hover();
   await page.mouse.wheel(0, -400);
