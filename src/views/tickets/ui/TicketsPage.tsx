@@ -21,6 +21,7 @@ import type { TicketSearch } from '@/shared/lib/tickets/use-ticket-search';
 import { useTicketsOfConcept } from '@/shared/lib/tickets/use-tickets-of-concept';
 import { useOpenTicket, useTickets } from '@/shared/lib/tickets/use-tickets';
 import { useWorkWithoutTicket } from '@/shared/lib/tickets/use-work-without-ticket';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { PageHeaderBar, TabBar, WaitStage } from '@/shared/ui';
 import { PageListButton, type PageListName } from '@/shared/ui/layout/page-list-button';
@@ -159,10 +160,13 @@ function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root:
   const opened = view ? null : ((named === 'relations' ? undefined : search.ticket) ?? (place === undefined ? standing : inPlace));
   // Behind a page that is no ticket the ticket that was open waits.
   const kept = opened ?? last.ticket;
+  const latestLast = useLatestRef(last);
   useEffect(() => {
     if (isRelations) return;
-    if (last.ticket !== kept || last.view !== view || last.about !== about) setLast({ ticket: kept, view, about });
-  }, [isRelations, kept, view, about, last, setLast]);
+    // Not again as `last` alone moves: a press writes it a moment before the address it leads to.
+    const { current } = latestLast;
+    if (current.ticket !== kept || current.view !== view || current.about !== about) setLast({ ticket: kept, view, about });
+  }, [isRelations, kept, view, about, latestLast, setLast]);
 
   const replaceSearch = useReplaceSearch<TicketsSearch>();
   const open = (to: TicketsSearch) => {

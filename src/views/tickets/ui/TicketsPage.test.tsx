@@ -469,12 +469,12 @@ describe('the first screen', () => {
       tickets_rule_add: sets(there, null) as never,
       tickets_rule_take_back: sets({ ...RULE, files: ['AGENTS.md'], havingIt: ['CLAUDE.md'] }, { from: ['AGENTS.md'], left: ['CLAUDE.md'] }) as never,
     }, invoke.now);
-    const { router } = await show();
+    await show();
     fireEvent.click(await screen.findByTestId('tickets-rule-add'));
     const notice = (await screen.findByText('AGENTS.md와 CLAUDE.md에 규칙을 더했어요')).closest('li')!;
     fireEvent.click(screen.getByTestId('tickets-first-write'));
     await waitFor(() => expect(screen.queryByTestId('tickets-empty')).toBeNull());
-    await act(async () => router.history.back());
+    fireEvent.click(await screen.findByRole('button', { name: ko.tickets.newTicket.cancel }));
     await screen.findByTestId('tickets-rule-take-back');
     fireEvent.click(within(notice).getByRole('button', { name: '되돌리기' }));
     expect(await screen.findByText(/AGENTS\.md에서 규칙을 뺐어요\. CLAUDE\.md에 더한 글은/)).toBeTruthy();
