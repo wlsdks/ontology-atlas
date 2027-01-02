@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use std::time::{Duration, SystemTime};
@@ -38,6 +39,36 @@ pub enum SignedIn {
     Unknown,
     /// What opens as the tool names a folder itself, whatever Atlas chose.
     AsTheShellDecides,
+}
+
+/// What an agent opens on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OpensOn {
+    Listed(AccountId),
+    /// The config home a session ran in, which is on no list. Only that session's conversation goes on with it.
+    HomeOfASession(Account),
+}
+
+impl From<AccountId> for OpensOn {
+    fn from(id: AccountId) -> Self {
+        Self::Listed(id)
+    }
+}
+
+impl OpensOn {
+    /// A session's home is held to the address the tool named, as no list holds it to one. None where it named none.
+    #[must_use]
+    pub fn held_to(self, address: Option<String>) -> Option<Self> {
+        let Self::HomeOfASession(account) = self else {
+            return Some(self);
+        };
+        let address = address?;
+        Some(Self::HomeOfASession(Account {
+            name: address.clone(),
+            address: Some(address),
+            ..account
+        }))
+    }
 }
 
 /// A folder that may hold an account and is not on the list. Its id asks about it and adds it.
@@ -207,6 +238,8 @@ struct Memory {
     of_the_shell: Vec<AccountId>,
     /// Where the tool last said that nobody is signed in, and when.
     signed_out: Vec<(AccountId, i64)>,
+    /// The homes on no list that sessions ran in, by folder.
+    of_sessions: HashMap<String, Uuid>,
     /// The folders tasks run on, which may be of accounts that left the list.
     of_tasks: Vec<String>,
     /// The accounts whose last answer brought no figure.
@@ -504,16 +537,44 @@ impl Accounts {
     }
 
     /// The account a task is to open on: None for the terminal's own.
-    pub fn to_open(&self, id: AccountId) -> Result<Option<Account>, Refusal> {
-        let AccountId::Own(id) = id else {
-            return Ok(None);
+    pub fn to_open(&self, on: &OpensOn) -> Result<Option<Account>, Refusal> {
+        let account = match on {
+            OpensOn::Listed(AccountId::Terminal) => return Ok(None),
+            OpensOn::Listed(AccountId::Own(id)) => {
+                let listed = self.load()?.find(*id).cloned();
+                listed.ok_or(Refusal::NotListed)?
+            }
+            OpensOn::HomeOfASession(account) => account.clone(),
         };
-        let account = self.load()?.find(id).cloned().ok_or(Refusal::NotListed)?;
         if !is_there(&account.folder) {
             return Err(Refusal::FolderGone);
         }
         self.is_of_a_task(&account.folder);
         Ok(Some(account))
+    }
+
+    /// What a session that ran with the config home `home` goes on with. None where no account is there. A home on
+    /// no list keeps its id for this run, and never the one it would be listed by: whoever is signed in once it is
+    /// listed may be someone else.
+    pub fn of_a_session(&self, home: &Path) -> Result<Option<OpensOn>, Refusal> {
+        let is_its = |account: &&Account| is_same_folder(Path::new(&account.folder), home);
+        let listed = self.load()?.accounts;
+        if let Some(account) = listed.iter().find(is_its) {
+            return Ok(Some(AccountId::Own(account.id).into()));
+        }
+        let Some(folder) = home.to_str().filter(|folder| is_there(folder)) else {
+            return Ok(None);
+        };
+        let mut memory = self.memory();
+        let id = memory.of_sessions.entry(folder.into());
+        let id = *id.or_insert_with(Uuid::new_v4);
+        Ok(Some(OpensOn::HomeOfASession(Account {
+            id,
+            name: folder.into(),
+            folder: folder.into(),
+            address: None,
+            later: Map::new(),
+        })))
     }
 
     /// An account that is kept elsewhere, as the list has it now. One that left the list stays as it was.

@@ -16,7 +16,7 @@ mod kept_usage;
 
 pub use account_list::{Account, AccountId, Unreadable};
 pub use accounts::{
-    AccountRow, Accounts, Chosen, FoundFolder, Listed, MOST_ACCOUNTS, Refusal, SignedIn,
+    AccountRow, Accounts, Chosen, FoundFolder, Listed, MOST_ACCOUNTS, OpensOn, Refusal, SignedIn,
 };
 pub use folders::is_an_account_folder;
 pub use kept_usage::{Figures, Limit, Usage};

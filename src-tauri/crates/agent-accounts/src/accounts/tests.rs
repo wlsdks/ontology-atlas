@@ -224,11 +224,11 @@ fn a_moved_folder_is_gone_until_it_is_picked_again_with_the_same_account_or_nobo
     let accounts = &desk.accounts;
     let id = desk.add("work", "sam@x");
     let work = AccountId::Own(id);
-    assert!(accounts.to_open(work).unwrap().is_some());
+    assert!(accounts.to_open(&work.into()).unwrap().is_some());
     fs::rename(desk.at("work"), desk.at("moved")).unwrap();
     // A tool that ran at the old path since made a folder there.
     fs::create_dir(desk.at("work")).unwrap();
-    assert_eq!(accounts.to_open(work), Err(Refusal::FolderGone));
+    assert_eq!(accounts.to_open(&work.into()), Err(Refusal::FolderGone));
     assert_eq!(accounts.folder_to_ask_in(work), Err(Refusal::FolderGone));
     assert!(!accounts.list(None).unwrap().accounts[1].folder_is_there);
 
@@ -246,7 +246,7 @@ fn a_moved_folder_is_gone_until_it_is_picked_again_with_the_same_account_or_nobo
         Err(Refusal::NotKnown)
     );
     accounts.repick(id, &moved, &SignedIn::Nobody).unwrap();
-    let account = accounts.to_open(work).unwrap().unwrap();
+    let account = accounts.to_open(&work.into()).unwrap().unwrap();
     assert_eq!(account.folder, moved);
     // Whoever signs in there next is held against the account's own address.
     let before = Some("sam@x".to_owned());
@@ -283,7 +283,7 @@ fn an_account_s_folder_is_the_same_after_all_that_is_done_with_it() {
     accounts.rename(AccountId::Own(id), "Work").unwrap();
     accounts.open_new_tasks_on(work).unwrap();
     accounts.use_in_project(work, &project).unwrap();
-    accounts.to_open(work).unwrap();
+    accounts.to_open(&work.into()).unwrap();
     accounts.take_off(id).unwrap();
     accounts.put_back(id).unwrap();
     accounts.take_off(id).unwrap();
@@ -365,7 +365,10 @@ fn a_newer_list_is_kept_as_it_is() {
     let why = Unreadable::WrittenByNewerAtlas;
     let lost = Refusal::ListLost { why };
     assert_eq!(desk.accounts.list(None), Err(lost.clone()));
-    assert_eq!(desk.accounts.to_open(AccountId::Own(id)), Err(lost.clone()));
+    assert_eq!(
+        desk.accounts.to_open(&AccountId::Own(id).into()),
+        Err(lost.clone())
+    );
     assert_eq!(desk.accounts.rename(AccountId::Own(id), "x"), Err(lost));
     assert_eq!(fs::read_to_string(&file).unwrap(), newer);
 }
@@ -729,4 +732,35 @@ fn an_account_is_signed_out_until_it_answers_or_says_who_is_there() {
     accounts.told(id, &SignedIn::Nobody).unwrap();
     accounts.told(id, &signed_in("old@x")).unwrap();
     assert!(!accounts.is_signed_out(id));
+}
+
+#[test]
+fn a_session_goes_on_in_its_own_home_whether_or_not_that_is_listed() {
+    let desk = Desk::new();
+    let listed = desk.add("listed", "sam@x");
+    let of = |name: &str| desk.accounts.of_a_session(&desk.at(name)).unwrap();
+    assert_eq!(of("listed"), Some(AccountId::Own(listed).into()));
+
+    let home = desk.account_folder("profile");
+    let on = of("profile").unwrap();
+    assert_eq!(of("profile").as_ref(), Some(&on), "it keeps its id");
+    assert_eq!(on.clone().held_to(None), None, "nobody is named");
+    let on = on.held_to(Some("kim@x".into())).unwrap();
+    let account = desk.accounts.to_open(&on).unwrap().unwrap();
+    assert_eq!(Path::new(&account.folder), home);
+    assert_eq!(account.address.as_deref(), Some("kim@x"));
+    let found = desk.accounts.found_one(&home).unwrap();
+    assert_ne!(found.id, account.id, "listed later, it is another account");
+    let accounts = desk.accounts.list(None).unwrap().accounts;
+    assert_eq!(accounts.len(), 2, "nothing is put on the list");
+
+    fs::remove_file(home.join(".claude.json")).unwrap();
+    assert_eq!(desk.accounts.to_open(&on), Err(Refusal::FolderGone));
+    assert_eq!(of("profile"), None);
+
+    // Nobody knows whether a lost list held it to someone.
+    desk.account_folder("profile");
+    fs::write(desk.at("data/accounts.json"), "{").unwrap();
+    let lost = desk.accounts.of_a_session(&home);
+    assert!(matches!(lost, Err(Refusal::ListLost { .. })), "{lost:?}");
 }

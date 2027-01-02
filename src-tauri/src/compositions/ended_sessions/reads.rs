@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::agent_sessions::{EndedSession, NotEnded, RanWith, conversation_found_with, ran_with};
-use agent_accounts::{AccountId, Accounts};
+use agent_accounts::{AccountId, Accounts, OpensOn};
 use confined_files::verbatim;
 use started_work::StartedWork;
 
@@ -11,7 +11,7 @@ use super::failure::EndedSessionFailure;
 /// The session that ran as a process, once no program has its conversation open.
 type EndedOf = dyn Fn(u32) -> Result<EndedSession, NotEnded> + Send + Sync;
 
-type AccountOf = fn(&EndedSession, &Path) -> Result<AccountId, EndedSessionFailure>;
+type AccountOf = fn(&EndedSession, &Path) -> Result<OpensOn, EndedSessionFailure>;
 
 #[derive(Clone)]
 pub(crate) struct Reads {
@@ -30,22 +30,19 @@ impl Reads {
     }
 }
 
-/// The account the session ran with, where Atlas opens it: gone on with on another one, what was said would
-/// be sent with that one's sign-in.
+/// The account the session ran with, on the list or not: gone on with on another one, what was said would be
+/// sent with that one's sign-in.
 pub(crate) fn account_it_ran_with(
     ended: &EndedSession,
     worktree: &Path,
-) -> Result<AccountId, EndedSessionFailure> {
+) -> Result<OpensOn, EndedSessionFailure> {
     let terminals = machine_calls::home::home_folder().map(|home| home.join(".claude"));
-    let is_its = |folder: &Path| is_same_place(folder, &ended.home);
-    let account = if terminals.is_some_and(|folder| is_its(&folder)) {
-        AccountId::Terminal
+    let account = if terminals.is_some_and(|folder| is_same_place(&folder, &ended.home)) {
+        AccountId::Terminal.into()
     } else {
-        let listed = Accounts::of_the_app().list(None);
-        let listed = listed.map_err(|_| EndedSessionFailure::NotOpened)?;
-        let mut accounts = listed.accounts.into_iter();
-        let its = accounts.find(|one| one.folder.as_ref().is_some_and(|at| is_its(Path::new(at))));
-        its.ok_or(EndedSessionFailure::OtherAccount)?.id
+        let its = Accounts::of_the_app().of_a_session(&ended.home);
+        let its = its.map_err(|_| EndedSessionFailure::NotOpened)?;
+        its.ok_or(EndedSessionFailure::AccountGone)?
     };
     let file = conversation_found_with(&ended.home, worktree, ended.session);
     match ran_with(&file.ok_or(EndedSessionFailure::NoConversation)?) {
@@ -69,8 +66,11 @@ mod tests {
     use super::*;
     use crate::test_folder::TestFolder;
 
+    const WITH_A_SIGN_IN: &str =
+        r#"{"type":"api-request-route","provider":"anthropic","credential":"login"}"#;
+
     #[test]
-    fn it_goes_on_with_no_other_account_than_its_own() {
+    fn it_goes_on_with_the_home_it_ran_in_and_no_other_account() {
         let root = TestFolder::canonical("ended-session-account");
         let home = root.join("a home Atlas does not list");
         let worktree = Path::new("/code/shop");
@@ -81,8 +81,14 @@ mod tests {
         };
         let conversation = format!("projects/-code-shop/{}.jsonl", ended.session);
         fs::create_dir_all(home.join("projects/-code-shop")).unwrap();
-        fs::write(home.join(conversation), "").unwrap();
+        fs::write(home.join(conversation), WITH_A_SIGN_IN).unwrap();
         let refused = account_it_ran_with(&ended, worktree);
-        assert_eq!(refused, Err(EndedSessionFailure::OtherAccount));
+        assert_eq!(refused, Err(EndedSessionFailure::AccountGone));
+
+        fs::write(home.join(".claude.json"), "{}").unwrap();
+        let Ok(OpensOn::HomeOfASession(its)) = account_it_ran_with(&ended, worktree) else {
+            panic!("it goes on");
+        };
+        assert_eq!(Path::new(&its.folder), home);
     }
 }
