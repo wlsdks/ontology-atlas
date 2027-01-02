@@ -22,6 +22,7 @@ import { BootFrameRemover } from './BootFrameRemover';
 import { LeaveQuestion } from './LeaveQuestion';
 import { LocaleDocumentChrome } from './LocaleDocumentChrome';
 import { PressedSessionArrival } from './PressedSessionArrival';
+import { WhileClosedArrival } from './WhileClosedArrival';
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -64,6 +65,7 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
                   <AgentTalkPanelKeeper />
                   <VaultAgentConversationKeeper />
                   <PressedSessionArrival />
+                  <WhileClosedArrival />
                   <LeaveQuestion />
                   <BackClosesLayer />
                   <TalkProvider>

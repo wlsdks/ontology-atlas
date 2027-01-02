@@ -1686,5 +1686,39 @@
       "withOpen": "開いているセッションとメッセージをやり取りしました",
       "since": "直近15分"
     }
+  },
+  "whileClosed": {
+    "tab": "終了していた間",
+    "close": "「終了していた間」を閉じる",
+    "title": "Atlas が終了していた {age}",
+    "closedAt": "{time} 終了",
+    "openedAt": "{time} 再開",
+    "now": {
+      "waitsSince": "{time} から返事を待っています",
+      "waits": "返事を待っています",
+      "failedAt": "{time} にエラーで止まりました",
+      "failed": "エラーで止まりました",
+      "stoppedAt": "{time} に止まりました",
+      "stopped": "止まりました",
+      "finishedAt": "{time} に終わりました",
+      "finished": "終わりました",
+      "left": "エージェントが終了しました",
+      "works": "作業しています"
+    },
+    "does": {
+      "answer": "ターミナルで答える",
+      "goOn": "続ける",
+      "see": "変更を見る",
+      "open": "タスクを開く"
+    },
+    "goOnWords": "エラーで作業が途中で止まりました。どこまで終わったかを先に確認してから続けてください。",
+    "moreFiles": "ほか {count} ファイル",
+    "asked": {
+      "waitsFor": "{age}前から返事を待っています。",
+      "waits": "返事を待っています。",
+      "meanwhile": "Atlas が終了していた間の {time} に質問しました。下のターミナルで答えてください。",
+      "before": "Atlas を終了する前の {time} に質問しました。下のターミナルで答えてください。",
+      "unknown": "下のターミナルで答えてください。"
+    }
   }
 }

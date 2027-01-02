@@ -8,6 +8,7 @@ import { cn } from '@/shared/lib/cn';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { computerPanel, useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
+import { useWhileClosedPage } from '@/shared/lib/started-work/while-closed';
 import { isUngranted, isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { Button, PageHeaderBar, RouteLoadingFallback } from '@/shared/ui';
@@ -79,6 +80,11 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
     computerPanel.open();
     replaceSearch(previous => ({ ...previous, view: undefined }));
   }, [asksComputer, replaceSearch]);
+  // Put away, or kept in an address of an earlier run: Work itself stands there.
+  const isPageGone = useWhileClosedPage() === null && search.view === 'while-closed';
+  useEffect(() => {
+    if (isPageGone) replaceSearch(previous => ({ ...previous, view: undefined }));
+  }, [isPageGone, replaceSearch]);
   const shownRoot = useRef(root);
   useEffect(() => {
     if (root === null || root === shownRoot.current) return;
@@ -107,7 +113,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
 
   /** A folder that cannot be read takes the place of a new task alone: the tasks started before stay in reach. */
   const beside = (page: ReactNode, says: string, { isGranted = true, opensTerminal = false } = {}) =>
-    <StartedTasks home={home} showsWork={search.view === undefined || asksComputer || (isGranted && search.view !== 'worktrees')} isWhereArrived={isWhereArrived} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void choose()} unusable={{ says, isGranted, opensTerminal, withoutTasks: page, unknown: stagePage(null) }} />;
+    <StartedTasks home={home} showsWork={search.view === undefined || search.view === 'while-closed' || asksComputer || (isGranted && search.view !== 'worktrees')} isWhereArrived={isWhereArrived} root={root ?? ''} vaultRoot={vaultRoot} search={search} onChooseFolder={() => void choose()} unusable={{ says, isGranted, opensTerminal, withoutTasks: page, unknown: stagePage(null) }} />;
 
   // The exported page and the first client frame hold the header alone; the bridge answers after hydration.
   if (!native || !rootKnown) return stagePage(null);

@@ -8,8 +8,8 @@ export const PLAIN_ADDRESS: MonitorAddress = { tab: 'sessions', session: null, t
 export function addressOf(search: MonitorSearch): MonitorAddress {
   const session = search.session ?? null;
   // `resources` names no screen: it opens the panel of this computer over the tasks.
-  if (search.view !== 'worktrees') return { tab: 'sessions', session, task: search.task ?? null };
-  return { tab: 'worktrees', session, task: null };
+  if (search.view !== 'worktrees' && search.view !== 'while-closed') return { tab: 'sessions', session, task: search.task ?? null };
+  return { tab: search.view, session, task: null };
 }
 
 /** The query that says `address`, over `previous` so a key another screen owns survives. The task named there stays until a place opens: only `nameTask` writes one. */

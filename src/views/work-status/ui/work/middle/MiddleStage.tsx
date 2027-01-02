@@ -37,6 +37,8 @@ export interface MiddleStageProps {
   focus: TypingFocus;
   file: ReturnType<typeof useOpenFile>;
   newTask: NewTaskPage;
+  /** Over the agent's terminal, where it asked while Atlas was closed. */
+  askedMeanwhile: ReactNode;
   passing: Passing | null;
   terminalTab: ReturnType<typeof useTerminalTab>;
   nameOf: (row: TaskRow) => string;
@@ -51,7 +53,7 @@ export interface MiddleStageProps {
 }
 
 /** What stands in the middle: a browser tab, a session of another terminal, the open task, or the project's own folder with the page of a new task over it. */
-export function MiddleStage({ monitor, renamed, state, open: { elsewhere, row, isNothingChosen }, front, opening, standings, middle, focus, file, newTask, passing, terminalTab, nameOf, projectNameOf, isUnheard, idPrefix, nextStep, changedElsewhere, onChooseFolder }: MiddleStageProps) {
+export function MiddleStage({ monitor, renamed, state, open: { elsewhere, row, isNothingChosen }, front, opening, standings, middle, focus, file, newTask, askedMeanwhile, passing, terminalTab, nameOf, projectNameOf, isUnheard, idPrefix, nextStep, changedElsewhere, onChooseFolder }: MiddleStageProps) {
   const { nowMs } = monitor;
   const { project, tabs } = front;
   const { webTab, web, plain, agentId, agentTalk, isInTalk, record, subagentsNow } = middle;
@@ -78,6 +80,7 @@ export function MiddleStage({ monitor, renamed, state, open: { elsewhere, row, i
     return (
       <PassingContext value={passing}>
         <NextStepRow value={nextStep}>
+          {askedMeanwhile}
           <TaskStage
             key={task.id}
             task={task}

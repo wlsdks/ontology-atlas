@@ -262,8 +262,8 @@ export type MeasuresSearch = ScreenSearch<typeof measuresFields>;
 
 export const measuresSearch = screenSearch(measuresFields);
 
-/** Monitor's tabs an address names; Sessions is the plain address. */
-export const MONITOR_VIEWS = ["resources", "worktrees"] as const;
+/** Monitor's tabs an address names; Sessions is the plain address. `while-closed` tells what the agents did without Atlas. */
+export const MONITOR_VIEWS = ["resources", "worktrees", "while-closed"] as const;
 /** The chart of this computer while it stood in Work: read only so the route can answer it (`retired-work-chart.ts`). */
 export const RETIRED_WORK_CHART_VIEW = "timeline";
 

@@ -81,12 +81,12 @@ function useLastWrittenIn() {
 
 /**
  * Rust holds a quit back only while it knows there is something to ask about, and asks here first. Answers whether it
- * can also quit once the agents are done, and `goesOn`, whether they go on without Atlas once it does.
+ * can also quit once the agents are done, and `goesOnRef`, whether they go on without Atlas once it does.
  */
 function useQuitAsks() {
   const language = useLocale();
   const [canEndWhenDone, setCanEndWhenDone] = useState(false);
-  const goesOn = useRef(false);
+  const goesOnRef = useRef(false);
   useEffect(() => knowForClosedWindow({ language }), [language]);
   useEffect(() => {
     const tell = () => void tellQuitAsks();
@@ -96,10 +96,10 @@ function useQuitAsks() {
   }, []);
   useEffect(() => followQuitAsks((canEnd) => {
     setCanEndWhenDone(canEnd);
-    goesOn.current = goesOnAfterQuit() && agentsAfterQuitPreference.read() === 'goOn';
-    endAsking('quit', () => answerQuit(goesOn.current ? 'leaveAtWork' : 'quit'), () => answerQuit('stay'));
+    goesOnRef.current = goesOnAfterQuit() && agentsAfterQuitPreference.read() === 'goOn';
+    endAsking('quit', () => answerQuit(goesOnRef.current ? 'leaveAtWork' : 'quit'), () => answerQuit('stay'));
   }), []);
-  return { canEndWhenDone, goesOn };
+  return { canEndWhenDone, goesOnRef };
 }
 
 /**
@@ -113,7 +113,7 @@ export function LeaveQuestion() {
   const unsaved = useSyncExternalStore(subscribeUnsavedText, hasUnsavedText, () => false);
   const closing = useSyncExternalStore(subscribeUnsavedText, askedClose, () => null);
   const ending = useSyncExternalStore(subscribeUnsavedText, askedEnding, () => null);
-  const { canEndWhenDone, goesOn } = useQuitAsks();
+  const { canEndWhenDone, goesOnRef } = useQuitAsks();
   const move = useBlocker({
     shouldBlockFn: asksAbout,
     withResolver: true,
@@ -184,7 +184,7 @@ export function LeaveQuestion() {
           rows={agents}
           onStay={stay}
           onEnd={(goOn) => {
-            goesOn.current = goOn;
+            goesOnRef.current = goOn;
             leave();
           }}
         >

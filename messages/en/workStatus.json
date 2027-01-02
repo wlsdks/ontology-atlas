@@ -1686,5 +1686,39 @@
       "withOpen": "Wrote with the session you have open",
       "since": "last 15 minutes"
     }
+  },
+  "whileClosed": {
+    "tab": "While closed",
+    "close": "Close While closed",
+    "title": "Atlas was closed for {age}",
+    "closedAt": "{time} closed",
+    "openedAt": "{time} opened",
+    "now": {
+      "waitsSince": "Waiting for you since {time}",
+      "waits": "Waiting for you",
+      "failedAt": "Stopped with an error at {time}",
+      "failed": "Stopped with an error",
+      "stoppedAt": "Stopped at {time}",
+      "stopped": "Stopped",
+      "finishedAt": "Finished at {time}",
+      "finished": "Finished",
+      "left": "The agent has exited",
+      "works": "Working"
+    },
+    "does": {
+      "answer": "Answer in terminal",
+      "goOn": "Continue",
+      "see": "See changes",
+      "open": "Open task"
+    },
+    "goOnWords": "An error stopped your work partway. Check how far you got first, then continue.",
+    "moreFiles": "{count, plural, one {# more file} other {# more files}}",
+    "asked": {
+      "waitsFor": "Waiting for you for {age}.",
+      "waits": "Waiting for you.",
+      "meanwhile": "It asked at {time}, while Atlas was closed. Answer in the terminal below.",
+      "before": "It asked at {time}, before Atlas closed. Answer in the terminal below.",
+      "unknown": "Answer in the terminal below."
+    }
   }
 }

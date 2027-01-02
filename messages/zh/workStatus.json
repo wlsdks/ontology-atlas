@@ -1686,5 +1686,39 @@
       "withOpen": "与当前打开的会话互发过消息",
       "since": "最近 15 分钟"
     }
+  },
+  "whileClosed": {
+    "tab": "关闭期间",
+    "close": "关闭“关闭期间”",
+    "title": "Atlas 关闭了 {age}",
+    "closedAt": "{time} 退出",
+    "openedAt": "{time} 重新打开",
+    "now": {
+      "waitsSince": "从 {time} 起等你回答",
+      "waits": "在等你回答",
+      "failedAt": "{time} 因错误停止",
+      "failed": "因错误停止",
+      "stoppedAt": "{time} 停止",
+      "stopped": "已停止",
+      "finishedAt": "{time} 完成",
+      "finished": "已完成",
+      "left": "智能体已退出",
+      "works": "正在工作"
+    },
+    "does": {
+      "answer": "在终端回答",
+      "goOn": "继续",
+      "see": "查看更改",
+      "open": "打开任务"
+    },
+    "goOnWords": "工作因错误中途停止了。请先确认做到了哪里，再继续。",
+    "moreFiles": "还有 {count} 个文件",
+    "asked": {
+      "waitsFor": "已等你回答 {age}。",
+      "waits": "在等你回答。",
+      "meanwhile": "它在 Atlas 关闭期间的 {time} 提问。请在下面的终端回答。",
+      "before": "它在 Atlas 退出前的 {time} 提问。请在下面的终端回答。",
+      "unknown": "请在下面的终端回答。"
+    }
   }
 }

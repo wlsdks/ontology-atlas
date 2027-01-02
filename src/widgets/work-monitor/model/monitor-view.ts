@@ -8,7 +8,7 @@ import type { SessionListStatus } from '@/shared/lib/work-status/use-agent-sessi
 import type { TaskSessions } from './use-task-sessions';
 import type { WorktreeLoadState } from './use-worktree-load';
 
-export type MonitorTab = 'sessions' | 'worktrees';
+export type MonitorTab = 'sessions' | 'worktrees' | 'while-closed';
 
 /** `null`: neutral, session 6 and up. */
 export type SessionHue = 1 | 2 | 3 | 4 | 5 | null;

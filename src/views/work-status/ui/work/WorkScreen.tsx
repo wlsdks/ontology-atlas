@@ -1,9 +1,10 @@
-import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useConceptTitles } from '@/entities/vault-session';
 import { standsIn } from '@/features/projects-folder';
 import { useSavedRules, versionToAskAbout } from '@/shared/lib/started-work/saved-rules';
+import { useMeanwhileOf, useWhileClosedPage } from '@/shared/lib/started-work/while-closed';
 import { useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { useTellTheBar } from '@/shared/lib/work-status/work-in-the-bar';
@@ -50,7 +51,7 @@ import { useMiddle } from './middle/use-middle';
 import { NewProjectDialog } from './new-project/NewProjectDialog';
 import { useKeepLastTask } from './open/last-task';
 import { useOpening } from './open/use-opening';
-import { useSeenInView, useWhatIsOpen } from './open/use-what-is-open';
+import { type TaskRow, useSeenInView, useWhatIsOpen } from './open/use-what-is-open';
 import { useListWidth } from './panels/list-width';
 import { usePanels } from './panels/use-panels';
 import { usePassing } from './pass/use-passing';
@@ -61,12 +62,14 @@ import { TaskSubagents } from './result/TaskSubagents';
 import { usePanelOrder } from './result/use-panel-order';
 import { glyphOf, isAtRest } from './row-line';
 import { useNewTaskPage } from './start/use-new-task-page';
-import { useTaskInTalk } from './talk/use-agent-talk';
+import { showTerminalOf, useTaskInTalk } from './talk/use-agent-talk';
 import { useTerminalTab } from './terminals/ProjectTabs';
 import { useProjectInFront } from './terminals/use-project-in-front';
 import { isTidiedAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { useTaskChanges } from './use-task-changes';
 import { useTreesWords } from './use-trees-words';
+import { AskedMeanwhile } from './while-closed/AskedMeanwhile';
+import { WhileClosedStage } from './while-closed/WhileClosedStage';
 import { WorkList } from './WorkList';
 
 /** Of the open tabs and their panels. */
@@ -98,6 +101,8 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const projectNameOf = (path: string) => projects?.nameOf(path) ?? folderName(path);
   const open = useWhatIsOpen({ monitor, state, work });
   const { place, elsewhere, row, task, chosen } = open;
+  const isBoard = place === 'worktrees';
+  const whileClosed = useWhileClosedPage();
   const isUsable = unusable === undefined;
   const front = useProjectInFront({ monitor, state, work, root, projects, open, isUsable, opensTerminalStill: unusable?.opensTerminal === true });
   const terminalTab = useTerminalTab();
@@ -225,6 +230,21 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const askedVersion = versionToAskAbout(useSavedRules(tried?.repository ?? null, tried?.id), tried);
   const keepRules = tried?.model && askedVersion !== null ? <KeepRulesAsk key={tried.id} project={tried.repository} model={tried.model} version={askedVersion} /> : null;
 
+  const seesChangesOf = useRef<string | null>(null);
+  const showWantedChanges = useEffectEvent(() => {
+    if (task === null || seesChangesOf.current === null) return;
+    const isWanted = seesChangesOf.current === task.id;
+    const path = firstToRead ?? filesInOrder[0];
+    if (isWanted && path === undefined) return;
+    seesChangesOf.current = null;
+    if (isWanted && path !== undefined) file.press(path);
+  });
+  useEffect(() => showWantedChanges(), [task?.id, arranged]);
+
+  const did = useMeanwhileOf(task?.id ?? null);
+  const stillAsks = did !== null && row !== null && did.did.did.kind === 'asks' && standings.waits(row) ? did.did.did : null;
+  const askedMeanwhile = did && stillAsks && !isInTalk && !isCovered ? <AskedMeanwhile askedAtMs={stillAsks.askedAt === null ? null : Date.parse(stillAsks.askedAt)} closedAtMs={Date.parse(did.closedAt)} nowMs={nowMs} /> : null;
+
   const isUnusable = unusable !== undefined && !unusable.opensTerminal && !projects && !state.tasks?.length;
   useNewTaskKey(isUnusable, opening.startNew);
   const pickerTitle = useTranslations('codeFolder')('pickerTitle');
@@ -281,7 +301,28 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
       nameRef={nameButton}
     />
   );
-  const board = place ? (
+  const meanwhile = place === 'while-closed' ? (
+    <Area left={stands.list ? 'pane' : 'sheet'} right="sheet" className="flex-1">
+      {whileClosed && open.isKnown ? (
+        <WhileClosedStage
+          of={whileClosed}
+          rows={work.rows.filter((one) => one.kind === 'task' && state.takenOffAtMs[one.key] === undefined) as TaskRow[]}
+          standings={standings}
+          nameOf={nameOf}
+          changesOf={(one) => changesOf(one.task)}
+          nowMs={nowMs}
+          onOpen={(one, act) => {
+            seesChangesOf.current = act === 'see' ? one.key : null;
+            const terminal = agentTerminalOf(one.task);
+            if (act === 'answer' && terminal) showTerminalOf(terminal.id);
+            if (act !== 'open') workDesk.showTerminal(one.key, null);
+            opening.openRow(one);
+          }}
+        />
+      ) : null}
+    </Area>
+  ) : null;
+  const board = isBoard ? (
     <BoardStage
       monitor={renamed}
       agents={[...work.rows, ...[...work.elsewhere, ...work.inside].map((session): WorkRow => ({ kind: 'session', key: session.key, session }))]
@@ -304,7 +345,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
     <main id="main" ref={page} style={{ '--work-list-w': `${listWidth.width}px` } as CSSProperties} onFocus={focus.onFocus} onBlur={focus.onBlur} onKeyDownCapture={file.stopHeldKey} data-work-status-surface data-work-screen aria-busy={!open.isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
       <PageHeaderBar title={t('screen')} columns={{ from: listWidth.width + LIST_BUTTON_X - 8, content: head }} />
       <div className="flex min-h-0 flex-1">
-        {stands.list && !place ? (
+        {stands.list && !isBoard ? (
           <WorkList
             ref={listRef}
             monitor={monitor}
@@ -347,7 +388,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
             onDrawn={workDesk.sawRows}
           />
         ) : null}
-        {board ?? <div className="flex min-w-0 flex-1">
+        {board ?? meanwhile ?? <div className="flex min-w-0 flex-1">
           <Area left={stands.list ? 'pane' : 'sheet'} right={stands.result && hasResultBeside ? 'pane' : 'sheet'} className="flex-1">
             <MiddleStage
               monitor={monitor}
@@ -361,6 +402,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
               focus={focus}
               file={file}
               newTask={newTask}
+              askedMeanwhile={askedMeanwhile}
               passing={passing}
               terminalTab={terminalTab}
               nameOf={nameOf}

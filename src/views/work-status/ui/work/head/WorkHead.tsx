@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { standsIn } from '@/features/projects-folder';
 import { cn } from '@/shared/lib/cn';
+import { putWhileClosedAway, useWhileClosedPage } from '@/shared/lib/started-work/while-closed';
 import { IconButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { runsAgent, waitsForPerson, WorkStatusReads, type Monitor, type SessionListLine, type WorkRow } from '@/widgets/work-monitor';
@@ -21,6 +22,7 @@ import { PanelButton } from '../panels/PanelButton';
 import type { Panels } from '../panels/use-panels';
 import { TalkSwitch } from '../talk/TalkSwitch';
 import { ProjectTabs } from '../terminals/ProjectTabs';
+import { WhileClosedTab } from '../while-closed/WhileClosedTab';
 import { TaskTabs } from '../terminals/TaskTabs';
 import type { ProjectInFront } from '../terminals/use-project-in-front';
 import { NAME_CLASS } from '../work-classes';
@@ -73,20 +75,32 @@ export function WorkHead({ monitor, state, root, projects, open: { place, openTa
   const { nowMs, go } = monitor;
   const { project } = front;
   const { web, plain, webTab, inSight, agentTalk, isCovered, canChoosePlace } = middle;
+  const isBoard = place === 'worktrees';
+  const hasPage = Boolean(useWhileClosedPage());
   const behind = rows.find(({ key }) => key === openTask);
   const waiting = stands.list ? [] : rows.filter((one) => one.key !== chosen && waitsForPerson(one.session));
   const longest = waiting[0];
   const standsHere = row && standsOf(row);
   return (
     <>
-      {place ? null : (
+      {isBoard ? null : (
         <div className="absolute inset-y-0 flex items-center" style={{ left: `calc(var(--work-list-w) + ${LIST_BUTTON_X}px)` }}>
           <PanelButton ref={listButtonRef} panel="list" isOpen={stands.list} onPress={() => fold('list')} />
         </div>
       )}
       <div className="absolute inset-y-0 right-2 flex items-center gap-4" style={{ left: `calc(var(--work-list-w) + ${HEAD_X}px)` }}>
-        {hasBoard ? <BoardTab isOpen={place !== null} onPress={() => go.openTab(place ? 'sessions' : 'worktrees')} /> : null}
-        {place ? <BackTab name={behind ? nameOf(behind) : projectNameOf(project)} onPress={() => go.openTab('sessions')} /> : null}
+        {hasBoard ? <BoardTab isOpen={isBoard} onPress={() => go.openTab(isBoard ? 'sessions' : 'worktrees')} /> : null}
+        {hasPage ? (
+          <WhileClosedTab
+            isOpen={place === 'while-closed'}
+            onPress={() => go.openTab(place === 'while-closed' ? 'sessions' : 'while-closed')}
+            onClose={() => {
+              if (place === 'while-closed') go.openTab('sessions');
+              putWhileClosedAway();
+            }}
+          />
+        ) : null}
+        {isBoard ? <BackTab name={behind ? nameOf(behind) : projectNameOf(project)} onPress={() => go.openTab('sessions')} /> : null}
         {row && task ? (
           <TaskTabs
             key={task.id}
@@ -112,9 +126,9 @@ export function WorkHead({ monitor, state, root, projects, open: { place, openTa
         <span className="flex-1" />
         <SizeOffer terminal={inSight && (plain || !middle.isInTalk) ? workDesk.terminal(inSight) : front.isLarge && !webTab && front.tabs.shown ? projectDesk.terminal(front.tabs.shown) : null} />
         {front.isLarge ? <IconButton label={t('start.shrink')} title={t('start.shrink')} size="md" data-testid="work-terminal-shrink" onClick={() => opening.startNew()}><Minimize2 size={ICON_SIZE.md} aria-hidden /></IconButton> : null}
-        {place ? <BoardCleanup monitor={monitor} /> : null}
+        {isBoard ? <BoardCleanup monitor={monitor} /> : null}
         {/* Beside the worktrees too: on Linux this computer has no row, and nowhere else are the sessions switched on again. */}
-        {place && readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} /> : null}
+        {isBoard && readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} /> : null}
         {/* Over the open result, so that what is said of a terminal stands over the terminal; it gives way before anything is cut. */}
         {hasResult && stands.result ? <span className="-ml-4 min-w-0 shrink-999 basis-[calc(clamp(20rem,22vw,23.75rem)-34px)]" /> : null}
         {canChoosePlace || (!isCovered && agentTalk.offer === 'first') ? <TalkSwitch place={agentTalk.place} isLocked={!canChoosePlace} onChoose={middle.turnTo} /> : null}

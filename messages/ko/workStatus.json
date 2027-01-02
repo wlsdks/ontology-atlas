@@ -1686,5 +1686,39 @@
       "withOpen": "보고 있는 세션과 메시지를 주고받음",
       "since": "지난 15분"
     }
+  },
+  "whileClosed": {
+    "tab": "꺼져 있던 동안",
+    "close": "꺼져 있던 동안 닫기",
+    "title": "Atlas가 꺼져 있던 {age}",
+    "closedAt": "{time} 종료",
+    "openedAt": "{time} 다시 켬",
+    "now": {
+      "waitsSince": "{time}부터 기다려요",
+      "waits": "답을 기다려요",
+      "failedAt": "{time}에 오류로 멈췄어요",
+      "failed": "오류로 멈췄어요",
+      "stoppedAt": "{time}에 멈췄어요",
+      "stopped": "멈췄어요",
+      "finishedAt": "{time}에 끝났어요",
+      "finished": "끝났어요",
+      "left": "에이전트가 종료됐어요",
+      "works": "일하고 있어요"
+    },
+    "does": {
+      "answer": "터미널에서 답하기",
+      "goOn": "이어서",
+      "see": "변경 내용 보기",
+      "open": "작업 열기"
+    },
+    "goOnWords": "오류로 하던 일이 중간에 멈췄어요. 어디까지 됐는지 먼저 확인하고 이어서 해 주세요.",
+    "moreFiles": "파일 {count}개 더",
+    "asked": {
+      "waitsFor": "{age}째 답을 기다려요.",
+      "waits": "답을 기다려요.",
+      "meanwhile": "Atlas가 꺼진 사이 {time}에 물었어요. 아래 터미널에서 답해 주세요.",
+      "before": "Atlas를 끄기 전 {time}에 물었어요. 아래 터미널에서 답해 주세요.",
+      "unknown": "아래 터미널에서 답해 주세요."
+    }
   }
 }
