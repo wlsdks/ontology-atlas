@@ -80,10 +80,11 @@ that an access token inside the text is never shown. We tried this on four crate
 `secret-text` hides secrets, `terminal-host` runs the terminals, `agent-protocol` reads the messages of agents, and
 `mcp-server` answers their requests.
 
-Mutation testing (with `cargo-mutants` 27.1.0) plants bugs. The tool breaks one small thing in the code and runs
-the tests. If they all pass, they missed the bug. We ran it on part of `secret-text` and on `wire-shape`, which
-defines the data that passes between the app's page and its Rust code. We also ran it on the lines that three past changes
-had touched, and on the fix of a bug in hiding secrets (#5306), there through the new command `pnpm rust:faults`.
+Mutation testing (with `cargo-mutants` 27.1.0) plants bugs. The tool breaks one small thing in the code and runs the
+tests. If they all pass, they missed the bug. We ran it on part of `secret-text` and on `wire-shape`, which defines
+the data that passes between the app's page and its Rust code. We also ran it on the lines that two past changes had
+touched, and on the fix of a bug in hiding secrets (#5306), there through the new command `pnpm rust:faults`. A run on
+a third past change did not start (see "Details").
 
 **Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, Rust 1.100.1, and agents on
 `claude-opus-5-6`. Each run was done once, with other work beside it, and we did not sample the load.
@@ -101,9 +102,10 @@ in a web address or after `curl -u`:
 | What was shown | `curl -u <token>:•••• https://host` |
 | What should have been shown | `curl -u ••••:•••• https://host` |
 
-The third was in the terminal (#5309). A program can ask its terminal a question by printing a control sequence,
-and the terminal types the answer. Before Atlas draws the past output of a terminal again, it takes those questions
-out, so that none is answered twice. Here one question stood inside the start of another sequence:
+The third was in the terminal (#5309). A program can ask its terminal a question by printing a control sequence, and
+the terminal types the answer. Before Atlas draws the past output of a terminal again, it takes those questions out,
+so that none is answered twice. Here one question stood inside the start of another sequence. `ESC` is the escape
+character, with which such a sequence begins:
 
 | Case | Text |
 |---|---|
@@ -121,8 +123,8 @@ We counted how often the code that hides secrets let the token through:
 | Before the fix | about 30 million | 1,045 times |
 | After the first fix | 36 million | 0 times |
 
-After a second fix we ran the old and the new version on the same 15.3 million texts. In none of them did the new
-version show the token more often than the old one. No random text crashed this code.
+After a second fix we ran the code from before both fixes and the code with both on the same 15.3 million texts. In
+none of them did the newer code show the token more often than the older code. No random text crashed this code.
 
 The second fix was needed because random input had missed two bugs. An independent review of the first fix found
 them: a token joined to its option without a space, and a crafted line of 200 KB that took 6.6 s. A random test
@@ -131,7 +133,8 @@ reviewed again.
 
 ### Planted bugs found three gaps in the tests
 
-We first ran only the tests of the crate that held the planted bug. They missed 128 of 393:
+We first ran only the tests of the crate that held the planted bug. They missed 128 of 393. A planted bug counts as
+out of time when the tests did not end within the tool's limit, and some did not compile, so no test could run:
 
 | Planted | Caught | Missed | Ran out of time | Did not compile |
 |---|---|---|---|---|
@@ -161,8 +164,9 @@ keeps.
 ## What this does not show
 
 - The code may still hold such bugs. The terminal test used our own reader as its judge, so it cannot see that
-  reader's mistakes. Its review used the real terminal library and found older gaps, still open and listed in
-  #5309. #5306 lists one rare form of a token that is still shown.
+  reader's mistakes. Its review used the real terminal library and found older gaps, listed in #5309. And
+  #5306 lists one rare form of a token that was still shown. Both have been repaired since, in #5322 and in commit
+  6cb46e9265.
 - We cannot say how often a planted bug finds a real gap, since we did not judge every missed one.
 - The app's own tests were not run. They might catch some of the missed bugs.
 - The times are from one run each on a busy machine. The random runs were not timed.
@@ -190,7 +194,7 @@ missed in #5306.
 The third past change, c695a9ee02, did not start. One of its tests starts Cargo itself and met the job server of
 the tool. The command now turns that server off.
 
-The `base_commit` in this post's data is where the branch of the command starts. We did not note the commit of the
+The branch of the command starts at commit 1d22ca6ef59f9ba3818067a7ddb898b079fe7b58. We did not note the commit of the
 runs on `secret-text` and `wire-shape`.
 
 We did not try a run in CI or random input guided by coverage. We tried Miri, which looks for undefined behaviour,
