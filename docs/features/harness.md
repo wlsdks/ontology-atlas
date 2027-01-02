@@ -452,7 +452,7 @@ that project's one recorded code folder (the file scan, with no project named an
 record, the opened project around the map or the code folder opened as it is), and only when the app already holds its read grant (the
 repository containing the opened folder, or a folder picked in the app since it last opened). Inside it they return the
 allowlisted harness files' text, configuration reduced to names, hooks and scripts, and every
-other file's name only (`.claude/rules/surface-exceptions.md`). The binding they read is macOS-only today, so on Windows the reading fails and says so.
+other file's name only (`.claude/rules/surface-exceptions.md`). They open each file without following a link, which Atlas does on macOS and Linux only, so on Windows the whole screen says that Harness does not work there yet.
 
 **Improve checks Claude Code's memory and sessions on its own and proposes at most three changes**
 (2026-12-11, `docs/specs/2026-11-27-harness-self-improvement.md` slice 1, records `a5248290` and

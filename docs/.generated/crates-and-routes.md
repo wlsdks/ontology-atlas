@@ -27,6 +27,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `rfc3339-time` | foundation | shared | A moment as RFC 3339 text, read and printed byte for byte as the app's stored records hold it |
 | `rule-versions` | foundation | hosted-sessions | Saved copies of what Claude Code reads in a project, and one of them laid into a task's worktree |
 | `secret-text` | foundation | shared | Which names, words and addresses hold a secret, and a text with them masked |
+| `sent-pictures` | foundation | hosted-sessions | The pictures a person put into a message: each a private file that an agent reads and the conversation shows again, until it is old, too many lie there or the person deletes them |
 | `session-signals` | foundation | hosted-sessions | When to ask Claude Code for its session list: as soon as a session's state changes, and hardly ever while none does |
 | `source-rules` | foundation | shared | The tests that hold rules to the source text and manifests of every crate, and to nothing they compile |
 | `started-work` | foundation | hosted-sessions | Turns a sentence into a folder and a branch beside the project, with the person's agent running there |

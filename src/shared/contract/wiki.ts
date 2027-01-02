@@ -32,6 +32,11 @@ export type Count = number;
  */
 export type Moment = string;
 
+/**
+ * Whether a file that moved is followed, which takes longer: the first look at a whole history takes seconds.
+ */
+export type MovedFiles = "left-out" | "followed";
+
 export type PartNamed = { "kind": "concept", slug: string, map: AskedMap, } | { "kind": "folder", path: string, };
 
 export type RecentChange = { part: WikiPlace, change: WikiChange, };
@@ -75,9 +80,13 @@ map?: AskedMap | null,
 /**
  * The concepts that are parts, by their slugs.
  */
-concepts: Array<string>, words: string, };
+concepts: Array<string>, words: string, movedFiles: MovedFiles, };
 
-export type WikiFindOutput = { "kind": "read", found: Array<RecentChange>, } | { "kind": "map-moved" } | { "kind": "unread", why: WikiUnread, };
+export type WikiFindOutput = { "kind": "read", found: Array<RecentChange>,
+/**
+ * A file that a commit names is gone, so there may be more with `MovedFiles::Followed`.
+ */
+mayMissMoved: boolean, } | { "kind": "map-moved" } | { "kind": "unread", why: WikiUnread, };
 
 export type WikiPartInput = {
 /**

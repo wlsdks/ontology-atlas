@@ -16,6 +16,7 @@ import { harnessImproveAvailable } from '@/shared/lib/harness-improve/tauri-harn
 import { SegmentSwitch, SettingsGroup, SettingsRow } from '../settings-primitives';
 import { ArmedChip } from '@/shared/ui/controls/armed-chip';
 import { StoredHereSettingsHarness } from './StoredHereSettingsHarness';
+import { StoredHereSettingsPictures } from './StoredHereSettingsPictures';
 import { formatStoredBytes } from './stored-bytes';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
@@ -122,7 +123,7 @@ function ModelRow({ rootPath }: { rootPath: string | null }) {
 /**
  * What the installed app keeps beside the folders: the search index's size, a Delete, and the
  * switch that turns it off, this folder's search by meaning while the index is on, and the model
- * whenever it holds anything; in the app, Harness history. With a folder
+ * whenever it holds anything; the pictures of messages; in the app, Harness history. With a folder
  * open, size and Delete are that folder's; with none, every folder's. Off and Delete remove search
  * by meaning with the index, since its numbers live in the index's folder.
  */
@@ -224,6 +225,7 @@ export function StoredHereSettings() {
       />
       {on && rootPath !== null ? <MeaningRow rootPath={rootPath} /> : null}
       <ModelRow rootPath={rootPath} />
+      <StoredHereSettingsPictures />
       {harnessImproveAvailable() ? <StoredHereSettingsHarness /> : null}
     </SettingsGroup>
   );

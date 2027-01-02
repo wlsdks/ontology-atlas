@@ -165,7 +165,7 @@ test.describe("organization folder door", () => {
     await writeDesktopFile(page, "organization/roles/claims-team-lead.md", ROLE);
     await expect(screen).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
     // The first typed document brings the other tiles at once, and the page stays.
-    await expect.poll(() => railOrder(page)).toEqual(["teach", "today", "organizationMap", "flow", "organization", "measures", "deliverables", "git", "agents", "thisComputer", "automations"]);
+    await expect.poll(() => railOrder(page)).toEqual(["teach", "today", "organizationMap", "flow", "organization", "measures", "deliverables", "git", "agents", "thisComputer"]);
     await page.getByTestId("organization-view-list").click();
     await expect(screen).toHaveAttribute("data-organization-view", "list");
     await dropOnApp(page, {
@@ -178,6 +178,12 @@ test.describe("organization folder door", () => {
     await expect(screen).toHaveAttribute("data-organization-view", "list");
     expect(await listDesktopFiles(page)).toContain("sources/2026-12-01-review.md");
     await expect(page.getByTestId("organization-unread-count")).toHaveText("2");
+
+    // Its automations do not run yet: the key opens what was made, and the rail still offers none.
+    await page.keyboard.press("g");
+    await page.keyboard.press("u");
+    await expect(page).toHaveURL(/\/en\/automations\/$/);
+    await expect(page.getByTestId("app-nav-rail-item-automations")).toHaveCount(0);
   });
 
   test("switching to a codebase folder on Organization moves to its map, and reads and sends nothing", async ({ page }) => {

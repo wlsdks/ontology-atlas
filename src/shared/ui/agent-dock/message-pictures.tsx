@@ -1,17 +1,18 @@
 import { X } from 'lucide-react';
-import { useState, type ClipboardEvent } from 'react';
+import { lazy, useState, type ClipboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { holdsPictureOnly, keepPictures, usePicturesIn, withMarks, withoutPicture } from '@/shared/lib/agent-chat/chat-pictures';
+import { holdsPictureOnly, keepPictures, usePicturesIn, withMarks, withoutPicture, type ShownPicture } from '@/shared/lib/agent-chat/chat-pictures';
 import { cn } from '@/shared/lib/cn';
 
 import { IconButton } from '../controls/controls';
+import { SilentSuspense } from '../fallbacks/silent-suspense';
 import { ICON_SIZE } from '../tokens/icon-size';
 
-/** The pictures `text` holds a mark of, small. `onRemove` where it is still written. */
-export function MessagePictures({ text, onRemove, className }: { text: string; onRemove?: (number: number) => void; className?: string }) {
+const EarlierPictures = lazy(() => import('./EarlierPictures').then((module) => ({ default: module.EarlierPictures })));
+
+function PictureRow({ pictures, onRemove, className }: { pictures: readonly ShownPicture[]; onRemove?: (number: number) => void; className?: string }) {
   const t = useTranslations('messagePictures');
-  const pictures = usePicturesIn(text);
   if (pictures.length === 0) return null;
   return (
     <ul data-testid="message-pictures" className={cn('flex flex-wrap gap-2', className)}>
@@ -26,6 +27,21 @@ export function MessagePictures({ text, onRemove, className }: { text: string; o
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The pictures `text` holds a mark of, small. `onRemove` where it is still written. */
+export function MessagePictures({ text, onRemove, className }: { text: string; onRemove?: (number: number) => void; className?: string }) {
+  const { pasted, earlier } = usePicturesIn(text, onRemove !== undefined);
+  return (
+    <>
+      <PictureRow pictures={pasted} onRemove={onRemove} className={className} />
+      {earlier.length > 0 ? (
+        <SilentSuspense>
+          <EarlierPictures pictures={earlier}>{(shown) => <PictureRow pictures={shown} className={className} />}</EarlierPictures>
+        </SilentSuspense>
+      ) : null}
+    </>
   );
 }
 

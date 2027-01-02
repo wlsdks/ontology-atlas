@@ -39,6 +39,12 @@ one we built. You can check every statement here in the public source code.
 - **Small preferences**, such as the list of recent folders. The app keeps each
   folder's path in its own storage so it can offer that folder again; deleting
   it changes nothing in the folder.
+- **Pictures in messages** (app only). A picture you paste into a message to an
+  agent is kept in the app's data folder for 30 days and up to 500 MB in all, so
+  that the agent can read it and the conversation shows it again. Older ones are
+  removed when Atlas starts and when you paste another. Any program you run can
+  read it there. Delete them all in Settings, under **Privacy ·
+  data** › **Stored on this computer**.
 - **Harness history** (app only). For a connected repository, Harness checks
   Claude Code's memory and session files in the background and keeps numbers
   only: counts, sizes, times, short session ids, and tool and hook names, never

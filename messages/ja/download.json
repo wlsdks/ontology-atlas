@@ -69,7 +69,7 @@
       "rows": {
         "tasks": "Claude Codeに仕事を任せる、Claude Code・Codexと会話",
         "screens": "{map}、{library}、{tickets}、{git}、MCP",
-        "code": "{changes}と{map}で、つないだコードフォルダーを読む",
+        "code": "{architecture}、および{changes}と{map}でつないだコードフォルダーを読む",
         "accounts": "複数のClaudeアカウント、プランの使用量",
         "browser": "{workStatus} › ブラウザータブ",
         "cleanup": "{workStatus} › ワークツリーを整理",

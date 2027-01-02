@@ -78,7 +78,7 @@
   },
   "storedHere": {
     "title": "保存在这台电脑上的内容",
-    "keywords": "搜索 索引 缓存 磁盘 大小 存储 删除 正文 search index cache",
+    "keywords": "搜索 索引 缓存 磁盘 大小 存储 删除 正文 search index cache 图片 照片 对话",
     "switchLabel": "在这台电脑上保留搜索索引",
     "switchCaption": "让搜索能找到每个文档正文里的词，并让以前打开过的文件夹无需重新读取每个文件就能打开。索引保存文件路径和修改时间、每个文档的词和它们的位置（因此可以据此拼回正文），以及每个文档的文件顶部 frontmatter、标题、简短的第一段和它链接到的文档列表。这些都由文件夹中的文件重新生成。它只放在这台电脑的缓存文件夹中，从不发送出去；但能读取你用户账户缓存文件夹的人可以读到这些内容。关闭此项或按下删除会移除它；把文件夹从列表中移除或两周未打开时，也会删除该文件夹的索引。使用语义搜索时，索引还会保存每个段落的一组数字，从中可以推测出部分正文。",
     "on": "开",
@@ -121,6 +121,12 @@
     "harnessUnread": "无法读取智能体配置历史。请重新打开设置。",
     "harnessUnsaved": "无法保存此更改，请重试。",
     "claudeRetention": "Claude Code 会在 {days} 天后删除其会话文件。这是你的 Claude Code 设置，Atlas 不会更改。",
-    "claudeRetentionDefault": "Claude Code 按默认值在 30 天后删除其会话文件。Atlas 不会更改。"
+    "claudeRetentionDefault": "Claude Code 按默认值在 30 天后删除其会话文件。Atlas 不会更改。",
+    "picturesLabel": "消息中的图片",
+    "picturesCaption": "{count} 张，{size}。为了能在对话中再次查看，保留 30 天，总计最多 500 MB。",
+    "picturesEmpty": "没有保存任何内容。为了能在对话中再次查看，发送的图片会保留 30 天，总计最多 500 MB。",
+    "picturesDeleted": "已删除图片。消息会保留。",
+    "picturesFailed": "有图片未能删除，请重试。",
+    "picturesUnread": "无法读取已保存的图片数量。请重新打开设置。"
   }
 }

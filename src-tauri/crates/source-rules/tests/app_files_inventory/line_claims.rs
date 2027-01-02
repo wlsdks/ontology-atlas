@@ -26,11 +26,12 @@ const CONSENT: [&str; 12] = [
 
 /// The programs `format_of` may name. A line that names one needs no newer case, so a format of
 /// Atlas's own never goes in here.
-const OTHER_FORMATS: [&str; 8] = [
+const OTHER_FORMATS: [&str; 9] = [
     "Git",
     "Hugging Face",
     "Hugging Face tokenizers",
     "Node.js",
+    "PNG, JPEG, GIF or WebP",
     "Rust, whose panic message each line is",
     "safetensors",
     "tauri-plugin-log",

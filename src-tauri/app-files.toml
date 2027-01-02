@@ -507,6 +507,16 @@ told_apart_by = "git_history::briefing::prs::cache::confined"
 [[file]]
 place = "app-data"
 base = "app_local_data_dir"
+path = "sent-pictures/picture-<id>.<kind>"
+owner = "sent_pictures::shelf"
+written_by = ["SentPictures::keep"]
+kind = "derived"
+format_of = "PNG, JPEG, GIF or WebP"
+cap = "10 MiB each, 30 days, and 500 MiB in all"
+
+[[file]]
+place = "app-data"
+base = "app_local_data_dir"
 path = "source-briefing/.ontology-atlas/llm-audit.jsonl"
 owner = "model_calls::llm_audit"
 written_by = ["append"]
@@ -1034,21 +1044,6 @@ path = "atlas-hand-<name>/s"
 owner = "mac_hand::atlas_hand::start"
 written_by = ["OneUse::open"]
 kind = "scratch"
-
-[[file]]
-place = "scratch"
-path = "atlas-pictures-<name>/in-use"
-owner = "terminal_host::pictures"
-written_by = ["Pictures::new"]
-kind = "scratch"
-
-[[file]]
-place = "scratch"
-path = "atlas-pictures-<name>/picture-<number>.<kind>"
-owner = "terminal_host::pictures"
-written_by = ["Pictures::keep"]
-kind = "scratch"
-cap = "10 MiB"
 
 [[file]]
 place = "scratch"

@@ -177,7 +177,7 @@ for (const viewport of WINDOWS) {
 const RAILS: Record<string, { open: (page: Page) => Promise<unknown>; tiles: number }> = {
   codebase: { tiles: 11, open: async (page) => { await installDesktopRailRuntime(page); await mountDesktopVault(page); } },
   wiki: { tiles: 6, open: async (page) => { await installDesktopRailRuntime(page, { "wiki/refunds.md": "# Refund rules\n\nRefunds take five days.\n" }, undefined, { replaceFixture: true }); await mountDesktopVault(page); } },
-  organization: { tiles: 11, open: (page) => openToday(page, FIXTURE_OVERVIEW) },
+  organization: { tiles: 10, open: (page) => openToday(page, FIXTURE_OVERVIEW) },
   "no-folder": { tiles: 5, open: async (page) => { await installDesktopRailRuntime(page); await page.goto("/en/work-status/?guides=off"); } },
 };
 

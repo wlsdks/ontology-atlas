@@ -148,9 +148,9 @@ test("a folder change keeps a screen the new rail draws, and else opens that fol
   const landing = { teach: "Teach the AI", today: "Today", topology: "Map" } as const;
   const steps: [from: string, screen: keyof typeof key, to: string, opens: keyof typeof landing | null][] = [
     [code, "automations", fresh, "teach"], [code, "library", fresh, "teach"], [code, "topology", fresh, "teach"],
-    [typed, "today", fresh, "teach"], [typed, "organization-map", fresh, "teach"], [typed, "automations", fresh, "teach"],
-    [code, "library", typed, "today"], [code, "topology", typed, "today"], [code, "automations", typed, null],
-    [typed, "today", code, "topology"], [typed, "organization-map", code, "topology"], [typed, "automations", code, "topology"],
+    [typed, "today", fresh, "teach"], [typed, "organization-map", fresh, "teach"],
+    [code, "library", typed, "today"], [code, "topology", typed, "today"], [code, "automations", typed, "today"],
+    [typed, "today", code, "topology"], [typed, "organization-map", code, "topology"],
     [code, "git", fresh, null],
   ];
   let open = code;

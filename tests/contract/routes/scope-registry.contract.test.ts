@@ -356,6 +356,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:appearance-preference-change", kind: "event", scope: "global", note: "" },
   { key: "ontology-atlas:audience-preference-change", kind: "event", scope: "global", note: "" },
   { key: "ontology-atlas:chat-opened-wiki", kind: "event", scope: "global", file: "src/widgets/agent-talk-panel/ui/chat-markdown/ChatLink.tsx", note: "A link in the chat opened a Wiki page or source; a dock over the Wiki steps aside" },
+  { key: "ontology-atlas:pictures-deleted", kind: "event", scope: "global", file: "src/shared/lib/agent-chat/pictures-deleted.ts", note: "Settings deleted the pictures of messages; conversations forget theirs" },
   { key: "ontology-atlas:preference-change", kind: "event", scope: "global", file: "src/shared/lib/preferences/preference-storage/define-preference.ts", note: "Same-tab change of a definePreference store" },
   { key: "ontology-atlas:open-settings", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that a visible settings trigger open the sheet" },
   { key: "ontology-atlas:open-search", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that the search palette open" },

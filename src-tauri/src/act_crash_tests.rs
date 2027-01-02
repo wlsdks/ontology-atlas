@@ -22,12 +22,15 @@ use crate::compositions::new_tasks::operations::{
     delete_scene, keep_scene, save_scene, start_over_scene, use_scene,
 };
 use crate::compositions::projects_folder::operations::change_scene;
+use crate::compositions::sent_pictures::operations::picture_tests::crash::{
+    delete_scene as pictures_delete_scene, keep_scene as picture_keep_scene,
+};
 #[cfg(target_os = "macos")]
 use crate::compositions::task_asks::tests::{
     ask_answer_scene,
     ends::end_settle_scene,
     panel::{talk_hold_scene, talk_open_scene},
-    talk_pass_scene, talk_picture_scene, talk_send_scene, talk_stop_scene,
+    talk_pass_scene, talk_send_scene, talk_stop_scene,
 };
 use crate::compositions::task_folders::operations::{bring_back_scene, let_go_scene, tidy_scene};
 use crate::compositions::tickets::shop_tests::crash::ticket_scene;
@@ -150,8 +153,8 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("talk_open", talk_open_scene),
     #[cfg(target_os = "macos")]
     ("talk_pass", talk_pass_scene),
-    #[cfg(target_os = "macos")]
-    ("talk_picture_keep", talk_picture_scene),
+    ("talk_picture_keep", picture_keep_scene),
+    ("talk_pictures_delete", pictures_delete_scene),
     #[cfg(target_os = "macos")]
     ("talk_send", talk_send_scene),
     #[cfg(target_os = "macos")]
@@ -203,11 +206,10 @@ fn deletion_scene(door: Door) -> Scene {
 /// folder of the person's.
 const OF_THE_DISK: [&str; 2] = ["build_output_clear", "build_output_rule_set"];
 /// Tried on a Mac alone. Their lines say nothing of what was asked or sent.
-const OF_A_TERMINAL: [&str; 8] = [
+const OF_A_TERMINAL: [&str; 7] = [
     "talk_hold",
     "talk_open",
     "talk_pass",
-    "talk_picture_keep",
     "talk_send",
     "talk_stop",
     "task_ask_answer",
@@ -216,6 +218,9 @@ const OF_A_TERMINAL: [&str; 8] = [
 
 /// Tried where a script can stand in for Git, which would ask another computer or want a name for the commit.
 const OF_A_NEW_PROJECT: [&str; 2] = ["new_project_clone", "new_project_make"];
+
+/// A picture has no name that says anything, and a delete takes them all.
+const OF_THE_PICTURES: [&str; 2] = ["talk_picture_keep", "talk_pictures_delete"];
 
 /// What an agent waits for or was stopped at is in Atlas's memory alone, so a crash leaves nothing of
 /// this act that could be compared: the next Atlas has no agent that waits.
@@ -449,7 +454,8 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
             let this = (&json!(act), &json!(pressed.request), &json!(0));
             assert_eq!(named, this, "[T21] at {at}");
             let says_on_what = one["on"].is_string();
-            let is_unnamed = OF_THE_DISK.contains(&act) || OF_A_TERMINAL.contains(&act);
+            let without_a_name = [&OF_THE_DISK[..], &OF_A_TERMINAL, &OF_THE_PICTURES];
+            let is_unnamed = without_a_name.iter().any(|acts| acts.contains(&act));
             assert_eq!(says_on_what, !is_unnamed, "[T21] {one}");
             if has_happened {
                 Left::CutOffAfter

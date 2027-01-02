@@ -513,6 +513,16 @@ request; its ticket is worked out from the branch and the time as it is read. Ta
 is `git merge-file` over each file, and is a step itself. Nothing in it is read as the
 ontology.
 
+### Pictures of messages (installed app)
+
+`src-tauri/crates/sent-pictures` keeps each picture a person pasted into a message box as
+one file in `sent-pictures/` of the app's data, under a name nobody can guess. The message
+names the file, which the agent reads and, after a start, the page asks for again
+(`src-tauri/src/compositions/sent_pictures/`, `src/shared/lib/agent-chat/chat-pictures.ts`).
+Only a file of that folder with such a name is read, never through a link. What is older
+than 30 days, and the oldest past 500 MB, goes as Atlas starts and as one is added; Settings
+deletes all.
+
 ### Agent undo store (installed app)
 
 `src-tauri/crates/agent-undo` keeps, per vault, copies of the user's own files

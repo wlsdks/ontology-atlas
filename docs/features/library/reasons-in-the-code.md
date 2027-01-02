@@ -54,8 +54,11 @@ narrower one the titles and the reasons take turns.
 ## Finding
 
 The box looks through the names of parts, pages and sources, and through every
-commit's title and reason. A reason is found only while its code stands. At most
-20 of the newest are told.
+commit's title and reason. A reason is found only while its code stands, also where
+its files have another name or folder by now. At most 20 of the newest are told,
+and after them those that only a moved file leads to. Looking for what moved takes
+longer, seconds the first time in a long history, so the others are shown at once
+and the list says that it still looks until those are added at its end.
 
 ## What it does not claim
 
@@ -69,8 +72,11 @@ commit's title and reason. A reason is found only while its code stands. At most
   line. Atlas gives that commit as the reason of none, and says how to fetch the
   rest.
 - A line of brackets alone keeps no reason.
-- Search finds a commit by the names its files had then: a reason from before a
-  file moved stands on the page of its part, and search does not find it.
+- A moved file is followed as Git pairs the two names, by what stands in them. One
+  rewritten as it moved, and one a merge itself moved, is not followed. Where Git
+  cannot tell all the moves of the history within five seconds, search finds
+  reasons by the names of then alone until Atlas starts anew or a new commit moves
+  the file.
 
 Nothing is stored. The answer is worked out from Git and kept in memory while no
 commit is made, so a new commit shows by itself within seconds. Nothing leaves

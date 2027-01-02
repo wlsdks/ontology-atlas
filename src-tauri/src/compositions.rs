@@ -9,6 +9,7 @@ pub(crate) mod opens_with_mac;
 pub(crate) mod plans_used;
 pub(crate) mod project_terminals;
 pub(crate) mod projects_folder;
+pub(crate) mod sent_pictures;
 pub(crate) mod task_asks;
 pub(crate) mod task_folders;
 pub(crate) mod tickets;

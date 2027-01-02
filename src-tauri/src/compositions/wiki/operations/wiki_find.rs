@@ -4,8 +4,9 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, List, Operation, Subject, Text, wire};
 use standing_reasons::reasons_saying;
 
-use crate::compositions::wiki::reads::Reads;
+use crate::compositions::wiki::reads::{MovesOf, Reads};
 use crate::compositions::wiki::row::{LONGEST_PATH, MOST_CONCEPTS, RecentChange, WikiUnread};
+use crate::compositions::wiki::told::Told;
 use crate::compositions::work_changes::operations::AskedMap;
 
 pub(crate) struct WikiFind;
@@ -25,14 +26,27 @@ pub(crate) struct WikiFindInput {
     /// The concepts that are parts, by their slugs.
     concepts: List<Text<LONGEST_PATH>, MOST_CONCEPTS>,
     words: Text<LONGEST_WORDS>,
+    moved_files: MovedFiles,
+}
+
+/// Whether a file that moved is followed, which takes longer: the first look at a whole history takes seconds.
+#[wire(input)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MovedFiles {
+    /// The answer says whether there may be more.
+    LeftOut,
+    /// The same answer, and after it what only a moved file leads to.
+    Followed,
 }
 
 #[wire(output)]
 #[derive(Debug, Clone)]
 pub(crate) enum WikiFindOutput {
-    /// The newest first.
+    /// The newest first, and after them those that only a moved file leads to.
     Read {
         found: Vec<RecentChange>,
+        /// A file that a commit names is gone, so there may be more with `MovedFiles::Followed`.
+        may_miss_moved: bool,
     },
     /// The folder is held at another revision by now, so the page asks again.
     MapMoved,
@@ -65,22 +79,46 @@ impl Fetches<WikiFind> for Reads {
     ) -> Result<WikiFindOutput, Halt<Infallible>> {
         let words = input.words.as_str().trim();
         if words.is_empty() {
-            return Ok(WikiFindOutput::Read { found: Vec::new() });
+            return Ok(WikiFindOutput::Read {
+                found: Vec::new(),
+                may_miss_moved: false,
+            });
         }
         let concepts = input.concepts.as_slice().iter();
         let concepts: Vec<String> = concepts.map(|slug| slug.as_str().to_string()).collect();
         let map = input.map.as_ref().filter(|_| !concepts.is_empty());
+        let moves = match input.moved_files {
+            MovedFiles::LeftOut => None,
+            MovedFiles::Followed => Some(MovesOf::AllHistory),
+        };
         let read = self.with_repository(input.repository_path.as_str(), budget, |asked| {
             let mut reasons = reasons_saying(&asked.at, words, COMMITS)?;
             reasons.truncate(REASONS);
-            let told = self.told_at_parts(asked, map, &concepts, &reasons)?;
-            Ok(match told {
-                Some(told) => WikiFindOutput::Read {
-                    found: told.into_iter().take(TOLD).map(|one| one.change).collect(),
+            let at_parts = self.told_at_parts(asked, map, &concepts, &reasons, moves)?;
+            Ok(match at_parts {
+                Some(at_parts) => WikiFindOutput::Read {
+                    found: first_of(at_parts.told),
+                    may_miss_moved: at_parts.may_miss_moved,
                 },
                 None => WikiFindOutput::MapMoved,
             })
         })?;
         Ok(read.unwrap_or_else(|why| WikiFindOutput::Unread { why }))
     }
+}
+
+/// The newest, [`TOLD`] of them beside those that only a moved file leads to: what is found by it takes the seat of
+/// no other, and stands after them, so that a list on the screen grows at its end.
+fn first_of(told: Vec<Told>) -> Vec<RecentChange> {
+    let mut seats = TOLD;
+    let (by_moves, by_name): (Vec<_>, Vec<_>) = told
+        .into_iter()
+        .take_while(|one| {
+            let has_seat = seats > 0;
+            seats = seats.saturating_sub(usize::from(!one.is_by_moves_alone));
+            has_seat
+        })
+        .partition(|one| one.is_by_moves_alone);
+    let in_order = by_name.into_iter().chain(by_moves);
+    in_order.map(|one| one.change).collect()
 }

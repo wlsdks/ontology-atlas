@@ -104,3 +104,17 @@ Not in it: a model, a summary, a new file, a new tool for agents, text from pull
   - "Newest reason" is gone from a part: the first screen answers when something changed.
   - Not chosen: rows that unfold, with less in them, and one long page without titles.
   - Wrong if a person who opens a part cannot say within a minute why it is as it is.
+- 2027-01-02, search follows a file that moved. A reason was looked for under the names its files had in its
+  commit, so a renamed file hid it.
+  - Git is asked once which files the whole history moved, and after that only about newer commits. The blame
+    of today's file decides as before whether a line of the reason stands, so a wrong pair of names adds nothing.
+  - A search is two questions. The first is the one from before, so its rows, their order and its time stay. Where
+    a commit names a file that is gone, the page asks again, and adds what only a moved file leads to at the end.
+    One question for both took 2.4 s in place of 0.8 s the first time, and pushed 2 of 400 reasons past the 20th place.
+  - Measured in a debug build with 20 words, by folder, old and new in turns, six starts of three rounds each. In this
+    repository (28,871 commits) 400 found became 415 and in hono 220 became 226, none lost, and the first answer
+    was the old one for all 20 words in both. The first answer of a start took 1.02 to 1.16 s against 1.00 to 1.18 s
+    here, and later ones 0.93 s in the middle against 0.93 s. All was told after 3.8 to 4.1 s the first time
+    here and 2.0 s later; in hono after 0.22 and 0.13 s.
+  - The first screen follows the moves since its oldest reason. Of its 41 rows here one names another reason, with
+    1,104 lines in place of 36, and one part gave its row to another, where more of that change stands.

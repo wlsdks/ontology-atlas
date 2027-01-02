@@ -10,10 +10,10 @@ routes: [/automations]
 
 ### `/automations` — Schedules and their results
 
-A wiki folder's and an organization folder's rail carry an Automations tile; a codebase folder's
-rail, and the rail with no folder open, do not. There the page opens by address, with `g u`, from
+A wiki folder's rail carries an Automations tile; a codebase folder's rail, an organization
+folder's, whose automations do not run yet, and the rail with no folder open do not. There the page opens by address, with `g u`, from
 Settings › Folder › Automations and from a run's doors, and no rail tile is active on it. A
-running or unseen scheduled run rings the tile; on a codebase folder's rail it brings the tile
+running or unseen scheduled run rings the tile; on a rail without one it brings the tile
 back, with its ring or count, until the run settles and its result is read.
 
 The installed app keeps Ontology and Documents in separate tabs. A folder with a wiki or its
@@ -284,7 +284,7 @@ for the first two minutes after the app opens and while memory is short.
 ### `/automations` in an organization folder — block automations, not run yet
 
 An organization folder has no code and no ontology for the schedules above to check, so its
-Automations tab is a screen of its own (`src/views/automations/ui/organization/`); every other
+Automations page, which its rail has no tile for until they run, is a screen of its own (`src/views/automations/ui/organization/`); every other
 folder, and one still opening, keeps the screen above unchanged. One sentence at the top says
 what an automation is for. With automation files in the folder, the left column lists them by
 title (`In this folder` with the count), a file the judge refuses by its name with a *Cannot be

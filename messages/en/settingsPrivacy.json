@@ -78,7 +78,7 @@
   },
   "storedHere": {
     "title": "Stored on this computer",
-    "keywords": "search index cache disk size storage delete full text",
+    "keywords": "search index cache disk size storage delete full text picture image chat",
     "switchLabel": "Keep a search index on this computer",
     "switchCaption": "Lets search find words inside every document, and lets a folder you opened before open without reading every file again. The index holds file paths and modified times, each document's words with their positions, so its text can be pieced back together, and each document's frontmatter, title, short first paragraph and the list of documents it links to. All of it is rebuilt from the folder's files. It stays in this computer's cache folder and never leaves it; anyone who can read your user account's cache folder can read it. Turning this off or pressing Delete removes it, and a folder's index is also deleted when you take the folder off the list or leave it unopened for two weeks. With search by meaning, the index also holds a list of numbers for each passage, from which parts of its text can be guessed.",
     "on": "On",
@@ -121,6 +121,12 @@
     "harnessUnread": "Could not read Harness history. Open Settings again to retry.",
     "harnessUnsaved": "Could not save this change. Try again.",
     "claudeRetention": "Claude Code deletes its session files after {days} days. That is your Claude Code setting; Atlas does not change it.",
-    "claudeRetentionDefault": "Claude Code deletes its session files after 30 days, its default. Atlas does not change it."
+    "claudeRetentionDefault": "Claude Code deletes its session files after 30 days, its default. Atlas does not change it.",
+    "picturesLabel": "Pictures in messages",
+    "picturesCaption": "{count, plural, one {# picture} other {# pictures}}, {size}. Kept for 30 days and up to 500 MB, so that a conversation shows them again.",
+    "picturesEmpty": "Nothing stored. Pictures you send stay for 30 days and up to 500 MB, so that a conversation shows them again.",
+    "picturesDeleted": "Deleted the pictures. Your messages stay.",
+    "picturesFailed": "Could not delete every picture. Try again.",
+    "picturesUnread": "Could not read how many pictures are stored. Open Settings again to retry."
   }
 }

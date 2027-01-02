@@ -774,7 +774,7 @@ describe('honest degradation', () => {
   it('names the platform when the app cannot read a connected folder on it', async () => {
     state.report = { status: 'failed', sourceRoot: '/repo', code: 'harness-unsupported-platform', message: '.: harness-unsupported-platform' };
     await mount();
-    expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent('macOS');
+    expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent('macOS와 Linux에서 되고, Windows에서는 아직 안 돼요');
   });
 });
 

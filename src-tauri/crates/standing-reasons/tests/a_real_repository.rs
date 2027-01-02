@@ -10,8 +10,8 @@ use std::process::Command;
 
 use hardened_git::{CommitId, RepoPath, Repository};
 use standing_reasons::{
-    At, Left, Part, Purpose, Standing, folders_of_code, left_of, reasons_saying, recent_reasons,
-    standing_at,
+    At, FilesNow, Left, Moves, Part, Purpose, Standing, folders_of_code, left_of, reasons_saying,
+    recent_reasons, standing_at,
 };
 
 fn git(folder: &Path, args: &[&str]) -> String {
@@ -258,12 +258,70 @@ fn a_recent_reason_tells_what_is_left_of_it() {
         .into_iter()
         .map(|one| (one.commit, one.files))
         .collect();
-    let left = left_of(&head, &asked).expect("what is left");
+    let now = FilesNow::of(&head).expect("the files");
+    let left = left_of(&head, &now, &asked).expect("what is left");
     let counted: Vec<u64> = left.iter().map(|one| one.lines).collect();
     assert_eq!(counted, [9, 2]);
     let gone = [(
         asked[1].0.clone(),
         vec![RepoPath::new("src/b.ts").expect("a path")],
     )];
-    assert_eq!(left_of(&head, &gone).expect("nothing"), [Left::default()]);
+    assert_eq!(
+        left_of(&head, &now, &gone).expect("nothing"),
+        [Left::default()]
+    );
+}
+
+/// The files of the only reason with `word` by the names they have today, and its lines that stand there.
+fn followed(at: &At, moves: &Moves, word: &str) -> (Vec<String>, u64) {
+    let now = FilesNow::of(at).expect("the files");
+    let reasons = reasons_saying(at, word, 9).expect("the reasons");
+    let reason = reasons.into_iter().next().expect("one reason");
+    let reason = reason.by_the_names_of(&now, moves);
+    let files = reason.files.iter().map(|file| file.as_str().to_string());
+    let (files, asked) = (files.collect(), [(reason.commit, reason.files)]);
+    let left = left_of(at, &now, &asked).expect("what is left");
+    (files, left.iter().map(|one| one.lines).sum())
+}
+
+#[test]
+fn a_reason_follows_a_file_from_name_to_name_and_no_further_than_its_lines() {
+    let folder = repository();
+    let at = folder.path();
+    let both = [
+        ("src/door.ts", &*lines("door", 9)),
+        ("src/gone.ts", &*lines("gone", 7)),
+        ("src/stays.ts", &*lines("stays", 3)),
+    ];
+    commit(at, &both, ONE_DOOR);
+    let whole = |at: &Path| Moves::between(&head(at), None).expect("the moves");
+    std::fs::create_dir(at.join("lib")).expect("a folder");
+    git(at, &["mv", "src/door.ts", "lib/gate.ts"]);
+    git(at, &["rm", "-q", "src/gone.ts"]);
+    let edited = lines("door", 9).replace("door8", "door_8");
+    let first = commit(at, &[("lib/gate.ts", &edited)], "refactor: a gate");
+    let told = followed(&head(at), &whole(at), "guest");
+    assert_eq!(
+        told,
+        (vec!["src/stays.ts".into(), "lib/gate.ts".into()], 11)
+    );
+    assert_eq!(followed(&head(at), &Moves::default(), "guest").1, 3);
+
+    // What was known before is carried on by the commits since, and another file under the old name is no way back.
+    let known = whole(at);
+    git(at, &["mv", "lib/gate.ts", "lib/wall.ts"]);
+    commit(at, &[], "refactor: a wall");
+    commit(
+        at,
+        &[("lib/gate.ts", &lines("new", 20))],
+        "feat: another gate",
+    );
+    let first = CommitId::new(&first).expect("a commit");
+    let newer = Moves::between(&head(at), Some(&first)).expect("the moves");
+    assert_eq!(followed(&head(at), &newer, "guest").1, 3);
+    for moves in [known.and(newer), whole(at)] {
+        let (files, lines) = followed(&head(at), &moves, "guest");
+        assert!(files.iter().any(|file| file == "lib/wall.ts"), "{files:?}");
+        assert_eq!(lines, 11);
+    }
 }
