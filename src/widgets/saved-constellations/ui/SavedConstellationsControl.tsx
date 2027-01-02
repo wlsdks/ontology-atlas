@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useId, type RefObject } from 'react';
+import { lazy, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useId, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import { Bookmark, BookmarkPlus, CircleAlert, MessageCircle, Pencil, X } from 'lucide-react';
 import {
@@ -16,7 +16,10 @@ import { cn } from '@/shared/lib/cn';
 import { menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { placeAnchoredPopover } from '@/shared/lib/overlays/anchored-popover';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { ConceptSetEditor, type ConceptSetEditorRequest } from './ConceptSetEditor';
+import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
+import type { ConceptSetEditorRequest } from './ConceptSetEditor';
+
+const ConceptSetEditor = lazy(() => import('./ConceptSetEditor').then((module) => ({ default: module.ConceptSetEditor })));
 
 interface Props {
   handle: FileSystemDirectoryHandle | null;
@@ -370,18 +373,20 @@ export function SavedConstellationsControl({
         </div>
       </Surface>
 
-      <ConceptSetEditor
-        handle={handle}
-        store={store}
-        candidates={candidates}
-        request={editing}
-        onClose={(done) => {
-          setEditing(null);
-          if (done) setListOpen(true);
-          if (done?.changed && done.changed.id === activeId) onFocus(done.changed.id, done.changed.memberSlugs, done.changed.name);
-          if (intent === 'new' || (done?.deleted !== undefined && done.deleted === activeId)) onClear();
-        }}
-      />
+      <SilentSuspense>
+        <ConceptSetEditor
+          handle={handle}
+          store={store}
+          candidates={candidates}
+          request={editing}
+          onClose={(done) => {
+            setEditing(null);
+            if (done) setListOpen(true);
+            if (done?.changed && done.changed.id === activeId) onFocus(done.changed.id, done.changed.memberSlugs, done.changed.name);
+            if (intent === 'new' || (done?.deleted !== undefined && done.deleted === activeId)) onClear();
+          }}
+        />
+      </SilentSuspense>
     </div>
   );
 }
