@@ -36,5 +36,12 @@ test.describe("Checks of this computer", () => {
     await page.getByTestId("computer-queued").click();
     await expect(page.getByTestId("check-waiting")).toHaveCount(5);
     expect(await page.getByTestId("computer-list").evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0);
+    // A name without a kind under it stands beside its number.
+    const offsets = await page.getByTestId("check-none").evaluateAll((rows) => rows.map((row) => {
+      const [tile, name] = [...row.querySelector(".check-columns")!.children].map((part) => part.getBoundingClientRect());
+      return Math.abs(tile!.top + tile!.height / 2 - name!.top - name!.height / 2);
+    }));
+    expect(offsets.length).toBeGreaterThan(0);
+    expect(Math.max(...offsets)).toBeLessThan(2);
   });
 });

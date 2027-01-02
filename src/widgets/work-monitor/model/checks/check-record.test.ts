@@ -46,6 +46,7 @@ describe('the process of a step', () => {
 
 describe('the checks of a session', () => {
   it('wait, get their turn, and end with how long each part took', () => {
+    expect(of(read(NO_CHECKS, 0.01, [step(0, null)], [command(0, 0, waits(0))])).running[0]!.isWaiting).toBe(true);
     const waiting = read(NO_CHECKS, 5, [step(0, null)], [command(0, 0, waits(0))]);
     expect(of(waiting).running[0]).toMatchObject({ isWaiting: true, idleFromMs: null, curve: [] });
     const running = read(waiting, 7, [step(0, null)], [command(0, 6, waits(0, 6))]);

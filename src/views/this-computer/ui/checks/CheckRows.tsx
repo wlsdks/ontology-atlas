@@ -91,7 +91,7 @@ export function CheckRow({ glide, group, of: { session }, kind, command, isComma
         aria-label={[own('glance.numbered', { number: session.number }), session.name, kindName].filter(Boolean).join(' ')} className={cn('!absolute inset-x-1.25 inset-y-px rounded-card', FOCUS)} />
       <div className={cn('check-columns pointer-events-none h-full', isDim && 'opacity-(--opacity-stale)')}>
         <span className="flex [grid-area:sign]"><SessionTile number={session.number} hue={session.hue} size={20} /></span>
-        <span className={cn('flex min-w-0 flex-col pr-2 [grid-area:name]', kind === undefined ? '@max-[860px]/list:row-span-2' : '@max-[860px]/list:self-end')}>
+        <span className={cn('flex min-w-0 flex-col pr-2 [grid-area:name]', kind === undefined ? '@max-[860px]/list:row-end-3' : '@max-[860px]/list:self-end')}>
           {isCommandName ? <span title={command} className="truncate font-terminal text-code leading-body-lg text-[color:var(--color-text-primary)]">{command}</span> : (
             <>
               <span title={session.name} className={cn('truncate text-body-lg leading-body-lg text-[color:var(--color-text-primary)]', EMPHASIS)}>{session.name}</span>
