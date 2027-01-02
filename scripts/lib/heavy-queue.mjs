@@ -12,9 +12,7 @@ import path from 'node:path';
 const LOOKS_AGAIN_MS = 250;
 const TELLS_AGAIN_MS = 60_000;
 const ANNOUNCE_AFTER_MS = 200;
-/** What a step uses beside its Rust build, which has a turn of its own: 0.5 to 3.3 cores were measured. */
-const USUAL_CORES = 2;
-/** So long a step that started is counted by what is usual, until the computer shows what it uses. */
+/** So long a step that started is counted by what it is known to use, until the computer shows it. */
 const SETTLES_MS = 4000;
 const LOOKS_OVER_MS = 500;
 const MEMORY_LEFT_PERCENT = 25;
@@ -82,17 +80,19 @@ function memoryLeftPercent() {
 }
 
 /**
- * Whether the computer, whoever uses it, has room for one step beside those that started at `starts`,
- * and keeps a third of itself free. It looks at the time since it last answered, so it is asked again.
+ * Whether the computer, whoever uses it, has room for a step of `needs` cores beside `others`, each
+ * with its own and when it started, and keeps a sixth of itself free: 3 of 18 cores, where a third kept
+ * nearly every step waiting, since light checks alone used 11.5 in the median (2027-01-02). It looks at
+ * the time since it last answered, so it is asked again.
  */
 export function roomWatch({ cores = cpus().length, read = ticks, memory = memoryLeftPercent, now = Date.now } = {}) {
   let last = { ...read(), at: now() };
-  return (starts) => {
+  return (needs, others) => {
     const seen = { ...read(), at: now() };
     if (seen.at - last.at < LOOKS_OVER_MS) return false;
     const busy = (cores * (seen.used - last.used)) / Math.max(1, seen.all - last.all);
     last = seen;
-    const notShownYet = starts.filter((start) => seen.at - start < SETTLES_MS).length;
-    return busy + USUAL_CORES * (notShownYet + 1) <= (cores * 2) / 3 && memory() >= MEMORY_LEFT_PERCENT;
+    const notShownYet = others.filter((one) => seen.at - one.startedAt < SETTLES_MS).reduce((sum, one) => sum + one.needs, 0);
+    return busy + notShownYet + needs <= (cores * 5) / 6 && memory() >= MEMORY_LEFT_PERCENT;
   };
 }

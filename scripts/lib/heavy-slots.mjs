@@ -80,6 +80,10 @@ export function shareOfMachine(env = process.env, cores = availableParallelism()
   return Object.fromEntries(Object.entries(shares).filter(([name]) => !env[name]).map(([name, count]) => [name, String(count)]));
 }
 
+/** What a Rust step uses beside its build, which has a turn of its own: 0.5 to 3.3 cores were measured. */
+export const TESTS_ALONE_NEED = 2;
+const needsOf = (command) => (/\bcargo\b|\brust:test\b/.test(command) ? TESTS_ALONE_NEED : Math.floor(availableParallelism() / DEFAULT_SLOTS));
+
 /** A browser or timing step measures frames, so it keeps the priority of ordinary work. */
 export const measuresTime = (command) => /\bplaywright\b|\bperf\b/.test(command);
 const YIELDING_PRIORITY = 10;
@@ -240,16 +244,16 @@ const takeBuildSlot = (options) => takeInLine({ ...options, line: 'build', way: 
  */
 export async function acquireSlot({
   directory = slotDirectory(), count = slotCount(), holder, waitMs = DEFAULT_WAIT_SECONDS * 1000,
-  onWait = () => {}, alone = false, room = roomWatch(),
+  onWait = () => {}, alone = false, needs = needsOf(''), room = roomWatch(),
 } = {}) {
   const places = Array.from({ length: count }, (_, at) => BUILD_SLOT + 1 + at);
   const place = await takeInLine({
-    directory, line: 'steps', holder: { ...holder, alone }, waitMs, onWait,
+    directory, line: 'steps', holder: { ...holder, alone, needs }, waitMs, onWait,
     way: firstFree(directory, () => {
       const atWork = new Map(places.map((slot) => [slot, readHolder(directory, slot)]).filter(([, one]) => one && processAlive(one.pid)));
       const others = [...atWork.values()];
       if (others.length > 0 && (alone || others.some((one) => one.alone))) return [];
-      if (others.length > 0 && !room(others.map((one) => Date.parse(one.startedAt)))) return [];
+      if (others.length > 0 && !room(needs, others.map((one) => ({ needs: one.needs ?? needs, startedAt: Date.parse(one.startedAt) })))) return [];
       return places.filter((slot) => !atWork.has(slot));
     }),
   });
@@ -386,7 +390,7 @@ function runCommand(command, { cwd, env }) {
 }
 
 /** Awaits `run(env)` in a heavy slot (or at once, by `leasePlan`), with the environment it is to give what it starts. */
-export async function inHeavySlot({ name, env = process.env, cwd = process.cwd(), out = process.stdout, lockf, alone = false, room }, run) {
+export async function inHeavySlot({ name, env = process.env, cwd = process.cwd(), out = process.stdout, lockf, alone = false, needs = needsOf(name), room }, run) {
   const plan = leasePlan(env, lockf ? { lockf } : {});
   if (!plan.lease) return run(env);
   const count = slotCount(env);
@@ -396,7 +400,7 @@ export async function inHeavySlot({ name, env = process.env, cwd = process.cwd()
     const held = rows.filter((row) => row.state === 'held' && row.holder).map((row) => `${row.holder.command} in ${row.holder.worktree}`);
     out.write(`[heavy-slots] ${name} waits for room${held.length ? ` beside ${held.join('; ')}` : ''}${before > 0 ? `, ${before} before it` : ''}. \`pnpm heavy:who\` lists them.\n`);
   };
-  const lease = await acquireSlot({ directory, count, holder, waitMs: waitLimit(env), onWait, alone, ...(room ? { room } : {}) });
+  const lease = await acquireSlot({ directory, count, holder, waitMs: waitLimit(env), onWait, alone, needs, ...(room ? { room } : {}) });
   const waited = (lease.waitedMs / 1000).toFixed(1);
   if (lease.slot === null) {
     out.write(`[heavy-slots] waited ${waited}s without a place; running ${name} anyway.\n`);
@@ -418,7 +422,7 @@ export async function inHeavySlot({ name, env = process.env, cwd = process.cwd()
 
 /** Runs a shell command in a heavy slot (or at once, by `leasePlan`) and resolves its exit code. */
 export function runHeavy({ command, name = commandName(command), cwd = process.cwd(), ...options } = {}) {
-  return inHeavySlot({ alone: measuresTime(command), ...options, name, cwd }, (env) => runCommand(command, { cwd, env }));
+  return inHeavySlot({ alone: measuresTime(command), needs: needsOf(command), ...options, name, cwd }, (env) => runCommand(command, { cwd, env }));
 }
 
 /** `text` as one word of a shell command line. */

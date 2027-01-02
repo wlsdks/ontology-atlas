@@ -223,15 +223,15 @@ describe('room for one more', () => {
     let at = 0;
     return roomWatch({ cores: 18, memory: () => memory, now: () => at * 1000, read: () => { at += 1; return { used: busy * at, all: 18 * at }; } });
   };
-  const LONG_AGO = -60_000;
-  it('keeps a third of the computer free, and a quarter of its memory', () => {
-    for (const [busy, memory, expected] of [[2, 80, true], [10, 80, true], [11, 80, false], [2, 10, false]]) {
-      assert.equal(watch(busy, memory)([LONG_AGO]), expected, `${busy} cores busy, ${memory}% of the memory left`);
+  const shown = { needs: 6, startedAt: -60_000 };
+  it('keeps a sixth of the computer free, and a quarter of its memory', () => {
+    for (const [busy, needs, memory, expected] of [[13, 2, 80, true], [14, 2, 80, false], [9, 6, 80, true], [10, 6, 80, false], [2, 2, 10, false]]) {
+      assert.equal(watch(busy, memory)(needs, [shown]), expected, `${needs} more beside ${busy}, ${memory}% of the memory left`);
     }
   });
-  it('counts a step that just started by what is usual, until the computer shows it', () => {
-    assert.equal(watch(9)([LONG_AGO, LONG_AGO]), true);
-    assert.equal(watch(9)([LONG_AGO, 1900]), false);
+  it('counts a step that just started by what it needs, until the computer shows it', () => {
+    assert.equal(watch(8)(2, [shown]), true);
+    assert.equal(watch(8)(2, [{ needs: 6, startedAt: 1900 }]), false);
   });
 });
 

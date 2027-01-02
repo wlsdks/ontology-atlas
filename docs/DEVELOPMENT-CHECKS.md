@@ -114,8 +114,9 @@ three builds with a process per core each. Four rules decide who runs:
    their end.
 2. **Other work while there is room.** The first step always starts. At most
    three are at work (`ATLAS_HEAVY_SLOTS`), and a further one starts once the
-   computer, whoever uses it, keeps a third of its cores and a quarter of its
-   memory free with it.
+   computer, whoever uses it, keeps a sixth of its cores and a quarter of its
+   memory free with it. A Rust step counts for two cores, what its tests use; any
+   other for a third of the computer.
 3. **Who came first goes first**, for a place and for the turn to compile.
 4. **A step that measures time runs alone**: Playwright and `*.perf.*`, with no
    other step and no Rust build.
