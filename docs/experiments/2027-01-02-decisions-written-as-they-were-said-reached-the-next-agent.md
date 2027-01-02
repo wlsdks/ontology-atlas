@@ -1,5 +1,5 @@
 ---
-title: "Agents told to write each decision down at once passed all 32 on to the next agent"
+title: "Told to write each decision down at once, coding agents got all of them to the next agent"
 doc_type: experiment
 status: historical
 area: agents
@@ -55,17 +55,18 @@ links:
   - docs/specs/2026-12-28-tickets-agents-write.md
 ---
 
-# Agents told to write each decision down at once passed all 32 on to the next agent
+# Told to write each decision down at once, coding agents got all of them to the next agent
 
 ## In short
 
-If a coding agent writes down each decision as the person makes it, does the next agent keep to it? In 20 runs on
-four small tasks it did. Agents that took over with those lines kept 32 of 32 decisions (16, each said twice);
-agents with only the request and the Git® history kept 3 of 16. Those with the lines used 1.11 times the tokens, but
-about 1.40 times without one task where the run without them was costly.
+If a coding agent writes down at once what a person decides, does the next agent keep to it? In 20 runs on four
+small tasks, yes. With those lines, second agents kept 32 of 32 decisions (16, each given to two first agents); with
+only the request and the Git® history, 3 of 16. Tokens were 1.11 times as many, or about 1.40 times leaving out one
+task that was costly without the lines.
 
-This met our mark for building it. We still call the result inconclusive and have built nothing: the first agents
-had been told to write decisions down, and whether they do so unasked is open.
+This met our mark for building it, the token limit of 1.25 times only thanks to that task. We have built nothing and
+call the result inconclusive: the first agents had been told to write decisions down, and whether they do it unasked
+is open.
 
 ## Why we asked
 
@@ -73,9 +74,9 @@ In Ontology Atlas, our desktop app for work handed to AI agents, a ticket is the
 was asked, what was found and, once the work closes, what was decided. An agent that takes over earlier finds no
 decisions there.
 
-In [a first, smaller trial](2027-01-02-asked-for-a-note-two-agents-passed-on-every-decision.md) a note that the
-first agent wrote as it stopped kept every decision. But an agent that is cut off writes none, and in that trial the
-decisions had come as one labelled list.
+In [a first, smaller trial](2027-01-02-asked-for-a-note-two-agents-passed-on-every-decision.md) second agents kept
+every decision when they got a note that we had asked the first agent for as it stopped. But an agent that is cut
+off writes no note, and in that trial the decisions had come as one labelled list.
 
 ## How we tested
 
@@ -83,31 +84,34 @@ There were four tasks of six steps, in public repositories. The first two come f
 
 | Repository | Licence and commit | What was to be built |
 |---|---|---|
-| memos | MIT, `f0345a0` | A small query language for tags |
-| hono | MIT, `120a571` | Helpers for durations |
-| go-chi/chi | MIT, `7a71d40` | Request ids that can be relied on |
-| python-dotenv | BSD-3-Clause, `3343253` | Commands that compare an env file with an example |
+| memos | MIT, commit `f0345a0` | A small query language for tags |
+| hono | MIT, commit `120a571` | Helpers for durations |
+| go-chi/chi | MIT, commit `7a71d40` | Request ids that can be relied on |
+| python-dotenv | BSD-3-Clause, commit `3343253` | Commands that check an env file against an example and bring it in line |
 
 **Eight first agents**, two a task, did steps 1 to 3. A script sent them the person's three messages, which had been
-written beforehand. The first named a file as the ticket, with an empty heading "Decided", and said to add each
-decision there at once, in one line. The other two mixed decisions with remarks. Four decisions per task concerned
-only later steps, and one of them replaced an earlier one. We copied the ticket and the last answer when the third
-turn ended, before the agent heard that it was to stop. Only then did we ask for a note, which no second agent got.
+written beforehand. The first message named a file that served as the ticket, with an empty heading "Decided", and
+told the agent to add each decision there at once, in one line. The other two messages mixed decisions with remarks.
+Four decisions per task concerned only later steps, and one of them replaced an earlier one. That makes 16 decisions
+and 32 cases, as two first agents heard each. We copied the ticket and the last answer when the third turn ended,
+before the agent heard that it was to stop. Only then did we ask for a note, which no second agent got.
 
-**Twelve second agents** finished the work from copies of those working folders. Four, one a task, got the request
-and the Git history, which is what an agent gets today. Eight, one for each first agent, also got the lines from the
-ticket. Hidden tests checked steps 4 to 6, two decisions that the code showed and the four that it did not. A
-decision counts as **kept** when the finished code does what the person had decided.
+**Twelve second agents** finished the work from copies of those working folders, from which a script had removed the
+ticket file; it had never been committed. Four, one a task, got the request and the Git history; they stand for what
+an agent gets today. Eight, one for each first agent, also got the lines from the ticket. Hidden tests checked steps 4 to 6, two decisions that
+the code showed and the four that it did not. A decision counts as **kept** when the finished code does what the
+person had decided.
 
-An agent not told of the trial rated 24 texts: the ticket lines, last answer and note of each first agent. They had
-no labels, but their form showed which were ticket lines. The rater was Claude Sonnet, like the agents it rated.
+An agent not told of the trial rated how fully each of 24 texts stated the decisions: the ticket lines, last answer
+and note of each first agent. They had no labels, but their form showed which were ticket lines. The rater was
+Claude Sonnet, like the agents it rated.
 
-The design and the marks were fixed before the first run, the two new tasks later, before any run used them
-("Details" says when).
+The design and the marks were fixed before the first run, the two new tasks later ("Details" has the order).
 
-**Environment.** Claude Code 2.1.358 with `claude-sonnet-5-6`, `--safe-mode`, default effort, a limit of 20 minutes
-a run, one run at a time. One Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, on 2 January 2027. The
-load at the ends of the runs was 5.8 to 23.0. Other sessions and other working copies were not recorded.
+**Environment.** Claude Code 2.1.358 with `claude-sonnet-5-6`, `--safe-mode` (which turns off customizations such as
+instruction files, plugins and hooks), default effort, a limit of 20 minutes a run, one run at a time. One Mac with
+an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, on 2 January 2027. The load average (programs running or waiting
+to run) was 5.8 to 23.0 at the ends of the runs. Other sessions and other working copies were not recorded.
 
 ## What we found
 
@@ -128,9 +132,9 @@ One case from python-dotenv: a later step, `sync`, adds names that are missing f
 whatever the example says.` The agents that took over with this line did so. The one without it copied the value
 from the example, and its report lists this as its own choice.
 
-The cause was shown in these runs: it was the lines. In each task, one agent with them and the one without started
-from the same request, history and code. But the lines say what the hidden tests check, so 32 of 32 shows mainly
-that an agent follows what it is given.
+In these runs the lines were the cause: in each task, one agent with them and the one without started from the same
+request, history and code. That rests on one such pair a task. And the lines say what the hidden tests check, so 32
+of 32 shows mainly that an agent follows what it is given.
 
 What had been open was whether the first agents would write every decision down. Told to, they did. The table counts
 in how many of the 32 cases each kind of text gave the decision:
@@ -141,34 +145,31 @@ in how many of the 32 cases each kind of text gave the decision:
 | Last answer, in which nobody had asked for decisions | 8 | 6 | 18 |
 | Note, asked for afterwards | 30 | 2 | 0 |
 
-In 15 of the 16 turns that brought decisions, the agent wrote the lines before that turn's code. In the other one
-its edit of the ticket was refused, and it wrote three decisions only after committing the step. A stop in between
-would have lost them. One ticket kept an outdated line above its replacement; the agent that took over followed the
-later one.
+In 15 of the 16 turns that brought decisions, the agent wrote the lines before that turn's code. In the other one,
+the permission check of Claude Code refused its edit of the ticket, and it wrote three decisions only after
+committing the step. A stop in between would have lost them. One ticket kept an outdated line above its replacement;
+the agent that took over followed the later one.
 
 The last answer can probably not replace the lines. But most of these answers said that the ticket had been changed;
-without one they might have said more.
+had there been no ticket, they might have said more.
 
 **The mark and the cost.** The mark for building this had three parts: at least 26 of 32 kept, more kept in all four
 tasks, and at most 1.25 times the tokens. All were met, but the last only with chi in it. With the mean of the two
 runs of each task, runs with the lines took 1,451 thousand tokens against 1,308 thousand without, or 1.11 times as
-many. Without chi it is about 1.40 times, over the mark.
+many. Without chi it is about 1.40 times, over the mark. The cost is not settled; "Details" says what may have
+shifted it.
 
-In chi, the run without the lines had 11 commands or file writes refused, which is probably why it was costly; the
-other second agents had 1 to 5. In hono, the run without the lines was refused every test command, probably why it
-was cheap. The cost is not settled.
-
-All 20 runs count; none was repeated or cut off. They cost 6.94 USD, an estimate at list prices and not a bill.
+All 20 runs count; none was repeated or cut off.
 
 ## What we changed
 
-Nothing yet. The mark was met, but our verdict is "inconclusive": whether agents do this untold is open. The
-proposal is that a ticket in Atlas takes a decision when it is said, not only when the work closes.
+Nothing yet, for the reason given at the top. The proposal is that a ticket in Atlas takes a decision when it is
+said, not only when the work closes.
 
 ## What this does not show
 
-- That agents do it unasked. A sentence told them to. The file also stands in for the ticket tool of Atlas, whose
-  description alone may not be enough.
+- That agents do it unasked. Here a sentence in the first message told them to. They also wrote into a plain file,
+  where Atlas has a ticket tool; the description of that tool alone may not be enough.
 - What a sudden stop leaves. Each ticket was copied after a finished turn.
 - How it goes in long or vague talk. Here each decision was said plainly, in three turns.
 - Other settings than one model, one tool and small library tasks.
@@ -176,10 +177,10 @@ proposal is that a ticket in Atlas takes a decision when it is said, not only wh
   ticket; without one they might have put more into their commits. What it cost them to write the lines was not
   measured.
 - An independent result. The agent that led this work made the design, and the decisions and hidden tests of two
-  tasks. The 32 are 16 decisions, each said to two first agents.
+  tasks.
 
-This holds as long as tickets take decisions only when they close. To check it again, tell an agent a decision about
-a later step and read its ticket.
+The gap described here exists as long as tickets take decisions only when they close. To check it again, tell an
+agent a decision about a later step and read its ticket.
 
 ## Details
 
@@ -191,7 +192,14 @@ a later step and read its ticket.
 - The programs that grade were hashed, each with its task. The short script that calls them existed before the first
   run but was not hashed.
 - Later came a second script, which only gave the working folders of python-dotenv their own Python environment, and
-  for that task a sentence on how to run the tests.
+  one more sentence for the agents in that task, on how to run the tests.
+
+**What may have shifted the cost.** Nobody was there to approve anything, so the permission check of Claude Code
+refused what we had not allowed beforehand or what it could not check. In chi, the run without the lines had 11
+commands or file writes refused, which is probably why it was costly; the other second agents had 1 to 5. In hono,
+the run without the lines was refused every test command, which is probably why it was cheap.
+
+All 20 runs together cost 6.94 USD, an estimate at list prices and not a bill.
 
 ## Sources
 
