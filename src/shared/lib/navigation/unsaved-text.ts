@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useRef } from 'react';
 
-import { goesOnAfterQuit } from '../desktop-shell/goes-on-after-quit';
-import { agentsAfterQuitPreference } from '../preferences/agents-after-quit-preference';
+import { agentsAfterQuit, agentsAfterQuitPreference, goesOnAfterQuit } from '../preferences/agents-after-quit-preference';
 import { holdsKeptWords, holdsPicturesOnly, holdWords, subscribeKeptWords } from './kept-words';
 import { countRunningAgain, runningThings, runsSomething, subscribeRunning, thingsGoingOn } from './running-things';
 
@@ -62,7 +61,7 @@ export function endingLosesOnlyPictures(): boolean {
 }
 
 /** Whether the person is asked at a quit what becomes of the agents. */
-export const asksAboutAgents = (): boolean => goesOnAfterQuit() && agentsAfterQuitPreference.read() === 'ask' && thingsGoingOn().length > 0;
+export const asksAboutAgents = (): boolean => agentsAfterQuit() === 'ask' && thingsGoingOn().length > 0;
 
 /** Whether the app may not end without a question: words would go, or something that runs in it would stop. */
 export function endingAsks(ending: AppEnding): boolean {

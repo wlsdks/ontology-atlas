@@ -6,7 +6,6 @@ import { hasStoredDrafts } from '@/entities/docs-vault';
 import { answerQuit, followQuitAsks, followWhatRustKnows, tellQuitAsks } from './tauri-quit';
 import { knowForClosedWindow } from '@/shared/lib/desktop-shell/closed-window';
 import { dropGrowthReplayRequest } from '@/shared/lib/map-canvas/growth-replay-request';
-import { goesOnAfterQuit } from '@/shared/lib/desktop-shell/goes-on-after-quit';
 import { nothingGoingOn, nothingRunning, runningThings, subscribeRunning, thingsGoingOn } from '@/shared/lib/navigation/running-things';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
@@ -28,7 +27,7 @@ import {
 } from '@/shared/lib/navigation/unsaved-text';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
-import { agentsAfterQuitPreference } from '@/shared/lib/preferences/agents-after-quit-preference';
+import { agentsAfterQuit, goesOnAfterQuit } from '@/shared/lib/preferences/agents-after-quit-preference';
 import { Button, Dialog } from '@/shared/ui';
 import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 
@@ -98,7 +97,7 @@ function useQuitAsks() {
   }, []);
   useEffect(() => followQuitAsks((canEnd) => {
     setCanEndWhenDone(canEnd);
-    goesOnRef.current = goesOnAfterQuit() && agentsAfterQuitPreference.read() === 'goOn';
+    goesOnRef.current = agentsAfterQuit() === 'goOn';
     endAsking('quit', () => answerQuit(goesOnRef.current ? 'leaveAtWork' : 'quit'), () => answerQuit('stay'));
   }), []);
   return { canEndWhenDone, goesOnRef };
@@ -158,7 +157,7 @@ export function LeaveQuestion() {
   const goingOn = useSyncExternalStore(subscribeRunning, thingsGoingOn, nothingGoingOn);
   const agents = useHeldValue(open ? (ending === 'quit' && asksAboutAgents() ? goingOn : nothingGoingOn()) : null) ?? nothingGoingOn();
   // What goes on without Atlas is no reason to stay.
-  const endsTerminals = stops.terminals > 0 && !(goesOnAfterQuit() && (asked === 'restart' || agentsAfterQuitPreference.read() !== 'stop'));
+  const endsTerminals = stops.terminals > 0 && !(asked === 'restart' ? goesOnAfterQuit() : agentsAfterQuit() !== 'stop');
   const offersWhenDone = canEndWhenDone && asked === 'quit' && !losesWords && stops.agents + stops.chats > 0;
   const quitWhenDone = () => {
     stay();

@@ -1,7 +1,6 @@
 import { moruRestMovesPreference } from '@/features/moru';
 import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
-import { goesOnAfterQuit } from '@/shared/lib/desktop-shell/goes-on-after-quit';
-import { agentsAfterQuitPreference } from '@/shared/lib/preferences/agents-after-quit-preference';
+import { agentsAfterQuitPreference, goesOnAfterQuit } from '@/shared/lib/preferences/agents-after-quit-preference';
 import { closingPreference } from '@/shared/lib/preferences/closing-preference';
 import { launchFolderPreference } from '@/shared/lib/preferences/launch-folder-preference';
 import {
