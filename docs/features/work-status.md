@@ -257,7 +257,8 @@ on the right, under
   stands in the terminal and one answer counts; any key or click there takes it
   back, and half-written words stay to be copied. Buttons take no press in the
   first half second. `⌘;` goes to it from the terminal, `Esc` back; while nothing is asked the key opens what changed. Folded, or
-  over an open changed file, it is one line. What an agent beside the main
+  over an open changed file, it is one line. Once answered, what was given is said for two seconds, over the foot of a
+  file that stands open, whose text stays where it is. What an agent beside the main
   conversation asks is answered in the terminal alone.
 - **A conversation in Atlas's own chat** that waits is a row too. A press opens it
   in the middle with its whole command, **Allow once** and **Deny**.
