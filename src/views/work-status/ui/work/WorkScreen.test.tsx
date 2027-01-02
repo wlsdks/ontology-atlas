@@ -16,6 +16,7 @@ import type { WorktreeActivity, WorktreeRow } from '@/shared/lib/work-status/tau
 
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 
+import { withProgram } from '@/shared/lib/started-work/with-program.fixture';
 import en from '../../../../../messages/en.json';
 import type { Monitor } from '@/widgets/work-monitor';
 import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
@@ -406,7 +407,7 @@ const screenOf = (monitor: Monitor = monitorOf({}), unusable?: Parameters<typeof
     <WorkScreen isWhereArrived monitor={monitor} notice={null} onChooseFolder={vi.fn()} unusable={unusable} />
   </IntlProvider>
 );
-const words = en.workStatus.startWork;
+const words = withProgram(en.workStatus.startWork);
 
 it('keeps the tasks and the one in front beside a folder that cannot be used', async () => {
   const unusable = { says: 'plain is not a Git repository', withoutTasks: <p>whole stage</p>, unknown: null, isGranted: true, opensTerminal: false };
@@ -886,6 +887,19 @@ it('speaks of the trust question at a first start, and not to a task Claude Code
   expect(screen.getByTestId('work-trust'), 'it was closed at the question itself').toBeInTheDocument();
 });
 
+it('speaks of the agent a task was given, and of what that one asks first', async () => {
+  const ofCodex = withProgram(en.workStatus.startWork, 'Codex');
+  await drawKept({ id: 'codex-new', program: 'codex', fromEarlierRun: null, terminals: [{ ...live, id: 't-codex' }] });
+  expect(screen.getByTestId('work-trust')).toHaveTextContent(withProgram(en.workStatus.conversation.firstHooks, 'Codex'));
+  cleanup();
+  await drawKept({ id: 'codex-new', program: 'codex', fromEarlierRun: null, canContinue: true, terminals: [{ ...ended, id: 't-codex' }] });
+  expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(/Codex/);
+  expect(within(screen.getAllByTestId('work-row')[0]!).getByTestId('work-row-agent')).toHaveTextContent('Codex');
+  cleanup();
+  await drawKept({ id: 'codex-gone', program: 'codex', terminals: [{ ...live, id: 't-gone', isRunning: false, agent: { is: 'notFound' } }] });
+  expect(screen.getByTestId('work-agent-missing')).toHaveTextContent(ofCodex.fail.agent);
+});
+
 it('opens after a restart the task last looked at, by the conversation Atlas keeps of it', async () => {
   localStorage.setItem('work-last-task', JSON.stringify('s-first'));
   listed = [{ ...first, id: 'a', session: 's-second', otherConversation: { session: 's-first', hasBegun: true } }, { ...second, id: 'b', session: 's-b' }];
@@ -902,7 +916,7 @@ it('says under a terminal that still runs that its folder is not in place, and o
   expect(screen.queryByTestId('work-take-off-lost')).toBeNull();
 });
 
-const told = en.workStatus.taskAccount;
+const told = withProgram(en.workStatus.taskAccount);
 // A task of its own each time: why an earlier test's press did nothing is still held of the others.
 let drawn = 0;
 const drawAnew = (task: Partial<StartedTask>) => drawKept({ ...task, id: `account-${(drawn += 1)}` });

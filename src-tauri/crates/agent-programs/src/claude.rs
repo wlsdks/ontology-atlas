@@ -28,7 +28,7 @@ use agent_talk::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value, json};
 
 use crate::shell_word::ShellWord;
-use crate::{ModeNews, OpensIn, Program, RunningTurn};
+use crate::{Mark, ModeNews, OpensIn, Program, RunningTurn};
 
 pub use tool_words::TOOLS_OF_THE_HAND;
 
@@ -48,6 +48,8 @@ const ITS_OWN_PROMPT: &str = "<task-notification>";
 pub(crate) const PROGRAM: Program = Program {
     id: "claude-acp",
     name: "Claude",
+    tool: "claudeCode",
+    mark: Mark::ItsMakers,
     provider: "Anthropic",
     command: COMMAND,
     sign_in_command: None,
@@ -57,6 +59,8 @@ pub(crate) const PROGRAM: Program = Program {
     opens_in: OpensIn::LastSeen,
     mode_news: ModeNews::BeforeTheAnswer,
     running_turn: RunningTurn::AsksFromNowOn,
+    task_picks_account: true,
+    asks_to_trust_hooks: false,
 };
 
 /// Claude Code as the person has it in their terminal, as of 2.1.358.

@@ -17,8 +17,7 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import type { RowStanding } from '../../../model/talk/row-standing';
 import { isUnderWay } from '../../../model/work/task-folders';
 import { isOpen } from '../../../model/work/task-terminals';
-import { runsAgent, useAge } from '@/widgets/work-monitor';
-import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
+import { runsAgent, useAge, TaskAgentMark, useTaskAgentName } from '@/widgets/work-monitor';
 import { taskFolders, workDesk } from '../desk';
 import { lostPlaceOf, usePlaceWords } from '../use-place-words';
 import { useRename } from '../use-rename';
@@ -132,7 +131,7 @@ export function WorktreeCard({ task, name, beside, state, stands, endedAtMs, isS
           />
         ) : (
           <div className="flex h-7 items-center gap-2 text-label leading-label text-[color:var(--color-text-secondary)]">
-            {task.isWithoutAgent ? <SquareTerminal aria-hidden size={14} className="flex-none" /> : <AgentMark tool="claudeCode" />}
+            {task.isWithoutAgent ? <SquareTerminal aria-hidden size={14} className="flex-none" /> : <TaskAgentMark program={task.program} />}
             <span className="min-w-0 flex-1 truncate tabular-nums"><Doing task={task} state={state} stands={stands} endedAtMs={endedAtMs} nowMs={nowMs} /></span>
             <span className="-mr-1.5"><Act testId="worktree-card-rename-press" onPress={() => setIsRenaming(true)}>{work('rename')}</Act></span>
           </div>
@@ -151,7 +150,8 @@ const isWorking = (state: WorktreeCardProps['state'], stands: RowStanding | null
 /** Whose work it is, and since when it rests. */
 function Doing({ task, state, stands, endedAtMs, nowMs }: Pick<WorktreeCardProps, 'task' | 'state' | 'stands' | 'endedAtMs' | 'nowMs'>) {
   const t = useTranslations('workStatus');
-  const who = t(task.isWithoutAgent ? 'startWork.terminalOnly' : 'tool.claudeCode');
+  const nameOfAgent = useTaskAgentName();
+  const who = task.isWithoutAgent ? t('startWork.terminalOnly') : nameOfAgent(task.program);
   if (task.isWithoutAgent) return who;
   if (stands?.is === 'done') return <Ended who={who} sinceMs={stands.atMs} nowMs={nowMs} />;
   if (stands?.is === 'waits') return t('worktreeCard.doing', { who, what: t('group.needsYou') });

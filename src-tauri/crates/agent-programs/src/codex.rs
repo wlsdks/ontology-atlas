@@ -34,7 +34,7 @@ use agent_talk::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value, json};
 
 use crate::shell_word::ShellWord;
-use crate::{ModeNews, OpensIn, Program, RunningTurn};
+use crate::{Mark, ModeNews, OpensIn, Program, RunningTurn};
 
 const COMMAND: &str = "codex";
 const WORD: ShellWord = ShellWord {
@@ -48,6 +48,8 @@ const WORD: ShellWord = ShellWord {
 pub(crate) const PROGRAM: Program = Program {
     id: "codex-acp",
     name: "Codex",
+    tool: "codex",
+    mark: Mark::Plain,
     provider: "OpenAI",
     command: COMMAND,
     sign_in_command: Some("codex login"),
@@ -57,6 +59,8 @@ pub(crate) const PROGRAM: Program = Program {
     opens_in: OpensIn::AskingMode,
     mode_news: ModeNews::MaybeNone,
     running_turn: RunningTurn::GoesOnUnasked,
+    task_picks_account: false,
+    asks_to_trust_hooks: true,
 };
 
 /// Codex as the person has it in their terminal.

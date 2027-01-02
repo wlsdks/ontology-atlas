@@ -1,6 +1,8 @@
 import type { ChosenPlace, ChosenStart, SettingName, SettingsFile } from '@/shared/contract/new-tasks';
 import type { AccountId, AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
 
+import type { AgentCommand } from './task-agents';
+
 /** Times are milliseconds since 1970; folders are absolute paths; a branch is its plain name. */
 
 /** A new ticket with what the person typed, or one that nobody has taken yet. */
@@ -370,6 +372,8 @@ export interface StartRequest {
   goesOnWith?: string;
   /** The person's shell opens and no agent: `message` names the branch and is given to nobody. */
   opensTerminalOnly?: boolean;
+  /** Who works on it; Claude Code where it is left out. */
+  agent?: AgentCommand;
   model?: string;
   /** Left out, the usual ones of the model count. */
   rules?: ChosenRules;

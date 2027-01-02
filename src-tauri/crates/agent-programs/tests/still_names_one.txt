@@ -116,14 +116,9 @@ src/views/work-status/ui/work/WorkRowItem.tsx
 src/views/work-status/ui/work/board/BoardPanel.tsx
 src/views/work-status/ui/work/elsewhere/ElsewhereStage.tsx
 src/views/work-status/ui/work/list/use-agent-names.ts
-src/views/work-status/ui/work/new-worktree/AgentChoice.tsx
-src/views/work-status/ui/work/new-worktree/SentenceBox.tsx
 src/views/work-status/ui/work/open/use-opening.ts
 src/views/work-status/ui/work/pass/PassMenu.tsx
 src/views/work-status/ui/work/pass/use-passing.ts
-src/views/work-status/ui/work/terminals/TaskTabs.tsx
-src/views/work-status/ui/work/terminals/use-startables.ts
-src/views/work-status/ui/work/worktree-card/WorktreeCard.tsx
 src/widgets/agent-talk-panel/model/use-task-meaning-review.ts
 src/widgets/agent-talk-panel/ui/AgentTalkPanelBody.tsx
 src/widgets/agent-talk-panel/ui/chat-panel/composer/use-command-list.ts
@@ -151,6 +146,5 @@ src/widgets/status-bar/ui/StatusBar.tsx
 src/widgets/status-bar/ui/UsagePanel.tsx
 src/widgets/vault-agent-panel/ui/AgentChooseConnection.tsx
 src/widgets/work-monitor/model/tasks/goes-on-here.ts
-src/widgets/work-monitor/model/tasks/work-rows.ts
 src/widgets/work-monitor/model/use-arriving-session.ts
 src/widgets/work-monitor/ui/WorkStatusReads.tsx

@@ -1,0 +1,19 @@
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
+import { definePreference } from '@/shared/lib/preferences/preference-storage/define-preference';
+
+export type AgentFacts = (typeof AGENT_PROGRAMS)[number];
+/** The agents a task can be started with, by the word that starts each in a terminal. */
+export type AgentCommand = AgentFacts['command'];
+
+/** `null` for the program of a task that another build of Atlas started. */
+export const agentOf = (program: string): AgentFacts | null => AGENT_PROGRAMS.find(({ command }) => command === program) ?? null;
+
+/** Who works on a task where nobody else was picked. */
+export const USUAL_AGENT = AGENT_PROGRAMS[0];
+
+/** Whom the next task goes to: the agent a person picked last. */
+export const nextAgentPreference = definePreference<AgentCommand>({
+  key: 'ontology-atlas:task-agent:v1',
+  values: AGENT_PROGRAMS.map(({ command }) => command),
+  fallback: USUAL_AGENT.command,
+});

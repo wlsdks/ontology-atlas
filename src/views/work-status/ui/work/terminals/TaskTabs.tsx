@@ -14,8 +14,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { Startable } from '../../../model/work/started-programs';
 import { isOpen, plainTerminalsOf } from '../../../model/work/task-terminals';
 import type { DeskState } from '../../../model/work/work-desk';
-import { runsAgent, StateGlyph } from '@/widgets/work-monitor';
-import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
+import { runsAgent, StateGlyph, TaskAgentMark, useTaskAgentName } from '@/widgets/work-monitor';
 import { startedPrograms, workDesk } from '../desk';
 import { HeadQuestion } from '../head/HeadQuestion';
 import { isRemovable, RemoveQuestion } from '../removal/RemoveQuestion';
@@ -56,7 +55,7 @@ export interface TaskTabsProps {
 /** The chosen task in the title bar: its agent, by the task's name, and the terminals beside it. Under the name is what is done once a task: its branch, another name, its end. */
 export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents, idPrefix, isTakenOffBelow, onFocus, nameRef }: TaskTabsProps) {
   const t = useTranslations('workStatus.startWork');
-  const tool = useTranslations('workStatus.tool');
+  const program = useTaskAgentName()(task.program);
   const ofCard = useTranslations('workStatus.worktreeCard');
   const ofRemoval = useTranslations('workStatus.removal');
   const { open, setOpen, ref: box } = useDismissibleMenu({ closeOnFocusAway: true });
@@ -96,7 +95,7 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
           ...(isRenaming ? [] : [{
             key: STAGE_TAB,
             name,
-            icon: asksUnseen ? <StateGlyph glyph="waits" /> : task.isWithoutAgent ? <SquareTerminal size={ICON_SIZE.md} /> : <AgentMark tool="claudeCode" />,
+            icon: asksUnseen ? <StateGlyph glyph="waits" /> : task.isWithoutAgent ? <SquareTerminal size={ICON_SIZE.md} /> : <TaskAgentMark program={task.program} />,
             ariaLabel: asksUnseen ? `${name}, ${t('tabs.asks')}` : undefined,
             title: asksUnseen ? `${name} · ${t('tabs.asks')}` : undefined,
             testId: 'work-name',
@@ -112,7 +111,7 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
             const isOver = isLeft || (!isRunning && id !== shownPlain && !state.seenEnds.has(id));
             return {
               ...tabOf(id, number),
-              ...(kind === 'agent' ? { name: number === 1 ? tool('claudeCode') : `${tool('claudeCode')} ${number}`, icon: <AgentMark tool="claudeCode" /> } : null),
+              ...(kind === 'agent' ? { name: number === 1 ? program : `${program} ${number}`, icon: <TaskAgentMark program={task.program} /> } : null),
               testId: 'work-tab',
               said: isOver ? t('programFinished') : undefined,
               isClosable: true,

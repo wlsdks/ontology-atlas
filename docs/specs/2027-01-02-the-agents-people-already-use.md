@@ -86,3 +86,8 @@ with a question, and the owner hears of it before slice 4 is drawn.
   it. Orca finds its sessions that way too. A new conversation begins only where Codex kept none, or keeps them
   in a folder the person moved with `CODEX_HOME`. What stays unknown without hooks is what happens while it
   runs: its questions, its end and its tests.
+- 2027-01-02, slice 4: the page asks each agent's own record (`AGENT_PROGRAMS`) what it may offer: an account of
+  its own, a question about hooks, a mark. The owner let the choice go to `main` with the terms unread, under the
+  conditions in `docs/research/2027-01-02-may-atlas-open-the-persons-codex.md`. Codex keeps one plain mark all over
+  Work; the one of its maker that older screens draw is left for the owner. README says that tasks go to Claude Code alone and changes with the
+  release that carries this.

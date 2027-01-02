@@ -7,11 +7,12 @@ import { CLAUDE_MODELS } from '@/features/agent-talk';
 import { rulesOfValue, useRulesOptions, usualRulesOf, valueOfRules } from '@/features/rule-versions';
 import type { SavedRules } from '@/shared/contract/new-tasks';
 import { cn } from '@/shared/lib/cn';
+import { type AgentCommand, agentOf, nextAgentPreference, USUAL_AGENT } from '@/shared/lib/started-work/task-agents';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
 import { Select } from '@/shared/ui/fields/select';
-import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { menuRow, menuRule } from '@/shared/ui/surfaces/menu-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { TaskAgentMark, useTaskAgentName, WorkAgentMark } from '@/widgets/work-monitor';
 
 import { AgentsLink } from '../AgentsLink';
 import { ChoicePopover } from './ChoicePopover';
@@ -25,32 +26,38 @@ const OWN_MODEL = '';
 const UNREAD: SavedRules = { versions: [], next: 1, folder: { kind: 'nothing' }, canBeUsedHere: true };
 const NOT_READ = 'not-read';
 const TERMINAL = 'terminal';
+/** No account has such an id. */
+const idOfAgent = (agent: AgentCommand) => `agent:${agent}`;
 /** Claude Code where no list of accounts is known: Atlas then names none. */
 const ANY: StartAccount = { id: 'any', name: null, canOpen: true, limits: [] };
 
-/** Who works on the task: Claude Code on one of its accounts, with its model and rules, or nobody but the person. */
+/** Who works on the task: Claude Code on one of its accounts, with its model and rules, another agent of the person's, or nobody but them. */
 export function AgentChoice({ form, onChosen }: { form: WorktreeForm; onChosen: () => void }) {
   const t = useTranslations('workStatus.startWork');
   const ofRules = useTranslations('ruleVersions');
-  const tool = useTranslations('workStatus.tool');
+  const nameOfAgent = useTaskAgentName();
   const { box, press, isMaking, savedRules, lostRules, edit } = form;
   const { accounts, opensOn } = form.startAccounts;
   const isMissing = form.lacksAgent;
+  const facts = agentOf(box.agent);
+  const isOnUsual = box.agent === USUAL_AGENT.command;
   const rows = accounts.length > 0 ? accounts : [ANY];
   const opens = accounts.length > 0 ? (accounts.find(({ id }) => id === (box.account ?? opensOn)) ?? null) : ANY;
-  const accountOf = ({ id, name }: StartAccount) => (id === ANY.id ? tool('claudeCode') : (name ?? t('start.terminalAccount')));
+  // Beside another agent the only account is told by whose it is.
+  const isAlone = rows.length === 1 && form.otherAgents.length > 0;
+  const accountOf = ({ id, name }: StartAccount) => (id === ANY.id || isAlone ? nameOfAgent(USUAL_AGENT.command) : (name ?? t('start.terminalAccount')));
   const offered = savedRules?.canBeUsedHere && savedRules.versions.length > 0 ? savedRules : lostRules ? UNREAD : null;
-  const rules = press.does === 'create' && !box.opensTerminalOnly ? offered : null;
-  const picked = [
+  const rules = press.does === 'create' && !box.opensTerminalOnly && isOnUsual ? offered : null;
+  const picked = !isOnUsual ? [] : [
     form.lacksAccount ? t('start.chooseAccount') : accounts.length > 1 && opens ? accountOf(opens) : null,
     CLAUDE_MODELS.find(({ id }) => id === box.model)?.name ?? null,
     box.rules?.kind === 'version' ? ofRules('rules', { number: box.rules.number }) : null,
   ].filter((word) => word !== null);
-  const says = box.opensTerminalOnly ? [t('terminalOnly')] : isMissing ? [t('start.setUp')] : [tool('claudeCode'), ...picked];
+  const says = box.opensTerminalOnly ? [t('terminalOnly')] : isMissing ? [t('start.setUp')] : [nameOfAgent(box.agent), ...picked];
   return (
     <ChoicePopover
       label={t('agent')}
-      icon={box.opensTerminalOnly ? <SquareTerminal size={ICON_SIZE.lg} aria-hidden className="flex-none" /> : <AgentMark tool="claudeCode" size="control" />}
+      icon={box.opensTerminalOnly ? <SquareTerminal size={ICON_SIZE.lg} aria-hidden className="flex-none" /> : <TaskAgentMark program={box.agent} size="control" />}
       says={<><span className="flex-none">{says[0]}</span>{says.length > 1 ? <span className="truncate text-[color:var(--color-text-tertiary)]">{says.slice(1).join(' · ')}</span> : null}</>}
       title={says.join(', ')}
       testId="new-worktree-agent"
@@ -59,15 +66,18 @@ export function AgentChoice({ form, onChosen }: { form: WorktreeForm; onChosen: 
     >
       {(close) => {
         const choose = (id: string) => {
-          if (id === TERMINAL) edit({ opensTerminalOnly: true });
-          else edit({ opensTerminalOnly: false, account: id === ANY.id || id === opensOn ? null : id });
+          if (id === TERMINAL) return edit({ opensTerminalOnly: true });
+          const agent = form.otherAgents.find((one) => idOfAgent(one) === id) ?? USUAL_AGENT.command;
+          nextAgentPreference.write(agent);
+          edit({ opensTerminalOnly: false, agent, ...(agentOf(agent)?.taskPicksAccount ? { account: id === ANY.id || id === opensOn ? null : id } : null) });
         };
         return (
           <>
-            {isMissing ? <div className="flex min-h-10 items-center justify-between gap-3 px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t('agentMissing')}<AgentsLink door="setUp" /></div> : null}
+            {isMissing ? <div className="flex min-h-10 items-center justify-between gap-3 px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t('agentMissing', { program: nameOfAgent(box.agent) })}<AgentsLink door="setUp" /></div> : null}
             <Agents
-              rows={isMissing ? [] : rows}
-              chosen={box.opensTerminalOnly ? TERMINAL : isMissing ? null : (opens?.id ?? null)}
+              rows={isMissing && isOnUsual ? [] : rows}
+              others={form.otherAgents}
+              chosen={box.opensTerminalOnly ? TERMINAL : isMissing ? null : isOnUsual ? (opens?.id ?? null) : idOfAgent(box.agent)}
               nameOf={accountOf}
               onChoose={choose}
               onPress={() => {
@@ -75,7 +85,7 @@ export function AgentChoice({ form, onChosen }: { form: WorktreeForm; onChosen: 
                 onChosen();
               }}
             />
-            {accounts.length > 1 ? <p className="px-2.5 pb-1.5 pt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('start.accountOnce')}</p> : null}
+            {facts?.asksToTrustHooks && !box.opensTerminalOnly ? <p data-testid="new-worktree-hooks-note" className={NOTE}>{t('start.hooksOnce', { program: nameOfAgent(box.agent) })}</p> : accounts.length > 1 ? <p className={NOTE}>{t('start.accountOnce')}</p> : null}
             {rules ? <ModelAndRules form={form} saved={rules} /> : null}
           </>
         );
@@ -84,9 +94,12 @@ export function AgentChoice({ form, onChosen }: { form: WorktreeForm; onChosen: 
   );
 }
 
-function Agents({ rows, chosen, nameOf, onChoose, onPress }: { rows: readonly StartAccount[]; chosen: string | null; nameOf: (account: StartAccount) => string; onChoose: (id: string) => void; onPress: () => void }) {
+const NOTE = 'break-keep px-2.5 pb-1.5 pt-1 text-label leading-label text-[color:var(--color-text-tertiary)]';
+
+function Agents({ rows, others, chosen, nameOf, onChoose, onPress }: { rows: readonly StartAccount[]; others: readonly AgentCommand[]; chosen: string | null; nameOf: (account: StartAccount) => string; onChoose: (id: string) => void; onPress: () => void }) {
   const t = useTranslations('workStatus.startWork');
-  const ids = [...rows.filter(({ canOpen }) => canOpen).map(({ id }) => id), TERMINAL];
+  const nameOfAgent = useTaskAgentName();
+  const ids = [...rows.filter(({ canOpen }) => canOpen).map(({ id }) => id), ...others.map(idOfAgent), TERMINAL];
   const group = useRovingRadioGroup<string | null>({ value: chosen, values: ids, onChange: (id) => id !== null && onChoose(id) });
   const radio = (id: string) => {
     const { onClick, ...props } = group.itemProps(ids.indexOf(id));
@@ -103,13 +116,20 @@ function Agents({ rows, chosen, nameOf, onChoose, onPress }: { rows: readonly St
     <div {...group.groupProps} aria-label={t('agent')}>
       {rows.map((account) => (
         <button key={account.id} type="button" data-testid="new-worktree-account" data-account={account.id} {...(account.canOpen ? radio(account.id) : { role: 'radio', 'aria-checked': false, disabled: true })} className={menuRow('app', { className: 'min-h-10' })}>
-          <AgentMark tool="claudeCode" size="control" />
+          <WorkAgentMark tool={USUAL_AGENT.tool} size="control" />
           {/* The name is what a person chooses by, so the usage goes under it before it is cut. */}
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
             <span title={nameOf(account)} className="mr-auto max-w-full truncate">{nameOf(account)}</span>
             <span className="flex flex-none items-center gap-3">{account.limits.map((limit) => <PlanBar key={limit.window} limit={limit} />)}</span>
           </span>
           {account.id === chosen ? <Check size={ICON_SIZE.md} aria-hidden className="flex-none" /> : <span aria-hidden className="size-4 flex-none" />}
+        </button>
+      ))}
+      {others.map((agent) => (
+        <button key={agent} type="button" data-testid="new-worktree-other-agent" data-agent={agent} {...radio(idOfAgent(agent))} className={menuRow('app', { className: 'min-h-10' })}>
+          <TaskAgentMark program={agent} size="control" />
+          <span className="min-w-0 truncate">{nameOfAgent(agent)}</span>
+          {chosen === idOfAgent(agent) ? checked : null}
         </button>
       ))}
       <button type="button" data-testid="new-worktree-terminal-only" {...radio(TERMINAL)} className={menuRow('app', { className: 'min-h-10' })}>
