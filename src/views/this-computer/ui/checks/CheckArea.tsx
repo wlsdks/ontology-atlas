@@ -20,6 +20,10 @@ import { ChangedFiles, Outcome, SessionNow } from './CheckRows';
 
 const DEEDS_SHOWN = 12;
 const MINUTE_MS = 60_000;
+/** A lock that is free is taken in a moment, which is no waiting. */
+const WAITS_FROM_MS = 1_000;
+const waitedMsOf = (check: Runs['check']) => (check.waitedFromMs === null ? 0 : beganOf(check) - check.waitedFromMs);
+const hasWaited = (check: Runs['check']) => waitedMsOf(check) >= WAITS_FROM_MS;
 const sign = <ArrowDown className="size-4" strokeWidth={1.6} />;
 const tileOf = ({ number, hue }: MonitorSession) => <SessionTile number={number} hue={hue} size={20} />;
 const Aside = ({ children }: { children: ReactNode }) => <span className="ml-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{children}</span>;
@@ -48,7 +52,7 @@ function useDid(monitor: Monitor, checks: CheckRecord, session: MonitorSession, 
   const all: At[] = [
     ...deeds.map((deed, index): At => ({ atMs: deed.does === 'commit' ? deed.commit.atMs : (deed.newest.overAtMs ?? Infinity), event: eventOf(deed, index) })),
     ...before.map((check): At => ({ atMs: check.endedAtMs, event: { key: check.key, time: clockMinute(check.endedAtMs), ...ended(own(`kind.${check.kind}`), check.outcome), detail: { text: check.words, face: 'command' }, took: took(ranMs(check)) } })),
-    ...(live && live.check.waitedFromMs !== null && live.check.cameAtMs !== null ? [{ atMs: live.check.waitedFromMs, event: { key: 'began-waiting', time: clockMinute(live.check.waitedFromMs), mark: sign, title: own('checks.beganWaiting'), detail: { text: live.check.words, face: 'command' as const } } }] : []),
+    ...(live && live.check.waitedFromMs !== null && live.check.cameAtMs !== null && hasWaited(live.check) ? [{ atMs: live.check.waitedFromMs, event: { key: 'began-waiting', time: clockMinute(live.check.waitedFromMs), mark: sign, title: own('checks.beganWaiting'), detail: { text: live.check.words, face: 'command' as const } } }] : []),
   ];
   return all.sort((a, b) => (a.atMs === b.atMs ? 0 : b.atMs - a.atMs)).slice(0, DEEDS_SHOWN).map(({ event }) => event);
 }
@@ -116,14 +120,14 @@ function RunningArea({ row, monitor, checks, board, sessions, ...frame }: CheckA
       </Frame>
     );
   }
-  const waitedMs = check.waitedFromMs === null ? 0 : beganOf(check) - check.waitedFromMs;
+  const waitedMs = waitedMsOf(check);
   return (
     <Frame of={of} second={isIdle(check, nowMs) ? <span className="text-[color:var(--color-status-warning)]">{t('idle', { age: since(check.idleFromMs!, nowMs) })}</span> : t('isRunning', { kind })} {...frame}>
       <Card label={t('thisCheck')} testId="check-facts">
         <FactList facts={[
           { name: t('command'), value: <Command words={check.words} /> },
           { name: t('started'), value: clockMinute(beganOf(check)) },
-          ...(check.processStartedAtMs === null ? [] : [{ name: t('waited'), value: waitedMs < 1000 ? t('noWait') : <>{since(0, waitedMs)}<Aside>{t('from', { time: clockMinute(check.waitedFromMs!) })}</Aside></> }]),
+          ...(check.processStartedAtMs === null ? [] : [{ name: t('waited'), value: !hasWaited(check) ? t('noWait') : <>{since(0, waitedMs)}<Aside>{t('from', { time: clockMinute(check.waitedFromMs!) })}</Aside></> }]),
           ...(check.memoryBytes === null ? [] : [{ name: t('memory'), value: `${gigabytes(check.memoryBytes).toFixed(1)} GB` }]),
           ...(last === null ? [] : [{ name: t('lastTime'), value: <>{took(ranMs(last))}<Aside>{t('passedAt', { time: clockMinute(last.endedAtMs) })}</Aside></> }]),
         ]} />
@@ -147,7 +151,7 @@ function EndedArea({ row: { of, check, changed }, monitor, checks, board: _board
           { name: t('result'), value: <><Outcome outcome={outcome} />{outcome === 'ended' ? <Aside>{t('unknown')}</Aside> : null}</> },
           // What nobody saw run may have waited within its time.
           { name: t(waitedMs === null ? 'took' : 'ran'), value: <>{took(ranMs(check))}<Aside>{clockMinute(beganAtMs)}–{clockMinute(endedAtMs)}</Aside></> },
-          ...(waitedMs === null ? [] : [{ name: t('waited'), value: waitedMs < 1000 ? t('noWait') : took(waitedMs) }]),
+          ...(waitedMs === null ? [] : [{ name: t('waited'), value: waitedMs < WAITS_FROM_MS ? t('noWait') : took(waitedMs) }]),
           { name: t('command'), value: <Command words={words} /> },
         ]} />
       </Card>

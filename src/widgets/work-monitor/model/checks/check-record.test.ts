@@ -66,6 +66,14 @@ describe('the checks of a session', () => {
     expect(of(withoutPrograms(waiting)).running[0]).toMatchObject({ isWaiting: false, waitedFromMs: null, cores: null });
   });
 
+  it('are told of once it is known whether they run or wait, or after ten seconds', () => {
+    const sampledBefore = (min: number) => checksAfter(NO_CHECKS, {
+      sessions: [session], hands: new Map([[`${pid}:0`, { pid, subagent: null, knownSinceMs: at(0), steps: [step(0, null)] }]]), worktrees: [], activity: new Map(),
+      sample: { read: { status: 'read', sessions: { [pid]: { cpuCores: 1, memoryBytes: 1, groups: [], commands: [] } } } as unknown as LoadRead, atMs: at(-0.05) }, nowMs: at(min),
+    });
+    expect([of(sampledBefore(0.05)).running.length, of(sampledBefore(0.2)).running.length, of(read(NO_CHECKS, 0.05, [step(0, null)])).running.length]).toEqual([0, 1, 1]);
+  });
+
   it('do not say how long they waited where nobody saw them run', () => {
     expect(of(read(NO_CHECKS, 10, [step(0, 9)], [])).ended[0]).toMatchObject({ waitedMs: null, beganAtMs: at(0) });
   });

@@ -34,7 +34,7 @@ export function useNotedChecks({ root, sessions, worktrees, activity, trail, loa
       return;
     }
     if (trail.status !== 'read' || sessions.length === 0) return;
-    const after = checksAfter(recordOf(root), { sessions, hands: trail.hands, worktrees, activity, sample: sample === null || begunAfterMs === null ? null : { read: sample, atMs: begunAfterMs }, nowMs });
+    const after = checksAfter(recordOf(root), { sessions, hands: trail.hands, worktrees, activity, sample: !readsPrograms || sample === null || begunAfterMs === null ? null : { read: sample, atMs: begunAfterMs }, nowMs });
     keep(root, readsPrograms ? after : withoutPrograms(after));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a reading is noted once, at the clock it came by, and not again with each tick
   }, [isOn, readsPrograms, root, sessions, worktrees, activity, trail, sample, begunAfterMs]);

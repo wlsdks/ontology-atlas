@@ -167,7 +167,7 @@ interface Step {
 const NOT_SEEN = { waitedFromMs: null, cameAtMs: null, isWaiting: false, cores: null, memoryBytes: null, idleFromMs: null, curve: [], processStartedAtMs: null };
 
 /** The checks among `steps`, each as it runs now or as it ended. */
-function checksNow(before: readonly RunningCheck[], steps: readonly Step[], sample: SampleOf | null): { running: RunningCheck[]; ended: EndedCheck[] } {
+function checksNow(before: readonly RunningCheck[], steps: readonly Step[], sample: SampleOf | null, nowMs: number): { running: RunningCheck[]; ended: EndedCheck[] } {
   const processOf = sample === null ? new Map<string, CommandLoad>() : commandsOfSteps(steps.map(({ key, step }) => ({ key, startedAtMs: step.startedAtMs, overAtMs: overAtOf(step) })), sample.commands);
   const earlier = new Map(before.map((check) => [check.key, check]));
   const running: RunningCheck[] = [];
@@ -175,7 +175,8 @@ function checksNow(before: readonly RunningCheck[], steps: readonly Step[], samp
   for (const { key, step } of steps) {
     const { line: { kind, words }, startedAtMs, behind } = step;
     if (!isCheckKind(kind) || onlyWaits(step)) continue;
-    const check = earlier.get(key) ?? { ...NOT_SEEN, key, kind, words: words.join(' '), startedAtMs };
+    const known = earlier.get(key);
+    const check = known ?? { ...NOT_SEEN, key, kind, words: words.join(' '), startedAtMs };
     earlier.delete(key);
     const overAtMs = overAtOf(step);
     const process = processOf.get(key);
@@ -183,7 +184,8 @@ function checksNow(before: readonly RunningCheck[], steps: readonly Step[], samp
     const isGone = behind !== null && process === undefined && sample !== null && sample.atMs > startedAtMs + STARTS_WITHIN_MS;
     if (overAtMs !== null) ended.push(endedOf(check, overAtMs, outcomeOf(step)));
     else if (isGone) ended.push(endedOf(check, sample.atMs, 'ended'));
-    else running.push(process && sample ? seenRunning(check, process, sample) : check);
+    // The steps are read first: whether a new one runs or waits is known a moment later.
+    else if (known || process || sample === null || sample.atMs > startedAtMs || nowMs - startedAtMs > STARTS_WITHIN_MS) running.push(process && sample ? seenRunning(check, process, sample) : check);
   }
   // One whose step is held no more: its process alone still tells of it.
   for (const check of earlier.values()) {
@@ -206,7 +208,7 @@ function editsOf(steps: readonly Step[], worktree: string | null): (readonly [fi
 }
 
 function afterReading(before: SessionChecks | undefined, steps: readonly Step[], sample: SampleOf | null, { worktree, activity, knownSinceMs, nowMs }: { worktree: string | null; activity: WorktreeActivity | undefined; knownSinceMs: number; nowMs: number }): SessionChecks {
-  const { running, ended: over } = checksNow(before?.running ?? [], steps.filter(({ step }) => step.tool === 'Bash'), sample);
+  const { running, ended: over } = checksNow(before?.running ?? [], steps.filter(({ step }) => step.tool === 'Bash'), sample, nowMs);
   const ended = withEnded(before?.ended ?? [], over);
   const newest = ended[0];
   const left = before?.running.find(({ key, cameAtMs }) => cameAtMs !== null && over.some((check) => check.key === key)) ?? before?.handingOver ?? null;
