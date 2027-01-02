@@ -31,8 +31,9 @@ One AI agent wrote a change to our app, and its own tests passed. A second agent
 context, then reviewed the change. It found two faults that the tests had not shown: the code had been committed to
 the wrong branch, and a request for permission stayed invisible in a hidden tab. It also found three smaller ones.
 
-Both faults are fixed. Agents that write code now work in a folder of their own, and a reviewer is told the exact
-commit to review. This is one pull request, so it does not say how often such a review finds something.
+Both faults were fixed. Our rules then asked agents that write code to work in a folder of their own, and asked for
+a reviewer to be told the exact commit. This is one pull request, so it does not say how often such a review finds
+something.
 
 ## Why we asked
 
@@ -81,7 +82,7 @@ that a hidden tab kept reading the folder again.
 
 ### Two faults in CI on the same day
 
-Our CI plans which checks a change needs. Some checks need a helper program to be built first, and a list kept by
+Our CI plans which checks a change needs. Some checks needed a helper program to be built first, and a list kept by
 hand said which. After a change on 18 December, the check of our instructions for agents needed the program too, and
 nobody added it to the list. Runs of all checks hid the gap, because they also hold checks that stood on the list,
 and so they built the program in any case. It came out with the first pull request that ran a narrow plan (#4691).
@@ -93,13 +94,16 @@ the CI planner never finished when one file name in its list was in quotes.
 ## What we changed
 
 The commit was merged into the feature branch, and no history was rewritten. We reset the local `main` after making
-sure that it held no uncommitted work. An agent that writes code now has its own working folder and looks up the
-current branch before each commit. A reviewer gets the branch and the hash of its last commit.
+sure that it held no uncommitted work. From then on, an agent that writes code was to have its own working folder
+and to look up the current branch before each commit. A reviewer was to get the branch and the hash of its last
+commit.
 
-A hidden tab no longer counts as the one on screen. A test holds this, and it fails when the fix is taken out.
+With the fix (72a0001fd1), a hidden tab did not count as the one on screen any more. A test held this, and it failed
+when the fix was taken out.
 
-In CI, the plan now works out the need for the helper program from what a check runs. We tried the new rule on 5
-cases. The pattern that never finished is replaced by a test of each file name alone (425583536d).
+In CI, the plan then worked out the need for the helper program from what a check runs (ce49703f15). Since
+e3f07fc119, five days later, one job prepares the program for every run that has checks to do. We tried the new rule
+on 5 cases. The pattern that never finished was replaced by a test of each file name alone (425583536d).
 
 ## What this does not show
 
@@ -121,6 +125,8 @@ context did.
   (ce49703f15).
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-19, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

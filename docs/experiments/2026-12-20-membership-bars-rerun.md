@@ -51,12 +51,12 @@ Four AI agents that help write our software had passed a test of their job. Then
 four, so we ran the tests again to see whether they still pass. They did, with one run for each agent. The reviewer
 and the testing agent each found all 6 bugs we had planted and raised no false alarm.
 
-The edited instructions stay. The tests do not touch the rules we had added, though, so this says that the agents
-still do their job and nothing about whether the new rules help.
+We kept the edited instructions. The tests did not touch the rules we had added, though, so this says that the
+agents still do their job and nothing about whether the new rules help.
 
 ## Why we asked
 
-Each agent works from a file of instructions, and it may join the work only if it has passed a test with exactly
+Each agent works from a file of instructions, and it could join the work only if it had passed a test with exactly
 that file. All four had [passed the day before](2026-12-19-membership-bar-and-team-vs-single-round-1.md). Then some
 renaming changed all four files (#4714), and our record called every agent unqualified.
 
@@ -124,18 +124,18 @@ With one run on each side, these differences may be chance.
 
 ## What we changed
 
-All four count as qualified on their present instructions (f068c004eb), and the new rules stay in them. That does
-not say that the rules are proven.
+At f068c004eb, all four count as qualified on these instructions, and the new rules stand in them. That does not say
+that the rules are proven.
 
 Beside each rule we wrote down what would show that it does not work.
 
 ## What this does not show
 
-- The tests do not reach the new rules. No case of the testing agent has a wrong colour or position, and in no case
-  did it measure one in the page. In the test of the coding agent, nobody adds a commit after its "done". A trial
-  that plants exactly that is needed.
+- The tests did not reach the new rules. No case of the testing agent had a wrong colour or position, and in no case
+  did it measure one in the page. In the test of the coding agent, nobody added a commit after its "done". A trial
+  that plants exactly that was still needed.
 - Each agent ran once, so we do not know how much its results vary.
-- The testing agent has a second copy for Codex. That copy got the same edit and was not tested.
+- The testing agent had a second copy for Codex. That copy got the same edit and was not tested.
 - We did not compare the team with a single agent here.
 - The costs are what the program reported, with the double count described above. We did not compare them with a
   bill.
@@ -168,6 +168,8 @@ wrote about 0.265M. The tokens written are sums of figures that the program had 
 - The spec `2026-12-19-agent-one-team`.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

@@ -128,8 +128,8 @@ twice. By how much is not recorded.
 
 ## What we changed
 
-We did not adopt the team for tasks like this, whose spec covers every planted bug. The scoring now fails the tester
-for any pass that cites no evidence.
+We did not adopt the team for tasks like this, whose spec covers every planted bug. We changed the scoring so that
+any pass without evidence failed the tester.
 
 We also designed a second comparison. Its spec does not name the bugs, the reviewer sees only the change, the spec
 and the intent, and bugs that nobody planted are counted.
@@ -178,6 +178,8 @@ They came from the maintainer:
   Tannenbaum and Cerasoli, Human Factors 2013 (looking back on the work); Rigby and Bird, FSE 2013 (code review).
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-19, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

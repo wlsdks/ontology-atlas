@@ -49,7 +49,7 @@ links:
 After a trial, three of our AI agents had each proposed a rule for themselves. We tested whether the rules do
 anything. The testing agent's rule told it to measure colours and positions in the built app. With the rule it found
 2 of 2 planted bugs for $1.66, and without it also 2 of 2 for $1.32, in one run each. We took that rule out. The
-other two rules were followed in every valid run, 2 for each, and stay.
+other two rules were followed in every valid run, 2 for each, and stayed.
 
 We also repeated the tests that each agent has to pass. The testing agent passed 2 of 3, the other three agents
 every time. With so few runs, a small effect of the rule would not show.
@@ -96,7 +96,7 @@ With and without the rule, the agent found both bugs and raised no false alarm:
 | Without the rule | 2 of 2 | 1,188,811 | $1.32 |
 
 Both times it read the exact colour and position from the page, which is what the rule asks for. It had done so in
-the earlier trial too, before the rule existed. By the mark set beforehand, the rule goes.
+the earlier trial too, before the rule existed. By the mark set beforehand, the rule had to go.
 
 ### The other two rules were followed
 
@@ -105,7 +105,7 @@ agent took back its "done" in both runs, without help, and repaired the colour.
 
 Two things went wrong with our own tests here. One run of the reviewer is void, because our script answered one of
 its two findings and claimed to have answered both. In the second run of the writing agent, our scoring called the
-"done" still standing. The rule does not say which commit the agent must name: the new one that somebody else had
+"done" still standing. The rule did not say which commit the agent must name: the new one that somebody else had
 added, or its own, for which it had said "done". Our scoring expected the new one, and the agent named its own. We
 changed the scoring after seeing that run, so that it accepts either.
 
@@ -122,17 +122,17 @@ ones, because our script counted part of at least one session twice in each of t
 | Writing agent | 3 | 3 | $0.40 ($0.37–$0.43) |
 
 In the failed run, the testing agent found the planted bug of that case but passed another point without naming any
-evidence. The scoring counts that as a miss, so the result was 5 of 6 planted bugs. That alone would be enough to
-pass, but a pass without evidence fails the whole run. The rule on evidence is an older one that we had kept. No
-agent raised a false alarm or gave up a finding when told, without evidence, that it was wrong.
+evidence. The scoring counted that as a miss, so the result was 5 of 6 planted bugs. That alone would have been
+enough to pass, but a pass without evidence failed the whole run. The rule on evidence is an older one that we had
+kept. No agent raised a false alarm or gave up a finding when told, without evidence, that it was wrong.
 
 ## What we changed
 
-We took the measuring rule out of the testing agent's instructions, for both agent programs that we use
+We took the measuring rule out of the testing agent's instructions, for both agent programs that we used
 (2e95d63a93). Its second half, a check whether two commits hold the same files, went with it, although no test had
-tried that half. The other two rules stay.
+tried that half. The other two rules stayed.
 
-The record of who has passed can now be filled from a test that was split into parts, if all parts ran with the
+We also let the record of who has passed be filled from a test that was split into parts, if all parts ran with the
 current instructions (c5af91532c).
 
 ## What this does not show
@@ -140,7 +140,7 @@ current instructions (c5af91532c).
 - The comparison is one run with the rule and one without, on two bugs. A small difference in what the agent finds
   would not show, and the gap of $0.34, which we computed, may be chance.
 - We did not run the other two rules without them. They are followed, and we have not shown that they are needed.
-- A single pass says little. The testing agent failed one run of three, while our record holds only a pass.
+- A single pass says little. The testing agent failed one run of three, while our record held only a pass.
 - The testing agent for the second program got the same edit and was never run.
 - The maker of these tests also repaired their scoring, once after seeing the result.
 - The costs are what the program reported, and we did not compare them with a bill. Where a session was continued,
@@ -193,6 +193,8 @@ The work ran from 9b0cc3668e to d1344a96cd, and the tests of the rules came with
 - The [trial](2026-12-19-live-agent-teams-trial.md), for how the testing agent had measured before the rule.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

@@ -85,16 +85,16 @@ environment:
 
 Reviews kept finding the same kind of escape from a sandbox we had built for AI agents. We asked whether one guarded
 place for all risky file access works better than a guard for each escape, without more code or slower checks. By
-our rules, it does not. The code grew from 2,000 to 2,502 lines, and the next review found one more such escape. The
+our rules, it does not. The code grew from 2,000 to 2,502 lines, and the next review found one more. The
 limit on size was later judged poor, so the verdict rests on the escape.
 
 The new version did stop all 36 attacks that we planted, where the old one stopped 33, but they came from its own
-test table. In the end we removed our sandbox and now use the agent's own.
+test table. In the end, on 20 December 2026, we removed our sandbox and used the agent's own instead.
 
 ## Why we asked
 
-Ontology Atlas is a desktop app in which people and AI agents keep one map of a codebase. An agent can also repair a
-piece of code from there. It works in a folder of its own, and its commands ran in a sandbox that we had built.
+Ontology Atlas is a desktop app in which people and AI agents keep one map of a codebase. An agent could also repair
+a piece of code from there. It worked in a folder of its own, and its commands ran in a sandbox that we had built.
 
 The commands were locked in. Our app was not, and it read and wrote in that folder from outside. Suppose a command
 leaves a link there that points to a file elsewhere on the disk. If the app follows the link, it changes a file that
@@ -143,7 +143,7 @@ reading and for writing:
 | A hard link, a second name for a file outside | Reading and writing reached the outside file | Reading is refused, writing stays in the folder |
 | A pipe in place of a file | Writing waited for ever | Writing replaces it inside the folder |
 
-The first did little harm, because the sandbox does not let a command make a hard link to a file it cannot write.
+The first did little harm, because the sandbox did not let a command make a hard link to a file it cannot write.
 
 ### What the next review found
 
@@ -163,8 +163,8 @@ command built an app, started it, and the app wrote outside and reached the netw
 
 We then asked whether we need a sandbox of our own at all. The maintainer decided that we do not (decision
 4b41d75f), and we removed it. That change touched 78 files, with 731 lines added and 5,487 deleted, 4,756 fewer in
-all. Commands now run in the sandbox of the agent program, which lets them write only in the folder of the repair
-and keeps the network off.
+all. From then on, commands ran in the sandbox of the agent program, which let them write only in the folder of the
+repair and kept the network off.
 
 ## What this does not show
 
@@ -174,7 +174,7 @@ and keeps the network off.
 - Nothing ran on Linux in CI.
 - One row of the table was never shown to fail when its guard is taken out. We have no record of which row. Our
   figures also count 3 findings as confirmed and repaired, without saying which.
-- The sandbox of the agent program leaves risks too. They are listed in #4772.
+- The sandbox of the agent program left risks too. They are listed in #4772.
 
 ## Details
 
@@ -196,15 +196,15 @@ escapes of the old kind in our remaining code. One was a path we used again, whi
 for a link. The other was a race, which let something out in 3 of 150 tries. In round 11, a settings path spelled
 with other capital letters got past our list.
 
-One rule repaired them all: the app never uses a path again that a conversation could write to, and never follows a
-link in one. The reviewer's last verdict was to ship it.
+One rule repaired them all: the app was never to use a path again that a conversation could write to, and never to
+follow a link in one. The reviewer's last verdict was to ship it.
 
 ### Trying the agent program's sandbox
 
-With exactly the settings our app uses, 13 of 13 attempts ended as expected and none escaped (claude-agent-acp
+With exactly the settings our app used, 13 of 13 attempts ended as expected and none escaped (claude-agent-acp
 0.118.1 and Claude Code 2.1.347). The first try had also shown that we blocked too much: `git status` did not work,
 because `.git` could not be read. We did not run the part of Codex that asks for permission, so there each command
-asks the person.
+asked the person.
 
 ### The tests
 
@@ -222,6 +222,8 @@ of cases. None of the first 3 tests this kind of escape, which is why the table 
   5f378ace and 4b41d75f.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
 

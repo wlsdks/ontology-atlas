@@ -50,13 +50,13 @@ asked about the first. Mail programs put the inbox on top, so we tried the same 
 readers. It made no difference. With the new order, 6 of 6 readers in English and 6 of 6 in Korean still said that
 Agents holds the same thing, exactly as with the old order.
 
-The menu stays as it is, and the two pages now get links to each other. The readers were a language model that read
-the menu as text. We have not asked developers.
+We left the menu as it was, and gave the two pages links to each other on 20 December (#4818). The readers were a
+language model that read the menu as text. We have not asked developers.
 
 ## Why we asked
 
-In our app, a person hands work to AI agents. Needs input is the page with what waits for the person's answer, and
-Agents is the page with the agents at work. The two names were new and stood side by side.
+In our app, a person hands work to AI agents. Needs input was the page with what waits for the person's answer, and
+Agents was the page with the agents at work. The two names were new and stood side by side.
 
 In our [test of names for the menu](2026-12-20-rail-words-round-2-and-tree-tests.md), every reader who was asked
 about the Needs input item had said that Agents holds the same thing. The post on that test is about another item,
@@ -102,9 +102,9 @@ for changes that wait for approval.
 
 ## What we changed
 
-The order of the menu stays. Since the place made no difference, we take the confusion to come from what the two
-names mean, and the next change therefore lets the pages point at each other. On the Agents page, the number of
-waiting sessions reads "Needs input N" and opens the other page. There, the state on each waiting card opens its
+The order of the menu stayed. Since the place made no difference, we take the confusion to come from what the two
+names mean, and the next change therefore let the pages point at each other. On the Agents page, the number of
+waiting sessions read "Needs input N" and opened the other page. There, the state on each waiting card opened its
 session on the Agents page.
 
 ## What this does not show
@@ -112,9 +112,9 @@ session on the Agents page.
 - The readers were a language model and no developers. With six readers for each order and language, one reader
   moves a result by a sixth.
 - They read a list of words. The icons, the number beside the item and the size of the gaps were not shown.
-- We have not shown that the links clear up the doubt. A check with three developers is planned for that. We also
-  have the idea to list the waiting agents at the top of the Agents page, without a way to answer them there. We
-  will decide on it after that check.
+- We have not shown that the links clear up the doubt. A check with three developers was planned for that. We also
+  had the idea to list the waiting agents at the top of the Agents page, without a way to answer them there. It was
+  to be decided after that check.
 
 ## Sources
 
@@ -122,6 +122,8 @@ session on the Agents page.
   test](2026-12-20-rail-words-round-2-and-tree-tests.md).
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
 

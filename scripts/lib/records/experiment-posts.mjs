@@ -206,9 +206,10 @@ const OPTIONAL_SECTIONS = new Set(['Details']);
 const SUMMARY_WORDS = Object.freeze({ least: 35, most: 120 });
 const MOST_TITLE_LETTERS = 90;
 const FOOTER = 'Written by AI agents from the sources above.';
+const asOfLine = (date) => `This post describes our code and our ways of working as they were on ${date}, except where it names a later day.`;
 
 /** What keeps a post from the template's shape, as messages; `body` is its text below the frontmatter. */
-export function postShapeProblems(title, body) {
+export function postShapeProblems({ title, date }, body) {
   const problems = [];
   const lines = linesOf(normalize(body).replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1.*$/gm, ''));
   if (String(title).length > MOST_TITLE_LETTERS) problems.push(`its title has ${String(title).length} letters, at most ${MOST_TITLE_LETTERS}`);
@@ -221,7 +222,7 @@ export function postShapeProblems(title, body) {
   if (summary.some((line) => /^(?:[-*|>#]|\d+\.) ?/.test(line))) problems.push('"In short" has to be sentences, without a list, table or heading');
   const summaryWords = summary.join(' ').split(/\s+/).filter(Boolean).length;
   if (summaryWords < SUMMARY_WORDS.least || summaryWords > SUMMARY_WORDS.most) problems.push(`"In short" has ${summaryWords} words; it takes ${SUMMARY_WORDS.least} to ${SUMMARY_WORDS.most}`);
-  if (!lines.includes(FOOTER)) problems.push(`it lacks the closing line "${FOOTER}"`);
+  for (const line of [FOOTER, asOfLine(date)]) if (!lines.includes(line)) problems.push(`it lacks the closing line "${line}"`);
   return problems;
 }
 

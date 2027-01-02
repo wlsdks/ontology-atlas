@@ -125,7 +125,7 @@ export function checkDoc(repoPath, raw, { root = ROOT, decisions = decisionIds(r
   }
   if (docType === 'experiment') {
     for (const { key, message } of postSchemaProblems(repoPath, frontmatter)) if (key !== 'area') report(key, message);
-    for (const message of postShapeProblems(frontmatter.title, body)) report('template', message);
+    for (const message of postShapeProblems(frontmatter, body)) report('template', message);
   }
   const allowed = allowedKeys(docType);
   for (const key of Object.keys(frontmatter)) {

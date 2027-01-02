@@ -59,14 +59,14 @@ right in each place when it is accurate over all places together. At first it wa
 that we had labelled by hand, it reached a precision of 0.954 and a recall of 0.924, both above our marks. In one
 folder it still counted 50 where our list had 37.
 
-A second test, for that folder alone, caught the error. It is repaired, and the folder now matches our list line for
-line. No other folder has such a list, so the same error elsewhere would pass both tests.
+A second test, for that folder alone, caught the error. After a repair, the folder matched our list line for line.
+No other folder had such a list, so the same error elsewhere would pass both tests.
 
 ## Why we asked
 
-Ontology Atlas is a desktop app in which people and AI agents keep one map of a codebase. One of its views marks the
-places with the most workarounds. By a workaround we mean code that covers a problem instead of solving it, such as
-a timer that waits in the hope that something is ready by then.
+Ontology Atlas is a desktop app in which people and AI agents keep one map of a codebase. One of its views marked
+the places with the most workarounds. By a workaround we mean code that covers a problem instead of solving it, such
+as a timer that waits in the hope that something is ready by then.
 
 A view that ranks places needs the right count in each of them. A total can be right while one place has too many.
 So we had set two separate marks, one for the accuracy over all and one for the count in a single folder.
@@ -85,8 +85,8 @@ Two marks were fixed before the program was built:
 
 1. Of what it calls a workaround, at least 0.90 must be one (precision). Of the labelled workarounds, it must find
    at least 0.80 (recall).
-2. In the folder `change-briefing`, which holds the app's screen of changes, it must count exactly the 37 lines of our
-   list, and the workarounds in the folder of the app's Library screen must go to the right place on the map.
+2. In the folder `change-briefing`, which held the app's screen of changes, it must count exactly the 37 lines of
+   our list, and the workarounds in the folder of the app's Library screen must go to the right place on the map.
 
 **Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and Rust 1.100.0, on 2026-12-20. The
 labels and the counts are for commit 73cbd29c69. The load was not recorded.
@@ -130,23 +130,23 @@ workaround, we did not measure.
 
 ## What we changed
 
-A function that defers work now counts once. One new test holds `change-briefing` to our 37 lines, and another holds
-the ranking. Neither had reached `main` when this was first written; they came there with #4772.
+From then on, a function that defers work counted once. One new test held `change-briefing` to our 37 lines, and
+another held the ranking. Neither had reached `main` when this was first written; they came there with #4772.
 
 ## What this does not show
 
-- Only one folder has a list made by hand. If another is counted too high in the same way, both tests still pass.
+- Only one folder had a list made by hand. If another is counted too high in the same way, both tests still pass.
 - We do not know whether the accuracy over all was read before or after the repair. Our notes do not say. The extra
   counts in `change-briefing` did not enter it in either case, as told above.
-- The three weak kinds stay weak. Nothing here improved them.
+- The three weak kinds stayed weak. Nothing here improved them.
 - For failed promises, empty `catch` blocks and lint comments we know only that the program follows our definition.
-- Test files are left out of the count on purpose, and we measured nothing there.
+- Test files were left out of the count on purpose, and we measured nothing there.
 - All labels come from one commit. The same team made the labels, the program and the tests.
 
 ## Details
 
-The test of the ranking changed later the same day. It now runs on a small repository that it makes itself, because
-CI fetches only the newest commit and did not have the labelled one. The 37 lines are still held by the other test.
+The test of the ranking changed later the same day. From then on it ran on a small repository that it made itself,
+because CI fetched only the newest commit and did not have the labelled one. The other test still held the 37 lines.
 
 ## Sources
 
@@ -158,6 +158,8 @@ CI fetches only the newest commit and did not have the labelled one. The 37 line
 - The main session's notes, for precision, recall and the other counts. They are not public.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

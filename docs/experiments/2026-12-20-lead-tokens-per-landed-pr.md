@@ -46,8 +46,8 @@ hands out tasks. On one day we compared the one change a team had made with 16 c
 the team, the main session used 12.0M tokens for its change. In the two sessions that worked as usual, it was 7.6M
 and 8.5M for each.
 
-With the team, the main session passed on no findings between agents, but it did not write less. So we no longer
-expect the team to save work there. This is one day and one tiny team task, whose fixed costs probably weigh
+With the team, the main session passed on no findings between agents, but it did not write less. So we gave up
+expecting the team to save work there. This is one day and one tiny team task, whose fixed costs probably weigh
 heavily.
 
 ## Why we asked
@@ -108,14 +108,14 @@ count it as a finding.
 
 ### A fault in our own counting
 
-Our command `pnpm harness:tokens` takes each session it finds at the top level for a main session. The three agents
-of the trial's team ran as such sessions. The command therefore shows too large a share for the main session when a
-team is at work.
+Our command `pnpm harness:tokens` took each session it found at the top level for a main session. The three agents
+of the trial's team ran as such sessions. The command therefore showed too large a share for the main session when a
+team was at work.
 
 ## What we changed
 
-We no longer assume that the team lowers the load of the main session. Nothing else changed about when we use a
-team. A repair of the command was being made in another pull request, and both earlier posts now link here.
+We gave up the assumption that the team lowers the load of the main session. Nothing else changed about when we use
+a team. The command was repaired in another pull request (#4727), and both earlier posts link here.
 
 ## What this does not show
 
@@ -147,11 +147,14 @@ well, but we did not check that they are the same 6.
 - The tables of our script (`measure.py`), run on 20 December 2026 over the records of the day before, with the
   judgements made by hand. They are not public.
 - [#4710](https://github.com/wlsdks/ontology-atlas/pull/4710): the team's change.
+- #4727: the repair of the command.
 - The [trial](2026-12-19-live-agent-teams-trial.md), for the 0 findings and the 6 messages.
 - The [count of 8 days](2026-12-19-role-agent-collaboration-baseline.md), for the 167 messages, 96 of which were
   about a review or a fix.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

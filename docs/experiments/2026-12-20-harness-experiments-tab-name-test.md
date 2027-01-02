@@ -29,7 +29,7 @@ agents that had never seen the app, one agent for each. In Korean, "Experiments"
 a collection of beta features. "Experiment records" did not, and in English "Experiments" passed together with a
 sentence that explains it.
 
-The tab now carries those two labels. Each was read once, by a language model that was only fairly sure of its
+The tab shipped with those two labels. Each was read once, by a language model that was only fairly sure of its
 answer. A second run could turn out differently.
 
 ## Why we asked
@@ -39,7 +39,7 @@ those posts in a new tab. Whoever wants to change an agent or a check can then r
 found. The tab belongs to a screen called Harness, which shows the files and checks that guide the agents in a
 repository.
 
-The name could send people to the wrong place. In Korean, the app already marks unfinished features with the same
+The name could send people to the wrong place. In Korean, the app already marked unfinished features with the same
 word that means "experiments". The agent that writes the app's texts therefore warned that "Experiments" alone would
 be read as a list of beta features.
 
@@ -100,6 +100,8 @@ decision record, dce9a005, stands beside it.
 - An [earlier test of the same kind](2026-12-19-rail-tab-names-five-second-test.md), for three other tabs.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

@@ -45,7 +45,7 @@ every bug. So we repeated the comparison with a spec that named none. Both fixed
 missed the same one. The team used more tokens: 1,968k against 811k by our script, which counted part of them twice.
 We do not know the true ratio.
 
-One agent therefore stays our default, also for work on screens. This was one run each. The single agent also
+One agent therefore stayed our default, also for work on screens. This was one run each. The single agent also
 followed rules that we had learned from the team, and one of them helped it here.
 
 ## Why we asked
@@ -93,7 +93,7 @@ agent very likely did too. A session that goes on reports its total from its sta
 the first part, which was then in the sum twice. Without it, the team's figure is still higher than the single
 agent's. We cannot say whether the team stayed within three times the tokens.
 
-The 0 in the last row says little. The script counts such a bug only when we have kept a test for it, and for this
+The 0 in the last row says little. The script counted such a bug only when we had kept a test for it, and for this
 task there was none.
 
 ### The bug that both missed
@@ -113,7 +113,7 @@ should do.
 ### The wrong branch
 
 Both writing agents noticed the switch to `main` themselves, through a new rule to look up the branch before each
-commit, and asked what to do. The checking agents have a rule for this case as well, but it was never needed.
+commit, and asked what to do. The checking agents had a rule for this case as well, but it was never needed.
 
 The tester also asked about a limit of 50 rows. The spec was unclear there, so we do not count this as a bug.
 
@@ -125,9 +125,9 @@ difference. A likely one is that this crash was the only such bug for which we h
 
 ## What we changed
 
-We did not adopt the team. One agent is the default, also for work on screens and on code that keeps much state. The
-team remains for changes that are hard to take back, as our rules already asked. We will look at the question again
-when there is more data from real pull requests.
+We did not adopt the team. One agent was the default, also for work on screens and on code that keeps much state.
+The team remained for changes that are hard to take back, as our rules already asked. We meant to look at the
+question again once there was more data from real pull requests.
 
 Before this comparison, the rules that came out of the work with the team had gone into the single agent's
 instructions: look up the branch before each commit, work in a folder of your own, and what a checking agent is to
@@ -179,6 +179,8 @@ By the same count, this comparison cost $3.16, and both together about $37.9.
 - The spec `2026-12-19-agent-one-team`.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-19, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

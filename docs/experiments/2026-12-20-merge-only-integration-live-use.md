@@ -66,7 +66,7 @@ environment:
 ## In short
 
 Several AI agents built one large feature in parallel, and we joined their branches without the checks that we
-usually run after each merge. We wanted to know whether that stays cheap without letting failures slip through. The
+usually ran after each merge. We wanted to know whether that stays cheap without letting failures slip through. The
 26 merges took a median of 2 s each and 51 s in all. The first full check at the end then failed in 4 steps. Three
 were real defects, which no agent's own check had shown, and one was a false alarm.
 
@@ -90,7 +90,7 @@ wrote down the time, the branch, the seconds, the conflicts and the load of the 
 of the usual checks, only single ones that it had a reason for. Each agent had checked its own branch before handing
 it over.
 
-The full check, `pnpm integration:pr`, ran at the end. It goes on after a failed step, so one run shows all
+The full check, `pnpm integration:pr`, ran at the end. It went on after a failed step, so one run showed all
 failures. Because `main` kept moving, it had to run again and again. This post covers the first six runs.
 
 **Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and the Node.js® runtime v24.24.0. The
@@ -121,8 +121,8 @@ The fourth step was a false alarm: a server that the test needs was being rebuil
 
 ### Later failures mostly came with a newer `main`
 
-The table gives the failed steps of all steps in a run. Their number differs, because the check picks its steps by
-what has changed:
+The table gives the failed steps of all steps in a run. Their number differs, because the check picked its steps by
+what had changed:
 
 | Run | Wall time | Failed steps | Cause |
 |---|---|---|---|
@@ -142,7 +142,7 @@ other sessions were loading the Mac, which we did not measure. The cause was not
 
 The timer cleanup had also broken a unit test of the loop that runs animation frames, in all 14 of its cases. This
 was seen before the first full check; what showed it was not recorded. That branch's own check had not shown it,
-because the check stops at the first failing step and had stopped earlier.
+because the check stopped at the first failing step and had stopped earlier.
 
 ## What we changed
 
@@ -154,9 +154,9 @@ line taken out, since an existing check covered the case. We dropped both.
 
 ## What this does not show
 
-- We do not know what checks after each merge would have caught. Our usual check for a part leaves out the search
-  for unused exports, the Windows check and the browser tests. We believe it would have missed all three defects,
-  and did not measure it.
+- We do not know what checks after each merge would have caught. Our usual check for a part left out the search for
+  unused exports, the Windows check and the browser tests. We believe it would have missed all three defects, and
+  did not measure it.
 - The total cost is unknown. The single checks, each branch's own check, the repairs and the conflict were not
   timed.
 - The main session believed that only a full check could show the broken frame loop. That is not so, since the
@@ -184,6 +184,8 @@ merges on top of ee806f0571.
   during run 6.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT. Node.js® is a trademark of its owner.
 

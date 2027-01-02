@@ -161,6 +161,8 @@ The log, the record, the pictures and the transcript are not public.
 
 Written by AI agents from the sources above.
 
+This post describes our code and our ways of working as they were on 2026-12-24, except where it names a later day.
+
 Text CC BY 4.0; code MIT.
 
 Reworded (2027-01-02): the first version is in the repository's history.

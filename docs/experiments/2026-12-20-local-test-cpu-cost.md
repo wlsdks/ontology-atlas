@@ -61,17 +61,18 @@ environment:
 
 ## In short
 
-Each of our 713 interface test files starts its own jsdom window, a simulated browser. We wanted to know whether
+Each of our 713 interface test files started its own jsdom window, a simulated browser. We wanted to know whether
 sharing one window per worker thread would save processor time. It broke the tests instead. In the one run we made,
 115 files had failed when we stopped it after 21 minutes, while two normal runs took 151.32 s and 141.50 s and
 passed every test.
 
-Every file keeps its own window, and we changed nothing. Because the run was stopped, 115 is the least that fails,
-and we do not know the full number.
+We changed nothing, so every file kept its own window. Because the run was stopped, 115 is the least that fails, and
+we do not know the full number.
 
 ## Why we asked
 
-Several AI agents work on this repository at once, all on one Mac, and each runs tests. The Mac's fans can be heard.
+Several AI agents worked on this repository at once, all on one Mac, and each ran tests. The Mac's fans could be
+heard.
 
 One group of tests had become cheaper by sharing. The files that check our repository's own rules once each started
 from a clean state. When we let them share one, they went from 128 s to 82 s of processor time. Vitest has one
@@ -95,7 +96,7 @@ Every timed run used four Vitest workers. Wall time and processor time come from
 for each phase from the line Vitest prints at the end.
 
 We also searched the text of the 713 files for habits that can leak from one file to the next, such as replacing a
-module, writing a global or faking the clock. An existing check refuses these in our test groups that share.
+module, writing a global or faking the clock. An existing check refused these in our test groups that share.
 
 **Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, the Node.js® runtime v24.24.0 and
 Vitest 4.1.12. Other sessions were working beside it. The load over one minute stood between 7.6 and 14.5 when the
@@ -104,8 +105,8 @@ runs started, and we did not sample it while they ran.
 ## What we found
 
 Sharing failed before its savings could be measured. All 6,226 tests had passed in both normal runs. In the shared
-run, 1,833 tests in 115 files had failed by the time we stopped it. Processor time and the time for setting up
-windows are sums over the four workers:
+run, 1,833 tests in 115 files had failed by the time we stopped it. Processor time is that of the whole command, and
+the time for setting up windows is the sum over the four workers:
 
 | Run of all 713 files | Wall time | Processor time | Setting up windows | Tests |
 |---|---|---|---|---|
@@ -114,8 +115,8 @@ windows are sums over the four workers:
 | Shared window, one order | stopped at 21 min | not measured | not measured | 1,833 tests in 115 of 713 files failed so far |
 
 We stopped it because it was the largest load on a Mac whose fans were already loud, although it kept only about two
-cores busy. Of the failed tests, 153 had waited out the full 15 s that our setup allows a test to wait for something
-to appear. Such waits probably made the run slow, but we did not check whether they explain all of it.
+cores busy. Of the failed tests, 153 had waited out the full 15 s that our setup allowed a test to wait for
+something to appear. Such waits probably made the run slow, but we did not check whether they explain all of it.
 
 ### Why files break each other
 
@@ -136,11 +137,12 @@ would still need a window each, so the setup could fall by about 42% at most, wh
 
 ## What we changed
 
-Nothing. The interface tests stay isolated. Our Rust development builds stay as they were too. For debugging they
-already keep only the line numbers, and we did not measure what leaving those out of the dependencies would save.
+Nothing. The interface tests stayed isolated. Our Rust development builds stayed as they were too. For debugging
+they already kept only the line numbers, and we did not measure what leaving those out of the dependencies would
+save.
 
-The next idea is a lighter simulated page with every file still isolated, which would avoid the leaks. It needs a
-new dependency and a comparison of every interface test, and we have not tried it.
+The next idea was a lighter simulated page with every file still isolated, which would avoid the leaks. It needs a
+new dependency and a comparison of every interface test, and we had not tried it when this was written.
 
 ## What this does not show
 
@@ -174,6 +176,8 @@ global and a faked clock.
 - [The cost of full checks on the same Mac](2026-12-20-verification-contention-on-one-mac.md).
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT. Node.js® is a trademark of its owner.
 

@@ -57,14 +57,14 @@ although every two of them shared 6 to 17 files. We wanted to know what that cos
 of the merge queue twice. It took five commits to resolve 14 conflicted files and two smaller clashes by hand, and
 CI had used 157.6 minutes of machine time before two of the three landed.
 
-A written rule already said to join such work on one branch first. We follow it again, and nothing enforces it. This
-was one incident, and what a joined branch would have saved is only an estimate.
+A written rule already said to join such work on one branch first. We followed it again, and nothing enforced it.
+This was one incident, and what a joined branch would have saved is only an estimate.
 
 ## Why we asked
 
-When several agents work in parallel on files that overlap, our rule says that their branches are joined first and
-reach `main` together. In this case the rule was broken without intent. Several tools of ours are meant to notice an
-overlap, so we also wanted to know why none of them had stopped it in time.
+When several agents work in parallel on files that overlap, our rule said that their branches are joined first and
+reach `main` together. In this case the rule was broken without intent. Several tools of ours were meant to notice
+an overlap, so we also wanted to know why none of them had stopped it in time.
 
 ## How we tested
 
@@ -121,7 +121,7 @@ measure the final total.
 
 Part of the waiting had nothing to do with the overlap. The release held every merge, and one joined pull request
 would have waited just as long. A change to the documents, #4734, shared no file with the others and waited through
-it too. It took 45.3 minutes to land, from a starting point that was not recorded, and 16.6 minutes of machine time.
+it too. It landed 45.3 minutes after it was ready, and used 16.6 minutes of machine time.
 
 Our measurement put the hold at 29.7 minutes. The times in the table make it 33 min 11 s. The two do not agree, and
 we found no source that explains the difference.
@@ -132,27 +132,26 @@ In the cleanup before this one, #4723 and #4725 shared no file. #4725 landed 11.
 
 ### Why nothing stopped it
 
-- The written rule has no check behind it.
+- The written rule had no check behind it.
 - Our check did warn of the overlap, but only after the code was written. The warning stood in an agent's log, said
   `Nothing is blocked`, and advised to land the smaller change early.
-- We have a tool that writes an agent's task together with the files it owns. These tasks were written by hand, so
-  no such list kept the agents apart. The tool would not have compared the files with work under way either; the
-  main session confirmed that by running it.
-- Our merge command merges a pull request directly, or puts it in a queue of ours where several are tested together.
-  It seems to have chosen the queue for #4736 because of the overlap. It never refuses a pull request for that
-  reason. That it was the overlap is an inference, since the log was overwritten.
-- A further tool that searches for conflicts runs only when asked. It left no output, so we infer that nobody ran
-  it.
+- We had a tool that writes an agent's task together with the files it owns. These tasks were written by hand, so no
+  such list kept the agents apart. The tool would not have compared the files with work under way either; the main
+  session confirmed that by running it.
+- At 9b0cc3668e, our merge command merged a pull request directly, or put it in a queue of ours where several were
+  tested together. It seems to have chosen the queue for #4736 because of the overlap. It never refused a pull
+  request for that reason. That it was the overlap is an inference, since the log was overwritten.
+- A further tool that searches for conflicts ran only when asked. It left no output, so we infer that nobody ran it.
 
 ## What we changed
 
-| Step | State |
+| Step | State when this was written |
 |---|---|
 | The main session joins overlapping work on one branch first | In use, enforced by nothing |
 | A check that compares the files of a new task with the work under way before an agent starts | Not built |
 
-We call the result undecided, since nothing is repaired. The first step repeats a rule that had failed once, and no
-later work had tested it when this was written.
+We call the result undecided, since nothing had been repaired. The first step repeats a rule that had failed once,
+and no later work had tested it when this was written.
 
 ## What this does not show
 
@@ -175,6 +174,8 @@ later work had tested it when this was written.
 - The main session's log of its merges, for the second ejection. It is not public.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

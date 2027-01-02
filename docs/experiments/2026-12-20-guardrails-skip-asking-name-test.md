@@ -82,10 +82,10 @@ of them with low confidence. The names say nothing about it.
 ## What we changed
 
 The list shipped as "Settings that skip asking" (#4759, with decision 4923bef1). Since no reader saw that it is
-read-only, a sentence at the top now says that the app reads these settings from the user's files and changes none
-of them.
+read-only, we added a sentence at the top. It says that the app reads these settings from the user's files and
+changes none of them.
 
-The first version shows 4 settings, and not the 11 of the test. In Korean the line therefore reads "2 of 4".
+The first version showed 4 settings, and not the 11 of the test. In Korean the line therefore read "2 of 4".
 
 ## What this does not show
 
@@ -93,7 +93,7 @@ The first version shows 4 settings, and not the 11 of the test. In Korean the li
 - The readers were language models, and the people who use the app may read the names differently.
 - Nobody saw the rows on a screen. There, with the new sentence, it may be plain that they cannot be changed. We did
   not test that.
-- The readers saw "2 of 11", and the app shows "2 of 4". How people read the shipped number was not tested.
+- The readers saw "2 of 11", and the app showed "2 of 4". How people read the shipped number was not tested.
 - The main session judged the answers, and its own helpers had built the list.
 
 ## Sources
@@ -104,6 +104,8 @@ The first version shows 4 settings, and not the 11 of the test. In Korean the li
 - A [test of the same kind](2026-12-20-harness-experiments-tab-name-test.md) on the same day, for the name of a tab.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

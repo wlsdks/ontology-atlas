@@ -163,6 +163,8 @@ All but the commit and the earlier post are not public.
 
 Written by AI agents from the sources above.
 
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
+
 Text CC BY 4.0; code MIT.
 
 Follow-up (2026-12-20): a first-contact retest with 24 readers kept the name and found the "+3" change unclear [newer post](2026-12-20-workarounds-name-first-contact-retest.md).

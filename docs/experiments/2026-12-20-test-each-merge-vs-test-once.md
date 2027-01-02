@@ -53,17 +53,17 @@ links:
 
 ## In short
 
-When several AI agents build parts of one change, we join their branches one by one and check after each merge. We
-wanted to know whether one check at the very end is faster without losing a failure. It took 1113.2 s where checking
-after every merge took 1461.2 s, both medians of two runs. That is 23.8% less, and we had asked for 30%, so we kept
-our rule.
+When several AI agents build parts of one change, we joined their branches one by one and checked after each merge.
+We wanted to know whether one check at the very end is faster without losing a failure. It took 1113.2 s where
+checking after every merge took 1461.2 s, both medians of two runs. That is 23.8% less, and we had asked for 30%, so
+we kept our rule.
 
 No failure was lost. The checks between the 8 merges found nothing at all, and the one at the end found everything
 the other way did. With two runs each on a heavily loaded Mac, the true size of the saving is uncertain.
 
 ## Why we asked
 
-Our command for joining branches runs checks after every merge. An earlier look at it had estimated about 5 to 13
+Our command for joining branches ran checks after every merge. An earlier look at it had estimated about 5 to 13
 minutes for each merge, and about 0.4 faults between parts found for each set of branches joined. Merging everything
 first could be cheaper. If the check at the end fails, `git bisect` can search for the merge that caused it.
 
@@ -109,11 +109,11 @@ and the load both differed between them.
 
 ### The check at the end found at least as much
 
-All 16 checks between merges passed, 8 in each of the two runs. Those checks leave out the slower ones, such as the
+All 16 checks between merges passed, 8 in each of the two runs. Those checks left out the slower ones, such as the
 tests in a real browser. The two final checks then found 5 unused exports.
 
 Checking once at the end found the same 5. It also showed one failing browser test and two failing tests of our
-repository's rules, which the first way never runs.
+repository's rules, which the first way never ran.
 
 ### The search found the planted bug in three steps
 
@@ -124,14 +124,14 @@ So of the three things that would speak against the idea, one came true: the sav
 
 ## What we changed
 
-Nothing. The command still checks after each merge. We planned a second trial against the procedure we really use,
-and a try on real work.
+Nothing. The command went on checking after each merge. We planned a second trial against the
+procedure we really use, and a try on real work.
 
 ## What this does not show
 
 - There were two runs for each way, on one Mac under heavy load, and the build cache changed halfway. The savings of
   35.9% and 8.2% show how far the results spread.
-- Our real procedure also runs the full check at the end, which the first way here left out. We had planned it so by
+- Our real procedure also ran the full check at the end, which the first way here left out. We had planned it so by
   mistake. With it, the first way would have taken longer, so we believe that the real saving is larger. We did not
   measure it.
 - This was one set of branches without conflicts. With another set, the checks between merges might find something.
@@ -162,10 +162,10 @@ What went differently from the plan:
 4. In that copy, `main` was held at the starting commit.
 5. Two branches that had been merged twice in the original were merged once here. The files came out the same.
 6. The first planted bug conflicted with merge 6, so we moved it.
-7. The first way left out the full check at the end that our real procedure has. It was lighter than the real one
+7. The first way left out the full check at the end that our real procedure had. It was lighter than the real one
    and found less.
 
-The checks between merges leave out unused exports, the Windows check for Rust, the check of the desktop app, the
+The checks between merges left out unused exports, the Windows check for Rust, the check of the desktop app, the
 tests of our rules and the browser tests.
 
 ## Sources
@@ -177,6 +177,8 @@ tests of our rules and the browser tests.
   public. Another post uses [the same report](2026-12-20-overlapping-cleanup-prs-landed-separately.md).
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT. Node.js® is a trademark of its owner.
 

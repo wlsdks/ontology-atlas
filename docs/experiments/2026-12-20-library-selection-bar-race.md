@@ -78,14 +78,14 @@ The likely cause is a race between two toolbars. This is the order of events tha
 | What comes out | The page is dimmed, and there is no toolbar |
 | What should come out | The page is dimmed, and the new toolbar stands beside the text |
 
-The old toolbar had no need to erase anything. Each selection measures its own position anyway.
+The old toolbar had no need to erase anything. Each selection measured its own position anyway.
 
 We believe that the load of the machine made this order of events possible. We did not measure that.
 
 ## What we changed
 
-A toolbar that closes no longer erases the position (741e0d2110). The change touches one file, with 2 lines removed
-and a comment of 3 lines added that says why.
+We took out the line with which a closing toolbar erased the position (741e0d2110). The change touches one file,
+with 2 lines removed and a comment of 3 lines added that says why.
 
 We did not add a test that would fail without the fix.
 
@@ -107,6 +107,8 @@ of 36 steps passed. The fix was committed on 20 December 2026 at 16:48:39 (+09:0
 - The log of the failed run, and the main session's notes on the 24 reruns. They are not public.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

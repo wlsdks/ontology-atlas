@@ -39,7 +39,7 @@ Decisions, change facts and releases stay in `docs/records/`; a post links them.
 Name a post `YYYY-MM-DD-<slug>.md`; `pnpm doc:new -- --type=experiment
 --area=<area> --slug=<slug>` writes one from `docs/.templates/experiment.md`.
 `pnpm docs:meta` checks the title, the sections and their order, the length of
-"In short" and the closing line.
+"In short" and the two closing lines.
 
 **The reader** is a developer who has never seen this repository. They read the
 title and "In short" and decide whether to go on.
@@ -74,8 +74,9 @@ to be understood: it gives the value. What a column counts, in what unit and of
 how many, stands above the table. A title's figures can be read off the table
 below it. For each thing that acted, say who or what it was: a person, an agent,
 a script. Two places that seem to disagree are explained where the second one
-stands. "Now", "still" and "today" stand with a date or a commit, because a post
-stays and the code goes on.
+stands. A post stays while the code goes on. So a line at its end says
+that it describes our work as it was on its date, and "now" or "still" means that
+day. What happened later stands with its own date or commit.
 
 Every number comes from a named source. A rounded or estimated figure says so
 (`~` or "about"); none is invented. Keep a post under 900 words without tables

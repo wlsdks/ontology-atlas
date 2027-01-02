@@ -63,30 +63,31 @@ environment:
 
 ## In short
 
-While we release our desktop app, nothing else can be merged. We want to release several times a day without that
-wait, and before changing how releases work, we measured what they cost now. The last five releases blocked merging
-for 284 minutes together, about 57 on average. Of the last 10 versions, 5 had to be made a second time.
+Until 20 December 2026, nothing else could be merged while we released our desktop app. We wanted to release several
+times a day without that wait, and before changing how releases work, we measured what they cost. The last five
+releases blocked merging for 284 minutes together, about 57 on average. Of the last 10 versions, 5 had to be made a
+second time.
 
 This post holds the measurement and the rules by which we will judge the change. It holds no result, because the
 change had not been made. One release waited hours for an approval. It counts with 120 minutes, because our merge
-command waits no longer than that.
+command waited no longer than that.
 
 ## Why we asked
 
-A release can start only from the newest commit on `main`. So while one is running, every other change has to wait.
-When a release fails, it is made again from whatever `main` has gained by then.
+A release could start only from the newest commit on `main`. So while one was running, every other change had to
+wait. When a release failed, it was made again from whatever `main` had gained by then.
 
-The maintainer wants several small releases a day, and `main` never blocked.
+The maintainer wanted several small releases a day, and `main` never blocked.
 
 ## How we tested
 
 **The planned change.** A release may be built from any commit that `main` has had, if CI passed on it. Exactly that
-commit is built, and the block on merging is deleted. Our merge command also repeats failed CI jobs today. From then
-on it repeats only those that failed for a fault of the CI itself, such as a cancelled job or a missing machine, and
-never a failed test or lint.
+commit is built, and the block on merging is deleted. At a6f6c6c4ce, our merge command also repeats failed CI jobs
+of any kind. After the change it repeats only those that failed for a fault of the CI itself, such as a cancelled
+job or a missing machine, and never a failed test or lint.
 
-**The comparison.** We take the first 3 days, in UTC, after the change lands, and compare them with the present
-figures below.
+**The comparison.** We take the first 3 days, in UTC, after the change lands, and compare them with the figures
+below, from before it.
 
 **What counts as a defect after release.** We fixed this beforehand too. It is a repair in a later release whose
 commit names a cause that came in with an earlier published release. An issue with the label "bug" opened in those
@@ -105,7 +106,7 @@ It is rejected if one of these signs appears:
 - A release ships something other than its tagged commit.
 - A release is built from a commit that `main` never had, that did not pass CI, or that is older than the newest
   stable release.
-- Defects per release rise above the present rate.
+- Defects per release rise above the rate before the change.
 - The merge command repeats a failure that would fail every time, or a test that fails at random passes on a repeat
   without being reported.
 
@@ -116,8 +117,8 @@ Apple M5 Pro and macOS 27.2.1.
 
 ## What we found
 
-There is no result yet. These are the figures before the change. The sums of blocked minutes come from two sets of
-releases, a small one with records and a larger one that is partly estimated:
+There was no result when this was written. These are the figures before the change. The sums of blocked minutes come
+from two sets of releases, a small one with records and a larger one that is partly estimated:
 
 | What | Before the change |
 |---|---|
@@ -132,9 +133,9 @@ releases, a small one with records and a larger one that is partly estimated:
 | CI jobs run again | 13 |
 | Wait of each pull request | Not measured, since the logs were not kept |
 
-The average holds one extreme case. Version 2.17.8 waited 7 h 46 min for its approval. Our merge command stops
-waiting for a release 120 minutes after its run began, so merging was free again from then on, and the block stands
-in the sum with 120.
+The average holds one extreme case. Version 2.17.8 waited 7 h 46 min for its approval. At a6f6c6c4ce, our merge
+command stopped waiting for a release 120 minutes after its run began, so merging was free again from then on, and
+the block stands in the sum with 120.
 
 Most repairs do not say what caused the fault. Of 15 repairs between v2.16.0 and v2.17.10, 1 names a cause in a
 published release, v2.16.0. Another 2 name causes that stopped a release before it was published, which do not
@@ -146,7 +147,7 @@ machine time. 3 passed, which hid a test that fails at random, and 2 were cancel
 ## What we changed
 
 Nothing at the time of the measurement; the change was being built. The same day, decision b8536310 recorded it: a
-release may be built from a commit `main` had, and the block is deleted. We know of no later post that gives the
+release may be built from a commit `main` had, and the block was deleted. We know of no later post that gives the
 comparison planned here.
 
 ## What this does not show
@@ -186,6 +187,8 @@ sandbox](2026-12-20-sandbox-choke-point-and-class-table.md).
   the 120 minutes.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

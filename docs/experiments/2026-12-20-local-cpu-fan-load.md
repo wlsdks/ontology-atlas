@@ -70,11 +70,11 @@ links:
 
 Several AI agents work on our code at once on one Mac, and its fans kept roaring. We looked for what kept the
 machine so busy. On 20 December 2026, unit tests took 3,247 of the 4,059 seconds that our checks before a push ran,
-or 80%. CI runs the same tests again before each merge. In three days with pushes, the local tests failed 15 times,
+or 80%. CI ran the same tests again before each merge. In three days with pushes, the local tests failed 15 times,
 and we estimate that at most about one of these was a real fault.
 
-We moved the unit tests to CI. Whether the fans are quieter is open: we measured neither noise nor heat, and we will
-judge the change by 14 days of push times.
+We moved the unit tests to CI. Whether this made the fans quieter is open: we measured neither noise nor heat, and
+we set out to judge the change by 14 days of push times.
 
 ## Why we asked
 
@@ -85,8 +85,8 @@ We had set ourselves a limit of 90 seconds for the checks before a push (decisio
 
 ## How we tested
 
-A hook runs our checks before each push. It starts five groups at the same time: unit tests, tests of our own
-scripts, types, style, and the boundaries between our Rust packages. It notes how long each group took and whether
+A hook runs our checks before each push. At the time it started five groups at once: unit tests, tests of our own
+scripts, types, style, and the boundaries between our Rust packages. It noted how long each group took and whether
 it passed. The main session and two more agents read those notes for 16 to 20 December. They also read the history
 of our CI, and looked at how many processor cores some pushes and new working folders used.
 
@@ -100,7 +100,7 @@ at commit 659ceab97a. The models were not recorded.
 
 ### Unit tests took most of the time
 
-On both busy days, unit tests were the largest group. The groups run side by side, so they add up to more than the
+On both busy days, unit tests were the largest group. The groups ran side by side, so they add up to more than the
 total:
 
 | Day | Pushes | Of these failed | Unit tests | Our scripts | Types | Style | Rust boundaries |
@@ -111,19 +111,19 @@ total:
 On 16 December there were 5 pushes, and 2 failed. On 20 December, the failed pushes alone took 802 s. The unit tests
 failed 13 times that day, and the tests of our scripts 7 times.
 
-The unit tests did not run at each push, since the hook leaves out what it knows to have passed. In half of their 87
-runs over those days, they were done in 38 s. One run in ten took 105 s or more, which is over our limit for all
-checks together. The longest took 265 s.
+The unit tests did not run at each push. The hook ran them only when a change called for some, and it left out what
+it knew to have passed. In half of their 87 runs over those days, they were done in 38 s. One run in ten took 105 s
+or more, which is over our limit for all checks together. The longest took 265 s.
 
 Much of this was repetition. Pushing the same branch again made up 58% of the time that the unit tests took. The
-hook remembers what has passed, but it forgets that too easily. It ignored its memory on branches that change the
-app's texts (38% of the time). On branches that join others (32%), any change outside the app's own code wiped it.
+hook remembered what had passed, but it forgot that too easily. It ignored its memory on branches that changed the
+app's texts (38% of the time). On branches that joined others (32%), any change outside the app's own code wiped it.
 These shares overlap.
 
 ### They caught at most about one real failure
 
 Of the 15 failures of the unit tests, 11 came within 4 s and were gone at the next try. We do not know why, because
-the hook deletes its logs. Of the 4 longer ones, 3 passed when they were run again 4 to 8 s later, which is too soon
+the hook deleted its logs. Of the 4 longer ones, 3 passed when they were run again 4 to 8 s later, which is too soon
 for anyone to have repaired something. That leaves at most about one real failure in three days with pushes, which
 is an estimate.
 
@@ -147,21 +147,23 @@ which uses 6 to 8.5 cores, meets other work.
 
 ## What we changed
 
-CI now owns the unit tests, and the hook runs the rest (decision fda56087). The price is that a real failure, about
-one in three days with pushes, shows up later, in CI. We had also read how [seven open-source
-projects](2026-12-20-how-fast-shipping-projects-split-local-and-ci-checks.md) do it, and none of their guides
-describes such a hook.
+On 20 December 2026 we left the unit tests to CI, and the hook to run the rest (decision fda56087). The price is
+that a real failure, about one in three days with pushes, shows up later, in CI. We had also read how [seven
+open-source projects](2026-12-20-how-fast-shipping-projects-split-local-and-ci-checks.md) do it, and none of their
+guides describes such a hook.
 
-Checks on the Mac, including those before a push, may now use only two thirds of the cores (#4817). With this limit,
-the unit tests used about 26% fewer cores on average. The work stays the same, so a run takes longer.
+From #4817 on, checks on the Mac, including those before a push, could use only two thirds of the cores. With this
+limit, the unit tests used about 26% fewer cores on average. The work stays the same, so a run takes longer. The
+fans were still heard three times in a day. Since 26 December 2026, one heavy step runs at a time, with a third of
+the cores (29a1d55fc9).
 
-The main session sets up one or two working folders at a time. It does not let several agents run heavy checks at
-once, and it measures heavy things only when the Mac is idle. It stops a measurement that takes about three times as
-long as normal, and it does not repeat a push that failed.
+The main session got new rules as well. It was to set up one or two working folders at a time, not to let several
+agents run heavy checks at once, and to measure heavy things only when the Mac was idle. It was to stop a
+measurement that took about three times as long as normal, and not to repeat a push that failed.
 
-We wrote down when the move has failed. Over the 14 days after it, the checks must take less than 25% of the time
-for each push that they took on 20 December. That was about 45.6 s, so the mark is about 11.4 s. And no more than 2
-merges a week may come back because of unit tests.
+We wrote down when the move has failed. Over the 14 days after it, the checks had to take less than 25% of the time
+for each push that they took on 20 December. That was about 45.6 s, so the mark was about 11.4 s. And no more than 2
+merges a week were to come back because of unit tests.
 
 ## What this does not show
 
@@ -196,7 +198,7 @@ We turned down three ideas:
 Two more ideas were not measured: to write fewer tests of how the screens behave, and to share the results of the
 type check between working folders.
 
-CI splits the unit tests into parts. Over the 40 runs, the median time of a part was 144 to 159 s. Our debug builds
+CI split the unit tests into parts. Over the 40 runs, the median time of a part was 144 to 159 s. Our debug builds
 of Rust already kept only line numbers for finding faults (9f7942cbcb).
 
 ## Sources
@@ -204,12 +206,15 @@ of Rust already kept only line numbers for finding faults (9f7942cbcb).
 - The notes of our hook on each push, samples of running programs and the history of our CI, as the main session put
   them together for this post. They are not public.
 - [#4817](https://github.com/wlsdks/ontology-atlas/pull/4817): the limit on cores.
+- Commit 29a1d55fc9: one heavy step at a time.
 - Decisions 75e77494 (the limit of 90 seconds) and fda56087 (unit tests in CI), and commit 9f7942cbcb.
 - The posts on [other projects](2026-12-20-how-fast-shipping-projects-split-local-and-ci-checks.md), on the
   [stand-in for the browser](2026-12-20-local-test-cpu-cost.md) and on [checks that get in each other's
   way](2026-12-20-verification-contention-on-one-mac.md).
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

@@ -210,6 +210,8 @@ read as a group.
 
 Written by AI agents from the sources above.
 
+This post describes our code and our ways of working as they were on 2027-01-01, except where it names a later day.
+
 Text CC BY 4.0; code MIT. Node.js® and Git® are trademarks of their respective owners.
 
 Reworded (2027-01-02): the first version is in the repository's history.

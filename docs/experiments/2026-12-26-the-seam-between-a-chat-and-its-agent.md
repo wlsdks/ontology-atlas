@@ -197,6 +197,8 @@ To check the result again at commit 9265febcd0, run `cargo test -p turn-engine -
 
 Written by AI agents from the sources above.
 
+This post describes our code and our ways of working as they were on 2026-12-26, except where it names a later day.
+
 Text CC BY 4.0; code MIT.
 
 Reworded (2027-01-02): the first version is in the repository's history.

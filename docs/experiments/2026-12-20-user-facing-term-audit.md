@@ -58,13 +58,13 @@ environment:
 
 ## In short
 
-We wanted every word in our app to mean one thing that new users know. It is not so yet. In its 9,007 texts, each in
-English and Korean, we found 10 groups of inconsistent terms. "Needs review" alone has 5 Korean forms.
+Every word in our app should mean one thing that new users know. On 20 December 2026 it was not so. In its
+9,007 texts, each in English and Korean, we found 10 groups of inconsistent terms. "Needs review" alone had 5 Korean
+forms.
 
-We then tested single words on 156 AI readers, by rules set beforehand. That settled 5 words, left 3 ties, and
-failed both versions of one label. None of the 72 readers who saw our menu knew what its item "Harness" is, the
-screen for the rules and checks that guide AI agents. Nothing in the app has changed yet. The readers were a
-language model, 6 for most words, so one can turn a result.
+We then tested words on 156 AI readers, by rules set beforehand. That settled 5 words, left 3 ties, and
+failed both versions of one label. None of the 72 readers of our menu knew what its item "Harness" was, the screen for rules and checks that guide AI agents. Nothing in the app had changed when this was written. The
+readers were a language model, 6 for most words, so one can turn a result.
 
 ## Why we asked
 
@@ -88,8 +88,7 @@ term stands.
 **Testing.** An agent that plans the product decided for each term whether to keep it, explain it better, unify it,
 remove it or test it. Five tests followed. Each reader was a new session of the model Sonnet without tools. It saw
 one word in a text that stood in for the real screen, and there were 6 readers for each word. One test, of a label
-with a number, had 12 for each version. The rules were written before any reader ran, and in a tie the present word
-stays. How many of the 6 had to understand a word was not recorded in the first version of this post. An agent that
+with a number, had 12 for each version. The rules were written before any reader ran, and in a tie the old word stays. How many of the 6 had to understand a word was not recorded in the first version of this post. An agent that
 had no part in the work scored the answers.
 
 We give Korean words by their meaning in English.
@@ -101,17 +100,18 @@ exact model version was not recorded.
 
 ### Ten groups of inconsistent terms
 
-Of the 9,007 texts in each language, 1,380 hold something like a term. We found 10 groups of trouble. Five examples:
+Of the 9,007 texts in each language, 1,380 hold something like a term. At that commit, we found 10 groups of
+trouble. Five examples:
 
 - "Needs review" has 5 different Korean forms.
 - At 8 places, the address of a page and its label use different words.
 - 45 English labels have more than one Korean translation.
 - The names of the relations on the map are defined twice, and so are the names of the modes that say what an agent
   may do.
-- Some Korean labels still hold English words.
+- Some Korean labels still held English words.
 
 The planning agent ranked 10 terms that need a better explanation by how often they appear and how much they
-confuse. The label of the very first action came first. Ten of our internal code names, "lens" among them, stand in
+confuse. The label of the very first action came first. Ten of our internal code names, "lens" among them, stood in
 no text at all.
 
 ### What the readers understood
@@ -141,7 +141,7 @@ the reader can tell if the change is good or bad:
 
 | Version | Readers who were unsure, of 12 |
 |---|---|
-| "+3 in 8 weeks", the present one | 12 |
+| "+3 in 8 weeks", the one in use then | 12 |
 | "3 more than 8 weeks ago", in a warning colour | 10 |
 
 Both failed, and we had no rule for that case. With the new version, 8 of the 10 unsure readers knew that the
@@ -155,9 +155,10 @@ overlapping. That figure is an estimate, from a count of keywords in their answe
 
 ## What we changed
 
-Nothing in the app yet. By the rules, "Running agents" replaces "Workshop", and "For you" needs another name. The
-planning agent still has to decide the three ties, the label that failed twice, and what to do about Harness and
-about Review and Git. We also want to check the words with people, so the result is undecided.
+Nothing in the app when this was written. By the rules, "Running agents" was to replace "Workshop", and "For you"
+needed another name. The planning agent had still to decide the three ties, the label that failed twice, and what to
+do about Harness and about Review and Git. We also wanted to check the words with people, so the result is
+undecided.
 
 ## What this does not show
 
@@ -173,7 +174,8 @@ about Review and Git. We also want to check the words with people, so the result
 
 ## Details
 
-The texts stand in 93 files for each language. The 1,380 that hold a term have 1,142 different English labels.
+At commit 7d9d62510a, the texts stand in 93 files for each language. The 1,380 that hold a term have 1,142 different
+English labels.
 
 In how many texts our words for the map stand. The Korean counts also find a word inside a longer one:
 
@@ -187,7 +189,8 @@ In how many texts our words for the map stand. The Korean counts also find a wor
 | Capability | 66 | 66 |
 | Element | 39 | 40 |
 
-The words that stand in the files themselves stay as they are. Only the names shown on screen may change.
+The words that stand in the files themselves were to stay as they are. Only the names shown on screen were open to
+change.
 
 The five words settled by the rules are Capability and Element in English, "Your turn" in Korean, and "Running
 agents" in both languages.
@@ -199,6 +202,8 @@ agents" in both languages.
 - Decision 25afd00f and the [test of the menu's names](2026-12-19-rail-tab-names-five-second-test.md).
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
 

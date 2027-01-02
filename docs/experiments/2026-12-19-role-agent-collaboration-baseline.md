@@ -119,7 +119,7 @@ automatically:
 ## What we changed
 
 The maintainer allowed three read-only commands without a question: `git status`, `ls` and `pgrep` (#4691). Making
-temporary folders is allowed on this machine only. A reviewer added a warning. `git status` starts a program that a
+temporary folders was allowed on this machine only. A reviewer added a warning. `git status` starts a program that a
 repository can name in its settings (`core.fsmonitor`), so it should not be run in an unpacked repository that we do
 not trust.
 
@@ -141,6 +141,8 @@ The figure of about 630 calls is approximate.
 - [#4691](https://github.com/wlsdks/ontology-atlas/pull/4691): the three commands that are now allowed.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-19, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

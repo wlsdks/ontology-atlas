@@ -30,8 +30,8 @@ took them out of the hook, we read the contributor guides of seven open-source p
 runs unit tests before a push. Ruff, Deno and Orca do ask people to run tests by hand before they open a pull
 request, and Zed asks them to try the change in the editor they built.
 
-Our unit tests now run in CI only, and the hook keeps the quick checks. We picked the seven projects ourselves.
-Their guides do not show what contributors really do.
+Since 20 December 2026, our unit tests no longer run before a push. CI runs them, and the hook keeps the quick
+checks. We picked the seven projects ourselves. Their guides do not show what contributors really do.
 
 ## Why we asked
 
@@ -64,11 +64,11 @@ on 20 December 2026 about checks on one's own machine:
 
 | Project | What its guide says |
 |---|---|
-| Rust compiler, on [pull requests](https://rustc-dev-guide.rust-lang.org/pr-lifecycle.html) and [CI](https://rustc-dev-guide.rust-lang.org/tests/ci.html) | Style by hand before a pull request, or by a hook that one may add. It advises against running all the tests on one's own machine. CI runs part of them at each push to a pull request, and all of them in the queue before a merge |
+| Rust compiler, on [pull requests](https://rustc-dev-guide.rust-lang.org/pr-lifecycle.html) and [CI](https://rustc-dev-guide.rust-lang.org/tests/ci.html) | Style by hand before a pull request, or by a hook that one may add. It advises against running all the tests on one's own machine. It recommends running the relevant ones there after a rebase. CI runs part of them at each push to a pull request, and all of them in the queue before a merge |
 | [Ruff](https://github.com/astral-sh/ruff/blob/main/CONTRIBUTING.md) | A hook for format and style, which one may leave out. Style and tests by hand before a pull request |
 | [Deno](https://github.com/denoland/deno/blob/main/.github/CONTRIBUTING.md) | Format and style by hand before a pull request, then only the tests that belong to the change |
 | [Biome](https://github.com/biomejs/biome/blob/main/CONTRIBUTING.md) | Format and style by hand before a pull request, and generated code for some changes. It explains how to run tests, and does not name them among these checks. No hook mentioned |
-| [uv](https://github.com/astral-sh/uv/blob/main/CONTRIBUTING.md) | It explains how to run tests, format and style, and does not say when to. No hook mentioned |
+| [uv](https://github.com/astral-sh/uv/blob/main/CONTRIBUTING.md) | It explains how to run tests, format and style, and says when to only for the format of its documentation, after an edit. No hook mentioned |
 | [Zed](https://github.com/zed-industries/zed/blob/main/CONTRIBUTING.md) | Build the editor and try the change by hand before a pull request. No hook mentioned |
 | [Orca](https://github.com/stablyai/orca/blob/main/.github/CONTRIBUTING.md) | Style, types, tests and a build by hand before a pull request, the same checks that CI runs. The guide says that running only some of the tests does not replace CI. Its repository also has a hook that checks the style of the files in a commit and formats them |
 
@@ -77,10 +77,10 @@ none. The notes on how projects keep their merges and builds cheap stand under "
 
 ## What we changed
 
-CI now owns our unit tests, and a push runs only the quick checks (decision fda56087). The [post on the load of our
-Mac](2026-12-20-local-cpu-fan-load.md) gives the numbers behind that decision. It also names two ideas from this
-reading that we have not measured: to share the results of the type check between working folders, and to keep fewer
-tests of how the screens behave.
+On 20 December 2026 we took the unit tests out of the hook and left them to CI, so that a push runs only the quick
+checks (decision fda56087). The [post on the load of our Mac](2026-12-20-local-cpu-fan-load.md) gives the numbers
+behind that decision. It also names two ideas from this reading that we have not measured: to share the results of
+the type check between working folders, and to keep fewer tests of how the screens behave.
 
 ## What this does not show
 
@@ -137,6 +137,8 @@ How some keep their tests few and light:
 - The [post on the load of our Mac](2026-12-20-local-cpu-fan-load.md) and decision fda56087.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

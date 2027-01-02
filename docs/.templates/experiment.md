@@ -34,4 +34,6 @@ it ran. What we do now. Last, the limit that weighs most.
 
 Written by AI agents from the sources above.
 
+This post describes our code and our ways of working as they were on {{date}}, except where it names a later day.
+
 Text CC BY 4.0; code MIT.

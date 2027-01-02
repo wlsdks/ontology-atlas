@@ -47,7 +47,7 @@ AI agents read many documents in our repository before they act, so we counted h
 and whether it misled them. Of 461 decision records, about 79 had been overturned by a later one without any mark.
 Of 94 specs, 85 still said "draft", and about 35 were cited as built.
 
-The search for decisions now warns when a later record changed the one it shows, and 56 specs carry their true
+We made the search for decisions warn when a later record changed the one it shows, and gave 56 specs their true
 status. We saw only one case of harm, and the agent noticed it. Cases that nobody noticed cannot be counted, so we
 have not shown that old text costs us much.
 
@@ -112,14 +112,14 @@ Besides that, agents stopped five times in the middle of another task to correct
 
 All of this is merged (#4690):
 
-- The search now says that a record was overturned, narrowed or replaced, by which record and when. It works this
-  out from the later records, so the old ones stay as they are. After the change, 175 of 1,088 records carry such a
-  warning. The audit had counted 461 records. We do not know where the difference comes from.
+- From this change on, the search said that a record was overturned, narrowed or replaced, by which record and when.
+  It worked this out from the later records, so the old ones stayed as they were. After the change, 175 of 1,088
+  records carried such a warning. The audit had counted 461 records. We do not know where the difference comes from.
 - On the way we found a bug that would have hidden each of these warnings, and fixed it.
 - We marked 54 specs as historical and 2 as replaced, each with the evidence. The other 30 drafts stayed as they
   were. Together that is one more than the 85 of the audit. Specs were added on the same day, which probably
   explains it.
-- The 2 dead paths are repaired. Nothing was deleted.
+- The 2 dead paths were repaired. Nothing was deleted.
 
 ## What this does not show
 
@@ -129,7 +129,7 @@ noticing. The audit shows that old text was common and cheap to mark, and it doe
 The numbers "about 79" and "about 35" are estimates. The 461 decision records of the audit and the 1,088 of the
 search come from different steps of the work, and we did not work out the difference.
 
-The window was 8 days. A longer one might show something else. We now keep the records for 30 days.
+The window was 8 days. A longer one might show something else. After it, we set the records to be kept for 30 days.
 
 ## Details
 
@@ -148,6 +148,8 @@ The window was 8 days. A longer one might show something else. We now keep the r
 - Decision 5b7d268c: the step that a later decision had replaced.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-19, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

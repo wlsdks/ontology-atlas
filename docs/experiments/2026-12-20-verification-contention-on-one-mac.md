@@ -49,19 +49,19 @@ environment:
 
 ## In short
 
-Before a large change goes to `main`, we run every check of the repository on one Mac, where several AI agents are
+Before a large change goes to `main`, we ran every check of the repository on one Mac, where several AI agents were
 at work too. We wanted to know what that costs. We timed eight such runs for one large change. Seven
 took 11.2 to 16.8 minutes. One took 41.5, about 2.5 times the slowest of the others.
 
 We cannot say how much of that came from the other sessions, because nobody measured the load. The slow run also had
-more to do, since none of its steps could be skipped. The result is therefore undecided, and nothing has changed
-yet.
+more to do, since none of its steps could be skipped. The result is therefore undecided, and nothing had changed
+when this was written.
 
 ## Why we asked
 
-Several sessions build, test and run agents on this Mac at the same time. We have a queue for heavy commands and a
-guard that waits while the machine is busy. Even so, the maintainer sees sessions become 2 to 5 times slower. That
-is a report and no measurement.
+Several sessions built, tested and ran agents on this Mac at the same time. We had a queue for heavy commands and a
+guard that waits while the machine is busy. Even so, the maintainer saw sessions become 2 to 5 times slower. That is
+a report and no measurement.
 
 ## How we tested
 
@@ -101,17 +101,17 @@ We have the single steps for run 5, which took 767.99 s. These are the four whos
 | Unit tests of the changed code | 87.5 s |
 | Tests that compare the answers of our MCP server, which agents call, with recorded ones | 73.0 s |
 
-Many of the browser tests run whatever was changed. In runs 7 and 8 that was true of 22 of the 33 test files.
+Many of the browser tests ran whatever was changed. In runs 7 and 8 that was true of 22 of the 33 test files.
 
 ## What we changed
 
-Nothing yet. We have an idea to test next. The checks of the whole repository would move to CI, where they cannot
-disturb the sessions on the Mac, and only the checks of changed code would stay local.
+Nothing when this was written. We had an idea to test next. The checks of the whole repository would move to CI,
+where they cannot disturb the sessions on the Mac, and only the checks of changed code would stay local.
 
 We will call that better if three things hold. Every failure that the local run finds is still found. The time from
-the last merge to a passed check is no longer than now. And we have measured how much a running check slows the
-commands of other sessions, where today we have only a report. The next run will also record the load (`sysctl
-vm.loadavg`) and how many other working folders run checks, at its start and its end.
+the last merge to a passed check is no longer than in December 2026, when this was written. And we have measured how
+much a running check slows the commands of other sessions, where so far we had only a report. The next run was also
+to record the load (`sysctl vm.loadavg`) and how many other working folders run checks, at its start and its end.
 
 ## What this does not show
 
@@ -138,6 +138,8 @@ sandbox](2026-12-20-sandbox-choke-point-and-class-table.md).
   merges](2026-12-20-test-each-merge-vs-test-once.md).
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

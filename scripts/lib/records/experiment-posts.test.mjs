@@ -112,11 +112,12 @@ test('a rewording keeps every field but the title, every dated line and the numb
 test('a post has the title, sections, summary and closing line of the template', () => {
   const summary = 'It held in each of the ten runs we made. '.repeat(5).trim();
   const sections = POST_SECTIONS.filter((section) => section !== 'Details').map((section) => `## ${section}\n\n${section === 'In short' ? summary : 'Text.'}`);
-  const body = `# It held\n\n${sections.join('\n\n')}\n\nWritten by AI agents from the sources above.\n`;
-  const first = (title, text) => postShapeProblems(title, text)[0];
-  assert.deepEqual(postShapeProblems('It held', body), []);
-  assert.deepEqual(postShapeProblems('It held', body.replace('## Sources', '## Details\n\nMore.\n\n## Sources')), []);
-  assert.deepEqual(postShapeProblems('It held', body.replace('Text.', '```md\n## Not a section\n```')), []);
+  const asOf = 'This post describes our code and our ways of working as they were on 2026-12-19, except where it names a later day.';
+  const body = `# It held\n\n${sections.join('\n\n')}\n\nWritten by AI agents from the sources above.\n\n${asOf}\n`;
+  const first = (title, text) => postShapeProblems({ title, date: '2026-12-19' }, text)[0];
+  assert.deepEqual(postShapeProblems({ title: 'It held', date: '2026-12-19' }, body), []);
+  assert.deepEqual(postShapeProblems({ title: 'It held', date: '2026-12-19' }, body.replace('## Sources', '## Details\n\nMore.\n\n## Sources')), []);
+  assert.deepEqual(postShapeProblems({ title: 'It held', date: '2026-12-19' }, body.replace('Text.', '```md\n## Not a section\n```')), []);
   assert.match(first('Did it hold?', body.replace('# It held', '# Did it hold?')), /title asks/);
   assert.match(first('It did', body), /first line is not/);
   assert.match(first(`It ${'really '.repeat(13)}held`, body), /letters, at most 90/);
@@ -124,6 +125,7 @@ test('a post has the title, sections, summary and closing line of the template',
   assert.match(first('It held', body.replace(summary, 'It held.')), /has 2 words; it takes 35 to 120/);
   assert.match(first('It held', body.replace(summary, `- ${summary}`)), /without a list/);
   assert.match(first('It held', body.replace('Written by AI agents from the sources above.', '')), /closing line/);
+  assert.match(first('It held', body.replace('on 2026-12-19,', 'on 2026-12-20,')), /as they were on 2026-12-19/);
 });
 
 test('any change to a committed post other than an append is refused, whatever its git status', () => {

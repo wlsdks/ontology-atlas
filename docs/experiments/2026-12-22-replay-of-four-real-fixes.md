@@ -542,6 +542,8 @@ and d3 and d6 after. Its review had missed two of the four.
 
 Written by AI agents from the sources above.
 
+This post describes our code and our ways of working as they were on 2026-12-22, except where it names a later day.
+
 Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
 
 Follow-up (2027-01-02): a reviewer of the same model and effort named only 2 of 11 defects that had really reached our main branch. By a rule fixed before that count, the numbers of findings above are no evidence of the quality of a build; the costs stand [newer post](2026-12-23-what-reviews-find-in-changes-that-shipped-a-defect.md).

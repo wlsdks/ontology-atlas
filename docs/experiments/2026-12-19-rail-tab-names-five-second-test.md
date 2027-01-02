@@ -38,7 +38,7 @@ it. "Review" was read correctly in all 3 of its readings. For a tab that shows a
 "Domains" worked too. For the third tab we tried four names, the current one among them, and none told its reader
 that an agent checks the listed lines against the code.
 
-That tab is now part of Review, where a sentence says what it does. Each set of names was shown once, to one
+That tab became part of Review, where a sentence said what it does. Each set of names was shown once, to one
 language model, and no person took the test. Our record describes only two of the three readings of "Review".
 
 ## Why we asked
@@ -103,9 +103,9 @@ map and the code have drifted apart.
 
 ## What we changed
 
-- Recheck is now Review.
-- Unknowns became a tab inside Review, named Unverified. Its first sentence says what no name could.
-- Overview is now Domains.
+- Recheck became Review.
+- Unknowns became a tab inside Review, named Unverified. Its first sentence said what no name could.
+- Overview became Domains.
 
 The maintainer decided to fold Unknowns into Review, and turned down the Korean word for "overview". The change is
 merged (#4692), with a decision record (25afd00f).
@@ -141,6 +141,8 @@ comparison of files in version control. The sets were:
 - Our own map on 19 December 2026: the 143 of 144 lines and the 15 days.
 
 Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-19, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 

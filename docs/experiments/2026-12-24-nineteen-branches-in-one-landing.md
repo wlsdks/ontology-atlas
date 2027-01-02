@@ -205,6 +205,8 @@ where they were not. It leaves out the batches.
 
 Written by AI agents from the sources above.
 
+This post describes our code and our ways of working as they were on 2026-12-24, except where it names a later day.
+
 The maintainer did not review the first version before it was committed.
 
 Text CC BY 4.0; code MIT. Git® is a trademark of its respective owner.
