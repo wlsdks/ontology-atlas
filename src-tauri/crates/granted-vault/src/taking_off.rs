@@ -19,6 +19,8 @@ pub struct KeptOfFolders {
     /// The search index of one folder, by the real path its commands knew it by.
     pub delete_search_index: fn(&Path) -> Result<(), String>,
     pub clear_kept_indexes: fn(&tauri::AppHandle),
+    /// The agents in panels that work in a folder which left the list.
+    pub end_talks: fn(&tauri::AppHandle),
     pub chosen_projects: fn(&tauri::AppHandle) -> folder_projects::Desk,
 }
 
@@ -63,6 +65,7 @@ pub async fn vault_index_forget(
         forget_agent_steps,
         delete_search_index,
         clear_kept_indexes,
+        end_talks,
         chosen_projects,
     } = *kept;
     let chosen = chosen_projects(&app);
@@ -93,6 +96,8 @@ pub async fn vault_index_forget(
         };
         // After the grants: until then a page may ask about the folder and have one made.
         clear_kept_indexes(&app);
+        // Also after a refusal, which may come once a part was taken off.
+        end_talks(&app);
         forgotten
     })
     .await

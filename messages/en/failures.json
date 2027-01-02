@@ -293,6 +293,7 @@
   "talk-open-account-left-is-another": "Not started. This chat's account left the list, and another account is signed in there now. Start a new chat. To use that account, add it again in Agents.",
   "talk-open-project-not-told": "Not started. Git did not say which project this folder belongs to, so its account is not known. Try again.",
   "talk-open-no-id": "Not started, because of a fault in Atlas. Try again.",
+  "talk-open-code-not-open": "Not started. The code folder connected to this one was taken off the list. Open it again.",
   "talk-open-no-folder": "Not started. This folder is not open in Atlas any more. Open it again.",
   "talk-open-no-message": "There is nothing to send. Write a message first.",
   "talk-open-too-long": "Not started. The message is too long. Shorten it, then send.",

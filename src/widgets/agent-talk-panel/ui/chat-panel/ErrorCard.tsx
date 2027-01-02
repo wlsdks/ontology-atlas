@@ -115,7 +115,7 @@ export function ErrorCard({
           <Chip key="here-too" size="lg" tone="accent" data-testid="talk-error-here-too" disabled={retryDisabled} onClick={() => { onHereToo(); onRetry(); }} className={RETRY_CHIP_CLASS}>{t('trouble.talkElsewhere.goOn')}</Chip>
         ) : picksModel ? models.map(({ id, name }) => (
           <Chip key={id} size="lg" tone="strong" data-testid="talk-error-model" disabled={retryDisabled} onClick={() => onChooseModel(id)}>{name}</Chip>
-        )) : retryChip}
+        )) : trouble?.kind === 'folderLeft' ? null : retryChip}
 
         {agentsDoor ? <Link {...agentsDoor} data-testid="talk-error-agents" className={DOOR_CLASS}>{t('trouble.talkOpen.door')}</Link> : null}
         {trouble?.kind === 'auth' && onOpenTerminal ? <OpenTerminal onPress={onOpenTerminal} /> : null}
