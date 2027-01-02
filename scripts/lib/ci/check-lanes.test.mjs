@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { EventEmitter } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { EventEmitter, once } from 'node:events';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -68,32 +69,27 @@ describe('runLanes', () => {
 
 describe('a run that is told to stop', { skip: process.platform === 'win32' && 'no process groups' }, () => {
   const LANES = fileURLToPath(new URL('./check-lanes.mjs', import.meta.url));
-  const until = async (isSo, what) => {
-    for (const end = Date.now() + 10_000; !isSo();) {
-      assert.ok(Date.now() < end, what);
-      await new Promise((resolve) => { setTimeout(resolve, 50); });
-    }
-  };
-  const lives = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
   for (const [name, signal] of [['ends its lanes and what they run', 'SIGTERM'], ['ends them too when it is killed', 'SIGKILL']]) {
     it(name, async () => {
       const folder = mkdtempSync(path.join(tmpdir(), 'lanes-stop-'));
-      const pids = [0, 1].map((at) => path.join(folder, `pid-${at}`));
-      const waits = (at) => ({ command: `node -e "require('fs').writeFileSync('${pids[at]}', String(process.pid)); setTimeout(() => {}, 60000)"` });
-      const plan = path.join(folder, 'plan.json');
-      writeFileSync(plan, JSON.stringify([0, 1].map((at) => ({ keepGoing: true, commands: [waits(at), { command: `node -e "require('fs').writeFileSync('${path.join(folder, 'went-on')}', '')"` }] }))));
-      // The run itself waits in `spawnSync` and hears nothing.
-      const run = spawn(process.execPath, ['-e', `require('child_process').spawnSync(process.execPath, ${JSON.stringify([LANES, plan])})`], { cwd: folder, stdio: 'ignore', env: { ...process.env, CI: '' } });
+      // Each step calls in as it starts, and its call ends with it.
+      const calls = [];
+      const ends = [];
+      const door = createServer((call) => { calls.push(call); ends.push(once(call.resume(), 'close')); });
       try {
-        await until(() => pids.every((file) => existsSync(file) && readFileSync(file, 'utf8')), 'both lanes started');
+        await once(door.listen(path.join(folder, 'door')), 'listening');
+        const step = { command: `node -e "require('net').connect('${path.join(folder, 'door')}')"` };
+        const plan = path.join(folder, 'plan.json');
+        writeFileSync(plan, JSON.stringify([0, 1].map(() => ({ keepGoing: true, commands: [step, { command: `${step.command} later` }] }))));
+        // The run itself waits in `spawnSync` and hears nothing. The lanes hold its error output open.
+        const run = spawn(process.execPath, ['-e', `require('child_process').spawnSync(process.execPath, ${JSON.stringify([LANES, plan])}, { stdio: 'inherit' })`], { cwd: folder, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, CI: '' } });
+        while (calls.length < 2) await once(door, 'connection');
         run.kill(signal);
-        const running = pids.map((file) => Number(readFileSync(file, 'utf8')));
-        await until(() => running.every((pid) => !lives(pid)), 'what the lanes ran has ended');
-        await new Promise((resolve) => { setTimeout(resolve, 300); });
-        assert.equal(existsSync(path.join(folder, 'went-on')), false, 'no later step started');
+        await Promise.all([...ends, once(run.stderr.resume(), 'close')]);
+        assert.equal(calls.length, 2, 'no later step started');
       } finally {
-        for (const file of pids) if (existsSync(file)) try { process.kill(Number(readFileSync(file, 'utf8')), 'SIGKILL'); } catch { /* it ended */ }
+        door.close();
         rmSync(folder, { recursive: true, force: true });
       }
     });
