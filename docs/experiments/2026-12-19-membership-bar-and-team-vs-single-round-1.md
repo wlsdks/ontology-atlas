@@ -1,5 +1,5 @@
 ---
-title: An agent team fixed no more planted bugs than one agent, for 18.8 times the tokens
+title: An agent team fixed no more planted bugs than one agent, for about 16.9 times the tokens
 doc_type: experiment
 status: historical
 area: formation
@@ -39,13 +39,13 @@ links:
   - pnpm harness:bar
 ---
 
-# An agent team fixed no more planted bugs than one agent, for 18.8 times the tokens
+# An agent team fixed no more planted bugs than one agent, for about 16.9 times the tokens
 
 ## In short
 
 We wanted to know whether a team of AI agents leaves fewer bugs in a task than one agent, and what the team
-costs. In one run each, both fixed all 4 bugs we had planted. The team read 3,174k tokens to do it and the single
-agent 169k, which is 18.8 times as many. The team also found 2 real bugs that nobody had planted.
+costs. In one run each, both fixed all 4 bugs we had planted. The team read about 2,859k tokens to do it and the
+single agent 169k, a ratio of about 16.9. The team also found 2 real bugs that nobody had planted.
 
 We did not adopt the team for tasks whose spec names every point the planted bugs break. This was one small
 task, and one agent alone left no planted bug for the team to win on. A
@@ -90,7 +90,10 @@ the tokens:
 |---|---|---|
 | Planted bugs left | 0 of 4 | 0 of 4 |
 | Real bugs found that nobody planted | 0 | 2 |
-| Tokens read, counted again at each reading | 169k | 3,174k (18.8 times) |
+| Tokens read, counted again at each reading | 169k | about 2,859k (16.9 times) |
+
+Our script had given 3,174k for the team, 18.8 times as many. It counted the first 315k of the writing agent twice,
+because that agent went on in the same session to answer the findings.
 
 With 0 of 4 left by one agent, the team had no room to win on the planted bugs. We did not test why one agent was
 enough. The spec named each point that a planted bug broke, which may be the reason.
@@ -120,8 +123,8 @@ them.
 Then we took away the tester's rule that every pass must cite evidence, to see whether the scoring would notice.
 One point passed without evidence, and the scoring let it through, because 5 of 6 was enough.
 
-All of this took 10 test runs, which read about 26.5M tokens and wrote about 0.79M. At list price that is about
-$34.7.
+All of this took 10 test runs, which read about 26.5M tokens and wrote about 0.79M, at list price about $34.7. These
+sums are too high, because every session that went on is in them twice. By how much is not recorded.
 
 ## What we changed
 
@@ -183,5 +186,7 @@ Text CC BY 4.0; code MIT.
 Follow-up (2026-12-19): round 2 tested defects the spec does not name and rescored round 1 [round 2](2026-12-19-team-vs-single-round-2.md).
 
 Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it gave the team 3,174k tokens, 18.8 times those of one agent. A session that goes on reports its total from its start, and our script added this to the first part until commit 2d51bc7c53. The 730k of the writing agent's answers therefore hold its first 315k once more. Counted once, the team comes to about 2,859k, which is 16.9 times. The sums of all test runs are too high for the same reason.
 
 Correction (2027-01-02): it said that nobody opened the built app to check it. The audit it refers to shows that the main session did so itself, and that no other agent had that job.
