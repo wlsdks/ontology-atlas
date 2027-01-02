@@ -38,11 +38,13 @@ pub(crate) enum Saved {
     NoLine,
 }
 
-/// A build that writes another tool, or means something else by a field, writes a larger one.
+/// A build that means something else by a field writes a larger one than the last of these.
 const FORMAT: u32 = 1;
 /// Of a line whose folder was cleared away: a build before it would forget the line, since folder and Git's
 /// record are gone, and with it what is held. It leaves a larger format alone.
 const CLEARED_AWAY: u32 = 2;
+/// Of a line whose tool is not [`CLAUDE_CODE`]: a build before it would call the line damaged and offer to remove it.
+const OF_ANOTHER_TOOL: u32 = 3;
 const FORMAT_FIELD: &str = "format";
 const CLAUDE_CODE: &str = "claude";
 const ENDING: &str = ".json";
@@ -69,7 +71,8 @@ pub(crate) struct KeptLine {
     /// The name the person typed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) name: Option<String>,
-    tool: String,
+    /// The word that starts its agent.
+    pub(crate) tool: String,
     /// The account of the tool it runs on for good. Without one it is the terminal's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) account: Option<Account>,
@@ -83,6 +86,9 @@ pub(crate) struct KeptLine {
     /// Atlas died in left it so. With one an agent was opened, which does not say that its conversation
     /// began: the person may have left the question whether to trust the folder.
     pub(crate) conversations: Vec<Uuid>,
+    /// What its agent named its conversation, where it names them itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) named: Option<Uuid>,
     pub(crate) started_at: i64,
     /// Claude Code's own file of a conversation was seen. Absent it is not known, as in a line of a build
     /// without this field: it does not say that none began, and nothing is refused for it.
@@ -125,7 +131,13 @@ pub(crate) struct KeptRules {
 }
 
 impl KeptLine {
-    pub(crate) fn new(first: Uuid, repository: PathBuf, worktree: PathBuf, branch: String) -> Self {
+    pub(crate) fn new(
+        first: Uuid,
+        tool: &str,
+        repository: PathBuf,
+        worktree: PathBuf,
+        branch: String,
+    ) -> Self {
         Self {
             first,
             id: None,
@@ -135,11 +147,12 @@ impl KeptLine {
             branch,
             work: String::new(),
             name: None,
-            tool: CLAUDE_CODE.into(),
+            tool: tool.into(),
             account: None,
             model: None,
             rules: None,
             conversations: Vec::new(),
+            named: None,
             started_at: 0,
             has_begun: false,
             report_asked: false,
@@ -167,6 +180,7 @@ impl KeptLine {
     pub(crate) fn over(mut self, standing: Self) -> Self {
         self.later = standing.later;
         self.has_begun |= standing.has_begun;
+        self.named = self.named.or(standing.named);
         self.report_asked |= standing.report_asked;
         self.last_turn = AsKept::newer(self.last_turn, standing.last_turn);
         self.what_came = AsKept::newer(self.what_came, standing.what_came);
@@ -188,7 +202,9 @@ impl KeptLine {
 
 impl KeptLine {
     fn of_its_format(mut self) -> Self {
-        self.format = if self.tidied.is_some() {
+        self.format = if self.tool != CLAUDE_CODE {
+            OF_ANOTHER_TOOL
+        } else if self.tidied.is_some() {
             CLEARED_AWAY
         } else {
             FORMAT
@@ -199,30 +215,39 @@ impl KeptLine {
 
 pub(crate) struct KeptLines {
     folder: PathBuf,
+    /// The tools whose works this build can go on with.
+    tools: Vec<&'static str>,
 }
 
 impl KeptLines {
-    pub(crate) fn in_folder(folder: PathBuf) -> Self {
-        Self { folder }
+    pub(crate) fn in_folder(folder: PathBuf, tools: Vec<&'static str>) -> Self {
+        Self { folder, tools }
     }
 
     fn file(&self, first: Uuid) -> PathBuf {
         self.folder.join(format!("{first}{ENDING}"))
     }
 
+    /// A line of a tool this build does not know is left alone, as one of a newer Atlas.
     fn read(&self, first: Uuid) -> io::Result<StoredRecord<KeptLine>> {
-        read_stored(&self.file(first), FORMAT_FIELD, CLEARED_AWAY, |bytes| {
+        let read = read_stored(&self.file(first), FORMAT_FIELD, OF_ANOTHER_TOOL, |bytes| {
             let mut line: KeptLine = serde_json::from_slice(bytes)?;
             line.work = short_line(&line.work);
             line.name = line.name.as_deref().map(short_line);
             line.first = first;
-            let is_whole = line.tool == CLAUDE_CODE
+            let is_whole = (line.tool == CLAUDE_CODE || line.format == OF_ANOTHER_TOOL)
                 && line.conversations.first().is_none_or(|one| *one == first)
                 && line.repository.is_absolute()
                 && line.worktree.is_absolute();
             is_whole
                 .then_some(line)
                 .ok_or_else(|| serde_json::Error::custom("no line of this work"))
+        })?;
+        Ok(match read {
+            StoredRecord::Own(line) if !self.tools.contains(&line.tool.as_str()) => {
+                StoredRecord::Newer
+            }
+            read => read,
         })
     }
 

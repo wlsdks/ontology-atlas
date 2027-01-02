@@ -259,7 +259,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   /** Its conversation stands there, and the box under it says how to go on. */
   const isRestSaid = rests !== null && agentTalk.offer === 'both' && agentTalk.place === 'talk';
   // Beside another Claude Code terminal of the task each says which it is.
-  const number = task.terminals.filter(({ kind }) => kind === 'claude').length > 1 ? desk.numberOf(agent.id) : 1;
+  const number = task.terminals.filter(({ kind }) => kind === 'agent').length > 1 ? desk.numberOf(agent.id) : 1;
   return (
     <>
       {task.conversationNotFound && !hasAnswered && !ended ? <StageStrip testId="work-not-found" text={t(isWordsLeft ? 'notFoundUnsent' : 'notFound')} lines={words} action={copy} /> : null}

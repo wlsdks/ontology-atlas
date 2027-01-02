@@ -179,7 +179,7 @@ export type TaskAgent =
 export interface TaskTerminal {
   /** What `terminalLink` takes. */
   id: string;
-  kind: 'shell' | 'claude';
+  kind: 'shell' | 'agent';
   isRunning: boolean;
   /** Null in a plain shell. Its last value stays once the terminal has ended. */
   agent: TaskAgent | null;
@@ -237,6 +237,8 @@ export interface TaskAccount {
 export interface StartedTask {
   /** The id its box was opened with. Where an older build kept none of it, a restart of Atlas names the work by its first conversation. */
   id: string;
+  /** The word that starts its agent in a terminal: `claude`, `codex`. It is the work's for good. */
+  program: string;
   /** The id of its Claude Code session. Continue may go over to a second one, and back once the first is found. */
   session: string;
   /** The top of the repository it was started in. */

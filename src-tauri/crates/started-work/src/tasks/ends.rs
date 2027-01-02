@@ -62,6 +62,8 @@ struct Hearing {
     is_elsewhere: bool,
     /// The task's own conversation this terminal said it goes on with.
     conversation: Option<Uuid>,
+    /// A conversation was named in this terminal before.
+    has_named: bool,
     checks: HearsChecks,
 }
 
@@ -101,6 +103,7 @@ impl OfTask {
             turn,
             is_elsewhere,
             conversation,
+            has_named,
             checks,
         } = &mut *hearing;
         if let Some(commands) = self.commands.as_deref().filter(|_| !*is_elsewhere) {
@@ -114,7 +117,8 @@ impl OfTask {
             |turn: &Option<Turn>, of: &ItemKey| turn.as_ref().is_some_and(|turn| turn.of == *of);
         match &heard.said {
             Said::GoesOnAs { session } => {
-                *conversation = self.own_conversation(session.as_ref());
+                *conversation = self.own_conversation(session.as_ref(), !*has_named);
+                *has_named |= session.is_some();
                 *is_elsewhere = conversation.is_none();
                 if *is_elsewhere {
                     self.rests(open(turn), &Rest::NotTold, at);
@@ -210,9 +214,16 @@ impl OfTask {
         work.is_none_or(|work| work.held().is_over)
     }
 
-    fn own_conversation(&self, session: Option<&KeptSession>) -> Option<Uuid> {
+    /// The first one that an agent names by itself in the terminal it was opened in is the task's: the one it was
+    /// to go on with, or the one it began as it did not find that.
+    fn own_conversation(&self, session: Option<&KeptSession>, is_first: bool) -> Option<Uuid> {
         let session = session?.name.as_str().parse::<Uuid>().ok()?;
         let work = self.work.upgrade()?;
+        let is_to_be_named =
+            |task: &mut Task| task.program.names_its_conversations() && task.named != Some(session);
+        if is_first && work.held().find(self.task).is_some_and(is_to_be_named) {
+            work.change(self.task, |task, _| task.named = Some(session));
+        }
         let mut held = work.held();
         held.find(self.task)?
             .conversations()
@@ -225,7 +236,8 @@ impl OfTask {
             return;
         };
         work.change(self.task, |task, _| {
-            let only = task.spare.is_none().then_some(task.session);
+            let first = task.named.unwrap_or(task.session);
+            let only = task.spare.is_none().then_some(first);
             if let Some(conversation) = told.or(only) {
                 task.began_in([conversation]);
             }

@@ -108,11 +108,11 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
             const { id, kind, isRunning } = terminal;
             const number = desk.numberOf(id);
             // Claude Code left it, whatever the shell in it does now: beside the agent that runs only their numbers would differ.
-            const isLeft = kind === 'claude' && !runsAgent(terminal);
+            const isLeft = kind === 'agent' && !runsAgent(terminal);
             const isOver = isLeft || (!isRunning && id !== shownPlain && !state.seenEnds.has(id));
             return {
               ...tabOf(id, number),
-              ...(kind === 'claude' ? { name: number === 1 ? tool('claudeCode') : `${tool('claudeCode')} ${number}`, icon: <AgentMark tool="claudeCode" /> } : null),
+              ...(kind === 'agent' ? { name: number === 1 ? tool('claudeCode') : `${tool('claudeCode')} ${number}`, icon: <AgentMark tool="claudeCode" /> } : null),
               testId: 'work-tab',
               said: isOver ? t('programFinished') : undefined,
               isClosable: true,

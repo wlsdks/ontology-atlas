@@ -13,6 +13,8 @@ pub mod claude_calls;
 pub mod claude_run;
 mod codex;
 pub mod command_changes;
+#[cfg(any(test, feature = "test-hooks"))]
+mod made_up;
 mod on_a_line;
 pub mod plan_use;
 mod shell_commands;
@@ -25,6 +27,8 @@ pub use codex::{
     ASKED_BY as CODEX_ASKED_BY, CallsOfCodex, Codex, address_may_be_seen, command_may_be_seen,
     offered as codex_models, plan_use as codex_plan_use,
 };
+#[cfg(any(test, feature = "test-hooks"))]
+pub use made_up::MadeUp;
 pub use tool::Tool;
 
 /// An agent program Atlas knows.

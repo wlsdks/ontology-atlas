@@ -1,4 +1,4 @@
-use agent_talk::program::AgentProgram;
+use agent_talk::program::{AgentProgram, TalkProgram};
 use serde::Deserialize;
 
 use crate::{ClaudeCode, Codex};
@@ -13,6 +13,13 @@ pub enum Tool {
 
 impl Tool {
     pub fn program(self) -> &'static dyn AgentProgram {
+        match self {
+            Self::Claude => &ClaudeCode,
+            Self::Codex => &Codex,
+        }
+    }
+
+    pub fn talks(self) -> &'static dyn TalkProgram {
         match self {
             Self::Claude => &ClaudeCode,
             Self::Codex => &Codex,

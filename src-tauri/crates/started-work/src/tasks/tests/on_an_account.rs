@@ -7,7 +7,7 @@ use crate::answers::{AccountCheck, EarlierRun, InTheAccount};
 
 impl Desk {
     /// An account of the list, signed in as `<name>@x`.
-    fn account(&self, name: &str) -> Uuid {
+    pub(super) fn account(&self, name: &str) -> Uuid {
         let folder = self.at(name);
         fs::create_dir(&folder).unwrap();
         fs::write(folder.join(".claude.json"), "{}").unwrap();

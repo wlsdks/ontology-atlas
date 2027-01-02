@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 use strict; use JSON::PP; use IPC::Open2; use POSIX qw(strftime); use File::Path qw(make_path); use Time::HiRes qw(sleep gettimeofday); $| = 1;
+if (($ARGV[0] // "") eq "--version") { print "codex-cli 0.180.0\n"; exit 0 }
+if (($ARGV[0] // "") eq "login") { print "Logged in using ChatGPT\n"; exit 0 }
 my $home = $ENV{HOME}; my $json = JSON::PP->new->canonical;
 sub held { my ($file) = @_; open(my $in, "<", "$home/$file") or return undef; local $/; <$in> }
 sub note { my ($name, $text) = @_; open(my $out, ">", "$home/writing") or die; print $out $text; close $out; rename "$home/writing", "$home/$name" }

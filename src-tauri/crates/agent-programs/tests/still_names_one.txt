@@ -24,9 +24,7 @@ src-tauri/crates/session-reading/src/agent_sessions.rs
 src-tauri/crates/session-reading/src/agent_sessions/for_tickets.rs
 src-tauri/crates/session-reading/src/agent_sessions/of_one.rs
 src-tauri/crates/source-library/src/library/discovery_rules.rs
-src-tauri/crates/started-work/src/answers.rs
 src-tauri/crates/started-work/src/kept_lines.rs
-src-tauri/crates/started-work/src/terminals.rs
 src-tauri/crates/work-tickets/src/agent_name.rs
 src-tauri/src/app_shell/agent_accounts.rs
 src-tauri/src/app_shell/hand_control/words.rs
@@ -84,7 +82,6 @@ src/shared/lib/claude-versions.ts
 src/shared/lib/harness-scopes/tauri-harness-scopes.ts
 src/shared/lib/library/wiki-page-schema.ts
 src/shared/lib/public-pages/site-metadata.ts
-src/shared/lib/started-work/started-work-link.ts
 src/shared/lib/work-status/signals/running-board.ts
 src/shared/ui/marks/service-marks/agent-mark.tsx
 src/views/agents/model/agent-paths.ts
@@ -115,7 +112,6 @@ src/views/teach-ai/model/use-teach-folder.ts
 src/views/teach-ai/ui/teach-parts.tsx
 src/views/teach-ai/ui/use-run-failure.ts
 src/views/work-status/model/work/project-desk.ts
-src/views/work-status/model/work/task-terminals.ts
 src/views/work-status/model/work/work-desk.ts
 src/views/work-status/ui/work/TaskStage.tsx
 src/views/work-status/ui/work/WorkRowItem.tsx

@@ -22,6 +22,7 @@ use terminal_host::Question;
 use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 
+mod another_agent;
 mod coming_back;
 mod cut_off;
 mod ends;
@@ -90,6 +91,7 @@ fn base_line(read: &dyn Fn(&[&str]) -> Option<String>) -> Option<crate::git::Bas
 
 const SETTINGS: Settings = Settings {
     program: &agent_programs::ClaudeCode,
+    others: &[&agent_programs::Codex, &agent_programs::MadeUp],
     is_granted: |_| true,
     environment: || std::env::vars_os().collect(),
     base_line,
@@ -288,7 +290,7 @@ impl Desk {
     fn agent(&self, id: Uuid) -> Option<Agent> {
         let row = self.row(id);
         let claude = row.terminals.iter().rev();
-        let mut claude = claude.filter(|one| one.kind == TerminalKind::Claude);
+        let mut claude = claude.filter(|one| one.kind == TerminalKind::Agent);
         claude.next()?.agent
     }
 
@@ -1182,7 +1184,7 @@ fn a_task_has_more_terminals_and_ends_with_its_folder_and_branch_kept() {
         .iter()
         .map(|one| one.kind)
         .collect();
-    assert_eq!(kinds, [TerminalKind::Claude, TerminalKind::Shell]);
+    assert_eq!(kinds, [TerminalKind::Agent, TerminalKind::Shell]);
     assert_eq!(desk.work.take_off(task.id), Err(Refusal::TerminalsRun));
     assert_eq!(desk.work.set_aside(task.id), Err(Refusal::TerminalsRun));
 
@@ -1193,7 +1195,7 @@ fn a_task_has_more_terminals_and_ends_with_its_folder_and_branch_kept() {
         .iter()
         .map(|one| (one.kind, one.is_running))
         .collect();
-    assert_eq!(left, [(TerminalKind::Claude, false)]);
+    assert_eq!(left, [(TerminalKind::Agent, false)]);
     assert!(row.can_continue && !row.holds_message && task.folder.is_dir());
 
     git(

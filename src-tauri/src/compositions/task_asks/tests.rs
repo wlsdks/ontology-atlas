@@ -44,6 +44,7 @@ use crate::transports::page::tests::MINT;
 
 pub(super) const SETTINGS: Settings = Settings {
     program: &agent_programs::ClaudeCode,
+    others: &[&agent_programs::Codex],
     is_granted: |_| true,
     environment: crate::environment_before_hardening,
     base_line: |_| {

@@ -4,8 +4,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
 use act_door::{LineStands, Turn, Turns};
-use agent_accounts::{Account, AccountId, Accounts};
-use agent_talk::program::TalkProgram;
+use agent_accounts::{Account, AccountId, Accounts, Refusal as AccountRefusal};
+use agent_talk::program::{ModelName, TalkProgram};
 use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::{epoch_milliseconds, is_same_folder};
@@ -91,8 +91,10 @@ const END_WAIT: Duration = Duration::from_secs(1);
 /// What the app knows and this crate asks.
 #[derive(Clone, Copy)]
 pub struct Settings {
-    /// The agent every task is started with.
+    /// The agent a task is started with where the box names none.
     pub program: &'static dyn TalkProgram,
+    /// The others a box may name. A kept task of any goes on with its own.
+    pub others: &'static [&'static dyn TalkProgram],
     /// Whether the person gave Atlas this folder.
     pub is_granted: fn(&Path) -> bool,
     /// What the app's Git starts from.
@@ -110,6 +112,20 @@ pub struct Settings {
     /// What a run in a folder on an account is kept from reading, as patterns of a `.gitignore` below it. `Err`
     /// names the settings that could not be read.
     pub denied_reads: fn(&Path, Option<&Path>) -> Result<Vec<String>, String>,
+}
+
+impl Settings {
+    fn programs(&self) -> impl Iterator<Item = &'static dyn TalkProgram> {
+        std::iter::once(self.program).chain(self.others.iter().copied())
+    }
+
+    fn called(&self, command: &str) -> Option<&'static dyn TalkProgram> {
+        self.programs().find(|one| one.command() == command)
+    }
+
+    fn of(&self, own: &ForThisTask) -> &'static dyn TalkProgram {
+        own.program.unwrap_or(self.program)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,6 +178,12 @@ pub struct EarlierConversation {
     pub ran_in: PathBuf,
 }
 
+/// Names a model where the person's own settings would have every message fail.
+pub trait NamesModels: Send + Sync {
+    /// The model to begin with in `folder` in place of the one their settings name. `None` leaves it to them.
+    fn in_place_of_theirs(&self, program: &dyn TalkProgram, folder: &Path) -> Option<ModelName>;
+}
+
 /// What the agents of the tasks say, one conversation for each terminal, held for whoever shows them.
 pub trait Talks: Send + Sync {
     /// As [`HearsTalk`] has them, for a terminal of `task`, whose agent works in `folder`.
@@ -212,6 +234,7 @@ pub struct StartedWork {
     watch: Arc<OnceLock<Arc<dyn WatchesCalls>>>,
     /// The same. Without it no check is known.
     commands: Arc<OnceLock<Arc<dyn ReadsCommands>>>,
+    models: Arc<OnceLock<Arc<dyn NamesModels>>>,
 }
 
 #[derive(Default)]
@@ -263,8 +286,11 @@ struct RecentCount {
 )]
 struct Task {
     id: Uuid,
-    /// The id Claude Code knows its conversation by.
+    program: &'static dyn TalkProgram,
+    /// The id its agent knows its conversation by, unless it is `named` by the agent. It names the kept line.
     session: Uuid,
+    /// What an agent that names its conversations itself named this one, once it said so.
+    named: Option<Uuid>,
     /// It is of a session that ran elsewhere, so none begins in its place while Atlas runs.
     goes_on_only: bool,
     /// A second conversation, for when Claude Code neither goes on with the first nor begins it. The
@@ -386,6 +412,7 @@ impl StartedWork {
             tickets: Arc::default(),
             watch: Arc::default(),
             commands: Arc::default(),
+            models: Arc::default(),
         }
     }
 
@@ -409,6 +436,11 @@ impl StartedWork {
         let _ = self.commands.set(commands);
     }
 
+    /// Has `models` name the model of every conversation that begins from then on, once for a run of Atlas.
+    pub fn name_models_with(&self, models: Arc<dyn NamesModels>) {
+        let _ = self.models.set(models);
+    }
+
     fn write_ticket(&self, ask: &Ask, folder: &Path) {
         let (Some(ticket), Some(tickets)) = (&ask.ticket, self.tickets.get()) else {
             return;
@@ -424,7 +456,7 @@ impl StartedWork {
             folder,
             ticket,
             agent: match ask.own.opens {
-                Opens::Agent => Some(self.settings.program.command()),
+                Opens::Agent => Some(self.settings.of(&ask.own).command()),
                 Opens::Shell => None,
             },
         });
@@ -512,7 +544,8 @@ impl StartedWork {
             unreadable: settled.unreadable,
             left_out: *left_out,
             report_request: request_behind(message).filter(|_| is_for_an_agent),
-            agent_missing: is_for_an_agent && self.is_program_missing(&project.top),
+            agent_missing: is_for_an_agent
+                && self.is_program_missing(self.settings.of(own), &project.top),
             problem: checked_for(own.opens, message, report)
                 .err()
                 .or_else(|| chosen.err()),
@@ -715,6 +748,11 @@ impl StartedWork {
             let most = self.host.limit_reached();
             return Err(Refusal::TooManyTerminals { most }.into());
         }
+        let program = self.settings.of(&ask.own);
+        if program.account_variable().is_none() && ask.account != AccountId::Terminal {
+            let why = AccountRefusal::NotListed;
+            return Err(Refusal::Account { why }.into());
+        }
         let account = self.accounts.to_open(ask.account);
         let account = account.map_err(|why| Refusal::Account { why })?;
         let project = Project::read(&ask.repository, &self.settings, |shared| {
@@ -722,7 +760,7 @@ impl StartedWork {
         })?;
         let going_on = self.going_on(&project, &ask.own).transpose()?;
         if ask.own.opens == Opens::Agent {
-            self.check_program(account.as_ref(), &project.top)?;
+            self.check_program(program, account.as_ref(), &project.top)?;
         }
         // A program is started with no NUL in what it is given, and a person sees none.
         let message = ask.message.replace('\0', "");
@@ -750,7 +788,9 @@ impl StartedWork {
         let work = kept_words(&message);
         let task = Task {
             id: ask.id,
+            program,
             session: earlier.unwrap_or_else(Uuid::new_v4),
+            named: earlier.filter(|_| program.names_its_conversations()),
             goes_on_only: earlier.is_some(),
             spare: None,
             begun: Vec::new(),
@@ -840,12 +880,16 @@ impl StartedWork {
         }
         let folder = self.check_folder(id)?;
         self.follow_accounts();
-        let account = self.held().find(id).and_then(|task| task.account.clone());
+        let (program, account) = {
+            let mut held = self.held();
+            let task = held.find(id).ok_or(Refusal::Unknown)?;
+            (task.program, task.account.clone())
+        };
         let at = At {
             folder: &folder,
             account: account.as_ref(),
         };
-        let terminal = terminals::open_shell(self.settings.program, &self.host, at, size)?;
+        let terminal = terminals::open_shell(program, &self.host, at, size)?;
         self.held().own(id, &terminal);
         Ok(terminal)
     }
@@ -895,13 +939,15 @@ impl StartedWork {
         task.may_have_sent = task.may_have_sent(&terminals);
         let is_stuck = task
             .last_among(&terminals)
-            .is_some_and(|one| terminals::is_stuck(one, self.settings.program));
-        if is_stuck && !task.begun.contains(&task.session) {
+            .is_some_and(|one| terminals::is_stuck(one, task.program));
+        // One that names its conversations itself can always begin another.
+        let may_need_a_spare = is_stuck && !task.program.names_its_conversations();
+        if may_need_a_spare && !task.begun.contains(&task.session) {
             task.spare.get_or_insert_with(Uuid::new_v4);
         }
         let sends_message = task.message.is_some() && !task.may_have_sent;
         let conversation = match task.spare {
-            _ if !was_opened => Conversation::First,
+            _ if !was_opened || task.has_no_name_yet() => Conversation::First,
             _ if task.goes_on_only || (says && !sends_message) => Conversation::With,
             Some(spare) => Conversation::OrSpare(spare),
             None => Conversation::Continue,
@@ -910,6 +956,22 @@ impl StartedWork {
             conversation,
             sends_message,
         })
+    }
+
+    /// Asked only where a conversation begins: one that goes on keeps the model that answered last. It may take
+    /// seconds, and the person may end the task meanwhile.
+    fn model_in_place_of_theirs(&self, id: Uuid) -> Option<ModelName> {
+        let models = self.models.get()?;
+        let (program, folder) = {
+            let mut held = self.held();
+            let task = held.find(id)?;
+            let begins = !task.is_agent_opened || task.has_no_name_yet();
+            if !begins || task.runs_with.model.is_some() {
+                return None;
+            }
+            (task.program, task.folder.clone())
+        };
+        models.in_place_of_theirs(program, &folder)
     }
 
     /// Its caller claimed the place of the task's agent.
@@ -923,21 +985,23 @@ impl StartedWork {
         let with = self.check_who_is_signed_in(id)?;
         let other_rules = self.lays_rules(id)?;
         let shown = terminals::all(&self.host).unwrap_or_default();
+        let stands_in = self.model_in_place_of_theirs(id);
         let way = self.choose_way(id, says.is_some())?;
         // Its conversations are on the disk before Claude Code begins one.
         self.keep(id);
-        let (folder, account, model, session, message, before) = {
+        let (program, folder, account, model, session, message, before) = {
             let mut held = self.held();
             let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
             let message = task.message.as_deref().filter(|_| way.sends_message);
             let message = message.map(|message| with_request(message, task.report_asked));
             (
+                task.program,
                 task.folder.clone(),
                 task.account.clone(),
-                task.runs_with.model.clone(),
+                task.runs_with.model.clone().or(stands_in),
                 match way.conversation {
                     Conversation::With => task.live_conversation(&shown),
-                    _ => task.session,
+                    _ => task.named.unwrap_or(task.session),
                 },
                 message,
                 task.newest_turn(),
@@ -952,11 +1016,13 @@ impl StartedWork {
             account: account.as_ref(),
         };
         let status_line = match with {
-            OpensWith::TheAccount => self.status_line(at, opened_at),
-            OpensWith::ASignInToCome => None,
+            OpensWith::TheAccount if program.draws_a_status_line() => {
+                self.status_line(at, opened_at)
+            }
+            OpensWith::TheAccount | OpensWith::ASignInToCome => None,
         };
         let terminal = terminals::open_agent(
-            self.settings.program,
+            program,
             &self.host,
             at,
             size,
@@ -969,7 +1035,7 @@ impl StartedWork {
                 judge: self
                     .watch
                     .get()
-                    .map(|watch| watch.of_task(id, self.settings.program.command(), &folder)),
+                    .map(|watch| watch.of_task(id, program.command(), &folder)),
             },
         )?;
         let mut held = self.held();
@@ -1371,8 +1437,19 @@ impl Task {
         self.opens == Opens::Shell && !self.is_agent_opened
     }
 
+    /// By the names its agent knows them by.
     fn conversations(&self) -> impl Iterator<Item = Uuid> {
-        std::iter::once(self.session).chain(self.spare)
+        let first = if self.program.names_its_conversations() {
+            self.named
+        } else {
+            Some(self.session)
+        };
+        first.into_iter().chain(self.spare)
+    }
+
+    /// Its agent names its conversations itself and was not heard to name this one, so none can be gone on with.
+    fn has_no_name_yet(&self) -> bool {
+        self.program.names_its_conversations() && self.named.is_none()
     }
 
     /// These hold an answer, so what the person wrote first was read.
@@ -1382,10 +1459,11 @@ impl Task {
         self.has_begun = true;
     }
 
-    /// The one its last Claude Code was started for.
+    /// The one its last agent was started for.
     fn live_conversation(&self, all: &[TaskTerminal]) -> Uuid {
         let is_spare = self.last_among(all).is_some_and(|last| last.is_spare);
-        self.spare.filter(|_| is_spare).unwrap_or(self.session)
+        let first = self.named.unwrap_or(self.session);
+        self.spare.filter(|_| is_spare).unwrap_or(first)
     }
 
     /// The terminal of the last agent, unless the host forgot it.
@@ -1445,6 +1523,7 @@ impl Task {
             conversation_not_found || may_be_unsent || matches!(self.phase, Phase::Failed { .. });
         StartedTask {
             id: self.id,
+            program: self.program.command(),
             session: self.live_conversation(all),
             repository: self.repository.clone(),
             title: self.title.clone(),

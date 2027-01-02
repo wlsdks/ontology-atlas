@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use agent_accounts::{Account, Refusal as AccountRefusal};
+use agent_talk::program::TalkProgram;
 use confined_files::real_path;
 use terminal_host::{Answered, Question};
 
@@ -21,12 +22,13 @@ impl StartedWork {
     /// there, nobody is asked and the start waits for nothing.
     pub(super) fn check_program(
         &self,
+        program: &'static dyn TalkProgram,
         account: Option<&Account>,
         project: &Path,
     ) -> Result<(), Refusal> {
-        let here = self.about_program(account, Some(project));
+        let here = about(program, account, Some(project));
         // An account of the list opens past every alias and function.
-        let is_known = self.is_still_found(&self.about_program(None, None), account.is_none())
+        let is_known = self.is_still_found(&about(program, None, None), account.is_none())
             || self.is_still_found(&here, true);
         if is_known {
             return Ok(());
@@ -41,18 +43,14 @@ impl StartedWork {
     }
 
     /// What was said of it last, for a box that asks nobody: no word is no miss.
-    pub(super) fn is_program_missing(&self, project: &Path) -> bool {
-        let anywhere = self.sign_ins.said_last(&self.about_program(None, None));
-        let here = self.about_program(None, Some(project));
+    pub(super) fn is_program_missing(
+        &self,
+        program: &'static dyn TalkProgram,
+        project: &Path,
+    ) -> bool {
+        let anywhere = self.sign_ins.said_last(&about(program, None, None));
+        let here = about(program, None, Some(project));
         anywhere == Some(Answered::NoProgram) && !self.is_still_found(&here, true)
-    }
-
-    fn about_program(&self, account: Option<&Account>, folder: Option<&Path>) -> Question {
-        Question {
-            tool: self.settings.program,
-            account: account.map(|account| OsString::from(&account.folder)),
-            folder: folder.map(Path::to_path_buf),
-        }
     }
 
     fn is_still_found(&self, question: &Question, counts_own_way: bool) -> bool {
@@ -62,5 +60,17 @@ impl StartedWork {
             }
             _ => false,
         }
+    }
+}
+
+fn about(
+    program: &'static dyn TalkProgram,
+    account: Option<&Account>,
+    folder: Option<&Path>,
+) -> Question {
+    Question {
+        tool: program,
+        account: account.map(|account| OsString::from(&account.folder)),
+        folder: folder.map(Path::to_path_buf),
     }
 }

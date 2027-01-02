@@ -17,7 +17,7 @@ use crate::what_came::{HowItEnded, Settled, Since, StillRuns, WhyStopped};
 const REPORT: &str = "All links work.\n\n**Did:**\n- Fixed `src/login.ts`\n\n**Decided:**\n- None\n\n\
 **Left out:**\n- The old page\n\n**Not checked:**\n- Safari";
 
-struct Nobody;
+pub(super) struct Nobody;
 
 impl Talks for Nobody {
     fn opened(&self, _: Uuid, _: &str, _: &Path) {}
@@ -82,7 +82,7 @@ const FAILED: Ended = Ended::Failed {
     by: FailedBy::RateLimit,
 };
 
-fn goes_on_as(at: u64, conversation: Uuid) -> Heard {
+pub(super) fn goes_on_as(at: u64, conversation: Uuid) -> Heard {
     let name = SessionName::read(&conversation.to_string()).unwrap();
     let session = Some(KeptSession { name, file: None });
     heard(at, Said::GoesOnAs { session })

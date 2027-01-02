@@ -115,6 +115,14 @@ impl TalkProgram for Codex {
         format!(" resume {session}")
     }
 
+    fn names_its_conversations(&self) -> bool {
+        true
+    }
+
+    fn draws_a_status_line(&self) -> bool {
+        false
+    }
+
     fn takes_model(&self, model: &ModelName) -> String {
         format!(" --model '{}'", model.as_str())
     }

@@ -81,6 +81,12 @@ pub trait TalkProgram: AgentProgram {
 
     fn goes_on(&self, session: &str) -> String;
 
+    /// Whether it names its conversations itself, so that none is known by the name it was begun with.
+    fn names_its_conversations(&self) -> bool;
+
+    /// Whether a run can be handed a status line, which tells how much of the plan is used.
+    fn draws_a_status_line(&self) -> bool;
+
     /// What stands behind either of these for a run with `model`.
     fn takes_model(&self, model: &ModelName) -> String;
 
@@ -199,6 +205,20 @@ impl fmt::Debug for dyn AgentProgram + '_ {
         f.write_str(self.command())
     }
 }
+
+impl fmt::Debug for dyn TalkProgram + '_ {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.command())
+    }
+}
+
+impl PartialEq for dyn TalkProgram + '_ {
+    fn eq(&self, other: &Self) -> bool {
+        self.command() == other.command()
+    }
+}
+
+impl Eq for dyn TalkProgram + '_ {}
 
 impl PartialEq for dyn AgentProgram + '_ {
     fn eq(&self, other: &Self) -> bool {

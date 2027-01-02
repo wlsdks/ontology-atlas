@@ -72,3 +72,12 @@ with a question, and the owner hears of it before slice 4 is drawn.
 
 - 2027-01-02: first written. The plan told to the owner was wrong about models: they were
   left out whole, though a start without it had already failed once.
+- 2027-01-02, slice 2, trust: in Codex's source (`rust-v0.180.0`, read and not run) the trust of a folder is asked
+  once for the repository a worktree belongs to (`config/src/loader/mod.rs`, `git-utils/src/trust.rs`), and the
+  trust of hooks goes by the event, its place and the command, not by the folder. So a new task should ask nothing
+  again. Only the owner's own Codex can prove it.
+- 2027-01-02, slice 2, a limit: Codex tells the name of its conversation through its hooks alone. Where the person
+  lets it run without trusting them, or starts it through a script of their own, which is handed none, Atlas never learns the name, and Continue begins a new conversation in the same
+  folder. Slice 4 says so on the page before the press.
+- 2027-01-02, slice 2, models: where the person's settings name a model their account lacks, a task begins with
+  another one their Codex offers, as a chat does. Asking takes up to eight seconds, and End works meanwhile.

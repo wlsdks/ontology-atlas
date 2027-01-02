@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use act_door::Turns;
 use agent_accounts::{AccountId, Accounts};
+use agent_programs::Tool;
 use agent_talk::program::ModelName;
 use atlas_contract::Text;
 use serde::Serialize;
@@ -47,6 +48,7 @@ pub(crate) async fn started_work_preview(
     place: Option<ChosenPlace>,
     goes_on_with: Option<Text<1024>>,
     opens_terminal_only: Option<bool>,
+    agent: Option<Tool>,
 ) -> Result<Preview, String> {
     let work = work.inner().clone();
     run_blocking(move || {
@@ -57,6 +59,7 @@ pub(crate) async fn started_work_preview(
             place,
             goes_on_with,
             opens: opens(opens_terminal_only),
+            program: agent.map(Tool::talks),
             ..ForThisTask::default()
         };
         Ok(work.preview(repository, &message, branch.as_deref(), &own, report))
@@ -68,7 +71,7 @@ pub(crate) async fn started_work_preview(
 /// `started_work_list` holds a row for it. `task` is the id of the box it was typed in. Without an
 /// `account` the task opens on the project's. `asks_report` says that the box showed the preview's
 /// `reportRequest`. `ticket` is the one written or taken for the work; without it, none is.
-/// `goes_on_with` is a branch that is there, by its full name.
+/// `goes_on_with` is a branch that is there, by its full name. Without an `agent` it is Atlas's own choice.
 #[tauri::command]
 #[expect(clippy::too_many_arguments, reason = "each is one the page names")]
 pub(crate) async fn started_work_start(
@@ -84,6 +87,7 @@ pub(crate) async fn started_work_start(
     place: Option<ChosenPlace>,
     goes_on_with: Option<Text<1024>>,
     opens_terminal_only: Option<bool>,
+    agent: Option<Tool>,
     model: Option<Text<200>>,
     rules: Option<ChosenRules>,
     cols: u16,
@@ -96,8 +100,13 @@ pub(crate) async fn started_work_start(
             None => None,
         };
         let repository = PathBuf::from(repository_path);
+        let program = agent.map(Tool::talks);
+        let has_accounts = program.is_none_or(|one| one.account_variable().is_some());
         let account = account.map_or_else(
             || {
+                if !has_accounts {
+                    return Ok(AccountId::Terminal);
+                }
                 let own = Accounts::of_the_app().of_a_new_task(&repository)?;
                 Ok(own.map_or(AccountId::Terminal, |own| AccountId::Own(own.id)))
             },
@@ -120,6 +129,7 @@ pub(crate) async fn started_work_start(
                 place,
                 goes_on_with,
                 opens: opens(opens_terminal_only),
+                program,
                 model,
                 rules,
             },

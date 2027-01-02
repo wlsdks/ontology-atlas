@@ -103,6 +103,14 @@ impl TalkProgram for ClaudeCode {
         format!(" --resume {session}")
     }
 
+    fn names_its_conversations(&self) -> bool {
+        false
+    }
+
+    fn draws_a_status_line(&self) -> bool {
+        true
+    }
+
     fn takes_model(&self, model: &ModelName) -> String {
         format!(" --model '{}'", model.as_str())
     }
