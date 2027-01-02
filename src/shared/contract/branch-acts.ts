@@ -17,6 +17,8 @@ declare module '@/shared/lib/atlas-client/call' {
     branch_create: { kind: 'act'; input: BranchCreateInput; shown: BranchActOffer; did: BranchSwitched; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Merges a branch into the checked-out one, as `git merge` does under the person's settings. */
     branch_merge: { kind: 'act'; input: BranchMergeInput; shown: BranchActOffer; did: BranchMerged; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Gives a local branch another name; the remote's branch of the old name stays and is no longer followed. */
+    branch_rename: { kind: 'act'; input: BranchRenameInput; shown: BranchActOffer; did: BranchRenamed; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Goes to a local branch, or to one of a remote, made here under the same name. */
     branch_switch: { kind: 'act'; input: BranchSwitchInput; shown: BranchActOffer; did: BranchSwitched; code: 'act-busy' | 'cannot-record' | 'git-command-failed' | 'git-conditional-settings' | 'git-filters-unread' | 'git-not-runnable' | 'git-read-timeout' | 'git-repo-missing' | 'git-repository-filter' | 'set-aside-lock-unusable' | 'starting' | 'target-changed' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** Deletes the names of local branches whose every commit the default branch has. */
@@ -157,6 +159,27 @@ ignored: Array<string>, } | { "kind": "left-by-merge", files: Array<string>, } |
  * `<remote>/<branch>`.
  */
 on: string, } | { "kind": "noted-over", file: string, branch: string, } | { "kind": "commit-gone", commit: string, } | { "kind": "stash-gone", stash: string, } | { "kind": "no-commit" } | { "kind": "nothing-to-stash" } | { "kind": "locked", file: string, };
+
+export type BranchRenameInput = { vaultPath: AskedVault, branch: string,
+/**
+ * What it is called from then on.
+ */
+name: string,
+/**
+ * The remote whose branch of the new name it follows again: what an earlier rename let go of.
+ */
+follow?: string | null, };
+
+export type BranchRenamed = { "kind": "renamed", branch: string,
+/**
+ * What it was called.
+ */
+before: string,
+/**
+ * The remote whose branch of the earlier name it no longer follows, as Push sends only to
+ * one of the same name.
+ */
+unfollowed: string | null, } | { "kind": "refused", why: BranchRefusal, };
 
 export type BranchStart = { "kind": "here", } | { "kind": "at",
 /**

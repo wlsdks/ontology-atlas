@@ -7,6 +7,7 @@ mod through_the_door_tests;
 
 pub(crate) use branch_create::{BranchCreate, BranchCreateInput, BranchStart};
 pub(crate) use branch_merge::{BranchMerge, BranchMergeInput};
+pub(crate) use branch_rename::{BranchRename, BranchRenameInput};
 pub(crate) use branch_switch::{BranchSwitch, BranchSwitchInput, SwitchTo};
 pub(crate) use branches_delete::{BranchAsShown, BranchesDelete, BranchesDeleteInput};
 pub(crate) use branches_restore::{BranchesRestore, BranchesRestoreInput};
@@ -21,6 +22,7 @@ act_door::operations! {
     pub register for BranchActs;
     act branch_create::BranchCreate;
     act branch_merge::BranchMerge;
+    act branch_rename::BranchRename;
     act branch_switch::BranchSwitch;
     act branches_delete::BranchesDelete;
     act branches_restore::BranchesRestore;

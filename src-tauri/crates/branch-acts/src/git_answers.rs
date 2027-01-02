@@ -48,7 +48,16 @@ pub(crate) fn is_made(turn: &Turn, top: &Path, args: &[&str]) -> Option<bool> {
 pub(crate) fn require_unlocked(top: &Path) -> Result<(), Halted> {
     // Which ends a step of Atlas's own that was cut off: its lock is nobody's.
     unfinished(top)?;
-    for lock in ["index.lock", "HEAD.lock"] {
+    require_no_lock(top, &["index.lock", "HEAD.lock"])
+}
+
+/// The same of the settings, which Git writes last as it renames a branch: it would leave them behind.
+pub(crate) fn require_unlocked_settings(top: &Path) -> Result<(), Halted> {
+    require_no_lock(top, &["config.lock", "HEAD.lock"])
+}
+
+fn require_no_lock(top: &Path, locks: &[&str]) -> Result<(), Halted> {
+    for lock in locks {
         let place = run_git(top, &["rev-parse", "--git-path", lock])?;
         let lock = top.join(place.stdout.trim_end_matches(['\r', '\n']));
         if place.success && std::fs::symlink_metadata(&lock).is_ok() {
