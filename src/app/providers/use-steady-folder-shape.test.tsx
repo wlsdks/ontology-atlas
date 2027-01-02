@@ -39,7 +39,8 @@ describe("useSteadyFolderShape", () => {
     const { result, then } = open("/a", { ...EMPTY, organization: true });
     expect([...railDestinationsForVaultShape(result.current)]).toEqual(["teach", "organization", "agents", "atlasHand", "thisComputer", "git"]);
     then({ ...EMPTY, organization: true, organizationDocuments: true });
-    expect([...railDestinationsForVaultShape(result.current)]).toEqual([...destinationsForVaultShape(result.current)]);
+    // Automations keeps its key alone there.
+    expect([...railDestinationsForVaultShape(result.current)]).toEqual([...destinationsForVaultShape(result.current)].filter((id) => id !== "automations"));
     expect(railDestinationsForVaultShape(result.current).has("today")).toBe(true);
   });
 

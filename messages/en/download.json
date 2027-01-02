@@ -69,7 +69,7 @@
       "rows": {
         "tasks": "Tasks for Claude Code, chat with Claude Code or Codex",
         "screens": "{map}, {library}, {tickets}, {git}, MCP",
-        "code": "{changes} and {map} reading a connected code folder",
+        "code": "{architecture}; {changes} and {map} reading a connected code folder",
         "accounts": "Several Claude accounts, and plan use",
         "browser": "{workStatus} › Browser tab",
         "cleanup": "{workStatus} › Clean up worktrees",

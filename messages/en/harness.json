@@ -57,7 +57,7 @@
   "failedMissing": "{path} is not there any more, so none of its files were read and nothing is counted here.",
   "failedRecord": "Atlas could not read this folder's connection record, so nothing was counted.",
   "failedRecordReason": "See why on the map",
-  "failedUnsupported": "This version of the app reads a connected code folder's harness files on macOS only, so none of {path}'s files were read and nothing is counted here.",
+  "failedUnsupported": "Harness works on macOS and Linux, and not on Windows yet, so none of {path}'s files were read and nothing is counted here.",
   "failedBody": "Part of {path} could not be read, so nothing is counted here until it can be.",
   "skipped": {
     "count": "{count, plural, one {# file not read} other {# files not read}}",

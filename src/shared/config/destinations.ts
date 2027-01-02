@@ -148,12 +148,13 @@ const DESTINATIONS = {
     rail: { group: 'read', place: 10, hint: true },
   },
   // Automation management owns schedules; execution context remains Map or Library. Last on the rail, so
-  // its tile coming and going moves no other. Without a tile it keeps its Folder settings row and run doors.
+  // its tile coming and going moves no other. Without a tile it keeps its Folder settings row and run doors;
+  // an organization folder's automations do not run yet, so its rail does not offer them.
   automations: {
     address: { to: '/$locale/automations/' },
     // `u` — automation is a management utility, and `a` belongs to Agents.
     key: 'u', icon: 'automations', name: 'automations',
-    in: { codebase: 'key', wiki: 'tile', organization: 'tile-with-documents' },
+    in: { codebase: 'key', wiki: 'tile', organization: 'key' },
     rail: { group: 'setup', place: 4, whileBusy: true },
   },
   // Domains opens from Map's View menu.

@@ -94,7 +94,8 @@ start one.
 - **macOS app** (Apple Silicon): everything in this guide. Signed and notarized,
   with the MCP server inside the app.
 - **Windows x64 beta**: unsigned, with tasks, the chat and the map. Tasks and the
-  chat are new there, and only automated tests have run them so far.
+  chat are new there, and only automated tests have run them so far. Harness does
+  not work there yet.
 - **Website**: ontologyatlas.com introduces Atlas and hands over the app. It
   opens no folder, registers no agent and stores no keys.
 - **Linux x64**: a `.deb`, an `.rpm` and an AppImage, with tasks, the chat and

@@ -69,7 +69,7 @@
       "rows": {
         "tasks": "把任务交给 Claude Code，与 Claude Code、Codex 对话",
         "screens": "{map}、{library}、{tickets}、{git}、MCP",
-        "code": "在“{changes}”和“{map}”中读取已连接的代码文件夹",
+        "code": "{architecture}，以及在“{changes}”和“{map}”中读取已连接的代码文件夹",
         "accounts": "多个 Claude 账户、套餐用量",
         "browser": "{workStatus} › 浏览器标签页",
         "cleanup": "{workStatus} › 清理工作树",
