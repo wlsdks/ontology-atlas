@@ -27,13 +27,15 @@ export interface WorkTabsProps {
   onClose: (key: string) => Promise<void>;
   /** What `+` opens; `null` where nothing can open in the folder. */
   add: AddMenuProps | null;
+  /** Another side of the middle has the keyboard, and the keys of the tabs with it, where this is false. */
+  hasKeyboard?: boolean;
   /** Before the tabs, and what hangs from them. */
   children?: ReactNode;
   hanging?: ReactNode;
 }
 
 /** The title bar's row of what stands open in one folder, with `+` behind it, or that alone where no tab is shown. The same for a project's own folder and for a task. */
-export function WorkTabs({ label, idPrefix, tabs, shown, onChoose, onFocus, runsNothing, onClose, add, children, hanging }: WorkTabsProps) {
+export function WorkTabs({ label, idPrefix, tabs, shown, onChoose, onFocus, runsNothing, onClose, add, hasKeyboard = true, children, hanging }: WorkTabsProps) {
   const t = useTranslations('workStatus.startWork');
   const row = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState<{ key: string; left: number } | null>(null);
@@ -65,7 +67,7 @@ export function WorkTabs({ label, idPrefix, tabs, shown, onChoose, onFocus, runs
     setAsking({ key, left: box && tab ? Math.max(0, tab.getBoundingClientRect().left - box.getBoundingClientRect().left) : 0 });
   };
   const canClose = (key: string) => tabs.some((tab) => tab.key === key && tab.isClosable);
-  useTabKeys({
+  useTabKeys(!hasKeyboard ? null : {
     keys: tabs.map(({ key }) => key),
     shown,
     onChoose: (key) => choose(key, 'press'),
@@ -81,6 +83,7 @@ export function WorkTabs({ label, idPrefix, tabs, shown, onChoose, onFocus, runs
         label={label}
         idPrefix={idPrefix}
         shown={shown}
+        isQuiet={!hasKeyboard}
         onChoose={choose}
         tabs={tabs.map(({ isClosable, closes, ...tab }) => ({ ...tab, close: isClosable ? { label: closes ?? t('closeTerminal'), onClose: (by) => void close(tab.key, by) } : undefined }))}
       />}

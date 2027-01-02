@@ -896,6 +896,24 @@
       "foldResult": "바뀐 파일 접기",
       "openResult": "바뀐 파일 펼치기"
     },
+    "sides": {
+      "besideEachOther": "나란히 보기",
+      "overEachOther": "위아래로 보기",
+      "whyOver": "창이 좁아 위아래로 서요. 넓히면 좌우로 서요.",
+      "asSecond": "옆에 둘 터미널",
+      "atTheRight": "오른쪽에 둘 터미널",
+      "below": "아래에 둘 터미널",
+      "ofThisWork": "이 작업",
+      "newTerminal": "새 터미널",
+      "swapSides": "왼쪽과 오른쪽 바꾸기",
+      "swapRows": "위와 아래 바꾸기",
+      "onlyThis": "이쪽만 보기",
+      "othersGoOn": "다른 쪽은 목록에서 하던 일을 계속해요.",
+      "left": "왼쪽에",
+      "right": "오른쪽에",
+      "top": "위에",
+      "bottom": "아래에"
+    },
     "marks": {
       "overlap": "겹침 {count}"
     },

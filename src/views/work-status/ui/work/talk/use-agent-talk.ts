@@ -29,30 +29,28 @@ const places = createPlaceChoice();
 export const showTerminalOf = (terminal: string): void => places.choose(terminal, 'terminal');
 const NOTHING_TO_HEAR = () => () => {};
 
-/** The conversation in the middle now, whoever draws it. */
-let standing: { of: TalkOf; talk: TaskTalk } | null = null;
+/** The conversations in the middle now, whoever draws them: one on each side where two stand. */
+let standing: readonly { of: TalkOf; talk: TaskTalk }[] = [];
 const lookers = new Set<() => void>();
 const stands = (now: typeof standing) => {
   standing = now;
   lookers.forEach((look) => look());
 };
 export function standsInTheMiddle(one: { of: TalkOf; talk: TaskTalk }): () => void {
-  stands(one);
-  return () => {
-    if (standing === one) stands(null);
-  };
+  stands([...standing, one]);
+  return () => stands(standing.filter((each) => each !== one));
 }
 const lookAtTheMiddle = (look: () => void) => {
   lookers.add(look);
   return () => void lookers.delete(look);
 };
-/** The task whose conversation stands in the middle, also one that no agent runs. */
-export const useTaskInTalk = (): string | null => useSyncExternalStore(lookAtTheMiddle, () => standing?.of.task ?? null);
+/** Whether the conversation of a task stands in the middle, also one that no agent runs. */
+export const useIsInTalk = (task: string | null): boolean => useSyncExternalStore(lookAtTheMiddle, () => standing.some(({ of }) => of.task === task));
 
 /** What Continue opened goes on from the conversation that stood there as it was pressed. */
 function goingOn(of: TalkOf) {
   const talk = openTalk(of);
-  const before = standing?.of.task === of.task && standing.of.terminal !== of.terminal ? standing : null;
+  const before = standing.find((one) => one.of.task === of.task && one.of.terminal !== of.terminal);
   const said = before?.talk.read().talk;
   return before && said ? { talk: createResumedTalk(talk, said), saidIn: before.of } : { talk, saidIn: null };
 }

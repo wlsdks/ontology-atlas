@@ -66,14 +66,27 @@ export interface WorkRowItemProps {
   nowMs: number;
   /** When Claude Code's own list was read. */
   sessionsReadAtMs: number;
+  /** It stands on the other side of the middle, where two do. */
+  isBeside: boolean;
+  /** Where a press puts its terminal: beside the open one, or on either side of two. `isMain` is where a press on the row itself does. */
+  puts: readonly { key: string; word: string; title?: string; isMain: boolean; onPut: () => void }[];
   onChoose: () => void;
   onContinue: () => void;
   /** Opens the card of its worktree beside the row; an agent started elsewhere has none. */
   onCard?: (row: HTMLElement) => void;
 }
 
+const ROW_PRESS_CLASS = cn('pointer-events-auto h-6 rounded-chip px-2 text-label leading-label opacity-0 transition focus-visible:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS);
+
+/** What the second line gives up to the presses that come over its end. */
+function roomOf(puts: number, offersGoOn: boolean): string | false {
+  if (puts === 0) return offersGoOn && 'group-focus-within/row:pr-14 group-hover/row:pr-14';
+  const isLong = puts > 1 || offersGoOn;
+  return isLong ? 'group-focus-within/row:pr-36 group-hover/row:pr-36' : 'group-focus-within/row:pr-22 group-hover/row:pr-22';
+}
+
 /** A task of the list, or an agent started elsewhere: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, project, agentName, isAgentNameSeen, isStopping, isRemoving, stayedListed, isNotDeleted, endedAtMs, spell, stands: heard, came, left: leftThere, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
+export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, project, agentName, isAgentNameSeen, isStopping, isRemoving, stayedListed, isNotDeleted, endedAtMs, spell, stands: heard, came, left: leftThere, changes, continuesThere, nowMs, sessionsReadAtMs, isBeside, puts, onChoose, onContinue, onCard }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const ofAge = useTranslations('workStatus.age');
   const ageAt = useAgeAt();
@@ -127,6 +140,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
       data-state={session?.agent.state}
       data-waits={waits || undefined}
       data-unread={isUnread || undefined}
+      data-beside={isBeside || undefined}
       onContextMenu={onCard && ((event) => { event.preventDefault(); onCard(event.currentTarget); })}
       className={cn('group/row relative overflow-hidden', stem ? cn('mx-1', stem === 'worktree' && 'pl-8.25') : rowClass(chosen))}
     >
@@ -144,7 +158,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
           else return;
           event.preventDefault();
         } : undefined}
-        className={cn('grid min-h-13 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.75', rowPressClass, stem && rowOnGroundClass(chosen), stem === 'worktree' && 'pl-1.75')}
+        className={cn('grid min-h-13 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.75', rowPressClass, stem && rowOnGroundClass(chosen, isBeside), stem === 'worktree' && 'pl-1.75')}
       >
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={restsWell ? !isUnread && left === null : came?.isUnread === false || came?.says?.is === 'checks'} /> : null}</span>
         <span className={cn('truncate text-body leading-body', isRenaming && 'invisible', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
@@ -152,7 +166,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
           {project ? <span className="min-w-0 truncate">{project}</span> : null}
           {age === null ? null : <span className={cn('flex-none', waits ? 'text-[color:var(--color-status-warning)]' : restedAtMs !== null && 'text-[color:var(--color-text-secondary)]')}>{age}</span>}
         </span>
-        <span className={cn('col-start-2 -col-end-1 min-w-0', offersGoOn && 'group-focus-within/row:pr-14 group-hover/row:pr-14')}>
+        <span className={cn('col-start-2 -col-end-1 min-w-0', roomOf(puts.length, offersGoOn))}>
           {rename.refused ? <span role="alert" className="block text-label leading-label text-[color:var(--color-text-primary)]">{rename.refused}</span> : isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-1.5">
               {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />}
@@ -184,8 +198,11 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
           />
         </div>
       ) : null}
-      {offersGoOn ? (
-        <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-0.75 right-1.25 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] opacity-0 transition focus-visible:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}>{t('continue')}</button>
+      {offersGoOn || puts.length > 0 ? (
+        <span className="pointer-events-none absolute bottom-0.75 right-1.25 flex gap-1">
+          {puts.map(({ key, word, title, isMain, onPut }) => <button key={key} type="button" data-testid="work-row-put" data-side={key} title={title} onMouseDown={(event) => event.preventDefault()} onClick={onPut} className={cn(ROW_PRESS_CLASS, puts.length === 1 ? 'text-[color:var(--color-text-primary)]' : isMain ? 'bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]' : 'bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]')}>{word}</button>)}
+          {offersGoOn ? <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn(ROW_PRESS_CLASS, 'text-[color:var(--color-text-primary)]')}>{t('continue')}</button> : null}
+        </span>
       ) : null}
     </li>
   );

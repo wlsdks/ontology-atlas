@@ -16,6 +16,8 @@ export interface TypingFocusParts {
   front: ProjectInFront;
   middle: Middle;
   file: ReturnType<typeof useOpenFile>;
+  /** Files of the other side, which hear as well where the keyboard goes. */
+  others: readonly ReturnType<typeof useOpenFile>[];
   /** The task's changed files in the panel's order. */
   paths: readonly string[];
   listRef: RefObject<HTMLElement | null>;
@@ -24,7 +26,7 @@ export interface TypingFocusParts {
 }
 
 /** Who has the keyboard: what a person typed in has it again on return, and a tab or a terminal hands it on. */
-export function useTypingFocus({ open: { place, isShown, task, chosen }, front: { project, isLarge, isStartShown }, middle: { web, webTab, inSight, record }, file, paths, listRef, nameRef }: TypingFocusParts) {
+export function useTypingFocus({ open: { place, isShown, task, chosen }, front: { project, isLarge, isStartShown }, middle: { web, webTab, inSight, record }, file, others, paths, listRef, nameRef }: TypingFocusParts) {
   // Whoever typed in a terminal, went to another screen or to this computer and came back types on in it.
   const hasArrived = useRef(false);
   useEffect(() => {
@@ -58,10 +60,10 @@ export function useTypingFocus({ open: { place, isShown, task, chosen }, front: 
       // The page's own focus on arrival stands on a heading, which nobody types in.
       if (target.tabIndex < 0) return;
       workDesk.keepFocus(target.closest('[data-open-file], [data-work-ask], [data-work-talk]') ? null : (target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null));
-      file.onFocusMoved(target);
+      for (const one of [file, ...others]) one.onFocusMoved(target);
     },
     onBlur({ relatedTarget }: FocusEvent<HTMLElement>) {
-      if (relatedTarget === null && document.hasFocus()) file.onFocusLost();
+      if (relatedTarget === null && document.hasFocus()) for (const one of [file, ...others]) one.onFocusLost();
     },
     focusFile,
     focusRow,
@@ -70,7 +72,8 @@ export function useTypingFocus({ open: { place, isShown, task, chosen }, front: 
       if (!focusChanges()) focusRow();
     },
     focusTab() {
-      if (task && webTabs.of(ofTask(task.id)).shown !== null) return web.focus();
+      // Of two terminals of one task the browser tabs may stand at the other side.
+      if (task && web.tabs.length > 0 && webTabs.of(ofTask(task.id)).shown !== null) return web.focus();
       const now = task && (shownPlainOf(task, workDesk.read().shown) ?? stageTerminalOf(task));
       // A record stands over its agent's terminal: the keys scroll what is read, and go to the terminal once it closes.
       const read = now && now.id === record.terminal ? document.querySelector<HTMLElement>('[data-subagent-record] [role="log"]') : null;

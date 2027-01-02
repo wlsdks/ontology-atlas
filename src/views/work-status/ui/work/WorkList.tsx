@@ -44,7 +44,7 @@ import type { TaskRest } from '../../model/work/put-away';
 import type { TaskProject } from '../../model/work/task-projects';
 import type { ListWidth } from './panels/list-width';
 import { RAISED_CLASS, rowPressClass } from './work-classes';
-import { WorkRowItem } from './WorkRowItem';
+import { WorkRowItem, type WorkRowItemProps } from './WorkRowItem';
 import { WorktreeCard } from './worktree-card/WorktreeCard';
 
 /** When an open agent came to rest, as its row says it. */
@@ -102,6 +102,10 @@ export interface WorkListProps {
   onChoose: (row: WorkRow) => void;
   onContinue: (task: string) => void;
   onPutBack: (task: string) => void;
+  /** The task on the other side of the middle. */
+  beside: string | null;
+  /** Where a row's terminal can be put; none for one that stands in the middle already. */
+  putsOf: (row: WorkRow) => WorkRowItemProps['puts'];
   /** The rows in the order they stand, after each time they are drawn. */
   onDrawn: (keys: readonly string[]) => void;
   ref: RefObject<HTMLElement | null>;
@@ -115,7 +119,7 @@ const STANDINGS = ['waits', 'works', 'rests'] as const;
 const sessionRow = (session: ListRow): WorkRow => ({ kind: 'session', key: session.key, session });
 
 /** The projects with their tasks, who waits first in each; the agents started elsewhere. */
-export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, restOf, isRead, areEndsTold, isNewShown, width, onWidth, projects, openFolder, branchOf, onOpenFolder, onAddProject, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, leftOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onDrawn, ref, tellsAccounts }: WorkListProps) {
+export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, restOf, isRead, areEndsTold, isNewShown, width, onWidth, projects, openFolder, branchOf, onOpenFolder, onAddProject, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, leftOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, beside, putsOf, onDrawn, ref, tellsAccounts }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const elsewhereId = useId();
@@ -126,7 +130,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
   const listed = order === 'newest' ? list.rows.toSorted((a, b) => startedAt(b) - startedAt(a)) : list.rows;
   const [keys] = useFrozen(listed.map((row) => row.key), held);
   // Under the hand a row says its new state at once, but none moves, leaves or grows: only those that stood in full stay so.
-  const [inFull] = useFrozen(list.rows.filter((row) => waitsForPerson(row.session) && row.key !== chosen).map((row) => row.key), held);
+  const [inFull] = useFrozen(list.rows.filter((row) => waitsForPerson(row.session) && row.key !== chosen && row.key !== beside).map((row) => row.key), held);
   const sessions = [...list.elsewhere, ...list.rows.flatMap((row) => (row.kind === 'session' ? [row.session] : []))];
   // By number, which an agent keeps: a place that followed its state would move at every step.
   const elsewhere = sessions
@@ -155,9 +159,9 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
     const group = isByProject ? allGroups.find(({ rows: ofIt }) => ofIt.some((row) => row.key === key)) : null;
     return { name: group?.path ?? STATE_LINE, rows: group?.rows ?? allRows };
   };
-  const { rests, move, openLines, isAway, standsInList, placeOf: placeInList, keep } = useRestsInList({ pane, rows: list.rows, restOf, hasToStand: hasWord, lineOf, chosen, held, nowMs, isRead, areEndsTold });
+  const { rests, move, openLines, isAway, standsInList, placeOf: placeInList, keep } = useRestsInList({ pane, rows: list.rows, restOf, hasToStand: (row) => hasWord(row) || row.key === beside, lineOf, chosen, held, nowMs, isRead, areEndsTold });
   // A hidden project is seen while it needs the person, or while they are in it.
-  const isSeen = ({ path, rows: ofIt }: ProjectGroup) => !hidden.includes(path) || openFolder === path || ofIt.some((row) => row.key === chosen || hasWord(row) || standingOf(row) === 'waits');
+  const isSeen = ({ path, rows: ofIt }: ProjectGroup) => !hidden.includes(path) || openFolder === path || ofIt.some((row) => row.key === chosen || row.key === beside || hasWord(row) || standingOf(row) === 'waits');
   const own = useOwnBoxes();
   const arrangement = useArrangement({ all: allGroups, isSeen, pane, own });
   const { drag } = arrangement;
@@ -208,7 +212,9 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       stem={stem}
       name={nameOf(row)}
       chosen={row.key === chosen}
-      isAskedInFull={waitsForPerson(row.session) && row.key !== chosen && inFull.includes(row.key)}
+      isBeside={row.key === beside}
+      puts={putsOf(row)}
+      isAskedInFull={waitsForPerson(row.session) && row.key !== chosen && row.key !== beside && inFull.includes(row.key)}
       held={held}
       project={!isByProject && groups.length > 1 && !outside.some(({ key }) => key === row.key) ? projectNameOf(row.kind === 'task' ? row.task.repository : placeOf(row.session)) : null}
       agentName={agentNameOf(row)}

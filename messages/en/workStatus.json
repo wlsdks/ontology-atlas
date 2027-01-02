@@ -896,6 +896,24 @@
       "foldResult": "Collapse changed files",
       "openResult": "Expand changed files"
     },
+    "sides": {
+      "besideEachOther": "Side by side",
+      "overEachOther": "Stacked",
+      "whyOver": "The window is narrow, so they stand one over the other. Widen it and they stand side by side.",
+      "asSecond": "Terminal to show beside this one",
+      "atTheRight": "Terminal on the right",
+      "below": "Terminal at the bottom",
+      "ofThisWork": "This task",
+      "newTerminal": "New terminal",
+      "swapSides": "Swap left and right",
+      "swapRows": "Swap top and bottom",
+      "onlyThis": "Show only this side",
+      "othersGoOn": "The other one keeps working in the list.",
+      "left": "Left",
+      "right": "Right",
+      "top": "Top",
+      "bottom": "Bottom"
+    },
     "marks": {
       "overlap": "Overlap {count}"
     },

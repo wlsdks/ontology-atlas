@@ -61,12 +61,16 @@ export function useOpening({ monitor, state, rows, root, projects, open: { place
   const stepTo = (next: string) => {
     if (place === null && chosen !== null && chosen !== next) go.step();
   };
-  const openTask = (row: TaskRow) => {
-    stepTo(row.key);
+  /** To a task that stands in the middle already, so Back has nothing to lead back to. */
+  const goOver = (row: TaskRow) => {
     opened(row.session?.key ?? null);
     workDesk.openTask(row.key);
     // Only Monitor's own sessions have a place in the address.
     select(monitor.sessions.some(({ key }) => key === row.session?.key) ? row.session : null);
+  };
+  const openTask = (row: TaskRow) => {
+    stepTo(row.key);
+    goOver(row);
   };
   /** One the list may not show yet, such as a task that just started. */
   const openTaskById = (id: string) => {
@@ -142,6 +146,7 @@ export function useOpening({ monitor, state, rows, root, projects, open: { place
     countPress,
     openRow,
     openTask,
+    goOver,
     openTaskById,
     /** The task or the terminal that a session outside went on in, unless the person opened something else meanwhile. */
     async wentOnIn(where: WentOnIn, { key: session, name }: Pick<ListRow, 'key' | 'name'>) {

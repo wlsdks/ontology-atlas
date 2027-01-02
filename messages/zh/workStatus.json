@@ -896,6 +896,24 @@
       "foldResult": "收起已更改的文件",
       "openResult": "展开已更改的文件"
     },
+    "sides": {
+      "besideEachOther": "并排显示",
+      "overEachOther": "上下显示",
+      "whyOver": "窗口较窄，因此上下排列。加宽后会左右排列。",
+      "asSecond": "要放在旁边的终端",
+      "atTheRight": "要放在右侧的终端",
+      "below": "要放在下方的终端",
+      "ofThisWork": "此任务",
+      "newTerminal": "新建终端",
+      "swapSides": "交换左右",
+      "swapRows": "交换上下",
+      "onlyThis": "只显示这一侧",
+      "othersGoOn": "另一侧会在列表中继续工作。",
+      "left": "左侧",
+      "right": "右侧",
+      "top": "上方",
+      "bottom": "下方"
+    },
     "marks": {
       "overlap": "重叠 {count}"
     },

@@ -10,6 +10,7 @@ import { reportPreference } from '@/shared/lib/preferences/report-preference';
 import { ticketPreference } from '@/shared/lib/preferences/ticket-preference';
 import { keepStart, KEPT_PARTS, readKeptStart } from '../../model/work/kept-start';
 import { createProjectDesk } from '../../model/work/project-desk';
+import { pairOf } from '../../model/work/side-by-side';
 import { NEW_TASK } from '../../model/work/start-boxes';
 import { createStartedPrograms } from '../../model/work/started-programs';
 import { createTaskFolders, pressFolder } from '../../model/work/task-folders';
@@ -38,15 +39,21 @@ const tasksDesk = createWorkDesk<OpenTerminal>({
   written: readKeptStart(),
 });
 
+/** Of two terminals of one task the side of the agent has the browser tabs, which another terminal leaves as they are. */
+const hasItsAgentBeside = (task: string): boolean => {
+  const other = pairOf(tasksDesk.read());
+  return other?.task === task && other.tab === null && tasksDesk.read().open === task;
+};
+
 /** This page's one desk: leaving Work and coming back finds every terminal as it was. */
 export const workDesk: typeof tasksDesk = {
   ...tasksDesk,
   showTerminal(task, id) {
-    webTabs.show(ofTask(task), null);
+    if (id === null || !hasItsAgentBeside(task)) webTabs.show(ofTask(task), null);
     tasksDesk.showTerminal(task, id);
   },
   openTerminal(task) {
-    webTabs.show(ofTask(task), null);
+    if (!hasItsAgentBeside(task)) webTabs.show(ofTask(task), null);
     return tasksDesk.openTerminal(task);
   },
 };

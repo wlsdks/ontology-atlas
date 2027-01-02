@@ -55,7 +55,7 @@ function drawTasks(first: Task[], patch: Partial<WorkListProps> = {}) {
           isRead
           areEndsTold
           isNewShown={false}
-          width={{ width: 280, least: 240, most: 420, usual: 280, held: (width) => width, keep: vi.fn() }}
+          width={{ width: 280, least: 240, most: 420, usual: 280, held: (width) => width, keep: vi.fn(), windowWidth: 1440, pageWidth: 1388 }}
           onWidth={vi.fn()}
           projects={[{ path: startedTask.repository, name: 'shop' }]}
           openFolder={null}
@@ -76,6 +76,8 @@ function drawTasks(first: Task[], patch: Partial<WorkListProps> = {}) {
           onChoose={onChoose}
           onContinue={vi.fn()}
           onPutBack={vi.fn()}
+          beside={null}
+          putsOf={() => []}
           onDrawn={vi.fn()}
           {...patch}
           {...more}

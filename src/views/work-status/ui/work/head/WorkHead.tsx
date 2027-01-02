@@ -1,5 +1,5 @@
 import { Minimize2 } from 'lucide-react';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { standsIn } from '@/features/projects-folder';
@@ -23,7 +23,9 @@ import { TalkSwitch } from '../talk/TalkSwitch';
 import { ProjectTabs } from '../terminals/ProjectTabs';
 import { TaskTabs } from '../terminals/TaskTabs';
 import type { ProjectInFront } from '../terminals/use-project-in-front';
-import { NAME_CLASS } from '../work-classes';
+import { NAME_CLASS, RESULT_WIDTH } from '../work-classes';
+import type { OpenPanels } from '../panels/panels';
+import { SplitMenu, type SplitMenuProps } from '../sides/SplitMenu';
 import type { ResultMark } from './ResultMarks';
 import { SizeOffer } from './SizeOffer';
 import { TaskBranch } from './TaskBranch';
@@ -35,6 +37,9 @@ export const LIST_BUTTON_X = -36;
 const HEAD_X = 8;
 /** What is in it wraps to a line nobody sees once less than its own least width is left, so no name is cut to one letter. */
 const GONE_UNDER_ITS_LEAST_WIDTH = "flex h-7 flex-wrap overflow-hidden before:h-full before:w-0 before:content-['']";
+
+/** Where the tabs of the right one begin: over its box, whose half of the middle depends on the panels that stand. */
+const secondSideX = ({ list, result }: OpenPanels): string => `calc(50% + 8px${list ? '' : ' + 4px - var(--work-list-w) / 2'}${result ? ` + 4px - ${RESULT_WIDTH} / 2` : ''})`;
 
 export interface WorkHeadProps {
   monitor: Monitor;
@@ -62,11 +67,17 @@ export interface WorkHeadProps {
   /** The words under the task offer to take it off. */
   takesOffBelow: boolean;
   onFocusTab: () => void;
+  /** The tabs of each side while two stand in the middle; `second` where the two stand side by side and its own box lies under it. */
+  sideHeads: { first: ReactNode; second: ReactNode } | null;
+  /** What may be put beside the open task; `null` where none is open. */
+  splitMenu: SplitMenuProps | null;
+  /** The task at the other side. */
+  beside: string | null;
   nameRef: RefObject<HTMLButtonElement | null>;
 }
 
 /** The title bar over Work: whose the middle is with its tabs, who waits while the list is folded, and what turns the middle or folds a panel. */
-export function WorkHead({ monitor, state, root, projects, open: { place, openTask, elsewhere, row, task, chosen, isNothingChosen }, front, opening, standings: { standsOf }, middle, panels: { open: stands, press: fold, listButtonRef, resultButtonRef }, rows, nameOf, projectNameOf, idPrefix, hasBoard, readsLine, ticketsOf, isInGit, hasResult, marks, takesOffBelow, onFocusTab, nameRef }: WorkHeadProps) {
+export function WorkHead({ monitor, state, root, projects, open: { place, openTask, elsewhere, row, task, chosen, isNothingChosen }, front, opening, standings: { standsOf }, middle, panels: { open: stands, press: fold, listButtonRef, resultButtonRef }, rows, nameOf, projectNameOf, idPrefix, hasBoard, readsLine, ticketsOf, isInGit, hasResult, marks, takesOffBelow, onFocusTab, sideHeads, splitMenu, beside, nameRef }: WorkHeadProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const ofRules = useTranslations('ruleVersions');
@@ -74,16 +85,48 @@ export function WorkHead({ monitor, state, root, projects, open: { place, openTa
   const { project } = front;
   const { web, plain, webTab, inSight, agentTalk, isCovered, canChoosePlace } = middle;
   const behind = rows.find(({ key }) => key === openTask);
-  const waiting = stands.list ? [] : rows.filter((one) => one.key !== chosen && waitsForPerson(one.session));
+  const waiting = stands.list ? [] : rows.filter((one) => one.key !== chosen && one.key !== beside && waitsForPerson(one.session));
   const longest = waiting[0];
   const standsHere = row && standsOf(row);
+  const waitingMark = longest && !place && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : front.placeOf(longest.session))} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => opening.openRow(longest)} /> : null;
+  const resultButton = hasResult ? (
+    <PanelButton
+      ref={resultButtonRef}
+      panel="result"
+      isOpen={stands.result}
+      onPress={() => fold('result')}
+      said={marks?.map(({ said }) => said).join(', ')}
+      marks={marks && marks.length > 0 ? <span className="motion-swap-in motion-reduce:[animation:none] flex items-center gap-3.5 whitespace-nowrap pl-2 pr-3.5 text-body leading-body">{marks.map(({ key, shown: mark }) => <span key={key} data-mark={key}>{mark}</span>)}</span> : null}
+    />
+  ) : null;
+  const split = splitMenu === null ? null : <SplitMenu {...splitMenu} />;
+  const listButton = (
+    <div className="absolute inset-y-0 flex items-center" style={{ left: `calc(var(--work-list-w) + ${LIST_BUTTON_X}px)` }}>
+      <PanelButton ref={listButtonRef} panel="list" isOpen={stands.list} onPress={() => fold('list')} />
+    </div>
+  );
+  if (sideHeads) {
+    return (
+      <>
+        {listButton}
+        <div className="absolute inset-y-0 right-2 flex items-center" style={{ left: `calc(var(--work-list-w) + ${HEAD_X}px)` }}>
+          <div className={cn('flex min-w-0 items-center gap-4 pr-4', sideHeads.second ? 'flex-none' : 'flex-1')} style={sideHeads.second ? { width: secondSideX(stands) } : undefined}>
+            {hasBoard ? <BoardTab isOpen={false} onPress={() => go.openTab('worktrees')} /> : null}
+            {sideHeads.first}
+          </div>
+          <div className={cn('flex min-w-0 items-center gap-2', sideHeads.second ? 'flex-1' : 'flex-none')}>
+            {sideHeads.second}
+            {waitingMark}
+            {split}
+            {resultButton}
+          </div>
+        </div>
+      </>
+    );
+  }
   return (
     <>
-      {place ? null : (
-        <div className="absolute inset-y-0 flex items-center" style={{ left: `calc(var(--work-list-w) + ${LIST_BUTTON_X}px)` }}>
-          <PanelButton ref={listButtonRef} panel="list" isOpen={stands.list} onPress={() => fold('list')} />
-        </div>
-      )}
+      {place ? null : listButton}
       <div className="absolute inset-y-0 right-2 flex items-center gap-4" style={{ left: `calc(var(--work-list-w) + ${HEAD_X}px)` }}>
         {hasBoard ? <BoardTab isOpen={place !== null} onPress={() => go.openTab(place ? 'sessions' : 'worktrees')} /> : null}
         {place ? <BackTab name={behind ? nameOf(behind) : projectNameOf(project)} onPress={() => go.openTab('sessions')} /> : null}
@@ -108,7 +151,7 @@ export function WorkHead({ monitor, state, root, projects, open: { place, openTa
         {task ? <TaskTicket task={task} shown={ticketsOf} /> : null}
         {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
-        {longest && !place && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : front.placeOf(longest.session))} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => opening.openRow(longest)} /> : null}
+        {waitingMark}
         <span className="flex-1" />
         <SizeOffer terminal={inSight && (plain || !middle.isInTalk) ? workDesk.terminal(inSight) : front.isLarge && !webTab && front.tabs.shown ? projectDesk.terminal(front.tabs.shown) : null} />
         {front.isLarge ? <IconButton label={t('start.shrink')} title={t('start.shrink')} size="md" data-testid="work-terminal-shrink" onClick={() => opening.startNew()}><Minimize2 size={ICON_SIZE.md} aria-hidden /></IconButton> : null}
@@ -118,16 +161,8 @@ export function WorkHead({ monitor, state, root, projects, open: { place, openTa
         {/* Over the open result, so that what is said of a terminal stands over the terminal; it gives way before anything is cut. */}
         {hasResult && stands.result ? <span className="-ml-4 min-w-0 shrink-999 basis-[calc(clamp(20rem,22vw,23.75rem)-34px)]" /> : null}
         {canChoosePlace || (!isCovered && agentTalk.offer === 'first') ? <TalkSwitch place={agentTalk.place} isLocked={!canChoosePlace} onChoose={middle.turnTo} /> : null}
-        {hasResult ? (
-          <PanelButton
-            ref={resultButtonRef}
-            panel="result"
-            isOpen={stands.result}
-            onPress={() => fold('result')}
-            said={marks?.map(({ said }) => said).join(', ')}
-            marks={marks && marks.length > 0 ? <span className="motion-swap-in motion-reduce:[animation:none] flex items-center gap-3.5 whitespace-nowrap pl-2 pr-3.5 text-body leading-body">{marks.map(({ key, shown: mark }) => <span key={key} data-mark={key}>{mark}</span>)}</span> : null}
-          />
-        ) : null}
+        {split}
+        {resultButton}
       </div>
     </>
   );

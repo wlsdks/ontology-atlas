@@ -34,8 +34,8 @@ export interface RowStandingsParts {
   standings: Standings;
   spellOf: (row: WorkRow) => TaskSpell;
   changesOf: (task: StartedTask) => TaskChangesRead | null;
-  /** The open task, and what its conversation says of it. */
-  open: { task: string | null; says: RowStanding | null };
+  /** The tasks in the middle, and what the conversation of each says of it. */
+  open: readonly { task: string | null; says: RowStanding | null }[];
 }
 
 /** What each row says of its agent: how it stands, whether it waits for the person, and what came of it. */
@@ -44,8 +44,8 @@ export function useRowStandings({ monitor, state, rows, standings, spellOf, chan
   const asks = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().asks);
   const standsOf = (row: WorkRow): RowStanding | null => {
     if (row.kind !== 'task' || isFolderAway(row.task)) return null;
-    // Of the open task its conversation tells it first.
-    const says = (row.key === open.task ? open.says : null) ?? rowStandingApart(standings[agentTerminalOf(row.task)?.id ?? ''], asks);
+    // Of an open task its conversation tells it first.
+    const says = open.find(({ task, says: told }) => task === row.key && told !== null)?.says ?? rowStandingApart(standings[agentTerminalOf(row.task)?.id ?? ''], asks);
     return withThoseAtWork(says, row.session?.agent.allSubagents ?? [], sessionsReadAtMs);
   };
   const isAsked = (row: WorkRow) => asks.some((ask) => ask.task === row.key);

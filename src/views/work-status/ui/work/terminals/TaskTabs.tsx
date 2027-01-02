@@ -31,7 +31,6 @@ const ITEM_CLASS = `flex min-h-7.5 w-full items-center rounded-chip px-2.25 text
 
 /** The tab of a task's agent, or of the terminal alone that the person asked for. */
 export const STAGE_TAB = 'stage';
-const MENU_ID = 'work-task-menu';
 
 export interface TaskTabsProps {
   task: StartedTask;
@@ -51,10 +50,12 @@ export interface TaskTabsProps {
   onFocus: () => void;
   /** Of the task's own tab. */
   nameRef: RefObject<HTMLButtonElement | null>;
+  /** Where two terminals stand in the middle: whether this one has the keyboard, and the tab of the same task at the other side (`null` its agent's), which has no tab here. */
+  side?: { hasKeyboard: boolean; tabOpposite: string | null | undefined };
 }
 
 /** The chosen task in the title bar: its agent, by the task's name, and the terminals beside it. Under the name is what is done once a task: its branch, another name, its end. */
-export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents, idPrefix, isTakenOffBelow, onFocus, nameRef }: TaskTabsProps) {
+export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents, idPrefix, isTakenOffBelow, onFocus, nameRef, side }: TaskTabsProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const ofCard = useTranslations('workStatus.worktreeCard');
@@ -66,10 +67,11 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
   const tabOf = useTerminalTab();
   const isRenaming = step === 'rename';
   const shown = web.shown?.id ?? shownPlain ?? STAGE_TAB;
-  const asksUnseen = isAsking && shown !== STAGE_TAB;
+  const asksUnseen = isAsking && (shown !== STAGE_TAB || side?.hasKeyboard === false);
   const isStopping = state.stopping.has(task.id);
   const desk = workDesk;
-  const terminals = plainTerminalsOf(task);
+  const isStageOpposite = side?.tabOpposite === null;
+  const terminals = plainTerminalsOf(task).filter(({ id }) => id !== side?.tabOpposite);
   const choose = (act: () => void) => () => {
     setOpen(false);
     act();
@@ -92,8 +94,9 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
         label={name}
         idPrefix={idPrefix}
         shown={shown}
+        hasKeyboard={side?.hasKeyboard}
         tabs={[
-          ...(isRenaming ? [] : [{
+          ...(isRenaming || isStageOpposite ? [] : [{
             key: STAGE_TAB,
             name,
             icon: asksUnseen ? <StateGlyph glyph="waits" /> : task.isWithoutAgent ? <SquareTerminal size={ICON_SIZE.md} /> : <AgentMark tool="claudeCode" />,
@@ -102,7 +105,7 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
             testId: 'work-name',
             buttonRef: nameRef,
             isClosable: false,
-            menu: { isOpen: open, id: MENU_ID, onToggle: () => setOpen(!open) },
+            menu: { isOpen: open, id: `${idPrefix}-menu`, onToggle: () => setOpen(!open) },
           }]),
           ...terminals.map((terminal) => {
             const { id, kind, isRunning } = terminal;
@@ -132,7 +135,7 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
         hanging={
           <>
             {rename.refused ? <p role="alert" data-testid="work-name-refused" className={cn(HANGING_CLASS, 'left-0 top-full mt-2.5 px-3 py-2 text-body leading-body text-[color:var(--color-text-primary)]')}>{rename.refused}</p> : null}
-            <Menu isOpen={open} name={name}>
+            <Menu id={`${idPrefix}-menu`} isOpen={open} name={name}>
               <Branch branch={task.branch} />
               {task.phase.is === 'ready' && !isRenaming ? <Item testId="work-rename-press" onChoose={choose(() => setStep('rename'))}>{t('rename')}</Item> : null}
               <div role="separator" className="mx-0 my-1.25 h-px bg-[color:var(--color-divider)]" />
@@ -181,7 +184,7 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
   );
 }
 
-function Menu({ isOpen: isShown, name, children }: { isOpen: boolean; name: string; children: ReactNode }) {
+function Menu({ id, isOpen: isShown, name, children }: { id: string; isOpen: boolean; name: string; children: ReactNode }) {
   const [box, setBox] = useState<HTMLElement | null>(null);
   // It mounts a frame after the press; from then on the arrow keys walk it.
   useEffect(() => box?.querySelector<HTMLElement>('[role=menuitem]')?.focus({ preventScroll: true }), [box]);
@@ -193,7 +196,7 @@ function Menu({ isOpen: isShown, name, children }: { isOpen: boolean; name: stri
     item.focus();
   };
   return (
-    <Surface ref={setBox} open={isShown} origin="top left" id={MENU_ID} role="menu" aria-label={name} data-testid="work-menu" {...transientSurface('anchored')} className={cn(HANGING_CLASS, 'left-0 top-full mt-2.5 p-1.25')}>
+    <Surface ref={setBox} open={isShown} origin="top left" id={id} role="menu" aria-label={name} data-testid="work-menu" {...transientSurface('anchored')} className={cn(HANGING_CLASS, 'left-0 top-full mt-2.5 p-1.25')}>
       <div onKeyDown={walk}>{children}</div>
     </Surface>
   );

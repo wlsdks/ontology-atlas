@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 
-import { bothStandFrom, FIRST_CHOICE, keepChoice, mostListWidth, narrowed, openPanels, pressed, readChoice, roomIn, type Room } from './panels';
+import { bothStandFrom, FIRST_CHOICE, keepChoice, middleWidth, mostListWidth, narrowed, openBesideTwo, openPanels, pairFormIn, pressed, readChoice, roomIn, type Room } from './panels';
 
 afterEach(() => localStorage.clear());
 
@@ -52,4 +52,19 @@ it('lets the list grow only into room that nothing beside it needs', () => {
   expect([most(1040, 'one'), most(920, 'one')]).toEqual([404, 284]);
   expect(most(600, 'none')).toBe(420);
   expect(most(1316, 'both'), 'never under the usual width').toBe(280);
+});
+
+it('stands two terminals side by side only where each keeps 80 columns', () => {
+  const formAt = (page: number, open: { list: boolean; result: boolean }) => pairFormIn(middleWidth(page, open, 280, page + 52, 16), 7);
+  const [withList, bare] = [{ list: true, result: false }, { list: false, result: false }];
+  expect([formAt(1519, withList), formAt(1520, withList)]).toEqual(['stacked', 'beside']);
+  expect([formAt(1247, bare), formAt(1248, bare)]).toEqual(['stacked', 'beside']);
+  expect(formAt(1676, { list: true, result: true })).toBe('stacked');
+});
+
+it('gives the result the place of the list beside two terminals where the window has room for one panel', () => {
+  const list = { list: true, result: false };
+  expect(openBesideTwo(list, 'one', false)).toEqual(list);
+  expect(openBesideTwo(list, 'one', true)).toEqual({ list: false, result: true });
+  expect(openBesideTwo({ list: true, result: true }, 'both', false)).toEqual(list);
 });

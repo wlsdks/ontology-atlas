@@ -9,17 +9,18 @@ import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault
 import { useTellTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
-import { Area } from '@/shared/ui/surfaces/area';
+import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
+import { USUAL_CELL_WIDTH } from '@/features/terminal';
 import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
-import { agentTerminalOf, ComputerPanel, hasEnded, listRowsOf, runsAgent, runsElsewhere, useLowDisk, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
+import { agentTerminalOf, ComputerPanel, hasEnded, listRowsOf, runsAgent, runsElsewhere, useLowDisk, type WorkRow } from '@/widgets/work-monitor';
 
 import { isSaidMeanwhile } from '../../model/talk/row-standing';
 import { isLeft, leftBy, leftInRow, type LeftTree } from '../../model/work/left-to-do';
-import type { LineNote } from '../../model/work/line-notes';
+import type { Side, Slot } from '../../model/work/side-by-side';
 import { NEW_TASK } from '../../model/work/start-boxes';
 import { nextToRead, readingOf } from '../../model/work/open-file';
 import { useTaskProjects } from '../../model/work/task-projects';
-import { canGoOn } from '../../model/work/task-terminals';
+import { canGoOn, shownPlainOf } from '../../model/work/task-terminals';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { boardAgentOf, hasWorktree } from './board/board-agent';
 import { BoardStage } from './board/BoardStage';
@@ -30,7 +31,6 @@ import { SeenChecksCard } from './came/SeenChecksCard';
 import { WhatCameBlock } from './came/WhatCameBlock';
 import { projectDesk, workDesk } from './desk';
 import { ElsewhereChanged } from './elsewhere/ElsewhereChanged';
-import { useOpenFile } from './file/use-open-file';
 import { useResultMarks } from './head/ResultMarks';
 import { LIST_BUTTON_X, WorkHead } from './head/WorkHead';
 import { useTypingFocus } from './keyboard/use-typing-focus';
@@ -39,35 +39,38 @@ import { MergedStep } from './left/MergedStep';
 import { NextStep } from './left/NextStep';
 import { ReadFirstStep } from './left/ReadFirstStep';
 import { NotesStep } from './left/NotesStep';
-import { useNotesSend } from './left/use-notes-send';
 import { useLeftOfTasks } from './left/use-left-of-tasks';
 import { useAgentNames } from './list/use-agent-names';
-import { useHeardBeginnings, useRowStandings, useStandings } from './list/use-row-standings';
+import { useRowStandings, useStandings } from './list/use-row-standings';
 import { useWorkRows } from './list/use-work-rows';
 import { LostLines } from './LostLines';
 import { MiddleStage } from './middle/MiddleStage';
-import { useMiddle } from './middle/use-middle';
 import { NewProjectDialog } from './new-project/NewProjectDialog';
 import { useKeepLastTask } from './open/last-task';
 import { useOpening } from './open/use-opening';
 import { useSeenInView, useWhatIsOpen } from './open/use-what-is-open';
 import { useListWidth } from './panels/list-width';
+import { middleWidth, pairFormIn } from './panels/panels';
 import { usePanels } from './panels/use-panels';
 import { usePassing } from './pass/use-passing';
 import { isRemovable } from './removal/RemoveQuestion';
 import { KeepRulesAsk } from './result/KeepRulesAsk';
 import { ResultPane } from './result/ResultPane';
 import { TaskSubagents } from './result/TaskSubagents';
-import { usePanelOrder } from './result/use-panel-order';
 import { glyphOf, isAtRest } from './row-line';
+import { SideHead } from './sides/SideHead';
+import { Sides } from './sides/Sides';
+import { useSide, useSideFile } from './sides/use-side';
+import { useOtherSide, useSides } from './sides/use-sides';
+import { useSplitChoices } from './sides/use-split-choices';
 import { useNewTaskPage } from './start/use-new-task-page';
-import { useTaskInTalk } from './talk/use-agent-talk';
+import { useIsInTalk } from './talk/use-agent-talk';
 import { useTerminalTab } from './terminals/ProjectTabs';
 import { useProjectInFront } from './terminals/use-project-in-front';
 import { isTidiedAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { useTaskChanges } from './use-task-changes';
 import { useTreesWords } from './use-trees-words';
-import { WorkList } from './WorkList';
+import { WorkList, type WorkListProps } from './WorkList';
 
 /** Of the open tabs and their panels. */
 const TABS = 'work';
@@ -90,7 +93,9 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const t = useTranslations('workStatus.startWork');
   const placeWords = usePlaceWords();
   const state = useSyncExternalStore(workDesk.subscribe, workDesk.read, workDesk.read);
-  const nameButton = useRef<HTMLButtonElement>(null);
+  const nameAtFirst = useRef<HTMLButtonElement>(null);
+  const nameAtSecond = useRef<HTMLButtonElement>(null);
+  const nameButton = state.slot === 0 ? nameAtFirst : nameAtSecond;
   const { nowMs, reading, go } = monitor;
 
   const { work, root, spellOf, nameOf, renamed } = useWorkRows(monitor, state);
@@ -102,14 +107,14 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const front = useProjectInFront({ monitor, state, work, root, projects, open, isUsable, opensTerminalStill: unusable?.opensTerminal === true });
   const terminalTab = useTerminalTab();
   useSeenInView(open, monitor);
-  const opening = useOpening({ monitor, state, rows: work.rows, root, projects, open, front, isWhereArrived, onTerminal: (terminal) => file.chose(terminal) });
+  const opening = useOpening({ monitor, state, rows: work.rows, root, projects, open, front, isWhereArrived, onTerminal: (terminal) => filesAt.forEach((side) => side.file.chose(terminal)) });
 
   const isComputerOpen = useIsComputerPanelOpen();
   const freeGb = useLowDisk(monitor.root, monitor.visible && isUsable && !isComputerOpen);
   const treesSay = useTreesWords(monitor);
   useTellTheBar(isUsable && !reading ? monitor.worktrees.length : null, treesSay, freeGb);
 
-  useKeepLastTask(task);
+  useKeepLastTask(task, state);
   const agentStandings = useStandings(work.rows);
   const changesOf = useTaskChanges(monitor, work.rows, task?.repository ?? (front.isStartShown ? front.project : root), agentStandings);
   const titles = useConceptTitles();
@@ -125,49 +130,44 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const othersRestIn = ({ id }: LeftTree, key: string | null, taskId: string | null = null) =>
     [...listRowsOf(monitor.board, monitor.sessions), ...listRowsOf(monitor.inTasks.board, monitor.inTasks.sessions)].every((other) => other.key === key || other.endedAtMs !== null || !other.agent.worktreeIds.some((worktree) => worktree === id || worktree === taskId) || isAtRest(other));
   const restsThere = (tree: LeftTree) => isAtRest(elsewhere) && othersRestIn(tree, elsewhere?.key ?? null);
-  const panels = usePanels(task !== null || (changesThere && 'both'));
+  const other = useOtherSide(state, open, work.rows, monitor);
+  const panels = usePanels(task !== null || (changesThere && 'both'), other !== null);
   const { room, open: stands, press: fold, listRef, resultRef } = panels;
   const listWidth = useListWidth(room);
+  const middleIs = middleWidth(listWidth.pageWidth, stands, listWidth.width, listWidth.windowWidth, rootFontPx());
+  // One whose result is open would stand beside another without it: that is what is asked as the two begin.
+  const middleForTwo = other ? middleIs : middleWidth(listWidth.pageWidth, { ...stands, result: false }, listWidth.width, listWidth.windowWidth, rootFontPx());
+  const sides = useSides({ state, open, other, opening, formOfTwo: pairFormIn(middleForTwo, USUAL_CELL_WIDTH) });
   const page = useRef<HTMLElement>(null);
   useEscapeFromOpen(open, go, listRef);
   // Asked for on one session: another one opened later is not scrolled to its commits.
   const [commitsAskedOf, setCommitsAskedOf] = useState({ key: '', times: 0 });
   const commitsAsked = commitsAskedOf.key === elsewhere?.key ? commitsAskedOf.times : 0;
   const hasResultBeside = task !== null || (changesThere && room === 'both');
-  const changes = task && changesOf(task);
+  const atSlots = [useSide({ monitor, state, front, place: sides.places[0], changesOf }), useSide({ monitor, state, front, place: sides.places[1], changesOf })] as const;
+  const { middle, agent, changes, arranged, paths } = atSlots[state.slot];
+  const { agentId, isCovered, record } = middle;
   const agentsElsewhere = new Map(work.rows.flatMap((one) => (one.kind === 'task' && one.session && runsElsewhere(one.task, one.session) ? [[one.task.id, one.session.agent.state] as const] : [])));
   const leftOf = useLeftOfTasks({ tasks: work.rows.flatMap((one) => (one.kind === 'task' ? [one.task] : [])), open: task, changes, standings: agentStandings, elsewhere: agentsElsewhere, listedAtMs: monitor.sessionsReadAtMs }, monitor, changesOf);
   const left = task && leftOf(task);
-  const arranged = usePanelOrder(task?.id ?? null, changes);
-  const paths = (arranged?.parts ?? []).flatMap(({ files }) => files.map(({ path }) => path));
-  // Of an agent whose list was not read just now nothing is known, so it is not known to rest.
-  const agent = row && !reading && monitor.sessionList === 'read' ? (row.session?.agent ?? null) : null;
-  const middle = useMiddle({ monitor, state, open, front, agent });
-  const { agentId, isCovered, isInTalk, record } = middle;
-  const standings = useRowStandings({ monitor, state, rows: work.rows, standings: agentStandings, spellOf, changesOf, open: { task: task?.id ?? null, says: middle.heardStanding } });
+  const standings = useRowStandings({ monitor, state, rows: work.rows, standings: agentStandings, spellOf, changesOf, open: atSlots.map((side) => ({ task: side.task?.id ?? null, says: side.middle.heardStanding })) });
   const { standsOf, cameOf } = standings;
   const cameHere = row && cameOf(row);
   const unreadWords = useRowWords(cameHere?.isUnread && !isCalm(cameHere.says) ? cameHere.says : null, nowMs);
-  const taskInTalk = useTaskInTalk();
-  useHeardBeginnings(middle.heardHere);
+  const isSaidInTalk = useIsInTalk(task?.id ?? null);
   usePlaceKey(middle);
-  const openFile = useOpenFile({ task, agent, desk: workDesk, enterAtMs: state.enterAtMs[agentId ?? ''], list: changes, paths, panelRef: resultRef, nameRef: nameButton, isInTalk });
+  const ofSlot = (slot: Slot) => {
+    const side = atSlots[slot];
+    return { side, state, holdsFiles: sides.places[slot].holdsFiles, standsHere: side.row && standsOf(side.row), standing: agentStandings[side.middle.agentId ?? ''], nowMs };
+  };
+  const fileAtFirst = useSideFile({ ...ofSlot(0), panelRef: resultRef, nameRef: nameAtFirst });
+  const fileAtSecond = useSideFile({ ...ofSlot(1), panelRef: resultRef, nameRef: nameAtSecond });
+  const filesAt = [fileAtFirst, fileAtSecond] as const;
   const standsHere = row && standsOf(row);
-  const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(row?.session ?? null);
-  // A file stands over the agent's terminal: another tab hides it, and its press brings that one forward.
-  const isAsked = agentStandings[agentId ?? '']?.stands === 'asks';
-  const notes = useNotesSend({ task, paths, isAtWork, isAsked, isElsewhere: task !== null && runsElsewhere(task, row?.session ?? null), onContinue: async (words) => (task ? workDesk.continueTask(task.id, words) : null), onSent: openFile.notesSent, nowMs });
-  const inSight = middle.isCovered ? { openPath: null, lastPath: openFile.openPath ?? openFile.lastPath } : {};
-  const file = { ...openFile, ...inSight, press: (path: string, from: HTMLElement | null = null) => {
-    if (task) workDesk.showTerminal(task.id, null);
-    record.close();
-    openFile.press(path, from);
-  }, pressNote: (note: Pick<LineNote, 'id' | 'path'>) => {
-    if (task) workDesk.showTerminal(task.id, null);
-    record.close();
-    openFile.pressNote(note);
-  }, view: openFile.view && { ...openFile.view, onSendNotes: notes.send } };
-  const focus = useTypingFocus({ open, front, middle, file, paths, listRef, nameRef: nameButton });
+  const { isAtWork, isAsked, isElsewhere } = filesAt[state.slot];
+  // The files of a task open over its agent, which may stand at the other side of two terminals of the task.
+  const { file, notes } = filesAt[sides.places[state.slot].holdsFiles || other === null ? state.slot : other.slot];
+  const focus = useTypingFocus({ open, front, middle, file, paths, listRef, nameRef: nameButton, others: filesAt.map((side) => side.file).filter((one) => one !== file) });
   useResultKey(focus, { isOff: task === null || isAsked, isInFile: file.view?.hasKeyboard === true });
 
   const lost = task && lostPlaceOf(task);
@@ -179,19 +179,18 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const hasCame = end && !(isBack && end.came.told.kind === 'nothing' && headOf(end.came).is === 'left');
   const isMeanwhile = end !== null && end !== undefined && isSaidMeanwhile(Date.parse(end.came.at), agent?.allSubagents ?? []);
   const agentStands = agentStandings[agentId ?? '']?.stands;
-  const came = hasCame && !isMeanwhile ? <WhatCameBlock end={end} isBack={isBack} isSaidBeside={task !== null && taskInTalk === task.id} isWorking={agentStands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void standings.settle(end.task, id, as)} /> : null;
+  const came = hasCame && !isMeanwhile ? <WhatCameBlock end={end} isBack={isBack} isSaidBeside={task !== null && isSaidInTalk} isWorking={agentStands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void standings.settle(end.task, id, as)} /> : null;
 
-  const isElsewhere = task !== null && runsElsewhere(task, row?.session ?? null);
   const canAsk = task !== null && !isAtWork && !isAsked && !isElsewhere && !task.holdsMessage && lost === null && (task.canContinue || (agentTerminalOf(task) !== null && !hasEnded(task)));
   const checks = end?.checks ? <SeenChecksCard key={`checks-${end.task}`} checks={end.checks} changes={changes} isWorking={agentStands === 'works'} nowMs={nowMs} asks={canAsk ? { task, turn: (end.came.lastEnded ?? end.came).at, onContinue: (words) => workDesk.continueTask(task.id, words) } : null} /> : null;
 
   const turnEndedAt = agentStandings[agentId ?? '']?.turnEndedAt ?? null;
   // With no changed file listed there is nothing to read first.
-  const readingOfTask = arranged === null ? 'read' : readingOf({ isOpen: file.openPath !== null, openedAtMs: openFile.openedAtMs, turnEndedAtMs: turnEndedAt === null ? null : Date.parse(turnEndedAt) });
+  const readingOfTask = arranged === null ? 'read' : readingOf({ isOpen: file.openPath !== null, openedAtMs: file.openedAtMs, turnEndedAtMs: turnEndedAt === null ? null : Date.parse(turnEndedAt) });
   const restsHere = (tree: LeftTree) => row !== null && isAtRest(row.session, { of: row.task, spell: spellOf(row), stands: standsHere }) && othersRestIn(tree, row.session?.key ?? null, row.task.id);
   const stepForm = stands.result ? 'card' : 'row';
   const isMerged = left?.trees[0]?.isMerged === true;
-  const nextOfTask = task && left && isMerged && stepForm === 'card' && isRemovable(task) && left.trees.every(restsHere) ? <MergedStep key={`merged-${task.id}`} task={task} base={left.base} /> : task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stepForm} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={isAsked} isElsewhere={runsElsewhere(task, row?.session ?? null)} onContinue={(words) => workDesk.continueTask(task.id, words)} isNext={readingOfTask === 'read'} nowMs={nowMs} /> : null;
+  const nextOfTask = task && left && isMerged && stepForm === 'card' && isRemovable(task) && left.trees.every(restsHere) ? <MergedStep key={`merged-${task.id}`} task={task} base={left.base} /> : task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stepForm} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={isAsked} isElsewhere={isElsewhere} onContinue={(words) => workDesk.continueTask(task.id, words)} isNext={readingOfTask === 'read'} nowMs={nowMs} /> : null;
   // What failed, or ran before the last edit, is settled before the work is committed.
   const areChecksNext = rowChecksOf(end?.checks ?? null, changes, true) !== null;
   // With the pane folded, the changes and what failed would otherwise be passed over for the commit.
@@ -215,7 +214,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
         workDesk.showTerminal(task.id, null);
         if (subagent !== null) return record.show(agentId, subagent);
         record.close();
-        if (record.subagent === null && !isInTalk) workDesk.terminal(agentId).focus();
+        if (record.subagent === null && !middle.isInTalk) workDesk.terminal(agentId).focus();
       }}
     />
   ) : null;
@@ -224,6 +223,8 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const tried = task?.rules && hasCame && headOf(end.came).is === 'finished' ? task : null;
   const askedVersion = versionToAskAbout(useSavedRules(tried?.repository ?? null, tried?.id), tried);
   const keepRules = tried?.model && askedVersion !== null ? <KeepRulesAsk key={tried.id} project={tried.repository} model={tried.model} version={askedVersion} /> : null;
+
+  const splitMenu = useSplitChoices({ row, rows: work.rows, sides, state, standings, spellOf, nameOf, leftOf: (one) => leftInRow(leftOf(one)), terminalTab, nowMs });
 
   const isUnusable = unusable !== undefined && !unusable.opensTerminal && !projects && !state.tasks?.length;
   useNewTaskKey(isUnusable, opening.startNew);
@@ -254,6 +255,32 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
 
   const computer = <ComputerPanel monitor={renamed} readsLine={readsLine} onChooseFolder={unusable && !unusable.isGranted ? onChooseFolder : undefined} />;
   if (isUnusable) return <>{state.tasks === null ? unusable.unknown : unusable.withoutTasks}{computer}</>;
+  const headOfSlot = (slot: Slot) => {
+    const side = atSlots[slot];
+    if (!other || !side.row) return null;
+    return (
+      <SideHead
+        key={slot}
+        slot={slot}
+        row={side.row}
+        name={nameOf(side.row)}
+        isOpen={slot === state.slot}
+        middle={side.middle}
+        state={state}
+        standings={standings}
+        agents={front.startables?.agents ?? []}
+        idPrefix={`${TABS}-${slot}`}
+        tabOpposite={other.task !== task?.id ? undefined : slot === other.slot ? (shownPlainOf(task, state.shown)?.id ?? null) : other.tab}
+        onPress={sides.press}
+        onAlone={sides.alone}
+        onFocus={focus.focusTab}
+        nameRef={slot === 0 ? nameAtFirst : nameAtSecond}
+      />
+    );
+  };
+  const firstSlot: Slot = sides.sideOf(0) === 'first' ? 0 : 1;
+  const secondHead = headOfSlot(firstSlot === 0 ? 1 : 0);
+  const sideHeads = other && { first: headOfSlot(firstSlot), second: sides.form === 'beside' ? secondHead : null };
   const head = (
     <WorkHead
       monitor={monitor}
@@ -275,12 +302,22 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
       ticketsOf={ticketsOf}
       isInGit={isInGit}
       hasResult={hasResultBeside}
-      marks={task !== null && !stands.result ? marks : null}
+      marks={task !== null && !stands.result && other === null ? marks : null}
       takesOffBelow={takesOffBelow}
       onFocusTab={focus.focusTab}
+      sideHeads={sideHeads}
+      splitMenu={splitMenu}
+      beside={other?.task ?? null}
       nameRef={nameButton}
     />
   );
+  const ofSides = (side: Side) => t(`sides.${sides.formOfTwo === 'beside' ? ({ first: 'left', second: 'right' } as const)[side] : ({ first: 'top', second: 'bottom' } as const)[side]}`);
+  const putsOf: WorkListProps['putsOf'] = (one) => {
+    if (!task || one.kind !== 'task' || one.key === task.id || one.key === other?.task) return [];
+    const puts = (side: Side, word: string, title?: string) => ({ key: side, word, title, isMain: side === sides.openSide, onPut: () => sides.putRow(side, one) });
+    if (other) return [puts('first', ofSides('first')), puts('second', ofSides('second'))];
+    return [sides.formOfTwo === 'beside' ? puts('second', t('sides.besideEachOther')) : puts('second', t('sides.overEachOther'), t('sides.whyOver'))];
+  };
   const board = place ? (
     <BoardStage
       monitor={renamed}
@@ -300,6 +337,39 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
       onNew={() => opening.startNew()}
     />
   ) : null;
+  const stageOf = (slot: Slot) => slot !== state.slot && slot !== other?.slot ? null : (
+    <MiddleStage
+      monitor={monitor}
+      renamed={renamed}
+      state={state}
+      open={sides.places[slot].open}
+      front={front}
+      opening={opening}
+      standings={standings}
+      middle={atSlots[slot].middle}
+      focus={focus}
+      file={filesAt[slot].file}
+      newTask={newTask}
+      passing={slot === state.slot ? passing : null}
+      terminalTab={terminalTab}
+      nameOf={nameOf}
+      projectNameOf={projectNameOf}
+      isUnheard={(one) => spellOf(one).doing === 'unheard'}
+      idPrefix={other ? `${TABS}-${slot}` : TABS}
+      // It belongs to one of the two alone, and its coming and going would move the other's rows.
+      nextStep={stands.result || other ? null : leftOfTask}
+      changedElsewhere={{
+        hasPanel: changesThere,
+        over: elsewhere && changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="over" commitsAsked={commitsAsked} /> : null,
+        onSeeCommits: () => {
+          if (room === 'both' && !stands.result) fold('result');
+          setCommitsAskedOf({ key: elsewhere?.key ?? '', times: commitsAsked + 1 });
+        },
+      }}
+      onChooseFolder={onChooseFolder}
+    />
+  );
+  const contentKeyOf = (slot: Slot) => (slot !== state.slot && slot !== other?.slot ? null : `${sides.places[slot].open.row?.key ?? ''} ${atSlots[slot].middle.plain?.id ?? ''}`);
   return (
     <main id="main" ref={page} style={{ '--work-list-w': `${listWidth.width}px` } as CSSProperties} onFocus={focus.onFocus} onBlur={focus.onBlur} onKeyDownCapture={file.stopHeldKey} data-work-status-surface data-work-screen aria-busy={!open.isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
       <PageHeaderBar title={t('screen')} columns={{ from: listWidth.width + LIST_BUTTON_X - 8, content: head }} />
@@ -344,41 +414,22 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
               void workDesk.continueTask(id);
             }}
             onPutBack={(id) => void workDesk.putBack(id)}
+            beside={other?.task ?? null}
+            putsOf={putsOf}
             onDrawn={workDesk.sawRows}
           />
         ) : null}
         {board ?? <div className="flex min-w-0 flex-1">
-          <Area left={stands.list ? 'pane' : 'sheet'} right={stands.result && hasResultBeside ? 'pane' : 'sheet'} className="flex-1">
-            <MiddleStage
-              monitor={monitor}
-              renamed={renamed}
-              state={state}
-              open={open}
-              front={front}
-              opening={opening}
-              standings={standings}
-              middle={middle}
-              focus={focus}
-              file={file}
-              newTask={newTask}
-              passing={passing}
-              terminalTab={terminalTab}
-              nameOf={nameOf}
-              projectNameOf={projectNameOf}
-              isUnheard={(one) => spellOf(one).doing === 'unheard'}
-              idPrefix={TABS}
-              nextStep={stands.result ? null : leftOfTask}
-              changedElsewhere={{
-                hasPanel: changesThere,
-                over: elsewhere && changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="over" commitsAsked={commitsAsked} /> : null,
-                onSeeCommits: () => {
-                  if (room === 'both' && !stands.result) fold('result');
-                  setCommitsAskedOf({ key: elsewhere?.key ?? '', times: commitsAsked + 1 });
-                },
-              }}
-              onChooseFolder={onChooseFolder}
-            />
-          </Area>
+          <Sides
+            form={sides.form}
+            sideOf={sides.sideOf}
+            contents={[stageOf(0), stageOf(1)]}
+            keys={[contentKeyOf(0), contentKeyOf(1)]}
+            between={sides.form === 'stacked' ? secondHead : null}
+            left={stands.list ? 'pane' : 'sheet'}
+            right={stands.result && hasResultBeside ? 'pane' : 'sheet'}
+            onEnter={sides.enter}
+          />
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
           {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} notes={notes.notes} isSeeNext={readingOfTask === 'unread' && !isAtWork && notes.notes.length === 0} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={areChecksNext ? <>{checks}{leftOfTask}</> : leftOfTask} came={<>{areChecksNext ? null : checks}{came}{keepRules}</>} mergedInto={isMerged ? left.base : null} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>}
