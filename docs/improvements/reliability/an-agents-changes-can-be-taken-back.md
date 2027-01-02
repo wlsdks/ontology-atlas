@@ -48,6 +48,12 @@ made while a long command runs still cannot be told apart; the list says so befo
 Copies are kept
 for 14 days within 1 GiB, and the newest always.
 
+In a repository a Mac tells many of these saves apart since 2027-01-02: it marks each file for the program
+that wrote it last. In 300 random rounds of a person, two agents and an editor, 26 lost words before and 1
+after; that one has another cause. It helps only where the editor's mark differs from that of Atlas, as
+Visual Studio Code's does on the Mac we measured, and Orca's does not. Apple does not document the mark, so
+where it is missing the undo works as it did.
+
 The copies of changes in a repository (`src-tauri/crates/agent-steps`) are swept as they take too much
 room. Until 2027-01-01 a sweep took those no step named yet, also of a call that still ran, so the undo of
 that call then said that it had no copy. Now the copies an open call may need stay until it has ended.

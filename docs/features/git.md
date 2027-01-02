@@ -825,6 +825,9 @@ What is left out is named under the request, and stays as it is:
   have answered its question, after such a key that went before Atlas had looked, before Atlas
   had looked at all, while a command was announced that Atlas never heard to end (a rule or a
   hook stopped it, or the turn was interrupted), or as the agent brought it back from a stash;
+- on a Mac, a file that another program than the agent wrote last, as an editor in which the person
+  saved while a command ran. macOS does not tell every editor from Atlas, so the question before an
+  undo still asks the person to look;
 - a file that another agent or task had left with the same text before, with the name of that
   agent and its request. Once the earlier request is past its 14 days the file is named
   without them, and stays all the same. A request is taken for the only writer of a text

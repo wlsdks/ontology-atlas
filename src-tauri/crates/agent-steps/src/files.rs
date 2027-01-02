@@ -123,6 +123,21 @@ pub(crate) fn stamp(top: &Path, name: &str) -> Option<FileStamp> {
     FileStamp::of_name(&top.join(name)).ok()
 }
 
+/// `None` where the system does not number its disks.
+pub(crate) fn device_of(path: &Path) -> Option<u64> {
+    #[cfg(unix)]
+    let device = {
+        use std::os::unix::fs::MetadataExt as _;
+        fs::symlink_metadata(path).ok().map(|facts| facts.dev())
+    };
+    #[cfg(not(unix))]
+    let device = {
+        let _ = path;
+        None
+    };
+    device
+}
+
 pub(crate) fn is_there(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }

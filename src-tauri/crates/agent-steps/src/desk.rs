@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use crate::files::{changed_at_nanosecond, changed_since, folded, folds_names};
 use crate::git::{Answer, Git, NoAnswer};
+use crate::last_writer::{LastWriters, WriterMark};
 use crate::looks::{Changed, DISK_LAGS_BY, Known, Look, Looker};
 use crate::merge;
 use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What, WholeCopies};
@@ -60,6 +61,8 @@ pub enum CallWrites {
 pub struct StepDesk {
     pub(crate) settings: Settings,
     indexes: KeptIndexes,
+    last_writers: LastWriters,
+    mark_on: fn(&Path) -> WriterMark,
     folders: Mutex<HashMap<PathBuf, Arc<Mutex<Folder>>>>,
     /// By [`name_of`]. `None` where it cannot be written.
     logs: Mutex<HashMap<String, Option<SharedLog>>>,
@@ -288,10 +291,18 @@ impl StepDesk {
     pub fn new(settings: Settings) -> Self {
         Self {
             indexes: KeptIndexes::inside(settings.indexes.clone()),
+            last_writers: LastWriters::default(),
+            mark_on: WriterMark::on,
             settings,
             folders: Mutex::default(),
             logs: Mutex::default(),
         }
+    }
+
+    /// For a test, which cannot play a program that was installed another way.
+    #[must_use]
+    pub fn with_marks_from(self, mark_on: fn(&Path) -> WriterMark) -> Self {
+        Self { mark_on, ..self }
     }
 
     pub(crate) fn git<'a>(&'a self, top: &'a Path) -> Git<'a> {
@@ -536,6 +547,9 @@ impl StepDesk {
                 unsure.extend(changed.names().filter(is_late).map(str::to_owned));
             }
             if let Ok(changed) = &changed {
+                since
+                    .unsure
+                    .extend(self.written_by_another(&folder.top, changed));
                 let asked = folder.open.values_mut();
                 for call in asked.filter(|call| call.runs == Runs::IsAsked) {
                     call.maybe.extend(changed.names().map(str::to_owned));
@@ -558,6 +572,26 @@ impl StepDesk {
             ended: Vec::new(),
             let_go: BTreeMap::new(),
         });
+    }
+
+    /// Those that another program wrote after the agent had, or instead of it.
+    fn written_by_another<'a>(
+        &'a self,
+        top: &'a Path,
+        changed: &'a Changed,
+    ) -> impl Iterator<Item = String> + 'a {
+        let gone = changed.texts_gone();
+        let own = &self.settings.folder;
+        changed
+            .files
+            .iter()
+            // A folder that moves leaves the files in it the marks they had.
+            .filter(move |file| !(file.before.is_none() && file.became_one_of(&gone)))
+            .filter(move |file| {
+                let on_disk = top.join(&file.path);
+                self.last_writers.is_another(own, self.mark_on, &on_disk)
+            })
+            .map(|file| file.path.clone())
     }
 
     fn changed(
@@ -627,12 +661,7 @@ fn steps_of(
         spelled: changed
             .filter(|_| folds_names(&folder.top))
             .map_or_else(HashMap::new, |changed| spelled(&calls, changed)),
-        gone: changed
-            .iter()
-            .flat_map(|changed| &changed.files)
-            .filter_map(StepFile::text_gone)
-            .cloned()
-            .collect(),
+        gone: changed.map_or_else(HashSet::new, Changed::texts_gone),
     };
     let steps = requests.values().map(|of| {
         let Share {
