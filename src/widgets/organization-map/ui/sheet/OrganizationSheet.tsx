@@ -46,8 +46,9 @@ const HEAD_STATE: Partial<Record<UnitState, string>> = {
 
 /** A narrow sheet and what opens beside it move as one. */
 const SLIDE = 'duration-[var(--motion-slow)] ease-[var(--motion-ease)] motion-reduce:transition-none';
-/** What belongs to one state of a unit comes and goes with that state's ground. */
-const COMES_AND_GOES = 'transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none';
+/** What belongs to one state of a unit comes and goes with that state's ground: by its inks, since `opacity` would give each of a hundred signs a layer of its own. */
+const AWAY = '[fill-opacity:0] [stroke-opacity:0]';
+const COMES_AND_GOES = 'transition-[fill-opacity,stroke-opacity] duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none';
 
 /** How one unit stands: at rest, lit by a press, out of it, or under a hovered line of the lists. */
 type UnitState = 'rest' | 'pressed' | 'start' | 'touched' | 'pointed' | 'receded';
@@ -420,7 +421,8 @@ const UnitPress = memo(function UnitPress({
       className={cn(
         PRESSABLE,
         isNarrow ? 'rounded-micro' : 'rounded-chip',
-        isDivision ? cn(TITLE_TEXT[step.key], 'font-[var(--font-weight-strong)] motion-safe:transition-[background-color,color,box-shadow,transform] duration-[var(--motion-base),var(--motion-base),var(--motion-base),var(--motion-slow)]') : NAME_TEXT[step.key],
+        // Over the names: a title that slides on its own layer would else give each name after it one too.
+        isDivision ? cn(TITLE_TEXT[step.key], 'z-[1] font-[var(--font-weight-strong)] motion-safe:transition-[background-color,color,box-shadow,transform] duration-[var(--motion-base),var(--motion-base),var(--motion-base),var(--motion-slow)]') : NAME_TEXT[step.key],
         !isDivision && (unit.kind === 'department' || isLit ? 'font-[var(--font-weight-emphasis)]' : 'font-normal'),
         unit.kind === 'department' && !isLit && 'bg-[color:var(--frame-elevated)] hover:bg-[color:var(--frame-card)]',
         unit.kind !== 'department' && !isLit && 'hover:bg-[color:var(--frame-elevated)]',
@@ -429,12 +431,12 @@ const UnitPress = memo(function UnitPress({
         GROUND[state],
       )}
     >
-      {isSignFirst ? <span className={cn('absolute', SIGN, COMES_AND_GOES, (!hasSigns || state === 'pressed') && 'opacity-0')} style={{ left: inset - signSize(step) - 1 }}>{signOf(differs, signSize(step))}</span> : null}
+      {isSignFirst ? <span className={cn('absolute', SIGN, COMES_AND_GOES, (!hasSigns || state === 'pressed') && AWAY)} style={{ left: inset - signSize(step) - 1 }}>{signOf(differs, signSize(step))}</span> : null}
       <span data-testid="organization-sheet-name" className={cn('min-w-0 truncate', isNarrow && !isDivision && 'pt-px')} style={isDivision ? undefined : { maxWidth: room, letterSpacing: isCloser ? -closer : undefined }}>{title}</span>
-      {differs && !isSignFirst ? <span className={cn(SIGN, COMES_AND_GOES, !hasSigns && 'opacity-0')} style={{ marginLeft: isCloser ? CLOSER_SIGN_GAP : signGap }}>{signOf(true, signSize(step))}</span> : null}
-      {pastDue && !isSignFirst ? <span className={cn(SIGN, COMES_AND_GOES, !hasSigns && 'opacity-0')} style={{ marginLeft: isCloser ? CLOSER_SIGN_GAP : signGap }}>{signOf(false, signSize(step))}</span> : null}
+      {differs && !isSignFirst ? <span className={cn(SIGN, COMES_AND_GOES, !hasSigns && AWAY)} style={{ marginLeft: isCloser ? CLOSER_SIGN_GAP : signGap }}>{signOf(true, signSize(step))}</span> : null}
+      {pastDue && !isSignFirst ? <span className={cn(SIGN, COMES_AND_GOES, !hasSigns && AWAY)} style={{ marginLeft: isCloser ? CLOSER_SIGN_GAP : signGap }}>{signOf(false, signSize(step))}</span> : null}
       {hasMark ? (
-        <span className={cn('absolute starting:opacity-0', COMES_AND_GOES, askedMark === null && 'opacity-0')} style={{ right: MARK_CLEAR + spill }}>
+        <span className={cn('absolute starting:[fill-opacity:0] starting:[stroke-opacity:0]', COMES_AND_GOES, askedMark === null && AWAY)} style={{ right: MARK_CLEAR + spill }}>
           {mark === 'differs' ? <DiffersMark size={isNarrow ? 9 : 12} /> : mark === 'pastDue' ? <PastDueMark size={isNarrow ? 10 : 13} /> : <DocumentMark type={mark} size={markSize} />}
         </span>
       ) : null}
