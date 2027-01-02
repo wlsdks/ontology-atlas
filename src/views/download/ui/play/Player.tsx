@@ -15,11 +15,13 @@ import { Headline } from './Headline';
 import { Needle } from './Needle';
 import styles from './play.module.css';
 import { useCarry } from './use-carry';
+import { PHONE } from '../../lib/phone/width';
 import { LOW, NARROW, useForm } from './use-form';
 
 const SIZES: Readonly<Record<Form, readonly [number, number]>> = { wide: [1488, 800], low: [1488, 680], phone: [358, 448] };
 /** `#step-3` opens the third step. */
 const STEP_LINK = /^#step-([1-6])$/;
+const NO_PICTURE = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 /** The needle is back after a branch was let go. */
 const RETURNS_MS = 200;
 
@@ -167,6 +169,8 @@ export function Player({ download, ref }: { download: ReactNode; ref?: Ref<Playe
         onClick={() => { if (!carry.isBusy()) nudge(needle.current, isStill); }}
       >
         <picture ref={first} className={styles.first}>
+          {/* A phone has another page; its own picture would be fetched for nothing. */}
+          <source media={PHONE} srcSet={NO_PICTURE} />
           <source media={NARROW} srcSet={pictureFile('phone-start', locale)} width={358} height={448} />
           <source media={LOW} srcSet={pictureFile('low-start', locale)} width={1488} height={680} />
           <img src={pictureFile('wide-start', locale)} width={1488} height={800} alt="" draggable={false} fetchPriority="high" />

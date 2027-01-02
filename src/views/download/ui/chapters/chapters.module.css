@@ -21,10 +21,6 @@
   width: 100%;
 }
 
-.chapter:first-child {
-  margin-top: 100px;
-}
-
 .chapter::before {
   position: absolute;
   z-index: -1;
@@ -32,10 +28,6 @@
   background: radial-gradient(980px min(470px, 48vh) at 62% 42%, #343432 0, #262625 42%, transparent 100%);
   content: '';
   pointer-events: none;
-}
-
-.more {
-  display: none;
 }
 
 .words h2 {
@@ -167,10 +159,6 @@
     padding: 72px 0;
   }
 
-  .chapter:first-child {
-    margin-top: 24px;
-  }
-
   .chapter::before {
     inset: 0;
     background: radial-gradient(420px 380px at 50% 70%, #2e2e2c, transparent);
@@ -242,63 +230,6 @@
   }
 
   .stage {
-    margin-top: 0;
-  }
-}
-
-/* A phone has seen the six as cards; here each folds what tells more of it, with its scene. */
-@media (width < 48rem) {
-  .chapters {
-    padding: 72px 16px 0;
-  }
-
-  /* White among grey says enough where a box would stand out past the words. */
-  .words li [aria-current] {
-    background: none;
-  }
-
-  .more {
-    display: block;
-    margin-bottom: 16px;
-    font-size: 27px;
-    font-weight: 600;
-    line-height: 36px;
-    letter-spacing: -.024em;
-  }
-
-  .chapter {
-    padding: 0;
-    border-top: 1px solid var(--color-divider);
-    scroll-margin-top: 57px;
-  }
-
-  .chapter:first-of-type {
-    margin-top: 0;
-  }
-
-  .chapter::before {
-    display: none;
-  }
-
-  .chapter > div {
-    width: 100%;
-  }
-
-  .words h2 {
-    margin-left: 0;
-  }
-
-  @media (scripting: enabled) {
-    .chapter > div:not([data-open]) :is(.body, .stage) {
-      display: none;
-    }
-  }
-
-  .chapter > [data-open] {
-    padding-bottom: 32px;
-  }
-
-  .lead {
     margin-top: 0;
   }
 }

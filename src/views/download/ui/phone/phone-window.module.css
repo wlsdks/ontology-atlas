@@ -1,0 +1,528 @@
+/* The app's Work screen at a phone's width: one window, its list, and what the step is about over the list's lower half. */
+
+.window {
+  --waits: #f0b232;
+  --moves: .42s cubic-bezier(.2, .8, .2, 1);
+
+  display: flex;
+  flex-direction: column;
+  height: var(--window-height);
+  overflow: hidden;
+  contain: strict;
+  border: 1px solid #454541;
+  border-radius: 10px;
+  background: #2a2a28;
+  color: #f1f0eb;
+  word-break: keep-all;
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  background: #1d1d1b;
+  color: #bbb9b1;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.bar b {
+  color: #f1f0eb;
+  font-weight: 600;
+}
+
+.bar > span:not([class]) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lights {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-right: 4px;
+}
+
+.lights i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.lights i:nth-child(2) {
+  background: #febc2e;
+}
+
+.lights i:nth-child(3) {
+  background: #28c840;
+}
+
+.counts {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.counts em {
+  color: var(--waits);
+  font-style: normal;
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.list {
+  position: absolute;
+  inset: 6px 0 auto;
+}
+
+.row {
+  position: absolute;
+  inset: 0 6px auto;
+  min-height: 44px;
+  padding: 3px 8px 3px 36px;
+  border-block: 1px solid transparent;
+  border-radius: 7px;
+  background-clip: padding-box;
+  transform: translateY(calc(var(--index) * 100%));
+  transition: transform var(--moves), opacity .2s;
+  will-change: transform, opacity;
+}
+
+.row.lit {
+  background: #41413d;
+}
+
+.row.away {
+  opacity: 0;
+}
+
+.row b,
+.row small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row b {
+  font-size: 15px;
+  font-weight: 560;
+  line-height: 19px;
+}
+
+.row small {
+  color: #aeaca4;
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.code,
+.terminal,
+.command,
+.pane code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
+}
+
+.row[data-is='asks'] b {
+  padding-right: 52px;
+}
+
+.row[data-is='asks'] small,
+.since {
+  color: var(--waits);
+}
+
+.since {
+  position: absolute;
+  top: 5px;
+  right: 9px;
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.mark {
+  position: absolute;
+  top: 7px;
+  left: 11px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.row[data-is='works'] .mark {
+  border: 2px solid #55554f;
+  border-top-color: #8fb0ea;
+  animation: turns 1.2s linear infinite;
+  animation-play-state: paused;
+}
+
+.window[data-window-motion='running'] .row .mark {
+  animation-play-state: running;
+}
+
+.row[data-is='asks'] .mark {
+  background: var(--waits);
+  color: #1d1706;
+}
+
+.row[data-is='done'] .mark {
+  background: #285440;
+  color: #93dfb4;
+}
+
+@keyframes turns {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.pane {
+  position: absolute;
+  inset: auto 0 0;
+  max-height: 100%;
+  padding: 14px 14px 16px;
+  overflow: hidden auto;
+  border-top: 1px solid #4c4c47;
+  background: #31312e;
+  font-size: 14px;
+  line-height: 21px;
+  visibility: hidden;
+  transform: translateY(100%);
+  will-change: transform;
+  transition: transform var(--moves), visibility 0s .42s;
+}
+
+.pane.open {
+  visibility: visible;
+  transform: none;
+  transition: transform var(--moves), visibility 0s;
+}
+
+.title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.title > span:not(.asks) {
+  color: #aeaca4;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.title > svg {
+  flex: none;
+}
+
+.press {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 7px;
+  background: #e9e6dd;
+  color: #1b1b19;
+  font-size: 16px;
+  font-weight: 590;
+  white-space: nowrap;
+}
+
+.press.second {
+  background: #4b4b46;
+  color: #f1f0eb;
+}
+
+.press:active {
+  background: #cfccc2;
+}
+
+.press.second:active {
+  background: #5b5b55;
+}
+
+.press:focus-visible {
+  outline: 2px solid #8fb0ea;
+  outline-offset: 2px;
+}
+
+.composer {
+  margin: -4px;
+  padding: 12px;
+  border: 1.5px solid #7f93d6;
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 23px;
+}
+
+.foot {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  color: #bbb9b1;
+  font-size: 14px;
+}
+
+.terminal {
+  padding: 12px 0 14px;
+  background: #17181b;
+  font-size: 13px;
+  line-height: 22px;
+}
+
+.terminal p {
+  padding: 0 14px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.terminal i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 8px 1px 0;
+  border-radius: 50%;
+  background: #74d48f;
+}
+
+.terminal .taken,
+.terminal .added {
+  padding-left: 29px;
+}
+
+.taken {
+  background: #4a2225;
+}
+
+.added {
+  background: #1f3f2a;
+}
+
+.busy {
+  color: #aeaca4;
+}
+
+/* The lines come one after the other once the task has begun. */
+.open.terminal p {
+  animation: comes .12s both;
+}
+
+.open.terminal p:nth-child(1) { animation-delay: .3s; }
+.open.terminal p:nth-child(2) { animation-delay: .6s; }
+.open.terminal p:nth-child(3) { animation-delay: .9s; }
+.open.terminal p:nth-child(4) { animation-delay: 1.1s; }
+.open.terminal p:nth-child(5) { animation-delay: 1.3s; }
+.open.terminal p:nth-child(6) { animation-delay: 1.6s; }
+
+@keyframes comes {
+  from {
+    opacity: 0;
+  }
+}
+
+.asks {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--waits);
+  color: #1d1706;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.command {
+  margin: 10px -14px;
+  padding: 10px 14px;
+  background: #1f1f1d;
+  overflow-wrap: anywhere;
+}
+
+.why {
+  color: #c9c7bf;
+}
+
+.answers {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+}
+
+.pane h4 {
+  margin-top: 10px;
+  color: #bbb9b1;
+  font-weight: 560;
+}
+
+/* A marker over the one line to read, drawn as the report comes. */
+.pane mark {
+  padding: 3px 6px;
+  margin-left: -6px;
+  background: linear-gradient(#f5c04a, #f5c04a) no-repeat 0 0 / 100% 100%;
+  color: #1d1706;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.onMap {
+  padding: 14px 0 0;
+  background: #161616;
+}
+
+.onMap > :is(.title, .other) {
+  position: relative;
+  z-index: 1;
+  padding: 0 14px;
+}
+
+.other {
+  padding-left: 42px !important;
+  color: #c9c7bf;
+}
+
+/* The picture's top is another part of the map, its foot is empty. */
+.map {
+  height: clamp(110px, var(--window-height) - 204px, 220px);
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+.map img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 78%;
+}
+
+.merge {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  gap: 14px;
+}
+
+.merge > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.merge b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.merge .press {
+  align-self: flex-end;
+  margin-top: auto;
+}
+
+.comesIn b {
+  display: block;
+  color: #ecab80;
+}
+
+.trunk {
+  stroke: #a3bbf0;
+}
+
+.branch {
+  stroke: #e8a070;
+}
+
+circle:is(.trunk, .branch) {
+  fill: #31312e;
+}
+
+.joins {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.joint {
+  fill: #31312e;
+  stroke: #a3bbf0;
+}
+
+[data-merged] .joins {
+  opacity: 1;
+  stroke-dashoffset: 0;
+}
+
+[data-merged] .joint {
+  fill: #a3bbf0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-merged] .joins {
+    transition: stroke-dashoffset .45s ease-out;
+  }
+
+  [data-merged] .joint {
+    transition: fill .15s .38s;
+  }
+
+  .open mark {
+    animation: marks .5s .4s cubic-bezier(.3, .1, .2, 1) both;
+  }
+}
+
+@keyframes marks {
+  from {
+    background-size: 0 100%;
+    color: #f1f0eb;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row,
+  .pane,
+  .pane.open {
+    transition: none;
+  }
+
+  .row .mark,
+  .open.terminal p {
+    animation: none !important;
+  }
+}
+
+@media (width < 360px) {
+  .bar {
+    gap: 6px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .lights {
+    display: none;
+  }
+
+  .press {
+    padding: 0 14px;
+  }
+}

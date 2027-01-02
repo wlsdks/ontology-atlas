@@ -28,7 +28,7 @@ export function GetFile({ release, thisComputer, noFile, testId, isAlone = false
   const icon = <Download size={ICON_SIZE.lg} aria-hidden className="shrink-0" />;
   if (file?.platform === 'mac') {
     return (
-      <div className={cn(styles.get, guessed, !isAlone && styles.inPage)}>
+      <div className={cn(styles.get, guessed)}>
         <a href={file.downloadUrl} data-testid={`${testId}-file`} className={look.getButton}>
           {icon}
           {t('get')}
@@ -38,7 +38,7 @@ export function GetFile({ release, thisComputer, noFile, testId, isAlone = false
     );
   }
   return (
-    <div className={cn(styles.get, !isAlone && styles.inPage)}>
+    <div className={styles.get}>
       {noFile && !isAlone ? <p className={styles.noFile}>{tFiles(noFile)}</p> : null}
       {file ? (
         <Link to="/$locale/download/" hash={file.platform === 'linux' ? 'linux' : 'files'} data-testid={`${testId}-file`} className={look.getButton}>

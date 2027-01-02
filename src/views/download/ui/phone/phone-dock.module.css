@@ -10,6 +10,27 @@
   scale: .97;
 }
 
+.inBar {
+  min-height: 44px;
+  padding: 0 4px;
+  color: #f3f2ee;
+  font-size: 15px;
+  font-weight: 560;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, .4);
+  text-underline-offset: 5px;
+}
+
+.inBar:active {
+  color: #bbb9b1;
+}
+
+.inBar:focus-visible {
+  border-radius: 7px;
+  outline: 2px solid #8fb0ea;
+}
+
 .address {
   margin-top: 8px;
   color: #d2d0c8;
@@ -18,6 +39,14 @@
   text-align: center;
   overflow-wrap: anywhere;
   user-select: text;
+}
+
+.underBar {
+  position: absolute;
+  inset: 100% 0 auto;
+  margin: 0;
+  padding: 10px 16px 14px;
+  background: #0c0c0b;
 }
 
 @media (width < 48rem) {

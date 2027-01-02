@@ -1,0 +1,269 @@
+/* The Overview on a phone. */
+
+.day,
+.screen,
+.end {
+  display: none;
+}
+
+@media (width < 48rem) {
+  .day {
+    --bar: 57px;
+    --steps: 46px;
+    --window-height: clamp(280px, 61svh, 490px);
+    --stays: calc(var(--bar) + 3px + var(--window-height) + var(--steps));
+
+    display: block;
+    padding-bottom: 24px;
+    word-break: keep-all;
+  }
+
+  :is(.day, .screen, .end):lang(ja) {
+    word-break: normal;
+    word-break: auto-phrase;
+    line-break: strict;
+  }
+
+  .claim {
+    padding: 14px 16px 16px;
+  }
+
+  .claim > :first-child {
+    font-size: clamp(25px, 8vw, 34px);
+    font-weight: 660;
+    line-height: 1.24;
+    letter-spacing: -.03em;
+    white-space: pre-line;
+    text-wrap: balance;
+  }
+
+  .claim > :first-child:lang(ja) {
+    font-size: clamp(20px, 6.5vw, 30px);
+  }
+
+  .claim > :last-child {
+    margin-top: 10px;
+    color: #d2d0c8;
+    font-size: 16px;
+    line-height: 24px;
+    text-wrap: pretty;
+  }
+
+  .stays {
+    position: sticky;
+    z-index: 10;
+    top: var(--bar);
+    padding: 3px 6px 0;
+    background: #0c0c0b;
+  }
+
+  .steps {
+    display: flex;
+    justify-content: space-between;
+    height: var(--steps);
+    padding: 0 6px;
+  }
+
+  .steps button {
+    padding: 0 1px;
+    color: #a3a199;
+    font-size: 14.5px;
+    white-space: nowrap;
+  }
+
+  .steps [aria-current] {
+    color: #f3f2ee;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 7px;
+  }
+
+  .steps button:focus-visible {
+    border-radius: 6px;
+    outline: 2px solid #8fb0ea;
+    outline-offset: -4px;
+  }
+
+  /* Longer than what is left of the screen, so that a finger does not run past a step. */
+  .step {
+    min-height: max(100svh - var(--stays), 62svh);
+    scroll-margin-top: var(--stays);
+  }
+
+  .step:last-child {
+    min-height: calc(100svh - var(--stays));
+  }
+
+  /* Its words tell of a task that the first screen has not handed over yet. */
+  .step[data-moment='handOff'] {
+    margin-top: 14svh;
+  }
+
+  .step > div {
+    position: sticky;
+    top: var(--stays);
+    padding: 12px 16px 20px;
+  }
+
+  .step h2 {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 29px;
+    letter-spacing: -.015em;
+    text-wrap: pretty;
+  }
+
+  .step h2:focus {
+    outline: none;
+  }
+
+  .step p {
+    margin-top: 6px;
+    color: #b9b7b0;
+    font-size: 15.5px;
+    line-height: 24px;
+    text-wrap: pretty;
+  }
+
+  /* What sets Atlas apart is said louder than the rest. */
+  .step[data-moment='check'] h2 {
+    font-size: 25px;
+    font-weight: 660;
+    line-height: 33px;
+    letter-spacing: -.025em;
+    text-wrap: balance;
+  }
+
+  .step[data-moment='check'] h2:lang(ja) {
+    font-size: 22px;
+  }
+
+  .screen {
+    display: block;
+    padding: 56px 0 0;
+    word-break: keep-all;
+  }
+
+  .screen > :is(h2, p) {
+    padding: 0 16px;
+  }
+
+  :is(.screen, .end) h2 {
+    font-size: 24px;
+    font-weight: 640;
+    line-height: 33px;
+    letter-spacing: -.025em;
+    white-space: pre-line;
+    text-wrap: balance;
+  }
+
+  .screen > p {
+    color: #b9b7b0;
+    font-size: 16px;
+    line-height: 25px;
+    text-wrap: pretty;
+  }
+
+  .aside {
+    margin: 14px 0 20px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .aside::-webkit-scrollbar {
+    display: none;
+  }
+
+  .aside:focus-visible {
+    outline: 2px solid #8fb0ea;
+  }
+
+  .aside img {
+    width: auto;
+    max-width: none;
+    height: clamp(400px, 66svh, 560px);
+  }
+
+  .end {
+    display: block;
+    margin-top: 72px;
+    padding: 0 16px 56px;
+    word-break: keep-all;
+  }
+
+  .end p {
+    margin-top: 8px;
+    color: #b9b7b0;
+    font-size: 16px;
+    line-height: 25px;
+    text-wrap: pretty;
+  }
+
+  .end [data-for] {
+    margin-top: 20px;
+  }
+
+  .end [data-for] :is(a, button) {
+    width: 100%;
+    min-height: 52px;
+    font-size: 17px;
+  }
+
+  .end > p:last-child {
+    margin-top: 20px;
+    font-size: 14px;
+    line-height: 21px;
+  }
+}
+
+/* On its side a phone has no height for both: the window stands beside the words. */
+@media (width < 48rem) and (height < 30rem) and (orientation: landscape) {
+  .day {
+    --window-height: calc(100svh - var(--bar) - var(--steps));
+    --stays: var(--bar);
+
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .claim {
+    grid-column: 1 / -1;
+  }
+
+  .stays {
+    grid-row: 2 / span 5;
+    align-self: start;
+  }
+
+  .step {
+    grid-column: 2;
+  }
+
+  .step[data-moment='handOff'] {
+    margin-top: 60svh;
+  }
+
+  .step,
+  .step:last-child {
+    min-height: calc(100svh - var(--bar));
+  }
+}
+
+/* Without the page's code the window would stand still over words that tell of its steps. */
+@media (width < 48rem) and (scripting: none) {
+  .stays,
+  .step > div {
+    position: static;
+  }
+
+  .steps {
+    display: none;
+  }
+
+  .step,
+  .step:last-child {
+    min-height: 0;
+  }
+}

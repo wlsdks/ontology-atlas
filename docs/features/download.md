@@ -193,13 +193,21 @@ left out, and leaves knowing what each part of Atlas does for that.*
   A window of the browser 700 px high or higher shows the played window and its
   steps whole. From 720 to 1100 wide the download stands beside the headline and
   each chapter's part beside its words.
-- **On a phone** (under 48rem; `ui/phone/PhoneDeck.tsx`) the window is played first,
-  with nothing over it. Then the six subjects are one pile of cards: each comes up
-  as the finger moves and lies down on the ones before it, and the pile goes into a
-  computer (`lib/phone/deck.ts`). A page let go between two cards settles on the
-  way it was pushed. The *Share link* button of `/download` stays from there on. The
-  chapters are folds under it, and an address that names one opens it.
-  The closing words, which ask to start in a repository, stay away there.
+- **On a phone** (under 48rem; `ui/phone/PhoneDay.tsx`) the page is another one,
+  made for a phone: what Atlas is, and one window of the app that stays while the
+  page moves. Five steps of one day with five tasks pass under it, and each
+  changes what the window shows: a task handed over, a question answered, a
+  report with something left out, two tasks on one part, a merge. *Start*, *Allow
+  once* and *Merge* in the window do what they do in the app, with the way back
+  of a merge; the steps' names go there at once. The window is drawn in real
+  letters (`PhoneWindow.tsx`, words in `lib/phone/window-words.<ko|en>.json`), as a
+  picture of a computer's window cannot be read there, and the page's end says so.
+  What stands in the list at each step is `lib/phone/day.ts`. Then the real Work
+  screen, moved aside by the finger, the rest of the app by name, and the way to a
+  computer. *Send to computer* stays in the bar beside the menu (`ShareLink`): it
+  opens the phone's own sheet, or copies the address. A computer whose window is
+  as narrow gets its file at the end instead. An address of a chapter or a step
+  opens the step that tells it. On its side a phone has the window beside the words.
 - **Pictures** come from `pnpm gateway:capture -- --only=site`: the running app
   with an example shop, in Korean and in English, which Japanese and Chinese
   visitors see too, as the page says. `lib/play/places.<ko|en>.json` holds where

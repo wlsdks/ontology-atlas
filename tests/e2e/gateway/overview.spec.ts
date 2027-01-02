@@ -1,12 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import download from "../../../messages/en/download.json" with { type: "json" };
 import en from "../../../messages/en/overview.json" with { type: "json" };
+import ko from "../../../messages/ko/overview.json" with { type: "json" };
+import { DAY_STEPS } from "../../../src/views/download/lib/phone/day";
+import words from "../../../src/views/download/lib/phone/window-words.ko.json" with { type: "json" };
 import measured from "../../../src/views/download/lib/play/places.en.json" with { type: "json" };
 import { CHAPTERS } from "../../../src/views/download/lib/play/chapters";
 import { ON_A_PHONE } from "../browsers-of-each-system";
 import { waitFrames } from "../settle";
 
-/** The Overview: one window of the app played by hand, and six scenes under it that each play once in view. */
+/** The Overview: one window of the app played by hand, and six scenes under it that each play once in view. A phone has a page of its own. */
 
 const LAPTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -145,73 +149,147 @@ test("asked for no movement: a scene stands on its last beat, and a press still 
 test.describe("on a phone", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: PHONE, userAgent: ON_A_PHONE });
 
-  test("is played by touch, and a finger that starts on the window scrolls the page", async ({ page }) => {
-    await open(page, "/ko/overview/", PHONE);
-    for (const moment of PRESSED) {
-      await isAt(page, moment);
-      await press(page).tap();
-    }
-    await isAt(page, "end");
-    await page.getByTestId("overview-window").scrollIntoViewIfNeeded();
-    const window = (await page.getByTestId("overview-window").boundingBox())!;
-    const touch = await page.context().newCDPSession(page);
-    const from = { x: window.x + window.width / 2, y: window.y + window.height * 0.7 };
-    // Moved step by step as a finger does: a whole scroll asked of Chromium at once moved no page on Linux.
-    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
-    for (let moved = 20; moved <= 300; moved += 20) {
-      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x, y: from.y - moved }] });
-      await waitFrames(page, 1);
-    }
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const shown = (page: Page) => page.getByTestId("overview-phone-window");
+  const stands = (page: Page, moment: string) => expect(shown(page), `the window shows ${moment}`).toHaveAttribute("data-at", moment);
+  /** Playwright moves the page itself to reach a button that still moves, so a press waits for the page to rest. */
+  const pressAtRest = async (page: Page, id: string) => {
+    const button = page.getByTestId(id);
     await expect(async () => {
-      expect((await page.getByTestId("overview-window").boundingBox())!.y).toBeLessThan(window.y - 200);
-    }).toPass({ timeout: 5_000 });
+      const before = await button.boundingBox();
+      await waitFrames(page, 6);
+      expect(await button.boundingBox()).toEqual(before);
+      await expect(button).toBeInViewport({ ratio: 1, timeout: 100 });
+    }).toPass({ timeout: 10_000 });
+    await button.tap();
+  };
+  const openPhone = async (page: Page, path = "/en/overview/") => {
+    await page.goto(path, { waitUntil: "load" });
+    await expect(shown(page)).toBeVisible();
+    // The wide window leaves the page once its code runs.
+    await expect(page.getByTestId("overview-start")).toHaveCount(0);
+  };
+
+  test("a press starts a task, answers a question, merges a branch and takes that back, twice", async ({ page }) => {
+    await openPhone(page, "/ko/overview/");
+    for (const time of ["first", "again"]) {
+      await stands(page, "start");
+      await pressAtRest(page, "overview-phone-start");
+      await stands(page, "handOff");
+      await page.getByRole("button", { name: ko.phone.steps.answer.name, exact: true }).tap();
+      await stands(page, "answer");
+      await pressAtRest(page, "overview-phone-allow");
+      await expect(shown(page).getByRole("status").filter({ hasText: words.allowed }), time).toBeVisible();
+      await stands(page, "check");
+      await page.getByRole("button", { name: ko.phone.steps.merge.name, exact: true }).tap();
+      await stands(page, "merge");
+      const merge = page.getByTestId("overview-phone-merge");
+      await pressAtRest(page, "overview-phone-merge");
+      await expect(shown(page).getByRole("status").filter({ hasText: words.merged })).toBeVisible();
+      await expect(merge).toHaveText(words.undo);
+      await merge.tap();
+      await expect(merge).toHaveText(words.merge);
+      await page.getByTestId("overview-phone").evaluate((section) => section.scrollIntoView());
+    }
   });
 
-  test("lays the six subjects down one by one as the page moves, then opens them in detail below", async ({ page }) => {
-    await open(page, "/en/overview/", { width: 375, height: 553 });
-    await expect(page.getByTestId("overview-dock-send"), "the button lies over the window that is played").not.toBeInViewport();
-    const deck = page.getByTestId("overview-phone-deck");
-    const toTurn = (turn: number) =>
-      deck.evaluate((section, share) => {
-        let host = section.parentElement!;
-        while (!/auto|scroll/.test(getComputedStyle(host).overflowY)) host = host.parentElement!;
-        host.scrollTop += section.getBoundingClientRect().top + share * (section.clientHeight - host.clientHeight);
-      }, turn / CHAPTERS.length);
-    const seen = () =>
-      deck.locator('[data-part="words"]').evaluateAll((all) =>
-        all.flatMap((words) => (words.checkVisibility({ visibilityProperty: true }) && Number(getComputedStyle(words).opacity) > 0.9 ? [words.parentElement!.dataset.stop] : [])),
-      );
-    const stops = [...CHAPTERS, "computer"];
-    for (const [turn, stop] of stops.entries()) {
-      await toTurn(turn);
-      await expect.poll(seen, `the words at turn ${turn}`).toEqual([stop]);
-      const shown = deck.locator(`[data-stop="${stop}"]`);
-      const picture = (await (stop === "computer" ? shown.locator("img").first() : shown.locator('[data-part="card"]')).boundingBox())!;
-      const words = (await shown.locator('[data-part="words"] p').boundingBox())!;
-      const dock = (await page.getByTestId("overview-dock-send").boundingBox())!;
-      expect.soft(words.y + words.height, `${stop}: its words on its picture`).toBeLessThanOrEqual(picture.y);
-      expect.soft(picture.y + picture.height, `${stop}: its picture under the button`).toBeLessThanOrEqual(dock.y);
+  test("a finger moves the page through the five steps, and the window stays", async ({ page }) => {
+    await openPhone(page);
+    const touch = await page.context().newCDPSession(page);
+    const seen = new Set<string>();
+    await expect(async () => {
+      // Moved step by step as a finger does: a whole scroll asked of Chromium at once moved no page on Linux.
+      const from = { x: 195, y: 560 };
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+      for (let moved = 20; moved <= 240; moved += 20) {
+        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x, y: from.y - moved }] });
+        await waitFrames(page, 1);
+      }
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      seen.add((await shown(page).getAttribute("data-at"))!);
+      expect([...seen].at(-1)).toBe("merge");
+    }).toPass({ timeout: 20_000 });
+    expect([...seen].filter((moment) => moment !== "start")).toEqual(DAY_STEPS);
+    await expect(shown(page)).toBeInViewport({ ratio: 1 });
+  });
+
+  test("sends the page to a computer: the phone's own sheet, or else the address copied", async ({ page }) => {
+    await page.addInitScript(() => {
+      const given: unknown[] = [];
+      Object.assign(window, { given });
+      Object.defineProperty(navigator, "share", { configurable: true, value: async (data: unknown) => void given.push(data) });
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => void given.push(text) } });
+    });
+    await openPhone(page);
+    const address = new URL("/en/overview/", page.url()).href;
+    const given = () => page.evaluate(() => (window as unknown as { given: unknown[] }).given);
+    await page.getByTestId("overview-bar-send").tap();
+    await expect.poll(given).toEqual([expect.objectContaining({ url: address })]);
+    await page.evaluate(() => Object.defineProperty(navigator, "share", { value: undefined }));
+    await page.getByTestId("overview-phone-send").tap();
+    await expect.poll(given).toContain(address);
+    await expect(page.getByTestId("overview-phone-send")).toHaveText(download.phone.sent);
+  });
+
+  test("an address that names a chapter or a step of the wide page opens where a phone tells it", async ({ page }) => {
+    for (const [hash, moment] of [["waiting", "answer"], ["step-3", "check"], ["merge", "merge"]] as const) {
+      await page.goto("about:blank");
+      await openPhone(page, `/en/overview/#${hash}`);
+      await stands(page, moment);
     }
-    const report = page.locator("#report");
-    await expect(report.getByTestId("chapter-stage")).toBeHidden();
-    await report.getByRole("button", { name: en.chapters.report.head1 }).click();
-    await expect(report.getByTestId("chapter-stage")).toBeVisible();
     await page.goto("about:blank");
-    await page.goto("/en/overview/#merge", { waitUntil: "load" });
-    await expect(page.locator("#merge").getByTestId("chapter-stage"), "an address that points into a fold opens it").toBeVisible();
+    await openPhone(page, "/en/overview/#accounts");
+    await expect(page.getByRole("heading", { name: en.phone.accounts.name })).toBeInViewport();
+  });
+
+  test("asked for no movement, every step is there and nothing moves", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openPhone(page);
+    for (const step of DAY_STEPS) {
+      await page.getByRole("button", { name: en.phone.steps[step].name, exact: true }).first().tap();
+      await stands(page, step);
+      const moves = await page.evaluate(() =>
+        document
+          .getAnimations()
+          // The stylesheet cuts every transition to an instant there; what lasts longer is motion.
+          .filter((run) => run.playState === "running" && Number(run.effect!.getTiming().duration) > 20)
+          .map((run) => (run instanceof CSSTransition ? run.transitionProperty : (run as CSSAnimation).animationName)),
+      );
+      expect(moves, step).toEqual([]);
+    }
+  });
+
+  test("fetches none of the wide page's pictures", async ({ page }) => {
+    const pictures: string[] = [];
+    page.on("request", (request) => { if (request.url().includes("/gateway/overview/")) pictures.push(new URL(request.url()).pathname); });
+    await openPhone(page);
+    await waitFrames(page, 30);
+    expect(pictures.filter((path) => !/\/(?:part-map|wide-report)\.en\.webp$/.test(path))).toEqual([]);
   });
 
   for (const locale of ["en", "ko", "ja", "zh"]) {
-    test(`${locale}: scrolls down only`, async ({ page }) => {
-      await open(page, `/${locale}/overview/`, PHONE);
-      const beside = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>("main *")].filter((part) => part.checkVisibility({ opacityProperty: true }) && part.getBoundingClientRect().right > innerWidth + 1).map((part) => part.outerHTML.slice(0, 120)),
-      );
-      expect(beside).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
-    });
+    for (const width of [320, PHONE.width]) {
+      test(`${locale}: at ${width} wide the page moves down only, and what to press is whole`, async ({ page }) => {
+        await page.setViewportSize({ width, height: PHONE.height });
+        await openPhone(page, `/${locale}/overview/`);
+        await expect(page.getByTestId("overview-phone-start")).toBeInViewport({ ratio: 1 });
+        for (const part of await page.locator("header button, header a, [data-testid=overview-phone] nav button").all()) {
+          if (!(await part.isVisible())) continue;
+          const box = (await part.boundingBox())!;
+          expect.soft(box.x + box.width, await part.innerText()).toBeLessThanOrEqual(width);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      });
+    }
   }
+
+  test.describe("with scripting off", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("every step's words can be read", async ({ page }) => {
+      await page.goto("/en/overview/", { waitUntil: "load" });
+      for (const step of DAY_STEPS) await expect(page.getByRole("heading", { name: en.phone.steps[step].says })).toBeVisible();
+    });
+  });
 });
 
 for (const locale of ["en", "ko", "ja", "zh"]) {

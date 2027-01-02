@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { appLocaleOf, type AppLocale } from '@/i18n/locales';
@@ -39,8 +40,9 @@ function sitePageOf(path: string): SitePage | null {
  * languages and the profiles (`PhoneMenu`); in the app the two tabs take a second row of their own.
  * `overPicture` gives it no ground of its own, for a page that draws its first picture up under it: it keeps its place and scrolls away,
  * and on a phone it stays, and what passes under it is gone before it reaches the mark.
+ * `phoneAction` is the one thing a page keeps in reach there, beside the menu.
  */
-export function GatewayNav({ overPicture = false }: { overPicture?: boolean }) {
+export function GatewayNav({ overPicture = false, phoneAction }: { overPicture?: boolean; phoneAction?: ReactNode }) {
   const tNav = useTranslations('gatewayNav');
   const tTabs = useTranslations('download.tabs');
   const { pathname } = useCommittedAddress();
@@ -113,7 +115,12 @@ export function GatewayNav({ overPicture = false }: { overPicture?: boolean }) {
             data-testid="gateway-brand-mark"
             className="size-8 shrink-0"
           />
-          <span className="whitespace-nowrap md:max-lg:sr-only text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
+          <span
+            className={cn(
+              'whitespace-nowrap md:max-lg:sr-only text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]',
+              phoneAction && 'max-[23.25rem]:sr-only',
+            )}
+          >
             Ontology Atlas
           </span>
         </Link>
@@ -189,7 +196,10 @@ export function GatewayNav({ overPicture = false }: { overPicture?: boolean }) {
           <LocaleSwitch />
         </span>
         {inApp ? null : (
-          <PhoneMenu pages={pages.map(({ page, to }) => ({ page, to, label: labelOf(page) }))} current={current} params={params} />
+          <div className="ml-auto flex shrink-0 items-center gap-3 md:hidden">
+            {phoneAction}
+            <PhoneMenu pages={pages.map(({ page, to }) => ({ page, to, label: labelOf(page) }))} current={current} params={params} />
+          </div>
         )}
       </div>
       {inApp ? <div className="border-t border-[color:var(--color-divider)] md:hidden">{tabs('own')}</div> : null}

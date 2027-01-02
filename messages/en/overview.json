@@ -131,7 +131,6 @@
       "step1": "Watch it read, edit and test in the terminal",
       "step2": "See what each subagent was given to do",
       "step3": "Send it a message while it works",
-      "several": "See at a glance what each one is doing",
       "note": "Only Claude Code starts when you type a task here. Open other agents in a terminal tab and type there."
     },
     "waiting": {
@@ -233,5 +232,55 @@
     "title": "Start in a repository you already have.",
     "get": "Download for Apple Silicon Mac",
     "free": "Free and open source · macOS 14 or later"
+  },
+  "phone": {
+    "claim": "A computer app for handing code to several AI agents",
+    "what": "An agentic development environment (ADE). Hand off, answer, check and merge in one window.",
+    "send": "Send to computer",
+    "window": "The Work screen of Atlas, filled with an example",
+    "example": "Example: {name}",
+    "jump": "Go straight to one of five steps",
+    "steps": {
+      "handOff": {
+        "name": "Hand off",
+        "says": "Five tasks are running at once.",
+        "more": "Each has a folder of its own, so two can edit the same file without overwriting each other."
+      },
+      "answer": {
+        "name": "Answer",
+        "says": "One has stopped to ask you.",
+        "more": "It wants to send a test mail. Read the command, then allow or deny it."
+      },
+      "check": {
+        "name": "Check",
+        "says": "All 214 tests passed, and one page is still not fixed.",
+        "more": "The agent writes this report. Atlas does not check it."
+      },
+      "overlap": {
+        "name": "Overlap",
+        "says": "Two tasks edited different files, and both are Payments.",
+        "more": "Git reports no conflict here. With a map of your code, Atlas tells you."
+      },
+      "merge": {
+        "name": "Merge",
+        "says": "See what comes in, then merge.",
+        "more": "If it merged without a conflict, you can undo it right after."
+      }
+    },
+    "screen": {
+      "title": "On a computer it looks like this",
+      "hint": "Swipe sideways to see it all.",
+      "alt": "The Work screen of Atlas: four tasks on the left, the Claude Code terminal in the middle, and on the right the report the agent wrote with the changed files.",
+      "agents": "Claude Code is the one you hand tasks to in a sentence. You can chat with Codex, and run any other agent you have installed in a terminal."
+    },
+    "accounts": {
+      "name": "Claude accounts",
+      "line": "Switch between your company and personal account without signing out."
+    },
+    "end": {
+      "title": "You install it on a computer.",
+      "systems": "For Apple Silicon Mac, Windows (beta) and Linux. Free and open source.",
+      "note": "The app window above is redrawn for a phone and its content is an example. No agent runs on this page."
+    }
   }
 }

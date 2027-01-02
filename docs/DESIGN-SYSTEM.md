@@ -246,7 +246,7 @@ Steps: caption, label, code, terminal, body, body-lg, title, reading, question, 
 
 - `display` (23/28) sets a section inside a chapter and each door, `title` (16/24) a FAQ question at the strong weight.
 
-- `/overview` and `/download` write their own sizes in their CSS modules (`ui/look.module.css` holds what both wear): a claim of 46/56 and headings of 32/42, on a phone 26/36, beside pictures of the app that keep their own letters.
+- `/overview` and `/download` write their own sizes in their CSS modules (`ui/look.module.css` holds what both wear): a claim of 46/56 and headings of 32/42, on a phone 26/36, beside pictures of the app that keep their own letters. The Overview's phone page (`ui/phone/phone-day.module.css`) has its own: a claim that follows the width up to 34, steps at 20/29, and the one step that sets Atlas apart at 25/33.
 
 - `code` (12/18) is for `--font-terminal` alone: D2Coding stands taller than the interface face, so 12 of it reads as 13 of that.
 

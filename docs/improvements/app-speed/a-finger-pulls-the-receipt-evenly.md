@@ -21,8 +21,8 @@ at once, which held one frame for 50 ms.
 
 The finger now sets how much paper is out, not what time it is (`msAt` in `receipt/printing.ts`).
 The slip's own picture is made while the page rests (`ui/phone/use-story.ts`). Rows of the slip that
-look alike are drawn as one band (`receipt/bent-sheet.ts`). On `/overview` a finger that lies still
-on the glass keeps hold of the cards (`ui/phone/follow-scroll.ts`).
+look alike are drawn as one band (`receipt/bent-sheet.ts`). A finger that lies still on
+the glass keeps hold of what it moves (`ui/phone/follow-scroll.ts`).
 
 ## What it saved
 

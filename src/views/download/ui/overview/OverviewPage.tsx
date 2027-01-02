@@ -1,13 +1,15 @@
 import { useRef } from 'react';
 import { useTranslations } from 'use-intl';
+import { useMediaQuery } from '@/shared/lib/use-media-query';
 import { GatewayNav } from '@/widgets/gateway-chrome';
+import { PHONE } from '../../lib/phone/width';
 import { RELEASE_FILES, type ReleaseFiles } from '../../lib/release/release-files';
 import { noFileReason, useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
 import { Chapters } from '../chapters/Chapters';
 import look from '../look.module.css';
-import { Fold } from '../phone/Fold';
-import { PhoneDeck } from '../phone/PhoneDeck';
-import { PhoneDock } from '../phone/PhoneDock';
+import { PhoneDay } from '../phone/PhoneDay';
+import { PhoneEnd, PhoneScreen } from '../phone/PhoneEnd';
+import { ShareLink } from '../phone/ShareLink';
 import { Player, type PlayerHandle } from '../play/Player';
 import { SiteFooter } from '../SiteFooter';
 import { GetFile } from './GetFile';
@@ -25,38 +27,62 @@ const isOnlyOnSome = (id: string): id is OnlyOnSome => (ONLY_ON as readonly stri
 
 /**
  * Serves /overview: one window of the app that the visitor plays by hand, six subjects from it that show
- * themselves one by one, the rest of the app by name, and the file once more. A phone lays the six down as
- * cards that its finger moves, folds what tells more of them, and keeps one button in reach. Every word and the first picture stand in the prerendered HTML.
+ * themselves one by one, the rest of the app by name, and the file once more. A phone gets a page of its own
+ * (`PhoneDay`), which shares only the rest of the app; the prerendered HTML holds both, and the width says which one stands.
  */
 export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFiles }) {
   const visitor = useVisitorDesktopPlatform();
   const download = { release, thisComputer: visitorCardPlatform(visitor), noFile: noFileReason(visitor) };
   const player = useRef<PlayerHandle>(null);
   const t = useTranslations('overview');
+  const isPhone = useMediaQuery(PHONE);
 
   return (
     <div className={`${look.page} relative flex min-h-full w-full flex-col`}>
-      <GatewayNav overPicture />
+      <GatewayNav
+        overPicture
+        phoneAction={
+          <div data-for="handheld">
+            <ShareLink testId="overview-bar-send" label={t('phone.send')} isInBar />
+          </div>
+        }
+      />
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col overflow-x-clip">
-        <Player ref={player} download={<GetFile {...download} testId="overview-hero" />} />
-        {/* The bar at a phone's foot comes with what is under the played window: over the window it would hide what to press. */}
+        {isPhone ? null : (
+          <div className={styles.wide}>
+            <Player ref={player} download={<GetFile {...download} testId="overview-hero" />} />
+          </div>
+        )}
         <div>
-          <PhoneDeck />
-          <Chapters />
+          {isPhone ? null : (
+            <div className={styles.wide}>
+              <Chapters />
+            </div>
+          )}
+          <PhoneDay />
+          <PhoneScreen />
           <section id="rest" aria-labelledby={REST_TITLE_ID} data-testid="overview-rest" className={styles.rest}>
-            <Fold titleId={REST_TITLE_ID} title={t('rest.title')} heading={look.heading}>
-              <ul>
-                {REST.map((id) => (
-                  <li key={id}>
-                    <h3>
-                      {t(`rest.${id}.name`)}
-                      {isOnlyOnSome(id) ? <small>{t(`rest.${id}.only`)}</small> : null}
-                    </h3>
-                    <p>{t(`rest.${id}.line`)}</p>
-                  </li>
-                ))}
-              </ul>
-            </Fold>
+            <h2 id={REST_TITLE_ID} className={look.heading}>
+              {t('rest.title')}
+            </h2>
+            <ul>
+              <li className={styles.onlyOnPhone}>
+                <h3>
+                  {t('phone.accounts.name')}
+                  <small>{t('rest.changes.only')}</small>
+                </h3>
+                <p>{t('phone.accounts.line')}</p>
+              </li>
+              {REST.map((id) => (
+                <li key={id}>
+                  <h3>
+                    {t(`rest.${id}.name`)}
+                    {isOnlyOnSome(id) ? <small>{t(`rest.${id}.only`)}</small> : null}
+                  </h3>
+                  <p>{t(`rest.${id}.line`)}</p>
+                </li>
+              ))}
+            </ul>
           </section>
           <section aria-labelledby={END_TITLE_ID} data-testid="overview-closing" className={styles.end}>
             <h2 id={END_TITLE_ID}>{t('end.title')}</h2>
@@ -67,9 +93,7 @@ export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFil
               </button>
             </div>
           </section>
-          <PhoneDock testId="overview-dock">
-            <GetFile {...download} testId="overview-dock" isAlone />
-          </PhoneDock>
+          <PhoneEnd file={<GetFile {...download} testId="overview-phone" isAlone />} />
         </div>
         <SiteFooter />
       </main>

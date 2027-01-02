@@ -15,7 +15,7 @@ const SAYS_SO_MS = 4000;
  * somebody else, through the phone's share sheet. The browser inside many apps has no sheet: there it is
  * copied, and shown where that is refused too. Atlas sees neither the address's way nor its end.
  */
-export function ShareLink({ testId }: { testId: string }) {
+export function ShareLink({ testId, label, isInBar = false }: { testId: string; /** What the button says, where that is not *Share link*. */ label?: string; /** Small, beside the site's menu. */ isInBar?: boolean }) {
   const t = useTranslations('download');
   const { state, copy } = useCopyFeedback(SAYS_SO_MS);
   /** Shown where nothing could be shared or copied, so it can still be read off. */
@@ -45,12 +45,12 @@ export function ShareLink({ testId }: { testId: string }) {
 
   return (
     <>
-      <button ref={button} {...KEEPS_PRESS} type="button" data-testid={testId} className={cn(look.getButton, styles.send)} onClick={() => void send()}>
-        <Share size={ICON_SIZE.lg} aria-hidden className="shrink-0" />
-        <span role="status">{state === 'copied' ? t('phone.sent') : t('phone.send')}</span>
+      <button ref={button} {...KEEPS_PRESS} type="button" data-testid={testId} className={isInBar ? styles.inBar : cn(look.getButton, styles.send)} onClick={() => void send()}>
+        {isInBar ? null : <Share size={ICON_SIZE.lg} aria-hidden className="shrink-0" />}
+        <span role="status">{state === 'copied' ? t('phone.sent') : (label ?? t('phone.send'))}</span>
       </button>
       {address ? (
-        <p role="alert" className={styles.address}>
+        <p role="alert" className={cn(styles.address, isInBar && styles.underBar)}>
           {t('phone.notSent', { address })}
         </p>
       ) : null}

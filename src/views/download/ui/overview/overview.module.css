@@ -150,25 +150,35 @@
   }
 }
 
-/* The bar at a phone's foot holds the file, or sends the page to a computer. */
+/* A phone has a page of its own, which shares the rest of the app alone. */
+@media (width >= 48rem) {
+  .wide {
+    display: contents;
+  }
+
+  .onlyOnPhone {
+    display: none;
+  }
+}
+
 @media (width < 48rem) {
-  .inPage {
+  .wide {
     display: none;
   }
 
   .rest {
     width: auto;
     margin: 0 16px;
-    padding-top: 0;
-    border-bottom: 1px solid var(--color-divider);
-    scroll-margin-top: 57px;
+    padding-top: 64px;
+    scroll-margin-top: 20px;
   }
 
   .rest ul {
-    margin-top: 0;
+    gap: 18px;
+    margin-top: 18px;
   }
 
-  /* It would ask to start where nothing can be: the bar at the foot has the last word. */
+  /* It would ask to start where nothing can be. */
   .end {
     display: none;
   }
