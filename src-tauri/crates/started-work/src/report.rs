@@ -15,7 +15,7 @@ use atlas_contract::wire;
 
 use crate::branch_name::in_one_line;
 use crate::what_came::ReportAsked;
-use masked_words::{masked, masked_markdown};
+use masked_words::{masked, masked_markdown, masked_part};
 
 /// What Start adds to this message, if anything: nothing to an empty one, which begins no turn.
 pub(crate) fn request_behind(message: &str) -> Option<&'static str> {
@@ -52,8 +52,10 @@ pub fn with_report(answer: &str) -> Option<WithReport> {
         .collect();
     let others = others.join("\n\n");
     let others = others.trim();
+    // A secret can have its name in the report, which these words stand without.
+    let others = masked_part(others, answer).unwrap_or_else(|| others.to_owned());
     Some(WithReport {
-        others: masked_markdown(others).unwrap_or_else(|| others.to_owned()),
+        others: masked_markdown(&others).unwrap_or(others),
         report: blocks.report(Whole::Yes),
     })
 }

@@ -334,3 +334,12 @@ fn a_secret_is_masked_on_both_sides_of_the_report() {
     assert!(!told.others.contains("abc123"), "{}", told.others);
     assert!(!format!("{:?}", told.report).contains("abc123"));
 }
+
+#[test]
+fn a_secret_whose_name_stands_in_the_report_is_masked_behind_it() {
+    let answer =
+        "It works.\n\nDid:\n- a\n\nNot checked:\n- Sign in with the new password:\n\nhunter2x";
+    let told = with_report(answer).expect("it has a report");
+    assert!(told.others.contains("It works."), "{}", told.others);
+    assert!(!told.others.contains("hunter2x"), "{}", told.others);
+}
