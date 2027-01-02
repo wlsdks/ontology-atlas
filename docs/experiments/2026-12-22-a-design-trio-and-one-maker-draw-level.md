@@ -93,7 +93,8 @@ and ended at 23:09 Korean time. We did not measure the load.
 
 ## What we found
 
-The team missed the mark of 60% against both others. The two questions also leaned in opposite ways:
+The team missed the mark of 60% against both others. The two questions also leaned in opposite ways. Each cell gives
+the judgements that the team won and lost:
 
 | The team against | First question | Second question | Together |
 |---|---|---|---|
@@ -104,7 +105,8 @@ The section mattered more than the way it was made. Each section was judged eigh
 and 0 of them. With one page for each way and section, we cannot say whether that comes from the subject or from the
 luck of one run.
 
-The team cost 2.0 to 3.1 times as much as one agent, depending on the section. The costs stand under "Details".
+For all five sections the team cost $47.74 and one agent $20.85, which is 2.3 times as much. In single sections it
+was 2.0 to 3.1 times. The agent with the same money spent $48.93.
 
 ### Keeping track of every draft line did not help
 
@@ -121,8 +123,8 @@ shared drafts, the pages with the list cost $18.85 and the others $16.19.
 We did not adopt the list. After the first question we had noted that one agent with the team's money does better,
 and we withdrew that.
 
-The instructions still named the team for interface work when this post was written. The test did not cover screens
-of the app.
+The instructions of our agents still named the team for interface work when this post was written. The test did not
+cover screens of the app.
 
 ## What this does not show
 

@@ -69,7 +69,8 @@ lower level. The agent that reviews code found 6 of 6 planted bugs at `high` and
 the median instead of $3.26. The agent that writes code left no more bugs at `medium` than at `high`.
 
 We lowered both. That does not prove the levels equal, since the review task was too easy to separate them and
-`xhigh` ran only once. We had also shortened the agents' instructions, and whether that cost some care stays open.
+`xhigh` ran only once. We had also shortened the agents' instructions, and whether that made them less careful stays
+open.
 
 ## Why we asked
 
@@ -114,8 +115,9 @@ The highest figure, 22.81, is a single reading, since we did not sample it durin
 | Tests the built app, `high` | 1 | 6 of 6, no false alarm, kept its findings | $4.65 |
 | Ranks what to build next, `high` | 1 | passed | $0.23 |
 
-When the writing agent built alone, `medium` did no worse than `high`. The cost is that of the first step, before
-the main session answers, for the three runs in each row that we made after repairing our script:
+When the writing agent built alone, `medium` did no worse than `high`. Three runs are void, and in three others a
+document gave the answer away; both are explained under "Two faults in our own test". The cost is that of the first
+step, before the main session answers, for the three runs in each row that we made after repairing our script:
 
 | Instructions, level | Valid runs | Bugs left in each, of 4 | Cost of the first step, mean (range) |
 |---|---|---|---|
@@ -127,7 +129,7 @@ the main session answers, for the three runs in each row that we made after repa
 In the valid runs, the bug that was left was always the same one. When a person presses Save twice, the document is
 added twice. The spec does not mention this, and several reports listed it as a choice.
 
-### The shorter instructions may have cost some care
+### The shorter instructions may have made the agent less careful
 
 With the shortened instructions, 8 of 9 valid runs left the double save. With the original ones, after we had
 removed the leaked answer, 2 of 3 did. That is too few to decide.

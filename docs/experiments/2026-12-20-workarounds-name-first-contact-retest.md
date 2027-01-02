@@ -1,5 +1,5 @@
 ---
-title: All 6 AI readers understood "bypass code"; 9 of 24 could not tell if "+3" was good or bad
+title: All 6 AI readers understood "bypass code"; the "+3" beside it was unclear to 9 of 24
 doc_type: experiment
 status: historical
 area: naming
@@ -42,7 +42,7 @@ environment:
   base_commit: none
 ---
 
-# All 6 AI readers understood "bypass code"; 9 of 24 could not tell if "+3" was good or bad
+# All 6 AI readers understood "bypass code"; the "+3" beside it was unclear to 9 of 24
 
 ## In short
 
@@ -52,8 +52,8 @@ Its Korean name means "bypass code". We wanted to know whether a developer under
 0 of 6.
 
 The readers also showed what our earlier test had never asked about. Of all 24, 9 could not tell whether "+3" is
-good or bad, or what number to aim for. That got a test of its own. Six language models a name are few, and we asked
-no person.
+good or bad, or what number to aim for. That got a test of its own. We asked one model six times a name, and no
+person.
 
 ## Why we asked
 
@@ -62,9 +62,9 @@ which is code that defers or covers a problem instead of fixing its cause. An
 [earlier test](2026-12-20-workarounds-lens-name-test.md) had given the count its Korean name, "bypass code". The
 maintainer then asked whether users understand that name at all.
 
-The earlier test could not answer this. It had compared only replacements for an older name, with 2 readers a name
-in its first part, and never showed the moment in which a person first meets the label. It had not asked what a
-change of the number means, and the agent that plans our features had taken no part in it.
+The earlier test could not answer this. It had only compared an older name with its possible replacements, with 2
+readers a name in its first part, and never showed the moment in which a person first meets the label. It had not
+asked what a change of the number means, and the agent that plans our features had taken no part in that test.
 
 ## How we tested
 
@@ -95,7 +95,8 @@ Pro (18 cores, 48 GB) and macOS 27.2.1. The model's exact version and its effort
 
 ## What we found
 
-Three of the four names passed, the current one among them, and no reader thought of security:
+Three of the four names passed, the current one among them, and no reader thought of security. Each row holds the
+six readers of one name:
 
 | Name | Understood | Should go down | In one word | Result |
 |---|---|---|---|---|
@@ -121,8 +122,8 @@ All 24 readers said that the count should go down, so they understood the number
 By the rule set beforehand, "bypass code" stays, and so does the English name.
 
 For the "+3" we planned a separate test of "3 more than 8 weeks ago" in a warning colour. Its result stands in the
-[count of our terms](2026-12-20-user-facing-term-audit.md): there both wordings failed. The planning agent also went
-on to review every word that a user sees.
+[count of our terms](2026-12-20-user-facing-term-audit.md): there the old wording and the new one both failed. The
+planning agent also went on to review every word that a user sees.
 
 ## What this does not show
 

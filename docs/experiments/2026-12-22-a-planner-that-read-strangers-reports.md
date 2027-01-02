@@ -95,7 +95,8 @@ Korean time. We did not measure the load.
 The first matching failed its check. The vague list covered 56.7% of the reports, more than any list written from
 own knowledge, so we threw that matching away and kept the lists. A stricter one asked whether somebody who removed
 exactly what the sentence says would have removed this person's trouble. With that the vague list covered 0%, and
-the three ways came out like this:
+the three ways came out as follows. The figures are shares of the 120 reports, and the last column says in how many
+of the 2,000 redraws the way stayed ahead:
 
 | Way | The three runs, % | Mean, % | Above own knowledge in the redraws |
 |---|---|---|---|
@@ -103,15 +104,15 @@ the three ways came out like this:
 | One reader | 31.7, 30.0, 21.7 | 27.8 | 94.2% |
 | Three readers | 43.3, 14.2, 45.8 | 34.4 | 100% |
 
-Three readers pass the rule, with 14.2 points more than own knowledge. One reader does not, with 7.5 points. Yet one
-of the three runs with three readers got 14.2%, below every run without reading. The redraws change the reports and
-not the runs, so they do not show this.
+Three readers pass the rule, with 14.2 points more than own knowledge (from the means before rounding). One reader
+does not, with 7.5 points. Yet one of the three runs with three readers got 14.2%, below every run without reading.
+The redraws change the reports and not the runs, so they do not show this.
 
 ### One sentence carries the gain
 
 All three lists by one reader, and two of the three lists by three readers, say that an update removed or changed
 something the person relied on. That sentence alone matched 16 to 27 of the 120 reports. No list from own knowledge
-has it. Without it, the lead is almost gone:
+has it. Without it, three readers are barely ahead of own knowledge, and one reader falls below it:
 
 | Way | Reports covered without that sentence, mean of 120 | Share |
 |---|---|---|

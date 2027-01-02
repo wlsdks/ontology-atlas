@@ -74,8 +74,8 @@ put in a bug on purpose and ran it again, to see whether the trial notices. Four
 crates, which are Rust packages. For one joint (J13) it ran the repository's own tests instead. Four more trials
 answered open questions of the design.
 
-Each ran once unless the table under "Details" gives a count. None of the programs is in the repository. For each
-joint the design names the test that will take the place of its sketch.
+Most ran once. Where a trial ran more often, the number stands with its result. None of the programs is in the
+repository. For each joint the design names the test that will take the place of its sketch.
 
 **Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and rustc 1.100.0, with the Tauri®
 framework 2.13.1 (its mock runtime), tokio 1.55.0 and libc 0.2.192. Builds ran with `CARGO_BUILD_JOBS=4` under
@@ -84,8 +84,19 @@ and 22 December 2026. We noted the machine on the second day, not during the run
 
 ## What we found
 
-All sixteen joints held, and all 25 planted bugs were caught. That count is this post's own. It includes the six
-wrong additions of J2, which the compiler refused, and leaves out the wrong callers of J12 and the trial DC1.
+All sixteen joints held, and all 25 planted bugs were caught. They are spread over thirteen of the joints, which we
+number J1 to J16:
+
+| Joints | Planted bugs in each | Together |
+|---|---|---|
+| J2, where the compiler had to refuse them | 6 | 6 |
+| J8 | 3 | 3 |
+| J3, J5, J7, J9, J10 | 2 | 10 |
+| J1, J4, J6, J11, J14, J16 | 1 | 6 |
+| All | | 25 |
+
+The two in J5 are the same bug, tried on macOS and on Linux. We did not count the wrong callers that J12 refused,
+the faults that our own rules for J11 had at first, or the other versions in the four extra trials.
 
 ### One joint in full: stopping an agent
 
@@ -100,13 +111,13 @@ So in the design a stop never waits in a queue.
 
 ### What the trials corrected
 
-- **Permission (J7).** Before an act runs, a judge may have to allow it. The step that admits an act had to be split
-  in two, around the moment in which the exact targets are named.
+- **Permission (J7).** Before an act runs, a part that we call the judge may have to allow it. The step that admits
+  an act had to be split in two, around the moment in which the exact targets are named.
 - **Lost lines (J10).** One process keeps an agent's output and another reads it. After 16 planted crashes and 20
   random kills, all 2,000 lines were counted once. Counting each repeated line gave 2,004, and confirming lines too
   early gave 1,996. The design now uses a single checkpoint that names the last line it covers.
 - **Status (J11).** One part works out an agent's status from several sources. If a source drops out and the gap is
-  marked, the answer must stay equal or become unknown. It did in 14,225 such cases. The rules as they had been
+  marked, the status must stay the same or become "unknown". It did in 14,225 such cases. The rules as they had been
   written broke in 75 and 71 cases and were corrected.
 - **Version (J1).** The design now names version 2.13.1 of the Tauri framework, the one that ran.
 
@@ -114,20 +125,23 @@ So in the design a stop never waits in a queue.
 
 The commits 206e5741a0, 25d3caa183 and b6ae5aee50 decide the joints that had been open and record each trial, with
 the corrections above. Two more choices came out of the extra trials. A list of AI providers is written in the form
-that needs 3 edits for a new one, and we dropped one planned limit and merged another into a third. Part of this was
-not yet committed when this post was written.
+that needs 3 edits for a new one. We also dropped a planned limit on what a new operation rebuilds, and merged two
+planned counts, of modules and of the dependencies between them, into one. Part of this was not yet committed when
+this post was written.
 
 ## What this does not show
 
 - The sketches are not the product, and none of them runs in CI.
-- J6, J10 and J12 ran on macOS only, and J5 on macOS and Linux. None of these ran on Windows: J5, J10 and J12 rest
-  on documentation there, and J15 is listed as an open risk.
+- Stopping an agent (J6), keeping its output (J10) and its tool server (J12) ran on macOS only. The notice that a
+  program has ended (J5) ran on macOS and Linux. None of these ran on Windows: J5, J10 and J12 rest on documentation
+  there, and the clock (J15) is listed as an open risk.
 - Most trials ran once on one Mac, so we cannot say how much the figures vary.
 - The agent that built each sketch also judged it.
 - The trial of stopping an agent gently (DC2) used small shell programs, not agents.
 - The write times on Linux (DC3) come from a virtual machine whose host may not write through to the disk at once.
   They say nothing about Linux on real hardware.
-- For J13 no bug was planted. That the tools' descriptions match the Rust types is still an assumption.
+- For J13, the match between the Rust types and the page's types, no bug was planted. That the tools' descriptions
+  match the Rust types is still an assumption.
 
 ## Details
 
@@ -139,13 +153,13 @@ The sixteen joints:
 | J2 | The list of operations and the part that carries out acts: it compiles, and 5 tests pass, with two acts and a query through one dispatcher | 6 wrong additions: each gives its own compile error |
 | J3 | That part and the owner of a fact: in 5 tests the result carries the owner's version, and an act on a target that had changed was refused and not carried out | 2 bugs: 3 tests fail |
 | J4 | A change and the screen: 1,000 signals leave 1 entry, a stuck listener costs 10 ns a signal, and a replay drops 1,838 outdated replies and ends at the owner's version | Versions are not compared: the screen stays outdated |
-| J5 | The end of a program and whoever waits for it: the notice came at 404 ms on macOS and 409 ms on Linux, with 0 polls, and nothing came once nobody was waiting | The listener is not removed: a notice still comes |
+| J5 | The end of a program and whoever waits for it: the notice came at 404 ms on macOS and 409 ms on Linux, with 0 polls, and nothing came once nobody was waiting | The listener is not removed, tried on both systems: a notice still comes |
 | J6 | The stop and a busy agent: 20 of 20 within 2 s, median 3.97 ms, at most 5.92 ms | The stop goes through the inbox: 0 of 20 |
 | J7 | The judge and the table of permissions, 72 runs: 21 where nothing may be allowed never ask the judge, 6 where it must decide ask exactly once | 2 bugs: both caught |
 | J8 | The counts, the logs and a crash: 0 of 864 scenarios broke, and 360 pause for the person ([a second model](2026-12-22-architecture-crash-table-second-model.md) followed) | 3 bugs: 500, 180 and 385 scenarios break |
-| J9 | A supervisor that sleeps until there is work, 60 min with nothing to do: 100 wakes and 0 calls of the planner; one report gives 1 call | It polls: 360 calls |
+| J9 | A supervisor that sleeps until there is work, 60 min with nothing to do: 100 wakes and 0 calls of the planner; one report gives 1 call | It polls: 360 calls. It plans at every wake: 100 calls |
 | J10 | The process that keeps an agent's output and the one that reads it: 2,000 of 2,000 lines after 16 planted crashes and 20 random kills | Repeated lines counted: 2,004. Confirmed too early: 1,996 |
-| J11 | An agent's status and its sources: 27 of 27 rules, and 0 wrong answers in 14,225 marked gaps | Gap not marked: 910 wrong. Rules as first written: 75 and 71 |
+| J11 | An agent's status and its sources: 27 of 27 rules, and 0 wrong answers in 14,225 marked gaps | Gap not marked: 910 wrong. Not planted: our rules as first written gave 75 and 71 wrong |
 | J12 | An agent and the app's tools: on macOS the agent's own tool server got its answer | Three wrong callers: refused |
 | J13 | The Rust types and the page's types: `cargo test --lib bindings` at 25d3caa183 passes 27 tests for 14 families of types | None planted |
 | J14 | A crash inside one part and the rest of the app: the part restarts 3 times, is reported as failed at the 4th panic, and the app ends normally (exit 0) | Built to abort at a panic: exit 134, no restart |
@@ -168,6 +182,7 @@ J2, J3, J7 and J16 are the four that share a workspace.
 - The notes and the output of the trials J1 to J16, DC1 to DC3 and OE1-R16-Q38. They are not public.
 - The output of `pnpm experiments:env` on 22 December 2026: the machine.
 - The commits named above, with the design's list of joints.
+- The log of the agent that wrote the first version of this post: how the 25 add up. It is not public.
 
 Written by AI agents from the sources above.
 

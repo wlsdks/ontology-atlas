@@ -63,7 +63,7 @@ chose it. The Korean word for "observation", the first idea, got 1 of 12.
 
 We called the screen Running. All 48 readers who saw that name, in four languages, also said that it sounds like the
 same place as "Agents", another item in the menu. The readers were runs of one language model, most labels had only
-6 a test, and the winner changed with the tasks we set.
+6 readers a test, and the winner changed with the tasks we set.
 
 ## Why we asked
 
@@ -83,24 +83,31 @@ The agent that plans our features wrote the rule of each test before that test r
 | Test | Readers | Labels | Rule |
 |---|---|---|---|
 | 1 | 60 | 5 English and 5 Korean, 6 readers each | At least 5 of 6 right on four tasks, and at most 2 of 6 who take Agents for the same place |
-| 2 | 36 | Korean "Running" and "state of the work", 12 each; Japanese and Chinese "Running", 6 each | The most right answers over three tasks; a lead of 4 of 36 decides |
-| 3 | 60 | 4 English, 4 Korean, 1 Japanese and 1 Chinese, 6 each | Typing to a session is added; a challenger needs 3 of 24 more than the current name |
+| 2 | 36 | Korean "Running" and "state of the work", 12 each; Japanese and Chinese "Running", 6 each | The most right answers over three tasks, which is 36 for 12 readers; a lead of 4 decides |
+| 3 | 60 | 4 English, 4 Korean, 1 Japanese and 1 Chinese, 6 each | The same with typing to a session added, so four tasks and 24 answers for 6 readers; a challenger needs 3 more right answers than the current name |
 
-The old label could not run as a comparison, since Agents is now the other item.
+Our record names four of the tasks: find the sessions that still work, find the agent that uses the CPU, type to a
+running session, and install an agent. It does not say which tasks the rule of each test scored, apart from typing.
+The third test asked two tasks more than the first and still scored four, so some answers were left out of its
+total.
+
+We could not test the old label, Agents, for the board, because that word now names the setup screen.
 
 Our documents are in English, so the Korean labels stand here by their meaning.
 
-**Environment.** One Mac with an Apple M5 Pro (18 cores, 64 GB) and macOS 27.3, Claude Code 2.1.353 with the model
-set to `sonnet`. Less than 5 minutes passed from the first answer to the last. The hardware and the tool versions
-were read later that day. The exact Sonnet version, the load, the open sessions and the token cost were not
-recorded.
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 64 GB) and macOS 27.3. Other posts of these days name a Mac
+with less memory and an older macOS. This was probably a second one, but our records do not say so. The readers ran
+in Claude Code 2.1.353 with the model set to `sonnet`. Less than 5 minutes passed from the first answer to the last.
+The hardware and the tool versions were read later that day. The exact Sonnet version, the load, the open sessions
+and the token cost were not recorded.
 
 ## What we found
 
 ### Running won on the tasks
 
 With "Running" in the menu, every reader chose it to find the sessions that still work and to type to one. The
-Korean "observation" did well only for the question which agent uses the CPU. The table adds up all three tests:
+Korean "observation" did well only for the question which agent uses the CPU. The table adds up all three tests.
+Each cell gives the readers who chose the label, of all who were asked:
 
 | Label | See which sessions still work | See which agent uses the CPU | Type to a running session |
 |---|---|---|---|
@@ -123,7 +130,8 @@ In the first test no label met the rule. With every one, 4 to 6 of 6 readers too
 The second test went against the later winner. Korean "state of the work" beat Korean "Running" by 32 to 28 of 36,
 exactly the lead that decides.
 
-The third test turned that around:
+The third test turned that around. English "Running" got 6, 0, 6 and 0 right answers on the four tasks we named,
+which adds up to its 12 in the table:
 
 | Third test, right answers of 24 | Korean | English |
 |---|---|---|
@@ -132,14 +140,15 @@ The third test turned that around:
 | Observation | 6 | not in this test |
 | Work | 1 | 0, and 0 for Tasks |
 
-One swing is unexplained. The third test only added two tasks to the first, typing among them, yet English "Running"
-fell from 6 of 6 to 0 of 6 on the CPU task and on the task to install an agent.
+One swing is unexplained. The readers of the third test got two tasks more than those of the first, typing among
+them, and the tasks were otherwise the same. Yet English "Running" fell from 6 of 6 to 0 of 6 on the CPU task and on
+the task to install an agent.
 
 ### The overlap with Agents stayed
 
-All 48 readers who saw "Running" said that it overlaps with Agents. Asked where to install Codex, 108 of the 156
-readers first opened another item, Harness, and 48 opened Agents. Of the 48 who saw "Running", 29 chose Harness and
-19 Agents.
+All 48 readers who saw "Running" said that it overlaps with Agents. Asked where to install Codex, a coding agent,
+108 of the 156 readers first opened Harness, the menu item for what an agent reads and what it may do, and 48 opened
+Agents. Of the 48 who saw "Running", 29 chose Harness and 19 Agents.
 
 ## What we changed
 

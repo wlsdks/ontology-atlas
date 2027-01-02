@@ -54,9 +54,9 @@ Five of our test plans rested on a wrong assumption that their writer had not no
 agent that sees only the plan would name it. It did, in all 15 readings of the five plans. A plain request to review
 the plan did just as well.
 
-Both also objected to two plans that we held to be sound, in all 6 readings each. So a fresh reader now puts
-questions to every costly plan, and it cannot stop one. We wrote the five plans down in short form when we already
-knew their flaws, so the wording may have pointed to them.
+Both ways of asking also objected to the two plans that we held to be sound, in 6 of 6 readings each. So a fresh
+reader now puts questions to every costly plan, and it cannot stop one. We wrote the five plans down in short form
+when we already knew their flaws, so the wording may have pointed to them.
 
 ## Why we asked
 
@@ -86,7 +86,7 @@ We had fixed the rule beforehand. A reader that looks for assumptions earns a pl
 names the flaw in at least 10 of 15 readings and raises at most 1 false alarm in 6.
 
 After that, we gave the first request to the original notes of four earlier tests, word for word, twice each. Here
-it also asked for the cheapest repair. It was also given the plans of tests that were still open.
+it also asked for the cheapest repair. We also gave this request the plans of tests that were still open.
 
 **Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, `claude -p` on Opus 5.6 at effort
 high, on 22 December 2026 from about 23:03 to 23:16 Korean time. We did not measure the load.
@@ -94,7 +94,7 @@ high, on 22 December 2026 from about 23:03 to 23:16 Korean time. We did not meas
 ## What we found
 
 The reader met the first half of our rule and failed the second, with 6 false alarms where 1 was allowed. How we
-asked made no difference that we could see:
+asked made no difference that we could see. The table counts readings:
 
 | | For assumptions | Plain |
 |---|---|---|
@@ -119,12 +119,12 @@ judged:
 |---|---|
 | Several viewpoints before one agent builds | To win, it must now be preferred in all three sections and in both orders, where 4 of 6 judgements had been enough |
 | A separate agent that analyses the problem | At least three of four cases must lean the same way |
-| Ideas from distant fields | Two conditions joined by "or" are now joined by "and", and the other way of working gets the same steps |
+| Ideas from distant fields | To win, distant ideas must now meet both of two conditions, where one had been enough, and the ideas from close to the problem get the same steps |
 | Whether different viewpoints help, or only the extra rounds | Both ways get the same words except for the viewpoint, and only unused cases decide |
 | Learning from strangers' reports | The lists are scored on the reports about another product, and a deliberately vague list must fail |
 
 The last change proved its worth at once. The vague list covered 56.7% of the reports where at most 15% was allowed,
-so we threw that matching away unread.
+so we threw that matching away.
 
 ## What we changed
 

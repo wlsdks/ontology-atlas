@@ -56,7 +56,8 @@ environment:
 
 We wanted to know what three AI reviewers should do when one is not enough. On one code change, three reviewers that
 each took a different viewpoint reached 40.5 of 61 points together. Three that had all got the same instructions
-reached 28, at about the same cost. A single reviewer reached 19 to 22.
+reached 28, at about the same cost. A single reviewer reached 19 to 22. When the three with different viewpoints
+also answered each other, they reached 45, but that cost more, and the judge ranked their report second.
 
 We have changed nothing yet. Each team ran only once, on one change. We also counted the 61 points afterwards, from
 the very reports that they score, which favours these reports.
@@ -76,7 +77,7 @@ had been written with this change in mind. All reviewers used the same model and
 | One reviewer | One agent | 3 | 10 |
 | One reviewer with a guide | The same, with a page on how to look before judging | 2 | 10 |
 | Three alike | The three reports of the single reviewers, which a fresh agent merged | 1 | 14 |
-| Three viewpoints | One took the view of the person, one followed the thing through time, one took the side of whoever gains if it fails. A fresh agent merged their reports | 1 | 14 |
+| Three viewpoints | One took the view of the person on the screen, one followed the import when it is run twice, stopped halfway or resumed, and one took the side of an attacker, who gains if it fails. A fresh agent merged their reports | 1 | 14 |
 | Three viewpoints that talk | The same three went on, exchanged their claims and answered each with evidence. A fresh agent merged the result | 1 | 14 |
 
 The full mark was not fixed beforehand, only the formula: 1 to 3 points for each bug by its weight, and minus 2 for
@@ -90,7 +91,8 @@ without knowing where they came from.
 
 ## What we found
 
-The three viewpoints led the three alike by 12.5 points and cost $0.75 less:
+The three viewpoints led the three alike by 12.5 points and cost $0.75 less. Rank 1 is the report that the judge,
+before scoring, liked best:
 
 | Report | Points of 61 | Share, % | Findings | Rank by the judge | Cost |
 |---|---|---|---|---|---|
@@ -124,9 +126,9 @@ Nothing so far. When this post was written, we were testing a second change that
 every way may return 14 findings, and a single reviewer gets about as much money as a team.
 
 The 33 bugs are now one subject of a fixed exam, with 100 points. A new true bug is counted apart there and never
-added. To count as better, the viewpoints must beat three alike and a single reviewer in three runs each, with two
-judges and ranges that do not overlap. The eight reports of this post do not count, because the answer key was made
-from them.
+added. To count as better, the viewpoints must beat three alike and a single reviewer. Each way runs three times,
+two judges score the runs, and the lowest score of the viewpoints must lie above the highest of the others. The
+eight reports of this post do not count, because the answer key was made from them.
 
 ## What this does not show
 
@@ -148,6 +150,7 @@ that goes on reports the cost of all its parts, so the figure for the three that
 - Our local archive of the experiment, which is not public: the logs, the tasks, the text that told the three how to
   talk, the formula, and the judge's ranking and table of bugs. We counted the points again from that table.
 - The judge's report, in the transcript of the session.
+- The instructions that the three viewpoints got, in the same transcript.
 - Pull request 4790: the change that was reviewed.
 
 Written by AI agents from the sources above.

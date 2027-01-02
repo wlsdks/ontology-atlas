@@ -57,8 +57,8 @@ it.
 ## Why we asked
 
 In the new design, two parts work together to start an agent. The supervisor decides and counts the attempts in a
-file. The other part carries out each act and writes it into a log. A crash can fall between two of these writes,
-and then the files disagree.
+file. The other part carries out each act, such as starting an agent, and writes it into a log. A crash can fall
+between two of these writes, and then the files disagree.
 
 Our [first simulation](2026-12-22-architecture-joint-proofs.md) passed in all of its 864 scenarios. The code review
 found what it had left out:
@@ -85,7 +85,7 @@ The simulation is a small Rust program that goes through every combination:
 |---|---|
 | Where the first run crashes | 13 points, one of them between the keychain and the file |
 | Where the recovery crashes | the same 13 points |
-| What stops | four kinds, the new one being the supervisor alone |
+| What stops | four kinds: the app, with or without a helper process that keeps its agents alive; the whole Mac, in a power cut; and, new in this simulation, the supervisor alone |
 | The supervisor's own log | kept, or deleted |
 | The file with the counts | kept, or an older copy put back |
 
@@ -99,12 +99,12 @@ sessions and worktrees were not recorded.
 ## What we found
 
 The repaired design broke in 0 of 2,704 scenarios. Every planted bug was caught, the gaps of the review (the last
-three rows) among them:
+three rows) among them. The second column counts scenarios of the 2,704:
 
 | Planted bug | Broken scenarios | What goes wrong |
 |---|---|---|
 | A request is sent again | 642 | one request runs twice (464) |
-| A finished act leaves no receipt | 180 | it is taken as lost (184) |
+| A finished act is not reported as finished | 180 | it is taken as lost (184) |
 | The attempts are counted from the supervisor's log | 469 | a deleted log resets the limit (352 double runs) |
 | The supervisor is not told that an act is still under way | 56, all with the supervisor alone restarted | a used request runs (60), or two agents live at once (44) |
 | After a reboot the answer is "did not start" | 169, all power cuts | it is said of an agent that did start |

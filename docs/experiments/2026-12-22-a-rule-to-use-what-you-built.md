@@ -72,8 +72,10 @@ An agent alone built a change to a small program. The task holds four planted bu
 purpose. We ran this four times side by side, with the rule added to the shortened instructions.
 
 We compared it with the runs of the earlier test, made on the same evening: 9 valid ones with the shortened
-instructions, and the 3 with the original ones that had not been given the answer. We counted what the agents did
-from their transcripts.
+instructions, and 3 with the original ones. We left out three more runs with the original instructions, because a
+document that they could open gave the bug away. We counted what the agents did from their transcripts. The costs of
+the earlier runs differ a little from those in the earlier post, probably because that one averages only three runs
+of each row.
 
 **Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, Claude Code 2.1.355 and
 `claude-opus-5-6`, as in the earlier test. We did not read the load or the number of open sessions.
@@ -81,7 +83,8 @@ from their transcripts.
 ## What we found
 
 Every run with the rule tried the double save, and every one named it in its report. Most still left it in the
-program:
+program. Effort is the setting for how much work the model puts into an answer. The first step is the work up to the
+point where the main session, the agent that hands out the work, answers. The middle columns count runs:
 
 | Instructions, effort | Runs | Saved twice | Named it in the report | Left it | Cost of the first step, mean (range) |
 |---|---|---|---|---|---|
@@ -92,9 +95,8 @@ program:
 
 No run left another of the planted bugs.
 
-The four runs with the rule ended in three ways. One fixed the double save. One asked the main session, the agent
-that hands out the work, what to do about it. Two listed it as found and did not change it. The spec does not say
-what a second save should do.
+The four runs with the rule ended in three ways. One fixed the double save. One asked the main session what to do
+about it. Two listed it as found and did not change it. The spec does not say what a second save should do.
 
 Reporting rose less clearly than testing. With the shortened instructions and no rule, 6 of 9 runs named the bug
 too, and five of them had not tried it.

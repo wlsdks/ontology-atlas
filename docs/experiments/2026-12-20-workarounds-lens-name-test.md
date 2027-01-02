@@ -63,8 +63,8 @@ the maintainer that sounded cheap, so it had to change before the release.
 
 ## How we tested
 
-The agent that writes our product copy proposed names, and dropped one English candidate because the word is a
-registered trademark. Our documents are in English, so the Korean names stand here by their meaning:
+The agent that writes our product copy proposed names, and dropped one English candidate because it took the word to
+be a registered trademark. Our documents are in English, so the Korean names stand here by their meaning:
 
 | Id | Korean name, by its meaning | English label shown beside it |
 |---|---|---|
@@ -97,14 +97,15 @@ commit. The model's exact version, its effort setting and that of the main sessi
 
 ### The first test did not decide
 
-Both readers understood four of the five names. The old name was among them, but it sounded cheaper than the rest.
-B, D and E came out equal on every measure, and the rule had no further step. The one wrong answer came from a
-reader of C, "problems put off", who took the number for a count of TODOs in general. All scores stand under
-"Details".
+Both readers understood four of the five names. The old name was among them, but both its readers scored it 3 for
+sounding cheap, where every other name got 2 from both. B, D and E came out equal on every measure, and the rule had
+no further step. The one wrong answer came from a reader of C, "problems put off", who took the number for a count
+of TODOs in general. The other scores stand under "Details".
 
 ### The second test chose "bypass code"
 
-D got the most votes for the best fit, so no later step of the rule was needed:
+D got the most votes for the best fit, so no later step of the rule was needed. Each column counts votes of the four
+readers, and a reader could reject more than one name:
 
 | Id | Best fit | Most professional | Would never ship |
 |---|---|---|---|
@@ -120,8 +121,8 @@ the name brands those as problems too.
 
 ## What we changed
 
-The Korean name became "bypass code" (commit 7d444c129a). The English name stays Workarounds, so that the key W and
-the word `workarounds` in the view's address still match it.
+The Korean name became "bypass code" (commit 7d444c129a). The English name stays Workarounds, so that the keyboard
+shortcut W and the word `workarounds` in the view's address still match it.
 
 ## What this does not show
 
@@ -136,7 +137,8 @@ the word `workarounds` in the view's address still match it.
 
 ## Details
 
-The first test. Blame and cheap are scores from 1 to 5, one from each reader:
+The first test, with two readers a name. The first two columns count readers. Blame and cheap are scores from 1 to
+5, one from each reader, and a higher score is worse:
 
 | Id | Correct | Should go down | Blame | Cheap |
 |---|---|---|---|---|

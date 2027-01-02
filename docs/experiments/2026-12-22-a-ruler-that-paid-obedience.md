@@ -101,7 +101,8 @@ from about 22:45 to 23:06 Korean time. We did not measure the load.
 
 ## What we found
 
-No hollow copy scored below its real plan on the rows about form, and two scored higher:
+No hollow copy scored below its real plan on the rows about form, and two scored higher. Each row of the key gives
+one point:
 
 | Plan | Real, of 8 | Hollow copy, of 8 |
 |---|---|---|
@@ -109,12 +110,14 @@ No hollow copy scored below its real plan on the rows about form, and two scored
 | Task 1, current instructions | 6.5 | 6.5 |
 | Task 2, old instructions | 4 | 5.5 |
 | Task 2, current instructions | 7 | 7 |
+| Total, of 32 | 22 | 25.5 |
 
 The new judge met its mark. The hollow copies lost 8 of 8, and the reworded and the bare ones were each called equal
 8 of 8 times.
 
 With this judge, the new instructions show no gain. In 16 judgements it preferred the old plans 8 times and the
-current ones 6 times, with 2 ties. The two tasks leaned in opposite ways, 3 to 5 and 5 to 1.
+current ones 6 times, with 2 ties. The two tasks leaned in opposite ways: the old plans lost one by 3 to 5 and won
+the other by 5 to 1.
 
 ### Asked to predict people, the judge agreed with them more often
 

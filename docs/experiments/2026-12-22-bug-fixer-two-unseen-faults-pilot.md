@@ -98,8 +98,8 @@ Our log of the results counts four for both runs with the instruction. We read t
 names unsent chat text on several other screens and says that the chat on the map keeps its draft. The fourth field
 was a chat on the map, so this post calls it unclear.
 
-Both runs also named a field that the real repair had missed: a name typed into a form on another map, the one of an
-organization. It was mended separately that afternoon (commit ce5e8c73f5).
+Both runs also named a field that the real repair had missed: a name typed into a form on the app's other map, which
+shows an organization. It was mended separately that afternoon (commit ce5e8c73f5).
 
 ### The undo: no difference
 
@@ -128,8 +128,8 @@ be fixed and not only listed (commit 4aa185e30b). That version has not been test
 the main branch when this post was written.
 
 Both bugs are now part of a fixed exam, with 100 points each and an answer key that never changes. To count as
-better, the new instructions must score higher there in three runs each, with two judges and ranges that do not
-overlap.
+better, the new instructions must score higher there. Each version runs three times, two judges score the runs, and
+the lowest score of the new version must lie above the highest of the old one.
 
 ## What this does not show
 
