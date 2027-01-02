@@ -19,6 +19,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import type { LeftInRow } from '../../model/work/left-to-do';
+import { agentOf, hasItsMark } from '@/shared/lib/started-work/task-agents';
 import { inHeldOrder, isOnlyRunning, type ListRow, type Monitor, StateGlyph, useFrozen, waitsForPerson, type WorkRow, type WorkRows } from '@/widgets/work-monitor';
 import { NEW_TASK } from '../../model/work/start-boxes';
 import { isOpen } from '../../model/work/task-terminals';
@@ -49,6 +50,9 @@ import { WorktreeCard } from './worktree-card/WorktreeCard';
 
 /** When an open agent came to rest, as its row says it. */
 const restedAtMs = (session: ListRow | null): number | null => (session?.agent.line.kind === 'finished' ? session.agent.line.endedAtMs : null);
+
+/** Whose mark the row shows. */
+const toolOf = (row: WorkRow) => (row.kind === 'task' ? agentOf(row.task.program)?.tool : row.session.agent.tool) ?? null;
 
 export interface WorkListProps {
   monitor: Monitor;
@@ -212,7 +216,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       held={held}
       project={!isByProject && groups.length > 1 && !outside.some(({ key }) => key === row.key) ? projectNameOf(row.kind === 'task' ? row.task.repository : placeOf(row.session)) : null}
       agentName={agentNameOf(row)}
-      isAgentNameSeen={tellsAccounts || row.session?.agent.tool === 'atlas'}
+      isAgentNameSeen={tellsAccounts || !hasItsMark(toolOf(row))}
       isStopping={state.stopping.has(row.key)}
       isRemoving={state.removing.has(row.key)}
       stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}

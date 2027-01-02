@@ -1,5 +1,5 @@
 ---
-title: "Experiments tab name: 2 of 3 labels read right"
+title: AI readers understood two of our three tab labels; one word alone hinted at beta features
 doc_type: experiment
 status: historical
 area: naming
@@ -20,98 +20,93 @@ links:
   - docs/records/changes/2026-12-20-harness-experiments-tab-f6ba9234-89ee-4b59-badc-26edf1ee324f.md
 ---
 
-# Experiments tab name: 2 of 3 labels read right
+# AI readers understood two of our three tab labels; one word alone hinted at beta features
 
-## Question
+## In short
 
-Which label tells a reader with no context that a new Harness tab holds the
-records of earlier experiments? Two of three labels passed, each in one run:
-the Korean label glossed "Experiment records", and the English "Experiments"
-with its lead sentence. The Korean label glossed "Experiments" alone was read
-as a collection of beta features, the misreading the content-designer had
-predicted.
+Our app was to get a tab that lists earlier experiments, and its name had to say so. We tried three labels on AI
+agents that had never seen the app, one agent for each. In Korean, "Experiments" alone left room for a wrong guess,
+a collection of beta features. "Experiment records" did not, and in English "Experiments" passed together with a
+sentence that explains it.
 
-## Why it mattered
+The tab shipped with those two labels. Each was read once, by a language model that was only fairly sure of its
+answer. A second run could turn out differently.
 
-The tab lists the posts in this folder so that an agent or a person reads what
-an earlier test found before changing what it tested. A label read as "beta
-features" sends the reader to the wrong place. The app already uses the Korean
-word for "Experiments" in its Experimental badge, which is why the
-content-designer flagged the bare word.
+## Why we asked
 
-## Method
+We write up each test of our AI agents in a post like this one, and our desktop app, Ontology Atlas, was to list
+those posts in a new tab. Whoever wants to change an agent or a check can then read first what an earlier test
+found. The tab belongs to a screen called Harness, which shows the files and checks that guide the agents in a
+repository.
 
-Each arm was one fresh general-purpose agent, given the labels only, with no
-files and no tools, and asked for three sentences: what the screen shows and
-when one would open it. The candidates came from a content-designer brief. The
-Korean labels are given here by their English gloss.
+The name could send people to the wrong place. In Korean, the app already marked unfinished features with the same
+word that means "experiments". The agent that writes the app's texts therefore warned that "Experiments" alone would
+be read as a list of beta features.
 
-- **Arm A, Korean.** The rail (Map, Harness, Wiki, Agents, Review, Git®) and
-  the Harness tabs Improve, Context, Guardrails, Checks, Conflicts and the
-  candidate, glossed "Experiment records".
-- **Arm B, Korean.** The same lists with the candidate shortened to the word
-  glossed "Experiments" alone.
-- **Arm C, English.** "Experiments" with a lead sentence: what earlier tests
-  found about this repository's agents and checks, as each record in the
-  experiments folder states it; read one before you change what it tested. The
-  reader was also asked whether Atlas runs the tests itself.
+## How we tested
 
-Each verdict (pass or weak) is the one the lead recorded for the reader's
-answer against the tab's job.
+Each of three fresh agents, without files or tools, saw the labels of our app as text. In three sentences, each had
+to say what the screen shows and when one would open it.
 
-Environment: each reader ran on a Claude Sonnet model; the lead's record
-gives neither the model version nor any setting beyond the ones above. With
-no files or tools, we believe the machine and the commit do not affect the
-reading. Runs: one per arm, 3 in total, before PR #4752 landed on 2026-12-20.
+- The first saw our main tabs (Map, Harness, Wiki, Agents, Review, Git®) and the tabs of the Harness screen
+  (Improve, Context, Guardrails, Checks, Conflicts) in Korean. The new tab was called "Experiment records".
+- The second saw the same lists with the new tab called "Experiments".
+- The third saw "Experiments" in English, with the sentence that stands at the top of the tab. It says that the tab
+  holds what earlier tests found about this repository's agents and checks, and that one should read a record before
+  changing what it tested. We also asked this reader whether the app runs the tests itself.
 
-## Results
+The main session judged each answer against what the tab is for. This post gives the Korean labels in English.
 
-| Arm | Label | Reading | Alternatives named | Confidence | Verdict |
-|---|---|---|---|---|---|
-| A | "Experiment records" (Korean) | A list recording harness experiments one by one, what changed and the resulting metrics; opened before proposing or applying a harness change in Improve | An agent session run history; a Keep or reject decision log | Medium | Pass |
-| B | "Experiments" alone (Korean) | A place that records and compares results after changing the harness | A beta or experimental features collection; an A/B testbed | Medium | Weak |
-| C | "Experiments" plus lead (English) | A read-only archive of past test results, opened before changing an agent setup, guardrail or check | None recorded | Medium | Pass |
+**Environment.** All readers ran on a Claude Sonnet model. The exact version and other settings were not recorded.
+We believe that the machine and the commit do not matter here, since the readers had no files.
 
-Arm B's main reading was close, but its first alternative is the beta-features
-misreading. Asked whether Atlas runs the tests, arm C's reader said the
-wording implies it does not, which matches the tab.
+## What we found
 
-No reader was more than medium in confidence.
+Two labels passed, and the bare Korean word was judged weak:
+
+| Label | What the reader took the tab for | What else it might be | Judged |
+|---|---|---|---|
+| "Experiment records", Korean | A list of experiments one by one, with what changed and the numbers that came out | A history of agent sessions, or a log of decisions to keep or reject | Pass |
+| "Experiments", Korean | A place that records and compares results after a change | A collection of beta features, or a place for A/B tests | Weak |
+| "Experiments" with its sentence, English | An archive of earlier results that one can only read | Nothing noted | Pass |
+
+The reader of the weak label came close with its first answer. Its next guess was the one we had been warned about.
+
+The first reader would open the tab before proposing or making a change to the files that guide agents. The third
+would open it before changing an agent's setup or a check. It also said that the sentence implies that the app does
+not run the tests, which is right. No reader was more than fairly sure.
 
 ## What we changed
 
-PR #4752 shipped the tab as "Experiments" in English and the label glossed
-"Experiment records" in Korean, with decision dce9a005 and a change record.
-The verdict is adopted.
+The tab shipped as "Experiments" in English, with its sentence, and as "Experiment records" in Korean (#4752). A
+decision record, dce9a005, stands beside it.
 
-## What it does not show
+## What this does not show
 
-- **One run per arm.** Each label was read once by one reader; there is no
-  variance, and a second run could read arm B as a pass or arm A as weak.
-- **One model.** Every reader was the same Sonnet model.
-- **Agents, not people.** The readers were language models, not the people
-  who use Atlas.
-- **Labels without the screen.** No reader saw the rendered tab, its rows or
-  its place in the Harness view.
-- **Unequal arms.** Arm C had a lead sentence and arms A and B did not, and
-  arm C was in another language, so its pass is not comparable with A's.
-- **The author built what was measured.** The verdicts come from the lead,
-  whose team also built the tab.
-- The test measures whether a name is understood, not whether the tab is
-  opened before a change.
+- Each label was read once, by the same model. Another run might call the weak label good or a good one weak.
+- The readers were language models, and the people who use the app may read the labels differently.
+- The third reader had a sentence to go by and the first two had none, and its language was another. Its result
+  cannot be compared with theirs.
+- Nobody saw the tab on a screen, with its rows and its place beside the others.
+- The main session judged the answers, and its own helpers had built the tab.
+- We do not know whether anyone opens the tab before changing something.
 
 ## Sources
 
-- The lead session's name-test transcripts, summarized in the
-  lead's record of the runs for this post: every reading, alternative,
-  confidence and verdict.
-- The content-designer brief in the same session: the candidates and the
-  predicted beta-features misreading.
-- [PR #4752](https://github.com/wlsdks/ontology-atlas/pull/4752): the tab,
-  decision dce9a005 and the change record.
-- [Five-second name tests for three rail tabs](2026-12-19-rail-tab-names-five-second-test.md),
-  the earlier test of the same method.
+- The main session's notes on the 3 runs, with every reading, guess and verdict, and the proposal of the agent that
+  writes the app's texts. They are not public.
+- [#4752](https://github.com/wlsdks/ontology-atlas/pull/4752): the tab, decision dce9a005 and the change record. It
+  was merged on 20 December 2026, after the runs.
+- An [earlier test of the same kind](2026-12-19-rail-tab-names-five-second-test.md), for three other tabs.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
+
+Text CC BY 4.0; code MIT.
+
+Git® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it said at its start that the bare Korean label was read as a collection of beta features. By its own table, the reader named that only as another possibility, after a first answer that was close.

@@ -12,7 +12,7 @@ export const runsAgent = (terminal: TaskTerminal): boolean =>
 
 /** Where the task's agent is answered: the terminal it runs in, else the last it ran in. */
 export const agentTerminalOf = ({ terminals }: StartedTask): TaskTerminal | null =>
-  terminals.findLast(runsAgent) ?? terminals.findLast(({ kind }) => kind === 'claude') ?? null;
+  terminals.findLast(runsAgent) ?? terminals.findLast(({ kind }) => kind === 'agent') ?? null;
 
 /** The agent was started and none runs any more. */
 export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is === 'ready' && !terminals.some(runsAgent);

@@ -39,6 +39,7 @@ fn base_line(read: &dyn Fn(&[&str]) -> Option<String>) -> Option<BaseLine> {
 
 const SETTINGS: Settings = Settings {
     program: &agent_programs::ClaudeCode,
+    others: &[&agent_programs::Codex],
     is_granted: |_| true,
     environment: || std::env::vars_os().collect(),
     base_line,

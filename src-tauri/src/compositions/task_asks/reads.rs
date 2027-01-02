@@ -5,6 +5,7 @@ use std::{fs, io};
 use started_work::StartedWork;
 
 use super::checks_of_tasks::ChecksOfTasks;
+use super::codex_models::ModelsOfTasks;
 use super::panel_run::OfTheApp;
 use super::panels::{LinesFor, PanelTalk, Panels, RunKind};
 use super::talks::{HeldTalks, OfTasks};
@@ -28,6 +29,8 @@ impl Reads {
         let talks = Arc::new(HeldTalks::new());
         let app = Arc::new(app);
         ChecksOfTasks::stand_by(&work);
+        let asked = Arc::clone(&app);
+        ModelsOfTasks::stand_by(&work, move |folder| (asked.codex_models)(folder));
         work.tell_talks(Arc::new(OfTasks {
             talks: Arc::clone(&talks),
             app: Arc::clone(&app),

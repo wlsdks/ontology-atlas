@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { talkBoxes, useNoticeWords } from '@/features/talk-box';
+import { programStartedBy } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { agentTerminalOf, hasEnded } from '@/widgets/work-monitor';
 
@@ -21,9 +22,9 @@ export async function sendToAgent(task: StartedTask, words: string, onContinue: 
   }
 }
 
-/** Why the agent did not get it. */
-export function useTroubleWords(): (why: NotAsked) => string {
+/** Why the agent that `command` starts did not get it. */
+export function useTroubleWords(command: string): (why: NotAsked) => string {
   const t = useTranslations('workStatus.left.failed');
-  const wordsOfNotice = useNoticeWords();
+  const wordsOfNotice = useNoticeWords(programStartedBy(command));
   return (why) => (why === 'not-opened' ? t('notOpened') : why === 'in-terminal' ? t('inTerminal') : why === 'not-told' ? t('notTold') : wordsOfNotice(why));
 }

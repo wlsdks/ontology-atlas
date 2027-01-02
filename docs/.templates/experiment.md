@@ -15,16 +15,25 @@ links: []
 
 # {{title}}
 
-## Question
+## In short
 
-## Why it mattered
+What we wanted to know and what we found, with its size, its unit and how often
+it ran. What we do now. Last, the limit that weighs most.
 
-## Method
+## Why we asked
 
-## Results
+## How we tested
+
+## What we found
 
 ## What we changed
 
-## What it does not show
+## What this does not show
 
 ## Sources
+
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on {{date}}, except where it names a later day.
+
+Text CC BY 4.0; code MIT.

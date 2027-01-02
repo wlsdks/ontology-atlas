@@ -1,5 +1,5 @@
 ---
-title: Our reviewer named 2 of 11 escaped defects
+title: An AI review of ten changes named 2 of the 11 defects that had got past us
 doc_type: experiment
 status: historical
 area: agents
@@ -51,131 +51,166 @@ links:
   - 51798a50-bc06-4a3b-88ad-0e2199e1649a
 ---
 
-# Our reviewer named 2 of 11 escaped defects
+# An AI review of ten changes named 2 of the 11 defects that had got past us
 
-## Question
+## In short
 
-Does an agent review see the defects that really reach `main`, and what is it worth paying for? One Claude
-Opus 5.6 review of each of ten such changes named 2 of 11 known defects, for $19.45. A checker
-confirmed 25 serious defects in its reports. On eight ordinary changes a true serious defect
-cost $2.38.
+We wanted to know whether a code review by an AI agent sees the defects that really reach our main branch, and what it
+is worth. We took ten old changes that had let 11 serious defects through, and Claude Opus 5.6 reviewed each one once.
+It named 2 of the 11, for $19.45. But another agent confirmed 25 serious defects in its reports. On eight ordinary
+changes, finding one real serious defect cost $2.38, checks included.
 
-## Why it mattered
+We still do not review every change. A review is now also required when a change makes the app write, commit, delete or
+send something new. Each way of reviewing ran once per change, so small gaps between them may be noise.
 
-[Our replay of four fixes](2026-12-22-replay-of-four-real-fixes.md) counted what a reviewer reported, never
-what it missed. Here the key is defects that shipped.
+## Why we asked
 
-## Method
+Our desktop app, Ontology Atlas, is written by AI agents, and agents review its changes too. In [an earlier
+test](2026-12-22-replay-of-four-real-fixes.md) we had counted what a reviewer reported, and never what it missed. To
+count that, one has to know the defects beforehand. We knew some: those that had got past us and were repaired later.
 
-**Changes.** Of 751 serious mistakes fixed in 60 days, 33 traced to one commit: 1 to 30 days older, 60 to
-1,500 added lines, source of at least 60% of the replaced lines. Eleven had only moved the fault. We took
-the rest in hash order until we had ten changes (four Rust, six screen) with 11 defects: six lost or wrong
-data, three blocked a person, two exposed something. By hand we left out three: a fault from a later
-dependency, one visible only on a rendered screen, one harmless until a later caller. We also left out a
-30-file refactor whose rule was older. The defects lived 5 to 29 days, median ~17.
+## How we tested
 
-**Reviewers.** Each got the tree at that commit, no other history, one prompt and the same tools (read,
-search, shell, write; no `curl`, `gh` or `cargo`), and was not told of a defect. All ran at effort `high`, once
-per change.
+**The changes.** In 60 days we had repaired 751 serious mistakes, and 33 of them could be traced to one earlier commit
+by fixed rules (under "Details"). In eleven of the 33, that commit had only moved the fault. We put the rest in the
+order of a hash of each, so that the order was not our choice, and took changes until we had ten, with 11 defects. We
+left out four by hand, for reasons given under "Details". Six of the defects lost data or made it wrong, three blocked
+a person, and two exposed something. They had lived 5 to 29 days, about 17 in the median.
 
-- One reviewer, our brief: Opus, and Claude Sonnet 5.6.
-- One Opus reviewer, a new brief: list what the change must contain before opening it.
-- Three places, our brief: separate reviewers for the person, for time and machines, and for whoever gains
-  when it fails. Sonnet on all ten; Opus on the four with the weightiest defects, chosen before any score,
-  plus a finisher that checks and joins the three reports.
+**The reviewers.** Each got the code as it stood at that commit, without other history, and was not told that there was a
+defect. All had the same task and tools and ran at effort `high`. We compared these ways:
 
-**Scoring.** Two blind Opus judges had to agree that a finding named the known defect. An Opus checker then
-joined all serious findings, without their authors, and compared them with the old change and `main`.
+- one reviewer with our usual instructions, on Claude Opus 5.6 and on Claude Sonnet 5.6;
+- one Opus reviewer with new instructions, which ask it to list what the change must contain before it opens the change;
+- three reviewers, each with its own viewpoint: the person, time and machines, and whoever gains when the change fails.
+  Sonnet did this on all ten changes. Opus did it on the four with the weightiest defects, which we chose before we saw
+  any score. There a fourth Opus reviewer also checked and joined the three reports.
 
-**Rules.** Each was written before its score; only the first was hashed (23:14 KST, 2026-12-22).
+**The scoring.** Two Opus judges, who did not know which report was whose, had to agree that a finding named the known
+defect. Then an Opus agent took all serious findings, without the names of their authors, joined the same ones, and
+checked each against the old change and against `main`.
 
-| Rule | Result |
-|---|---|
-| Opus names 3 or fewer of 11: replay scores are no evidence of quality | 2: met, against our earlier method |
-| Sonnet within one of Opus: try it as second reader | 1 against 2: met; no trial recorded yet |
-| New brief: two more, or as many for less | 2 each, $0.28 less: met only on paper |
-| Sonnet places: two more, at most 1.3 times the cost | 3 against 2, at 1.21 times: not met |
-| Four weightiest changes: judge Opus ways by true defects per dollar and share found | Split: new brief $0.57 each, places 17 of 19 |
-| Ordinary changes: one true serious defect each, at most $3 per defect | 0.75 at $2.38: not met |
+We wrote a rule for each comparison before we saw its score. Only for the first did we also store a hash of the text,
+so that a later change would show. That one said: if Opus names 3 or fewer of the 11, the scores of our earlier test
+are no evidence of quality.
 
-**Environment.** One Apple M5 Pro Mac, macOS 27.2.1, Claude Code 2.1.355, 2026-12-22 23:14 to 2026-12-23
-00:57 KST, several reviews at once. `main` moved between checks.
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355, from 2026-12-22 23:14 to 2026-12-23
+00:57 KST, with several reviews at once. `main` changed between the checks.
 
-## Results
+## What we found
 
-Of 50 joined serious findings, 44 were true of the old change, 1 was false and 5 stayed undecided. When
-checked, 23 were still on `main`: 21 of the 44 and 2 undecided. The checker called 13 of the 23 rare.
+Opus named 2 of the 11, so our first rule spoke against our own earlier method. No way of reviewing named more than 3.
+The table also counts the true serious findings. Those are the ones that the checking agent confirmed in the old
+change, 44 in all after the same ones were joined. The cost is for all ten changes:
 
-**Ten changes**
-
-| Way | Known, of 11 | True, of 44 | Cost | Per true |
+| Way, on ten changes | Known defects named, of 11 | True serious findings, of 44 | Cost | Cost of a true one |
 |---|---|---|---|---|
 | Opus | 2 | 25 | $19.45 | $0.78 |
-| Opus, new brief | 2 | 28 | $19.17 | $0.68 |
+| Opus, new instructions | 2 | 28 | $19.17 | $0.68 |
 | Sonnet | 1 | 14 | $7.02 | $0.50 |
-| Sonnet, three places | 3 | 25 | $23.52 | $0.94 |
-| Both Opus reviews | 2 | 35 | $38.62 | $1.10 |
-| Opus and Sonnet | 2 | 28 | $26.46 | $0.95 |
+| Sonnet, three viewpoints | 3 | 25 | $23.52 | $0.94 |
+| Both Opus reviews together | 2 | 35 | $38.62 | $1.10 |
+| Opus and Sonnet together | 2 | 28 | $26.46 | $0.95 |
 
-One Opus review cost $0.78 to $3.68, median $2.04. The two Opus reviews shared 18 true findings.
+The reviews did find real defects that we had not known. After joining, all ways together had reported 50 serious
+findings. Of these, 44 were true of the old change, 1 was false and 5 stayed undecided. When we checked, 23 of the 50
+were still on `main`: 21 of the true ones and 2 of the undecided. The checking agent called 13 of the 23 rare.
 
-**The four weightiest changes**
+Counting only the known defects would have made the two Opus reviewers look alike, with 2 each. They had 25 and 28 true
+findings, and shared only 18 of them.
 
-| Way | Known, of 4 | True, of 19 | Undecided | Cost |
+### Three viewpoints on the four weightiest changes
+
+Here the reviewer that looked from the side of the person, and the one that looked for whoever gains, together had
+every true finding that all three had. On these four changes there were 4 known defects and 19 true findings:
+
+| Way, on four changes | Known defects named, of 4 | True, of 19 | Undecided | Cost |
 |---|---|---|---|---|
 | Opus | 1 | 8 | 1 | $7.91 |
-| Opus, new brief | 1 | 13 | 0 | $7.38 |
+| Opus, new instructions | 1 | 13 | 0 | $7.38 |
 | Person | 2 | 13 | 2 | $7.83 |
 | Whoever gains | 1 | 10 | 0 | $6.41 |
 | Time and machines | 0 | 7 | 1 | $7.20 |
-| Person and gains | 2 | 17 | 2 | $14.24 |
+| Person and whoever gains | 2 | 17 | 2 | $14.24 |
 | All three | 2 | 17 | 3 | $21.44 |
-| Finisher's report | 2 | 16 | 2 | $30.02 with the three |
+| Report of the fourth reviewer | 2 | 16 | 2 | $30.02 with the three |
 
-**Eight ordinary changes**, drawn by hash from 483 commits of 14 to 21 December with at least 100 changed
-product lines: 6 true serious defects in five changes, none false, 4 still on `main`, all rare. Reviews cost
-$10.94, checks $3.33.
+The fourth reviewer added no true defect here and lost one.
 
-Everything cost about $131.79: reviews $110.12, judges $5.97, checks $15.70. The lead's own cost was not
-measured.
+### Eight ordinary changes
+
+We also drew eight changes by hash from 483 commits of 14 to 21 December with at least 100 changed lines of product code.
+In five of them the review found 6 true serious defects, and none of its serious findings was false. Four of the defects
+were still on `main`, all rare. The reviews cost $10.94 and the checks $3.33, which is $2.38 for each true defect.
+
+Our mark was one true serious defect for each change, at no more than $3. The price was met and the number was not: it
+came to 0.75 a change.
 
 ## What we changed
 
-- **No review for every slice.** Decision `51798a50`: one is also due when a change makes the app write,
-  commit, delete or send something new.
-- **Sonnet places are not our review.**
-- **Three places stay.** We had proposed "person" and "gains". Another session's exam, on one other change,
-  gave that pair 50.1 of 100 and all three 73.6 (post `2026-12-23-which-places-a-review-needs.md`).
-- **The finisher adds to the three and replaces nothing.** Here it added no true defect and lost one. In that
-  exam it added about 4 points and lost about 7: 70.7 alone, 77.9 with the three. So every due review keeps
-  all findings; only a change that is hard to undo also gets a finisher, and the author sees what it left
-  out. Count what a step adds and what it loses separately.
-- **"High" has a definition** in the reviewer's brief: it loses or misstates a person's data, sends or
-  exposes something without consent, or blocks them. Without one, a reviewer called a send before consent
-  "medium".
-- Repairs of the live findings were on branches, unmerged, at the time of writing.
+- We do not review every part of our work. Decision `51798a50` makes a review due in one more case: when a change makes
+  the app write, commit, delete or send something new.
+- We do not use Sonnet with three viewpoints as our review.
+- We keep three viewpoints. We had proposed to keep two, the person and whoever gains. But [a test of another change by a
+  parallel session](2026-12-23-which-places-a-review-needs.md) gave that pair 50.1 of 100 and all three 73.6.
+- The fourth reviewer adds to the three reports and replaces none of them. In that other test it added about 4 points
+  and lost about 7: its report alone had 70.7, and together with the three 77.9. So every required review keeps all
+  findings. Only a change that is hard to undo also gets a fourth reviewer, and the author sees what it left out.
+- The reviewer's instructions now say what "high" means: the fault loses or misstates a person's data, sends or exposes
+  something without consent, or blocks the person. Without that, one reviewer had called it "medium" when something was
+  sent before consent.
+- Repairs of the defects that were still live stood on branches, not merged, when we wrote this.
 
-Two mistakes to avoid. Counting only known defects made reviewers look alike: 2 and 2, but 25 and 28 true.
-And a shell passed a list of ten changes as one argument, so an arm failed before any model ran.
+## What this does not show
 
-## What it does not show
+- How common defects are. We picked the ten changes because each held one.
+- How much the results vary. Each way ran once per change.
+- All defects. We know only those that these reviews and we ourselves found.
+- A fair test of the two viewpoints, because we chose the pair after we had seen the result.
+- An independent verdict. Reviewers, judges and the checking agent are one model family. The main session, which ran
+  the test, read the code of the first ten live findings and agreed. Coding agents then wrote a failing test for each
+  of these and for the four from the ordinary changes. The one about Windows was not run on Windows. The other 13 of
+  the 23 that were still on `main` were being repaired when we wrote this.
+- What a real defect costs, and so whether $2.38 is cheap.
 
-- **How common defects are.** The ten changes were picked because they held one.
-- **Variance.** One run per way and change; small gaps may be noise.
-- **All defects.** The key holds only what these reviews and we found.
-- **A fair test of the pair.** We chose it after seeing the result.
-- **An independent verdict.** Reviewers, judges and checker are one model family. The lead read the code of
-  the first ten live findings and agreed. Builders then made a failing test for each of them and for the
-  four of the sample; the one about Windows was not run on Windows. The 13 found last were still being
-  repaired.
-- **What a real defect costs**, so not whether $2.38 is cheap.
+## Details
+
+**How a mistake was traced to a commit.** The commit had to be 1 to 30 days older than the repair, have 60 to 1,500 added
+lines, and be the source of at least 60% of the lines that the repair replaced. Of the ten changes, four were in Rust and
+six in the screens. By hand we left out a fault from a later dependency, one that shows only on a drawn screen, one that
+did no harm until a later caller came, and a rewrite of 30 files whose rule was older.
+
+**Tools.** The reviewers could read, search, run a shell and write, without `curl`, `gh` or `cargo`.
+
+**All rules and how they came out.** Each was written before its score. Only the first was also fixed by a hash, at 23:14
+KST on 2026-12-22.
+
+| Rule | Result |
+|---|---|
+| If Opus names 3 or fewer of 11, scores of the earlier test are no evidence of quality | It named 2. Met, against our earlier method |
+| If Sonnet comes within one of Opus, try it as a second reader | 1 against 2. Met, and no trial is recorded yet |
+| The new instructions have to name two more, or as many for less money | 2 each, for $0.28 less. Met only on paper |
+| Sonnet with three viewpoints has to name two more, at no more than 1.3 times the cost | 3 against 2, at 1.21 times. Not met |
+| On the four weightiest changes, judge the ways with Opus by true defects for the money and by the share they found | Split. The new instructions paid $0.57 for each, and three viewpoints found 17 of 19 |
+| On ordinary changes, one true serious defect each, at no more than $3 | 0.75 each, at $2.38. Not met |
+
+**Cost.** Everything cost about $131.79: $110.12 for the reviews, $5.97 for the judges and $15.70 for the checks. The cost
+of the main session was not measured. One Opus review cost $0.78 to $3.68, with a median of $2.04.
+
+**A failed start.** A shell passed our list of ten changes as one argument, so one of the ways failed before any model
+ran.
 
 ## Sources
 
-The dated plan, key, reviews, judge and checker answers, transcripts and scripts are in the local run
-archive. Counts and costs were recomputed from the raw answers. The exam's figures come from the other
-session.
+- The dated plan, the list of known defects, the reviews, the answers of the judges and of the checking agent, the
+  transcripts and the scripts. They are in our local archive of runs, which is not public. We computed counts and costs
+  again from the raw answers.
+- The figures of the other test come from the session that ran it.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-23, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

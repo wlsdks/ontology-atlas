@@ -1,5 +1,5 @@
 ---
-title: A planner that read strangers' reports
+title: A planner that read 200 user reports scored higher, but nearly all from one sentence
 doc_type: experiment
 status: historical
 area: agents
@@ -45,103 +45,122 @@ environment:
   base_commit: none
 ---
 
-# A planner that read strangers' reports
+# A planner that read 200 user reports scored higher, but nearly all from one sentence
 
-## Question
+## In short
 
-Does a planner that has read 200 public reports by strangers name other people's troubles better
-than one working from its own knowledge? On paper yes: its ten troubles covered 34.4 % of 120 later
-reports when three contexts read from different places, 27.8 % when one planner read, and 20.3 %
-unread. The first passes our frozen rule. We still did not take it up, because nearly all of the
-gain sits in one sentence.
+An agent plans our features, and it never meets a user. We wanted to know whether it names other people's troubles
+better after it has read 200 public reports by strangers. Its lists of ten troubles covered 20.3% of 120 later
+reports without the reading, 27.8% when one planner had read them, and 34.4% when three copies had read them from
+different viewpoints.
 
-## Why it mattered
+The last figure passed the rule we had set beforehand. We still changed nothing, because nearly all of the gain
+comes from a single sentence, which our rule did not guard against. Each way ran only three times, and one of the
+three runs with three copies fell below every run without reading.
 
-Our planner can reason, but it meets no users. If reading what strangers wrote helped, it would
-belong before every plan.
+## Why we asked
 
-## Method
+The planning agent can reason about what people need, but it has nobody to ask. If it helps to read what strangers
+wrote, that should happen before every plan.
 
-- **Read**: the 200 issue reports with the most reactions on the public GitHub tracker
-  anthropics/claude-code, May to October 2026.
-- **Scored on**: 120 reports from another tracker, openai/codex, drawn by a fixed seed from 246 with
-  at least 4 reactions, all from 1 November 2026 or later, after the model's knowledge ends.
+## How we tested
 
-Every arm got the same task: name the ten troubles that people who hand work to coding agents most
-want gone, one concrete sentence each. Each ran three times, without web access.
+Every planner got the same task: name the ten troubles that people who hand work to coding agents most want gone, in
+one concrete sentence each. Each way ran three times, without access to the web:
 
-| Arm | What it had |
+| Way | What the planner had |
 |---|---|
-| Own | Its own knowledge |
-| Read | One planner that read the 200 reports |
-| Places | Three contexts that read them, from the person's day, six months later, and a doubter's view; a fresh planner read their notes |
+| Own knowledge | Nothing else |
+| One reader | It read the 200 reports itself |
+| Three readers | Three copies read the reports, each from another viewpoint: the person's day, six months later, and someone who doubts. A fresh planner then read their notes |
 
-A matcher that did not know the arm said, for each of the 120, which sentence named that person's
-own trouble, or none. The score is the share covered.
+The 200 reports were the ones with the most reactions on the public issue tracker of Claude Code
+(anthropics/claude-code), from May to October 2026. We scored the lists on another tracker, the one of Codex
+(openai/codex). There we drew 120 of the 246 reports with at least 4 reactions, by a fixed seed. All were from 1
+November 2026 or later, after the model's knowledge ends.
 
-**The rule, frozen first**: strangers help if read or places averages at least 10 points above own,
-and stays above it in 95 % of 2,000 redraws of the reports. As a control, a deliberately vague list
-("it costs too much") had to stay at 15 % or less.
+For each of the 120 reports, a matching agent said which of the ten sentences named that person's own trouble, or
+that none did. It did not know how the list had been made. The score is the share of reports that a list covers.
 
-Environment: one Mac, `claude -p` without tools on Opus 5.6, planners at effort high, matcher at
-medium, 2026-12-22, about 23:09 to 23:14 KST.
+We fixed the rule beforehand. Reading helps if one of the two ways with reading averages at least 10 points more
+than own knowledge, and stays above it in 95% of 2,000 random redraws of the reports. As a check of the matching
+agent, a list of deliberately vague sentences, such as that it costs too much, had to stay at 15% or less.
 
-## Results
+**Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, `claude -p` without tools on Opus
+5.6. The planners ran at effort high and the matching at medium, on 22 December 2026 from about 23:09 to 23:14
+Korean time. We did not measure the load.
 
-**The first matcher failed its control.** The vague list covered 56.7 %, more than any list written
-from the planner's own knowledge, so that round was not used. The lists stayed as written. A stricter
-matcher asked whether a builder who removed exactly what the sentence says would have removed this
-person's trouble. The vague list then covered 0 %.
+## What we found
 
-| Arm | Three runs, % | Mean | Above own in redraws |
+The first matching failed its check. The vague list covered 56.7% of the reports, more than any list written from
+own knowledge, so we threw that matching away and kept the lists. A stricter one asked whether somebody who removed
+exactly what the sentence says would have removed this person's trouble. With that the vague list covered 0%, and
+the three ways came out as follows. The figures are shares of the 120 reports, and the last column says in how many
+of the 2,000 redraws the way stayed ahead:
+
+| Way | The three runs, % | Mean, % | Above own knowledge in the redraws |
 |---|---|---|---|
-| Own | 20.0, 20.0, 20.8 | 20.3 | |
-| Read | 31.7, 30.0, 21.7 | 27.8 | 94.2 % |
-| Places | 43.3, 14.2, 45.8 | 34.4 | 100 % |
+| Own knowledge | 20.0, 20.0, 20.8 | 20.3 | |
+| One reader | 31.7, 30.0, 21.7 | 27.8 | 94.2% |
+| Three readers | 43.3, 14.2, 45.8 | 34.4 | 100% |
 
-- **By the rule, places passes** (14.2 points above own) and read does not (7.5).
-- **One of the three places runs fell below every own run**, 14.2 against 20.0. The redraws shuffle
-  reports, not runs, so they do not see this.
-- **One sentence carries the gain.** All three read lists and two of three places lists say that an
-  update removed or changed something the person relied on. It alone matched 16 to 27 of the 120.
-  No own list has it. Without it, places averages 26.0 reports (21.7 %) and read 16.3 (13.6 %);
-  own has 24.3 (20.3 %).
-- **Without each list's two broadest sentences the arms nearly meet**: own 8.7 reports, read 9.7 and
-  places 11.3 of 120.
+Three readers pass the rule, with 14.2 points more than own knowledge (from the means before rounding). One reader
+does not, with 7.5 points. Yet one of the three runs with three readers got 14.2%, below every run without reading.
+The redraws change the reports and not the runs, so they do not show this.
 
-It cost $21.65: $13.00 for the lists and the first matching, $1.55 to try the strict matcher and
-$7.10 to use it.
+### One sentence carries the gain
+
+All three lists by one reader, and two of the three lists by three readers, say that an update removed or changed
+something the person relied on. That sentence alone matched 16 to 27 of the 120 reports. No list from own knowledge
+has it. Without it, three readers are barely ahead of own knowledge, and one reader falls below it:
+
+| Way | Reports covered without that sentence, mean of 120 | Share |
+|---|---|---|
+| Own knowledge, which never had it | 24.3 | 20.3% |
+| One reader | 16.3 | 13.6% |
+| Three readers | 26.0 | 21.7% |
+
+When we took the two broadest sentences out of every list, the three ways nearly met: 8.7 reports for own knowledge,
+9.7 for one reader and 11.3 for three.
 
 ## What we changed
 
-**Nothing in the planner's way of working.** This departs from our own frozen rule, and we looked for
-the reason after seeing the result. The rule had no test of how the gain is spread over a list. The
-next one needs a limit on what one sentence may contribute, and more runs an arm.
+Nothing in the way the planning agent works. That departs from our own rule, and we looked for the reason only after
+we had seen the result. The rule had no test of how the gain is spread over a list. The next one needs a limit on
+what one sentence may contribute, and more runs for each way.
 
-Both safeguards, the vague list and scoring on another tracker, came from
+Both safeguards, the vague list and the scoring on another tracker, came from
 [a fresh reader that questioned the plan](2026-12-22-asking-what-a-plan-takes-for-granted.md).
 
-## What it does not show
+## What this does not show
 
-- **It does not show that reading strangers is useless.** The sentence about updates names a real,
-  frequent trouble that the planner's own knowledge missed three times of three. Whether one such
-  find is worth the reading was not tested.
-- **Three runs an arm**, and the places runs differ by 31.7 points.
-- **Dropping sentences is rough.** The matcher named one sentence a report, so some dropped reports
-  might have matched another.
-- **Coverage is not a better plan.** No plan was written from these lists.
-- **Reports with many reactions are not all users**, and nothing here compares the two products.
-- Both matchers and the planner are the same model. No person checked the matches. Load was not
-  measured.
+- It does not show that reading strangers is useless. The sentence about updates names a real and frequent trouble
+  that the planner's own knowledge missed three times of three. Whether one such find is worth the reading, we did
+  not test.
+- Each way ran three times, and the runs with three readers lie 31.7 points apart.
+- Taking sentences out is rough. The matching named one sentence for each report, so some of the reports that we
+  dropped might have matched another.
+- A list that covers more reports is not yet a better plan. No plan was written from these lists.
+- Reports with many reactions do not stand for all users, and nothing here compares the two products.
+- The planners and the matching agents are the same model, and no person checked the matches.
+
+## Details
+
+All of it cost $21.65: $13.00 for the lists and the first matching, $1.55 to try the strict matching and $7.10 to
+use it.
 
 ## Sources
 
-- The local experiment archive: `RULE.md`, `premise.md`, `run.mjs`, `strict.mjs`, `result.json`,
-  `result-strict.json` and the raw answers. Coverage and the counts without broad sentences were
-  recomputed from the raw answers.
-- Script output in the session transcript: the redraws and the costs.
-- The public issue trackers named above. No report is quoted.
+- Our local archive of the experiment, which is not public: the rule, the questions put to the plan, the scripts,
+  both results and the raw answers. We counted the coverage, and the figures without the broad sentences, again from
+  the raw answers.
+- The output of the scripts in the transcript of the session: the redraws and the costs.
+- The two public issue trackers named above. This post quotes no report.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-22, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

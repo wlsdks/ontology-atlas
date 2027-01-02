@@ -1,5 +1,5 @@
 ---
-title: Three places in three contexts beat one walk
+title: On one change, three reviewers with one viewpoint each beat one reviewer with all three
 doc_type: experiment
 status: historical
 area: formation
@@ -43,101 +43,123 @@ environment:
   base_commit: "0448f5a60891b3d98e40a25b3e3cdfbcd1d621b7"
 ---
 
-# Three places in three contexts beat one walk
+# On one change, three reviewers with one viewpoint each beat one reviewer with all three
 
-## Question
+## In short
 
-Does it take three separate reviewers to look at a change from three places, or can one
-reviewer walk through the same places in turn? On one change, with the answer key fixed
-first, one reviewer scored 46.4 of 100, one reviewer walking three places 57.0, and three
-contexts with a finisher 70.9. The team cost $12.50 a review against $3.38 and $4.96.
+Code can be reviewed from several viewpoints, such as the person who uses it or an attacker who gains when it fails.
+We wanted to know whether that takes several AI reviewers or one can do it in turn. On one change, with the list of
+faults fixed beforehand, a single reviewer scored 46.4 of 100 on average. One reviewer who took three viewpoints in
+turn scored 57.0. Three reviewers with one viewpoint each, and a fourth agent that joined their reports, reached 70.9.
+Each way ran three times.
 
-## Why it mattered
+The team cost $12.50 a review, against $4.96 and $3.38. We adopted it, at first only for changes that cannot be taken
+back. All this rests on one change.
 
-A [pilot](2026-12-22-five-ways-to-review-one-change-pilot.md) the same day had favoured
-three places over three copies of one brief. Its full mark was counted from the reports it
-scored, and each team ran once. It asked for a fixed key, three runs an arm and two judges.
+## Why we asked
 
-## Method
+Some changes to our desktop app are reviewed by an AI agent before they are merged. The same day,
+[a pilot](2026-12-22-five-ways-to-review-one-change-pilot.md) had favoured three reviewers with different viewpoints
+over three that all worked from the same instructions.
 
-The change sets up a person's first coding agent. Every arm had the same model, reviewer
-brief, repository copy with its commits, and limit of 14 findings.
+The pilot had two weaknesses. Its list of faults was drawn up from the very reports it then scored, and each team ran
+only once. It asked for a test with a fixed list, three runs of each way, and two judges.
 
-| Arm | What it is |
+## How we tested
+
+The change under review sets up a person's first coding agent. Every reviewer had the same model, the same
+instructions, a copy of the repository with its commits, and a limit of 14 findings.
+
+| Way | What it is |
 |---|---|
-| One | One reviewer, the plain task |
-| Walk | One context told to go through the change from each place, write each pass down, then finish |
-| Team | Three contexts, one place each, then a fresh finisher that reads their reports and opens the code |
+| One reviewer | One agent with the plain task |
+| One reviewer, three viewpoints | One agent told to go through the change from each viewpoint, write each pass down, and then finish |
+| Team | Three agents, one viewpoint each. Then a fresh agent reads their reports, opens the code and writes the final one |
 
-The places are the person, time and machines, and whoever gains if the change fails. Each
-arm ran three times; no team shared a member with another.
+The three viewpoints are the person who uses the app, time and machines, and whoever gains if the change fails. Each
+way ran three times, and no two teams shared a member.
 
-**The key was frozen before these runs**: 51 faults, 88 points, weights of 1 (19 faults),
-2 (27) and 3 (5). Two judges marked hidden reports, each in its own order, 1, a half or 0
-for each fault. A false claim cost 2 points. Scores average the judges and are shares of
-100. The rule was also frozen: ranges that overlap show no difference, and the team is
-used only if it stands clear of the walk.
+The list of faults was fixed before these runs. It holds 51 faults worth 88 points: 19 faults of weight 1, 27 of
+weight 2 and 5 of weight 3. Two judges marked the reports without knowing who had written them, each in an order of
+its own. A fault earned its full weight, half of it or nothing, and a false claim cost 2 points. The scores below are
+averages of the two judges, as shares of 100.
 
-Environment: one Mac, `claude -p` in Claude Code 2.1.355 on Opus 5.6. Reviewers and
-finishers ran at effort xhigh, as their brief then said. The snapshot held 12,857 files;
-runs ended between 22:26 and 22:52 KST on 2026-12-22.
+We had also fixed how to decide. Overlapping ranges mean that no difference was shown, and the team is used only if
+its range stands clear of the single reviewer with three viewpoints.
 
-## Results
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355 (`claude -p`) with Claude Opus 5.6.
+The reviewers and the joining agents ran at effort `xhigh`, as their instructions then said. The copy held 12,857
+files, and the runs ended between 22:26 and 22:52 KST on 2026-12-22. We did not measure the load.
 
-| Arm | Three runs | Mean | Mean cost | Minutes |
+## What we found
+
+The team met the condition. Its lowest run, 69.6, is above the highest run of the single reviewer with three
+viewpoints, 62.5. Scores are shares of 100, and each way has three runs:
+
+| Way | Score of each run | Mean | Mean cost | Minutes |
 |---|---|---|---|---|
-| One | 43.8, 46.6, 48.9 | 46.4 | $3.38 | 5.2 to 6.4 |
-| Walk | 46.6, 61.9, 62.5 | 57.0 | $4.96 | 8.9 to 10.4 |
+| One reviewer | 43.8, 46.6, 48.9 | 46.4 | $3.38 | 5.2 to 6.4 |
+| One reviewer, three viewpoints | 46.6, 61.9, 62.5 | 57.0 | $4.96 | 8.9 to 10.4 |
 | Team | 69.6, 70.5, 72.7 | 70.9 | $12.50 | 13.5 to 14.6 |
 
-Team minutes are the slowest member plus the finisher, as if the three start together.
+The minutes of the team are those of its slowest reviewer plus the joining agent, as if the three had started
+together.
 
-- **The team stands clear of the walk**: its lowest run, 69.6, is above the walk's
-  highest, 62.5.
-- **The walk does not stand clear of one reviewer.** One of its three runs scored 46.6,
-  inside the single reviewer's range. We have no explanation for that run.
-- **No judge found a false claim** in any report.
-- **Outside the key**, the judges accepted 0 or 1 new fault in a single report, 2 to 4 in
-  a walk and 4 or 5 in a team's. These add no points.
-- **The judges gave the same mark in 455 of 459 cells.** Before opening the key, both had
-  put the same two team reports in their first two places.
+Whether the three viewpoints help a single reviewer stays open. Two of its runs scored well above the plain reviewer,
+but the third scored 46.6, inside the plain reviewer's range. We have no explanation for that run.
 
-The nine reviews cost $62.51, judges excluded.
+No judge found a false claim in any report. The judges also accepted some true faults that were not on the list, which
+add no points: 0 or 1 in a report of the plain reviewer, 2 to 4 with three viewpoints, and 4 or 5 in a team's.
+
+The two judges gave the same mark in 455 of 459 cases. Before they saw the list of faults, both had already put the
+same two team reports in the first two places.
+
+The nine reviews cost $62.51, without the judges.
 
 ## What we changed
 
-Commit 6cc06a83f9 adds the formation to the merge skill as its guide on reviewing by
-places. It is for one-way changes only, such as a public contract or what an agent may
-write, where a missed fault cannot be taken back. Other due reviews keep one reviewer.
+Commit 6cc06a83f9 makes the team our way to review a change that cannot be taken back, such as a public contract or
+what an agent may write. Every other change that needs a review kept one reviewer at this point. Two later tests moved
+that line. In the first, one reviewer that got the viewpoints one message at a time scored 63.1 against 70.7 for the
+team, whose reports new judges had marked again, and since then every review that we require goes to the team. In the
+second, no pair of viewpoints scored more than 64.0 where all three scored 73.6, so we keep three. The 73.6 counts
+everything that the three reports hold together, which is why it is above the 70.9 of the team's final report. The
+main session, the agent that hands out the work, now joins the reports and drops nothing. The fourth agent is added
+only where a change cannot be taken back. The Follow-up lines at the end link both tests. They say "places" for the
+viewpoints, "finisher" for the fourth agent and "one-way changes" for those that cannot be taken back.
 
-## What it does not show
+## What this does not show
 
-- **One change.** The claim is limited to it: nothing here says the order holds elsewhere.
-- **The key leans towards teams.** It was collected from eight earlier reviews of this
-  change, some made by teams with these same places. Our record puts 15 to 16 % of the
-  earlier pool as found only by such arms.
-- **The team spent about 2.5 times the walk's money.** No arm here gave one reviewer that
-  budget, or ran three copies without places, so contexts, money and the finisher are not
-  separated.
-- **Blinding slipped.** Three team reports mentioned "report 1" and the like in six lines.
-  They were removed within three minutes of the judges' start; a judge may have seen some.
-- **Effort.** The reviewer brief on the branch now says high. That setting was not tested.
-- **Half the plan did not run.** A second subject, a product plan, was stopped before any
-  report was scored; [its key had been found to pay form](2026-12-22-a-ruler-that-paid-obedience.md).
-  The money those runs spent was not recorded.
-- The judges are the same model as the reviewers. Load was not measured.
+- This is one change, and we claim nothing beyond it.
+- The list of faults leans towards teams. It was collected from eight earlier reviews of this change, and some of
+  those came from teams with these same viewpoints. By our record, 15 to 16% of what those reviews had found came only
+  from such teams.
+- We cannot say what made the team better. It spent about 2.5 times the money of the single reviewer with three
+  viewpoints. No single reviewer got that budget, and no three reviewers ran without viewpoints, so separate agents,
+  money and the joining step cannot be told apart.
+- The judging was not fully blind. Six lines in three team reports mentioned "report 1" and the like. We removed them
+  within three minutes of the judges' start, and a judge may have seen some.
+- The reviewers' instructions have since gone down to effort `high`, which was not tested here.
+- Half of the test did not run. A second part of the test, on a product plan, was stopped before any report was
+  scored, because [its list had turned out to pay for form](2026-12-22-a-ruler-that-paid-obedience.md). What those
+  runs cost was not recorded.
+- The judges are the same model as the reviewers.
 
 ## Sources
 
-- The local experiment archive: `exam-walk.md` (frozen rule), `exam.mjs`, `exam-setup.mjs`,
-  `exam-blind.mjs`, `exam-score.mjs`, the frozen key, both judges' marks and the run logs.
-  Scores, costs and minutes were recomputed from these.
-- The running record, `results.md`: the blinding slip and the 15 to 16 %.
+- The local experiment archive, which is not public: the rule as fixed, the scripts that set up, ran, blinded and
+  scored the test, the list of faults, the marks of both judges, and the logs of the runs. Scores, costs and minutes
+  were computed again from these.
+- The running notes of the experiment, for the lines that gave the teams away and for the 15 to 16%.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-22, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 
 Follow-up (2026-12-23): one reviewer sent the places one message at a time scored 63.1 against 70.7 for the team, marked again by new judges, and every due review now goes to the team, no longer only one-way changes [newer post](2026-12-23-one-reviewer-led-place-by-place.md).
 
 Follow-up (2026-12-23): no pair of places kept more than 64.0 points where all three found 73.6, so three stay; the lead now joins their reports and drops nothing, and the finisher, whose report alone scored 70.7 to 70.9 but named a few faults no place had, is added for one-way changes only [newer post](2026-12-23-which-places-a-review-needs.md).
+
+Reworded (2027-01-02): the first version is in the repository's history.

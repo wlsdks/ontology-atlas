@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-use strict; use JSON::PP; use IPC::Open2; use POSIX qw(strftime); use File::Path qw(make_path); use Time::HiRes qw(sleep gettimeofday); $| = 1;
+use strict; use JSON::PP; use IPC::Open2; use POSIX qw(strftime); use File::Path qw(make_path); use Cwd qw(getcwd); use Time::HiRes qw(sleep gettimeofday); $| = 1;
+if (($ARGV[0] // "") eq "--version") { print "codex-cli 0.180.0\n"; exit 0 }
+if (($ARGV[0] // "") eq "login") { print "Logged in using ChatGPT\n"; exit 0 }
 my $home = $ENV{HOME}; my $json = JSON::PP->new->canonical;
 sub held { my ($file) = @_; open(my $in, "<", "$home/$file") or return undef; local $/; <$in> }
 sub note { my ($name, $text) = @_; open(my $out, ">", "$home/writing") or die; print $out $text; close $out; rename "$home/writing", "$home/$name" }
@@ -19,7 +21,7 @@ my $file = "$day/rollout-2026-12-27T10-00-00-$session.jsonl"; my $wire = JSON::P
 sub keep { my ($line) = @_; my ($seconds, $micros) = gettimeofday;
   $line->{timestamp} //= strftime("%Y-%m-%dT%H:%M:%S", gmtime $seconds) . sprintf(".%03dZ", $micros / 1000);
   open(my $out, ">>", $file) or die; print $out $wire->encode($line) . "\n"; close $out }
-keep({ type => "session_meta", payload => { id => $session, session_id => $session, cwd => "/work" } });
+keep({ type => "session_meta", payload => { id => $session, session_id => $session, cwd => getcwd(), source => "cli" } });
 my $n = 0; for my $line ($runs ? split(/\n/, held("reports") // "") : ()) {
   my $told = $wire->decode($line);
   if ($told->{waits_for}) { sleep 0.01 until -e "$home/$told->{waits_for}"; next }

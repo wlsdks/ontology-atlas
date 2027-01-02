@@ -56,7 +56,7 @@ uuid = { version = "1", features = ["serde", "v4"] }
 [dev-dependencies]
 masked-words = { path = "../masked-words", features = ["test-hooks"] }
 # A program to start. The tests alone know which.
-agent-programs = { path = "../agent-programs" }
+agent-programs = { path = "../agent-programs", features = ["test-hooks"] }
 proptest = "1"
 tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 terminal-host = { path = "../terminal-host", features = ["test-hooks"] }

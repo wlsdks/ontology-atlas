@@ -5,6 +5,8 @@
 //! A conversation has one of two forms from its first line on: the later one keeps each thing whole and names
 //! its turn, the one before it keeps the words of both sides alone.
 
+use std::path::PathBuf;
+
 use agent_talk::{Ended, FailedBy, SaidAt, StepState};
 use atlas_contract::Moment;
 use serde::Deserialize;
@@ -24,6 +26,8 @@ pub(super) enum Holds {
         session: String,
         /// `false` where it goes on from another conversation, whose words stand in another file.
         is_whole: bool,
+        folder: Option<PathBuf>,
+        is_a_persons: bool,
     },
     TurnBegins {
         turn: String,
@@ -84,6 +88,10 @@ struct SessionMeta {
     id: String,
     forked_from_id: Option<Value>,
     history_base: Option<Value>,
+    cwd: Option<PathBuf>,
+    parent_thread_id: Option<Value>,
+    #[serde(default)]
+    source: Value,
 }
 
 #[derive(Deserialize)]
@@ -204,6 +212,8 @@ pub(super) fn read(line: &[u8]) -> Option<Line> {
             Holds::Begins {
                 session: meta.id,
                 is_whole: meta.forked_from_id.is_none() && meta.history_base.is_none(),
+                folder: meta.cwd,
+                is_a_persons: meta.parent_thread_id.is_none() && meta.source == "cli",
             }
         }
         "event_msg" => of_an_event(serde_json::from_value(payload).ok()?)?,

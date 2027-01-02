@@ -1,7 +1,7 @@
 //! Whether one conversation runs now, for whoever is about to go on with it. It is the same read on the same pace
 //! as the pages': nothing is asked that they would not ask.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
@@ -20,6 +20,15 @@ use crate::operations::WorkStatusAgentSessions;
 /// `false` also where nobody can tell: the read is switched off or under way, or the list names no such session.
 pub fn runs_now(running: &Running, session: &str) -> bool {
     agents_after_a_read(running).is_some_and(|agents| held(session, &agents))
+}
+
+/// Whether an agent that `command` starts has `folder` as its own, for one that keeps no list of what it has open.
+/// It may have the folder's conversation open. `false` also where nobody can tell.
+pub fn stands_in_now(running: &Running, command: &str, folder: &Path) -> bool {
+    let budget = Budget::of(<WorkStatusAgentSessions as Fetch>::DEADLINE);
+    let agents = running.agents_anew(&budget);
+    let agents = agents.ok().and_then(agent_processes::of_now);
+    agents.is_some_and(|agents| agent_processes::stands_in(&agents, command, folder))
 }
 
 /// A conversation whose program ended while Atlas read the list.

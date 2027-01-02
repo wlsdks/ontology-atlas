@@ -189,7 +189,7 @@
     "takeTurns": {
       "name": "Take turns on heavy commands",
       "description": "Do not start a whole-repository build or test while another session runs one",
-      "body": "Before a build, a full test run or a type check of the whole repository, check whether this Mac is busy: if the 1-minute load from `uptime` is above the number of cores, run only the checks your change needs, or wait. When the repository's scripts take a shared lock, run heavy commands through it."
+      "body": "Before a build, a full test run or a type check of the whole repository, check whether this Mac is busy: if the 1-minute load from `uptime` is above the number of cores, run only the checks your change needs, or wait. When the repository's scripts take a shared lock, run heavy commands through it. Hold the lock only while the command builds, and give it back before the tests run, so that no other session waits for your tests."
     }
   },
   "notice": {

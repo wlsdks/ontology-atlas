@@ -1,5 +1,5 @@
 ---
-title: A design trio and one maker draw level
+title: A design team of three agents beat one agent 10 times and lost 10, at 2.3 times the cost
 doc_type: experiment
 status: historical
 area: formation
@@ -47,59 +47,103 @@ environment:
   base_commit: "6bc3f7bfc15f3d3e5ca61791caa59a61a67bebf9"
 ---
 
-# A design trio and one maker draw level
+# A design team of three agents beat one agent 10 times and lost 10, at 2.3 times the cost
 
-## Question
+## In short
 
-Does a page section get better when three roles draft it before it is built? We could not show
-it. Across two wordings of the judge's question, the team's sections were preferred to one
-maker's 10 times and lost 10 times. Against one maker given about the same money it was also
-10 to 10. The team cost $47.74 for five sections, one maker $20.85.
+We wanted to know whether a section of a web page gets better when three agents draft it before it is built. For
+five sections, a judging agent compared the team's version with that of a single agent. It preferred the team 10
+times and the single agent 10 times. The team cost $47.74 and the single agent $20.85. A single agent with about as
+much money as the team also came out at 10 to 10.
 
-## Why it mattered
+So we could not show that the team earns its price, and we claim no winner. Each way made only one page for each
+section, so a small advantage would have stayed hidden, and no person judged.
 
-The team was our set way of drawing pages. It costs more, so it should earn that.
+## Why we asked
 
-## Method
+AI agents draw and build the pages for our app, Ontology Atlas, which keeps a map of a codebase. At that time, a
+team of agents was our fixed way to draw a page. A team costs more than one agent, so it should earn that.
 
-Five sections of one product web page, one page an arm for each section:
+## How we tested
 
-| Arm | What it is |
+We had five sections of one web page about a product made in three ways. All had the same material, model and rules:
+
+| Way | Who made the section |
 |---|---|
-| Team | A planner, a content designer and a designer draft alone; the designer builds; a fresh critic names up to five faults; the designer finishes |
-| One | One agent does the whole job |
-| One, same money | That agent's session resumed for two to four more rounds, until it had spent about what the team had |
+| Team | Three agents, for planning, text and design, each write a draft alone. The designer builds the section, a fresh agent names up to five faults, and the designer finishes it |
+| One agent | One agent does the whole job |
+| One agent, same money | The same agent goes on for two to four more rounds, until it has spent about as much as the team |
 
-All had the same material, model and rules.
+A judging agent saw two versions of a section, as pictures and text, without knowing who had made them. It saw each
+pair in both orders. Before it was allowed to judge, it had to pass a check: refuse a hollow copy of a page, and
+call a copy equal that differed only in its accent colour. It did both 6 times of 6.
 
-A blind judge saw two versions of a section as pictures and text, in both orders. It first
-had to refuse a hollow copy of a page and call a copy with another accent colour equal; it
-did both 6 times of 6. The frozen rule: the team is worth its money if preferred in more than
-60 % of decided judgements against **both** others.
+The rule was fixed beforehand. The team is worth its money if it is preferred in more than 60% of the decided
+judgements, against **both** of the others.
 
-The first wording asked which version the judge would rather have met. The same evening
-[a test on real readers](2026-12-22-a-ruler-that-paid-obedience.md) showed that asking what
-people would do predicts them better. So a second wording asked after which version more of a
-hundred developers would try the app. It passed the same 12 checks, and all pairs were judged
-again. We had said beforehand that nothing is claimed where the wordings differ.
+We first asked the judge which version it would rather have met. The same evening,
+[a test against real readers](2026-12-22-a-ruler-that-paid-obedience.md) showed that an agent agrees with people
+more often when it is asked what people would do. So we wrote a second question: after which version would more of a
+hundred developers try the app? With it the judge passed the same 12 checks and judged all pairs again. We had said
+beforehand that we would claim nothing where the two questions gave different answers.
 
-Environment: one Mac, `claude -p` in Claude Code 2.1.355 on Opus 5.6 at effort high, a
-snapshot of 13,308 files, 2026-12-22, ending 23:09 KST.
+**Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, `claude -p` in Claude Code
+2.1.355, Opus 5.6 at effort high, and a copy of the repository with 13,308 files. The run was on 22 December 2026
+and ended at 23:09 Korean time. We did not measure the load.
 
-## Results
+## What we found
 
-| Team against | First wording | Second wording | Together |
+The team missed the mark of 60% against both others. The two questions also leaned in opposite ways. Each cell gives
+the judgements that the team won and lost:
+
+| The team against | First question | Second question | Together |
 |---|---|---|---|
-| One | 6 to 4 | 4 to 6 | 10 to 10 |
-| One, same money | 4 to 6 | 6 to 4 | 10 to 10 |
+| One agent | 6 to 4 | 4 to 6 | 10 to 10 |
+| One agent, same money | 4 to 6 | 6 to 4 | 10 to 10 |
 
-**No difference shown.** The two wordings lean opposite ways in both comparisons.
+The section mattered more than the way it was made. Each section was judged eight times, and the team won 8, 6, 5, 1
+and 0 of them. With one page for each way and section, we cannot say whether that comes from the subject or from the
+luck of one run.
 
-**The section mattered more than the formation.** Of eight judgements a section, the team won
-8, 6, 5, 1 and 0. With one page an arm we cannot say whether that is the subject or the luck
-of one run.
+For all five sections the team cost $47.74 and one agent $20.85, which is 2.3 times as much. In single sections it
+was 2.0 to 3.1 times. The agent with the same money spent $48.93.
 
-| Section | Team | One | Ratio | One, same money |
+### Keeping track of every draft line did not help
+
+The fresh agent had named 25 faults in the team's pages, and for 11 or 12 of them a draft had already held the
+answer. So on three new sections the designer kept a list. Each must-have and each warning of the drafts got one
+line that said where it went, or why it was dropped.
+
+We compared these pages with pages made from the same drafts without the list. To be adopted, the list had to win at
+least 4 of 6 judgements. It got 3 to 3 with the first question, and 2 to 3 with one tie with the second. After the
+shared drafts, the pages with the list cost $18.85 and the others $16.19.
+
+## What we changed
+
+We did not adopt the list. After the first question we had noted that one agent with the team's money does better,
+and we withdrew that.
+
+The instructions of our agents still named the team for interface work when this post was written. The test did not
+cover screens of the app.
+
+## What this does not show
+
+- Twenty judgements a comparison are only five pairs of pages, each seen four times. A large and steady advantage
+  could have shown, a small one could not.
+- It does not show that the team and one agent are equally good.
+- No person judged. The judge is the same model as the makers, and its agreement with readers was measured on
+  headlines and not on pages.
+- We wrote the second question after we knew the first result. The reason came from other data, but the order
+  matters.
+- Two checks that we had planned left no result in our archive: a count of false claims on each page, and, for the
+  list, the share of faults that a draft had already answered.
+- The costs leave out the judging.
+
+## Details
+
+What each section cost, without the judging:
+
+| Section | Team | One agent | Ratio | One agent, same money |
 |---|---|---|---|---|
 | A | $7.48 | $3.30 | 2.3 | $7.88 |
 | B | $10.66 | $3.45 | 3.1 | $11.42 |
@@ -108,42 +152,17 @@ of one run.
 | E | $10.88 | $5.54 | 2.0 | $11.42 |
 | Total | $47.74 | $20.85 | 2.3 | $48.93 |
 
-**A list that carries every draft line did not help.** Of the critic's 25 faults, 11 or
-12 had already been answered in a draft. So on three new sections the builder kept one line for each
-must-have and warning, saying where it went or why it was dropped. Both versions began from
-the same drafts. Pages made with the list were preferred 3 to 3 under the first wording, and 2
-to 3 with 1 tie under the second. The rule asked for at least 4 of 6. After the shared drafts
-the list version cost $18.85, the other $16.19.
-
-## What we changed
-
-- **The list was not adopted.**
-- **We make no claim that the team is better for a page section, or that one maker is.** After
-  the first wording we had noted that one mind with the team's money does better. That is
-  withdrawn.
-- At the time of writing the team's instructions still name the trio for interface work. This
-  test did not cover app screens.
-
-## What it does not show
-
-- **Five sections, one page an arm.** Twenty judgements a comparison are five pairs of pages
-  seen four times, so only a large, steady advantage could have shown.
-- **It does not show that the two are equal.**
-- **No person judged.** The judge is the same model as the makers. Its agreement with readers
-  was measured on headlines, not pages.
-- **The second wording came after the first result was known.** Its reason came from other
-  data, but the order should be stated.
-- **Two planned checks have no result in the archive**: false claims counted on each page, and
-  the share of faults already answered in a draft for the list test.
-- Judging costs are not included. Load was not measured.
-
 ## Sources
 
-- The local experiment archive: `PICK.md` (frozen rule and second wording), the judgements in
-  `pick` and `pick3`, `carried.md`, `carried-2.md`, `costs.jsonl` and the run logs. Tallies and
-  costs were recomputed from these; a resumed session reports its cumulative cost.
-- The running record, `results.md`.
+- Our local archive of the experiment, which is not public: the rule and the second question, the judgements, the
+  two files on the list, the costs and the logs of the runs. We counted the judgements and the costs again from
+  these. A run that is resumed reports the cost of all its parts.
+- The running record of the results, from the same archive.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-22, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

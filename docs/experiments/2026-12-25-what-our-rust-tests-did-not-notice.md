@@ -1,5 +1,5 @@
 ---
-title: "Random input found 3 defects, planted faults none"
+title: Random input found 3 bugs our Rust tests missed; mutation testing found 3 test gaps
 doc_type: experiment
 status: historical
 area: gate
@@ -52,112 +52,167 @@ links:
   - https://github.com/wlsdks/ontology-atlas/pull/5309
 ---
 
-# Random input found 3 defects, planted faults none
+# Random input found 3 bugs our Rust tests missed; mutation testing found 3 test gaps
 
-## Question
+## In short
 
-This repository holds 5,491 Rust test functions. Do two known techniques, random input and planted faults,
-still find something they miss?
+This repository holds 5,491 Rust test functions, and we wanted to know whether two known techniques still find
+something they miss. They did, but different things. Random input found 3 bugs in the product. Of 393 small bugs
+that we planted in the code, none led us to a bug in the product, but they showed 3 gaps in the tests, which now
+have tests.
 
-Yes, but different things. Random input found three defects in the product. 393 planted faults found no
-defect; they showed three gaps in the tests, which now have tests.
+We keep both. The random tests stay in the test suite, and a new command plants bugs in changed lines on demand
+and blocks nothing. Random input is no proof either: an independent review found 2 more bugs in the same code.
+Each run was done once, on one busy machine.
 
-## Why it mattered
+## Why we asked
 
-Some of this code hides secrets or writes a person's notes. A test can run a line and still not notice when
-it is wrong. We had to decide which technique to keep, and whether it may block a merge.
+Ontology Atlas is a desktop app in which people and AI agents keep one map of a codebase. Some of its code hides
+secrets, for example in the commands of an agent that it shows on screen. Other code writes a person's notes. A
+test can run such a line and still not notice when the line is wrong.
 
-## Method
+We had to decide which of the two techniques to keep, and whether it may block a merge.
 
-**Random input** (property tests, crate `proptest`): a test joins random pieces into a text and checks a
-promise, for example that a planted token is never shown. We tried four crates: `secret-text`, which masks
-secrets, `terminal-host`, `agent-protocol` and `mcp-server`.
+## How we tested
 
-**Planted faults** (mutation testing, `cargo-mutants` 27.1.0): the tool breaks one small thing in the code
-and runs the tests. If they pass, the fault was missed. We ran it on part of `secret-text`, on
-`wire-shape`, on three past changes of `main` (only the lines each touched), and through the new command
-`pnpm rust:faults` on #5306.
+Random input (property tests, with `proptest`) joins random pieces into a text and checks a promise. One promise is
+that an access token inside the text is never shown. We tried this on four crates, which are Rust packages:
+`secret-text` hides secrets, `terminal-host` runs the terminals, `agent-protocol` reads the messages of agents, and
+`mcp-server` answers their requests.
 
-**Environment**: the busy 18-core Mac in the frontmatter, load not sampled, one run each. `base_commit` is
-where the command's branch starts; the commit of the two crate runs was not noted.
+Mutation testing (with `cargo-mutants` 27.1.0) plants bugs. The tool breaks one small thing in the code and runs the
+tests. If they all pass, they missed the bug. We ran it on part of `secret-text` and on `wire-shape`, which defines
+the data that passes between the app's page and its Rust code. We also ran it on the lines that two past changes had
+touched, and on the fix of a bug in hiding secrets (#5306), there through the new command `pnpm rust:faults`. A run on
+a third past change did not start (see "Details").
 
-## Results
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, Rust 1.100.1, and agents on
+`claude-opus-5-6`. Each run was done once, with other work beside it, and we did not sample the load.
 
-### Random input
+## What we found
 
-| Masking code | Random texts | Planted token shown |
+### Random input found three bugs
+
+Two of them were in hiding secrets (#5306). A GitHub token was shown where it stood in the place of a user's name,
+in a web address or after `curl -u`:
+
+| Case | Text |
+|---|---|
+| The command | `curl -u <token>:x-oauth-basic https://host` |
+| What was shown | `curl -u <token>:•••• https://host` |
+| What should have been shown | `curl -u ••••:•••• https://host` |
+
+The third was in the terminal (#5309). A program can ask its terminal a question by printing a control sequence, and
+the terminal types the answer. Before Atlas draws the past output of a terminal again, it takes those questions out,
+so that none is answered twice. Here one question stood inside the start of another sequence. `ESC` is the escape
+character, with which such a sequence begins:
+
+| Case | Text |
+|---|---|
+| The past output | `ESC [ 6`, then a whole question, then `n` |
+| What was left | `ESC [ 6 n`, which is a new question |
+| What should have been left | `n` |
+
+An existing test had recorded the old result as the expected one. In `agent-protocol` and `mcp-server`, random input
+found nothing.
+
+We counted how often the code that hides secrets let the token through:
+
+| Version | Random texts | Token shown |
 |---|---|---|
 | Before the fix | about 30 million | 1,045 times |
-| After the first fix | 36 million | 0 |
-| After the second fix, compared with the old code | 15.3 million | in none more often than before |
+| After the first fix | 36 million | 0 times |
 
-No text crashed it. The defects:
+After a second fix we ran the code from before both fixes and the code with both on the same 15.3 million texts. In
+none of them did the newer code show the token more often than the older code. No random text crashed this code.
 
-- **Masking, two places**: a GitHub token was shown where a user's name stands in an address, and after
-  `curl -u` (#5306).
-- **Terminal, one**: taking a question out of a terminal's kept output could make a new question from the
-  pieces beside it (#5309). An existing test had recorded the old behaviour as expected.
-- **`agent-protocol` and `mcp-server`**: none found.
+The second fix was needed because random input had missed two bugs. An independent review of the first fix found
+them: a token joined to its option without a space, and a crafted line of 200 KB that took 6.6 s. A random test
+finds only what its pieces can form, and ours had the pieces for neither. The second fix repaired both. It was not
+reviewed again.
 
-An independent review then found two masking faults the random test had missed: a token joined to its option,
-and a crafted 200 KB line that took 6.6 s. Its word list held the pieces for neither: a random test finds
-only what its pieces can form.
+### Planted bugs found three gaps in the tests
 
-### Planted faults
+We first ran only the tests of the crate that held the planted bug. They missed 128 of 393. A planted bug counts as
+out of time when the tests did not end within the tool's limit, and some did not compile, so no test could run:
 
-Tests of the crate itself only ("late": out of time):
+| Planted | Caught | Missed | Ran out of time | Did not compile |
+|---|---|---|---|---|
+| 393 | 227 | 128 | 16 | 22 |
 
-| Code | Faults | Caught | Missed | Late | Not compiled | Time |
+That makes a crate look worse than it is, because other crates test it too. We tried 84 bugs in `secret-text`
+again, the 83 missed and one more, with the tests of the crates that use it. Those caught 53, ran out of time on 6
+and missed 25. For the fix in #5306, the same step took the missed bugs from 14 to 11.
+
+We did not judge all the bugs that were still missed. Among those we did judge, three gaps were real:
+
+- macOS reads the joined letters `ff`, `fl` and `ffl` in a file name as separate letters. The rule that knows a
+  private file by its name must too. No test noticed when one of the three was taken out.
+- A password can itself be a token. With the check for that case taken out, the program crashes.
+- A short word that only starts like a token must stay readable.
+
+## What we changed
+
+The three bugs are fixed, and the random tests stay in the four crates (#5306, #5309). The three gaps have tests
+(218d5b1527, a7a5d55598).
+
+The command `pnpm rust:faults` plants bugs in the changed lines of five crates that hide secrets or write notes. The
+security review runs it on demand, and it took 1 to 13 minutes a crate. It blocks no merge, because a missed bug may
+change nothing a person can notice. We remove it if the next ten security reviews that run it bring no test anyone
+keeps.
+
+## What this does not show
+
+- The code may still hold such bugs. The terminal test used our own reader as its judge, so it cannot see that
+  reader's mistakes. Its review used the real terminal library and found older gaps, listed in #5309. And
+  #5306 lists one rare form of a token that was still shown. Both have been repaired since, in #5322 and in commit
+  6cb46e9265.
+- We cannot say how often a planted bug finds a real gap, since we did not judge every missed one.
+- The app's own tests were not run. They might catch some of the missed bugs.
+- The times are from one run each on a busy machine. The random runs were not timed.
+- The 393 are not all different bugs. They add up six runs, two of them on `secret-text`.
+- The agents that built the command also measured it.
+
+## Details
+
+Each run of planted bugs, judged by the tests of the crate itself. Of the crates not named so far, `vault-edit`
+works out the new text of a changed note, `agent-undo` keeps copies so that a person can take back what an agent
+wrote, and `confined-files` opens and writes files inside the chosen folder only.
+
+| Code | Planted | Caught | Missed | Ran out of time | Did not compile | Time |
 |---|---|---|---|---|---|---|
-| `secret-text`, 168 of 670 | 168 | 74 | 83 | 7 | 4 | not noted |
+| `secret-text`, 168 of 670 possible | 168 | 74 | 83 | 7 | 4 | not noted |
 | `wire-shape` | 82 | 44 | 26 | 0 | 12 | not noted |
 | 28f3071c29, `vault-edit` | 34 | 33 | 0 | 0 | 1 | 75 s |
 | 35176e91bb, `agent-undo` | 38 | 34 | 2 | 0 | 2 | 484 s |
 | 35176e91bb, `confined-files` | 12 | 9 | 3 | 0 | 0 | 89 s |
-| #5306, `secret-text` | 59 | 33 | 14 | 9 | 3 | 803 s, with the second round |
+| #5306, `secret-text` | 59 | 33 | 14 | 9 | 3 | 803 s, with the second try |
 
-The third past change, c695a9ee02, did not start: a test that itself starts Cargo met the tool's job server,
-which the command now turns off.
+The three missed in `confined-files` are the gap with the joined letters. The other two gaps are among the 11 still
+missed in #5306.
 
-**A crate judged by its own tests looks worse than it is.** We ran 84 faults of `secret-text` again, the 83
-missed and one more, with the tests of the crates that use it: 53 were caught, 6 ran out of time, 25 were
-missed. On #5306 the same step took 14 down to 11.
+The third past change, c695a9ee02, did not start. One of its tests starts Cargo itself and met the job server of
+the tool. The command now turns that server off.
 
-**What the missed ones were worth.** The three in `confined-files` were one gap: three joined letters in the
-rule that knows a private file by its name. Of the 11, two were gaps: a password that is itself a token,
-where the fault crashes the program, and a short word that only starts like a token. The other missed faults
-were not all judged.
+The branch of the command starts at commit 1d22ca6ef59f9ba3818067a7ddb898b079fe7b58. We did not note the commit of the
+runs on `secret-text` and `wire-shape`.
 
-## What we changed
-
-- The random tests stay in the four crates, and the defects are fixed (#5306, #5309).
-- The three gaps have tests (218d5b1527, a7a5d55598).
-- `pnpm rust:faults` tries the changed lines of five crates that hide secrets or write notes. The security
-  review runs it on demand. It blocks nothing: a missed fault may change nothing a person can notice, and a
-  crate took 1 to 13 minutes.
-
-The command goes if the next ten security reviews that run it bring no test anyone keeps.
-
-## What it does not show
-
-- **That the code is free of such defects.** The terminal test used our own reader as its judge, so it cannot
-  see where that reader is wrong. The review used the real terminal library and found older gaps, still open
-  and listed in #5309. #5306 lists one rare form still shown.
-- **How often a planted fault finds a real gap.** Not every missed fault was judged.
-- **What the app's own tests would catch.** They were not run.
-- **A steady cost.** One run each, one busy machine; the random runs were not timed.
-- **393 distinct faults.** They add up six runs, two of them on `secret-text`.
-- **A neutral eye.** The agents that built the command measured it.
-
-Not tried: a run in CI, fuzzing guided by coverage, and Miri beyond one file (`words.rs` in `vault-index`,
-which passed).
+We did not try a run in CI or random input guided by coverage. We tried Miri, which looks for undefined behaviour,
+on one file only (`words.rs` in `vault-index`), and it passed.
 
 ## Sources
 
-This session's runs, 25 December 2026, 18-core Mac, other sessions working beside it: every count and time no
-pull request holds. #5306 and #5309: the defects, reviews, 6.6 s and 15.3 million texts. 218d5b1527,
-a7a5d55598, d000784543: the tests and the command. Test functions: `#[test]` lines at d000784543.
+- The runs of 25 December 2026, for every count and time that no pull request holds. Their logs are not public.
+- #5306 and #5309: the three bugs, the reviews, the 6.6 s and the 15.3 million texts.
+- 218d5b1527 and a7a5d55598: the new tests. d000784543: the command.
+- The test functions are the lines with `#[test]` at d000784543.
 
-Written with AI agents; not reviewed by the maintainer before it was committed.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-25, except where it names a later day.
+
+The maintainer did not review the first version before it was committed.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use agent_talk::program::{FollowsRecord, LastModel, Record, Report, ToolGiven};
+use agent_talk::program::{BegunIn, FollowsRecord, LastModel, Record, Report, ToolGiven};
 use agent_talk::{
     Earlier, Ended, Heard, ItemKey, LastWords, Part, PartPlace, RunsOn, Said, SaidAt, SessionName,
     Step, StepDetail, StepState, Written,
@@ -49,6 +49,25 @@ pub(super) fn began(beginning: &[u8], session: &SessionName) -> Option<(String, 
     lines.find_map(|line| match line.holds {
         Holds::Person { text } => Some((text, line.at)),
         _ => None,
+    })
+}
+
+/// An agent that another one started has that one's conversation as its parent.
+pub(super) fn begun_in(beginning: &[u8]) -> Option<BegunIn> {
+    let first = read(beginning.split(|byte| *byte == b'\n').next()?)?;
+    let Holds::Begins {
+        session,
+        folder: Some(folder),
+        is_a_persons: true,
+        ..
+    } = first.holds
+    else {
+        return None;
+    };
+    Some(BegunIn {
+        session: SessionName::read(&session)?,
+        folder,
+        at: first.at,
     })
 }
 
@@ -135,9 +154,9 @@ pub(super) fn said_before(record: &Record<'_>) -> Vec<Heard> {
     let mut telling = Telling::new(record);
     if !record.begins_later {
         let is_it = |line: &Line| match &line.holds {
-            Holds::Begins { session, is_whole } => {
-                (session == record.session.as_str()).then_some(*is_whole)
-            }
+            Holds::Begins {
+                session, is_whole, ..
+            } => (session == record.session.as_str()).then_some(*is_whole),
             _ => None,
         };
         match lines.next().and_then(|line| is_it(&line)) {

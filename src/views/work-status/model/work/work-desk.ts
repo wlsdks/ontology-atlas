@@ -214,7 +214,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     // Read before it ends: once Rust has heard the exit it lists the terminal no more, and its place is lost.
     const beside = besideOf(id);
     if (terminal?.isRunning !== false) await end(id).catch(async (problem: unknown) => { await refresh(); throw problem; });
-    if (terminal?.kind === 'claude') closed.add(id);
+    if (terminal?.kind === 'agent') closed.add(id);
     const task = state.tasks?.find((listed) => state.shown[listed.id] === id);
     if (task) showTerminal(task.id, beside);
     await refresh();
@@ -236,7 +236,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   async function tidy(task: StartedTask) {
     const now = agentTerminalOf(task);
     if (!now || !runsAgent(now) || !state.answeredBack.has(now.id)) return;
-    const left = task.terminals.filter((terminal) => terminal.kind === 'claude' && terminal !== now && !runsAgent(terminal));
+    const left = task.terminals.filter((terminal) => terminal.kind === 'agent' && terminal !== now && !runsAgent(terminal));
     for (const { id } of task.conversationNotFound ? left.slice(0, -1) : left) {
       if (tidied.has(id) || state.shown[task.id] === id) continue;
       tidied.add(id);
