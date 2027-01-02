@@ -1,13 +1,14 @@
 import type { HomeRouteState } from "../../model/route-state/url-state";
 
 type NamedPlaces = Pick<HomeRouteState, "selectedSlug" | "expandedParents" | "realmSlug" | "pathSourceSlug" | "pathTargetSlug">;
+type Left = Omit<NamedPlaces, "expandedParents"> & { expandedParents: readonly string[] };
 
 /**
  * What the map's address names, with each concept whose file was renamed called by its new id; `null`
  * where the address names none. `renamedTo` answers only for a concept the folder no longer holds.
  */
 export function followRenamedPlaces(
-  { selectedSlug, expandedParents, realmSlug, pathSourceSlug, pathTargetSlug }: NamedPlaces,
+  { selectedSlug, expandedParents, realmSlug, pathSourceSlug, pathTargetSlug }: Left,
   renamedTo: (slug: string) => string | null,
 ): NamedPlaces | null {
   let anyRenamed = false;

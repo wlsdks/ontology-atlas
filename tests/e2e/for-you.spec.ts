@@ -397,7 +397,11 @@ test("the name of a waiting task stands whole beside Japanese words, in the smal
   const task = taskOf(NOW, { branch: 'feat/needs-input-layout', name, pid: 100 } as SampleSession, { folder: '/Users/probe/storefront/.claude/worktrees/main-4' });
   await installHarnessRuntime(page);
   await installScene(page, sceneOf('session', 'en'));
-  await fakeOperations(page, { started_work_list: () => ({ is: 'done', value: [task] }) });
+  await page.addInitScript((started) => {
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, ...rest: unknown[]): Promise<unknown> } }).__TAURI_INTERNALS__;
+    const inner = internals.invoke.bind(internals);
+    internals.invoke = (command, ...rest) => (command === 'started_work_list' ? Promise.resolve({ is: 'done', value: [started] }) : inner(command, ...rest));
+  }, task);
   await mountHarnessVault(page);
   await page.goto('/ja/for-you/');
   await page.locator(ROW('session')).first().click();
