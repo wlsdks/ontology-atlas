@@ -63,7 +63,7 @@ fn shown(listed: Listed) -> TaskTerminal {
         id: listed.id,
         kind: match listed.kind {
             Kind::Shell => TerminalKind::Shell,
-            Kind::Agent => TerminalKind::Claude,
+            Kind::Agent => TerminalKind::Agent,
         },
         is_running: listed.state == State::Running,
         began_anew: listed.began_anew,

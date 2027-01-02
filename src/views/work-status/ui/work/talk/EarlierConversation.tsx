@@ -1,6 +1,7 @@
 import { useContext, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { MessagesUnderWay, TalkBox, useTalkBox } from '@/features/talk-box';
+import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import { cn } from '@/shared/lib/cn';
 import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 
@@ -11,6 +12,7 @@ import { TalkWords, type TalkWordsProps } from './TalkWords';
 import type { TaskRests } from './task-rests';
 
 export interface EarlierConversationProps extends Pick<TalkWordsProps, 'of' | 'folder' | 'talk' | 'name' | 'nowMs'> {
+  program: TalkProgramId;
   /** `null`: the work cannot go on from here, and `children` say why in the place of the message box. */
   rests: TaskRests | null;
   children: ReactNode;
@@ -20,9 +22,9 @@ export interface EarlierConversationProps extends Pick<TalkWordsProps, 'of' | 'f
 const GROUND_CLASS = 'flex flex-1 flex-col bg-[color:var(--color-elevated)]';
 
 /** What was said in a task that no agent runs, and under it the box that goes on with it. */
-export function EarlierConversation({ rests, children, of, folder, talk, name, nowMs }: EarlierConversationProps) {
+export function EarlierConversation({ program, rests, children, of, folder, talk, name, nowMs }: EarlierConversationProps) {
   const words = { of, folder, talk, name, nowMs };
-  if (rests) return <GoingOn rests={rests} {...words} />;
+  if (rests) return <GoingOn program={program} rests={rests} {...words} />;
   return (
     <div data-testid="work-earlier-talk" className={GROUND_CLASS}>
       <IsPastTalk value><TalkWords {...words} isShown /></IsPastTalk>
@@ -31,7 +33,7 @@ export function EarlierConversation({ rests, children, of, folder, talk, name, n
   );
 }
 
-function GoingOn({ rests, ...words }: Omit<EarlierConversationProps, 'rests' | 'children'> & { rests: TaskRests }) {
+function GoingOn({ program, rests, ...words }: Omit<EarlierConversationProps, 'rests' | 'children'> & { rests: TaskRests }) {
   const { of, talk: store } = words;
   const { talk } = useSyncExternalStore(store.subscribe, store.read);
   const [boxRef, panelRef] = [useRef<HTMLTextAreaElement>(null), useRef<HTMLDivElement>(null)];
@@ -42,12 +44,12 @@ function GoingOn({ rests, ...words }: Omit<EarlierConversationProps, 'rests' | '
     <div ref={panelRef} data-testid="work-earlier-talk" className={GROUND_CLASS}>
       <IsPastTalk value>
         <TalkWords {...words} isShown goesOut={box.state.outgoing?.id}>
-          {() => (talk ? <MessagesUnderWay isOfWork box={box} view={talk} /> : null)}
+          {() => (talk ? <MessagesUnderWay isOfWork program={program} box={box} view={talk} /> : null)}
         </TalkWords>
       </IsPastTalk>
       {talk ? (
         <div className={cn(BOXES_CLASS, 'flex-none pb-4 pt-2')}>
-          <TalkBox box={box} view={talk} isAsked={false} inputRef={boxRef} panelRef={panelRef} above={nextStep} rests={rests} strayKey={strayKey} />
+          <TalkBox program={program} box={box} view={talk} isAsked={false} inputRef={boxRef} panelRef={panelRef} above={nextStep} rests={rests} strayKey={strayKey} />
         </div>
       ) : null}
     </div>

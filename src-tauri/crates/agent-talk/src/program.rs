@@ -15,7 +15,7 @@ mod sign_in;
 mod tools;
 
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::{Map, Value};
@@ -70,6 +70,14 @@ pub struct OwnCommand {
 }
 
 /// A program whose conversation is heard and answered beside its terminal.
+/// A conversation as its file begins.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BegunIn {
+    pub session: SessionName,
+    pub folder: PathBuf,
+    pub at: SaidAt,
+}
+
 pub trait TalkProgram: AgentProgram {
     /// A test of a shell that holds where what `called` starts is the program itself, and no script, alias
     /// or function that makes more of it.
@@ -80,6 +88,12 @@ pub trait TalkProgram: AgentProgram {
     fn begins(&self, session: &str) -> String;
 
     fn goes_on(&self, session: &str) -> String;
+
+    /// Whether it names its conversations itself, so that none is known by the name it was begun with.
+    fn names_its_conversations(&self) -> bool;
+
+    /// Whether a run can be handed a status line, which tells how much of the plan is used.
+    fn draws_a_status_line(&self) -> bool;
 
     /// What stands behind either of these for a run with `model`.
     fn takes_model(&self, model: &ModelName) -> String;
@@ -147,6 +161,14 @@ pub trait TalkProgram: AgentProgram {
     /// The folder all its conversations are kept below, where `file` stands as its file of `session` would.
     fn folder_of_records<'a>(&self, file: &'a Path, session: &SessionName) -> Option<&'a Path>;
 
+    /// Where below the person's home it keeps its conversations, a folder for each day in one for each month and
+    /// year. `None` where none has to be looked for, as Atlas named it.
+    fn keeps_by_day_in(&self) -> Option<&'static str>;
+
+    /// Which conversation a file is of and where it began, from how the file begins. `None` also for one that an
+    /// agent began and no person.
+    fn begun_in(&self, beginning: &[u8]) -> Option<BegunIn>;
+
     /// What the person said first and when, from how a conversation's file begins.
     fn began(&self, beginning: &[u8], session: &SessionName) -> Option<(String, SaidAt)>;
 
@@ -199,6 +221,20 @@ impl fmt::Debug for dyn AgentProgram + '_ {
         f.write_str(self.command())
     }
 }
+
+impl fmt::Debug for dyn TalkProgram + '_ {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.command())
+    }
+}
+
+impl PartialEq for dyn TalkProgram + '_ {
+    fn eq(&self, other: &Self) -> bool {
+        self.command() == other.command()
+    }
+}
+
+impl Eq for dyn TalkProgram + '_ {}
 
 impl PartialEq for dyn AgentProgram + '_ {
     fn eq(&self, other: &Self) -> bool {

@@ -2,11 +2,12 @@ import { useTranslations } from 'use-intl';
 
 import { sleep } from '@/shared/lib/scheduling/sleep';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { agentOf } from '@/shared/lib/started-work/task-agents';
 import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window';
 import { useToast } from '@/shared/ui/toast/toast';
 
 import { stageTerminalOf } from '../../../model/work/task-terminals';
-import { agentTerminalOf, pageAsks, runsAgent } from '@/widgets/work-monitor';
+import { agentTerminalOf, pageAsks, runsAgent, useTaskAgentName } from '@/widgets/work-monitor';
 import { workDesk } from '../desk';
 
 /** An agent that was given a request and is not heard this long after its start most likely asks whether to trust the folder. */
@@ -56,10 +57,11 @@ export interface StartWatch {
 export function useStartWorktree(onTask: (id: string) => void) {
   const t = useTranslations('workStatus.startWork.notice');
   const toast = useToast();
+  const nameOfAgent = useTaskAgentName();
 
   async function tellOfTrust(task: StartedTask) {
     if (await isHeard(task.id)) return;
-    if (!isInSight(task.id)) toast.show(t('trust', { branch: task.branch }), 'warning', { label: t('check'), onClick: () => onTask(task.id) }, { offer: task.id });
+    if (!isInSight(task.id)) toast.show(t(agentOf(task.program)?.asksToTrustHooks ? 'asksHooks' : 'trust', { branch: task.branch, program: nameOfAgent(task.program) }), 'warning', { label: t('check'), onClick: () => onTask(task.id) }, { offer: task.id });
   }
 
   /** The task it became, one that failed too; `null` where nothing was started and the box says why. */

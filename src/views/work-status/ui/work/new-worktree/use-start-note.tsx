@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useTaskAgentName } from '@/widgets/work-monitor';
+
 import { textWithoutAgent } from '../../../model/work/start-press';
 import { useStandWords } from './StandWords';
 import type { WorktreeForm } from './use-worktree-form';
@@ -10,11 +12,13 @@ export function useStartNote(form: WorktreeForm, isMaking: boolean, isOverTermin
   const t = useTranslations('workStatus.startWork');
   const ofRules = useTranslations('ruleVersions');
   const standWords = useStandWords();
+  const nameOfAgent = useTaskAgentName();
   const { box, press, chosen, isEmpty, place, projects, hasNoCommit, lacksAgent } = form;
+  const program = nameOfAgent(box.agent);
   if (isMaking) return t('keepsMaking');
   if (projects && place === null) return null;
-  if (hasNoCommit) return t(isOverTerminal ? 'noCommitAskAgent' : 'noCommitYet');
-  if (lacksAgent) return t('agentMissing');
+  if (hasNoCommit) return isOverTerminal ? t('noCommitAskAgent', { program }) : t('noCommitYet');
+  if (lacksAgent) return t('agentMissing', { program });
   if (form.lacksAccount) return t('start.chooseAccountFirst');
   if (press.does === 'openTask') return isEmpty ? null : t('openItNote');
   if (press.does === 'showOutside') return isEmpty ? null : t('showItNote');
@@ -25,5 +29,5 @@ export function useStartNote(form: WorktreeForm, isMaking: boolean, isOverTermin
   if ((chosen?.apart?.behind ?? 0) > 0) return t('behindNote');
   const leftHere = chosen === null && press.does === 'create' && place !== null ? (uncommittedOf?.(place) ?? 0) : 0;
   if (leftHere > 0) return t('leavesUncommitted', { count: leftHere });
-  return form.isWordless && form.canPress ? t('opensEmpty') : null;
+  return form.isWordless && form.canPress ? t('opensEmpty', { program }) : null;
 }

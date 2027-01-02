@@ -28,7 +28,7 @@ export function AskForChecks({ task, turn, onContinue, ask }: AskForChecksProps)
   const t = useTranslations('workStatus.startWork.came.checks');
   const sending = useTranslations('workStatus.left')('sending');
   const words = useCheckWords();
-  const troubleWords = useTroubleWords();
+  const troubleWords = useTroubleWords(task.program);
   const asked = useSyncExternalStore(askedChecks.subscribe, askedChecks.read)[task.id];
   const { ref, press } = useAnswerGuard(`${turn} ${ask.do}`);
   const now = asked?.left === turn ? asked : null;

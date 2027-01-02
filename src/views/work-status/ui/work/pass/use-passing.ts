@@ -32,7 +32,7 @@ export interface PassingParts {
 /** Only one whose Claude Code runs and was heard: nothing else has an input line Atlas knows. */
 function heardTerminalOf({ task, session }: TaskRow, standings: PassingParts['standings']): string | null {
   const terminal = agentTerminalOf(task);
-  if (!terminal || !runsAgent(terminal) || (session !== null && session.agent.tool !== 'claudeCode')) return null;
+  if (!terminal || !runsAgent(terminal) || task.program !== 'claude' || (session !== null && session.agent.tool !== 'claudeCode')) return null;
   const standing = standings[terminal.id];
   return standing?.hears === 'yes' && standing.stands !== 'ended' ? terminal.id : null;
 }

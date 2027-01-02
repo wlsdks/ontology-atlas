@@ -10,7 +10,7 @@ export const SIZE_BEFORE_SHOWN: TerminalSize = { cols: 100, rows: 30 };
 export function plainTerminalsOf(task: StartedTask): TaskTerminal[] {
   const stage = stageTerminalOf(task);
   const beside = task.terminals.filter((terminal) => terminal !== stage);
-  return [...beside.filter(({ kind }) => kind === 'claude'), ...beside.filter(({ kind }) => kind === 'shell')];
+  return [...beside.filter(({ kind }) => kind === 'agent'), ...beside.filter(({ kind }) => kind === 'shell')];
 }
 
 /** The one of them whose tab is chosen; `null` while the agent's is. */

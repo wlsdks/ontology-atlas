@@ -30,7 +30,7 @@ export const isAnswerFirst = (notice: BoxNotice | null): boolean => notice?.is =
 export const needsTerminal = (notice: BoxNotice): boolean =>
   notice.is === 'stop-not-told' || (notice.is === 'refused' && (HELPED_IN_TERMINAL.includes(notice.code) || !KNOWN.test(notice.code)));
 
-export function useNoticeWords(program: TalkProgramId = 'claude-code'): (notice: BoxNotice) => string {
+export function useNoticeWords(program: TalkProgramId): (notice: BoxNotice) => string {
   const t = useTranslations('talkBox');
   const sentenceOf = useFailureSentence();
   return (notice) => {
@@ -56,6 +56,8 @@ export interface BoxRests {
 
 export interface TalkBoxProps {
   box: TalkBoxHandle;
+  /** Whom the words go to. */
+  program: TalkProgramId;
   view: Pick<TalkView, 'stands' | 'stopping'>;
   /** A question of the agent waits for the person here, so neither Send nor Stop acts. */
   isAsked: boolean;
@@ -71,9 +73,9 @@ export interface TalkBoxProps {
 }
 
 /** Where the person writes to the agent of a terminal, and stops it. */
-export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, panelRef, above, rests = null, strayKey }: TalkBoxProps) {
+export function TalkBox({ box, program, view: { stands, stopping }, isAsked, inputRef, panelRef, above, rests = null, strayKey }: TalkBoxProps) {
   const t = useTranslations('talkBox');
-  const wordsOf = useNoticeWords();
+  const wordsOf = useNoticeWords(program);
   const mirrorRef = useRef<HTMLTextAreaElement>(null);
   const { draft, isStopping: isStopSent, notice: ownNotice } = box.state;
   useComposerSizing({ draft, inputRef, mirrorRef, panelRef, composerFocusRequest: 0, minRows: 1 });
@@ -131,7 +133,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
             mirrorRef={mirrorRef}
             mirrorTestId="talk-box-mirror"
             testId="talk-box-text"
-            label={t(rests ? 'goOn' : 'label')}
+            label={rests ? t('goOn') : t('label', { program: nameOfProgram(program) })}
             placeholder={t(isHeld ? 'answerFirst' : isWorking ? 'readsNext' : 'goOn')}
             text={draft}
             isLine

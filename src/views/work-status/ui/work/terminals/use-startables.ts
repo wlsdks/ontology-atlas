@@ -4,14 +4,11 @@ import { usePlanUsage, type PlanUsage } from '@/features/agent-accounts';
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import { agentAccountsLink } from '@/shared/lib/agent-accounts/tauri-agent-accounts-link';
 import type { AccountList } from '@/shared/lib/agent-accounts/agent-accounts-link';
-import { detectAgentRuntimes, type AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
-import { onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import type { StartCommand } from '@/shared/contract/project-terminals';
 
 import type { Startable } from '../../../model/work/started-programs';
 import { projectDesk } from '../desk';
-
-const TOOL_OF = { claude: 'claudeCode', codex: 'codex' } as const;
+import { isInTheTerminal, useAgentRuntimes } from '../use-agent-runtimes';
 
 export interface StartableAgent extends Startable {
   isSignedOut: boolean;
@@ -37,14 +34,9 @@ export interface Startables {
  * `package.json`. `null` until the agents are known. No tool is asked anything.
  */
 export function useStartables(project: string): Startables | null {
-  const [runtimes, setRuntimes] = useState<readonly AgentRuntimeStatus[] | null>(null);
+  const runtimes = useAgentRuntimes();
   const [accounts, setAccounts] = useState<{ of: string; list: AccountList | null } | null>(null);
   const plans = usePlanUsage();
-  useEffect(() => {
-    const read = () => void detectAgentRuntimes().then((found) => setRuntimes(found ?? []), () => setRuntimes([]));
-    read();
-    return onAgentRuntimesChanged(read);
-  }, []);
   useEffect(() => {
     let isStale = false;
     const take = (list: AccountList | null) => {
@@ -60,17 +52,16 @@ export function useStartables(project: string): Startables | null {
   return useMemo(() => {
     if (runtimes === null) return null;
     const opensOn = list?.chosen?.is === 'account' ? list.chosen.id : null;
-    const agents = AGENT_PROGRAMS.flatMap(({ id, command }): StartableAgent[] => {
+    const agents = AGENT_PROGRAMS.flatMap(({ id, command, tool, taskPicksAccount }): StartableAgent[] => {
       const found = runtimes.find((runtime) => runtime.id === id);
-      // One in the app's own folder is found by no terminal.
-      if (!found?.cliPath || found.cliInApp) return [];
-      const account = command === 'claude' ? list?.accounts.find((row) => row.id === opensOn) : undefined;
+      if (!found || !isInTheTerminal(found)) return [];
+      const account = taskPicksAccount ? list?.accounts.find((row) => row.id === opensOn) : undefined;
       return [{
         line: command,
         name: found.label,
-        agent: TOOL_OF[command],
+        agent: tool,
         isSignedOut: account?.isSignedOut === true,
-        isAccountUnknown: command === 'claude' && isAccountUnknown,
+        isAccountUnknown: taskPicksAccount && isAccountUnknown,
         usage: (account && plans.accounts.find((plan) => plan.id === account.id)?.usage) ?? null,
       }];
     });

@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
+import { useTaskAgentName } from '@/widgets/work-monitor';
 
 import { WholePath } from '../../ask/FolderPath';
 import { AgentsLink, doorOf } from '../AgentsLink';
@@ -35,7 +36,8 @@ export function useObstacle(form: WorktreeForm, { task, isOverTerminal, onChoose
   const t = useTranslations('workStatus.startWork');
   const ofWork = useTranslations('workStatus');
   const ofFolder = useTranslations('codeFolder');
-  const wordsOf = useRefusalWords();
+  const program = useTaskAgentName()(form.box.agent);
+  const wordsOf = useRefusalWords(form.box.agent);
   const keptAtFault = useKeptAtFault();
   const { unusable, refusal, isNameAtFault, newName, hasNoCommit, would, goesOn, edit } = form;
   const picksFolder = onChooseFolder && <Button size="xs" variant="outline" data-testid="new-worktree-pick-folder" className="flex-none" onClick={onChooseFolder}>{ofFolder('chooseOther')}</Button>;
@@ -45,7 +47,7 @@ export function useObstacle(form: WorktreeForm, { task, isOverTerminal, onChoose
     return { says: t(free === null ? 'name.invalid' : 'name.taken'), detail: <span className="font-mono">{newName}</span>, door: free === null ? undefined : <FreeName typed={newName} free={free} onTake={() => edit({ branch: free })} />, isFault: true };
   }
   // The words of a refusal speak of a task's own repository; a folder without Git was added on purpose.
-  if (task === undefined && refusal?.is === 'noRepository') return { says: ofWork('notRepository', { folder: form.name }), detail: isOverTerminal ? t('gitAskAgent') : undefined, isFault: false };
+  if (task === undefined && refusal?.is === 'noRepository') return { says: ofWork('notRepository', { folder: form.name }), detail: isOverTerminal ? t('gitAskAgent', { program }) : undefined, isFault: false };
   if (form.didNotStart && refusal !== null && !hasNoCommit) {
     const cause = wordsOf(refusal);
     const isKnown = cause !== t('fail.other');

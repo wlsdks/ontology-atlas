@@ -16,6 +16,7 @@ use super::{Shared, StartedWork, Talks, Task, title_of};
 use crate::answers::Refusal;
 use crate::branch_name::kept_words;
 use crate::checks_seen::{ChecksSeen, HearsChecks, KeptChecks, ReadsCommands};
+use crate::kept_lines::NamedByAgent;
 use crate::terminals;
 use crate::what_came::{KeptEnd, KeptTurn, ReportAsked, Rest, Settled, WhatCame};
 
@@ -46,7 +47,8 @@ pub enum NotSettled {
 /// One agent of a task.
 pub(super) struct OfTask {
     task: Uuid,
-    folder: PathBuf,
+    /// The command of its agent, and the folder that works in.
+    works: (&'static str, PathBuf),
     talks: Arc<dyn Talks>,
     commands: Option<Arc<dyn ReadsCommands>>,
     /// The terminals, which it goes with, hold it.
@@ -62,6 +64,8 @@ struct Hearing {
     is_elsewhere: bool,
     /// The task's own conversation this terminal said it goes on with.
     conversation: Option<Uuid>,
+    /// A conversation was named in this terminal before.
+    has_named: bool,
     checks: HearsChecks,
 }
 
@@ -79,14 +83,14 @@ const fn milliseconds(at: SaidAt) -> i64 {
 impl OfTask {
     pub(super) fn new(
         task: Uuid,
-        folder: PathBuf,
+        works: (&'static str, PathBuf),
         talks: Arc<dyn Talks>,
         commands: Option<Arc<dyn ReadsCommands>>,
         work: Weak<Shared>,
     ) -> Self {
         Self {
             task,
-            folder,
+            works,
             talks,
             commands,
             work,
@@ -101,6 +105,7 @@ impl OfTask {
             turn,
             is_elsewhere,
             conversation,
+            has_named,
             checks,
         } = &mut *hearing;
         if let Some(commands) = self.commands.as_deref().filter(|_| !*is_elsewhere) {
@@ -114,7 +119,8 @@ impl OfTask {
             |turn: &Option<Turn>, of: &ItemKey| turn.as_ref().is_some_and(|turn| turn.of == *of);
         match &heard.said {
             Said::GoesOnAs { session } => {
-                *conversation = self.own_conversation(session.as_ref());
+                *conversation = self.own_conversation(session.as_ref(), !*has_named);
+                *has_named |= session.is_some();
                 *is_elsewhere = conversation.is_none();
                 if *is_elsewhere {
                     self.rests(open(turn), &Rest::NotTold, at);
@@ -210,9 +216,18 @@ impl OfTask {
         work.is_none_or(|work| work.held().is_over)
     }
 
-    fn own_conversation(&self, session: Option<&KeptSession>) -> Option<Uuid> {
-        let session = session?.name.as_str().parse::<Uuid>().ok()?;
+    /// The first one that an agent names by itself in the terminal it was opened in is the task's: the one it was
+    /// to go on with, or the one it began as it did not find that.
+    fn own_conversation(&self, session: Option<&KeptSession>, is_first: bool) -> Option<Uuid> {
+        let named = NamedByAgent::of(session?)?;
+        let session = named.id;
         let work = self.work.upgrade()?;
+        let tells_more = |task: &mut Task| {
+            task.program.names_its_conversations() && named.tells_more_than(task.named.as_ref())
+        };
+        if is_first && work.held().find(self.task).is_some_and(tells_more) {
+            work.change(self.task, |task, _| task.named = Some(named));
+        }
         let mut held = work.held();
         held.find(self.task)?
             .conversations()
@@ -225,7 +240,7 @@ impl OfTask {
             return;
         };
         work.change(self.task, |task, _| {
-            let only = task.spare.is_none().then_some(task.session);
+            let only = task.spare.is_none().then(|| task.first_conversation());
             if let Some(conversation) = told.or(only) {
                 task.began_in([conversation]);
             }
@@ -262,7 +277,8 @@ fn open(turn: &mut Option<Turn>) -> Option<&mut Turn> {
 /// The end is noted first: whoever is told by the talk that the agent rests finds what came of it.
 impl HearsTalk for OfTask {
     fn opened(&self, terminal: &str) {
-        self.talks.opened(self.task, terminal, &self.folder);
+        let (agent, folder) = &self.works;
+        self.talks.opened(self.task, terminal, agent, folder);
     }
 
     fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {

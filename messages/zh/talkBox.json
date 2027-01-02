@@ -1,5 +1,5 @@
 {
-  "label": "给 Claude Code 发消息",
+  "label": "给 {program} 发消息",
   "goOn": "写下接下来要做的事",
   "answerFirst": "回答上面的问题后才能发送",
   "hint": "Enter 发送 · ⇧Enter 换行",
