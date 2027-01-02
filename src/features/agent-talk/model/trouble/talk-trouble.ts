@@ -2,10 +2,13 @@ import { CANNOT_GO_ON, RUNS_ELSEWHERE } from '../talk/talk-contract';
 
 /** Translates what a program or Atlas said into one sentence plus a next step. Only known shapes are translated: a plausible mistranslation is worse than the searchable original, which stays folded away. */
 
-type TalkTroubleKind = 'limit' | 'auth' | 'model' | 'exited' | 'talkGone' | 'talkElsewhere' | 'talkOpen' | 'talkLost' | 'unknown';
+type TalkTroubleKind = 'limit' | 'auth' | 'model' | 'exited' | 'folderLeft' | 'talkGone' | 'talkElsewhere' | 'talkOpen' | 'talkLost' | 'unknown';
 
 /** The error of a session whose process ended in the middle of an answer. */
 export const AGENT_EXITED = 'agent-exited';
+
+/** The error of a turn that Atlas ended, as its folder was taken off the list. */
+export const FOLDER_LEFT = 'folder-left-the-list';
 
 /** Before the code of why a conversation in the terminal did not open. */
 export const OPEN_FAILED = 'talk-open:';
@@ -45,6 +48,8 @@ export function readTalkTrouble(raw: string): TalkTrouble {
   const detail = raw.trim();
   const kind: TalkTroubleKind = detail === AGENT_EXITED
     ? 'exited'
+    : detail === FOLDER_LEFT
+    ? 'folderLeft'
     : detail === TALK_LOST
     ? 'talkLost'
     : detail === `${OPEN_FAILED}${CANNOT_GO_ON}`

@@ -69,6 +69,8 @@ pub use grants::chosen_folders;
 pub use grants::grant_made_project;
 /// Whether a vault lies in this folder, or is it.
 pub use grants::holds_a_vault_root;
+/// Whether a folder that something works in left the list since it began.
+pub use grants::left_the_list::{FoldersInUse, ListMoment, OffTheList};
 /// Why a code folder was refused, with the newer Atlas that keeps its grant when one does.
 pub use grants::{SourceRefusal, explain_refusal};
 /// Whether a path the caller already resolved lies in a granted folder. It opens nothing.
@@ -78,7 +80,7 @@ pub use location::{
     allow_as_one, allow_chosen_projects, folder_to_look_through, may_open_project, open_granted,
 };
 pub use recent_projects::recent_projects as recent_repositories;
-pub use removal::is_listed;
+pub use removal::{code_read_by, is_listed};
 /// Whether the disk may be asked about a path that a file or the page names.
 pub use scope::may_look_at;
 /// Why a folder is never a vault nor code: home, a system folder, an app.

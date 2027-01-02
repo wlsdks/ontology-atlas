@@ -114,6 +114,11 @@ pub trait JudgesCalls: Send + Sync {
         true
     }
 
+    /// Why no call goes any more, also one that cannot be read and one the person lets go.
+    fn refuses_all(&self) -> Option<WhyHeldBack> {
+        None
+    }
+
     /// `None` for a run whose changes are not kept here.
     fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>>;
 

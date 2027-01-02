@@ -17,14 +17,14 @@ use uuid::Uuid;
 use super::LeftRunning;
 use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
-    OfOpening, Prepared, check, kind_of, name_of_atlas_server, prepare,
+    OfOpening, Prepared, check, folders_of, kind_of, name_of_atlas_server, prepare,
 };
 use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 use crate::compositions::task_asks::program_of_talk::ProgramOfTalk;
 use crate::compositions::task_asks::reads::Reads;
 use crate::compositions::task_asks::talks::{Ceiling, Ends, OfPanel, OfTalk, Whose};
 use crate::compositions::task_asks::unseen::end_unseen;
-use crate::vault::AskedVault;
+use crate::vault::{AskedVault, ListMoment};
 use crate::workarounds::CommandsHere;
 use crate::workarounds::fix_folders::PlaceOfFix;
 
@@ -275,6 +275,8 @@ pub(crate) enum TalkOpenFailure {
     NoId,
     /// Not one the person opened, or not one of the fix's.
     NoFolder,
+    /// The code connected to it was taken off the list.
+    CodeNotOpen,
     NoMessage,
     TooLong,
     /// The name of the model, or of how long it is to think, holds what no such name does.
@@ -398,6 +400,7 @@ impl FailureCode for TalkOpenFailure {
         match self {
             Self::NoId => "talk-open-no-id",
             Self::NoFolder => "talk-open-no-folder",
+            Self::CodeNotOpen => "talk-open-code-not-open",
             Self::NoMessage => "talk-open-no-message",
             Self::TooLong => "talk-open-too-long",
             Self::NoSuchModel => "talk-open-no-such-model",
@@ -431,6 +434,7 @@ impl FailureCode for TalkOpenFailure {
             | Self::ConnectorNeedsClaudeCode
             | Self::ConnectorNameTaken => FailureClass::Invalid,
             Self::NoFolder
+            | Self::CodeNotOpen
             | Self::ConnectorChanged
             | Self::ConnectorSecretMissing
             | Self::FixGone
@@ -783,6 +787,8 @@ impl Reads {
     fn open(&self, target: &TalkOpenTarget, folder: &Path) -> Result<TalkOpened, TalkOpenFailure> {
         let TalkOpenTarget { id, asked } = target;
         let pages_gone = self.pages.gone();
+        // Before its folder is asked about, so no removal falls in between.
+        let in_use = folders_of(asked, ListMoment::now());
         let earlier = self.earlier(asked)?;
         let start = match &earlier {
             None => RuledStart::Anew(Uuid::new_v4()),
@@ -816,6 +822,7 @@ impl Reads {
                 id: *id,
                 conversation,
                 account: settings.as_deref(),
+                in_use: &in_use,
             };
             prepare(&self.app, &place, asked, start, &name, of)?
         };
@@ -856,6 +863,7 @@ impl Reads {
         talk.takes_message(asked.limit, true);
         talk.opens(asked.message.as_ref().map(Text::as_str));
         talk.keeps_asking(asked.keeps_asking);
+        talk.works_in(in_use);
         let atlas_server = run.atlas_server.clone();
         let hears = self.what_hears(asked, &talk);
         let opened = self
@@ -878,9 +886,17 @@ impl Reads {
             hand,
             stands_in,
         };
-        let is_held = |terminal: &str| self.talks.holds(terminal);
-        self.panels.opened(&talk, *id, told.clone(), is_held);
+        self.is_among_the_open(&talk, *id, &told);
         Ok(told)
+    }
+
+    fn is_among_the_open(&self, talk: &Arc<PanelTalk>, id: Uuid, told: &TalkOpened) {
+        let is_held = |terminal: &str| self.talks.holds(terminal);
+        self.panels.opened(talk, id, told.clone(), is_held);
+        // A removal that came meanwhile did not find it among the open ones.
+        if talk.has_lost_its_folder() {
+            self.end_as_its_folder_left(&told.terminal);
+        }
     }
 }
 

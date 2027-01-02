@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-use agent_talk::{Heard, Said, SaidAt, TurnLimit};
+use agent_talk::{Ended, FailedBy, Heard, LastWords, RunsOn, Said, SaidAt, TurnLimit};
 use terminal_host::{FileState, HearsTalk};
 use turn_engine::{Hears, Talk, TalkStanding};
 
@@ -246,6 +246,32 @@ impl HeldTalks {
         };
         one.talk.hear(gone, Instant::now());
         self.tell_changes(of, one);
+    }
+
+    /// Says of the turn that runs in the terminal why its agent is ended.
+    pub(crate) fn lost_its_folder(&self, terminal: &str) {
+        let of = OfTalk::new(Whose::Panel, terminal);
+        let mut held = self.held();
+        let Some(one) = held.get_mut(&of) else {
+            return;
+        };
+        let last = one.talk.view().turns.last();
+        let Some(turn) = last.filter(|turn| turn.ended.is_none()) else {
+            return;
+        };
+        let ends = Heard {
+            at: SaidAt::from(SystemTime::now()),
+            said: Said::Rests {
+                turn: turn.id.clone(),
+                how: Ended::Failed {
+                    by: FailedBy::FolderLeftTheList,
+                },
+                last: LastWords::NotTold,
+                left_running: RunsOn::MayBe,
+            },
+        };
+        one.talk.hear(ends, Instant::now());
+        self.tell_changes(&of, one);
     }
 
     fn begins_to_end(&self, of: &OfTalk, now: Instant) -> bool {

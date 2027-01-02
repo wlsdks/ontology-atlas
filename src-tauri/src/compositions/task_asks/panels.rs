@@ -14,6 +14,7 @@ use uuid::Uuid;
 use super::kept_talks::{self, KeptTalk};
 use super::operations::TalkOpened;
 use super::program_of_talk::ProgramOfTalk;
+use crate::vault::FoldersInUse;
 
 /// Beside those whose words are still held. The oldest of the others is forgotten first: it is found again by its
 /// line, under the id of the conversation and no other.
@@ -94,6 +95,8 @@ struct Now {
     limit_of_message: TurnLimit,
     is_written: IsWritten,
     stands: LineStands,
+    /// As the agent that runs was opened.
+    in_use: Option<FoldersInUse>,
     /// The file of its session when what is held was last the same.
     file: Option<FileState>,
     line: KeptTalk,
@@ -213,6 +216,7 @@ impl PanelTalk {
                 limit_of_message: TurnLimit::Follows,
                 is_written,
                 stands: LineStands::AsItShould,
+                in_use: None,
                 file: None,
                 line,
             }),
@@ -304,6 +308,17 @@ impl PanelTalk {
         if is_news {
             self.write_line();
         }
+    }
+
+    /// An agent is about to be started for it in these folders.
+    pub(crate) fn works_in(&self, in_use: FoldersInUse) {
+        locked(&self.now).in_use = Some(in_use);
+    }
+
+    /// Whether the person took one of its folders off the list since its agent was opened.
+    pub(crate) fn has_lost_its_folder(&self) -> bool {
+        let in_use = locked(&self.now).in_use.clone();
+        in_use.is_some_and(|folders| folders.one_left_the_list())
     }
 
     pub(crate) fn terminal(&self) -> Option<String> {

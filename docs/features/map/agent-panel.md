@@ -373,6 +373,33 @@ switch there names a pressed request instead of handing it over. The rule is in
 `src/widgets/agent-talk-panel/model/kept-panels.ts`, so a new door has it without
 asking.
 
+#### A chat ends when its folder leaves the list (2027-01-02, desktop app only)
+Taking a folder off the list, or clearing the list, ends every Claude Code and
+Codex chat beside the map that works in it or in the code connected to it, on
+whatever screen it is. From that moment each further tool call of the agent is
+refused, whatever the limit or the mode, also where its process takes a few
+seconds to go; a command that already ran is ended with the terminal. The turn
+that ran is marked as failed and the chat says that the folder was taken off
+the list. Chats in other folders go on, and so does a chat whose folder keeps a
+row of its own inside the removed one, unless it is the map of that one.
+
+The code is what the map is connected to, whoever serves the map to the agent
+and also where it was connected after the chat began. A folder that a choice in
+a picked folder still lists did not leave. A question that stood on the screen
+can no longer be answered with a yes: the agent is told no.
+
+The grant itself lasts until Atlas quits, as before. What changed is that Atlas
+remembers which folders left the list in this run
+(`src-tauri/crates/granted-vault/src/grants/left_the_list.rs`). Nothing opens
+there, and an old chat does not go on, until the person opens the folder again:
+opening one beside it in the same repository, or picking a folder around it as
+code to read, is not that. Then the chat can be taken up as any past one, with a new agent: the next
+message starts it, also from under the card that says why it ended, which has no Try again for that
+reason. Sent before the folder is open again, the message goes back in the box and the card says so. A
+removal that could not be finished counts as none. The question before the removal says when
+an agent is at work there, for a picked folder in any of its projects, and the
+one before Clear all says that the chats end. Agents of tasks in Work are not ended by it.
+
 #### Work an agent has under way is not ended silently (2026-12-24, desktop app only)
 The map's talk stays where it is behind every other screen: a visit to Git and
 back finds the same panel, with its answer still being written, the unsent text
