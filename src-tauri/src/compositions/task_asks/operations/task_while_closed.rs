@@ -35,7 +35,7 @@ impl FailureCode for TaskWhileClosedFailure {
 impl Operation for TaskWhileClosed {
     const NAME: &'static str = "task_while_closed";
     const SUMMARY: &'static str =
-        "What the agents of the started tasks did while Atlas was closed, as it found them on its return.";
+        "What the agents of the started tasks did while Atlas was closed, as it found them.";
 }
 
 impl Fetch for TaskWhileClosed {

@@ -31,7 +31,7 @@ declare module '@/shared/lib/atlas-client/call' {
     task_talk_before: { kind: 'query'; input: TaskTalkBeforeInput; output: EarlierLines; code: 'task-talk-before-not-held' };
     /** What one step of a task's agent was given and gave back. */
     task_talk_step: { kind: 'query'; input: TaskTalkStepInput; output: KeptDetail; code: 'task-talk-step-not-held' };
-    /** What the agents of the started tasks did while Atlas was closed, as it found them on its return. */
+    /** What the agents of the started tasks did while Atlas was closed, as it found them. */
     task_while_closed: { kind: 'fetch'; input: TaskWhileClosedInput; output: TaskWhileClosedOutput; code: never };
   }
   interface Acts {
