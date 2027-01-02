@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::{HandKey, StepTrailHand, StepTrailRead, TrailLine, TrailStep, WINDOW_MS};
+use super::{Behind, HandKey, StepTrailHand, StepTrailRead, TrailLine, TrailStep, WINDOW_MS};
 use agents_at_work::plain_text::PlainText;
 
 /// Hands dropped, remembered for a page that still draws them; a page older than the oldest
@@ -23,6 +23,18 @@ pub(crate) struct KnownStep {
     pub(crate) started_at_ms: i64,
     pub(crate) ended_at_ms: Option<i64>,
     pub(crate) failed: bool,
+    pub(crate) behind: Option<Behind>,
+    pub(crate) end_is_proof: bool,
+}
+
+impl KnownStep {
+    /// When all it started was over, a background command of it too.
+    pub(crate) fn over_at_ms(&self) -> Option<i64> {
+        match self.behind {
+            Some(behind) => behind.ended_at_ms,
+            None => self.ended_at_ms,
+        }
+    }
 }
 
 /// What one read of the session files knows of a hand.
@@ -201,7 +213,7 @@ impl Hand {
         self.known
             .steps
             .range(now.first_seq..)
-            .any(|(seq, step)| step.ended_at_ms.is_none() && !now.steps.contains_key(seq))
+            .any(|(seq, step)| step.over_at_ms().is_none() && !now.steps.contains_key(seq))
     }
 
     /// Takes a hand that is no longer at work, letting go of its steps past 15 minutes and of one
@@ -212,10 +224,10 @@ impl Hand {
             .known
             .steps
             .values()
-            .any(|step| step.ended_at_ms.is_none());
+            .any(|step| step.over_at_ms().is_none());
         self.known
             .steps
-            .retain(|_, step| step.ended_at_ms.is_some_and(|ms| ms >= now_ms - WINDOW_MS));
+            .retain(|_, step| step.over_at_ms().is_some_and(|ms| ms >= now_ms - WINDOW_MS));
         self.is_at_work = false;
         let drops = was_running || self.known.steps.is_empty();
         if drops {
@@ -264,6 +276,8 @@ impl Hand {
                 started_at_ms: step.started_at_ms,
                 ended_at_ms: step.ended_at_ms,
                 failed: step.failed,
+                behind: step.behind,
+                end_is_proof: step.end_is_proof,
             })
             .collect();
         (!steps.is_empty() || self.known_since_changed > since).then_some(StepTrailHand {

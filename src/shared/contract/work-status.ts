@@ -231,6 +231,24 @@ export type AskedRepository = string;
  */
 export type AskedVault = string;
 
+/**
+ * A command sent to the background. The step that sent it ends at once; the command does not.
+ */
+export type Behind = {
+/**
+ * `null` while no end was heard.
+ */
+endedAtMs: number | null,
+/**
+ * `null` too for an end told in a word Atlas does not know.
+ */
+end: BehindEnd | null, };
+
+/**
+ * How a command sent to the background ended, by its agent's word.
+ */
+export type BehindEnd = "completed" | "failed" | "stopped";
+
 export type BuildOutputClearInput = { repositoryPath: AskedRepository,
 /**
  * The reading whose amount the person saw: nothing goes that it did not count.
@@ -529,6 +547,19 @@ export type CommandLineRead = { line: StepLine, push: PushTarget | null,
  * redirection, a comment), no file name shortened and no word cut. Masking keeps it whole.
  */
 whole: boolean, };
+
+/**
+ * One command of a session with everything below it.
+ */
+export type CommandLoad = {
+/**
+ * In whole seconds, as the system tells it.
+ */
+startedAtMs: number, memoryBytes: number, cpuCores: number | null,
+/**
+ * `null` for a command without a lock.
+ */
+turn: Turn | null, };
 
 export type CommitLine = { hash: string,
 /**
@@ -976,6 +1007,10 @@ export type SessionLoad = { memoryBytes: number, cpuCores: number | null,
  */
 groups: Array<LoadGroup>,
 /**
+ * What the agent started and still runs, the oldest first; none for an agent the page did not send.
+ */
+commands: Array<CommandLoad>,
+/**
  * Cores of the programs its step started: absent when the page sent no
  * step starts, `null` for a session without a step or on the first sample.
  */
@@ -1089,7 +1124,20 @@ export type TrailStep = {
  * Record order in its hand, stable; an earlier stretch read later takes lower, also negative,
  * numbers.
  */
-seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: number | null, failed: boolean, };
+seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: number | null, failed: boolean, behind: Behind | null,
+/**
+ * It runs a check, and it ends well only if each of its checks did.
+ */
+endIsProof: boolean, };
+
+/**
+ * A command that runs behind a lock others take too.
+ */
+export type Turn = { waitedFromMs: number,
+/**
+ * When the lock became its own; `null` while it waits.
+ */
+cameAtMs: number | null, };
 
 /**
  * Why nothing was read of a repository.

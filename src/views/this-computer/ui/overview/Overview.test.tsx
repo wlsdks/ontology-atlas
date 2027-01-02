@@ -29,11 +29,11 @@ const names = Array.from({ length: 9 }, (_, index) => `program-${index}`);
 const MAC = { cpuCores: 9, coreCount: 18, memoryUsedBytes: 31 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal' as const, gpuPercent: null, loadAverage1: null };
 const SAMPLE: LoadRead = {
   status: 'read', ports: null, mac: MAC,
-  sessions: { 301: { cpuCores: 3, memoryBytes: GB, groups: [{ tool: 'rust', count: 2, cpuCores: 2.5, memoryBytes: GB / 2 }, { tool: 'agent', count: 1, cpuCores: 0.5, memoryBytes: GB / 2 }] } },
+  sessions: { 301: { cpuCores: 3, memoryBytes: GB, commands: [], groups: [{ tool: 'rust', count: 2, cpuCores: 2.5, memoryBytes: GB / 2 }, { tool: 'agent', count: 1, cpuCores: 0.5, memoryBytes: GB / 2 }] } },
   outsidePrograms: { programs: names.map((name, index) => ({ name, app: null, plain: null, count: 1, cpuCores: 0.1, memoryBytes: ((9 - index) * GB) / 10 })), rest: null, agents: [] },
   weights: [{ who: { kind: 'session', pid: 301 }, share: 0.17 }],
 };
-const CORELESS: LoadRead = { ...SAMPLE, mac: { ...MAC, cpuCores: null }, sessions: { 301: { cpuCores: null, memoryBytes: GB, groups: [] } } };
+const CORELESS: LoadRead = { ...SAMPLE, mac: { ...MAC, cpuCores: null }, sessions: { 301: { cpuCores: null, memoryBytes: GB, commands: [], groups: [] } } };
 
 function Page({ openTab = () => undefined, load, sample = SAMPLE, ...more }: { openTab?: () => void; load?: Partial<WorktreeLoadState>; sample?: LoadRead | null } & Partial<Monitor>) {
   const [showsAll, setShowsAll] = useState(false);
@@ -117,7 +117,7 @@ it('leads from the count of those that wait to the one that waited longest, and 
 
 it('draws what a session runs by the cores alone while those are chosen, and nothing for what reads 0.0', () => {
   const group = (tool: 'rust' | 'node' | 'git', cpuCores: number, gb: number) => ({ tool, count: 1, cpuCores, memoryBytes: gb * GB });
-  render(<Page sample={{ ...SAMPLE, sessions: { 301: { cpuCores: 3.04, memoryBytes: 4 * GB, groups: [group('rust', 2, 0.5), group('node', 1, 0.5), group('git', 0.04, 3)] } } }} root="/kinds" />);
+  render(<Page sample={{ ...SAMPLE, sessions: { 301: { cpuCores: 3.04, memoryBytes: 4 * GB, commands: [], groups: [group('rust', 2, 0.5), group('node', 1, 0.5), group('git', 0.04, 3)] } } }} root="/kinds" />);
   fireEvent.click(screen.getByRole('button', { name: 'No. 1 Sample session 1' }));
   expect(screen.getAllByTestId('computer-kind')).toHaveLength(3);
   expect(screen.getAllByTestId('computer-kind-bar').map(({ style }) => style.width)).toEqual(['100%', '50%']);

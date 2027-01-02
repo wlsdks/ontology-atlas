@@ -7,7 +7,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,9 +15,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use super::super::session_facts::{AgentStep, AgentSteps};
 use super::records::{Record, ToolUse};
 use crate::command_line::{
-    DESCRIPTION_MAX_CHARS, StepLine, empty_line, masked_line, read_command, target_line,
+    DESCRIPTION_MAX_CHARS, StepLine, empty_line, kinds_run, masked_line, read_command, target_line,
 };
-use crate::step_trail::{KnownStep, TrailLine, WINDOW_MS};
+use crate::step_trail::{Behind, BehindEnd, KnownStep, TrailLine, WINDOW_MS};
 use agents_at_work::plain_text::PlainText;
 
 /// The steps an opened agent lists.
@@ -105,7 +105,7 @@ impl Default for Trail {
 struct Unmatched {
     /// A result's time and error mark, by tool-use id.
     results: HashMap<String, (i64, bool)>,
-    background: HashSet<String>,
+    background: HashMap<String, Behind>,
 }
 
 impl Trail {
@@ -145,7 +145,7 @@ impl Trail {
         self.unmatched = None;
         if let Some(before) = unread_before {
             self.steps
-                .retain(|seq, held| *seq >= before || held.step.ended_at_ms.is_some());
+                .retain(|seq, held| *seq >= before || held.step.over_at_ms().is_some());
             self.background.retain(|seq, _| *seq >= before);
         }
     }
@@ -168,17 +168,28 @@ impl Trail {
                 self.end(&result.id, at_ms, result.is_error);
             }
         }
-        if let Some(id) = record
-            .task_end
-            .as_ref()
-            .and_then(|end| end.tool_use_id.as_deref())
+        if let Some(end) = &record.task_end
+            && let Some(id) = end.tool_use_id.as_deref()
         {
-            self.background.retain(|_, held| held.id != id);
-            if let Some(unmatched) = &mut self.unmatched {
-                unmatched.background.insert(id.to_string());
-            }
+            let over = Behind {
+                ended_at_ms: record.at_ms,
+                end: end.end,
+            };
+            self.end_behind(id, over);
         }
         seq
+    }
+
+    fn end_behind(&mut self, id: &str, over: Behind) {
+        self.background.retain(|_, held| held.id != id);
+        if let Some(held) = self.steps.values_mut().find(|held| held.id == id) {
+            // Its end is told once; a later word on it is of something else.
+            if held.step.behind == Some(Behind::default()) {
+                Arc::make_mut(&mut held.step).behind = Some(over);
+            }
+        } else if let Some(unmatched) = &mut self.unmatched {
+            unmatched.background.insert(id.to_string(), over);
+        }
     }
 
     fn end(&mut self, id: &str, at_ms: i64, is_error: bool) {
@@ -187,6 +198,12 @@ impl Trail {
                 let step = Arc::make_mut(&mut held.step);
                 step.ended_at_ms.get_or_insert(at_ms);
                 step.failed |= is_error;
+                if is_error && let Some(behind) = &mut step.behind {
+                    *behind = Behind {
+                        ended_at_ms: Some(at_ms),
+                        end: Some(BehindEnd::Failed),
+                    };
+                }
             }
         } else if let Some(unmatched) = &mut self.unmatched {
             unmatched.results.insert(id.to_string(), (at_ms, is_error));
@@ -209,6 +226,20 @@ impl Trail {
             .as_mut()
             .and_then(|unmatched| unmatched.results.remove(&tool_use.id));
         let line = line_of(tool_use, cwd);
+        let failed = end.is_some_and(|(_, is_error)| is_error);
+        let command = tool_use.input.command.as_deref();
+        let is_sent_behind = tool_use.input.run_in_background && command.is_some();
+        let over = self
+            .unmatched
+            .as_mut()
+            .and_then(|unmatched| unmatched.background.remove(&tool_use.id));
+        let behind = is_sent_behind.then(|| match end {
+            Some((at_ms, true)) => Behind {
+                ended_at_ms: Some(at_ms),
+                end: Some(BehindEnd::Failed),
+            },
+            _ => over.unwrap_or_default(),
+        });
         let held = Held {
             id: tool_use.id.clone(),
             step: Arc::new(KnownStep {
@@ -221,7 +252,13 @@ impl Trail {
                 },
                 started_at_ms: at_ms,
                 ended_at_ms: end.map(|(ended_ms, _)| ended_ms),
-                failed: end.is_some_and(|(_, is_error)| is_error),
+                failed,
+                behind,
+                end_is_proof: line.kind.is_some()
+                    && command.is_some_and(|command| {
+                        let run = kinds_run(command);
+                        run.end_is_proof && !run.runs.is_empty()
+                    }),
             }),
             full: line.full,
             question: (tool_use.name == QUESTION_TOOL)
@@ -229,12 +266,7 @@ impl Trail {
                 .flatten()
                 .and_then(|text| masked_line(text, QUESTION_MAX_CHARS)),
         };
-        let still_runs = !held.step.failed
-            && !self
-                .unmatched
-                .as_ref()
-                .is_some_and(|unmatched| unmatched.background.contains(&tool_use.id));
-        if tool_use.input.run_in_background && tool_use.input.command.is_some() && still_runs {
+        if is_sent_behind && !failed && over.is_none() {
             let running = Background {
                 id: tool_use.id.clone(),
                 step: AgentStep {
@@ -258,7 +290,7 @@ impl Trail {
             *seq >= first_recent
                 || held
                     .step
-                    .ended_at_ms
+                    .over_at_ms()
                     .is_none_or(|ended_ms| ended_ms >= now_ms - WINDOW_MS)
         });
         for held in self.steps.range_mut(..first_recent).map(|(_, held)| held) {

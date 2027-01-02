@@ -29,7 +29,7 @@ const TRAIL: StepTrailRead = {
           line: { words: ['src/export/rows.ts'], description: null, scriptLines: null, kind: null },
           startedAtMs: NOW_MS - 600_000,
           endedAtMs: NOW_MS - 599_000,
-          failed: false,
+          failed: false, behind: null, endIsProof: false,
         },
         {
           seq: 0,
@@ -37,7 +37,7 @@ const TRAIL: StepTrailRead = {
           line: { words: ['src/export/csv.ts'], description: null, scriptLines: null, kind: null },
           startedAtMs: NOW_MS - 120_000,
           endedAtMs: NOW_MS - 119_000,
-          failed: false,
+          failed: false, behind: null, endIsProof: false,
         },
         {
           seq: 1,
@@ -45,7 +45,7 @@ const TRAIL: StepTrailRead = {
           line: { words: ['pnpm', 'vitest', 'run', 'src/export'], description: 'Run the export tests', scriptLines: null, kind: 'test' },
           startedAtMs: NOW_MS - 45_000,
           endedAtMs: null,
-          failed: false,
+          failed: false, behind: null, endIsProof: false,
         },
       ],
     },
@@ -61,7 +61,7 @@ const TRAIL: StepTrailRead = {
           line: { words: ['python3'], description: null, scriptLines: 12, kind: null },
           startedAtMs: NOW_MS - 90_000,
           endedAtMs: NOW_MS - 80_000,
-          failed: true,
+          failed: true, behind: null, endIsProof: false,
         },
       ],
     },
@@ -72,7 +72,7 @@ const TRAIL: StepTrailRead = {
 const LOAD: LoadRead = {
   status: 'read',
   sessions: {
-    301: { memoryBytes: 3 * GIB, cpuCores: 2.25, groups: [{ tool: 'node', count: 4, memoryBytes: 3 * GIB, cpuCores: 2.25 }], stepCpuCores: 1.75 },
+    301: { memoryBytes: 3 * GIB, cpuCores: 2.25, commands: [], groups: [{ tool: 'node', count: 4, memoryBytes: 3 * GIB, cpuCores: 2.25 }], stepCpuCores: 1.75 },
   },
   mac: {
     memoryUsedBytes: 24 * GIB, memoryTotalBytes: 32 * GIB, pressure: 'normal', cpuCores: 4.5, coreCount: 12, gpuPercent: 12, loadAverage1: 5.25,
@@ -88,7 +88,7 @@ const LOAD: LoadRead = {
       { name: 'Sample Database', app: 'org.example.database', plain: null, count: 1, cpuCores: null, memoryBytes: 256 * MIB },
     ],
     rest: { programs: 12, count: 31, cpuCores: 0.25, memoryBytes: GIB },
-    agents: [{ tool: 'codex', folder: ['sample-warehouse'], load: { memoryBytes: 2 * GIB, cpuCores: 1.5, groups: [{ tool: 'rust', count: 3, memoryBytes: 2 * GIB, cpuCores: 1.5 }] } }],
+    agents: [{ tool: 'codex', folder: ['sample-warehouse'], load: { memoryBytes: 2 * GIB, cpuCores: 1.5, commands: [], groups: [{ tool: 'rust', count: 3, memoryBytes: 2 * GIB, cpuCores: 1.5 }] } }],
   },
   weights: [
     { who: { kind: 'session', pid: 301 }, share: 0.1875 },

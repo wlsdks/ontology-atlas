@@ -6,7 +6,7 @@ import type { HeldHands } from '@/shared/lib/work-status/signals/step-trail';
 import { NONE_SEEN } from './activity/seen-commands';
 import { areStepsTold, stepsOfTicket } from './steps-of-ticket';
 
-const step = (seq: number, startedAtMs: number) => ({ seq, tool: 'Bash', line: { words: ['ls'], description: null, scriptLines: null, kind: null }, startedAtMs, endedAtMs: null, failed: false });
+const step = (seq: number, startedAtMs: number) => ({ seq, tool: 'Bash', line: { words: ['ls'], description: null, scriptLines: null, kind: null }, startedAtMs, endedAtMs: null, failed: false, behind: null, endIsProof: false });
 const hand = (pid: number, subagent: number | null, ...steps: ReturnType<typeof step>[]) => [`${pid}:${subagent ?? 0}`, { pid, subagent, knownSinceMs: 0, steps }] as const;
 const run = (number: number, worktreeId: string | null) => ({ type: 'implementer', model: null, worktreeId, startedAtMs: 0, lastRecordAtMs: 0, toolUses: [], number });
 const row = (pid: number, worktreeId: string, ...running: ReturnType<typeof run>[]): AgentSessionRow => ({ pid, worktreeId, state: 'working', subagents: { status: 'read', running, unknown: 0 } });

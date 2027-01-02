@@ -30,9 +30,9 @@ const TOLD_WHOLE = 8;
 export function stepsDone(nowMs: number, done: readonly Did[]): Pick<PlantedTickets, "sessions" | "steps"> {
   const steps = done.map(({ minutes, tookS, tool, words, full = words, kind, failed }, seq) => {
     const startedAtMs = nowMs - minutes * 60_000;
-    return { full: tool === "Bash" ? full : null, step: { seq, tool, line: { words: words.split(" "), description: null, scriptLines: null, kind }, startedAtMs, endedAtMs: tookS === null ? null : startedAtMs + tookS * 1_000, failed } satisfies TrailStep };
+    return { full: tool === "Bash" ? full : null, step: { seq, tool, line: { words: words.split(" "), description: null, scriptLines: null, kind }, startedAtMs, endedAtMs: tookS === null ? null : startedAtMs + tookS * 1_000, failed, behind: null, endIsProof: false } satisfies TrailStep };
   });
-  const recent = steps.slice(-TOLD_WHOLE).map(({ full, step: { seq: _seq, line, ...step } }): AgentStep => ({ ...step, line: { ...line, full } }));
+  const recent = steps.slice(-TOLD_WHOLE).map(({ full, step: { seq: _seq, behind: _behind, endIsProof: _endIsProof, line, ...step } }): AgentStep => ({ ...step, line: { ...line, full } }));
   return {
     sessions: { status: "read", readSerial: 1, rows: [{ worktreeId: "shop", pid: 2301, state: "working", steps: { recent, background: [], question: null, contextTokens: null } }] },
     steps: { serial: 1, whole: true, gone: [], hands: [{ pid: 2301, subagent: null, knownSinceMs: 0, firstSeq: 0, steps: steps.map(({ step }) => step) }] },

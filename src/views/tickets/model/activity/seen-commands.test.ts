@@ -5,7 +5,7 @@ import type { HeldHands } from '@/shared/lib/work-status/signals/step-trail';
 
 import { commandKeyOf, NONE_SEEN, seenAfter } from './seen-commands';
 
-const trailed = (startedAtMs: number) => ({ seq: startedAtMs, tool: 'Bash', line: { words: ['pnpm', 'test'], description: null, scriptLines: null, kind: 'test' as const }, startedAtMs, endedAtMs: startedAtMs + 20, failed: false });
+const trailed = (startedAtMs: number) => ({ seq: startedAtMs, tool: 'Bash', line: { words: ['pnpm', 'test'], description: null, scriptLines: null, kind: 'test' as const }, startedAtMs, endedAtMs: startedAtMs + 20, failed: false, behind: null, endIsProof: false });
 const told = (startedAtMs: number, full: string | null): AgentStep => ({ ...trailed(startedAtMs), line: { ...trailed(startedAtMs).line, full } });
 const row = (recent: AgentStep[], background: AgentStep[] = []): AgentSessionRow => ({ pid: 7, worktreeId: 'pay', state: 'working', steps: { recent, background, question: null, contextTokens: null } });
 const trail = (...startsMs: number[]): HeldHands => new Map([['7:0', { pid: 7, subagent: null, knownSinceMs: 0, steps: startsMs.map(trailed) }]]);

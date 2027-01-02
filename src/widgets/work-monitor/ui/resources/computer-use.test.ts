@@ -8,7 +8,7 @@ import { GB, holds, sampleOf } from './resources.fixture';
 
 const one = sessionOf(1);
 const program = (name: string, gb: number, cpuCores: number | null): OutsideProgram => ({ name, app: null, plain: null, count: 1, memoryBytes: gb * GB, cpuCores });
-const agent = (folder: string, gb: number, cpuCores: number) => ({ tool: 'codex' as const, folder: [folder], load: { memoryBytes: gb * GB, cpuCores, groups: [] } });
+const agent = (folder: string, gb: number, cpuCores: number) => ({ tool: 'codex' as const, folder: [folder], load: { memoryBytes: gb * GB, cpuCores, commands: [], groups: [] } });
 const rest = { programs: 4, count: 60, cpuCores: 0.2, memoryBytes: 2 * GB };
 const sample = sampleOf({ sessions: { 301: holds(0.5, 2) }, outsidePrograms: { programs: [program('Sample A', 3, 0.4), program('Sample B', 1, 0.2)], rest, agents: [agent('shop', 1, 0.3)] } });
 

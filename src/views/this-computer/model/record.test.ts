@@ -14,7 +14,7 @@ const FAILED: LoadRead = { status: 'failed', sessions: {}, mac: null, ports: nul
 /** Cores by session number; the whole computer uses one core more. */
 const read = (cores: Record<number, number>, total?: number | null): LoadRead => ({
   status: 'read',
-  sessions: Object.fromEntries(Object.entries(cores).map(([number, cpuCores]) => [String(300 + Number(number)), { cpuCores, memoryBytes: 2 * GB, groups: [] }])),
+  sessions: Object.fromEntries(Object.entries(cores).map(([number, cpuCores]) => [String(300 + Number(number)), { cpuCores, memoryBytes: 2 * GB, commands: [], groups: [] }])),
   mac: { cpuCores: total === undefined ? Object.values(cores).reduce((sum, each) => sum + each, 1) : total, coreCount: 18, memoryUsedBytes: 30 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', gpuPercent: null, loadAverage1: null },
   ports: null,
   outsidePrograms: null, weights: [],

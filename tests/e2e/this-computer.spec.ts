@@ -13,7 +13,7 @@ import { bridgeCalls, failOnConsoleNoise, setEnded, setLoad } from "./work-statu
 /** This computer at a glance, in the built app with made-up programs. What is worked out of a reading is proven in `src/views/this-computer/model/`. */
 
 const GB = 1024 ** 3;
-const agent = (folder: string, gb: number) => ({ tool: "codex" as const, folder: [folder], load: { cpuCores: 0.2, memoryBytes: gb * GB, stepCpuCores: null, groups: [{ tool: "agent" as const, count: 1, cpuCores: 0.2, memoryBytes: gb * GB }] } });
+const agent = (folder: string, gb: number) => ({ tool: "codex" as const, folder: [folder], load: { cpuCores: 0.2, memoryBytes: gb * GB, stepCpuCores: null, commands: [], groups: [{ tool: "agent" as const, count: 1, cpuCores: 0.2, memoryBytes: gb * GB }] } });
 const BUSY: LoadRead = {
   ...CALM,
   sessions: { 501: CALM.sessions[501]!, 502: CALM.sessions[502]! },

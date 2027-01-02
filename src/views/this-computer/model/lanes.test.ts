@@ -18,7 +18,7 @@ const window = { fromMs: NOW - 15 * MIN, toMs: NOW };
 
 let seq = 0;
 const step = (line: string, fromAgoS: number, toAgoS: number | null, patch: Partial<TrailStep> = {}, kind: StepKind | null = /test/.test(line) ? 'test' : /build/.test(line) ? 'build' : null): TrailStep => ({
-  seq: (seq += 1), tool: 'Bash', failed: false,
+  seq: (seq += 1), tool: 'Bash', failed: false, behind: null, endIsProof: false,
   line: { words: line.split(' '), description: null, scriptLines: null, kind },
   startedAtMs: NOW - fromAgoS * S,
   endedAtMs: toAgoS === null ? null : NOW - toAgoS * S,
@@ -54,7 +54,7 @@ describe('a lane', () => {
   });
 
   it('marks a failed command when it ended, and never says that the step a session asks about ran', () => {
-    expect(lane(one, [step('pnpm test', 40, 30, { failed: true }), step('src/a.ts', 20, 19, { tool: 'Read', failed: true })]).failures.map(ago)).toEqual([30]);
+    expect(lane(one, [step('pnpm test', 40, 30, { failed: true }), step('src/a.ts', 20, 19, { tool: 'Read', failed: true, behind: null, endIsProof: false })]).failures.map(ago)).toEqual([30]);
     const asking = sessionOf(1, { ask: { kind: 'outside', sinceMs: NOW - 100 * S } as MonitorSession['agent']['ask'] });
     const held = lane(asking, [step('pnpm test', 100, null)]);
     expect([held.blocks, held.waits]).toEqual([[], { fromMs: NOW - 100 * S, toMs: NOW }]);

@@ -32,6 +32,8 @@ pub(crate) struct FakeMac {
     pub(crate) apps: HashMap<PathBuf, String>,
     /// The first word each Node.js or Python program was started with.
     pub(crate) scripts: HashMap<u32, String>,
+    /// Those that lead a session of their own, as each command of an agent does.
+    pub(crate) session_leaders: HashSet<u32>,
     pub(crate) gpu: Option<u8>,
     pub(crate) refuse_listing: bool,
     pub(crate) refuse_memory: bool,
@@ -83,7 +85,7 @@ impl FakeMac {
                 births: self.births.clone(),
             },
             logins: HashMap::new(),
-            session_leaders: HashSet::new(),
+            session_leaders: self.session_leaders.clone(),
         })
     }
 
@@ -172,6 +174,10 @@ impl FakeMac {
             load_average: Some(34.314),
             ..Self::default()
         }
+    }
+
+    pub(crate) fn leads_session(&mut self, pid: u32) {
+        self.session_leaders.insert(pid);
     }
 
     /// A process of this user: its parent, kernel name, agent tool, folder and memory. Its program
