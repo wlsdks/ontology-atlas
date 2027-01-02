@@ -315,7 +315,11 @@ text: string,
 /**
  * What a person is shown in its place, where it may hold a secret.
  */
-shown: string | null, heard: HowHeard, } | { "kind": "step", step: Step, state: StepState,
+shown: string | null,
+/**
+ * The report it ends in, apart from its other words.
+ */
+told: WithReport | null, heard: HowHeard, } | { "kind": "step", step: Step, state: StepState,
 /**
  * `None` where only its end was heard.
  */
@@ -1120,6 +1124,15 @@ export type WhyNotBegun = "no-program" | "wrapped" | "ended-at-once" | "did-not-
 export type WhyNotEntered = "person-typed" | "asks" | "menu-stands" | "line-not-found" | "not-there" | "gone" | "nothing-holds" | "left-to-the-person";
 
 export type WhyStopped = "by-the-person" | "failed" | "agent-left" | "not-heard";
+
+/**
+ * An answer that ends in a report, as a person is shown it: the report apart from the other words.
+ */
+export type WithReport = {
+/**
+ * All the other words, with what may be a secret masked.
+ */
+others: string, report: Report, };
 
 /**
  * Why no text of the file is sent.

@@ -292,3 +292,45 @@ proptest::proptest! {
         }
     }
 }
+
+/// What [`with_report`] leaves beside the report, and the text of its entries in the order of the headings.
+fn apart(answer: &str) -> Option<(String, [Vec<String>; 4])> {
+    let told = with_report(answer)?;
+    let Report {
+        did,
+        decided,
+        left_out,
+        not_checked,
+        ..
+    } = &told.report;
+    let texts = [did, decided, left_out, not_checked]
+        .map(|section| texts(section).into_iter().map(str::to_owned).collect());
+    Some((told.others, texts))
+}
+
+#[test]
+fn an_answer_stands_apart_from_its_report_and_loses_nothing() {
+    let answer = "The total follows.\n\n```\nlet a = 1;\n```\n\nDid:\n- Wrote `a.rs`\n\nDecided:\n- None\n\nLeft out:\n- None\n\nNot checked:\n- The page\n\nTell me if you want more.\n";
+    let (others, texts) = apart(answer).expect("it has a report");
+    assert_eq!(
+        others,
+        "The total follows.\n\n```\nlet a = 1;\n```\n\nTell me if you want more."
+    );
+    assert_eq!(texts[0], ["Wrote `a.rs`"]);
+    assert_eq!(texts[3], ["The page"]);
+    for none in [
+        "No report here.",
+        "Did:\n- one heading is none",
+        "Did:\n- a\n\n```\na block under a heading\n```\nNot checked:\n- b",
+    ] {
+        assert!(with_report(none).is_none(), "{none}");
+    }
+}
+
+#[test]
+fn a_secret_is_masked_on_both_sides_of_the_report() {
+    let answer = "TOKEN=abc123\n\nDid:\n- a\n\nNot checked:\n- TOKEN=abc123 works";
+    let told = with_report(answer).expect("it has a report");
+    assert!(!told.others.contains("abc123"), "{}", told.others);
+    assert!(!format!("{:?}", told.report).contains("abc123"));
+}

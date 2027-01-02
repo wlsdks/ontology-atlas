@@ -7,12 +7,15 @@
 //! in the last one a paragraph behind a list, which is the agent's farewell. What is left out so, or cut to
 //! fit, makes the report [`Whole::No`].
 
+use std::ops::Range;
+
+use agent_talk::report::{Named, Report, ReportLine, Section, Whole, WithReport};
 use agent_talk::report_request::{BEFORE_REQUEST, REPORT_REQUEST};
 use atlas_contract::wire;
 
 use crate::branch_name::in_one_line;
 use crate::what_came::ReportAsked;
-use masked_words::masked;
+use masked_words::{masked, masked_markdown};
 
 /// What Start adds to this message, if anything: nothing to an empty one, which begins no turn.
 pub(crate) fn request_behind(message: &str) -> Option<&'static str> {
@@ -26,6 +29,35 @@ pub(crate) fn with_request(message: &str, asked: ReportAsked) -> String {
         Some(request) => format!("{message}{BEFORE_REQUEST}{request}"),
         None => message.to_owned(),
     }
+}
+
+/// The report in an answer apart from its other words, or `None` where it has none. Also `None` where a
+/// part of the report, as a code block, would be in neither of the two.
+#[must_use]
+pub fn with_report(answer: &str) -> Option<WithReport> {
+    if answer.lines().filter_map(Heading::read).nth(1).is_none() {
+        return None;
+    }
+    let blocks = Blocks::last_in(answer).filter(|blocks| !blocks.lacks_code)?;
+    let lines: Vec<&str> = answer.lines().collect();
+    // A mask that took a whole line would have the two counted apart.
+    if blocks.lines != lines.len() {
+        return None;
+    }
+    let others = blocks
+        .others
+        .iter()
+        .filter_map(|part| lines.get(part.clone()));
+    let others: Vec<String> = others
+        .map(|lines| lines.join("\n").trim_end().to_owned())
+        .filter(|text| !text.is_empty())
+        .collect();
+    let others = others.join("\n\n");
+    let others = others.trim();
+    Some(WithReport {
+        others: masked_markdown(others).unwrap_or_else(|| others.to_owned()),
+        report: blocks.report(Whole::Yes),
+    })
 }
 
 /// How many bytes [`with_request`] adds.
@@ -55,53 +87,6 @@ pub enum AgentTold {
     },
     /// No last message was heard, or an empty one.
     Nothing,
-}
-
-#[wire(output)]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Report {
-    pub did: Section,
-    pub decided: Section,
-    pub left_out: Section,
-    pub not_checked: Section,
-    pub whole: Whole,
-}
-
-/// Whether all of it is here. The agent's terminal has the rest.
-#[wire(output)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Whole {
-    Yes,
-    No,
-}
-
-#[wire(output)]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Section {
-    Told {
-        lines: Vec<ReportLine>,
-    },
-    /// The agent says that there is nothing.
-    SaidNone,
-    /// The heading is missing or empty. That is no word that there is nothing.
-    NotSaid,
-}
-
-#[wire(output)]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReportLine {
-    pub text: String,
-    /// In the order of the text. That it is there, or changed, nobody checked.
-    pub names: Vec<Named>,
-}
-
-#[wire(output)]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Named {
-    /// Written in backticks, with a folder or an ending, as a path of the repository.
-    File { path: String },
-    /// Written as `[[concept]]`.
-    Concept { concept: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -272,6 +257,12 @@ struct Blocks {
     /// How many lines stand before the first heading.
     at: usize,
     under: Vec<(Heading, Vec<Entry>)>,
+    /// The lines that are of no entry and no heading, in the order of the text.
+    others: Vec<Range<usize>>,
+    /// How many lines the text has.
+    lines: usize,
+    /// A code block stands under a heading. It is in no entry.
+    lacks_code: bool,
     is_whole: bool,
 }
 
@@ -307,15 +298,20 @@ impl Blocks {
         let mut blocks = Self {
             at: run.first()?.0,
             under: Vec::new(),
+            others: vec![0..run.first()?.0],
+            lines: lines.len(),
+            lacks_code: false,
             is_whole: true,
         };
         for (place, (at, heading, said)) in run.iter().enumerate() {
             let next = run.get(place + 1).map(|(next, _, _)| *next);
-            let below = lines.get(at + 1..next.unwrap_or(lines.len()));
-            let below = below.unwrap_or_default();
-            let (entries, is_whole) = entries(said, below, next.is_none());
-            blocks.is_whole &= is_whole;
-            blocks.under.push((*heading, entries));
+            let end = next.unwrap_or(lines.len());
+            let below = lines.get(at + 1..end).unwrap_or_default();
+            let said = entries(said, below, next.is_none());
+            blocks.others.push(at + 1 + said.read..end);
+            blocks.lacks_code |= said.lacks_code;
+            blocks.is_whole &= said.read == below.len() && !said.lacks_code;
+            blocks.under.push((*heading, said.entries));
         }
         Some(blocks)
     }
@@ -432,16 +428,23 @@ fn outside_code(message: &str) -> Vec<Option<String>> {
     lines.collect()
 }
 
-/// What stands under one heading, and whether that is all of it.
-fn entries(said: &str, below: &[Option<String>], is_last: bool) -> (Vec<Entry>, bool) {
+/// What stands under one heading.
+struct Under {
+    entries: Vec<Entry>,
+    /// How many of the lines below are read. What stands behind them is no part of the report.
+    read: usize,
+    lacks_code: bool,
+}
+
+fn entries(said: &str, below: &[Option<String>], is_last: bool) -> Under {
     let mut entries: Vec<Entry> = Vec::new();
     if !said.is_empty() {
         entries.push(Entry::new("", said));
     }
-    let (mut is_apart, mut has_list, mut is_whole) = (false, false, true);
-    for line in below {
+    let (mut is_apart, mut has_list, mut lacks_code) = (false, false, false);
+    for (read, line) in below.iter().enumerate() {
         let Some(line) = line else {
-            is_whole = false;
+            lacks_code = true;
             is_apart = true;
             continue;
         };
@@ -451,7 +454,11 @@ fn entries(said: &str, below: &[Option<String>], is_last: bool) -> (Vec<Entry>, 
             continue;
         }
         if text.starts_with('#') && text.trim_start_matches('#').starts_with(' ') {
-            return (entries, false);
+            return Under {
+                entries,
+                read,
+                lacks_code,
+            };
         }
         let (mark, words) = list_mark(text);
         let is_indented = line.starts_with([' ', '\t']);
@@ -459,7 +466,11 @@ fn entries(said: &str, below: &[Option<String>], is_last: bool) -> (Vec<Entry>, 
             has_list = true;
             entries.push(Entry::new(mark, words));
         } else if is_apart && has_list && is_last && !is_indented {
-            return (entries, false);
+            return Under {
+                entries,
+                read,
+                lacks_code,
+            };
         } else if let Some(entry) = entries
             .last_mut()
             .filter(|_| !is_apart || (has_list && is_indented))
@@ -470,7 +481,11 @@ fn entries(said: &str, below: &[Option<String>], is_last: bool) -> (Vec<Entry>, 
         }
         is_apart = false;
     }
-    (entries, is_whole)
+    Under {
+        entries,
+        read: below.len(),
+        lacks_code,
+    }
 }
 
 impl Entry {

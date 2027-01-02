@@ -315,6 +315,7 @@ impl Talk {
             let body = LineBody::Words {
                 text: String::new(),
                 shown: None,
+                told: None,
                 heard: HowHeard::Growing,
             };
             self.rows.add(at, of.clone(), Some(turn.clone()), body);
@@ -368,6 +369,7 @@ impl Talk {
         let body = LineBody::Words {
             text,
             shown: None,
+            told: None,
             heard,
         };
         self.rows.became(place, turn, body);
