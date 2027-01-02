@@ -4,8 +4,9 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, List, Operation, Subject, Text, wire};
 use standing_reasons::reasons_saying;
 
-use crate::compositions::wiki::reads::Reads;
+use crate::compositions::wiki::reads::{MovesOf, Reads};
 use crate::compositions::wiki::row::{LONGEST_PATH, MOST_CONCEPTS, RecentChange, WikiUnread};
+use crate::compositions::wiki::told::Told;
 use crate::compositions::work_changes::operations::AskedMap;
 
 pub(crate) struct WikiFind;
@@ -73,14 +74,25 @@ impl Fetches<WikiFind> for Reads {
         let read = self.with_repository(input.repository_path.as_str(), budget, |asked| {
             let mut reasons = reasons_saying(&asked.at, words, COMMITS)?;
             reasons.truncate(REASONS);
-            let told = self.told_at_parts(asked, map, &concepts, &reasons)?;
+            let told = self.told_at_parts(asked, map, &concepts, &reasons, MovesOf::AllHistory)?;
             Ok(match told {
                 Some(told) => WikiFindOutput::Read {
-                    found: told.into_iter().take(TOLD).map(|one| one.change).collect(),
+                    found: first_of(told).map(|one| one.change).collect(),
                 },
                 None => WikiFindOutput::MapMoved,
             })
         })?;
         Ok(read.unwrap_or_else(|why| WikiFindOutput::Unread { why }))
     }
+}
+
+/// The newest, [`TOLD`] of them beside those that only a moved file leads to: what is found by it takes the seat of
+/// no other.
+fn first_of(told: Vec<Told>) -> impl Iterator<Item = Told> {
+    let mut seats = TOLD;
+    told.into_iter().take_while(move |one| {
+        let has_seat = seats > 0;
+        seats = seats.saturating_sub(usize::from(!one.is_by_moves_alone));
+        has_seat
+    })
 }

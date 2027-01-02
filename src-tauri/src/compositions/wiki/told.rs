@@ -2,11 +2,12 @@
 
 use std::cmp::Reverse;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use hardened_git::{CommitId, GitReadError, RepoPath};
-use standing_reasons::{RecentReason, folder_of, left_of};
+use standing_reasons::{FilesNow, RecentReason, folder_of, left_of};
 
-use super::reads::{Asked, Reads};
+use super::reads::{Asked, MovesOf, Reads};
 use super::row::{RecentChange, WikiChange, WikiPlace};
 use crate::compositions::work_changes::operations::AskedMap;
 
@@ -19,6 +20,8 @@ pub(super) struct Told {
     /// Its place in the list of reasons.
     pub(super) reason: usize,
     pub(super) change: RecentChange,
+    /// No file it stands in has the name that the commit knew.
+    pub(super) is_by_moves_alone: bool,
 }
 
 impl Told {
@@ -31,15 +34,18 @@ impl Told {
 type PartsOfFiles = Vec<Vec<Vec<WikiPlace>>>;
 
 impl Reads {
-    /// Each of `reasons` that still stands, once and in their order. Without a map a part is a folder; `None` when
-    /// the map is not held as the page knows it.
+    /// Each of `reasons` that still stands, once and in their order, where its lines are today: a file that `moves`
+    /// tells of is followed. Without a map a part is a folder; `None` when the map is not held as the page knows it.
     pub(super) fn told_at_parts(
         &self,
         asked: &Asked,
         map: Option<&AskedMap>,
         concepts: &[String],
-        reasons: &[RecentReason],
+        said: &[RecentReason],
+        moves: MovesOf,
     ) -> Result<Option<Vec<Told>>, GitReadError> {
+        let now = FilesNow::of(&asked.at)?;
+        let reasons = &self.by_the_names_of_today(asked, said, &now, moves);
         let parts = match map {
             Some(map) => match self.concepts_of(asked, map, concepts, reasons) {
                 Some(parts) => parts,
@@ -48,7 +54,7 @@ impl Reads {
             None => folders_of(reasons),
         };
         let stands = stands_at(reasons, &parts);
-        let left = left_of(&asked.at, &asks_of(reasons, &stands))?;
+        let left = left_of(&asked.at, &now, &asks_of(reasons, &stands))?;
         let told = stands.into_iter().zip(&left);
         let told = told.filter(|(_, left)| left.lines > 0);
         let told = told.filter_map(|(stands, left)| {
@@ -59,7 +65,10 @@ impl Reads {
                 &reason.said,
                 left,
             );
+            let known = &said.get(stands.reason)?.files;
+            let is_known = |path: &str| known.iter().any(|file| file.as_str() == path);
             Some(Told {
+                is_by_moves_alone: !left.files.iter().any(|file| is_known(&file.path)),
                 reason: stands.reason,
                 change: RecentChange {
                     part: stands.part,
@@ -71,6 +80,24 @@ impl Reads {
         told.sort_by_key(|one| (one.reason, Reverse(one.lines())));
         told.dedup_by_key(|one| one.reason);
         Ok(Some(told))
+    }
+
+    fn by_the_names_of_today(
+        &self,
+        asked: &Asked,
+        reasons: &[RecentReason],
+        now: &FilesNow,
+        moves: MovesOf,
+    ) -> Vec<RecentReason> {
+        let moves = if reasons.iter().any(|one| one.misses_a_file(now)) {
+            self.moves(asked, moves)
+        } else {
+            Arc::default()
+        };
+        let reasons = reasons.iter().cloned();
+        reasons
+            .map(|one| one.by_the_names_of(now, &moves))
+            .collect()
     }
 
     /// `None` when the map is not held as the page knows it.

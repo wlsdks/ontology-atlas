@@ -7,7 +7,7 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, List, Moment, Operation, Subj
 use hardened_git::GitReadError;
 use standing_reasons::{folders_of_code, recent_reasons};
 
-use crate::compositions::wiki::reads::{Asked, Reads, RecentAsked};
+use crate::compositions::wiki::reads::{Asked, MovesOf, Reads, RecentAsked};
 use crate::compositions::wiki::row::{
     LONGEST_PATH, MOST_CONCEPTS, RecentChange, WikiPlace, WikiUnread,
 };
@@ -105,7 +105,9 @@ impl Reads {
     ) -> Result<WikiRecentOutput, GitReadError> {
         let mut reasons = recent_reasons(&asked.at, COMMITS)?;
         reasons.truncate(REASONS);
-        let Some(told) = self.told_at_parts(asked, map, concepts, &reasons)? else {
+        let oldest = reasons.last().map(|one| one.commit.clone());
+        let moves = oldest.map_or(MovesOf::AllHistory, MovesOf::CommitsAfter);
+        let Some(told) = self.told_at_parts(asked, map, concepts, &reasons, moves)? else {
             return Ok(WikiRecentOutput::MapMoved);
         };
         let folders = match map {

@@ -4,11 +4,13 @@
 #![forbid(unsafe_code)]
 
 mod at;
+mod moves;
 mod recent;
 mod said;
 mod standing;
 
 pub use at::At;
+pub use moves::{FilesNow, Moves};
 pub use recent::{RecentReason, left_of, reasons_saying, recent_reasons};
 pub use said::{Purpose, Said};
 pub use standing::{

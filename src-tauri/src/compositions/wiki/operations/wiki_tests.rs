@@ -245,6 +245,34 @@ fn words_find_every_reason_that_still_stands_and_none_that_left() {
 }
 
 #[test]
+fn a_reason_is_found_at_the_part_its_file_was_moved_to() {
+    let shop = Shop::new("wiki-moved");
+    shop.commit(
+        "2026-01-01",
+        &[("src/door/till.ts", 9)],
+        &format!("feat: count the till\n\n{WHY}"),
+    );
+    let at_the_door = [("capabilities/door", "Count the till")];
+    assert_eq!(stands_in(&shop.find("guest")["found"]), at_the_door);
+    std::fs::create_dir_all(shop.root.as_path().join("src/pay")).expect("the folder");
+    shop.git(&["mv", "src/door/till.ts", "src/pay/count.ts"], "2026-01-02");
+    shop.commit("2026-01-02", &[], "refactor: to the counter");
+
+    let moved = [("capabilities/pay", "Count the till")];
+    let told = shop.find("guest");
+    assert_eq!(stands_in(&told["found"]), moved);
+    let change = &told["found"][0]["change"];
+    assert_eq!(change["lines"], json!(9));
+    assert_eq!(change["files"][0]["path"], json!("src/pay/count.ts"));
+    assert_eq!(stands(&shop.recent(Some(3))), moved);
+
+    // The moves that were read go on with the commits made since.
+    shop.git(&["mv", "src/pay/count.ts", "src/door/count.ts"], "2026-01-03");
+    shop.commit("2026-01-03", &[], "refactor: back to the door");
+    assert_eq!(stands_in(&shop.find("guest")["found"]), at_the_door);
+}
+
+#[test]
 fn a_page_parts_reasons_from_repairs_and_a_replaced_reason_leaves_it() {
     let shop = Shop::new("wiki-part");
     shop.commit(

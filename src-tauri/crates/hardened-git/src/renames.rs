@@ -12,6 +12,16 @@ const COMPARED_FILES_MAX: &str = "-l1000";
 /// By the name a file had before the commit, the name the commit gave it.
 pub type Renames = HashMap<RepoPath, RepoPath>;
 
+/// A commit, then its moved files alone.
+const MOVED_FILES: [&str; 6] = [
+    "-z",
+    "--format=%x1e%H",
+    "--name-status",
+    "--find-renames",
+    COMPARED_FILES_MAX,
+    "--diff-filter=R",
+];
+
 impl Repository {
     /// The files each of `commits` moved. A commit that moved none has an empty map. A merge names
     /// none: what it brought in was moved by the commits it merged.
@@ -22,20 +32,23 @@ impl Repository {
         if commits.is_empty() {
             return Ok(HashMap::new());
         }
-        let args = [
-            "log",
-            "--no-walk=unsorted",
-            "--stdin",
-            "-z",
-            "--format=%x1e%H",
-            "--name-status",
-            "--find-renames",
-            COMPARED_FILES_MAX,
-            "--diff-filter=R",
-        ];
+        let args = [&["log", "--no-walk=unsorted", "--stdin"][..], &MOVED_FILES].concat();
         let names: Vec<&str> = commits.iter().map(CommitId::as_str).collect();
         let output = self.history_read(&args, &names.join("\n"))?;
         Ok(parse_renames(&output))
+    }
+
+    /// The files moved by the commits that `newer` reaches and `older` does not, or by all that `newer` reaches.
+    /// It compares every such commit with the one before it; a merge names none, as in [`Self::renames`].
+    pub fn renames_between(
+        &self,
+        newer: &CommitId,
+        older: Option<&CommitId>,
+    ) -> Result<HashMap<CommitId, Renames>, GitReadError> {
+        let args = [&["log", "--no-merges", "--stdin"][..], &MOVED_FILES].concat();
+        let older = older.map_or_else(String::new, |older| format!("^{}\n", older.as_str()));
+        let commits = format!("{}\n{older}", newer.as_str());
+        Ok(parse_renames(&self.history_read(&args, &commits)?))
     }
 }
 
