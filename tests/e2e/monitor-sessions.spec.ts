@@ -104,7 +104,10 @@ test.describe("Work's agents", () => {
     await openSessions(page, waitingSample(FIVE, 505, ["git", "push", "-u", "origin", "fix/session-list-homes"], 240));
     const row = workRows(page).first();
     await expect(row.getByTestId("work-asked-command")).toHaveText("git push -u origin fix/session-list-homes");
-    const before = (await bridgeCalls(page)).invoked.length;
+    const invoked = async () => (await bridgeCalls(page)).invoked.map(({ command }) => command);
+    // The project's own terminal opens by itself as Work does.
+    await expect.poll(async () => (await invoked()).slice((await invoked()).indexOf("terminal_attach"))).toContain("quit_words_held");
+    const before = (await invoked()).length;
     await row.getByRole("button").first().click();
     const card = stage(page);
     await expect(card.getByTestId("running-ask-question")).toHaveText("Push 2 commits to origin?");
@@ -114,7 +117,7 @@ test.describe("Work's agents", () => {
     for (const button of ["allow", "deny", "open-there"]) await expect(page.getByTestId(`running-ask-${button}`)).toHaveCount(0);
     await expect(stage(page).getByTestId("monitor-opened")).toBeVisible();
     await page.keyboard.press("Enter");
-    const since = (await bridgeCalls(page)).invoked.slice(before).map((each) => each.command);
+    const since = (await invoked()).slice(before);
     expect(since.filter((command) => !/^work_status_|^plugin:|^task_asks$|^started_work_(list|preview)$|^project_(start|terminals)$|^terminal_(resize|runs_program)$/.test(command)), "commands besides the screen's own reads").toEqual([]);
     expect((await bridgeCalls(page)).stopsAsked).toEqual([]);
   });
