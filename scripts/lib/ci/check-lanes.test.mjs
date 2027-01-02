@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { describe, it } from 'node:test';
+
+import { lanesOf, runLanes } from './check-lanes.mjs';
+
+const row = (command, more = {}) => ({ command, ...more });
+
+describe('lanesOf', () => {
+  it('puts each check in one lane, by what it waits for', () => {
+    const lanes = lanesOf([
+      row('pnpm typecheck'), row('pnpm rust:test -p a'), row('node --test a.test.mjs'), row('pnpm test:tools'),
+      row('cargo clippy --workspace'), row('pnpm test:contracts'), row('pnpm x', { slow: {} }),
+    ], { 'test:tools': 'node --test b.test.mjs', 'test:contracts': 'vitest run tests/contract' });
+    assert.deepEqual(lanes.map((lane) => lane.map(({ command }) => command)), [
+      ['pnpm rust:test -p a', 'cargo clippy --workspace', 'pnpm x'],
+      ['node --test a.test.mjs', 'pnpm test:tools'],
+      ['pnpm typecheck', 'pnpm test:contracts'],
+    ]);
+  });
+
+  it('makes no lane without a check', () => {
+    assert.deepEqual(lanesOf([row('pnpm typecheck')], {}), [[row('pnpm typecheck')]]);
+  });
+});
+
+describe('runLanes', () => {
+  const lane = () => Object.assign(new EventEmitter(), { stdout: new PassThrough() });
+  const ends = async (one, code) => { one.stdout.end(); await new Promise((resolve) => { one.stdout.on('close', resolve); }); one.emit('close', code); };
+
+  it('starts every lane at once, passes on whole steps and every wait, and ends with what each lane says at its end', async () => {
+    const lanes = [lane(), lane()];
+    const started = [];
+    let said = '';
+    const write = (text) => { said += text; };
+    const says = async (one, text) => { one.stdout.write(text); await new Promise((resolve) => { setImmediate(resolve); }); };
+    const ran = runLanes(2, { write, start: (at) => { started.push(at); return lanes[at]; } });
+    assert.deepEqual(started, [0, 1]);
+    await says(lanes[0], '(1/1) a\n[heavy-slots] a waits.\nhalf of a ');
+    assert.equal(said, '[heavy-slots] a waits.\n');
+    await says(lanes[1], '(1/1) b\n[focused-checks] FAIL 2.0s\nb failed\n');
+    await says(lanes[0], 'line\n[focused-checks] PASS 3.1s\na passed\n');
+    await Promise.all([ends(lanes[0], 0), ends(lanes[1], 3)]);
+    assert.equal(await ran, 3);
+    assert.equal(said, '[heavy-slots] a waits.\n(1/1) b\n[focused-checks] FAIL 2.0s\n(1/1) a\nhalf of a line\n[focused-checks] PASS 3.1s\na passed\nb failed\n');
+  });
+
+  it('counts a lane that was killed as failed', async () => {
+    const one = lane();
+    const ran = runLanes(1, { write() {}, start: () => one });
+    await ends(one, null);
+    assert.equal(await ran, 1);
+  });
+});

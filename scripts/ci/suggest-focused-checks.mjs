@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { isCommentOnlyChange, supportsCommentOnlyCheck } from '../lib/ci/comment-only-change.mjs';
 import {
   createLook, createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
+import { lanesOf } from '../lib/ci/check-lanes.mjs';
 import { batchSteps, isGeneratorStep, orderSteps, takesHeavySlot } from '../lib/ci/check-steps.mjs';
 import { knownAgainst } from '../lib/ci/known-against-base.mjs';
 import { narrowToLocalRun } from '../lib/ci/local-run.mjs';
@@ -717,6 +719,28 @@ function recordPassedRun({ baseRev, checked, cwd, spawn }) {
   }
 }
 
+const LANES = fileURLToPath(new URL('../lib/ci/check-lanes.mjs', import.meta.url));
+
+/** Runs the generators first, since every check may read what they write, and then the rest in lanes. */
+function runSideBySide(commands, { cwd, fresh }) {
+  const options = { fresh, keepGoing: true };
+  const generators = commands.filter((row) => isGeneratorStep(row.command));
+  const code = generators.length > 0 ? runFocusedChecks({ commands: generators, cwd, ...options }) : 0;
+  const lanes = lanesOf(commands.filter((row) => !isGeneratorStep(row.command)), packageScripts(cwd));
+  if (code !== 0 || lanes.length === 0) return code;
+  if (lanes.length === 1) return runFocusedChecks({ commands: lanes[0], cwd, ...options });
+  const started = Date.now();
+  const folder = mkdtempSync(join(tmpdir(), 'atlas-lanes-'));
+  let ran;
+  try {
+    const plan = join(folder, 'lanes.json');
+    writeFileSync(plan, JSON.stringify(lanes.map((lane) => ({ ...options, commands: lane }))));
+    ran = spawnSync(process.execPath, [LANES, plan], { cwd, stdio: 'inherit' });
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+  process.stdout.write(`[focused-checks] ${lanes.length} lanes side by side took ${formatDuration((Date.now() - started) / 1000)}${ran.status === 0 ? '; every check passed' : '; what failed is listed above'}\n`);
+  return ran.status ?? 1;
+}
+
 const RUN_OPTIONS = ['--run', '--slice', '--wide', '--fresh', '--keep-going'];
 const ALSO_FLAG = '--also=';
 const DELETED_FLAG = '--deleted=';
@@ -804,7 +828,10 @@ export function runSuggestFocusedChecks({
     const checked = !explicit && baseRev ? tryContentTree({ cwd, spawn }) : null;
     const extra = also.filter((command) => !suggestions.commands.some((row) => row.command === command));
     const commands = [...suggestions.commands, ...extra.map((command) => ({ command, reason: 'asked for with --also' }))];
-    const code = runFocusedChecks({ commands, cwd, stdout, spawn, fresh, keepGoing, siteDataRefusal, testReach });
+    const inLanes = keepGoing && !process.env.CI && spawn === spawnSync && stdout === process.stdout;
+    const code = inLanes
+      ? runSideBySide(commands, { cwd, fresh })
+      : runFocusedChecks({ commands, cwd, stdout, spawn, fresh, keepGoing, siteDataRefusal, testReach });
     if (code === 0 && checked) recordPassedRun({ baseRev, checked, cwd, spawn });
     return code;
   } catch (error) {
@@ -879,5 +906,7 @@ focused checks leave a concrete uncovered risk.`;
 }
 
 if (import.meta.main) {
-  process.exitCode = runSuggestFocusedChecks();
+  process.exitCode = process.argv[2] === '--lane'
+    ? runFocusedChecks(JSON.parse(readFileSync(process.argv[3], 'utf8'))[Number(process.argv[4])])
+    : runSuggestFocusedChecks();
 }
