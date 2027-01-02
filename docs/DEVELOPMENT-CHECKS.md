@@ -30,7 +30,8 @@ release surface, or user workflow requires it. Keep required CI unchanged.
 
 A worker on a slice of parallel work runs `pnpm checks:changed -- --run --slice`
 once, when the work is finished: static checks, the unit tests nearest to the change,
-every contract test, and the tests and clippy of the crates it touched. After a small fix it reruns only what
+every contract test, and the tests and clippy of the crates it touched. It asks about the slice's own
+changes since the integration branch it grew from, and lists every failure of one run. After a small fix it reruns only what
 failed; after the lead has merged the slice it does not run slice checks again.
 The run names in one line what it leaves out: every slow step (browser specs,
 builds, the Windows Rust lint, the MCP comparison, the program

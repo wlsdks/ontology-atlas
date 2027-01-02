@@ -18,7 +18,8 @@ several sessions work for one release, read
   cherry-pick a slice's commits in place of merging it.
 - **Slow checks run once.** A worker runs `pnpm checks:changed -- --run --slice`
   once, when the work is finished: static checks, the unit tests nearest to the change, every
-  contract test, and the tests and clippy of the crates it touched. After a small fix it reruns only what
+  contract test, and the tests and clippy of the crates it touched, for what the slice changed since this
+  branch. It lists every failure of one run. After a small fix it reruns only what
   failed. The slow steps (browser specs, builds, the
   Windows Rust lint, the MCP comparison, program size, desktop readiness),
   `pnpm knip` and the `test:mcp` suites run once, in step 3. A worker may run by

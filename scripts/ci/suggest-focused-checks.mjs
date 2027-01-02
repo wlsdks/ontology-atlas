@@ -104,6 +104,27 @@ export function branchRangePathsFromGit({
   };
 }
 
+/**
+ * What a slice is compared with: the integration branch it grew from, as far as it took it in, else
+ * `origin/main`. Another slice that came in with it had its checks as it joined, and all of them run
+ * once more on the joined tree (`integration:pr`), so here only the slice's own changes are asked about.
+ */
+export function sliceBaseFromGit({ cwd = process.cwd(), spawn = spawnSync } = {}) {
+  const read = (...args) => {
+    const result = spawn('git', args, { cwd, encoding: 'utf-8' });
+    return result.status === 0 && typeof result.stdout === 'string' ? result.stdout.trim() : '';
+  };
+  const main = read('merge-base', 'origin/main', 'HEAD');
+  const head = read('rev-parse', 'HEAD');
+  if (!main || read('branch', '--show-current').startsWith('integration/')) return 'origin/main';
+  const shared = uniqueLines(read('for-each-ref', '--format=%(refname)', 'refs/heads/integration', 'refs/remotes/origin/integration'))
+    .map((ref) => read('merge-base', ref, 'HEAD'))
+    .filter((commit) => commit && commit !== main && commit !== head)
+    .filter((commit) => read('merge-base', main, commit) === main)
+    .map((commit) => ({ commit, own: Number(read('rev-list', '--count', `${commit}..HEAD`)) }));
+  return shared.sort((a, b) => a.own - b.own)[0]?.commit ?? 'origin/main';
+}
+
 export function hooksPathWarning({ cwd = process.cwd(), spawn = spawnSync } = {}) {
   const read = (args) => {
     const result = spawn('git', args, { cwd, encoding: 'utf-8' });
@@ -721,7 +742,8 @@ export function runSuggestFocusedChecks({
   const slice = args.includes('--slice');
   const wide = args.includes('--wide');
   const fresh = args.includes('--fresh');
-  const keepGoing = args.includes('--keep-going');
+  // A session that learns of one failure a run comes back to the queue for each of them.
+  const keepGoing = slice || args.includes('--keep-going');
   const also = args.filter((arg) => arg.startsWith(ALSO_FLAG)).map((arg) => arg.slice(ALSO_FLAG.length).trim());
   const deletedArgs = args.filter((arg) => arg.startsWith(DELETED_FLAG)).map((arg) => arg.slice(DELETED_FLAG.length)).filter(Boolean);
   const pathArgs = args.filter((arg) => !RUN_OPTIONS.includes(arg) && !arg.startsWith(ALSO_FLAG) && !arg.startsWith(DELETED_FLAG));
@@ -731,7 +753,7 @@ export function runSuggestFocusedChecks({
       throw new Error(`unsupported option ${JSON.stringify(unsupported)}; use --run, --slice, --wide, --keep-going, --fresh, --also=<command>, --deleted=<path> or --help, or prefix a path with ./`);
     }
     if (also.some((command) => command === '')) throw new Error('--also needs a command, such as --also="pnpm knip"');
-    if (!run && (fresh || keepGoing || also.length > 0)) throw new Error('--keep-going, --fresh and --also apply to --run');
+    if (!run && (fresh || args.includes('--keep-going') || also.length > 0)) throw new Error('--keep-going, --fresh and --also apply to --run');
     const explicit = pathArgs.length > 0 || deletedArgs.length > 0;
     // Asked what a plan would need, a path may name a file nobody wrote yet. To run the checks, a path
     // without a file is a deleted one out of a list of changes, and a linter or a test run fails on it.
@@ -741,7 +763,7 @@ export function runSuggestFocusedChecks({
     if (gone.length > 0) stdout.write(`[focused-checks] no such file, so read as deleted: ${gone.join(', ')}\n`);
     let scope = explicit ? '' : 'the working tree';
     if (!explicit && paths.length === 0 && deletedPaths.length === 0) {
-      const branch = branchRangePathsFromGit({ cwd, spawn });
+      const branch = branchRangePathsFromGit({ cwd, spawn, ...(slice ? { baseRef: sliceBaseFromGit({ cwd, spawn }) } : {}) });
       if (branch.paths.length > 0 || branch.deletedPaths.length > 0) {
         paths = branch.paths;
         deletedPaths = branch.deletedPaths;
@@ -809,7 +831,8 @@ export function suggestFocusedChecksUsage() {
   pnpm checks:changed
   pnpm checks:changed -- <path...>
   pnpm checks:changed -- --run          # run every recommendation, stopping at the first failure
-  pnpm checks:changed -- --run --slice  # a parallel slice: everything but the slow and repo-wide checks
+  pnpm checks:changed -- --run --slice  # a parallel slice: its own changes since the integration branch, every failure in one run,
+                                        # everything but the slow and repo-wide checks
   pnpm checks:changed -- --run --wide   # every unit test the imports reach, every crate
   pnpm checks:changed -- --run --keep-going  # list every failure at the end; only a failed build ends it
   pnpm checks:changed -- --run --fresh  # ignore the records of steps that already passed
