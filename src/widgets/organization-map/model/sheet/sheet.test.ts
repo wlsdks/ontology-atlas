@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { OrganizationMapDocument, OrganizationMapLink } from '../organization-map-input';
 import { nextUnit } from './sheet-keys';
-import { lightOfPress, lightOfWays, unitSigns } from './sheet-light';
+import { lightOfPress, lightOfWays, meetingUnit, unitSigns } from './sheet-light';
 import { sheetLine } from './sheet-lines';
 import { placeSheet, type SheetPlaces } from './sheet-places';
 import { fitSheet, signWidth, type FittedSheet, type SheetNames } from './sheet-size';
@@ -49,6 +49,20 @@ describe('the sheet of a large organization', () => {
   it('keeps the lists beside it where the window has room, and lets them go before names are cut', () => {
     expect(fit(1660, 1000)[0].listsStand).toBe(true);
     expect(fit(980, 636)[0].listsStand).toBe(false);
+  });
+
+  it('takes smaller type before it lets the lists go from a window with room for both', () => {
+    const wider: SheetNames = { widthOf: (_slug, _weight, size) => 11 * size, signsOf: () => 1 };
+    const fitted = fitSheet(SHEET, wider, { width: 1660, height: 1200 }, 1)!;
+    expect([fitted.listsStand, fitted.step.key]).toEqual([true, 'narrow']);
+  });
+
+  it('starts a line where a division title that moved on to stay in view stands', () => {
+    const [fitted, places] = fit(980, 636);
+    const still = sheetLine(places, fitted.step, 'd0', 'd7p3t4', false, false)!;
+    const moved = sheetLine(places, fitted.step, 'd0', 'd7p3t4', false, false, (slug) => (slug === 'd0' ? 2 : 0))!;
+    expect(moved[0].x - still[0].x).toBeCloseTo(2 * places.columnStep);
+    expect(moved.at(-1)).toEqual(still.at(-1));
   });
 
   it('draws no line through a name, whichever two units it joins', () => {
@@ -110,6 +124,13 @@ describe('what a press lights on the sheet', () => {
     const light = lightOfWays(['a', 'b'], [[hop('a', 'top'), hop('top', 'b')]], DOCUMENTS, ['top']);
     expect([...light.units.keys()].sort()).toEqual(['a', 'b', 'top']);
     expect(light.joins).toEqual([{ from: 'a', to: 'b', ink: 'lit' }]);
+  });
+
+  it('names the unit two others meet in only where nothing but the chart joins them', () => {
+    const [up, down] = [{ from: 'a', to: 'top', forward: true }, { from: 'top', to: 'b', forward: false }];
+    expect(meetingUnit([up, down], DOCUMENTS)).toBe('top');
+    expect(meetingUnit([down], DOCUMENTS)).toBe('top');
+    expect(meetingUnit([{ from: 'a', to: 'a-lead', forward: false }, up], DOCUMENTS)).toBeNull();
   });
 
   it('marks a unit by what it holds, and one that holds only seats as not known', () => {
