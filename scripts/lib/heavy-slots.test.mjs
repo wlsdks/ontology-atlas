@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { watch } from 'node:fs/promises';
 import { getPriority, tmpdir } from 'node:os';
@@ -56,7 +55,7 @@ describe('what one step may start at once', () => {
       const share = shareOfMachine(env).CARGO_BUILD_JOBS;
       assert.equal(await runHeavy({ command: lookFor(10_000), env, out: quiet }), 0);
       assert.equal(readFileSync(seen, 'utf8'), `${share} ${Math.max(own, 10)}`);
-      assert.equal(await runHeavy({ command: `: playwright; ${lookFor(200)}`, env, out: quiet }), 0);
+      assert.equal(await runHeavy({ command: `: playwright ; ${lookFor(200)}`, env, out: quiet }), 0);
       assert.equal(readFileSync(seen, 'utf8'), `${share} ${own}`);
       assert.equal(getPriority(), own);
     } finally { rmSync(directory, { recursive: true, force: true }); }
@@ -75,7 +74,8 @@ describe('what one step may start at once', () => {
   it('counts browser and timing steps as measuring', () => {
     assert.equal(measuresTime('PLAYWRIGHT_STATIC=1 pnpm exec playwright test a.spec.ts'), true);
     assert.equal(measuresTime('pnpm exec vitest run src/a.perf.test.ts'), true);
-    assert.equal(measuresTime('pnpm rust:test -p map-model'), false);
+    for (const timed of ['node scripts/perf/perf-app-open.mjs --files=2000', 'pnpm perf:graph', 'node scripts/ci/run-playwright-ci.mjs']) assert.equal(measuresTime(timed), true, timed);
+    for (const plain of ['pnpm rust:test -p map-model', 'node --test scripts/ci/run-playwright-ci.test.mjs', 'pnpm exec vitest run tests/contract/perf-budgets.contract.test.ts']) assert.equal(measuresTime(plain), false, plain);
   });
 });
 
@@ -299,7 +299,7 @@ describe('running a heavy command', () => {
     const directory = scratch();
     try {
       for (const extra of [{ CI: 'true' }, { ATLAS_HEAVY_LOCK_HELD: '1' }]) {
-        const command = `[ -e '${path.join(directory, 'slot-0.json')}' ] && exit 9; exit 4`;
+        const command = `[ -e '${path.join(directory, 'slot-1.json')}' ] && exit 9; exit 4`;
         const code = await runHeavy({ command, env: leasing(directory, extra), out: quiet, lockf: () => true });
         assert.equal(code, 4);
       }

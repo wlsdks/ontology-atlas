@@ -84,7 +84,7 @@ describe('pnpm rust:test', () => {
     const { CI: _ci, ATLAS_HEAVY_LOCK_HELD: _held, CARGO_BUILD_JOBS: _jobs, ...clean } = process.env;
     const env = { ...clean, PATH: `${place}:${process.env.PATH}`, ATLAS_HEAVY_SLOTS_DIR: slots };
     const said = (extra) => spawnSync(process.execPath, ['scripts/ci/rust-test.mjs', '-p', 'x'], { env: { ...env, ...extra }, encoding: 'utf8' }).stdout;
-    if (spawnSync('sh', ['-c', 'command -v lockf']).status === 0) assert.match(said({}), /^jobs \d+\n(?:.*\n)*slot-0\.json\n/);
+    if (spawnSync('sh', ['-c', 'command -v lockf']).status === 0) assert.match(said({}), /^jobs \d+\n(?:.*\n)*slot-1\.json\n/);
     rmSync(slots, { recursive: true, force: true });
     assert.equal(said({ ATLAS_HEAVY_LOCK_HELD: '1' }), 'jobs \n');
   });

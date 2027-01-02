@@ -128,7 +128,13 @@ A build that is killed takes its tokens with it. The pool is made anew when a
 step starts and no other is at work, when it finds what a killed step left, and
 after a step that a signal ended. With an empty pool a build goes on with one
 job; with no pipe cargo makes a pool of its own, as large as `CARGO_BUILD_JOBS`.
-Neither waits for ever.
+Neither waits for ever. Builds that still run keep the old pipe, so until they end
+both pools count.
+
+How many compilers that gives on an 18-core Mac: five tokens, and one job for
+each Rust build at work. Room for five cores each lets about three start, so
+eight; eleven if all six places held a build. A new pool after a kill adds the old
+one's five, and an older checkout its own six: 22 at the very worst.
 
 Each place is a lock file in `/tmp/atlas-heavy-slots/` taken
 through `lockf`; the operating system gives it back when the step ends or dies.

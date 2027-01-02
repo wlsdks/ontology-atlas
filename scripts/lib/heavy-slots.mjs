@@ -90,7 +90,7 @@ const RUST_TESTS_NEED = 5;
 const needsOf = (command) => (/\bcargo\b|\brust:test\b/.test(command) ? RUST_TESTS_NEED : Math.floor(availableParallelism() / PARTS));
 
 /** A browser or timing step measures frames, so it keeps the priority of ordinary work. */
-export const measuresTime = (command) => /\bplaywright\b|\bperf\b/.test(command);
+export const measuresTime = (command) => /(?:^|[\s/])(?:run-)?playwright(?:-ci\.mjs)?(?:\s|$)|\.perf\.|\bpnpm (?:run )?perf:|\/perf\/perf-/.test(command);
 const YIELDING_PRIORITY = 10;
 
 export function slotDirectory(env = process.env) {
@@ -175,20 +175,6 @@ function removeHolder(directory, slot, pid) {
     if (JSON.parse(readFileSync(file, 'utf8')).pid === pid) rmSync(file, { force: true });
   } catch { /* already gone or replaced */ }
 }
-
-const nothing = (waitedMs) => ({ slot: null, waitedMs, release() {} });
-
-/** Takes the first of the slots `choose` names whose lock is free, each time it is asked. */
-const firstFree = (directory, choose) => ({
-  async attempt() {
-    for (const slot of choose()) {
-      const lock = holdLock(lockFile(directory, slot), { wait: false });
-      if (await lock.ready) return { slot, lock };
-    }
-    return null;
-  },
-  giveUp() {},
-});
 
 /**
  * Takes a place for one heavy step, in the order the steps came: at once when no other is at work, else
