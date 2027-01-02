@@ -20,7 +20,7 @@ pub(super) struct Told {
     /// Its place in the list of reasons.
     pub(super) reason: usize,
     pub(super) change: RecentChange,
-    /// No file it stands in has the name that the commit knew.
+    /// No file that it stands in, here or at another part, has the name that the commit knew.
     pub(super) is_by_moves_alone: bool,
 }
 
@@ -91,7 +91,14 @@ impl Reads {
         });
         let mut told: Vec<Told> = told.collect();
         told.sort_by_key(|one| (one.reason, Reverse(one.lines())));
-        told.dedup_by_key(|one| one.reason);
+        // Of a reason the part with the most lines is told, and another of its parts may hold the file it named.
+        told.dedup_by(|other, kept| {
+            let is_same = other.reason == kept.reason;
+            if is_same {
+                kept.is_by_moves_alone &= other.is_by_moves_alone;
+            }
+            is_same
+        });
         Ok(Some(ToldAtParts {
             told,
             may_miss_moved: !known.are_all,

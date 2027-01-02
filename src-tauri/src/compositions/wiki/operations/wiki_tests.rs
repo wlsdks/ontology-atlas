@@ -307,6 +307,37 @@ fn a_reason_is_found_at_the_part_its_file_was_moved_to() {
 }
 
 #[test]
+fn a_reason_found_by_name_keeps_its_place_though_more_of_it_moved() {
+    let shop = Shop::new("wiki-half-moved");
+    shop.commit(
+        "2026-01-01",
+        &[("src/door/a.ts", 4)],
+        &format!("feat: hang a door\n\n{WHY}"),
+    );
+    shop.commit(
+        "2026-01-02",
+        &[("src/door/till.ts", 9), ("src/door/b.ts", 2)],
+        &format!("feat: count the till\n\n{WHY}"),
+    );
+    std::fs::create_dir_all(shop.root.as_path().join("src/pay")).expect("the folder");
+    shop.git(
+        &["mv", "src/door/till.ts", "src/pay/count.ts"],
+        "2026-01-03",
+    );
+    shop.commit("2026-01-03", &[], "refactor: to the counter");
+
+    let door = ("capabilities/door", "Hang a door");
+    assert_eq!(
+        stands_in(&shop.find_at_once("guest")["found"]),
+        [("capabilities/door", "Count the till"), door]
+    );
+    assert_eq!(
+        stands_in(&shop.find("guest")["found"]),
+        [("capabilities/pay", "Count the till"), door]
+    );
+}
+
+#[test]
 fn a_page_parts_reasons_from_repairs_and_a_replaced_reason_leaves_it() {
     let shop = Shop::new("wiki-part");
     shop.commit(
