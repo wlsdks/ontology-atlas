@@ -461,7 +461,7 @@
       "website": "https://kiro.dev/docs/cli/acp/",
       "license": "proprietary",
       "verified": false,
-      "icon": "/acp-icons/kiro.svg",
+      "icon": null,
       "brandInk": null,
       "cli": null,
       "launch": {
@@ -580,7 +580,7 @@
       "website": "https://poolside.ai",
       "license": "proprietary",
       "verified": false,
-      "icon": "/acp-icons/poolside.svg",
+      "icon": null,
       "brandInk": null,
       "cli": null,
       "launch": {

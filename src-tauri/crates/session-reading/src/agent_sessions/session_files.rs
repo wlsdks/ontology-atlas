@@ -474,7 +474,7 @@ impl SessionFile {
 
     fn take_end(&mut self, record: Record) {
         if let Some(end) = record.task_end {
-            let into = if end.known_status {
+            let into = if end.end.is_some() {
                 &mut self.ended
             } else {
                 &mut self.odd

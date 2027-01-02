@@ -1006,7 +1006,9 @@ read and 8 MiB in all until 15 minutes are covered, and again after a hide longe
 than 10 seconds. One that ended keeps its steps where it is open until they are 15
 minutes old. The steps are in memory only, in the app and the page, and leave
 both when the switch goes off, the repository changes or the page has been hidden
-for 10 seconds.
+for 10 seconds. Of checks alone the page keeps how the last 14 of each session ended and which
+files changed after them, for [Checks](./this-computer.md#checks): in memory, until the switch goes off,
+another repository opens or Atlas quits.
 
 A command is shown as written, its home folder as `~`, with passwords and tokens
 in the forms Atlas knows as dots. That list is not a proof: a secret in another
@@ -1025,7 +1027,8 @@ reads memory, CPU time, name and listening TCP ports of each of the person's own
 processes; the working folder of one that listens on a port and of the agent it runs
 for, once while samples follow one another, and again before a stop is sent; the program path of one outside every agent or listening, of which only a
 name is kept; and for the whole Mac memory in use, macOS's pressure level, CPU in use,
-its 1-minute load average and the GPU's busy percentage. The time of a
+its 1-minute load average and the GPU's busy percentage. For each command an agent started it says the
+memory and the cores, and whether it waits behind a lock program (`lockf`). The time of a
 program that started and ended between two samples counts for the program that ran it.
 For a Node.js or Python
 program that listens, macOS hands over its whole command line and environment, as

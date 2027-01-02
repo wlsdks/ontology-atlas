@@ -2,7 +2,9 @@ use agents_at_work::plain_text::PlainText;
 use agents_at_work::sampled_answers::{NOW_MS, assert_answers_and_hides_names};
 
 use crate::command_line::StepKind;
-use crate::step_trail::{HandKey, StepTrailHand, StepTrailRead, TrailLine, TrailStep};
+use crate::step_trail::{
+    Behind, BehindEnd, HandKey, StepTrailHand, StepTrailRead, TrailLine, TrailStep,
+};
 
 const CSV_LEAD: HandKey = HandKey {
     pid: 301,
@@ -44,6 +46,8 @@ fn the_step_trail_answers_as_its_sample() {
                         started_at_ms: NOW_MS - 600_000,
                         ended_at_ms: Some(NOW_MS - 599_000),
                         failed: false,
+                        behind: None,
+                        end_is_proof: false,
                     },
                     TrailStep {
                         seq: 0,
@@ -52,6 +56,8 @@ fn the_step_trail_answers_as_its_sample() {
                         started_at_ms: NOW_MS - 120_000,
                         ended_at_ms: Some(NOW_MS - 119_000),
                         failed: false,
+                        behind: None,
+                        end_is_proof: false,
                     },
                     TrailStep {
                         seq: 1,
@@ -64,8 +70,13 @@ fn the_step_trail_answers_as_its_sample() {
                             )
                         },
                         started_at_ms: NOW_MS - 45_000,
-                        ended_at_ms: None,
+                        ended_at_ms: Some(NOW_MS - 44_000),
                         failed: false,
+                        behind: Some(Behind {
+                            ended_at_ms: Some(NOW_MS - 5_000),
+                            end: Some(BehindEnd::Completed),
+                        }),
+                        end_is_proof: true,
                     },
                 ],
             },
@@ -83,6 +94,8 @@ fn the_step_trail_answers_as_its_sample() {
                     started_at_ms: NOW_MS - 90_000,
                     ended_at_ms: Some(NOW_MS - 80_000),
                     failed: true,
+                    behind: None,
+                    end_is_proof: false,
                 }],
             },
         ],

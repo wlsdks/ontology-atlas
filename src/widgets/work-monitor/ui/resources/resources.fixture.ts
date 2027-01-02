@@ -2,7 +2,7 @@ import type { LoadGroup, LoadRead, SessionLoad } from '@/shared/lib/work-status/
 
 export const GB = 1024 ** 3;
 
-export const holds = (cpuCores: number | null, gb: number, groups: LoadGroup[] = []): SessionLoad => ({ cpuCores, memoryBytes: gb * GB, groups, stepCpuCores: null });
+export const holds = (cpuCores: number | null, gb: number, groups: LoadGroup[] = []): SessionLoad => ({ cpuCores, memoryBytes: gb * GB, commands: [], groups, stepCpuCores: null });
 
 /** Eight cores, two of them used, and 16 GB, ten of them used; nothing holds any of it yet. */
 export const sampleOf = (patch: Partial<LoadRead> = {}): LoadRead => ({

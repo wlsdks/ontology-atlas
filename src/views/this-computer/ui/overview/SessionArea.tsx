@@ -7,9 +7,10 @@ import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 import { Button } from '@/shared/ui';
 import { CloseButton } from '@/shared/ui/controls/close-button';
 import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
-import { sessionColour, SessionTile, useLastWords, useOpenFor, type Monitor, type MonitorSession, type SessionFacts, type Uses } from '@/widgets/work-monitor';
+import { type CheckRecord, sessionColour, SessionTile, useLastWords, useOpenFor, type Monitor, type MonitorSession, type SessionFacts, type Uses } from '@/widgets/work-monitor';
 
 import type { Unit } from '../../model/chart-choice';
+import { beganOf, waitsFrom } from '../../model/checks';
 import { commitsOf } from '../../model/commits';
 import { deedsOf } from '../../model/session-feed';
 import { stepsOf } from '../../model/steps';
@@ -34,7 +35,7 @@ function requestOf(ask: RunningAsk): { text: string; isWords: boolean } | null {
 /** Under this a figure reads 0.0. */
 const READS_FROM = 0.05;
 
-function Running({ of: { session, kinds, commands }, unit, nowMs }: { of: SessionFacts; unit: Unit; nowMs: number }) {
+function Running({ of: { session, kinds, commands }, checks, unit, nowMs }: { of: SessionFacts; checks: CheckRecord; unit: Unit; nowMs: number }) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer');
   const since = useSince();
@@ -55,10 +56,11 @@ function Running({ of: { session, kinds, commands }, unit, nowMs }: { of: Sessio
         ))}
         {commands.map(({ step, kind }, index) => {
           const words = step.line.full ?? step.line.words.join(' ');
+          const check = checks.get(session.key)?.running.find(({ startedAtMs }) => startedAtMs === step.startedAtMs);
           return (
             <li key={`${step.startedAtMs}:${index}`} data-testid="computer-command" className="flex h-10 items-center justify-between gap-4 text-body-lg leading-body-lg">
               <span title={words} className={cn('min-w-0 truncate text-[color:var(--color-text-primary)]', !kind && 'font-terminal text-code')}>{kind ? own(`kind.${kind}`) : words}</span>
-              <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{own('runningFor', { age: since(step.startedAtMs, nowMs) })}</span>
+              <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{own(check?.isWaiting ? 'waitingFor' : 'runningFor', { age: since(check === undefined ? step.startedAtMs : check.isWaiting ? waitsFrom(check) : beganOf(check), nowMs) })}</span>
             </li>
           );
         })}
@@ -83,7 +85,7 @@ function Second({ session, nowMs }: { session: MonitorSession; nowMs: number }) 
 }
 
 /** The session that is open: what it asks, what it runs and what it did. */
-export function SessionArea({ monitor, session, unit, of, nowMs, onClose, onOpen }: { monitor: Monitor; session: MonitorSession; unit: Unit; of: SessionFacts | null; nowMs: number; onClose: () => void; onOpen: () => void }) {
+export function SessionArea({ monitor, checks, session, unit, of, nowMs, onClose, onOpen }: { monitor: Monitor; checks: CheckRecord; session: MonitorSession; unit: Unit; of: SessionFacts | null; nowMs: number; onClose: () => void; onOpen: () => void }) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer');
   const { root, switches, trail } = monitor;
@@ -93,7 +95,7 @@ export function SessionArea({ monitor, session, unit, of, nowMs, onClose, onOpen
   const { sessions, activity } = monitor;
   const minuteMs = Math.floor(nowMs / MINUTE_MS) * MINUTE_MS;
   const commits = useMemo(() => commitsOf(session, { sessions, activity }, minuteMs), [session, sessions, activity, minuteMs]);
-  const did = useMemo(() => deedsOf(stepsOf([session], trail.hands).filter(({ asked }) => !asked), STEPS_SHOWN, commits), [session, trail.hands, commits]);
+  const did = useMemo(() => deedsOf(stepsOf([session], trail.hands, checks).filter(({ asked }) => !asked), STEPS_SHOWN, commits), [session, trail.hands, checks, commits]);
   const eventOf = useDeedWords(nowMs);
   return (
     <>
@@ -111,7 +113,7 @@ export function SessionArea({ monitor, session, unit, of, nowMs, onClose, onOpen
             {request ? <p className={cn('whitespace-pre-wrap break-words pb-2 text-[color:var(--color-text-primary)]', request.isWords ? 'text-body-lg leading-body-lg' : 'font-terminal text-terminal')}>{request.text}</p> : null}
           </Card>
         )}
-        {of ? <Running of={of} unit={unit} nowMs={nowMs} /> : null}
+        {of ? <Running of={of} checks={checks} unit={unit} nowMs={nowMs} /> : null}
         {did.length > 0 ? <FeedCard hasHead label={own('glance.did')} events={did.map(eventOf)} testId="computer-did" /> : null}
         {words?.request ? <Card label={own('glance.request')} testId="computer-request"><p className="whitespace-pre-wrap break-words py-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{words.request.text}</p></Card> : null}
       </AreaBody>

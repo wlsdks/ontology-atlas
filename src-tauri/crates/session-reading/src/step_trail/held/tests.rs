@@ -32,6 +32,8 @@ fn step(started_at_ms: i64, ended_at_ms: Option<i64>, file: &str) -> Arc<KnownSt
         started_at_ms,
         ended_at_ms,
         failed: false,
+        behind: None,
+        end_is_proof: false,
     })
 }
 

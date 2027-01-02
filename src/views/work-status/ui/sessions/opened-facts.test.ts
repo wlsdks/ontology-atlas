@@ -10,7 +10,7 @@ const { agent } = sessionOf(1);
 const pid = agent.pid!;
 
 const step = (seq: number, startedAtMs: number): TrailStep => ({
-  seq, tool: 'Bash', line: { words: ['cat'], description: null, scriptLines: null, kind: null }, startedAtMs, endedAtMs: startedAtMs + 1, failed: false,
+  seq, tool: 'Bash', line: { words: ['cat'], description: null, scriptLines: null, kind: null }, startedAtMs, endedAtMs: startedAtMs + 1, failed: false, behind: null, endIsProof: false,
 });
 const trailOf = (...hands: { pid: number; subagent: number | null; steps: TrailStep[] }[]): StepTrailState => ({
   status: 'read', hands: new Map(hands.map(hand => [`${hand.pid}:${hand.subagent ?? 0}`, { ...hand, knownSinceMs: 0 }])),

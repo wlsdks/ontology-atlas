@@ -14,10 +14,18 @@ use serde::Deserialize;
 use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 use super::super::parse::is_id;
+use crate::step_trail::BehindEnd;
 
 const NOTICE_OPENING: &str = "<task-notification>";
-/// The statuses a notification was seen to end a subagent with.
-const END_STATUSES: [&str; 4] = ["completed", "failed", "killed", "stopped"];
+/// The statuses a notification was seen to end a subagent or a background command with.
+fn end_by(status: &str) -> Option<BehindEnd> {
+    match status {
+        "completed" => Some(BehindEnd::Completed),
+        "failed" => Some(BehindEnd::Failed),
+        "killed" | "stopped" => Some(BehindEnd::Stopped),
+        _ => None,
+    }
+}
 /// A tool-use id is `toolu_` and 24 characters; anything longer than this is none.
 const TOOL_ID_MAX_CHARS: usize = 128;
 
@@ -45,8 +53,8 @@ pub(crate) struct Record {
 
 pub(crate) struct TaskEnd {
     pub(crate) id: String,
-    /// One of the seen end statuses; `false`: another value, or none.
-    pub(crate) known_status: bool,
+    /// By one of the seen end statuses; `None`: another value, or none.
+    pub(crate) end: Option<BehindEnd>,
     /// With steps: the tool use the notification ends, a background command's.
     pub(crate) tool_use_id: Option<String>,
 }
@@ -142,14 +150,14 @@ fn task_end(text: &str, steps: bool) -> Option<TaskEnd> {
         Some(rest.get(..rest.find(&close)?)?.trim().to_string())
     };
     let id = tag("task-id").filter(|id| is_id(id))?;
-    let known_status = tag("status").is_some_and(|status| END_STATUSES.contains(&status.as_str()));
+    let end = tag("status").and_then(|status| end_by(&status));
     let tool_use_id = steps
         .then(|| tag("tool-use-id"))
         .flatten()
         .filter(|id| is_tool_id(id));
     Some(TaskEnd {
         id,
-        known_status,
+        end,
         tool_use_id,
     })
 }

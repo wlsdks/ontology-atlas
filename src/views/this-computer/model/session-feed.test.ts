@@ -5,8 +5,8 @@ import { deedsOf, type Deed } from './session-feed';
 import type { SessionStep } from './steps';
 
 const did = (seq: number, tool: string, word: string, over: Partial<SessionStep['step']> = {}): SessionStep => ({
-  session: {} as MonitorSession, subagent: null, asked: false,
-  step: { seq, tool, line: { words: [word], description: null, scriptLines: null, kind: null }, startedAtMs: seq, endedAtMs: seq, failed: false, ...over },
+  session: {} as MonitorSession, subagent: null, asked: false, going: null, overAtMs: over.endedAtMs === undefined ? seq : over.endedAtMs,
+  step: { seq, tool, line: { words: [word], description: null, scriptLines: null, kind: null }, startedAtMs: seq, endedAtMs: seq, failed: false, behind: null, endIsProof: false, ...over },
 });
 
 const told = (deed: Deed) => (deed.does === 'commit' ? [deed.does, deed.commit.subject, 0] : [deed.does, deed.newest.step.line.words[0], deed.more]);

@@ -7,6 +7,8 @@ use serde::Serialize;
 
 use machine_facts::{AgentTool, Runtime};
 
+use super::commands::CommandLoad;
+
 /// How a process is shown, by its kernel program name from a closed list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[cfg_attr(
@@ -99,6 +101,8 @@ pub(crate) struct SessionLoad {
     /// Every group with a process in the tree, the one with the largest share of the cores or the memory
     /// first.
     pub(crate) groups: Vec<LoadGroup>,
+    /// What the agent started and still runs, the oldest first; none for an agent the page did not send.
+    pub(crate) commands: Vec<CommandLoad>,
     /// Cores of the programs its step started: absent when the page sent no
     /// step starts, `null` for a session without a step or on the first sample.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -163,6 +167,7 @@ pub(crate) fn by_session(measured: &[Measured]) -> BTreeMap<u32, SessionLoad> {
                 memory_bytes: tally.memory_bytes,
                 cpu_cores: tally.cpu_cores,
                 groups: tally.sorted_groups(),
+                commands: vec![],
                 step_cpu_cores: None,
             };
             (pid, load)

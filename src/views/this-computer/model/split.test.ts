@@ -8,7 +8,7 @@ import { sessionGroupsOf } from './glance';
 import { barPartsOf, splitOf } from './split';
 
 const GB = 1024 ** 3;
-const load = (cpuCores: number, gb: number) => ({ cpuCores, memoryBytes: gb * GB, groups: [] });
+const load = (cpuCores: number, gb: number) => ({ cpuCores, memoryBytes: gb * GB, commands: [], groups: [] });
 const program = (name: string, cpuCores: number, gb: number) => ({ name, app: null, plain: null, count: 1, cpuCores, memoryBytes: gb * GB });
 const quiet = { state: 'quiet' as const, lastSignAtMs: NOW - 3_600_000 };
 const sessions = [sessionOf(1), sessionOf(2), sessionOf(3, quiet), sessionOf(4, quiet)];

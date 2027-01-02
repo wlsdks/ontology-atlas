@@ -81,7 +81,7 @@ function activity(patch: Partial<WorktreeActivity> = {}): WorktreeActivity {
   return { stamp: 's', commits: [], onBase: false, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, inBase: false, whole: true, ...patch };
 }
 
-const sessionLoad = (patch: Partial<SessionLoad>): SessionLoad => ({ memoryBytes: 1, cpuCores: 1, groups: [{ tool: 'agent', count: 1, memoryBytes: 1, cpuCores: 1 }], ...patch });
+const sessionLoad = (patch: Partial<SessionLoad>): SessionLoad => ({ commands: [], memoryBytes: 1, cpuCores: 1, groups: [{ tool: 'agent', count: 1, memoryBytes: 1, cpuCores: 1 }], ...patch });
 const loadRead = (sessions: Record<string, SessionLoad>): LoadRead => ({ status: 'read', sessions, mac: null, ports: null, outsidePrograms: null, weights: [] });
 
 describe('the lead\u2019s line', () => {

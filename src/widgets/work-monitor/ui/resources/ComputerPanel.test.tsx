@@ -14,7 +14,7 @@ import { ComputerPanel } from './ComputerPanel';
 
 const GB = 1024 ** 3;
 const SAMPLE: LoadRead = {
-  status: 'read', sessions: { 301: { cpuCores: 0, memoryBytes: 0, groups: [], stepCpuCores: null } }, outsidePrograms: null, weights: [],
+  status: 'read', sessions: { 301: { cpuCores: 0, memoryBytes: 0, commands: [], groups: [], stepCpuCores: null } }, outsidePrograms: null, weights: [],
   mac: { memoryUsedBytes: 31 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', cpuCores: 9, coreCount: 18, gpuPercent: null, loadAverage1: null },
   ports: [{ ports: [8080], holder: { kind: 'outside' }, isServer: false, isAirplay: false, tool: 'other', name: 'Sample Server', app: null, script: null, folder: ['sample-folder'], worktreeId: null, startedAt: null, memoryBytes: null, stopPid: null }],
 };
@@ -54,7 +54,7 @@ it('says figures no later sample came for were not read again, and offers no sto
 });
 
 it('names each agent of another folder, offers nothing on it, and drops it with every other name', () => {
-  const load = { memoryBytes: 6 * GB, cpuCores: 4, groups: [{ tool: 'agent' as const, count: 1, memoryBytes: GB, cpuCores: 0 }, { tool: 'rust' as const, count: 3, memoryBytes: 5 * GB, cpuCores: 4 }] };
+  const load = { memoryBytes: 6 * GB, cpuCores: 4, commands: [], groups: [{ tool: 'agent' as const, count: 1, memoryBytes: GB, cpuCores: 0 }, { tool: 'rust' as const, count: 3, memoryBytes: 5 * GB, cpuCores: 4 }] };
   const agents = [{ tool: 'codex' as const, folder: ['shop', 'web'], load }, { tool: 'claudeCode' as const, folder: [], load }];
   const sample: LoadRead = { ...SAMPLE, outsidePrograms: { programs: [], rest: null, agents } };
   const { rerender } = render(tab({ status: 'read', sample }));
@@ -80,7 +80,7 @@ it('says over each bar what is used of the whole, and that it is being read unti
 
 it('has rows that together say what the bars say, macOS last', () => {
   const programs = Array.from({ length: 8 }, (_, index) => ({ name: `p${index}`, app: null, plain: null, count: 1, cpuCores: 0.5, memoryBytes: GB }));
-  const sessions = { 301: { cpuCores: 2, memoryBytes: 3 * GB, groups: [] }, 302: { cpuCores: 0, memoryBytes: 0, groups: [] }, 303: { cpuCores: 0, memoryBytes: 0, groups: [] } };
+  const sessions = { 301: { cpuCores: 2, memoryBytes: 3 * GB, commands: [], groups: [] }, 302: { cpuCores: 0, memoryBytes: 0, commands: [], groups: [] }, 303: { cpuCores: 0, memoryBytes: 0, commands: [], groups: [] } };
   render(tab({ status: 'read', sample: { ...SAMPLE, sessions, outsidePrograms: { programs, rest: null, agents: [] } } }, { sessions: [1, 2, 3].map(number => sessionOf(number)) }));
   const rows = [...screen.getByTestId('monitor-programs').querySelectorAll('li')];
   const figures = rows.map(row => [...row.querySelectorAll('.tabular-nums.text-right')].map(figure => Number.parseFloat(figure.textContent!)));

@@ -68,7 +68,8 @@ impl ProcessTable {
         (!runs_nobodys).then_some(command)
     }
 
-    fn commands_of(&self, agent: ProcessKey) -> impl Iterator<Item = &ProcessFacts> {
+    /// Each such command by the process that leads its session, whatever it runs.
+    pub fn commands_of(&self, agent: ProcessKey) -> impl Iterator<Item = &ProcessFacts> {
         let by_pid = self.listing.by_pid();
         let is_listed = self.listing.has(agent);
         self.listing.processes.iter().filter(move |process| {

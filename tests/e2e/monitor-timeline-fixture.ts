@@ -55,7 +55,7 @@ export function loadAt(agoS: number, samples: readonly SampleSession[] = FIVE): 
   const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
   return {
     status: "read",
-    sessions: Object.fromEntries(samples.map(({ pid }, index) => [String(pid), { cpuCores: cores[index]!, memoryBytes: memory[index]! * GB, groups: kindsOf(cores[index]!, memory[index]! * GB) }])),
+    sessions: Object.fromEntries(samples.map(({ pid }, index) => [String(pid), { cpuCores: cores[index]!, memoryBytes: memory[index]! * GB, commands: [], groups: kindsOf(cores[index]!, memory[index]! * GB) }])),
     mac: { cpuCores: sum(cores) + at(OUTSIDE, agoS), coreCount: 18, memoryUsedBytes: (sum(memory) + at(OUTSIDE_MEMORY, agoS)) * GB, memoryTotalBytes: 64 * GB, pressure: "normal", gpuPercent: 12, loadAverage1: null },
     ports: [],
     outsidePrograms: null, weights: [],
@@ -116,7 +116,7 @@ const trailOf = (endMs: number, samples: readonly SampleSession[]): StepTrailRea
     steps: COMMANDS.filter(([hand]) => hand === index)
       .toSorted((a, b) => b[1] - a[1])
       .map(([, from, to, line, kind, failed, tool = "Bash"], seq) => ({
-        seq, tool, startedAtMs: endMs - from * 1000, endedAtMs: to === null ? null : endMs - to * 1000, failed: failed ?? false,
+        seq, tool, startedAtMs: endMs - from * 1000, endedAtMs: to === null ? null : endMs - to * 1000, failed: failed ?? false, behind: null, endIsProof: false,
         line: { words: tool === "Bash" ? line.split(" ") : [line], description: null, scriptLines: null, kind },
       })),
   })),

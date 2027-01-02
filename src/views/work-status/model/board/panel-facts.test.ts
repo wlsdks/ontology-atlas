@@ -69,7 +69,7 @@ it('counts each changed file once, in its folder past the top `src`', () => {
 
 describe('workStoryOf', () => {
   const stepOf = (minutesAgo: number, words: string[], kind: StepKind | null = null, failed = false): TrailStep =>
-    ({ seq: -minutesAgo, tool: 'Bash', line: { words, kind, description: null, scriptLines: null }, startedAtMs: NOW - minutesAgo * MINUTE - 1000, endedAtMs: NOW - minutesAgo * MINUTE, failed });
+    ({ seq: -minutesAgo, tool: 'Bash', line: { words, kind, description: null, scriptLines: null }, startedAtMs: NOW - minutesAgo * MINUTE - 1000, endedAtMs: NOW - minutesAgo * MINUTE, failed, behind: null, endIsProof: false });
 
   it('tells commits, tests, pushes, subagents and the start, newest first, the same one after another once', () => {
     const session = { ...sessionOf(1, { startedAtMs: NOW - 41 * MINUTE, allSubagents: [{ startedAtMs: NOW - 20 * MINUTE, task: 'Check the rules' }] as never }), group: 'working' } as ListRow;

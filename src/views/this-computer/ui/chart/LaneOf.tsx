@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import type { StepKind } from '@/shared/lib/work-status/tauri-work-status';
 import { sessionColour, type MonitorSession } from '@/widgets/work-monitor';
 
 import { clockMinute } from '../../model/clock';
@@ -32,8 +33,9 @@ export const LaneOf = memo(function LaneOf({ session, lane, window, width, onPre
   const colour = sessionColour(session.hue);
   const marks = markPlaces(lane, window, width);
   const words = laneWords(lane, window, width, { kind: (kind) => own(`kind.${kind}`), commits: (count) => (count === 1 ? own('glance.commit') : t('timeline.commits', { count })), failed: t('timeline.failed') });
+  const nameOf = (kind: StepKind, isWait: boolean) => (isWait ? own('glance.waitsTurn', { kind: own(`kind.${kind}`) }) : own(`kind.${kind}`));
   const told = [
-    ...lane.blocks.map(({ kind, fromMs }) => ({ atMs: fromMs, words: own(`kind.${kind}`) })),
+    ...lane.blocks.map(({ kind, fromMs, isWait }) => ({ atMs: fromMs, words: nameOf(kind, isWait) })),
     ...lane.commits.map(({ atMs, count }) => ({ atMs, words: t('timeline.commits', { count }) })),
     ...lane.failures.map((atMs) => ({ atMs, words: t('timeline.failed') })),
   ].sort((a, b) => a.atMs - b.atMs).map(({ atMs, words: what }) => `${clockMinute(atMs)} ${what}`);
@@ -44,13 +46,13 @@ export const LaneOf = memo(function LaneOf({ session, lane, window, width, onPre
         {lane.signs.map((sign) => <i key={sign.fromMs} className="absolute top-1/2 h-0.75 -translate-y-1/2 rounded-full opacity-42" style={{ ...across(sign), background: colour }} />)}
         {lane.waits ? <i data-testid="computer-lane-waits" className={cn('absolute top-1/2 h-0.75 -translate-y-1/2 rounded-full bg-[color:var(--color-status-warning)]', GAP_ROUND)} style={across(lane.waits)} /> : null}
         {lane.blocks.map((block) => (
-          <button key={block.key} type="button" tabIndex={-1} data-testid="computer-lane-block" title={`${own(`kind.${block.kind}`)} · ${clockMinute(block.fromMs)}`} onClick={() => onPress(session.key, block.fromMs)}
-            className={cn('pointer-events-auto absolute top-0.75 h-5.5 rounded-chip', GAP_ROUND)} style={{ ...across(block), background: colour }} />
+          <button key={block.key} type="button" tabIndex={-1} data-testid="computer-lane-block" data-waits={block.isWait || undefined} title={`${nameOf(block.kind, block.isWait)} · ${clockMinute(block.fromMs)}`} onClick={() => onPress(session.key, block.fromMs)}
+            className={cn('pointer-events-auto absolute top-0.75 h-5.5 rounded-chip', GAP_ROUND)} style={{ ...across(block), background: block.isWait ? 'var(--work-unheld-body)' : colour }} />
         ))}
         {lane.commits.map(({ atMs }) => <i key={atMs} title={`${own('glance.commit')} · ${clockMinute(atMs)}`} className={cn('pointer-events-auto absolute top-2.25 size-2.5 -translate-x-1/2 rounded-full border-2 border-[color:var(--color-text-primary)] bg-[color:var(--color-canvas)]', GAP_ROUND)} style={{ left: marks.get(atMs) }} />)}
         {lane.failures.map((atMs) => <i key={atMs} data-testid="computer-lane-failure" title={`${t('timeline.failed')} · ${clockMinute(atMs)}`} className={cn('pointer-events-auto absolute top-2.5 size-2 -translate-x-1/2 rotate-45 bg-[color:var(--color-danger-text)]', GAP_ROUND)} style={{ left: marks.get(atMs) }} />)}
         {words.map(({ key, text, x: left, place }) => (
-          <span key={key} className={cn('absolute top-1.5 whitespace-nowrap text-label leading-label', place === 'inside' ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-on-accent)]' : 'bg-[color:var(--color-canvas)] px-1 text-[color:var(--color-text-secondary)]')} style={{ left }}>{text}</span>
+          <span key={key} className={cn('absolute top-1.5 whitespace-nowrap text-label leading-label', place === 'inside' ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-on-accent)]' : place === 'onWait' ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'bg-[color:var(--color-canvas)] px-1 text-[color:var(--color-text-secondary)]')} style={{ left }}>{text}</span>
         ))}
       </div>
     </div>

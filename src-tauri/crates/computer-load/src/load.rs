@@ -13,6 +13,7 @@
 
 pub(super) mod agents_elsewhere;
 pub(super) mod attribute;
+pub(super) mod commands;
 #[cfg(test)]
 pub(super) mod fake_mac;
 pub(super) mod folders;
@@ -41,6 +42,7 @@ use serde::{Serialize, Serializer};
 
 use agents_elsewhere::agents_elsewhere;
 use attribute::{Measured, SessionLoad, ToolGroup, by_session};
+use commands::commands_of;
 use folders::FolderNames;
 use holder::{Holder, holder_of};
 use ports::{PortRow, ServerFacts, port_rows, servers};
@@ -324,6 +326,9 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>) -> LoadRead {
     let computer = load.computer;
     let whole = Whole::of(&computer);
     let mut sessions = session_loads(&measured, asked, load.has_rates);
+    for (pid, session) in &mut sessions {
+        session.commands = commands_of(load, &by_pid, *pid);
+    }
     let outside = elsewhere.iter_mut().map(|agent| &mut agent.load);
     for tree in sessions.values_mut().chain(outside) {
         whole.sort_groups(tree);

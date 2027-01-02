@@ -172,11 +172,11 @@ export function WorkStatusReads({ line, choices, opens = 'under-button' }: { lin
           <div className="flex flex-col gap-3 pb-1 pt-2">
             <ReadDetail label={r('list.label')}>{s.rich('status', { tool, command: LIST_COMMAND, code: command })}</ReadDetail>
             <ReadDetail label={r('names.label')}>{t('names.status', { tool })}</ReadDetail>
-            <ReadDetail label={r('live.label')}>{t('live.status', { tool })}</ReadDetail>
+            <ReadDetail label={r('live.label')}>{t('live.status', { tool })} {t('live.checks')}</ReadDetail>
             <ReadDetail label={r('words.label')}>{t('words.status', { tool })}</ReadDetail>
             <ReadDetail label={r('pulse.label')}>{t('pulse.status')}</ReadDetail>
             <ReadDetail label={r('files.label')}>{r('files.status')}</ReadDetail>
-            <ReadDetail label={r('load.label')}>{t('load.status')}</ReadDetail>
+            <ReadDetail label={r('load.label')}>{t('load.status')} {t('load.commands')}</ReadDetail>
           </div>
         </Disclosure>
       </Surface>

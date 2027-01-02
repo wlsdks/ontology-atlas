@@ -9,15 +9,16 @@ import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-statu
 import { Button, PageHeaderBar } from '@/shared/ui';
 import { TabBar } from '@/shared/ui/controls/tab-bar';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
-import { useComputerFolder, useDiskRun, useNamedMonitor, usePageVisible, type MonitorGo, type MonitorRead } from '@/widgets/work-monitor';
+import { useComputerFolder, useDiskRun, useNamedMonitor, useNotedChecks, usePageVisible, type MonitorGo, type MonitorRead } from '@/widgets/work-monitor';
 
 import type { Chart, ChartChoice } from '../model/chart-choice';
+import { ChecksTab } from './checks/ChecksTab';
 import { CleanUpTab } from './clean-up/CleanUpTab';
 import { Overview, OverviewToCome } from './overview/Overview';
 import { PortsTab } from './ports/PortsTab';
 
 type View = (typeof COMPUTER_VIEWS)[number];
-const TAB_VIEWS = ['overview', 'ports', 'clean-up'] as const satisfies readonly View[];
+const TAB_VIEWS = ['overview', 'checks', 'ports', 'clean-up'] as const satisfies readonly View[];
 type Tab = (typeof TAB_VIEWS)[number];
 /** The first tab answers to three addresses: `chart`, which was a tab of its own, and `table`, with all programs. */
 const tabOf = (view: View): Tab => (view === 'chart' || view === 'table' ? 'overview' : view);
@@ -130,8 +131,9 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
   const { session, port } = search;
   const isAtAGlance = tab === 'overview';
   const disk = useDiskRun(read.root, usePageVisible() && isAtAGlance);
-  // Commits stand on the lanes of the first tab alone.
-  const monitor = useNamedMonitor({ ...read, watchesFiles: false, readsChanges: isAtAGlance, search: useMemo(() => ({ session }), [session]), go });
+  // Commits stand on the lanes of the first tab, and what changed after a check in the second.
+  const monitor = useNamedMonitor({ ...read, watchesFiles: false, readsChanges: isAtAGlance || tab === 'checks', search: useMemo(() => ({ session }), [session]), go });
+  useNotedChecks(monitor);
   const chart = useChart(read.root, search);
   if (monitor.platform !== 'macos') return <Page><Instead testId="monitor-platform" words={t(`platform.${monitor.platform}`)} /></Page>;
   const openPort = (next: number | null) => void replaceSearch((previous) => ({ ...previous, view: 'ports', port: next === null ? undefined : String(next) }));
@@ -145,8 +147,9 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
     <Page tabs={tabs} actions={actions}>
       <Panel tab={tab}>
         {tab === 'overview' ? (
-          <Overview monitor={monitor} disk={disk} chart={chart} showsAll={view === 'table'} onShowAll={(isAll) => show(isAll ? 'table' : 'overview')} onPort={openPort} onCleanUp={() => show('clean-up')} onWork={() => go.openTab('sessions')} />
+          <Overview monitor={monitor} disk={disk} chart={chart} showsAll={view === 'table'} onShowAll={(isAll) => show(isAll ? 'table' : 'overview')} onPort={openPort} onCleanUp={() => show('clean-up')} onWork={() => go.openTab('sessions')} onChecks={() => show('checks')} />
         ) : null}
+        {tab === 'checks' ? <ChecksTab monitor={monitor} /> : null}
         {tab === 'ports' ? <PortsTab monitor={monitor} port={port === undefined ? undefined : Number(port)} onPort={openPort} /> : null}
         {tab === 'clean-up' ? <CleanUpTab monitor={monitor} /> : null}
       </Panel>
