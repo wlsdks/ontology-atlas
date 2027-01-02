@@ -14,6 +14,7 @@
    - each folder's last place: map, screen, Merged;
    - words not sent or saved;
    - agent chats or their lines, kept by Remove and Reconnect;
+   - pictures of messages, 30 days and 500 MB;
    - the agent undo store: a turn's files, task edits, never read
      as the ontology, pruned to last chats, gone with
      an unlisted folder's state;

@@ -1,0 +1,27 @@
+[package]
+name = "sent-pictures"
+version = "0.1.0"
+description = "The pictures a person put into a message: each a private file that an agent reads and the conversation shows again, until it is old, too many lie there or the person deletes them"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "hosted-sessions"
+
+[lib]
+doctest = false
+
+[dependencies]
+# Opens a picture by its only name and through no link.
+confined-files = { path = "../confined-files" }
+# No picture's file can be guessed; already in the graph.
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
