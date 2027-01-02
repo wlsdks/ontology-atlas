@@ -1,9 +1,7 @@
 use std::path::PathBuf;
 
 use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
-use atlas_contract::{
-    Act, Budget, FailureClass, FailureCode, Halt, Operation, lists_codes, wire,
-};
+use atlas_contract::{Act, Budget, FailureClass, FailureCode, Halt, Operation, lists_codes, wire};
 
 use crate::compositions::sent_pictures::reads::Reads;
 
@@ -55,11 +53,7 @@ impl Performs<TalkPicturesDelete> for Reads {
     type Target = ();
     type Seen = TalkPicturesDeleteSeen;
 
-    fn offer(
-        &self,
-        _: TalkPicturesDeleteInput,
-        _: &Budget,
-    ) -> OfferOf<TalkPicturesDelete, Self> {
+    fn offer(&self, _: TalkPicturesDeleteInput, _: &Budget) -> OfferOf<TalkPicturesDelete, Self> {
         let seen = Performs::<TalkPicturesDelete>::look(self, &()).map_err(Halt::Refused)?;
         Ok(Offered {
             shown: (),

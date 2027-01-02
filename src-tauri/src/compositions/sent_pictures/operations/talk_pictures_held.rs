@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use atlas_contract::{
-    Budget, ByteSize, Count, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, lists_codes, wire,
+    Budget, ByteSize, Count, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation,
+    lists_codes, wire,
 };
 
 use crate::compositions::sent_pictures::reads::Reads;

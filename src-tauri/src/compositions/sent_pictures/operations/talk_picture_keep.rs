@@ -1,5 +1,5 @@
-use std::path::PathBuf;
 use std::io;
+use std::path::PathBuf;
 
 use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{

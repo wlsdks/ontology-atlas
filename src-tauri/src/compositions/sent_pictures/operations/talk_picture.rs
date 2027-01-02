@@ -51,9 +51,11 @@ impl Fetches<TalkPicture> for Reads {
     ) -> Result<TalkPictureOutput, Halt<Infallible>> {
         let pictures = self.pictures.as_ref();
         let sent = pictures.and_then(|pictures| pictures.read(Path::new(file.as_str())));
-        Ok(sent.map_or(TalkPictureOutput::Gone, |sent| TalkPictureOutput::Shown {
-            media_type: sent.kind.media_type().to_owned(),
-            picture: STANDARD.encode(&sent.bytes),
-        }))
+        Ok(
+            sent.map_or(TalkPictureOutput::Gone, |sent| TalkPictureOutput::Shown {
+                media_type: sent.kind.media_type().to_owned(),
+                picture: STANDARD.encode(&sent.bytes),
+            }),
+        )
     }
 }
