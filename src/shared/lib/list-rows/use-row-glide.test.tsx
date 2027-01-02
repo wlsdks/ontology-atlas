@@ -44,7 +44,7 @@ it('fades a row in where another group has it now, instead of drawing it across 
 function Boxes({ boxes }: { boxes: [string, string[]][] }) {
   const list = useRef<HTMLDivElement>(null);
   useRowGlide(list, boxes.flat(2).join(), { acrossBoxes: 'red' });
-  return <div ref={list}>{boxes.flatMap(([name, rows]) => [<h2 key={`${name}-name`} data-glide-strip={name} />, <ul key={name} data-glide-box={name}>{rows.map((id) => <li key={id} data-glide={id} data-glide-group="live" />)}</ul>])}</div>;
+  return <div ref={list}>{boxes.flatMap(([name, rows]) => [<h2 key={`${name}-name`} data-glide-strip={name} />, <ul key={name} data-glide-box={name}>{rows.map((id) => <li key={id} data-glide={id} data-glide-group={name === 'rest' ? 'rest' : 'live'} data-testid={id} />)}</ul>])}</div>;
 }
 
 it('lets the ground of a box go along with its rows, and a row pass over what lies between two boxes', () => {
@@ -55,6 +55,15 @@ it('lets the ground of a box go along with its rows, and a row pass over what li
   expect(of('wait')).toEqual({ top: '0px', bottom: `-${BOX_PX}px` });
   expect(of('b')).toMatchObject({ zIndex: 2, backgroundColor: 'red' });
   expect(of('c')).not.toHaveProperty('zIndex');
+});
+
+it('fades out where it stood what goes to another group, as a picture nobody can reach', () => {
+  const { rerender, container, getAllByTestId } = render(<Boxes boxes={[['run', ['a']], ['wait', ['b']], ['rest', ['d']]]} />);
+  rerender(<Boxes boxes={[['run', ['b']], ['wait', []], ['rest', ['a', 'd']]]} />);
+  const picture = container.querySelector<HTMLElement>('[data-glide-box="run"] > [aria-hidden]')!;
+  expect([picture.inert, getAllByTestId('a').length, moved.filter(({ from }) => from.opacity === 1).length]).toEqual([true, 1, 1]);
+  rerender(<Boxes boxes={[['run', ['b']], ['rest', ['a', 'd']]]} />);
+  expect(container.querySelectorAll('ul[aria-hidden], h2[aria-hidden]')).toHaveLength(2);
 });
 
 it('moves nothing for a person who asked for less motion', () => {
