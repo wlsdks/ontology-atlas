@@ -35,9 +35,7 @@ pub(crate) fn with_request(message: &str, asked: ReportAsked) -> String {
 /// part of the report, as a code block, would be in neither of the two.
 #[must_use]
 pub fn with_report(answer: &str) -> Option<WithReport> {
-    if answer.lines().filter_map(Heading::read).nth(1).is_none() {
-        return None;
-    }
+    answer.lines().filter_map(Heading::read).nth(1)?;
     let blocks = Blocks::last_in(answer).filter(|blocks| !blocks.lacks_code)?;
     let lines: Vec<&str> = answer.lines().collect();
     // A mask that took a whole line would have the two counted apart.
@@ -295,10 +293,12 @@ impl Blocks {
             return None;
         }
         let run = headings.get(headings.len() - last..)?;
+        let at = run.first()?.0;
+        let before = Range { start: 0, end: at };
         let mut blocks = Self {
-            at: run.first()?.0,
+            at,
             under: Vec::new(),
-            others: vec![0..run.first()?.0],
+            others: Vec::from([before]),
             lines: lines.len(),
             lacks_code: false,
             is_whole: true,
