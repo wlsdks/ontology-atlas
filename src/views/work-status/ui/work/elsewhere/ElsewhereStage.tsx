@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui';
 import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 import { type AskAnswer, goesOnHereOf, type ListRow, type Monitor, type MonitorActions, PROBE } from '@/widgets/work-monitor';
 import { useLastWords } from '@/widgets/work-monitor';
+import type { WentOnIn } from '../../../model/work/go-on-here';
 import { useAnswerSaid } from '../../ask/ask-words';
 import { WaitCard } from '../../ask/WaitCard';
 import { BackgroundSteps, LastSteps } from './LastSteps';
@@ -30,8 +31,8 @@ export interface ElsewhereStageProps {
   hasPanel: boolean;
   /** Goes to its commits, for a request to push them. */
   onSeeCommits: () => void;
-  /** The session goes on as this task. */
-  onWentOn: (task: string) => void;
+  /** The session goes on there. */
+  onWentOn: (where: WentOnIn) => void;
 }
 
 /** An agent in no terminal of a task's: in one sentence what it does and whether it needs the person, then the work behind that. One in Atlas's own chat is answered here. */

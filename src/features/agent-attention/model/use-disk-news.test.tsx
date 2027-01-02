@@ -58,7 +58,7 @@ it('says once that the disk runs out, and again only after there was room', asyn
   expect(notices()).toEqual([]);
   freeBytes = 61_900_000_000;
   await minutes(5);
-  expect(notices()).toEqual([{ title: '디스크 61 GB 남음', body: 'Atlas가 더 비울 수 있는 것이 없어요. 곧 빌드가 멈출 수 있어요.' }]);
+  expect(notices()).toEqual([{ title: '디스크 61 GB 남음', body: 'Atlas가 더 비울 수 있는 것이 없어요. 곧 빌드가 멈출 수 있어요.', sounds: false }]);
   isAnswering = false;
   await minutes(2);
   isAnswering = true;
@@ -87,7 +87,7 @@ it('has the system ask for its permission as the rule goes on, not when the disk
   await minutes(1);
   isOn = true;
   await minutes(5);
-  expect(notices()).toEqual([{ title: '빌드 캐시 자동 비우기를 켰어요', body: '더 비울 수 있는 것이 없으면 여기로 알려 드려요.' }]);
+  expect(notices()).toEqual([{ title: '빌드 캐시 자동 비우기를 켰어요', body: '더 비울 수 있는 것이 없으면 여기로 알려 드려요.', sounds: false }]);
 });
 
 it('says in the app too that the disk runs out, once the person looks', async () => {

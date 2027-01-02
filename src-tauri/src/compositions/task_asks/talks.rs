@@ -180,6 +180,19 @@ impl HeldTalks {
         now.collect()
     }
 
+    /// A name for each turn that an agent works on now, those of panels too.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn turns_at_work(&self) -> Vec<String> {
+        let held = self.held();
+        let at_work = held.iter().filter_map(|(of, one)| {
+            let view = one.talk.view();
+            let works = view.stands == TalkStanding::Works && view.hears == Hears::Yes;
+            let turn = view.turns.last().map_or("", |turn| turn.id.as_str());
+            works.then(|| format!("turn {} {turn}", of.terminal))
+        });
+        at_work.collect()
+    }
+
     #[cfg(all(test, target_os = "macos"))]
     pub(crate) fn asks(&self) -> Vec<TaskAsk> {
         let held = self.held();

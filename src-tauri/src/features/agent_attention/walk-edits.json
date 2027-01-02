@@ -1,8 +1,13 @@
 [
   {
     "file": "src-tauri/src/features/agent_attention.rs",
-    "from": "let shown = notification.builder().title(title).body(body).show();",
-    "to": "crate::hidden_walk::note(&format!(\"notification: {title} | {body}\"));\n        let shown = Ok::<_, &str>(drop(notification));"
+    "from": "let mut notice = notification.builder().title(title).body(body);",
+    "to": "crate::hidden_walk::note(&format!(\"notification: {title} | {body} | sounds: {sounds}\"));\n        let mut notice = notification.builder().title(title).body(body);"
+  },
+  {
+    "file": "src-tauri/src/features/agent_attention.rs",
+    "from": "let shown = notice.show();",
+    "to": "let shown = Ok::<_, &str>(drop(notice));"
   },
   {
     "file": "src-tauri/src/features/agent_attention.rs",

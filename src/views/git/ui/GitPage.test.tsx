@@ -282,11 +282,11 @@ describe("the bar over every place", () => {
     expect(called("git_fetch")).toHaveLength(1);
   });
 
-  it.each([
-    ["remote-no-upstream", koMessages.atlasGit.autoPull.panel.noOrigin.title],
-    ["remote-writes-over-branches", koMessages.atlasGit.track.fetchWritesOver],
-  ])("never says that it fetched where nothing was asked, and says why (%s)", async (summary, why) => {
-    answerWith({ git_fetch: { ok: false, upstream: "", ahead: null, behind: null, summary } });
+  it.each<[string, () => unknown, string]>([
+    ["no origin", () => ({ ok: false, upstream: "", ahead: null, behind: null, summary: "remote-no-upstream" }), koMessages.atlasGit.autoPull.panel.noOrigin.title],
+    ["over branches", () => Promise.reject("remote-writes-over-branches: remote.origin.fetch"), `${koMessages.failures["remote-writes-over-branches"]} (remote.origin.fetch)`],
+  ])("never says that it fetched where nothing was asked, and says why (%s)", async (_, git_fetch, why) => {
+    answerWith({ git_fetch });
     await openPage();
     await press("fetch");
     expect(await screen.findByText(why)).toBeInTheDocument();

@@ -24,6 +24,7 @@ import { MAY_WALK, verdictOn, walksIn } from "./repository-walks";
  * | Own wait limit | the same | `waitFor`, `vi.waitUntil`, `findBy*` or `expect.poll` given its own `timeout` |
  * | Own timeout | the same, ratcheted | a case, suite or hook given its own time limit, or `vi.setConfig` changing one |
  * | Walk over output | the same, the browser specs and every module under `tests/` | a walk of every folder under one that also holds build output or installed packages (`src-tauri`, `mcp`, the root), whose cost and answer are what the computer has built; `repositoryFiles` asks Git instead |
+ * | Sweep under `src/` | the unit tests under `src/` | a walk of any folder of the repository: no import names the files such a test judges, so a slice's own checks pass it by. Under `tests/contract/` every change runs it |
  *
  * A measurement belongs in the `perf` project (`*.perf.test.*`, `pnpm test:perf`), which runs alone
  * and never on pre-push. A wait is a condition (`waitFor`, `findBy*`, `expect.poll`) or a fake clock
@@ -481,6 +482,32 @@ describe("unit tests whose verdict does not depend on how busy the machine is", 
       "The source does not say which folder this walk starts at. Write the folder where the walk is called, or ask Git "
       + "for the files with repositoryFiles(folder) from tests/helpers/repository-files.ts.",
     ).toEqual([]);
+  });
+
+  const sweepsOfTheRepository = (path: string, text: string) =>
+    MAY_WALK.test(text) ? walksIn(parse(path, text)).filter(({ folders }) => folders?.some((folder) => !folder.startsWith("/")) ?? true) : [];
+
+  it("no unit test beside the code sweeps the repository", () => {
+    const beside = TEST_FILES.filter((path) => path.startsWith("src/"));
+    expect(beside.length, "unit tests read").toBeGreaterThan(1000);
+    expect(
+      listed(beside.flatMap((path) => sweepsOfTheRepository(path, read(path)))),
+      "A rule over many files belongs under tests/contract/, which every change runs. Beside the code only its own changes would run it.",
+    ).toEqual([]);
+  });
+
+  it("probe: a sweep beside the code is told from a fixture folder and a temporary one", () => {
+    const at = "src/shared/lib/probe.test.ts";
+    for (const text of [
+      "readdirSync(join(process.cwd(), 'src'), { recursive: true });",
+      "const ROOT = join(import.meta.dirname, '..', '..', '..'); function files(dir: string): string[] { return readdirSync(dir).flatMap((n) => files(join(dir, n))); } files(join(ROOT, 'src'));",
+      "globSync('docs/**/*.md');",
+      "export function walk(d: string): string[] { return readdirSync(d).flatMap((n) => walk(join(d, n))); }",
+    ]) expect(sweepsOfTheRepository(at, text), text).toHaveLength(1);
+    for (const text of [
+      "readdirSync(join(FIXTURES, 'workflows')).map(String);",
+      "const root = mkdtempSync(join(tmpdir(), 'x-')); readdirSync(root, { recursive: true });",
+    ]) expect(sweepsOfTheRepository(at, text), text).toEqual([]);
   });
 
   it("probe: a walk over output is told from one beside it, however it is written", () => {

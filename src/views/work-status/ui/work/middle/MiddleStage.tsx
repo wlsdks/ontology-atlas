@@ -68,7 +68,7 @@ export function MiddleStage({ monitor, renamed, state, open: { elsewhere, row, i
         hasPanel={changedElsewhere.hasPanel}
         changed={changedElsewhere.over}
         onSeeCommits={changedElsewhere.onSeeCommits}
-        onWentOn={(id) => opening.wentOnIn(id, elsewhere.key)}
+        onWentOn={(where) => void opening.wentOnIn(where, elsewhere)}
       />
     );
   }

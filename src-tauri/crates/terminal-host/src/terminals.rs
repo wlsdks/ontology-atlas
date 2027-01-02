@@ -49,7 +49,7 @@ use crate::{
 };
 
 /// Terminals whose program ended are kept with their last output, the newest this many.
-const MOST_ENDED: usize = MOST_TERMINALS;
+const MOST_ENDED: usize = 12;
 
 /// How long an end waits for the programs it signalled.
 const END_LIMIT: Duration = Duration::from_secs(2);

@@ -22,14 +22,14 @@ impl PersonsScreen for NotedScreen {
         !self.has_no_plugin
     }
 
-    fn notify(&self, title: String, body: String) -> Result<(), AttentionFailure> {
+    fn notify(&self, title: String, body: String, sounds: bool) -> Result<(), AttentionFailure> {
         if self.has_no_plugin {
             return Err(AttentionFailure::Refused);
         }
         self.reached
             .lock()
             .unwrap()
-            .push(format!("{title} | {body}"));
+            .push(format!("{title} | {body} | {sounds}"));
         Ok(())
     }
 
@@ -60,17 +60,20 @@ fn asked(screen: &Arc<NotedScreen>, name: &str, input: &Value) -> Result<String,
 #[test]
 fn a_notice_reaches_the_screen_as_two_cleaned_lines() {
     let screen = Arc::default();
-    let notice = json!({ "title": "Codex\u{202E}\nneeds you", "body": " atlas " });
+    let notice = json!({ "title": "Codex\u{202E}\nneeds you", "body": " atlas ", "sounds": true });
     assert_eq!(
         asked(&screen, "attention_notify", &notice),
         Ok("null".into())
     );
-    let blank = json!({ "title": "\u{200B}\n", "body": "atlas" });
+    let blank = json!({ "title": "\u{200B}\n", "body": "atlas", "sounds": false });
     assert_eq!(
         asked(&screen, "attention_notify", &blank),
         Err("attention-refused")
     );
-    assert_eq!(*screen.reached.lock().unwrap(), ["Codex needs you | atlas"]);
+    assert_eq!(
+        *screen.reached.lock().unwrap(),
+        ["Codex needs you | atlas | true"]
+    );
 }
 
 #[test]
@@ -97,7 +100,7 @@ fn a_plugin_that_did_not_load_is_said_and_not_guessed() {
         readiness.contains(r#""notifications":"unavailable""#),
         "{readiness}"
     );
-    let notice = json!({ "title": "Codex", "body": "atlas" });
+    let notice = json!({ "title": "Codex", "body": "atlas", "sounds": true });
     assert_eq!(
         asked(&screen, "attention_notify", &notice),
         Err("attention-refused")

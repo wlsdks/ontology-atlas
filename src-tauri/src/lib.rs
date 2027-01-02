@@ -424,10 +424,50 @@ fn window_is_in_front(app: &tauri::AppHandle) -> bool {
     window.is_some_and(|it| it.is_focused().unwrap_or(false))
 }
 
+#[cfg(target_os = "macos")]
+fn named_task(
+    work: &started_work::StartedWork,
+    id: &str,
+) -> Option<app_shell::asks_of_tasks::Task> {
+    let task = work.task(id.parse().ok()?)?;
+    Some(app_shell::asks_of_tasks::Task {
+        id: id.to_owned(),
+        name: task.name.unwrap_or(task.title),
+        folder: task.folder,
+        repository: task.repository,
+    })
+}
+
+/// `None` for one that tells nothing of itself.
+#[cfg(target_os = "macos")]
+fn agent_now(
+    agent: &compositions::task_asks::operations::AgentStanding,
+) -> Option<app_shell::asks_of_tasks::AgentNow> {
+    use app_shell::asks_of_tasks::TaskDoing;
+    use turn_engine::TalkStanding;
+
+    let doing = match agent.stands {
+        TalkStanding::Works => TaskDoing::Works,
+        TalkStanding::Asks | TalkStanding::AsksElsewhere => TaskDoing::Asks,
+        TalkStanding::Answered => TaskDoing::Finished,
+        TalkStanding::NoTurn
+        | TalkStanding::Stopped
+        | TalkStanding::Failed
+        | TalkStanding::Unknown
+        | TalkStanding::Ended => TaskDoing::Other,
+    };
+    (agent.hears == turn_engine::Hears::Yes).then_some(app_shell::asks_of_tasks::AgentNow {
+        task: agent.task.0.clone(),
+        terminal: agent.terminal.0.clone(),
+        doing,
+        turn_ended_at: agent.turn_ended_at,
+    })
+}
+
 /// What the agents of started tasks ask, as the menu bar takes it, and the panel's own way to answer.
 #[cfg(target_os = "macos")]
 fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTasks {
-    use app_shell::asks_of_tasks::{Answer, AsksOfTasks, Became, Request, Task, Words};
+    use app_shell::asks_of_tasks::{Answer, AsksOfTasks, Became, Request, TasksNow, Words};
     use atlas_contract::Operation;
     use compositions::task_asks::from_menu_bar::answers_alone;
     use compositions::task_asks::operations::TaskAskAnswer;
@@ -446,24 +486,22 @@ fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTask
             let told = futures_util::stream::unfold((asks, work), |(mut asks, work)| async move {
                 let now = asks.next().await?;
                 let request = |ask: &compositions::task_asks::operations::TaskAsk| {
-                    let task = work.task(ask.task.0.parse().ok()?)?;
                     Some(Request {
                         id: ask.id.as_str().to_owned(),
                         terminal: ask.terminal.0.clone(),
                         asked_at: ask.asked_at,
-                        task: Arc::new(Task {
-                            id: ask.task.0.clone(),
-                            name: task.name.unwrap_or(task.title),
-                            folder: task.folder,
-                            repository: task.repository,
-                        }),
+                        task: Arc::new(named_task(&work, &ask.task.0)?),
                     })
                 };
-                let requests: Vec<Request> = now.asks.iter().filter_map(request).collect();
-                Some((requests, (asks, work)))
+                let now = TasksNow {
+                    requests: now.asks.iter().filter_map(request).collect(),
+                    agents: now.standings.iter().filter_map(agent_now).collect(),
+                };
+                Some((now, (asks, work)))
             });
             Box::pin(told)
         },
+        task: |app, id| named_task(&app.state::<started_work::StartedWork>(), id),
         words: |app, ask| {
             talks_of(app).talks.waiting(ask, |_, ask| Words {
                 what: Arc::clone(&ask.what),
@@ -1496,6 +1534,9 @@ pub fn run() {
                     asks_of_tasks(app.handle()),
                 );
                 app_shell::occasions::watch_from_now_on(app.handle(), window_is_in_front);
+                app_shell::keeps_awake::watch_from_now_on(app.handle(), |app| {
+                    talks_of(app).talks.turns_at_work()
+                });
             }
 
             #[cfg(desktop)]

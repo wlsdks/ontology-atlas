@@ -406,3 +406,17 @@ mod on_unix {
         assert!(!planted.work.join("ran").exists());
     }
 }
+
+/// Git notes in it where the branch stood, and would write over the branch it points to.
+#[test]
+fn an_abort_that_would_write_over_a_branch_by_its_note_changes_nothing() {
+    let planted = usual("abort-noted-over");
+    planted.git(&["branch", "mine", "HEAD~1"]);
+    planted.git(&["symbolic-ref", "ORIG_HEAD", "refs/heads/mine"]);
+    let question = asked(&planted);
+    let before = Whole::of(&planted);
+    let question = question["question"].as_str().unwrap().to_string();
+    let refused = git_merge_abort(planted.vault(), question).unwrap_err();
+    assert!(refused.contains("former-head-is-branch"), "{refused}");
+    assert_eq!(Whole::of(&planted), before);
+}

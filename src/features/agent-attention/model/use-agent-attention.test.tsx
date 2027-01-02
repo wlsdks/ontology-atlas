@@ -86,7 +86,7 @@ describe('the attention watcher', () => {
     setTurn('asking');
     await vi.waitFor(() => expect(sent()).toHaveLength(2));
     expect(sent()).toEqual([
-      ['attention_notify', { title: 'Codex is waiting for you', body: 'It needs your answer in launch.' }],
+      ['attention_notify', { title: 'Codex is waiting for you', body: 'It needs your answer in launch.', sounds: false }],
       ['attention_request', { isWaiting: true }],
     ]);
   });
@@ -109,7 +109,7 @@ describe('the attention watcher', () => {
     setRuns(turn(1, 'written'), turn(2, 'ended'));
     await vi.waitFor(() => expect(sent()).toHaveLength(1));
     expect(sent()).toEqual([
-      ['attention_notify', { title: 'Codex stopped with an error', body: 'Its task in launch did not finish.' }],
+      ['attention_notify', { title: 'Codex stopped with an error', body: 'Its task in launch did not finish.', sounds: false }],
     ]);
   });
 
@@ -130,7 +130,7 @@ describe('the attention watcher', () => {
     act(() => chatWaits.close('s-1:7'));
     act(() => chatWaits.open('s-1:8', { agent: 'Claude Agent', folderName: 'launch', since: 2_000 }));
     await vi.waitFor(() => expect(sent()).toHaveLength(4));
-    const told = ['attention_notify', { title: 'Claude Agent is waiting for you', body: 'It needs your answer in launch.' }];
+    const told = ['attention_notify', { title: 'Claude Agent is waiting for you', body: 'It needs your answer in launch.', sounds: false }];
     const asked = ['attention_request', { isWaiting: true }];
     expect(sent()).toEqual([told, asked, told, asked]);
   });
@@ -148,7 +148,7 @@ describe('the attention watcher', () => {
     await vi.waitFor(() => expect(sent()).toHaveLength(2));
     expect(sent()[0]).toEqual([
       'attention_notify',
-      { title: 'An agent stopped writing', body: 'It has changed nothing in launch for five minutes.' },
+      { title: 'An agent stopped writing', body: 'It has changed nothing in launch for five minutes.', sounds: false },
     ]);
   });
 });

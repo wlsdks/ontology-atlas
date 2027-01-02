@@ -2,6 +2,7 @@
 
 use agent_talk::program::ModelName;
 
+use super::cut_off::ItsAgent;
 use super::rules::RunsWith;
 use super::{
     FOLDER_LOOKED_AT_AGAIN, Instant, MutexGuard, Opens, Path, PathBuf, Phase, PoisonError, Shared,
@@ -443,6 +444,8 @@ impl Task {
         let mut checks = checks.map(KeptChecks::short);
         let is_cut_off = |turn: &&KeptTurn| turn.ended_at.is_none();
         let cut_off = last_turn.as_ref().filter(is_cut_off);
+        let is_at_work = cut_off.is_some_and(KeptTurn::waits_to_go_on);
+        let its_agent = ItsAgent::of_an_earlier_run(line.agent_open, is_at_work);
         let cut_off = cut_off.map(|turn| KeptEnd::not_heard(session, turn));
         // What the agent did until Atlas was closed was not written down.
         if let Some(checks) = checks.as_mut().filter(|_| cut_off.is_some()) {
@@ -460,6 +463,7 @@ impl Task {
             begun: Vec::new(),
             is_of_earlier_run: true,
             is_agent_opened: !line.conversations.is_empty(),
+            its_agent,
             repository: line.repository,
             shared: PathBuf::new(),
             title,
@@ -535,6 +539,7 @@ impl Task {
         line.has_begun = self.has_begun;
         line.report_asked = self.report_asked == ReportAsked::Yes;
         line.without_agent = self.is_without_agent();
+        line.agent_open = self.its_agent != ItsAgent::Gone;
         line.made_branch = self.has_made_branch;
         line.last_turn = self.last_turn.clone().map(AsKept::Known);
         line.what_came = self.came.clone().map(AsKept::Known);

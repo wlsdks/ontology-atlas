@@ -789,20 +789,11 @@ fn untouched_shells_have_a_limit_too() {
 }
 
 #[test]
-fn an_untouched_shell_beside_twelve_is_not_told_as_the_limit() {
-    let desk = Desk::with("/bin/zsh");
-    desk.open(Program::Shell);
-    for _ in 0..MOST_TERMINALS {
-        desk.used_shell();
-    }
-    assert!(desk.terminals.is_full());
-    assert_eq!(desk.terminals.limit_reached(), MOST_TERMINALS);
-}
-
-#[test]
-fn twelve_run_at_once_and_an_ended_one_makes_room() {
+fn a_full_house_runs_at_once_and_an_ended_one_makes_room() {
     let desk = Desk::with("/bin/zsh");
     let ids: Vec<String> = (0..MOST_TERMINALS).map(|_| desk.used_shell()).collect();
+    assert!(desk.terminals.is_full());
+    assert_eq!(desk.terminals.limit_reached(), MOST_TERMINALS);
     assert!(matches!(
         desk.try_open(Program::Shell),
         Err(Refusal::TooMany)
@@ -810,10 +801,13 @@ fn twelve_run_at_once_and_an_ended_one_makes_room() {
     desk.terminals.end(&ids[3]).unwrap();
     let another = desk.open(Program::Shell);
     let listed = desk.terminals.list().unwrap();
-    assert_eq!(listed.len(), 13);
+    assert_eq!(listed.len(), MOST_TERMINALS + 1);
     assert_eq!(listed[3].state, State::Ended);
     assert_eq!(
-        (listed[12].id.as_str(), listed[12].state),
+        (
+            listed[MOST_TERMINALS].id.as_str(),
+            listed[MOST_TERMINALS].state
+        ),
         (another.as_str(), State::Running)
     );
 }
@@ -1762,7 +1756,7 @@ mod one_at_a_time_tests {
     fn twelve_quiet_terminals_cost_no_processor_time() {
         let desk = Desk::with("/bin/zsh");
         let before = held_by_this_process().2;
-        let all: Vec<_> = (0..MOST_TERMINALS).map(|_| desk.shell()).collect();
+        let all: Vec<_> = (0..12).map(|_| desk.shell()).collect();
         thread::sleep(Duration::from_secs(1));
         let quiet = held_by_this_process().2;
         let spent = || rustix::time::clock_gettime(rustix::time::ClockId::ProcessCPUTime);
@@ -1776,7 +1770,7 @@ mod one_at_a_time_tests {
         }
         until(
             "twelve full terminals",
-            || fs::read_dir(desk.work()).unwrap().count() == MOST_TERMINALS,
+            || fs::read_dir(desk.work()).unwrap().count() == 12,
             String::new,
         );
         let full = held_by_this_process().2;

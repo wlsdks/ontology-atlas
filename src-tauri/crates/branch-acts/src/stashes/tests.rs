@@ -408,6 +408,25 @@ fn a_return_waits_for_a_merge_and_starts_no_program_of_the_repository() {
     ));
 }
 
+/// Git resets as it stages what returns, and first notes in `ORIG_HEAD` where the branch stands.
+#[test]
+fn a_stash_neither_goes_nor_returns_where_git_would_write_over_another_branch() {
+    let repo = with_changes("stash-noted-over");
+    repo.git(&["branch", "mine"]);
+    let over = BranchRefusal::NotedOver {
+        file: ".git/ORIG_HEAD".into(),
+        branch: "mine".into(),
+    };
+    let stands_for_mine = || repo.git(&["symbolic-ref", "ORIG_HEAD", "refs/heads/mine"]);
+    stands_for_mine();
+    assert_eq!(repo.no_stash(), over);
+    fs::remove_file(repo.work.join(".git/ORIG_HEAD")).unwrap();
+    let stash = repo.stash();
+    repo.commit(&[("c.md", "c\n")]);
+    stands_for_mine();
+    assert_eq!(repo.no_return(&stash), over);
+}
+
 #[test]
 fn a_stash_is_brought_back_into_another_worktree() {
     let repo = with_changes("return-worktree");

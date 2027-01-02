@@ -8,7 +8,7 @@ import type { AppLocale } from '@/i18n/locales';
 import { LocaleRedirect } from '@/shared/ui/routing/locale-redirect';
 import { GatewayEntryFallback } from '@/shared/ui/fallbacks/gateway-entry-fallback';
 import { AppOnlyPage } from '@/views/app-only';
-import { openingScript, visitorScript } from '@/views/download';
+import { earlyPressScript, openingScript, visitorScript } from '@/views/download';
 import { absoluteUrl } from '@/shared/config';
 import { newerPageScript } from '../../../src/app/document/newer-page';
 import { SiteDocument, type SiteAssets, type SiteDocumentPage } from '../../../src/app/document/SiteDocument';
@@ -37,10 +37,10 @@ export interface SiteAssetsReader extends SiteAssets {
 const DOWNLOAD_ROUTE = '/$locale/_site/download';
 const OVERVIEW_ROUTE = '/$locale/_site/overview';
 
-/** What a page must settle before its first paint, besides the language: `/download` its picture, and both that offer a file whose computer this is. */
+/** What a page must settle before its first paint, besides the language: `/download` its picture, and both that offer a file whose computer this is. From then on both keep a press that comes before their code. */
 const pageScripts = (routeIds: string[]): string[] => [
   ...(routeIds.includes(DOWNLOAD_ROUTE) ? [openingScript()] : []),
-  ...(routeIds.includes(DOWNLOAD_ROUTE) || routeIds.includes(OVERVIEW_ROUTE) ? [visitorScript()] : []),
+  ...(routeIds.includes(DOWNLOAD_ROUTE) || routeIds.includes(OVERVIEW_ROUTE) ? [visitorScript(), earlyPressScript()] : []),
 ];
 
 /** One written file: its path inside the site folder, with `/` on every platform, and its text. */

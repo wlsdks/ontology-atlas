@@ -114,13 +114,13 @@ test('app tests run affected Vitest without waking Playwright', () => {
 });
 
 test('the sharded affected run finds what imports a changed file, and only the files that read it are named beside it', () => {
-  const plan = buildImpactPlan({ files: ['src/shared/ui/control-class.ts'] });
+  const plan = buildImpactPlan({ files: ['src/app/main.tsx'] });
 
   assert.equal(plan.lanes.unit.affected, true);
   const [sweep, ...rest] = plan.lanes.unit.extraCommands;
   assert.deepEqual(rest, []);
-  assert.ok(isRelatedSweep(sweep) && sweep.includes('src/shared/lib/open-vault/no-name-matching.contract.test.ts'), sweep);
-  assert.ok(!sweep.includes('src/shared/ui/control-class.ts'), sweep);
+  assert.ok(isRelatedSweep(sweep) && sweep.includes('src/app/fonts.test.ts'), sweep);
+  assert.ok(!sweep.includes('src/app/main.tsx'), sweep);
 });
 
 test('code outside app and src runs every suite its importers reach', () => {

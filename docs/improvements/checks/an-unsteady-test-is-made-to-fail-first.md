@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-29
-result: "ten unsteady browser specs are repaired at their cause, eight of them after failing on purpose; four causes were faults of the app"
+result: "unsteady browser specs are repaired at their cause, most after failing on purpose; of the first ten causes four were faults of the app"
 ---
 
 # An unsteady test is made to fail before it is repaired
@@ -95,3 +95,28 @@ The camera rule was compared by calculation only, on moves of known length; five
 the app did not reach it. With steady frames both rules agree. With frames up to 200 ms late the old
 one refused 34% of good 420 ms moves and the new one none, but the new one then catches 36% of 700 ms
 moves, where the old one caught all.
+
+## Follow-up: the whole runs of 1 January 2027
+
+We read which tests needed a retry in 16 whole runs. One, a fade of My constellation, needed it in 9.
+
+| Spec | What failed | Whose |
+|---|---|---|
+| `my-constellation`, no frame with two of him | the judge took the fade's start from the page's clock, and the browser starts it before the page looks again | the spec's judge |
+| `map-documents-view` | Enter before the rows of the typed words opened the first row of the earlier words | app |
+| `map-documents-view`, again | Search opened under the launch cover got no cursor, and the words went nowhere | app |
+| `download-files`, Send | a press before the page's code ran was lost | app |
+| `download-files`, a window that plays | the test scrolled before the page had settled | spec |
+| `git-side` | the picture of the screen that left holds the same rows | spec |
+| `harness-conflicts` | a label measured late draws the lines' old ends once more | spec |
+| `reopen-where-you-left` | the empty ground was chosen while concepts still moved, so the press took one and dragged it in place of the map | spec |
+| `work-line-notes` | on a quick drag the release came before the page knew the last line | app, not repaired here |
+
+Failing on purpose, then after the repair: the fade 3 of 60, then 0 of 60; the finder 6 of 6 and, for
+the cursor, 2 of 9, then 0 of 48, all on a page slowed 6 to 9 times; `git-side` 4 of 6 at full speed,
+then 0 of 12. For Send the test now holds the code back itself. The playing window and
+`harness-conflicts` never failed here: their causes are read from what CI kept, and not proved.
+
+`reopen-where-you-left` passed 30 runs on the development server at 1 to 12 times slower. It failed only
+on the built app with several pages at once: 4 of 60 at 4 times slower, 0 of 80 after. A test that will
+not fail is tried the way CI runs it before its cause is called unknown.

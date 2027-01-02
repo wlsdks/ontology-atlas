@@ -36,7 +36,11 @@ read documents for a change to documents: one more list.
 
 ## What it can miss, and when to go back
 
-A rule that is no contract test still runs by its own choice. If the suite takes more than a minute
+A rule that is no contract test still runs by its own choice. On 1 January 2027 that cost a round: a test that
+reads all of `src/` for a second reader of notes stood beside the code, so no slice ran it, and an
+integration branch went red in its one CI run. That test and four like it are contract tests now, and
+`unit-test-load-safety.contract.test.ts` refuses a unit test under `src/` that walks the repository.
+The tests of our scripts are not held to this. If the suite takes more than a minute
 on one CI machine, make its slowest files faster before choosing again.
 
 ## Where the idea came from

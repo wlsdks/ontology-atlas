@@ -32,7 +32,7 @@ impl Talks for Nobody {
 }
 
 /// The ear a terminal of the task has, without the terminal.
-fn agent_of(desk: &Desk, task: Uuid) -> OfTask {
+pub(super) fn agent_of(desk: &Desk, task: Uuid) -> OfTask {
     OfTask::new(
         task,
         PathBuf::from("/task"),
@@ -42,19 +42,19 @@ fn agent_of(desk: &Desk, task: Uuid) -> OfTask {
     )
 }
 
-fn heard(at: u64, said: Said) -> Heard {
+pub(super) fn heard(at: u64, said: Said) -> Heard {
     Heard {
         at: SaidAt::epoch_micros(at * 1_000),
         said,
     }
 }
 
-fn works(at: u64) -> Heard {
+pub(super) fn works(at: u64) -> Heard {
     let turn = ItemKey::new(format!("turn-{at}"));
     heard(at, Said::Works { turn })
 }
 
-fn rests(began: u64, at: u64, last: &str) -> Heard {
+pub(super) fn rests(began: u64, at: u64, last: &str) -> Heard {
     heard(
         at,
         Said::Rests {
@@ -602,6 +602,32 @@ fn the_checks_atlas_saw_stand_beside_the_end_also_after_a_restart_and_a_later_tu
     );
     desk.restart();
     assert_eq!(only_end(&desk).checks.unwrap().heard, HeardOf::Parts);
+}
+
+#[test]
+fn the_checks_of_a_turn_that_ended_with_atlas_are_kept_as_parts() {
+    let mut desk = Desk::new();
+    let task = begun(&desk);
+    let agent = OfTask::new(
+        task.id,
+        PathBuf::from("/task"),
+        Arc::new(Nobody),
+        Some(Arc::new(AllAreTests)),
+        Arc::downgrade(&desk.work.held),
+    );
+    let said = vec![
+        works(10),
+        runs_tests(10, 11, StepState::Runs),
+        runs_tests(10, 15, StepState::Failed),
+    ];
+    agent.hear("t", said, Instant::now());
+    desk.work.stop();
+    agent.hear("t", vec![heard(20, Said::Gone)], Instant::now());
+    desk.restart();
+    let seen = only_end(&desk).checks.unwrap();
+    assert_eq!(seen.runs.len(), 1);
+    assert_eq!(seen.runs[0].outcome, CheckOutcome::Failed { tests: None });
+    assert_eq!(seen.heard, HeardOf::Parts);
 }
 
 #[test]

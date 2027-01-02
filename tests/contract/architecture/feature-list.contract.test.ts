@@ -158,7 +158,8 @@ describe('two branches that each add a feature', () => {
   it('merge with both lines, and leave both lists as they were once both features go', () => {
     const root = (scratch = mkdtempSync(join(tmpdir(), 'atlas-feature-list-')));
     const git = (...args: string[]) =>
-      execFileSync('git', ['-c', 'user.name=Atlas', '-c', 'user.email=atlas@example.invalid', ...args], {
+      // Git's upkeep goes on behind a commit that has ended, and would still write as the folder goes.
+      execFileSync('git', ['-c', 'maintenance.auto=false', '-c', 'user.name=Atlas', '-c', 'user.email=atlas@example.invalid', ...args], {
         cwd: root,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],

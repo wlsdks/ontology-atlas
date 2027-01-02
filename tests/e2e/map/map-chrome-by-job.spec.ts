@@ -330,8 +330,13 @@ test("arrives on the map's own ground with its legend whole, then seats every le
   expect(Math.max(...ends) - Math.min(...ends), "where the stale key ends, from the legend's first frame to the key's arrival").toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => (window as LegendWindow).__staleKeyEntrances), "the stale key fades in").toHaveLength(1);
 
+  // The last key tells how many of them have no mark here. The keys always stand, so at 1040 the scope
+  // line gives its room to them; read before that key came, the line was still there.
+  await expect(legend.locator('[data-legend-key][data-key-shape="unmarked"]')).toBeVisible();
+  const scopeLine = page.getByTestId("map-camera-group").getByTestId("topology-scope-readout");
+  await expect(scopeLine, "the scope line at 1512").toBeVisible();
   await page.setViewportSize({ width: 1040, height: 720 });
-  await expect(page.getByTestId("map-camera-group").getByTestId("topology-scope-readout")).toBeVisible();
+  await expect(scopeLine, "the scope line at 1040, whose room the keys take").toBeHidden();
   await expectLegendClearOfCamera(page, "dogfood Flat 1040");
 
   await page.getByTestId("topology-view-3d").click();

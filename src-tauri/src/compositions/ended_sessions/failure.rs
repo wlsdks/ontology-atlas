@@ -15,7 +15,7 @@ pub(crate) enum EndedSessionFailure {
     /// A Claude Code that no list tells of runs in the same folder.
     AnotherThere,
     NotGranted,
-    /// It ran in the project's main checkout, in which no task works.
+    /// It ran in the project's main checkout, which the person did not open in Atlas.
     MainCheckout,
     /// It ran with an account that is not on Atlas's list. On another one, what was said would be sent with
     /// that one's sign-in.
@@ -29,8 +29,12 @@ pub(crate) enum EndedSessionFailure {
     SignedOut,
     /// It ran below the top of its worktree, or its conversation is gone.
     NoConversation,
-    /// The worktree is gone, or has no branch checked out.
+    /// The worktree is gone, or another branch or commit is checked out in it by now.
     WorktreeGone,
+    /// A rebase or a bisect is under way in the worktree, which gives it a branch when it ends.
+    Unfinished,
+    /// Git made no branch for the worktree.
+    NoBranchMade,
     /// A task works in the worktree by now.
     HasTask,
     TooManyTerminals,
@@ -68,12 +72,14 @@ impl EndedSessionFailure {
             Refusal::BranchOpenHere { .. } => Self::MainCheckout,
             Refusal::BranchHasTask { .. } | Refusal::AlreadyStarting => Self::HasTask,
             Refusal::TooManyTerminals { .. } => Self::TooManyTerminals,
+            Refusal::AgentRuns => Self::Runs,
+            Refusal::FolderUnfinished => Self::Unfinished,
+            Refusal::NotSaved => Self::NoBranchMade,
             Refusal::NoRepository
             | Refusal::NotItsCheckout
             | Refusal::BranchGone
             | Refusal::FolderGone
-            | Refusal::FolderReplaced
-            | Refusal::FolderUnfinished => Self::WorktreeGone,
+            | Refusal::FolderReplaced => Self::WorktreeGone,
             _ => Self::NotOpened,
         }
     }
@@ -96,6 +102,8 @@ impl FailureCode for EndedSessionFailure {
             Self::SignedOut => "ended-session-signed-out",
             Self::NoConversation => "ended-session-no-conversation",
             Self::WorktreeGone => "ended-session-worktree-gone",
+            Self::Unfinished => "ended-session-unfinished",
+            Self::NoBranchMade => "ended-session-no-branch-made",
             Self::HasTask => "ended-session-has-task",
             Self::TooManyTerminals => "ended-session-too-many-terminals",
             Self::NotOpened => "ended-session-not-opened",
@@ -114,10 +122,12 @@ impl FailureCode for EndedSessionFailure {
             | Self::OtherSignIn
             | Self::SignInNotTold
             | Self::SignedOut => FailureClass::NotAllowed,
-            Self::Runs | Self::NotTold | Self::AnotherThere | Self::TooManyTerminals => {
-                FailureClass::NotNow
-            }
-            Self::NotOpened => FailureClass::Outside,
+            Self::Runs
+            | Self::NotTold
+            | Self::AnotherThere
+            | Self::Unfinished
+            | Self::TooManyTerminals => FailureClass::NotNow,
+            Self::NoBranchMade | Self::NotOpened => FailureClass::Outside,
         }
     }
 }

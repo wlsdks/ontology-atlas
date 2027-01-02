@@ -5,8 +5,9 @@ import { cn } from '@/shared/lib/cn';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { TerminalProgram } from '@/shared/lib/work-status/tauri-work-status';
 import { Button } from '@/shared/ui';
+import type { GoesOnHere } from '@/widgets/work-monitor';
 
-import { goOnHere, type WentOn } from '../../../model/work/go-on-here';
+import { goOnHere, type NotGoneOn, type WentOnIn } from '../../../model/work/go-on-here';
 import { workDesk } from '../desk';
 import { useTerminalName } from './StateSentence';
 
@@ -29,22 +30,22 @@ function TerminalPicture({ works }: { works: boolean }) {
 }
 
 /** The press that goes on with an ended session here, and why it did not. */
-function GoOn({ pid, project, onWentOn }: { pid: number; project: string; onWentOn: (task: string) => void }) {
+function GoOn({ pid, project, onWentOn }: { pid: number; project: string; onWentOn: (where: WentOnIn) => void }) {
   const t = useTranslations('workStatus.outside');
   const sentenceOf = useFailureSentence();
   const [isOpening, setIsOpening] = useState(false);
-  const [came, setCame] = useState<Exclude<WentOn, { is: 'opened' }> | null>(null);
+  const [came, setCame] = useState<NotGoneOn | null>(null);
   const press = async () => {
     setCame(null);
     setIsOpening(true);
-    let went: WentOn = { is: 'unknown' };
+    let went: WentOnIn | NotGoneOn = { is: 'unknown' };
     try {
       went = await goOnHere(pid, project, workDesk);
     } finally {
       setIsOpening(false);
       // Its task on the list already took this session's place on the screen.
-      if (went.is === 'opened') onWentOn(went.task);
-      else setCame(went);
+      if (went.is === 'failed' || went.is === 'unknown') setCame(went);
+      else onWentOn(went);
     }
   };
   return (
@@ -58,12 +59,14 @@ function GoOn({ pid, project, onWentOn }: { pid: number; project: string; onWent
 export interface OutsideGuideProps {
   terminal: TerminalProgram | null;
   stands: 'works' | 'rests' | 'ended';
-  /** The program whose conversation can go on here once it has ended; `null` where it cannot. */
-  goesOnHere: number | null;
+  /** How its conversation can go on here once it has ended; `null` where it cannot. */
+  goesOnHere: GoesOnHere | null;
   /** The folder of the project on show. */
   project: string;
-  onWentOn: (task: string) => void;
+  onWentOn: (where: WentOnIn) => void;
 }
+
+const SAYS_KEY = { worktree: 'sameTalk', worktreeWithoutBranch: 'noBranch', ownFolder: 'ownFolder' } as const;
 
 /** Stands where the terminal of a task would begin, and says where this session's is. One that ended goes on here at a press. */
 export function OutsideGuide({ terminal, stands, goesOnHere, project, onWentOn }: OutsideGuideProps) {
@@ -71,7 +74,7 @@ export function OutsideGuide({ terminal, stands, goesOnHere, project, onWentOn }
   const where = { terminal: useTerminalName()(terminal) };
   const works = stands === 'works';
   const isOver = stands === 'ended' && goesOnHere !== null;
-  const says = isOver ? t('sameTalk') : t(stands === 'rests' && goesOnHere !== null ? 'endThere' : 'seeHere', where);
+  const says = isOver ? t(SAYS_KEY[goesOnHere.in]) : t(stands === 'rests' && goesOnHere !== null ? 'endThere' : 'seeHere', where);
   return (
     <div data-testid="work-elsewhere-guide" data-works={works || undefined} className="outside-guide -mx-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card p-4">
       <TerminalPicture works={works} />
@@ -79,7 +82,7 @@ export function OutsideGuide({ terminal, stands, goesOnHere, project, onWentOn }
         <p className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(stands === 'ended' ? 'endedThere' : 'terminalIsThere', where)}</p>
         {stands === 'ended' && !isOver ? null : <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{says}</p>}
       </div>
-      {isOver ? <GoOn pid={goesOnHere} project={project} onWentOn={onWentOn} /> : null}
+      {isOver ? <GoOn pid={goesOnHere.pid} project={project} onWentOn={onWentOn} /> : null}
     </div>
   );
 }

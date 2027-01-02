@@ -194,8 +194,7 @@
     "context": {
       "ego": "这个概念的邻居"
     },
-    "broughtIn": "通过合并引入",
-    "fetchWritesOver": "在这里获取会覆盖本地分支，所以没有获取。确实需要时，请在终端中获取。"
+    "broughtIn": "通过合并引入"
   },
   "monitorWorktrees": "还有 {count} 个已合并的工作树。在工作页面中清理",
   "tabs": {
@@ -801,6 +800,7 @@
     "notFetched": "没有任何更改。这些文件的内容不在这台电脑上：{files}。请在终端中操作，让 Git 下载。",
     "branchGone": "分支 {branch} 已不存在。",
     "commitGone": "提交 {commit} 已不存在。",
+    "notedOver": "没有任何更改。Git 会先把当前位置写入 {file}，而在这里该文件指向分支 {branch}，会覆盖那个分支。请删除 {file}，然后重试。",
     "stashGone": "贮藏 {stash} 已不存在。",
     "noCommit": "请先创建第一个提交。",
     "nothingToStash": "没有可贮藏的文件。",

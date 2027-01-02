@@ -4,9 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use atlas_contract::Moment;
-use confined_files::{
-    epoch_milliseconds, folded_name, real_path, repository_folder, segments_below,
-};
+use confined_files::{epoch_milliseconds, folded_name, real_path, repository_folder};
 use git_calls::base_line::base_line;
 use git_calls::repo::{find_repo_root, get_remote_url};
 use git_calls::runner::{
@@ -15,6 +13,7 @@ use git_calls::runner::{
     run_git_with_input,
 };
 use git_calls::worktree_places::{checkout_dir, modified};
+use git_calls::written_over::{noted_over, stands_for};
 use git_review::arriving::{ArrivesBy, Arriving};
 use git_review::repository_files::{ChangedFile, Listing};
 use hardened_git::{Filtered, OperationInProgress, branches_held, head_moves, worktree_listing};
@@ -24,8 +23,6 @@ use crate::rules::{AgentThere, Facts, GitLock, InWay, waits_for};
 
 /// What Claude Code does in a folder, where it is in the middle of something there.
 pub type AgentIn = dyn Fn(&Path) -> Option<AgentThere> + Send + Sync;
-
-const FORMER_HEAD: &str = "ORIG_HEAD";
 
 /// A folder or a file as a person and the page read it. On Windows Git writes `D:/work`, and what comes from
 /// a granted folder may begin with `\\?\`: both are `D:\work` here.
@@ -163,7 +160,7 @@ pub(crate) fn is_written_elsewhere(top: &Path, name: &str) -> Result<bool, Strin
 }
 
 fn stands_for_another(top: &Path, name: &str) -> Result<bool, String> {
-    says_yes(top, &["symbolic-ref", "-q", name])
+    Ok(stands_for(top, name)?.is_some())
 }
 
 /// The answer to a question of yes or no, by Git's exit code alone: it may warn of a setting beside either.
@@ -357,13 +354,7 @@ pub(crate) fn changed_files(folder: &Path) -> Result<Vec<ChangedFile>, String> {
 /// A merge notes where the branch stood in `ORIG_HEAD`. Where that stands for a branch, the note is written
 /// over that one.
 fn former_head_elsewhere(folder: &Path) -> Result<Option<InWay>, String> {
-    if !stands_for_another(folder, FORMER_HEAD)? {
-        return Ok(None);
-    }
-    let file = checkout_dir(folder).unwrap_or_default().join(FORMER_HEAD);
-    // Below the folder as Git names the other files in the way.
-    let below = segments_below(folder, &file).map(|parts| parts.join("/"));
-    Ok(Some(InWay::File(below.unwrap_or_else(|| as_shown(&file)))))
+    Ok(noted_over(folder)?.map(|noted| InWay::File(noted.file)))
 }
 
 /// What a move to `commit` would write over that no commit holds, by the look a switch of branches has:

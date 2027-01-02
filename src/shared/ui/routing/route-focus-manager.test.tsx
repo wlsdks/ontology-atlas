@@ -10,7 +10,7 @@ import {
   RouteFocusManager,
 } from './route-focus-manager';
 
-const route = vi.hoisted(() => ({ pathname: '/ko/topology/', next: undefined as string | undefined }));
+const route = vi.hoisted(() => ({ pathname: '/ko/topology/', next: undefined as string | undefined, isOnItsWay: false, onResolved: [] as (() => void)[] }));
 
 vi.mock('@/i18n/routing', () => ({
   routing: { locales: ['en', 'ko', 'ja', 'zh'] },
@@ -26,7 +26,12 @@ vi.mock('@/shared/lib/navigation/use-committed-address', () => ({
 vi.mock('@tanstack/react-router', () => ({
   useRouter: () => ({
     get latestLocation() {
-      return { pathname: route.next ?? route.pathname, search: Object.fromEntries(new URLSearchParams(window.location.search)) };
+      return { pathname: route.next ?? route.pathname, search: Object.fromEntries(new URLSearchParams(window.location.search)), state: { __TSR_key: route.isOnItsWay ? 'pressed' : 'shown' } };
+    },
+    state: { resolvedLocation: { state: { __TSR_key: 'shown' } } },
+    subscribe: (_event: 'onResolved', heard: () => void) => {
+      route.onResolved.push(heard);
+      return () => void route.onResolved.splice(route.onResolved.indexOf(heard), 1);
     },
     navigate: ({ search }: { search: (previous: Record<string, string>) => Record<string, string> }) => {
       const next = new URLSearchParams(search(Object.fromEntries(new URLSearchParams(window.location.search)))).toString();
@@ -182,6 +187,25 @@ describe('RouteFocusManager', () => {
       route.next = undefined;
     }
   });
+
+  it('leaves the marker of a second press of the same door until the screen has read it', () => withArrivalTimers(async (pastArrival) => {
+    route.pathname = '/ko/work-status/';
+    window.history.replaceState(null, '', '/ko/work-status/?focus=main');
+    route.isOnItsWay = true;
+    try {
+      render(<><RouteFocusManager /><main id="main"><h1>작업</h1></main></>);
+      await pastArrival();
+      expect(screen.getByRole('heading', { name: '작업' })).toHaveFocus();
+      expect(window.location.search, 'the press is still on its way').toBe('?focus=main');
+      route.isOnItsWay = false;
+      for (const heard of [...route.onResolved]) heard();
+      expect(window.location.search).toBe('');
+      expect(route.onResolved, 'it waits no longer').toHaveLength(0);
+    } finally {
+      route.isOnItsWay = false;
+      route.onResolved.length = 0;
+    }
+  }));
 
   it('survives a native navigation through a temporary URL focus marker', async () => {
     expect(textOfAddress(withRouteFocus({ to: '/$locale/docs/', search: { intent: 'local' } }))).toBe(

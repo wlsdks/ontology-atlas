@@ -13,6 +13,7 @@ use crate::app_shell::language::Language;
 
 const FORMAT: u32 = 1;
 
+#[expect(clippy::struct_excessive_bools, reason = "each is a choice of its own")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct LastSaid {
@@ -20,6 +21,12 @@ pub(super) struct LastSaid {
     pub(super) tells_of_waits: bool,
     #[serde(default)]
     pub(super) tells_of_work_over_minutes: Option<NonZeroU32>,
+    #[serde(default)]
+    pub(super) tells_of_task_ends: bool,
+    #[serde(default)]
+    pub(super) notices_sound: bool,
+    #[serde(default)]
+    pub(super) keeps_awake: bool,
     #[serde(default)]
     pub(super) comes_out: ComesOut,
     /// Of the window, for the menu bar before it opens.
@@ -102,6 +109,9 @@ mod tests {
                 ends_with_window: !tells_of_waits,
                 tells_of_waits,
                 tells_of_work_over_minutes: NonZeroU32::new(u32::from(tells_of_waits) * 5),
+                tells_of_task_ends: !tells_of_waits,
+                notices_sound: tells_of_waits,
+                keeps_awake: tells_of_waits,
                 comes_out: ComesOut {
                     for_waits: tells_of_waits,
                     ..ComesOut::default()
@@ -123,6 +133,7 @@ mod tests {
         assert!(said.tells_of_waits);
         assert_eq!(said.tells_of_work_over_minutes, None);
         assert_eq!(said.comes_out, ComesOut::default(), "nobody asked for him");
+        assert!(!said.keeps_awake && !said.notices_sound && !said.tells_of_task_ends);
         assert_eq!(said.language, None, "the menu bar asks macOS");
     }
 

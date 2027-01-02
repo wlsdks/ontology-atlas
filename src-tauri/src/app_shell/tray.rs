@@ -13,6 +13,7 @@ mod words;
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use objc2::rc::Retained;
 use objc2_app_kit::NSAccessibility as _;
@@ -26,6 +27,7 @@ use self::panel::{Ask, Host};
 use self::rows::{Item, Picture, Shown};
 pub(super) use self::spelled_out::on_one_line;
 pub(super) use self::words::Language;
+use super::asks_of_tasks::Task;
 use super::closed_window::{self, Kept};
 use super::control_tower::{self, Asking, Ended};
 use super::deep_link::{
@@ -118,8 +120,8 @@ pub(super) fn notice(app: &AppHandle, standing: &Standing, project: &str) -> Opt
 
 /// Has Moru come out with it. `false` where he does not, or the person would not see him: a notice is to say
 /// it then. On the main thread.
-pub(super) fn moru_tells(app: &AppHandle, ended: &Ended) -> bool {
-    moru_out::tells(app, &ended.agent, ended.took)
+pub(super) fn moru_tells(app: &AppHandle, agent: &str, took: Duration) -> bool {
+    moru_out::tells(app, agent, took)
 }
 
 /// The same for what is no session. `false` where he is out already.
@@ -138,6 +140,14 @@ pub(super) fn moru_calls() -> bool {
 
 pub(super) fn notice_of_end(app: &AppHandle, standing: &Standing, ended: &Ended) -> Option<Notice> {
     rows::notice_of_end(standing, ended, language(app))
+}
+
+pub(super) fn notice_of_task(app: &AppHandle, task: &Task, took: Duration) -> Notice {
+    rows::notice_of_task(task, took, language(app))
+}
+
+pub(super) fn told_together(app: &AppHandle, notices: Vec<Notice>) -> Vec<Notice> {
+    rows::told_together(notices, language(app))
 }
 
 /// Puts the item there. It keeps nothing alive after quit, and gives the page no permission for the

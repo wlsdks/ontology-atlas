@@ -40,13 +40,14 @@ afterEach(() => {
 });
 
 describe('AttentionSettings', () => {
-  it('starts with every moment and delivery on, and says that a notice makes no sound', async () => {
+  it('starts with every moment and delivery on, and with no sound', async () => {
     desktop({ platform: 'macos', notifications: 'available' });
     renderSettings();
     for (const id of ['agentAttention.waiting', 'agentAttention.finished', 'agentAttention.failed', 'agentAttention.system', 'agentAttention.moru', 'agentAttention.moruNews', 'agentAttention.moruShows', 'agentAttention.dock']) {
       expect(within(row(id)).getByRole('radio', { name: 'On' })).toHaveAttribute('aria-checked', 'true');
     }
-    expect(await within(row('agentAttention.system')).findByText(/It makes no sound/)).toBeInTheDocument();
+    expect(within(row('agentAttention.sound')).getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
+    expect(await within(row('agentAttention.system')).findByText('A banner names only the agent and the folder.')).toBeInTheDocument();
     expect(screen.queryByTestId('app-settings-agent-attention-reset')).toBeNull();
   });
 
@@ -64,9 +65,9 @@ describe('AttentionSettings', () => {
     desktop({ platform: 'macos', notifications: 'available' });
     renderSettings();
     const length = () => row('agentAttention.finishedAfter');
-    expect(within(length()).getByText(/^Pick a length/)).toBeInTheDocument();
+    expect(within(length()).getByText(/^Work started in Atlas is told of however short/)).toBeInTheDocument();
     act(() => finishedAfter.write(5));
-    expect(within(length()).getByText(/^Also tells of Claude Code in a terminal/)).toBeInTheDocument();
+    expect(within(length()).getByText(/^Also tells of Claude Code outside Atlas/)).toBeInTheDocument();
     act(() => sessionListRead.write(false));
     expect(within(length()).getByText(/Session status is off/)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('app-settings-agent-attention-reset'));
@@ -106,8 +107,19 @@ describe('AttentionSettings', () => {
     expect(tauri.invoke).toHaveBeenCalledWith('attention_notify', {
       title: 'Atlas can reach you',
       body: 'This is how Atlas tells you an agent needs you.',
+      sounds: false,
     });
     expect(tauri.invoke).toHaveBeenCalledWith('attention_request', expect.anything());
+  });
+
+  it('has the test sound as every notice will, and offers no sound without a banner', async () => {
+    desktop({ platform: 'macos', notifications: 'available' });
+    renderSettings();
+    fireEvent.click(within(row('agentAttention.sound')).getByRole('radio', { name: 'On' }));
+    fireEvent.click(screen.getByTestId('app-settings-agentAttention.test-send'));
+    await vi.waitFor(() => expect(tauri.invoke).toHaveBeenCalledWith('attention_notify', expect.objectContaining({ sounds: true })));
+    fireEvent.click(within(row('agentAttention.system')).getByRole('radio', { name: 'Off' }));
+    expect(screen.queryByTestId('app-settings-agentAttention.sound')).toBeNull();
   });
 
   it('sends no banner when this copy of Atlas cannot, and still asks for the icon', async () => {

@@ -91,6 +91,8 @@ impl Git {
 pub(crate) struct ListedFolder {
     pub(crate) path: PathBuf,
     pub(crate) branch: Option<String>,
+    /// Where it stands; `None` of a bare one.
+    pub(crate) commit: Option<String>,
     pub(crate) is_bare: bool,
     /// Git holds this lock until the files are there, so a killed Git leaves it.
     pub(crate) is_unfinished: bool,
@@ -121,6 +123,7 @@ fn folders_of(listing: &str) -> Vec<ListedFolder> {
         };
         match key {
             "branch" => folder.branch = value.strip_prefix("refs/heads/").map(str::to_string),
+            "HEAD" => folder.commit = Some(value.to_string()),
             "bare" => folder.is_bare = true,
             "locked" => folder.is_unfinished = value == "initializing",
             _ => {}

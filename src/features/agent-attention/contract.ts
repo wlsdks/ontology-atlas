@@ -14,7 +14,7 @@ declare module '@/shared/lib/atlas-client/call' {
   }
 }
 
-export type AttentionNotifyInput = { title: string, body: string, };
+export type AttentionNotifyInput = { title: string, body: string, sounds: boolean, };
 
 export type AttentionReadinessInput = Record<symbol, never>;
 
