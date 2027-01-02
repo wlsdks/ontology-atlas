@@ -99,7 +99,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 83] = [
+pub const NO_APP_FILE: [(&str, &str); 84] = [
     (
         "agent_steps::files::link",
         "a link in the person's worktree, as it stood before an agent changed it",
@@ -115,6 +115,10 @@ pub const NO_APP_FILE: [(&str, &str); 83] = [
     (
         "confined_files::laid_folder::write_new",
         "a rule file in the worktree of a task, taken away when its agent ends",
+    ),
+    (
+        "held_terminals::atlas_side::Starting::new",
+        "the folder of a socket in the system's temporary folder, gone once the next Atlas took the terminals",
     ),
     (
         "hook_relay::windows::connect",

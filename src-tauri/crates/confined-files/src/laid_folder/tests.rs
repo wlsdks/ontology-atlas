@@ -222,3 +222,25 @@ fn walk(folder: &Path) -> Vec<(PathBuf, String)> {
     found.sort();
     found
 }
+
+#[test]
+fn a_copy_whose_holder_is_gone_is_held_again_and_goes_with_the_new_one() {
+    let worktree = tempfile::tempdir().unwrap();
+    let place = copy_in(worktree.path());
+    let again = || hold_laid(worktree.path(), PLACE);
+    assert!(again().is_none(), "nothing lies there");
+    let old = lay(worktree.path()).unwrap();
+    assert!(again().is_none(), "somebody holds it");
+    old.locked.unlock().unwrap();
+    std::mem::forget(old);
+
+    let held = again().unwrap();
+    assert_eq!(clear(worktree.path()), Err(NotLaid::InUse));
+    assert!(place.join("docs/a.md").exists());
+    drop(held);
+    assert!(!place.exists());
+
+    fs::create_dir_all(&place).unwrap();
+    assert!(again().is_none(), "the project's own folder is no copy");
+    assert!(place.exists());
+}

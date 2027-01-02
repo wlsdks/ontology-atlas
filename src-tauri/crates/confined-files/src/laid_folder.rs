@@ -137,6 +137,21 @@ pub fn clear_laid(root: &Path, place: &[&str]) -> Result<(), NotLaid> {
     remove_unwritten(&root, place)
 }
 
+/// Holds again what [`lay_folder`] laid, in another process or an earlier run of this one. None where it does not
+/// lie there, or somebody holds it.
+pub fn hold_laid(root: &Path, place: &'static [&'static str]) -> Option<LaidFolder> {
+    let root = real_path(root).ok()?;
+    let (_, folder) = found(&root, place).ok()??;
+    let (locked, _) = mark_in(&folder).ok()?.filter(|(_, text)| text == MARK.1)?;
+    locked.try_lock().ok()?;
+    let is_there = is_the_mark_there(&locked, &root, place) == Ok(true);
+    is_there.then_some(LaidFolder {
+        root,
+        place,
+        locked,
+    })
+}
+
 /// Whether nobody removed `mark` and laid a new copy between the look and the lock.
 fn is_the_mark_there(mark: &File, root: &Path, place: &[&str]) -> Result<bool, NotLaid> {
     let Some((_, folder)) = found(root, place)? else {

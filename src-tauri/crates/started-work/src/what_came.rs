@@ -273,6 +273,16 @@ impl KeptTurn {
         self
     }
 
+    #[cfg(unix)]
+    pub(crate) const fn is_open(&self) -> bool {
+        self.ended_at.is_none()
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn has_failed(&self) -> bool {
+        self.how == Some(KeptHow::Failed)
+    }
+
     /// Of a line whose Atlas was closed before it heard the end.
     pub(crate) fn heard_no_more(mut self) -> Self {
         if self.ended_at.is_none() {

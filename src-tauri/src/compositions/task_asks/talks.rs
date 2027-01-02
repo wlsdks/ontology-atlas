@@ -15,7 +15,7 @@ use act_door::Follower;
 use act_door::{Attached, Record, StreamOwner};
 use agent_talk::{Answers, Can, Heard, ItemKey, TurnLimit, Wanted};
 use atlas_contract::Moment;
-use started_work::Talks;
+use started_work::{KeptConversation, Talks};
 use terminal_host::FileState;
 use turn_engine::{Answerable, EarlierLines, Hears, OpenAsk, Talk, TalkChange, TalkStanding};
 use uuid::Uuid;
@@ -359,6 +359,11 @@ impl Talks for HeldTalks {
 
     fn hear(&self, task: Uuid, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
         self.hear_of(&OfTalk::new(Whose::Task(task), terminal), said, now)
+    }
+
+    /// No file is read here.
+    fn said_until_now(&self, _: KeptConversation<'_>) -> Vec<Heard> {
+        Vec::new()
     }
 
     fn forgotten(&self, task: Uuid, terminal: &str) {

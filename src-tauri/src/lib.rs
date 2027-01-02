@@ -1344,6 +1344,7 @@ pub fn run() {
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
+        .manage(app_shell::agents_after_quit::AnsweredAtQuit::default())
         .manage(CONCEPT_CODE)
         .manage(terminals.clone())
         // One for both, as two questions at once could renew one sign-in and lose it.
@@ -1936,6 +1937,7 @@ pub fn run() {
     app.manage(app_shell::act_door::of(app.handle()));
     app.manage(needs_of_running(app.handle()));
     talks_of(app.handle());
+    app_shell::agents_after_quit::finds_what_went_on(app.handle());
     app_shell::act_door::take_the_log(&app.state::<act_door::Door>());
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
     // app that is prohibited from activating gets neither the focus nor a Dock icon.
@@ -1955,7 +1957,7 @@ pub fn run() {
             automations::map_check::stop_all_on_exit();
             // Before the terminals: a start that is cut short clears what it made.
             app_handle.state::<started_work::StartedWork>().stop();
-            app_shell::terminal::end_all(&app_handle.state::<terminal_host::Terminals>());
+            app_shell::agents_after_quit::leave_or_end(app_handle, &event);
             if let Some(setups) = app_handle.try_state::<install::setup::jobs::SetupJobs>() {
                 setups.stop_all();
             }

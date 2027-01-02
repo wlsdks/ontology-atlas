@@ -31,6 +31,8 @@ declare module '@/shared/lib/atlas-client/call' {
     task_talk_before: { kind: 'query'; input: TaskTalkBeforeInput; output: EarlierLines; code: 'task-talk-before-not-held' };
     /** What one step of a task's agent was given and gave back. */
     task_talk_step: { kind: 'query'; input: TaskTalkStepInput; output: KeptDetail; code: 'task-talk-step-not-held' };
+    /** What the agents of the started tasks did while Atlas was closed, as it found them on its return. */
+    task_while_closed: { kind: 'fetch'; input: TaskWhileClosedInput; output: TaskWhileClosedOutput; code: never };
   }
   interface Acts {
     /** Holds a panel's conversation to a limit from now on, as a setting that was switched does. */
@@ -162,6 +164,16 @@ editedAt: Moment | null, };
  * How many.
  */
 export type Count = number;
+
+export type DidMeanwhile = { "kind": "asks",
+/**
+ * As far as its conversation tells. `None` where that conversation could not be read.
+ */
+askedAt: Moment | null,
+/**
+ * The rows of its screen.
+ */
+screen: Array<string>, } | { "kind": "failed", at: Moment, } | { "kind": "finished", at: Moment, } | { "kind": "works", } | { "kind": "left", } | { "kind": "rested", };
 
 export type Does = "read" | "search" | "change" | "run" | "agent" | "other";
 
@@ -1029,6 +1041,12 @@ export type TaskEndsOutput = {
  */
 ends: Array<TaskEnd>, };
 
+export type TaskMeanwhile = { task: EndedTask, terminal: string, did: DidMeanwhile,
+/**
+ * When something was drawn in its terminal, in turn.
+ */
+worked: Array<WorkedSpan>, };
+
 export type TaskTalkBeforeInput = { of: TaskTalkInput,
 /**
  * The id of the first line the reader has.
@@ -1060,6 +1078,14 @@ export type TaskTalkStepInput = { of: TaskTalkInput,
  * The id of the step's line.
  */
 step: string, };
+
+export type TaskWhileClosedInput = Record<symbol, never>;
+
+export type TaskWhileClosedOutput = {
+/**
+ * `None` where no agent went on without Atlas.
+ */
+whileClosed: WhileClosed | null, };
 
 /**
  * What a message lets the agent do. The later one is the stricter.
@@ -1096,6 +1122,12 @@ export type WhatCame = { id: EndId, at: Moment, how: HowItEnded, told: AgentTold
  */
 lastEnded: LastEnded | null, };
 
+export type WhileClosed = { closedAt: Moment, openedAt: Moment,
+/**
+ * Of each whose agent went on, the first started first.
+ */
+tasks: Array<TaskMeanwhile>, };
+
 /**
  * Whether all of it is here. The agent's terminal has the rest.
  */
@@ -1125,6 +1157,8 @@ export type WhyStopped = "by-the-person" | "failed" | "agent-left" | "not-heard"
  * Why no text of the file is sent.
  */
 export type Withheld = "secret-name" | "login-file" | "unclear-name" | "link" | "not-a-file" | "from-secret" | "unknown-origin" | "filter" | "converted";
+
+export type WorkedSpan = { beganAt: Moment, endedAt: Moment, };
 
 /**
  * What does not fit in a page as a step writes it. It is written all the same, and can be undone.

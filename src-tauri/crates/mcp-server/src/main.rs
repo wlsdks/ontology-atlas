@@ -6,12 +6,17 @@
 //!
 //! `--agent-hook` makes it the program an agent starts to report to the app: `hook_relay` alone runs, and
 //! nothing of the server.
+//! `--hold-terminals <folder>` makes it the holder of the terminals that go on while the app is closed.
 //! `--relay <socket>` makes it the way to the running app instead, with no vault and no tool of its own.
 
 use std::path::Path;
 
 fn main() {
     if let Some(code) = hook_relay::run(std::env::args_os().skip(1)) {
+        std::process::exit(code);
+    }
+    #[cfg(unix)]
+    if let Some(code) = held_terminals::run(std::env::args_os().skip(1)) {
         std::process::exit(code);
     }
     let mut arguments = std::env::args_os().skip(1);

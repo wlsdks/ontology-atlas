@@ -6,7 +6,7 @@ use std::time::SystemTime;
 
 use agent_accounts::{AccountId, Figures, Limit, Refusal as AccountRefusal, SignedIn};
 use confined_files::epoch_milliseconds;
-use terminal_host::{StatusLine, Usage};
+use terminal_host::{StatusLine, Tell, Usage};
 
 use super::{OpensWith, OwnStatusLine, Path, Refusal, StartedWork, Uuid};
 use crate::answers::InTheAccount;
@@ -41,9 +41,16 @@ impl StartedWork {
             OwnStatusLine::None => None,
             OwnStatusLine::Unknown => return None,
         };
+        let account = place.account.map(|account| account.id);
+        let tell = self.tells_usage(account, opened_at);
+        Some(StatusLine { own, tell })
+    }
+
+    /// Of an agent that was opened on `account` at `opened_at`.
+    pub(super) fn tells_usage(&self, account: Option<Uuid>, opened_at: i64) -> Tell {
         let accounts = self.accounts.clone();
-        let id = account_id(place.account.map(|account| account.id));
-        let tell = Arc::new(move |usage| match usage {
+        let id = account_id(account);
+        Arc::new(move |usage| match usage {
             Usage::NoAnswer => {}
             Usage::NotGiven => accounts.told_usage(id, opened_at, None),
             Usage::Figures {
@@ -51,8 +58,7 @@ impl StartedWork {
                 weekly,
                 read_at,
             } => accounts.told_usage(id, opened_at, Some(figures(five_hour, weekly, read_at))),
-        });
-        Some(StatusLine { own, tell })
+        })
     }
 
     /// Has the accounts say how much of each plan is used as of now.

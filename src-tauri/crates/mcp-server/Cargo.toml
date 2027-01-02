@@ -11,7 +11,7 @@ publish = false
 kind = "program"
 domain = "shared"
 # A program states what it reaches outside at any depth, through whichever crate.
-stands_on = ["confined-files", "hardened-git", "hook-relay", "machine-calls", "rayon", "uuid"]
+stands_on = ["confined-files", "hardened-git", "held-terminals", "hook-relay", "machine-calls", "rayon", "uuid"]
 
 [lib]
 name = "mcp_server"
@@ -38,6 +38,8 @@ confined-files = { path = "../confined-files" }
 whole-characters = { path = "../whole-characters" }
 # An agent's hooks report by this program where no shell can carry them.
 hook-relay = { path = "../hook-relay" }
+# What goes on in the terminals of a closed app.
+held-terminals = { path = "../held-terminals" }
 hardened-git = { path = "../hardened-git" }
 vault-document = { path = "../vault-document" }
 ontology-graph = { path = "../ontology-graph" }

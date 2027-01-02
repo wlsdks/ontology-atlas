@@ -29,9 +29,7 @@ impl Desk {
             Some(Resumes {
                 program: Some(&ClaudeCode),
                 talk: self.talk.clone(),
-                judge: None,
-                tell: None,
-                laid: None,
+                ..Resumes::default()
             })
         };
         self.terminals.take_back(self.folder.path(), program)
@@ -163,7 +161,8 @@ fn a_question_of_before_is_answered_in_the_terminal_and_a_later_one_is_heard() {
     let mut desk = Desk::with("/bin/zsh");
     desk.draws_as("claude");
     desk.talk = Some(questions.told());
-    desk.program("claude", ASKS_FOR_LEAVE);
+    let menu = ASKS_FOR_LEAVE.replace("$command?", "$command?\\r\\n \u{276f} 1. Yes");
+    desk.program("claude", &menu);
     let id = desk.open(Program::Talk(&ClaudeCode, a_start()));
     let screen = desk.watch(&id);
     let (_, hook) = hook_of(&questions, &screen);
@@ -173,7 +172,11 @@ fn a_question_of_before_is_answered_in_the_terminal_and_a_later_one_is_heard() {
     questions.0.lock().unwrap().clear();
 
     let came_back = desk.starts_again(true);
-    assert_eq!(came_back.len(), 1);
+    let [came] = came_back.as_slice() else {
+        panic!("{came_back:?}");
+    };
+    let drawn = came.asks.as_ref().unwrap().join("\n");
+    assert!(drawn.contains("leave for one?"), "{drawn}");
     let screen = desk.watch(&id);
     screen.wait_for("leave for one?");
     assert!(questions.all().is_empty());

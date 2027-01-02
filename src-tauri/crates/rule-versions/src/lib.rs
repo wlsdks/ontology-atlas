@@ -19,7 +19,7 @@ mod rules;
 mod store;
 
 pub use confined_files::{LaidFolder, NotLaid};
-pub use laid::{clear_in_turn, clear_left, has_copy, lay};
+pub use laid::{clear_in_turn, clear_left, has_copy, hold_again, lay};
 pub use left_out::{files_of_the_copy, files_to_leave_out};
 pub use read_locks::ReadLocks;
 pub use rules::{NotRead, Rules, WhyNotRead};

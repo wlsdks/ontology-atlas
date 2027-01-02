@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use super::agents_after_quit::AnsweredAtQuit;
 use super::closed_window::Said;
 use super::window::show_main_window;
 use crate::MAIN_WINDOW_LABEL;
@@ -37,6 +38,8 @@ const MENU_QUIT_ID: &str = "ontology-atlas-menu-quit";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Press {
     Quit,
+    /// The person pressed again over the question, which loses nothing that can go on.
+    QuitUnanswered,
     /// Ask the page; the number names this question to the wait that bounds it.
     Ask(u64),
     /// The question is on its way, or this is the press that raised it.
@@ -75,7 +78,7 @@ impl Standing {
                 });
                 Press::Ask(self.asked)
             }
-            Some(Question { shown: true, .. }) if !same_press => Press::Quit,
+            Some(Question { shown: true, .. }) if !same_press => Press::QuitUnanswered,
             Some(_) => Press::Wait,
         }
     }
@@ -89,7 +92,7 @@ impl Standing {
                 }
             }
             QuitAnswer::Stay | QuitAnswer::WhenDone => self.question = None,
-            QuitAnswer::Quit => return true,
+            QuitAnswer::Quit | QuitAnswer::LeaveAtWork => return true,
         }
         false
     }
@@ -135,6 +138,10 @@ pub(crate) fn ask_to_quit(app: &AppHandle) {
 pub(crate) fn may_end_now(app: &AppHandle) -> bool {
     let number = match app.state::<QuitQuestion>().standing().press(Instant::now()) {
         Press::Quit => return true,
+        Press::QuitUnanswered => {
+            app.state::<AnsweredAtQuit>().leaves_it_open();
+            return true;
+        }
         Press::Wait => return false,
         Press::Ask(number) => number,
     };
@@ -192,14 +199,22 @@ pub(crate) enum QuitAnswer {
     /// Once no agent works. Only a Mac, where Atlas stays without its window, offers it.
     WhenDone,
     Quit,
+    /// The agents go on without Atlas.
+    LeaveAtWork,
 }
 
 #[tauri::command]
 pub(crate) fn quit_question_answered(
     app: AppHandle,
     quit: State<'_, QuitQuestion>,
+    agents: State<'_, AnsweredAtQuit>,
     answer: QuitAnswer,
 ) {
+    match answer {
+        QuitAnswer::Quit => agents.stop(),
+        QuitAnswer::LeaveAtWork => agents.go_on(),
+        QuitAnswer::Shown | QuitAnswer::Stay | QuitAnswer::WhenDone => {}
+    }
     let ends = quit.standing().answer(answer);
     if ends {
         app.exit(0);
@@ -264,7 +279,7 @@ mod tests {
         let first = Instant::now();
         assert_eq!(standing.press(first), Press::Ask(1));
         standing.answer(QuitAnswer::Shown);
-        assert_eq!(standing.press(first + SAME_PRESS), Press::Quit);
+        assert_eq!(standing.press(first + SAME_PRESS), Press::QuitUnanswered);
     }
 
     /// Each repeat follows the one before, so a key held for long is still one press.
@@ -322,6 +337,7 @@ mod tests {
         let mut standing = holding();
         standing.press(Instant::now());
         assert!(standing.answer(QuitAnswer::Quit));
+        assert!(standing.answer(QuitAnswer::LeaveAtWork));
     }
 
     #[test]

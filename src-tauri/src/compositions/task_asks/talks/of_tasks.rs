@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
 use agent_talk::{Earlier, Heard, KeptSession, Said, SaidAt};
-use started_work::Talks;
+use started_work::{KeptConversation, Talks};
 use terminal_host::FileState;
 use turn_engine::Talk;
 use uuid::Uuid;
@@ -119,6 +119,10 @@ impl Talks for OfTasks {
             said = before;
         }
         self.talks.hear(task, terminal, said, now)
+    }
+
+    fn said_until_now(&self, conversation: KeptConversation<'_>) -> Vec<Heard> {
+        self.app.said_until_now(conversation).unwrap_or_default()
     }
 
     fn forgotten(&self, task: Uuid, terminal: &str) {

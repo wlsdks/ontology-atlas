@@ -915,6 +915,31 @@ fn the_mode_and_the_model_are_those_that_were_named_last() {
 }
 
 #[test]
+fn a_turn_of_before_goes_on_under_its_own_key_and_nothing_is_called_missing() {
+    let mut scene = Scene::new();
+    let turn = ItemKey::new("of before");
+    scene.runner.goes_on_in(TurnUnderWay {
+        turn: turn.clone(),
+        began: at(1),
+    });
+    let works = Said::Works { turn: turn.clone() };
+    let now = scene.now;
+    scene.talk.hear(
+        Heard {
+            at: at(1),
+            said: works,
+        },
+        now,
+    );
+    scene.happens(15, &Hook(stop("Done.")));
+    scene.last_words_never_come();
+    let view = scene.talk.view();
+    let keys = view.turns.iter().map(|one| one.id.as_str());
+    assert_eq!(keys.collect::<Vec<_>>(), [turn.as_str()]);
+    assert_eq!(view.stands, TalkStanding::Answered);
+}
+
+#[test]
 fn a_turn_counts_from_when_the_person_sent_what_it_answers() {
     let started_with = |text: &str| Runner::new(of_run(), Some(text.to_owned()), at(0));
     let since = |scene: &Scene, turn: usize| scene.talk.view().turns[turn].asked_at;

@@ -4,7 +4,7 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use confined_files::{LaidFolder, NotLaid, clear_laid, is_laid, lay_folder};
+use confined_files::{LaidFolder, NotLaid, clear_laid, hold_laid, is_laid, lay_folder};
 
 use crate::PLACE;
 use crate::rules::Rules;
@@ -18,6 +18,11 @@ const LOOKS_AGAIN: Duration = Duration::from_millis(20);
 pub fn lay(worktree: &Path, rules: &Rules) -> Result<LaidFolder, NotLaid> {
     clear_in_turn(worktree)?;
     lay_folder(worktree, &PLACE, rules.files())
+}
+
+/// Holds the copy again that [`lay`] made for an agent which went on since. None where none lies there.
+pub fn hold_again(worktree: &Path) -> Option<LaidFolder> {
+    hold_laid(worktree, &PLACE)
 }
 
 /// Whether a copy that [`lay`] made lies in `worktree`, and not a folder of the project's own by that name.

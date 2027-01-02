@@ -158,12 +158,16 @@ impl HookDesk {
             begins: of.begins,
             offers: of.offers,
         };
+        let mut runner = Runner::new(run, of.first_message, SaidAt::from(SystemTime::now()));
+        if let Some(under_way) = of.under_way {
+            runner.goes_on_in(under_way);
+        }
         to_do.opened.push(Listening {
             program: of.program,
             listener,
             folder: folder.to_path_buf(),
             terminal: of.terminal,
-            runner: Runner::new(run, of.first_message, SaidAt::from(SystemTime::now())),
+            runner,
             talk,
             looks_at: Some(Instant::now()),
             door: Arc::clone(&hook_door.door),
@@ -244,6 +248,8 @@ enum Told {
     /// The same of a program that tells nothing before a message.
     AtItsLine,
     AsksFirst(Option<FirstQuestion>),
+    /// A question or a menu stands in its terminal, which an earlier Atlas may have been told of.
+    Asks,
 }
 
 /// For another thread, to have the one that hears every terminal tell it.
@@ -386,6 +392,14 @@ impl HookDoor {
     /// waiting: nothing here could tell that it was given. One that still reports is left as well.
     pub(crate) fn leave_to_the_terminal(&self) {
         self.leave();
+    }
+
+    /// Of an agent that began before this Atlas.
+    #[cfg(unix)]
+    pub(crate) fn a_question_stands(&self) {
+        let now = SaidAt::from(SystemTime::now());
+        locked(&self.door).news.told.push((now, Told::Asks));
+        self.shared.wake();
     }
 
     fn leave(&self) {
@@ -677,6 +691,7 @@ impl Listening {
                 Come::Told(Told::Nothing) => self.runner.tells_nothing(at),
                 Come::Told(Told::AtItsLine) => self.runner.at_its_line(at),
                 Come::Told(Told::AsksFirst(asks)) => self.runner.asks_first(at, asks),
+                Come::Told(Told::Asks) => self.runner.hear(at, Report::AsksInTheTerminal),
                 Come::Missed(why) => self.runner.missed(at, why),
             }
         }

@@ -23,6 +23,10 @@ pub fn lay_folder<'a>(
     Err(NotLaid::Refused)
 }
 
+pub fn hold_laid(_root: &Path, _place: &'static [&'static str]) -> Option<LaidFolder> {
+    None
+}
+
 pub fn is_laid(_root: &Path, _place: &[&str]) -> bool {
     false
 }

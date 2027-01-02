@@ -8,6 +8,7 @@ use std::time::Instant;
 use agent_talk::report_request::request_in;
 use agent_talk::{Ended, Heard, ItemKey, KeptSession, Said, SaidAt};
 use atlas_contract::wire;
+use serde::{Deserialize, Serialize};
 use terminal_host::HearsTalk;
 use uuid::Uuid;
 
@@ -52,6 +53,19 @@ pub(super) struct OfTask {
     /// The terminals, which it goes with, hold it.
     work: Weak<Shared>,
     hearing: Mutex<Hearing>,
+    /// What was said before, for whoever shows the talk.
+    tells_first: Mutex<Vec<Heard>>,
+}
+
+/// The conversation that the agent of a task said it goes on with.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum AgentTalksIn {
+    #[default]
+    NotHeard,
+    One(Uuid),
+    /// As after `/clear`.
+    OneThatHoldsNothing,
 }
 
 #[derive(Default)]
@@ -91,6 +105,43 @@ impl OfTask {
             commands,
             work,
             hearing: Mutex::default(),
+            tells_first: Mutex::default(),
+        }
+    }
+
+    /// Goes on with the agent of an earlier Atlas as it was heard last, in `turn` if it was in one, and notes what
+    /// it said `since`.
+    #[cfg(unix)]
+    pub(super) fn hears_since<'a>(
+        &self,
+        talks_in: AgentTalksIn,
+        turn: Option<(ItemKey, KeptTurn)>,
+        since: impl Iterator<Item = &'a Heard>,
+    ) {
+        {
+            let conversation = match talks_in {
+                AgentTalksIn::One(id) => self.as_own_conversation(id),
+                AgentTalksIn::NotHeard | AgentTalksIn::OneThatHoldsNothing => None,
+            };
+            let mut hearing = self.hearing.lock().unwrap_or_else(PoisonError::into_inner);
+            hearing.is_elsewhere = talks_in != AgentTalksIn::NotHeard && conversation.is_none();
+            hearing.conversation = conversation;
+            hearing.turn = turn.map(|(of, kept)| Turn {
+                of,
+                number: Some(kept.number),
+                is_over: !kept.is_open(),
+            });
+        }
+        for heard in since {
+            self.note(heard);
+        }
+    }
+
+    #[cfg(unix)]
+    pub(super) fn tells_first(self, said: Vec<Heard>) -> Self {
+        Self {
+            tells_first: Mutex::new(said),
+            ..self
         }
     }
 
@@ -114,7 +165,9 @@ impl OfTask {
             |turn: &Option<Turn>, of: &ItemKey| turn.as_ref().is_some_and(|turn| turn.of == *of);
         match &heard.said {
             Said::GoesOnAs { session } => {
-                *conversation = self.own_conversation(session.as_ref());
+                let id = session.as_ref().and_then(id_of);
+                self.talks_in(id);
+                *conversation = id.and_then(|id| self.as_own_conversation(id));
                 *is_elsewhere = conversation.is_none();
                 if *is_elsewhere {
                     self.rests(open(turn), &Rest::NotTold, at);
@@ -210,8 +263,17 @@ impl OfTask {
         work.is_none_or(|work| work.held().is_over)
     }
 
-    fn own_conversation(&self, session: Option<&KeptSession>) -> Option<Uuid> {
-        let session = session?.name.as_str().parse::<Uuid>().ok()?;
+    fn talks_in(&self, conversation: Option<Uuid>) {
+        let Some(work) = self.work.upgrade() else {
+            return;
+        };
+        if let Some(task) = work.held().find(self.task) {
+            task.agent_talks_in =
+                conversation.map_or(AgentTalksIn::OneThatHoldsNothing, AgentTalksIn::One);
+        }
+    }
+
+    fn as_own_conversation(&self, session: Uuid) -> Option<Uuid> {
         let work = self.work.upgrade()?;
         let mut held = work.held();
         held.find(self.task)?
@@ -255,6 +317,10 @@ impl OfTask {
     }
 }
 
+fn id_of(session: &KeptSession) -> Option<Uuid> {
+    session.name.as_str().parse().ok()
+}
+
 fn open(turn: &mut Option<Turn>) -> Option<&mut Turn> {
     turn.as_mut().filter(|turn| !turn.is_over)
 }
@@ -263,6 +329,11 @@ fn open(turn: &mut Option<Turn>) -> Option<&mut Turn> {
 impl HearsTalk for OfTask {
     fn opened(&self, terminal: &str) {
         self.talks.opened(self.task, terminal, &self.folder);
+        let first = self.tells_first.lock();
+        let first = std::mem::take(&mut *first.unwrap_or_else(PoisonError::into_inner));
+        if !first.is_empty() {
+            self.talks.hear(self.task, terminal, first, Instant::now());
+        }
     }
 
     fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {

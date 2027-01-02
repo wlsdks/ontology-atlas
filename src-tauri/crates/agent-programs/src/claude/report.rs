@@ -408,7 +408,7 @@ impl Written {
     }
 }
 
-fn failed_by(error: &str) -> FailedBy {
+pub(super) fn failed_by(error: &str) -> FailedBy {
     match error {
         "rate_limit" => FailedBy::RateLimit,
         "authentication_failed" => FailedBy::SignIn,

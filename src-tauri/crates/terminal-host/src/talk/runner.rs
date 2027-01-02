@@ -34,6 +34,13 @@ const READ_AT_THE_END: usize = 64 * 1024;
 /// A helper's may never end. The oldest is forgotten first, and its question then names no step.
 const MOST_STEPS: usize = 256;
 const MOST_QUEUED: usize = 256;
+
+/// A turn that began before this Atlas heard its agent, and has not ended.
+pub struct TurnUnderWay {
+    pub turn: ItemKey,
+    pub began: SaidAt,
+}
+
 struct OwnTurn {
     key: ItemKey,
     began: SaidAt,
@@ -133,6 +140,18 @@ impl Runner {
             hashes: RandomState::new(),
             say: Vec::new(),
         }
+    }
+
+    /// What comes next of the conversation is of this turn, which whoever listens knows already.
+    pub(super) fn goes_on_in(&mut self, TurnUnderWay { turn, began }: TurnUnderWay) {
+        self.turns.push_back(OwnTurn {
+            key: turn,
+            began,
+            last_at: began,
+            unheard: None,
+            named: None,
+            over: None,
+        });
     }
 
     /// What it holds for as long as the run goes on, beside what it was told a moment ago.

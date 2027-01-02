@@ -9,6 +9,7 @@ use std::time::Duration;
 use confined_files::{StoredError, StoredRecord, read_stored, replace_stored};
 use serde::{Deserialize, Serialize};
 
+use crate::app_shell::agents_after_quit::AgentsAfterQuit;
 use crate::app_shell::language::Language;
 
 const FORMAT: u32 = 1;
@@ -19,6 +20,8 @@ const FORMAT: u32 = 1;
 pub(super) struct LastSaid {
     pub(super) ends_with_window: bool,
     pub(super) tells_of_waits: bool,
+    #[serde(default)]
+    pub(super) agents_after_quit: AgentsAfterQuit,
     #[serde(default)]
     pub(super) tells_of_work_over_minutes: Option<NonZeroU32>,
     #[serde(default)]
@@ -108,6 +111,11 @@ mod tests {
             let said = LastSaid {
                 ends_with_window: !tells_of_waits,
                 tells_of_waits,
+                agents_after_quit: if tells_of_waits {
+                    AgentsAfterQuit::GoOn
+                } else {
+                    AgentsAfterQuit::Stop
+                },
                 tells_of_work_over_minutes: NonZeroU32::new(u32::from(tells_of_waits) * 5),
                 tells_of_task_ends: !tells_of_waits,
                 notices_sound: tells_of_waits,
@@ -134,6 +142,7 @@ mod tests {
         assert_eq!(said.tells_of_work_over_minutes, None);
         assert_eq!(said.comes_out, ComesOut::default(), "nobody asked for him");
         assert!(!said.keeps_awake && !said.notices_sound && !said.tells_of_task_ends);
+        assert_eq!(said.agents_after_quit, AgentsAfterQuit::Ask);
         assert_eq!(said.language, None, "the menu bar asks macOS");
     }
 

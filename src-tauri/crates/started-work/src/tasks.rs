@@ -11,9 +11,7 @@ use atlas_contract::{DoorCode, FailureCode};
 use confined_files::{epoch_milliseconds, is_same_folder};
 use rule_versions::RuleVersions;
 use serde::Deserialize;
-use terminal_host::{
-    Arrived, HearsTalk, JudgesCalls, NotTyped, OwnMessage, Sent, SignIns, Size, Terminals,
-};
+use terminal_host::{Arrived, JudgesCalls, NotTyped, OwnMessage, Sent, SignIns, Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
@@ -39,6 +37,8 @@ mod cut_off;
 mod ends;
 mod folders;
 mod for_a_panel;
+#[cfg(unix)]
+mod goes_on;
 mod new_tasks;
 mod on_an_account;
 mod program_is_there;
@@ -46,11 +46,12 @@ mod project_folder;
 mod rules;
 mod tidying;
 mod where_it_ran;
+mod while_closed;
 mod who_is_signed_in;
 use coming_back::Looked;
 pub use cut_off::CutOffTask;
 use cut_off::ItsAgent;
-use ends::OfTask;
+use ends::{AgentTalksIn, OfTask};
 pub use ends::{EndedTask, NotSettled, TaskEnd};
 pub use for_a_panel::CheckedAccount;
 use program_is_there::LONGEST_LOOK;
@@ -59,6 +60,7 @@ pub use project_folder::{OwnTerminal, ProjectFolder, RunningThere, TerminalPlace
 use tidying::refused_for;
 pub use tidying::{FolderClaimed, TaskBranch, TaskWorktree};
 pub use where_it_ran::{LinkedWorktree, WhereItRan, WorktreeWithoutBranch};
+pub use while_closed::{DidMeanwhile, TaskMeanwhile, WhileClosed, WorkedSpan};
 use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
 
@@ -168,10 +170,23 @@ pub trait Talks: Send + Sync {
     fn opened(&self, task: Uuid, terminal: &str, folder: &Path);
     fn hear(&self, task: Uuid, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant>;
 
+    /// All that the file of a conversation holds until now. Empty where nobody can read it.
+    fn said_until_now(&self, conversation: KeptConversation<'_>) -> Vec<Heard>;
+
     fn forgotten(&self, task: Uuid, terminal: &str);
 
     /// The task left the list, and nothing of it is shown any more.
     fn left_the_list(&self, task: Uuid);
+}
+
+/// Where the program keeps one conversation of a task.
+#[derive(Debug, Clone, Copy)]
+pub struct KeptConversation<'a> {
+    /// The folder of its account. `None` for the terminal's own.
+    pub home: Option<&'a Path>,
+    /// In which its agent works.
+    pub folder: &'a Path,
+    pub id: Uuid,
 }
 
 /// Hears each call of the agent of a task before it goes, and what became of it.
@@ -212,6 +227,9 @@ pub struct StartedWork {
     watch: Arc<OnceLock<Arc<dyn WatchesCalls>>>,
     /// The same. Without it no check is known.
     commands: Arc<OnceLock<Arc<dyn ReadsCommands>>>,
+    /// Of whom terminals may still be held that an earlier Atlas left. Locked until they are back.
+    #[cfg(unix)]
+    takes_back_from: Arc<Mutex<Option<PathBuf>>>,
 }
 
 #[derive(Default)]
@@ -242,6 +260,8 @@ struct Held {
     /// The folders the person picked for new tasks.
     picked: Vec<Picked>,
     undone: Vec<Undone>,
+    /// What the tasks did before this Atlas took them back.
+    while_closed: Option<WhileClosed>,
 }
 
 struct RecentRead {
@@ -329,6 +349,11 @@ struct Task {
     set_up: Option<SetUp>,
     terminals: Vec<String>,
     last_agent: Option<LastAgent>,
+    #[cfg_attr(
+        windows,
+        expect(dead_code, reason = "no agent goes on there while Atlas is closed")
+    )]
+    agent_talks_in: AgentTalksIn,
     /// An agent before the last one may have sent the message.
     may_have_sent: bool,
     /// An agent is being opened, so a second press opens none.
@@ -340,7 +365,7 @@ struct Task {
 struct LastAgent {
     terminal: String,
     opened_at: i64,
-    way: Way,
+    sends_message: bool,
     with: OpensWith,
 }
 
@@ -386,6 +411,8 @@ impl StartedWork {
             tickets: Arc::default(),
             watch: Arc::default(),
             commands: Arc::default(),
+            #[cfg(unix)]
+            takes_back_from: Arc::default(),
         }
     }
 
@@ -430,15 +457,20 @@ impl StartedWork {
         });
     }
 
-    fn talk_of(&self, task: Uuid, folder: &Path) -> Option<Arc<dyn HearsTalk>> {
+    fn of_task(&self, task: Uuid, folder: &Path) -> Option<OfTask> {
         let talks = Arc::clone(self.talks.get()?);
-        Some(Arc::new(OfTask::new(
+        Some(OfTask::new(
             task,
             folder.to_path_buf(),
             talks,
             self.commands.get().cloned(),
             Arc::downgrade(&self.held),
-        )))
+        ))
+    }
+
+    fn judge_of(&self, task: Uuid, folder: &Path) -> Option<Arc<dyn JudgesCalls>> {
+        let watch = self.watch.get()?;
+        Some(watch.of_task(task, self.settings.program.command(), folder))
     }
 
     /// Has the agent that asked carry the order out. A leave needs the proof that its line is on the
@@ -795,6 +827,7 @@ impl StartedWork {
             set_up: None,
             terminals: Vec::new(),
             last_agent: None,
+            agent_talks_in: AgentTalksIn::NotHeard,
             may_have_sent: earlier.is_some(),
             is_opening: false,
             is_ending: false,
@@ -893,6 +926,7 @@ impl StartedWork {
             (task.has_begun, task.conversation) = (false, InTheAccount::NotSeen);
         }
         task.may_have_sent = task.may_have_sent(&terminals);
+        task.agent_talks_in = AgentTalksIn::NotHeard;
         let is_stuck = task
             .last_among(&terminals)
             .is_some_and(|one| terminals::is_stuck(one, self.settings.program));
@@ -963,13 +997,10 @@ impl StartedWork {
             way.conversation.start(session, message),
             Told {
                 status_line,
-                talk: self.talk_of(id, &folder),
+                talk: self.of_task(id, &folder).map(|of| Arc::new(of) as _),
                 model,
                 other_rules,
-                judge: self
-                    .watch
-                    .get()
-                    .map(|watch| watch.of_task(id, self.settings.program.command(), &folder)),
+                judge: self.judge_of(id, &folder),
             },
         )?;
         let mut held = self.held();
@@ -979,7 +1010,7 @@ impl StartedWork {
             task.last_agent = Some(LastAgent {
                 terminal,
                 opened_at,
-                way,
+                sends_message: way.sends_message,
                 with,
             });
         }
@@ -1396,20 +1427,14 @@ impl Task {
 
     /// Unless it is known that no agent ever sent the message, one may have.
     fn may_have_sent(&self, all: &[TaskTerminal]) -> bool {
-        let last_was_given_it = self
-            .last_agent
-            .as_ref()
-            .is_some_and(|it| it.way.sends_message);
+        let last_was_given_it = self.last_agent.as_ref().is_some_and(|it| it.sends_message);
         let last_started_none = self.last_among(all).is_some_and(terminals::started_none);
         self.may_have_sent || (last_was_given_it && !last_started_none)
     }
 
     /// Continue was given no message, and Claude Code did not go on with the first conversation.
     fn found_no_conversation(&self, all: &[TaskTerminal]) -> bool {
-        let was_given_it = self
-            .last_agent
-            .as_ref()
-            .is_some_and(|it| it.way.sends_message);
+        let was_given_it = self.last_agent.as_ref().is_some_and(|it| it.sends_message);
         let last = self.last_among(all);
         !was_given_it && last.is_some_and(|last| last.began_anew || last.is_spare)
     }

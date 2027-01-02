@@ -8,14 +8,15 @@ use std::sync::Arc;
 
 use agent_talk::program::{Record, ToolGiven};
 use agent_talk::{
-    Earlier, Ended, Heard, ItemKey, LastWords, Part, PartPlace, RunsOn, Said, SaidAt, SessionName,
-    StepDetail, StepState, Written,
+    Earlier, Ended, FailedBy, Heard, ItemKey, LastWords, Part, PartPlace, RunsOn, Said, SaidAt,
+    SessionName, StepDetail, StepState, Written,
 };
 use atlas_contract::Moment;
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::answer::refused_by_the_person;
+use super::report::failed_by;
 use super::step::{is_tool_of, step};
 use super::tool_words::wanted;
 
@@ -91,6 +92,10 @@ struct Lines {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a mark of its own in Claude Code's file"
+)]
 struct Line {
     r#type: String,
     uuid: Option<String>,
@@ -105,6 +110,10 @@ struct Line {
     is_meta: bool,
     #[serde(default)]
     is_compact_summary: bool,
+    #[serde(default)]
+    is_api_error_message: bool,
+    /// The word that the hook of a failed turn has too.
+    error: Option<String>,
     message: Option<Message>,
 }
 
@@ -190,6 +199,11 @@ impl Line {
         self.r#type == "user" && !self.is_meta && !self.is_compact_summary
     }
 
+    fn failed(&self) -> Option<Ended> {
+        let by = self.error.as_deref().map_or(FailedBy::Unknown, failed_by);
+        self.is_api_error_message.then_some(Ended::Failed { by })
+    }
+
     fn at(&self) -> Option<SaidAt> {
         let at = Moment::parse(self.timestamp.as_deref()?)?;
         let micros = u64::try_from(at.epoch_ms()).ok()?.checked_mul(1_000)?;
@@ -245,7 +259,7 @@ impl<'a> Telling<'a> {
                     self.person(id, message);
                 }
             } else if stands && !message.is_of_no_agent() {
-                self.agent(id, message);
+                self.agent(id, message, record.failed());
             }
         }
         self.end_turn();
@@ -296,11 +310,11 @@ impl<'a> Telling<'a> {
         });
     }
 
-    fn agent(&mut self, id: &str, message: &Message) {
-        let how = match message.stop_reason.as_deref() {
+    fn agent(&mut self, id: &str, message: &Message, failed: Option<Ended>) {
+        let how = failed.unwrap_or(match message.stop_reason.as_deref() {
             Some("end_turn" | "stop_sequence") => Ended::Whole,
             _ => Ended::NotTold,
-        };
+        });
         // Without one it began by itself, as when a command that was left running ended.
         let turn = self.turn.take().map(|turn| turn.key);
         let turn = turn.unwrap_or_else(|| {

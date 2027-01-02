@@ -6,10 +6,11 @@ use std::path::{Path, PathBuf};
 
 use agent_accounts::{Account, Refusal as AccountRefusal};
 use confined_files::{ProbeFolder, real_path};
+use serde::{Deserialize, Serialize};
 use terminal_host::Size;
 use uuid::Uuid;
 
-use super::StartedWork;
+use super::{Held, StartedWork};
 use crate::answers::Refusal;
 use crate::git::Git;
 use crate::project::Checkout;
@@ -19,19 +20,20 @@ use crate::terminals::{self, At};
 /// The folder of one project in which terminals may open, for this run of Atlas.
 pub(super) struct OwnFolder {
     id: Uuid,
-    folder: PathBuf,
-    terminals: Vec<Opened>,
+    pub(super) folder: PathBuf,
+    pub(super) terminals: Vec<Opened>,
 }
 
-struct Opened {
-    terminal: String,
-    account: OnAccount,
+pub(super) struct Opened {
+    pub(super) terminal: String,
+    pub(super) account: OnAccount,
     /// What was opened in it in place of the person's shell.
-    goes_on_with: Option<Uuid>,
+    pub(super) goes_on_with: Option<Uuid>,
 }
 
 /// What a shell was told of the account, by its folder.
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) enum OnAccount {
     /// It is on the terminal's own, as Atlas could not read which one was chosen.
     Unknown,
@@ -84,6 +86,22 @@ pub struct RunningThere {
     pub programs: Vec<u32>,
 }
 
+impl Held {
+    /// The one place of `folder`, new where nobody asked for it yet.
+    pub(super) fn own_folder_at(&mut self, folder: &Path) -> Option<&mut OwnFolder> {
+        let is_known = self.own_folders.iter().any(|one| one.folder == folder);
+        if !is_known {
+            self.own_folders.push(OwnFolder {
+                id: Uuid::new_v4(),
+                folder: folder.to_path_buf(),
+                terminals: Vec::new(),
+            });
+        }
+        let mut all = self.own_folders.iter_mut();
+        all.find(|one| one.folder == folder)
+    }
+}
+
 impl StartedWork {
     /// The folder of the project the person opened at `asked`: the top of its checkout where that was granted
     /// too, else the folder itself. It opens nothing.
@@ -104,15 +122,7 @@ impl StartedWork {
         let commands = commands_of(&probe);
         let account = OnAccount::of(&self.account_of_a_new_talk(&folder));
         let mut held = self.held();
-        if !held.own_folders.iter().any(|one| one.folder == folder) {
-            held.own_folders.push(OwnFolder {
-                id: Uuid::new_v4(),
-                folder: folder.clone(),
-                terminals: Vec::new(),
-            });
-        }
-        let own = held.own_folders.iter().find(|one| one.folder == folder);
-        let own = own.ok_or(Refusal::FolderGone)?;
+        let own = held.own_folder_at(&folder).ok_or(Refusal::FolderGone)?;
         let runs = |one: &&Opened| {
             let mut listed = listed.iter();
             listed.any(|listed| listed.id == one.terminal && listed.is_running)
@@ -242,7 +252,7 @@ impl StartedWork {
     }
 
     /// Where `folder` leads, once the person gave Atlas that very place.
-    fn stands_granted(&self, folder: &Path) -> Result<PathBuf, Refusal> {
+    pub(super) fn stands_granted(&self, folder: &Path) -> Result<PathBuf, Refusal> {
         let real = real_path(folder).map_err(|_| Refusal::FolderGone)?;
         if (self.settings.is_granted)(&real) {
             Ok(real)

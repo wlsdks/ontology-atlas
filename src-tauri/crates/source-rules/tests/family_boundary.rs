@@ -52,11 +52,13 @@ use serde_json::{Value, json};
 /// and the font file its caller names, which only the site build and the tests run, and the one
 /// place that lists and signals processes, and the one that runs the person's shells, whose folder
 /// and program come from Rust, and the door, which keeps the local socket an agent calls the app by, and
-/// the relay of an agent's hook, which opens the socket of its run's folder and notes there what was missed.
-const OWNERS: [&str; 9] = [
+/// the relay of an agent's hook, which opens the socket of its run's folder and notes there what was missed,
+/// and the one that holds the terminals of a closed Atlas, which starts itself and keeps a socket for the next.
+const OWNERS: [&str; 10] = [
     "agent-undo",
     "confined-files",
     "hardened-git",
+    "held-terminals",
     "hook-relay",
     "machine-calls",
     "site-data",

@@ -118,6 +118,20 @@ impl Drawn {
         self.input_line().map_or(Look::NotFound, |line| line.look)
     }
 
+    /// The rows that hold something, from the first to the last. Empty where not all that was drawn is read.
+    #[cfg(unix)]
+    pub(crate) fn rows(&self) -> Vec<String> {
+        let Some(screen) = self.whole().map(Parser::screen) else {
+            return Vec::new();
+        };
+        let rows = screen.rows(0, screen.size().1.into());
+        let rows: Vec<String> = rows.map(|row| row.trim_end().to_owned()).collect();
+        let holds = |row: &String| !row.is_empty();
+        let first = rows.iter().position(holds).unwrap_or_default();
+        let after = rows.iter().rposition(holds).map_or(0, |last| last + 1);
+        rows.get(first..after).unwrap_or_default().to_vec()
+    }
+
     /// Whether all that was drawn is read and shows no input line. What is not read yet says nothing of one.
     pub(super) fn lacks_the_line(&self) -> bool {
         self.whole().is_some() && !self.look().is_the_line()

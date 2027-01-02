@@ -45,6 +45,7 @@ act_door::operations! {
     act task_end_settle::TaskEndSettle;
     fetch task_ask_file::TaskAskFile;
     fetch task_ends::TaskEnds;
+    fetch task_while_closed::TaskWhileClosed;
     stream task_asks::TaskAsks;
     stream task_talk::TaskTalk;
     fetch panel_talks::PanelTalks;

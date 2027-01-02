@@ -14,6 +14,7 @@ use machine_calls::process_key::ProcessKey;
 use serde::Deserialize;
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl};
 
+use super::agents_after_quit::AgentsAfterQuit;
 use super::language::Language;
 use super::quit::QuitQuestion;
 use super::window::show_main_window;
@@ -65,6 +66,7 @@ pub(crate) struct Said {
     installed_update: Option<String>,
     /// The person chose that closing the window ends Atlas.
     ends_with_window: bool,
+    agents_after_quit: AgentsAfterQuit,
     /// The person wants a notice of a session that waits for long.
     tells_of_waits: bool,
     /// They want one of a session that ends work this long.
@@ -172,6 +174,7 @@ impl Standing {
     #[cfg(any(target_os = "macos", test))]
     fn remember(&mut self, last: LastSaid) {
         self.said.ends_with_window = last.ends_with_window;
+        self.said.agents_after_quit = last.agents_after_quit;
         self.said.tells_of_waits = last.tells_of_waits;
         self.said.tells_of_work_over_minutes = last.tells_of_work_over_minutes;
         self.said.tells_of_task_ends = last.tells_of_task_ends;
@@ -224,6 +227,7 @@ impl Standing {
     fn last_said(&self) -> LastSaid {
         LastSaid {
             ends_with_window: self.said.ends_with_window,
+            agents_after_quit: self.said.agents_after_quit,
             tells_of_waits: self.said.tells_of_waits,
             tells_of_work_over_minutes: self.said.tells_of_work_over_minutes,
             tells_of_task_ends: self.said.tells_of_task_ends,
@@ -337,6 +341,10 @@ impl<R: Runtime> ClosedWindow<R> {
 /// Whether closing the window leaves Atlas running.
 pub(crate) fn stays<R: Runtime>(app: &AppHandle<R>) -> bool {
     app.state::<ClosedWindow<R>>().standing().stays()
+}
+
+pub(super) fn agents_after_quit(app: &AppHandle) -> AgentsAfterQuit {
+    (app.state::<ClosedWindow>().standing().said).agents_after_quit
 }
 
 /// Before any page of this run speaks, what the last one of an earlier run said stands.

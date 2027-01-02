@@ -3,6 +3,7 @@
 use agent_talk::program::ModelName;
 
 use super::cut_off::ItsAgent;
+use super::ends::AgentTalksIn;
 use super::rules::RunsWith;
 use super::{
     FOLDER_LOOKED_AT_AGAIN, Instant, MutexGuard, Opens, Path, PathBuf, Phase, PoisonError, Shared,
@@ -61,8 +62,14 @@ impl StartedWork {
         self.held.lines()
     }
 
-    /// The kept works this run did not start itself, once.
+    /// The kept works this run did not start itself, once, with the agents that went on without Atlas.
     pub(super) fn bring_back(&self) {
+        self.bring_back_lines();
+        #[cfg(unix)]
+        self.take_back_once();
+    }
+
+    fn bring_back_lines(&self) {
         let lines = self.lines();
         let Some(store) = lines.as_ref().filter(|_| !self.held().is_brought_back) else {
             return;
@@ -433,6 +440,13 @@ impl Task {
         self.checks = checks.map(KeptChecks::short);
     }
 
+    /// Its agent went on without Atlas, so what its line says of it holds still.
+    #[cfg(unix)]
+    pub(super) fn was_never_cut_off(&mut self, line: KeptLine) {
+        (self.last_turn, self.came, self.checks) = (None, None, None);
+        self.takes_in(line);
+    }
+
     /// The work of a line, stopped.
     fn brought_back(id: Uuid, line: KeptLine) -> Self {
         let session = line.first;
@@ -512,6 +526,7 @@ impl Task {
             set_up: None,
             terminals: Vec::new(),
             last_agent: None,
+            agent_talks_in: AgentTalksIn::NotHeard,
             may_have_sent: true,
             is_opening: false,
             is_ending: false,

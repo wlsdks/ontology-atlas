@@ -7,19 +7,16 @@ use std::os::fd::AsFd as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
-use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use agent_talk::program::{AgentProgram, Look, TalkProgram};
 use held_terminals::history::{History, Parts};
 use held_terminals::{Found, Leaves, Span, leave, take};
 use machine_calls::process_key::ProcessKey;
-use machine_calls::processes::KernelProcesses;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::ends::Ends;
-use super::{END_LIMIT, LOOK_GAP, Terminal, Terminals, carries, end_these};
+use super::{Terminal, Terminals, carries, end_once_closed, end_these};
 use crate::agent_marks::AgentMarks;
 use crate::beside_shell::{BeforeTheFirstLine, KeptBefore};
 use crate::carrier::{Carried, Carries};
@@ -28,7 +25,7 @@ use crate::hand_over::{HandedOver, LeftToNext};
 use crate::judging::JudgesCalls;
 use crate::opening::{HearsTalk, Tell};
 use crate::pseudo_terminal::AtlasSide;
-use crate::talk::OfWhat;
+use crate::talk::{OfWhat, TurnUnderWay};
 use crate::{Agent, OtherRules, Size};
 
 /// A thread that reads its terminal is done with a turn in far less.
@@ -51,6 +48,7 @@ struct Note {
 }
 
 /// What the caller has to go on with a terminal, as it had it in an [`Opening`](crate::Opening).
+#[derive(Default)]
 pub struct Resumes {
     pub program: Option<&'static dyn TalkProgram>,
     pub talk: Option<Arc<dyn HearsTalk>>,
@@ -58,6 +56,8 @@ pub struct Resumes {
     pub tell: Option<Tell>,
     /// Is held until the agent left, as [`OtherRules::laid`](crate::OtherRules).
     pub laid: Option<Arc<dyn Send + Sync>>,
+    /// As whoever listens was told of it.
+    pub under_way: Option<TurnUnderWay>,
 }
 
 /// A terminal that went on without Atlas.
@@ -70,8 +70,8 @@ pub struct CameBack {
     /// When its programs drew something meanwhile, in milliseconds since the Unix epoch.
     pub drew: Vec<Span>,
     pub agent: Option<Agent>,
-    /// A question or a menu stands in it.
-    pub asks: bool,
+    /// What stands on its screen, where that is a question or a menu.
+    pub asks: Option<Vec<String>>,
 }
 
 impl Terminal {
@@ -80,7 +80,9 @@ impl Terminal {
         if self.has_ended() {
             return false;
         }
-        match self.carried.flow().agent() {
+        // Asking what runs beside the shell takes the flow again.
+        let agent = self.carried.flow().agent();
+        match agent {
             Some(Agent::Left(_)) => self.typed_since_the_agent.load(Ordering::Relaxed),
             Some(_) => true,
             None => {
@@ -208,6 +210,10 @@ impl Terminals {
                     continue;
                 };
                 let belongs = note.belongs.clone();
+                // Before the caller reads what was said: of what comes later this tells again.
+                if let Some((left, lock)) = note.handed_over.as_ref().zip(found.lock.as_ref()) {
+                    left.forgets_what_was_missed(lock.as_fd());
+                }
                 let resumes = whose(&belongs).filter(|resumes| {
                     let program = resumes.program.map(AgentProgram::command);
                     program == note.agent.as_deref()
@@ -221,7 +227,12 @@ impl Terminals {
                     continue;
                 }
                 let agent = terminal.carried.flow().agent();
-                let asks = terminal.hand().drawn().look() == Look::Menu;
+                let drawn = terminal.hand().drawn();
+                let asks = (drawn.look() == Look::Menu).then(|| drawn.rows());
+                let hooks = terminal.handed_over.as_ref().and_then(HandedOver::hooks);
+                if let Some(hooks) = hooks.filter(|_| asks.is_some()) {
+                    hooks.a_question_stands();
+                }
                 let id = terminal.id.clone();
                 self.held().terminals.push(terminal);
                 came_back.push(CameBack {
@@ -246,12 +257,19 @@ impl Terminals {
         let root = ProcessKey::found_again(note.root);
         let root = root.map_err(|error| io::Error::other(error.to_string()))?;
         let side = Arc::new(AtlasSide::of(File::from(found.side))?);
-        let (talk, judge, tell, laid, program) = match resumes {
-            Some(one) => (one.talk, one.judge, one.tell, one.laid, one.program),
-            None => (None, None, None, None, None),
-        };
+        let Resumes {
+            program,
+            talk,
+            judge,
+            tell,
+            laid,
+            under_way,
+        } = resumes.unwrap_or_default();
         let hear = talk.zip(program).map(|(talk, program)| {
-            let of = OfWhat::of_a_task(program, &found.id, &note.folder, None, judge);
+            let of = OfWhat {
+                under_way,
+                ..OfWhat::of_a_task(program, &found.id, &note.folder, None, judge)
+            };
             |folder: &Path| {
                 let reporter = self.reporter().ok_or(io::ErrorKind::NotFound)?;
                 self.hook_desk()?.open(folder, &reporter, of, talk)
@@ -318,21 +336,15 @@ fn end_let_go(let_go: Vec<LetGo>) -> Option<usize> {
     if let_go.is_empty() {
         return Some(0);
     }
-    let until = Instant::now() + END_LIMIT;
     let (terminals, sides): (Vec<_>, Vec<_>) = let_go
         .into_iter()
         .map(|one| (one.terminal, one.side))
         .unzip();
-    let mut ends = Ends::of(&KernelProcesses, &terminals.iter().collect::<Vec<_>>());
-    drop(sides);
-    for terminal in &terminals {
-        terminal.finish();
-    }
-    loop {
-        let still_run = ends.still_run(&KernelProcesses, until);
-        if still_run == Some(0) || !ends.is_listed() || Instant::now() >= until {
-            return still_run;
+    let close = |_| {
+        drop(sides);
+        for terminal in &terminals {
+            terminal.finish();
         }
-        thread::sleep(LOOK_GAP);
-    }
+    };
+    end_once_closed(&terminals.iter().collect::<Vec<_>>(), close, || true)
 }

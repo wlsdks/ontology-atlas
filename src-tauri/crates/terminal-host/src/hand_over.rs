@@ -8,6 +8,8 @@
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Read as _, Write as _};
+#[cfg(unix)]
+use std::os::fd::BorrowedFd;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -24,6 +26,8 @@ use crate::own_folder::{OwnFolder, new_file, open_as_it_stands};
 use crate::pictures;
 use crate::ruled_run::RuledRun;
 use crate::talk::HookDoor;
+#[cfg(unix)]
+use crate::talk::NOT_HEARD;
 
 const FOLDER_PREFIX: &str = "atlas-run-";
 /// That of 2.17 and before, whose crash may have left one.
@@ -66,6 +70,17 @@ pub(crate) struct LeftToNext {
     /// Another Atlas may have its hooks say other things, and then it hears nothing of this run.
     hooks: Option<Map<String, Value>>,
     has_line: bool,
+}
+
+#[cfg(unix)]
+impl LeftToNext {
+    /// What the hooks noted while nobody heard them.
+    pub(crate) fn forgets_what_was_missed(&self, locked: BorrowedFd<'_>) {
+        let locked = locked.try_clone_to_owned().map(File::from);
+        if locked.is_ok_and(|locked| is_of_a_run(&self.folder, &locked)) {
+            let _ = fs::remove_file(self.folder.join(NOT_HEARD));
+        }
+    }
 }
 
 pub(crate) fn files_of(run: &RuledRun) -> FilesOfRun {

@@ -227,6 +227,21 @@ fn a_turn_ends_with_its_own_last_word_and_not_with_the_next_message() {
 }
 
 #[test]
+fn a_turn_that_the_service_gave_up_on_failed_and_did_not_end_whole() {
+    let mut planted = Planted::new();
+    planted.asks("u1", "Fix it").says("a1", "Limit reached");
+    let line = planted.lines.pop().unwrap();
+    let mut line: Value = serde_json::from_str(&line).unwrap();
+    line["isApiErrorMessage"] = json!(true);
+    line["error"] = json!("rate_limit");
+    line["message"]["stop_reason"] = json!("stop_sequence");
+    planted.lines.push(line.to_string());
+    planted.write();
+    let by = agent_talk::FailedBy::RateLimit;
+    assert_eq!(planted.read().turns[0].ended, Some(Ended::Failed { by }));
+}
+
+#[test]
 fn words_that_the_person_went_back_from_are_not_shown() {
     let mut planted = Planted::new();
     planted.asks("p1", "one").says("a1", "first");

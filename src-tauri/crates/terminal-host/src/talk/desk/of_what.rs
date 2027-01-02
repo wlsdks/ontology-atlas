@@ -6,6 +6,7 @@ use agent_talk::{TurnLimit, WrittenBy};
 
 use crate::judging::JudgesCalls;
 use crate::ruled_run::{RuledRun, RuledStart};
+use crate::talk::runner::TurnUnderWay;
 use crate::talk::steps::{Begins, Offers};
 use crate::work_folder::WorkFolder;
 
@@ -28,6 +29,8 @@ pub(crate) struct OfWhat {
     pub(crate) called_with: Option<TurnLimit>,
     /// Is asked before each call. `None` leaves every call to the program.
     pub(crate) judge: Option<Arc<dyn JudgesCalls>>,
+    /// Of a run that an earlier Atlas opened.
+    pub(crate) under_way: Option<TurnUnderWay>,
 }
 
 impl OfWhat {
@@ -51,6 +54,7 @@ impl OfWhat {
             limit_of_talk: TurnLimit::Follows,
             called_with: None,
             judge,
+            under_way: None,
         }
     }
 
@@ -70,6 +74,7 @@ impl OfWhat {
             limit_of_talk: run.limit_of_talk,
             called_with: run.called_with(),
             judge: run.judge.clone(),
+            under_way: None,
         }
     }
 }

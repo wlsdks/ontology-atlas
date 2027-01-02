@@ -77,6 +77,12 @@ impl SaidAt {
         Self { epoch_micros }
     }
 
+    /// A time before the epoch is the epoch.
+    pub fn epoch_ms(epoch_ms: i64) -> Self {
+        let epoch_ms = u64::try_from(epoch_ms).unwrap_or_default();
+        Self::epoch_micros(epoch_ms.saturating_mul(1_000))
+    }
+
     pub const fn as_epoch_micros(self) -> u64 {
         self.epoch_micros
     }

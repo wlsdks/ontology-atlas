@@ -62,5 +62,10 @@ tempfile = "3"
 terminal-host = { path = "../terminal-host", features = ["test-hooks"] }
 test-git-settings = { path = "../test-git-settings" }
 
+[target.'cfg(unix)'.dev-dependencies]
+# What holds the terminals of a closed Atlas, and the shells of the one before collected in one process.
+held-terminals = { path = "../held-terminals" }
+rustix = { version = "1", default-features = false, features = ["std", "process"] }
+
 [lints]
 workspace = true

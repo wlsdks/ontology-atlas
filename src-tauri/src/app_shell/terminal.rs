@@ -132,7 +132,7 @@ pub(crate) fn end_all(terminals: &Terminals) {
     warn_of_what_still_runs(terminals.end_all());
 }
 
-fn warn_of_what_still_runs(still_run: Option<usize>) {
+pub(super) fn warn_of_what_still_runs(still_run: Option<usize>) {
     match still_run {
         Some(0) => {}
         Some(count) => {

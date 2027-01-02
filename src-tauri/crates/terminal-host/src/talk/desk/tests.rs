@@ -121,6 +121,7 @@ fn open(desk: &HookDesk, folder: &Path, talk: &Arc<Mutex<Talk>>) -> HookDoor {
         limit_of_talk: agent_talk::TurnLimit::Follows,
         called_with: None,
         judge: None,
+        under_way: None,
     };
     let one = Arc::new(One(Arc::clone(talk)));
     desk.open(folder, &Reporter::here(), of, one).unwrap()
@@ -627,6 +628,7 @@ fn a_fault_at_one_terminal_leaves_every_other_heard() {
         limit_of_talk: agent_talk::TurnLimit::Follows,
         called_with: None,
         judge: None,
+        under_way: None,
     };
     let faulty = desk
         .hooks
@@ -703,6 +705,7 @@ fn faulting(desk: &Desk, many: usize, faults: fn(&Said) -> bool) -> Faulting {
         limit_of_talk: agent_talk::TurnLimit::Follows,
         called_with: None,
         judge: None,
+        under_way: None,
     };
     let talk = Arc::new(FaultsAt {
         talk: One(Arc::clone(&heard.talk)),

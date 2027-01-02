@@ -844,19 +844,31 @@ fn end_these(terminals: &[Arc<Terminal>]) -> Option<usize> {
     if running.is_empty() {
         return Some(0);
     }
+    let close = |until: Instant| {
+        for terminal in &running {
+            terminal.carried.change(crate::flow::Flow::close);
+        }
+        for terminal in &running {
+            let left = until.saturating_duration_since(Instant::now());
+            terminal.carried.wait_until_closed(left);
+        }
+    };
+    let have_ended = || running.iter().all(|terminal| terminal.has_ended());
+    end_once_closed(&running, close, have_ended)
+}
+
+fn end_once_closed(
+    running: &[&Arc<Terminal>],
+    close: impl FnOnce(Instant),
+    have_ended: impl Fn() -> bool,
+) -> Option<usize> {
     let until = Instant::now() + END_LIMIT;
-    let mut ends = Ends::of(&KernelProcesses, &running);
-    for terminal in &running {
-        terminal.carried.change(crate::flow::Flow::close);
-    }
-    for terminal in &running {
-        let left = until.saturating_duration_since(Instant::now());
-        terminal.carried.wait_until_closed(left);
-    }
+    let mut ends = Ends::of(&KernelProcesses, running);
+    close(until);
     loop {
         let still_run = ends.still_run(&KernelProcesses, until);
-        let have_ended = running.iter().all(|terminal| terminal.has_ended());
-        if (have_ended && (still_run == Some(0) || !ends.is_listed())) || Instant::now() >= until {
+        if (have_ended() && (still_run == Some(0) || !ends.is_listed())) || Instant::now() >= until
+        {
             return still_run;
         }
         thread::sleep(LOOK_GAP);

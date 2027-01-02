@@ -26,6 +26,10 @@ impl Talks for Nobody {
         None
     }
 
+    fn said_until_now(&self, _: KeptConversation<'_>) -> Vec<Heard> {
+        Vec::new()
+    }
+
     fn forgotten(&self, _: Uuid, _: &str) {}
 
     fn left_the_list(&self, _: Uuid) {}

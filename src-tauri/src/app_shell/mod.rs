@@ -5,6 +5,7 @@
 pub(crate) mod act_door;
 pub(crate) mod agent_accounts;
 pub(crate) mod agent_steps_kept;
+pub(crate) mod agents_after_quit;
 pub(crate) mod app_log;
 #[cfg(target_os = "macos")]
 pub(crate) mod asks_of_tasks;

@@ -7,7 +7,7 @@ use std::sync::{Arc, PoisonError};
 
 use agent_talk::program::{LastModel, OwnCommand};
 use agent_talk::{Earlier, Heard, KeptSession, Said, SaidAt, SessionName};
-use started_work::kept_words;
+use started_work::{KeptConversation, kept_words};
 use terminal_host::{EarlierTalk, FileState};
 use uuid::Uuid;
 
@@ -58,6 +58,14 @@ impl OfTheApp {
         let earlier = self.earlier(ProgramOfTalk::ClaudeCode, session, folder, "")?;
         let (said, state) = earlier.read();
         Some((said, state?))
+    }
+
+    /// The same by where the task keeps it, before any hook named the file.
+    pub(crate) fn said_until_now(&self, conversation: KeptConversation<'_>) -> Option<Vec<Heard>> {
+        let KeptConversation { home, folder, id } = conversation;
+        let file = (self.conversation_of_task)(home, folder, id)?;
+        let (said, _) = self.said_in_task(&session_of(id, file)?, folder)?;
+        Some(said)
     }
 
     /// `None` where no file is named, or one that is not where the program keeps those of `folder`.

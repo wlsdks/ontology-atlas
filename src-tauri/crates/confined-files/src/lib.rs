@@ -107,7 +107,7 @@ pub use held_folder::{Created, HeldFolder, HeldFolderError};
 pub use held_profile::{ClearEnd, ClearStep, HeldProfile, HeldProfileError};
 #[cfg(target_os = "macos")]
 pub use kept_choice::{KeptChoice, ReadChoice};
-pub use laid_folder::{LaidFolder, NotLaid, clear_laid, is_laid, lay_folder};
+pub use laid_folder::{LaidFolder, NotLaid, clear_laid, hold_laid, is_laid, lay_folder};
 pub use literal_path::verbatim_path;
 pub use markdown_walk::{RawSourceListing, utf16_order};
 pub use memory_folder::{MEMORY_ROOT, MemoryFileIn, MemoryFolder, MemoryFolderError};
