@@ -90,14 +90,14 @@ also the ticket lines. Hidden tests graded steps 4 to 6, two decisions the code
 showed, and the four it did not.
 
 An agent not told of the trial rated 24 unlabelled texts, though their form showed
-which were ticket lines. It ran on Claude Sonnet, like the agents it rated.
+which were ticket lines. It was Claude Sonnet, like those it rated.
 
 **Fixed before.** Design, marks and a run script were hashed just before the first
 run. The short script that calls each task's grader existed then but was not
 hashed; the graders were, each with its task. Later came:
 
-- Two new tasks, written while the first sources ran by an agent told only that
-  the trial was about handing work on. They were hashed after three had ended and before any run used them.
+- Two new tasks, by an agent told only that the trial was about handing work on.
+  They were hashed after three sources had ended and before any run used them.
 - A second script, which only gave Python checkouts their own environment, and a
   sentence on running the tests for python-dotenv.
 
@@ -163,7 +163,7 @@ decision as it is said, not only when the work closes.
   tests of two tasks. The 32 are 16 decisions, each said to two sources.
 
 This holds while tickets take decisions only at their close. To recheck, tell an
-agent a decision for a later step and read its ticket.
+agent a later step's decision and read its ticket.
 
 ## Sources
 
