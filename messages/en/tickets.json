@@ -362,6 +362,7 @@
       "press": "Undo adding the rule",
       "taking": "Undoing…",
       "done": "The rule is out of {file} again",
+      "partly": "The rule is out of {file} again. The text in {left} was changed since, so it was left as it is.",
       "changed": "The text added to {file} was changed since, so it was left as it is.",
       "failed": "The rule could not be taken out of {file}."
     },

@@ -36,7 +36,7 @@ declare module '@/shared/lib/atlas-client/call' {
     /** Adds the rule that asks agents to write tickets at the end of each instruction file of the repository that agents read. */
     tickets_rule_add: { kind: 'act'; input: TicketsRuleAddInput; shown: null; did: null; code: 'tickets-rule-already-there' | 'tickets-rule-file-changed' | 'tickets-rule-file-unread' | 'tickets-rule-no-repository' | 'tickets-rule-not-granted' | 'tickets-rule-not-saved' | 'tickets-rule-nothing-added' };
     /** Takes the rule for tickets out again where the person's last press added it, and a file away that the press made and that holds nothing else. */
-    tickets_rule_take_back: { kind: 'act'; input: TicketsRuleTakeBackInput; shown: null; did: null; code: 'tickets-rule-already-there' | 'tickets-rule-file-changed' | 'tickets-rule-file-unread' | 'tickets-rule-no-repository' | 'tickets-rule-not-granted' | 'tickets-rule-not-saved' | 'tickets-rule-nothing-added' };
+    tickets_rule_take_back: { kind: 'act'; input: TicketsRuleTakeBackInput; shown: null; did: TicketsRuleTakenBack; code: 'tickets-rule-already-there' | 'tickets-rule-file-changed' | 'tickets-rule-file-unread' | 'tickets-rule-no-repository' | 'tickets-rule-not-granted' | 'tickets-rule-not-saved' | 'tickets-rule-nothing-added' };
   }
 }
 
@@ -984,6 +984,16 @@ export type TicketsRuleTakeBackInput = {
  * Any folder of the repository the person opened.
  */
 repositoryPath: string, };
+
+export type TicketsRuleTakenBack = {
+/**
+ * The files the rule is out of again.
+ */
+from: Array<string>,
+/**
+ * Those it was added to as well and that have other words by now. Nothing was written there.
+ */
+left: Array<string>, };
 
 export type TicketsSearchInput = {
 /**

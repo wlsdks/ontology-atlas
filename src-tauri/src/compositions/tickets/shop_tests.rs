@@ -406,8 +406,17 @@ impl Shop {
     }
 
     /// Presses the act `name` on what `more` says beside the path.
-    pub(super) fn press(&self, name: &str, mut more: Value) -> Result<Value, &'static str> {
-        more["repositoryPath"] = json!(self.at("shop"));
+    pub(super) fn press(&self, name: &str, more: Value) -> Result<Value, &'static str> {
+        self.press_in("shop", name, more)
+    }
+
+    pub(super) fn press_in(
+        &self,
+        folder: &str,
+        name: &str,
+        mut more: Value,
+    ) -> Result<Value, &'static str> {
+        more["repositoryPath"] = json!(self.at(folder));
         let acts = self.acts.get_or_init(|| {
             let door = Door::with_log_in(self.at("app"), Turns::shared_with_nobody());
             let mut catalogue = CatalogueBuilder::with_door(door);

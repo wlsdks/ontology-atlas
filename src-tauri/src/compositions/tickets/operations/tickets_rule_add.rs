@@ -54,10 +54,9 @@ impl FailureCode for TicketsRuleAddFailure {
     fn class(&self) -> FailureClass {
         match self {
             Self::NotGranted => FailureClass::NotAllowed,
-            Self::NoRepository
-            | Self::FileChanged
-            | Self::AlreadyThere
-            | Self::NothingAdded => FailureClass::Changed,
+            Self::NoRepository | Self::FileChanged | Self::AlreadyThere | Self::NothingAdded => {
+                FailureClass::Changed
+            }
             Self::FileUnread | Self::NotSaved => FailureClass::Outside,
         }
     }
@@ -128,27 +127,23 @@ impl Performs<TicketsRuleAdd> for Reads {
 
     fn perform(&self, cleared: Cleared<'_, AddTo, FilesSeen>) -> Became<(), TicketsRuleAddFailure> {
         let AddTo { top, repository } = cleared.target();
-        let mut last = locked(&repository.rule_added);
-        let added = files_to_add_to(top)
-            .and_then(|files| files.add_it().map_err(TicketsRuleAddFailure::of_unwritten));
-        match added {
-            Ok(added) => {
-                *last = Some(added);
-                Became::Done(())
-            }
-            Err(why) => Became::NotDone(why),
-        }
+        let mut added = locked(&repository.rule_added);
+        let files = match files_to_add_to(top) {
+            Ok(files) => files,
+            Err(why) => return Became::NotDone(why),
+        };
+        let became = match files.add_it() {
+            Ok(()) => Became::Done(()),
+            Err(NotAdded::InPart) => Became::Unknown,
+            Err(NotAdded::Changed) => return Became::NotDone(TicketsRuleAddFailure::FileChanged),
+            Err(NotAdded::NotSaved) => return Became::NotDone(TicketsRuleAddFailure::NotSaved),
+        };
+        added.insert(top.clone(), files.adds());
+        became
     }
 }
 
 impl TicketsRuleAddFailure {
-    pub(super) const fn of_unwritten(why: NotAdded) -> Self {
-        match why {
-            NotAdded::Changed => Self::FileChanged,
-            NotAdded::NotSaved => Self::NotSaved,
-        }
-    }
-
     pub(super) const fn of_unread(why: TicketsUnread) -> Self {
         match why {
             TicketsUnread::NotGranted => Self::NotGranted,

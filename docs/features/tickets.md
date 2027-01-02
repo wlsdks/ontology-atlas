@@ -262,8 +262,9 @@ An agent that takes it is told the two places as well.
   repository connects one; a connection in an agent's own settings cannot be read. Where the files have the rule already, the
   screen shows its lines as they stand there, twelve at most, and its main button starts a task, or connects Atlas
   where the folder has no such connection. What the press added can be taken back, on the notice, with Command-Z or by a
-  button on the screen, until Atlas closes: the files are then as they were, and one the press made is gone. Words
-  written in them since stay, and a rule that was reworded is left alone.
+  button on that first screen, which is there until the first ticket is, and no longer than Atlas is open: the files
+  are then as they were, and one the press made is gone. Words written in them since stay, and a rule that was
+  reworded is left alone and named.
 - **A folder in no Git repository** has no place for tickets, and the page says that
   instead of a failed read.
 

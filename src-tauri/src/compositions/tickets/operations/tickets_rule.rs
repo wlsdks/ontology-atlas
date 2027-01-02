@@ -77,7 +77,7 @@ impl Fetches<TicketsRule> for Reads {
                 files: files.to_write(),
                 having_it: files.having_it(),
                 takes_back_from: locked(&asked.repository.rule_added)
-                    .as_ref()
+                    .get(asked.store.top())
                     .map_or_else(Vec::new, AddedRule::names),
                 lines_there: files.lines_there(),
                 is_new: files.is_new(),

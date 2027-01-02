@@ -45,6 +45,8 @@ pub(super) struct RuleFiles {
 pub(super) enum NotAdded {
     Changed,
     NotSaved,
+    /// One file has it, and could not be put back as the next one failed.
+    InPart,
 }
 
 impl RuleFile {
@@ -163,7 +165,7 @@ impl RuleFiles {
 
     /// Adds the rule at the end of each that does not have it, over the texts that were read alone. Each file
     /// is written whole: a program that ends between two leaves the second as it was, still to be written.
-    pub(super) fn add_it(&self) -> Result<AddedRule, NotAdded> {
+    pub(super) fn add_it(&self) -> Result<(), NotAdded> {
         let entry = |file: &RuleFile| -> Result<PlanEntry, NotAdded> {
             let Some(read) = &file.read else {
                 let new = writable_at_top(&self.top, &file.name);
@@ -177,11 +179,15 @@ impl RuleFiles {
                 .expecting_text(text.to_string())
                 .expecting_identity(read.identity()))
         };
-        written(self.missing().map(entry).collect::<Result<_, NotAdded>>()?)?;
-        Ok(AddedRule {
+        written(self.missing().map(entry).collect::<Result<_, NotAdded>>()?)
+    }
+
+    /// What [`Self::add_it`] adds, to take it back by.
+    pub(super) fn adds(&self) -> AddedRule {
+        AddedRule {
             top: self.top.clone(),
             files: self.missing().map(RuleFile::to_add).collect(),
-        })
+        }
     }
 }
 
@@ -203,7 +209,9 @@ impl Added {
         if tail.is_empty() {
             return Some(head.strip_suffix(self.before).unwrap_or(head).to_string());
         }
-        let after = tail.strip_prefix("\r\n").or_else(|| tail.strip_prefix('\n'));
+        let after = tail
+            .strip_prefix("\r\n")
+            .or_else(|| tail.strip_prefix('\n'));
         Some(format!("{head}{}", after.unwrap_or(tail)))
     }
 }
@@ -217,49 +225,82 @@ pub(super) struct AddedRule {
 /// A file that has what was added still.
 struct ToClear<'a> {
     added: &'a Added,
+    /// Another name that leads to the same file by now.
+    also: Option<&'a str>,
     read: AbsorbedFile,
     becomes: String,
+    /// The press made it, and nobody led it or another of the names elsewhere since.
+    may_go: bool,
+}
+
+/// What an undo took the rule out of, and the files that it was added to and that have other words by now.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct TakenOut {
+    pub(super) from: Vec<String>,
+    pub(super) left: Vec<String>,
 }
 
 impl AddedRule {
-    fn still_there(&self) -> impl Iterator<Item = ToClear<'_>> {
-        self.files.iter().filter_map(|added| {
+    fn still_there(&self) -> Vec<ToClear<'_>> {
+        let mut there: Vec<ToClear<'_>> = Vec::new();
+        for added in &self.files {
             let path = self.top.join(&added.name);
             let grounded = AbsorbRepository::Grounded(&self.top);
-            let read = AbsorbedFile::open(&path.to_string_lossy(), grounded).ok()?;
-            if read.is_outside_repository() {
-                return None;
+            let read = AbsorbedFile::open(&path.to_string_lossy(), grounded).ok();
+            let Some(read) = read.filter(|read| !read.is_outside_repository()) else {
+                continue;
+            };
+            // Somebody made one of two names a link to the other since.
+            if let Some(same) = there.iter_mut().find(|one| one.read.path() == read.path()) {
+                same.may_go = false;
+                same.also = Some(&added.name);
+                continue;
             }
-            let becomes = added.taken_from(read.text())?;
-            Some(ToClear {
+            let Some(becomes) = added.taken_from(read.text()) else {
+                continue;
+            };
+            let is_itself = path.symlink_metadata().is_ok_and(|entry| entry.is_file());
+            there.push(ToClear {
                 added,
+                also: None,
                 read,
                 becomes,
-            })
-        })
+                may_go: added.is_made && is_itself,
+            });
+        }
+        there
     }
 
     /// The names of the files it can still be taken from.
     pub(super) fn names(&self) -> Vec<String> {
-        self.still_there()
-            .map(|file| file.added.name.clone())
-            .collect()
+        names_of(&self.still_there())
     }
 
     /// Another word once one of those files is another, or its text is.
     pub(super) fn seen(&self) -> String {
         let each: Vec<String> = self
             .still_there()
+            .iter()
             .map(|file| sha256_hex([&file.added.name, file.read.text()].join("\0").as_bytes()))
             .collect();
         sha256_hex(each.join("\0").as_bytes())
     }
 
     /// Takes the rule out of each file that has it still. One that the press made and that holds nothing else goes.
-    pub(super) fn take_back(&self) -> Result<(), NotAdded> {
+    pub(super) fn take_back(&self) -> Result<TakenOut, NotAdded> {
+        let there = self.still_there();
+        let from = names_of(&there);
+        let others = self.files.iter().filter(|added| {
+            let name = added.name.as_str();
+            let is_taken = there
+                .iter()
+                .any(|file| file.added.name == name || file.also == Some(name));
+            !is_taken && self.top.join(name).exists()
+        });
+        let left = others.map(|added| added.name.clone()).collect();
         let entry = |file: ToClear<'_>| {
             let path = file.read.writable_source();
-            let planned = if file.added.is_made && file.becomes.is_empty() {
+            let planned = if file.may_go && file.becomes.is_empty() {
                 PlanEntry::delete(path)
             } else {
                 PlanEntry::write(path, file.becomes)
@@ -268,17 +309,38 @@ impl AddedRule {
                 .expecting_text(file.read.text().to_string())
                 .expecting_identity(file.read.identity())
         };
-        written(self.still_there().map(entry).collect())
+        written(there.into_iter().map(entry).collect())?;
+        Ok(TakenOut { from, left })
     }
+
+    /// Forgets all but the files that were left, which may have the words of the rule again later.
+    pub(super) fn keep(&mut self, left: &[String]) {
+        self.files.retain(|added| left.contains(&added.name));
+    }
+}
+
+fn names_of(files: &[ToClear<'_>]) -> Vec<String> {
+    files.iter().map(|file| file.added.name.clone()).collect()
 }
 
 fn written(plan: Vec<PlanEntry>) -> Result<(), NotAdded> {
     match apply_all_or_nothing(plan, &ApplyOptions::new(Reservations::AllowReserved)) {
         Ok(_) => Ok(()),
-        Err(WriteError::ChangedOnDisk(_) | WriteError::Appeared(_) | WriteError::Conflict(_)) => {
-            Err(NotAdded::Changed)
+        Err(error) => Err(why_not(&error)),
+    }
+}
+
+fn why_not(error: &WriteError) -> NotAdded {
+    match error {
+        WriteError::ChangedOnDisk(_) | WriteError::Appeared(_) | WriteError::Conflict(_) => {
+            NotAdded::Changed
         }
-        Err(error) => Err(not_saved(&error)),
+        WriteError::RolledBack { cause } => why_not(cause),
+        WriteError::Inconsistent { .. } => {
+            log::warn!("the rule for tickets was written in part: {error}");
+            NotAdded::InPart
+        }
+        error => not_saved(error),
     }
 }
 

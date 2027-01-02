@@ -48,9 +48,9 @@ function useTakingBack(takeBack: ReturnType<typeof useTicketsRule>['takeBack']) 
     setTaking(true);
     const came = await takeBack();
     setTaking(false);
-    const file = joined(files);
-    if (came === 'taken-back') toast.show(t('undo.done', { file }), 'success', undefined, { offer: RULE_OFFER });
-    else toast.show(t(`undo.${came}`, { file }), 'error', undefined, { offer: RULE_OFFER });
+    if (came.kind !== 'taken-back') toast.show(t(`undo.${came.kind}`, { file: joined(files) }), 'error', undefined, { offer: RULE_OFFER });
+    else if (came.left.length > 0) toast.show(t('undo.partly', { file: joined(came.from), left: joined(came.left) }), 'warning', undefined, { offer: RULE_OFFER });
+    else toast.show(t('undo.done', { file: joined(came.from) }), 'success', undefined, { offer: RULE_OFFER });
   };
   return { isTaking, take: (files: string[]) => void take(files) };
 }

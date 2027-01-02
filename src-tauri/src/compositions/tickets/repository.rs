@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -62,8 +63,9 @@ pub(super) struct Repository {
     is_looking: AtomicBool,
     /// Those a person removed since Atlas opened.
     pub(super) removed: Mutex<HashMap<TicketNumber, Removed>>,
-    /// What the person's last press since Atlas opened added to the instruction files.
-    pub(super) rule_added: Mutex<Option<AddedRule>>,
+    /// What the person's last press since Atlas opened added to the instruction files of each worktree, by its
+    /// top folder.
+    pub(super) rule_added: Mutex<HashMap<PathBuf, AddedRule>>,
     /// What the last questions about files that wait for a commit found.
     pub(super) uncommitted: Mutex<Kept>,
     pub(super) ties: Arc<TiesRead>,

@@ -8,6 +8,7 @@ use super::tickets_rule_add::{FilesSeen, TicketsRuleAddFailure};
 use crate::compositions::tickets::reads::Reads;
 use crate::compositions::tickets::repository::{Repository, locked};
 use crate::compositions::tickets::row::LONGEST_PATH;
+use crate::compositions::tickets::rule::{NotAdded, TakenOut};
 
 /// Undo of `tickets_rule_add`: only what that press added since Atlas opened, and only while it stands there
 /// word for word. Every other word of the files stays.
@@ -19,6 +20,14 @@ pub(crate) struct TicketsRuleTakeBackInput {
     repository_path: Text<LONGEST_PATH>,
 }
 
+#[wire(output)]
+pub(crate) struct TicketsRuleTakenBack {
+    /// The files the rule is out of again.
+    from: Vec<String>,
+    /// Those it was added to as well and that have other words by now. Nothing was written there.
+    left: Vec<String>,
+}
+
 impl Operation for TicketsRuleTakeBack {
     const NAME: &'static str = "tickets_rule_take_back";
     const SUMMARY: &'static str = "Takes the rule for tickets out again where the person's last press added it, and a file away that the press made and that holds nothing else.";
@@ -27,7 +36,7 @@ impl Operation for TicketsRuleTakeBack {
 impl Act for TicketsRuleTakeBack {
     type Input = TicketsRuleTakeBackInput;
     type Shown = ();
-    type Did = ();
+    type Did = TicketsRuleTakenBack;
     type Failure = TicketsRuleAddFailure;
 }
 
@@ -39,7 +48,8 @@ pub(crate) struct TakeBackFrom {
 impl TakeBackFrom {
     fn seen(&self) -> Result<FilesSeen, TicketsRuleAddFailure> {
         let added = locked(&self.repository.rule_added);
-        let added = added.as_ref().filter(|added| !added.names().is_empty());
+        let added = added.get(&self.top);
+        let added = added.filter(|added| !added.names().is_empty());
         let added = added.ok_or(TicketsRuleAddFailure::NothingAdded)?;
         Ok(FilesSeen(added.seen()))
     }
@@ -80,17 +90,20 @@ impl Performs<TicketsRuleTakeBack> for Reads {
     fn perform(
         &self,
         cleared: Cleared<'_, TakeBackFrom, FilesSeen>,
-    ) -> Became<(), TicketsRuleAddFailure> {
-        let mut last = locked(&cleared.target().repository.rule_added);
-        let Some(added) = last.as_ref() else {
+    ) -> Became<TicketsRuleTakenBack, TicketsRuleAddFailure> {
+        let TakeBackFrom { top, repository } = cleared.target();
+        let mut all = locked(&repository.rule_added);
+        let Some(added) = all.get_mut(top) else {
             return Became::NotDone(TicketsRuleAddFailure::NothingAdded);
         };
         match added.take_back() {
-            Ok(()) => {
-                *last = None;
-                Became::Done(())
+            Ok(TakenOut { from, left }) => {
+                added.keep(&left);
+                Became::Done(TicketsRuleTakenBack { from, left })
             }
-            Err(why) => Became::NotDone(TicketsRuleAddFailure::of_unwritten(why)),
+            Err(NotAdded::InPart) => Became::Unknown,
+            Err(NotAdded::Changed) => Became::NotDone(TicketsRuleAddFailure::FileChanged),
+            Err(NotAdded::NotSaved) => Became::NotDone(TicketsRuleAddFailure::NotSaved),
         }
     }
 }

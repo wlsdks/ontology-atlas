@@ -438,12 +438,12 @@ describe('the first screen', () => {
   it.each([['the button on the page', 'tickets-rule-take-back'], ['the notice', null]])('takes the added rule back by %s, and offers to add it again', async (_, button) => {
     shop([]);
     let isThere = false;
-    const sets = (to: boolean) => ({ offer: () => ({ shown: null }), press: () => { isThere = to; return [{ kind: 'done', did: null }]; } });
+    const sets = (to: boolean, did: unknown = null) => ({ offer: () => ({ shown: null }), press: () => { isThere = to; return [{ kind: 'done', did }]; } });
     const answers = invoke.now;
     const rules = invokeOf({
       tickets_rule: () => (isThere ? { ...RULE, files: [], havingIt: RULE.files, takesBackFrom: RULE.files, linesThere: RULE.text } : RULE),
       tickets_rule_add: sets(true) as never,
-      tickets_rule_take_back: sets(false) as never,
+      tickets_rule_take_back: sets(false, { from: RULE.files, left: [] }) as never,
     }, answers);
     invoke.now = rules;
     await show();
@@ -456,6 +456,29 @@ describe('the first screen', () => {
       await waitFor(() => expect(screen.queryByText('AGENTS.md에 규칙을 더했어요'), 'the offer goes with the rule').toBeNull());
       expect(screen.queryByTestId('tickets-rule-take-back')).toBeNull();
     }
+  });
+
+  it('shows what an Undo on the notice did also after the screen was left, and names the file it left', async () => {
+    shop([]);
+    const both = ['AGENTS.md', 'CLAUDE.md'];
+    const there = { ...RULE, files: [], havingIt: both, takesBackFrom: both, linesThere: RULE.text };
+    let now: typeof RULE | typeof there = { ...RULE, files: both };
+    const sets = (to: typeof now, did: unknown) => ({ offer: () => ({ shown: null }), press: () => { now = to; return [{ kind: 'done', did }]; } });
+    invoke.now = invokeOf({
+      tickets_rule: () => now,
+      tickets_rule_add: sets(there, null) as never,
+      tickets_rule_take_back: sets({ ...RULE, files: ['AGENTS.md'], havingIt: ['CLAUDE.md'] }, { from: ['AGENTS.md'], left: ['CLAUDE.md'] }) as never,
+    }, invoke.now);
+    const { router } = await show();
+    fireEvent.click(await screen.findByTestId('tickets-rule-add'));
+    const notice = (await screen.findByText('AGENTS.md와 CLAUDE.md에 규칙을 더했어요')).closest('li')!;
+    fireEvent.click(screen.getByTestId('tickets-first-write'));
+    await waitFor(() => expect(screen.queryByTestId('tickets-empty')).toBeNull());
+    await act(async () => router.history.back());
+    await screen.findByTestId('tickets-rule-take-back');
+    fireEvent.click(within(notice).getByRole('button', { name: '되돌리기' }));
+    expect(await screen.findByText(/AGENTS\.md에서 규칙을 뺐어요\. CLAUDE\.md에 더한 글은/)).toBeTruthy();
+    expect(await screen.findByTestId('tickets-rule-add')).toBeTruthy();
   });
 
   it.each([
