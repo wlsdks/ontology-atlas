@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { useUnseenFailure } from '@/features/agent-talk';
-import { HANDOVER_BATCH, type SchedulesRunnerValue } from '@/features/library-rounds';
+import { HANDOVER_BATCH, isAnswerOfAgent, type SchedulesRunnerValue } from '@/features/library-rounds';
 import type { RoundPassEntry } from '@/entities/library-round';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
@@ -53,6 +53,7 @@ export function HandOverCard({ runner, waiting, hold, cutShort, readSoFar }: {
   const goesOn = cutShort !== null || readSoFar !== null;
   if (waiting < (goesOn ? 1 : WORTH_HANDING_OVER)) return null;
   const next = Math.min(waiting, HANDOVER_BATCH);
+  const hasReadSome = readSoFar !== null || (cutShort?.recheck?.concepts.some(isAnswerOfAgent) ?? false);
   const why = cutShort ? whyCutShort(cutShort) : null;
   const passedOver = cutShort?.recheck?.skippedUncommitted ?? 0;
   const failure = cutShort && why === 'failed' ? unseenFailure(cutShort.summary) : null;
@@ -69,7 +70,7 @@ export function HandOverCard({ runner, waiting, hold, cutShort, readSoFar }: {
         <Link {...AGENTS_CHAT_ADDRESS} data-testid="review-handover-connect" className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'w-full')}>{t('connect')}</Link>
         <p className={SMALL}>{t('noAgent')}</p>
       </> : <>
-        <Button variant="primary" size="md" data-testid="review-handover-start" className="w-full" waiting={agent === 'checking' || running !== null} onClick={runner.handOver}>{t(goesOn ? 'again' : 'press', { agent: agentName, count: next })}</Button>
+        <Button variant="primary" size="md" data-testid="review-handover-start" className="w-full" waiting={agent === 'checking' || running !== null} onClick={runner.handOver}>{t(hasReadSome ? 'again' : 'press', { agent: agentName, count: next })}</Button>
         <p className={SMALL}>{running ? t('otherRuns', { name: running.roundName }) : t('sends', { count: next, agent: agentName })}</p>
       </>}
   </div>;

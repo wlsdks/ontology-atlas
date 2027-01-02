@@ -217,6 +217,14 @@ test("a person answers while the agent reads, leaves, comes back and stops it", 
   expect(talks.working).toBeUndefined();
 });
 
+test("a first press that read nothing is offered again as a first one", async ({ page }) => {
+  const t = words("en", "changeBriefing.review");
+  await openReview(page, "en", () => "I could not read them.");
+  await page.getByTestId("review-handover-start").click();
+  await expect(page.getByTestId("review-handover")).toHaveAttribute("data-state", "unreadable", { timeout: 30_000 });
+  await expect(page.getByTestId("review-handover-start")).toHaveText(t("handover.press", { agent: "Claude Code", count: 10 }));
+});
+
 test("with main checked out the answers wait on a branch of their own", async ({ page }, testInfo) => {
   await openReview(page, "en", readsAll, { branch: "main", droppedAside: ["capabilities/basket.md"] });
   await expect(page.getByTestId("review-aside-dropped")).toContainText("corrected words of these documents were left out");
