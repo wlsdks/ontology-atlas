@@ -160,4 +160,6 @@ authority: `src/shared/config/mcp/mcp-server-launch.ts`. Gate:
 The one installation `forbidden.md` allows. All four conditions must hold: the
 user initiates it, sees the exact command first, it installs into an app-owned
 location, and the version is pinned. Downloading a Node runtime was approved in
-decision (89); any other runtime family needs a new record.
+decision (89); any other runtime family needs a new record. In Work a press may
+instead type the maker's own install command, shown whole first, into the
+person's terminal (`1dab2bce`): their own copy, neither pinned nor app-owned.

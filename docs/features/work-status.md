@@ -11,7 +11,7 @@ routes: [/work-status]
 **Work** answers, for one Git repository in the installed app: which agent
 needs me, what is each one doing and in which files, what keeps this computer
 busy, and what is not merged yet. It is also where a person
-hands a task to Claude Code.
+hands a task to Claude Code or to another agent.
 
 It has been Work since 2026-12-25 on a codebase folder's rail (`g w`), and was
 Monitor, Running, Agents and Workshop before; the route and the code keep the
@@ -41,6 +41,19 @@ on the right, under
   the project open on is taken, and Atlas never changes it by itself. Where that one left the list the choice says
   **Choose account**, and Start waits until one is picked. Codex starts in the terminal, not as a task. Where
   Claude Code is not installed the choice says **Install an agent** and leads to Agents.
+- **Another agent does it.** The same list holds GitHub Copilot, OpenCode (from version 2) and Antigravity where the usual folders of programs have them,
+  in two groups: agents that tell when they end or ask, and agents a person has to look at. **Other agents** finds the rest
+  by name. One of the three that is not here shows its maker's install command; a press runs it in the project's terminal
+  below, and once it is there the task is set to it. Every other one says why Atlas does not start it: its terms may forbid
+  it, were not read, or nobody has built it yet; **Terminal only** is the way left. The agent is started as its maker ships it and stays the
+  task's for good. Its terminal is the stage; Atlas reads only what the agent reports of itself there, so the row says at
+  work, waits for your OK, an answer or a sign-in, done or failed, asks to look at the terminal until Copilot tells its first state, and says **State unknown** where another
+  told nothing, with its last output and the last file change beside it. It never says done by itself. After a done the card offers the project's own checks in a new
+  tab, since nobody can tell whether any ran. Done and a wait of five minutes come as a notice on macOS. What it does not have:
+  the conversation view, a report, rule versions, plan use, undo by task, and words typed into its line; those are copied, notes
+  on lines too, also where it ended. **Quit when agents finish** waits for as long as one of them is open
+  (`src-tauri/crates/agent-programs/src/plain_agents.rs`, `model/talk/told-standing.ts`, `ui/work/other-agent/`,
+  `ui/work/new-worktree/agent/`; record `1dab2bce`). No real run of the three was tried yet: the tests use a stand-in.
 - **Recent work.** Under the box stands what was worked on in the project, the newest first and a task that changed nothing last. **To continue** lists tasks at
   rest whose commits the base branch lacks, tickets closed with points nobody settled, and worktrees whose branch has commits it lacks;
   **Finished** lists tasks the base branch has, and tickets it took in the last three days. Each work stands once: a task for

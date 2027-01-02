@@ -194,7 +194,8 @@ brings the old way back: there closing quits Atlas.
   and its page goes once none of them is left. The idle conversation of the agent that runs on an API key
   or a local model goes with the page.
 - **Schedules** of the folder that was open still run, unseen.
-- **A long wait.** A session that waits for five minutes is told once, by a notice that names its project.
+- **A long wait.** A session that waits for five minutes is told once, by a notice that names its project. So is the agent of
+  a task that only its terminal hears, as Copilot, by what it reported there; the panel does not list that one.
   None is sent while Atlas is in front, nor with **Settings › Notifications** off for waits or for the
   system.
 - **The end of a task.** An agent of a task that Atlas started tells of each turn itself, Codex too. Once one has rested

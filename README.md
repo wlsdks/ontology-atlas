@@ -35,7 +35,7 @@
 
 Tasks and the chat run on macOS, Linux and Windows. On Windows neither has been tried with a real agent yet: automated tests have run them with a stand-in. See [what works where](#what-works-where).
 
-Tools like this are often called agentic development environments (ADEs). Atlas gives tasks to Claude Code only. Codex also runs in its chat, the other agents you have installed start in a terminal inside Work, and any agent can reach the map over MCP.
+Tools like this are often called agentic development environments (ADEs). Atlas gives tasks to Claude Code, and to GitHub Copilot, OpenCode and Antigravity, which show less: the changed files and what they report themselves, no checks and no report. Codex runs in its chat, the other agents you have installed start in a terminal inside Work, and any agent can reach the map over MCP.
 
 ## What you do with it
 
