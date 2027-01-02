@@ -212,7 +212,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
     mark: <StateGlyph glyph={resumes.isSlow ? 'waits' : 'works'} />,
     isStarting: true,
     onStart,
-  } : !ended || copy || place || isElsewhere || !(task.canContinue || isStarting) ? null : {
+  } : ended && isElsewhere && !copy && !place ? { says: refused ?? endedWords, word: null, isStarting: false, onStart } : !ended || copy || place || isElsewhere || !(task.canContinue || isStarting) ? null : {
     says: refused ?? account?.text ?? unusableRules ?? (isStarting ? t('agentOpens', { program }) : resumes ? endedWords : t('rests')),
     word: account?.door ? ofAccount('tryAgain') : needsTheFoldersRules ? ofRules('onFolder') : rulesRefused ? ofRules('tryAgain') : t('continue'),
     more: account?.door ? <AgentsLink door={account.door} /> : rulesRefused && !needsTheFoldersRules ? onFoldersRules : resumes ? lookThere : undefined,

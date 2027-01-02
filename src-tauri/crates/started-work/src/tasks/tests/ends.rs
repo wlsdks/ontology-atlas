@@ -10,9 +10,10 @@ use terminal_host::HearsTalk;
 
 use super::*;
 use crate::checks_seen::{CheckOutcome, HeardOf};
-use crate::report::{AgentTold, Section, Whole};
+use crate::report::AgentTold;
 use crate::tasks::ends::OfTask;
 use crate::what_came::{HowItEnded, Settled, Since, StillRuns, WhyStopped};
+use agent_talk::report::{Section, Whole};
 
 const REPORT: &str = "All links work.\n\n**Did:**\n- Fixed `src/login.ts`\n\n**Decided:**\n- None\n\n\
 **Left out:**\n- The old page\n\n**Not checked:**\n- Safari";

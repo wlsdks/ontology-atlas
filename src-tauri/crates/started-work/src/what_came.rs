@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use crate::report::{AgentTold, Form, KeptWords, Whole, short_of};
+use crate::report::{AgentTold, Form, KeptWords, short_of};
+use agent_talk::report::Whole;
 
 /// Of one end of one task and no later one, also after a restart.
 #[wire(output)]

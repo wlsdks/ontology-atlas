@@ -23,8 +23,6 @@ export interface WhatCameBlockProps {
   isBack?: boolean;
   /** That agent is at a turn now. */
   isWorking?: boolean;
-  /** The conversation beside it shows the agent's last words, so the same words begin folded here. */
-  isSaidBeside?: boolean;
   /** Whose words they are. */
   nowMs: number;
   /** The files that can be opened from the words. */
@@ -40,15 +38,14 @@ export function WhatCameBlock(props: WhatCameBlockProps) {
   return <OneEnd key={props.end.came.id} {...props} />;
 }
 
-function OneEnd({ end: { came, report: asked }, isBack = false, isWorking = false, isSaidBeside = false, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
+function OneEnd({ end: { came, report: asked }, isBack = false, isWorking = false, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
   const t = useTranslations('workStatus.startWork.came');
   const { id, told } = came;
   const lines = qualifiersOf(came, asked);
-  const isRepeated = isSaidBeside && told.kind === 'words';
   const [pressed, setPressed] = useState<boolean | null>(null);
-  const isOpen = pressed ?? (came.settled !== 'put-away' && !isRepeated);
+  const isOpen = pressed ?? (came.settled !== 'put-away');
   const [isRead, setIsRead] = useState(came.settled !== 'not');
-  useReadInSight((isOpen || isRepeated) && !isRead, () => {
+  useReadInSight(isOpen && !isRead, () => {
     setIsRead(true);
     onSettle(id, 'read');
   });
@@ -75,12 +72,11 @@ function OneEnd({ end: { came, report: asked }, isBack = false, isWorking = fals
           </IconButton>
         ) : null}
       </div>
-      {(isOpen && hasMore) || (isRepeated && lines.length > 0) ? (
+      {isOpen && hasMore ? (
         <FadingScroller testId="work-came-text" className="select-text break-keep px-4 pb-3.5 text-body leading-body wrap-anywhere">
-          {/* What Atlas adds, such as that it did not finish, is said nowhere else: it stands while the words are folded. */}
-          {lines.length > 0 ? <div data-testid="work-came-lines" className={cn('text-[color:var(--color-text-primary)]', isOpen && told.kind !== 'nothing' && 'pb-2.5')}>{lines.map((line) => <p key={line}>{line === 'went-on' ? (isWorking ? t('line.works-on') : wentOnWords) : t(`line.${line}`)}</p>)}</div> : null}
+          {lines.length > 0 ? <div data-testid="work-came-lines" className={cn('text-[color:var(--color-text-primary)]', told.kind !== 'nothing' && 'pb-2.5')}>{lines.map((line) => <p key={line}>{line === 'went-on' ? (isWorking ? t('line.works-on') : wentOnWords) : t(`line.${line}`)}</p>)}</div> : null}
           {told.kind === 'report' ? <Sections report={told.report} files={files} titleOf={titleOf} /> : null}
-          {isOpen && told.kind === 'words' ? <Words text={told.text} files={files} titleOf={titleOf} /> : null}
+          {told.kind === 'words' ? <Words text={told.text} files={files} titleOf={titleOf} /> : null}
         </FadingScroller>
       ) : null}
     </section>

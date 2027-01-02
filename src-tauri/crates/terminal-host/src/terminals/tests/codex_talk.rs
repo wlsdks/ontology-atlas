@@ -249,6 +249,26 @@ fn how_a_command_ended_is_read_where_codex_keeps_it() {
     until_shown(&panel, &lines, &[None]);
 }
 
+/// The file is looked at a few times a second, so the hook is heard first as a rule.
+#[test]
+fn a_command_that_its_hook_called_over_fails_by_the_file_behind_it() {
+    let turn = Turn { of: "t1" };
+    let failed = turn.item(&json!({
+        "type": "CommandExecution", "id": "c1", "command": ["/bin/zsh", "-lc", "test"], "cwd": "/work",
+        "parsed_cmd": [], "source": "agent", "status": "failed", "aggregated_output": "no",
+    }));
+    let panel = runs(&[
+        turn.asks("look"),
+        turn.calls("PreToolUse", "c1", "test"),
+        turn.calls("PostToolUse", "c1", "test"),
+        waits_for("heard"),
+        failed,
+    ]);
+    until_shown(&panel, &["person: look", "test Done"], &[None]);
+    fs::write(panel.home().join("heard"), "").unwrap();
+    until_shown(&panel, &["person: look", "test Failed"], &[None]);
+}
+
 /// Nothing says it at the end of a turn, and whoever closes the terminal is told what still runs in it.
 #[test]
 fn a_command_in_the_background_runs_on_until_codex_s_own_file_ends_it() {

@@ -69,7 +69,7 @@ it('waits until all that stood is told again, not for its first line', () => {
   expect([one.talk.read().isStandIn, words(one)]).toEqual([true, ['p', 'w']]);
   one.tell({ ...before, stands: 'no-turn', lines: [before.lines[0]!, lineOf('s', ran('ls'))] });
   expect(one.talk.read().isStandIn, 'a step is no word').toBe(true);
-  one.tell({ ...before, stands: 'no-turn', lines: [before.lines[0]!, lineOf('w', { kind: 'words', text: '', shown: null, heard: { kind: 'growing' } })] });
+  one.tell({ ...before, stands: 'no-turn', lines: [before.lines[0]!, lineOf('w', { kind: 'words', text: '', shown: null, told: null, heard: { kind: 'growing' } })] });
   expect(one.talk.read().isStandIn, 'the last answer is still empty').toBe(true);
   one.tell({ ...before, stands: 'no-turn' });
   expect(one.talk.read().isStandIn).toBeUndefined();

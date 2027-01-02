@@ -1402,7 +1402,25 @@
     },
     "files": "{count, number} 个文件",
     "before": "之前的 {count, number} 步",
-    "outputGone": "内容没有保留下来。"
+    "outputGone": "内容没有保留下来。",
+    "allowed": "已允许",
+    "line": {
+      "label": "所做的工作",
+      "readOne": "已读取 {file}",
+      "changedOne": "已修改 {file}",
+      "ran": "已运行 {check}",
+      "failed": "{what} 失败",
+      "allowed": "已允许 {what}",
+      "denied": "已拒绝 {what}",
+      "what": {
+        "command": "命令",
+        "change": "修改文件",
+        "tool": "工具",
+        "plan": "计划"
+      },
+      "answered": "已回答问题",
+      "waits": "等待你回答"
+    }
   },
   "pass": {
     "copy": "复制",

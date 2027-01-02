@@ -315,6 +315,7 @@ impl Talk {
             let body = LineBody::Words {
                 text: String::new(),
                 shown: None,
+                told: None,
                 heard: HowHeard::Growing,
             };
             self.rows.add(at, of.clone(), Some(turn.clone()), body);
@@ -368,6 +369,7 @@ impl Talk {
         let body = LineBody::Words {
             text,
             shown: None,
+            told: None,
             heard,
         };
         self.rows.became(place, turn, body);
@@ -396,8 +398,11 @@ impl Talk {
             }) => {
                 // A refusal can lose to the answer in the agent's own place.
                 let ran_after_all = *before == StepState::Refused && has_run(state);
-                let is_end_news =
-                    !begins && *before != state && (ran_after_all || !is_told(*before));
+                // A hook may call every command done. The program's own file, often later, says which failed.
+                let failed_after_all = *before == StepState::Done && state == StepState::Failed;
+                let is_end_news = !begins
+                    && *before != state
+                    && (ran_after_all || failed_after_all || !is_told(*before));
                 let is_start_news = begins && started_at.is_none();
                 let (state, ended_at) = if is_end_news {
                     (state, ended_now)

@@ -1402,7 +1402,25 @@
     },
     "files": "파일 {count, number}개",
     "before": "앞서 한 일 {count, number}개",
-    "outputGone": "내용이 남아 있지 않아요."
+    "outputGone": "내용이 남아 있지 않아요.",
+    "allowed": "허용함",
+    "line": {
+      "label": "한 일",
+      "readOne": "{file} 읽음",
+      "changedOne": "{file} 바꿈",
+      "ran": "{check} 돌림",
+      "failed": "{what} 실패",
+      "allowed": "{what} 허용함",
+      "denied": "{what} 거절함",
+      "what": {
+        "command": "명령",
+        "change": "파일 바꾸기",
+        "tool": "도구",
+        "plan": "계획"
+      },
+      "answered": "질문에 답함",
+      "waits": "답을 기다림"
+    }
   },
   "pass": {
     "copy": "복사",

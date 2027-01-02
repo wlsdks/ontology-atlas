@@ -26,7 +26,6 @@
     "nothing-holds": "{program} 没有向 Atlas 传来任何消息，Atlas 无法让它遵守此消息允许的范围，所以没有发送。它的钩子可能已关闭，或尚未被信任。",
     "left-to-the-person": "转自其他任务的文字，尚未发送。"
   },
-  "me": "我",
   "readsNext": "写下它接下来要读的话",
   "showOriginal": "显示原文",
   "originalShown": "已显示原文。"

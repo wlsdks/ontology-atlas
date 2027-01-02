@@ -1402,7 +1402,25 @@
     },
     "files": "{count, number}ファイル",
     "before": "これより前の作業{count, number}件",
-    "outputGone": "内容は残っていません。"
+    "outputGone": "内容は残っていません。",
+    "allowed": "許可",
+    "line": {
+      "label": "行った作業",
+      "readOne": "{file}を読み取り",
+      "changedOne": "{file}を変更",
+      "ran": "{check}を実行",
+      "failed": "{what}が失敗",
+      "allowed": "{what}を許可",
+      "denied": "{what}を拒否",
+      "what": {
+        "command": "コマンド",
+        "change": "ファイルの変更",
+        "tool": "ツール",
+        "plan": "計画"
+      },
+      "answered": "質問に回答",
+      "waits": "回答待ち"
+    }
   },
   "pass": {
     "copy": "コピー",
