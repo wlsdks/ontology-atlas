@@ -56,12 +56,8 @@ export function CannotTellFiles({ files, blocked, undoing, heldBackWords, onUndo
   const stuck = files.filter((file) => !file.undone && !file.canGoBack);
   const offered = toCheck.filter((file) => file.canGoBack);
   const isWhole = showsAll || files.length <= ALL_SHOWN_UP_TO;
-  let room = isWhole ? files.length : SHOWN_AT_FIRST;
-  const partsOf = (part: readonly FileToCheck[]) => byWhy(part).flatMap(([why, ofIt]) => {
-    const shown = ofIt.slice(0, room);
-    room -= shown.length;
-    return shown.length > 0 ? [{ why, shown }] : [];
-  }).map(({ why, shown }) => (
+  const room = isWhole ? files.length : SHOWN_AT_FIRST;
+  const partsOf = (part: readonly FileToCheck[]) => byWhy(part).map(([why, shown]) => (
     <div key={why} className="flex flex-col">
       <p className={NOTE}>{t(`why.${why}`)}</p>
       <ul className="flex list-none flex-col">
@@ -74,9 +70,9 @@ export function CannotTellFiles({ files, blocked, undoing, heldBackWords, onUndo
   return (
     <section aria-label={toCheck.length > 0 ? heading : stuckHeading} data-testid="agent-undo-cannot-tell" className="flex flex-col gap-1.5 border-t border-[color:var(--color-divider)] pt-2">
       {toCheck.length > 0 ? <AllAtOnce key={offered.map(({ changes }) => changes[0].id).join(',')} heading={heading} files={offered} blocked={blocked} onUndo={onUndo} /> : null}
-      {partsOf(toCheck)}
+      {partsOf(toCheck.slice(0, room))}
       {stuck.length > 0 ? <p data-testid="agent-undo-cannot-go-back" className={cn(HEADING, 'flex min-h-7 items-center')}>{stuckHeading}</p> : null}
-      {partsOf(stuck)}
+      {partsOf(stuck.slice(0, Math.max(0, room - toCheck.length)))}
       {isWhole ? null : (
         <button type="button" data-testid="agent-undo-cannot-tell-more" onClick={() => setShowsAll(true)} className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'self-start tracking-label' })}>
           {t('showMore', { count: files.length - SHOWN_AT_FIRST })}
