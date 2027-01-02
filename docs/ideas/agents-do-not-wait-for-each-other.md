@@ -9,8 +9,8 @@ description: "Atlas could give the agents it starts one turn to compile, held on
 
 # Agents do not wait for each other
 
-**In one minute.** A person gives work to several agents, and the work takes hours although the computer
-is nearly idle: one agent's tests wait for a clock or for Git, and the others wait for that agent. We
+**In one minute.** A person gives work to several agents, and the agents spend much of the time waiting for
+each other: one tests, and the others may not even compile until it is done. We
 found this in our own repository, removed most of it with scripts, and ask what of it Atlas can give to
 everybody.
 
@@ -32,7 +32,7 @@ of the repository.
 ## Person and moment
 
 A developer with four agents on one Mac comes back after an hour. Two agents say "waiting for the build".
-The fans are quiet. They cannot see who waits for whom, or that the one in front only waits for a clock.
+They cannot see who waits for whom, or that the one in front stopped compiling long ago.
 
 Observed on one computer, the owner's, on 2027-01-02. Nobody else has been watched.
 
@@ -40,7 +40,7 @@ Observed on one computer, the owner's, on 2027-01-02. Nobody else has been watch
 
 | Cause | Measured | What our scripts do now |
 |---|---|---|
-| The turn lasted as long as the whole command, tests included | Of the time it was held, 29% was compiling; the rest used 0.5 to 3.3 of 18 cores | The turn ends with the build, and tests run beside the next build while there is room |
+| The turn lasted as long as the whole command, tests included | Of the time it was held, about a third was compiling | The turn ends with the build, and tests run beside the next build while there is room |
 | Who came first did not go first | A step was overtaken by one that came minutes later | A line |
 | An agent was asked to check the other agents' changes too | 35 packages tested, 2 of them its own | It compares with the branch the works are joined in |
 | A run stopped at the first failure | 58 of 99 runs, with a median of 16 checks not run | One run lists every failure |

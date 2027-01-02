@@ -80,9 +80,9 @@ export function shareOfMachine(env = process.env, cores = availableParallelism()
   return Object.fromEntries(Object.entries(shares).filter(([name]) => !env[name]).map(([name, count]) => [name, String(count)]));
 }
 
-/** What a Rust step uses beside its build, which has a turn of its own: 0.5 to 3.3 cores were measured. */
-export const TESTS_ALONE_NEED = 2;
-const needsOf = (command) => (/\bcargo\b|\brust:test\b/.test(command) ? TESTS_ALONE_NEED : Math.floor(availableParallelism() / DEFAULT_SLOTS));
+/** What the tests of a Rust step use, by the use of the whole computer; its build has a turn of its own. */
+const RUST_TESTS_NEED = 5;
+const needsOf = (command) => (/\bcargo\b|\brust:test\b/.test(command) ? RUST_TESTS_NEED : Math.floor(availableParallelism() / DEFAULT_SLOTS));
 
 /** A browser or timing step measures frames, so it keeps the priority of ordinary work. */
 export const measuresTime = (command) => /\bplaywright\b|\bperf\b/.test(command);
