@@ -14,9 +14,9 @@ is a tile of its own on the rail, among what is set up, and `g x`. It stands in
 the installed app on macOS alone, since load is read nowhere else; an
 address opened on another system says so.
 
-Three views stand in the title bar: **At a glance**, **Ports** and **Clean up**. The page
+Four views stand in the title bar: **At a glance**, **Checks**, **Ports** and **Clean up**. The page
 opens at a glance the first time and then on the view left last. The address names the
-view (`?view=overview`, `ports` or `clean-up`), and changing it adds no step to Back.
+view (`?view=overview`, `checks`, `ports` or `clean-up`), and changing it adds no step to Back.
 `table` is the first one with all programs listed; `chart`, a view of its own until
 2026-12-30, opens the first one with the same session, unit, span and moment.
 
@@ -51,6 +51,8 @@ seconds or more whose kind is known (tests, a build), a ring for a commit, a dia
 step that failed, each with its word where there is room, an amber line while it waits. Two or more sessions that did nothing for
 ten minutes, left nothing running and wait for nobody share one row, which a press opens.
 The count of those that wait is a press too: it opens the one that waited longest, then the next.
+A check that waits for its turn says so in its row and its lane, in grey, and never that it runs; how many
+wait is a press that leads to [Checks](#checks).
 
 **Agents in other folders** and **Programs** are only read, so their boxes lie lower than the
 sheet. Of the agents five have a row. macOS, which is what no row holds, and the
@@ -72,9 +74,9 @@ arrows move the moment, with Shift by a minute, Home and End jump, Escape lets g
 what runs, commands that ended or failed, files changed, commits, sessions that went
 quiet, servers that started or stopped, and the highest moment. A server that stopped while nobody
 looked gives both times. Every feed gives the time a thing ended,
-and **now** for what still runs. A command that ended is never said to
-have passed: Atlas knows that the step ended without an error, and a test piped into another command
-ends so when it fails. A press opens the session at that moment, or [Ports](#ports) with
+and **now** for what still runs. A command is said to have passed only where
+its end proves it. Any other that ended without an error is said to have ended: a test piped into another
+command ends so when it fails. A press opens the session at that moment, or [Ports](#ports) with
 that server.
 
 With a session opened the area says its tool, branch and age, what it asks, the kinds of program
@@ -142,8 +144,38 @@ redrawn. Without one a neutral sign stands there.
 
 The load as [Work](./work-status.md#load) does, and with it Work's list of
 worktrees, sessions and their steps. No file is watched for this page. Git is asked
-what changed in the worktrees only while At a glance, whose lanes mark commits, is open: each worktree
+what changed in the worktrees only while At a glance, whose lanes mark commits, or Checks is open: each worktree
 once as it opens, one at a time, and then at most six reads a minute for all of them.
+
+## Checks
+
+Where several agents share one turn for their tests, each that waits looks as if it hung. This view says whose
+check runs, who waits and since when, and whether the last result of every other session still holds. A check is
+a test, a type check, a lint or a build. Each session stands in one group:
+
+| Group | Who stands there | What its row says |
+|---|---|---|
+| **Checks to look at** | a failure its session went quiet on, or a check that used no CPU for five minutes while nobody waits for it | how long |
+| **Checking now** | a check that has its turn or needs none | its cores now and since it began, for how long, and a dashed mark where the same command ended when it last passed |
+| **Waiting for their turn** | who waits behind a lock program, the longest first | for how long, as a bar. Whose turn is next nobody knows, so nothing says it |
+| **Changed again after the check** | the last result is of older files | passed, failed or ended, when, and the files |
+| **Unchanged since the check** | the last result still holds | the same, and what the session does |
+| **No check on record** | no check was seen, or not what came after it | what the session does |
+
+Over those that wait stands that they are not stuck. Where the check in front used no CPU for five minutes that
+line gives way to a warning. With one session alone its own earlier checks stand there instead of the groups.
+
+A press opens a session in the area: for a check that waits, whose checks ran and ended meanwhile; for one that
+runs, its command, start, waiting, memory and last time; for one that ended, its result and what came after.
+**Open session** leads to Work. Until one is pressed the area shows the first row, and Escape goes back to that.
+
+Only a check behind `lockf`, the lock program of macOS, is known to wait. One that waits in another way, as
+Cargo does for its own lock, stands under **Checking now** with no CPU in use. Steps are known for Claude Code;
+a session of Codex stands under **No check on record**. How many tests failed is not read.
+
+What ended and which files changed after it stay in the page's memory for as long as Atlas runs, since a check
+may wait for longer than steps are held. Where the page was hidden for longer than that, nothing is claimed of
+what it missed, unless Git shows that nothing changed.
 
 ## Ports
 
@@ -297,5 +329,7 @@ A worktree put back has no size, since its build output did not come back.
 | The sizes of one were too old to press | **Size changed** on it while it is measured again, beside what came of the rest; then its new amount and a press for it |
 | The fetch failed | **Could not reach origin**, and the page as it was |
 | The disk is not told | what is merged and what stays, without figures; no build cache to clear |
+| No check runs | **No check is running** over the results of the sessions |
+| The steps read is off | Checks says so, with **Turn on** |
 | The ports were not read | the box of servers says so, no app is listed, and the common ports are still tried |
 | Windows, Linux | no tile; the address says that load is not read there |

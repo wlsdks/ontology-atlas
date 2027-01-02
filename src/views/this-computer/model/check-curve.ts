@@ -1,0 +1,28 @@
+import { LEFT_AFTER_MS, type CurvePoint } from '@/widgets/work-monitor';
+
+/** The drawing of a check's cores, in a box of this size that is stretched to its place. */
+export const CURVE = { width: 1000, height: 100 };
+/** The line never touches the upper edge, where the words stand. */
+const ROOM_OVER = 1.45;
+const LEAST_TOP = 1;
+
+/** One scale for all that are shown, so that one of more cores stands higher. */
+export const topOf = (curves: readonly (readonly CurvePoint[])[]): number => Math.max(LEAST_TOP, ...curves.flat().map(({ cores }) => cores)) * ROOM_OVER;
+
+/** From `fromMs` to `toMs`, a line for each stretch that was read and the ground under it. O(points). */
+export function curvePaths(curve: readonly CurvePoint[], { fromMs, toMs }: { fromMs: number; toMs: number }, top: number): { line: string; ground: string }[] {
+  const stretches: CurvePoint[][] = [];
+  for (const point of curve) {
+    // While it waited it used nothing of its own.
+    if (point.atMs < fromMs) continue;
+    const last = stretches.at(-1);
+    if (last && point.atMs - last.at(-1)!.atMs <= LEFT_AFTER_MS) last.push(point);
+    else stretches.push([point]);
+  }
+  const x = (atMs: number) => Math.min(CURVE.width, Math.max(0, (CURVE.width * (atMs - fromMs)) / Math.max(1, toMs - fromMs)));
+  const y = (cores: number) => CURVE.height - 1 - ((CURVE.height - 1) * cores) / top;
+  return stretches.filter((points) => points.length > 1).map((points) => {
+    const line = points.map(({ atMs, cores }, index) => `${index === 0 ? 'M' : 'L'}${x(atMs).toFixed(1)} ${y(cores).toFixed(1)}`).join('');
+    return { line, ground: `${line}L${x(points.at(-1)!.atMs).toFixed(1)} ${CURVE.height}L${x(points[0]!.atMs).toFixed(1)} ${CURVE.height}Z` };
+  });
+}

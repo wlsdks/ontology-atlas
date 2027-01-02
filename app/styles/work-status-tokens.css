@@ -46,6 +46,19 @@
   }
 }
 
+/* The rows of checks on the page of this computer: what ran, how it stands, a time, and its lane. Under 860 px the kind goes under the name. */
+@utility check-columns {
+  display: grid;
+  align-content: center;
+  align-items: center;
+  padding-inline: 20px 14px;
+  grid-template: "sign name kind state time . lane" / 30px 232px 116px 104px 62px 20px minmax(0, 1fr);
+
+  @container list (width < 860px) {
+    grid-template: "sign name state time . lane" "sign kind state time . lane" / 30px 168px 96px 56px 16px minmax(0, 1fr);
+  }
+}
+
 /*
  * One set of columns for every row of the page of this computer, its heads and its chart, so that they share their
  * edges. In a box under 860 px the second fact goes under the name.

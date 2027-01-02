@@ -286,10 +286,10 @@ export type MonitorSearch = ScreenSearch<typeof monitorFields>;
 export const monitorSearch = screenSearch(monitorFields);
 
 /**
- * The page of this computer: at a glance, who has which port, what can go from the disk. `table` is the first with
+ * The page of this computer: at a glance, whose checks run and wait, who has which port, what can go from the disk. `table` is the first with
  * every program listed; `chart`, a view of its own until 2026-12-30, is an older name of the first.
  */
-export const COMPUTER_VIEWS = ["overview", "chart", "ports", "clean-up", "table"] as const;
+export const COMPUTER_VIEWS = ["overview", "checks", "chart", "ports", "clean-up", "table"] as const;
 
 const computerFields = {
   view: oneOf(COMPUTER_VIEWS),
@@ -301,7 +301,7 @@ const computerFields = {
 };
 
 /**
- * This computer's query: the view (absent: the one left last); at a glance the opened session, the unit, the
+ * This computer's query: the view (absent: the one left last); at a glance and in Checks the opened session, at a glance the unit, the
  * minutes shown and the moment the crosshair holds; in Ports the opened port.
  */
 export type ComputerSearch = ScreenSearch<typeof computerFields>;

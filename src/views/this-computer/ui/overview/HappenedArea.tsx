@@ -6,7 +6,7 @@ import { SessionTile, type MonitorSession } from '@/widgets/work-monitor';
 
 import type { Unit } from '../../model/chart-choice';
 import { clockMinute } from '../../model/clock';
-import type { Going, Happened } from '../../model/happened';
+import type { Happened, OnNow } from '../../model/happened';
 import type { Story } from '../../model/story';
 import { AreaBody, AreaHead, Card, FeedCard } from '../frame/AreaParts';
 import { QUIET } from '../frame/Box';
@@ -45,11 +45,11 @@ export function HappenedArea({ story, unit, minutes, nowMs, ended: over, onSessi
   const { going, happened } = story;
   const command = (line: { words: readonly string[] }): FeedEvent['detail'] => ({ text: line.words.join(' '), face: 'command' });
 
-  const goingEvent = (event: Going, index: number): FeedEvent => {
+  const goingEvent = (event: OnNow, index: number): FeedEvent => {
     const { key, session, sinceMs } = event;
     return {
       key, time: index === 0 ? own('now') : '', mark: tileOf(session), took: work('age.for', { age: since(sinceMs, nowMs) }), onPress: () => onSession(session.key, sinceMs),
-      ...(event.is === 'waits' ? { title: work('timeline.wait'), tone: 'waits', detail: { text: session.name, face: 'words' } } : { title: own('running', { kind: t(`kind.${event.kind}`) }), detail: command(event.step.line) }),
+      ...(event.is === 'waits' ? { title: work('timeline.wait'), tone: 'waits', detail: { text: session.name, face: 'words' } } : { title: own(event.is === 'queued' ? 'waitsTurn' : 'running', { kind: t(`kind.${event.kind}`) }), detail: command(event.step.line) }),
     };
   };
   const happenedEvent = (event: Happened): FeedEvent => {
@@ -58,10 +58,11 @@ export function HappenedArea({ story, unit, minutes, nowMs, ended: over, onSessi
     const by = (session: MonitorSession) => ({ ...base, mark: tileOf(session), onPress: () => onSession(session.key, atMs) });
     switch (event.is) {
       case 'ended': {
-        const { step } = event;
-        const lastedMs = atMs - step.startedAtMs;
+        const { step, going } = event.did;
+        const over = going?.is === 'over' ? going : { beganAtMs: step.startedAtMs, outcome: step.failed ? 'failed' as const : 'ended' as const };
+        const lastedMs = atMs - over.beganAtMs;
         const kind = step.line.kind === null ? own('command') : t(`kind.${step.line.kind}`);
-        return { ...by(event.session), ...ended(kind, step.failed), detail: command(step.line), took: lastedMs < 1000 ? undefined : took(lastedMs) };
+        return { ...by(event.session), ...ended(kind, over.outcome), detail: command(step.line), took: lastedMs < 1000 ? undefined : took(lastedMs) };
       }
       case 'changed':
         return { ...by(event.session), title: own('changedFile'), detail: { text: event.file, face: 'file', after: event.more > 0 ? own('andMore', { count: event.more }) : undefined } };

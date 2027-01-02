@@ -1,5 +1,5 @@
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
-import { factsOf, sumOf, type Facts, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
+import { factsOf, NO_CHECKS, sumOf, type CheckRecord, type Facts, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
 
 import { BOX_PADDING, STRIP } from './heights';
 
@@ -13,9 +13,9 @@ export interface SessionGroups {
   quiet: readonly SessionFacts[];
 }
 
-/** `chosen` never folds. */
-export function sessionGroupsOf(sessions: readonly SessionFacts[], nowMs: number, chosen: string | null = null): SessionGroups {
-  const isQuiet = ({ session, commands, quietSinceMs }: SessionFacts) => session.key !== chosen && commands.length === 0 && quietSinceMs !== null && nowMs - quietSinceMs >= QUIET_AFTER_MS;
+/** Neither `chosen` folds nor a session whose check runs or waits for its turn, however long it is silent. */
+export function sessionGroupsOf(sessions: readonly SessionFacts[], nowMs: number, chosen: string | null = null, checks: CheckRecord = NO_CHECKS): SessionGroups {
+  const isQuiet = ({ session, commands, quietSinceMs }: SessionFacts) => session.key !== chosen && commands.length === 0 && (checks.get(session.key)?.running.length ?? 0) === 0 && quietSinceMs !== null && nowMs - quietSinceMs >= QUIET_AFTER_MS;
   const quiet = sessions.filter(isQuiet);
   return quiet.length < FOLDED_FROM ? { active: sessions, quiet: [] } : { active: sessions.filter((each) => !isQuiet(each)), quiet };
 }

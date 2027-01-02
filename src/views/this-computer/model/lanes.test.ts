@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { HeldHand } from '@/shared/lib/work-status/signals/step-trail';
 import type { StepKind, TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 import type { MonitorSession, PortLine } from '@/widgets/work-monitor';
+import { checkKeyOf, NO_CHECKS } from '@/widgets/work-monitor/model/checks/check-record';
 import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 
 import { commitsMade } from './commits';
@@ -25,7 +26,7 @@ const step = (line: string, fromAgoS: number, toAgoS: number | null, patch: Part
   ...patch,
 });
 const stepsBy = (...all: [session: MonitorSession, steps: TrailStep[]][]) =>
-  stepsOf(all.map(([session]) => session), new Map<string, HeldHand>(all.map(([{ agent }, steps]) => [`${agent.pid}:0`, { pid: agent.pid!, subagent: null, knownSinceMs: 0, steps }])));
+  stepsOf(all.map(([session]) => session), new Map<string, HeldHand>(all.map(([{ agent }, steps]) => [`${agent.pid}:0`, { pid: agent.pid!, subagent: null, knownSinceMs: 0, steps }])), NO_CHECKS);
 const ago = (atMs: number) => (NOW - atMs) / S;
 const [one, two] = [sessionOf(1), sessionOf(2)];
 
@@ -35,6 +36,18 @@ describe('a lane', () => {
   it('has a block for a test or a build of 20 s, and none for what is short, waits or has no kind', () => {
     const { blocks } = lane(one, [step('pnpm test', 500, 400), step('pnpm test', 300, 290), step('sleep 200', 300, 100), step('node serve.mjs', 90, 20), step('pnpm build', 40, null)]);
     expect(blocks.map(({ kind, fromMs, toMs }) => [kind, ago(fromMs), ago(toMs)])).toEqual([['test', 500, 400], ['build', 40, 0]]);
+  });
+
+  it('draws the time a check waited for its turn apart from the time it ran', () => {
+    const held = step('pnpm test', 500, null);
+    const known = { key: checkKeyOf(null, held), kind: 'test', words: 'pnpm test', startedAtMs: held.startedAtMs, cores: 1, memoryBytes: 1, idleFromMs: null, curve: [], processStartedAtMs: held.startedAtMs, waitedFromMs: NOW - 500 * S } as const;
+    const blocksOf = (cameAtMs: number | null) => {
+      const record = new Map([[one.key, { running: [{ ...known, cameAtMs, isWaiting: cameAtMs === null }], ended: [], edits: new Map(), seenFromMs: 0, seenToMs: NOW }]]);
+      const steps = stepsOf([one], new Map([['0', { pid: one.agent.pid!, subagent: null, knownSinceMs: 0, steps: [held] }]]), record);
+      return laneOf(one, steps, [], window).blocks.map(({ isWait, fromMs, toMs }) => [isWait, ago(fromMs), ago(toMs)]);
+    };
+    expect(blocksOf(null)).toEqual([[true, 500, 0]]);
+    expect(blocksOf(NOW - 200 * S)).toEqual([[true, 500, 200], [false, 200, 0]]);
   });
 
   it('keeps the longest of blocks at one time', () => {
@@ -62,7 +75,7 @@ describe('a lane', () => {
 
   it('writes a word with less room in its block before it loses it', () => {
     const at = (agoS: number) => NOW - agoS * S;
-    const block = (key: string, fromAgoS: number, toAgoS: number) => ({ key, kind: 'test' as const, fromMs: at(fromAgoS), toMs: at(toAgoS) });
+    const block = (key: string, fromAgoS: number, toAgoS: number) => ({ key, kind: 'test' as const, isWait: false, isNamed: true, fromMs: at(fromAgoS), toMs: at(toAgoS) });
     const words = laneWords({ signs: [], waits: null, commits: [], failures: [], blocks: [block('long', 900, 60), block('short', 45, 5), block('last', 3, 0)] }, window, 900, { kind: () => '테스트', commits: () => '', failed: '' });
     expect(words.map(({ key, place }) => [key, place])).toEqual([['long', 'inside'], ['short', 'inside']]);
   });
@@ -71,7 +84,7 @@ describe('a lane', () => {
     const at = (agoS: number) => NOW - agoS * S;
     const words = laneWords({
       signs: [], waits: null, failures: [at(600), at(695)],
-      blocks: [{ key: 'wide', kind: 'test', fromMs: at(900), toMs: at(700) }, { key: 'thin', kind: 'test', fromMs: at(500), toMs: at(480) }, { key: 'last', kind: 'test', fromMs: at(20), toMs: at(0) }],
+      blocks: [{ key: 'wide', kind: 'test', isWait: false, isNamed: true, fromMs: at(900), toMs: at(700) }, { key: 'thin', kind: 'test', isWait: false, isNamed: true, fromMs: at(500), toMs: at(480) }, { key: 'last', kind: 'test', isWait: false, isNamed: true, fromMs: at(20), toMs: at(0) }],
       commits: [{ atMs: at(470), count: 1 }],
     }, window, 900, { kind: () => 'Test', commits: () => 'Commit', failed: 'Failed' });
     const by = Object.fromEntries(words.map(({ key, x, place }) => [key, [place, Math.round(x)]]));
@@ -86,7 +99,7 @@ describe('a lane', () => {
 
 it('sets a mark on the edge of a block in the gap beside it, and leaves one with no gap where it is', () => {
   const at = (agoS: number) => NOW - agoS * S;
-  const block = (fromAgoS: number, toAgoS: number) => ({ key: `${fromAgoS}`, kind: 'test' as const, fromMs: at(fromAgoS), toMs: at(toAgoS) });
+  const block = (fromAgoS: number, toAgoS: number) => ({ key: `${fromAgoS}`, kind: 'test' as const, isWait: false, isNamed: true, fromMs: at(fromAgoS), toMs: at(toAgoS) });
   const places = markPlaces({ signs: [], waits: null, blocks: [block(900, 700), block(300, 200), block(195, 100), block(84, 50)], commits: [{ atMs: at(298), count: 1 }, { atMs: at(500), count: 1 }], failures: [at(700), at(198), at(85)] }, window, 900);
   expect([298, 500, 700, 198, 85].map((agoS) => Math.round(places.get(at(agoS))!))).toEqual([591, 400, 209, 702, 808]);
 });

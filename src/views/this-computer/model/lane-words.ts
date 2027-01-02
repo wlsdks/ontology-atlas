@@ -20,7 +20,8 @@ export interface LaneWord {
   key: string;
   text: string;
   x: number;
-  place: 'inside' | 'beside';
+  /** `onWait`: in a block of waiting, which is grey. */
+  place: 'inside' | 'onWait' | 'beside';
 }
 
 /** About how wide `text` is in the page's face: Han and kana take a whole em, Hangul less, a digit or letter some 0.6. */
@@ -84,12 +85,14 @@ export function laneWords(lane: Lane, { fromMs, toMs }: TimeWindow, width: numbe
     }
     return false;
   };
-  for (const { key, kind, ...block } of lane.blocks) {
+  for (const { key, kind, isWait, isNamed, ...block } of lane.blocks) {
+    if (!isNamed) continue;
+    const inside = isWait ? 'onWait' : 'inside';
     const text = wordsOf.kind(kind);
     const [from, to] = [x(block.fromMs), x(block.toMs)];
     const spare = to - from - textWidth(text, LABEL_PX);
-    if (spare >= 2 * INSIDE_PAD) words.push({ key, text, x: from + INSIDE_PAD, place: 'inside' });
-    else if (!place(key, text, from, to) && spare >= 2 * LEAST_INSIDE_PAD) words.push({ key, text, x: from + spare / 2, place: 'inside' });
+    if (spare >= 2 * INSIDE_PAD) words.push({ key, text, x: from + INSIDE_PAD, place: inside });
+    else if (!place(key, text, from, to) && spare >= 2 * LEAST_INSIDE_PAD) words.push({ key, text, x: from + spare / 2, place: inside });
   }
   for (const { atMs, count } of lane.commits) place(`commit:${atMs}`, wordsOf.commits(count), marks.get(atMs)! - RING, marks.get(atMs)! + RING);
   for (const atMs of lane.failures) place(`failure:${atMs}`, wordsOf.failed, marks.get(atMs)! - RING, marks.get(atMs)! + RING);

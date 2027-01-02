@@ -13,13 +13,13 @@ const ENDED_AT_MOST = 15;
 const MINUTE_MS = 60_000;
 
 /** Still so. */
-export type Going = { key: string; session: MonitorSession; sinceMs: number } & ({ is: 'waits' } | { is: 'runs'; step: SessionStep['step']; kind: StepKind });
+export type OnNow = { key: string; session: MonitorSession; sinceMs: number } & ({ is: 'waits' } | { is: 'runs' | 'queued'; step: SessionStep['step']; kind: StepKind });
 
 type ServerNamed = Pick<PortLine, 'ports' | 'folder' | 'script' | 'name'>;
 
 /** Over, at `atMs`. */
 export type Happened = { key: string; atMs: number } & (
-  | { is: 'ended'; session: MonitorSession; step: SessionStep['step'] }
+  | { is: 'ended'; session: MonitorSession; did: SessionStep }
   | { is: 'changed'; session: MonitorSession; file: string; more: number }
   | { is: 'commit'; session: MonitorSession | null; subject: string }
   | { is: 'quiet'; session: MonitorSession }
@@ -32,20 +32,22 @@ export type Happened = { key: string; atMs: number } & (
 
 const keyOf = ({ session, subagent, step }: SessionStep) => `${session.key}:${subagent ?? 0}:${step.seq}`;
 
-/** Who waits first, the longest first, then what runs. O(steps). */
-export function goingOn(sessions: readonly MonitorSession[], steps: readonly SessionStep[]): Going[] {
-  const bySince = (a: Going, b: Going) => a.sinceMs - b.sinceMs;
-  const waits = sessions.flatMap((session): Going[] => {
+/** Who waits for an answer first, the longest first, then what runs, then the checks that wait their turn. O(steps). */
+export function goingOn(sessions: readonly MonitorSession[], steps: readonly SessionStep[]): OnNow[] {
+  const bySince = (a: OnNow, b: OnNow) => a.sinceMs - b.sinceMs;
+  const waits = sessions.flatMap((session): OnNow[] => {
     const { ask, group } = session.agent;
     return session.endedAtMs === null && group === 'needsYou' && ask !== null ? [{ is: 'waits', key: `waits:${session.key}`, session, sinceMs: ask.sinceMs ?? 0 }] : [];
   });
-  const runs = steps.flatMap((each): Going[] => {
-    const { session, step } = each;
+  const commands = (which: 'waits' | 'runs') => steps.flatMap((each): OnNow[] => {
+    const { session, step, going } = each;
     const { kind } = step.line;
-    return kind !== null && step.endedAtMs === null && session.endedAtMs === null && isCommand(each) ? [{ is: 'runs', key: keyOf(each), session, sinceMs: step.startedAtMs, step, kind }] : [];
-  });
-  return [...waits.sort(bySince), ...runs.sort(bySince)];
+    return kind !== null && going?.is === which && session.endedAtMs === null && isCommand(each) ? [{ is: which === 'waits' ? 'queued' : 'runs', key: keyOf(each), session, sinceMs: going.sinceMs, step, kind }] : [];
+  }).sort(bySince);
+  return [...waits.sort(bySince), ...commands('runs'), ...commands('waits')];
 }
+
+const isRunningAt = ({ going }: SessionStep, atMs: number) => (going?.is === 'over' ? going.beganAtMs <= atMs && going.atMs >= atMs : going?.is === 'runs' && going.sinceMs <= atMs);
 
 /** Newest first, fifteen at most. `steps` newest first. O(steps + commits + ports). */
 export function happenedIn({ steps, commits, quiet, servers, endedServers, high }: {
@@ -76,7 +78,7 @@ export function happenedIn({ steps, commits, quiet, servers, endedServers, high 
         events.push(event);
       }
     }
-    if (hasFailedIn(each, window) || (line.kind !== null && isCommand(each) && endedAtMs !== null && isIn(endedAtMs))) events.push({ is: 'ended', key: keyOf(each), atMs: endedAtMs!, session, step });
+    if (hasFailedIn(each, window) || (each.going?.is === 'over' && isCommand(each) && isIn(each.going.atMs))) events.push({ is: 'ended', key: keyOf(each), atMs: each.overAtMs!, session, did: each });
   }
   for (const { hash, atMs, session, subject } of commits) events.push({ is: 'commit', key: `commit:${hash}`, atMs, session, subject });
   for (const { session, sinceMs } of quiet) if (isIn(sinceMs)) events.push({ is: 'quiet', key: `quiet:${session.key}`, atMs: sinceMs, session });
@@ -88,7 +90,7 @@ export function happenedIn({ steps, commits, quiet, servers, endedServers, high 
   }
   if (high) {
     const { atMs } = high.moment;
-    const ran = steps.find(each => each.session.key === high.holder?.key && each.step.line.kind !== null && isCommand(each) && each.step.startedAtMs <= atMs && (each.step.endedAtMs ?? Infinity) >= atMs);
+    const ran = steps.find(each => each.session.key === high.holder?.key && isCommand(each) && isRunningAt(each, atMs));
     events.push({ is: 'high', key: 'high', atMs, high, kind: ran?.step.line.kind ?? null });
   }
   return events.sort((a, b) => b.atMs - a.atMs).slice(0, ENDED_AT_MOST);

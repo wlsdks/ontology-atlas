@@ -1,12 +1,12 @@
 import type { LoadHistory } from '@/shared/lib/work-status/signals/load-history';
 import type { HeldHands } from '@/shared/lib/work-status/signals/step-trail';
 import type { PortRow } from '@/shared/lib/work-status/tauri-work-status';
-import { portLinesOf, type Monitor, type MonitorSession } from '@/widgets/work-monitor';
+import { portLinesOf, type CheckRecord, type Monitor, type MonitorSession } from '@/widgets/work-monitor';
 
 import type { Unit } from './chart-choice';
 import { commitsMade } from './commits';
 import { sessionsAlone } from './glance';
-import { goingOn, happenedIn, type Going, type Happened } from './happened';
+import { goingOn, happenedIn, type Happened, type OnNow } from './happened';
 import { laneOf, type Lane } from './lanes';
 import type { EndedServer } from './ports';
 import { highOf, momentsIn, recordOf, type High, type LoadRecord, type Moment, type TimeWindow } from './record';
@@ -24,20 +24,21 @@ export interface Story {
   moments: readonly Moment[];
   high: High | null;
   lanes: ReadonlyMap<string, Lane>;
-  going: readonly Going[];
+  going: readonly OnNow[];
   happened: readonly Happened[];
 }
 
 export interface Told extends Pick<Monitor, 'sessions' | 'activity'> {
   hands: HeldHands;
+  checks: CheckRecord;
   history: LoadHistory;
   ports: readonly PortRow[] | null;
   endedServers: readonly EndedServer[];
 }
 
 /** Made once a reading: what it takes goes with the steps held and with moments times sessions. */
-export function storyOf({ sessions, activity, hands, history, ports, endedServers }: Told, unit: Unit, window: TimeWindow): Story {
-  const steps = stepsOf(sessions, hands);
+export function storyOf({ sessions, activity, hands, checks, history, ports, endedServers }: Told, unit: Unit, window: TimeWindow): Story {
+  const steps = stepsOf(sessions, hands, checks);
   const commits = commitsMade({ sessions, activity }, window);
   const alone = sessionsAlone(sessions);
   const record = recordOf(history, sessions, unit, window);
@@ -56,9 +57,9 @@ export function storyOf({ sessions, activity, hands, history, ports, endedServer
 }
 
 /** The last things each of `sessions` did, at most `most`; none for one of which nothing is held. What it asks is no deed. */
-export function lastDeedsOf({ sessions, activity, hands }: Pick<Told, 'sessions' | 'activity' | 'hands'>, window: TimeWindow, most: number): ReadonlyMap<string, readonly Deed[]> {
+export function lastDeedsOf({ sessions, activity, hands, checks }: Pick<Told, 'sessions' | 'activity' | 'hands' | 'checks'>, window: TimeWindow, most: number): ReadonlyMap<string, readonly Deed[]> {
   const commits = commitsMade({ sessions, activity }, window);
-  return new Map(sessions.map((session) => [session.key, deedsOf(stepsOf([session], hands).filter(({ asked }) => !asked), most, commits.filter((made) => made.session?.key === session.key))] as const).filter(([, deeds]) => deeds.length > 0));
+  return new Map(sessions.map((session) => [session.key, deedsOf(stepsOf([session], hands, checks).filter(({ asked }) => !asked), most, commits.filter((made) => made.session?.key === session.key))] as const).filter(([, deeds]) => deeds.length > 0));
 }
 
 /** The tool uses of the 20 s that hold `atMs`. */

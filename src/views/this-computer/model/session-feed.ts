@@ -18,7 +18,7 @@ const NOT_OVER = Number.MAX_SAFE_INTEGER;
 /** `steps` and `commits` of one session as at most `most` deeds: what still runs first, then by when each ended. A failure and a step still asked stand alone. O(n log n). */
 export function deedsOf(steps: readonly SessionStep[], most: number, commits: readonly CommitMade[] = []): Deed[] {
   const all = [
-    ...steps.map((each) => ({ atMs: each.step.endedAtMs ?? NOT_OVER, each })),
+    ...steps.map((each) => ({ atMs: each.overAtMs ?? NOT_OVER, each })),
     ...commits.map((commit) => ({ atMs: commit.atMs, commit })),
   ].sort((a, b) => b.atMs - a.atMs);
   const deeds: Deed[] = [];

@@ -155,7 +155,7 @@ test.describe("This computer at a glance", () => {
     await open(page);
     const asked = async () => (await bridgeCalls(page)).invoked.filter(({ command }) => /file_pulse$|activity/.test(command) && !/pause|set_/.test(command)).length;
     await expect.poll(asked).toBeGreaterThan(0);
-    await page.getByTestId("computer-views").getByRole("tab").nth(1).click();
+    await page.getByTestId("computer-views").getByRole("tab", { name: "Ports" }).click();
     await moreReadings(page, 1);
     const before = await asked();
     await moreReadings(page, 2);

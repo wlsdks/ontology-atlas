@@ -14,16 +14,17 @@ const FIRST = { rows: 10_000, strips: 100, foot: 1 };
 export const LABEL = 'text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]';
 export const QUIET = 'text-body leading-body text-[color:var(--color-text-tertiary)]';
 
-/** What names a box, on the ground over it and nearer to it than to the box before. Heads of columns stand in `children`, each in its area of `computer-columns`. */
-export function Strip({ label, count, note, children }: { label: string; count?: ReactNode; note?: ReactNode; children?: ReactNode }) {
+/** What names a box, on the ground over it and nearer to it than to the box before. Heads of columns stand in `children`, each in its area of `columns`. */
+export function Strip({ label, count, note, columns = 'computer-columns', children }: { label: string; count?: ReactNode; note?: ReactNode; columns?: 'computer-columns' | 'check-columns'; children?: ReactNode }) {
   return (
     <div className="relative" style={{ flex: `${FIRST.strips} 0 ${STRIP.least}px`, maxHeight: STRIP.most }}>
-      <div className="absolute bottom-1.25 left-1.5 flex h-5 items-center gap-1.75 whitespace-nowrap">
+      {/* Over the heads, which span the strip: a note may hold a button. */}
+      <div className="absolute bottom-1.25 left-1.5 z-1 flex h-5 items-center gap-1.75 whitespace-nowrap">
         <h2 className={LABEL}>{label}</h2>
         {count === undefined ? null : <span className={QUIET}>{count}</span>}
         {note === undefined ? null : <span className={cn(QUIET, 'ml-5')}>{note}</span>}
       </div>
-      {children === undefined ? null : <div className={cn('computer-columns absolute inset-x-0 bottom-1.25 h-5', QUIET)}>{children}</div>}
+      {children === undefined ? null : <div className={cn(columns, 'absolute inset-x-0 bottom-1.25 h-5', QUIET)}>{children}</div>}
     </div>
   );
 }

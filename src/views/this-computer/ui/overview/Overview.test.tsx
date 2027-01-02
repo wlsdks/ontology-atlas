@@ -43,7 +43,7 @@ function Page({ openTab = () => undefined, load, sample = SAMPLE, ...more }: { o
   return (
     <IntlProvider locale="en" messages={en}>
       <Overview monitor={{ ...monitor, selected, go: { ...monitor.go, openTab, select } }} disk={idleDisk(monitor.root)} chart={{ unit: 'cpu', span: 15, at: null, choose: () => undefined }}
-        showsAll={showsAll} onShowAll={setShowsAll} onPort={() => undefined} onCleanUp={() => undefined} onWork={() => undefined} />
+        showsAll={showsAll} onShowAll={setShowsAll} onPort={() => undefined} onCleanUp={() => undefined} onWork={() => undefined} onChecks={() => undefined} />
     </IntlProvider>
   );
 }

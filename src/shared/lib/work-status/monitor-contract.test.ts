@@ -44,8 +44,8 @@ const TRAIL: StepTrailRead = {
           tool: 'Bash',
           line: { words: ['pnpm', 'vitest', 'run', 'src/export'], description: 'Run the export tests', scriptLines: null, kind: 'test' },
           startedAtMs: NOW_MS - 45_000,
-          endedAtMs: null,
-          failed: false, behind: null, endIsProof: false,
+          endedAtMs: NOW_MS - 44_000,
+          failed: false, behind: { end: 'completed', endedAtMs: NOW_MS - 5_000 }, endIsProof: true,
         },
       ],
     },
@@ -72,7 +72,7 @@ const TRAIL: StepTrailRead = {
 const LOAD: LoadRead = {
   status: 'read',
   sessions: {
-    301: { memoryBytes: 3 * GIB, cpuCores: 2.25, commands: [], groups: [{ tool: 'node', count: 4, memoryBytes: 3 * GIB, cpuCores: 2.25 }], stepCpuCores: 1.75 },
+    301: { memoryBytes: 3 * GIB, cpuCores: 2.25, commands: [{ startedAtMs: NOW_MS - 90_000, memoryBytes: GIB, cpuCores: 1.75, turn: { waitedFromMs: NOW_MS - 89_000, cameAtMs: NOW_MS - 30_000 } }], groups: [{ tool: 'node', count: 4, memoryBytes: 3 * GIB, cpuCores: 2.25 }], stepCpuCores: 1.75 },
   },
   mac: {
     memoryUsedBytes: 24 * GIB, memoryTotalBytes: 32 * GIB, pressure: 'normal', cpuCores: 4.5, coreCount: 12, gpuPercent: 12, loadAverage1: 5.25,
