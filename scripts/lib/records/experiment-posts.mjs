@@ -84,7 +84,7 @@ const linesOf = (text) => text.split('\n').map((line) => line.trim());
  * frontmatter key but the title, each dated line below the text, and no number the committed post
  * did not have. A number that was wrong is put right by a `Correction` line that says so.
  */
-export function rewordingProblem(base, head) {
+export function rewordingProblem(base, head, options = {}) {
   const before = parseFrontmatter(normalize(base)).frontmatter;
   const after = parseFrontmatter(normalize(head)).frontmatter;
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
@@ -95,9 +95,13 @@ export function rewordingProblem(base, head) {
   const kept = new Set(lines);
   const dropped = linesOf(normalize(base)).find((line) => (FOLLOW_UP.test(line) || CORRECTION.test(line)) && !kept.has(line));
   if (dropped) return `it lost a dated line: ${dropped.slice(0, 80)}`;
+  const earlier = new Set(linesOf(normalize(base)));
+  const followUps = lines.filter((line) => FOLLOW_UP.test(line) && !earlier.has(line));
+  const followUpProblem = appendOnlyProblem('', followUps.join('\n'), options);
+  if (followUpProblem) return followUpProblem;
   const known = numbersIn(normalize(base));
   const corrected = numbersIn(lines.filter((line) => CORRECTION.test(line)).join('\n'));
-  const told = lines.filter((line) => !REWORDED.test(line)).join('\n');
+  const told = lines.filter((line) => !REWORDED.test(line) && !followUps.includes(line)).join('\n');
   const invented = [...numbersIn(told)].filter((number) => !known.has(number) && !corrected.has(number));
   return invented.length > 0 ? `it states numbers the committed post did not: ${invented.slice(0, 8).join(', ')}` : null;
 }
@@ -117,7 +121,7 @@ export function postHistoryProblems(entries, { readBase, readHead, postExists })
       const [base, head] = [readBase(file), readHead(file)];
       const appended = appendOnlyProblem(base, head, { postExists, self: file });
       const isReworded = appended !== null && !normalize(head).startsWith(normalize(base).trimEnd());
-      const problem = isReworded ? rewordingProblem(base, head) : appended;
+      const problem = isReworded ? rewordingProblem(base, head, { postExists, self: file }) : appended;
       if (problem) problems.push(`${file}: ${problem}`);
     }
   }
