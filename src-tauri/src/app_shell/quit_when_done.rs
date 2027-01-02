@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use started_work::{Agent, Phase, StartedTask, StartedWork, TaskTerminal};
+use started_work::{Agent, Phase, StartedTask, StartedWork, TaskTerminal, ToldState};
 use tauri::{AppHandle, Manager};
 use tokio::time::timeout;
 use tower_watch::Doing;
@@ -106,8 +106,10 @@ struct In<'a> {
     folder: &'a Path,
     is_making: bool,
     runs_terminal: bool,
-    /// Those that Atlas started, and that did not leave their terminal.
+    /// Those that Atlas started, that did not leave their terminal and that a list of sessions names.
     agents: usize,
+    /// One that no list names runs, and did not say that it is at rest.
+    may_work_unlisted: bool,
 }
 
 impl<'a> From<&'a StartedTask> for In<'a> {
@@ -119,8 +121,14 @@ impl<'a> From<&'a StartedTask> for In<'a> {
             runs_terminal: terminals.iter().any(|terminal| terminal.is_running),
             agents: terminals
                 .iter()
-                .filter(|terminal| runs_an_agent(terminal))
+                .filter(|terminal| terminal.told.is_none() && runs_an_agent(terminal))
                 .count(),
+            may_work_unlisted: terminals.iter().any(|terminal| {
+                let rests =
+                    |state| matches!(state, ToldState::Idle | ToldState::Done | ToldState::Failed);
+                let told = terminal.told.as_ref();
+                runs_an_agent(terminal) && told.is_some_and(|it| !it.state.is_some_and(rests))
+            }),
         }
     }
 }
@@ -137,6 +145,9 @@ fn runs_an_agent(terminal: &TaskTerminal) -> bool {
 fn is_task_done(task: &In<'_>, sessions: Option<&[(PathBuf, Doing)]>) -> bool {
     if task.is_making || !task.runs_terminal {
         return !task.is_making;
+    }
+    if task.may_work_unlisted {
+        return false;
     }
     let Some(sessions) = sessions else {
         return false;
@@ -169,6 +180,7 @@ mod tests {
             is_making: false,
             runs_terminal: true,
             agents,
+            may_work_unlisted: false,
         }
     }
 
@@ -198,6 +210,15 @@ mod tests {
         let elsewhere = [(PathBuf::from("/code/shop-task-2"), Doing::Replied)];
         assert!(!is_task_done(&with(1), Some(&elsewhere)));
         assert!(!is_task_done(&with(0), None), "a list was not read");
+    }
+
+    #[test]
+    fn an_agent_no_list_names_is_done_only_where_it_says_so() {
+        let unlisted = In {
+            may_work_unlisted: true,
+            ..with(0)
+        };
+        assert!(!is_task_done(&unlisted, Some(&[])));
     }
 
     #[test]

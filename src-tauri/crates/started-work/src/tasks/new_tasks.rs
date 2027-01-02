@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use agent_talk::program::ModelName;
+use agent_talk::program::{ModelName, PlainAgent};
 use atlas_contract::{Text, wire};
 use confined_files::real_path;
 use uuid::Uuid;
@@ -63,10 +63,22 @@ pub struct ForThisTask {
 /// What stands in the task's first terminal.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Opens {
+    /// [`Settings::program`](super::Settings::program).
     #[default]
     Agent,
+    /// One of [`Settings::other_agents`](super::Settings::other_agents), for good: no other knows its conversation.
+    Other(&'static PlainAgent),
     /// The person's own shell. What they typed goes to no agent.
     Shell,
+}
+
+impl Opens {
+    pub(super) fn other(self) -> Option<&'static PlainAgent> {
+        match self {
+            Self::Other(agent) => Some(agent),
+            Self::Agent | Self::Shell => None,
+        }
+    }
 }
 
 /// One setting of a project to keep, or to put back to Atlas's own way.

@@ -1,0 +1,129 @@
+//! A task with another agent than Claude Code, by a stand-in whose words are made up.
+
+use agent_programs::{PLAIN_WITH_STATUS, plain_agent};
+
+use super::*;
+use crate::{OtherAgent, ToldState};
+
+fn of(id: &str) -> ForThisTask {
+    ForThisTask {
+        opens: Opens::Other(plain_agent(id).unwrap()),
+        ..ForThisTask::default()
+    }
+}
+
+fn start(desk: &Desk, agent: &str, message: &str) -> StartAnswer {
+    let ask = Ask {
+        own: of(agent),
+        report: ReportAsked::Yes,
+        ..desk.ask(message)
+    };
+    desk.work.start(&Turns::of_the_app(), &ask)
+}
+
+#[track_caller]
+fn started(desk: &Desk, agent: &str, message: &str) -> StartedTask {
+    match start(desk, agent, message) {
+        StartAnswer::Started { task } => task,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn says(desk: &Desk, id: Uuid, line: &str) {
+    let terminal = desk.row(id).terminals.pop().unwrap();
+    desk.work
+        .host
+        .write(&terminal.id, &format!("{line}\r"))
+        .unwrap();
+}
+
+#[track_caller]
+fn wait_for(desk: &Desk, id: Uuid, state: Option<ToldState>) {
+    let told = || desk.row(id).terminals.last().unwrap().told.unwrap().state;
+    until(
+        || told() == state,
+        || format!("{state:?} and not {:?}", told()),
+    );
+}
+
+#[track_caller]
+fn drawn(desk: &Desk, id: Uuid, text: &str) {
+    let terminal = desk.row(id).terminals.pop().unwrap();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let (page, host, name) = (
+        Arc::clone(&seen),
+        desk.work.host.clone(),
+        terminal.id.clone(),
+    );
+    let page = Arc::new(move |bytes: Vec<u8>| {
+        page.lock().unwrap().extend_from_slice(&bytes);
+        let _ = host.drawn(&name, bytes.len());
+        true
+    });
+    desk.work.host.attach(&terminal.id, page).unwrap();
+    let shown = || String::from_utf8_lossy(&seen.lock().unwrap()).into_owned();
+    until(|| shown().contains(text), shown);
+}
+
+#[test]
+fn a_task_has_its_agent_for_good_also_after_a_restart() {
+    let mut desk = Desk::new();
+    desk.write_program("home/bin/copilot", PLAIN_WITH_STATUS);
+    let task = started(&desk, "copilot", "fix login");
+    let agent = Some(OtherAgent::from(plain_agent("copilot").unwrap()));
+    assert_eq!((&task.other_agent, &task.account), (&agent, &None));
+    drawn(&desk, task.id, "--interactive=fix login]");
+    wait_for(&desk, task.id, Some(ToldState::Working));
+    desk.work.list().unwrap();
+    assert!(!desk.row(task.id).holds_message, "it took the words up");
+    says(&desk, task.id, "state=done");
+    wait_for(&desk, task.id, Some(ToldState::Done));
+    desk.restart();
+    let back = desk.work.list().unwrap().pop().unwrap();
+    assert_eq!((back.id, &back.other_agent), (task.id, &agent));
+    assert!(back.can_continue && back.cut_off.is_some());
+    desk.work
+        .continue_with(task.id, "and logout", SIZE)
+        .unwrap();
+    drawn(&desk, task.id, &format!("given=[{}]", task.session));
+    drawn(&desk, task.id, "--interactive=and logout]");
+}
+
+#[test]
+fn one_that_names_its_conversations_itself_goes_on_with_the_last_of_the_folder() {
+    let desk = Desk::new();
+    desk.write_program("home/bin/agy", PLAIN_WITH_STATUS);
+    let task = started(&desk, "antigravity", "fix login");
+    drawn(&desk, task.id, "given=[-i]\r\ngiven=[fix login]");
+    wait_for(&desk, task.id, Some(ToldState::Working));
+    says(&desk, task.id, "quit 0");
+    desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
+    wait_for(&desk, task.id, None);
+    desk.work.list().unwrap();
+    desk.work.continue_with(task.id, "", SIZE).unwrap();
+    drawn(&desk, task.id, "given=[--continue]");
+}
+
+#[test]
+fn an_agent_that_is_not_there_makes_nothing() {
+    let desk = Desk::new();
+    let why = Refusal::NoSuchAgent;
+    assert_eq!(
+        start(&desk, "opencode", "fix"),
+        StartAnswer::Refused { why }
+    );
+    assert!(!desk.at("shop-worktrees").exists() && desk.kept().is_empty());
+}
+
+#[test]
+fn a_build_that_knows_no_other_agent_leaves_its_line_alone() {
+    let desk = Desk::new();
+    desk.write_program("home/bin/copilot", PLAIN_WITH_STATUS);
+    started(&desk, "copilot", "fix login");
+    let line = fs::read_to_string(desk.kept().pop().unwrap()).unwrap();
+    let line: serde_json::Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(
+        (&line["format"], &line["tool"]),
+        (&3.into(), &"copilot".into())
+    );
+}

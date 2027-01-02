@@ -4,7 +4,7 @@ pub mod search_path;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-use machine_calls::program_search::Disk;
+use machine_calls::program_search::{Disk, program_folders, real_disk};
 
 use super::install::setup::ProgramSearch;
 use super::install::{cli::managed_cli_bin_dir, node::managed_node_bin_dir};
@@ -115,6 +115,33 @@ pub(crate) fn detect_runtimes(
             }
         })
         .collect()
+}
+
+/// Tells of a command whether this computer has the person's own program of that name, by its file alone: nothing
+/// is run. Their shell, which may look elsewhere, has the last word as it starts one.
+pub fn programs_of_the_person() -> impl Fn(&str) -> bool {
+    let (is_executable, list_dir, read_text) = real_disk();
+    let home = machine_calls::home::home_folder();
+    let path_env = std::env::var_os("PATH");
+    let mut folders = program_folders(
+        home.as_deref(),
+        path_env.as_deref(),
+        &Disk {
+            is_executable: &is_executable,
+            list_dir: &list_dir,
+            read_text: &read_text,
+        },
+    );
+    // Where OpenCode's own script puts it.
+    folders.extend(home.map(|home| home.join(".opencode/bin")));
+    move |command| {
+        let disk = Disk {
+            is_executable: &is_executable,
+            list_dir: &list_dir,
+            read_text: &read_text,
+        };
+        resolve_command(command, &folders, &disk).is_some()
+    }
 }
 
 /// `detect_runtimes` for the app: with the programs Atlas installed, and, when `looks_for_chats`, with

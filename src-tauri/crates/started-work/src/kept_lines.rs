@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use agent_accounts::Account;
+use agent_talk::program::PlainAgent;
 use confined_files::{
     ProbeFolder, StoredError, StoredRecord, prune_set_aside, read_stored, remove_copies_of,
     remove_left_temporaries, remove_stored, replace_stored,
@@ -43,6 +44,9 @@ const FORMAT: u32 = 1;
 /// Of a line whose folder was cleared away: a build before it would forget the line, since folder and Git's
 /// record are gone, and with it what is held. It leaves a larger format alone.
 const CLEARED_AWAY: u32 = 2;
+/// Of a line whose agent is not Claude Code: a build before it would call the line damaged, and a person could
+/// remove it for that.
+const OTHER_AGENT: u32 = 3;
 const FORMAT_FIELD: &str = "format";
 const CLAUDE_CODE: &str = "claude";
 const ENDING: &str = ".json";
@@ -70,6 +74,9 @@ pub(crate) struct KeptLine {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) name: Option<String>,
     tool: String,
+    /// The one `tool` names, where that is not Claude Code.
+    #[serde(skip)]
+    pub(crate) other_agent: Option<&'static PlainAgent>,
     /// The account of the tool it runs on for good. Without one it is the terminal's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) account: Option<Account>,
@@ -136,6 +143,7 @@ impl KeptLine {
             work: String::new(),
             name: None,
             tool: CLAUDE_CODE.into(),
+            other_agent: None,
             account: None,
             model: None,
             rules: None,
@@ -188,22 +196,30 @@ impl KeptLine {
 
 impl KeptLine {
     fn of_its_format(mut self) -> Self {
-        self.format = if self.tidied.is_some() {
-            CLEARED_AWAY
-        } else {
-            FORMAT
+        self.format = match self.other_agent {
+            Some(_) => OTHER_AGENT,
+            None if self.tidied.is_some() => CLEARED_AWAY,
+            None => FORMAT,
         };
+        self.tool = self
+            .other_agent
+            .map_or(CLAUDE_CODE, |agent| agent.id)
+            .into();
         self
     }
 }
 
 pub(crate) struct KeptLines {
     folder: PathBuf,
+    other_agents: &'static [PlainAgent],
 }
 
 impl KeptLines {
-    pub(crate) fn in_folder(folder: PathBuf) -> Self {
-        Self { folder }
+    pub(crate) fn in_folder(folder: PathBuf, other_agents: &'static [PlainAgent]) -> Self {
+        Self {
+            folder,
+            other_agents,
+        }
     }
 
     fn file(&self, first: Uuid) -> PathBuf {
@@ -211,12 +227,14 @@ impl KeptLines {
     }
 
     fn read(&self, first: Uuid) -> io::Result<StoredRecord<KeptLine>> {
-        read_stored(&self.file(first), FORMAT_FIELD, CLEARED_AWAY, |bytes| {
+        read_stored(&self.file(first), FORMAT_FIELD, OTHER_AGENT, |bytes| {
             let mut line: KeptLine = serde_json::from_slice(bytes)?;
             line.work = short_line(&line.work);
             line.name = line.name.as_deref().map(short_line);
             line.first = first;
-            let is_whole = line.tool == CLAUDE_CODE
+            let mut others = self.other_agents.iter();
+            line.other_agent = others.find(|agent| agent.id == line.tool);
+            let is_whole = (line.tool == CLAUDE_CODE || line.other_agent.is_some())
                 && line.conversations.first().is_none_or(|one| *one == first)
                 && line.repository.is_absolute()
                 && line.worktree.is_absolute();

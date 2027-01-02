@@ -219,7 +219,7 @@ impl StartedWork {
         own: &ForThisTask,
         makes: Makes,
     ) -> Result<RunsWith, Refusal> {
-        if own.opens == Opens::Shell || makes == Makes::Nothing {
+        if own.opens != Opens::Agent || makes == Makes::Nothing {
             return Ok(RunsWith::default());
         }
         let model = own.model.clone();

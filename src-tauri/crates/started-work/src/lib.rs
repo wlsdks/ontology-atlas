@@ -32,9 +32,9 @@ mod what_came;
 
 pub use answers::{
     AccountCheck, Agent, BaseGone, CutOff, EarlierRun, EndAnswer, FolderTidied, InTheAccount, Left,
-    LeftOut, LostLine, OtherConversation, Phase, PickedPlace, Place, Preview, Refusal,
+    LeftOut, LostLine, OtherAgent, OtherConversation, Phase, PickedPlace, Place, Preview, Refusal,
     RulesUnusable, SetUp, SetUpEnd, StartAnswer, StartedTask, StartingPoint, TaskAccount,
-    TaskRules, TaskTerminal, TerminalKind, UnopenedAgent, WhyLost,
+    TaskRules, TaskTerminal, TerminalKind, ToldByAgent, ToldState, UnopenedAgent, WhyLost,
 };
 pub use branch_name::kept_words;
 pub use checks_seen::{

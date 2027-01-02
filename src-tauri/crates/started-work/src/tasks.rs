@@ -5,21 +5,22 @@ use std::time::{Duration, Instant, SystemTime};
 
 use act_door::{LineStands, Turn, Turns};
 use agent_accounts::{Account, Accounts, OpensOn};
-use agent_talk::program::TalkProgram;
+use agent_talk::program::{PlainAgent, TalkProgram};
 use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::{epoch_milliseconds, is_same_folder};
 use rule_versions::RuleVersions;
 use serde::Deserialize;
 use terminal_host::{
-    Arrived, HearsTalk, JudgesCalls, NotTyped, OwnMessage, Sent, SignIns, Size, Terminals,
+    Arrived, HearsTalk, JudgesCalls, NotTyped, OwnMessage, PlainStart, Sent, SignIns, Size,
+    Terminals,
 };
 use uuid::Uuid;
 
 use crate::answers::{
     AccountCheck, Agent, BaseGone, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine,
-    Phase, Place, Preview, Refusal, RulesUnusable, SetUp, SetUpEnd, StartAnswer, StartedTask,
-    TaskAccount, TaskRules, TaskTerminal, TerminalKind, UnopenedAgent,
+    OtherAgent, Phase, Place, Preview, Refusal, RulesUnusable, SetUp, SetUpEnd, StartAnswer,
+    StartedTask, TaskAccount, TaskRules, TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{kept_words, proposed, typed};
 use crate::checks_seen::{KeptChecks, ReadsCommands};
@@ -91,8 +92,11 @@ const END_WAIT: Duration = Duration::from_secs(1);
 /// What the app knows and this crate asks.
 #[derive(Clone, Copy)]
 pub struct Settings {
-    /// The agent every task is started with.
+    /// The agent a task is started with, unless the person picked one of `other_agents`.
     pub program: &'static dyn TalkProgram,
+    /// Those a task can have in its place. Atlas starts them and reads what they say of themselves, and hands
+    /// them no account, rules, model or hook.
+    pub other_agents: &'static [PlainAgent],
     /// Whether the person gave Atlas this folder.
     pub is_granted: fn(&Path) -> bool,
     /// What the app's Git starts from.
@@ -425,6 +429,7 @@ impl StartedWork {
             ticket,
             agent: match ask.own.opens {
                 Opens::Agent => Some(self.settings.program.command()),
+                Opens::Other(agent) => Some(agent.command),
                 Opens::Shell => None,
             },
         });
@@ -494,7 +499,7 @@ impl StartedWork {
                 Destination::new_branch(project, proposed_in(project, &reserved, message))
             }
         };
-        let is_for_an_agent = own.opens == Opens::Agent;
+        let asks_for_a_report = own.opens == Opens::Agent;
         let uncommitted = (shown.makes == Makes::Nothing)
             .then(|| self.uncommitted(&shown.folder))
             .flatten();
@@ -511,8 +516,8 @@ impl StartedWork {
             settings_file: settled.found.into(),
             unreadable: settled.unreadable,
             left_out: *left_out,
-            report_request: request_behind(message).filter(|_| is_for_an_agent),
-            agent_missing: is_for_an_agent && self.is_program_missing(&project.top),
+            report_request: request_behind(message).filter(|_| asks_for_a_report),
+            agent_missing: self.is_program_missing(own.opens, &project.top),
             problem: checked_for(own.opens, message, report)
                 .err()
                 .or_else(|| chosen.err()),
@@ -641,7 +646,7 @@ impl StartedWork {
             self.write_ticket(ask, &folder);
         }
         let opened = match ask.own.opens {
-            Opens::Agent => self.open_first_agent(id, ask.size),
+            Opens::Agent | Opens::Other(_) => self.open_first_agent(id, ask.size),
             Opens::Shell => self.open_first_shell(id, ask.size),
         };
         if self.held().is_over {
@@ -706,6 +711,15 @@ impl StartedWork {
         self.row(id).map_or(StartAnswer::Refused { why }, about)
     }
 
+    fn account_of(&self, ask: &Ask) -> Result<Option<Account>, Refusal> {
+        // The accounts of the list are `settings.program`'s.
+        if ask.own.opens.other().is_some() {
+            return Ok(None);
+        }
+        let account = self.accounts.to_open(&ask.account);
+        account.map_err(|why| Refusal::Account { why })
+    }
+
     /// Everything that can be refused before anything is made, and the row that reserves the name.
     fn begin(&self, ask: &Ask) -> Result<(Project, Destination, Making<'_>), NotBegun> {
         terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
@@ -715,15 +729,12 @@ impl StartedWork {
             let most = self.host.limit_reached();
             return Err(Refusal::TooManyTerminals { most }.into());
         }
-        let account = self.accounts.to_open(&ask.account);
-        let account = account.map_err(|why| Refusal::Account { why })?;
+        let account = self.account_of(ask)?;
         let project = Project::read(&ask.repository, &self.settings, |shared| {
             self.wanted(shared, &ask.own)
         })?;
         let going_on = self.going_on(&project, &ask.own).transpose()?;
-        if ask.own.opens == Opens::Agent {
-            self.check_program(account.as_ref(), &project.top)?;
-        }
+        self.check_program(ask.own.opens, account.as_ref(), &project.top)?;
         // A program is started with no NUL in what it is given, and a person sees none.
         let message = ask.message.replace('\0', "");
         let mut held = self.held();
@@ -762,7 +773,7 @@ impl StartedWork {
             title: title_of(&work, &branch),
             work,
             name: held.find(ask.id).and_then(|failed| failed.name.clone()),
-            message: (opens == Opens::Agent).then_some(message),
+            message: (opens != Opens::Shell).then_some(message),
             report_asked: report_asked_of(ask),
             opens,
             last_turn: None,
@@ -920,6 +931,10 @@ impl StartedWork {
         size: Size,
     ) -> Result<String, UnopenedAgent> {
         let _opening = Opening { work: self, id };
+        let other = self.held().find(id).and_then(|task| task.opens.other());
+        if let Some(agent) = other {
+            return self.open_other_agent(id, agent, says, size);
+        }
         let with = self.check_who_is_signed_in(id)?;
         let other_rules = self.lays_rules(id)?;
         let shown = terminals::all(&self.host).unwrap_or_default();
@@ -972,16 +987,77 @@ impl StartedWork {
                     .map(|watch| watch.of_task(id, self.settings.program.command(), &folder)),
             },
         )?;
-        let mut held = self.held();
-        held.own(id, &terminal);
-        if let Some(task) = held.find(id) {
-            let terminal = terminal.clone();
-            task.last_agent = Some(LastAgent {
-                terminal,
+        self.has_opened(
+            id,
+            LastAgent {
+                terminal: terminal.clone(),
                 opened_at,
                 way,
                 with,
-            });
+            },
+            before,
+            was_told,
+        )?;
+        Ok(terminal)
+    }
+
+    /// As [`Self::open_agent`] does, for an agent that Atlas only starts.
+    fn open_other_agent(
+        &self,
+        id: Uuid,
+        agent: &'static PlainAgent,
+        says: Option<&str>,
+        size: Size,
+    ) -> Result<String, UnopenedAgent> {
+        let (folder, start, way) = {
+            let mut held = self.held();
+            if held.is_broken_off(id) {
+                return Err(UnopenedAgent::Ended);
+            }
+            let terminals = terminals::all(&self.host).unwrap_or_default();
+            let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
+            let was_opened = std::mem::replace(&mut task.is_agent_opened, true);
+            task.may_have_sent = task.may_have_sent(&terminals);
+            let unsent = task.message.as_deref().filter(|_| !task.may_have_sent);
+            let way = Way {
+                conversation: Conversation::Continue,
+                sends_message: unsent.is_some(),
+            };
+            let message: Vec<&str> = unsent.into_iter().chain(says).collect();
+            let start = PlainStart {
+                session: task.session,
+                goes_on: was_opened && !way.sends_message,
+                message: message.join("\n\n"),
+            };
+            (task.folder.clone(), start, way)
+        };
+        self.keep(id);
+        let was_told = !start.message.is_empty();
+        let opened_at = epoch_milliseconds(SystemTime::now());
+        let terminal = terminals::open_other_agent(agent, &self.host, &folder, size, start)?;
+        let last = LastAgent {
+            terminal: terminal.clone(),
+            opened_at,
+            way,
+            with: OpensWith::ASignInToCome,
+        };
+        self.has_opened(id, last, None, was_told)?;
+        Ok(terminal)
+    }
+
+    /// The task's agent stands in the terminal of `last`, behind the turn `before`.
+    fn has_opened(
+        &self,
+        id: Uuid,
+        last: LastAgent,
+        before: Option<u64>,
+        was_told: bool,
+    ) -> Result<(), UnopenedAgent> {
+        let terminal = last.terminal.clone();
+        let mut held = self.held();
+        held.own(id, &terminal);
+        if let Some(task) = held.find(id) {
+            task.last_agent = Some(last);
         }
         if held.is_broken_off(id) {
             drop(held);
@@ -993,7 +1069,7 @@ impl StartedWork {
         }
         drop(held);
         self.keep_on(id);
-        Ok(terminal)
+        Ok(())
     }
 
     /// The folder of a task that can go on, by what Git and the disk say now.
@@ -1089,9 +1165,13 @@ impl StartedWork {
 
     /// A conversation that is known to have begun got its message, which is never sent again.
     fn forget_sent_messages(&self) {
+        self.forget_what_others_work_on();
         let waiting: Vec<(PathBuf, Vec<Uuid>)> = {
             let held = self.held();
-            let ready = held.tasks.iter().filter(|task| task.phase == Phase::Ready);
+            let ready = held
+                .tasks
+                .iter()
+                .filter(|task| task.phase == Phase::Ready && task.opens.other().is_none());
             let waiting = |task: &Task| {
                 let not_seen = task.conversations().filter(|one| !task.begun.contains(one));
                 (task.folder.clone(), not_seen.collect::<Vec<_>>())
@@ -1123,6 +1203,32 @@ impl StartedWork {
             }
         }
         for id in first_seen {
+            self.keep_on(id);
+        }
+    }
+
+    /// Nobody looks for the conversation of another agent, which says itself that it worked on what it was given.
+    fn forget_what_others_work_on(&self) {
+        let mut held = self.held();
+        let waits = |task: &Task| task.opens.other().is_some() && task.message.is_some();
+        if !held.tasks.iter().any(waits) {
+            return;
+        }
+        let terminals = terminals::all(&self.host).unwrap_or_default();
+        let mut begun = Vec::new();
+        for task in held.tasks.iter_mut().filter(|task| waits(task)) {
+            let sent = task
+                .last_agent
+                .as_ref()
+                .is_some_and(|it| it.way.sends_message);
+            let last = task.last_among(&terminals);
+            if sent && last.is_some_and(terminals::has_worked) {
+                task.began_in([task.session]);
+                begun.push(task.id);
+            }
+        }
+        drop(held);
+        for id in begun {
             self.keep_on(id);
         }
     }
@@ -1182,7 +1288,7 @@ fn earlier_one(ask: &Ask, destination: &Destination) -> Result<Option<Uuid>, Ref
 /// A shell is given no message, so none is too long for it.
 fn checked_for(opens: Opens, message: &str, report: ReportAsked) -> Result<(), Refusal> {
     match opens {
-        Opens::Agent => checked_message(message, report),
+        Opens::Agent | Opens::Other(_) => checked_message(message, report),
         Opens::Shell => Ok(()),
     }
 }
@@ -1459,6 +1565,7 @@ impl Task {
                 conversation: self.conversation,
                 check: self.account_check.clone(),
             }),
+            other_agent: self.opens.other().map(OtherAgent::from),
             model: self.model_told(),
             rules: self.rules_told(all),
             commit: self.commit.clone(),

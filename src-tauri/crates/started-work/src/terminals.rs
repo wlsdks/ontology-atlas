@@ -4,14 +4,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 use agent_accounts::Account;
-use agent_talk::program::{AgentProgram, ModelName, TalkProgram};
+use agent_talk::program::{AgentProgram, ModelName, PlainAgent, TalkProgram};
 use terminal_host::{
-    AccountFolder, HearsTalk, JudgesCalls, Kind, Listed, Opening, OtherRules, Program,
+    AccountFolder, HearsTalk, JudgesCalls, Kind, Listed, Opening, OtherRules, PlainStart, Program,
     Refusal as HostRefusal, Size, State, StatusLine, TalkStart, Terminals,
 };
 use uuid::Uuid;
 
-use crate::answers::{Agent, Refusal, TaskTerminal, TerminalKind, UnopenedAgent};
+use crate::answers::{Agent, Refusal, TaskTerminal, TerminalKind, ToldState, UnopenedAgent};
 
 /// Where a task's terminals open: in its folder, on its account.
 #[derive(Clone, Copy)]
@@ -63,9 +63,10 @@ fn shown(listed: Listed) -> TaskTerminal {
         id: listed.id,
         kind: match listed.kind {
             Kind::Shell => TerminalKind::Shell,
-            Kind::Agent => TerminalKind::Claude,
+            Kind::Agent => TerminalKind::Agent,
         },
         is_running: listed.state == State::Running,
+        told: listed.told.map(Into::into),
         began_anew: listed.began_anew,
         is_spare: listed.is_spare,
         agent: listed.agent.map(|agent| match agent {
@@ -88,6 +89,15 @@ pub(crate) fn holds_agent(terminal: &TaskTerminal) -> bool {
             terminal.agent,
             Some(Agent::Starting | Agent::Running | Agent::Paused)
         )
+}
+
+/// Whether an agent that Atlas only starts says that it took up what it was given.
+pub(crate) fn has_worked(terminal: &TaskTerminal) -> bool {
+    let state = terminal.told.as_ref().and_then(|told| told.state);
+    matches!(
+        state,
+        Some(ToldState::Working | ToldState::Done | ToldState::Failed)
+    )
 }
 
 /// Whether no Claude Code was started here: the shell never came to it, or knows none. How one that
@@ -127,6 +137,21 @@ pub(crate) fn open_agent(
         account,
         told,
     )
+}
+
+pub(crate) fn open_other_agent(
+    agent: &'static PlainAgent,
+    host: &Terminals,
+    folder: &Path,
+    size: Size,
+    start: PlainStart,
+) -> Result<String, UnopenedAgent> {
+    let at = At {
+        folder,
+        account: None,
+    };
+    let program = Program::Plain(agent, start);
+    open(host, at, size, program, None, Told::default())
 }
 
 pub(crate) fn account_folder(

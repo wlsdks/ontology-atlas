@@ -26,6 +26,7 @@ use crate::test_folder::TestFolder;
 
 const SETTINGS: Settings = Settings {
     program: &agent_programs::ClaudeCode,
+    other_agents: &agent_programs::PLAIN_AGENTS,
     is_granted: |folder| !folder.ends_with("not-granted"),
     environment: || std::env::vars_os().collect(),
     base_line: |_| {

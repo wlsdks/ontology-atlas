@@ -2039,6 +2039,7 @@ fn withheld_for(name: PrivateName) -> Withheld {
 /// What a start of work asks the app.
 const STARTED_WORK: started_work::Settings = started_work::Settings {
     program: &agent_programs::ClaudeCode,
+    other_agents: &agent_programs::PLAIN_AGENTS,
     is_granted: |folder| vault::GrantedSource::named(&folder.to_string_lossy()).is_ok(),
     environment: environment_before_hardening,
     base_line: |read| {

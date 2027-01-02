@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 
 use agent_accounts::Refusal as AccountRefusal;
+use agent_talk::program::{PlainAgent, TellsItself};
+use confined_files::epoch_milliseconds;
 use serde::Serialize;
+use terminal_host::{BlockedBy, ProgramState};
 use uuid::Uuid;
 
 use crate::destination::Makes;
@@ -159,6 +162,8 @@ pub enum Refusal {
     Account {
         why: AccountRefusal,
     },
+    /// The person's shell finds no program of the agent they picked.
+    NoSuchAgent,
     /// The kept line of the work could not be removed, so the work stays listed.
     LineStays {
         reason: String,
@@ -326,6 +331,8 @@ pub struct StartedTask {
     pub folder: PathBuf,
     /// The account of Claude Code it runs on for good. `None` for the terminal's own.
     pub account: Option<TaskAccount>,
+    /// `None` for Claude Code, which alone has an account, a model, rules and a conversation Atlas hears.
+    pub other_agent: Option<OtherAgent>,
     /// The model it is started with. `None` leaves that to the person's own settings.
     pub model: Option<String>,
     /// `None` for the folder's own.
@@ -366,6 +373,25 @@ pub struct StartedTask {
     /// The whole first message where Atlas sends it no more by itself: of a failed start, and until a
     /// conversation is known to have begun, where none was found or no agent runs any more.
     pub unsent: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OtherAgent {
+    pub id: String,
+    pub name: String,
+    /// Whether it says by itself as it ends and asks. Else the person looks.
+    pub tells_by_itself: bool,
+}
+
+impl From<&PlainAgent> for OtherAgent {
+    fn from(agent: &PlainAgent) -> Self {
+        Self {
+            id: agent.id.into(),
+            name: agent.name.into(),
+            tells_by_itself: agent.tells == TellsItself::Whole,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -514,8 +540,10 @@ pub struct TaskTerminal {
     pub id: String,
     pub kind: TerminalKind,
     pub is_running: bool,
-    /// What the terminal's own Claude Code does; `None` in a plain shell.
+    /// What the terminal's own agent does; `None` in a plain shell.
     pub agent: Option<Agent>,
+    /// What an [`OtherAgent`] says of itself; `None` of any other.
+    pub told: Option<ToldByAgent>,
     /// Claude Code knew no conversation to go on with and was begun anew.
     #[serde(skip)]
     pub(crate) began_anew: bool,
@@ -528,7 +556,53 @@ pub struct TaskTerminal {
 #[serde(rename_all = "camelCase")]
 pub enum TerminalKind {
     Shell,
-    Claude,
+    Agent,
+}
+
+/// Read from what the agent draws, so a program it runs can forge it. It words a row, and ends the offer to
+/// send the first message again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToldByAgent {
+    /// `None` where it says nothing, which is neither at work nor done.
+    pub state: Option<ToldState>,
+    pub since: Option<i64>,
+    /// When its terminal last drew anything.
+    pub drew_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ToldState {
+    Idle,
+    Working,
+    Done,
+    WaitsForLeave,
+    WaitsForAnswer,
+    WaitsForSignIn,
+    /// It does not say for what.
+    Waits,
+    Failed,
+}
+
+impl From<terminal_host::ToldByAgent> for ToldByAgent {
+    fn from(told: terminal_host::ToldByAgent) -> Self {
+        let state = told.state.map(|state| match state {
+            ProgramState::Idle => ToldState::Idle,
+            ProgramState::Working => ToldState::Working,
+            ProgramState::Done => ToldState::Done,
+            ProgramState::Error => ToldState::Failed,
+            ProgramState::Blocked(None) => ToldState::Waits,
+            ProgramState::Blocked(Some(BlockedBy::Permission)) => ToldState::WaitsForLeave,
+            ProgramState::Blocked(Some(BlockedBy::Question)) => ToldState::WaitsForAnswer,
+            ProgramState::Blocked(Some(BlockedBy::SignIn)) => ToldState::WaitsForSignIn,
+        });
+        Self {
+            state,
+            since: told.since.map(epoch_milliseconds),
+            drew_at: told.drew_at.map(epoch_milliseconds),
+        }
+    }
 }
 
 /// Read from marks a program can forge. It words a row, and decides whether the person's next
@@ -576,6 +650,7 @@ mod tests {
                     why: AccountRefusal::NotKnown,
                 }),
             }),
+            other_agent: None,
             model: Some("opus".into()),
             rules: Some(TaskRules {
                 version: 2,
@@ -613,9 +688,10 @@ mod tests {
             }),
             terminals: vec![TaskTerminal {
                 id: "t".into(),
-                kind: TerminalKind::Claude,
+                kind: TerminalKind::Agent,
                 is_running: true,
                 agent: Some(Agent::Ended { status: 1 }),
+                told: None,
                 began_anew: true,
                 is_spare: false,
             }],
@@ -645,6 +721,7 @@ mod tests {
                 "conversation": "notSeen",
                 "check": { "is": "refused", "why": { "is": "notKnown" } },
             },
+            "otherAgent": null,
             "model": "opus",
             "rules": { "version": 2, "refused": "noRoom" },
             "commit": null,
@@ -668,9 +745,10 @@ mod tests {
             "setUp": { "ended": "timedOut", "said": ["last"] },
             "terminals": [{
                 "id": "t",
-                "kind": "claude",
+                "kind": "agent",
                 "isRunning": true,
                 "agent": { "is": "ended", "status": 1 },
+                "told": null,
             }],
             "isWithoutAgent": true,
             "canContinue": false,

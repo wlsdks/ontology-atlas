@@ -6,10 +6,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use agent_accounts::{Account, Refusal as AccountRefusal};
+use agent_talk::program::AgentProgram;
 use confined_files::real_path;
 use terminal_host::{Answered, Question};
 
-use super::StartedWork;
+use super::{Opens, StartedWork};
 use crate::answers::Refusal;
 
 /// How long a start waits for the first answer of a run of Atlas. Without one it goes on, and the task's
@@ -21,18 +22,23 @@ impl StartedWork {
     /// there, nobody is asked and the start waits for nothing.
     pub(super) fn check_program(
         &self,
+        opens: Opens,
         account: Option<&Account>,
         project: &Path,
     ) -> Result<(), Refusal> {
-        let here = self.about_program(account, Some(project));
+        let Some(tool) = self.agent_of(opens) else {
+            return Ok(());
+        };
+        let here = about_program(tool, account, Some(project));
         // An account of the list opens past every alias and function.
-        let is_known = self.is_still_found(&self.about_program(None, None), account.is_none())
+        let is_known = self.is_still_found(&about_program(tool, None, None), account.is_none())
             || self.is_still_found(&here, true);
         if is_known {
             return Ok(());
         }
         let is_over = || self.held().is_over;
         match self.ask_anew(&here, self.longest_look, is_over) {
+            Some(Answered::NoProgram) if opens.other().is_some() => Err(Refusal::NoSuchAgent),
             Some(Answered::NoProgram) => Err(Refusal::Account {
                 why: AccountRefusal::NoProgram,
             }),
@@ -41,17 +47,20 @@ impl StartedWork {
     }
 
     /// What was said of it last, for a box that asks nobody: no word is no miss.
-    pub(super) fn is_program_missing(&self, project: &Path) -> bool {
-        let anywhere = self.sign_ins.said_last(&self.about_program(None, None));
-        let here = self.about_program(None, Some(project));
+    pub(super) fn is_program_missing(&self, opens: Opens, project: &Path) -> bool {
+        let Some(tool) = self.agent_of(opens) else {
+            return false;
+        };
+        let anywhere = self.sign_ins.said_last(&about_program(tool, None, None));
+        let here = about_program(tool, None, Some(project));
         anywhere == Some(Answered::NoProgram) && !self.is_still_found(&here, true)
     }
 
-    fn about_program(&self, account: Option<&Account>, folder: Option<&Path>) -> Question {
-        Question {
-            tool: self.settings.program,
-            account: account.map(|account| OsString::from(&account.folder)),
-            folder: folder.map(Path::to_path_buf),
+    fn agent_of(&self, opens: Opens) -> Option<&'static dyn AgentProgram> {
+        match opens {
+            Opens::Agent => Some(self.settings.program),
+            Opens::Other(agent) => Some(agent),
+            Opens::Shell => None,
         }
     }
 
@@ -62,5 +71,17 @@ impl StartedWork {
             }
             _ => false,
         }
+    }
+}
+
+fn about_program(
+    tool: &'static dyn AgentProgram,
+    account: Option<&Account>,
+    folder: Option<&Path>,
+) -> Question {
+    Question {
+        tool,
+        account: account.map(|account| OsString::from(&account.folder)),
+        folder: folder.map(Path::to_path_buf),
     }
 }

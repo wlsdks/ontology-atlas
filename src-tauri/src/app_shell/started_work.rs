@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use act_door::Turns;
 use agent_accounts::{AccountId, Accounts};
+use agent_programs::plain_agent;
 use agent_talk::program::ModelName;
 use atlas_contract::Text;
 use serde::Serialize;
@@ -47,7 +48,9 @@ pub(crate) async fn started_work_preview(
     place: Option<ChosenPlace>,
     goes_on_with: Option<Text<1024>>,
     opens_terminal_only: Option<bool>,
+    other_agent: Option<Text<64>>,
 ) -> Result<Preview, String> {
+    let opens = opens(opens_terminal_only, other_agent.as_ref())?;
     let work = work.inner().clone();
     run_blocking(move || {
         let repository = Path::new(&repository_path);
@@ -56,7 +59,7 @@ pub(crate) async fn started_work_preview(
             starts_from,
             place,
             goes_on_with,
-            opens: opens(opens_terminal_only),
+            opens,
             ..ForThisTask::default()
         };
         Ok(work.preview(repository, &message, branch.as_deref(), &own, report))
@@ -68,7 +71,8 @@ pub(crate) async fn started_work_preview(
 /// `started_work_list` holds a row for it. `task` is the id of the box it was typed in. Without an
 /// `account` the task opens on the project's. `asks_report` says that the box showed the preview's
 /// `reportRequest`. `ticket` is the one written or taken for the work; without it, none is.
-/// `goes_on_with` is a branch that is there, by its full name.
+/// `goes_on_with` is a branch that is there, by its full name. With `other_agent`, an id of
+/// `new_task_agents`, the account, the model and the rules are nobody's.
 #[tauri::command]
 #[expect(clippy::too_many_arguments, reason = "each is one the page names")]
 pub(crate) async fn started_work_start(
@@ -84,11 +88,13 @@ pub(crate) async fn started_work_start(
     place: Option<ChosenPlace>,
     goes_on_with: Option<Text<1024>>,
     opens_terminal_only: Option<bool>,
+    other_agent: Option<Text<64>>,
     model: Option<Text<200>>,
     rules: Option<ChosenRules>,
     cols: u16,
     rows: u16,
 ) -> Result<StartAnswer, String> {
+    let opens = opens(opens_terminal_only, other_agent.as_ref())?;
     let work = work.inner().clone();
     run_blocking(move || {
         let model = match model {
@@ -98,6 +104,9 @@ pub(crate) async fn started_work_start(
         let repository = PathBuf::from(repository_path);
         let account = account.map_or_else(
             || {
+                if opens != Opens::Agent {
+                    return Ok(AccountId::Terminal);
+                }
                 let own = Accounts::of_the_app().of_a_new_task(&repository)?;
                 Ok(own.map_or(AccountId::Terminal, |own| AccountId::Own(own.id)))
             },
@@ -119,7 +128,7 @@ pub(crate) async fn started_work_start(
                 starts_from,
                 place,
                 goes_on_with,
-                opens: opens(opens_terminal_only),
+                opens,
                 model,
                 rules,
             },
@@ -134,12 +143,15 @@ pub(crate) async fn started_work_start(
     .await
 }
 
-fn opens(terminal_only: Option<bool>) -> Opens {
+fn opens(terminal_only: Option<bool>, other: Option<&Text<64>>) -> Result<Opens, String> {
     if terminal_only == Some(true) {
-        Opens::Shell
-    } else {
-        Opens::Agent
+        return Ok(Opens::Shell);
     }
+    let Some(other) = other else {
+        return Ok(Opens::Agent);
+    };
+    let agent = plain_agent(other.as_str()).ok_or("this names no agent of a task")?;
+    Ok(Opens::Other(agent))
 }
 
 fn report_asked(asks_report: Option<bool>) -> ReportAsked {

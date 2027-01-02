@@ -18,6 +18,7 @@ act_door::operations! {
     act rule_version_delete::RuleVersionDelete;
     act rule_version_save::RuleVersionSave;
     act rule_version_use::RuleVersionUse;
+    fetch new_task_agents::NewTaskAgents;
     fetch new_task_settings::NewTaskSettings;
     fetch new_task_settings_projects::NewTaskSettingsProjects;
     fetch rule_versions::RuleVersions;

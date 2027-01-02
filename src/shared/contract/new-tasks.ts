@@ -3,6 +3,8 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** The agents a new task can have in place of Claude Code, and which are on this computer. */
+    new_task_agents: { kind: 'fetch'; input: NewTaskAgentsInput; output: NewTaskAgentsOutput; code: never };
     /** What the new tasks of a repository start with, and what they can start with. */
     new_task_settings: { kind: 'fetch'; input: NewTaskSettingsInput; output: NewTaskSettingsOutput; code: never };
     /** Which of the repositories that are named hold a setting of their own for new tasks. */
@@ -23,6 +25,27 @@ declare module '@/shared/lib/atlas-client/call' {
     rule_version_use: { kind: 'act'; input: RuleVersionUseInput; shown: null; did: RuleVersionUsed; code: 'rule-version-use-file-unread' | 'rule-version-use-no-project' | 'rule-version-use-no-such-model' | 'rule-version-use-no-such-version' | 'rule-version-use-not-saved' };
   }
 }
+
+/**
+ * An agent a task can have in place of Claude Code.
+ */
+export type AgentOfATask = {
+/**
+ * What a start names it by.
+ */
+id: TaskAgentId, name: string,
+/**
+ * It says by itself as it ends and asks. Else the person looks.
+ */
+tellsByItself: boolean,
+/**
+ * As far as the usual folders tell. The person's shell has the last word at a start.
+ */
+isHere: boolean,
+/**
+ * Its maker's own command that puts it on this computer.
+ */
+install: string, installPage: string, };
 
 export type BranchToStartFrom = {
 /**
@@ -74,6 +97,10 @@ branches: Array<BranchToStartFrom>, };
  * A duration or an age in milliseconds; its field ends in `Ms`.
  */
 export type Millis = number;
+
+export type NewTaskAgentsInput = Record<symbol, never>;
+
+export type NewTaskAgentsOutput = { agents: Array<AgentOfATask>, };
 
 /**
  * What the new tasks of one project start with.
@@ -214,6 +241,8 @@ export type SettingUndo = string;
  * How the file with the settings was found. While it is not `Read`, new tasks start Atlas's own way.
  */
 export type SettingsFile = "read" | "damaged" | "written-by-newer-atlas" | "unreadable";
+
+export type TaskAgentId = string;
 
 /**
  * What `model` reads from now on.

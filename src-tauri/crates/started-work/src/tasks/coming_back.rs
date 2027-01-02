@@ -53,7 +53,10 @@ impl StartedWork {
     /// Keeps the lines in `folder` from here on, and lists the works that are kept there. Without this
     /// call nothing is kept.
     pub fn keep_in(&self, folder: &Path) {
-        *self.lines() = Some(KeptLines::in_folder(folder.to_path_buf()));
+        *self.lines() = Some(KeptLines::in_folder(
+            folder.to_path_buf(),
+            self.settings.other_agents,
+        ));
     }
 
     /// Taken before [`Self::held`] wherever both are.
@@ -475,10 +478,10 @@ impl Task {
             } else {
                 ReportAsked::No
             },
-            opens: if line.without_agent {
-                Opens::Shell
-            } else {
-                Opens::Agent
+            opens: match line.other_agent {
+                Some(agent) => Opens::Other(agent),
+                None if line.without_agent => Opens::Shell,
+                None => Opens::Agent,
             },
             last_turn,
             came,
@@ -526,6 +529,7 @@ impl Task {
             self.branch.clone(),
         );
         line.id = Some(self.id);
+        line.other_agent = self.opens.other();
         line.work.clone_from(&self.work);
         line.name.clone_from(&self.name);
         line.account.clone_from(&self.account);
