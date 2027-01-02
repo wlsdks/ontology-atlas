@@ -149,7 +149,8 @@ Part 1: criteria, ratings and the measuring script, rerun for this post. Part 2:
 criteria, prompts, hidden tests, and each run's events, figures and input. None
 is in the repository.
 
-Written with AI agents; edited by the maintainer.
+Written and reviewed by AI agents; the maintainer saw a summary and agreed to
+publish.
 
 Text CC BY 4.0; code MIT.
 

@@ -90,14 +90,14 @@ also the ticket lines. Hidden tests graded steps 4 to 6, two decisions the code
 showed, and the four it did not.
 
 An agent not told of the trial rated 24 unlabelled texts, though their form showed
-which were ticket lines. Its model was not recorded.
+which were ticket lines. It ran on Claude Sonnet, like the agents it rated.
 
 **Fixed before.** Design, marks and a run script were hashed just before the first
 run. The short script that calls each task's grader existed then but was not
 hashed; the graders were, each with its task. Later came:
 
-- Two new tasks, by an agent not told the question, written while the first
-  sources ran. They were hashed after three had ended and before any run used them.
+- Two new tasks, written while the first sources ran by an agent told only that
+  the trial was about handing work on. They were hashed after three had ended and before any run used them.
 - A second script, which only gave Python checkouts their own environment, and a
   sentence on running the tests for python-dotenv.
 
@@ -171,7 +171,8 @@ Design and hashes, prompts, hidden tests, ratings, and each run's events, figure
 and texts; none is in the repository. A script recomputed the figures; the hidden
 tests were not rerun.
 
-Written with AI agents; edited by the maintainer.
+Written and reviewed by AI agents; the maintainer saw a summary and agreed to
+publish.
 
 Text CC BY 4.0; code MIT.
 
