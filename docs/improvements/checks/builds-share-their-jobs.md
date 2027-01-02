@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2027-01-02
-result: "27 checks of one branch took 2 min 12 s on a quiet Mac, where they had taken 40 min behind other sessions; three checkouts at once are still to be measured"
+result: "No saving is claimed yet: three checkouts at once are still to be timed. Three cold builds at once used 8.3 GB at most and no swap"
 ---
 
 # Builds share their jobs
@@ -47,7 +47,20 @@ could cost a run, and nothing about how fast a run is.
 
 ## What it costs the computer
 
-Three cold builds at once: to be measured.
+Three cold builds of the app's tests, each in an empty folder with the compiler cache off, on a Mac with 18
+cores and 48 GB, looked at once a second:
+
+| | |
+|---|---|
+| Memory of all compilers and linkers, at most | 8.3 GB |
+| Free memory, at least | 81% (80% just before) |
+| Swap | 2 MB before, 2 MB at most |
+| Compilers at once, at most | 12 |
+
+The room let the second build start after 48 s and the third after 81 s, so all three ran together for 84 s,
+in which the highest memory and the most compilers were seen. Sessions in older checkouts built and tested
+beside them for most of the time, and both figures count theirs too, so this is no measurement of our three
+alone. It is also none of speed.
 
 An agent's build in an older checkout knows no pool and may start six compilers of its own beside ours. A
 build that was killed took its tokens with it, so the next step makes a new pool, and until the builds

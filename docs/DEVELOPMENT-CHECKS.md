@@ -138,8 +138,8 @@ so eight; eleven if all six places held a build. Builds that still run after a
 kill keep the old pool, so each kill can add one. No build starts more than its
 own six, so 36 is the limit for six builds, and it takes five kills in a row. Not
 counted: a step that waited two hours and runs anyway, and an older checkout,
-which starts up to six of its own. The most seen at once was ten, counted once a
-second over the whole Mac with older checkouts at work.
+which starts up to six of its own. The most seen at once was twelve, counted once
+a second over the whole Mac with older checkouts at work.
 
 Each place is a lock file in `/tmp/atlas-heavy-slots/` taken
 through `lockf`; the operating system gives it back when the step ends or dies.
