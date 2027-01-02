@@ -1,5 +1,7 @@
 import { moruRestMovesPreference } from '@/features/moru';
 import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
+import { goesOnAfterQuit } from '@/shared/lib/desktop-shell/goes-on-after-quit';
+import { agentsAfterQuitPreference } from '@/shared/lib/preferences/agents-after-quit-preference';
 import { closingPreference } from '@/shared/lib/preferences/closing-preference';
 import { launchFolderPreference } from '@/shared/lib/preferences/launch-folder-preference';
 import {
@@ -65,6 +67,16 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
     preference: definedSettingPreference(launchFolderPreference),
     valueName: choiceName('settingsScreen.launch'),
   },
+  ...(goesOnAfterQuit()
+    ? [{
+        id: 'agents-after-quit',
+        section: 'screen',
+        labelKey: 'settingsScreen.agentsAfterQuitLabel',
+        keywordsKey: 'settingsScreen.agentsAfterQuitKeywords',
+        preference: definedSettingPreference(agentsAfterQuitPreference),
+        valueName: choiceName('settingsScreen.agentsAfterQuit'),
+      } satisfies SettingsCatalogEntry]
+    : []),
   ...(staysAfterClosing()
     ? [{
         id: 'closing',

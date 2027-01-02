@@ -1,3 +1,4 @@
+import { AGENTS_AFTER_QUIT } from '@/shared/lib/preferences/agents-after-quit-preference';
 import { describe, expect, it } from 'vitest';
 
 import en from '../../../../../messages/en.json';
@@ -27,6 +28,7 @@ const VALUES: Record<string, readonly unknown[]> = {
   'view-mode': [true, false],
   'type-size': TEXT_SIZES,
   'rail-names': RAIL_NAME_CHOICES,
+  'agents-after-quit': AGENTS_AFTER_QUIT,
   'moru-on-screen': MORU_ON_SCREEN_CHOICES,
   'moru-rest-moves': [true, false],
   'map-view': ['flat', 'hex', 'neural'],

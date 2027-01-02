@@ -24,5 +24,23 @@
   "waitingOpen": "继续写",
   "notKept": "“工作”中的 {count} 个任务在重新打开 Atlas 后不会在列表中。文件夹和分支会保留。",
   "quitWhenDone": "智能体完成后退出",
-  "whenDone": "也可以等它们完成：窗口会关闭，Atlas 中没有智能体在工作或等你决定时就会退出。不会等待智能体留在后台的命令，也不会等待你自己启动的程序。"
+  "whenDone": "也可以等它们完成：窗口会关闭，Atlas 中没有智能体在工作或等你决定时就会退出。不会等待智能体留在后台的命令，也不会等待你自己启动的程序。",
+  "agents": {
+    "stillWork": "退出 Atlas 后让它们继续工作吗？",
+    "stillOpen": "退出 Atlas 后保留终端吗？",
+    "stillBody": "有问题要问时，会等到你再次打开 Atlas。Mac 睡眠时会暂停。",
+    "stillBodyLinux": "有问题要问时，会等到你再次打开 Atlas。电脑睡眠时会暂停。",
+    "stands": {
+      "waits": "在等你回答",
+      "waitsSince": "已等你回答 {age}",
+      "works": "正在工作",
+      "rests": "在休息",
+      "runs": "正在运行"
+    },
+    "cancel": "取消",
+    "stopAll": "全部停止并退出",
+    "goOn": "继续工作并退出",
+    "leaveOpen": "保留并退出",
+    "dontAskAgain": "下次不再询问"
+  }
 }

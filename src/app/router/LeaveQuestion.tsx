@@ -3,18 +3,20 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { hasStoredDrafts } from '@/entities/docs-vault';
+import { AgentsAtQuit } from './AgentsAtQuit';
 import { answerQuit, followQuitAsks, followWhatRustKnows, tellQuitAsks } from './tauri-quit';
 import { knowForClosedWindow } from '@/shared/lib/desktop-shell/closed-window';
 import { dropGrowthReplayRequest } from '@/shared/lib/map-canvas/growth-replay-request';
-import { nothingRunning, runningThings, subscribeRunning } from '@/shared/lib/navigation/running-things';
+import { goesOnAfterQuit } from '@/shared/lib/desktop-shell/goes-on-after-quit';
+import { nothingGoingOn, nothingRunning, runningThings, subscribeRunning, thingsGoingOn } from '@/shared/lib/navigation/running-things';
 import { requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import {
   answerAskedClose,
   askedClose,
   askedEnding,
+  asksAboutAgents,
   dropUnsavedText,
-  endingAsks,
   endingLosesOnlyPictures,
   endingLosesWords,
   endAsking,
@@ -27,6 +29,7 @@ import {
 } from '@/shared/lib/navigation/unsaved-text';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
+import { agentsAfterQuitPreference } from '@/shared/lib/preferences/agents-after-quit-preference';
 import { Button, Dialog } from '@/shared/ui';
 
 const TITLE_ID = 'leave-question-title';
@@ -78,23 +81,25 @@ function useLastWrittenIn() {
 
 /**
  * Rust holds a quit back only while it knows there is something to ask about, and asks here first. Answers whether it
- * can also quit once the agents are done.
+ * can also quit once the agents are done, and `goesOn`, whether they go on without Atlas once it does.
  */
-function useQuitAsks(): boolean {
+function useQuitAsks() {
   const language = useLocale();
   const [canEndWhenDone, setCanEndWhenDone] = useState(false);
+  const goesOn = useRef(false);
   useEffect(() => knowForClosedWindow({ language }), [language]);
   useEffect(() => {
-    const tell = () => void tellQuitAsks(endingAsks);
+    const tell = () => void tellQuitAsks();
     tell();
     const stops = [subscribeEndingAsks(tell), followWhatRustKnows(tell)];
     return () => stops.forEach((stop) => stop());
   }, []);
   useEffect(() => followQuitAsks((canEnd) => {
     setCanEndWhenDone(canEnd);
-    endAsking('quit', () => answerQuit('quit'), () => answerQuit('stay'));
+    goesOn.current = goesOnAfterQuit() && agentsAfterQuitPreference.read() === 'goOn';
+    endAsking('quit', () => answerQuit(goesOn.current ? 'leaveAtWork' : 'quit'), () => answerQuit('stay'));
   }), []);
-  return canEndWhenDone;
+  return { canEndWhenDone, goesOn };
 }
 
 /**
@@ -108,7 +113,7 @@ export function LeaveQuestion() {
   const unsaved = useSyncExternalStore(subscribeUnsavedText, hasUnsavedText, () => false);
   const closing = useSyncExternalStore(subscribeUnsavedText, askedClose, () => null);
   const ending = useSyncExternalStore(subscribeUnsavedText, askedEnding, () => null);
-  const canEndWhenDone = useQuitAsks();
+  const { canEndWhenDone, goesOn } = useQuitAsks();
   const move = useBlocker({
     shouldBlockFn: asksAbout,
     withResolver: true,
@@ -148,6 +153,10 @@ export function LeaveQuestion() {
   const stops = useHeldValue(ending ? running : null) ?? nothingRunning();
   const losesWords = useHeldValue(open ? (!ending || endingLosesWords() ? 'some' : 'none') : null) !== 'none';
   const picturesOnly = useHeldValue(ending ? (endingLosesOnlyPictures() ? 'yes' : 'no') : null) === 'yes';
+  const goingOn = useSyncExternalStore(subscribeRunning, thingsGoingOn, nothingGoingOn);
+  const agents = useHeldValue(open ? (ending === 'quit' && asksAboutAgents() ? goingOn : nothingGoingOn()) : null) ?? nothingGoingOn();
+  // What goes on without Atlas is no reason to stay.
+  const endsTerminals = stops.terminals > 0 && !(goesOnAfterQuit() && (asked === 'restart' || agentsAfterQuitPreference.read() !== 'stop'));
   const offersWhenDone = canEndWhenDone && asked === 'quit' && !losesWords && stops.agents + stops.chats > 0;
   const quitWhenDone = () => {
     stay();
@@ -158,15 +167,37 @@ export function LeaveQuestion() {
     if (ending === 'quit') answerQuit('shown');
   }, [ending]);
 
+  const stopped = (
+    <>
+      {endsTerminals ? <p>{t('terminals', { count: stops.terminals })}</p> : null}
+      {stops.chats > 0 ? <p>{t('chats', { count: stops.chats })}</p> : null}
+      {endsTerminals ? <p>{t('staysOnDisk')}</p> : null}
+      {stops.notKept > 0 ? <p>{t('notKept', { count: stops.notKept })}</p> : null}
+      {losesWords ? <p>{t(words.body)}</p> : null}
+    </>
+  );
+  if (agents.length > 0) {
+    return (
+      <Dialog open={open} onClose={stay} role="alertdialog" labelledBy={TITLE_ID} size="md" initialFocus="none" testId="leave-question">
+        <AgentsAtQuit
+          titleId={TITLE_ID}
+          rows={agents}
+          onStay={stay}
+          onEnd={(goOn) => {
+            goesOn.current = goOn;
+            leave();
+          }}
+        >
+          {stopped}
+        </AgentsAtQuit>
+      </Dialog>
+    );
+  }
   return (
     <Dialog open={open} onClose={stay} role="alertdialog" labelledBy={TITLE_ID} size="sm" testId="leave-question">
       <h2 id={TITLE_ID} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t(words.title)}</h2>
       <div className="mt-3 grid gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
-        {stops.terminals > 0 ? <p>{t('terminals', { count: stops.terminals })}</p> : null}
-        {stops.chats > 0 ? <p>{t('chats', { count: stops.chats })}</p> : null}
-        {stops.terminals > 0 ? <p>{t('staysOnDisk')}</p> : null}
-        {stops.notKept > 0 ? <p>{t('notKept', { count: stops.notKept })}</p> : null}
-        {losesWords ? <p>{t(words.body)}</p> : null}
+        {stopped}
         {offersWhenDone ? <p>{t('whenDone')}</p> : null}
       </div>
       {/* The answer that loses nothing stands first, so the keyboard starts on it. */}

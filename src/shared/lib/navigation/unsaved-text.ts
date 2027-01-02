@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useId, useRef } from 'react';
 
+import { goesOnAfterQuit } from '../desktop-shell/goes-on-after-quit';
+import { agentsAfterQuitPreference } from '../preferences/agents-after-quit-preference';
 import { holdsKeptWords, holdsPicturesOnly, holdWords, subscribeKeptWords } from './kept-words';
-import { countRunningAgain, runsSomething, subscribeRunning } from './running-things';
+import { countRunningAgain, runningThings, runsSomething, subscribeRunning, thingsGoingOn } from './running-things';
 
 /**
  * Which forms on screen hold text nothing else keeps. One question above every screen
@@ -59,13 +61,18 @@ export function endingLosesOnlyPictures(): boolean {
   return !losesForm() && holdsPicturesOnly();
 }
 
+/** Whether the person is asked at a quit what becomes of the agents. */
+export const asksAboutAgents = (): boolean => goesOnAfterQuit() && agentsAfterQuitPreference.read() === 'ask' && thingsGoingOn().length > 0;
+
 /** Whether the app may not end without a question: words would go, or something that runs in it would stop. */
-export function endingAsks(): boolean {
-  return endingLosesWords() || runsSomething();
+export function endingAsks(ending: AppEnding): boolean {
+  const { terminals, chats, notKept } = runningThings();
+  if (endingLosesWords() || chats + notKept > 0) return true;
+  return goesOnAfterQuit() ? ending === 'quit' && asksAboutAgents() : terminals > 0;
 }
 
 export function subscribeEndingAsks(listener: () => void): () => void {
-  const stops = [subscribeUnsavedText(listener), subscribeKeptWords(listener), subscribeRunning(listener)];
+  const stops = [subscribeUnsavedText(listener), subscribeKeptWords(listener), subscribeRunning(listener), agentsAfterQuitPreference.subscribe(listener)];
   return () => stops.forEach((stop) => stop());
 }
 
@@ -117,7 +124,7 @@ export function closeKeepingUnsavedText(close: () => void, stay?: () => void): v
 
 /** Ends the app: at once with nothing to lose or stop, else once the person answers the same question. */
 export function endAsking(ending: AppEnding, end: () => void, stay?: () => void): void {
-  const decide = () => (endingAsks() ? ask({ close: end, stay, ending }) : end());
+  const decide = () => (endingAsks(ending) ? ask({ close: end, stay, ending }) : end());
   if (runsSomething()) void countRunningAgain().then(decide);
   else decide();
 }

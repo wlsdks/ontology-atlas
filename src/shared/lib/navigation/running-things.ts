@@ -12,8 +12,21 @@ export interface RunningThings {
   readonly agents: number;
 }
 
+/** How one that could go on without Atlas stands: its agent waits for the person, works or rests, or a program runs in it. */
+export type GoingOnStands = 'waits' | 'works' | 'rests' | 'runs';
+
+export interface GoingOn {
+  readonly key: string;
+  readonly name: string;
+  readonly stands: GoingOnStands;
+  /** Since when it waits for the person, where that is known. */
+  readonly waitsSinceMs: number | null;
+}
+
 const NOTHING: RunningThings = { terminals: 0, chats: 0, notKept: 0, agents: 0 };
 let running = NOTHING;
+const NONE: readonly GoingOn[] = [];
+let goingOn = NONE;
 const listeners = new Set<() => void>();
 const readers = new Set<() => Promise<void>>();
 /** Shorter than Rust waits for the question to show (`src-tauri/src/app_shell/quit.rs`), so a slow answer costs only the newest count. */
@@ -25,6 +38,15 @@ export function holdRunning(kind: keyof RunningThings, count: number): void {
   for (const listener of [...listeners]) listener();
 }
 
+/** What runs in the terminals, one row for each task or terminal of a project. */
+export function holdGoingOn(rows: readonly GoingOn[]): void {
+  if (JSON.stringify(rows) === JSON.stringify(goingOn)) return;
+  goingOn = rows;
+  for (const listener of [...listeners]) listener();
+}
+
+export const thingsGoingOn = (): readonly GoingOn[] => goingOn;
+export const nothingGoingOn = (): readonly GoingOn[] => NONE;
 export const runningThings = (): RunningThings => running;
 export const nothingRunning = (): RunningThings => NOTHING;
 export const runsSomething = (): boolean => running.terminals + running.chats + running.notKept > 0;

@@ -30,6 +30,14 @@
     "stay": "メニューバーに残る",
     "quit": "Atlasを終了"
   },
+  "agentsAfterQuitLabel": "Atlasを終了するときのエージェント",
+  "agentsAfterQuitCaption": "作業を続けると、次に開いたときにその間の作業を表示します。",
+  "agentsAfterQuitKeywords": "終了 エージェント 作業を続ける 止める バックグラウンド ターミナル　quit agents keep working stop",
+  "agentsAfterQuit": {
+    "goOn": "作業を続ける",
+    "stop": "すべて止める",
+    "ask": "毎回確認"
+  },
   "opensWithMacLabel": "Macにログインしたとき開く",
   "opensWithMacCaption": "ウィンドウなしでメニューバーから始まり、予約した作業を実行します。",
   "opensWithMacTurnedOff": "システム設定でオフになっています。オンを押すと、その設定が開きます。",

@@ -30,6 +30,14 @@
     "stay": "留在菜单栏",
     "quit": "退出 Atlas"
   },
+  "agentsAfterQuitLabel": "退出 Atlas 时的智能体",
+  "agentsAfterQuitCaption": "如果继续工作，再次打开时会显示期间做了什么。",
+  "agentsAfterQuitKeywords": "退出 智能体 继续工作 停止 后台 终端　quit agents keep working stop",
+  "agentsAfterQuit": {
+    "goOn": "继续工作",
+    "stop": "全部停止",
+    "ask": "每次询问"
+  },
   "opensWithMacLabel": "登录 Mac 时打开",
   "opensWithMacCaption": "不显示窗口，从菜单栏启动，并运行安排好的事。",
   "opensWithMacTurnedOff": "已在系统设置中关闭。按「开」即可前往该设置。",

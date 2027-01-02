@@ -30,6 +30,14 @@
     "stay": "메뉴 막대에 남기",
     "quit": "Atlas 종료"
   },
+  "agentsAfterQuitLabel": "Atlas를 종료할 때 에이전트",
+  "agentsAfterQuitCaption": "계속 일하면, 다시 켰을 때 그동안 한 일을 보여 줘요.",
+  "agentsAfterQuitKeywords": "종료, 에이전트, 계속 일하기, 멈추기, 백그라운드, 터미널",
+  "agentsAfterQuit": {
+    "goOn": "계속 일하기",
+    "stop": "모두 멈추기",
+    "ask": "매번 묻기"
+  },
   "opensWithMacLabel": "Mac에 로그인할 때 열기",
   "opensWithMacCaption": "창 없이 메뉴 막대에서 시작하고, 예약한 일을 실행해요.",
   "opensWithMacTurnedOff": "시스템 설정에서 꺼져 있어요. 켬을 누르면 그 설정이 열려요.",

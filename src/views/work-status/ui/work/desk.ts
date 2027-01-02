@@ -1,14 +1,17 @@
 import { forgetBoxesBut, talkBoxes } from '@/features/talk-box';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
-import { followRunning, holdRunning } from '@/shared/lib/navigation/running-things';
+import { followRunning, holdGoingOn, holdRunning } from '@/shared/lib/navigation/running-things';
 import { readSavedRulesAgain } from '@/shared/lib/started-work/saved-rules';
 import { projectFolder, projectTerminalPrograms, startedWorkLink } from '@/shared/lib/started-work/tauri-started-work-link';
 import { endTerminal, terminalLink, terminalRunsProgram } from '@/shared/lib/terminal-host/tauri-terminal-link';
 import { openTerminal, type OpenTerminal } from '@/features/terminal';
+import { folderName } from '@/shared/lib/work-status/work-tracks';
+import { pageAsks } from '@/widgets/work-monitor';
 
 import { reportPreference } from '@/shared/lib/preferences/report-preference';
 import { ticketPreference } from '@/shared/lib/preferences/ticket-preference';
 import { keepStart, KEPT_PARTS, readKeptStart } from '../../model/work/kept-start';
+import { goingOnOf } from '../../model/work/going-on';
 import { createProjectDesk } from '../../model/work/project-desk';
 import { NEW_TASK } from '../../model/work/start-boxes';
 import { createStartedPrograms } from '../../model/work/started-programs';
@@ -98,6 +101,26 @@ export const projectDesk: typeof foldersDesk = {
   },
 };
 
+/** The terminals of tasks in which nothing ran when it was last asked. */
+let idle: ReadonlySet<string> = new Set();
+
+function tellWhatGoesOn() {
+  const { asks, standings } = pageAsks.read();
+  const inProjects = projectDesk.running().map((id) => {
+    const program = startedPrograms.read().get(id)?.program.name;
+    return { id, name: [folderName(projectDesk.projectWith(id) ?? ''), program].filter(Boolean).join(' · ') };
+  });
+  holdGoingOn(goingOnOf({ tasks: workDesk.read().tasks ?? [], idle, asks, standings, inProjects }));
+}
+
+async function askWhatRunsInTasks() {
+  const shells = (workDesk.read().tasks ?? []).flatMap(({ terminals }) => terminals.filter(({ isRunning, agent }) => isRunning && agent === null));
+  // eslint-disable-next-line no-restricted-syntax -- a terminal nobody could tell of counts as one in which something runs
+  const runs = await Promise.all(shells.map(async ({ id }) => [id, await terminalRunsProgram(id).catch(() => null)] as const));
+  idle = new Set(runs.flatMap(([id, isBusy]) => (isBusy === false ? [id] : [])));
+  tellWhatGoesOn();
+}
+
 // Atlas ends every terminal and forgets the sentence of a listed task that no agent was given, so quitting asks first.
 function tellWhatEnds() {
   const { terminals, agents, holdsWords, notKept } = endsWithAtlas(workDesk.read());
@@ -116,7 +139,11 @@ workDesk.subscribe(() => {
   kept = box;
 });
 for (const { subscribe } of [workDesk, projectDesk, startedPrograms, talkBoxes, taskNotes]) subscribe(tellWhatEnds);
-followRunning(async () => void (await workDesk.refresh()));
+for (const { subscribe } of [workDesk, projectDesk, startedPrograms, pageAsks]) subscribe(tellWhatGoesOn);
+followRunning(async () => {
+  await workDesk.refresh();
+  await askWhatRunsInTasks();
+});
 followRunning(startedPrograms.look);
 followRunning(projectDesk.askWhatRuns);
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => void (document.hidden || projectDesk.askWhatRuns()));

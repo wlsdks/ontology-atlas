@@ -24,5 +24,23 @@
   "waitingOpen": "Go on writing",
   "notKept": "{count, plural, one {# task in Work is} other {# tasks in Work are}} not in the list when Atlas opens again. {count, plural, one {Its folder and branch stay} other {Their folders and branches stay}}.",
   "quitWhenDone": "Quit when agents finish",
-  "whenDone": "You can also let them finish: the window closes, and Atlas quits once no agent in Atlas works or needs you. It does not wait for a command an agent left in the background, or for programs you started."
+  "whenDone": "You can also let them finish: the window closes, and Atlas quits once no agent in Atlas works or needs you. It does not wait for a command an agent left in the background, or for programs you started.",
+  "agents": {
+    "stillWork": "Keep agents working after you quit Atlas?",
+    "stillOpen": "Keep the terminals open after you quit Atlas?",
+    "stillBody": "An agent with a question waits until you open Atlas again. They pause while the Mac sleeps.",
+    "stillBodyLinux": "An agent with a question waits until you open Atlas again. They pause while the computer sleeps.",
+    "stands": {
+      "waits": "Waiting for you",
+      "waitsSince": "Waiting for you for {age}",
+      "works": "Working",
+      "rests": "Resting",
+      "runs": "Running"
+    },
+    "cancel": "Cancel",
+    "stopAll": "Stop all and quit",
+    "goOn": "Keep working and quit",
+    "leaveOpen": "Keep open and quit",
+    "dontAskAgain": "Don't ask again"
+  }
 }

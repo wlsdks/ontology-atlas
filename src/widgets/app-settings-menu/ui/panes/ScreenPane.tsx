@@ -2,6 +2,8 @@ import { useTranslations } from 'use-intl';
 import { LocaleSwitch } from '@/features/locale-switch';
 import { isDesktopShell } from '@/shared/lib/desktop-shell/desktop-shell';
 import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
+import { goesOnAfterQuit } from '@/shared/lib/desktop-shell/goes-on-after-quit';
+import { AGENTS_AFTER_QUIT, agentsAfterQuitPreference, type AgentsAfterQuit } from '@/shared/lib/preferences/agents-after-quit-preference';
 import { CLOSING_CHOICES, closingPreference, type ClosingChoice } from '@/shared/lib/preferences/closing-preference';
 import { LAUNCH_FOLDER_CHOICES, launchFolderPreference, type LaunchFolderChoice } from '@/shared/lib/preferences/launch-folder-preference';
 import { useAudiencePlain } from '@/shared/lib/preferences/audience-preference';
@@ -29,6 +31,7 @@ export function ScreenPane({
   const railNames = useRailNames();
   const launchFolder = launchFolderPreference.use();
   const closing = closingPreference.use();
+  const agentsAfterQuit = agentsAfterQuitPreference.use();
   return (
     <div className="grid min-w-0 gap-6">
       <SettingsGroup label={t('groups.display')} testId="app-settings-screen-group">
@@ -127,6 +130,27 @@ export function ScreenPane({
                     value: choice,
                     label: t(`closing.${choice}`),
                     testId: `app-settings-closing-${choice}`,
+                  }))}
+                />
+              }
+            />
+          ) : null}
+          {goesOnAfterQuit() ? (
+            <SettingsRow
+              settingId="agents-after-quit"
+              testId="app-settings-agents-after-quit"
+              label={t('agentsAfterQuitLabel')}
+              caption={t('agentsAfterQuitCaption')}
+              control={
+                <SegmentedControl
+                  ariaLabel={t('agentsAfterQuitLabel')}
+                  testId="app-settings-agents-after-quit-switch"
+                  value={agentsAfterQuit}
+                  onChange={(value) => agentsAfterQuitPreference.write(value as AgentsAfterQuit)}
+                  options={AGENTS_AFTER_QUIT.map((choice) => ({
+                    value: choice,
+                    label: t(`agentsAfterQuit.${choice}`),
+                    testId: `app-settings-agents-after-quit-${choice}`,
                   }))}
                 />
               }

@@ -49,7 +49,7 @@ export { clearOther, diskNow, type DiskRun, followStops, freeOnceSettled, pressC
 export { gigabytes } from './ui/resources/units';
 export { blocksOf, countBelow, lineOnTop, type LineRange, linesIn, type NumberedLine, numberOf, sumOfRows, type TopLine } from './model/ask/file-lines';
 export { isAnsweredUnseen, LISTED_WITHIN_MS } from './model/ask/task-asks';
-export { type RowGlyph, StateGlyph } from './ui/StateGlyph';
+export { type RowGlyph, StateGlyph } from '@/shared/ui/marks/state-glyph';
 export { AskedThing } from './ui/ask/AskedThing';
 export { FileLines, type Lit, type Noted, type NotesOnLines } from './ui/ask/FileLines';
 export { shownInTalk, TaskAnswer, type TaskAnswerView, useTaskAnswer } from './ui/ask/TaskAnswer';

@@ -30,6 +30,14 @@
     "stay": "Stay in the menu bar",
     "quit": "Quit Atlas"
   },
+  "agentsAfterQuitLabel": "Agents when you quit Atlas",
+  "agentsAfterQuitCaption": "If they keep working, Atlas shows what they did when you open it again.",
+  "agentsAfterQuitKeywords": "quit, agents, keep working, stop, background, terminal",
+  "agentsAfterQuit": {
+    "goOn": "Keep working",
+    "stop": "Stop all",
+    "ask": "Ask each time"
+  },
   "opensWithMacLabel": "Open when you log in",
   "opensWithMacCaption": "Starts in the menu bar with no window, and runs schedules.",
   "opensWithMacTurnedOff": "It is turned off in System Settings. Press On to open that page.",

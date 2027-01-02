@@ -11,7 +11,7 @@ import type { OpenTerminal } from '@/features/terminal';
 import { NO_DRAFT } from '@/shared/lib/agent-chat/choice-draft';
 
 import { isAnsweredUnseen, isFoldedNow, wordsOf, type Outcome, type Said, type Unsent } from '../../model/ask/task-asks';
-import { StateGlyph } from '../StateGlyph';
+import { StateGlyph } from '@/shared/ui/marks/state-glyph';
 import { AnswerCard } from './AnswerCard';
 import { firstLineOf, useTitleOf } from './asked-words';
 import { pageAsks } from '../../model/ask/page-asks';

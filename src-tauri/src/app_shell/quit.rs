@@ -55,6 +55,7 @@ struct Question {
 #[derive(Debug, Default)]
 struct Standing {
     holds_words: bool,
+    asks: bool,
     question: Option<Question>,
     asked: u64,
     last_press: Option<Instant>,
@@ -66,7 +67,7 @@ impl Standing {
             .last_press
             .replace(now)
             .is_some_and(|last| now.duration_since(last) < SAME_PRESS);
-        if !self.holds_words {
+        if !self.asks {
             return Press::Quit;
         }
         match self.question {
@@ -121,6 +122,7 @@ impl QuitQuestion {
     pub(crate) fn forget_page(&self) {
         let mut standing = self.standing();
         standing.holds_words = false;
+        standing.asks = false;
         standing.question = None;
     }
 }
@@ -175,16 +177,22 @@ const fn can_end_when_done(_: &AppHandle) -> bool {
     false
 }
 
-/// What the page holds changed: words that end with the app (`held`), or what Atlas has to know once
-/// the window is closed.
+/// What the page holds changed: whether words or something that runs end with it (`held`), whether a quit
+/// `asks` about them or the person chose for every quit, or what Atlas has to know once the window is
+/// closed.
 #[tauri::command]
 pub(crate) fn quit_words_held<R: tauri::Runtime>(
     app: AppHandle<R>,
     quit: State<'_, QuitQuestion>,
     held: bool,
+    asks: bool,
     closed_window: Said,
 ) {
-    quit.standing().holds_words = held;
+    {
+        let mut standing = quit.standing();
+        standing.holds_words = held;
+        standing.asks = asks;
+    }
     #[cfg(target_os = "macos")]
     super::opens_with_mac::hears_of_work(&app, closed_window.kept());
     super::closed_window::page_said(&app, closed_window);
@@ -263,7 +271,7 @@ mod tests {
 
     fn holding() -> Standing {
         Standing {
-            holds_words: true,
+            asks: true,
             ..Standing::default()
         }
     }
@@ -349,12 +357,20 @@ mod tests {
             let quit = app.state::<QuitQuestion>();
             quit.standing().press(Instant::now())
         };
-        let tell = |held| {
-            quit_words_held(app.handle().clone(), app.state(), held, Said::default());
+        let tell = |asks| {
+            quit_words_held(
+                app.handle().clone(),
+                app.state(),
+                true,
+                asks,
+                Said::default(),
+            );
         };
         tell(true);
         assert_eq!(press(), Press::Ask(1));
+        // The person chose for every quit what becomes of it.
         tell(false);
+        assert!(app.state::<QuitQuestion>().holds());
         assert_eq!(press(), Press::Quit);
     }
 
