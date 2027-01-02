@@ -11,9 +11,6 @@ use std::sync::OnceLock;
 
 use crate::files::device_of;
 
-/// Long enough for what macOS 27 writes, which is 11 bytes.
-const LONGEST: usize = 64;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WriterMark {
     Of(Vec<u8>),
@@ -27,6 +24,8 @@ impl WriterMark {
     #[must_use]
     pub fn on(file: &Path) -> Self {
         use rustix::io::Errno;
+        /// Long enough for what macOS 27 writes, which is 11 bytes.
+        const LONGEST: usize = 64;
         if !crate::files::is_plain(file) {
             return Self::NotTold;
         }
