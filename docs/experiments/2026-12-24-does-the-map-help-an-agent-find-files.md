@@ -63,10 +63,10 @@ such a map.
 
 ## How we tested
 
-We did not use our own code. We took Documenso, a public repository, as it stood on 2026-07-12, and
-[a map that an agent had built for it](2026-12-24-marking-concepts-on-a-strangers-repository.md). From the later commits
-that add a feature or fix a bug, a draw with a fixed seed took 12. Each had edited 2 to 15 product files that already
-existed on that date.
+We did not use our own code. We took a public repository that is not ours, a web application, as it stood on 2026-07-12,
+and [a map that an agent had built for it](2026-12-24-marking-concepts-on-a-strangers-repository.md). From the later
+commits that add a feature or fix a bug, a draw with a fixed seed took 12. Each had edited 2 to 15 product files that
+already existed on that date.
 
 The agent saw only the title of the commit. It had to list up to 10 existing files that the change would need, and to edit
 nothing. The right answer was the files that the real commit had edited.
@@ -82,9 +82,10 @@ We wrote down what would count before the first run. The map helps if the averag
 the cost falls by 20% while that share drops by at most 0.03. It harms if the share falls by 0.10, or if the cost rises by
 20% without that gain. Anything else is no difference.
 
-**Environment.** The runs were on 2026-12-24, six at a time, and the results were saved at 11:00 KST. The model was Claude
-Sonnet, called by the name `sonnet`. We did not record its version, its effort setting, the hardware, the system, the
-versions of the tools or the load. The commit in this post's data is the one of Documenso.
+**Environment.** The runs were on 2026-12-24, six at a time, and the results were saved at 11:00 KST. The model was
+Claude Sonnet, called by the name `sonnet`. We did not record its version, its effort setting, the hardware, the system,
+the versions of the tools or the load. The commit in this post's data belongs to that repository, which is named under
+"Sources".
 
 ## What we found
 
@@ -158,6 +159,10 @@ These files are in our local archive, which is not public:
 - `ab.py` and `ab-results.json`, for the prompts, the settings and every figure in the tables. We computed them again from
   the 24 saved runs. `ab-check.py`, for the ratio of the costs.
 - `map-run.jsonl`, for the cost of building the map.
+
+The repository is github.com/documenso/documenso, at the commit in this post's data. Its license is the GNU Affero
+General Public License, except for one folder under a commercial license. This post copies none of its code or text, and
+it does not judge its quality.
 
 Pull request #5051 is public.
 

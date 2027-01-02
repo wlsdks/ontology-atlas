@@ -1,5 +1,5 @@
 ---
-title: "19 branches in one landing: 4 h, mostly not repair"
+title: "Landing 19 branches as one took 239 minutes: 11 to join, 91 to repair and test"
 doc_type: experiment
 status: historical
 area: formation
@@ -56,114 +56,153 @@ links:
   - docs/engineering/verification-techniques.md
 ---
 
-# 19 branches in one landing: 4 h, mostly not repair
+# Landing 19 branches as one took 239 minutes: 11 to join, 91 to repair and test
 
-## Question
+## In short
 
-Is it faster to join every finished branch, settle only conflicts, check once and let one agent repair,
-than to land each alone? **Undecided.** Nineteen branches reached `main` in 239 minutes. Joining took 11, repair
-with its test runs 91; the other 138 went into catching up with `main` and queueing.
+AI agents had finished a pile of branches for us. We wanted to know whether it is faster to join them all, check once
+and repair what turns red, than to land each one alone. One trial did not settle it. The 19 branches reached `main` in
+239 minutes. Joining them took 11 minutes, and repairs with their test runs took 91. The other 138 went into catching
+up with `main`, which kept moving, and into the queue for landing.
 
-## Why it mattered
+Our limit of four branches in one pull request is unchanged, and the maintainer decides whether it stays. We never
+landed the same 19 one by one, so their time is unknown.
 
-Our rule allows four parts in one branch. That morning we had opened ten pull requests in 33 minutes, and
-three landed.
+## Why we asked
 
-Written down beforehand as speaking against it: a red run hides the guilty branch; all wait for the
-slowest repair; `main` moves.
+This repository is worked on by many AI agents at once, and each finishes a branch of its own. Our rule lets at most
+four branches join in one pull request. On the morning of the trial we had opened ten pull requests in 33 minutes, and
+only three of them landed.
 
-## Method
+We wrote down beforehand what spoke against joining everything. A red check would hide the branch that caused it.
+Every branch would wait for the slowest repair. And `main` would move in the meantime.
 
-One trial by one lead agent, 24 December 2026, Korean time (UTC+9):
+## How we tested
 
-1. From `main`, merge each branch with `git merge --no-ff`, starting with the largest.
-2. A script keeps both sides where both only add to a list; any other conflict is settled by reading.
-3. Check types, push, open one pull request (#5050). One agent repairs every red result there.
-4. Land through the queue, which tests waiting pull requests together (a "train").
+The main session, the agent that talks with the person and hands out work, ran one trial. It started from `main` and
+merged each branch with `git merge --no-ff`, the largest first. Where both sides had only added lines to a list, a
+script kept both. Every other conflict was settled by reading it.
 
-We replayed each merge from its commits and counted each CI job once.
+Then it checked the types, pushed, and opened one pull request (#5050). A single agent repaired every red result
+there. The pull request landed through the same queue as any other. That queue tests waiting pull requests together,
+in a batch.
 
-## Results
+Afterwards we replayed each merge from its commits, and counted each job in CI, the checks on GitHub's machines, once.
 
-| | Trial | Three that landed that morning | Earlier, over 10 parts |
-|---|---|---|---|
-| Pull requests | 1 | 3 | 15 |
-| Files, median | 1,460 | 12 | 341 |
-| Opened to `main`, min | 217 | 28 (7 to 34) | 58 (17 to 429) |
-| First commit to `main`, h | 40.4 | 1.0 (0.7 to 3.5) | 6.9 |
-| CI machine hours | 10.7 | 2.4 in all | not counted |
+**Environment.** 24 December 2026, all times Korean (UTC+9). The agents ran on `claude-opus-5-6`, at an effort that
+was not recorded. Locally a Mac with an Apple M5 Pro (18 cores, 64 GB), macOS 27.3, Git® and Rust 1.100.1; CI on
+GitHub-hosted Linux, Windows and macOS machines. The load was not recorded.
 
-It opened with 1,135 files and later took in #5032 of another computer. The three needed no Mac. During the
-trial 13 others opened and landed, in 46 minutes (5 to 98); twelve stayed open. Some waited for a Mac too: #5052, four files, took 78. So did the earlier landing nearest in size, 38 parts and 1,793 files: size alone
-does not explain 217.
+## What we found
 
-**Where the time went**
+### Catching up with `main` and the queue took 138 of the 239 minutes
 
-| From | Minutes | What |
+| From | Minutes | What happened |
 |---|---|---|
 | 11:01 | 11 | 16 merges |
-| 11:12 | 11 | Repairs before the pull request |
-| 11:23 | 61 | First run, its repairs, the last parts |
-| 12:24 | 19 | Second run, one repair |
-| 12:42 | 61 | Four pushes: other landings taken in, last repair at 12:50 |
-| 13:43 | 77 | Queue: one train given up after 17, the next 60 |
+| 11:12 | 11 | Repairs before the pull request was opened |
+| 11:23 | 61 | First CI run, its repairs, the last branches taken in |
+| 12:24 | 19 | Second CI run, one repair |
+| 12:42 | 61 | Four pushes that took in what others had landed; the last repair at 12:50 |
+| 13:43 | 77 | In the queue: 17 minutes in a batch that was given up, then 60 in the next |
 
-**`main` moved. Shown.** Six pushes followed the first. Of the five after 12:36, four took in another
-computer's landings and two did nothing else. Those merges conflicted in 9 files, as many as
-our own parts did (6 at first, 3 in a late one).
+The minutes are rounded.
 
-**Out of the queue at 12:57.** We had merged a train that was then rebuilt, which left three common
-ancestors. Local `git` found no conflict; from two of the three, taken alone, three files conflict. GitHub
-likely uses one.
+**Keeping up with `main` (shown).** Six pushes followed the first. Of the five after 12:36, four took in landings from
+another computer, and two did nothing else. Those merges had conflicts in 9 files. Our own 19 branches had conflicted
+with each other in 9 files too.
 
-**The last 77 minutes. Shown.** The first train, #5077, was closed because the one before it was red: a
-search pull request, not ours, broke a rule. Its own run later failed on that, and on one Windows test
-that then passed with the same Rust files. The second, #5079, was green but for one Mac test at 14:26. It lost its
-machine twice and ended at 15:00.
+**The 77 minutes in the queue (shown).** The first batch was closed because the one before it was red. A search pull
+request that was not ours had broken a rule there. The second batch was green by 14:26 except for one test on a Mac.
+That job lost its machine twice and ended at 15:00.
 
-**What CI found**
+### What we had feared, and what came of it
 
-| Red | Origin | Visible before joining? |
+A red check did not hide its branch, for every cause was traced. Three of the six causes lay in one branch alone. None
+of those three branches had ever had a CI run:
+
+| What was red | Where it came from | Could we have seen it before joining? |
 |---|---|---|
-| Unused-code check | One part | Yes: that part alone gives the same ten findings |
-| 17 cases of one file | One part's clock | Likely |
-| Windows: a clone without a committer name | One part | Yes |
-| A message no code reads | Two parts together | No |
-| A test replacing a shared module | A part and a newer rule of `main` | Only with that `main` |
-| Agent program over 20 MiB | A month's growth; `main` showed 20.0 | Partly |
+| The check for unused code | One branch | Yes, that branch alone gives the same ten findings |
+| 17 cases of one test file | The clock in one branch | Likely |
+| On Windows, a cloned repository without a name for the committer | One branch | Yes |
+| A message that no code reads | Two branches together | No |
+| A test that replaces a shared module | A branch and a newer rule on `main` | Only with that `main` |
+| The program that agents connect to, over its limit of 20 MiB | A month of growth; `main` showed 20.0 | Partly |
 
-The first three parts had never had a CI run. Local checks also found a removed label another part
-read, and a renamed helper called by its old name.
+Everything did wait, but more for `main` and the queue than for a repair. Nine of our other pull requests closed
+together with this one.
 
-**The three fears.** Every cause was traced to its part. Everything did wait, but more
-for `main` and the queue than for a repair: nine of our pull requests closed with this one.
+### Against other landings
 
-**Machine time: no clear difference.** One run for each part would cost about 12.9 hours, an estimate: own runs
-where complete, else the median of similar ones, without trains. The parts had already used 5.4.
+| | The trial | Three landed that morning | 15 earlier ones that joined over ten branches |
+|---|---|---|---|
+| Files, median | 1,460 | 12 | 341 |
+| Opened to `main`, minutes | 217 | 28 (7 to 34) | 58 (17 to 429) |
+| First commit to `main`, hours | 40.4 | 1.0 (0.7 to 3.5) | 6.9 |
+| CI machine hours | 10.7 | 2.4 in all | not counted |
+
+The trial was slower than the median in both groups, but size alone does not explain its 217 minutes. The earlier
+landing nearest in size, with 38 branches and 1,793 files, took 78. So did a pull request of four files that day
+(#5052), which waited for a Mac as well. The three of that morning needed no Mac.
+
+Machine time shows no clear difference. The trial used 10.7 machine hours. One run for each branch would have cost
+about 12.9, which is an estimate. Before they were joined, the branches had already used 5.4.
 
 ## What we changed
 
-Nothing in the rule; the maintainer decides.
+Nothing in the rule, which is for the maintainer to decide. In favour of joining, conflicts between branches that
+nobody would have seen against `main` were settled in 11 minutes, and there was one list of failures. Against it,
+small finished work waited four hours, and a change of 1,460 files kept meeting what others landed.
 
-- **For:** conflicts between parts, unseen against `main`, settled in 11 minutes; one list of failures.
-- **Against:** small finished work waited four hours; 1,460 files kept meeting other landings.
+Three habits came out of the day, and nothing enforces them:
 
-Practices, not enforced: merge `main` or a train that stands; settle lines, never a whole file (one such merge
-dropped our tests; the compiler noticed); a skipped run is not a pass (three pushes had none).
+- Take in `main`, or a batch that is certain to land. We once merged a batch that was then rebuilt, and lost our place
+  in the queue.
+- Settle a conflict line by line, never by taking a whole file. One such merge dropped our new tests, and only the
+  compiler noticed.
+- A skipped run is not a pass. Three of our pushes had no run at all.
 
-## What it does not show
+## What this does not show
 
-- One trial, no spread, notes by its own lead.
-- How long the parts would have taken singly.
-- The cost of a full disk, 13:05 to 13:32: CI ran on.
-- Parts already checked: several were not.
-- What reached `main` broken: we watch until 2026-12-31.
+- This is one trial, so it has no spread, and the agent that ran it also kept the notes.
+- We do not know how long the same branches would have taken one by one.
+- The disk was full from 13:05 to 13:32. CI ran on, and we cannot say what it cost.
+- Several branches had not been checked before they were joined, so this says little about joining checked ones.
+- We do not know yet what reached `main` broken. We watch for it until 31 December 2026.
+
+## Details
+
+**How the pull request grew.** It opened with 1,135 files and later took in #5032, from another computer. In all, 340
+commits landed. While it was open, 13 other pull requests opened and landed, in 46 minutes (5 to 98), and twelve
+stayed open.
+
+**The conflicts.** Of the 9 files in which our own branches met, 6 came up in the first merges and 3 in a late one.
+
+**How we left the queue at 12:57.** The batch we had merged was rebuilt, which left our branch and `main` with three
+common ancestors. Local `git` found no conflict. Taken alone, two of the three ancestors give conflicts in three
+files. GitHub likely uses one.
+
+**The two batches.** The first was #5077. Its own run failed later on the rule that the search pull request had
+broken, and on one Windows test that then passed with the same Rust files. The second was #5079.
+
+**Found without CI.** Local checks also caught a removed label that another branch read, and a helper called by the
+name it had before it was renamed.
+
+**The estimate of 12.9 hours** uses the own runs of a branch where they were complete, and the median of similar ones
+where they were not. It leaves out the batches.
 
 ## Sources
 
-Lead's trial and incident notes; GitHub's jobs, pushes and queue events of 24 December; replayed merges; the
-unused-code check on one part; pull requests #4975, #5032, #5050, #5052, #5073, #5076, #5077, #5079.
+- The main session's notes on the trial and on its incidents, which are not public.
+- GitHub's jobs, pushes and queue events of 24 December, and the merges, replayed.
+- The check for unused code, run on one branch.
+- Pull requests #4975, #5032, #5050, #5052, #5073, #5076, #5077 and #5079.
 
-Written with AI agents; not reviewed by the maintainer before it was committed.
+Written by AI agents from the sources above.
+
+The maintainer did not review the first version before it was committed.
 
 Text CC BY 4.0; code MIT. Git® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

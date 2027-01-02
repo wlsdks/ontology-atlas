@@ -1,5 +1,5 @@
 ---
-title: Exact-file marks miss most concepts to check
+title: Flagging a note when its cited file changes missed most notes two models wanted checked
 doc_type: experiment
 status: historical
 area: product
@@ -46,102 +46,125 @@ links:
   - docs/experiments/2026-12-24-marking-concepts-on-a-strangers-repository.md
 ---
 
-# Exact-file marks miss most concepts to check
+# Flagging a note when its cited file changes missed most notes two models wanted checked
 
-## Question
+## In short
 
-Review marks a concept when a commit touches the exact file it cites. Does that find the concepts whose
-documents need checking? Mostly not. On 32 judged merges the rule found 8 of the 27 concepts one judge
-wanted, and 11 of the other's 25. It marked 41.
+Ontology Atlas is a desktop app in which people and AI agents keep one map of a codebase, as a set of notes. When a
+change touches the exact file that a note cites, the app flags that note for a check. We wanted to know whether this
+finds the right notes, and mostly it does not. On 32 merges of our own repository, one AI model named 27 notes that
+needed a check and a second named 25. The rule flagged 41 notes, and found 8 of the first set and 11 of the second.
 
-## Why it mattered
+The rule is unchanged for now. The right answers came from models, not from people, and each model ran once.
 
-The app promises: your agent changed files, these are the concepts to check. Over the 14 days measured,
-191 of this repository's 269 merges with product code marked nothing.
+## Why we asked
 
-## Method
+The app makes a promise: your agent changed these files, so these are the notes to check. In the 14 days we looked at,
+269 merges of this repository changed product code, and 191 of them flagged nothing.
 
-- **Merges.** From 190 feature and fix merges, a seeded draw took 24 of the 134 that marked nothing and 8
-  of the 56 that marked something. Two model judges each named, for all 32, zero to four concepts whose
-  described behaviour changed, and any concept the map lacked. They read the diffs, but mostly the change
-  records for the largest merges. Neither was told the rule.
-- **Rule.** A concept is marked when the merge touches the file it cites, or one cited by an element it
-  lists. A script applied this.
-- **Readers.** Claude Sonnet and Claude Haiku got the commit messages, up to 70 changed files and the
-  concept list, but no diff. One prompt, one run each.
-- **Documents.** Of 84 concepts citing a file, 76 were flagged: cited code had changed since the document's
-  last commit. A third model checked every claim in 20 drawn from the 76.
+## How we tested
 
-Environment: 2026-12-24, 10:41 to 10:51 KST, at the commit in the frontmatter. Judges and verifier ran on
-Claude Opus 5.6 at effort high. The readers were called by the aliases `sonnet` and `haiku`; versions and
-effort were not recorded. Nor were hardware, system, tool versions or load, so those fields say `none`.
+**The merges.** There were 190 merges that added a feature or fixed a bug. The rule had flagged nothing on 134 of them
+and something on 56. A random draw with a fixed seed took 24 of the 134 and 8 of the 56.
 
-## Results
+**The right answers.** Two AI models, the judges, each went through all 32 merges. For every merge they named zero to
+four notes whose described behaviour had changed, and anything the map had no note for. They read the code changes,
+except for the largest merges, where they mostly read our written change records. Neither was told the rule.
 
-**Who picks the right concepts, all 32 merges**
+**The rule.** A script applied it: flag a note when the merge touches the file it cites. A note can also list notes
+about shared parts of the code, and a merge that touches a file cited there flags it too.
 
-| Picker | Picked | Right, judge 1 (27 wanted) | Right, judge 2 (25 wanted) | Cost |
+**Two models in place of the rule.** Claude Sonnet and Claude Haiku picked notes from the commit messages, up to 70
+names of changed files and the list of notes. They did not see the code changes. Both got the same prompt and ran
+once.
+
+**The notes themselves.** We also asked whether flagged notes really hold mistakes. Of 84 notes that cite a file, 76
+were flagged by a wider test: the cited code had changed since the note was last committed. One more model checked
+every claim in 20 notes drawn from the 76.
+
+**Environment.** 24 December 2026, 10:41 to 10:51 Korean time, at commit 85b4f5d05a. The judges and the model that
+checked the notes were Claude Opus 5.6 at high effort. The two models that picked notes were called by the names
+`sonnet` and `haiku`, and their versions and effort were not recorded. Neither were the machine, the system, the tool
+versions or the load.
+
+## What we found
+
+### Two models that saw no code found more than the rule
+
+The rule is free, and by either judge's answers it finds the fewest of the notes that were wanted:
+
+| What picked | Notes picked | Right, first judge (27 wanted) | Right, second judge (25 wanted) | Cost |
 |---|---|---|---|---|
-| Today's rule | 41 | 8 | 11 | none |
-| Sonnet | 45 | 22 | 20 | $1.37 |
-| Haiku | 63 | 17 | 17 | $0.08 |
+| The rule | 41 | 8 | 11 | none |
+| Claude Sonnet | 45 | 22 | 20 | $1.37 |
+| Claude Haiku | 63 | 17 | 17 | $0.08 |
 
-Sonnet found more, but over half its picks were wrong too. Haiku named a concept on 28 of 32 merges, where
-the judges did on 15 and 14. One Haiku pick, a name without its folder, counts as wrong.
+More than half of the notes that Claude Sonnet picked were wrong all the same. Claude Haiku named a note on 28 of the
+32 merges, where the judges named one on 15 and 14. One of its picks gave a note's name without the folder, and we
+counted that as wrong.
 
-**The 24 merges that marked nothing**
+The judges are two readers, and they differ. They share 20 notes, out of 27 and 25, and named exactly the same set on
+23 of the 32 merges.
 
-| | Judge 1 | Judge 2 |
+### Where the rule was silent, the map often had no note at all
+
+On nearly all of the 24 merges where the rule flagged nothing, behaviour had changed:
+
+| Of the 24 silent merges | First judge | Second judge |
 |---|---|---|
 | Behaviour had changed | 22 | 22 |
-| A concept needed another look | 7 | 7 |
-| The map lacked a concept | 11 | 12 |
-| Behaviour changed, neither applied | 6 | 5 |
+| An existing note needed a check | 7 | 7 |
+| The map had no note for the change | 11 | 12 |
+| Behaviour had changed, but neither of these applied | 6 | 5 |
 
-A merge can be in both middle rows. No way of picking can mark a concept that does not exist.
+One merge can count in both middle rows. No way of picking can flag a note that nobody wrote. Over all 32 merges, both
+judges saw a missing note on 15. One of them alone saw it on 2 more, and the other alone on 3 more.
 
-**Do the judges agree?** They share 20 concepts, of 27 and 25, and gave the same set on 23 of 32 merges.
-Both saw a gap on 15; one alone did on 2, the other alone on 3.
+### 14 of 20 flagged notes had something to fix
 
-**The 20 flagged documents**
-
-| Grade | Documents |
+| What the check found | Notes |
 |---|---|
 | A claim is false | 5 |
-| Meaning holds, a pointer or number is stale | 7 |
+| The meaning holds, but a file reference or a number is out of date | 7 |
 | Something is missing | 2 |
 | Still right | 6 |
 
-So 14 of 20 had something to fix. That does not make the flag a good signal: it was up on 76 of 84. By our
-count of the verifier's table, a change in the cited files caused a fault in only 4 of the 14. The others
-were older errors or came from other files. The cited files' diff was enough to reach the grade in 12 of 20.
+This does not make the flag a good signal, since it was up on 76 of 84 notes. By our count, a change in the cited
+files had caused the mistake in only 4 of the 14 notes. The others held older mistakes, or mistakes that came from
+other files. For 12 of the 20 notes, the change in the cited files was enough to reach the verdict.
 
 ## What we changed
 
-Nothing in the rule yet. Pull request #5051 lists the work, all open: lead Review with the newest commit and
-name changes that are off the map, let the person's own agent pick concepts, add the missing concepts, and
-correct the 14 documents. Whether a model should pick is undecided. The measurement is to be repeated
-afterwards.
+Nothing in the rule yet. Pull request #5051 lists the work, all of it open when this post was written: start the
+screen with the newest commit and name changes that the map does not cover, let the person's own agent pick the notes,
+write the missing notes, and correct the 14 notes. Whether a model should pick at all is undecided. We plan to repeat
+the measurement after that work.
 
-## What it does not show
+## What this does not show
 
-- **Whether the wanted answers are right.** Models gave them, not people. Judges and readers come from one
-  model family and may share blind spots.
-- **Rates for all merges.** The draw took quiet and marked merges at different rates, and the rule's 41
-  marks come from 8 merges; two very large ones made 27.
-- **That the flag finds faults.** The 8 unflagged documents were not judged, so there is no baseline.
-- **The app's own output.** A script repeated the rule; we did not compare it with the screen.
-- **Variance.** Every judge and reader ran once, on one repository, by the team that built the rule.
+- The right answers may be wrong. Models gave them, and the judges and the two picking models come from one family, so
+  they may share blind spots.
+- The 32 merges do not give a rate for all merges, because we drew silent and flagged ones at different rates. The
+  rule's 41 flags come from 8 merges, and two very large ones made 27 of them.
+- We do not know whether flagged notes hold more mistakes than others. The 8 notes without a flag were not checked.
+- Every model ran once, on one repository, and the team that built the rule ran the test.
+- A script repeated the rule. We did not compare its output with what the app shows.
 
-The result holds while marking needs an exact file match. Counting again how many merges mark nothing would
-show a change.
+The result holds as long as a flag needs an exact file match. To see whether it still does, count again how many
+merges flag nothing.
 
 ## Sources
 
-- `replay.py` (191 of 269), `sample.py` (draws, 76 of 84), `compare.py` (rule), `score.py` (readers, judges).
-- `merges32-verdicts.json`, `judge2.json`, `proto-sonnet.json`, `proto-haiku.json`, `flagged20-verdicts.md`.
-- The judges' and verifier's transcripts, for model, effort and brief.
+- The scripts `replay.py` (191 of 269), `sample.py` (the draws and the 76 of 84), `compare.py` (the rule) and
+  `score.py` (the models and judges).
+- Their data: `merges32-verdicts.json`, `judge2.json`, `proto-sonnet.json`, `proto-haiku.json` and
+  `flagged20-verdicts.md`.
+- The transcripts of the judges and of the model that checked the notes, for model, effort and instructions.
 
-Written with AI agents; edited by the maintainer.
+The scripts, data and transcripts are not public.
+
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

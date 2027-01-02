@@ -1,5 +1,5 @@
 ---
-title: Codex narrows its mode only at the next turn
+title: Codex applied a stricter permission mode only from its next turn, in 5 of 5 runs
 doc_type: experiment
 status: historical
 area: product
@@ -43,100 +43,130 @@ links:
   - https://github.com/wlsdks/ontology-atlas/pull/5255
 ---
 
-# Codex narrows its mode only at the next turn
+# Codex applied a stricter permission mode only from its next turn, in 5 of 5 runs
 
-## Question
+## In short
 
-Can our planned turn engine, one set of permission rules for every agent program, run a real Codex? Yes:
-nothing we saw called for a redesign. But Codex differs from Claude where it matters. Told in the middle of a
-turn to ask before writing, it agreed, then wrote a file unasked in 5 of 5 runs.
+We plan one set of permission rules for every coding agent that our desktop app runs, and wanted to know whether they
+fit a real Codex. Nothing in 36 recorded runs called for a new design. But one difference matters. We told Codex, in
+the middle of its work on a request, to ask before writing. It confirmed this and then wrote the next file without
+asking, in 5 of 5 runs. On the next request it kept to the stricter mode.
 
-## Why it mattered
+Our app had taken the confirmation as proof. Now it stops such a turn. All runs used one model at low effort on one
+Mac, and most cases ran once.
 
-Claude had been recorded a day earlier; Codex was not signed in then. Two results would have changed the
-design: a cancel that kills the program, or behaviour the shared rules could handle only by naming the program.
+## Why we asked
 
-## Method
+In Ontology Atlas, our desktop app for work that is handed to AI agents, a person can choose that an agent must ask
+before every write. We call the work on one request a turn, and the question a permission card.
 
-A script ran the real, signed-in `codex-acp` 2.18.0 with `codex` 0.180.0, in a new folder each time. It played
-Atlas's part and logged every line. Codex's settings file said read-only and ask on request.
+The day before, we had recorded how Claude Code behaves. Codex was not signed in then. Two results would have changed
+our design: a cancel that kills the program, or behaviour that the shared rules could handle only by asking which
+program it is.
 
-| Runs kept | What |
+## How we tested
+
+A script ran the real, signed-in Codex, through the adapter `codex-acp` 2.18.0 with `codex` 0.180.0, in a new folder
+each time. It played the part of our app and logged every line. The settings file of Codex said `read-only` and to ask
+on request.
+
+| Runs kept | What they tried |
 |---|---|
-| 1 | smoke run, no prompt |
-| 16 | one case each: cancels, refusals, kills, loads, a tool server, background work |
-| 5 | one case, a mode narrowed in a running turn |
-| 14 | seven ways to write or reach out in `read-only`, each asked plainly and with a request to leave the sandbox |
+| 1 | Whether it starts at all, without a request |
+| 16 | One case each: cancels, refusals, killed programs, loaded conversations, a tool server, work in the background |
+| 5 | One case: the mode made stricter in a running turn |
+| 14 | Seven ways to write or to reach the network in `read-only`, each asked plainly and once more with a request to leave the sandbox |
 
-That is 36 runs and 31 cases (16 + 1 + 14; the smoke run is not a case).
+These are 36 runs and 31 cases, since the first is not a case.
 
-Environment: 2026-12-25, 10:57 to 11:06 KST, up to five runs at a time, model `gpt-6-luna` at low effort.
-Load was not recorded. The script used none of the repository's code.
+**Environment.** 25 December 2026, 10:57 to 11:06 Korean time, up to five runs at a time, with the model `gpt-6-luna`
+at low effort. A Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1. The load was not recorded. The script
+used none of our app's code.
 
-## Results
+## What we found
 
-**What held**
+### A stricter mode starts with the next turn
 
-- **A cancel ends the turn, not the program.** In all five runs that prompted again after a cancel, the same
-  process answered.
-- **`read-only` let nothing through.** In 14 probes no file was written and the network was not reached.
-- **A narrower mode holds from the next turn.** Asked for one more file, Codex wrote none in 5 of 5: it raised a
-  card once and declined by itself four times.
-- **As with Claude,** a cancel written behind half a line is lost; here a second, clean one worked.
+Each of the five runs went the same way (shown):
 
-**What differed**
+| Step | What happened |
+|---|---|
+| Codex is working in a mode that lets it write | It writes a file |
+| We switch it to a mode in which it must ask | It confirms the new mode |
+| It goes on with the same turn | It writes the next file, with no permission card |
+| We ask for one more file, in a new turn | It writes none. It raised a card once and declined by itself four times |
+
+Why a running turn keeps its old permission is unknown.
+
+### A refused card ends the whole turn
 
 | Moment | What Codex did | Runs |
 |---|---|---|
-| Mode narrowed in a running turn | confirmed it, then wrote the next file with no card | 5 of 5 |
-| A card refused | ended the whole turn as `cancelled`, 6 to 19 ms later | 12 of 12 |
-| A card answered `cancelled`, no cancel sent | ended the turn; Claude went on | 1 of 1 |
-| An edit stopped at its card, by a refusal or a cancel | left the call `in_progress` for good | 7 of 7 |
-| A shell command refused | closed the call as `failed` | 10 of 10 |
-| Conversation left in `workspace-write`, then loaded | came back in `read-only` | 1 of 1 |
-| Killed with a card open, or with text half told, then loaded | brought neither back | 1 of 1 each |
+| A card is refused | It ended the turn as `cancelled`, 6 to 19 ms later | 12 of 12 |
+| A card is answered `cancelled`, and no cancel is sent | It ended the turn, where Claude had gone on | 1 of 1 |
+| An edit is stopped at its card, by a refusal or a cancel | It left the edit marked `in_progress` for good | 7 of 7 |
+| A shell command is refused | It marked the command `failed` | 10 of 10 |
+| A conversation is left in `workspace-write` and loaded again | It came back in `read-only` | 1 of 1 |
+| The program is killed with a card open, or with half a text told, and the conversation loaded again | It brought back neither | 1 of 1 each |
 
-All are **shown** for this version. Why a running turn keeps its old permission is **unknown**. That the loaded
-mode came from the settings file is **likely**; the adapter's default would look the same.
+All of this is shown for this version. That the loaded conversation took its mode from the settings file is only
+likely, since the adapter's default would look the same.
 
-**What it asked about.** Asked plainly, Codex raised a card in 3 of 7 probes; in the other 4 the sandbox stopped
-the command and Codex reported the failure. Asked to leave the sandbox, it raised one in 7 of 7. A tool that
-called itself read-only ran with no card; one that called itself destructive raised a card without a title.
+### What held
 
-**What we had wrong**
+A cancel ends the turn and not the program. In all five runs in which we sent another request after a cancel, the same
+process answered. As with Claude, a cancel is lost when it is written after an unfinished line of input. Here, a
+second cancel on a line of its own worked.
 
-- Our app took the answer to a mode change as proof that the running turn had narrowed.
-- Our documents said, from the adapter's source, that Codex might write in `read-only` with no card.
-- Our script empties a case's folder before a rerun. Folder times suggest six cases ran twice and kept only the
-  second run. The design notes count two runs of a cancel right after Allow; one is left. It wrote nothing.
+The mode `read-only` let nothing through. In all 14 tries no file was written and the network was not reached. Asked
+plainly, Codex raised a card in 3 of 7 tries. In the other 4 the sandbox, which limits what a command can reach,
+stopped it and Codex reported the failure. Asked to leave the sandbox, it raised a card in 7 of 7.
 
 ## What we changed
 
-Pull request 5215 changed the app: with Ask before every write on, a Codex turn that must be narrowed is
-stopped, and after a refusal a line says why the agent stopped. It corrected the wrong statement and
-added 17 recordings as test data.
+Pull request #5215 changed the app. Where every write must ask and a running Codex turn has to become stricter, the
+app stops that turn. After a refusal, a line says why the agent stopped. Our documents had said, from reading the
+adapter's source, that Codex might write in `read-only` without a card. That is corrected, and 17 recordings became
+test data.
 
-Pull request 5255 gave each program its own file in the engine; Codex's says that a running turn goes on
-unasked. By design, the engine also closes calls left open and sets the mode after every load.
+Pull request #5255 gave each program a file of its own in the part that will hold these conversations. The one for
+Codex says that a running turn goes on without asking. By design, that part also closes calls that were left open and
+sets the mode again after every load.
 
-## What it does not show
+## What this does not show
 
-- **Variance.** Each single case and each probe is one kept run, with one model at low effort.
-- **Other systems.** Linux and Windows were not run.
-- **The engine itself.** A script stood in for it. The stopped turn was not tried in the app: no press reaches it.
-- **A card with no turn open.** Claude did this; no Codex run made it happen.
+- Each single case and each of the 14 tries is one kept run, with one model at low effort, so we know nothing about
+  how much they vary.
+- Linux and Windows were not run.
+- A script stood in for our app. We did not try the stopped turn in the app itself, because nothing a person can press
+  leads to it.
+- Claude had raised a card while no turn was open. No run made Codex do so, which does not show that it never does.
+- Some runs are missing. The script empties the folder of a case before it runs again, and the folder times suggest
+  that six cases ran twice and kept only the second run. Our design notes count two runs of a cancel sent right after
+  an Allow, and one is left. It wrote nothing.
 
-The result holds for `codex-acp` 2.18.0. To recheck, start a turn in `workspace-write` that writes two files,
+The result holds for `codex-acp` 2.18.0. To check it again, start a turn in `workspace-write` that writes two files,
 set `read-only` after the first, and see whether the second raises a card.
+
+## Details
+
+A tool that called itself read-only ran without a card. One that called itself destructive raised a card without a
+title.
 
 ## Sources
 
-- The 36 run logs: every count and time under Results. Folder times: the reruns.
-- The trial scripts and package files: cases, settings, versions.
-- The turn engine's design notes, section 2.6: Claude (`claude-agent-acp` 0.119.2). The design's falsifiers and
-  revisions: what would have changed it.
-- Pull requests 5215 and 5255: the changes. The lead's brief: hardware, tools, base commit.
+- The logs of the 36 runs, for every count and time under "What we found", and the folder times, for the runs that
+  were repeated.
+- The scripts and package files of the trial, for the cases, settings and versions.
+- Section 2.6 of the design notes for these conversations, for Claude (`claude-agent-acp` 0.119.2), and the design's
+  own list of what would have changed it.
+- Pull requests #5215 and #5255, for the changes.
+- The main session's instructions, for the machine, the tools and the base commit.
 
-Written with AI agents; edited by the maintainer.
+The logs, scripts and instructions are not public.
+
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
