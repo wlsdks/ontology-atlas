@@ -10,3 +10,5 @@ pub(crate) mod environment;
 pub(crate) mod macos;
 #[cfg(all(test, unix))]
 pub(crate) mod unix;
+#[cfg(windows)]
+pub(crate) mod windows;

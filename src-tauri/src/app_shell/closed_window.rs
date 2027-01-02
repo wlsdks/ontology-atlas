@@ -434,12 +434,12 @@ pub(crate) fn keeps_awake(app: &AppHandle) -> bool {
 }
 
 /// The one the window shows, or last showed in an earlier run.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub(super) fn language<R: Runtime>(app: &AppHandle<R>) -> Option<Language> {
     app.state::<ClosedWindow<R>>().standing().said.language
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) fn comes_out(app: &AppHandle) -> ComesOut {
     app.state::<ClosedWindow>().standing().said.comes_out
 }

@@ -9,7 +9,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -206,7 +206,7 @@ pub(crate) fn keep_session<R: Runtime>(
 
 /// The same for a started task, by its id. Its project is each chosen folder that lies in its repository
 /// or holds it, and its own opens before one around it.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) fn keep_task<R: Runtime>(
     app: &AppHandle<R>,
     id: &str,
@@ -218,13 +218,13 @@ pub(crate) fn keep_task<R: Runtime>(
     })
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn own_first(mut chosen: Vec<PathBuf>, repository: &Path) -> Vec<PathBuf> {
     chosen.sort_by_key(|folder| !folder.starts_with(repository));
     chosen
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn keep_place<R: Runtime>(
     app: &AppHandle<R>,
     who: &str,
@@ -240,7 +240,7 @@ fn keep_place<R: Runtime>(
 
 /// Who, the repository Work reads, the chosen folders of that project, and after an empty line the other
 /// projects inside one of them, whose map is not this one's.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn told_place(
     who: &str,
     repository: Option<&Path>,

@@ -478,6 +478,18 @@ tauri-plugin-deep-link = "2.6.3"
 # MIT OR Apache-2.0); on Linux notify-rust 4.19 speaks D-Bus through zbus 6.
 tauri-plugin-notification = "2.8.1"
 
+# What both the menu bar and the taskbar tell.
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+# Which characters hide or turn a text around, by what Unicode says of them; the same release already in
+# the graph (`src/app_shell/outside_window/spelled_out.rs`).
+icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+tower-watch = { path = "crates/tower-watch" }
+
+# Whether an app fills the screen, before Moru comes out over the taskbar (`src/app_shell/system_calls/windows.rs`).
+# The release `machine-calls` and others here link already; no new crate enters the graph.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Shell"] }
+
 # objc2 is a transitive dep already pulled by tauri — zero new supply-chain surface.
 # Used for WKWebView's 60fps rAF release (ProMotion 120Hz), the running macOS version an update's
 # floor is compared with (`NSProcessInfo`, which tao and wry already enable), the person's languages
@@ -490,12 +502,8 @@ tauri-plugin-notification = "2.8.1"
 # views, colours, fonts and events of the same crate. The native file panels come from `rfd`,
 # which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
-# Which characters hide or turn a text around, by what Unicode says of them; the same release already in
-# the graph (`src/app_shell/tray/spelled_out.rs`).
-icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # Who waits, and the watch that keeps it true, for the menu bar.
 control-tower = { path = "crates/control-tower" }
-tower-watch = { path = "crates/tower-watch" }
 # Holds the menu-bar item's one line until the main thread closes it; objc2-core-foundation links it already.
 dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
 # The keys that turn an agent's use of the Mac off from any app (`src/app_shell/hand_control/keys.rs`).

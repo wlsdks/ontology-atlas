@@ -61,7 +61,7 @@ impl TaskEnds {
                         seen.untold = Some((now, took));
                     }
                 }
-                TaskDoing::Other => (seen.began, seen.untold) = (None, None),
+                TaskDoing::Failed | TaskDoing::Other => (seen.began, seen.untold) = (None, None),
             }
             seen.ended_at = agent.turn_ended_at.or(seen.ended_at);
             self.0.insert(agent.terminal, seen);

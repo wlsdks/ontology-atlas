@@ -5091,6 +5091,7 @@ dependencies = [
  "vault-screens",
  "vault-search",
  "web-address",
+ "windows-sys 0.101.0",
  "work-screen",
  "work-tickets",
  "workarounds",

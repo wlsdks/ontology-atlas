@@ -26,6 +26,8 @@ pub(crate) fn plugin<R: Runtime>() -> TauriPlugin<R> {
                 .as_ref()
                 .filter(|_| tauri::is_dev());
             let own = is_own_page(url, dev_server);
+            #[cfg(windows)]
+            let own = own || super::taskbar::is_own(webview.label(), url);
             if !own {
                 // The scheme alone: the address may carry what a document or an agent wrote.
                 log::warn!(

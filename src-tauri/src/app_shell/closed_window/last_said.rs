@@ -3,7 +3,7 @@
 
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 use std::time::Duration;
 
 use confined_files::{StoredError, StoredRecord, read_stored, replace_stored};
@@ -56,7 +56,7 @@ pub(crate) struct ComesOut {
 }
 
 impl ComesOut {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pub(crate) fn after_work(self) -> Option<Duration> {
         Some(Duration::from_mins(self.after_work_minutes?.get().into()))
     }

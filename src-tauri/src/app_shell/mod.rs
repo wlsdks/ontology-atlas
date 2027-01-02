@@ -6,7 +6,14 @@ pub(crate) mod act_door;
 pub(crate) mod agent_accounts;
 pub(crate) mod agent_steps_kept;
 pub(crate) mod app_log;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
+#[cfg_attr(
+    windows,
+    expect(
+        dead_code,
+        reason = "only the menu bar of the Mac answers what is asked"
+    )
+)]
 pub(crate) mod asks_of_tasks;
 pub(crate) mod closed_window;
 pub(crate) mod concept_code_file;
@@ -33,7 +40,11 @@ pub(crate) mod occasions;
 pub(crate) mod open_file_limit;
 pub(crate) mod open_in_editor;
 pub(crate) mod opens_with_mac;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
+#[cfg_attr(
+    windows,
+    expect(dead_code, reason = "only the menu bar of the Mac says all of it")
+)]
 mod outside_window;
 pub(crate) mod own_pages;
 #[cfg(target_os = "macos")]
@@ -47,6 +58,8 @@ pub(crate) mod save_text_file;
 pub(crate) mod started_work;
 #[allow(unsafe_code)]
 pub(crate) mod system_calls;
+#[cfg(any(windows, all(test, target_os = "macos")))]
+pub(crate) mod taskbar;
 pub(crate) mod terminal;
 #[cfg(target_os = "macos")]
 pub(crate) mod this_mac;
