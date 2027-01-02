@@ -393,11 +393,14 @@ remembers which folders left the list in this run
 (`src-tauri/crates/granted-vault/src/grants/left_the_list.rs`). Nothing opens
 there, and an old chat does not go on, until the person opens the folder again:
 opening one beside it in the same repository, or picking a folder around it as
-code to read, is not that. Then the chat can be taken up as any past one, with a new agent: the next
+code to read, is not that. Connected code is back once the person opens or picks
+a folder that lets Atlas read it, such as another map in its repository. Then the chat can be taken up as any past one, with a new agent: the next
 message starts it, also from under the card that says why it ended, which has no Try again for that
 reason. Sent before the folder is open again, the message goes back in the box and the card says so. A
 removal that could not be finished counts as none. The question before the removal says when
-an agent is at work there, for a picked folder in any of its projects, and the
+an agent is at work there, for a picked folder in any of its projects, and names
+each map that stays and whose chats end with its code, also where that code lies in
+`~/Ontology Atlas` and Atlas can read it again after a restart. The
 one before Clear all says that the chats end. Agents of tasks in Work are not ended by it.
 
 #### Work an agent has under way is not ended silently (2026-12-24, desktop app only)

@@ -342,8 +342,12 @@ impl Recorded {
     /// Whether a launch with these records lets Atlas read `code`: by a root, or by the repository
     /// that a recorded vault lives in, which `repositories` remembers.
     pub(crate) fn lets_read(&self, code: &Path, repositories: &mut Repositories) -> bool {
-        let roots = paths(&self.vaults).chain(paths(&self.sources));
-        covers(roots.chain(self.container.as_deref()), code)
+        covers(self.container.as_deref(), code) || self.grants_read(code, repositories)
+    }
+
+    /// As `lets_read`, but for what lies in the app's own folder, which every launch grants.
+    pub(crate) fn grants_read(&self, code: &Path, repositories: &mut Repositories) -> bool {
+        covers(paths(&self.vaults).chain(paths(&self.sources)), code)
             || paths(&self.vaults).any(|vault| {
                 repositories
                     .around(vault)

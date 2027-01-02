@@ -34,7 +34,7 @@ const vault = vi.hoisted(() => ({
   open: vi.fn(),
   openRecent: vi.fn(),
   forgetRecent: vi.fn(async () => {}),
-  tellRemovals: vi.fn(async (): Promise<unknown> => ({ removals: [{ maps: [], codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false })),
+  tellRemovals: vi.fn(async (): Promise<unknown> => ({ removals: [{ maps: [], pausedMaps: [], codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false })),
   requestPermission: vi.fn(),
   scaffoldOntology: vi.fn(),
 }));
@@ -139,9 +139,9 @@ describe('the Ontology folder pane', () => {
     vault.status = 'idle';
     vault.handle = null;
     vault.recentVaults = [{ id: '1', name: 'shop' }];
-    vault.tellRemovals.mockResolvedValueOnce({ removals: [{ maps: ['/work/shop/docs/ontology'], codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false });
+    vault.tellRemovals.mockResolvedValueOnce({ removals: [{ maps: ['/work/shop/docs/ontology'], pausedMaps: [], codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false });
     mount();
-    const sentence = /^shop\/docs\/ontology stays on the list, but after a restart/;
+    const sentence = /^shop\/docs\/ontology stays on the list, but no new agent chat starts there/;
     expect(screen.queryByText(sentence)).toBeNull();
     fireEvent.click(screen.getByTestId('app-settings-recent-vault-forget'));
     expect(await screen.findByText(sentence)).toBeInTheDocument();

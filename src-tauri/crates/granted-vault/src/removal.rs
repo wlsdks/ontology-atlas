@@ -20,6 +20,9 @@ use super::scope::may_look_at;
 pub(crate) struct Taken {
     /// The rows that stay and whose map can no longer read its code, each as it was asked.
     maps: Vec<String>,
+    /// The rows that stay and whose chats end, though Atlas can still read the code of their map: it
+    /// lies in the app's own folder, in a folder taken off.
+    paused_maps: Vec<String>,
     /// The code folders Atlas can no longer read after a restart.
     code_folders: Vec<String>,
     /// Whether a map that stays, whose connections cannot be read now, may lose code that lay in a
@@ -150,9 +153,19 @@ struct Grants {
 
 impl Grants {
     fn lets_read(&self, code: &Path, repositories: &mut Repositories) -> bool {
+        self.is_chosen(code) || self.recorded.lets_read(code, repositories)
+    }
+
+    fn is_chosen(&self, code: &Path) -> bool {
         let mut chosen = self.choices.iter().flatten().flat_map(|one| &one.projects);
         chosen.any(|project| confined_files::is_within(project, code))
-            || self.recorded.lets_read(code, repositories)
+    }
+
+    /// Whether only the app's own folder still lets Atlas read `code`.
+    fn is_read_in_own_alone(&self, code: &Path, repositories: &mut Repositories) -> bool {
+        self.lets_read(code, repositories)
+            && !self.is_chosen(code)
+            && !self.recorded.grants_read(code, repositories)
     }
 }
 
@@ -284,6 +297,7 @@ pub(super) fn tell(
     let folders = Folders::read(asked, choices.as_deref().unwrap_or_default(), budget)?;
     let before = Grants { recorded, choices };
     let mut repositories = Repositories::default();
+    let mut paused_repositories = Repositories::default();
     let mut told = Vec::with_capacity(removals.len());
     for removal in removals {
         budget.left()?;
@@ -309,6 +323,15 @@ pub(super) fn tell(
         let (losing, others): (Vec<_>, Vec<_>) =
             staying.partition(|(_, folder)| folder.code.likely().iter().any(|code| is_lost(code)));
         let maps = losing.into_iter().map(|(row, _)| row.clone()).collect();
+        let lay_in_removed =
+            |code: &Path| (removed.iter()).any(|gone| confined_files::is_within(&gone.place, code));
+        let mut is_paused = |code: &PathBuf| {
+            lay_in_removed(code) && after.is_read_in_own_alone(code, &mut paused_repositories)
+        };
+        let paused_maps = (others.iter())
+            .filter(|(_, folder)| folder.code.likely().iter().any(&mut is_paused))
+            .map(|(row, _)| (*row).clone())
+            .collect();
         let unchecked = others
             .iter()
             .any(|(_, folder)| matches!(folder.code, MapCode::Unknown { .. }))
@@ -324,6 +347,7 @@ pub(super) fn tell(
         code_folders.dedup();
         told.push(Taken {
             maps,
+            paused_maps,
             code_folders,
             unchecked,
         });

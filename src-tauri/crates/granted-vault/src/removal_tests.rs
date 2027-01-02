@@ -206,7 +206,7 @@ fn code_stays_while_a_listed_map_cannot_say_what_it_reads() {
                 let told = told(&[&one, &two], &[&one]);
                 assert_eq!(
                     told["removals"][0],
-                    json!({ "maps": [], "codeFolders": [], "unchecked": true }),
+                    json!({ "maps": [], "pausedMaps": [], "codeFolders": [], "unchecked": true }),
                     "{label}"
                 );
                 take_off(&one, &[&two]);
@@ -365,12 +365,12 @@ fn a_connected_code_folder_is_told_and_goes_with_its_last_map() {
     let kept = told_and_taken(&desk, &[&one, &two], &one, &[&code]);
     assert_eq!(
         kept["removals"][0],
-        json!({ "maps": [], "codeFolders": [], "unchecked": false })
+        json!({ "maps": [], "pausedMaps": [], "codeFolders": [], "unchecked": false })
     );
     let gone = told_and_taken(&desk, &[&two], &two, &[&code]);
     assert_eq!(
         gone["removals"][0],
-        json!({ "maps": [], "codeFolders": [code], "unchecked": false })
+        json!({ "maps": [], "pausedMaps": [], "codeFolders": [code], "unchecked": false })
     );
 }
 
@@ -393,7 +393,7 @@ fn a_code_folder_that_is_itself_listed_stays() {
     let told = told_and_taken(&desk, &[&map, &code], &map, &[&code]);
     assert_eq!(
         told["removals"][0],
-        json!({ "maps": [], "codeFolders": [], "unchecked": false })
+        json!({ "maps": [], "pausedMaps": [], "codeFolders": [], "unchecked": false })
     );
 }
 
@@ -420,7 +420,7 @@ fn a_map_whose_nearer_code_folder_stays_is_not_named() {
     let told = told_and_taken(&desk, &[&other, &map], &other, &[&shop]);
     assert_eq!(
         told["removals"][0],
-        json!({ "maps": [], "codeFolders": [], "unchecked": false })
+        json!({ "maps": [], "pausedMaps": [], "codeFolders": [], "unchecked": false })
     );
 }
 
@@ -470,7 +470,7 @@ fn rows_told_together_lose_what_they_lose_one_after_another() {
         let told = told(&rows, &rows[..3]);
         assert_eq!(
             told["removals"][0],
-            json!({ "maps": [stays], "codeFolders": [code], "unchecked": false })
+            json!({ "maps": [stays], "pausedMaps": [], "codeFolders": [code], "unchecked": false })
         );
         take_off(&one, &rows[1..]);
         take_off(&two, &rows[2..]);
@@ -737,6 +737,63 @@ fn code_in_the_app_s_own_folder_leaves_with_its_row() {
     let with_code = in_use(&map, Some(&code));
     take_off(&code, &[&map]);
     assert_eq!(with_code.off_the_list(), Some(OffTheList::Code));
+}
+
+#[test]
+fn code_below_a_folder_that_left_the_app_s_own_folder_leaves_with_it() {
+    let desk = Desk::new("in-use-own-below");
+    let [map, own, shop] = ["map", "own", "own/shop"].map(|name| desk.folder(name));
+    let [code, beside] = ["own/shop/api", "own/shopping"].map(|name| desk.folder(name));
+    desk.granted(&[&map], &[]);
+    let _launch = desk.launch();
+    crate::grants::grant_app_container(&own);
+    let [with_code, with_beside] = [&code, &beside].map(|code| in_use(&map, Some(code)));
+    let in_code = in_use(&code, None);
+    take_off(&shop, &[&map]);
+    assert_eq!(with_code.off_the_list(), Some(OffTheList::Code));
+    assert_eq!(in_code.off_the_list(), Some(OffTheList::Vault));
+    assert!(with_beside.off_the_list().is_none());
+}
+
+#[test]
+fn a_map_with_a_row_in_a_folder_that_left_the_app_s_own_folder_goes_on() {
+    let desk = Desk::new("in-use-own-row-inside");
+    let [own, shop, notes] = ["own", "own/shop", "own/shop/notes"].map(|name| desk.folder(name));
+    let _launch = desk.launch();
+    for shop_is_granted in [false, true] {
+        if shop_is_granted {
+            crate::grants::grant_picked_root(&shop);
+        }
+        crate::grants::grant_app_container(&own);
+        let in_notes = in_use(&notes, None);
+        take_off(&shop, &[&notes]);
+        assert!(!in_notes.one_left_the_list(), "{shop_is_granted}");
+    }
+}
+
+#[test]
+fn a_map_whose_chats_end_with_code_of_the_app_s_own_folder_is_named_before() {
+    let desk = Desk::new("told-own-code");
+    let [map, own, shop] = ["map", "own", "own/shop"].map(|name| desk.folder(name));
+    let [code, kept] = ["own/shop/api", "own/kept"].map(|name| desk.folder(name));
+    let other = desk.folder("other");
+    bind(&map, &code);
+    bind(&other, &kept);
+    desk.granted(&[&map, &other], &[]);
+    let _launch = desk.launch();
+    crate::grants::grant_app_container(&own);
+    let with_code = in_use(&map, Some(&code));
+    let told = told(&[&map, &other, &shop], &[&shop]);
+    let taken = &told["removals"][0];
+    assert_eq!(taken["pausedMaps"], json!([map]));
+    assert_eq!(
+        (&taken["maps"], &taken["codeFolders"]),
+        (&json!([]), &json!([]))
+    );
+    take_off(&shop, &[&map, &other]);
+    assert_eq!(with_code.off_the_list(), Some(OffTheList::Code));
+    crate::grant_source_root(&code);
+    assert!(with_code.off_the_list().is_none());
 }
 
 #[test]

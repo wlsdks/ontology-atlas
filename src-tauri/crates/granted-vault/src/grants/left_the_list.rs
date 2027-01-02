@@ -69,16 +69,17 @@ struct Removal {
 impl Removal {
     fn took_vault(&self, place: &Path) -> bool {
         self.left.contains(place)
-            || !(self.is_in_own(place) || covers(paths(&self.vaults_after), place))
+            || !covers(paths(&self.vaults_after), place) && self.took_from_own(place)
     }
 
     fn took_code(&self, place: &Path) -> bool {
         let after = paths(&self.vaults_after).chain(paths(&self.code_after));
-        !covers(after, place) && (self.left.contains(place) || !self.is_in_own(place))
+        !covers(after, place) && self.took_from_own(place)
     }
 
-    fn is_in_own(&self, place: &Path) -> bool {
-        covers(self.own.as_deref(), place)
+    /// The app's own folder lists nothing in it that lay in a folder which left.
+    fn took_from_own(&self, place: &Path) -> bool {
+        covers(paths(&self.left), place) || !covers(self.own.as_deref(), place)
     }
 }
 

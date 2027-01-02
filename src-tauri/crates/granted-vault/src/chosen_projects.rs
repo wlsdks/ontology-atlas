@@ -756,7 +756,7 @@ mod tests {
         let told = told_and_taken(&folder, &desk, &["dev", "dev/shop/atlas"], "dev/shop/atlas");
         assert_eq!(
             told["removals"][0],
-            serde_json::json!({ "maps": [], "codeFolders": [], "unchecked": false })
+            serde_json::json!({ "maps": [], "pausedMaps": [], "codeFolders": [], "unchecked": false })
         );
         drop(scope);
         let _next = launch(&folder);
