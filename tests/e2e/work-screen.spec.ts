@@ -147,7 +147,7 @@ test.describe("Work at 1440 x 900", () => {
     const nowMs = Date.now();
     const works = inAtlas(FIVE[0]!);
     const world = monitorWorld(nowMs, [works]);
-    const terminals = [{ id: "agent", kind: "claude" as const, isRunning: true, agent: { is: "running" as const } }, { id: "plain", kind: "shell" as const, isRunning: true, agent: null }];
+    const terminals = [{ id: "agent", kind: "agent" as const, isRunning: true, agent: { is: "running" as const }, told: null }, { id: "plain", kind: "shell" as const, isRunning: true, agent: null, told: null }];
     await openWorkStatus(page, world.rows, world.activity, { system: "macos", width: 1440, height: 900, sessions: world.sessions, tasks: [taskOf(nowMs, works, { terminals })] });
     await workRows(page).first().getByRole("button").first().click();
     await expect(page.getByTestId("work-agent").locator("canvas").first()).toBeVisible();

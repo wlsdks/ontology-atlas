@@ -24,6 +24,7 @@ import { answerWithoutAutoPull } from "./no-auto-pull";
 import { answerWithoutMacHand } from "./no-mac-hand";
 
 import { agentsOf } from "./agent-talks";
+import { LISTED_RUNTIMES, taskAgents } from "./task-agents-fixture";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { pickedFolderOpens } from "./picked-folder-opens";
 
@@ -245,11 +246,15 @@ export interface OpenOptions {
   pictures?: Record<string, ProjectPicture>;
   /** The Claude accounts of Atlas's list, whose use of their plans the bar shows; none by default. */
   accounts?: AccountRow[];
+  /** The agents other than Claude Code that are on this computer; none by default. */
+  agentsHere?: string[];
   /** The page's locale; English by default. */
   locale?: "en" | "ko" | "ja" | "zh";
 }
 
 interface InitArgs {
+  otherAgents: ReturnType<typeof taskAgents>;
+  listedAgents: typeof LISTED_RUNTIMES;
   accounts: AccountRow[];
   readStatus: SnapshotStatus;
   initial: Row[];
@@ -300,6 +305,8 @@ const noChanges = (tasks: readonly StartedTask[]): StartedWorkChangesOutput => (
  */
 export async function installWorkStatusBridge(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
   const args: InitArgs = {
+    otherAgents: taskAgents(options.agentsHere),
+    listedAgents: LISTED_RUNTIMES,
     accounts: options.accounts ?? [],
     readStatus: options.readStatus ?? "ready",
     initial: rows,
@@ -336,7 +343,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, inOtherProject, goesOnAs, mostTerminals, goesOnInFolder, changes, ends, files, compared, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, pictures, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ otherAgents, listedAgents, accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, inOtherProject, goesOnAs, mostTerminals, goesOnInFolder, changes, ends, files, compared, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, pictures, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -348,6 +355,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const target = window as unknown as Record<string, unknown>;
     const hidden = () => document.visibilityState !== "visible";
     // How the session-list read went, and what the page asked of the bridge.
+    target.__workStatusInstalls = (id: string) => { otherAgents.find((agent) => agent.id === id)!.isHere = true; };
     target.__workStatusSessionRead = (status: AgentSessionsReadStatus) => { state.sessionStatus = status; };
     target.__workStatusSessionCalls = () => ({ asks: calls.asks, forgets: calls.forgets });
     target.__workStatusCalls = () => structuredClone(calls);
@@ -758,7 +766,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
       project_start: ({ folder }) => ({ kind: "read", project: { id: `own-folder:${String(folder)}`, folder, branch: "main", commands: [{ line: "pnpm dev", text: "vite" }], terminals: ownTerminals.filter((terminal) => terminal.startsWith(`own-folder:${String(folder)}-`)).map((terminal) => ({ terminal, isOnAccount: true })), isAccountUnknown: false } }),
-      terminal_place: () => ({ kind: "read", branch: "main", commands: [{ line: "pnpm dev", text: "vite" }] }),
+      terminal_place: () => ({ kind: "read", branch: "main", commands: [{ line: "pnpm dev", text: "vite" }], checks: [{ line: "pnpm test", text: "vitest run" }, { line: "pnpm typecheck", text: "tsc --noEmit" }] }),
       terminal_ports: () => ({ ports: [3000] }),
       project_terminals: () => ({ terminals: ownTerminals.slice(0, 1).map((terminal) => ({ terminal, programs: inOwnTerminal })) }),
       tickets_list: () => ({ kind: "read", rows: [], stamp: "none", hasMore: false, isStillReading: false }) as never,
@@ -769,6 +777,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       terminal_awaits_line: () => ({ awaits: true }),
       code_folder_refs: () => ({ kind: "read", refs: structuredClone(refs) }),
       rule_versions: () => ({ kind: "read", rules: { versions: [], next: 1, folder: { kind: "new" }, canBeUsedHere: true } }),
+      new_task_agents: () => ({ agents: structuredClone(otherAgents) }),
       new_task_settings: ({ repositoryPath }) => ({
         kind: "read",
         settings: {
@@ -864,13 +873,21 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         change(String(task), { terminals: terminals.map((terminal) => ({ ...terminal, isRunning: false, agent: terminal.agent && { is: "ended", status: 0 } })), canContinue: true });
         return { is: "done", value: { is: "over", stillRun: 0 } };
       },
+      // The first task again, as what was asked for; a page without one has nothing to make it of.
+      started_work_start: ({ task, branch, otherAgent }) => {
+        const like = tasks[0]!;
+        const name = String(branch ?? "feat/started");
+        const started = { ...structuredClone(like), id: String(task), name, branch: name, folder: `${like.folder}-started`, startedAt: Date.now(), otherAgent: otherAgents.find(({ id }) => id === otherAgent) ?? null, terminals: [{ id: `started-${String(task)}`, kind: "agent" as const, isRunning: true, agent: { is: "running" as const }, told: otherAgent ? { state: null, since: null, drewAt: null } : null }] };
+        tasks.push(started);
+        return { is: "started", task: started };
+      },
       started_work_continue: async ({ task, message }) => {
         calls.continued.push({ task: String(task), message: String(message) });
         await target.__workStatusContinueWaits;
         const open = tasks.flatMap(({ terminals }) => terminals).filter(({ isRunning }) => isRunning).length;
         if (mostTerminals !== null && open >= mostTerminals) return { is: "refused", why: { is: "tooManyTerminals", most: mostTerminals } };
         const terminal = `again-${String(task)}`;
-        change(String(task), { terminals: [{ id: terminal, kind: "claude", isRunning: true, agent: { is: "running" } }], canContinue: false, cutOff: null, fromEarlierRun: null });
+        change(String(task), { terminals: [{ id: terminal, kind: "agent", isRunning: true, agent: { is: "running" }, told: null }], canContinue: false, cutOff: null, fromEarlierRun: null });
         return { is: "done", value: terminal };
       },
       started_work_open_terminal: ({ task }) => {
@@ -989,7 +1006,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           if (command === "plugin:event|unlisten") return answer(null);
           if (command === "take_install_link") return answer(null);
           // What Monitor asks when no session is on the page: this computer has Claude Code.
-          if (command === "acp_detect_runtimes") return answer(["claude-acp", "codex-acp"].map(id => ({ id, cliPath: id === "claude-acp" ? "/usr/local/bin/claude" : null })));
+          if (command === "acp_detect_runtimes") return answer(listedAgents);
           // This page draws no map; a layout is refused as outside the app, with the client's code.
           if (command === "open_vault_layout") return Promise.reject("no-runtime");
           return Promise.reject(new Error(`unstubbed native command: ${command}`));

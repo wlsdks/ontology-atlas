@@ -60,7 +60,7 @@ test.describe("A new task", () => {
         expect(box.y + box.height, `${what} ends inside the screen`).toBeLessThanOrEqual(size.height);
       }
       const [chip, hanging] = [(await branch.boundingBox())!, (await options.boundingBox())!];
-      expect(hanging.y - chip.y - chip.height, "it hangs under its choice").toBeCloseTo(6, 0);
+      expect(hanging.y - chip.y - chip.height, "it hangs under the box its choice stands in").toBeCloseTo(14, 0);
       expect(await options.evaluate((element) => element.scrollWidth - element.clientWidth), "a long name passes no edge").toBe(0);
       await page.keyboard.press("Escape");
       await expect(options).toBeHidden();
