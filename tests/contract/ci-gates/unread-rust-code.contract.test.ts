@@ -15,6 +15,7 @@ const WORKSPACE = path.join(process.cwd(), 'src-tauri');
 
 /** Public only for tests, each with what it lets them do; an entry goes when shipped code reads it or its item does. */
 const FOR_TESTS: Record<string, string> = {
+  'agent-steps: with_marks_from': 'files that programs installed another way wrote last, which no test can start',
   'automation-flow: write_automation': 'the automation editor of a draft spec writes the file with it (docs/specs/2026-12-05-block-automations.md)',
   'build-output-clearing: on_a_made_up_disk': 'a clear on a disk of a made-up size, for the app\'s own tests of two acts at once',
   'confined-files: check_current_text': 'the rule of a changed text, which the planted writes hold to real files',
@@ -59,6 +60,7 @@ const FOR_TESTS: Record<string, string> = {
   'test-git-settings: git_that_waits': 'a Git that is slow at one argument, for the tests of a wait',
   'test-git-settings: forget_addresses': 'takes the addresses out of a made repository before a test copies it to another place; the crate is only ever a dev-dependency',
   'test-git-settings: without_hard_links': 'a program that no hard link is made for, for the tests of a lock on a disk that has none; the crate is only ever a dev-dependency',
+  'test-tempfile: new_in': 'a test\'s folder inside another one, as tempfile has it; the crate is only ever a dev-dependency',
   'turn-judge: into_allowed': 'why a verdict lets a call go, held to the recorded answers',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };

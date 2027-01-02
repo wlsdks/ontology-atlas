@@ -163,6 +163,8 @@ fn bytes_that_are_no_text_are_said() {
 
 #[test]
 fn a_name_is_no_option_no_pattern_and_no_command() {
+    #[cfg(not(windows))]
+    tempfile::allow_names_windows_cannot_have();
     let mut names = vec![
         "--output=x",
         "-p",

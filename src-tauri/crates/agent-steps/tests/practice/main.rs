@@ -8,6 +8,7 @@
     reason = "a test fails by panicking and plays the agents with a shell"
 )]
 
+mod another_wrote;
 mod asked_first;
 mod by_chance;
 mod kept_safe;

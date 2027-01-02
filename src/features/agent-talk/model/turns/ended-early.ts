@@ -1,11 +1,12 @@
 import { isWorkRow, nextEventId, type TalkEvent } from '../conversation/talk-events';
+import { readTalkTrouble } from '../trouble/talk-trouble';
 
 /**
  * Why an answer is not whole: the person or the app stopped its turn, the turn failed, the agent
- * ended it over a refusal, as Codex does with every one, the account lacks the model, or the agent was gone before
- * its end was told.
+ * ended it over a refusal, as Codex does with every one, the account lacks the model, its folder left the list, or the
+ * agent was gone before its end was told.
  */
-export type EndedEarly = 'stopped' | 'failed' | 'no-model' | 'refused' | 'cut-off';
+export type EndedEarly = 'stopped' | 'failed' | 'no-model' | 'folder-left' | 'refused' | 'cut-off';
 
 /** A request by its words and which of its repeats it is: a conversation told again gives its rows new ids. */
 interface EndedRequest {
@@ -18,7 +19,7 @@ interface EndedRequest {
 
 const endedIn = new Map<string, EndedRequest[]>();
 
-const MARKS: ReadonlySet<string> = new Set(['turn-stopped', 'turn-stopped-before-answer', 'turn-failed', 'turn-failed-before-answer', 'turn-without-model', 'turn-ended-on-refusal', 'turn-cut-off']);
+const MARKS: ReadonlySet<string> = new Set(['turn-stopped', 'turn-stopped-before-answer', 'turn-failed', 'turn-failed-before-answer', 'turn-without-model', 'turn-folder-left', 'turn-folder-left-before-answer', 'turn-ended-on-refusal', 'turn-cut-off']);
 
 const isMark = (event: TalkEvent | undefined) => event?.kind === 'notice' && MARKS.has(event.text);
 
@@ -38,6 +39,12 @@ export const earlyEnds = {
   reset: () => endedIn.clear(),
 };
 
+/** What a turn that failed is marked as, by what its agent or Atlas told of it. */
+export function markOfFailure(by: string | null): EndedEarly {
+  const kind = by === null ? null : readTalkTrouble(by).kind;
+  return kind === 'model' ? 'no-model' : kind === 'folderLeft' ? 'folder-left' : 'failed';
+}
+
 /** How the turn of the last request in `events` ended before its answer did; null when it did not. */
 export function howLastTurnEnded(sessionId: string | null, events: readonly TalkEvent[]): EndedEarly | null {
   const asked = events.findLast((event) => event.kind === 'user');
@@ -53,6 +60,7 @@ const MARK_OF: Record<EndedEarly, readonly [begun: string, notBegun: string]> = 
   stopped: ['turn-stopped', 'turn-stopped-before-answer'],
   failed: ['turn-failed', 'turn-failed-before-answer'],
   'no-model': ['turn-without-model', 'turn-without-model'],
+  'folder-left': ['turn-folder-left', 'turn-folder-left-before-answer'],
   refused: ['turn-ended-on-refusal', 'turn-ended-on-refusal'],
   'cut-off': ['turn-cut-off', 'turn-cut-off'],
 };

@@ -1390,6 +1390,19 @@ describe('a conversation of before', () => {
     expect(notices(now().events)).toEqual(['turn-cut-off']);
   });
 
+  it.each([
+    ['folder-left-the-list', 'turn-folder-left'],
+    ['no-such-model', 'turn-without-model'],
+    ['server', 'turn-failed'],
+  ] as const)('says under the answer why it failed, also where nobody saw it end: %s', async (by, notice) => {
+    const talk = standinTalk();
+    const failed = said(1, 'Write it down', { kind: 'failed', by });
+    talk.keep(`c-${by}`, { lines: [failed.line, lineOf('w1', saidOf('I begin'), 'turn-1')], turns: [failed.turn] });
+    const { now } = await panel({ resumeLatest: true }, talk);
+    await waitFor(() => expect(texts(now().events)).toEqual(['Write it down', 'I begin']));
+    expect(notices(now().events)).toEqual([notice]);
+  });
+
   it('does not say so while its agent still runs', async () => {
     const talk = standinTalk();
     const cut = said(1, 'Write it down', { kind: 'not-told' });

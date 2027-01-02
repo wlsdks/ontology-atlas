@@ -207,6 +207,13 @@ written_by = ["merged"]
 kind = "scratch"
 
 [[file]]
+place = "scratch"
+path = "<temporary folder>/.tmp<name>"
+owner = "agent_steps::last_writer"
+written_by = ["LastWriters::is_another"]
+kind = "scratch"
+
+[[file]]
 place = "app-data"
 path = "agent-undo/<vault key>/conversations/<conversation>.json"
 owner = "agent_undo::undo_store"

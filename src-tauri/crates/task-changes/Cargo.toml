@@ -22,7 +22,7 @@ confined-files = { path = "../confined-files" }
 hardened-git = { path = "../hardened-git" }
 
 [dev-dependencies]
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 test-git-settings = { path = "../test-git-settings" }
 
 [lints]

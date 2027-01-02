@@ -73,6 +73,7 @@ fn fixture() -> &'static Fixture {
 #[cfg(unix)]
 fn built() -> Held {
     use std::os::unix::fs::symlink;
+    tempfile::allow_names_windows_cannot_have();
     let directory = tempfile::tempdir().expect("temp dir");
     let base = dunce::canonicalize(directory.path()).expect("real");
     let vault = base.join("vault");
