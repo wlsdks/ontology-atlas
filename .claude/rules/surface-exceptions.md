@@ -168,10 +168,10 @@ In `src-tauri/crates/standing-reasons/` and `src-tauri/src/compositions/wiki/`
 
 | | |
 |---|---|
-| Read | in the connected repository the person granted, and only when its top folder is granted too: messages, days and changed file names of commits before `HEAD`; the committed text of code files at `HEAD`, for which lines hold a word and for `git blame -w`; never a file's uncommitted text |
+| Read | in the connected repository the person granted, and only when its top folder is granted too: messages, days and changed file names of commits before `HEAD`, and which files those commits moved; the committed text of code files at `HEAD`, for which lines hold a word and for `git blame -w`; never a file's uncommitted text |
 | Returned | a commit's title, words, day, file names and line counts; never a line of code, an author or an address |
 | Run | Git through the hardened runner; no fetch |
-| When | the Wiki is open; every 5 s it asks where `HEAD` stands, and reads again only after a commit. A search reads when typing stops |
+| When | the Wiki is open; every 5 s it asks where `HEAD` stands, and reads again only after a commit. A search reads when typing stops, and the moves of the whole history once |
 | Write, store, send | nothing; answers stay in memory |
 | Record | `8fd63927` |
 

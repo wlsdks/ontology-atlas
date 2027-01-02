@@ -6,8 +6,9 @@ use hardened_git::{CommitId, GitReadError, RepoPath, WrittenCommit};
 use repository_survey::names_written_code;
 
 use crate::at::At;
+use crate::moves::FilesNow;
 use crate::said::Said;
-use crate::standing::{LONGEST_FILE, Left, ReadFiles, Run};
+use crate::standing::{Left, ReadFiles, Run};
 
 /// Files whose lines are read for one answer, those of the first asked first.
 const MOST_FILES: usize = 600;
@@ -20,7 +21,7 @@ pub struct RecentReason {
     pub commit: CommitId,
     pub committed_at: String,
     pub said: Said,
-    /// The files of code it changed, by the names they had then.
+    /// The files of code it changed, by the names they had then until [`Self::by_the_names_of`].
     pub files: Vec<RepoPath>,
 }
 
@@ -70,15 +71,17 @@ impl RecentReason {
     }
 }
 
-/// What is left at `at` of each commit in the files beside it, in their order. A file that is gone, or too long to
-/// read, holds nothing.
+/// What is left at `at`, whose files are `now`, of each commit in the files beside it, in their order. A file that is
+/// gone, or too long to read, holds nothing.
 /// O(files × their history).
-pub fn left_of(at: &At, asked: &[(CommitId, Vec<RepoPath>)]) -> Result<Vec<Left>, GitReadError> {
-    let standing = at.repository.files_at(&at.commit, &[RepoPath::root()])?;
-    let standing = standing.iter().filter(|file| file.bytes <= LONGEST_FILE);
-    let mut unseen: HashSet<&str> = standing.map(|file| file.path.as_str()).collect();
+pub fn left_of(
+    at: &At,
+    now: &FilesNow,
+    asked: &[(CommitId, Vec<RepoPath>)],
+) -> Result<Vec<Left>, GitReadError> {
+    let mut seen: HashSet<&str> = HashSet::new();
     let files = asked.iter().flat_map(|(_, files)| files);
-    let files = files.filter(|file| unseen.remove(file.as_str()));
+    let files = files.filter(|file| now.has(file) && seen.insert(file.as_str()));
     let read = ReadFiles::of(at, files.take(MOST_FILES).cloned().collect())?;
     let mut runs_by: HashMap<(&CommitId, &str), Vec<Run>> = HashMap::new();
     for (commit, run) in read.runs() {

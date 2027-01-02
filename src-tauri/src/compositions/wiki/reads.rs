@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use atlas_contract::{Budget, Late};
 
 use hardened_git::{CommitId, GitReadError, RepoPath, ending_by};
-use standing_reasons::{At, Part, Standing, standing_at};
+use standing_reasons::{At, Moves, Part, Standing, standing_at};
 
 use super::operations::WikiRecentOutput;
 use super::row::WikiUnread;
@@ -22,11 +22,31 @@ pub(crate) struct Needs {
 /// Parts kept in memory; a person looks at a few.
 const MOST_KEPT: usize = 32;
 
+/// A longer look at a whole history is given up, and then what moved is found by its new name alone.
+const LONGEST_LOOK_FOR_MOVES: Duration = Duration::from_secs(5);
+
 /// What this domain's operations read.
 #[derive(Clone)]
 pub(crate) struct Reads {
     pub(super) needs: Arc<Needs>,
     kept: Arc<Mutex<Kept>>,
+    /// Is held while the history is read, so that a second search waits for it and reads none.
+    moves: Arc<Mutex<Option<KeptMoves>>>,
+}
+
+/// Which commits may have moved a file that a reason names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum MovesOf {
+    /// Read once and carried on from commit to commit.
+    AllHistory,
+    /// A few, read each time.
+    CommitsAfter(CommitId),
+}
+
+/// What the whole history of a repository moved, up to one commit.
+struct KeptMoves {
+    held: Held,
+    moves: Arc<Moves>,
 }
 
 /// What was read, for as long as no commit is made: a page asks again every few seconds.
@@ -91,6 +111,7 @@ impl Reads {
         Self {
             needs: Arc::new(needs),
             kept: Arc::default(),
+            moves: Arc::default(),
         }
     }
 
@@ -163,6 +184,39 @@ impl Reads {
         Ok(standing)
     }
 
+    /// None where Git cannot tell them in time: what it is asked for then stands at the files it can find.
+    pub(super) fn moves(&self, asked: &Asked, of: MovesOf) -> Arc<Moves> {
+        let until = Some(Instant::now() + LONGEST_LOOK_FOR_MOVES);
+        ending_by(until, || match of {
+            MovesOf::AllHistory => self.all_moves(asked),
+            MovesOf::CommitsAfter(older) => told_moves(Moves::between(&asked.at, Some(&older))),
+        })
+    }
+
+    fn all_moves(&self, asked: &Asked) -> Arc<Moves> {
+        let held = asked.held();
+        let mut kept = self.moves.lock().unwrap_or_else(PoisonError::into_inner);
+        let before = kept.take();
+        let before = before.filter(|one| one.held.top == held.top && one.held.cut == held.cut);
+        let moves = match before {
+            Some(before) if before.held == held => before.moves,
+            // Of a branch that was left or written anew some stay that this one never had, which do no harm.
+            Some(before) => {
+                let newer = Moves::between(&asked.at, Some(&before.held.commit));
+                match newer.or_else(|_| Moves::between(&asked.at, None)) {
+                    Ok(newer) => Arc::new(Arc::unwrap_or_clone(before.moves).and(newer)),
+                    unread => told_moves(unread),
+                }
+            }
+            None => told_moves(Moves::between(&asked.at, None)),
+        };
+        *kept = Some(KeptMoves {
+            held,
+            moves: Arc::clone(&moves),
+        });
+        moves
+    }
+
     /// The answer to `asked`, which `read` finds when it is not the last one given.
     pub(super) fn recent(
         &self,
@@ -181,6 +235,11 @@ impl Reads {
         }
         Ok(told)
     }
+}
+
+fn told_moves(read: Result<Moves, GitReadError>) -> Arc<Moves> {
+    let moves = read.inspect_err(|error| log::warn!("the files that moved were not read: {error}"));
+    Arc::new(moves.unwrap_or_default())
 }
 
 #[expect(
