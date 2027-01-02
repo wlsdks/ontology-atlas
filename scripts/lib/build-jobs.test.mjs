@@ -47,6 +47,22 @@ describe('the pool of compile jobs', { skip: process.platform === 'win32' && 'no
     long.leave();
   }));
 
+  it('is not joined once nobody holds it open', inScratch((directory) => {
+    const long = joinPool({ directory, jobs: 6, isNew: true });
+    joinPool({ directory, jobs: 6, isNew: true }).leave();
+    const late = joinPool({ directory, jobs: 6, isNew: false });
+    assert.deepEqual([takesAll(late), takesAll(long)], [5, 5]);
+    late.leave();
+    long.leave();
+  }));
+
+  it('stays for a build that outlived its step', inScratch((directory) => {
+    const outlived = joinPool({ directory, jobs: 6, isNew: true });
+    joinPool({ directory, jobs: 6, isNew: true, isFirst: true }).leave();
+    assert.equal(takesAll(outlived), 5);
+    outlived.leave();
+  }));
+
   it('goes once a step finds nobody beside it', inScratch((directory) => {
     for (const isNew of [true, true, true]) joinPool({ directory, jobs: 6, isNew }).leave();
     assert.equal(readdirSync(directory).length, 4);

@@ -20,12 +20,17 @@ import path from 'node:path';
 const NEWEST = 'build-jobs';
 const newestOf = (directory) => path.join(directory, NEWEST);
 
-/** The pipe the link names, or null where there is none. */
+/** Whether a process has the pipe open. One that nobody holds has lost its tokens, and nobody can open it to write. */
+function isHeldOpen(pipe) {
+  try { closeSync(openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK)); return true; } catch { return false; }
+}
+
+/** The pipe the link names, or null where there is none with its tokens. */
 function newestPipe(directory) {
   const link = newestOf(directory);
   if (lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink() !== true) return null;
   const pipe = path.join(directory, readlinkSync(link));
-  return statSync(pipe, { throwIfNoEntry: false })?.isFIFO() === true ? pipe : null;
+  return statSync(pipe, { throwIfNoEntry: false })?.isFIFO() === true && isHeldOpen(pipe) ? pipe : null;
 }
 
 /** Opened for both, so that the pipe keeps its tokens while this process lives and neither end waits. */
@@ -61,12 +66,15 @@ function makePool(directory, jobs) {
 }
 
 function removePools(directory) {
-  for (const name of readdirSync(directory)) if (name.startsWith(NEWEST)) rmSync(path.join(directory, name), { force: true });
+  for (const name of readdirSync(directory)) {
+    const pipe = path.join(directory, name);
+    if (name.startsWith(`${NEWEST}-`) && !isHeldOpen(pipe)) rmSync(pipe, { force: true });
+  }
 }
 
 /**
  * Joins the newest pool of `directory`, or makes one where `isNew` or where there is none. The first
- * step, with nobody beside it, clears the older ones. `env` tells cargo of the pool, and is empty where no
+ * step, with nobody beside it, clears those that no process holds. `env` tells cargo of the pool, and is empty where no
  * pipe can be made: cargo then counts its jobs by itself.
  */
 export function joinPool({ directory, jobs, isNew, isFirst = false }) {

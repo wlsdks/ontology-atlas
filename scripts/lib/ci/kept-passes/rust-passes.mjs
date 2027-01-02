@@ -32,8 +32,8 @@ const INSTALLED_LOCK = 'node_modules/.pnpm/lock.yaml';
 const WORKSPACE_FILES = [MANIFEST, `${WORKSPACE}/Cargo.lock`, `${WORKSPACE}/clippy.toml`, 'rust-toolchain.toml', 'rust-toolchain', '.gitattributes'];
 const WORKSPACE_FOLDERS = ['.cargo', `${WORKSPACE}/.cargo`, `${WORKSPACE}/.config`];
 const ENVIRONMENT = /^(?:CARGO|RUST|CLIPPY|NEXTEST|PROPTEST|CC|CXX|AR|RC|CFLAGS|CXXFLAGS|LDFLAGS|SDKROOT|MACOSX_DEPLOYMENT_TARGET)(?:_|$)|^(?:RUSTFLAGS|RUSTDOCFLAGS|RUSTC\w*)$/;
-/** Where the build lands, not what it says. */
-const PLACE_ONLY = new Set(['CARGO_TARGET_DIR', 'CARGO_HOME', 'RUSTUP_HOME']);
+/** Where the build lands and how many jobs it gets, not what it says. */
+const SAYS_NOTHING = new Set(['CARGO_TARGET_DIR', 'CARGO_HOME', 'RUSTUP_HOME', 'CARGO_MAKEFLAGS']);
 /** Names a test reads to find the machine's own folders and programs; their values say nothing of the code. */
 const MACHINE_NAMES = new Set(['HOME', 'PATH', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA']);
 const ENVIRONMENT_READ = /\b(?:var|var_os|env!|option_env!)\(\s*"([A-Z][A-Z0-9_]*)"/g;
@@ -214,7 +214,7 @@ export function rustContext(step, {
     ], { root, checkEscapes: false });
     if (!scripts.bounded) return null;
     const manifests = snapshot.paths.filter((path) => path.startsWith(`${CRATES}/`) && /\/(?:Cargo|\.?clippy)\.toml$/.test(path));
-    const names = Object.keys(env).filter((name) => ENVIRONMENT.test(name) && !PLACE_ONLY.has(name)).sort();
+    const names = Object.keys(env).filter((name) => ENVIRONMENT.test(name) && !SAYS_NOTHING.has(name)).sort();
     const shared = [
       `kind\0${step.kind}\0${step.flags}`, `prepare\0${prepare.join('\0')}`, `tools\0${versions}`,
       `personal\0${personal(env)}`, ...names.map((name) => `env\0${name}=${env[name]}`),
