@@ -532,3 +532,8 @@ box shows the sentence.
   task's line that its agent is open, and tells work cut off from rest by whether the newest turn has an end. **Continue here** now
   also takes a worktree on no branch, which gets one, and the project's own folder, which gets a terminal
   and no task. Not in this slice: going on without a press, and Codex.
+- 2027-01-02: agents go on while Atlas is closed (`fbaf429f`), which ends "Quit ends every agent". A quit with agents at work
+  asks whether they keep working or stop, an update never asks, and a program of Atlas's own holds their terminals until the
+  next start. A page then tells what each did, whoever waits for the person first. Criterion 4 holds for an agent that was
+  stopped or cut off by a crash. Not in this slice: Windows, a crash or a forced quit of Atlas, panels' conversations, and a
+  notice while Atlas is closed.

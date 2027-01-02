@@ -388,6 +388,14 @@ on the right, under
 - **End, and quit.** The menu at the task's name holds its branch, Rename,
   End and [Delete task](#the-card-of-a-worktree). End stops the task's programs and asks while one runs, naming the agent, what runs in
   the task's terminals, or both; the folder and the branch stay. Quitting with terminals open asks first.
+- **While Atlas is closed.** With agents at work a quit asks whether they keep working or all stop, names each with what it does,
+  and can keep the answer, which Settings hold too. An update never asks, and they go on. On macOS and Linux their
+  terminals go to a small program until Atlas opens again, and each task then has its own terminal back with what was drawn
+  meanwhile. Where one asked, failed or finished, Work opens on **While closed**: every task along the time Atlas was closed,
+  those that wait for the person first with the screen they wait on, and one press each, **Answer in terminal**, **Continue**
+  or **See changes**. It stands as a tab until it is put away. One task alone opens by itself, and after less than a minute
+  nothing is told. A crash or a restart of the computer ends the agents, and the next point holds
+  (`src-tauri/crates/held-terminals/`, `src/shared/lib/started-work/while-closed.ts`, `ui/work/while-closed/`).
 - **Go on with all of them.** Where tasks had their agent open as Atlas closed, by a quit, an update or a crash, a card over
   the list says how many stopped. One press opens them one after another: an agent cut off in the middle of its
   work is told, in one fixed sentence that the card shows on a press, that Atlas closed and to look at what is done first; one at rest is only opened. The

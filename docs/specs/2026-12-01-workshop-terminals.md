@@ -1368,3 +1368,5 @@ the name. The exception rows these need are the owner's to write, drafted under 
 - 2026-12-22: the core architecture and slice plan this cites are superseded by `docs/architecture/README.md` and `docs/architecture/migration.md`.
 - 2026-12-24: [Start work](2026-12-24-start-work.md) replaces the first version (steps 1 to 3): the seat
   is the Work screen in Monitor's place, a new worktree and a plain shell come in, and the hook words, switch and column go.
+- 2027-01-02: step 4, agents that survive a quit, is built (`fbaf429f`), as a holder that exists only while Atlas is closed;
+  how it works is the thirteenth exception's row "While Atlas is closed".
