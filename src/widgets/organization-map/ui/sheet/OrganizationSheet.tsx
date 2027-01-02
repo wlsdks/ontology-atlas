@@ -232,7 +232,7 @@ export function OrganizationSheet({
                 unit={unit}
                 title={title}
                 said={[title, sign?.differs ? words.differs : null, sign?.pastDue ? words.pastDue : null].filter(Boolean).join(', ')}
-                state={unit.kind === 'division' && state === 'receded' && !picking && light?.from && places.units.get(light.from)?.division === unit.slug ? 'rest' : state}
+                state={unit.kind === 'division' && state === 'receded' && !picking && light?.ends.some((end) => places.units.get(end)?.division === unit.slug) ? 'rest' : state}
                 isDisabled={picking !== null && state === 'receded'}
                 isTabStop={unit.slug === tabStop}
                 differs={hasSigns && Boolean(sign?.differs)}
@@ -336,8 +336,8 @@ const UnitPress = memo(function UnitPress({
   const inset = step.nameInset + Math.min(unit.depth, 1) * 12;
   const signsWidth = (Number(differs) + Number(pastDue)) * signWidth(step);
   const markSize = isNarrow ? 10 : 14;
-  // A name has the room up to the next column's ground; lit, its own ground.
-  const room = unit.width - inset + (isLit ? 0 : step.pad - 1) - signsWidth;
+  // A team's name has the room up to the next column's ground; on ground of its own a name ends inside it.
+  const room = unit.width - inset + (unit.kind === 'department' ? -step.nameInset : isLit ? 0 : step.pad - 1) - signsWidth;
   const hasMark = mark !== null && (isDivision || inset + nameWidth + MARK_CLEAR + markSize + MARK_CLEAR <= unit.width);
   const isCut = !isDivision && nameWidth > room;
   const ink = isLit

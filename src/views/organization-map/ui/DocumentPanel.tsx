@@ -146,6 +146,11 @@ export function DocumentPanel({
   const summary = document ? ownSummary(document) : null;
   const inOrganization = { to: '/$locale/organization/', search: { view: 'list', document: mapDocument.slug } } as const;
 
+  const openInOrganization = (
+    <Link {...inOrganization} data-testid="organization-map-open-in-organization" className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}>
+      {t('map.openInOrganization')}
+    </Link>
+  );
   const removeButton = removal ? (
     <IconButton
       ref={removeRef}
@@ -288,6 +293,7 @@ export function DocumentPanel({
             {model.moreSources > 0 ? <p className={HEADING}>{t('map.moreSources', { count: model.moreSources })}</p> : null}
           </section>
         ) : null}
+        {place ? <div>{openInOrganization}</div> : null}
       </PlaceBody>
       <footer className="flex flex-col gap-2 border-t border-[color:var(--color-divider)] px-4 py-3">
         {handUndo ? (
@@ -330,12 +336,7 @@ export function DocumentPanel({
               </Button>
             ) : null}
           </div>
-          <div className={place ? 'flex w-full items-center justify-between' : 'contents'}>
-            <Link {...inOrganization} data-testid="organization-map-open-in-organization" className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}>
-              {t('map.openInOrganization')}
-            </Link>
-            {place ? removeButton : null}
-          </div>
+          {place ? removeButton : openInOrganization}
         </div>
       </footer>
     </aside>

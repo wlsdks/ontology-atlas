@@ -87,7 +87,7 @@ export function SheetView({ sheet, rootPath, documents, read, connections, selec
   const meets = ways?.ways[0] ? meetingUnit(ways.ways[0], documents) : null;
   const light = useMemo(() => {
     if (selected) return lightOfPress(selected.slug, documents, links);
-    if (ways && meets !== null) return lightOfMeeting([ways.ends[0], ways.ends[1]], meets);
+    if (ways && meets !== null) return lightOfMeeting([ways.ends[0], ways.ends[1]], meets, documents);
     return ways ? lightOfWays([ways.ends[0], ways.ends[1]], ways.ways, documents, sheet.above) : null;
   }, [documents, links, meets, selected, sheet, ways]);
 
@@ -162,12 +162,13 @@ export function SheetView({ sheet, rootPath, documents, read, connections, selec
       });
     }
     const [from, to] = [documents.get(ways?.ends[0] ?? ''), documents.get(ways?.ends[1] ?? '')];
+    const titleOf = (slug: string | null) => documents.get(slug ?? '')?.title ?? '';
     return ways && wayCard && from && to ? (
       <SheetWay
         card={wayCard}
         from={from}
         to={to}
-        meets={meets === null ? null : documents.get(meets) ?? null}
+        meets={meets === null ? null : { outer: titleOf(meets), inner: [to, from].map((end) => unitOf(end.slug, documents)).includes(meets) ? titleOf(unitOf((unitOf(to.slug, documents) === meets ? from : to).slug, documents)) : null }}
         joinsNothing={links.length === 0}
         documentOf={(slug) => documents.get(slug) ?? null}
         relationLabel={relationLabel}

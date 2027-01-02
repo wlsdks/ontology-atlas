@@ -15,8 +15,8 @@ export function SheetWay({ card, from, to, meets, joinsNothing, documentOf, rela
   card: WayCard;
   from: OrganizationMapDocument;
   to: OrganizationMapDocument;
-  /** The unit both are in, when nothing else joins them. */
-  meets: OrganizationMapDocument | null;
+  /** The unit both are in when nothing else joins them, and the one inside it when the other end is that unit itself. */
+  meets: { outer: string; inner: string | null } | null;
   /** The folder has no line at all. */
   joinsNothing: boolean;
   documentOf: (slug: string) => OrganizationMapDocument | null;
@@ -53,7 +53,7 @@ export function SheetWay({ card, from, to, meets, joinsNothing, documentOf, rela
       )}
     >
       {meets ? (
-        <p data-testid="organization-map-way-meets">{t('map.sheet.onlyMeets', { unit: meets.title })}</p>
+        <p data-testid="organization-map-way-meets">{meets.inner === null ? t('map.sheet.onlyMeets', { unit: meets.outer }) : t('map.sheet.onlyInside', { outer: meets.outer, inner: meets.inner })}</p>
       ) : card.kind === 'ways' ? (
         <div className="flex flex-col gap-3">
           {card.rows.map((row, at) => <WayLines key={row.documents.join(' ')} row={row} isFirst={at === 0} documentOf={documentOf} relationLabel={relationLabel} basisWord={basisWord} onSelect={onSelect} />)}

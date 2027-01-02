@@ -130,7 +130,8 @@ describe('what a press lights on the sheet', () => {
     const [up, down] = [{ from: 'a', to: 'top', forward: true }, { from: 'top', to: 'b', forward: false }];
     expect(meetingUnit([up, down], DOCUMENTS)).toBe('top');
     expect(meetingUnit([down], DOCUMENTS)).toBe('top');
-    expect(meetingUnit([{ from: 'a', to: 'a-lead', forward: false }, up], DOCUMENTS)).toBeNull();
+    expect(meetingUnit([{ from: 'a-lead', to: 'a', forward: true }, up, down], DOCUMENTS)).toBe('top');
+    expect(meetingUnit([{ from: 'limit', to: 'c-lead', forward: true }, up], DOCUMENTS)).toBeNull();
   });
 
   it('marks a unit by what it holds, and one that holds only seats as not known', () => {
