@@ -114,8 +114,8 @@ Keeping up with `main` shows in the record of pushes. Six pushes followed the fi
 took in landings from another computer, and two did nothing else. Those merges had conflicts in 9 files. Our own 19
 branches had conflicted with each other in 9 files too.
 
-The 77 minutes in the queue have a known cause too. The first batch was closed because the one before it was red. It
-held a pull request about search, not part of this trial, that had broken a rule. The second batch was green by 14:26
+The 77 minutes in the queue have a known cause too. The first batch was closed because the one before it was red. That
+earlier batch held a pull request about search, not part of this trial, that had broken a rule. The second batch was green by 14:26
 except for one test on a Mac. That job lost its machine twice and ended at 15:00.
 
 ### What we had feared, and what came of it

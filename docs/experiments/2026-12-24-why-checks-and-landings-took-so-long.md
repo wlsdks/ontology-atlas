@@ -168,7 +168,7 @@ still waits for a Mac.
 - We do not know which shared run a landing was waiting for. We counted every one that was active during it.
 - We do not know which plan the account has, and the limits above are those of the free plan.
 - We did not work out everything again ourselves. The number of selected tests and the seconds on Windows come from
-  the tables of the agent that studied them.
+  the tables of somebody in the role of an engineer, and we did not record whether that was a person or an AI agent.
 - The figures under "Details" for checks on our own computer are not complete for every branch. Of 250 outputs, 145
   name one.
 

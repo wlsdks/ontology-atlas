@@ -138,7 +138,8 @@ wait is how long such a run took to finish:
 | With #5145, two runs | 25.4 and 22.0 | 11.7 and 12.5 |
 
 The run with 25.4 belongs to the last version of #5145, which comes to 27.6 above with its other checks. The 27.6 in
-this table is a different run, before the change. We did not note which run took 22.0.
+this table is a different run, before the change. The run with 22.0 is the first one of
+`main` with the new number of machines (51600001192). It was red, as the last row under "Details" says.
 
 Jobs that share a machine slow each other down, and the times of the single jobs show it. One third of the tests took
 208 s alone, 311 s beside the checks of style and text, and 375 s beside the checks of the server that agents connect
