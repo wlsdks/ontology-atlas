@@ -379,8 +379,8 @@ Codex chat beside the map that works in it or in the code connected to it, on
 whatever screen it is. From that moment each further tool call of the agent is
 refused, whatever the limit or the mode, also where its process takes a few
 seconds to go; a command that already ran is ended with the terminal. The turn
-that ran is marked as failed and the chat says that the folder was taken off
-the list. Chats in other folders go on, and so does a chat whose folder keeps a
+that ran says under its answer that the folder was taken off the list, also where
+the chat was not on screen then; on screen, a card says it too. Chats in other folders go on, and so does a chat whose folder keeps a
 row of its own inside the removed one, unless it is the map of that one.
 
 The code is what the map is connected to, whoever serves the map to the agent
