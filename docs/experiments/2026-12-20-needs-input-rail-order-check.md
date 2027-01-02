@@ -47,8 +47,8 @@ environment:
 
 Two items in our app's side menu, Needs input and Agents, had sounded like the same place to every AI reader we
 asked about the first. Mail programs put the inbox on top, so we tried the same with Needs input and asked 24 new AI
-readers. It made no difference. With the new order, 6 of 6 readers in English and 6 of 6 in Korean still said that
-Agents holds the same thing, exactly as with the old order.
+readers. It made no difference. With either order, 6 of 6 readers in English and 6 of 6 in Korean said that Agents
+holds the same thing.
 
 We left the menu as it was, and on 20 December linked the Agents page to Needs input (#4818), which already had a
 link back. The readers were a language model that read the menu as text. We have not asked developers.

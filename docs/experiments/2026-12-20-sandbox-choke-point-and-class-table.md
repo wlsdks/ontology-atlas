@@ -89,7 +89,7 @@ our rules, it does not. The code grew from 2,000 to 2,502 lines, and the next re
 limit on size was later judged poor, so the verdict rests on the escape.
 
 The new version did stop all 36 attacks that we planted, where the old one stopped 33, but they came from its own
-test table. In the end, on 20 December 2026, we removed our sandbox and used the agent's own instead.
+test table. On 20 December 2026 we removed our sandbox and used the agent's own instead.
 
 ## Why we asked
 
