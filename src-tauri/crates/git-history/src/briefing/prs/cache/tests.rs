@@ -1,4 +1,5 @@
 use super::*;
+use std::fs;
 
 #[test]
 fn reopening_preserves_whole_originals_and_clear_fences_pending_saves() {

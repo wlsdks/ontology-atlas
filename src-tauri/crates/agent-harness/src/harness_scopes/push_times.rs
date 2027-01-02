@@ -289,21 +289,19 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_link_at_the_name_is_refused() {
         let base = TestFolder::canonical("push-times-link");
         let root = checkout(&base);
         let git = root.join(".git");
         fs::remove_file(git.join(PUSH_TIMES_FILE)).unwrap();
-        std::os::unix::fs::symlink(git.join("config"), git.join(PUSH_TIMES_FILE)).unwrap();
+        crate::test_folder::link(git.join("config"), &git.join(PUSH_TIMES_FILE));
         let read = read_push_times(&SystemConfigFs, &root);
         assert_eq!(read.status, PushTimesStatus::Unreadable);
         assert_eq!(read.failure, Some(OpenFailure::Link));
         assert_eq!(read.text, None);
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_hard_link_at_the_name_is_refused() {
         let base = TestFolder::canonical("push-times-hard-link");
@@ -327,12 +325,7 @@ mod tests {
         fs::create_dir(git.join(PUSH_TIMES_FILE)).unwrap();
         let read = read_push_times(&SystemConfigFs, &root);
         assert_eq!(read.status, PushTimesStatus::Unreadable);
-        // Unix opens the folder and the handle is not a file; Windows refuses to open
-        // a folder as a file at all. Either way nothing is read.
-        #[cfg(unix)]
         assert_eq!(read.failure, Some(OpenFailure::NotAFile));
-        #[cfg(windows)]
-        assert_eq!(read.failure, Some(OpenFailure::PermissionDenied));
         assert_eq!(read.text, None);
     }
 

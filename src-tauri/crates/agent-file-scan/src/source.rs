@@ -6,6 +6,8 @@ use serde::Serialize;
 pub enum EntryKind {
     File,
     Directory,
+    /// Something the source does not open, and why.
+    LeftOut(SkipReason),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,7 +26,8 @@ pub struct SourceText {
 /// The connected repository, or a tree in memory. Paths are relative and `/`-separated; `""` is
 /// the root.
 pub trait AgentFileSource {
-    /// The folder's entries by name, secret names and links left out.
+    /// The folder's entries by name, secret names left out. A source that reads links by their own name
+    /// leaves them out of it too; one that does not says so of each.
     fn list(&self, path: &str) -> Result<Vec<FolderEntry>, Refusal>;
     fn read(&self, path: &str) -> Result<SourceText, Refusal>;
     /// Whether a path inside the repository names something; a secret name never does.
@@ -42,6 +45,10 @@ pub enum SkipReason {
     NotText,
     Changed,
     Unreadable,
+    /// It is a link, or behind one, and links are not followed on this system.
+    Link,
+    /// It is not on this disk, and reading it would download it.
+    InTheCloud,
 }
 
 /// A question the source did not answer: a code, alone or before `: ` and the detail.
@@ -76,6 +83,8 @@ impl Refusal {
             "harness-not-text" => SkipReason::NotText,
             "harness-path-changed" => SkipReason::Changed,
             "harness-read-failed" => SkipReason::Unreadable,
+            "harness-path-link" => SkipReason::Link,
+            "harness-path-in-the-cloud" => SkipReason::InTheCloud,
             _ => return None,
         })
     }

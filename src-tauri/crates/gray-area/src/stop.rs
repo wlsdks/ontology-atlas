@@ -63,7 +63,6 @@ impl From<String> for GrayAreaStop {
             "source-root-not-granted" => Self::SourceNotGranted,
             "source_missing" => Self::SourceMissing,
             "source_unavailable" => Self::SourceUnavailable,
-            "unsupported_platform" => Self::UnsupportedPlatform,
             _ => {
                 log::warn!("a check stopped for a reason it has no word for: {code}");
                 Self::Unexplained

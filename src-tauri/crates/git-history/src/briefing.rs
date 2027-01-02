@@ -3,7 +3,6 @@
     reason = "Tauri commands take owned arguments"
 )]
 use std::collections::HashSet;
-use std::fs;
 use std::io::Read;
 use std::iter;
 use std::path::{Component, Path, PathBuf};
@@ -12,7 +11,7 @@ use std::time::Duration;
 
 use super::base_line;
 use super::bounded_read::{BoundedOutput, read_bounded_git_within};
-use confined_files::hex_digest;
+use confined_files::{hex_digest, identity_at};
 use hardened_git::exact_second;
 use machine_calls::command_output::run_up_to;
 use serde::Serialize;
@@ -236,28 +235,8 @@ pub(super) fn identity(vault_path: &str, project: &str) -> Result<Identity, Refu
         return Err("not-repository".into());
     }
     let (head, line) = merged_line_tip(&root)?;
-    let metadata = fs::metadata(&root).map_err(|_| "unreadable")?;
-    let vault_metadata = fs::metadata(&vault).map_err(|_| "unreadable")?;
-    #[cfg(unix)]
-    let object = {
-        use std::os::unix::fs::MetadataExt;
-        (metadata.dev(), metadata.ino())
-    };
-    #[cfg(not(unix))]
-    let object = {
-        let _ = metadata;
-        (0, 0)
-    };
-    #[cfg(unix)]
-    let vault_object = {
-        use std::os::unix::fs::MetadataExt;
-        (vault_metadata.dev(), vault_metadata.ino())
-    };
-    #[cfg(not(unix))]
-    let vault_object = {
-        let _ = vault_metadata;
-        (0, 0)
-    };
+    let object = identity_at(&root).map_err(|_| "unreadable")?;
+    let vault_object = identity_at(&vault).map_err(|_| "unreadable")?;
     Ok(Identity {
         scope: SourceScope::Bound {
             vault: vault.into_path(),
@@ -285,17 +264,7 @@ pub(super) fn picked_identity(source_path: &str) -> Result<Identity, Refusal> {
         return Err("not-repository".into());
     }
     let (head, line) = merged_line_tip(&root)?;
-    let metadata = fs::metadata(&root).map_err(|_| "unreadable")?;
-    #[cfg(unix)]
-    let object = {
-        use std::os::unix::fs::MetadataExt;
-        (metadata.dev(), metadata.ino())
-    };
-    #[cfg(not(unix))]
-    let object = {
-        let _ = metadata;
-        (0, 0)
-    };
+    let object = identity_at(&root).map_err(|_| "unreadable")?;
     Ok(Identity {
         scope: SourceScope::Picked,
         root,

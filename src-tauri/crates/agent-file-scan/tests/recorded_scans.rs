@@ -180,7 +180,17 @@ fn the_small_readers_answer_every_recorded_text() {
         assert_eq!(script_path_scopes(&text), scopes, "{text:?}");
     }
     for (text, filters) in workflows {
-        assert_eq!(workflow_path_filters(&text), filters, "{text:?}");
+        // The recorded reader saw no list whose lines end as Git for Windows writes them.
+        let plain = text.replace("\r\n", "\n");
+        if plain == text {
+            assert_eq!(workflow_path_filters(&text), filters, "{text:?}");
+        } else {
+            assert_eq!(
+                workflow_path_filters(&text),
+                workflow_path_filters(&plain),
+                "{text:?}"
+            );
+        }
     }
 }
 

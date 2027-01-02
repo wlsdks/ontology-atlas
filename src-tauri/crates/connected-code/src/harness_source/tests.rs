@@ -1,16 +1,22 @@
 use super::*;
 use serde_json::{Value, json};
 
+use crate::test_folder::link;
+use confined_files::verbatim::as_recorded;
 use granted_vault::{EnforcedScope, grant_source_root};
 
 const SECRET: &str = "sk-test-SECRET";
+
+fn opened(vault: &str, slug: &str) -> Result<CodeFolder, String> {
+    CodeFolder::open(&authorized_source_root(vault, slug)?)
+}
 
 fn read_harness_source_text(
     vault: &str,
     slug: &str,
     relative: &str,
 ) -> Result<HarnessSourceText, String> {
-    read_text(&authorized_source_root(vault, slug)?, relative)
+    read_text(&opened(vault, slug)?, relative)
 }
 
 fn list_harness_source_directory(
@@ -18,11 +24,11 @@ fn list_harness_source_directory(
     slug: &str,
     relative: &str,
 ) -> Result<Vec<HarnessSourceEntry>, String> {
-    list_directory(&authorized_source_root(vault, slug)?, relative)
+    list_directory(&opened(vault, slug)?, relative)
 }
 
 fn harness_source_path_exists(vault: &str, slug: &str, relative: &str) -> Result<bool, String> {
-    path_exists(&authorized_source_root(vault, slug)?, relative)
+    path_exists(&opened(vault, slug)?, relative)
 }
 
 struct Fixture {
@@ -50,7 +56,7 @@ impl Fixture {
         let rows: Vec<Value> = bindings
             .iter()
             .map(|(slug, root)| {
-                let root_text = root.to_string_lossy();
+                let root_text = as_recorded(root).to_string_lossy();
                 let id = ::project_source::source_digest(&[b"folder", root_text.as_bytes()]);
                 json!({"projectSlug":slug,"sourceId":id,"rootPath":root_text,"kind":"folder","boundAt":"2026-10-17","receipt":{"projectSlug":slug,"sourceId":id,"sourceKind":"folder"}})
             })
@@ -95,13 +101,13 @@ impl Fixture {
     }
 }
 
-#[cfg(unix)]
-fn link(target: impl AsRef<Path>, at: &Path) {
-    fs::create_dir_all(at.parent().unwrap()).unwrap();
-    std::os::unix::fs::symlink(target, at).unwrap();
-}
+/// What a link out of the folder gives: nothing is there, or on Windows it is refused as a link.
+const LED_OUT: &str = if cfg!(windows) {
+    "harness-path-link"
+} else {
+    "harness-path-missing"
+};
 
-#[cfg(unix)]
 #[test]
 fn reads_an_allowlisted_guide_from_the_repository_holding_the_vault() {
     let f = Fixture::new();
@@ -117,7 +123,6 @@ fn reads_an_allowlisted_guide_from_the_repository_holding_the_vault() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_a_file_outside_the_allowlist() {
     let f = Fixture::new();
@@ -134,7 +139,6 @@ fn refuses_a_file_outside_the_allowlist() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_secret_names_even_inside_claude() {
     let f = Fixture::new();
@@ -166,7 +170,6 @@ fn refuses_secret_names_even_inside_claude() {
     assert_eq!(names, ["x"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_a_symlink_that_leaves_the_repository() {
     let f = Fixture::new();
@@ -182,21 +185,11 @@ fn refuses_a_symlink_that_leaves_the_repository() {
         f.base.join("outside/dir"),
         &f.repo.join(".claude/skills/out"),
     );
-    assert_eq!(
-        f.read(".claude/rules/leak.md").unwrap_err(),
-        "harness-path-missing"
-    );
-    assert_eq!(
-        f.read(".claude/skills/out/AGENTS.md").unwrap_err(),
-        "harness-path-missing"
-    );
-    assert_eq!(
-        f.list(".claude/skills/out").unwrap_err(),
-        "harness-path-missing"
-    );
+    assert_eq!(f.read(".claude/rules/leak.md").unwrap_err(), LED_OUT);
+    assert_eq!(f.read(".claude/skills/out/AGENTS.md").unwrap_err(), LED_OUT);
+    assert_eq!(f.list(".claude/skills/out").unwrap_err(), LED_OUT);
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_an_in_repository_link_to_a_file_outside_the_allowlist() {
     let f = Fixture::new();
@@ -207,23 +200,31 @@ fn refuses_an_in_repository_link_to_a_file_outside_the_allowlist() {
     link("../../README.md", &f.repo.join(".claude/rules/readme.md"));
     link("../../.env", &f.repo.join(".claude/rules/env.md"));
     link("../../.git", &f.repo.join(".claude/skills/git"));
+    let refused = |by_its_target| {
+        if cfg!(windows) {
+            "harness-path-link"
+        } else {
+            by_its_target
+        }
+    };
     assert_eq!(
         f.read(".claude/rules/readme.md").unwrap_err(),
-        "harness-path-not-allowed"
+        refused("harness-path-not-allowed")
     );
     assert_eq!(
         f.read(".claude/rules/env.md").unwrap_err(),
-        "harness-path-denied"
+        refused("harness-path-denied")
     );
     assert_eq!(
         f.read(".claude/skills/git/config").unwrap_err(),
-        "harness-path-denied"
+        refused("harness-path-denied")
     );
     assert_eq!(
         f.list(".claude/skills/git").unwrap_err(),
-        "harness-path-denied"
+        refused("harness-path-denied")
     );
-    assert_eq!(f.exists(".claude/rules/env.md"), Ok(false));
+    // On Windows the link is there, and what it leads to is not told by that.
+    assert_eq!(f.exists(".claude/rules/env.md"), Ok(cfg!(windows)));
 }
 
 #[cfg(unix)]
@@ -241,7 +242,6 @@ fn projects_a_link_by_its_target_class() {
     assert!(!text.contains(SECRET));
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_parent_components_absolute_paths_and_backslashes() {
     let f = Fixture::new();
@@ -283,7 +283,6 @@ fn refuses_a_vault_that_is_not_granted() {
     assert_eq!(f.exists("AGENTS.md").unwrap_err(), "vault-root-not-granted");
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_a_bound_root_that_is_not_granted() {
     let f = Fixture::new();
@@ -297,7 +296,6 @@ fn refuses_a_bound_root_that_is_not_granted() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_a_bound_root_inside_a_dot_folder_of_the_grant() {
     let f = Fixture::new();
@@ -312,11 +310,11 @@ fn refuses_a_bound_root_inside_a_dot_folder_of_the_grant() {
     assert_eq!(f.list("").unwrap_err(), "harness-source-root-hidden");
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_a_source_root_the_vault_rules_reject() {
     let f = Fixture::new();
-    f.bind(&[("project", PathBuf::from("/"))]);
+    let top = f.base.ancestors().last().unwrap().to_path_buf();
+    f.bind(&[("project", top)]);
     let _scope = f.grant();
     assert_eq!(
         f.read("AGENTS.md").unwrap_err(),
@@ -324,7 +322,6 @@ fn refuses_a_source_root_the_vault_rules_reject() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_zero_or_two_bindings_for_the_project() {
     let f = Fixture::new();
@@ -351,7 +348,13 @@ fn refuses_zero_or_two_bindings_for_the_project() {
     f.write_sidecar(&json!({"contractVersion":2,"bindings":[]}));
     assert_eq!(f.read("AGENTS.md").unwrap_err(), "harness-binding-invalid");
     f.bind(&[("project", f.base.join("gone"))]);
-    assert_eq!(f.read("AGENTS.md").unwrap_err(), "harness-source-missing");
+    // Windows is not asked about a folder outside every grant.
+    let unasked = if cfg!(windows) {
+        "source-root-not-granted"
+    } else {
+        "harness-source-missing"
+    };
+    assert_eq!(f.read("AGENTS.md").unwrap_err(), unasked);
     fs::remove_file(f.vault.join(".ontology-atlas/project-sources.json")).unwrap();
     assert_eq!(
         f.read("AGENTS.md").unwrap_err(),
@@ -360,7 +363,6 @@ fn refuses_zero_or_two_bindings_for_the_project() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn a_renamed_folder_is_missing_until_the_binding_names_where_it_is_now() {
     let f = Fixture::new();
@@ -374,7 +376,6 @@ fn a_renamed_folder_is_missing_until_the_binding_names_where_it_is_now() {
     assert_eq!(root(), Ok(renamed));
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_a_binding_whose_identity_changed() {
     let f = Fixture::new();
@@ -410,7 +411,6 @@ fn refuses_a_fifo_without_blocking() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_a_file_over_the_size_limit() {
     let f = Fixture::new();
@@ -430,7 +430,6 @@ fn refuses_a_file_over_the_size_limit() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_binary_and_invalid_utf8() {
     let f = Fixture::new();
@@ -444,7 +443,6 @@ fn refuses_binary_and_invalid_utf8() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn lists_names_and_omits_links_and_secret_names() {
     let f = Fixture::new();
@@ -456,22 +454,21 @@ fn lists_names_and_omits_links_and_secret_names() {
     f.put("deploy.pem", SECRET);
     fs::create_dir_all(f.repo.join(".git")).unwrap();
     fs::create_dir_all(f.repo.join(".claude")).unwrap();
-    #[cfg(unix)]
     link(f.base.join("outside"), &f.repo.join("outside-link"));
     let listing = f.list("").unwrap();
+    let mut expected = vec![
+        (".claude", SourceEntryKind::Directory),
+        ("AGENTS.md", SourceEntryKind::File),
+        ("outside-link", SourceEntryKind::Link),
+        ("src", SourceEntryKind::Directory),
+    ];
+    // Elsewhere a link is read where somebody asks for its name, and not listed.
+    expected.retain(|(_, kind)| cfg!(windows) || *kind != SourceEntryKind::Link);
     let rows: Vec<_> = listing.iter().map(|e| (e.name.as_str(), e.kind)).collect();
-    assert_eq!(
-        rows,
-        [
-            (".claude", "directory"),
-            ("AGENTS.md", "file"),
-            ("src", "directory")
-        ]
-    );
+    assert_eq!(rows, expected);
     assert_eq!(f.list("src").unwrap()[0].name, "a.ts");
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_listing_a_dot_directory_outside_the_allowlist() {
     let f = Fixture::new();
@@ -493,7 +490,6 @@ fn refuses_listing_a_dot_directory_outside_the_allowlist() {
     assert_eq!(f.list(".claude/rules").unwrap()[0].name, "a.md");
 }
 
-#[cfg(unix)]
 #[test]
 fn answers_existence_without_leaving_the_repository() {
     let f = Fixture::new();
@@ -502,18 +498,15 @@ fn answers_existence_without_leaving_the_repository() {
     f.put("scripts/run.sh", "x");
     f.put(".env", SECRET);
     fs::write(f.base.join("outside/file.md"), SECRET).unwrap();
-    #[cfg(unix)]
     link(f.base.join("outside/file.md"), &f.repo.join("escape.md"));
     assert_eq!(f.exists("AGENTS.md"), Ok(true));
     assert_eq!(f.exists("scripts/run.sh"), Ok(true));
     assert_eq!(f.exists("scripts"), Ok(true));
     assert_eq!(f.exists("absent.md"), Ok(false));
     assert_eq!(f.exists(".env"), Ok(false));
-    #[cfg(unix)]
-    assert_eq!(f.exists("escape.md"), Ok(false));
+    assert_eq!(f.exists("escape.md"), Ok(cfg!(windows)));
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_a_secret_name_the_volume_folds_to_the_same_file() {
     let f = Fixture::new();
@@ -531,19 +524,6 @@ fn refuses_a_secret_name_the_volume_folds_to_the_same_file() {
     );
 }
 
-#[cfg(not(unix))]
-#[test]
-fn names_the_platform_it_cannot_read_on() {
-    let f = Fixture::new();
-    let _scope = f.grant();
-    f.put("AGENTS.md", SECRET);
-    let unsupported = Some("harness-unsupported-platform");
-    assert_eq!(f.read("AGENTS.md").err().as_deref(), unsupported);
-    assert_eq!(f.list("").err().as_deref(), unsupported);
-    assert_eq!(f.exists("AGENTS.md").err().as_deref(), unsupported);
-}
-
-#[cfg(unix)]
 #[test]
 fn reads_the_check_programs_file_and_nothing_beside_it() {
     let f = Fixture::new();
@@ -569,6 +549,4 @@ fn reads_the_check_programs_file_and_nothing_beside_it() {
     }
 }
 
-// Every Experiments test builds its folder with Unix links and modes.
-#[cfg(unix)]
 mod experiments;

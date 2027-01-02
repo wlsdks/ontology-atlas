@@ -4,6 +4,7 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wir
 
 use crate::changed_code::{ChangeRead, ChangedSince, read_change};
 use crate::reads::Reads;
+use crate::refuse_where_no_check_runs;
 use git_calls::repo::verify_identity;
 use granted_vault::resolve_binding;
 use granted_vault::{AskedVault, GrantedVault, VaultRefused};
@@ -58,6 +59,7 @@ impl Fetches<GrayAreaChange> for Reads {
 }
 
 fn lines_of(vault: &GrantedVault, input: &GrayAreaChangeInput) -> Result<ChangeRead, String> {
+    refuse_where_no_check_runs().map_err(|_| "no check runs on this system")?;
     let binding = resolve_binding(vault, input.project_slug.as_str())?;
     verify_identity(&binding)?;
     let since = ChangedSince {

@@ -221,6 +221,10 @@ impl<S: AgentFileSource> Reader<'_, S> {
                         self.read_into(path, files)?;
                     }
                 }
+                // Whether it is a file or a folder of them is not known, so its place alone decides.
+                EntryKind::LeftOut(reason) => {
+                    self.skipped.insert(path, reason);
+                }
             }
         }
         Ok(())
@@ -229,8 +233,14 @@ impl<S: AgentFileSource> Reader<'_, S> {
     fn git_hooks(&mut self) -> Result<Vec<GitHook>, Refusal> {
         let mut hooks = Vec::new();
         for entry in self.list(GIT_HOOKS)? {
-            if entry.kind != EntryKind::File {
-                continue;
+            match entry.kind {
+                EntryKind::File => {}
+                EntryKind::Directory => continue,
+                EntryKind::LeftOut(reason) => {
+                    let path = format!("{GIT_HOOKS}/{}", entry.name);
+                    self.skipped.insert(path, reason);
+                    continue;
+                }
             }
             let read = self.read(&format!("{GIT_HOOKS}/{}", entry.name))?;
             hooks.push(GitHook {
@@ -245,10 +255,14 @@ impl<S: AgentFileSource> Reader<'_, S> {
         let mut workflows = Vec::new();
         for entry in self.list(WORKFLOWS)? {
             let is_yaml = entry.name.ends_with(".yml") || entry.name.ends_with(".yaml");
-            if entry.kind != EntryKind::File || !is_yaml {
+            if entry.kind == EntryKind::Directory || !is_yaml {
                 continue;
             }
             let path = format!("{WORKFLOWS}/{}", entry.name);
+            if let EntryKind::LeftOut(reason) = entry.kind {
+                self.skipped.insert(path, reason);
+                continue;
+            }
             if let Some(file) = self.read(&path)? {
                 workflows.push(NamedText {
                     path,

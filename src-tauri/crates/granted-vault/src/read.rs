@@ -187,12 +187,36 @@ pub(super) fn read_text_without_links(root: &Path, relative: &Path) -> Result<St
         confined_files::folder_entries::read_entry_text(&parent, &name)?
             .ok_or_else(|| "source_unavailable".into())
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        let _ = root;
-        Err("unsupported_platform".into())
+        use confined_files::{WalkRefusal, WalkedFolder, WalkedFor};
+
+        let found = WalkedFolder::open(root)
+            .and_then(|folder| folder.at(relative, WalkedFor::Reading))
+            .map_err(|refusal| match refusal {
+                WalkRefusal::Missing | WalkRefusal::NotAFolder => "source_unavailable".to_string(),
+                refusal => refusal.to_string(),
+            })?;
+        let file = found.file().map_err(|error| error.to_string())?;
+        let metadata = file.metadata().map_err(|error| error.to_string())?;
+        if found.is_folder() || metadata.len() > RECORD_MAX_BYTES {
+            return Err("not a regular file of at most 1 MiB".into());
+        }
+        let mut text = String::new();
+        file.take(RECORD_MAX_BYTES + 1)
+            .read_to_string(&mut text)
+            .map_err(|error| error.to_string())?;
+        if text.len() as u64 > RECORD_MAX_BYTES {
+            return Err("the file grew over 1 MiB".into());
+        }
+        Ok(text)
     }
 }
+
+/// The most [`read_text_without_links`] reads, as `confined_files::folder_entries::read_entry_text` holds
+/// it on the other systems.
+#[cfg(windows)]
+const RECORD_MAX_BYTES: u64 = 1024 * 1024;
 
 #[cfg(test)]
 mod tests {

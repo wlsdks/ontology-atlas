@@ -186,7 +186,7 @@ pub fn verify_identity(binding: &BoundSource) -> Result<(), String> {
     if git_root.as_ref().is_some_and(|p| p != &folder) || kind != binding.kind {
         return Err("binding_identity_changed".into());
     }
-    let root = folder.to_string_lossy();
+    let root = confined_files::verbatim::as_recorded(&folder).to_string_lossy();
     let expected = source_digest(&[kind.as_bytes(), root.as_bytes()]);
     if expected != binding.source_id {
         return Err("binding_identity_changed".into());

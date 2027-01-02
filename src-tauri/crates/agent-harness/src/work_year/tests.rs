@@ -113,7 +113,7 @@ fn year_at(now: i64, map: &Path, code: &[&Path], sessions: &[PastSession]) -> Va
 /// Records each project of the map at `map` as connected to its folder.
 fn connect(map: &Path, projects: &[(&str, &Path)]) {
     let bindings = projects.iter().map(|(project, folder)| {
-        let root = folder.to_string_lossy();
+        let root = confined_files::verbatim::as_recorded(folder).to_string_lossy();
         let id = project_source::source_digest(&[b"git", root.as_bytes()]);
         let receipt = json!({ "projectSlug": project, "sourceId": id, "sourceKind": "git" });
         json!({

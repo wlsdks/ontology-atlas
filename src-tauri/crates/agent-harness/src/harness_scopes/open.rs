@@ -57,7 +57,7 @@ pub(super) fn read_settings_below(
 }
 
 /// At most the last `max_bytes` of one regular file below `base`, opened as `read_settings_below`
-/// opens one and, on Unix, refused when it has another name (a hard link). A read that starts past
+/// opens one and refused when it has another name (a hard link). A read that starts past
 /// the file's start drops the partial line it begins in, so what is returned starts at a line.
 /// O(`max_bytes`).
 pub(super) fn read_tail_below(
@@ -80,12 +80,8 @@ pub(super) fn read_tail_below(
     // A second name for the same file is a hard link: it could be another file Git keeps beside
     // this one (`config`), so a file with more than one name is refused as a link is. Only this
     // tail read checks it; settings files keep their own rules (`read_settings_below`).
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if metadata.nlink() != 1 {
-            return Err(OpenFailure::Link);
-        }
+    if confined_files::has_another_name(&file).map_err(|error| io_failure(&error))? {
+        return Err(OpenFailure::Link);
     }
     let start = metadata.len().saturating_sub(max_bytes);
     // One byte before the cut says whether the cut falls at a line's start.
@@ -167,37 +163,25 @@ fn open_below(base: &Path, relative: &[&str]) -> Result<fs::File, OpenFailure> {
     open_file_at(&parent, *file_name).map_err(|(refusal, error)| failure(refusal, &error))
 }
 
+/// Each name is opened as itself below the folder before it, so a link put there in between is refused too.
 #[cfg(windows)]
 fn open_below(base: &Path, relative: &[&str]) -> Result<fs::File, OpenFailure> {
-    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
-    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
+    use confined_files::{WalkRefusal, WalkedFolder, WalkedFor};
 
-    let Some((file_name, folders)) = relative.split_last() else {
+    if relative.is_empty() {
         return Err(OpenFailure::Io);
-    };
-    let mut path = base.to_path_buf();
-    for folder in folders {
-        path.push(folder);
-        let metadata = fs::symlink_metadata(&path).map_err(|error| io_failure(&error))?;
-        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return Err(OpenFailure::Link);
-        }
-        if !metadata.is_dir() {
-            return Err(OpenFailure::NotAFolder);
-        }
     }
-    path.push(file_name);
-    let file = fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-        .open(&path)
-        .map_err(|error| io_failure(&error))?;
-    let metadata = file.metadata().map_err(|error| io_failure(&error))?;
-    if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-        return Err(OpenFailure::Link);
-    }
-    Ok(file)
+    let path: std::path::PathBuf = relative.iter().collect();
+    let found = WalkedFolder::open(base)
+        .and_then(|folder| folder.at(&path, WalkedFor::Reading))
+        .and_then(|found| Ok(found.file()?));
+    found.map_err(|refusal| match refusal {
+        WalkRefusal::Missing => OpenFailure::Missing,
+        WalkRefusal::NotAFolder => OpenFailure::NotAFolder,
+        WalkRefusal::Link => OpenFailure::Link,
+        WalkRefusal::Cloud | WalkRefusal::Moved => OpenFailure::Io,
+        WalkRefusal::Io(error) => io_failure(&error),
+    })
 }
 
 #[cfg(not(any(unix, windows)))]

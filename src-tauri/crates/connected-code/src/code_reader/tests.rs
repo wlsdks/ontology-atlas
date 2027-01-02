@@ -1,19 +1,15 @@
 use super::window::{WINDOW_MAX_BYTES, WINDOW_MAX_LINES, window_of};
 use super::*;
 use serde_json::{Value, json};
+use std::path::PathBuf;
 
+use crate::test_folder::link;
+use confined_files::verbatim::as_recorded;
 use granted_vault::{EnforcedScope, grant_source_root};
 
 const PLANTED: &str = "sk-test-PLANTED";
 
 struct Fixture {
-    #[cfg_attr(
-        not(unix),
-        allow(
-            dead_code,
-            reason = "holds the folder for the test; only the Unix link tests read it"
-        )
-    )]
     base: crate::test_folder::TestFolder,
     repo: PathBuf,
     vault: PathBuf,
@@ -38,7 +34,7 @@ impl Fixture {
         let rows: Vec<Value> = bindings
             .iter()
             .map(|(slug, root)| {
-                let root_text = root.to_string_lossy();
+                let root_text = as_recorded(root).to_string_lossy();
                 let id = ::project_source::source_digest(&[b"folder", root_text.as_bytes()]);
                 json!({"projectSlug":slug,"sourceId":id,"rootPath":root_text,"kind":"folder","boundAt":"2026-11-24","receipt":{"projectSlug":slug,"sourceId":id,"sourceKind":"folder"}})
             })
@@ -76,17 +72,14 @@ impl Fixture {
     }
 }
 
-#[cfg(unix)]
-fn link(target: impl AsRef<Path>, at: &Path) {
-    fs::create_dir_all(at.parent().unwrap()).unwrap();
-    std::os::unix::fs::symlink(target, at).unwrap();
-}
+/// What a link gives: it is judged by where it leads, or on Windows refused as a link.
+const LED_OUT: &str = if cfg!(windows) { LINK } else { OUTSIDE };
+const LED_TO_A_SECRET: &str = if cfg!(windows) { LINK } else { SECRET };
 
 fn numbered(count: usize) -> String {
     (1..=count).map(|n| format!("line {n}\n")).collect()
 }
 
-#[cfg(unix)]
 #[test]
 fn reads_a_window_of_a_file_in_the_connected_folder() {
     let f = Fixture::new();
@@ -111,7 +104,6 @@ fn reads_a_window_of_a_file_in_the_connected_folder() {
     assert_eq!(stamp.bytes, window.bytes);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_secret_written_out_in_a_file_is_hidden() {
     let f = Fixture::new();
@@ -121,7 +113,6 @@ fn a_secret_written_out_in_a_file_is_hidden() {
     assert_eq!(lines, ["one", "API_KEY=••••"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn reads_a_hangul_path_as_it_is_on_disk() {
     let f = Fixture::new();
@@ -130,7 +121,6 @@ fn reads_a_hangul_path_as_it_is_on_disk() {
     assert_eq!(f.read("문서/결제.ts").unwrap().lines, ["const 금액 = 1;"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_a_path_that_leaves_the_folder_and_returns_no_text() {
     let f = Fixture::new();
@@ -149,7 +139,6 @@ fn refuses_a_path_that_leaves_the_folder_and_returns_no_text() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_a_link_out_of_the_folder() {
     let f = Fixture::new();
@@ -157,22 +146,20 @@ fn refuses_a_link_out_of_the_folder() {
     fs::write(f.base.join("outside/leak.ts"), PLANTED).unwrap();
     link(f.base.join("outside/leak.ts"), &f.repo.join("src/leak.ts"));
     link(f.base.join("outside"), &f.repo.join("vendor"));
-    assert_eq!(f.read("src/leak.ts").unwrap_err(), OUTSIDE);
-    assert_eq!(f.read("vendor/leak.ts").unwrap_err(), OUTSIDE);
-    assert_eq!(f.stamp("src/leak.ts").unwrap_err(), OUTSIDE);
+    assert_eq!(f.read("src/leak.ts").unwrap_err(), LED_OUT);
+    assert_eq!(f.read("vendor/leak.ts").unwrap_err(), LED_OUT);
+    assert_eq!(f.stamp("src/leak.ts").unwrap_err(), LED_OUT);
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_an_in_folder_link_to_a_secret_name() {
     let f = Fixture::new();
     let _scope = f.grant();
     f.put(".env", PLANTED);
     link(f.repo.join(".env"), &f.repo.join("src/config.ts"));
-    assert_eq!(f.read("src/config.ts").unwrap_err(), SECRET);
+    assert_eq!(f.read("src/config.ts").unwrap_err(), LED_TO_A_SECRET);
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_secret_names_git_internals_and_unlisted_dot_folders() {
     let f = Fixture::new();
@@ -203,7 +190,6 @@ fn refuses_secret_names_git_internals_and_unlisted_dot_folders() {
     assert_eq!(f.read(".gitignore").unwrap().lines, ["out/"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_key_files_the_harness_table_does_not_name() {
     let f = Fixture::new();
@@ -280,7 +266,6 @@ fn refuses_key_files_the_harness_table_does_not_name() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_a_bound_root_inside_a_hidden_folder_of_the_grant() {
     let f = Fixture::new();
@@ -304,7 +289,6 @@ fn refuses_a_bound_root_inside_a_hidden_folder_of_the_grant() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn reads_a_folder_the_person_picked_inside_a_dot_folder() {
     let f = Fixture::new();
@@ -317,7 +301,6 @@ fn reads_a_folder_the_person_picked_inside_a_dot_folder() {
     assert_eq!(f.read("main.ts").unwrap().lines, ["main"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_binding_in_any_folder_of_the_vault_cannot_name_a_hidden_root() {
     let f = Fixture::new();
@@ -326,7 +309,7 @@ fn a_binding_in_any_folder_of_the_vault_cannot_name_a_hidden_root() {
     let decoy = f.vault.join("notes/decoy");
     fs::create_dir_all(decoy.join(".ontology-atlas")).unwrap();
     let root = f.repo.join(".git");
-    let root_text = root.to_string_lossy();
+    let root_text = as_recorded(&root).to_string_lossy();
     let id = ::project_source::source_digest(&[b"folder", root_text.as_bytes()]);
     fs::write(
         decoy.join(BINDINGS_FILE),
@@ -343,7 +326,6 @@ fn a_binding_in_any_folder_of_the_vault_cannot_name_a_hidden_root() {
     assert_eq!(error, HIDDEN);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_link_out_answers_the_same_whether_or_not_its_target_exists() {
     let f = Fixture::new();
@@ -353,24 +335,11 @@ fn a_link_out_answers_the_same_whether_or_not_its_target_exists() {
     link(f.base.join("outside/absent.txt"), &f.repo.join("src/b.ts"));
     link(f.base.join("outside/absent-folder"), &f.repo.join("vendor"));
     for path in ["src/a.ts", "src/b.ts", "vendor/c.ts"] {
-        assert_eq!(f.read(path).unwrap_err(), OUTSIDE, "{path:?}");
-        assert_eq!(f.stamp(path).unwrap_err(), OUTSIDE, "{path:?}");
+        assert_eq!(f.read(path).unwrap_err(), LED_OUT, "{path:?}");
+        assert_eq!(f.stamp(path).unwrap_err(), LED_OUT, "{path:?}");
     }
 }
 
-#[cfg(not(unix))]
-#[test]
-fn another_system_reads_nothing_and_says_so() {
-    let f = Fixture::new();
-    let _scope = f.grant();
-    f.put("src/a.ts", PLANTED);
-    let error = f.read("src/a.ts").unwrap_err();
-    assert_eq!(error, OTHER_SYSTEM);
-    assert!(!error.contains(PLANTED));
-    assert_eq!(f.stamp("src/a.ts").unwrap_err(), OTHER_SYSTEM);
-}
-
-#[cfg(unix)]
 #[test]
 fn a_file_of_the_bound_is_read_and_one_byte_more_is_refused() {
     let f = Fixture::new();
@@ -387,7 +356,6 @@ fn a_file_of_the_bound_is_read_and_one_byte_more_is_refused() {
     assert_eq!(f.read("three.ts").unwrap_err(), TOO_LARGE);
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_binary_and_folders_as_not_text() {
     let f = Fixture::new();
@@ -400,7 +368,6 @@ fn refuses_binary_and_folders_as_not_text() {
     assert_eq!(f.read("src/inner").unwrap_err(), NOT_TEXT);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_missing_file_is_gone() {
     let f = Fixture::new();
@@ -410,7 +377,6 @@ fn a_missing_file_is_gone() {
     assert_eq!(f.read("src/a.ts/child.ts").unwrap_err(), GONE);
 }
 
-#[cfg(unix)]
 #[test]
 fn no_binding_and_several_bindings_are_not_connected() {
     let f = Fixture::new();
@@ -426,7 +392,6 @@ fn no_binding_and_several_bindings_are_not_connected() {
     assert_eq!(f.read("src/a.ts").unwrap_err(), NOT_CONNECTED);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_moved_or_ungranted_folder_is_access_lost() {
     let f = Fixture::new();

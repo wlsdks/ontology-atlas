@@ -208,11 +208,11 @@ fn a_recorded_path_that_names_no_place_on_this_computer_is_not_looked_at() {
 }
 
 /// The whole fault: a project that holds its own map in `atlas/`, connected, then renamed.
-#[cfg(unix)]
 #[test]
 fn a_renamed_project_is_offered_where_it_is_now_and_one_press_moves_every_screen_there() {
     let temp = tempfile::tempdir().unwrap();
-    let base = confined_files::verbatim::canonicalize(temp.path()).unwrap();
+    let real = confined_files::verbatim::canonicalize(temp.path()).unwrap();
+    let base = confined_files::verbatim::as_recorded(&real);
     let project = base.join("todo-shop");
     fs::create_dir_all(project.join("atlas")).unwrap();
     fs::create_dir_all(project.join("src")).unwrap();
@@ -264,6 +264,7 @@ fn a_renamed_project_is_offered_where_it_is_now_and_one_press_moves_every_screen
         bound
             .and_then(|bound| bound.granted())
             .map(granted_vault::GrantedSource::into_path)
+            .map(|path| confined_files::verbatim::as_recorded(&path).to_path_buf())
     };
     let running = || json!(read_project_source_bindings(vault.clone()));
     let map = json!(read_project_source(vault.clone(), "shop".into(), scope()));

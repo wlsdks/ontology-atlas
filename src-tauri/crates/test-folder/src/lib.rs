@@ -136,6 +136,26 @@ pub fn rewrite_keeping_its_time(path: &Path, bytes: &[u8]) {
     assert_eq!(now.ok(), Some(modified), "the time did not stay");
 }
 
+/// A link at `at`, whose folder is made, to `target`: spelled from that folder, or a whole path. Windows
+/// tells a link to a folder from one to a file, and takes the second for a target that is not there.
+pub fn link(target: impl AsRef<Path>, at: &Path) {
+    let folder = at.parent().expect("a folder to hold the link");
+    std::fs::create_dir_all(folder).expect("that folder");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, at).expect("a link");
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::{symlink_dir, symlink_file};
+        let target = PathBuf::from(backslashed(target.as_ref()));
+        let made = if folder.join(&target).is_dir() {
+            symlink_dir(target, at)
+        } else {
+            symlink_file(target, at)
+        };
+        made.expect("a link, which Windows lets an administrator make");
+    }
+}
+
 /// What a write that checked `folder` by its path finds after the check: the folder moved aside to
 /// `parked` and a junction at its name that leads to `outside`. Everything in `outside` afterwards
 /// is what a write carried out of the vault; the junction itself is removed first.

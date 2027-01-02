@@ -8,7 +8,10 @@ use crate::left_out::{CheckedVault, LeftOut};
 use crate::reads::Reads;
 use crate::scope::vault_digest;
 use crate::stop::GrayAreaStop as Stop;
-use crate::{Asked, LONGEST_CHECK, read_evidence, same_folder, seen_files, still_stands};
+use crate::{
+    Asked, LONGEST_CHECK, read_evidence, refuse_where_no_check_runs, same_folder, seen_files,
+    still_stands,
+};
 
 pub(crate) struct GrayAreaEvidence;
 
@@ -102,6 +105,7 @@ fn begun<'v>(
     vault: &'v GrantedVault,
     input: &GrayAreaEvidenceInput,
 ) -> Result<(Asked, CheckedVault<'v>), Stop> {
+    refuse_where_no_check_runs()?;
     let binding = resolve_binding(vault, input.project_slug.as_str())?;
     same_folder(&binding)?;
     if binding.binding_digest != input.expected_binding_digest.as_str() {

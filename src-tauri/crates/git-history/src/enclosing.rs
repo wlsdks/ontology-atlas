@@ -162,25 +162,10 @@ fn binding_stands(vault: &GrantedVault, project: &str) -> bool {
 }
 
 /// The binding file's text; `None` when it does not exist.
-#[cfg(unix)]
 fn read_binding_file(vault: &GrantedVault) -> Result<Option<String>, ()> {
     match vault.read_text(Path::new(BINDING_FILE)) {
         Ok(text) => Ok(Some(text)),
         Err(code) if code == "source_unavailable" => Ok(None),
         Err(_) => Err(()),
-    }
-}
-
-/// Windows has no confined reader (`GrantedVault::read_text`); the file is read only when it
-/// is a plain file, and only to decide whether it records the project.
-#[cfg(not(unix))]
-fn read_binding_file(vault: &GrantedVault) -> Result<Option<String>, ()> {
-    let path = vault.join(BINDING_FILE);
-    match std::fs::symlink_metadata(&path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Ok(metadata) if metadata.is_file() => {
-            std::fs::read_to_string(&path).map(Some).map_err(|_| ())
-        }
-        _ => Err(()),
     }
 }

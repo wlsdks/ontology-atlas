@@ -56,7 +56,7 @@ export type NamedText = { path: string, text: string, };
 /**
  * Why one path went unread while the rest of the scan still counts.
  */
-export type SkipReason = "not-allowed" | "secret" | "too-large" | "not-text" | "changed" | "unreadable";
+export type SkipReason = "not-allowed" | "secret" | "too-large" | "not-text" | "changed" | "unreadable" | "link" | "in-the-cloud";
 
 export type SkippedPath = { path: string, reason: SkipReason, };
 

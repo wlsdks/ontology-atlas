@@ -1,5 +1,6 @@
 use super::*;
 use serde_json::json;
+use std::fs;
 use std::process::Command;
 
 struct Fixture {
@@ -30,10 +31,11 @@ impl Fixture {
         f
     }
     fn connect(&self) {
-        let id =
-            ::project_source::source_digest(&[b"git", self.source.to_string_lossy().as_bytes()]);
+        let source = confined_files::verbatim::as_recorded(&self.source);
+        let recorded = source.to_string_lossy();
+        let id = ::project_source::source_digest(&[b"git", recorded.as_bytes()]);
         fs::write(self.vault.join(".ontology-atlas/project-sources.json"), json!({"contractVersion":1,"bindings":[{
-            "projectSlug":"fixture","sourceId":id,"rootPath":self.source,"kind":"git","boundAt":"2026-01-01",
+            "projectSlug":"fixture","sourceId":id,"rootPath":recorded,"kind":"git","boundAt":"2026-01-01",
             "receipt":{"projectSlug":"fixture","sourceId":id,"sourceKind":"git"}
         }]}).to_string()).unwrap();
     }
@@ -63,14 +65,7 @@ impl Fixture {
         measure_identity(|| self.identity(), start, end, || {})
     }
     fn identity(&self) -> Result<Identity, Refusal> {
-        #[cfg(unix)]
-        {
-            identity(self.vault.to_str().unwrap(), "fixture")
-        }
-        #[cfg(not(unix))]
-        {
-            picked_identity(self.source.to_str().unwrap())
-        }
+        identity(self.vault.to_str().unwrap(), "fixture")
     }
     fn patch(&self, briefing: &ChangeBriefing, path: &str) -> ChangeBriefingPatch {
         read_patch_identity(
@@ -241,7 +236,6 @@ fn merge_integration_includes_paths_but_does_not_double_count_branch_commits() {
     assert_eq!(result.commits[0].subject, "integration");
     assert_eq!(result.commits[0].paths, ["merged.ts"]);
 }
-#[cfg(unix)]
 #[test]
 fn denies_ungranted_sources_and_missing_bindings_without_using_vault_git() {
     let f = Fixture::new();
@@ -272,7 +266,6 @@ fn denies_ungranted_sources_and_missing_bindings_without_using_vault_git() {
         "no-source"
     );
 }
-#[cfg(unix)]
 #[test]
 fn a_renamed_source_has_no_history_until_it_is_connected_where_it_is_now() {
     let mut f = Fixture::new();
@@ -309,7 +302,6 @@ fn rejects_changed_head_during_read() {
     assert_eq!(stale.status, "stale");
     assert!(stale.commits.is_empty());
 }
-#[cfg(unix)]
 #[test]
 fn rejects_changed_binding_during_patch() {
     let f = Fixture::new();
@@ -329,38 +321,6 @@ fn rejects_changed_binding_during_patch() {
         },
     );
     assert_eq!(patch.status, "stale");
-    assert!(patch.patch.is_empty());
-}
-#[cfg(not(unix))]
-#[test]
-fn bound_briefing_refuses_reads_without_supported_metadata_confinement() {
-    let f = Fixture::new();
-    let _scope = f.grant();
-    f.write("value.ts", "body");
-    let head = f.commit(START, "root");
-    let bound = measure(
-        f.vault.to_str().unwrap(),
-        "fixture",
-        START,
-        START + 10,
-        || {},
-    );
-    assert_eq!(bound.status, "no-source");
-    assert!(bound.commits.is_empty());
-    assert!(bound.head.is_empty());
-    assert!(bound.base.is_none());
-    assert!(bound.tip.is_none());
-    assert!(bound.net_paths.is_none());
-    let patch = read_patch(
-        f.vault.to_str().unwrap(),
-        "fixture",
-        &head,
-        None,
-        &head,
-        "value.ts",
-        || {},
-    );
-    assert_eq!(patch.status, "unavailable");
     assert!(patch.patch.is_empty());
 }
 #[test]
@@ -582,12 +542,9 @@ fn a_folder_in_a_newer_atlass_list_answers_that_a_choice_lasts_until_quit() {
     let picked = git_source_briefing(f.source.to_string_lossy().into(), START, START + 10).unwrap();
     assert_eq!(picked.status, "ungranted-newer");
     assert_eq!(picked.source_root, f.source.to_string_lossy());
-    #[cfg(unix)]
-    {
-        let bound = f.read(START, START + 10);
-        assert_eq!(bound.status, "ungranted-newer");
-        assert_eq!(bound.source_root, f.source.to_string_lossy());
-    }
+    let bound = f.read(START, START + 10);
+    assert_eq!(bound.status, "ungranted-newer");
+    assert_eq!(bound.source_root, f.source.to_string_lossy());
     let releases = super::super::releases::git_source_releases(f.source.to_string_lossy().into());
     let releases = serde_json::to_value(releases.unwrap()).unwrap();
     assert_eq!(releases["status"], "ungranted-newer");

@@ -43,7 +43,7 @@ static QUOTED: LazyLock<Regex> =
     LazyLock::new(|| pattern(r#"["']([A-Za-z0-9_][A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.*\-]+)+/?)["']"#));
 static WORKFLOW_LIST: LazyLock<Regex> = LazyLock::new(|| {
     pattern(
-        r"(?m)(?:^|[\r\u{2028}\u{2029}])[ \t]+paths:[ \t]*\n((?:[ \t]+-[ \t]*[^\n\r\u{2028}\u{2029}]*\n?)+)",
+        r"(?m)(?:^|[\r\u{2028}\u{2029}])[ \t]+paths:[ \t]*\r?\n((?:[ \t]+-[ \t]*[^\n\r\u{2028}\u{2029}]*\r?\n?)+)",
     )
 });
 
@@ -56,6 +56,8 @@ fn without_quotes(text: &str) -> &str {
 fn items(block: &str) -> impl Iterator<Item = &str> {
     block
         .split('\n')
+        // Git for Windows writes a checkout's lines with one.
+        .map(|line| line.strip_suffix('\r').unwrap_or(line))
         .filter_map(|line| Some(LIST_ITEM.captures(line)?.get(1)?.as_str()))
 }
 

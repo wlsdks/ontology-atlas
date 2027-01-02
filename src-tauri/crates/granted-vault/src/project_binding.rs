@@ -8,9 +8,11 @@ use std::path::{Path, PathBuf};
 
 use ::project_source::source_digest;
 use confined_files::sha256_hex;
+use confined_files::verbatim::as_recorded;
 use serde_json::Value;
 
 use super::granted::{GrantedSource, GrantedVault};
+use super::grants::is_source_granted;
 use super::opened_project::bound_inside_a_hidden_folder;
 use super::scope::{may_look_at, vault_root_rejection};
 
@@ -52,13 +54,14 @@ impl BoundSource {
 
     /// The path to show a person who is asked about the folder.
     pub fn path_text(&self) -> String {
-        self.root.to_string_lossy().into_owned()
+        as_recorded(&self.root).to_string_lossy().into_owned()
     }
 
     /// Whether the folder a person just picked is this one.
     pub fn is_at(&self, picked: &str) -> bool {
         may_look_at(Path::new(picked))
-            && confined_files::verbatim::canonicalize(picked).is_ok_and(|real| real == self.root)
+            && confined_files::verbatim::canonicalize(picked)
+                .is_ok_and(|real| as_recorded(&real) == as_recorded(&self.root))
     }
 
     #[cfg(any(test, feature = "test-hooks"))]
@@ -87,7 +90,6 @@ pub fn resolve_binding_metadata(
         .read_text(record)
         .map_err(|code| match code.as_str() {
             "source_unavailable" => "binding_missing",
-            "unsupported_platform" => "unsupported_platform",
             _ => "binding_unreadable",
         })?;
     let data: Value = serde_json::from_str(&text).map_err(|_| "binding_record_invalid")?;
@@ -137,7 +139,8 @@ fn binding_from_value(data: &Value, project: &str) -> Result<BoundSource, String
     {
         return Err("binding_invalid".into());
     }
-    let root = if may_look_at(Path::new(root)) {
+    let root = if may_ask_the_disk(Path::new(root)) {
+        refuse_a_link_on_the_way(Path::new(root))?;
         let real =
             confined_files::verbatim::canonicalize(root).map_err(|error| match error.kind() {
                 ErrorKind::NotFound | ErrorKind::NotADirectory => "source_missing",
@@ -146,12 +149,13 @@ fn binding_from_value(data: &Value, project: &str) -> Result<BoundSource, String
         if !real.is_dir() {
             return Err("source_missing".into());
         }
-        if source_digest(&[kind.as_bytes(), real.to_string_lossy().as_bytes()]) != source_id {
+        let recorded = as_recorded(&real).to_string_lossy();
+        if source_digest(&[kind.as_bytes(), recorded.as_bytes()]) != source_id {
             return Err("binding_identity_changed".into());
         }
         real
     } else {
-        // No grant is on that computer, so every ask for the folder is refused before the disk is.
+        // No grant covers it, so every ask for the folder is refused before the disk is asked.
         PathBuf::from(root)
     };
     Ok(BoundSource {
@@ -167,6 +171,34 @@ fn binding_from_value(data: &Value, project: &str) -> Result<BoundSource, String
             )
         ),
     })
+}
+
+/// Whether the disk is asked where the recorded folder is. Windows follows a link on the way while it
+/// answers, to another computer too, so there only a folder that is granted as it is written is asked about.
+fn may_ask_the_disk(recorded: &Path) -> bool {
+    may_look_at(recorded) && (cfg!(not(windows)) || is_source_granted(recorded))
+}
+
+/// The record holds the real path of the folder, so a link on it was put there since.
+#[cfg(windows)]
+fn refuse_a_link_on_the_way(recorded: &Path) -> Result<(), &'static str> {
+    use confined_files::{WalkRefusal, WalkedFolder};
+    WalkedFolder::open(recorded)
+        .map(drop)
+        .map_err(|refusal| match refusal {
+            WalkRefusal::Missing | WalkRefusal::NotAFolder => "source_missing",
+            WalkRefusal::Link | WalkRefusal::Moved => "binding_identity_changed",
+            WalkRefusal::Cloud | WalkRefusal::Io(_) => "source_unavailable",
+        })
+}
+
+#[cfg(not(windows))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "asking for the real path calls no other computer here"
+)]
+fn refuse_a_link_on_the_way(_recorded: &Path) -> Result<(), &'static str> {
+    Ok(())
 }
 
 #[cfg(test)]
@@ -192,6 +224,37 @@ mod tests {
             bound.unwrap().granted().unwrap_err(),
             "source-root-not-granted"
         );
+    }
+
+    /// The answer for a folder whose recorded path runs over a link made since, whatever it leads to.
+    #[cfg(windows)]
+    #[test]
+    fn a_link_on_the_way_to_the_recorded_folder_is_told_and_never_followed() {
+        let base = crate::test_folder::TestFolder::canonical("bound-over-a-link");
+        let [desk, outside] = ["desk", "outside"].map(|name| base.join(name));
+        for folder in [&desk, &outside] {
+            std::fs::create_dir_all(folder.join("code")).unwrap();
+        }
+        let code = desk.join("code");
+        let recorded = as_recorded(&code).to_string_lossy();
+        let id = source_digest(&[b"folder", recorded.as_bytes()]);
+        let record = json!({"contractVersion":1,"bindings":[{
+            "projectSlug": "project", "sourceId": id, "kind": "folder",
+            "rootPath": recorded, "boundAt": "2027-01-02T00:00:00.000Z",
+            "receipt": { "projectSlug": "project", "sourceId": id, "sourceKind": "folder" },
+        }]});
+        let bound = || binding_from_value(&record, "project").map(|bound| bound.path_text());
+        {
+            let _scope = crate::EnforcedScope::granting(&[]);
+            crate::grant_source_root(&code);
+            assert_eq!(bound().as_deref(), Ok(&*recorded));
+            crate::test_folder::swap_in_junction(&desk, &base.join("parked"), &outside);
+            assert_eq!(bound(), Err("binding_identity_changed".into()));
+        }
+        // Granted to nobody, the folder is not looked for, so the link is not met either.
+        let _scope = crate::EnforcedScope::granting(&[]);
+        assert_eq!(bound().as_deref(), Ok(&*recorded));
+        crate::test_folder::carried_out(&desk, &outside);
     }
 
     #[cfg(unix)]
