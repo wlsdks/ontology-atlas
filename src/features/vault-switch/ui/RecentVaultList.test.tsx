@@ -345,7 +345,7 @@ describe('RecentVaultList gathers missing folders at the end', () => {
       unlisted: 0, undoLeft: false,
     }));
     const rows = within(review).getAllByTestId('recent-vault-row');
-    expect(rows[0]).toHaveTextContent('shop/docs/ontology stays on the list, but after a restart Atlas can no longer read its code');
+    expect(rows[0]).toHaveTextContent('shop/docs/ontology stays on the list, but no new agent chat starts there until you choose the code folder again or restart Atlas');
     expect(rows[1]).not.toHaveTextContent('stays on the list');
     const together = screen.getByTestId('recent-vault-forget-missing-note');
     expect(together).toHaveTextContent('After a restart Atlas can no longer read the code in work/code');

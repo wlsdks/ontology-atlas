@@ -17,9 +17,9 @@ pub(crate) enum EndedSessionFailure {
     NotGranted,
     /// It ran in the project's main checkout, which the person did not open in Atlas.
     MainCheckout,
-    /// It ran with an account that is not on Atlas's list. On another one, what was said would be sent with
-    /// that one's sign-in.
-    OtherAccount,
+    /// The config home it ran with is gone. On another account, what was said would be sent with that one's
+    /// sign-in.
+    AccountGone,
     /// It ran with a key or at another provider, and no file tells which one that was.
     RanWithAKey,
     /// What opens now signs in otherwise than the session did, or the person's shell decides it.
@@ -60,7 +60,7 @@ impl EndedSessionFailure {
             | AccountRefusal::SignInChanged { .. } => Self::OtherSignIn,
             AccountRefusal::NotKnown | AccountRefusal::TooOld => Self::SignInNotTold,
             AccountRefusal::NotSignedIn => Self::SignedOut,
-            AccountRefusal::NotListed | AccountRefusal::FolderGone => Self::OtherAccount,
+            AccountRefusal::NotListed | AccountRefusal::FolderGone => Self::AccountGone,
             _ => Self::NotOpened,
         }
     }
@@ -95,7 +95,7 @@ impl FailureCode for EndedSessionFailure {
             Self::AnotherThere => "ended-session-another-there",
             Self::NotGranted => "ended-session-not-granted",
             Self::MainCheckout => "ended-session-main-checkout",
-            Self::OtherAccount => "ended-session-other-account",
+            Self::AccountGone => "ended-session-account-gone",
             Self::RanWithAKey => "ended-session-ran-with-a-key",
             Self::OtherSignIn => "ended-session-other-sign-in",
             Self::SignInNotTold => "ended-session-sign-in-not-told",
@@ -117,7 +117,7 @@ impl FailureCode for EndedSessionFailure {
             }
             Self::NotGranted
             | Self::MainCheckout
-            | Self::OtherAccount
+            | Self::AccountGone
             | Self::RanWithAKey
             | Self::OtherSignIn
             | Self::SignInNotTold

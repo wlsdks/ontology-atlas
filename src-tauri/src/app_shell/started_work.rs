@@ -126,7 +126,7 @@ pub(crate) async fn started_work_start(
             conversation: None,
             report: report_asked(asks_report),
             ticket,
-            account,
+            account: account.into(),
             size: Size { cols, rows },
         };
         Ok(work.start(&Turns::of_the_app(), &ask))

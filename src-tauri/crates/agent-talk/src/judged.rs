@@ -54,6 +54,8 @@ pub enum WhyHeldBack {
     NotOfTheRound,
     /// The name of a service's tool does not say that it only reads, and a round does nothing else there.
     NotARead,
+    /// The person took the conversation's folder, or the code connected to it, off Atlas's list.
+    FolderLeftTheList,
     /// A limit holds, and Atlas could not judge the step in time.
     NotJudged,
 }
@@ -116,6 +118,7 @@ impl WhyHeldBack {
             | Self::NotForAHelper
             | Self::NotOfTheRound
             | Self::NotARead
+            | Self::FolderLeftTheList
             | Self::NotJudged => 0,
         }
     }

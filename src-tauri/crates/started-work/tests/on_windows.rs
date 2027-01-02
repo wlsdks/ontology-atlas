@@ -134,7 +134,7 @@ impl Desk {
             conversation: None,
             report: ReportAsked::No,
             ticket: None,
-            account: AccountId::Terminal,
+            account: AccountId::Terminal.into(),
             size: SIZE,
         }
     }

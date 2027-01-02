@@ -26,6 +26,10 @@ describe('translating errors: translates only what is known and folds the origin
     expect(readTalkTrouble("The 'gpt-6-astra' model is not supported when using Codex with a ChatGPT account.").kind).toBe('model');
   });
 
+  it('names a folder that left the list by what the panel says of it', () => {
+    expect(readTalkTrouble(wordsOfFailure('folder-left-the-list')).kind).toBe('folderLeft');
+  });
+
   it('**invents nothing** for what it could not recognize', () => {
     const raw = 'Error: something we have never seen';
     expect(readTalkTrouble(raw)).toEqual({ kind: 'unknown', detail: raw });

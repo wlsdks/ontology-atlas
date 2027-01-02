@@ -287,6 +287,8 @@ pub enum FailedBy {
     /// The answer was longer than the model may give.
     TooLong,
     CloudSignIn,
+    /// Atlas ended it, as the person took its folder, or the code connected to it, off the list.
+    FolderLeftTheList,
     Unknown,
 }
 

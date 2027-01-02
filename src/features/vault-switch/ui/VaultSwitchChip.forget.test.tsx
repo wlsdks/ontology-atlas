@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { FoldersNotForgotten } from '@/entities/vault-session';
+import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 import enMessages from '../../../../messages/en.json';
 import { VaultSwitchChip } from './VaultSwitchChip';
 
@@ -90,7 +91,7 @@ describe('a folder the switcher could not take off the list', () => {
     await act(async () => answer({ removals: [{ maps: ['/work/shop/docs/ontology'], codeFolders: ['/work/code'], unchecked: true }], unlisted: 0, undoLeft: false }));
     expect(vault.tellRemovals).toHaveBeenCalledExactlyOnceWith([[atlas]]);
     const question = screen.getByTestId('recent-vault-forget-question');
-    expect(question).toHaveTextContent('shop/docs/ontology stays on the list, but after a restart Atlas can no longer read its code');
+    expect(question).toHaveTextContent('shop/docs/ontology stays on the list, but no new agent chat starts there until you choose the code folder again or restart Atlas');
     expect(question).toHaveTextContent('After a restart Atlas can no longer read the code in work/code');
     expect(question).toHaveTextContent(enMessages.settingsFolder.recentForgetUnchecked);
     fireEvent.click(forget);
@@ -105,6 +106,37 @@ describe('a folder the switcher could not take off the list', () => {
     const forget = openMenu();
     await act(async () => { fireEvent.click(forget); });
     expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(enMessages.settingsFolder.recentForgetUnchecked);
+  });
+
+  it('says that an agent at work in any project of a picked folder stops', async () => {
+    const project = { ...atlas, id: 'recent:shop', desktopRootPath: '/Users/dana/dev/shop' };
+    const choice = { folder: '/Users/dana/dev', name: 'dev', count: 2, alsoIn: [], records: [atlas, project] };
+    vault.recentVaults = [{ ...atlas, choice }];
+    folderHolds.tell('test', [{ key: 'talk', folder: project.desktopRootPath, waiting: false, stop: null, yields: true }]);
+    render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip /></IntlProvider>);
+    fireEvent.click(screen.getByTestId('vault-switch-chip'));
+    await act(async () => { fireEvent.click(screen.getByTestId('recent-vault-forget')); });
+    expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(enMessages.settingsFolder.recentForgetStopsWork);
+    folderHolds.tell('test', []);
+  });
+
+  it.each([
+    ['the folder itself', '/Users/dana/atlas', []],
+    ['a map that loses its code', '/work/shop/atlas', ['/work/shop/atlas']],
+  ])('says that an agent at work stops with %s, and nothing of one elsewhere', async (_, folder, maps) => {
+    vault.tellRemovals.mockResolvedValue({ removals: [{ maps, codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false });
+    const hold = { key: 'talk', waiting: false, stop: null, yields: true };
+    const asked = async (at: string) => {
+      folderHolds.tell('test', [{ ...hold, folder: at }]);
+      const forget = openMenu();
+      await act(async () => { fireEvent.click(forget); });
+      const said = screen.queryByTestId('recent-vault-forget-question')?.textContent ?? '';
+      cleanup();
+      folderHolds.tell('test', []);
+      return said;
+    };
+    expect(await asked(folder)).toContain(enMessages.settingsFolder.recentForgetStopsWork);
+    expect(await asked('/work/other')).not.toContain(enMessages.settingsFolder.recentForgetStopsWork);
   });
 
   it('asks under the row, never over what the row says', async () => {

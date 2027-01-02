@@ -753,14 +753,14 @@ light, and a mark says **Stopped**, **May have stopped** (quiet), **Failed** or 
 
 A Claude Code session at rest in a worktree says that it can go on here once it is ended in its own app. Once it
 has ended, the guide has a button, **Continue here**: Atlas makes a task of that worktree and opens the same conversation in
-its terminal with Claude Code's own `--resume`, under the account it ran with; from then on it is a task like any other. A
+its terminal with Claude Code's own `--resume`, under the account it ran with, whether or not Settings lists that one; from then on it is a task like any other. A
 worktree on no branch first gets a new one at the commit it stands at, which the guide says before the press: no file changes, committed or not, and where
 Claude Code does not open, the branch goes again. A rebase or a bisect that is not finished there has to end first. One that ran in the project's own
 folder goes on in a terminal tab of that folder, which bears its name, and no task is made; each that ended there lately stands in the list, also beside
 others at work. The
 other app's window and commands that ran there do not come along. The sentence under the button says why where it cannot:
-the session still runs somewhere or may (two programs in one conversation would lose messages), it ran with an account
-that is not on Atlas's list, it ran with an API key or another server (no file says which), Claude Code would open with another sign-in or none, or does not tell, its worktree has a task already or is gone, its main folder is not open in Atlas, or Atlas did not see the session while it ran.
+the session still runs somewhere or may (two programs in one conversation would lose messages), the
+sign-in folder it ran with is gone, it ran with an API key or another server (no file says which), Claude Code would open with another sign-in or none, or does not tell, its worktree has a task already or is gone, its main folder is not open in Atlas, or Atlas did not see the session while it ran.
 Other agents than Claude Code have no button. On macOS alone, as the list is read there.
 
 Then one sentence says what it does, and whether it needs the person. One at rest is said to have answered, never to be done, as an agent that asks in plain words rests

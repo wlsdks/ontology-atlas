@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use ::confined_files::{StoredError, StoredRecord};
 
+use super::left_the_list::RemovalId;
 use super::narrowing::{Narrowing, TakenOff, covers, newer_list_may_grant};
 use super::record::{change_record, read_record};
 use super::{Registry, log_not_saved, repo_root_of, with_registry, within};
@@ -18,6 +19,7 @@ pub(crate) struct Forgotten {
     sources: Narrowing,
     /// Whether a root the person chose granted a removed folder.
     pub(crate) is_known: bool,
+    removal: Option<RemovalId>,
 }
 
 /// What [`forget_everything`] took out.
@@ -29,6 +31,7 @@ pub(crate) struct EveryGrant {
     unrecorded_sources: HashSet<PathBuf>,
     missing: HashSet<PathBuf>,
     picked: HashSet<PathBuf>,
+    removal: RemovalId,
 }
 
 impl Registry {
@@ -52,6 +55,7 @@ impl Registry {
                 sources: self.forget_sources(off)?,
                 vaults: waiting,
                 is_known: true,
+                removal: None,
             });
         }
         let mut change = Narrowing::default();
@@ -84,6 +88,7 @@ impl Registry {
             vaults: change,
             sources,
             is_known,
+            removal: None,
         })
     }
 
@@ -120,6 +125,9 @@ impl Registry {
 
     /// Undoes [`Self::forget`]; what a record cannot take waits for the next save.
     fn put_back(&mut self, change: &Forgotten) -> Result<(), StoredError> {
+        if let Some(removal) = change.removal {
+            self.removal_did_not_stand(removal);
+        }
         let sources = self.put_back_sources(&change.sources);
         let back = change.vaults.reversed();
         back.apply(&mut self.unrecorded_vaults);
@@ -164,11 +172,13 @@ impl Registry {
             unrecorded_sources: std::mem::take(&mut self.unrecorded_sources),
             missing: std::mem::take(&mut self.missing),
             picked: std::mem::take(&mut self.picked),
+            removal: self.note_removal_of_everything(),
         })
     }
 
     /// Undoes [`Self::forget_everything`], beside what was granted since.
     fn put_back_everything(&mut self, every: EveryGrant) {
+        self.removal_did_not_stand(every.removal);
         self.unrecorded_vaults.extend(every.unrecorded_vaults);
         self.unrecorded_sources.extend(every.unrecorded_sources);
         self.missing.extend(every.missing);
@@ -202,7 +212,12 @@ fn holds_a_removed(roots: &HashSet<PathBuf>, off: &TakenOff) -> bool {
 /// changed on the disk: `folder-list-newer` when a newer Atlas wrote the record and it may hold one of
 /// them, else `folder-list-not-saved`.
 pub(crate) fn forget(off: &TakenOff) -> Result<Forgotten, String> {
-    with_registry(|registry| registry.forget(off)).map_err(refusal)
+    with_registry(|registry| {
+        let mut forgotten = registry.forget(off)?;
+        forgotten.removal = Some(registry.note_removal(off));
+        Ok(forgotten)
+    })
+    .map_err(refusal)
 }
 
 /// Every recorded grant leaves both records. Fails as [`forget`] does.
