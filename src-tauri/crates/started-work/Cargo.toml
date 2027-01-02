@@ -58,7 +58,7 @@ masked-words = { path = "../masked-words", features = ["test-hooks"] }
 # A program to start. The tests alone know which.
 agent-programs = { path = "../agent-programs", features = ["test-hooks"] }
 proptest = "1"
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 terminal-host = { path = "../terminal-host", features = ["test-hooks"] }
 test-git-settings = { path = "../test-git-settings" }
 

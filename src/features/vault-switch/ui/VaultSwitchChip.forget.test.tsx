@@ -51,7 +51,7 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
   toast.show.mockReset();
   vault.forgetRecent.mockReset();
-  vault.tellRemovals.mockReset().mockResolvedValue({ removals: [{ maps: [], codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false });
+  vault.tellRemovals.mockReset().mockResolvedValue({ removals: [{ maps: [], pausedMaps: [], codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false });
   vault.handle = { kind: 'directory', name: 'shop' };
 });
 
@@ -88,7 +88,7 @@ describe('a folder the switcher could not take off the list', () => {
     fireEvent.click(forget);
     expect(vault.forgetRecent).not.toHaveBeenCalled();
 
-    await act(async () => answer({ removals: [{ maps: ['/work/shop/docs/ontology'], codeFolders: ['/work/code'], unchecked: true }], unlisted: 0, undoLeft: false }));
+    await act(async () => answer({ removals: [{ maps: ['/work/shop/docs/ontology'], pausedMaps: [], codeFolders: ['/work/code'], unchecked: true }], unlisted: 0, undoLeft: false }));
     expect(vault.tellRemovals).toHaveBeenCalledExactlyOnceWith([[atlas]]);
     const question = screen.getByTestId('recent-vault-forget-question');
     expect(question).toHaveTextContent('shop/docs/ontology stays on the list, but no new agent chat starts there until you choose the code folder again or restart Atlas');
@@ -121,10 +121,11 @@ describe('a folder the switcher could not take off the list', () => {
   });
 
   it.each([
-    ['the folder itself', '/Users/dana/atlas', []],
-    ['a map that loses its code', '/work/shop/atlas', ['/work/shop/atlas']],
-  ])('says that an agent at work stops with %s, and nothing of one elsewhere', async (_, folder, maps) => {
-    vault.tellRemovals.mockResolvedValue({ removals: [{ maps, codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false });
+    ['the folder itself', '/Users/dana/atlas', {}],
+    ['a map that loses its code', '/work/shop/atlas', { maps: ['/work/shop/atlas'] }],
+    ['a map whose code left and can still be read', '/work/shop/atlas', { pausedMaps: ['/work/shop/atlas'] }],
+  ])('says that an agent at work stops with %s, and nothing of one elsewhere', async (_, folder, taken) => {
+    vault.tellRemovals.mockResolvedValue({ removals: [{ maps: [], pausedMaps: [], codeFolders: [], unchecked: false, ...taken }], unlisted: 0, undoLeft: false });
     const hold = { key: 'talk', waiting: false, stop: null, yields: true };
     const asked = async (at: string) => {
       folderHolds.tell('test', [{ ...hold, folder: at }]);

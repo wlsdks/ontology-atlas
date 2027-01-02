@@ -1,7 +1,7 @@
 //! A practice repository with the real Git. Scripts stand in for the agents.
 
 use std::cell::RefCell;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -10,7 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use agent_steps::{
     AnswerKey, Becomes, CallWrites, Limits, Plan, Settings, Step, StepDesk, StepId, TakenBack,
-    WatchedTalk, WhyLeft,
+    WatchedTalk, WhyLeft, WriterMark,
 };
 use confined_files::real_path;
 use tempfile::TempDir;
@@ -56,12 +56,30 @@ pub fn nothing_goes_on_beside() {
     MEANWHILE.set(VecDeque::new());
 }
 
+thread_local! {
+    /// What macOS would say of these files. Of all others it says that Atlas or its agents wrote them.
+    static MARKS: RefCell<HashMap<PathBuf, WriterMark>> = RefCell::default();
+}
+
+fn mark_in_practice(file: &Path) -> WriterMark {
+    let told = MARKS.with_borrow(|marks| marks.get(file).cloned());
+    told.unwrap_or_else(|| WriterMark::Of(vec![1]))
+}
+
+pub fn is_marked(file: &Path, mark: WriterMark) {
+    MARKS.with_borrow_mut(|marks| marks.insert(file.to_path_buf(), mark));
+}
+
+pub fn nothing_is_marked() {
+    MARKS.with_borrow_mut(HashMap::clear);
+}
+
 pub fn desk_in(root: &Path) -> Arc<StepDesk> {
     desk_with(root, Limits::default())
 }
 
 pub fn desk_with(root: &Path, limits: Limits) -> Arc<StepDesk> {
-    Arc::new(StepDesk::new(Settings {
+    let desk = StepDesk::new(Settings {
         folder: root.join("kept"),
         indexes: root.join("indexes"),
         environment: || {
@@ -73,7 +91,8 @@ pub fn desk_with(root: &Path, limits: Limits) -> Arc<StepDesk> {
         },
         is_withheld: |name| name.contains(".env") || name.ends_with(".key"),
         limits,
-    }))
+    });
+    Arc::new(desk.with_marks_from(mark_in_practice))
 }
 
 impl Practice {

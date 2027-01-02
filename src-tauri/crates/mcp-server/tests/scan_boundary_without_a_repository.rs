@@ -605,6 +605,7 @@ fn a_refusal_says_what_to_set_whichever_way_the_repository_was_found() {
 #[cfg(unix)]
 #[test]
 fn a_repository_whose_name_ends_in_a_space_is_not_taken_for_the_one_without_it() {
+    tempfile::allow_names_windows_cannot_have();
     let mut scene = Scene::plant();
     let spaced = scene.wide.join("beside ");
     write(&spaced, "atlas/architecture/layers.md", PROFILE);

@@ -11,6 +11,8 @@ export interface TaskUndo {
   files: string[];
   /** Those no undo takes: another agent or task left the same text in them. */
   alsoWritten: AlsoWritten[];
+  /** Those no undo takes, as the person may have written them. */
+  unsure: string[];
   /** The last undo that still stands. */
   undone: { id: string; files: number } | null;
 }
@@ -31,5 +33,6 @@ export function undoOf(task: WhoseChanges, { requests, takenBack }: AgentChanges
   const last = takenBack.find((one) => !one.bringsBack && !one.isTakenBack && one.requests.length > 0 && one.requests.every((id) => ids.has(id)));
   const files = [...new Set(left.flatMap(({ paths }) => paths))];
   const alsoWritten = new Map(own.flatMap(({ notToldApart }) => notToldApart.alsoWritten).filter(({ path }) => !files.includes(path)).map((file) => [file.path, file]));
-  return { requests: left.map(({ id }) => id), files, alsoWritten: [...alsoWritten.values()], undone: last ? { id: last.id, files: last.files.length } : null };
+  const unsure = new Set(own.flatMap(({ notToldApart }) => notToldApart.unsure).filter((path) => !files.includes(path)));
+  return { requests: left.map(({ id }) => id), files, alsoWritten: [...alsoWritten.values()], unsure: [...unsure], undone: last ? { id: last.id, files: last.files.length } : null };
 }

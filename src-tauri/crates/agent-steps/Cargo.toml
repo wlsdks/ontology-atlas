@@ -10,7 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "hosted-sessions"
-stands_on = ["agent-undo", "confined-files", "hardened-git", "tempfile", "unicode-normalization", "uuid"]
+stands_on = ["agent-undo", "confined-files", "hardened-git", "rustix", "tempfile", "unicode-normalization", "uuid"]
 
 [lib]
 doctest = false
@@ -28,6 +28,10 @@ tempfile = "3"
 # A Mac takes the same letter in one piece and in two for one name; already in the graph.
 unicode-normalization = "0.1.25"
 uuid = { version = "1", features = ["v4", "serde"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The mark of the last writer, as a safe call; already in the graph.
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 
 [dev-dependencies]
 confined-files = { path = "../confined-files", features = ["test-hooks"] }
