@@ -139,8 +139,7 @@ fn named_in_code(source: &str, language: Language, names: &BTreeSet<String>) -> 
         } else if language == Language::Rust && byte == b'\'' {
             // A letter and not a lifetime: `'"'` opens no text.
             at += match bytes.get(at + 1..).unwrap_or_default() {
-                [b'\\', _, ..] => 3,
-                [_, b'\'', ..] => 3,
+                [b'\\', _, ..] | [_, b'\'', ..] => 3,
                 _ => 1,
             };
         } else if byte == b'"' || byte == b'\'' {
