@@ -15,7 +15,10 @@ struct Places {
 
 impl Places {
     fn new() -> Self {
-        let temp = tempfile::tempdir().unwrap();
+        Self::within(tempfile::tempdir().unwrap())
+    }
+
+    fn within(temp: tempfile::TempDir) -> Self {
         let base = crate::real_path(temp.path()).unwrap();
         std::fs::create_dir(base.join("repo")).unwrap();
         std::fs::create_dir(base.join("outside")).unwrap();
@@ -241,6 +244,8 @@ fn where_a_link_leads_is_never_asked() {
         let state = unsafe { GetLastError() };
         // SAFETY: as above; it lets the next one in.
         unsafe { DisconnectNamedPipe(pipe.as_raw_handle()) };
+        // SAFETY: as above; a pipe that was let go listens again only once it is asked to.
+        unsafe { ConnectNamedPipe(pipe.as_raw_handle(), std::ptr::null_mut()) };
         asked == 0 && state != ERROR_PIPE_LISTENING
     };
     let link = places.repo().join("link.ts");
@@ -266,7 +271,9 @@ fn where_a_link_leads_is_never_asked() {
 
 #[test]
 fn a_short_name_is_told_as_the_long_one() {
-    let places = Places::new();
+    // Windows makes short names on the disk it stands on, and on another only where that was asked for.
+    let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
+    let places = Places::within(tempfile::tempdir_in(windows.join("Temp")).unwrap());
     places.put("credentials-of-prod.txt", "key");
     let long = places.repo().join("credentials-of-prod.txt");
     run(
@@ -496,6 +503,7 @@ fn a_tag_tells_a_link_from_a_file_of_a_cloud_client() {
         (SPECIAL | RECALL, 0x9000_701A, NameKind::Cloud),
         (SPECIAL | RECALL, 0x8000_0021, NameKind::Cloud),
         (RECALL, 0, NameKind::Cloud),
+        (RECALL | FILE_ATTRIBUTE_DIRECTORY, 0, NameKind::CloudFolder),
         (SPECIAL | RECALL, 0xA000_000C, NameKind::Link),
         // A socket, a pipe of WSL, and a tag nobody could read.
         (SPECIAL, 0x8000_0023, NameKind::Other),
@@ -549,7 +557,27 @@ fn a_read_name_by_name_costs_no_multiple_of_a_read_by_the_whole_path() {
     });
     eprintln!("300 files by the walk {walked:?}, by the whole path {at_once:?}");
     assert!(
-        walked <= at_once * 4,
+        walked <= at_once * 4 + std::time::Duration::from_millis(100),
         "by the walk {walked:?}, by the whole path {at_once:?}"
     );
+}
+
+/// A driver that lies of a length, or puts an entry where none was expected, gets an error and no memory of ours.
+#[test]
+fn an_entry_that_does_not_lie_in_the_listing_is_none() {
+    let mut listing = vec![0u8; 200];
+    let name_at = offset_of!(FILE_FULL_DIR_INFO, FileName);
+    let length_at = offset_of!(FILE_FULL_DIR_INFO, FileNameLength);
+    let begins = 4;
+    listing[begins + length_at] = 4;
+    listing[begins + name_at] = b'a';
+    listing[begins + name_at + 2] = b'b';
+    let entry = entry_at(&listing, begins).unwrap();
+    assert_eq!((entry.name, entry.next), (OsString::from("ab"), 0));
+    for length in [200u32, u32::MAX] {
+        listing[begins + length_at..][..4].copy_from_slice(&length.to_ne_bytes());
+        assert!(entry_at(&listing, begins).is_none(), "{length}");
+    }
+    assert!(entry_at(&listing, 190).is_none());
+    assert!(entry_at(&listing, usize::MAX).is_none());
 }

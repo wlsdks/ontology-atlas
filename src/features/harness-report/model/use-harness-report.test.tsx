@@ -93,6 +93,24 @@ describe('useHarnessReport request identity', () => {
     expect(new Set(seen)).toEqual(new Set(['ready']));
   });
 
+  it('starts no second scan while one is running, and one more once it ends', async () => {
+    mocks.list.mockResolvedValue(binding('/repo'));
+    const slow = deferred<AgentFileScan>();
+    mocks.scan.mockReturnValueOnce(slow.promise).mockResolvedValue({ ...EMPTY_SCAN, topLevelFolders: ['docs'] });
+    const source = handle('/vault');
+    const { result } = renderHook(() => useHarnessReport(source, ['project']));
+    await waitFor(() => expect(mocks.scan).toHaveBeenCalledTimes(1));
+
+    act(() => { lookAtGitAgain(); });
+    act(() => { lookAtGitAgain(); });
+    await act(async () => {});
+    expect(mocks.scan).toHaveBeenCalledTimes(1);
+
+    await act(async () => { slow.resolve(EMPTY_SCAN); });
+    await waitFor(() => expect(result.current).toMatchObject({ report: { topLevelFolders: ['docs'] } }));
+    expect(mocks.scan).toHaveBeenCalledTimes(2);
+  });
+
   it('hides a ready result immediately when project or reload identity changes', async () => {
     mocks.list.mockResolvedValue(binding('/repo'));
     mocks.scan.mockResolvedValue(EMPTY_SCAN);
@@ -240,8 +258,16 @@ describe('useHarnessReport request identity', () => {
       expect(mocks.scan).not.toHaveBeenCalled();
     });
 
+    it('stays on its own folder where a guide there was left unread', async () => {
+      mocks.scanOwn.mockResolvedValue({ ...EMPTY_SCAN, skipped: [{ path: 'AGENTS.md', reason: 'in-the-cloud' }] });
+      const vault = handle('/shop/atlas');
+      const { result } = renderHook(() => useHarnessReport(vault, ['shop']));
+      await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', isOwnFolder: true }));
+    });
+
     it.each([
       ['holds no file an agent reads', async () => EMPTY_SCAN],
+      ['holds only a link to another folder', async () => ({ ...EMPTY_SCAN, skipped: [{ path: 'shared', reason: 'link' }] })],
       ['is one the app reads nothing in', () => Promise.reject(codedFailure('harness-no-opened-project'))],
     ])('keeps the way to a code folder where the folder %s', async (_what, answer) => {
       mocks.scanOwn.mockImplementation(answer);

@@ -24,6 +24,11 @@ describe('shellCommands', () => {
     ]);
   });
 
+  it('reads the same commands where the lines end as Windows ends them', () => {
+    const samples = [prePush, 'pnpm exec \\\n  tsc -b\npnpm lint', 'cat <<EOF\npnpm lint\nEOF\npnpm test', 'if true; then\n  pnpm lint\nfi'];
+    for (const sample of samples) expect(written(sample.replaceAll('\n', '\r\n'))).toEqual(written(sample));
+  });
+
   it('never reads a commented-out line, a heredoc body or an echoed string as a command', () => {
     const commands = written(prePush).join('\n');
     expect(commands).not.toContain('clippy');

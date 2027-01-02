@@ -636,6 +636,12 @@ describe('honest degradation', () => {
     expect(screen.getByTestId('harness-retry')).toBeInTheDocument();
   });
 
+  it('tells a folder that cannot be opened from one that is gone', async () => {
+    state.report = { status: 'failed', sourceRoot: 'Z:\\repo', projectSlug: 'shop', code: 'harness-source-unavailable', message: 'harness-source-unavailable' };
+    await mount();
+    expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent(koMessages.harness.failedUnavailable.replace('{path}', 'Z:\\repo'));
+  });
+
   it('names the opened folder where its own files could not be read', async () => {
     state.vaultPath = '/Users/probe/shop';
     state.report = { status: 'failed', sourceRoot: '', projectSlug: '', code: 'harness-read-failed', message: 'read' };
@@ -771,6 +777,25 @@ describe('honest degradation', () => {
     expect(screen.queryByTestId('harness-skipped')).toBeNull();
   });
 
+  it('says why a file was left out on Windows', async () => {
+    const skipped = [{ path: 'CLAUDE.md', reason: 'link' }, { path: '.claude/rules/a.md', reason: 'in-the-cloud' }];
+    state.report = { status: 'ready', sourceRoot: '/repo', report: { ...fakeReport(), skipped } };
+    await mount();
+    const { link, inTheCloud } = koMessages.harness.skipped.reason;
+    expect(screen.getByTestId('harness-skipped')).toHaveTextContent(`CLAUDE.md (${link}) · .claude/rules/a.md (${inTheCloud})`);
+  });
+
+  it('says the disk gives no answer where the folder is not known yet', async () => {
+    vi.useFakeTimers();
+    state.report = { status: 'loading', sourceRoot: '', projectSlug: '', progress: null };
+    await mount();
+    waitPastProgressThreshold();
+    act(() => {
+      vi.advanceTimersByTime(20_000);
+    });
+    expect(screen.getByTestId('harness-no-answer')).toHaveTextContent(koMessages.harness.noAnswerYet);
+  });
+
   it('names a folder that gives no answer for twenty seconds and reads it again on a press', async () => {
     vi.useFakeTimers();
     state.report = { status: 'loading', sourceRoot: '/mnt/share/repo', projectSlug: 'shop', progress: null };
@@ -847,7 +872,7 @@ describe('the Experiments tab', () => {
   const list = (records: ExperimentRecord[], rest: Partial<ExperimentRecords> = {}): ExperimentRecords => ({
     records,
     notRead: [],
-    moreNotRead: 0,
+    moreNotRead: 0, inTheCloud: 0,
     ...rest,
   });
   const READ_AT = Date.UTC(2026, 11, 20, 9, 30);
@@ -891,6 +916,14 @@ describe('the Experiments tab', () => {
     expect(await screen.findByTestId('harness-experiments-skipped')).toHaveTextContent(
       `no-date.md (${koMessages.harnessExperiments.reason.noDate})`,
     );
+  });
+
+  it('says how many files there are only in the cloud, naming none', async () => {
+    connect();
+    window.history.replaceState(null, '', '/ko/architecture/?view=experiments');
+    state.experiments = { status: 'ready', list: list([], { inTheCloud: 2 }), readAtMs: READ_AT };
+    await mount();
+    expect(await screen.findByTestId('harness-experiments-skipped')).toHaveTextContent(koMessages.harnessExperiments.inTheCloud.replace('{count}', '2'));
   });
 
   it('lists newest first and keeps the Tested filter in the address', async () => {

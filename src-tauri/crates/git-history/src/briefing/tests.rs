@@ -282,7 +282,10 @@ fn a_renamed_source_has_no_history_until_it_is_connected_where_it_is_now() {
     assert_eq!(asked().status, "no-source");
     f.connect();
     let briefing = asked();
-    assert_eq!(briefing.source_root, f.source.to_string_lossy());
+    assert_eq!(
+        briefing.source_root,
+        as_recorded(&f.source).to_string_lossy()
+    );
     assert_eq!(briefing.commits[0].subject, "first");
 }
 #[test]
@@ -544,7 +547,7 @@ fn a_folder_in_a_newer_atlass_list_answers_that_a_choice_lasts_until_quit() {
     assert_eq!(picked.source_root, f.source.to_string_lossy());
     let bound = f.read(START, START + 10);
     assert_eq!(bound.status, "ungranted-newer");
-    assert_eq!(bound.source_root, f.source.to_string_lossy());
+    assert_eq!(bound.source_root, as_recorded(&f.source).to_string_lossy());
     let releases = super::super::releases::git_source_releases(f.source.to_string_lossy().into());
     let releases = serde_json::to_value(releases.unwrap()).unwrap();
     assert_eq!(releases["status"], "ungranted-newer");

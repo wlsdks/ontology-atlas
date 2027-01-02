@@ -48,6 +48,7 @@
     "tooLarge": "It is larger than 256 KB."
   },
   "capped": "{count, plural, one {# more file not read} other {# more files not read}}; Atlas reads the newest 2,000.",
+  "inTheCloud": "{count, plural, one {# Markdown file is} other {# Markdown files are}} only in the cloud, so Atlas did not read {count, plural, one {it} other {them}}.",
   "error": {
     "kept": "docs/experiments could not be read this time ({reason}). The list below is from {time}.",
     "none": "docs/experiments could not be read ({reason}). Read it again, or check that the folder still exists."

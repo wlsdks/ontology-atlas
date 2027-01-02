@@ -48,6 +48,7 @@
     "tooLarge": "256 KB보다 커요."
   },
   "capped": "파일 {count}개를 더 읽지 않았어요. Atlas는 최신 2,000개만 읽어요.",
+  "inTheCloud": "마크다운 파일 {count}개는 클라우드에만 있어서 읽지 않았어요.",
   "error": {
     "kept": "이번에는 docs/experiments 폴더를 읽지 못했어요({reason}). 아래 목록은 {time} 기준이에요.",
     "none": "docs/experiments 폴더를 읽지 못했어요({reason}). 다시 읽거나, 폴더가 그대로 있는지 확인해 주세요."

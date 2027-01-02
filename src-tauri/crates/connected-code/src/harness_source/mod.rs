@@ -18,7 +18,6 @@ pub(crate) use folder::Place;
 
 use granted_vault::{normalize_relative_path, resolve_binding_metadata};
 use scope::{ReadClass, is_denied_name, list_class, read_class};
-use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 const LISTING_MAX_ENTRIES: usize = 20_000;
@@ -33,6 +32,8 @@ pub enum SourceEntryKind {
     Link,
     /// It is only in the cloud, so that reading it would download it. Only Windows tells it here.
     InTheCloud,
+    /// A special file Windows keeps for another program. Elsewhere a listing leaves those out.
+    Unreadable,
 }
 
 #[derive(Debug)]
@@ -71,7 +72,17 @@ pub(crate) enum NameOf {
     Link,
     #[cfg_attr(not(windows), expect(dead_code, reason = "only Windows marks them so"))]
     InTheCloud,
-    /// A link on Unix, and everywhere a pipe or another special file.
+    /// A special file, or an entry that did not open to tell what it is.
+    #[cfg_attr(
+        not(windows),
+        expect(dead_code, reason = "a listing here leaves those out")
+    )]
+    Unreadable,
+    /// A link, a pipe or another special file where a listing leaves them out.
+    #[cfg_attr(
+        windows,
+        expect(dead_code, reason = "a listing there tells every entry")
+    )]
     Unlisted,
 }
 
@@ -116,7 +127,8 @@ pub fn authorized_source_root(vault_path: &str, project_slug: &str) -> Result<Pa
             // names no single folder any more.
             "binding_missing" | "binding_ambiguous" => "harness-binding-ambiguous",
             "binding_identity_changed" => "harness-binding-changed",
-            "source_missing" | "source_unavailable" => "harness-source-missing",
+            "source_missing" => "harness-source-missing",
+            "source_unavailable" => "harness-source-unavailable",
             _ => "harness-binding-unreadable",
         })?;
     if let Some(reason) = binding.rejection() {
@@ -186,12 +198,26 @@ fn unrecorded_root(
     root_of: impl FnOnce(&Path) -> Option<PathBuf>,
 ) -> Result<PathBuf, String> {
     let vault = granted_vault::GrantedVault::named(vault_path)?;
-    let is_unrecorded = fs::symlink_metadata(vault.join(CONNECTIONS_RECORD))
-        .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
-    is_unrecorded
+    is_unrecorded(&vault)
         .then(|| root_of(&vault))
         .flatten()
         .ok_or_else(|| "harness-no-opened-project".into())
+}
+
+#[cfg(not(windows))]
+fn is_unrecorded(vault: &Path) -> bool {
+    std::fs::symlink_metadata(vault.join(CONNECTIONS_RECORD))
+        .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+}
+
+/// Asked below the vault's own handle, so that a link in place of the record's folder is not followed to
+/// find out: it is there, and the record behind it is nobody's.
+#[cfg(windows)]
+fn is_unrecorded(vault: &Path) -> bool {
+    use confined_files::{WalkRefusal, WalkedFolder, WalkedFor};
+    WalkedFolder::open(vault)
+        .and_then(|folder| folder.at(Path::new(CONNECTIONS_RECORD), WalkedFor::Asking))
+        .is_err_and(|refusal| matches!(refusal, WalkRefusal::Missing))
 }
 
 enum Want {
@@ -267,6 +293,7 @@ pub fn list_directory(
             NameOf::Folder => SourceEntryKind::Directory,
             NameOf::Link => SourceEntryKind::Link,
             NameOf::InTheCloud => SourceEntryKind::InTheCloud,
+            NameOf::Unreadable => SourceEntryKind::Unreadable,
             NameOf::Unlisted => return Ok(()),
         };
         if let Some(name) = name.filter(|name| !is_denied_name(name)) {
@@ -296,21 +323,23 @@ pub fn read_text(folder: &CodeFolder, relative_path: &str) -> Result<HarnessSour
     })
 }
 
-/// Whether something stands at the path. A link there, or on the way, counts as something where none is
-/// followed: what it leads to was not asked, and nothing says it is missing.
-pub fn path_exists(folder: &CodeFolder, relative_path: &str) -> Result<bool, String> {
+/// Whether something stands at the path. `None` for a link there or on the way where none is followed, and for
+/// a file only in the cloud: what it leads to was not asked, and nothing says it is missing.
+pub fn path_exists(folder: &CodeFolder, relative_path: &str) -> Result<Option<bool>, String> {
     match read_class(relative_path) {
         ReadClass::Invalid => return Err("harness-path-invalid".into()),
-        ReadClass::Denied => return Ok(false),
+        ReadClass::Denied => return Ok(Some(false)),
         _ => {}
     }
     let requested =
         normalize_relative_path(relative_path).map_err(|_| "harness-path-invalid".to_string())?;
     Ok(match folder.asked(&requested) {
-        Ok(relative) => {
-            relative_text(&relative).is_some_and(|target| read_class(&target) != ReadClass::Denied)
-        }
-        Err(NotThere::Link | NotThere::InTheCloud) => true,
-        Err(_) => false,
+        Ok(relative) => Some(
+            relative_text(&relative).is_some_and(|target| read_class(&target) != ReadClass::Denied),
+        ),
+        Err(NotThere::Link | NotThere::InTheCloud) => None,
+        // A special file is there, and told as one that did not open.
+        Err(NotThere::Failed(_)) if cfg!(windows) => None,
+        Err(_) => Some(false),
     })
 }

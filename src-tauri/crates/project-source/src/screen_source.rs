@@ -399,11 +399,12 @@ fn written_by_newer_atlas(text: &str) -> bool {
     confined_files::written_by_newer_atlas(text, "contractVersion", SOURCE_RECEIPT_VERSION.into())
 }
 
-/// Every project's binding, those whose folder `is_gone` apart. One that cannot be trusted makes the
-/// file `malformed` with none listed, so no screen works from half of it. O(the file), and one
-/// question of the disk per binding.
+/// Every project's binding, those whose folder `is_gone` apart; a folder that `may_look_at` refuses is
+/// asked nothing. One that cannot be trusted makes the file `malformed` with none listed, so no screen
+/// works from half of it. O(the file), and one question of the disk per binding.
 pub fn read_project_source_bindings(
     vault: &Path,
+    may_look_at: impl Fn(&Path) -> bool,
     is_gone: impl Fn(&Path) -> bool,
 ) -> ProjectSourceBindings {
     let mut read = recorded_bindings(vault);
@@ -413,8 +414,9 @@ pub fn read_project_source_bindings(
         .partition::<Vec<_>, _>(|binding| is_gone(Path::new(&binding.root_path)));
     read.bindings = there;
     for binding in &mut read.bindings {
+        let folder = Path::new(&binding.root_path);
         binding.is_of_open_repository =
-            confined_files::is_one_repository(vault, Path::new(&binding.root_path));
+            may_look_at(folder) && confined_files::is_one_repository(vault, folder);
     }
     read.gone = gone
         .into_iter()

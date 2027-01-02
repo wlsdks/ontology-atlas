@@ -76,7 +76,7 @@ impl AgentFileSource for Asked {
         self.tree.read(path)
     }
 
-    fn exists(&self, path: &str) -> bool {
+    fn exists(&self, path: &str) -> Option<bool> {
         assert_ne!(read_class(path), ReadClass::Invalid, "asked after {path}");
         self.tree.exists(path)
     }

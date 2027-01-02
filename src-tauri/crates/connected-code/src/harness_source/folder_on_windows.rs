@@ -21,13 +21,17 @@ pub(crate) struct Place {
 }
 
 impl CodeFolder {
-    /// The folder was there and was granted a moment ago, so whatever refuses it now came since.
+    /// The folder is one whose grant was just asked.
     pub fn open(root: &Path) -> Result<Self, String> {
         WalkedFolder::open(root)
             .map(|walked| Self { walked })
             .map_err(|refusal| {
                 log::warn!("a connected code folder was not opened: {refusal}");
-                "harness-source-missing".to_string()
+                match refusal {
+                    WalkRefusal::Missing | WalkRefusal::NotAFolder => "harness-source-missing",
+                    _ => "harness-source-unavailable",
+                }
+                .to_string()
             })
     }
 
@@ -77,10 +81,11 @@ impl Place {
         let ended = self.walked.each_name(|name, kind| {
             let what = match kind {
                 NameKind::File => NameOf::File,
-                NameKind::Folder => NameOf::Folder,
+                // What lies in a folder of the cloud is asked for and refused by its own name.
+                NameKind::Folder | NameKind::CloudFolder => NameOf::Folder,
                 NameKind::Link => NameOf::Link,
                 NameKind::Cloud => NameOf::InTheCloud,
-                NameKind::Other => NameOf::Unlisted,
+                NameKind::Other => NameOf::Unreadable,
             };
             match take(name.to_str(), what) {
                 Ok(()) => ControlFlow::Continue(()),

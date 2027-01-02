@@ -231,6 +231,14 @@ describe('HarnessSectionView problems and the tool chip', () => {
     expect(asked).toHaveBeenCalledWith(koMessages.harness.emptyAskPrompt);
   });
 
+  it('offers to write no guide where one was left unread', async () => {
+    const empty = await reportOf({ 'README.md': 'A repository.' });
+    report = { ...empty, skipped: [{ path: 'CLAUDE.md', reason: 'link' }] };
+    renderSection('context');
+    expect(screen.getByText(koMessages.harness.emptyLeftOutBody)).toBeInTheDocument();
+    expect(screen.queryByTestId('harness-empty-set-up')).toBeNull();
+  });
+
   it('says a tool has nothing on a tab, rather than an empty table', () => {
     renderSection('guardrails', 'cursor');
     expect(screen.getByTestId('harness-none-for-tool')).toHaveTextContent('Cursor');

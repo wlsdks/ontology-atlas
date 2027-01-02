@@ -7,13 +7,15 @@
 //! (`GIT~1`) is judged by the rules of the long one.
 //!
 //! Every handle lets others rename and delete what it is open on: a reader must not hold a repository
-//! that somebody works in.
+//! that somebody works in. Windows still renames no folder while something below it is open, so a rename
+//! that meets the moment of one read is refused, as beside any other reader.
 //!
 //! Unix gets the same from [`crate::directory_handles`].
 
 use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io;
+use std::mem::offset_of;
 use std::ops::ControlFlow;
 use std::os::windows::ffi::OsStringExt;
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
@@ -30,8 +32,12 @@ use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     FILE_FULL_DIR_INFO, FILE_GENERIC_READ, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES,
     FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileAttributeTagInfo,
-    FileFullDirectoryInfo, FileFullDirectoryRestartInfo, GetFileInformationByHandleEx, SYNCHRONIZE,
+    FileFullDirectoryInfo, FileFullDirectoryRestartInfo, GetFileInformationByHandleEx,
+    MAXIMUM_REPARSE_DATA_BUFFER_SIZE, SYNCHRONIZE,
 };
+use windows_sys::Win32::System::IO::DeviceIoControl;
+use windows_sys::Win32::System::Ioctl::FSCTL_GET_REPARSE_POINT;
+use windows_sys::Win32::System::SystemServices::IO_REPARSE_TAG_MOUNT_POINT;
 
 use crate::cloud_only::says_only_in_the_cloud;
 use crate::literal_path::{plain_path, verbatim_path};
@@ -56,6 +62,8 @@ pub enum NameKind {
     Link,
     /// A cloud client keeps it and its bytes are not on this disk, so that reading it would download it.
     Cloud,
+    /// A folder whose names are not on this disk, so that listing it would download them.
+    CloudFolder,
     /// A special file of another kind, such as a pipe of WSL.
     Other,
 }
@@ -112,12 +120,28 @@ impl WalkedFolder {
     /// is refused, and so is a handle that leads to another path than the one named.
     pub fn open(folder: &Path) -> Result<Self, WalkRefusal> {
         let asked = plain_path(folder);
-        let handle = open_from_the_drive(&asked)?;
+        let handle = match open_from_the_drive(&asked) {
+            // On a share a person may enter a folder and not the one above it. Opened whole, its real path
+            // below tells whether a link led there.
+            Err(WalkRefusal::Io(error)) if error.kind() == io::ErrorKind::PermissionDenied => {
+                let whole = open_disk(&verbatim_path(&asked)).map_err(refused_by)?;
+                match refuse_special(kind_of(&whole)?)? {
+                    NameKind::Folder => whole,
+                    _ => return Err(WalkRefusal::NotAFolder),
+                }
+            }
+            opened => opened?,
+        };
         let real = plain_path(&path_of(&handle)?).into_owned();
         if real != asked {
             return Err(WalkRefusal::Moved);
         }
         Ok(Self { handle, real })
+    }
+
+    /// Where the folder is, as `verbatim::canonicalize` spells it.
+    pub fn real_path(&self) -> PathBuf {
+        verbatim_path(&self.real).into_owned()
     }
 
     /// What is at `relative`, `""` being the folder itself.
@@ -209,10 +233,18 @@ impl Walked {
             let kind = if attributes & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
                 kind_by(attributes, 0)
             } else {
-                // The entry does not say which special file it is, so the few there are get asked.
-                open_name(&self.handle, name, FILE_READ_ATTRIBUTES)
-                    .and_then(|special| Ok(kind_of(&special)?))
-                    .unwrap_or(NameKind::Other)
+                // The entry does not say which special file it is, so the few there are get asked. One of the
+                // marks of the cloud stands in listings alone (`FILE_ATTRIBUTE_RECALL_ON_OPEN`).
+                let asked = open_name(&self.handle, name, FILE_READ_ATTRIBUTES)
+                    .and_then(|special| Ok(kind_of(&special)?));
+                match asked {
+                    Ok(NameKind::File) if says_only_in_the_cloud(attributes) => NameKind::Cloud,
+                    Ok(NameKind::Folder) if says_only_in_the_cloud(attributes) => {
+                        NameKind::CloudFolder
+                    }
+                    Ok(kind) => kind,
+                    Err(_) => NameKind::Other,
+                }
             };
             take(name, kind)
         })
@@ -249,7 +281,7 @@ fn open_from_the_drive(path: &Path) -> Result<File, WalkRefusal> {
             Ok(NameKind::Folder) => next,
             Ok(_) => return Err(WalkRefusal::NotAFolder),
             Err(WalkRefusal::Link) => {
-                let disk = mounted_disk(&at).ok_or(WalkRefusal::Link)?;
+                let disk = mounted_disk(&next).ok_or(WalkRefusal::Link)?;
                 open_disk(&disk).map_err(refused_by)?
             }
             Err(refusal) => return Err(refusal),
@@ -258,31 +290,56 @@ fn open_from_the_drive(path: &Path) -> Result<File, WalkRefusal> {
     Ok(folder)
 }
 
-/// The disk of this computer that the junction at `path` shows, by its own name. A disk without a letter
-/// is reached that way alone, and the real path of its folders goes through the junction. The disk is opened
-/// by that name and not through the junction, which could lead elsewhere by then.
-fn mounted_disk(path: &Path) -> Option<PathBuf> {
-    let target = std::fs::read_link(verbatim_path(path)).ok()?;
-    let mut parts = target.components();
-    let Some(Component::Prefix(prefix)) = parts.next() else {
-        return None;
+/// The disk of this computer that the open junction shows, by its own name. A disk without a letter is
+/// reached that way alone, and the real path of its folders goes through the junction. The disk is opened by
+/// that name and not through the junction, which could lead elsewhere by then.
+fn mounted_disk(junction: &File) -> Option<PathBuf> {
+    let target = junction_target(junction)?;
+    let named = target.strip_prefix(r"\??\")?;
+    let guid = named.strip_suffix('\\').unwrap_or(named);
+    let is_a_disk = guid.to_ascii_lowercase().starts_with("volume{") && !guid.contains('\\');
+    // Without the last `\` the name is the device the disk is on.
+    is_a_disk.then(|| PathBuf::from(format!(r"\\?\{guid}\")))
+}
+
+/// Where a junction leads, as the system writes it (`\??\…`), read from its own handle: Microsoft,
+/// "`REPARSE_DATA_BUFFER`", whose mount point part holds the offset and the length of the name in bytes, two
+/// more numbers, and the names.
+fn junction_target(junction: &File) -> Option<String> {
+    const NAMES_AT: usize = 16;
+    let mut data = vec![0u8; MAXIMUM_REPARSE_DATA_BUFFER_SIZE as usize];
+    let mut filled = 0;
+    // SAFETY: the handle is open for the call, which waits, and the buffer is as long as said.
+    let told = unsafe {
+        DeviceIoControl(
+            junction.as_raw_handle(),
+            FSCTL_GET_REPARSE_POINT,
+            std::ptr::null(),
+            0,
+            data.as_mut_ptr().cast(),
+            MAXIMUM_REPARSE_DATA_BUFFER_SIZE,
+            &raw mut filled,
+            std::ptr::null_mut(),
+        )
     };
-    let Prefix::Verbatim(named) = prefix.kind() else {
-        return None;
-    };
-    let is_a_disk = named
-        .to_string_lossy()
-        .to_ascii_lowercase()
-        .starts_with("volume{");
-    if !is_a_disk || parts.any(|part| part != Component::RootDir) {
+    if told == 0 {
         return None;
     }
-    // Without the last `\\` the name is the device the disk is on.
-    let mut root = target.into_os_string();
-    if !root.to_string_lossy().ends_with('\\') {
-        root.push("\\");
+    let data = data.get(..filled as usize)?;
+    let number = |at: usize| Some(u16::from_le_bytes(data.get(at..at + 2)?.try_into().ok()?));
+    let tag = u32::from_le_bytes(data.get(..4)?.try_into().ok()?);
+    if tag != IO_REPARSE_TAG_MOUNT_POINT {
+        return None;
     }
-    Some(PathBuf::from(root))
+    let from = NAMES_AT + usize::from(number(8)?);
+    let name = data.get(from..from + usize::from(number(10)?))?;
+    let units: Vec<u16> = name
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
+        .collect();
+    String::from_utf16(&units).ok()
 }
 
 fn open_disk(named: &Path) -> io::Result<File> {
@@ -346,7 +403,7 @@ fn refuse_special(kind: NameKind) -> Result<NameKind, WalkRefusal> {
     match kind {
         NameKind::File | NameKind::Folder => Ok(kind),
         NameKind::Link => Err(WalkRefusal::Link),
-        NameKind::Cloud => Err(WalkRefusal::Cloud),
+        NameKind::Cloud | NameKind::CloudFolder => Err(WalkRefusal::Cloud),
         NameKind::Other => Err(WalkRefusal::Io(io::Error::other("a special file"))),
     }
 }
@@ -360,12 +417,14 @@ fn kind_by(attributes: u32, tag: u32) -> NameKind {
         NameKind::Link
     } else if is_special && !is_kept_by_a_cloud {
         NameKind::Other
-    } else if says_only_in_the_cloud(attributes) {
-        NameKind::Cloud
-    } else if attributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
-        NameKind::Folder
     } else {
-        NameKind::File
+        let is_folder = attributes & FILE_ATTRIBUTE_DIRECTORY != 0;
+        match (says_only_in_the_cloud(attributes), is_folder) {
+            (true, false) => NameKind::Cloud,
+            (true, true) => NameKind::CloudFolder,
+            (false, false) => NameKind::File,
+            (false, true) => NameKind::Folder,
+        }
     }
 }
 
@@ -422,33 +481,57 @@ fn for_each_entry<B>(
             };
         }
         class = FileFullDirectoryInfo;
+        // SAFETY: the whole buffer was made with zeros, and nothing writes it while this borrow lives.
+        let bytes =
+            unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), size as usize) };
         let mut at = 0;
         loop {
-            // SAFETY: the system wrote one entry `at` bytes into the buffer, a multiple of 8, with
-            // `FileNameLength` bytes of name from `FileName` on. The pointer comes from the whole buffer's,
-            // and nothing writes the buffer while the name is copied.
-            let (name, attributes, next) = unsafe {
-                let facts = buffer.as_ptr().add(at / 8).cast::<FILE_FULL_DIR_INFO>();
-                let first = (&raw const (*facts).FileName).cast::<u16>();
-                let length = (&raw const (*facts).FileNameLength).read() as usize / 2;
-                (
-                    OsString::from_wide(std::slice::from_raw_parts(first, length)),
-                    (&raw const (*facts).FileAttributes).read(),
-                    (&raw const (*facts).NextEntryOffset).read() as usize,
-                )
-            };
-            if name != "."
-                && name != ".."
-                && let ControlFlow::Break(why) = take(&name, attributes)
+            // A driver need not put an entry where its structure would be aligned, or tell the truth of it.
+            let entry = entry_at(bytes, at).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "a listing that is no list")
+            })?;
+            if entry.name != "."
+                && entry.name != ".."
+                && let ControlFlow::Break(why) = take(&entry.name, entry.attributes)
             {
                 return Ok(Some(why));
             }
-            if next == 0 {
+            if entry.next == 0 {
                 break;
             }
-            at += next;
+            at += entry.next;
         }
     }
+}
+
+struct Entry {
+    name: OsString,
+    attributes: u32,
+    /// How far on the next one begins; 0 in the last.
+    next: usize,
+}
+
+/// The entry `at` bytes into a listing; `None` where it does not lie in it whole.
+fn entry_at(listing: &[u8], at: usize) -> Option<Entry> {
+    let entry = listing.get(at..)?;
+    let number = |from: usize| {
+        let bytes = entry.get(from..from + 4)?;
+        Some(u32::from_ne_bytes(bytes.try_into().ok()?))
+    };
+    let length = number(offset_of!(FILE_FULL_DIR_INFO, FileNameLength))? as usize;
+    let from = offset_of!(FILE_FULL_DIR_INFO, FileName);
+    let units: Vec<u16> = entry
+        .get(from..from.checked_add(length)?)?
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_ne_bytes(*pair))
+        .collect();
+    Some(Entry {
+        name: OsString::from_wide(&units),
+        attributes: number(offset_of!(FILE_FULL_DIR_INFO, FileAttributes))?,
+        next: number(offset_of!(FILE_FULL_DIR_INFO, NextEntryOffset))? as usize,
+    })
 }
 
 #[cfg(test)]

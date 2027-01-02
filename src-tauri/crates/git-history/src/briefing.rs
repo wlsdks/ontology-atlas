@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use super::base_line;
 use super::bounded_read::{BoundedOutput, read_bounded_git_within};
+use confined_files::verbatim::as_recorded;
 use confined_files::{hex_digest, identity_at};
 use hardened_git::exact_second;
 use machine_calls::command_output::run_up_to;
@@ -642,7 +643,7 @@ fn measure_identity(
             "partial"
         }
         .into(),
-        source_root: before.root.to_string_lossy().into_owned(),
+        source_root: as_recorded(&before.root).to_string_lossy().into_owned(),
         head: before.head.clone(),
         line: before.line.clone(),
         base,
@@ -778,7 +779,7 @@ pub(super) fn measure_span(
             "partial"
         }
         .into(),
-        source_root: before.root.to_string_lossy().into_owned(),
+        source_root: as_recorded(&before.root).to_string_lossy().into_owned(),
         head: before.head.clone(),
         line: before.line.clone(),
         base: span_base,

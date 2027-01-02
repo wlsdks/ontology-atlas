@@ -16,6 +16,7 @@ use super::{
 use crate::code_sources::CodeSources;
 use crate::enclosing::{Enclosing, enclosing};
 use confined_files::hex_digest;
+use confined_files::verbatim::as_recorded;
 use granted_vault::GrantedVault;
 
 #[cfg(test)]
@@ -255,7 +256,7 @@ fn found(
     files.truncate(FILES_LISTED);
     let paths: HashSet<[u8; 32]> = files.iter().map(|file| digest_of(&file.path)).collect();
     let work = FinishedWork {
-        source_root: identity.root.to_string_lossy().into_owned(),
+        source_root: as_recorded(&identity.root).to_string_lossy().into_owned(),
         head: identity.head.clone(),
         base: span.base.clone(),
         tip: span.tip.clone(),

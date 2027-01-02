@@ -15,6 +15,7 @@ use sha2::{Digest, Sha256};
 use super::briefing::{Identity, Refusal, identity, picked_identity, read_bounded_git, text_git};
 use super::repo::valid_hash;
 use confined_files::hex_digest;
+use confined_files::verbatim::as_recorded;
 
 #[cfg(test)]
 mod tests;
@@ -301,7 +302,7 @@ pub(super) fn list_releases(resolve: impl Fn() -> Result<Identity, Refusal>) -> 
             "partial"
         }
         .into(),
-        source_root: before.root.to_string_lossy().into_owned(),
+        source_root: as_recorded(&before.root).to_string_lossy().into_owned(),
         snapshot,
         head: before.head.clone(),
         line: before.line.clone(),

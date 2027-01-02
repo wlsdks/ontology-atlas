@@ -66,7 +66,8 @@ record still shows.
   root, a secret-named path or a file that is not text is refused. A record over 256 KiB is not
   read. Experiments lists `docs/experiments` in its own pass, apart from the scan the other tabs
   read: it counts every name and keeps the 2,000 greatest `*.md` names in a bounded heap, which are
-  the newest because names start with the date; past them it says how many more were not read. A
+  the newest because names start with the date; past them it says how many more were not read. On Windows a name whose file is only in the cloud is
+  counted and not opened; the count is shown and no name, as nothing says that it is a record. A
   failure of this pass is Experiments' read-failed state alone.
 - **What reaches the page.** The list carries each record's fields only. A record's whole text is
   sent only when it is selected, and only for a declared record that reads.

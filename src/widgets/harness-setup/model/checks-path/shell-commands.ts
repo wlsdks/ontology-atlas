@@ -379,7 +379,8 @@ function definedFunctions(text: string): Set<string> {
 /** Every command in a hook or `run:` text, in order; comments and heredoc bodies are skipped. */
 export function shellCommands(text: string): ShellCommand[] {
   const out: ShellCommand[] = [];
-  const source = String(text ?? '');
+  // A checkout on Windows may end its lines in `\r\n`, and only `\n` ends one below.
+  const source = String(text ?? '').replaceAll('\r\n', '\n');
   scan(source, 0, out, definedFunctions(source));
   return out;
 }

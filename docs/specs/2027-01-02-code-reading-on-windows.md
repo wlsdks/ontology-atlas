@@ -72,7 +72,7 @@ One reader in `confined-files`, Windows only. It goes **one name at a time**: ea
 
 **The order of checks**, which no slice may change:
 
-1. **Grant first, as text.** The folder the record names is compared with the granted folders before Windows is asked anything about it. A page, an agent or a clone can write that record. Today `binding_from_value` resolves the folder first, and `may_look_at` judges only its drive: `C:\x\link\code` could lead to another computer. Harmless while nothing is read; not after slice 1.
+1. **No other computer first.** Whether the folder the record names is on this computer, by its text and by every link on it, is settled before Windows is asked to go there (*changed while building, see Revisions*). A page, an agent or a clone can write that record. Today `binding_from_value` resolves the folder first, and `may_look_at` judges only its drive: `C:\x\link\code` could lead to another computer. Harmless while nothing is read; not after slice 1.
 2. **The root by the same walk**, from its drive or share, with the sharing that lets others rename and delete. Its final path has to be the granted one. `HeldFolder::open` is no model: it follows a link at the root and holds the folder fast.
 3. **The name as asked**, by today's rules for secret names.
 4. **The walk.** Every mark of a special file is refused, a link and any other. The mark is asked before the right to read data is.
@@ -142,7 +142,7 @@ Three changes, each reviewed for security by itself:
 | `gh workflow run windows-beta-check.yml --ref <branch> -f systems=windows` | every Rust test on Windows Server 2022, NTFS, as administrator, so links and junctions can be made | before each slice merges, and on main every four hours |
 | Release files | the installer is built, installed and opened on one page. Harness is added to that page list in slice 2 | each release |
 
-**Only a person with Windows 10 or 11 can tell** (about half an hour, a list goes with slice 2): a normal account without Developer Mode; a user folder with a Korean name; OneDrive, a file on this disk and one in the cloud, and a whole project in it; a folder in WSL; a network drive, also pulled out during a scan; whether the scan feels slow beside the virus scanner; Harness as it looks.
+**Only a person with Windows 10 or 11 can tell** (about half an hour, a list goes with slice 2): a normal account without Developer Mode; a user folder with a Korean name; OneDrive, a file on this disk and one in the cloud, and a whole project in it; a folder in WSL; a network drive, also pulled out during a scan, and a share whose upper folder the account may not open; whether the scan feels slow beside the virus scanner; Harness as it looks.
 Until then the table "What works where" says *Yes, but not tried on a person's PC yet*, as it does for tasks.
 
 ## Acceptance criteria
@@ -163,6 +163,7 @@ Until then the table "What works where" says *Yes, but not tried on a person's P
 
 - **A hole opened by lifting a refusal.** Today Windows is safe because it reads nothing. So each slice has a security review by an agent that did not write it, with the planted cases above, before the merge.
 - **An undocumented corner of Windows.** `NtCreateFile` is documented and already ships in Atlas for writing. What it gives for cloud files is not; until tried, every file with a cloud client's mark is named and left out, also one that lies on the disk. Windows can hide that mark from a program (*source*), so this is not a promise that nothing is ever downloaded.
+- **Git itself goes where a repository sends it.** A `.git` file, an `alternates` file or a worktree's path in the connected folder may name a folder of another computer, and Git asks for it with the person's sign-in. A clone cannot carry one; an unpacked archive can. Criterion 3 covers Atlas's own reads and not this: to refuse it would also refuse a worktree whose main repository lies on a share, which people use. Atlas only runs Git in a folder the person chose.
 - **Tests that agree with themselves**, as in B. Every slice has one test that goes through what the app itself writes.
 - **Policy and licence:** no new crate, no new download, no permission asked of Windows, nothing sent. `windows-sys` is linked already (MIT or Apache-2.0).
 
@@ -191,7 +192,10 @@ Everything in C; changing what a hard link means; a build for Windows on Arm; si
 - 2027-01-02, slices 1 and 2 built together. What differs from the plan above:
   - **Files of OneDrive are read where they lie on this disk**, and only one that is in the cloud alone is left out and named. The app reads its notes there the same way already, and a map kept in OneDrive would otherwise have lost Merged, which worked. The mark leads nowhere else, so the file is the one of its name. What Windows gives for such a file is still to be seen on a real PC.
   - **No gate between the slices.** Harness, the experiments and the settings read by the walk from the same change on, so nothing had to refuse by itself meanwhile. The gray-area check says at its start that it does not work on Windows.
-  - **Whether something exists** answers yes for a link and for a file in the cloud, since nobody asked where it leads. A script behind a link is so not told as missing.
+  - **Whether something exists** has a third answer for a link and for a file in the cloud: not asked. Harness tells a hook's script behind one as not checked, neither as missing nor as there.
+  - **Check 1 asks less of the grant and more of the path.** To compare the recorded folder with the grants before anything else made Windows say other things than macOS of a folder nobody granted. So `may_look_at` itself now asks each name on a drive's path as itself and refuses one that a link leads to another computer, for every caller and not the code folder alone; then the folder is walked. What is granted is asked after that, as on the other systems, and no answer before it tells more than the record does.
+  - **Every file left out has a word:** a link at the top of the repository, a hook of the repository, a special file, and a count of the files in `docs/experiments` that are only in the cloud, since their names may not leave. A guide that was left out keeps the page from saying that there is none.
+  - **A folder that is there and does not open** is told apart from one that is gone.
   - **A folder that gives no answer** is named after 20 seconds; the older read goes on behind, as nothing ends an open that hangs.
   - **The bound of criterion 8** is a test on the Windows runner (`a_read_name_by_name_costs_no_multiple_of_a_read_by_the_whole_path`): at most four times an open by the whole path, over 300 files, since both are short and share the machine with other tests. The figures belong in the pull request.
   - **Harness is not in the installer's page list.** Its check knows a page that drew nothing, not one that says it could not read, and nobody could try the step before a release runs it. It stands on the list for the person with a PC.

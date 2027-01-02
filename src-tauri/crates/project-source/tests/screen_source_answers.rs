@@ -465,7 +465,11 @@ fn a_gone_folder_is_listed_apart_and_is_only_replaced_by_the_folder_a_press_conn
     let (states, vault, scope) = states();
     let stored = states.files["no-receipt"].as_deref();
     vault.write_state(stored);
-    let gone = json!(read_project_source_bindings(vault.root.path(), |_| true));
+    let gone = json!(read_project_source_bindings(
+        vault.root.path(),
+        |_| true,
+        |_| true
+    ));
     assert_eq!(gone["status"], "ok");
     assert_eq!(gone["bindings"], json!([]));
     assert_eq!(
@@ -493,7 +497,11 @@ fn a_gone_folder_is_listed_apart_and_is_only_replaced_by_the_folder_a_press_conn
         "the screen keeps its answer"
     );
     assert_eq!(vault.state().as_deref(), stored);
-    let there = json!(read_project_source_bindings(vault.root.path(), |_| false));
+    let there = json!(read_project_source_bindings(
+        vault.root.path(),
+        |_| true,
+        |_| false
+    ));
     assert_eq!(there["bindings"][0]["rootPath"], "/work/shop");
     assert_eq!(there["gone"], json!([]));
 
@@ -592,10 +600,15 @@ fn a_connected_folder_says_whether_the_open_folders_repository_holds_it() {
     ] {
         let named = json!(folder.to_string_lossy()).to_string();
         vault.write_state(Some(&stored.replace("\"/work/shop\"", &named)));
-        let read = json!(read_project_source_bindings(own, |_| false));
+        let read = json!(read_project_source_bindings(own, |_| true, |_| false));
         assert_eq!(
             read["bindings"][0]["isOfOpenRepository"], is_same,
             "{named}"
+        );
+        let read = json!(read_project_source_bindings(own, |_| false, |_| false));
+        assert_eq!(
+            read["bindings"][0]["isOfOpenRepository"], false,
+            "{named} was not asked after"
         );
     }
 }

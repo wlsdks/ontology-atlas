@@ -16,6 +16,7 @@ import { StateDot } from '@/shared/ui/measure';
 import { EXCERPT_ROWS, HARNESS_ROWS, HarnessFileText, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout, type ContextFile } from '@/widgets/harness-setup';
 
 import { recordsTesting, subjectOptions } from '../../lib/experiments-list';
+import { HarnessNoAnswerYet } from '../HarnessNoAnswerYet';
 
 /** The app's anti-flash delay: a first read that ends sooner shows no words of its own. */
 const READING_REVEAL_MS = 400;
@@ -89,6 +90,7 @@ function NotReadLine({ list, t }: { list: ExperimentRecords; t: T }) {
           {th('skipped.count', { count: list.notRead.length })}: {named.join(' · ')}
         </p>
       ) : null}
+      {list.inTheCloud > 0 ? <p className={QUIET}>{t('inTheCloud', { count: list.inTheCloud })}</p> : null}
       {list.moreNotRead > 0 ? <p className={QUIET}>{t('capped', { count: list.moreNotRead })}</p> : null}
     </div>
   );
@@ -317,15 +319,15 @@ function ExperimentDetail({ record, readFiles, readText, titleId, onSelect, cont
       {text ? <HarnessFileText path={path} text={text.text} /> : null}
       {textFailed !== null ? (
         <p data-testid="harness-experiments-text-failed" className={QUIET}>
-          {th('skipped.count', { count: 1 })}: {path} ({textFailureReason(textFailed, th)})
+          {th('skipped.count', { count: 1 })}: {path} ({failureWords(textFailed, th) ?? th('skipped.reason.unreadable')})
         </p>
       ) : null}
     </InspectorLayout>
   );
 }
 
-/** The skipped line's words for why the selected file's text did not come. */
-function textFailureReason(code: string, th: ReturnType<typeof useTranslations<'harness'>>): string {
+/** The skipped line's words for a file or folder that did not come, or `null` for a code it has none for. */
+function failureWords(code: string, th: ReturnType<typeof useTranslations<'harness'>>): string | null {
   switch (code) {
     case 'harness-file-too-large':
       return th('skipped.reason.tooLarge');
@@ -337,8 +339,11 @@ function textFailureReason(code: string, th: ReturnType<typeof useTranslations<'
       return th('skipped.reason.link');
     case 'harness-path-in-the-cloud':
       return th('skipped.reason.inTheCloud');
-    default:
+    case 'harness-read-failed':
+    case 'harness-source-unavailable':
       return th('skipped.reason.unreadable');
+    default:
+      return null;
   }
 }
 
@@ -382,15 +387,18 @@ export function HarnessExperimentsView({ vaultRoot, experiments, subject, onSubj
         <HarnessListPane>
           {state.status === 'failed' ? (
             <div data-testid="harness-experiments-failed" className="flex flex-col items-start gap-3">
-              <p className={cn(PROSE, '[overflow-wrap:anywhere]')}>{t('error.none', { reason: state.reason })}</p>
+              <p className={cn(PROSE, '[overflow-wrap:anywhere]')}>{t('error.none', { reason: failureWords(state.code ?? '', th) ?? state.reason })}</p>
               <Button variant="outline" size="sm" data-testid="harness-experiments-retry" onClick={onRetry}>
                 {th('retry')}
               </Button>
             </div>
           ) : (
-            <p role="status" data-testid="harness-experiments-reading" className="text-body text-[color:var(--color-text-secondary)]">
-              {reading ? <StateDot tone="live">{t('reading')}</StateDot> : null}
-            </p>
+            <>
+              <p role="status" data-testid="harness-experiments-reading" className="text-body text-[color:var(--color-text-secondary)]">
+                {reading ? <StateDot tone="live">{t('reading')}</StateDot> : null}
+              </p>
+              {state.status === 'reading' ? <HarnessNoAnswerYet progress={null} folder={null} onRetry={onRetry} /> : null}
+            </>
           )}
         </HarnessListPane>
       </HarnessPanes>
@@ -412,7 +420,7 @@ export function HarnessExperimentsView({ vaultRoot, experiments, subject, onSubj
   const kept =
     state.status === 'failed' ? (
       <p role="status" data-testid="harness-experiments-error-kept" className={cn(PROSE, '[overflow-wrap:anywhere] text-[color:var(--color-status-warning)]')}>
-        {t('error.kept', { reason: state.reason, time: format.dateTime(new Date(held.readAtMs), { hour: 'numeric', minute: '2-digit' }) })}
+        {t('error.kept', { reason: failureWords(state.code ?? '', th) ?? state.reason, time: format.dateTime(new Date(held.readAtMs), { hour: 'numeric', minute: '2-digit' }) })}
       </p>
     ) : null;
 

@@ -81,18 +81,75 @@ impl FolderRefused {
 
 /// Whether the disk may be asked about a path read from a file or named by the page. A relative one names no place, and
 /// asking about a share or a device makes the computer call another one, with the person's sign-in,
-/// so a share waits until the person chose a folder on its host, and a device for a grant.
+/// so a share waits until the person chose a folder on its host, and a device for a grant. So does a
+/// path that a link on it leads there. O(1), and on Windows O(its names), each asked as itself.
 pub fn may_look_at(path: &Path) -> bool {
+    may_look_past(path, LINKS_FOLLOWED_MAX)
+}
+
+/// As many as Linux follows before it takes them for a circle.
+const LINKS_FOLLOWED_MAX: u8 = 40;
+
+/// [`may_look_at`], with `left` links still to follow.
+fn may_look_past(path: &Path, left: u8) -> bool {
     use std::path::Prefix;
     let Some(Component::Prefix(prefix)) = path.components().next() else {
         return path.is_absolute();
     };
     match prefix.kind() {
-        Prefix::Disk(_) | Prefix::VerbatimDisk(_) => path.is_absolute(),
+        Prefix::Disk(_) | Prefix::VerbatimDisk(_) => {
+            path.is_absolute() && links_stay_near(path, left)
+        }
         // By its host alone: the picker may spell a folder in other letters than the disk does.
         Prefix::UNC(host, _) | Prefix::VerbatimUNC(host, _) => grants::holds_a_folder_on(host),
         _ => grants::is_source_granted(path),
     }
+}
+
+/// Whether no link on `path` leads to a place that may not be looked at. Each name is asked as itself, so
+/// none is followed to find out.
+fn links_stay_near(path: &Path, left: u8) -> bool {
+    let mut at = PathBuf::new();
+    let mut parts = path.components();
+    while let Some(part) = parts.next() {
+        if part == Component::ParentDir {
+            at.pop();
+            continue;
+        }
+        at.push(part);
+        if !matches!(part, Component::Normal(_)) {
+            continue;
+        }
+        // Nothing is there, or nobody tells: asking for the whole path gets no further.
+        let Ok(itself) = fs::symlink_metadata(&at) else {
+            return true;
+        };
+        if !itself.is_symlink() {
+            continue;
+        }
+        let Ok(target) = fs::read_link(&at) else {
+            return false;
+        };
+        if is_a_disk_of_this_computer(&target) {
+            continue;
+        }
+        at.pop();
+        return left > 0 && may_look_past(&at.join(target).join(parts.as_path()), left - 1);
+    }
+    true
+}
+
+/// A disk mounted in a folder, which the junction there names by its own name.
+fn is_a_disk_of_this_computer(target: &Path) -> bool {
+    use std::path::Prefix;
+    let Some(Component::Prefix(prefix)) = target.components().next() else {
+        return false;
+    };
+    let Prefix::Verbatim(named) = prefix.kind() else {
+        return false;
+    };
+    let named = named.to_string_lossy().to_ascii_lowercase();
+    named.starts_with("volume{")
 }
 
 /// Like `canonical_root`, but also admits the repository a granted vault lives in, for
@@ -611,6 +668,47 @@ mod tests {
                 "{named}"
             );
         }
+    }
+
+    /// The disk would follow the link to find out, and that calls the computer it leads to.
+    #[cfg(windows)]
+    #[test]
+    fn a_path_that_a_link_leads_to_another_computer_may_not_be_looked_at() {
+        let base = crate::test_folder::TestFolder::canonical("led-away");
+        let _scope = grants::EnforcedScope::granting(&[]);
+        let share = r"\\atlas.invalid\share";
+        fs::create_dir(base.join("near")).unwrap();
+        std::os::windows::fs::symlink_dir(share, base.join("away")).unwrap();
+        for (link, target) in [
+            ("to-near", "near"),
+            ("to-away", "away"),
+            ("round", "round"),
+            ("to-nothing", "none"),
+        ] {
+            std::os::windows::fs::symlink_dir(target, base.join(link)).unwrap();
+        }
+        for (path, is_asked) in [
+            ("near/code", true),
+            ("none/code", true),
+            ("to-near/code", true),
+            ("to-nothing/code", true),
+            ("near/../away", false),
+            ("away", false),
+            ("away/code", false),
+            ("to-away/code", false),
+            ("round/code", false),
+        ] {
+            assert_eq!(may_look_at(&base.join(path)), is_asked, "{path}");
+            assert_eq!(
+                canonical_source_root(&base.join(path).to_string_lossy()).unwrap_err(),
+                "source-root-not-granted",
+                "{path}"
+            );
+        }
+        assert!(is_a_disk_of_this_computer(Path::new(
+            r"\\?\Volume{26a21bda-a627-11d7-9931-806e6f6e6963}\"
+        )));
+        assert!(!is_a_disk_of_this_computer(Path::new(share)));
     }
 
     /// Whether the disk was asked shows in a relative path to a granted folder: only the disk could

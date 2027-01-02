@@ -79,11 +79,19 @@ fn connected_code(vault_path: &str) -> Result<CodeFolder, String> {
         match code.as_str() {
             "harness-binding-invalid" | "harness-binding-ambiguous" => NOT_CONNECTED,
             "harness-source-root-hidden" => HIDDEN,
+            "harness-source-unavailable" => UNREADABLE,
             _ => ACCESS_LOST,
         }
         .to_string()
     })?;
-    CodeFolder::open(&root).map_err(|_| ACCESS_LOST.to_string())
+    CodeFolder::open(&root).map_err(|code| {
+        if code == "harness-source-missing" {
+            ACCESS_LOST
+        } else {
+            UNREADABLE
+        }
+        .to_string()
+    })
 }
 
 /// A missing path is gone unless a link on it points nowhere: an answer that differed by whether

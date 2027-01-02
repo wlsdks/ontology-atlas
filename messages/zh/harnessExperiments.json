@@ -48,6 +48,7 @@
     "tooLarge": "文件大于 256 KB。"
   },
   "capped": "另有 {count} 个文件未读取；Atlas 读取最新的 2,000 个。",
+  "inTheCloud": "有 {count} 个 Markdown 文件只在云端，所以没有读取。",
   "error": {
     "kept": "这次无法读取 docs/experiments（{reason}）。下面的列表来自 {time}。",
     "none": "无法读取 docs/experiments（{reason}）。请重新读取，或确认该文件夹仍然存在。"

@@ -18,6 +18,7 @@ export {
 export {
   harnessReportOf,
   isPairDrift,
+  leavesGuidesOut,
   type HarnessReport,
   type HarnessScanProgress,
   type HookConfigFacts,

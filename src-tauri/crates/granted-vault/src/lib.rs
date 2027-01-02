@@ -44,6 +44,7 @@ mod read;
 pub mod reads;
 mod recent_projects;
 mod record_reads;
+mod recorded_folder;
 mod removal;
 mod remove_entry;
 mod save_over;

@@ -83,8 +83,8 @@ impl AgentFileSource for FileTree {
         })
     }
 
-    fn exists(&self, path: &str) -> bool {
-        !matches!(read_class(path), ReadClass::Denied | ReadClass::Invalid)
-            && (self.files.contains_key(path) || self.is_folder(path))
+    fn exists(&self, path: &str) -> Option<bool> {
+        let named = !matches!(read_class(path), ReadClass::Denied | ReadClass::Invalid);
+        Some(named && (self.files.contains_key(path) || self.is_folder(path)))
     }
 }

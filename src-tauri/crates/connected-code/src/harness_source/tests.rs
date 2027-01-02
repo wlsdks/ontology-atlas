@@ -1,5 +1,6 @@
 use super::*;
 use serde_json::{Value, json};
+use std::fs;
 
 use crate::test_folder::link;
 use confined_files::verbatim::as_recorded;
@@ -27,9 +28,16 @@ fn list_harness_source_directory(
     list_directory(&opened(vault, slug)?, relative)
 }
 
-fn harness_source_path_exists(vault: &str, slug: &str, relative: &str) -> Result<bool, String> {
+fn harness_source_path_exists(
+    vault: &str,
+    slug: &str,
+    relative: &str,
+) -> Result<Option<bool>, String> {
     path_exists(&opened(vault, slug)?, relative)
 }
+
+/// Whether a link's target is there, which is not asked where no link is followed.
+const UNASKED: Option<bool> = if cfg!(windows) { None } else { Some(false) };
 
 struct Fixture {
     base: crate::test_folder::TestFolder,
@@ -96,7 +104,7 @@ impl Fixture {
         list_harness_source_directory(&self.vault_arg(), "project", relative)
     }
 
-    fn exists(&self, relative: &str) -> Result<bool, String> {
+    fn exists(&self, relative: &str) -> Result<Option<bool>, String> {
         harness_source_path_exists(&self.vault_arg(), "project", relative)
     }
 }
@@ -155,7 +163,7 @@ fn refuses_secret_names_even_inside_claude() {
         ".claude/settings.local.json",
     ] {
         assert_eq!(f.read(path).unwrap_err(), "harness-path-denied", "{path}");
-        assert_eq!(f.exists(path), Ok(false), "{path}");
+        assert_eq!(f.exists(path), Ok(Some(false)), "{path}");
     }
     assert_eq!(
         f.list(".claude/skills/secrets").unwrap_err(),
@@ -224,7 +232,7 @@ fn refuses_an_in_repository_link_to_a_file_outside_the_allowlist() {
         refused("harness-path-denied")
     );
     // On Windows the link is there, and what it leads to is not told by that.
-    assert_eq!(f.exists(".claude/rules/env.md"), Ok(cfg!(windows)));
+    assert_eq!(f.exists(".claude/rules/env.md"), Ok(UNASKED));
 }
 
 #[cfg(unix)]
@@ -348,13 +356,7 @@ fn refuses_zero_or_two_bindings_for_the_project() {
     f.write_sidecar(&json!({"contractVersion":2,"bindings":[]}));
     assert_eq!(f.read("AGENTS.md").unwrap_err(), "harness-binding-invalid");
     f.bind(&[("project", f.base.join("gone"))]);
-    // Windows is not asked about a folder outside every grant.
-    let unasked = if cfg!(windows) {
-        "source-root-not-granted"
-    } else {
-        "harness-source-missing"
-    };
-    assert_eq!(f.read("AGENTS.md").unwrap_err(), unasked);
+    assert_eq!(f.read("AGENTS.md").unwrap_err(), "harness-source-missing");
     fs::remove_file(f.vault.join(".ontology-atlas/project-sources.json")).unwrap();
     assert_eq!(
         f.read("AGENTS.md").unwrap_err(),
@@ -499,12 +501,12 @@ fn answers_existence_without_leaving_the_repository() {
     f.put(".env", SECRET);
     fs::write(f.base.join("outside/file.md"), SECRET).unwrap();
     link(f.base.join("outside/file.md"), &f.repo.join("escape.md"));
-    assert_eq!(f.exists("AGENTS.md"), Ok(true));
-    assert_eq!(f.exists("scripts/run.sh"), Ok(true));
-    assert_eq!(f.exists("scripts"), Ok(true));
-    assert_eq!(f.exists("absent.md"), Ok(false));
-    assert_eq!(f.exists(".env"), Ok(false));
-    assert_eq!(f.exists("escape.md"), Ok(cfg!(windows)));
+    assert_eq!(f.exists("AGENTS.md"), Ok(Some(true)));
+    assert_eq!(f.exists("scripts/run.sh"), Ok(Some(true)));
+    assert_eq!(f.exists("scripts"), Ok(Some(true)));
+    assert_eq!(f.exists("absent.md"), Ok(Some(false)));
+    assert_eq!(f.exists(".env"), Ok(Some(false)));
+    assert_eq!(f.exists("escape.md"), Ok(UNASKED));
 }
 
 #[test]

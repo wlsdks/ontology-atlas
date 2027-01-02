@@ -30,8 +30,9 @@ pub trait AgentFileSource {
     /// leaves them out of it too; one that does not says so of each.
     fn list(&self, path: &str) -> Result<Vec<FolderEntry>, Refusal>;
     fn read(&self, path: &str) -> Result<SourceText, Refusal>;
-    /// Whether a path inside the repository names something; a secret name never does.
-    fn exists(&self, path: &str) -> bool;
+    /// Whether a path inside the repository names something; a secret name never does. `None` where that was
+    /// not asked, as of what a link leads to.
+    fn exists(&self, path: &str) -> Option<bool>;
 }
 
 /// Why one path went unread while the rest of the scan still counts.

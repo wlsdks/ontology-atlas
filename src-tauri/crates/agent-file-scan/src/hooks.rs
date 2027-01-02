@@ -13,7 +13,7 @@ pub enum HookStatus {
     Wired,
     /// The guard is silently absent.
     Missing,
-    /// The command runs no script file this scan can look for.
+    /// The command runs no script file this scan can look for, or one behind a link that was not followed.
     Unresolved,
 }
 
@@ -82,8 +82,9 @@ pub fn hook_script_path(command: &str) -> Option<String> {
         .find_map(|prefix| script.strip_prefix(prefix))
         .unwrap_or(&script);
     let path = inside.strip_prefix("./").unwrap_or(inside);
-    // A variable left in the path cannot be looked for on disk.
-    let outside = path.contains('$')
+    // A variable left in the path cannot be looked for on disk, and a path spelled as Windows spells one (a
+    // drive, a backslash, `%VARIABLE%`) is no name below the repository.
+    let outside = path.contains(['$', '\\', '%', ':'])
         || path.starts_with(['/', '~'])
         || path.split('/').any(|part| part == "..");
     (!outside && !path.is_empty()).then(|| path.to_string())
@@ -109,7 +110,7 @@ pub(crate) fn collect_hooks(
     config_path: &str,
     config: &str,
     approval_gate: bool,
-    exists: impl Fn(&str) -> bool,
+    exists: impl Fn(&str) -> Option<bool>,
 ) -> HookConfigFacts {
     let config: Value = serde_json::from_str(config).unwrap_or_default();
     let mut found: Vec<(Vec<&str>, HookScriptRef)> = Vec::new();
@@ -135,10 +136,10 @@ pub(crate) fn collect_hooks(
         .into_iter()
         .map(|(events, script)| HookFact {
             events: events.join(" · "),
-            status: match &script.path {
+            status: match script.path.as_deref().and_then(&exists) {
                 None => HookStatus::Unresolved,
-                Some(path) if exists(path) => HookStatus::Wired,
-                Some(_) => HookStatus::Missing,
+                Some(true) => HookStatus::Wired,
+                Some(false) => HookStatus::Missing,
             },
             script,
         })

@@ -17,10 +17,19 @@ use super::{CodeFolder, NameOf, NotListed, Want, is_missing, relative_text, reso
 /// Past this many entries the folder is not listed at all; it only ends this tab's reading.
 const LISTING_ENTRIES_MAX: usize = 1_000_000;
 
-/// The newest [`RECORDS_READ_MAX`] candidate names, greatest first, and how many more there are.
+/// What the folder's listing tells of its candidates.
+struct Listed {
+    /// The newest [`RECORDS_READ_MAX`] names, greatest first.
+    newest: Vec<String>,
+    /// How many more there are.
+    more: usize,
+    in_the_cloud: usize,
+}
+
+/// The candidates of `docs/experiments` by name.
 /// `None` when there is no `docs/experiments` folder of the repository's own (a link to one
 /// elsewhere is not one). O(entries · log RECORDS_READ_MAX) time, O(RECORDS_READ_MAX) memory.
-fn newest_names(folder: &CodeFolder) -> Result<Option<(Vec<String>, usize)>, String> {
+fn newest_names(folder: &CodeFolder) -> Result<Option<Listed>, String> {
     let place = match resolve_inside(folder, EXPERIMENTS_FOLDER, &Want::List) {
         Ok((place, _)) => place,
         Err(code) if code == "harness-path-missing" || code == "harness-path-link" => {
@@ -34,6 +43,7 @@ fn newest_names(folder: &CodeFolder) -> Result<Option<(Vec<String>, usize)>, Str
     }
     let mut newest: BinaryHeap<Reverse<String>> = BinaryHeap::with_capacity(RECORDS_READ_MAX + 1);
     let mut candidates = 0usize;
+    let mut in_the_cloud = 0usize;
     let mut seen = 0usize;
     let listed = place.each_name(|name, what| {
         if seen >= LISTING_ENTRIES_MAX {
@@ -41,9 +51,17 @@ fn newest_names(folder: &CodeFolder) -> Result<Option<(Vec<String>, usize)>, Str
         }
         seen += 1;
         // A link is never a file here: the listing tells it as itself.
-        let Some(name) = name.filter(|name| what == NameOf::File && is_candidate_name(name)) else {
+        let Some(name) = name.filter(|name| is_candidate_name(name)) else {
             return Ok(());
         };
+        match what {
+            NameOf::File => {}
+            NameOf::InTheCloud => {
+                in_the_cloud += 1;
+                return Ok(());
+            }
+            _ => return Ok(()),
+        }
         candidates += 1;
         newest.push(Reverse(name.to_string()));
         if newest.len() > RECORDS_READ_MAX {
@@ -59,7 +77,11 @@ fn newest_names(folder: &CodeFolder) -> Result<Option<(Vec<String>, usize)>, Str
     let mut names: Vec<String> = newest.into_iter().map(|Reverse(name)| name).collect();
     names.sort_by(|a, b| b.cmp(a));
     let more = candidates - names.len();
-    Ok(Some((names, more)))
+    Ok(Some(Listed {
+        newest: names,
+        more,
+        in_the_cloud,
+    }))
 }
 
 /// What a reading gets of one candidate; `None` for a file it may not or cannot read, which sends
@@ -99,15 +121,18 @@ fn read_candidate_once(folder: &CodeFolder, name: &str) -> Result<Option<Candida
 /// Every declared record in the repository's `docs/experiments`, newest first; an empty answer
 /// when there is no such folder. An error is this tab's alone: the scan never waits on it.
 pub fn read_experiment_records(folder: &CodeFolder) -> Result<ExperimentRecords, String> {
-    let Some((names, more_not_read)) = newest_names(folder)? else {
+    let Some(listed) = newest_names(folder)? else {
         return Ok(ExperimentRecords::default());
     };
     // Lazy: each file is read as the projection reaches it and dropped once parsed.
-    let candidates = names.into_iter().filter_map(|name| {
+    let candidates = listed.newest.into_iter().filter_map(|name| {
         let text = read_candidate(folder, &name)?;
         Some(Candidate { name, text })
     });
-    Ok(project_records(candidates, more_not_read))
+    Ok(ExperimentRecords {
+        in_the_cloud: listed.in_the_cloud,
+        ..project_records(candidates, listed.more)
+    })
 }
 
 /// The text of the one record the person selected. A name that is no candidate, a file that does

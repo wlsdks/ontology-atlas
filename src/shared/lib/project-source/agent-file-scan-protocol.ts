@@ -130,10 +130,11 @@ value: string | null, };
 
 /**
  * The list Harness › Experiments draws: records newest first (date, then file name, both
- * descending), the declared files not read, and how many candidates past the newest
- * [`RECORDS_READ_MAX`] were not read at all.
+ * descending), the declared files not read, how many candidates past the newest
+ * [`RECORDS_READ_MAX`] were not read at all, and how many are only in the cloud. Those last two are
+ * counts alone: no text says that one of them is a record.
  */
-export type ExperimentRecords = { records: Array<ExperimentRecord>, notRead: Array<RecordNotRead>, moreNotRead: number, };
+export type ExperimentRecords = { records: Array<ExperimentRecord>, notRead: Array<RecordNotRead>, moreNotRead: number, inTheCloud: number, };
 
 /**
  * One selected record's whole text, with its Follow-up lines read from it.

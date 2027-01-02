@@ -119,7 +119,8 @@ several do, or none does, the stage asks whose code the folder is, with a button
 binding is written to `.ontology-atlas/project-sources.json` and the tabs fill in without leaving
 the page. A failed measurement or write says so on the stage and keeps both buttons. A connected
 folder that is not on the disk any more gets this stage too, its note naming the old path
-([the rule](map/node-datasheet.md)). A map that
+([the rule](map/node-datasheet.md)); one that is there and does not open
+(`harness-source-unavailable`) is said as that. A map that
 holds no project concept and no connection record, and stands in a project Atlas may read
 (`<project>/atlas`, where the person opened the project or it is the Git repository that holds the
 map) or is a code folder opened as it is, needs neither: the page reads that project's agent files and draws Context,

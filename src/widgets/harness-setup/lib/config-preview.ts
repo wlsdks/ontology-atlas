@@ -117,7 +117,8 @@ export function hookEntryLine(lines: readonly string[], target: HookTarget): num
     if (event === null || !events.has(event)) continue;
     const command = commandOn(line);
     if (command === null) continue;
-    const runs = target.hookStatus === 'unresolved' ? command === target.label : hookScriptPath(command) === target.label;
+    // A script behind a link not followed is unresolved by its own path.
+    const runs = hookScriptPath(command) === target.label || (target.hookStatus === 'unresolved' && command === target.label);
     if (runs) return index;
   }
   return null;
