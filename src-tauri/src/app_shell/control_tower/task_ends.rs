@@ -50,7 +50,8 @@ impl TaskEnds {
                     seen.began.get_or_insert(now);
                     seen.untold = None;
                 }
-                TaskDoing::Asks => {}
+                TaskDoing::Asks | TaskDoing::WaitsInItsTerminal { .. } => {}
+                TaskDoing::Rests => seen.began = None,
                 TaskDoing::Finished => {
                     let is_new = agent.turn_ended_at != seen.ended_at;
                     if seen.began.is_some() || is_new {
@@ -139,6 +140,18 @@ mod tests {
         desk.hears(12, TaskDoing::Finished, Some(8));
         assert!(desk.told(60).is_empty(), "a second notice");
         assert_eq!(desk.ends.due_at(), None);
+    }
+
+    #[test]
+    fn one_that_rests_right_after_its_end_is_told_and_one_that_was_stopped_is_not() {
+        let mut desk = Desk::new();
+        desk.hears(0, TaskDoing::Works, None);
+        desk.hears(5, TaskDoing::Finished, Some(5));
+        desk.hears(6, TaskDoing::Rests, None);
+        assert_eq!(desk.told(8), [5]);
+        desk.hears(9, TaskDoing::Works, None);
+        desk.hears(12, TaskDoing::Rests, None);
+        assert!(desk.told(60).is_empty());
     }
 
     #[test]

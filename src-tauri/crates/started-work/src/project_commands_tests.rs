@@ -35,6 +35,20 @@ fn the_scripts_a_person_starts_most_stand_first_and_three_at_most() {
 }
 
 #[test]
+fn the_checks_are_told_also_where_others_come_first() {
+    let checks = |package: &str| {
+        let (_folder, probe) = folder(package, &["pnpm-lock.yaml"]);
+        let checks = checks_of(&probe).into_iter();
+        checks.map(|command| command.line).collect::<Vec<_>>()
+    };
+    let scripts = r#"{ "scripts": { "dev": "x", "start": "x", "serve": "x", "lint": "x",
+        "typecheck": "tsc", "test": "vitest" } }"#;
+    assert_eq!(checks(scripts), ["pnpm test", "pnpm typecheck"]);
+    let none = r#"{ "scripts": { "test": "echo \"Error: no test specified\" && exit 1" } }"#;
+    assert_eq!(checks(none), [] as [&str; 0]);
+}
+
+#[test]
 fn a_line_never_means_another_command_of_the_package_manager() {
     let package = r#"{ "scripts": { "dev": "x", "test": "x", "add": "x" } }"#;
     for (lock, line) in [

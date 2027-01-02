@@ -52,8 +52,9 @@ pub use tasks::{
     Opens, OwnStatusLine, OwnTerminal, PlaceStands, ProjectFolder, RulesListUnread, RulesNotKept,
     RunningThere, SavedRules, SavedRulesVersion, SettingChange, SettingName, SettingNotKept,
     SettingUndo, Settings, SettingsFile, Standing, StartedWork, Talks, TaskBranch, TaskEnd,
-    TaskFolder, TaskFolders, TaskWorktree, TerminalPlace, TicketAsked, UsualRules, WatchesCalls,
-    WhereItRan, WhyRulesNotRead, WorkToWriteDown, WorktreeWithoutBranch, WritesTickets, signed_in,
+    TaskFolder, TaskFolders, TaskWorktree, TerminalPlace, TicketAsked, ToldNow, UsualRules,
+    WatchesCalls, WhereItRan, WhyRulesNotRead, WorkToWriteDown, WorktreeWithoutBranch,
+    WritesTickets, signed_in,
 };
 pub use terminal_host::{
     Arrived, EnteredBy, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,

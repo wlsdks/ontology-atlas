@@ -98,7 +98,11 @@ branch: string | null,
 /**
  * Of `package.json`, three at most.
  */
-commands: Array<StartCommand>, } | { "kind": "unread", };
+commands: Array<StartCommand>,
+/**
+ * The ones of it that check the project, two at most.
+ */
+checks: Array<StartCommand>, } | { "kind": "unread", };
 
 export type TerminalPortsInput = { terminals: Array<string>, };
 

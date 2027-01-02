@@ -13,7 +13,7 @@ use super::StartedWork;
 use crate::answers::Refusal;
 use crate::git::Git;
 use crate::project::Checkout;
-use crate::project_commands::{ProjectCommand, commands_of};
+use crate::project_commands::{ProjectCommand, checks_of, commands_of};
 use crate::terminals::{self, At};
 
 /// The folder of one project in which terminals may open, for this run of Atlas.
@@ -75,6 +75,8 @@ pub struct OwnTerminal {
 pub struct TerminalPlace {
     pub branch: Option<String>,
     pub commands: Vec<ProjectCommand>,
+    /// Those that check the project, also where `commands` has no room for them.
+    pub checks: Vec<ProjectCommand>,
 }
 
 /// The programs that run in one terminal of a project's own folder, by their numbers.
@@ -148,6 +150,7 @@ impl StartedWork {
         Ok(TerminalPlace {
             branch: git.as_ref().and_then(branch_of),
             commands: commands_of(&probe),
+            checks: checks_of(&probe),
         })
     }
 

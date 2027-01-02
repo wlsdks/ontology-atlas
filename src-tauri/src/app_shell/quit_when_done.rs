@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use started_work::{Agent, Phase, StartedTask, StartedWork, TaskTerminal, ToldState};
+use started_work::{Agent, Phase, StartedTask, StartedWork, TaskTerminal};
 use tauri::{AppHandle, Manager};
 use tokio::time::timeout;
 use tower_watch::Doing;
@@ -108,7 +108,7 @@ struct In<'a> {
     runs_terminal: bool,
     /// Those that Atlas started, that did not leave their terminal and that a list of sessions names.
     agents: usize,
-    /// One that no list names runs, and did not say that it is at rest.
+    /// One that no list names runs. What it says of itself is for showing, and ends nothing.
     may_work_unlisted: bool,
 }
 
@@ -123,12 +123,9 @@ impl<'a> From<&'a StartedTask> for In<'a> {
                 .iter()
                 .filter(|terminal| terminal.told.is_none() && runs_an_agent(terminal))
                 .count(),
-            may_work_unlisted: terminals.iter().any(|terminal| {
-                let rests =
-                    |state| matches!(state, ToldState::Idle | ToldState::Done | ToldState::Failed);
-                let told = terminal.told.as_ref();
-                runs_an_agent(terminal) && told.is_some_and(|it| !it.state.is_some_and(rests))
-            }),
+            may_work_unlisted: terminals
+                .iter()
+                .any(|terminal| terminal.told.is_some() && runs_an_agent(terminal)),
         }
     }
 }

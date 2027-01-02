@@ -24,7 +24,7 @@ fn terminal_place_tells_what_stands_in_the_folder_now() {
     let commands = json!([{ "line": "npm test", "text": "vitest" }]);
     assert_eq!(
         place(&desk, id),
-        json!({ "kind": "read", "branch": "develop", "commands": commands })
+        json!({ "kind": "read", "branch": "develop", "commands": commands, "checks": commands })
     );
 }
 

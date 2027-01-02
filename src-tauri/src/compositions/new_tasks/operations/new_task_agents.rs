@@ -56,7 +56,7 @@ impl Fetches<NewTaskAgents> for StartedWork {
         _: &Budget,
     ) -> Result<NewTaskAgentsOutput, Halt<Infallible>> {
         Ok(NewTaskAgentsOutput {
-            agents: agents(agent_setup::detection::programs_of_the_person()),
+            agents: agents(crate::programs_of_the_person()),
         })
     }
 }

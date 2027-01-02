@@ -12,7 +12,7 @@ use confined_files::{epoch_milliseconds, is_same_folder};
 use rule_versions::RuleVersions;
 use serde::Deserialize;
 use terminal_host::{
-    Arrived, HearsTalk, JudgesCalls, NotTyped, OwnMessage, PlainStart, Sent, SignIns, Size,
+    Arrived, HearsTalk, JudgesCalls, NotTyped, OnTold, OwnMessage, PlainStart, Sent, SignIns, Size,
     Terminals,
 };
 use uuid::Uuid;
@@ -20,7 +20,7 @@ use uuid::Uuid;
 use crate::answers::{
     AccountCheck, Agent, BaseGone, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine,
     OtherAgent, Phase, Place, Preview, Refusal, RulesUnusable, SetUp, SetUpEnd, StartAnswer,
-    StartedTask, TaskAccount, TaskRules, TaskTerminal, TerminalKind, UnopenedAgent,
+    StartedTask, TaskAccount, TaskRules, TaskTerminal, TerminalKind, ToldByAgent, UnopenedAgent,
 };
 use crate::branch_name::{kept_words, proposed, typed};
 use crate::checks_seen::{KeptChecks, ReadsCommands};
@@ -196,6 +196,14 @@ pub struct WorkToWriteDown<'a> {
     pub ticket: &'a TicketAsked,
     /// The command of the agent that is about to open; `None` for a terminal alone.
     pub agent: Option<&'static str>,
+}
+
+/// What the agent of a task told its terminal last, of one that only its terminal hears.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToldNow {
+    pub task: Uuid,
+    pub terminal: String,
+    pub told: ToldByAgent,
 }
 
 /// The tasks of this run of Atlas and those kept from earlier ones. A clone is the same tasks.
@@ -1143,6 +1151,28 @@ impl StartedWork {
         self.host.programs_in(terminal)
     }
 
+    /// Has `on_told` called as the agent of a task tells its terminal another state. See [`Terminals::when_told`].
+    pub fn when_told(&self, on_told: OnTold) {
+        self.host.when_told(on_told);
+    }
+
+    /// How the agents stand that only their terminals hear, by the newest one of each task. It looks at no folder.
+    pub fn told_now(&self) -> Vec<ToldNow> {
+        let terminals = terminals::all(&self.host).unwrap_or_default();
+        let held = self.held();
+        let told = held.tasks.iter().filter_map(|task| {
+            task.opens.other()?;
+            let last = &task.last_agent.as_ref()?.terminal;
+            let terminal = terminals.iter().find(|one| one.id == *last)?;
+            Some(ToldNow {
+                task: task.id,
+                terminal: terminal.id.clone(),
+                told: terminal.told?,
+            })
+        });
+        told.collect()
+    }
+
     /// The tasks, the first started first, those of earlier runs as stopped. `Err` where Atlas runs no terminals.
     pub fn list(&self) -> Result<Vec<StartedTask>, Refusal> {
         terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
@@ -1547,8 +1577,10 @@ impl Task {
         let conversation_not_found = self.found_no_conversation(all);
         let runs_agent = self.is_opening || terminals.iter().any(terminals::holds_agent);
         let may_be_unsent = !runs_agent && self.may_have_sent(all);
-        let is_unsent =
-            conversation_not_found || may_be_unsent || matches!(self.phase, Phase::Failed { .. });
+        let is_unsent = conversation_not_found
+            || may_be_unsent
+            || matches!(self.phase, Phase::Failed { .. })
+            || may_have_dropped_it(&terminals);
         StartedTask {
             id: self.id,
             session: self.live_conversation(all),
@@ -1596,6 +1628,13 @@ impl Task {
             terminals,
         }
     }
+}
+
+/// Some agents drop the message they were started with while nobody is signed in, and rest once somebody is.
+fn may_have_dropped_it(terminals: &[TaskTerminal]) -> bool {
+    terminals.iter().any(|terminal| {
+        terminal.told.is_some_and(|told| told.asked_to_sign_in) && !terminals::has_worked(terminal)
+    })
 }
 
 #[cfg(test)]

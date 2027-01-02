@@ -66,6 +66,9 @@ pub(super) enum Phrase<'a> {
     WaitsForAnswer {
         since: Option<&'a str>,
     },
+    WaitsForSignIn,
+    /// Of an agent that does not say for what.
+    WaitsForYou,
     ManyWait {
         count: usize,
     },
@@ -200,6 +203,18 @@ impl Phrase<'_> {
                 "답을 기다려요",
                 "回答を待っています",
                 "等你回答",
+            ]),
+            Self::WaitsForSignIn => same([
+                "waiting for you to sign in",
+                "로그인을 기다려요",
+                "ログインを待っています",
+                "等你登录",
+            ]),
+            Self::WaitsForYou => same([
+                "waiting for you",
+                "나를 기다려요",
+                "あなたを待っています",
+                "在等你",
             ]),
             Self::ManyWait { count } => [
                 format!("{count} sessions waiting for you"),

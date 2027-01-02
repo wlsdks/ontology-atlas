@@ -19,6 +19,12 @@ const LONGEST_TEXT: usize = 2000;
 /// The scripts a person starts most, in that order. No package manager has a command of its own under one
 /// of these names that would run in the script's place, but for those `ScriptRunner::line` knows.
 const USUAL: [&str; 6] = ["dev", "start", "serve", "test", "build", "lint"];
+/// The scripts that check a project, in the order a person reads them. No package manager has a command of its
+/// own under one of these names either.
+const CHECKS: [&str; 4] = ["test", "typecheck", "type-check", "lint"];
+const MOST_CHECKS: usize = 2;
+/// Of the `test` that `npm init` writes, which only fails.
+const NO_TEST: &str = "no test specified";
 /// Run by the package manager itself, around other commands.
 const BY_ITSELF: [&str; 4] = ["prepare", "prepack", "postpack", "prepublish"];
 
@@ -67,7 +73,7 @@ impl ScriptRunner {
 
     /// `run` stands between wherever the short form would mean another command.
     fn line(self, script: &str) -> String {
-        let is_usual = USUAL.contains(&script);
+        let is_usual = USUAL.contains(&script) || CHECKS.contains(&script);
         match self {
             Self::Pnpm if is_usual || script.contains(':') => format!("pnpm {script}"),
             Self::Yarn if is_usual || script.contains(':') => format!("yarn {script}"),
@@ -101,6 +107,22 @@ pub(crate) fn commands_of(folder: &ProbeFolder) -> Vec<ProjectCommand> {
             text: shown(text),
         })
         .collect()
+}
+
+/// Two at most, in the order of [`CHECKS`].
+pub(crate) fn checks_of(folder: &ProbeFolder) -> Vec<ProjectCommand> {
+    let Some(package) = package_of(folder) else {
+        return Vec::new();
+    };
+    let manager = ScriptRunner::of(&package.manager, folder);
+    let scripts = CHECKS.iter().filter_map(|name| {
+        let text = package.scripts.get(*name)?.as_str()?;
+        (!text.contains(NO_TEST)).then(|| ProjectCommand {
+            line: manager.line(name),
+            text: shown(text),
+        })
+    });
+    scripts.take(MOST_CHECKS).collect()
 }
 
 fn package_of(folder: &ProbeFolder) -> Option<Package> {

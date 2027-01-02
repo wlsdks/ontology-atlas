@@ -1,5 +1,7 @@
 //! A task with another agent than Claude Code, by a stand-in whose words are made up.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use agent_programs::{PLAIN_WITH_STATUS, plain_agent};
 
 use super::*;
@@ -126,4 +128,50 @@ fn a_build_that_knows_no_other_agent_leaves_its_line_alone() {
         (&line["format"], &line["tool"]),
         (&3.into(), &"copilot".into())
     );
+}
+
+#[test]
+fn the_words_can_be_copied_from_a_sign_in_until_the_agent_works() {
+    let desk = Desk::new();
+    let signed_out = PLAIN_WITH_STATUS.replace("state=working", "state=blocked:kind=auth");
+    desk.write_program("home/bin/copilot", &signed_out);
+    let task = started(&desk, "copilot", "fix login");
+    wait_for(&desk, task.id, Some(ToldState::WaitsForSignIn));
+    desk.work.list().unwrap();
+    assert_eq!(desk.row(task.id).unsent.as_deref(), Some("fix login"));
+    says(&desk, task.id, "state=idle");
+    wait_for(&desk, task.id, Some(ToldState::Idle));
+    desk.work.list().unwrap();
+    assert_eq!(desk.row(task.id).unsent.as_deref(), Some("fix login"));
+    says(&desk, task.id, "state=working");
+    wait_for(&desk, task.id, Some(ToldState::Working));
+    desk.work.list().unwrap();
+    assert_eq!(desk.row(task.id).unsent, None);
+}
+
+#[test]
+fn each_state_its_agent_tells_is_called_out_and_read_with_its_task() {
+    let desk = Desk::new();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counts = Arc::clone(&calls);
+    desk.work.when_told(Arc::new(move || {
+        counts.fetch_add(1, Ordering::Relaxed);
+    }));
+    desk.write_program("home/bin/copilot", PLAIN_WITH_STATUS);
+    let task = started(&desk, "copilot", "fix login");
+    let now = |state| {
+        wait_for(&desk, task.id, state);
+        let told = desk.work.told_now().pop().unwrap();
+        assert_eq!((told.task, told.told.state), (task.id, state));
+        calls.load(Ordering::Relaxed)
+    };
+    let working = now(Some(ToldState::Working));
+    assert!(working >= 1);
+    says(&desk, task.id, "state=done");
+    let done = now(Some(ToldState::Done));
+    assert!(done > working);
+    says(&desk, task.id, "state=blocked:kind=permission");
+    let waits = now(Some(ToldState::WaitsForLeave));
+    desk.work.end(&Turns::of_the_app(), task.id).unwrap();
+    assert!(now(None) > waits, "a terminal that closed waits for nobody");
 }

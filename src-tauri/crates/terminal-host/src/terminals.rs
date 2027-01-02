@@ -38,6 +38,7 @@ use crate::hand_over::{HandedOver, clear_left};
 use crate::launch::Launch;
 use crate::opening::MOST_WITH_UNTOUCHED;
 use crate::pictures::{KeptPicture, Pictures};
+use crate::program_status::OnTold;
 use crate::pseudo_terminal::AtlasSide;
 use crate::ruled_run::RuledRun;
 use crate::sending::{HeldFrom, NotTyped, OwnMessage, Sent};
@@ -68,6 +69,7 @@ pub struct Terminals {
     may_start: Arc<Condvar>,
     /// Where the hooks of all of them are heard, from the first agent on.
     hooks: Arc<OnceLock<HookDesk>>,
+    on_told: Arc<OnceLock<OnTold>>,
     #[cfg(any(test, feature = "test-hooks"))]
     account: Option<Arc<Account>>,
     /// In the place of the program that lies beside the app.
@@ -346,7 +348,7 @@ impl Terminals {
         let carried = Carried::new(launch.marks.take());
         let (carried, listener) = carried.map_err(Refusal::NotStarted)?;
         if matches!(opening.program, Program::Plain(..)) {
-            carried.flow().hears_its_status();
+            carried.flow().hears_its_status(self.on_told.get().cloned());
         }
         let started = launch.start(&opening).map_err(Refusal::NotStarted)?;
         let key = started.key().map_err(Refusal::NotStarted)?;
@@ -664,6 +666,12 @@ impl Terminals {
             Some(files_in(&KernelProcesses, &side, side.root(one.root)))
         });
         files.unwrap_or_default()
+    }
+
+    /// Has `on_told` called from now on as an agent that only its terminal hears tells another state. Of an
+    /// agent opened before, and after the first call of this, nothing is called.
+    pub fn when_told(&self, on_told: OnTold) {
+        let _ = self.on_told.set(on_told);
     }
 
     pub fn list(&self) -> Result<Vec<Listed>, Refusal> {

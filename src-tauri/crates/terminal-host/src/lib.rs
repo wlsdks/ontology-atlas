@@ -82,7 +82,7 @@ pub use opening::{
 #[cfg(unix)]
 pub use own_shell::in_own_shell;
 pub use pictures::{KeptPicture, LARGEST_PICTURE};
-pub use program_status::{BlockedBy, ProgramState, ToldByAgent};
+pub use program_status::{BlockedBy, OnTold, ProgramState, ToldByAgent};
 pub use ruled_run::{RuledRun, RuledStart, RulesFor, Servers};
 pub use sending::{EnteredBy, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
 pub use sign_in::{Answered, By, Question, SignIns};

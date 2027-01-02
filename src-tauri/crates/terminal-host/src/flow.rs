@@ -7,7 +7,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::agent_marks::AgentMarks;
 use crate::history::History;
-use crate::program_status::{HearsStatus, ToldByAgent, UNDERSTOOD};
+use crate::program_status::{HearsStatus, OnTold, ToldByAgent, UNDERSTOOD};
 use crate::{Agent, Page, Refusal, Size};
 
 /// A page that has this much to draw is sent no more until it says what it drew.
@@ -99,8 +99,8 @@ impl Flow {
         }
     }
 
-    pub(crate) fn hears_its_status(&mut self) {
-        self.hears_status = Some(HearsStatus::default());
+    pub(crate) fn hears_its_status(&mut self, on_told: Option<OnTold>) {
+        self.hears_status = Some(HearsStatus::calling(on_told));
     }
 
     pub(crate) fn told(&self) -> Option<ToldByAgent> {
@@ -226,6 +226,9 @@ impl Flow {
         self.program = Life::Closed;
         if let Some(marks) = &mut self.marks {
             self.history.add(&marks.rest());
+        }
+        if let Some(hears) = &mut self.hears_status {
+            hears.agent_left(SystemTime::now());
         }
         self.forget_input();
     }

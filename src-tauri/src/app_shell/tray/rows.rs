@@ -16,7 +16,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::Notice;
 use super::spelled_out::on_one_line;
 use super::words::{Language, Phrase};
-use crate::app_shell::asks_of_tasks::Task;
+use crate::app_shell::asks_of_tasks::{Task, TerminalWish};
 use crate::app_shell::control_tower::{Asking, Ended};
 use crate::app_shell::this_mac::Listed;
 
@@ -460,6 +460,25 @@ pub(super) fn notice_of_task(task: &Task, took: Duration, language: Language) ->
     } else {
         Phrase::FinishedAfter { minutes }
     };
+    of_folders(task, &what, language)
+}
+
+/// The same of a task whose agent waits for the person, and where only its own terminal says so.
+pub(super) fn notice_of_waiting_task(
+    task: &Task,
+    wish: TerminalWish,
+    language: Language,
+) -> Notice {
+    let what = match wish {
+        TerminalWish::Leave => Phrase::WaitsForLeave { since: None },
+        TerminalWish::Answer => Phrase::WaitsForAnswer { since: None },
+        TerminalWish::SignIn => Phrase::WaitsForSignIn,
+        TerminalWish::Unsaid => Phrase::WaitsForYou,
+    };
+    of_folders(task, &what, language)
+}
+
+fn of_folders(task: &Task, what: &Phrase<'_>, language: Language) -> Notice {
     let name = |folder: &Path| {
         let name = folder.file_name().unwrap_or(folder.as_os_str());
         short(&name.to_string_lossy())

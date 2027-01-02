@@ -569,6 +569,9 @@ pub struct ToldByAgent {
     pub since: Option<i64>,
     /// When its terminal last drew anything.
     pub drew_at: Option<i64>,
+    /// It waited for a sign-in once, whatever it said after.
+    #[serde(skip)]
+    pub(crate) asked_to_sign_in: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -601,6 +604,7 @@ impl From<terminal_host::ToldByAgent> for ToldByAgent {
             state,
             since: told.since.map(epoch_milliseconds),
             drew_at: told.drew_at.map(epoch_milliseconds),
+            asked_to_sign_in: told.asked_to_sign_in,
         }
     }
 }

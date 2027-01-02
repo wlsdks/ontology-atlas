@@ -24,6 +24,8 @@ pub(crate) enum TerminalPlaceOutput {
         branch: Option<String>,
         /// Of `package.json`, three at most.
         commands: Vec<StartCommand>,
+        /// The ones of it that check the project, two at most.
+        checks: Vec<StartCommand>,
     },
     /// No terminal can open there either, and the press for one says why.
     Unread {},
@@ -55,10 +57,10 @@ impl Fetches<TerminalPlace> for StartedWork {
         let id = Uuid::parse_str(input.id.as_str()).ok();
         let place = id.and_then(|id| self.terminal_place(id).ok());
         Ok(place.map_or(TerminalPlaceOutput::Unread {}, |place| {
-            let commands = place.commands.into_iter();
             TerminalPlaceOutput::Read {
                 branch: place.branch,
-                commands: commands.map(Into::into).collect(),
+                commands: place.commands.into_iter().map(Into::into).collect(),
+                checks: place.checks.into_iter().map(Into::into).collect(),
             }
         }))
     }

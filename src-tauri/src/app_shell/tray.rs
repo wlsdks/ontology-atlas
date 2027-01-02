@@ -27,7 +27,7 @@ use self::panel::{Ask, Host};
 use self::rows::{Item, Picture, Shown};
 pub(super) use self::spelled_out::on_one_line;
 pub(super) use self::words::Language;
-use super::asks_of_tasks::Task;
+use super::asks_of_tasks::{Task, TerminalWish};
 use super::closed_window::{self, Kept};
 use super::control_tower::{self, Asking, Ended};
 use super::deep_link::{
@@ -144,6 +144,10 @@ pub(super) fn notice_of_end(app: &AppHandle, standing: &Standing, ended: &Ended)
 
 pub(super) fn notice_of_task(app: &AppHandle, task: &Task, took: Duration) -> Notice {
     rows::notice_of_task(task, took, language(app))
+}
+
+pub(super) fn notice_of_waiting_task(app: &AppHandle, task: &Task, wish: TerminalWish) -> Notice {
+    rows::notice_of_waiting_task(task, wish, language(app))
 }
 
 pub(super) fn told_together(app: &AppHandle, notices: Vec<Notice>) -> Vec<Notice> {

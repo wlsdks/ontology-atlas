@@ -5,7 +5,7 @@ use control_tower::{Agent, AgentId, Doing, NotRead, ProjectId, Source, Tower};
 use tower_watch::Projects;
 
 use super::*;
-use crate::app_shell::asks_of_tasks::{Request, Task};
+use crate::app_shell::asks_of_tasks::{Request, Task, TerminalWish};
 
 /// What a list says, at that second: a session's number, its project's folder and what it does.
 type Reading<'a> = (u32, &'a [(u32, &'a str, Doing)]);
@@ -531,6 +531,15 @@ fn the_notice_of_a_task_names_its_folders_and_not_what_the_person_typed() {
     assert_eq!(notice(8).title, "shop: finished");
     assert_eq!(notice(8).body, "shop-fix");
     assert_eq!(notice(3 * 60).title, "shop: finished after 3 min");
+}
+
+#[test]
+fn a_task_that_waits_in_its_terminal_says_for_what_and_where() {
+    let task = &asks("1", "t1", 0).task;
+    let title = |wish| notice_of_waiting_task(task, wish, Language::English).title;
+    assert!(title(TerminalWish::Leave).ends_with("waiting for approval"));
+    assert!(title(TerminalWish::SignIn).ends_with("waiting for you to sign in"));
+    assert!(title(TerminalWish::Unsaid).ends_with("waiting for you"));
 }
 
 #[test]

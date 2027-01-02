@@ -2,10 +2,13 @@
 //! first seen here, so one that stood before Atlas started has its whole time as well.
 
 use std::collections::{BTreeSet, HashMap};
+use std::hash::Hash;
 use std::time::{Duration, Instant};
 
 use atlas_contract::Moment;
 use control_tower::{Answer, Doing, Row, Standing};
+
+use crate::app_shell::asks_of_tasks::{AgentNow, TaskDoing, TerminalWish};
 
 /// A person who looks at the menu bar now and then has seen it by then.
 const STANDS: Duration = Duration::from_mins(5);
@@ -14,7 +17,9 @@ const LATER: Duration = Duration::from_mins(1);
 
 /// A session that got its answer and asks anew has another wait.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct Wait {
+pub(super) struct SessionWait {
+    /// The key of its project.
+    project: String,
     agent: String,
     is_for_leave: bool,
     since_ms: Option<i64>,
@@ -26,10 +31,17 @@ struct Seen {
     is_told: bool,
 }
 
-#[derive(Debug, Default)]
-pub(super) struct LongWaits(HashMap<Wait, Seen>);
+/// By the wait.
+#[derive(Debug)]
+pub(super) struct LongWaits<Wait>(HashMap<Wait, Seen>);
 
-impl LongWaits {
+impl<Wait> Default for LongWaits<Wait> {
+    fn default() -> Self {
+        Self(HashMap::new())
+    }
+}
+
+impl LongWaits<SessionWait> {
     /// Takes what is known now, and gives the keys of the projects in which a wait has become long.
     /// While its list is lost a wait is kept and not told: it may have been answered.
     pub(super) fn follow(
@@ -38,29 +50,72 @@ impl LongWaits {
         now: Instant,
         is_in_front: impl Fn() -> bool,
     ) -> BTreeSet<String> {
-        let mut long = BTreeSet::new();
-        let mut still = HashMap::new();
-        for project in &answer.projects {
-            for row in &project.rows {
-                let Some(wait) = wait_of(row) else {
-                    continue;
-                };
-                let unseen = Seen {
-                    due: now + STANDS,
-                    is_told: false,
-                };
-                let mut seen = self.0.get(&wait).copied().unwrap_or(unseen);
-                let is_long = seen.due <= now;
-                if is_long && !seen.is_told && row.standing == Standing::Now {
-                    if is_in_front() {
-                        seen.due = now + LATER;
-                    } else {
-                        seen.is_told = true;
-                        long.insert(project.key.clone());
-                    }
+        let waits = answer.projects.iter().flat_map(|project| {
+            let waits = project.rows.iter();
+            waits.filter_map(|row| Some((wait_of(&project.key, row)?, row.standing)))
+        });
+        let waits = waits.map(|(wait, standing)| (wait, standing == Standing::Now));
+        let long = self.become_long(waits, now, is_in_front).into_iter();
+        long.map(|wait| wait.project).collect()
+    }
+}
+
+/// Of the agent of a task that only its terminal hears.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(super) struct TerminalWait {
+    /// The id of its task.
+    pub(super) task: String,
+    terminal: String,
+    pub(super) wish: TerminalWish,
+    since_ms: Option<i64>,
+}
+
+impl LongWaits<TerminalWait> {
+    /// The same of agents, those that have become long now.
+    pub(super) fn follow_agents(
+        &mut self,
+        agents: &[AgentNow],
+        now: Instant,
+        is_in_front: impl Fn() -> bool,
+    ) -> Vec<TerminalWait> {
+        let waits = agents.iter().filter_map(|agent| match agent.doing {
+            TaskDoing::WaitsInItsTerminal { wish, since } => Some(TerminalWait {
+                task: agent.task.clone(),
+                terminal: agent.terminal.clone(),
+                wish,
+                since_ms: since.map(Moment::epoch_ms),
+            }),
+            _ => None,
+        });
+        self.become_long(waits.map(|wait| (wait, true)), now, is_in_front)
+    }
+}
+
+impl<Wait: Clone + Eq + Hash> LongWaits<Wait> {
+    /// Each wait, and whether it is known to stand now.
+    fn become_long(
+        &mut self,
+        waits: impl Iterator<Item = (Wait, bool)>,
+        now: Instant,
+        is_in_front: impl Fn() -> bool,
+    ) -> Vec<Wait> {
+        let (mut long, mut still) = (Vec::new(), HashMap::new());
+        for (wait, is_known) in waits {
+            let unseen = Seen {
+                due: now + STANDS,
+                is_told: false,
+            };
+            let mut seen = self.0.get(&wait).copied().unwrap_or(unseen);
+            let is_long = seen.due <= now;
+            if is_long && !seen.is_told && is_known {
+                if is_in_front() {
+                    seen.due = now + LATER;
+                } else {
+                    seen.is_told = true;
+                    long.push(wait.clone());
                 }
-                still.insert(wait, seen);
             }
+            still.insert(wait, seen);
         }
         self.0 = still;
         long
@@ -74,13 +129,14 @@ impl LongWaits {
     }
 }
 
-fn wait_of(row: &Row) -> Option<Wait> {
+fn wait_of(project: &str, row: &Row) -> Option<SessionWait> {
     let is_for_leave = match row.doing {
         Doing::WaitsForLeave => true,
         Doing::WaitsForAnswer => false,
         Doing::Unclear | Doing::Failed | Doing::Works | Doing::Replied => return None,
     };
-    Some(Wait {
+    Some(SessionWait {
+        project: project.to_owned(),
         agent: row.agent.clone(),
         is_for_leave,
         since_ms: row.since_at.map(Moment::epoch_ms),
@@ -97,7 +153,7 @@ mod tests {
 
     struct Desk {
         tower: Tower,
-        waits: LongWaits,
+        waits: LongWaits<SessionWait>,
         start: Instant,
         minute: u32,
         is_in_front: bool,
@@ -231,5 +287,35 @@ mod tests {
         ];
         desk.told(0, Some(&waits));
         assert_eq!(desk.told(5, Some(&waits)), ["atlas", "shop"]);
+    }
+
+    #[test]
+    fn an_agent_that_waits_in_its_terminal_alone_is_told_once_and_anew_for_another_question() {
+        let start = Instant::now();
+        let mut waits = LongWaits::default();
+        let mut told = |minute: u32, doing| {
+            let agent = AgentNow {
+                task: "login".into(),
+                terminal: "t1".into(),
+                doing,
+                turn_ended_at: None,
+            };
+            let long = waits.follow_agents(&[agent], start + MINUTE * minute, || false);
+            long.into_iter().map(|one| one.wish).collect::<Vec<_>>()
+        };
+        let asks = |wish, second| TaskDoing::WaitsInItsTerminal {
+            wish,
+            since: Some(Moment::at_epoch_ms(second).unwrap()),
+        };
+        let leave = asks(TerminalWish::Leave, 0);
+        assert!(told(0, leave).is_empty());
+        assert_eq!(told(5, leave), [TerminalWish::Leave]);
+        assert!(told(30, leave).is_empty(), "a second notice");
+        assert!(told(31, asks(TerminalWish::Leave, 9)).is_empty());
+        assert_eq!(
+            told(36, asks(TerminalWish::Leave, 9)),
+            [TerminalWish::Leave]
+        );
+        assert!(told(37, TaskDoing::Works).is_empty());
     }
 }

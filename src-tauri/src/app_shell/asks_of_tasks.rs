@@ -42,12 +42,28 @@ pub(crate) struct AgentNow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TaskDoing {
     Works,
-    /// It waits for the person in the middle of its work.
+    /// It waits for the person in the middle of its work, as a session list and a request say too.
     Asks,
+    /// The same, and nothing but its own terminal says so.
+    WaitsInItsTerminal {
+        wish: TerminalWish,
+        since: Option<Moment>,
+    },
+    /// It waits for its next message, and does not say that it ended a work.
+    Rests,
     /// It came to rest by itself.
     Finished,
     /// It was stopped, it failed, it is gone, or nobody can tell.
     Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum TerminalWish {
+    Leave,
+    Answer,
+    SignIn,
+    /// It does not say for what it waits.
+    Unsaid,
 }
 
 /// What is known now of all agents of tasks.

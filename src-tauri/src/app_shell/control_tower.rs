@@ -7,6 +7,7 @@ mod task_ends;
 mod waits_here;
 mod who_asks;
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -22,7 +23,7 @@ use tokio::sync::{Notify, oneshot, watch};
 use tokio::time::timeout_at;
 use tower_watch::{NotAsked, Standing, Surroundings, ToldHome, TowerWatch};
 
-use self::long_waits::LongWaits;
+use self::long_waits::{LongWaits, TerminalWait};
 pub(super) use self::long_work::Ended;
 use self::long_work::LongWork;
 use self::task_ends::{TaskEnd, TaskEnds};
@@ -188,6 +189,7 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
     tauri::async_runtime::spawn(async move {
         let mut shown: Option<Appearance> = None;
         let mut long_waits = LongWaits::default();
+        let (mut agents, mut waits_in_terminals) = (Vec::new(), LongWaits::default());
         let mut long_work = LongWork::default();
         let mut who_asks = WhoAsks::default();
         let mut task_ends = TaskEnds::default();
@@ -195,14 +197,11 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
             let standing = standings.borrow_and_update().clone();
             // Counted whether or not one is wanted, so that a switch turned on tells nothing of old.
             let long = long_waits.follow(&standing.answer, Instant::now(), || is_in_front(&app));
-            if !long.is_empty() && tells_of_waits(&app) && !tray::moru_calls() {
-                for project in &long {
-                    if let Some(notice) = tray::notice(&app, &standing, project) {
-                        send(&app, notice);
-                    }
-                }
-            }
+            tells_of_long_waits(&app, &standing, &long);
             let now = Instant::now();
+            // Moru knows none of these, so the notice is theirs alone.
+            let long = waits_in_terminals.follow_agents(&agents, now, || is_in_front(&app));
+            tells_of_waiting_tasks(&app, long);
             let mut over = long_work.follow(&standing.answer, now);
             over.retain(|one| !is_in_any_of(&app, &standing, &one.agent, task_ends.terminals()));
             let tasks = task_ends.settled(now);
@@ -242,6 +241,7 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
             let now = Instant::now();
             let due = [
                 long_waits.due_at(now),
+                waits_in_terminals.due_at(now),
                 who_asks.due_at(now),
                 task_ends.due_at(),
             ];
@@ -256,10 +256,12 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
                 News::Drawn => {}
                 News::Tasks(now) => {
                     who_asks.hears(now.requests);
+                    agents.clone_from(&now.agents);
                     task_ends.hears(now.agents, Instant::now());
                 }
                 News::NoTasksAnyMore => {
                     who_asks.hears(vec![]);
+                    agents.clear();
                     task_ends.hears(vec![], Instant::now());
                     requests = stream::pending().boxed();
                 }
@@ -286,6 +288,29 @@ fn is_in_any_of<'a>(
     mut terminals: impl Iterator<Item = &'a str>,
 ) -> bool {
     terminals.any(|terminal| sessions_in(app, standing, terminal).contains(&agent))
+}
+
+fn tells_of_long_waits(app: &AppHandle, standing: &Standing, projects: &BTreeSet<String>) {
+    if projects.is_empty() || !tells_of_waits(app) || tray::moru_calls() {
+        return;
+    }
+    for project in projects {
+        if let Some(notice) = tray::notice(app, standing, project) {
+            send(app, notice);
+        }
+    }
+}
+
+/// A task that is on the list no more has no notice.
+fn tells_of_waiting_tasks(app: &AppHandle, long: Vec<TerminalWait>) {
+    if long.is_empty() || !tells_of_waits(app) {
+        return;
+    }
+    for wait in long {
+        if let Some(task) = (asks(app).task)(app, &wait.task) {
+            send(app, tray::notice_of_waiting_task(app, &task, wait.wish));
+        }
+    }
 }
 
 /// Work that is over, and the notice of it where one is wanted.

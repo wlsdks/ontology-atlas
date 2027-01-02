@@ -32,6 +32,7 @@ use agent_programs::{
 };
 use atlas_contract::coded_error;
 use connected_code::{code_reader, harness_source::connected_code_folder};
+use detection::programs_of_the_person;
 use document_recheck::KeptDates;
 #[cfg(all(test, unix))]
 use git_calls::test_git;
@@ -464,6 +465,35 @@ fn agent_now(
     })
 }
 
+/// The same of one that tells it to its terminal alone. `None` where it told nothing.
+#[cfg(target_os = "macos")]
+fn told_now(agent: started_work::ToldNow) -> Option<app_shell::asks_of_tasks::AgentNow> {
+    use app_shell::asks_of_tasks::{TaskDoing, TerminalWish};
+    use started_work::ToldState;
+
+    let since = agent
+        .told
+        .since
+        .and_then(atlas_contract::Moment::at_epoch_ms);
+    let waits = |wish| TaskDoing::WaitsInItsTerminal { wish, since };
+    let doing = match agent.told.state? {
+        ToldState::Working => TaskDoing::Works,
+        ToldState::Done => TaskDoing::Finished,
+        ToldState::Idle => TaskDoing::Rests,
+        ToldState::Failed => TaskDoing::Other,
+        ToldState::WaitsForLeave => waits(TerminalWish::Leave),
+        ToldState::WaitsForAnswer => waits(TerminalWish::Answer),
+        ToldState::WaitsForSignIn => waits(TerminalWish::SignIn),
+        ToldState::Waits => waits(TerminalWish::Unsaid),
+    };
+    Some(app_shell::asks_of_tasks::AgentNow {
+        task: agent.task.to_string(),
+        terminal: agent.terminal,
+        doing,
+        turn_ended_at: since.filter(|_| doing == TaskDoing::Finished),
+    })
+}
+
 /// What the agents of started tasks ask, as the menu bar takes it, and the panel's own way to answer.
 #[cfg(target_os = "macos")]
 fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTasks {
@@ -471,6 +501,7 @@ fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTask
     use atlas_contract::Operation;
     use compositions::task_asks::from_menu_bar::answers_alone;
     use compositions::task_asks::operations::TaskAskAnswer;
+    use futures_util::future::{Either, select};
     use transports::panel;
 
     let door = app.state::<act_door::Door>().inner().clone();
@@ -483,8 +514,19 @@ fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTask
         follow: |app| {
             let work = app.state::<started_work::StartedWork>().inner().clone();
             let asks = talks_of(app).talks.follow_asks();
-            let told = futures_util::stream::unfold((asks, work), |(mut asks, work)| async move {
-                let now = asks.next().await?;
+            let terminals_told = Arc::new(tokio::sync::Notify::new());
+            let notes = Arc::clone(&terminals_told);
+            work.when_told(Arc::new(move || notes.notify_one()));
+            let first = (asks, None::<Arc<_>>, work, terminals_told);
+            let told = futures_util::stream::unfold(first, |held| async move {
+                let (mut asks, last, work, terminals_told) = held;
+                let now = {
+                    let (asked, told) = (asks.next(), terminals_told.notified());
+                    match select(std::pin::pin!(asked), std::pin::pin!(told)).await {
+                        Either::Left((now, _)) => Arc::new(now?),
+                        Either::Right(((), _)) => last.unwrap_or_default(),
+                    }
+                };
                 let request = |ask: &compositions::task_asks::operations::TaskAsk| {
                     Some(Request {
                         id: ask.id.as_str().to_owned(),
@@ -493,11 +535,16 @@ fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTask
                         task: Arc::new(named_task(&work, &ask.task.0)?),
                     })
                 };
-                let now = TasksNow {
+                let tasks = TasksNow {
                     requests: now.asks.iter().filter_map(request).collect(),
-                    agents: now.standings.iter().filter_map(agent_now).collect(),
+                    agents: now
+                        .standings
+                        .iter()
+                        .filter_map(agent_now)
+                        .chain(work.told_now().into_iter().filter_map(told_now))
+                        .collect(),
                 };
-                Some((now, (asks, work)))
+                Some((tasks, (asks, Some(now), work, terminals_told)))
             });
             Box::pin(told)
         },

@@ -5,6 +5,7 @@
 //! Of its records only the one of the program itself is held, and its state alone. What it says in free words is
 //! passed over unread.
 
+use std::sync::Arc;
 use std::time::SystemTime;
 
 const ESCAPE: u8 = b'\x1b';
@@ -49,16 +50,29 @@ pub struct ToldByAgent {
     /// When it said so first.
     pub since: Option<SystemTime>,
     pub drew_at: Option<SystemTime>,
+    /// It waited for a sign-in once, whatever it said after.
+    pub asked_to_sign_in: bool,
 }
+
+/// Called as an agent told another state, while its terminal is held: it may neither wait nor ask of a terminal.
+pub type OnTold = Arc<dyn Fn() + Send + Sync>;
 
 /// Hears one agent for as long as it runs.
 #[derive(Default)]
 pub(crate) struct HearsStatus {
     status: ProgramStatus,
     told: ToldByAgent,
+    on_told: Option<OnTold>,
 }
 
 impl HearsStatus {
+    pub(crate) fn calling(on_told: Option<OnTold>) -> Self {
+        Self {
+            on_told,
+            ..Self::default()
+        }
+    }
+
     pub(crate) const fn told(&self) -> ToldByAgent {
         self.told
     }
@@ -83,6 +97,11 @@ impl HearsStatus {
         let state = self.status.state();
         if self.told.state != state {
             (self.told.state, self.told.since) = (state, state.map(|_| now));
+            self.told.asked_to_sign_in |=
+                state == Some(ProgramState::Blocked(Some(BlockedBy::SignIn)));
+            if let Some(on_told) = &self.on_told {
+                on_told();
+            }
         }
     }
 }
