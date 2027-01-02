@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { cargoInTurn, phasesOf, targetOf } from './cargo-turn.mjs';
 
@@ -49,6 +52,33 @@ describe('a cargo call in its turn', () => {
     await cargoInTurn(words('test -p a'), { ...env, ATLAS_RUST_TURN_HELD: '1' }, { run: async (args) => { ran.push(args.join(' ')); return 0; } });
     assert.deepEqual(ran, ['test -p a']);
   });
+});
+
+describe('a stopped step', { skip: process.platform === 'win32' && 'process groups' }, () => {
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    it(`tells cargo once, by ${signal} to the whole group`, async () => {
+      const root = mkdtempSync(path.join(tmpdir(), 'cargo-turn-'));
+      try {
+        const cargo = path.join(root, 'cargo');
+        writeFileSync(cargo, `#!${process.execPath}
+let told = 0;
+process.on('${signal}', () => { told += 1; if (told === 1) setTimeout(() => { console.log('told', told); process.exit(3); }, 400); });
+setInterval(() => {}, 1000);
+console.log('runs');
+`, { mode: 0o755 });
+        const step = spawn(process.execPath, [fileURLToPath(new URL('./cargo-turn.mjs', import.meta.url)), 'test'], {
+          detached: true, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PATH: `${root}:${process.env.PATH}`, ATLAS_RUST_TURN_HELD: '1' },
+        });
+        let said = '';
+        step.stdout.on('data', (chunk) => {
+          if (!said) process.kill(-step.pid, signal);
+          said += chunk;
+        });
+        const [code] = await once(step, 'close');
+        assert.deepEqual([said, code], ['runs\ntold 1\n', 3]);
+      } finally { rmSync(root, { recursive: true, force: true }); }
+    });
+  }
 });
 
 describe('the build folder of a call', () => {

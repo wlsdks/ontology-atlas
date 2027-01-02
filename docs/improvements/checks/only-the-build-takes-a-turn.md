@@ -76,7 +76,9 @@ failure: of 99 finished runs 58 had stopped at a failure, with 16 checks not run
 - A test that fails only when another step runs beside it. CI runs each job alone, so a test that fails
   here and passes there points to this.
 - Programs other than cargo that compile, as a Swift build. They are held back by the room alone.
-- The fans. If the person hears them again, `ATLAS_HEAVY_SLOTS=1` gives back one step at a time.
+- The fans. If the person hears them again, `ATLAS_HEAVY_SLOTS=1` gives back one step at a
+  time, in the sessions that set it: such a step starts beside nothing, but a session without it may start
+  a step beside that one.
 
 ## Where the idea came from
 

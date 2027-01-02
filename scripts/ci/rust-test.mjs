@@ -76,7 +76,8 @@ function startCompileCache(env) {
 function runToItsEnd(command, args, options) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, options);
-    const forward = () => child.kill('SIGTERM');
+    // In a heavy step the whole process group is stopped, and nextest kills its tests at a second signal.
+    const forward = () => { if (process.env.ATLAS_HEAVY_LOCK_HELD !== '1') child.kill('SIGTERM'); };
     process.on('SIGTERM', forward);
     child.on('error', reject);
     child.on('exit', (code, signal) => {

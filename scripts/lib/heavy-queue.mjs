@@ -2,14 +2,16 @@
  * The line before a heavy place: who came first goes first. `lockf` lets any of its waiters in, and a
  * step was seen overtaken by one that came minutes later.
  *
- * A waiter writes one file, named by when it came, and only the first whose process lives may try.
+ * A waiter writes one file, named by when it came, and again each time it looks; only the first may try.
+ * A waiter ended by a signal leaves its file, and its process number may be in use again.
  */
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { cpus } from 'node:os';
 import path from 'node:path';
 
 const LOOKS_AGAIN_MS = 250;
+const LEFT_MS = 30_000;
 const TELLS_AGAIN_MS = 60_000;
 const ANNOUNCE_AFTER_MS = 200;
 /** So long a step that started is counted by what it is known to use, until the computer shows it. */
@@ -33,13 +35,18 @@ function joinLine(directory, line) {
   mkdirSync(folder, { recursive: true });
   tickets += 1;
   const name = `${String(Date.now()).padStart(15, '0')}-${process.pid}-${String(tickets).padStart(6, '0')}`;
-  writeFileSync(path.join(folder, name), '');
-  const before = () => readdirSync(folder).sort().filter((other) => {
-    if (other >= name) return false;
-    if (processAlive(Number(other.split('-')[1]))) return true;
-    rmSync(path.join(folder, other), { force: true });
-    return false;
-  }).length;
+  const stay = () => writeFileSync(path.join(folder, name), '');
+  const stillLooks = (other) => Date.now() - (statSync(path.join(folder, other), { throwIfNoEntry: false })?.mtimeMs ?? 0) < LEFT_MS;
+  const before = () => {
+    stay();
+    return readdirSync(folder).sort().filter((other) => {
+      if (other >= name) return false;
+      if (processAlive(Number(other.split('-')[1])) && stillLooks(other)) return true;
+      rmSync(path.join(folder, other), { force: true });
+      return false;
+    }).length;
+  };
+  stay();
   return { before, leave: () => rmSync(path.join(folder, name), { force: true }) };
 }
 
@@ -76,7 +83,7 @@ const ticks = () => cpus().reduce((sum, { times }) => {
 function memoryLeftPercent() {
   if (process.platform !== 'darwin') return 100;
   const level = Number.parseInt(spawnSync('/usr/sbin/sysctl', ['-n', 'kern.memorystatus_level'], { encoding: 'utf8' }).stdout, 10);
-  return Number.isInteger(level) ? level : 100;
+  return Number.isInteger(level) ? level : 0;
 }
 
 /**

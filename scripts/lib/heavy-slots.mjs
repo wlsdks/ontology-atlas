@@ -171,10 +171,6 @@ function removeHolder(directory, slot, pid) {
   } catch { /* already gone or replaced */ }
 }
 
-function readHolder(directory, slot) {
-  try { return JSON.parse(readFileSync(holderFile(directory, slot), 'utf8')); } catch { return null; }
-}
-
 const nothing = (waitedMs) => ({ slot: null, waitedMs, release() {} });
 
 /** Takes the first of the slots `choose` names whose lock is free, each time it is asked. */
@@ -209,26 +205,34 @@ function waitsFor(directory, slot) {
   };
 }
 
-/** Waits in `line` until `way` gives a slot, and holds it. */
+/**
+ * Waits in `line` until `way` gives a slot, and holds it. Choosing a slot and writing who has it happen
+ * under one lock, so the next in line never chooses without knowing of this step.
+ */
 async function takeInLine({ directory, line, holder, waitMs, onWait, way }) {
   mkdirSync(directory, { recursive: true });
   const started = Date.now();
   const taken = await inLine({
     directory, line, waitMs,
     onWait: (wait) => onWait(listHolders({ directory }), wait),
-    attempt: way.attempt,
+    async attempt() {
+      const choosing = holdLock(path.join(directory, `line-${line}.lock`), { wait: false });
+      try {
+        const won = await choosing.ready ? await way.attempt() : null;
+        if (won) writeHolder(directory, won.slot, { ...holder, startedAt: new Date().toISOString() });
+        return won;
+      } finally { choosing.release(); }
+    },
   });
   if (!taken) {
     way.giveUp();
     return nothing(Date.now() - started);
   }
-  const record = { ...holder, startedAt: new Date().toISOString() };
-  writeHolder(directory, taken.slot, record);
   return {
     slot: taken.slot,
     waitedMs: Date.now() - started,
     release() {
-      removeHolder(directory, taken.slot, record.pid);
+      removeHolder(directory, taken.slot, holder.pid);
       taken.lock.release();
     },
   };
@@ -250,8 +254,10 @@ export async function acquireSlot({
   const place = await takeInLine({
     directory, line: 'steps', holder: { ...holder, alone, needs }, waitMs, onWait,
     way: firstFree(directory, () => {
-      const atWork = new Map(places.map((slot) => [slot, readHolder(directory, slot)]).filter(([, one]) => one && processAlive(one.pid)));
+      const atWork = new Map(listHolders({ directory })
+        .filter(({ slot, state }) => slot !== BUILD_SLOT && state === 'held').map((row) => [row.slot, row.holder ?? {}]));
       const others = [...atWork.values()];
+      if (others.length >= count) return [];
       if (others.length > 0 && (alone || others.some((one) => one.alone))) return [];
       if (others.length > 0 && !room(needs, others.map((one) => ({ needs: one.needs ?? needs, startedAt: Date.parse(one.startedAt) })))) return [];
       return places.filter((slot) => !atWork.has(slot));

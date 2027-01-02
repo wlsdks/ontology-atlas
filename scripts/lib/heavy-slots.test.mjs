@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { watch } from 'node:fs/promises';
 import { getPriority, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -170,6 +170,41 @@ describe('who goes next', needsLockf, () => {
     const gone = spawnSync('true').pid;
     writeFileSync(path.join(directory, 'line-steps', `000000000000001-${gone}-000001`), '');
     assert.equal((await take({ count: 1, holder: holder('a'), waitMs: 2000 })).slot, 1);
+  }));
+
+  it('is not held up by a dead step or waiter whose process number is in use again', () => inScratch(async ({ directory, take }) => {
+    writeFileSync(path.join(directory, 'slot-2.json'), JSON.stringify({ ...holder('playwright'), alone: true, needs: 6, startedAt: new Date().toISOString() }));
+    const line = path.join(directory, 'line-steps');
+    mkdirSync(line, { recursive: true });
+    const left = path.join(line, `000000000000001-${process.pid}-000001`);
+    writeFileSync(left, '');
+    utimesSync(left, 1, 1);
+    assert.equal((await take({ holder: holder('a'), waitMs: 2000 })).slot, 1);
+  }));
+
+  it('keeps the place of a waiter that still looks', () => inScratch(async ({ directory, take }) => {
+    await take({ count: 1, holder: holder('a') });
+    await waitsForAPlace(take, { count: 1, holder: holder('b') });
+    const line = path.join(directory, 'line-steps');
+    const ticket = path.join(line, readdirSync(line)[0]);
+    utimesSync(ticket, 1, 1);
+    for await (const _ of watch(line, { signal: AbortSignal.timeout(5000) })) if (statSync(ticket).mtimeMs > 1000) break;
+  }));
+
+  it('lets nobody choose a place while another does', () => inScratch(async ({ directory, take }) => {
+    const choosing = holdLock(path.join(directory, 'line-steps.lock'), { wait: false });
+    await choosing.ready;
+    const { turn } = await waitsForAPlace(take, { holder: holder('a') });
+    choosing.release();
+    assert.equal((await turn).slot, 1);
+  }));
+
+  it('starts nothing beside others where one place is asked for, whoever has the others', () => inScratch(async ({ take }) => {
+    const beside = [await take({ holder: holder('a') }), await take({ holder: holder('b') })];
+    beside[0].release();
+    const { turn } = await waitsForAPlace(take, { count: 1, holder: holder('c') });
+    beside[1].release();
+    assert.equal((await turn).slot, 1);
   }));
 
   it('starts a second step only once there is room, and the first always', () => inScratch(async ({ take }) => {

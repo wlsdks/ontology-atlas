@@ -1,8 +1,7 @@
 /**
  * `cargo` as a heavy step finds it: one Rust build at a time on this computer, and only while it builds.
  *
- * The tests of a crate mostly wait for a program they started, so a turn that lasts until they end keeps
- * everybody waiting beside an idle computer. So `cargo test` and `cargo nextest run` are asked to build
+ * A turn that lasts until the tests end keeps everybody waiting who only wants to build. So `cargo test` and `cargo nextest run` are asked to build
  * alone first, in the turn, and then once more without it, when nothing is left to build.
  */
 import { spawn } from 'node:child_process';
@@ -44,7 +43,7 @@ export function phasesOf(args) {
   if (verb === undefined || BUILDS_NOTHING.has(verb) || own.some((arg) => ASKS.includes(arg))) return { builds: null, runs: args };
   const isNextest = verb === 'nextest' && own[at + 1] === 'run';
   const runsTests = verb === 'test' || verb === 't' || isNextest;
-  // Doc-tests compile as they run.
+  // Doc-tests compile as they run. Those of a call without `--doc` (`cargo test -p atlas-contract`) do so after the turn.
   if (!runsTests || own.includes('--no-run') || own.includes('--doc')) return { builds: args, runs: null };
   const builds = isNextest ? withoutRunOptions(own) : own;
   return { builds: [...builds, '--no-run'], runs: args };
@@ -67,16 +66,21 @@ export function targetOf(args, env, cwd = process.cwd()) {
   return path.join(found, 'target');
 }
 
-/** What the tests start finds cargo itself: a test that waited for a turn would fail for being slow. */
+/**
+ * What the tests start finds cargo itself: a test that waited for a turn would fail for being slow.
+ *
+ * A stop reaches the whole process group of a heavy step (`heavy-slots.mjs`), so cargo has it already. It
+ * is not passed on: nextest takes a second one for impatience and kills the tests before they clean up.
+ */
 function runs(args, env) {
   const PATH = (env.PATH ?? '').split(path.delimiter).filter((folder) => path.resolve(folder || '.') !== SHIM_FOLDER).join(path.delimiter);
   return new Promise((resolve) => {
     const child = spawn('cargo', args, { stdio: 'inherit', env: { ...env, PATH } });
-    const forward = (signal) => child.kill(signal);
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, forward);
+    const waitForIt = () => {};
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, waitForIt);
     child.on('error', () => resolve(127));
     child.on('exit', (code, signal) => {
-      for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.off(name, forward);
+      for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.off(name, waitForIt);
       resolve(code ?? 128 + (constants.signals[signal] ?? 0));
     });
   });
