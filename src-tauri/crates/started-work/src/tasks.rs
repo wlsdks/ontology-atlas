@@ -5,7 +5,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use act_door::{LineStands, Turn, Turns};
 use agent_accounts::{Account, AccountId, Accounts, Refusal as AccountRefusal};
-use agent_talk::program::{ModelName, TalkProgram};
+use agent_talk::program::{AgentProgram, ModelName, TalkProgram};
 use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::{epoch_milliseconds, is_same_folder};
@@ -117,6 +117,10 @@ pub struct Settings {
 impl Settings {
     fn programs(&self) -> impl Iterator<Item = &'static dyn TalkProgram> {
         std::iter::once(self.program).chain(self.others.iter().copied())
+    }
+
+    fn commands(&self) -> impl Iterator<Item = &'static str> {
+        self.programs().map(AgentProgram::command)
     }
 
     fn called(&self, command: &str) -> Option<&'static dyn TalkProgram> {
@@ -744,17 +748,9 @@ impl StartedWork {
         terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         self.held().check_box(ask.id)?;
         checked_for(ask.own.opens, &ask.message, ask.report)?;
-        if self.host.is_full() {
-            let most = self.host.limit_reached();
-            return Err(Refusal::TooManyTerminals { most }.into());
-        }
+        self.has_room_for_a_terminal()?;
         let program = self.settings.of(&ask.own);
-        if program.account_variable().is_none() && ask.account != AccountId::Terminal {
-            let why = AccountRefusal::NotListed;
-            return Err(Refusal::Account { why }.into());
-        }
-        let account = self.accounts.to_open(ask.account);
-        let account = account.map_err(|why| Refusal::Account { why })?;
+        let account = self.account_to_open(program, ask)?;
         let project = Project::read(&ask.repository, &self.settings, |shared| {
             self.wanted(shared, &ask.own)
         })?;
@@ -956,6 +952,28 @@ impl StartedWork {
             conversation,
             sends_message,
         })
+    }
+
+    fn has_room_for_a_terminal(&self) -> Result<(), Refusal> {
+        if self.host.is_full() {
+            let most = self.host.limit_reached();
+            return Err(Refusal::TooManyTerminals { most });
+        }
+        Ok(())
+    }
+
+    fn account_to_open(
+        &self,
+        program: &dyn TalkProgram,
+        ask: &Ask,
+    ) -> Result<Option<Account>, Refusal> {
+        let account = if program.account_variable().is_none() && ask.account != AccountId::Terminal
+        {
+            Err(AccountRefusal::NotListed)
+        } else {
+            self.accounts.to_open(ask.account)
+        };
+        account.map_err(|why| Refusal::Account { why })
     }
 
     /// Asked only where a conversation begins: one that goes on keeps the model that answered last. It may take

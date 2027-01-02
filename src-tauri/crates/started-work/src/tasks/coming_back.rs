@@ -53,7 +53,7 @@ impl StartedWork {
     /// Keeps the lines in `folder` from here on, and lists the works that are kept there. Without this
     /// call nothing is kept.
     pub fn keep_in(&self, folder: &Path) {
-        let tools = self.settings.programs().map(|one| one.command()).collect();
+        let tools = self.settings.commands().collect();
         *self.lines() = Some(KeptLines::in_folder(folder.to_path_buf(), tools));
     }
 

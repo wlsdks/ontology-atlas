@@ -6,7 +6,6 @@ use std::sync::mpsc::{Receiver, channel};
 use agent_programs::{CODEX_WITH_HOOKS, Codex, MadeUp};
 use agent_talk::program::{ModelName, TalkProgram};
 use serde_json::{Value, json};
-use terminal_host::HearsTalk as _;
 
 use super::ends::{Nobody, agent_of, goes_on_as};
 use super::*;
