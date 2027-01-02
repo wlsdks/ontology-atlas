@@ -71,7 +71,7 @@ export interface TaskAnswerProps {
   focusBelow: () => void;
   titleRef: RefObject<HTMLHeadingElement | null>;
   onShift?: (px: number, end: number) => void;
-  /** A changed file stands right under the row, in place of the terminal. */
+  /** A changed file stands in place of the terminal: right under a row that waits, and over its foot for one that leaves by itself, so the text never moves. */
   isOverFile?: boolean;
   /** Gives the keyboard to the open file the card stood over; `false` where there is none. */
   focusFile?: () => boolean;
@@ -190,7 +190,7 @@ export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_
           onPointerDown={() => { insideRef.current = true; }}
           onKeyDown={onKeyDown}
           // The strip under it hides a row of the terminal that would show in part.
-          className={isInTalk ? 'flex min-h-0 flex-col' : cn('pointer-events-none absolute inset-x-0 top-0 z-2 bg-[color:var(--color-canvas)]', (shows === 'card' ? 'pb-2' : !isOverFile && 'pb-2.5'))}
+          className={isInTalk ? 'flex min-h-0 flex-col' : cn('pointer-events-none absolute inset-x-0 z-2 bg-[color:var(--color-canvas)]', isOverFile && shows === 'said' ? 'bottom-0' : 'top-0', (shows === 'card' ? 'pb-2' : !isOverFile && 'pb-2.5'))}
         >
           {card}
         </div>
