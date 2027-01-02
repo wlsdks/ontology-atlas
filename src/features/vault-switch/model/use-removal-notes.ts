@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import type { LocalVaultActions } from '@/entities/vault-session';
 import type { Taken } from '@/shared/contract/vault';
+import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 
 export type TellRemovals = LocalVaultActions['tellRemovals'];
 
@@ -36,12 +37,16 @@ export function useRemovalSentence(): (taken: Taken | 'untold') => string | null
 
 /** Asks the app what taking one folder off the list takes with it, for the question to say. */
 export function useRemovalNote(tellRemovals: TellRemovals): (record: LocalFsHandleRecord) => Promise<string | null> {
+  const t = useTranslations('settingsFolder');
   const sentenceOf = useRemovalSentence();
   return useCallback(
     async (record) => {
       const told = await tellRemovals([[record]]).catch(() => 'untold' as const);
-      return sentenceOf(told === 'untold' ? told : (told.removals[0] ?? 'untold'));
+      const taken = told === 'untold' ? told : (told.removals[0] ?? 'untold');
+      const losing = [record.desktopRootPath, ...(taken === 'untold' ? [] : taken.maps)];
+      const stopsWork = folderHolds.read().some(({ folder }) => losing.includes(folder));
+      return [stopsWork ? t('recentForgetStopsWork') : null, sentenceOf(taken)].filter(Boolean).join(' ') || null;
     },
-    [tellRemovals, sentenceOf],
+    [tellRemovals, sentenceOf, t],
   );
 }

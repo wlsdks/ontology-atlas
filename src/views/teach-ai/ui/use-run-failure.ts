@@ -28,7 +28,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
     const { runtimeId, error, lines } = noAnswer;
     const { kind, detail } = readTalkTrouble(error);
     // Atlas's own mark for a program that ended, or was not started, says nothing to a reader.
-    const said = !detail || kind === 'exited' || lines.some((line) => line.includes(detail)) ? lines : [detail, ...lines];
+    const said = !detail || kind === 'exited' || kind === 'folderLeft' || lines.some((line) => line.includes(detail)) ? lines : [detail, ...lines];
     const raw = said.join('\n') || null;
     switch (kind) {
       case 'limit': return { sentence: t('limit.title'), repair: null, raw };
@@ -40,6 +40,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       }
       case 'unknown': return { sentence: error === '' && lines.length > 0 ? tTeach('unreadAnswer', { agent: nameOfProgram('claude-code') }) : otherwise, repair: null, raw };
       case 'exited':
+      case 'folderLeft':
       case 'talkGone':
       case 'talkElsewhere':
       case 'talkLost': return { sentence: otherwise, repair: null, raw };

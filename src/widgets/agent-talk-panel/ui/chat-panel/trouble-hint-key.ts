@@ -13,7 +13,7 @@ interface TroubleOnCard {
 }
 
 /** Troubles whose own hint says whether New chat is the way. */
-const SAYS_THE_WAY_ON: ReadonlySet<string> = new Set(['auth', 'talkLost']);
+const SAYS_THE_WAY_ON: ReadonlySet<string> = new Set(['auth', 'folderLeft', 'talkLost']);
 
 export function troubleTitleKeyOf({ trouble, program }: Pick<TroubleOnCard, 'trouble' | 'program'>): string {
   if (trouble?.kind === 'auth' && program === 'claude-code') return 'trouble.auth.titleClaude';

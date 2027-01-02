@@ -69,6 +69,8 @@ pub use grants::chosen_folders;
 pub use grants::grant_made_project;
 /// Whether a vault lies in this folder, or is it.
 pub use grants::holds_a_vault_root;
+/// Whether a folder that something works in left the list since it began.
+pub use grants::left_the_list::{FoldersInUse, ListMoment, OffTheList};
 /// Why a code folder was refused, with the newer Atlas that keeps its grant when one does.
 pub use grants::{SourceRefusal, explain_refusal};
 /// Whether a path the caller already resolved lies in a granted folder. It opens nothing.

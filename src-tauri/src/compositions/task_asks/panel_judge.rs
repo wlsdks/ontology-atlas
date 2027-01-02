@@ -22,6 +22,7 @@ use crate::claude_calls::removes_or_moves;
 use crate::command_changes::{ChangedPart, ChangedPlace, changed_places};
 use crate::organization::agent_write::{AgentWrite, PlaceOfJobs, RULES_DIR, judge_agent_write};
 use crate::turn_keeper::{ReceiptsFile, TextThere, text_there};
+use crate::vault::FoldersInUse;
 use crate::workarounds::CommandsHere;
 use crate::workarounds::fix_folders::{PlaceOfFix, inside_fix_roots};
 use crate::{FilesOfACall, Over, ReadsCalls, TextOf};
@@ -47,6 +48,7 @@ pub(super) struct JudgeOfPanel {
     fix: Option<PlaceOfFix>,
     round: Option<RoundRules>,
     hand: Option<PanelHand>,
+    in_use: FoldersInUse,
 }
 
 pub(super) struct NotesOf {
@@ -72,6 +74,10 @@ impl NotesOf {
 
 impl JudgeOfPanel {
     /// `None` for a run that has no tool.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what one opening decided, each of another kind"
+    )]
     pub(super) fn of(
         calls: &'static dyn ReadsCalls,
         asked: &TalkOpenInput,
@@ -80,6 +86,7 @@ impl JudgeOfPanel {
         atlas_server: Option<&str>,
         notes: Option<NotesOf>,
         hand: Option<PanelHand>,
+        in_use: FoldersInUse,
     ) -> Option<Self> {
         let folder = asked.folder.as_named();
         let runs_in = place.folder();
@@ -99,6 +106,7 @@ impl JudgeOfPanel {
             atlas_server: atlas_server.map(|server| calls.in_a_tool(server).into_owned()),
             notes,
             hand,
+            in_use,
             fix: place.fix().cloned(),
             round: match asked.run {
                 TalkRun::OfARound { may_change } => Some(RoundRules {
@@ -526,6 +534,13 @@ impl JudgeOfPanel {
 
 impl JudgesCalls for JudgeOfPanel {
     fn judge(&self, call: &CallToJudge<'_>, limit: TurnLimit) -> Judged {
+        if self.in_use.one_left_the_list() {
+            return Judged {
+                goes: Goes::No(WhyHeldBack::FolderLeftTheList),
+                notes: Vec::new(),
+                may_write: MayWrite::Nothing,
+            };
+        }
         let hand = self.hand.as_ref();
         let server_from = self.calls.server_from(call.server_from);
         if let Some(goes) = hand.and_then(|hand| hand.goes(call, server_from, limit)) {

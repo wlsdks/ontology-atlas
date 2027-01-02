@@ -250,6 +250,11 @@ fn for_the_agent(why: &WhyHeldBack) -> String {
              Go on with the tools that read, and name in your answer what could not be done without this one."
                 .to_owned()
         }
+        WhyHeldBack::FolderLeftTheList => {
+            "The person took this folder off Atlas's list, so nothing more is read, written or run in this \
+             conversation. End here."
+                .to_owned()
+        }
         WhyHeldBack::NotJudged => {
             "Atlas could not tell whether the person's limit lets this go, so it was not done.".to_owned()
         }

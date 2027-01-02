@@ -25,7 +25,9 @@ use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
 use crate::turn_keeper::{RECEIPTS_VARIABLE, ReceiptsFile};
-use crate::vault::{AskedVault, GrantedSource, opened_project};
+use crate::vault::{
+    AskedVault, FoldersInUse, GrantedSource, ListMoment, OffTheList, opened_project,
+};
 use crate::workarounds::CommandsHere;
 use crate::workarounds::fix_folders::{NoFolderOfFix, PlaceOfFix};
 use crate::{
@@ -139,7 +141,12 @@ impl OfTheApp {
     }
 
     pub(crate) fn place(&self, asked: &TalkOpenInput) -> Result<PlaceOfRun, TalkOpenFailure> {
-        self.place_of(&asked.folder, &kind_of(&asked.run))
+        let place = self.place_of(&asked.folder, &kind_of(&asked.run))?;
+        match folders_of(asked, ListMoment::now()).off_the_list() {
+            Some(OffTheList::Vault) => Err(TalkOpenFailure::NoFolder),
+            Some(OffTheList::Code) => Err(TalkOpenFailure::CodeNotOpen),
+            None => Ok(place),
+        }
     }
 
     pub(crate) fn place_of(
@@ -252,6 +259,15 @@ fn connected_code(asked: &TalkOpenInput) -> Option<String> {
         Some(code??.to_string_lossy().into_owned())
     };
     named.or_else(bound).or_else(|| opened_project(folder))
+}
+
+pub(crate) fn folders_of(asked: &TalkOpenInput, since: ListMoment) -> FoldersInUse {
+    let vault = Path::new(asked.folder.as_named());
+    FoldersInUse::since(
+        since,
+        vault,
+        connected_code(asked).as_deref().map(Path::new),
+    )
 }
 
 /// By each name it has: a rule holds for a link only where both do.
@@ -418,6 +434,7 @@ pub(crate) struct OfOpening<'a> {
     pub(crate) conversation: Uuid,
     /// The settings folder of the account that keeps a conversation which goes on.
     pub(crate) account: Option<&'a Path>,
+    pub(crate) in_use: &'a FoldersInUse,
 }
 
 pub(crate) struct Prepared {
@@ -470,6 +487,7 @@ pub(crate) fn prepare(
         atlas_server.as_deref(),
         NotesOf::of(asked, of.conversation, receipts),
         hand,
+        of.in_use.clone(),
     );
     let run = RuledRun {
         program: asked.program.kept().talks(),

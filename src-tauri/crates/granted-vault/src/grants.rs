@@ -18,6 +18,7 @@ use narrowing::covers;
 pub(crate) use narrowing::{ListedBy, ListedFolder, MapCode, TakenOff, place_of};
 use record::{change_record, read_persisted, read_record};
 
+pub(crate) mod left_the_list;
 mod narrowing;
 mod record;
 pub(crate) mod removal;
@@ -51,6 +52,7 @@ pub(crate) struct Registry {
     source_store: Option<PathBuf>,
     /// Whether this launch has read its records, or found that it has none to read.
     is_read: bool,
+    removals: left_the_list::Removals,
 }
 
 /// What the grants say of a folder.
@@ -120,8 +122,11 @@ impl Registry {
     fn admit(&mut self, root: &Path, repo_root: Option<PathBuf>) -> PathBuf {
         let root = comparable(root).to_path_buf();
         if let Some(repo) = repo_root {
-            self.sources.insert(comparable(&repo).to_path_buf());
+            let repo = comparable(&repo).to_path_buf();
+            self.removals.is_granted_anew(&repo);
+            self.sources.insert(repo);
         }
+        self.removals.is_granted_anew(&root);
         self.missing.remove(&root);
         self.vaults.insert(root.clone());
         root
@@ -146,6 +151,7 @@ impl Registry {
     /// Grants a picked code folder (already canonical and past the picker's refusals).
     fn grant_source(&mut self, root: &Path) {
         let root = comparable(root).to_path_buf();
+        self.removals.is_granted_anew(&root);
         self.sources.insert(root.clone());
         self.unrecorded_sources.insert(root);
     }
