@@ -14,12 +14,12 @@ const FOLDER = '/data/sent-pictures';
 const rust = vi.hoisted(() => ({ asked: [] as string[], answer: async (): Promise<TalkPictureOutput> => ({ kind: 'gone' }) }));
 vi.mock('@tauri-apps/api/core', async (original) => ({
   ...await original<typeof import('@tauri-apps/api/core')>(),
-  invoke: invokeOf({
+  invoke: (name: string, input?: unknown) => invokeOf({
     talk_picture: ({ file }) => {
       rust.asked.push(file);
       return rust.answer();
     },
-  }),
+  })(name, input),
 }));
 
 const sent = (number: number, file: string, words = 'Look') => `${words} [Image ${number}]\n\n[Image ${number}]: @"${FOLDER}/${file}.png"`;
