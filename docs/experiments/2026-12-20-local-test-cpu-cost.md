@@ -1,5 +1,5 @@
 ---
-title: Sharing one jsdom window across test files broke 115 files and stalled for 21 min
+title: Sharing one jsdom window between test files broke at least 115 of 713 files
 doc_type: experiment
 status: historical
 area: harness
@@ -57,111 +57,130 @@ environment:
   base_commit: "509786e566bf957084b38886e77e8540209ea0c9"
 ---
 
-# Sharing one jsdom window across test files broke 115 files and stalled for 21 min
+# Sharing one jsdom window between test files broke at least 115 of 713 files
 
-## Question
+## In short
 
-Can the `jsdom` Vitest project share one window and one module graph per
-worker thread (`isolate: false`), as `unit-node` and `contract-node` already
-do, and so cut the CPU a local test run spends setting up a DOM for every
-file? A second question, whether leaving debug information out of
-dependencies in the Rust dev profile saves build CPU, was not reached.
+Each of our 713 interface test files started its own jsdom window, a simulated browser. We wanted to know whether
+sharing one window per worker thread would save processor time. It broke the tests instead. In the one run we made,
+115 files had failed when we stopped it after 21 minutes, while two normal runs took 151.32 s and 141.50 s and
+passed every test.
 
-## Why it mattered
+We changed nothing, so every file kept its own window. Because the run was stopped, 115 is the least that fails, and
+we do not know the full number.
 
-Several agent sessions run tests on one Mac at once, and its fans spin. In
-the 713-file `jsdom` project, environment setup is the largest single item
-in Vitest's own breakdown: 172 to 189 s of summed worker time per run,
-ahead of imports (113 to 120 s). The contract projects dropped from 128 s to
-82 s of CPU when they stopped isolating files, so the same switch looked
-worth trying here.
+## Why we asked
 
-## Method
+Several AI agents worked on this repository at once, all on one Mac, and each ran tests. The Mac's fans could be
+heard.
 
-Every timed run used four Vitest workers (`VITEST_MAX_WORKERS=4`) so that
-both arms compete for the machine alike; wall and CPU (user plus system)
-come from `/usr/bin/time -p`, the per-phase seconds from Vitest's Duration
-line. The 1-minute load was read at the start of each run and ranged from
-7.6 to 14.5, with other sessions working.
+One group of tests had become cheaper by sharing. The files that check our repository's own rules once each started
+from a clean state. When we let them share one, they went from 128 s to 82 s of processor time. Vitest has one
+setting for this, `isolate: false`. The interface tests looked like the next place to use it, since a simulated page
+has to be set up for every one of their files.
 
-1. Baseline: the files under `src/shared/lib` and `src/entities` (332 files
-   across every project), twice; then the whole `jsdom` project, twice, with
-   a JSON report of every test's verdict.
-2. Trial: `isolate: false` on the `jsdom` project only, the whole project in
-   one shuffled file order (seed 1), with the plan to compare each test's
-   verdict to the baseline in up to three orders and move files that fail
-   only when shared to an isolated list.
-3. A text scan of the 713 files for the shapes the shared-context gate
-   (`vitest-shared-context.contract.test.ts`) already refuses in the shared
-   node projects: a replaced module, a stubbed global, a spy, a written
-   environment variable, a written global, a faked clock.
+We also wanted to know whether leaving debug information out of our Rust dependencies makes builds cheaper. We did
+not get to it.
 
-The trial was stopped after 21 minutes, at about two cores, because it was
-the largest load on a Mac whose owner was already hearing the fans. No
-further whole-project run was made.
+## How we tested
 
-## Results
+First we measured the normal setting. We ran 332 files of a smaller part of the code twice, and then all 713
+interface test files twice, and kept the result of every test.
 
-| Run (4 workers) | Wall | CPU | Environment | Import |
+Then we set `isolate: false` for the interface tests alone and ran them all in one shuffled order. The plan was to
+try up to three orders, compare each test with its normal result, and move the files that fail only when they share
+to a list of their own. To be worth a second list of hundreds of files, sharing had to halve the time spent on
+setting up windows.
+
+Every timed run used four Vitest workers. Wall time and processor time come from `/usr/bin/time -p`, and the seconds
+for each phase from the line Vitest prints at the end.
+
+We also searched the text of the 713 files for habits that can leak from one file to the next, such as replacing a
+module, writing a global or faking the clock. An existing check refused these in our test groups that share.
+
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, the Node.js® runtime v24.24.0 and
+Vitest 4.1.12. Other sessions were working beside it. The load over one minute stood between 7.6 and 14.5 when the
+runs started, and we did not sample it while they ran.
+
+## What we found
+
+Sharing failed before its savings could be measured. All 6,226 tests had passed in both normal runs. In the shared
+run, 1,833 tests in 115 files had failed by the time we stopped it. Processor time is that of the whole command, and
+the time for setting up windows is the sum over the four workers:
+
+| Run of all 713 files | Wall time | Processor time | Setting up windows | Tests |
 |---|---|---|---|---|
-| 332-file subset, run 1 | 22.78 s | 88.63 s | 40.92 s | 8.56 s |
-| 332-file subset, run 2 | 16.41 s | 73.70 s | 30.23 s | 5.67 s |
-| `jsdom` isolated, run 1 | 151.32 s | 739.45 s | 189.16 s | 119.60 s |
-| `jsdom` isolated, run 2 | 141.50 s | 691.15 s | 172.52 s | 113.41 s |
-| `jsdom` shared, seed 1 | stopped at 21 min | | | |
+| Own window, run 1 | 151.32 s | 739.45 s | 189.16 s | all passed |
+| Own window, run 2 | 141.50 s | 691.15 s | 172.52 s | all passed |
+| Shared window, one order | stopped at 21 min | not measured | not measured | 1,833 tests in 115 of 713 files failed so far |
 
-All 6,226 `jsdom` tests passed in both isolated runs. Before it was stopped,
-the shared run had reported 115 failing files and 1,833 failing tests; 153
-of those tests failed only after waiting out the 15 s condition ceiling that
-`vitest.setup.ts` sets, which is why the run stalled rather than failed
-fast.
+We stopped it because it was the largest load on a Mac whose fans were already loud, although it kept only about two
+cores busy. Of the failed tests, 153 had waited out the full 15 s that our setup allowed a test to wait for
+something to appear. Such waits probably made the run slow, but we did not check whether they explain all of it.
 
-**Why it fails.** In Vitest 4.1.12 the worker resets its module mocks and
-its evaluated modules between files only when the project isolates; with
-`isolate: false` a module one file replaces with `vi.mock` stays replaced
-for every later file in that thread. 314 of the 713 files replace a module,
-and 413 show at least one of the gate's shapes. Leakage is not confined to
-them: 46 of the 115 failing files show none of those shapes and failed
-because of what an earlier file left behind.
+### Why files break each other
 
-**What sharing could save at best.** If every one of the 300 files without
-a gate shape shared cleanly, which this run did not show, environment setup
-would still run for the other 413, so it could fall by at most about 42%,
-short of the half the trial needed to be worth a second isolated list of
-hundreds of files.
+Take a test file that replaces a module with a fake one through `vi.mock`. Normally Vitest puts the real module back
+before the next file. Its source, in version 4.1.12, does so only when files are isolated. With `isolate: false` the
+fake stays, and every later file in that thread gets it. 314 of the 713 files replace a module.
+
+413 files show at least one of the habits we searched for, but 46 of the 115 failed files show none. We take it that
+something an earlier file left behind broke those. That is an inference, because we did not trace them.
+
+### What sharing could have saved
+
+Setting up windows is the largest item in Vitest's own breakdown of a normal run, at 172 to 189 s summed over the
+workers. Loading modules comes next with 113 to 120 s.
+
+Suppose that all 300 files without a risky habit could share. This run does not show that they can. The other 413
+would still need a window each, so the setup could fall by about 42% at most, which is less than the half we wanted.
 
 ## What we changed
 
-Nothing. `vitest.config.ts` keeps the `jsdom` project isolated, and
-`src-tauri/Cargo.toml` is unchanged: its dev profile already keeps only line
-tables (`debug = "line-tables-only"`), and the further step of dropping
-debug information from dependencies was not measured, so it was not
-adopted.
+Nothing. The interface tests stayed isolated. Our Rust development builds stayed as they were too. For debugging
+they already kept only the line numbers, and we did not measure what leaving those out of the dependencies would
+save.
 
-The next candidate, not run, is a lighter DOM implementation with files
-still isolated, which leaves the module-sharing problem untouched; it needs
-a new dependency and a verdict comparison of every DOM test before it can
-be judged.
+The next idea was a lighter simulated page with every file still isolated, which would avoid the leaks. It needs a
+new dependency and a comparison of every interface test, and we had not tried it when this was written.
 
-## What it does not show
+## What this does not show
 
-- **Only one shared order ran, and not to the end:** the 115 failing files
-  are a lower bound, not the full list, and no order was compared verdict
-  by verdict.
-- **The 42% ceiling is arithmetic,** from file counts, not a measurement of
-  a split configuration.
-- **Load varied** between 7.6 and 14.5 at run starts and was not sampled
-  during runs; the two subset runs differ by 6 s wall for that reason.
-- **The Rust profile question is open:** no clean build was timed.
+- Only one shared order ran, and it did not finish. We never compared it with the normal runs test by test.
+- The 42% is arithmetic on the number of files. We measured no mixed setup.
+- The load changed between runs. The two runs of the smaller part differ by 6 s, and load may be the reason, but we
+  did not sample it during the runs.
+- We timed no Rust build, so that question is open.
+
+## Details
+
+The two runs of the 332 files under `src/shared/lib` and `src/entities`, which hold every kind of test:
+
+| Run | Wall time | Processor time | Setting up windows | Loading modules |
+|---|---|---|---|---|
+| 1 | 22.78 s | 88.63 s | 40.92 s | 8.56 s |
+| 2 | 16.41 s | 73.70 s | 30.23 s | 5.67 s |
+
+Loading modules took 119.60 s and 113.41 s in the two normal runs of all 713 files. The shared run used the shuffle
+seed 1.
+
+The text search looked for a replaced module, a stubbed global, a spy, a written environment variable, a written
+global and a faked clock.
 
 ## Sources
 
-- The four baseline runs' timing output, Vitest Duration lines and JSON
-  verdict reports, and the stopped shared run's log.
-- `vitest.config.ts` (project definitions and the contract projects' 128 s
-  to 82 s note) and Vitest 4.1.12's worker run loop.
-- [The verification contention post](2026-12-20-verification-contention-on-one-mac.md).
+- The output of the four normal runs with Vitest's timing line and a JSON report of every test, and the log of the
+  stopped run. They are not public.
+- `vitest.config.ts` at the commit measured, for the test groups and the 128 s and 82 s; `vitest.setup.ts`, for the
+  15 s; and the worker code of Vitest 4.1.12.
+- [The cost of full checks on the same Mac](2026-12-20-verification-contention-on-one-mac.md).
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT.
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
+
+Text CC BY 4.0; code MIT. Node.js® is a trademark of its owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it said that load made two runs differ by 6 s, and that earlier test files broke 46 files. Neither was measured. Both are inferences.

@@ -207,7 +207,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const mustRead = task !== null && !stands.result && readingOfTask === 'unread' && !isAtWork && !isAsked && changes?.kind === 'read' && changes.landed !== 'whole' && firstToRead !== null;
   const readFirst = mustRead ? <ReadFirstStep key={`read-${task.id}`} files={changes.files.length} checks={rowChecksOf(end?.checks ?? null, changes, true)} onSee={() => file.press(firstToRead)} /> : null;
   // Words that wait for a press come before what Git still needs.
-  const leftOfTask = task && (notes.notes.length > 0 || notes.sentCount !== null) ? <NotesStep key={`notes-${task.id}`} form={stepForm} notes={notes} isAtWork={isAtWork} isAsked={isAsked} /> : (readFirst ?? nextOfTask);
+  const leftOfTask = task && (notes.notes.length > 0 || notes.sentCount !== null) ? <NotesStep key={`notes-${task.id}`} program={task.program} form={stepForm} notes={notes} isAtWork={isAtWork} isAsked={isAsked} /> : (readFirst ?? nextOfTask);
   const isSaidBelow = readFirst !== null && leftOfTask === readFirst && cameHere?.says?.is === 'checks';
   const marks = useResultMarks(isSaidBelow ? null : unreadWords, changes, taskName);
   const subagents = task && agentId ? (

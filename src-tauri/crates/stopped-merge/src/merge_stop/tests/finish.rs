@@ -327,6 +327,7 @@ fn before_git_2_38_a_file_that_holds_its_marks_is_named() {
 #[cfg(unix)]
 #[test]
 fn every_conflict_is_listed_where_a_name_breaks_the_line() {
+    test_folder::allow_names_windows_cannot_have();
     let names = ["a.txt", "b\nx.txt", "c\n#\ta.txt", "z.txt"];
     let before = names.map(|name| (name, COMMON));
     let ours = names.map(|name| Write(name, OURS));

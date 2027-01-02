@@ -1103,7 +1103,7 @@ export async function installDesktopRailRuntime(
           const takes = input.removalTakes ?? {};
           const unionOf = (removed: string[], field: "maps" | "codeFolders") => [...new Set(removed.flatMap((path) => takes[path]?.[field] ?? []))].filter((path) => !removed.includes(path));
           return {
-            removals: removals.map((removed) => ({ maps: unionOf(removed, "maps"), codeFolders: unionOf(removed, "codeFolders"), unchecked: false })),
+            removals: removals.map((removed) => ({ maps: unionOf(removed, "maps"), pausedMaps: [], codeFolders: unionOf(removed, "codeFolders"), unchecked: false })),
             unlisted: input.unlistedGrants === undefined ? 0 : input.unlistedGrants,
             undoLeft: false,
           };
@@ -1582,9 +1582,6 @@ export async function installDesktopRailRuntime(
             const state = (input.runtimeResponses?.probed as { id: string; state: string }[] | undefined)?.find(({ id }) => id === `${String(args.tool)}-acp`)?.state;
             return slow(state === undefined ? { is: "noProgram" } : { is: "program", path: null, version: null, signIn: { is: state === "ready" ? "signedIn" : "signedOut", address: null }, before: null, sameAs: null });
           }
-          // No agent went on without Atlas.
-          case "task_while_closed":
-            return slow({ whileClosed: null });
           case "started_work_list":
           case "started_work_lost":
             return Promise.resolve({ is: "done", value: [] });

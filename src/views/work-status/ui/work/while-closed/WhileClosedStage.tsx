@@ -9,9 +9,10 @@ import { hasEnded, useAgeWords } from '@/widgets/work-monitor';
 import { askedOnScreen } from '../../../model/while-closed/asked-on-screen';
 import { inNeed, meanwhileNow } from '../../../model/while-closed/meanwhile-now';
 import { AXIS_PX, barsOf, ticksOf } from '../../../model/while-closed/time-axis';
+import type { NotAsked } from '../../../model/work/asked-steps';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { workDesk } from '../desk';
-import { sendToAgent, useTroubleWords } from '../left/send-to-agent';
+import { sendToAgent } from '../left/send-to-agent';
 import type { RowStandings } from '../list/use-row-standings';
 import type { TaskRow } from '../open/use-what-is-open';
 import { MeanwhileCard, type MeanwhileAct } from './MeanwhileCard';
@@ -41,8 +42,7 @@ export function WhileClosedStage({ of: { closedAt, openedAt, tasks }, rows, stan
   const t = useTranslations('workStatus.whileClosed');
   const ageWords = useAgeWords();
   const clock = useClockTime(nowMs);
-  const troubleWords = useTroubleWords();
-  const [goingOn, setGoingOn] = useState<Readonly<Record<string, 'sending' | string>>>({});
+  const [goingOn, setGoingOn] = useState<Readonly<Record<string, 'sending' | NotAsked>>>({});
   const span = { fromMs: Date.parse(closedAt), toMs: Date.parse(openedAt) };
 
   const cards = tasks.flatMap((meanwhile) => {
@@ -60,7 +60,7 @@ export function WhileClosedStage({ of: { closedAt, openedAt, tasks }, rows, stan
   const goOn = async ({ key, task }: TaskRow) => {
     setGoingOn((before) => ({ ...before, [key]: 'sending' }));
     const why = await sendToAgent(task, t('goOnWords'), (words) => workDesk.continueTask(key, words));
-    setGoingOn(({ [key]: _sent, ...others }) => (why === null ? others : { ...others, [key]: troubleWords(why) }));
+    setGoingOn(({ [key]: _sent, ...others }) => (why === null ? others : { ...others, [key]: why }));
   };
 
   return (
@@ -84,6 +84,7 @@ export function WhileClosedStage({ of: { closedAt, openedAt, tasks }, rows, stan
               <MeanwhileCard
                 key={row.key}
                 name={nameOf(row)}
+                program={row.task.program}
                 now={now}
                 act={act}
                 isFirst={row.key === firstWaiting}

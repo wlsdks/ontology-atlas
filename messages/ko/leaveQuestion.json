@@ -1,4 +1,10 @@
 {
+  "age": {
+    "seconds": "{seconds}초",
+    "minutes": "{minutes}분",
+    "hours": "{minutes, plural, =0 {{hours}시간} other {{hours}시간 {minutes}분}}",
+    "days": "{days}일"
+  },
   "title": "변경사항을 버릴까요?",
   "body": "저장하지 않은 변경사항이 있어요. 정말 나갈까요?",
   "keepEditing": "계속 편집",

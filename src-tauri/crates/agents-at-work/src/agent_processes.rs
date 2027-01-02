@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Instant, SystemTime};
 
 use atlas_contract::{Reading, Why};
+use confined_files::is_same_folder;
 #[cfg(any(test, feature = "test-hooks"))]
 use machine_facts::Listing;
 use machine_facts::{AgentTool, Known, ProcessFacts, ProcessTable, self_and_ancestors};
@@ -218,6 +219,14 @@ pub fn of_now(agents: Known<Agents>) -> Option<Vec<AgentProcess>> {
     }
 }
 
+/// Whether an agent that `command` starts has `folder` as its own.
+pub fn stands_in(agents: &[AgentProcess], command: &str, folder: &Path) -> bool {
+    let tool = AgentTool::started_by(command);
+    agents.iter().any(|agent| {
+        agent.stands_here && Some(agent.tool) == tool && is_same_folder(&agent.folder, folder)
+    })
+}
+
 /// What a read on this system answers before any is made: whether it has a source at all.
 pub const fn source_reading() -> Reading {
     if cfg!(any(target_os = "macos", target_os = "linux")) {
@@ -257,6 +266,18 @@ mod tests {
             at_work: vec![codex],
             left: vec![],
         }
+    }
+
+    #[test]
+    fn an_agent_stands_in_its_own_folder_and_not_where_a_command_of_it_runs() {
+        let mut agents = agents().at_work;
+        let repo = Path::new("/repo");
+        assert!(stands_in(&agents, "codex", repo));
+        assert!(!stands_in(&agents, "claude", repo));
+        assert!(!stands_in(&agents, "another", repo));
+        assert!(!stands_in(&agents, "codex", Path::new("/repo/task")));
+        agents[0].stands_here = false;
+        assert!(!stands_in(&agents, "codex", repo));
     }
 
     fn codex_in(folder: &Path, runs: &[(u32, u32)]) -> Arc<ProcessTable> {

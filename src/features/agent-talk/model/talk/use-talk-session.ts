@@ -25,13 +25,12 @@ import { hasVaultMcpServer } from '../runtime-wiring/vault-mcp-server';
 import type { TalkSessionChoices } from '../session-choices/talk-session-choices';
 import { modeKeepsGate } from '../session-choices/mode-safety';
 import { pickAhead, talkPickedAhead, usePickedAhead } from '../session-choices/picked-ahead';
-import { readTalkTrouble } from '../trouble/talk-trouble';
 import { chosenInTalk, keepChosenInTalk, rememberedEffort, rememberedModel, rememberEffort, rememberModel } from '../session-choices/remembered-choices';
 import { withoutErrorEcho } from '../trouble/error-echo';
 import { isSameTrouble } from '../trouble/talk-trouble';
 import { turnEventsSnapshot, type TalkTurnCompletion, type TalkTurnStart, type ActiveTurn, type PastTurn } from '../turns/talk-turn';
 import { cutOffAllowedCalls, forgetEndedCalls, noteAllowedCall, type AllowedCalls } from '../turns/allowed-calls';
-import { earlyEnds, withEndedEarlyMarks } from '../turns/ended-early';
+import { earlyEnds, markOfFailure, withEndedEarlyMarks } from '../turns/ended-early';
 import { beginOwnTurn, endOwnTurn, NotSent, sendTurn, type TurnClient, type TurnSendSession } from '../turns/send-turn';
 import { settleCall, TERMINAL_TOOL_STATES } from '../turns/settled-call';
 import { turnTakesUndo } from '../turns/turn-undo';
@@ -47,7 +46,7 @@ import { forPanelOf, latestOf, type LetsGo, listedIn, NOTICE_OF_KEPT, openTalks,
 import { canOpenWith, instructionsFor, NEEDS_CLAUDE_CODE, talkProgramOf } from './program-of-talk';
 import { beganAgain, failureOfStep, FIX_COMMANDS_ASK, isPlanStep, modelStandsIn, noticesOfStep, NOT_KEPT, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
-import { needsTerminalOf, notBegunFailure, openFailure } from './standing-of-talk';
+import { needsTerminalOf, notBegunFailure, openFailure, wordsOfFailure } from './standing-of-talk';
 import { createTalkLink, type TalkLink } from './talk-link';
 import { CANNOT_GO_ON, type TalkOpened, type TalkOpening, type TalksHere, type TalkWire } from './talk-contract';
 import { followUndo, type UndoFollowed } from './undo-of-talk';
@@ -315,7 +314,7 @@ export function useTalkSession({
     const isCutShort = active.cancelRequested || stopReason === 'session_closed';
     // One stopped in the terminal: nothing here told the person so.
     const isStoppedThere = !isCutShort && stopReason === 'cancelled';
-    const endedEarly = stopReason === 'not_sent' || stopReason === 'not_started' || stopReason === 'not_told' ? null : isCutShort || isStoppedThere ? 'stopped' : outcome === 'failed' ? (failure !== null && readTalkTrouble(failure).kind === 'model' ? 'no-model' : 'failed') : null;
+    const endedEarly = stopReason === 'not_sent' || stopReason === 'not_started' || stopReason === 'not_told' ? null : isCutShort || isStoppedThere ? 'stopped' : outcome === 'failed' ? markOfFailure(failure) : null;
     if (endedEarly) earlyEnds.note(active.start.sessionId, eventsRef.current, active.start.userEventId, endedEarly);
     if (isStoppedThere) markEndedEarly(active.start.sessionId);
     if (outcome === 'completed') setRetriedError(null);
@@ -654,7 +653,7 @@ export function useTalkSession({
     const cutOff = stands === 'ended' ? turns.at(-1)?.id : undefined;
     for (const { id, ended } of turns) {
       const asked = lines.find((line) => line.turn === id && line.body.kind === 'person');
-      const how = ended?.kind === 'failed' ? (ended.by === 'no-such-model' ? 'no-model' : 'failed') : ended?.kind === 'stopped' ? 'stopped' : id === cutOff && ended?.kind === 'not-told' ? 'cut-off' : null;
+      const how = ended?.kind === 'failed' ? markOfFailure(wordsOfFailure(ended.by)) : ended?.kind === 'stopped' ? 'stopped' : id === cutOff && ended?.kind === 'not-told' ? 'cut-off' : null;
       if (asked && how) earlyEnds.note(session, eventsRef.current, asked.id, how);
     }
     markEndedEarly(session);

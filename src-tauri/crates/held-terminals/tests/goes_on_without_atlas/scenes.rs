@@ -20,9 +20,39 @@ use serde_json::json;
 const OWN_PLACE: &str = "HELD_TERMINALS_OWN_PLACE";
 const SOON: Duration = Duration::from_secs(10);
 
+const SCENES: [(&str, fn()); 5] = [
+    (
+        "what_is_drawn_meanwhile_comes_back",
+        what_is_drawn_meanwhile_comes_back,
+    ),
+    (
+        "one_that_is_not_left_whole_is_not_left_at_all",
+        one_that_is_not_left_whole_is_not_left_at_all,
+    ),
+    (
+        "a_taker_that_breaks_off_loses_nothing",
+        a_taker_that_breaks_off_loses_nothing,
+    ),
+    ("a_killed_holder_hangs_up", a_killed_holder_hangs_up),
+    ("what_cannot_be_left_stays", what_cannot_be_left_stays),
+];
+
+/// Called as `cargo test` and cargo-nextest call a test program: with `--list`, or with a part of the names.
 pub(crate) fn play() {
     if let Some(code) = held_terminals::run(std::env::args_os().skip(1)) {
         std::process::exit(code);
+    }
+    let asked: Vec<String> = std::env::args().skip(1).collect();
+    let is_asked = |flag: &str| asked.iter().any(|one| one == flag);
+    // None is ignored.
+    if is_asked("--ignored") {
+        return;
+    }
+    if is_asked("--list") {
+        for (name, _) in SCENES {
+            println!("{name}: test");
+        }
+        return;
     }
     // Holders of an Atlas that runs on this computer are not looked at.
     if std::env::var_os(OWN_PLACE).is_none() {
@@ -31,34 +61,19 @@ pub(crate) fn play() {
             .tempdir_in("/tmp")
             .unwrap();
         let ran = Command::new(std::env::current_exe().unwrap())
+            .args(&asked)
             .env("TMPDIR", place.path())
             .env(OWN_PLACE, "1")
             .status();
         assert!(ran.unwrap().success());
         return;
     }
-    let tests: [(&str, fn()); 5] = [
-        (
-            "what is drawn meanwhile comes back",
-            what_is_drawn_meanwhile_comes_back,
-        ),
-        (
-            "what is not left whole is not left at all",
-            one_that_is_not_left_whole_is_not_left_at_all,
-        ),
-        (
-            "a taker that breaks off loses nothing",
-            a_taker_that_breaks_off_loses_nothing,
-        ),
-        ("a killed holder hangs up", a_killed_holder_hangs_up),
-        (
-            "what cannot be left stays with Atlas",
-            what_cannot_be_left_stays,
-        ),
-    ];
-    for (name, test) in tests {
-        test();
-        println!("test {name} ... ok");
+    let part = asked.iter().find(|one| !one.starts_with("--"));
+    for (name, scene) in SCENES {
+        if part.is_none_or(|part| name.contains(part.as_str())) {
+            scene();
+            println!("test {name} ... ok");
+        }
     }
 }
 
@@ -164,7 +179,7 @@ fn what_is_drawn_meanwhile_comes_back() {
     let (_folder, of) = app_data();
     let go = of.join("go");
     let line = format!(
-        "echo before; while [ ! -e '{}' ]; do sleep 0.05; done; echo meanwhile; read word; echo \"got $word\"; sleep 60",
+        "echo before; while [ ! -e '{}' ]; do sleep 0.05; done; echo meanwhile; read word; echo \"got $word\"; exec sleep 60",
         go.display()
     );
     let mut terminal = Terminal::runs(&line);

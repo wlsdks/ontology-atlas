@@ -17,6 +17,7 @@ use super::{Shared, StartedWork, Talks, Task, title_of};
 use crate::answers::Refusal;
 use crate::branch_name::kept_words;
 use crate::checks_seen::{ChecksSeen, HearsChecks, KeptChecks, ReadsCommands};
+use crate::kept_lines::NamedByAgent;
 use crate::terminals;
 use crate::what_came::{KeptEnd, KeptTurn, ReportAsked, Rest, Settled, WhatCame};
 
@@ -47,7 +48,8 @@ pub enum NotSettled {
 /// One agent of a task.
 pub(super) struct OfTask {
     task: Uuid,
-    folder: PathBuf,
+    /// The command of its agent, and the folder that works in.
+    works: (&'static str, PathBuf),
     talks: Arc<dyn Talks>,
     commands: Option<Arc<dyn ReadsCommands>>,
     /// The terminals, which it goes with, hold it.
@@ -76,6 +78,8 @@ struct Hearing {
     is_elsewhere: bool,
     /// The task's own conversation this terminal said it goes on with.
     conversation: Option<Uuid>,
+    /// A conversation was named in this terminal before.
+    has_named: bool,
     checks: HearsChecks,
 }
 
@@ -93,14 +97,14 @@ const fn milliseconds(at: SaidAt) -> i64 {
 impl OfTask {
     pub(super) fn new(
         task: Uuid,
-        folder: PathBuf,
+        works: (&'static str, PathBuf),
         talks: Arc<dyn Talks>,
         commands: Option<Arc<dyn ReadsCommands>>,
         work: Weak<Shared>,
     ) -> Self {
         Self {
             task,
-            folder,
+            works,
             talks,
             commands,
             work,
@@ -126,6 +130,7 @@ impl OfTask {
             let mut hearing = self.hearing.lock().unwrap_or_else(PoisonError::into_inner);
             hearing.is_elsewhere = talks_in != AgentTalksIn::NotHeard && conversation.is_none();
             hearing.conversation = conversation;
+            hearing.has_named = matches!(talks_in, AgentTalksIn::One(_));
             hearing.turn = turn.map(|(of, kept)| Turn {
                 of,
                 number: Some(kept.number),
@@ -152,6 +157,7 @@ impl OfTask {
             turn,
             is_elsewhere,
             conversation,
+            has_named,
             checks,
         } = &mut *hearing;
         if let Some(commands) = self.commands.as_deref().filter(|_| !*is_elsewhere) {
@@ -165,9 +171,9 @@ impl OfTask {
             |turn: &Option<Turn>, of: &ItemKey| turn.as_ref().is_some_and(|turn| turn.of == *of);
         match &heard.said {
             Said::GoesOnAs { session } => {
-                let id = session.as_ref().and_then(id_of);
-                self.talks_in(id);
-                *conversation = id.and_then(|id| self.as_own_conversation(id));
+                self.talks_in(session.as_ref().and_then(id_of));
+                *conversation = self.own_conversation(session.as_ref(), !*has_named);
+                *has_named |= session.is_some();
                 *is_elsewhere = conversation.is_none();
                 if *is_elsewhere {
                     self.rests(open(turn), &Rest::NotTold, at);
@@ -273,12 +279,25 @@ impl OfTask {
         }
     }
 
-    fn as_own_conversation(&self, session: Uuid) -> Option<Uuid> {
+    /// The first one that an agent names by itself in the terminal it was opened in is the task's: the one it was
+    /// to go on with, or the one it began as it did not find that.
+    fn own_conversation(&self, session: Option<&KeptSession>, is_first: bool) -> Option<Uuid> {
+        let named = NamedByAgent::of(session?)?;
+        let id = named.id;
+        let work = self.work.upgrade()?;
+        let tells_more = |task: &mut Task| {
+            task.program.names_its_conversations() && named.tells_more_than(task.named.as_ref())
+        };
+        if is_first && work.held().find(self.task).is_some_and(tells_more) {
+            work.change(self.task, |task, _| task.named = Some(named));
+        }
+        self.as_own_conversation(id)
+    }
+
+    fn as_own_conversation(&self, id: Uuid) -> Option<Uuid> {
         let work = self.work.upgrade()?;
         let mut held = work.held();
-        held.find(self.task)?
-            .conversations()
-            .find(|own| *own == session)
+        held.find(self.task)?.conversations().find(|own| *own == id)
     }
 
     /// An answer that was heard shows its conversation, also where Claude Code's own list is not read.
@@ -287,7 +306,7 @@ impl OfTask {
             return;
         };
         work.change(self.task, |task, _| {
-            let only = task.spare.is_none().then_some(task.session);
+            let only = task.spare.is_none().then(|| task.first_conversation());
             if let Some(conversation) = told.or(only) {
                 task.began_in([conversation]);
             }
@@ -328,7 +347,8 @@ fn open(turn: &mut Option<Turn>) -> Option<&mut Turn> {
 /// The end is noted first: whoever is told by the talk that the agent rests finds what came of it.
 impl HearsTalk for OfTask {
     fn opened(&self, terminal: &str) {
-        self.talks.opened(self.task, terminal, &self.folder);
+        let (agent, folder) = &self.works;
+        self.talks.opened(self.task, terminal, agent, folder);
         let first = self.tells_first.lock();
         let first = std::mem::take(&mut *first.unwrap_or_else(PoisonError::into_inner));
         if !first.is_empty() {

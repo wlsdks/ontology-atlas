@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use super::{CAN, HeldTalk, HeldTalks, OfTalk, Whose};
 use crate::compositions::task_asks::panel_run::OfTheApp;
+use crate::compositions::task_asks::program_of_talk::ProgramOfTalk;
 
 /// Hears the agents of every task.
 pub(crate) struct OfTasks {
@@ -22,11 +23,14 @@ pub(crate) struct OfTasks {
 
 impl HeldTalks {
     /// Where the agent works that goes on with a conversation of which nothing is held.
-    fn folder_of_unread(&self, of: &OfTalk) -> Option<PathBuf> {
+    fn place_of_unread(&self, of: &OfTalk) -> Option<(ProgramOfTalk, PathBuf)> {
         let held = self.held();
         let one = held.get(of)?;
         let folder = one.task_folder.clone()?;
-        one.talk.view().lines.is_empty().then_some(folder)
+        let is_unread = one.talk.view().lines.is_empty();
+        one.program
+            .filter(|_| is_unread)
+            .map(|program| (program, folder))
     }
 
     /// What was read of the task's conversation, while its file stands as it did.
@@ -95,8 +99,8 @@ fn goes_on_with(said: &[Heard]) -> Option<(&KeptSession, SaidAt)> {
 }
 
 impl Talks for OfTasks {
-    fn opened(&self, task: Uuid, terminal: &str, folder: &Path) {
-        self.talks.opened(task, terminal, folder);
+    fn opened(&self, task: Uuid, terminal: &str, agent: &str, folder: &Path) {
+        self.talks.opened(task, terminal, agent, folder);
     }
 
     fn hear(
@@ -107,10 +111,10 @@ impl Talks for OfTasks {
         now: Instant,
     ) -> Option<Instant> {
         if let Some((session, began)) = goes_on_with(&said)
-            && let Some(folder) = self
+            && let Some((program, folder)) = self
                 .talks
-                .folder_of_unread(&OfTalk::new(Whose::Task(task), terminal))
-            && let Some((mut before, _)) = self.app.said_in_task(session, &folder)
+                .place_of_unread(&OfTalk::new(Whose::Task(task), terminal))
+            && let Some((mut before, _)) = self.app.said_in_task(program, session, &folder)
         {
             // Its file may hold the first message of this run by now, which the run itself tells.
             before.retain(|one| one.at < began);

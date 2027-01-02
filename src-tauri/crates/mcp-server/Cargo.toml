@@ -103,7 +103,7 @@ differential-inputs = []
 # Outside input in random pieces.
 proptest = "1"
 mcp-server = { path = ".", features = ["test-hooks"] }
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 test-git-settings = { path = "../test-git-settings" }
 
 [lints]

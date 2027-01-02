@@ -1,12 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import type { DidMeanwhile, WhileClosed } from '@/shared/contract/task-asks';
+import { invokeOf } from '@/tests/helpers/fake-operations';
 
-const answer = vi.hoisted(() => ({ whileClosed: null as WhileClosed | null, asked: 0, fails: false }));
-vi.mock('@/shared/lib/atlas-client/call', () => ({ call: async () => {
-  answer.asked += 1;
-  return answer.fails ? { kind: 'failed' } : { kind: 'ok', value: { whileClosed: answer.whileClosed } };
-} }));
+const answer = { whileClosed: null as WhileClosed | null, asked: 0, fails: false };
+const invoke = vi.hoisted(() => vi.fn<(command: string, input?: unknown) => Promise<unknown>>());
+vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 const kept = vi.hoisted(() => new Map<string, unknown>());
 vi.mock('@/shared/lib/preferences/preference-storage/browser-storage', () => ({ readStoredJson: (key: string) => kept.get(key), writeStoredJson: (key: string, value: unknown) => Boolean(kept.set(key, value)) }));
 
@@ -23,6 +22,13 @@ beforeEach(() => {
   kept.clear();
   forgetWhileClosed();
   Object.assign(answer, { whileClosed: null, asked: 0, fails: false });
+  invoke.mockImplementation(invokeOf({
+    task_while_closed: () => {
+      answer.asked += 1;
+      if (answer.fails) return { refused: { code: 'deadline-passed', class: 'not-now', retry: { kind: 'ask' } } };
+      return { whileClosed: answer.whileClosed };
+    },
+  }));
 });
 
 it('tells a page of several tasks, the one task itself, and nothing where nothing happened', () => {

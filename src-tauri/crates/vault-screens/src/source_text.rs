@@ -290,6 +290,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_backslash_in_a_name_asked_for_is_a_letter_and_never_a_folder() {
+        tempfile::allow_names_windows_cannot_have();
         let vault = Vault::new();
         let sources = vault.folder.join("vault/sources");
         std::fs::create_dir(sources.join("x")).unwrap();

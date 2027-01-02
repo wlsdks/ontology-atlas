@@ -2,6 +2,7 @@
 
 use std::sync::Mutex;
 
+use agent_programs::Codex;
 use agent_talk::{
     Ended, FailedBy, Heard, ItemKey, LastWords, Part, PartPlace, RunsOn, Said, SaidAt,
 };
@@ -9,6 +10,7 @@ use terminal_host::HearsTalk;
 
 use machine_calls::process_key::ProcessKey;
 
+use super::another_agent::{CODEXS_FILE, NAMED};
 use super::ends::{agent_of, works};
 use super::*;
 use crate::report::AgentTold;
@@ -30,6 +32,8 @@ exit 0
 struct Files {
     hold: Mutex<Vec<Heard>>,
     told: Mutex<Vec<String>>,
+    /// The program, the conversation and the name of the file that was looked for.
+    asked: Mutex<Vec<String>>,
 }
 
 fn told(said: &Said) -> String {
@@ -42,7 +46,7 @@ fn told(said: &Said) -> String {
 }
 
 impl Talks for Files {
-    fn opened(&self, _: Uuid, _: &str, _: &Path) {}
+    fn opened(&self, _: Uuid, _: &str, _: &str, _: &Path) {}
 
     fn hear(&self, _: Uuid, _: &str, said: Vec<Heard>, _: Instant) -> Option<Instant> {
         let said = said.iter().map(|heard| told(&heard.said));
@@ -50,7 +54,11 @@ impl Talks for Files {
         None
     }
 
-    fn said_until_now(&self, _: KeptConversation<'_>) -> Vec<Heard> {
+    fn said_until_now(&self, one: KeptConversation<'_>) -> Vec<Heard> {
+        let file = one.file.and_then(Path::file_name);
+        let file = file.map_or_default(|file| file.to_string_lossy());
+        let asked = format!("{} {} {file}", one.agent, one.id);
+        self.asked.lock().unwrap().push(asked);
         std::mem::take(&mut self.hold.lock().unwrap())
     }
 
@@ -114,6 +122,7 @@ impl Desk {
         let files = Arc::new(Files {
             hold: Mutex::new(said),
             told: Mutex::default(),
+            asked: Mutex::default(),
         });
         self.work.tell_talks(files.clone());
         files
@@ -260,6 +269,25 @@ fn what_the_service_gave_up_on_and_what_had_nothing_to_do_are_told_apart() {
 }
 
 #[test]
+fn an_agent_that_names_its_conversation_goes_on_with_that_one() {
+    let mut desk = Desk::with_codex();
+    let id = desk.started_with(&Codex, "fix login").id;
+    desk.wait_for_name(id);
+    let ends = || desk.work.ends().unwrap();
+    until(|| ends().len() == 1, || format!("{:?}", ends()));
+    desk.closes();
+    let files = desk.opens_again(Vec::new());
+    assert_eq!(desk.only_one_did(), DidMeanwhile::Rested {});
+    let row = desk.work.list().unwrap().remove(0);
+    assert_eq!(
+        (row.program, row.session.to_string(), row.terminals[0].agent),
+        ("codex", NAMED.into(), Some(Agent::Running))
+    );
+    let asked = files.asked.lock().unwrap().clone();
+    assert_eq!(asked, [format!("codex {NAMED} {CODEXS_FILE}")]);
+}
+
+#[test]
 fn a_task_without_a_file_is_still_at_work() {
     let mut desk = Desk::with_agents_at_work();
     let id = desk.open("fix login");
@@ -318,7 +346,7 @@ fn holder_of(root: &Path) -> rustix::process::Pid {
         (hash ^ u32::from(*byte)).wrapping_mul(0x0100_0193)
     });
     let listed = std::process::Command::new("/usr/bin/pgrep")
-        .args(["-f", &format!("atlas-held-{hash:08x}-")])
+        .args(["-f", &format!("atlas-{hash:08x}-")])
         .output()
         .unwrap();
     let pid = String::from_utf8(listed.stdout).unwrap();

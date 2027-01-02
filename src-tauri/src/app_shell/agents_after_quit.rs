@@ -6,7 +6,6 @@ use std::sync::{Mutex, PoisonError};
 #[cfg(unix)]
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
 use started_work::StartedWork;
 use tauri::{AppHandle, Manager, RunEvent};
 use terminal_host::Terminals;
@@ -16,16 +15,6 @@ use terminal_host::Terminals;
 const ASKS_AGAIN_AFTER: Duration = Duration::from_secs(2);
 #[cfg(unix)]
 const ASKS_AGAIN_AT_LEAST_EVERY: Duration = Duration::from_secs(30);
-
-/// What the person chose in Settings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum AgentsAfterQuit {
-    #[default]
-    Ask,
-    GoOn,
-    Stop,
-}
 
 #[derive(Debug, Clone, Copy, Default)]
 enum Answer {
@@ -58,14 +47,14 @@ impl AnsweredAtQuit {
         self.is(Answer::Open);
     }
 
-    fn goes_on(&self, usual: AgentsAfterQuit, is_restart: bool) -> bool {
+    fn goes_on(&self, usual: Option<bool>, is_restart: bool) -> bool {
         let answer = *self.0.lock().unwrap_or_else(PoisonError::into_inner);
         is_restart
             || match answer {
                 Answer::GoOn => true,
                 Answer::Stop => false,
-                Answer::NotAsked => usual == AgentsAfterQuit::GoOn,
-                Answer::Open => usual != AgentsAfterQuit::Stop,
+                Answer::NotAsked => usual == Some(true),
+                Answer::Open => usual != Some(false),
             }
     }
 }
@@ -84,12 +73,13 @@ pub(crate) fn leave_or_end(app: &AppHandle, event: &RunEvent) {
     super::terminal::end_all(&app.state::<Terminals>());
 }
 
-fn usual_of(app: &AppHandle) -> AgentsAfterQuit {
-    let chosen = super::closed_window::agents_after_quit(app);
+/// As the person chose in Settings. `None` where each quit asks.
+fn usual_of(app: &AppHandle) -> Option<bool> {
+    let chosen = super::closed_window::agents_go_on(app);
     // A page asks only about what it knows runs, and these were left running on purpose.
     #[cfg(unix)]
-    if chosen == AgentsAfterQuit::Ask && app.state::<StartedWork>().has_come_back_unseen() {
-        return AgentsAfterQuit::GoOn;
+    if chosen.is_none() && app.state::<StartedWork>().has_come_back_unseen() {
+        return Some(true);
     }
     chosen
 }
@@ -150,16 +140,16 @@ mod tests {
     #[test]
     fn the_answer_of_this_quit_counts_before_the_choice_and_a_restart_before_both() {
         let answered = AnsweredAtQuit::default();
-        assert!(!answered.goes_on(AgentsAfterQuit::Ask, false));
-        assert!(!answered.goes_on(AgentsAfterQuit::Stop, false));
-        assert!(answered.goes_on(AgentsAfterQuit::GoOn, false));
+        assert!(!answered.goes_on(None, false));
+        assert!(!answered.goes_on(Some(false), false));
+        assert!(answered.goes_on(Some(true), false));
         answered.stop();
-        assert!(!answered.goes_on(AgentsAfterQuit::GoOn, false));
-        assert!(answered.goes_on(AgentsAfterQuit::Stop, true));
+        assert!(!answered.goes_on(Some(true), false));
+        assert!(answered.goes_on(Some(false), true));
         answered.go_on();
-        assert!(answered.goes_on(AgentsAfterQuit::Stop, false));
+        assert!(answered.goes_on(Some(false), false));
         answered.leaves_it_open();
-        assert!(answered.goes_on(AgentsAfterQuit::Ask, false));
-        assert!(!answered.goes_on(AgentsAfterQuit::Stop, false));
+        assert!(answered.goes_on(None, false));
+        assert!(!answered.goes_on(Some(false), false));
     }
 }

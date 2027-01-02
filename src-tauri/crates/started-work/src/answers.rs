@@ -314,6 +314,8 @@ pub enum SetUpEnd {
 pub struct StartedTask {
     /// The id its box was opened with.
     pub id: Uuid,
+    /// The word that starts its agent in a terminal, for good.
+    pub program: &'static str,
     /// The id of its Claude Code session: of the second one where Continue had to go over to it.
     pub session: Uuid,
     /// The top of the repository it was started in.
@@ -531,7 +533,7 @@ pub struct TaskTerminal {
 #[serde(rename_all = "camelCase")]
 pub enum TerminalKind {
     Shell,
-    Claude,
+    Agent,
 }
 
 /// Read from marks a program can forge. It words a row, and decides whether the person's next
@@ -563,6 +565,7 @@ mod tests {
     fn a_task() -> StartedTask {
         StartedTask {
             id: Uuid::nil(),
+            program: "claude",
             session: Uuid::max(),
             repository: "/shop".into(),
             title: "fix".into(),
@@ -617,7 +620,7 @@ mod tests {
             }),
             terminals: vec![TaskTerminal {
                 id: "t".into(),
-                kind: TerminalKind::Claude,
+                kind: TerminalKind::Agent,
                 is_running: true,
                 agent: Some(Agent::Ended { status: 1 }),
                 began_anew: true,
@@ -634,6 +637,7 @@ mod tests {
     fn a_task_as_told() -> serde_json::Value {
         json!({
             "id": "00000000-0000-0000-0000-000000000000",
+            "program": "claude",
             "session": "ffffffff-ffff-ffff-ffff-ffffffffffff",
             "repository": "/shop",
             "title": "fix",
@@ -673,7 +677,7 @@ mod tests {
             "setUp": { "ended": "timedOut", "said": ["last"] },
             "terminals": [{
                 "id": "t",
-                "kind": "claude",
+                "kind": "agent",
                 "isRunning": true,
                 "agent": { "is": "ended", "status": 1 },
             }],

@@ -23,7 +23,7 @@ vault-document = { path = "../vault-document" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 
 [dev-dependencies]
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 
 [lints]
 workspace = true

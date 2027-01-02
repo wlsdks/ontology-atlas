@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use crate::files::{changed_at_nanosecond, changed_since, folded, folds_names};
 use crate::git::{Answer, Git, NoAnswer};
+use crate::last_writer::{LastWriters, WriterMark};
 use crate::looks::{Changed, DISK_LAGS_BY, Known, Look, Looker};
 use crate::merge;
 use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What, WholeCopies};
@@ -60,6 +61,8 @@ pub enum CallWrites {
 pub struct StepDesk {
     pub(crate) settings: Settings,
     indexes: KeptIndexes,
+    last_writers: LastWriters,
+    mark_on: fn(&Path) -> WriterMark,
     folders: Mutex<HashMap<PathBuf, Arc<Mutex<Folder>>>>,
     /// By [`name_of`]. `None` where it cannot be written.
     logs: Mutex<HashMap<String, Option<SharedLog>>>,
@@ -176,6 +179,8 @@ struct Since {
     is_unsure: bool,
     /// The same of these files alone.
     unsure: BTreeSet<String>,
+    /// Those of them that another program wrote last.
+    by_another: BTreeSet<String>,
     /// What the calls that ended in the meantime were given to write.
     ended: Vec<(CallKey, OpenCall)>,
     /// The calls that waited for the look.
@@ -288,10 +293,18 @@ impl StepDesk {
     pub fn new(settings: Settings) -> Self {
         Self {
             indexes: KeptIndexes::inside(settings.indexes.clone()),
+            last_writers: LastWriters::default(),
+            mark_on: WriterMark::on,
             settings,
             folders: Mutex::default(),
             logs: Mutex::default(),
         }
+    }
+
+    /// For a test, which cannot play a program that was installed another way.
+    #[must_use]
+    pub fn with_marks_from(self, mark_on: fn(&Path) -> WriterMark) -> Self {
+        Self { mark_on, ..self }
     }
 
     pub(crate) fn git<'a>(&'a self, top: &'a Path) -> Git<'a> {
@@ -536,6 +549,8 @@ impl StepDesk {
                 unsure.extend(changed.names().filter(is_late).map(str::to_owned));
             }
             if let Ok(changed) = &changed {
+                since.by_another = self.written_by_another(&folder.top, changed).collect();
+                since.unsure.extend(since.by_another.iter().cloned());
                 let asked = folder.open.values_mut();
                 for call in asked.filter(|call| call.runs == Runs::IsAsked) {
                     call.maybe.extend(changed.names().map(str::to_owned));
@@ -555,9 +570,29 @@ impl StepDesk {
             is_late: false,
             is_unsure: false,
             unsure,
+            by_another: BTreeSet::new(),
             ended: Vec::new(),
             let_go: BTreeMap::new(),
         });
+    }
+
+    /// Those that another program wrote after the agent had, or instead of it.
+    fn written_by_another<'a>(
+        &'a self,
+        top: &'a Path,
+        changed: &'a Changed,
+    ) -> impl Iterator<Item = String> + 'a {
+        let gone = changed.texts_gone();
+        changed
+            .files
+            .iter()
+            // A folder that moves leaves the files in it the marks they had.
+            .filter(move |file| !(file.before.is_none() && file.became_one_of(&gone)))
+            .filter(move |file| {
+                let on_disk = top.join(&file.path);
+                self.last_writers.is_another(self.mark_on, &on_disk)
+            })
+            .map(|file| file.path.clone())
     }
 
     fn changed(
@@ -627,12 +662,7 @@ fn steps_of(
         spelled: changed
             .filter(|_| folds_names(&folder.top))
             .map_or_else(HashMap::new, |changed| spelled(&calls, changed)),
-        gone: changed
-            .iter()
-            .flat_map(|changed| &changed.files)
-            .filter_map(StepFile::text_gone)
-            .cloned()
-            .collect(),
+        gone: changed.map_or_else(HashSet::new, Changed::texts_gone),
     };
     let steps = requests.values().map(|of| {
         let Share {
@@ -764,6 +794,9 @@ impl Span<'_> {
                 untold.is_of_others_too(file);
             } else if since.is_late || since.is_unsure || since.unsure.contains(path) {
                 untold.is_unsure_of(file);
+                if since.by_another.contains(path) {
+                    untold.keeps_what_stood_before(file);
+                }
             } else if is_written {
                 files.push(file.clone());
             } else {

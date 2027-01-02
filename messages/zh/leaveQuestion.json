@@ -1,4 +1,10 @@
 {
+  "age": {
+    "seconds": "{seconds} 秒",
+    "minutes": "{minutes} 分钟",
+    "hours": "{minutes, plural, =0 {{hours} 小时} other {{hours} 小时 {minutes} 分钟}}",
+    "days": "{days} 天"
+  },
   "title": "放弃未保存的更改？",
   "body": "有未保存的更改。仍要离开吗？",
   "keepEditing": "继续编辑",

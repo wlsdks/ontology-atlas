@@ -51,20 +51,32 @@ impl OfTheApp {
     /// What was said in a conversation of a task, and as what its file stood then. `None` where nobody can read it.
     pub(crate) fn said_in_task(
         &self,
+        program: ProgramOfTalk,
         session: &KeptSession,
         folder: &Path,
     ) -> Option<(Vec<Heard>, FileState)> {
         // A task brings no server of Atlas.
-        let earlier = self.earlier(ProgramOfTalk::ClaudeCode, session, folder, "")?;
+        let earlier = self.earlier(program, session, folder, "")?;
         let (said, state) = earlier.read();
         Some((said, state?))
     }
 
     /// The same by where the task keeps it, before any hook named the file.
     pub(crate) fn said_until_now(&self, conversation: KeptConversation<'_>) -> Option<Vec<Heard>> {
-        let KeptConversation { home, folder, id } = conversation;
-        let file = (self.conversation_of_task)(home, folder, id)?;
-        let (said, _) = self.said_in_task(&session_of(id, file)?, folder)?;
+        let KeptConversation {
+            agent,
+            home,
+            folder,
+            id,
+            file,
+        } = conversation;
+        let program = ProgramOfTalk::called(agent)?;
+        let file = match file {
+            Some(file) => file.to_path_buf(),
+            None if program.talks().names_its_conversations() => return None,
+            None => (self.conversation_of_task)(home, folder, id)?,
+        };
+        let (said, _) = self.said_in_task(program, &session_of(id, file)?, folder)?;
         Some(said)
     }
 
@@ -132,19 +144,20 @@ impl Reads {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let task = self.work.task(task)?;
-        let home = task
-            .account
-            .as_ref()
-            .map(|account| Path::new(&account.folder));
-        let file = (self.app.conversation_of_task)(home, &task.folder, task.session)?;
-        let session = session_of(task.session, file)?;
-        let earlier = self
-            .app
-            .earlier(ProgramOfTalk::ClaudeCode, &session, &task.folder, "")?;
+        let program = ProgramOfTalk::called(task.program)?;
+        let session = if program.talks().names_its_conversations() {
+            self.work.conversation_it_named(task.id)?
+        } else {
+            let home = task.account.as_ref();
+            let home = home.map(|account| Path::new(&account.folder));
+            let file = (self.app.conversation_of_task)(home, &task.folder, task.session)?;
+            session_of(task.session, file)?
+        };
+        let earlier = self.app.earlier(program, &session, &task.folder, "")?;
         if let Some(held) = self.talks.read_of_task(task.id, earlier.file_state()?) {
             return Some(held);
         }
-        let (said, state) = self.app.said_in_task(&session, &task.folder)?;
+        let (said, state) = self.app.said_in_task(program, &session, &task.folder)?;
         self.talks.hold_of_task(task.id, said, state)
     }
 

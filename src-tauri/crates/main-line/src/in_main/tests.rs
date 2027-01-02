@@ -110,6 +110,7 @@ fn a_squash_is_found_after_main_changed_the_same_file_again() {
 #[cfg(unix)]
 #[test]
 fn a_name_that_reads_as_a_pattern_is_the_name_of_one_file() {
+    tempfile::allow_names_windows_cannot_have();
     let shop = Shop::new();
     shop.git(&["switch", "-q", "topic"]);
     shop.git(&["mv", "a", ":(top)[a]*"]);
@@ -156,6 +157,7 @@ fn a_merge_program_that_only_says_yes_brings_no_work() {
 #[cfg(unix)]
 #[test]
 fn a_name_that_ends_in_a_carriage_return_is_found() {
+    tempfile::allow_names_windows_cannot_have();
     let shop = Shop::new();
     shop.git(&["switch", "-qC", "topic", "main"]);
     std::fs::write(shop.folder().join("a\r"), "text").unwrap();

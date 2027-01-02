@@ -29,6 +29,7 @@ use super::operations::{
     AgentStanding, AskingTerminal, TaskAsk, TaskAsks, TaskAsksItem, TaskAsksSnapshot, TaskTalk,
     newest_of,
 };
+use super::program_of_talk::ProgramOfTalk;
 
 /// Any question of Claude Code can be answered in its terminal too.
 const CAN: Can = Can {
@@ -97,6 +98,8 @@ struct HeldTalk {
     panel: Option<OfOnePanel>,
     /// Where the agent of a task works.
     task_folder: Option<PathBuf>,
+    /// `None` also for an agent whose files nothing here can read.
+    program: Option<ProgramOfTalk>,
     /// When its terminal was held no more, or it was read from its file and never had one.
     let_go_at: Option<Instant>,
     /// Of a task's, which was read from its file before an agent goes on with it.
@@ -124,6 +127,7 @@ impl HeldTalk {
             standing,
             panel,
             task_folder: None,
+            program: None,
             let_go_at: None,
             read_from: None,
             pause: Pause::default(),
@@ -282,9 +286,10 @@ impl HeldTalks {
         Some(taken)
     }
 
-    fn begin(&self, of: OfTalk, folder: &Path) {
+    fn begin(&self, of: OfTalk, program: Option<ProgramOfTalk>, folder: &Path) {
         let mut one = HeldTalk::new(&of, Talk::new(CAN), None);
         one.task_folder = Some(folder.to_path_buf());
+        one.program = program;
         let standing = one.standing.clone();
         // Told under the lock, as every change after it is.
         let mut held = self.held();
@@ -353,8 +358,9 @@ impl HeldTalks {
 }
 
 impl Talks for HeldTalks {
-    fn opened(&self, task: Uuid, terminal: &str, folder: &Path) {
-        self.begin(OfTalk::new(Whose::Task(task), terminal), folder);
+    fn opened(&self, task: Uuid, terminal: &str, agent: &str, folder: &Path) {
+        let program = ProgramOfTalk::called(agent);
+        self.begin(OfTalk::new(Whose::Task(task), terminal), program, folder);
     }
 
     fn hear(&self, task: Uuid, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {

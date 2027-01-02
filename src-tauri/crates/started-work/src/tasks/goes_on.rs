@@ -89,7 +89,7 @@ impl Task {
         let last = last.filter(|last| last.terminal == terminal.id);
         Belongs::Task {
             session: self.session,
-            was_opened_for_an_agent: terminal.kind == TerminalKind::Claude,
+            was_opened_for_an_agent: terminal.kind == TerminalKind::Agent,
             last_agent: last.map(|last| LeftAgent {
                 opened_at: last.opened_at,
                 left_at,
@@ -256,8 +256,11 @@ impl StartedWork {
                 was_opened_for_an_agent,
                 last_agent,
             } => {
-                let id = self.held().came_back_to(session)?.id;
-                let program = was_opened_for_an_agent.then_some(self.settings.program);
+                let (id, program) = {
+                    let mut held = self.held();
+                    let task = held.came_back_to(session)?;
+                    (task.id, was_opened_for_an_agent.then_some(task.program))
+                };
                 let Some(agent) = last_agent else {
                     return Some(Resumes {
                         program,
@@ -278,7 +281,10 @@ impl StartedWork {
     /// Has the agent of a task heard again, and notes what came of the task until now. With it when its
     /// conversation last went on.
     fn hears_again(&self, id: Uuid, agent: &LeftAgent) -> Option<(Resumes, Option<SaidAt>)> {
-        let (folder, account, has_rules, last_turn, talks_in) = {
+        if agent.talks_in == AgentTalksIn::NotHeard {
+            self.looks_for_its_name(id);
+        }
+        let (program, folder, account, has_rules, last_turn, talks_in, file) = {
             let session = self.held().find(id)?.session;
             let standing = self.held.standing(session);
             let mut held = self.held();
@@ -287,30 +293,37 @@ impl StartedWork {
                 task.was_never_cut_off(line);
             }
             task.agent_talks_in = agent.talks_in;
+            let talks_in = match agent.talks_in {
+                AgentTalksIn::NotHeard => {
+                    (!task.has_no_name_yet()).then(|| task.first_conversation())
+                }
+                AgentTalksIn::One(id) => Some(id),
+                AgentTalksIn::OneThatHoldsNothing => None,
+            };
+            let named = (task.named.clone()).filter(|named| Some(named.id) == talks_in);
             (
+                task.program.command(),
                 task.folder.clone(),
                 task.account.clone(),
                 task.runs_with.rules.is_some(),
                 task.last_turn.clone(),
-                // Its first one, as long as no hook was heard.
-                match agent.talks_in {
-                    AgentTalksIn::NotHeard => Some(task.session),
-                    AgentTalksIn::One(id) => Some(id),
-                    AgentTalksIn::OneThatHoldsNothing => None,
-                },
+                talks_in,
+                named.and_then(|named| named.file),
             )
         };
         let said = self.talks.get().zip(talks_in).map(|(talks, id)| {
             talks.said_until_now(KeptConversation {
+                agent: program,
                 home: account.as_ref().map(|account| Path::new(&account.folder)),
                 folder: &folder,
                 id,
+                file: file.as_deref(),
             })
         });
         let until = Until::now(said.unwrap_or_default(), last_turn.as_ref());
         let last_said_at = until.last_said_at();
         let was_open = last_turn.as_ref().is_some_and(KeptTurn::is_open);
-        let of_task = self.of_task(id, &folder);
+        let of_task = self.of_task(id, program, &folder);
         if let Some(of) = &of_task {
             let (turn, unheard) = until.since(SaidAt::epoch_ms(agent.left_at), was_open);
             of.hears_since(agent.talks_in, turn.cloned().zip(last_turn), unheard);
@@ -327,7 +340,7 @@ impl StartedWork {
         let resumes = Resumes {
             program: None,
             talk: of_task.map(|of| Arc::new(of.tells_first(said)) as _),
-            judge: self.judge_of(id, &folder),
+            judge: self.judge_of(id, program, &folder),
             tell: (agent.is_on_the_account).then(|| self.tells_usage(account, agent.opened_at)),
             laid: laid.map(|laid| Arc::new(laid) as _),
             before,

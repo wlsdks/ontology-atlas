@@ -585,6 +585,7 @@ mod planted_programs {
     /// `git` prints the folder with one line feed behind it, and a name may end like a line.
     #[test]
     fn a_submodule_is_found_below_a_folder_whose_name_ends_like_a_line() {
+        tempfile::allow_names_windows_cannot_have();
         let base = TempDir::new("line-end");
         for name in ["carriage\r", "feed\n"] {
             let repo = new_repository(&base, name);

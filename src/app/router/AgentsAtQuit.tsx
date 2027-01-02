@@ -13,7 +13,7 @@ const GLYPH_OF = { waits: 'waits', works: 'works', runs: 'works', rests: 'idle' 
 
 function Row({ row: { name, stands, waitsSinceMs }, nowMs }: { row: GoingOn; nowMs: number }) {
   const t = useTranslations('leaveQuestion.agents.stands');
-  const age = useTranslations('workStatus');
+  const age = useTranslations('leaveQuestion');
   const { key, values } = stepAgeOf(waitsSinceMs ?? nowMs, nowMs, 'quiet').text;
   return (
     <li data-stands={stands} className="flex h-8 items-center gap-2.5 px-3">

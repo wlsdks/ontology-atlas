@@ -5,7 +5,7 @@ const invoke = vi.fn<(command: string, args?: Record<string, unknown>) => Promis
 vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({ nativeInvoke: () => invoke }));
 
 const said = () => invoke.mock.calls.map(([, args]) => args);
-const NOTHING = { schedules: null, isAtWork: false, kept: { terminals: 0, chats: 0, words: false }, installedUpdate: null, endsWithWindow: false, agentsAfterQuit: 'ask', tellsOfWaits: false, tellsOfWorkOverMinutes: null, tellsOfTaskEnds: false, noticesSound: false, keepsAwake: false, comesOut: { forWaits: false, forFailures: false, afterWorkMinutes: null, forNews: false, forShows: false }, language: null, lastRun: null };
+const NOTHING = { schedules: null, isAtWork: false, kept: { terminals: 0, chats: 0, words: false }, installedUpdate: null, endsWithWindow: false, agentsGoOn: null, tellsOfWaits: false, tellsOfWorkOverMinutes: null, tellsOfTaskEnds: false, noticesSound: false, keepsAwake: false, comesOut: { forWaits: false, forFailures: false, afterWorkMinutes: null, forNews: false, forShows: false }, language: null, lastRun: null };
 
 async function page() {
   const { followWhatRustKnows, tellQuitAsks } = await import('./tauri-quit');
@@ -87,7 +87,7 @@ it('says what would be cut off and what the person chose, whenever it changes', 
   know({ language: null });
   const { agentsAfterQuitPreference } = await import('@/shared/lib/preferences/agents-after-quit-preference');
   agentsAfterQuitPreference.write('goOn');
-  await expectSaid({ installedUpdate: '2.20.0', agentsAfterQuit: 'goOn' });
+  await expectSaid({ installedUpdate: '2.20.0', agentsGoOn: true });
   agentsAfterQuitPreference.write('ask');
   closingPreference.write('quit');
   await expectSaid({ installedUpdate: '2.20.0', endsWithWindow: true });

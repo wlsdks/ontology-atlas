@@ -64,7 +64,6 @@ rustix = { version = "1", default-features = false, features = ["time"] }
 [dev-dependencies]
 # This crate with its throwaway accounts, for the tests that open a real console.
 terminal-host = { path = ".", features = ["test-hooks"] }
-tempfile = "3"
 # A program to hand in. The tests alone know which.
 agent-programs = { path = "../agent-programs", features = ["test-hooks"] }
 # The conversation that what is heard becomes.
@@ -73,6 +72,10 @@ turn-engine = { path = "../turn-engine" }
 rule-versions = { path = "../rule-versions" }
 # Outside input in random pieces.
 proptest = "1"
+
+# What ships takes it on the other systems alone.
+[target.'cfg(windows)'.dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true

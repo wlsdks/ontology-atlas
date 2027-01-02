@@ -28,6 +28,8 @@ mod removal_tests;
 mod round_judge;
 mod service_tool;
 mod talks;
+#[cfg(all(test, target_os = "macos"))]
+mod task_on_codex_tests;
 pub(crate) mod unseen;
 
 pub(crate) use kept_talks::folder_of_lines;

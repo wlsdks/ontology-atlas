@@ -52,7 +52,7 @@ function newsForRust() {
       kept: { terminals, chats, words: endingLosesWords() },
       installedUpdate,
       endsWithWindow: closingPreference.read() === 'quit',
-      agentsAfterQuit: agentsAfterQuitPreference.read(),
+      agentsGoOn: { goOn: true, stop: false, ask: null }[agentsAfterQuitPreference.read()],
       tellsOfWaits,
       tellsOfWorkOverMinutes,
       tellsOfTaskEnds,

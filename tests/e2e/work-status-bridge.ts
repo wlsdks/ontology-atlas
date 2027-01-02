@@ -245,12 +245,15 @@ export interface OpenOptions {
   pictures?: Record<string, ProjectPicture>;
   /** The Claude accounts of Atlas's list, whose use of their plans the bar shows; none by default. */
   accounts?: AccountRow[];
+  /** Codex is on this computer too; Claude Code alone by default. */
+  hasCodex?: boolean;
   /** The page's locale; English by default. */
   locale?: "en" | "ko" | "ja" | "zh";
 }
 
 interface InitArgs {
   accounts: AccountRow[];
+  hasCodex: boolean;
   readStatus: SnapshotStatus;
   initial: Row[];
   reads: Activity;
@@ -329,6 +332,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     earlierTalks: options.earlierTalks ?? {},
     talkSteps: options.talkSteps ?? {},
     refs: options.refs ?? refsWith(),
+    hasCodex: options.hasCodex ?? false,
     root: options.root ?? REPO_ROOT,
     pictures: options.pictures ?? {},
     commandLines: options.commandLines ?? {},
@@ -336,7 +340,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, inOtherProject, goesOnAs, mostTerminals, goesOnInFolder, changes, ends, files, compared, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, pictures, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ accounts, hasCodex, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, inOtherProject, goesOnAs, mostTerminals, goesOnInFolder, changes, ends, files, compared, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, pictures, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -871,7 +875,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         const open = tasks.flatMap(({ terminals }) => terminals).filter(({ isRunning }) => isRunning).length;
         if (mostTerminals !== null && open >= mostTerminals) return { is: "refused", why: { is: "tooManyTerminals", most: mostTerminals } };
         const terminal = `again-${String(task)}`;
-        change(String(task), { terminals: [{ id: terminal, kind: "claude", isRunning: true, agent: { is: "running" } }], canContinue: false, cutOff: null, fromEarlierRun: null });
+        change(String(task), { terminals: [{ id: terminal, kind: "agent", isRunning: true, agent: { is: "running" } }], canContinue: false, cutOff: null, fromEarlierRun: null });
         return { is: "done", value: terminal };
       },
       started_work_open_terminal: ({ task }) => {
@@ -990,7 +994,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           if (command === "plugin:event|unlisten") return answer(null);
           if (command === "take_install_link") return answer(null);
           // What Monitor asks when no session is on the page: this computer has Claude Code.
-          if (command === "acp_detect_runtimes") return answer(["claude-acp", "codex-acp"].map(id => ({ id, cliPath: id === "claude-acp" ? "/usr/local/bin/claude" : null })));
+          if (command === "acp_detect_runtimes") return answer(["claude-acp", "codex-acp"].map(id => ({ id, label: id === "claude-acp" ? "Claude Code" : "Codex", cliPath: id === "claude-acp" ? "/usr/local/bin/claude" : hasCodex ? "/usr/local/bin/codex" : null, cliInApp: false })));
           // This page draws no map; a layout is refused as outside the app, with the client's code.
           if (command === "open_vault_layout") return Promise.reject("no-runtime");
           return Promise.reject(new Error(`unstubbed native command: ${command}`));

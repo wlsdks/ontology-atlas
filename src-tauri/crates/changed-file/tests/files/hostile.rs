@@ -64,6 +64,7 @@ fn what_the_caller_says_of_the_origin_is_the_answer() {
 #[cfg(unix)]
 #[test]
 fn a_name_nobody_can_judge_is_withheld() {
+    tempfile::allow_names_windows_cannot_have();
     let shop = Shop::with(&[]);
     for name in ["a:b.ts", "a\\b.ts"] {
         write(shop.task(), name, PLANTED.as_bytes());

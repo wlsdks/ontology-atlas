@@ -10,7 +10,7 @@
 //     synchronous preview (recent sections + how many were folded)
 // Runs as the `predev` step and at the start of `pnpm build`. No runtime dependencies.
 
-import { readFile, writeFile, rm } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { assertOutputsCurrent, assertStorefrontOutputsCurrent } from './generator/freshness-check.mjs';
@@ -123,14 +123,21 @@ async function buildDocsVault({ check = false } = {}) {
     return;
   }
 
-  await writeFile(MANIFEST_OUT, JSON.stringify(manifest), 'utf8');
-  await writeFile(MANIFEST_HEADINGS_OUT, JSON.stringify(headingsBySlug), 'utf8');
-  await writeFile(CONTENT_OUT, JSON.stringify(content), 'utf8');
-  await writeFile(GATEWAY_CONTENT_OUT, JSON.stringify(gatewayContent), 'utf8');
-  await writeFile(GATEWAY_CHANGELOG_OUT, JSON.stringify(gatewayChangelog), 'utf8');
+  await writeWhole(MANIFEST_OUT, JSON.stringify(manifest));
+  await writeWhole(MANIFEST_HEADINGS_OUT, JSON.stringify(headingsBySlug));
+  await writeWhole(CONTENT_OUT, JSON.stringify(content));
+  await writeWhole(GATEWAY_CONTENT_OUT, JSON.stringify(gatewayContent));
+  await writeWhole(GATEWAY_CHANGELOG_OUT, JSON.stringify(gatewayChangelog));
   console.log(
     `[docs-vault] ${docs.length} docs · ${Object.keys(backlinksDetail).length} backlinked · ${Object.keys(tags).length} tags → ${path.relative(ROOT, MANIFEST_OUT)}`,
   );
+}
+
+/** Puts the file in place in one step: a test that reads it while a build runs sees the old one or the new. */
+export async function writeWhole(file, text) {
+  const made = `${file}.${process.pid}.tmp`;
+  await writeFile(made, text, 'utf8');
+  await rename(made, file);
 }
 
 /** Builds the storefront sample vault: only its own manifest/content pair, no public raw copies and no PUBLIC_OUT reset. */
@@ -174,11 +181,11 @@ async function buildStorefrontSample({ check = false } = {}) {
     return;
   }
 
-  await writeFile(STOREFRONT_MANIFEST_OUT, JSON.stringify(manifest), 'utf8');
-  await writeFile(STOREFRONT_HEADINGS_OUT, JSON.stringify(headingsBySlug), 'utf8');
-  await writeFile(STOREFRONT_CONTENT_OUT, JSON.stringify(content), 'utf8');
+  await writeWhole(STOREFRONT_MANIFEST_OUT, JSON.stringify(manifest));
+  await writeWhole(STOREFRONT_HEADINGS_OUT, JSON.stringify(headingsBySlug));
+  await writeWhole(STOREFRONT_CONTENT_OUT, JSON.stringify(content));
   for (const overlay of overlays) {
-    await writeFile(storefrontOverlayOut(overlay.locale), JSON.stringify(overlay), 'utf8');
+    await writeWhole(storefrontOverlayOut(overlay.locale), JSON.stringify(overlay));
   }
   console.log(
     `[docs-vault] storefront sample ${manifest.docs.length} docs → ${path.relative(ROOT, STOREFRONT_MANIFEST_OUT)}`

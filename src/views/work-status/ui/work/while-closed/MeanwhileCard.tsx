@@ -8,8 +8,10 @@ import { ADDED_CLASS, REMOVED_CLASS, StateGlyph, type RowGlyph } from '@/widgets
 import type { AskedOnScreen } from '../../../model/while-closed/asked-on-screen';
 import type { MeanwhileNow } from '../../../model/while-closed/meanwhile-now';
 import { linesOf } from '../../../model/work/changed-parts';
+import type { NotAsked } from '../../../model/work/asked-steps';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { plain } from '../came/SaidText';
+import { useTroubleWords } from '../left/send-to-agent';
 import { useLineFigures } from '../Lines';
 import { ActivityBars } from './ActivityBars';
 import { ScreenAsks } from './ScreenAsks';
@@ -22,6 +24,8 @@ export type MeanwhileAct = 'answer' | 'goOn' | 'see' | 'open';
 
 export interface MeanwhileCardProps {
   name: string;
+  /** The command of its agent. */
+  program: string;
   now: MeanwhileNow;
   act: MeanwhileAct | null;
   /** The press that comes first on the page. */
@@ -36,14 +40,15 @@ export interface MeanwhileCardProps {
   changes: TaskChangesRead | null;
   isBusy: boolean;
   /** Why the press began nothing. */
-  trouble: string | null;
+  trouble: NotAsked | null;
   clock: (atMs: number) => string;
   onAct: () => void;
 }
 
 /** One task on the page of the time without Atlas: what it did along that time, how it stands, and the one press it needs. */
-export function MeanwhileCard({ name, now, act, isFirst, isLow, bars, screen, words, changes, isBusy, trouble, clock, onAct }: MeanwhileCardProps) {
+export function MeanwhileCard({ name, program, now, act, isFirst, isLow, bars, screen, words, changes, isBusy, trouble, clock, onAct }: MeanwhileCardProps) {
   const t = useTranslations('workStatus.whileClosed');
+  const troubleWords = useTroubleWords(program);
   const waits = now.is === 'waits';
   const atMs = 'atMs' in now ? now.atMs : null;
   const stands = now.is === 'works' || now.is === 'left' ? t(`now.${now.is}`) : atMs === null ? t(`now.${now.is}`) : t(`now.${now.is === 'waits' ? 'waitsSince' : `${now.is}At`}`, { time: clock(atMs) });
@@ -79,7 +84,7 @@ export function MeanwhileCard({ name, now, act, isFirst, isLow, bars, screen, wo
       <div className="col-start-2 row-start-1 flex justify-end @min-[56rem]/while-closed:col-start-3">
         {act ? <Button variant={isFirst ? 'primary' : 'outline'} size={isLow ? 'sm' : 'md'} busy={isBusy} className="w-33" data-testid="while-closed-act" data-act={act} onClick={onAct}>{t(`does.${act}`)}</Button> : null}
       </div>
-      {trouble ? <p role="alert" className="col-span-full text-body leading-body text-[color:var(--color-text-primary)]">{trouble}</p> : null}
+      {trouble ? <p role="alert" className="col-span-full text-body leading-body text-[color:var(--color-text-primary)]">{troubleWords(trouble)}</p> : null}
       {waits && !isLow && screen ? <div className="col-span-full min-w-0 pb-2"><ScreenAsks screen={screen} /></div> : null}
     </li>
   );

@@ -28,7 +28,7 @@ export async function openTerminals(page: Page, { count = 1, locale = 'en', widt
   const world = monitorWorld(nowMs, samples);
   const tasks = samples.map((sample, index) => taskOf(nowMs, sample, {
     terminals: [
-      { id: `agent-${index + 1}`, kind: 'claude', isRunning: true, agent: { is: 'running' } },
+      { id: `agent-${index + 1}`, kind: 'agent', isRunning: true, agent: { is: 'running' } },
       { id: `plain-${index + 1}`, kind: 'shell', isRunning: true, agent: null },
     ],
   }));

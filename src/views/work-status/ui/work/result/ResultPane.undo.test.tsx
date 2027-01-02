@@ -124,3 +124,11 @@ it('says why it offers no undo of a file that another task left the same text in
   expect(await screen.findByTestId('work-undo-stays')).toHaveTextContent(/^1 file stays, as Claude Code left the same text in it.*: src\/price\.ts\./);
   expect(screen.queryByTestId('work-undo-changes')).toBeNull();
 });
+
+it('names what the person may have saved while a command ran, as long as it still is changed', async () => {
+  const notToldApart = { ...NONE_LEFT_OUT, unsure: ['src/tax.ts', 'src/gone.ts'] };
+  invoke.now = invokeOf({ agent_changes: () => changesOf([requestOf('first', { files: [fileOf(PRICE)], notToldApart })]) });
+  render(pane());
+  expect(await screen.findByTestId('work-undo-stays')).toHaveTextContent(/: src\/tax\.ts$/);
+  expect(screen.getByTestId('work-undo-changes')).toBeInTheDocument();
+});

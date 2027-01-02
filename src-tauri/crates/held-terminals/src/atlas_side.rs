@@ -183,6 +183,7 @@ fn copied(program: &Path, folder: &Path) -> io::Result<PathBuf> {
 }
 
 /// The next Atlas may be another version, so the name follows from the path by FNV-1a, which stays as it is.
+/// It is short, since the path of a socket is.
 fn prefix(of: &Path) -> String {
     const START: u32 = 0x811c_9dc5;
     const PRIME: u32 = 0x0100_0193;
@@ -190,7 +191,7 @@ fn prefix(of: &Path) -> String {
     let hash = bytes.fold(START, |hash, byte| {
         (hash ^ u32::from(*byte)).wrapping_mul(PRIME)
     });
-    format!("atlas-held-{hash:08x}-")
+    format!("atlas-{hash:08x}-")
 }
 
 /// What an Atlas of the same app data left, a holder each: two where one of them could not be taken before. Each is

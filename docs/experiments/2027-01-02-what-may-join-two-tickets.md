@@ -1,5 +1,5 @@
 ---
-title: "Shared files did not show that two tickets belong together"
+title: "Two work tickets that changed the same files were related in only 10 of 25 cases"
 doc_type: experiment
 status: historical
 area: product
@@ -49,103 +49,142 @@ links:
   - docs/records/decisions/2027-01-02-relations-draws-tickets-in-time-3b6b7ce5-3e49-42ce-9735-63c4ad4aa8a5.md
 ---
 
-# Shared files did not show that two tickets belong together
+# Two work tickets that changed the same files were related in only 10 of 25 cases
 
-## Question
+## In short
 
-What may a picture draw as a line between two work tickets? Not "they changed the same files": a reader called only
-10 of 25 such pairs (40%) a follow-up or a repair, and the bar was 70%. We draw a line where a later ticket replaced
-or removed code lines the earlier one had added. That is a fact of line history; that it means related work is not
-proved.
+A work ticket says what an agent set out to do. In a picture of tickets over time, when may a line join two? That
+both changed the same files is not enough. A reader found only 10 of 25 such pairs (40%) to be a follow-up or a
+repair, and we had asked for 70%.
 
-## Why it mattered
+We now draw a line where a later ticket replaced or removed lines of code that the earlier one had added. That is a
+fact from Git® history. It is not proved that such tickets are related either, because too few of these pairs were
+judged. The reader was a single AI agent, and the tickets came from one repository and five days.
 
-The Relations tab was about to be redrawn as one picture of tickets in time. A line that joins unrelated work
-misleads at a glance.
+## Why we asked
 
-## Method
+Agents write a **ticket** for a piece of work, and Ontology Atlas, our desktop app for work with AI agents, keeps
+them. We were about to draw its tickets as one picture, with time running down. A line that joins unrelated work
+would mislead at a glance.
 
-Both ways ran on this repository's own tickets: 33 over five days, 31 of them merged.
+## How we tested
 
-- **A, shared files.** A script joined each ticket to the one before it that changed the same file, leaving out
-  tests, documents and translations. Each later ticket kept its strongest join, rare files weighing more: 25 pairs.
-  Mixed in were 12 weaker joins drawn at random and 8 pairs with no join.
-- **The reader** was one fresh agent, told neither the rule nor which pairs it had made. From the ticket texts it
-  answered *continues*, *repairs*, *same area* or *unrelated*; the first two count as related.
-- **The bar** came first: at least 14 of 20 joins drawn at random. We judged the 25 strongest instead and kept
-  the 70%.
-- **B, rewritten lines.** From Git® line history: how many code lines that one ticket added did another replace or
-  remove? A prototype script came first, then the engine in the app. B had no bar.
+We tried two rules on our own repository. It had 33 tickets from five days, and 31 of them were merged.
 
-The environment block was read afterwards, on the same machine.
+**Shared files.** A script joined each ticket to the one before it that had changed the same file. Tests, documents
+and translations did not count. Each later ticket kept its strongest join, where a file that few tickets change
+weighs more. That gave 25 pairs. We mixed in 12 weaker joins drawn at random and 8 pairs without a join.
 
-## Results
+One fresh agent read the texts of the tickets. It knew neither the rule nor which pairs the rule had made. For each
+pair it answered that the later ticket continues the earlier one, repairs it, is in the same area or is unrelated.
+The first two count as **related**.
 
-**A failed.** That shared files are too weak a sign is **likely**: one reader, one set of tickets.
+We had set the mark first: at least 14 of 20 joins drawn at random must be related. We then judged the 25 strongest
+joins instead, and kept the 70%.
+
+**Rewritten lines.** From Git history we counted how many lines of code that one ticket had added were later
+replaced or removed by another. A script did this first as a prototype, and then the program in the app. This rule
+had no mark to meet.
+
+**Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and Rust 1.101.0. The reader ran
+`claude-sonnet-5-6` and the main session `claude-opus-5-6`, both at high effort. These facts were read afterwards,
+on the same machine.
+
+## What we found
+
+### Shared files missed the mark
+
+Almost half of the strongest joins led to an unrelated ticket. Each row counts pairs by the reader's answer:
 
 | Pairs | Related | Same area | Unrelated |
 |---|---|---|---|
-| Strongest shared-file join, 25 | 10 (40%) | 3 | 12 |
+| Strongest join by shared files, 25 | 10 (40%) | 3 | 12 |
 | Weaker join, 12 | 2 | 5 | 5 |
 | No join, 8 | 1 | 0 | 7 |
 
-Ten of the 12 unrelated pairs involve T-2, whose commit range holds other tickets' work. Without T-2, 10 of 15 are
-related (67%). We made that cut after seeing the result, so it does not count.
+Shared files are probably too weak a sign, but this was one reader and one set of tickets. Ten of the 12 unrelated
+pairs involve one ticket, T-2, whose range of commits also holds the work of other tickets. Without T-2, 10 of 15
+pairs are related (67%). We made that cut after we had seen the result, so it does not count.
 
-**B gives few lines, each a checkable fact**: T-31 changed 84 of the 1,273 lines T-27 added.
+### Rewritten lines give few joins, each of which can be checked
 
-| | Prototype | Engine |
+Here is one of them:
+
+| | |
+|---|---|
+| Earlier ticket, T-27 | Undo what an agent wrote after a person had answered its question with a key in the terminal (#5590). It added 1,273 lines of code |
+| Later ticket, T-31 | In the same undo, keep a person's words through the moves that an agent made (#5593) |
+| What history shows | T-31 changed 84 of the 1,273 lines |
+
+The prototype and the program in the app nearly agree on how many pairs there are:
+
+| | Prototype | Program in the app |
 |---|---|---|
-| Pairs of any size | 46 | 46 |
-| Pairs of 10 lines or more | 16 | 15 |
-| Also at least 1% of the earlier ticket's lines: drawn | not applied | 11 |
+| Pairs with any rewritten line | 46 | 46 |
+| Pairs with 10 lines or more | 16 | 15 |
+| Of these, also at least 1% of the earlier ticket's lines: drawn | not applied | 11 |
 
-**B is not shown to mean "related" either.** The reader of A had judged six of the prototype's 16 pairs: three
-related, one same area, two unrelated. Both unrelated ones start from T-2 and fall under 1%, but we set the 10 lines
-and 1% after seeing the prototype's counts, so that is no evidence for the rule. Of the engine's 46 pairs, the reader
-had judged ten: seven related, one same area, two unrelated.
+This does not show that the pairs are related. The reader had judged six of the prototype's 16 pairs for the first
+rule: three were related, one was in the same area and two were unrelated. Of the program's 46 pairs, it had judged
+ten: seven related, one in the same area and two unrelated.
 
-**Speed.** The engine's first read of the whole store took 5.8 s in one run and 5.6 s in a later build, in the
-background. Once kept, the answer took 2.5 ms, timed beside the 5.8 s run at a load of 10 to 14.
-
-**Two things were wrong first.**
-
-- *Whose commit.* A merge had put T-1's commits in T-2's range, and the prototype gave them to T-2: 178 added lines
-  for T-1, 19,992 for T-2. Taking the owner from the first-parent line gave 7,679 and 12,506. The cause is **shown**:
-  only that rule changed.
-- *Long lines.* When the first build ran, the store held 41 tickets. Lines from three new ones ran down the window as
-  parallel tubes, the longest 1,460 px. In the designer's copy, 10 of 21 joins were far: over 400 px, or across
-  more than one column.
+Both unrelated pairs among the six start from T-2, and both fall under the 1%. That is no evidence for the limits,
+since we chose the 10 lines and the 1% after we had seen the counts of the prototype.
 
 ## What we changed
 
-- Shared files draw no line. A line needs 10 rewritten lines and 1% of what the earlier ticket added; smaller joins
-  are told on a press.
-- A far join ends in a short arrow with the other ticket's number, at both ends.
+- Shared files draw no line. A line needs 10 rewritten lines and 1% of what the earlier ticket added. Smaller joins
+  are told when a person presses a ticket.
+- Where two joined tickets stand far apart, a short arrow at both ends names the other ticket instead of a long
+  line.
 
-Decision `3b6b7ce5-3e49-42ce-9735-63c4ad4aa8a5` records this and what would overturn it: of ten lines the owner looks
-at, more than three join work they call unrelated.
+Decision `3b6b7ce5-3e49-42ce-9735-63c4ad4aa8a5` records this and says what would overturn it. Of ten lines that the
+maintainer looks at, more than three would have to join work that they call unrelated.
 
-## What it does not show
+## What this does not show
 
-- That either line helps anyone. No person was asked or watched.
-- That it holds elsewhere: one repository, five days, and the team that built B chose it.
-- How steady the reader is: one reader per pair, one answer, no second judge. It read many tickets with long lines
-  cut at 500 characters.
-- That B beats A. The judged pairs are few and not drawn at random from B.
-- How often far joins occur: of the 21, 10 were copied by hand from the app's screen.
-- Speed elsewhere. Each time is one run.
+- It does not show that either line helps anyone. No person was asked or watched.
+- One reader gave one answer for each pair, and nobody judged them again. It read many tickets with long lines cut
+  at 500 characters.
+- It does not show that rewritten lines are better than shared files. The judged pairs are few, and they were not
+  drawn at random from that rule.
+- It was one repository and five days, and the team that built the second rule also chose it.
+- We do not know how often joined tickets stand far apart. We looked at 21 joins in the designer's copy of the page,
+  and 10 of them were copied by hand from the app's screen. This is another count than the 11 in the table above. There were 41
+  tickets when the app first drew the picture, and which of them the copy held was not recorded.
 
 The scripts are not in the repository, so no command repeats this.
 
+## Details
+
+**Whose commit it is.** The prototype was wrong at first. A merge had put the commits of T-1 into the range of T-2,
+and the prototype gave them to T-2. So T-1 had 178 added lines and T-2 had 19,992. We then took the owner of a
+commit from the first-parent line, which is a branch's own line of commits. That gave 7,679 and 12,506. Our data
+show the cause, since only that rule changed.
+
+**Long lines.** When the program first ran, the repository had 41 tickets. Lines from three new ones ran down the
+window side by side like tubes, the longest of them 1,460 px. In the designer's copy, 10 of 21 joins were far, which
+means over 400 px or across more than one column.
+
+**Speed.** Each time is one run. The first reading of all tickets took 5.8 s, and 5.6 s in a later build. It runs in
+the background. Once it was kept, an answer took 2.5 ms. That was timed beside the 5.8 s run, at a load of 10 to 14.
+We do not know the speed elsewhere.
+
 ## Sources
 
-- Local files: `joins.py`, `joins-key.json`, `score.py` (A; run again for this post, same counts), `rewrote.py`,
-  `rewrote.json` (prototype), `real-answer.json` (engine), `today.json` (the 21 joins).
-- The lead's transcript: the bar, the reader's brief and 45 answers, both prototype runs, engine timings, far joins.
-- The reader's transcript: its model and what it opened.
-- The decision above; commits `b88cd38295` and `ece889c0ac` (the spec).
+- Files of the trial, which are not public: `joins.py`, `joins-key.json` and `score.py` for shared files (run again
+  for the first version of this post, with the same counts), `rewrote.py` and `rewrote.json` for the prototype,
+  `real-answer.json` for the program in the app, and `today.json` for the 21 joins.
+- The transcript of the main session: the mark, the reader's instructions and 45 answers, both runs of the
+  prototype, the times and the far joins.
+- The reader's transcript: its model and what it opened. Neither transcript is public.
+- #5590 (T-27) and #5593 (T-31), for what the two tickets were about.
+- The decision above, and commits `b88cd38295` and `ece889c0ac` (the plan).
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2027-01-02, except where it names a later day.
 
 Text CC BY 4.0; code MIT. Git® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

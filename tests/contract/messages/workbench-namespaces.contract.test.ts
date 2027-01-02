@@ -53,6 +53,9 @@ const COMPUTER_PIECE = path.join(ROOT, 'src', 'app', 'providers', 'ComputerPanel
 /** The window for a new worktree, fetched at its first press on a screen that is not Work together with its own words. */
 const NEW_WORKTREE_PIECE = path.join(ROOT, 'src', 'app', 'providers', 'NewWorktreePiece.tsx');
 
+/** The Work screen, of which the arrival after a closed time has the tasks read and draws nothing. */
+const WORK_SCREEN = path.join(ROOT, 'src', 'views', 'work-status', 'index.ts');
+
 /** The list of scopes tickets went beyond, which the map fetches as its lens opens together with its own words. */
 const OUTSIDE_LENS_PIECE = path.join(ROOT, 'src', 'views', 'home', 'ui', 'map-panels', 'OutsideLensSeat.tsx');
 
@@ -77,7 +80,7 @@ function screenRoutes(): Map<string, string> {
 }
 
 describe('workbench message namespaces', () => {
-  const layout = readsOf(LAYOUT, new Set([...MAP_PANELS, TALK_PIECE, COMPUTER_PIECE, NEW_WORKTREE_PIECE]));
+  const layout = readsOf(LAYOUT, new Set([...MAP_PANELS, TALK_PIECE, COMPUTER_PIECE, NEW_WORKTREE_PIECE, WORK_SCREEN]));
   const screens = screenRoutes();
 
   it('probe: the walks reach the layout and every screen', () => {

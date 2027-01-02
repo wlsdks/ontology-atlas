@@ -1,5 +1,5 @@
 ---
-title: Does stale Markdown mislead agents?
+title: About 79 of our 461 decision records were overturned, and nothing on them said so
 doc_type: experiment
 status: historical
 area: docs
@@ -39,93 +39,120 @@ links:
   - decision 5b7d268c
 ---
 
-# Does stale Markdown mislead agents?
+# About 79 of our 461 decision records were overturned, and nothing on them said so
 
-## Question
+## In short
 
-Agents read a lot of the repository's own Markdown: rules, briefs, specs,
-decision records. How much of what they read is stale, and does the staleness
-actually lead them wrong?
+AI agents read many documents in our repository before they act, so we counted how much of that text was out of date
+and whether it misled them. Of 461 decision records, about 79 had been overturned by a later one without any mark.
+Of 94 specs, 85 still said "draft", and about 35 were cited as built.
 
-## Why it mattered
+We made the search for decisions warn when a later record changed the one it shows, and gave 56 specs their true
+status. We saw only one case of harm, and the agent noticed it. Cases that nobody noticed cannot be counted, so we
+have not shown that old text costs us much.
 
-The repository keeps its history (decision records are immutable) and many
-plans as specs. If agents act on overturned decisions or on specs that never
-shipped, every later task inherits the error. Deleting history would lose the
-reasons behind decisions, so the question was where to mark staleness instead.
+## Why we asked
 
-## Method
+Our repository keeps its history. A decision record is never edited, even when a later one overturns it, and the
+specs of finished or dropped plans stay. The AI agents that write our code read these pages too. If an agent follows
+one that no longer holds, every task after that starts from the mistake.
 
-An audit of agent session transcripts over 8 days, 2026-12-11 to 2026-12-19:
-232 transcripts. The window was 8 days because transcript retention was 7
-days; retention has since been raised to 30. For each class of file the audit
-counted how often agents touched it and how much output it produced, then
-checked that class for staleness.
+Deleting the old pages would also delete the reasons for our decisions. So we looked for the places where old text
+should be marked.
 
-## Results
+## How we tested
 
-**What agents read** (touches / approximate output):
+We went through the records of 232 agent sessions from 11 to 19 December 2026. The window is that short, 8 days,
+because such records were deleted after 7 days at the time. Our notes do not say why it has 8 days and not 7. For
+each kind of document we counted how often agents opened it and how much text that gave them. Then we checked each
+kind for text that no longer held.
 
-| Class | Touches | Output |
+**Environment.** The machine and the model versions were not recorded.
+
+## What we found
+
+### What the agents read
+
+Agents opened the documents that describe the design, the architecture and the features most often. Specs came
+second in number and gave the most text:
+
+| Kind of document | Times opened | Text, about |
 |---|---|---|
-| Rules and `AGENTS.md` | 668 | ~886 KB |
-| Agent briefs and skills | 72 | ~155 KB |
-| Authority docs | 1,718 | ~3.4 MB |
-| Specs | 1,232 | ~3.5 MB |
-| Records | 464 | ~447 KB |
-| Vault | 78 | ~179 KB |
+| Documents on design, architecture and features | 1,718 | 3.4 MB |
+| Specs | 1,232 | 3.5 MB |
+| Rules for agents | 668 | 886 KB |
+| Decision and change records | 464 | 447 KB |
+| Our own map of the codebase | 78 | 179 KB |
+| Instructions for single agents | 72 | 155 KB |
 
-Among authority docs, the design system had 294 touches and the architecture
-document 262. One spec, the harness self-improvement spec, alone had 271
-touches and about 1 MB. `decisions:find` ran 210 times and a grep over the
-records folder 193 times. The always-loaded instruction set was 19,743 bytes.
+### What was out of date
 
-**Staleness found:**
+The records and the specs were the weak spots. In the documents on design, architecture and features, only 2 paths
+led to files that no longer exist. The instructions for single agents had none.
 
-- Of 461 decision records, about 79 had been overturned by a later record with
-  no marker on the older one. `decisions:find` warned only for numbered ledger
-  entries; records with UUID names got no warning at all.
-- Of 94 specs, 85 said `draft`, and about 35 were cited as shipped.
-  Across specs there were 424 dead file paths and 22 missing `pnpm` commands.
-- Authority docs held 2 real dead paths. Agent briefs and skills held none.
+| Kind | Checked | Out of date |
+|---|---|---|
+| Decision records | 461 | About 79 overturned without a mark |
+| Specs | 94 | 85 still marked "draft". About 35 of the 94 were cited as built |
+| Paths to files in the specs | not given | 424 led nowhere |
+| Our commands named in the specs | not given | 22 no longer exist |
 
-**Observed harm:** one case was caught. The product-planner (then named
-spec-writer) found the "fold into Documents" clause of decision 5b7d268c,
-which a later record had superseded. Five times, agents fixed stale document
-lines in the middle of a task. Any silent influence, where an agent followed a
-stale line and nobody noticed, cannot be measured from transcripts.
+Agents ran our search for decisions, `pnpm decisions:find`, 210 times in those days. It gave a warning only for old
+records that have a number. Newer records are named by a long identifier, and for those it said nothing.
+
+### The one case of harm
+
+When we added a screen to our app, its decision record also said what to do if the screen failed: move its list into
+the Documents view. A later decision replaced that step, but the old record still named it without a hint. An agent
+that plans the product came upon the old step and noticed that it no longer held.
+
+Besides that, agents stopped five times in the middle of another task to correct an old line in a document.
 
 ## What we changed
 
-PR #4690, merged:
+All of this is merged (#4690):
 
-- `decisions:find` now derives "overturned, narrowed or superseded by `<id>`
-  (date)" from later records' Prior field. After the change, 175 of 1,088
-  records carry such a warning.
-- A copy bug that would have hidden every one of those warnings was found and
-  fixed in the same pull request.
-- 56 specs were marked with evidence: 54 `historical` and 2 `superseded`. 27
-  stayed `draft`.
-- The 2 dead paths in authority docs were fixed.
-- Records stay immutable; nothing was deleted.
+- From this change on, the search said that a record was overturned, narrowed or replaced, by which record and when.
+  It worked this out from the later records, so the old ones stayed as they were. After the change, 175 of 1,088
+  records carried such a warning. The audit had counted 461 records. We do not know where the difference comes from.
+- On the way we found a bug that would have hidden each of these warnings, and fixed it.
+- We marked 54 specs as historical and 2 as replaced, each with the evidence. The other 30 drafts stayed as they
+  were. Together that is one more than the 85 of the audit. Specs were added on the same day, which probably
+  explains it.
+- The 2 dead paths were repaired. Nothing was deleted.
 
-## What it does not show
+## What this does not show
 
-- One 8-day window, limited by the old 7-day retention. A longer window may
-  show other patterns.
-- "About 79" overturned records and "about 35" specs cited as shipped are
-  estimates from the audit, not exact counts.
-- The audit counted 461 decision records; after the fix the finder reported
-  1,088 records. The two counts come from different steps, and this post does
-  not reconcile them.
-- Only one case of harm was observed. The audit cannot show how often stale
-  text silently changed an agent's work, so it does not prove that staleness
-  is costly, only that it was common and cheap to mark.
+We saw one case of harm. From the records we cannot tell how often an agent followed an old line without anybody
+noticing. The audit shows that old text was common and cheap to mark, and it does not prove that it was costly.
+
+The numbers "about 79" and "about 35" are estimates. The 461 decision records of the audit and the 1,088 of the
+search come from different steps of the work, and we did not work out the difference.
+
+The window was 8 days. A longer one might show something else. After it, we set the records to be kept for 30 days.
+
+## Details
+
+- The most opened single documents were our design system (294 times) and the description of the architecture (262
+  times). One spec, on how the instructions for agents improve themselves, was opened 271 times and gave about 1 MB
+  of text.
+- Agents also searched the folder of records by hand 193 times.
+- The instructions that every session loads at its start came to 19,743 bytes.
 
 ## Sources
 
-- Agent session transcripts from 2026-12-11 to 2026-12-19 (232 files),
-  summarized in the lead's facts for this post.
-- [PR #4690](https://github.com/wlsdks/ontology-atlas/pull/4690): the
-  `decisions:find` warning, the copy-bug fix and the spec status marks.
-- Decision 5b7d268c, the superseded clause in the one observed case.
+- The records of 232 agent sessions from 11 to 19 December 2026, as the main session summarized them for this post.
+  They are not public.
+- [#4690](https://github.com/wlsdks/ontology-atlas/pull/4690): the warning in the search, the hidden bug and the
+  marks on the specs.
+- Decision 5b7d268c: the step that a later decision had replaced.
+
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-19, except where it names a later day.
+
+Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it said that 27 specs stayed drafts. The merged change (73cbd29c69) leaves 30 of 95 specs marked as drafts: 28 that its own branch held and 2 that `main` had gained meanwhile.

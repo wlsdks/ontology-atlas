@@ -1,4 +1,10 @@
 {
+  "age": {
+    "seconds": "{seconds} s",
+    "minutes": "{minutes} min",
+    "hours": "{minutes, plural, =0 {{hours} h} other {{hours} h {minutes} min}}",
+    "days": "{days, plural, one {# day} other {# days}}"
+  },
   "title": "Discard unsaved changes?",
   "body": "You have unsaved changes. Leave anyway?",
   "keepEditing": "Keep editing",

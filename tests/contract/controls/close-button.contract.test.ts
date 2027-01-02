@@ -3,11 +3,12 @@ import { join, sep } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-/** Closes that are no overlay's: a tab in its strip, two panels that stand in the page, and a search field. */
+/** Closes that are no overlay's: two tabs in their strips, two panels that stand in the page, and a search field. */
 const NOT_AN_OVERLAY = [
   'src/views/docs-vault/ui/header/DocsVaultTabStrip.tsx',
   'src/views/project-detail/ui/now/CapabilityInspector.tsx',
   'src/views/project-detail/ui/now/FoldInspector.tsx',
+  'src/views/work-status/ui/work/while-closed/WhileClosedTab.tsx',
   'src/widgets/git-repository/ui/history/CommitSearch.tsx',
 ];
 

@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use begins_ruled::First;
 
 use agent_talk::program::{Look, TalkProgram};
-use agent_talk::{Order, TurnLimit};
+use agent_talk::{KeptSession, Order, TurnLimit};
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::KernelProcesses;
 use machine_calls::resources::Resources as _;
@@ -293,6 +293,22 @@ impl Terminals {
             account: Some(Arc::new(account)),
             ..Self::default()
         }
+    }
+
+    /// The first conversation that a person began with `program` in `folder` at `since` or later, in milliseconds since
+    /// the epoch, as its own files have it. `None` also for a program that Atlas names the conversations of.
+    pub fn first_begun_in(
+        &self,
+        program: &dyn TalkProgram,
+        folder: &Path,
+        since: i64,
+    ) -> Option<KeptSession> {
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(account) = &self.account {
+            return crate::talk::first_begun_in(program, &account.home, folder, since);
+        }
+        let account = Account::of_this_person()?;
+        crate::talk::first_begun_in(program, &account.home, folder, since)
     }
 
     /// Has the hooks report by `program`, which answers to the options of `hook_relay` as the one beside the app.

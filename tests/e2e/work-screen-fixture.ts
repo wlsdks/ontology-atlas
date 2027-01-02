@@ -13,6 +13,7 @@ export const taskOf = (nowMs: number, sample: SampleSession, patch: Partial<Star
   const id = sample.branch.replaceAll("/", "-");
   return {
     id,
+    program: "claude",
     session: `session-of-${id}`,
     repository: REPO_ROOT,
     title: sample.name,
@@ -27,7 +28,7 @@ export const taskOf = (nowMs: number, sample: SampleSession, patch: Partial<Star
     phase: { is: "ready" },
     leftBefore: [],
     setUp: null,
-    terminals: [{ id: `terminal-${sample.pid}`, kind: "claude", isRunning: true, agent: { is: "running" } }],
+    terminals: [{ id: `terminal-${sample.pid}`, kind: "agent", isRunning: true, agent: { is: "running" } }],
     canContinue: false,
     mayBeHeld: false,
     holdsMessage: false,

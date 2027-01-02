@@ -35,6 +35,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `test-acts` | foundation | shared | Offers and presses an act in a test as the page does it |
 | `test-folder` | foundation | shared | Gives a test a folder of its own, removed when the test ends, and one place for the search index its vaults build |
 | `test-git-settings` | foundation | shared | Keeps the Git settings of the person at the computer out of a test program, and lends tests what is built once |
+| `test-tempfile` | foundation | shared | The temporary folders of tests, which fail a test that leaves a file name Windows cannot have |
 | `turn-door` | foundation | conversations | The local socket by which the agent of one conversation reaches tools of the running app, and the turn each of its calls belongs to |
 | `vault-document` | foundation | vault | Frontmatter, schema, documents, writes, side files, validation, Markdown tree, library and wiki of a vault |
 | `vault-index` | foundation | vault | Rebuildable full-text index of a vault's Markdown files, kept in the OS cache directory |

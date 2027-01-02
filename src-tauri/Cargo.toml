@@ -73,6 +73,7 @@ members = [
   "crates/machine-facts",
   "crates/source-rules",
   "crates/test-folder",
+  "crates/test-tempfile",
   "crates/test-acts",
   "crates/test-git-settings",
   "crates/agent-programs",
@@ -202,7 +203,7 @@ test = false
 tauri-build = { version = "2.8.1", features = [] }
 
 [dev-dependencies]
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "crates/test-tempfile" }
 tauri = { version = "2.13.1", features = ["test"] }
 # Writes the tiny synthetic `pytorch_model.bin` the conversion tests read; candle already uses it.
 zip = { version = "9", default-features = false }
