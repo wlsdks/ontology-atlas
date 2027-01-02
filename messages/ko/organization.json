@@ -754,7 +754,8 @@
       "sheetLabel": "{title} 조직도",
       "unitDiffers": "답이 어긋남",
       "unitLate": "기한 지난 약속 있음",
-      "loose": "아직 소속이 없는 곳"
+      "loose": "아직 소속이 없는 곳",
+      "whichIn": "{unit}의 무엇과 이을까요?"
     },
     "caption": {
       "count": "{type} {count}",

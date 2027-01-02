@@ -754,7 +754,8 @@
       "sheetLabel": "{title} 组织图",
       "unitDiffers": "答案不一致",
       "unitLate": "有逾期的承诺",
-      "loose": "尚未归属的单位"
+      "loose": "尚未归属的单位",
+      "whichIn": "要连接{unit}中的哪一项？"
     },
     "caption": {
       "count": "{type} {count}",

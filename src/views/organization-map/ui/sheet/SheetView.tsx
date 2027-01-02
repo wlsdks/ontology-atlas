@@ -129,11 +129,12 @@ export function SheetView({ sheet, rootPath, documents, read, connections, selec
   const card = (() => {
     if (pick) {
       const choices = choosingIn === null ? [] : choicesOf(choosingIn);
+      const words = choosingIn === null ? pick.words : t('map.sheet.whichIn', { unit: documents.get(choosingIn)?.title ?? '' });
       return (
         <PlaceCard
-          label={pick.words}
+          label={words}
           testId={pick.testId}
-          header={pickLine(pick)}
+          header={pickLine({ ...pick, words })}
         >
           {choices.length > 0 ? (
             <ul data-testid="organization-sheet-choices">

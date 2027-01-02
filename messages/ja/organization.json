@@ -754,7 +754,8 @@
       "sheetLabel": "{title}の組織図",
       "unitDiffers": "答えが食い違っています",
       "unitLate": "期限を過ぎた約束があります",
-      "loose": "まだ所属のない部署"
+      "loose": "まだ所属のない部署",
+      "whichIn": "{unit}のどれとつなぎますか？"
     },
     "caption": {
       "count": "{type} {count}",
