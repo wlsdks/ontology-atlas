@@ -160,15 +160,18 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     return { cols, rows };
   };
 
-  async function openAnother(project: string, { program, hasStartLines }: { program?: Startable; hasStartLines: boolean }) {
+  async function openAnother(project: string, { program, hasStartLines }: { program?: Startable; hasStartLines: boolean }): Promise<string | null> {
     const { start: at, shown } = of(project);
-    if (at === null) return;
+    if (at === null) return null;
     opening.set(project, (opening.get(project) ?? 0) + 1);
     set(project, { isOpening: true, refusal: null });
     const id = await ask(project, openShell(at.id, sizeOf(project, shown)));
     opening.set(project, opening.get(project)! - 1);
     const isOpening = opening.get(project)! > 0;
-    if (id === null) return set(project, { isOpening });
+    if (id === null) {
+      set(project, { isOpening });
+      return null;
+    }
     set(project, { tabs: add(project, id), shown: id, startsIn: hasStartLines ? id : of(project).startsIn, isOpening });
     if (hasStartLines) {
       const stop = terminal(id).onKeyTyped(() => {
@@ -181,6 +184,7 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     if (wantsFocus === project) wantsFocus = null;
     // Since the last look the account may have become one that cannot be read, which the tab then says.
     if (!hasStartLines) void look(project);
+    return id;
   }
 
   function takeStartLines(project: string) {
@@ -250,6 +254,7 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     /** For the word under a project's name. */
     seeStart: (project: string) => (of(project).start === null ? look(project) : seeBranch(project)),
     arrive,
+    /** Answers the terminal; `null` where none opened. */
     openTab: (project: string, program?: Startable) => openAnother(project, { program, hasStartLines: false }),
     /** Runs it in the terminal the start lines stand in. */
     async startHere(project: string, program: Startable) {

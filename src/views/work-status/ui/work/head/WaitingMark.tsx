@@ -1,13 +1,12 @@
 import { cn } from '@/shared/lib/cn';
 
-import { type ListRow, StateGlyph } from '@/widgets/work-monitor';
+import { StateGlyph } from '@/widgets/work-monitor';
 import { useAge } from '@/widgets/work-monitor';
 import { FOCUS_CLASS } from '../work-classes';
 import { useTranslations } from 'use-intl';
 
 /** Who waits longest, in the title bar while the list is folded; a press goes there. `more` others wait too. */
-export function WaitingMark({ name, session, more, nowMs, onPress }: { name: string; session: ListRow; more: number; nowMs: number; onPress: () => void }) {
-  const sinceMs = session.agent.ask?.sinceMs ?? null;
+export function WaitingMark({ name, sinceMs, more, nowMs, onPress }: { name: string; /** `null` where nobody saw it begin. */ sinceMs: number | null; more: number; nowMs: number; onPress: () => void }) {
   return (
     <button
       type="button"

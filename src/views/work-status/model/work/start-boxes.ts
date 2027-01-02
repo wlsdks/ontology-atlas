@@ -27,6 +27,8 @@ export interface StartBox {
   goesOnWith: string | null;
   /** No agent: the text names the branch and is given to nobody. */
   opensTerminalOnly: boolean;
+  /** An agent other than Claude Code, by its id; `null` gives the task to Claude Code. */
+  otherAgent: string | null;
   /** The account of Claude Code for this task alone; `null` takes the one new tasks of the project open on. */
   account: AccountId | null;
   /** The concept of the map it is to change. */
@@ -75,7 +77,7 @@ export const NEW_TASK = 'new';
 const ROW_POLL_MS = 150;
 
 /** What an answer about the box was asked for: once one of them is another, it says nothing of the box. */
-const ASKED_PARTS = ['id', 'text', 'branch', 'startsFrom', 'project', 'goesOnWith', 'opensTerminalOnly', 'account', 'place'] as const;
+const ASKED_PARTS = ['id', 'text', 'branch', 'startsFrom', 'project', 'goesOnWith', 'opensTerminalOnly', 'otherAgent', 'account', 'place'] as const;
 
 /** What a failed task was started with. One with a model and no version had the folder's rules, whatever is usual by now. */
 const rulesOf = ({ model, rules }: StartedTask): ChosenRules | null => {
@@ -85,7 +87,7 @@ const rulesOf = ({ model, rules }: StartedTask): ChosenRules | null => {
 
 /** The box of a new task, or of a failed one with the sentence it was started with. */
 export function boxOf(boxes: BoxesState['boxes'], key: string, task?: StartedTask): StartBox {
-  return boxes[key] ?? { id: key, text: task?.unsent ?? '', takes: null, project: null, branch: null, startsFrom: null, goesOnWith: null, opensTerminalOnly: false, account: task?.account?.id ?? null, place: null, model: task?.model ?? null, rules: task ? rulesOf(task) : null, preview: null, newBranch: null, isStarting: false, refusal: null };
+  return boxes[key] ?? { id: key, text: task?.unsent ?? '', takes: null, project: null, branch: null, startsFrom: null, goesOnWith: null, opensTerminalOnly: false, otherAgent: task?.otherAgent?.id ?? null, account: task?.account?.id ?? null, place: null, model: task?.model ?? null, rules: task ? rulesOf(task) : null, preview: null, newBranch: null, isStarting: false, refusal: null };
 }
 
 /** The ticket of a task that starts: the one its sentence names, else one with that sentence where the person wants tickets. */
@@ -119,14 +121,14 @@ export function createStartBoxes({ link, read, set, taskOf, refresh, newId, asks
   }
 
   /** What was refused goes back to the box over the words written since; a row that holds its sentence keeps it. */
-  function takeBack({ id, text, takes, project, goesOnWith, opensTerminalOnly, account, place, model, rules }: StartBox, refusal: Refusal | null) {
+  function takeBack({ id, text, takes, project, goesOnWith, opensTerminalOnly, otherAgent, account, place, model, rules }: StartBox, refusal: Refusal | null) {
     emptyBox(id);
     if (taskOf(id)) return;
     const written = boxOf(read().boxes, NEW_TASK).text;
-    editBox(NEW_TASK, { id, takes, project, goesOnWith, opensTerminalOnly, account, place, model, rules, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
+    editBox(NEW_TASK, { id, takes, project, goesOnWith, opensTerminalOnly, otherAgent, account, place, model, rules, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
   }
 
-  const requestOf = ({ text, branch, startsFrom, goesOnWith, opensTerminalOnly, account, place, model, rules }: StartBox, repositoryPath: string): StartRequest => ({
+  const requestOf = ({ text, branch, startsFrom, goesOnWith, opensTerminalOnly, otherAgent, account, place, model, rules }: StartBox, repositoryPath: string): StartRequest => ({
     repositoryPath,
     message: startMessage(text, opensTerminalOnly ? null : place),
     branch: goesOnWith === null ? branch : null,
@@ -134,9 +136,7 @@ export function createStartBoxes({ link, read, set, taskOf, refresh, newId, asks
     startsFrom: startsFrom ?? undefined,
     goesOnWith: goesOnWith ?? undefined,
     opensTerminalOnly: opensTerminalOnly || undefined,
-    account: (opensTerminalOnly ? null : account) ?? undefined,
-    model: (opensTerminalOnly ? null : model) ?? undefined,
-    rules: (opensTerminalOnly ? null : rules) ?? undefined,
+    ...(opensTerminalOnly ? {} : otherAgent === null ? { account: account ?? undefined, model: model ?? undefined, rules: rules ?? undefined } : { otherAgent }),
   });
 
   /** The repository each box was last asked about: an answer about another one is not for what the box says now. */

@@ -7,7 +7,8 @@ import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 
 import { PlaceChoice } from '../start-place';
 import { useSecondsSince } from '../use-seconds-since';
-import { AgentChoice } from './AgentChoice';
+import { AgentChoice } from './agent/AgentChoice';
+import type { AgentInstalls } from './agent/use-agent-install';
 import { BranchChoice } from './BranchChoice';
 import { RequestField } from './RequestField';
 import type { WorktreeForm } from './use-worktree-form';
@@ -16,6 +17,9 @@ const PRESS_KEY = { create: 'create', startHere: 'startHere', openTerminal: 'ope
 
 export interface SentenceBoxProps {
   form: WorktreeForm;
+  installs: AgentInstalls;
+  /** The terminal of the project's folder stands under the form. */
+  isOverTerminal: boolean;
   field: RefObject<HTMLTextAreaElement | null>;
   /** The start before this one failed. */
   isAgain: boolean;
@@ -27,7 +31,7 @@ export interface SentenceBoxProps {
 }
 
 /** What the agent should do, and at its foot who does it, on which branch, where, and the press that starts it. */
-export function SentenceBox({ form, field, isAgain, makingSinceMs, uncommittedOf, onPress, nowMs }: SentenceBoxProps) {
+export function SentenceBox({ form, installs, isOverTerminal, field, isAgain, makingSinceMs, uncommittedOf, onPress, nowMs }: SentenceBoxProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const { box, press, isMaking, isWordless, canPress, place, edit } = form;
@@ -54,7 +58,7 @@ export function SentenceBox({ form, field, isAgain, makingSinceMs, uncommittedOf
           <span data-testid="work-box-agent" className="flex h-9 min-w-0 flex-1 items-center gap-1.5 px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]"><AgentMark tool="claudeCode" size="control" />{tool('claudeCode')}</span>
         ) : (
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-            {leadsThere ? null : <AgentChoice form={form} onChosen={writeOn} />}
+            {leadsThere ? null : <AgentChoice form={form} installs={installs} isOverTerminal={isOverTerminal} onChosen={writeOn} />}
             <BranchChoice form={form} uncommittedOf={uncommittedOf} onChosen={writeOn} nowMs={nowMs} />
             {showsPlace ? <PlaceChoice project={place} value={box.place} onChange={(chosen) => edit({ place: chosen })} /> : null}
           </div>

@@ -33,8 +33,8 @@ export function boardAgentOf(row: WorkRow, { nameOf, spellOf, standsOf, asks, ch
   return {
     row,
     name: nameOf(row),
-    waits: isWaiting ? { sinceMs: row.session?.agent.ask?.sinceMs ?? (asked?.askedAt ? Date.parse(asked.askedAt) : null) } : null,
-    goesOn: glyph === null ? null : !isAtRest(row.session, task && { of: task, spell, stands }),
+    waits: isWaiting ? { sinceMs: row.session?.agent.ask?.sinceMs ?? (stands?.is === 'waits' ? stands.sinceMs : null) ?? (asked?.askedAt ? Date.parse(asked.askedAt) : null) } : null,
+    goesOn: glyph === null || stands?.is === 'untold' ? null : !isAtRest(row.session, task && { of: task, spell, stands }),
     doing: task?.phase.is === 'making' ? 'starts' : spell.doing,
     hasFailed: task?.phase.is === 'failed' || stands?.is === 'failed' || row.session?.agent.state === 'failed',
     changedFiles: changes?.kind === 'read' ? changes.total.files : null,

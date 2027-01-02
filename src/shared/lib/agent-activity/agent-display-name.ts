@@ -14,6 +14,9 @@ const KNOWN_AGENT_NAMES: Readonly<Record<string, string>> = {
   'claude-acp': 'Claude Code',
   cursor: 'Cursor',
   antigravity: 'Antigravity',
+  agy: 'Antigravity',
+  copilot: 'GitHub Copilot',
+  opencode: 'OpenCode',
   'ontology-atlas-cli': 'Atlas CLI',
 };
 

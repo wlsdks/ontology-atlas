@@ -65,8 +65,9 @@ export function useNotesSend({ task, paths, isAtWork, isAsked, isElsewhere, onCo
     if (isDone) sentNotes.settle(id, null);
   }, [isDone, id]);
   const isEnded = task !== null && (agentTerminalOf(task) === null || hasEnded(task));
+  // Of another agent nobody knows when its line takes words, nor whether one that opens again got them.
   // Continue would send the message of the start with them, and so begin all of that.
-  const cannotSend = task === null || isElsewhere || (isEnded && (!task.canContinue || task.holdsMessage));
+  const cannotSend = task === null || isElsewhere || task.otherAgent !== null || (isEnded && (!task.canContinue || task.holdsMessage));
   const stands = cannotSend ? ('copy' as const) : isAsked ? ('asked' as const) : isTooLong(text) ? ('too-long' as const) : ('ready' as const);
   const send = () => {
     if (task === null || stands !== 'ready') return;

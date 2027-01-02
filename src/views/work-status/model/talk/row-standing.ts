@@ -2,18 +2,27 @@ import type { AgentStanding, Moment, OpenAsk, TalkStanding, TalkView, TaskAsk } 
 import type { RunningSubagent } from '@/shared/lib/work-status/signals/running-board';
 import { LISTED_WITHIN_MS } from '@/widgets/work-monitor';
 
-
 type RowAsk = Pick<OpenAsk, 'what' | 'askedAt'>;
 
 /** What a task's row says, as the foot of its conversation does. */
 export type RowStanding =
-  | { is: 'works' }
-  /** `ask`: `null` where nothing but the terminal tells what is asked. */
-  | { is: 'waits'; ask: RowAsk | null }
+  /** `drewAtMs`: of an agent that only its terminal tells of, when it last drew there. */
+  | { is: 'works'; drewAtMs?: number | null }
+  /** `ask`: `null` where nothing but the terminal tells what is asked. `told`: the kind an agent other than Claude Code named. */
+  | { is: 'waits'; ask: RowAsk | null; told?: WaitsFor; sinceMs?: number | null }
   | { is: 'done'; atMs: number }
   | { is: 'failed'; atMs: number | null }
   /** `atMs`: `null` where nobody saw when. */
-  | { is: 'stopped'; atMs: number | null };
+  | { is: 'stopped'; atMs: number | null }
+  /** It said that it is at its input line, with nothing to do. */
+  | { is: 'rests' }
+  /**
+   * Nobody can say how it stands. `begins`: it tells of itself and has not yet, so it loads or asks whether to trust the
+   * folder. `left`: its program ended without a word of how it went.
+   */
+  | { is: 'untold'; at: 'begins' | 'runs' | 'left' | 'leftAtOnce'; drewAtMs: number | null };
+
+export type WaitsFor = 'leave' | 'answer' | 'signIn' | 'unsaid';
 
 function standing(stands: TalkStanding, endedAt: Moment | null, ask: RowAsk | null): RowStanding | null {
   const atMs = endedAt === null ? null : Date.parse(endedAt);

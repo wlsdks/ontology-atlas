@@ -11,7 +11,8 @@ import { menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-const GAP = 6;
+/** It clears the foot of the box that its chip stands in. */
+const GAP = 14;
 const WINDOW_EDGE = 16;
 const FIRST_CONTROLS = ['[data-first]', '[role=radio][tabindex="0"]', 'input, button, a'];
 

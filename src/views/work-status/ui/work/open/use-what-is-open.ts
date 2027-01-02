@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { listRowsOf, waitsForPerson, type ListRow, type Monitor, type WorkRow, type WorkRows } from '@/widgets/work-monitor';
+import { listRowsOf, waitingSinceOf, type ListRow, type Monitor, type WorkRow, type WorkRows } from '@/widgets/work-monitor';
 
 import { NEW_TASK } from '../../../model/work/start-boxes';
 import { useTaskAddress } from '../../../model/work/use-task-address';
@@ -21,7 +21,7 @@ export function useWhatIsOpen({ monitor, state, work }: { monitor: Monitor; stat
   const isShown = state.isPlaced || isKnown;
   useEffect(() => () => void workDesk.leave(), []);
   const selectedTask = work.rows.find((row) => row.kind === 'task' && state.takenOffAtMs[row.key] === undefined && row.session !== null && row.session.key === selected?.key)?.key ?? null;
-  const longestWait = work.rows.find((row) => row.kind === 'task' && waitsForPerson(row.session))?.key ?? null;
+  const longestWait = work.rows.find((row) => row.kind === 'task' && waitingSinceOf(row) !== null)?.key ?? null;
   const newest = work.rows.find((row) => row.kind === 'task')?.key ?? NEW_TASK;
   // The first drawing shows it already: a row drawn for another one would slide away under the hand.
   const [lastTask] = useState(readLastTask);

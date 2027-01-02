@@ -761,7 +761,8 @@
       "branchGone": "This branch is not in the repository any more. Choose another branch.",
       "branchOpenHere": "This branch is already open in {folder}, so no worktree can be made for it. Choose another branch.",
       "branchHasTask": "A task already works on this branch. Open it in the list and go on there.",
-      "holdsFiles": "Uncommitted files of this task are still kept. Bring the worktree back, then take the task off the list."
+      "holdsFiles": "Uncommitted files of this task are still kept. Bring the worktree back, then take the task off the list.",
+      "noSuchAgent": "The terminal found no such agent. Check that it is installed, or choose another one."
     },
     "starting": "Starting",
     "lookThere": "Look at its terminal",
@@ -1213,7 +1214,6 @@
       "folderNote": "A folder of several projects works too. Atlas finds them.",
       "enlarge": "Enlarge the terminal",
       "setUp": "Install an agent",
-      "accountOnce": "The account you pick is for this task alone.",
       "terminalAccount": "Terminal account",
       "fiveHour": "5 hours",
       "weekly": "Week",
@@ -1277,7 +1277,9 @@
         "3h": "After 3 hours",
         "1d": "After a day",
         "never": "Never"
-      }
+      },
+      "drewAgo": "output {age} ago",
+      "justClosed": "just closed"
     },
     "newProject": {
       "close": "Close",
@@ -1685,6 +1687,81 @@
       "both": "{sent} sent · {received} received",
       "withOpen": "Wrote with the session you have open",
       "since": "last 15 minutes"
+    }
+  },
+  "otherAgents": {
+    "tells": "Tell you when they end or ask",
+    "looks": "You look whether they ended or ask",
+    "others": "Other agents",
+    "find": "Find by name",
+    "back": "Back",
+    "none": "No agent has that name.",
+    "count": "{count, plural, one {# agent} other {# agents}}",
+    "notHere": "Not on this computer",
+    "terminalAlone": "In a terminal only",
+    "canBeInstalled": "Can take tasks once installed",
+    "byHandOnly": "You run these yourself in the terminal",
+    "missing": "{agent} was not found in your terminal.",
+    "installHere": "Its official install command. A press runs it in the terminal below.",
+    "installElsewhere": "Its official install command. Copy it and run it in a terminal.",
+    "installRuns": "Installing {agent} in the terminal below. Once it is done, it will be picked here.",
+    "installRunsHere": "Installing in the terminal below. Once it is done, it will be picked here.",
+    "installCameToNothing": "No {agent} program was found. See in the terminal below how the install went.",
+    "install": "Install",
+    "installAgain": "Install again",
+    "installing": "Installing",
+    "installOf": "Install {agent}",
+    "guide": "Install guide",
+    "terms": "Terms",
+    "copyCommand": "Copy command",
+    "copied": "Copied",
+    "notCopied": "Could not copy",
+    "openTerminal": "Terminal only",
+    "why": {
+      "termsMayForbid": "Its terms may forbid it, so Atlas does not start it for you.",
+      "termsUnread": "Its terms are not checked yet, so Atlas does not start it for you.",
+      "signInIsItsOwn": "A Google sign-in may not be used outside Gemini, so Atlas does not start it for you.",
+      "notYet": "Atlas cannot give it a task yet."
+    },
+    "byHand": "You can open the new worktree's terminal and run it yourself.",
+    "openCodeAsksNothing": "With its usual settings, OpenCode changes files and runs commands without asking.",
+    "waits": {
+      "leave": "Needs your OK",
+      "answer": "Has a question",
+      "signIn": "Needs sign-in",
+      "unsaid": "Waits in its terminal"
+    },
+    "untold": "State unknown",
+    "left": "Its program closed",
+    "look": {
+      "unknown": "This agent does not say when it is done. Check in the terminal.",
+      "unknownInShort": "Check in the terminal whether it is done.",
+      "left": "Check how far it got",
+      "drew": "Last output",
+      "changed": "Last file change",
+      "justNow": "just now"
+    },
+    "checks": {
+      "unknown": "No way to tell if checks ran",
+      "run": "You can run them now in a new terminal tab.",
+      "ask": "Ask the agent in its terminal."
+    },
+    "stage": {
+      "trust": "If it asks whether to trust this folder, choose in the terminal. It then starts on what you wrote.",
+      "signIn": "Sign in in the terminal. If your message is not there afterwards, copy it and paste it in.",
+      "signedIn": "If your message is not in the terminal, copy it and paste it there.",
+      "copyWords": "Copy message",
+      "again": "Start again",
+      "continue": "Continue",
+      "leftAtOnce": "The program closed right after it opened. Your message and the worktree are still here.",
+      "leftAtOnceOpenCode": "The program closed right after it opened. If this is OpenCode 1, update it to 2. What you wrote and the worktree are still here.",
+      "missing": "The terminal found no {agent} program. What you wrote and the worktree are still here.",
+      "ended": "{agent} closed. Continue opens it again in this worktree.",
+      "endedUnsent": "{agent} closed, and your first message was not sent yet. Continue starts with it.",
+      "rests": "This task is not running now. Continue opens {agent} in this worktree.",
+      "neverBegan": "{agent} has not started in this task, and your message was not kept. Press Continue, then write the task again in the terminal.",
+      "opens": "Opening {agent}",
+      "endedUntold": "{agent} closed without saying it was done. Continue opens it again."
     }
   }
 }

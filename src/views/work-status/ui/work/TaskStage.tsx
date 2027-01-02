@@ -2,7 +2,6 @@ import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyn
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { LeftBehind, RulesUnusable, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
 import { WordsOnShow } from '@/shared/ui/agent-dock/words-on-show';
@@ -10,11 +9,14 @@ import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { isStartUntold, OpenTerminal as LookInTerminal, talkBoxes } from '@/features/talk-box';
 import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
-import { isOpen, stageTerminalOf } from '../../model/work/task-terminals';
+import { stageTerminalOf } from '../../model/work/task-terminals';
 import { isLeftOut, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { wordsOfEnded } from '../../model/talk/talk-place';
 import { agentTerminalOf, hasEnded, pageAsks, runsAgent, StateGlyph, TaskAnswer, useTaskAnswer } from '@/widgets/work-monitor';
 import { AgentsLink } from './AgentsLink';
+import { CopyWords } from './CopyWords';
+import { OtherAgentStage } from './other-agent/OtherAgentStage';
+import { PlaceAction } from './PlaceAction';
 import { RestingRow } from './RestingRow';
 import { RestingStage } from './RestingStage';
 import type { StageLine } from './StageLines';
@@ -27,11 +29,10 @@ import { useEarlierTalk } from './talk/use-earlier-talk';
 import { DeskForm } from './new-worktree/DeskForm';
 import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
 import { namesOf } from './left-behind';
-import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
+import { isFolderAway, lostPlaceOf, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useAccountWords, useRefusalWords, useRulesRefusalWords } from './use-refusal-words';
 import { BeginningTask, WhileBlank } from './BeginningTask';
 import { NextStepFoot } from './left/next-step-row';
-import { BringBack } from './worktree-card/BringBack';
 import { useSecondsSince } from './use-seconds-since';
 import { PassedStrip } from './pass/PassedStrip';
 import { PlainTerminal } from './terminals/PlainTerminal';
@@ -133,7 +134,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const account = hasEnded(task) && !lost && !isElsewhere ? accountWords(task) : null;
   const isSaid = refusal !== null && ((lost !== null && isAboutPlace(refusal)) || (account !== null && (refusal.is === 'account' || account.door === null)) || (refusal.is === 'rules' && task.rules?.refused != null));
   const refused = refusal === null || isSaid ? null : wordsOf(refusal);
-  const mayHaveTalk = agent === null && task.phase.is === 'ready' && lost === null && !isElsewhere && !task.holdsMessage && task.fromEarlierRun !== 'noAgentOpened';
+  const mayHaveTalk = task.otherAgent === null && agent === null && task.phase.is === 'ready' && lost === null && !isElsewhere && !task.holdsMessage && task.fromEarlierRun !== 'noAgentOpened';
   const earlier = useEarlierTalk(mayHaveTalk ? task.id : null);
   const box = useSyncExternalStore(talkBoxes.subscribe, () => talkBoxes.read(task.id));
   const wordsOfAgent = agent !== null && hasEnded(task) ? wordsOfEnded(agentTalk.hears) : null;
@@ -157,6 +158,11 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   if (task.phase.is === 'failed') return <Failed task={task} refused={refused} onChooseTask={desk.openTask} nowMs={nowMs} />;
   if (task.phase.is === 'making') return <Making task={task} />;
   if (task.isWithoutAgent && lost === null) return <OwnTerminal task={task} name={name} refused={refused} desk={desk} onLeave={onLeave} file={file} />;
+  const place = lost && placeWords(task, lost);
+  const placeAction = place && <PlaceAction task={task} place={place} onChooseFolder={onChooseFolder} onTakeOff={() => void desk.takeOff(task.id)} />;
+  const setUp = task.setUp ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null;
+  const leftByTries = task.leftBefore.length > 0 ? <StageStrip testId="work-left-before" text={t('leftBefore')} lines={linesOf(task.leftBefore, { folder: t('folder'), branch: t('branch') })} /> : null;
+  if (task.otherAgent) return <OtherAgentStage task={task} agent={task.otherAgent} name={name} desk={desk} refused={refused} place={place} placeAction={placeAction} file={file?.(false)} above={<>{leftByTries}{setUp}</>} nowMs={nowMs} onLeave={onLeave} />;
   const isAnswered = isListed || (agent !== null && state.answered.has(agent.id));
   const ended = hasEnded(task);
   // Claude Code asks about a folder once. Whether a task of an earlier run ever got that far is not kept, so
@@ -176,7 +182,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const tryRules = rulesRefused && task.canContinue ? <span className="flex flex-none gap-2">{needsTheFoldersRules ? null : again(ofRules('tryAgain'))}{onFoldersRules}</span> : null;
   const stillRun = state.stillRun[task.id] ?? 0;
 
-  const leftBefore = task.leftBefore.length > 0 && (!isAnswered || ended) ? <StageStrip testId="work-left-before" text={t('leftBefore')} lines={linesOf(task.leftBefore, { folder: t('folder'), branch: t('branch') })} /> : null;
+  const leftBefore = !isAnswered || ended ? leftByTries : null;
 
   // Atlas sends the first message only where no agent can have had it. Where one may have, it is there to copy.
   const isWordsLeft = task.unsent !== null && !task.holdsMessage;
@@ -190,13 +196,6 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   // The message is forgotten only once its conversation began, but a new run of Atlas never had it.
   const hasBegun = hasAnswered || task.fromEarlierRun === null;
   const endedWords = isElsewhere ? t('runsElsewhere') : task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : isUntold && !isBoxDrawn ? t('agentEndedUntold') : agent?.isRunning ? t(hasBegun ? 'agentEnded' : 'agentEndedUnknown') : t('ended');
-
-  const place = lost && placeWords(task, lost);
-  const placeAction = !place ? null : place.next === 'copy' ? <CopyWords text={place.lines[0]!.text} word={t('copyCommand')} />
-    : place.next === 'chooseFolder' ? <Button size="xs" variant="primary" data-testid="work-choose-folder" className="flex-none" onClick={onChooseFolder}>{t('chooseFolder')}</Button>
-    : place.next === 'bringBack' ? <BringBack task={task.id} />
-    // While a terminal of it is open, End comes first.
-    : offersTakeOff(place) && !isOpen(task) ? <Button size="xs" variant={place.next === 'takeOff' ? 'primary' : 'outline'} data-testid="work-take-off-lost" className="flex-none" onClick={() => void desk.takeOff(task.id)}>{t('takeOff')}</Button> : null;
 
   // Atlas offers no Continue while it opens the agent, and the box stays through that.
   const lookThere = <LookInTerminal onPress={() => agentTalk.choose('terminal')} />;
@@ -259,12 +258,12 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   /** Its conversation stands there, and the box under it says how to go on. */
   const isRestSaid = rests !== null && agentTalk.offer === 'both' && agentTalk.place === 'talk';
   // Beside another Claude Code terminal of the task each says which it is.
-  const number = task.terminals.filter(({ kind }) => kind === 'claude').length > 1 ? desk.numberOf(agent.id) : 1;
+  const number = task.terminals.filter(({ kind }) => kind === 'agent').length > 1 ? desk.numberOf(agent.id) : 1;
   return (
     <>
       {task.conversationNotFound && !hasAnswered && !ended ? <StageStrip testId="work-not-found" text={t(isWordsLeft ? 'notFoundUnsent' : 'notFound')} lines={words} action={copy} /> : null}
       {leftBefore}
-      {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
+      {isAnswered ? null : setUp}
       {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust && agentTalk.offer !== 'both' ? <StageStrip testId="work-trust" text={agentTalk.offer === 'first' ? ofTalk('first') : t('trust')} /> : null}
       {agentTalk.offer === 'off' ? <HooksOffStrip task={task} /> : null}
       <AgentTerminal task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} isAskedInTerminal={isAskedInTerminal} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} record={record} rests={rests} beginning={isAnswered || ended ? null : <BeginningTask task={task} says={t('agentOpens')} />} nowMs={nowMs} />
@@ -405,12 +404,6 @@ function Failed({ task, refused, onChooseTask, nowMs }: { task: StartedTask; ref
       <DeskForm task={task} repository={task.repository} projects={null} waiting={NOBODY} presses={0} onTask={onChooseTask} onOutside={() => {}} nowMs={nowMs} />
     </NewWorktreeStage>
   );
-}
-
-function CopyWords({ text, word }: { text: string; word?: string }) {
-  const t = useTranslations('workStatus.startWork');
-  const { state, copy } = useCopyFeedback();
-  return <Button size="xs" variant="outline" data-testid="work-copy-words" className="flex-none" onClick={() => void copy(text)}>{state === 'copied' ? t('copied') : (word ?? t('copy'))}</Button>;
 }
 
 function Making({ task }: { task: StartedTask }) {

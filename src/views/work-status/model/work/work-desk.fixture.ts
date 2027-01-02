@@ -7,7 +7,7 @@ import type { readKeptStart } from './kept-start';
 import { createWorkDesk } from './work-desk';
 
 export const claude = startedTask.terminals[0]!;
-export const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
+export const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null, told: null };
 export const endedClaude: TaskTerminal = { ...claude, agent: { is: 'ended', status: 0 } };
 
 /** A desk over a list the test changes, and what it asked of its parts. */

@@ -86,7 +86,8 @@ export function NextStep({ form = 'card', task, tree, base, isAtRest, isAsked, i
   const isSending = asked?.is === 'sending';
   const cameBack = asked?.is === 'came-back' && asked.left === at;
   const failed = asked?.is === 'not-asked' && asked.step === step ? asked.why : null;
-  const cannotSend = isElsewhere || (ended && !task.canContinue);
+  // Of another agent it is not known when its line takes words, so nothing is typed into it.
+  const cannotSend = isElsewhere || (ended ? !task.canContinue : task.otherAgent !== null);
   const words = plainWords(t, step, tree, base);
   const ask = () => {
     setConfirms(null);

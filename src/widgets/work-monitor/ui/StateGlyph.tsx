@@ -34,7 +34,7 @@ const SHAPES = {
   stopped: <rect x="3.2" y="3.2" width="7.6" height="7.6" rx="1.8" strokeWidth="1.4" className="stroke-[color:var(--color-text-tertiary)]" />,
 };
 
-/** `isQuiet`: the person has read what came of it. */
-export const StateGlyph = ({ glyph, isQuiet }: { glyph: RowGlyph; isQuiet?: boolean }) => (
-  <svg aria-hidden data-glyph={glyph} data-quiet={isQuiet || undefined} width="14" height="14" viewBox="0 0 14 14" fill="none" strokeLinecap="round" strokeLinejoin="round" className={cn('group/glyph flex-none', glyph === 'works' && 'motion-work-spin')}>{SHAPES[glyph]}</svg>
+/** `isQuiet`: the person has read what came of it. `isPast`: it holds no more, and only fades. */
+export const StateGlyph = ({ glyph, isQuiet, isPast = false }: { glyph: RowGlyph; isQuiet?: boolean; isPast?: boolean }) => (
+  <svg aria-hidden data-glyph={isPast ? undefined : glyph} data-quiet={isQuiet || undefined} width="14" height="14" viewBox="0 0 14 14" fill="none" strokeLinecap="round" strokeLinejoin="round" className={cn('group/glyph flex-none', glyph === 'works' && 'motion-work-spin')}>{SHAPES[glyph]}</svg>
 );

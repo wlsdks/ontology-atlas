@@ -212,7 +212,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       held={held}
       project={!isByProject && groups.length > 1 && !outside.some(({ key }) => key === row.key) ? projectNameOf(row.kind === 'task' ? row.task.repository : placeOf(row.session)) : null}
       agentName={agentNameOf(row)}
-      isAgentNameSeen={tellsAccounts || row.session?.agent.tool === 'atlas'}
+      isAgentNameSeen={tellsAccounts || (row.kind === 'task' && row.task.otherAgent !== null) || row.session?.agent.tool === 'atlas'}
       isStopping={state.stopping.has(row.key)}
       isRemoving={state.removing.has(row.key)}
       stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}

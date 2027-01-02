@@ -437,7 +437,7 @@ it('has the terminal its words point at under a project that is open beside othe
   expect(await screen.findByLabelText('terminal')).toHaveAttribute('data-name', expect.stringContaining('calm'));
 });
 
-const ended = { id: 't-ended', kind: 'claude', isRunning: true, agent: { is: 'ended', status: 0 } } as const;
+const ended = { id: 't-ended', kind: 'agent', isRunning: true, agent: { is: 'ended', status: 0 }, told: null } as const;
 
 it.each([
   ['was never sent', { holdsMessage: true, unsent: 'fix login' }, words.agentEndedUnsent],

@@ -111,6 +111,7 @@ export function useRefusalWords(): (why: Refusal) => string {
         return t('fail.folderMoved', { folder: homeShort(why.to) });
       case 'branchOpenHere':
         return t('fail.branchOpenHere', { folder: homeShort(why.folder) });
+      case 'noSuchAgent':
       case 'branchGone':
       case 'branchHasTask':
       case 'noRepository':

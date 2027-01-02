@@ -32,9 +32,20 @@ const RESTING: ReadonlySet<RowGlyph | null> = new Set<RowGlyph>(['done', 'idle',
 export const isAtRest = (session: ListRow | null, task: { of: StartedTask; spell: Pick<TaskSpell, 'doing' | 'isReopened'>; stands: RowStanding | null } | null = null): boolean =>
   !waitsForPerson(session) && RESTING.has(task ? glyphOf(task.of, session, task.spell, task.stands) : glyphOf(null, session, { doing: 'rests', isReopened: false }));
 
+const hasLeft = ({ at }: Extract<RowStanding, { is: 'untold' }>): boolean => at === 'left' || at === 'leftAtOnce';
+
+function glyphOfStanding(stands: RowStanding): RowGlyph {
+  switch (stands.is) {
+    case 'failed': return 'stopped';
+    case 'rests': return 'idle';
+    case 'untold': return hasLeft(stands) ? 'stopped' : 'silent';
+    default: return stands.is;
+  }
+}
+
 /** The shape before a row that does not wait; `null` where only its terminal tells what the agent does. Its conversation says it first. */
 export function glyphOf(task: StartedTask | null, session: ListRow | null, { doing, isReopened }: Pick<TaskSpell, 'doing' | 'isReopened'>, stands: RowStanding | null = null): RowGlyph | null {
-  if (stands) return stands.is === 'failed' ? 'stopped' : stands.is;
+  if (stands) return glyphOfStanding(stands);
   const agent = session?.agent;
   if (task?.phase.is === 'making') return 'works';
   if (task?.phase.is === 'failed') return 'stopped';
@@ -68,7 +79,7 @@ export function saysLeft(task: StartedTask, { came, glyph, stands, isReopened }:
   if (task.phase.is !== 'ready' || task.isWithoutAgent || lostPlaceOf(task) !== null) return false;
   if (stands?.is === 'failed') return false;
   if (came !== null) return isCalm(came.says);
-  if (hasEnded(task) || isReopened || (stands !== null && stands.is !== 'done')) return false;
+  if (hasEnded(task) || isReopened || (stands !== null && stands.is !== 'done' && stands.is !== 'rests')) return false;
   return glyph === 'done' || glyph === 'idle';
 }
 

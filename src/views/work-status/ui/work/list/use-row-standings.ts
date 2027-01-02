@@ -5,6 +5,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { agentTerminalOf, type Monitor, pageAsks, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
 
 import { asksSinceDone, rowStandingApart, withThoseAtWork, type RowStanding } from '../../../model/talk/row-standing';
+import { toldStanding } from '../../../model/talk/told-standing';
 import { answeredAgentsOf } from '../../../model/work/answered-agents';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import type { DeskState } from '../../../model/work/work-desk';
@@ -44,6 +45,8 @@ export function useRowStandings({ monitor, state, rows, standings, spellOf, chan
   const asks = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().asks);
   const standsOf = (row: WorkRow): RowStanding | null => {
     if (row.kind !== 'task' || isFolderAway(row.task)) return null;
+    const told = toldStanding(row.task, nowMs);
+    if (told !== null) return told;
     // Of the open task its conversation tells it first.
     const says = (row.key === open.task ? open.says : null) ?? rowStandingApart(standings[agentTerminalOf(row.task)?.id ?? ''], asks);
     return withThoseAtWork(says, row.session?.agent.allSubagents ?? [], sessionsReadAtMs);

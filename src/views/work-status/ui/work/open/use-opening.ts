@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
-import { useOpenArrivingTask, waitsForPerson, type ListRow, type Monitor, type WorkRow } from '@/widgets/work-monitor';
+import { useOpenArrivingTask, waitingSinceOf, type ListRow, type Monitor, type WorkRow } from '@/widgets/work-monitor';
 
 import { isSameProject } from '../../../model/work/added-projects';
 import type { WentOnIn } from '../../../model/work/go-on-here';
@@ -123,7 +123,7 @@ export function useOpening({ monitor, state, rows, root, projects, open: { place
     }
     openTask(row);
     // What waits for the person stands in its agent's tab.
-    if (waitsForPerson(row.session)) workDesk.showTerminal(row.key, null);
+    if (waitingSinceOf(row) !== null) workDesk.showTerminal(row.key, null);
     const terminal = shownPlainOf(row.task, workDesk.read().shown) ?? stageTerminalOf(row.task);
     if (terminal && webTabs.of(ofTask(row.key)).shown === null) workDesk.terminal(terminal.id).focus();
     onTerminal(terminal?.id ?? null);

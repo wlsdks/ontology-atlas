@@ -11,17 +11,17 @@ import { IconButton, InlineEditable, Surface } from '@/shared/ui';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import type { Startable } from '../../../model/work/started-programs';
 import { isOpen, plainTerminalsOf } from '../../../model/work/task-terminals';
 import type { DeskState } from '../../../model/work/work-desk';
 import { runsAgent, StateGlyph } from '@/widgets/work-monitor';
-import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { startedPrograms, workDesk } from '../desk';
 import { HeadQuestion } from '../head/HeadQuestion';
 import { isRemovable, RemoveQuestion } from '../removal/RemoveQuestion';
 import { lostPlaceOf } from '../use-place-words';
+import { TaskAgentMark } from '../other-agent/TaskAgentMark';
 import { useRename } from '../use-rename';
 import { FOCUS_CLASS, HANGING_CLASS, NAME_CLASS } from '../work-classes';
+import { openWith } from './open-with';
 import { useTerminalTab } from './ProjectTabs';
 import type { Startables } from './use-startables';
 import type { PlaceWebTabs } from './use-web-tabs';
@@ -69,6 +69,7 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
   const asksUnseen = isAsking && shown !== STAGE_TAB;
   const isStopping = state.stopping.has(task.id);
   const desk = workDesk;
+  const agentName = task.otherAgent?.name ?? tool('claudeCode');
   const terminals = plainTerminalsOf(task);
   const choose = (act: () => void) => () => {
     setOpen(false);
@@ -80,12 +81,6 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
     setStopsWhat(stopped);
     setStep('end');
   };
-  const openTab = async (program?: Startable) => {
-    const terminal = await desk.openTerminal(task.id);
-    if (terminal === null || !program) return;
-    startedPrograms.start(terminal, program);
-    if (!(await desk.terminal(terminal).run(program.line))) startedPrograms.forget(terminal);
-  };
   return (
     <div ref={box} className="flex min-w-0">
       <WorkTabs
@@ -96,7 +91,7 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
           ...(isRenaming ? [] : [{
             key: STAGE_TAB,
             name,
-            icon: asksUnseen ? <StateGlyph glyph="waits" /> : task.isWithoutAgent ? <SquareTerminal size={ICON_SIZE.md} /> : <AgentMark tool="claudeCode" />,
+            icon: asksUnseen ? <StateGlyph glyph="waits" /> : task.isWithoutAgent ? <SquareTerminal size={ICON_SIZE.md} /> : <TaskAgentMark task={task} />,
             ariaLabel: asksUnseen ? `${name}, ${t('tabs.asks')}` : undefined,
             title: asksUnseen ? `${name} · ${t('tabs.asks')}` : undefined,
             testId: 'work-name',
@@ -108,11 +103,11 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
             const { id, kind, isRunning } = terminal;
             const number = desk.numberOf(id);
             // Claude Code left it, whatever the shell in it does now: beside the agent that runs only their numbers would differ.
-            const isLeft = kind === 'claude' && !runsAgent(terminal);
+            const isLeft = kind === 'agent' && !runsAgent(terminal);
             const isOver = isLeft || (!isRunning && id !== shownPlain && !state.seenEnds.has(id));
             return {
               ...tabOf(id, number),
-              ...(kind === 'claude' ? { name: number === 1 ? tool('claudeCode') : `${tool('claudeCode')} ${number}`, icon: <AgentMark tool="claudeCode" /> } : null),
+              ...(kind === 'agent' ? { name: number === 1 ? agentName : `${agentName} ${number}`, icon: <TaskAgentMark task={task} /> } : null),
               testId: 'work-tab',
               said: isOver ? t('programFinished') : undefined,
               isClosable: true,
@@ -128,7 +123,7 @@ export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents,
           startedPrograms.forget(id);
           await desk.closeTerminal(id);
         }}
-        add={task.phase.is === 'ready' && lostPlaceOf(task) === null ? { branch: task.branch, name, place: task.id, agents, isProjectFolder: false, onOpen: (program) => void openTab(program), onBrowse: web.add } : null}
+        add={task.phase.is === 'ready' && lostPlaceOf(task) === null ? { branch: task.branch, name, place: task.id, agents, isProjectFolder: false, onOpen: (program) => void openWith(task.id, program), onBrowse: web.add } : null}
         hanging={
           <>
             {rename.refused ? <p role="alert" data-testid="work-name-refused" className={cn(HANGING_CLASS, 'left-0 top-full mt-2.5 px-3 py-2 text-body leading-body text-[color:var(--color-text-primary)]')}>{rename.refused}</p> : null}

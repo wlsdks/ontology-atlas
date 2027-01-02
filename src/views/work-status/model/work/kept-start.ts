@@ -6,7 +6,7 @@ import type { StartBox } from './start-boxes';
 const PLACE = 'start-work';
 
 /** All that decides where the sentence goes stays with it: without one of them it would start somewhere the person did not choose. */
-export const KEPT_PARTS = ['text', 'takes', 'project', 'branch', 'startsFrom', 'goesOnWith', 'opensTerminalOnly', 'account', 'place', 'model', 'rules'] as const;
+export const KEPT_PARTS = ['text', 'takes', 'project', 'branch', 'startsFrom', 'goesOnWith', 'opensTerminalOnly', 'otherAgent', 'account', 'place', 'model', 'rules'] as const;
 
 export type KeptStart = Pick<StartBox, (typeof KEPT_PARTS)[number]>;
 
@@ -50,6 +50,7 @@ export function readKeptStart(): KeptStart | null {
     startsFrom: startsFromOf(stored.startsFrom),
     goesOnWith: textOr(stored.goesOnWith),
     opensTerminalOnly: stored.opensTerminalOnly === true,
+    otherAgent: textOr(stored.otherAgent),
     account: textOr(stored.account),
     place: placeOf(stored.place),
     model: textOr(stored.model),

@@ -1,4 +1,4 @@
-import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import type { StartedTask, TaskTerminal, ToldByAgent } from '@/shared/lib/started-work/started-work-link';
 
 import { goesOnHereOf } from './goes-on-here';
 import { agentTerminalOf, hasEnded, type AgentDoing, runsAgent } from './task-terminals';
@@ -74,6 +74,8 @@ const LOADS_WITHIN_MS = 12_000;
 export const seenDoing = (doing: AgentDoing, startingSinceMs: number | undefined, nowMs: number): SeenDoing =>
   doing === 'starts' && startingSinceMs !== undefined && nowMs - startingSinceMs >= LOADS_WITHIN_MS ? 'unheard' : doing;
 
+const toldDoing = ({ told }: TaskTerminal): AgentDoing => (told?.state === 'working' ? 'works' : told?.state ? 'rests' : 'runs');
+
 /**
  * What a task's agent does. Before Claude Code's own list names its session, it loads or asks whether to trust
  * the folder, also where the list cannot be read: a first-time user has no session it could name. Where the
@@ -82,14 +84,20 @@ export const seenDoing = (doing: AgentDoing, startingSinceMs: number | undefined
  */
 export function agentDoingOf({ task, session }: Extract<WorkRow, { kind: 'task' }>, begun: ReadonlySet<string>, sessionList: Monitor['sessionList']): AgentDoing {
   if (!task.terminals.some(runsAgent)) return 'rests';
+  if (task.otherAgent !== null) return toldDoing(agentTerminalOf(task)!);
   if (session?.agent.isListed) return session.agent.state === 'working' ? 'works' : 'rests';
   const isNeverRead = sessionList === 'off' || sessionList === 'unsupported';
   return !isNeverRead && !begun.has(agentTerminalOf(task)!.id) ? 'starts' : 'runs';
 }
 
 const trimSlash = (path: string) => path.replace(/\/+$/, '');
-/** A wait nobody saw begin stands after those with a time: a guess would put a new one before an older. */
-const waitingSince = ({ session }: WorkRow): number => (waitsForPerson(session) ? (session.agent.ask?.sinceMs ?? Number.MAX_SAFE_INTEGER) : Infinity);
+/** `null` where it waits for nobody. A wait nobody saw begin stands after those with a time: a guess would put a new one before an older. */
+export function waitingSinceOf(row: WorkRow): number | null {
+  if (waitsForPerson(row.session)) return row.session.agent.ask?.sinceMs ?? Number.MAX_SAFE_INTEGER;
+  const told = row.kind === 'task' && row.task.otherAgent !== null && !hasEnded(row.task) ? agentTerminalOf(row.task)?.told : null;
+  return told && TOLD_TO_WAIT.has(told.state) ? (told.since ?? Number.MAX_SAFE_INTEGER) : null;
+}
+const TOLD_TO_WAIT: ReadonlySet<ToldByAgent['state']> = new Set(['waitsForLeave', 'waitsForAnswer', 'waitsForSignIn', 'waits']);
 
 /**
  * The rows of the list: who waits first, the longest wait before the others, then the tasks from the
@@ -127,7 +135,7 @@ export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, sel
   const startedAt = (row: WorkRow) => (row.kind === 'task' ? row.task.startedAt : 0);
   return {
     rows: rows.sort((a, b) => {
-      const [waitA, waitB] = [waitingSince(a), waitingSince(b)];
+      const [waitA, waitB] = [waitingSinceOf(a) ?? Infinity, waitingSinceOf(b) ?? Infinity];
       return waitA === waitB ? startedAt(b) - startedAt(a) : waitA - waitB;
     }),
     elsewhere: others.filter((row) => row.agent.terminal !== 'atlas' && !waitsForPerson(row)),

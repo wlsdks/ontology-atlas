@@ -21,10 +21,10 @@ async function command<T>(name: string, args: Record<string, unknown> = {}): Pro
 }
 
 export const startedWorkLink: StartedWorkLink = {
-  preview: ({ repositoryPath, message, branch, asksReport, startsFrom, place, goesOnWith, opensTerminalOnly }) =>
-    command('started_work_preview', { repositoryPath, message, branch, asksReport, startsFrom, place, goesOnWith, opensTerminalOnly }),
-  start: (box, { repositoryPath, message, branch, asksReport, ticket, account, startsFrom, place, goesOnWith, opensTerminalOnly, model, rules }, { cols, rows }) =>
-    command('started_work_start', { task: box, repositoryPath, message, branch, asksReport, ticket, account, startsFrom, place, goesOnWith, opensTerminalOnly, model, rules, cols, rows }),
+  preview: ({ repositoryPath, message, branch, asksReport, startsFrom, place, goesOnWith, opensTerminalOnly, otherAgent }) =>
+    command('started_work_preview', { repositoryPath, message, branch, asksReport, startsFrom, place, goesOnWith, opensTerminalOnly, otherAgent }),
+  start: (box, { repositoryPath, message, branch, asksReport, ticket, account, startsFrom, place, goesOnWith, opensTerminalOnly, otherAgent, model, rules }, { cols, rows }) =>
+    command('started_work_start', { task: box, repositoryPath, message, branch, asksReport, ticket, account, startsFrom, place, goesOnWith, opensTerminalOnly, otherAgent, model, rules, cols, rows }),
   list: () => command('started_work_list'),
   lost: () => command('started_work_lost'),
   rename: (task, name) => command('started_work_rename', { task, name }),
@@ -50,8 +50,11 @@ export async function projectFolder(folder: string): Promise<Told<OwnFolder>> {
   return reply.value.kind === 'read' ? { is: 'done', value: reply.value.project } : { is: 'refused', why: { is: NO_TERMINAL_HERE[reply.value.why] } };
 }
 
+/** The agents other than Claude Code that a task can be given to, and which are on this computer. It runs nothing. */
+export const newTaskAgents = () => call('new_task_agents', {});
+
 /** What a press can start where a terminal of this task or project folder opens, as it stands now; `null` where none can open. */
-export async function terminalPlace(id: string): Promise<{ branch: string | null; commands: StartCommand[] } | null> {
+export async function terminalPlace(id: string): Promise<{ branch: string | null; commands: StartCommand[]; checks: StartCommand[] } | null> {
   const reply = await call('terminal_place', { id });
   return reply.kind === 'ok' && reply.value.kind === 'read' ? reply.value : null;
 }

@@ -30,7 +30,8 @@ export function useMiddle({ monitor, state, open: { row, task, isNothingChosen }
   const plain = task && shownPlainOf(task, state.shown);
   const agentTerminal = task && agentTerminalOf(task);
   const agentId = agentTerminal?.id ?? null;
-  const agentTalk = useAgentTalk({ task: task?.id ?? null, terminal: agentId, isRunning: agentTerminal?.isRunning === true, isListed: row?.session?.agent.isListed === true, isContinued: agentId !== null && state.continued.has(agentId) });
+  // No hook of another agent tells of its conversation.
+  const agentTalk = useAgentTalk({ task: task?.id ?? null, terminal: task?.otherAgent ? null : agentId, isRunning: agentTerminal?.isRunning === true, isListed: row?.session?.agent.isListed === true, isContinued: agentId !== null && state.continued.has(agentId) });
   const heardStanding = useRowStanding(agentTalk);
   const [recordOpen, setRecordOpen] = useState<{ terminal: string; subagent: string } | null>(null);
   const isCovered = plain !== null || webTab !== null;

@@ -2,24 +2,39 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { textWithoutAgent } from '../../../model/work/start-press';
+import type { AgentInstalls } from './agent/use-agent-install';
 import { useStandWords } from './StandWords';
 import type { WorktreeForm } from './use-worktree-form';
 
+export interface StartNoteParts {
+  isMaking: boolean;
+  isOverTerminal: boolean;
+  installs: AgentInstalls;
+  uncommittedOf?: (folder: string) => number | null;
+}
+
 /** One line at most under the box: what blocks first, then what becomes of the text, then what stands on the branch that was chosen. */
-export function useStartNote(form: WorktreeForm, isMaking: boolean, isOverTerminal: boolean, uncommittedOf?: (folder: string) => number | null): ReactNode {
+export function useStartNote(form: WorktreeForm, { isMaking, isOverTerminal, installs, uncommittedOf }: StartNoteParts): ReactNode {
   const t = useTranslations('workStatus.startWork');
   const ofRules = useTranslations('ruleVersions');
+  const ofAgents = useTranslations('workStatus.otherAgents');
   const standWords = useStandWords();
-  const { box, press, chosen, isEmpty, place, projects, hasNoCommit, lacksAgent } = form;
+  const { box, press, chosen, isEmpty, place, projects, hasNoCommit, lacksAgent, otherAgent } = form;
   if (isMaking) return t('keepsMaking');
   if (projects && place === null) return null;
   if (hasNoCommit) return t(isOverTerminal ? 'noCommitAskAgent' : 'noCommitYet');
-  if (lacksAgent) return t('agentMissing');
+  const asked = form.taskAgents.agents.flatMap(({ id, name, isHere }) => {
+    const install = isHere ? null : installs.of(id);
+    return install ? [{ name, install }] : [];
+  })[0];
+  if (asked) return ofAgents(asked.install.is === 'cameToNothing' ? 'installCameToNothing' : 'installRuns', { agent: asked.name });
+  if (lacksAgent) return otherAgent ? ofAgents('missing', { agent: otherAgent.name }) : t('agentMissing');
   if (form.lacksAccount) return t('start.chooseAccountFirst');
   if (press.does === 'openTask') return isEmpty ? null : t('openItNote');
   if (press.does === 'showOutside') return isEmpty ? null : t('showItNote');
-  if (form.lostRules && !box.opensTerminalOnly && box.rules?.kind !== 'folder') return ofRules('pickFolder');
+  if (form.lostRules && box.rules?.kind !== 'folder') return ofRules('pickFolder');
   if (chosen?.stand.is === 'worktree' && form.uncommitted) return standWords(chosen, form.uncommitted);
+  if (otherAgent?.id === 'opencode') return ofAgents('openCodeAsksNothing');
   const unread = isEmpty ? null : textWithoutAgent(chosen === null && box.branch === null, box.opensTerminalOnly);
   if (unread !== null) return t(unread === 'names' ? 'terminalNames' : 'terminalTitles');
   if ((chosen?.apart?.behind ?? 0) > 0) return t('behindNote');

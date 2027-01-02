@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useHasChanged } from '@/shared/motion/use-has-changed';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { CloseButton } from '@/shared/ui/controls/close-button';
@@ -12,6 +13,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AgentsLink } from '../AgentsLink';
 import { PickProject, ProjectInHead } from './ProjectChoice';
 import { SentenceBox } from './SentenceBox';
+import { useAgentInstalls } from './agent/use-agent-install';
 import { useObstacle } from './use-obstacle';
 import { useStartNote } from './use-start-note';
 import type { WorktreeForm } from './use-worktree-form';
@@ -56,7 +58,13 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
 
   const isOverTerminal = onClose === undefined;
   const obstacle = useObstacle(form, { task, isOverTerminal, onChooseFolder });
-  const note = useStartNote(form, makingSinceMs !== null, isOverTerminal, uncommittedOf);
+  const installs = useAgentInstalls(place, (agent) => {
+    form.taskAgents.readAgain();
+    if (!isMaking) form.edit({ opensTerminalOnly: false, otherAgent: agent, preview: null });
+  });
+  const note = useStartNote(form, { isMaking: makingSinceMs !== null, isOverTerminal, installs, uncommittedOf });
+  const noteWords = typeof note === 'string' ? note : '';
+  const hasNoteChanged = useHasChanged(noteWords);
   const isUnplaced = projects !== null && place === null;
   const waitsForGit = form.hasNoCommit || form.refusal?.is === 'noRepository';
   const askAgain = useEffectEvent(form.askAgain);
@@ -76,7 +84,7 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
   const choosesOther = onChooseFolder !== undefined && form.unusable === undefined;
   const projectInHead = isUnplaced ? null : <ProjectInHead place={place} name={form.name} projects={projects} isLocked={isMaking} onChoose={form.chooseProject} onChooseFolder={onChooseFolder} className={onClose ? undefined : '-mr-3'} />;
   return (
-    <div data-testid="work-box" aria-busy={isMaking || undefined} onFocusCapture={waitsForGit ? form.askAgain : undefined}>
+    <div data-testid="work-box" className="group/box" aria-busy={isMaking || undefined} onFocusCapture={waitsForGit ? form.askAgain : undefined}>
       {onClose ? (
         <div className="mb-4.5 flex h-8 items-center justify-between gap-4">
           <h2 id={titleId} className={TITLE_CLASS}>{t('new')}</h2>
@@ -94,7 +102,7 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
           </div>
         </div>
       )}
-      <SentenceBox form={form} field={request} isAgain={task?.phase.is === 'failed'} makingSinceMs={makingSinceMs} uncommittedOf={uncommittedOf} onPress={onPress} nowMs={nowMs} />
+      <SentenceBox form={form} installs={installs} isOverTerminal={isOverTerminal} field={request} isAgain={task?.phase.is === 'failed'} makingSinceMs={makingSinceMs} uncommittedOf={uncommittedOf} onPress={onPress} nowMs={nowMs} />
       <RowDisclosure id={obstacleId} open={obstacle !== null} className="pt-3">
         {obstacle === null ? null : (
           <div data-testid="work-box-says" className="flex items-start gap-2.5 px-1 text-body leading-body">
@@ -110,8 +118,9 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
       {/* Over rows its place is kept: a line that comes at a press would move them under the hand. */}
       {note === null ? (below && !isUnplaced ? <div aria-hidden className="h-7.5" /> : null) : (
         <div className={cn('flex items-center gap-2.5 break-keep px-1 text-body leading-body text-[color:var(--color-text-secondary)]', below ? 'min-h-7.5 pt-2.5' : 'pt-3')}>
-          <div data-testid="new-worktree-note">{note}</div>
-          {form.lacksAgent && !isMaking ? <AgentsLink door="setUp" /> : null}
+          {/* An open choice lies over it, and would leave its first and last letters beside itself. */}
+          <div key={noteWords} data-testid="new-worktree-note" className={cn('group-has-[[aria-haspopup=dialog][aria-expanded=true]]/box:invisible', hasNoteChanged && 'motion-swap-in')}>{note}</div>
+          {form.lacksAgent && form.otherAgent === null && !isMaking ? <AgentsLink door="setUp" /> : null}
         </div>
       )}
       {isUnplaced ? <PickProject projects={projects} onChoose={form.chooseProject} /> : below?.(form)}

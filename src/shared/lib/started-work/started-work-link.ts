@@ -112,6 +112,8 @@ export type StartedWorkRefusal =
   | { is: 'noTerminal'; reason: string }
   /** `file` stands for the agent, and Atlas can start nothing from it. */
   | { is: 'unknownProgramFile'; file: string }
+  /** Atlas starts no agent of this name, or the person's shell knows no program of it. */
+  | { is: 'noSuchAgent' }
   /** The person ended the task before its agent opened. */
   | { is: 'ended' }
   | { is: 'quitting' };
@@ -176,13 +178,32 @@ export type TaskAgent =
   /** It ended and the person's shell is there. `status` 1 is also a No to "Trust this folder?". */
   | { is: 'ended'; status: number };
 
+/** An agent other than Claude Code. Atlas opens it in the terminal and hears of it only what that draws. */
+export interface OtherAgent {
+  id: string;
+  name: string;
+  /** It says by itself as it ends and asks. Else the person looks. */
+  tellsByItself: boolean;
+}
+
+/** Read from what the agent draws, so a program it runs can forge it: it words a row and decides nothing. */
+export interface ToldByAgent {
+  /** Null where it says nothing, which is neither at work nor done. `waits` does not say for what. */
+  state: 'idle' | 'working' | 'done' | 'waitsForLeave' | 'waitsForAnswer' | 'waitsForSignIn' | 'waits' | 'failed' | null;
+  since: number | null;
+  /** When its terminal last drew anything. */
+  drewAt: number | null;
+}
+
 export interface TaskTerminal {
   /** What `terminalLink` takes. */
   id: string;
-  kind: 'shell' | 'claude';
+  kind: 'shell' | 'agent';
   isRunning: boolean;
   /** Null in a plain shell. Its last value stays once the terminal has ended. */
   agent: TaskAgent | null;
+  /** Null of Claude Code, whose own reports tell more, and in a plain shell. */
+  told: ToldByAgent | null;
 }
 
 /** `stopped`: by the person's End. `busy`: another change of this repository did not end in time, and nothing was begun. */
@@ -297,6 +318,8 @@ export interface StartedTask {
   otherConversation: { session: string; hasBegun: boolean } | null;
   /** The person asked for a terminal alone, and no agent was opened since. */
   isWithoutAgent: boolean;
+  /** Whom it was given to for good; null for Claude Code. */
+  otherAgent: OtherAgent | null;
   /** Whether Continue would start an agent now. */
   canContinue: boolean;
   /** Whether Continue would send the first message: only while it is known that it never was. */
@@ -368,6 +391,8 @@ export interface StartRequest {
   goesOnWith?: string;
   /** The person's shell opens and no agent: `message` names the branch and is given to nobody. */
   opensTerminalOnly?: boolean;
+  /** An agent other than Claude Code, by the id `newTaskAgents` gives. */
+  otherAgent?: string;
   model?: string;
   /** Left out, the usual ones of the model count. */
   rules?: ChosenRules;

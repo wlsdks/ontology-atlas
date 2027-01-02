@@ -761,7 +761,8 @@
       "branchGone": "이 브랜치는 이제 저장소에 없어요. 다른 브랜치를 골라 주세요.",
       "branchOpenHere": "이 브랜치는 {folder} 폴더에 이미 열려 있어서 워크트리를 만들 수 없어요. 다른 브랜치를 골라 주세요.",
       "branchHasTask": "이 브랜치에서 하던 작업이 있어요. 목록에서 그 작업을 열어 이어 가 주세요.",
-      "holdsFiles": "커밋 안 한 파일이 아직 보관돼 있어요. 다시 꺼낸 뒤 목록에서 빼 주세요."
+      "holdsFiles": "커밋 안 한 파일이 아직 보관돼 있어요. 다시 꺼낸 뒤 목록에서 빼 주세요.",
+      "noSuchAgent": "터미널에서 이 에이전트를 찾지 못했어요. 설치됐는지 확인하거나 다른 에이전트를 골라 주세요."
     },
     "starting": "시작하는 중",
     "lookThere": "터미널을 봐 주세요",
@@ -1213,7 +1214,6 @@
       "folderNote": "여러 프로젝트가 든 폴더를 골라도 돼요. 안에서 찾아 드려요.",
       "enlarge": "터미널 크게 보기",
       "setUp": "에이전트 설치",
-      "accountOnce": "고른 계정은 이번 작업에만 써요.",
       "terminalAccount": "터미널 계정",
       "fiveHour": "5시간",
       "weekly": "주간",
@@ -1277,7 +1277,9 @@
         "3h": "3시간 뒤",
         "1d": "하루 뒤",
         "never": "접지 않기"
-      }
+      },
+      "drewAgo": "출력 {age} 전",
+      "justClosed": "방금 꺼짐"
     },
     "newProject": {
       "close": "닫기",
@@ -1685,6 +1687,81 @@
       "both": "보냄 {sent}번 · 받음 {received}번",
       "withOpen": "보고 있는 세션과 메시지를 주고받음",
       "since": "지난 15분"
+    }
+  },
+  "otherAgents": {
+    "tells": "끝나거나 물으면 알려 줘요",
+    "looks": "끝났는지, 묻는지 직접 봐야 해요",
+    "others": "다른 에이전트",
+    "find": "이름으로 찾기",
+    "back": "뒤로",
+    "none": "그런 이름의 에이전트가 없어요.",
+    "count": "에이전트 {count, number}개",
+    "notHere": "이 컴퓨터에 없음",
+    "terminalAlone": "터미널에서만",
+    "canBeInstalled": "설치하면 맡길 수 있어요",
+    "byHandOnly": "터미널에서 직접 실행해야 해요",
+    "missing": "터미널에서 {agent} 프로그램을 찾지 못했어요.",
+    "installHere": "공식 설치 명령이에요. 누르면 아래 터미널에서 실행돼요.",
+    "installElsewhere": "공식 설치 명령이에요. 복사해서 터미널에서 실행해 주세요.",
+    "installRuns": "아래 터미널에서 {agent} 설치 중이에요. 끝나면 골라 놓을게요.",
+    "installRunsHere": "아래 터미널에서 설치 중이에요. 끝나면 골라 놓을게요.",
+    "installCameToNothing": "{agent} 프로그램을 찾지 못했어요. 아래 터미널에서 설치가 어떻게 됐는지 확인해 주세요.",
+    "install": "설치",
+    "installAgain": "다시 설치",
+    "installing": "설치 중",
+    "installOf": "{agent} 설치",
+    "guide": "설치 안내",
+    "terms": "약관 보기",
+    "copyCommand": "명령 복사",
+    "copied": "복사했어요",
+    "notCopied": "복사하지 못했어요",
+    "openTerminal": "터미널만 열기",
+    "why": {
+      "termsMayForbid": "약관에 걸릴 수 있어서 Atlas가 대신 시작하지 않아요.",
+      "termsUnread": "약관을 아직 확인하지 못해서 Atlas가 대신 시작하지 않아요.",
+      "signInIsItsOwn": "Google 로그인은 Gemini에서만 쓸 수 있어서 Atlas가 대신 시작하지 않아요.",
+      "notYet": "아직 Atlas에서 작업을 맡길 수 없어요."
+    },
+    "byHand": "새 워크트리의 터미널을 열고 직접 실행할 수 있어요.",
+    "openCodeAsksNothing": "기본 설정의 OpenCode는 묻지 않고 파일을 바꾸고 명령을 실행해요.",
+    "waits": {
+      "leave": "허락이 필요해요",
+      "answer": "물어보는 게 있어요",
+      "signIn": "로그인 필요",
+      "unsaid": "터미널에서 기다려요"
+    },
+    "untold": "상태를 알 수 없음",
+    "left": "프로그램이 꺼졌어요",
+    "look": {
+      "unknown": "이 에이전트는 끝났는지 알려 주지 않아요. 터미널에서 확인해 주세요.",
+      "unknownInShort": "끝났는지는 터미널에서 확인해 주세요.",
+      "left": "어디까지 했는지 확인해 주세요",
+      "drew": "마지막 출력",
+      "changed": "마지막 파일 변경",
+      "justNow": "방금"
+    },
+    "checks": {
+      "unknown": "검사를 돌렸는지 알 수 없어요",
+      "run": "새 터미널 탭에서 바로 돌려 볼 수 있어요.",
+      "ask": "터미널에서 에이전트에게 물어봐 주세요."
+    },
+    "stage": {
+      "trust": "이 폴더를 믿는지 물으면 터미널에서 직접 골라 주세요. 그다음 쓴 글로 일을 시작해요.",
+      "signIn": "터미널에서 로그인해 주세요. 그 뒤에 쓴 글이 안 보이면 복사해서 붙여 주세요.",
+      "signedIn": "쓴 글이 터미널에 안 보이면 복사해서 붙여 주세요.",
+      "copyWords": "쓴 글 복사",
+      "again": "다시 시작",
+      "continue": "이어서",
+      "leftAtOnce": "프로그램이 켜지자마자 꺼졌어요. 쓴 글과 워크트리는 그대로 있어요.",
+      "leftAtOnceOpenCode": "프로그램이 켜지자마자 꺼졌어요. OpenCode 1이라면 2로 올려 주세요. 쓴 글과 워크트리는 그대로 있어요.",
+      "missing": "터미널에서 {agent} 프로그램을 찾지 못했어요. 쓴 글과 워크트리는 그대로 있어요.",
+      "ended": "{agent} 프로그램이 꺼졌어요. 이어서를 누르면 이 워크트리에서 다시 열려요.",
+      "endedUnsent": "{agent} 프로그램이 꺼졌고, 처음에 쓴 글은 아직 보내지 않았어요. 이어서를 누르면 그 글로 시작해요.",
+      "rests": "이 작업은 지금 실행 중이 아니에요. 이어서를 누르면 {agent} 프로그램이 다시 열려요.",
+      "neverBegan": "이 작업에서는 아직 {agent} 프로그램이 시작되지 않았고, 쓴 글은 남아 있지 않아요. 이어서를 누른 뒤 할 일을 터미널에 다시 적어 주세요.",
+      "opens": "{agent} 프로그램을 여는 중",
+      "endedUntold": "끝났다는 말 없이 {agent} 프로그램이 꺼졌어요. 이어서를 누르면 다시 열려요."
     }
   }
 }

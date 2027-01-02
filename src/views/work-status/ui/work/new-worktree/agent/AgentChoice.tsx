@@ -1,0 +1,154 @@
+import { useEffect, useState } from 'react';
+import { SquareTerminal } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
+import { CLAUDE_MODELS } from '@/features/agent-talk';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { useGrowingBox } from '@/shared/lib/render-timing/use-growing-box';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
+import { OtherAgentMark } from '@/shared/ui/marks/service-marks/other-agent-mark';
+import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+
+import { ChoicePopover } from '../ChoicePopover';
+import type { StartAccount } from '../use-start-accounts';
+import type { WorktreeForm } from '../use-worktree-form';
+import { InTerminalAlone, NotHereYet } from './AboutAgent';
+import { AgentRows, TERMINAL } from './AgentRows';
+import { FindAgent } from './FindAgent';
+import { ModelAndRules, UNREAD_RULES } from './ModelAndRules';
+import type { AgentInstalls } from './use-agent-install';
+import { useListedAgents } from './use-listed-agents';
+
+const WIDTH = 420;
+/** Claude Code where no list of accounts is known: Atlas then names none. */
+const ANY: StartAccount = { id: 'any', name: null, canOpen: true, limits: [] };
+
+export interface AgentChoiceProps {
+  form: WorktreeForm;
+  installs: AgentInstalls;
+  /** The terminal of the project's folder stands under the form. */
+  isOverTerminal: boolean;
+  onChosen: () => void;
+}
+
+/** Who works on the task: Claude Code on one of its accounts, with its model and rules, another agent, or nobody but the person. */
+export function AgentChoice({ form, installs, isOverTerminal, onChosen }: AgentChoiceProps) {
+  const t = useTranslations('workStatus.startWork');
+  const ofRules = useTranslations('ruleVersions');
+  const tool = useTranslations('workStatus.tool');
+  const { box, isMaking, otherAgent } = form;
+  const { accounts, opensOn } = form.startAccounts;
+  const opens = accounts.length > 0 ? (accounts.find(({ id }) => id === (box.account ?? opensOn)) ?? null) : ANY;
+  const accountName = ({ id, name }: StartAccount) => (id === ANY.id ? null : (name ?? (accounts.length > 1 ? t('start.terminalAccount') : null)));
+  const picked = [
+    form.lacksAccount ? t('start.chooseAccount') : opens && accountName(opens),
+    CLAUDE_MODELS.find(({ id }) => id === box.model)?.name ?? null,
+    box.rules?.kind === 'version' ? ofRules('rules', { number: box.rules.number }) : null,
+  ].filter((word) => word !== null);
+  const says = box.opensTerminalOnly ? [t('terminalOnly')] : otherAgent ? [otherAgent.name] : form.lacksAgent ? [t('start.setUp')] : [tool('claudeCode'), ...picked];
+  return (
+    <ChoicePopover
+      label={t('agent')}
+      icon={<span key={says[0]} className="motion-swap-in flex flex-none">{box.opensTerminalOnly ? <SquareTerminal size={ICON_SIZE.lg} aria-hidden className="flex-none" /> : otherAgent ? <OtherAgentMark id={otherAgent.id} size="control" /> : <AgentMark tool="claudeCode" size="control" />}</span>}
+      says={<span key={says[0]} className="motion-swap-in flex min-w-0 items-center gap-1.5"><span className="flex-none">{says[0]}</span>{says.length > 1 ? <span className="truncate text-[color:var(--color-text-tertiary)]">{says.slice(1).join(' · ')}</span> : null}</span>}
+      title={says.join(', ')}
+      testId="new-worktree-agent"
+      width={WIDTH}
+      isLocked={isMaking}
+    >
+      {(close, maxHeight) => (
+        <Choices
+          form={form}
+          installs={installs}
+          isOverTerminal={isOverTerminal}
+          accounts={form.lacksAgent && otherAgent === null ? [] : accounts.length > 0 ? accounts : [ANY]}
+          accountName={accountName}
+          opens={opens}
+          maxHeight={maxHeight}
+          onChosen={() => {
+            close();
+            onChosen();
+          }}
+        />
+      )}
+    </ChoicePopover>
+  );
+}
+
+type View = { is: 'list'; /** What the person is at next: the way they came back from, or the agent that is theirs now. */ at: 'find' | 'chosen' | null } | { is: 'find' } | { is: 'about'; agent: string };
+
+function Choices({ form, installs, isOverTerminal, accounts, accountName, opens, maxHeight, onChosen }: AgentChoiceProps & { accounts: readonly StartAccount[]; accountName: (account: StartAccount) => string | null; opens: StartAccount | null; maxHeight: number }) {
+  const { box, press, savedRules, lostRules, otherAgent, taskAgents: { agents, readAgain }, edit } = form;
+  const words = useTranslations('workStatus.otherAgents');
+  const listed = useListedAgents();
+  // One that is being installed is what the person comes back for.
+  const [opened, setView] = useState<View>(() => {
+    const installed = agents.find(({ id, isHere }) => !isHere && installs.of(id) !== null);
+    return installed ? { is: 'about', agent: installed.id } : { is: 'list', at: null };
+  });
+  const [wasFor, setWasFor] = useState(otherAgent?.id);
+  if (wasFor !== otherAgent?.id) {
+    setWasFor(otherAgent?.id);
+    // An install that ended while they looked through the others chose its agent.
+    if (opened.is !== 'list') setView({ is: 'list', at: 'chosen' });
+  }
+  const isHereNow = opened.is === 'about' && agents.some(({ id, isHere }) => isHere && id === opened.agent);
+  const view: View = isHereNow ? { is: 'list', at: 'chosen' } : opened;
+  const [typed, setTyped] = useState('');
+  useEffect(readAgain, [readAgain]);
+  const { box: growing, words: changing } = useGrowingBox(view.is === 'about' ? `about ${view.agent} ${installs.of(view.agent)?.is === 'cameToNothing' ? 'again' : ''}` : view.is);
+  const missing = agents.filter(({ isHere }) => !isHere);
+  const offered = savedRules?.canBeUsedHere && savedRules.versions.length > 0 ? savedRules : lostRules ? UNREAD_RULES : null;
+  const rules = press.does === 'create' && !box.opensTerminalOnly && otherAgent === null ? offered : null;
+  const choose = (id: string) => {
+    if (id === TERMINAL) return edit({ opensTerminalOnly: true });
+    // What was told of one agent says nothing of the next.
+    if (agents.some((agent) => agent.id === id)) return edit({ opensTerminalOnly: false, otherAgent: id, preview: null });
+    edit({ opensTerminalOnly: false, otherAgent: null, account: id === ANY.id || id === form.startAccounts.opensOn ? null : id, ...(otherAgent ? { preview: null } : {}) });
+  };
+  const openTerminalOnly = () => {
+    choose(TERMINAL);
+    onChosen();
+  };
+  const toList = () => setView({ is: 'list', at: 'find' });
+  const toFind = () => setView({ is: 'find' });
+  const body = () => {
+    if (view.is === 'list') {
+      return (
+        <>
+          <AgentRows
+            accounts={accounts}
+            accountName={accountName}
+            agents={agents.filter(({ isHere }) => isHere)}
+            chosen={box.opensTerminalOnly ? TERMINAL : (otherAgent?.id ?? (accounts.length === 0 ? null : (opens?.id ?? null)))}
+            onChoose={choose}
+            onPress={onChosen}
+            otherCount={listed && listed.length + missing.length}
+            onFind={toFind}
+            startsAt={view.at}
+          />
+          {rules ? <ModelAndRules form={form} saved={rules} /> : null}
+        </>
+      );
+    }
+    if (view.is === 'find') return <FindAgent missing={missing} listed={listed ?? []} typed={typed} onType={setTyped} onBack={toList} onOpen={(agent) => setView({ is: 'about', agent })} maxHeight={maxHeight} />;
+    const startable = agents.find(({ id }) => id === view.agent);
+    if (startable) return <NotHereYet agent={startable} mark={<OtherAgentMark id={startable.id} size="control" />} install={installs.of(startable.id)} canInstall={isOverTerminal && form.place !== null} onInstall={() => installs.start(startable, words('installOf', { agent: startable.name }))} onBack={toFind} />;
+    const agent = listed?.find(({ id }) => id === view.agent);
+    return agent ? <InTerminalAlone id={agent.id} name={agent.name} mark={<MakerMark src={agent.icon} size="control" />} onTerminal={openTerminalOnly} onBack={toFind} /> : null;
+  };
+  return (
+    <div
+      ref={growing}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || isImeComposing(event) || view.is === 'list') return;
+        event.stopPropagation();
+        if (view.is === 'find') toList();
+        else toFind();
+      }}
+    >
+      <div ref={changing}>{body()}</div>
+    </div>
+  );
+}

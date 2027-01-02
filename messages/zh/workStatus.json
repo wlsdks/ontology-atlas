@@ -761,7 +761,8 @@
       "branchGone": "这个分支已不在仓库中。请选择其他分支。",
       "branchOpenHere": "这个分支已在 {folder} 中打开，无法为它新建工作树。请选择其他分支。",
       "branchHasTask": "已有任务在这个分支上工作。请在列表中打开它并继续。",
-      "holdsFiles": "未提交的文件仍在保管中。请先取回，再从列表移除。"
+      "holdsFiles": "未提交的文件仍在保管中。请先取回，再从列表移除。",
+      "noSuchAgent": "在终端中找不到这个智能体。请确认是否已安装，或选择其他智能体。"
     },
     "starting": "正在启动",
     "lookThere": "请看终端",
@@ -1213,7 +1214,6 @@
       "folderNote": "也可选包含多个项目的文件夹，Atlas 会找出来。",
       "enlarge": "放大终端",
       "setUp": "安装代理",
-      "accountOnce": "所选账户仅用于本次任务。",
       "terminalAccount": "终端账户",
       "fiveHour": "5 小时",
       "weekly": "每周",
@@ -1277,7 +1277,9 @@
         "3h": "3 小时后",
         "1d": "一天后",
         "never": "不收起"
-      }
+      },
+      "drewAgo": "{age} 前有输出",
+      "justClosed": "刚刚关闭"
     },
     "newProject": {
       "close": "关闭",
@@ -1685,6 +1687,81 @@
       "both": "已发送 {sent} 条 · 已收到 {received} 条",
       "withOpen": "与当前打开的会话互发过消息",
       "since": "最近 15 分钟"
+    }
+  },
+  "otherAgents": {
+    "tells": "结束或提问时会通知",
+    "looks": "是否结束或提问，需要自己查看",
+    "others": "其他智能体",
+    "find": "按名称查找",
+    "back": "返回",
+    "none": "没有这个名称的智能体。",
+    "count": "{count, number} 个智能体",
+    "notHere": "不在这台电脑上",
+    "terminalAlone": "仅限终端",
+    "canBeInstalled": "安装后即可交给它任务",
+    "byHandOnly": "需要自己在终端中运行",
+    "missing": "在终端中找不到 {agent}。",
+    "installHere": "这是官方安装命令。按下后会在下方终端中运行。",
+    "installElsewhere": "这是官方安装命令。请复制后在终端中运行。",
+    "installRuns": "正在下方终端中安装 {agent}。完成后会自动选中。",
+    "installRunsHere": "正在下方终端中安装。完成后会自动选中。",
+    "installCameToNothing": "找不到 {agent}。请在下方终端中查看安装结果。",
+    "install": "安装",
+    "installAgain": "重新安装",
+    "installing": "正在安装",
+    "installOf": "安装 {agent}",
+    "guide": "安装说明",
+    "terms": "查看条款",
+    "copyCommand": "复制命令",
+    "copied": "已复制",
+    "notCopied": "无法复制",
+    "openTerminal": "仅打开终端",
+    "why": {
+      "termsMayForbid": "可能违反其条款，因此 Atlas 不会代为启动。",
+      "termsUnread": "尚未确认其条款，因此 Atlas 不会代为启动。",
+      "signInIsItsOwn": "Google 登录不能在 Gemini 之外使用，因此 Atlas 不会代为启动。",
+      "notYet": "目前还不能在 Atlas 中把任务交给它。"
+    },
+    "byHand": "可以打开新工作树的终端，自己运行它。",
+    "openCodeAsksNothing": "默认设置下，OpenCode 会不经询问就修改文件并运行命令。",
+    "waits": {
+      "leave": "需要你的许可",
+      "answer": "有问题要问你",
+      "signIn": "需要登录",
+      "unsaid": "在终端中等待"
+    },
+    "untold": "状态未知",
+    "left": "程序已关闭",
+    "look": {
+      "unknown": "这个智能体不会告知是否完成。请在终端中确认。",
+      "unknownInShort": "是否完成请在终端中确认。",
+      "left": "请确认做到了哪里",
+      "drew": "最后输出",
+      "changed": "最后文件更改",
+      "justNow": "刚刚"
+    },
+    "checks": {
+      "unknown": "无法得知是否运行过检查",
+      "run": "可以在新的终端标签页中立即运行。",
+      "ask": "请在终端中询问智能体。"
+    },
+    "stage": {
+      "trust": "如果询问是否信任此文件夹，请在终端中选择。之后会按你写的内容开始工作。",
+      "signIn": "请在终端中登录。之后如果看不到你写的内容，请复制并粘贴。",
+      "signedIn": "如果终端中看不到你写的内容，请复制并粘贴。",
+      "copyWords": "复制所写内容",
+      "again": "重新开始",
+      "continue": "继续",
+      "leftAtOnce": "程序刚打开就关闭了。你写的内容和工作树都还在。",
+      "leftAtOnceOpenCode": "程序刚打开就关闭了。如果是 OpenCode 1，请更新到 2。你写的内容和工作树都还在。",
+      "missing": "在终端中找不到 {agent}。你写的内容和工作树都还在。",
+      "ended": "{agent} 已关闭。按“继续”会在此工作树中重新打开。",
+      "endedUnsent": "{agent} 已关闭，你最初写的内容还没有发送。按“继续”会以该内容开始。",
+      "rests": "此任务现在没有运行。按“继续”会在此工作树中打开 {agent}。",
+      "neverBegan": "此任务中 {agent} 尚未启动，你写的内容没有保留。请按“继续”，然后在终端中重新写下要做的事。",
+      "opens": "正在打开 {agent}",
+      "endedUntold": "{agent} 没有告知完成就关闭了。按“继续”会重新打开。"
     }
   }
 }

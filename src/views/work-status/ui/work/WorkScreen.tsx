@@ -56,6 +56,8 @@ import { usePanels } from './panels/use-panels';
 import { usePassing } from './pass/use-passing';
 import { isRemovable } from './removal/RemoveQuestion';
 import { KeepRulesAsk } from './result/KeepRulesAsk';
+import { mayWork, toldStepOf } from './other-agent/told-step';
+import { ToldStepCard, ToldStepRow } from './other-agent/ToldStepCard';
 import { ResultPane } from './result/ResultPane';
 import { TaskSubagents } from './result/TaskSubagents';
 import { usePanelOrder } from './result/use-panel-order';
@@ -153,7 +155,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   usePlaceKey(middle);
   const openFile = useOpenFile({ task, agent, desk: workDesk, enterAtMs: state.enterAtMs[agentId ?? ''], list: changes, paths, panelRef: resultRef, nameRef: nameButton, isInTalk });
   const standsHere = row && standsOf(row);
-  const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(row?.session ?? null);
+  const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' || mayWork(standsHere) : agent?.state === 'working' || waitsForPerson(row?.session ?? null);
   // A file stands over the agent's terminal: another tab hides it, and its press brings that one forward.
   const isAsked = agentStandings[agentId ?? '']?.stands === 'asks';
   const notes = useNotesSend({ task, paths, isAtWork, isAsked, isElsewhere: task !== null && runsElsewhere(task, row?.session ?? null), onContinue: async (words) => (task ? workDesk.continueTask(task.id, words) : null), onSent: openFile.notesSent, nowMs });
@@ -197,8 +199,10 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   // With the pane folded, the changes and what failed would otherwise be passed over for the commit.
   const filesInOrder = arranged?.parts.flatMap(({ files }) => files.map(({ path }) => path)) ?? [];
   const firstToRead = nextToRead(filesInOrder, file.lastPath);
-  const mustRead = task !== null && !stands.result && readingOfTask === 'unread' && !isAtWork && !isAsked && changes?.kind === 'read' && changes.landed !== 'whole' && firstToRead !== null;
-  const readFirst = mustRead ? <ReadFirstStep key={`read-${task.id}`} files={changes.files.length} checks={rowChecksOf(end?.checks ?? null, changes, true)} onSee={() => file.press(firstToRead)} /> : null;
+  const toldStep = task?.otherAgent ? toldStepOf(standsHere, changes) : null;
+  const neverBegan = standsHere?.is === 'untold' && standsHere.at === 'leftAtOnce';
+  const mustRead = task !== null && !stands.result && readingOfTask === 'unread' && !isAtWork && !isAsked && !neverBegan && changes?.kind === 'read' && changes.landed !== 'whole' && firstToRead !== null;
+  const readFirst = mustRead ? <ReadFirstStep key={`read-${task.id}`} files={changes.files.length} checks={rowChecksOf(end?.checks ?? null, changes, true)} areChecksUnknown={toldStep?.is === 'checks'} onSee={() => file.press(firstToRead)} /> : null;
   // Words that wait for a press come before what Git still needs.
   const leftOfTask = task && (notes.notes.length > 0 || notes.sentCount !== null) ? <NotesStep key={`notes-${task.id}`} form={stepForm} notes={notes} isAtWork={isAtWork} isAsked={isAsked} /> : (readFirst ?? nextOfTask);
   const isSaidBelow = readFirst !== null && leftOfTask === readFirst && cameHere?.says?.is === 'checks';
@@ -367,7 +371,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
               projectNameOf={projectNameOf}
               isUnheard={(one) => spellOf(one).doing === 'unheard'}
               idPrefix={TABS}
-              nextStep={stands.result ? null : leftOfTask}
+              nextStep={stands.result ? null : task && toldStep && (toldStep.is === 'unknown' || (toldStep.is === 'checks' && leftOfTask === null)) ? <ToldStepRow key={`told-${task.id}`} task={task.id} step={toldStep} /> : leftOfTask}
               changedElsewhere={{
                 hasPanel: changesThere,
                 over: elsewhere && changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="over" commitsAsked={commitsAsked} /> : null,
@@ -380,7 +384,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
             />
           </Area>
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
-          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} notes={notes.notes} isSeeNext={readingOfTask === 'unread' && !isAtWork && notes.notes.length === 0} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={areChecksNext ? <>{checks}{leftOfTask}</> : leftOfTask} came={<>{areChecksNext ? null : checks}{came}{keepRules}</>} mergedInto={isMerged ? left.base : null} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
+          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} notes={notes.notes} isSeeNext={readingOfTask === 'unread' && !isAtWork && !neverBegan && notes.notes.length === 0} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={task.otherAgent ? <><ToldStepCard key={`told-${task.id}`} task={task.id} step={toldStep} nowMs={nowMs} />{leftOfTask}</> : areChecksNext ? <>{checks}{leftOfTask}</> : leftOfTask} came={<>{areChecksNext ? null : checks}{came}{keepRules}</>} mergedInto={isMerged ? left.base : null} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>}
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>

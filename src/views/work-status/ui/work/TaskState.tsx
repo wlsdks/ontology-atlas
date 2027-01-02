@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import type { TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
+import { useHasChanged } from '@/shared/motion/use-has-changed';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
@@ -61,12 +62,24 @@ function Heard({ stands, asked, step, nowMs }: { stands: RowStanding; asked: str
   const ageAt = useAgeAt();
   switch (stands.is) {
     case 'works': return step ?? t('group.working');
-    case 'waits': return <span className="text-[color:var(--color-status-warning)]">{stands.ask ? titleOf(stands.ask, true) : (asked ?? t('conversation.inTerminal'))}</span>;
+    case 'waits': if (stands.told) return <span className="text-[color:var(--color-status-warning)]">{t(`otherAgents.waits.${stands.told}`)}</span>;
+      return <span className="text-[color:var(--color-status-warning)]">{stands.ask ? titleOf(stands.ask, true) : (asked ?? t('conversation.inTerminal'))}</span>;
     case 'done': return <Sentence text={(age) => t('row.finished', { age })} sinceMs={stands.atMs} nowMs={nowMs} />;
     case 'failed': return <Red>{stands.atMs === null ? t('state.failed') : <Sentence text={(age) => t('row.failed', { age })} sinceMs={stands.atMs} nowMs={nowMs} />}</Red>;
+    case 'rests': return t('group.idle');
+    case 'untold':
+      switch (stands.at) {
+        case 'begins': return t('startWork.lookThere');
+        case 'leftAtOnce': return <Red>{t('startWork.notStarted')}</Red>;
+        case 'left': return t('otherAgents.left');
+        case 'runs': return t('otherAgents.untold');
+      }
     case 'stopped': return stands.atMs === null ? t('startWork.stopped') : t('startWork.stoppedAgo', { age: ageAt(stands.atMs, nowMs) });
   }
 }
+
+/** What its words follow, so that they turn with it and not with each new age. */
+const turnOf = (stands: RowStanding | null): string => (stands === null ? '' : `${stands.is} ${stands.is === 'untold' ? stands.at : stands.is === 'waits' ? (stands.told ?? '') : ''}`);
 
 /** A row's second line, 16px high: the question it waits with, what its agent does, or its branch while Monitor has not read the agent. */
 export function TaskState({ task, session, ask, chosen, isStopping, isRemoving, stayedListed, isNotDeleted, endedAtMs, spell, stands, nowMs }: { task: StartedTask | null; session: ListRow | null; ask: TaskAsk | null; chosen: boolean; isStopping: boolean; isRemoving: boolean; stayedListed: boolean; isNotDeleted: boolean; endedAtMs: number | null; spell: TaskSpell; stands: RowStanding | null; nowMs: number }) {
@@ -74,6 +87,8 @@ export function TaskState({ task, session, ask, chosen, isStopping, isRemoving, 
   const titleOf = useTitleOf();
   const question = useAskQuestion(t('startWork.answerThere'));
   const placeWords = usePlaceWords();
+  const turn = turnOf(stands);
+  const hasTurned = useHasChanged(turn);
   const ink = chosen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]';
   const elsewhere = task && runsElsewhere(task, session) ? session : null;
   const isAtRest = session?.agent.state === 'finished' || session?.agent.state === 'idle';
@@ -105,5 +120,5 @@ export function TaskState({ task, session, ask, chosen, isStopping, isRemoving, 
     if (spell.isReopened && isAtRest) return t('group.idle');
     return session ? <SessionLine session={session} isTask={task !== null} ink={ink} nowMs={nowMs} /> : <span className="font-terminal text-code">{task?.branch}</span>;
   };
-  return <span data-testid="work-task-state" className={cn('block h-4 truncate text-label leading-label tabular-nums', ink)}>{said()}</span>;
+  return <span key={turn} data-testid="work-task-state" className={cn('block h-4 truncate text-label leading-label tabular-nums', ink, hasTurned && 'motion-swap-in')}>{said()}</span>;
 }

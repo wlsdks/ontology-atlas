@@ -4,7 +4,7 @@ import { standsIn } from '@/features/projects-folder';
 import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
-import { waitsForPerson, type Monitor, type WorkRow, type WorkRows } from '@/widgets/work-monitor';
+import { waitingSinceOf, type Monitor, type WorkRow, type WorkRows } from '@/widgets/work-monitor';
 
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import type { TaskProjects } from '../../../model/work/task-projects';
@@ -49,7 +49,7 @@ export function useNewTaskPage({ monitor, state, work, root, projects, unusable,
     repositoryName: monitor.root === '' ? undefined : (projects?.nameOf(monitor.root) ?? folderName(monitor.root)),
     projects,
     unusable,
-    waiting: useAskingTasks(work.rows.filter((row) => row.kind === 'task' && waitsForPerson(row.session)).map(({ key }) => key)),
+    waiting: useAskingTasks(work.rows.filter((row) => row.kind === 'task' && waitingSinceOf(row) !== null).map(({ key }) => key)),
     onChooseFolder,
     uncommittedOf: (folder) => {
       const worktree = monitor.worktrees.find(({ path }) => path === folder);

@@ -6,7 +6,7 @@ import { standsIn } from '@/features/projects-folder';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { runsAgent, waitsForPerson, WorkStatusReads, type Monitor, type SessionListLine, type WorkRow } from '@/widgets/work-monitor';
+import { runsAgent, waitingSinceOf, waitsForPerson, WorkStatusReads, type Monitor, type SessionListLine, type WorkRow } from '@/widgets/work-monitor';
 
 import type { TaskProjects } from '../../../model/work/task-projects';
 import type { DeskState } from '../../../model/work/work-desk';
@@ -74,8 +74,9 @@ export function WorkHead({ monitor, state, root, projects, open: { place, openTa
   const { project } = front;
   const { web, plain, webTab, inSight, agentTalk, isCovered, canChoosePlace } = middle;
   const behind = rows.find(({ key }) => key === openTask);
-  const waiting = stands.list ? [] : rows.filter((one) => one.key !== chosen && waitsForPerson(one.session));
+  const waiting = stands.list ? [] : rows.filter((one) => one.key !== chosen && waitingSinceOf(one) !== null);
   const longest = waiting[0];
+  const longestSinceMs = longest ? waitingSinceOf(longest) : null;
   const standsHere = row && standsOf(row);
   return (
     <>
@@ -108,7 +109,7 @@ export function WorkHead({ monitor, state, root, projects, open: { place, openTa
         {task ? <TaskTicket task={task} shown={ticketsOf} /> : null}
         {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
-        {longest && !place && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : front.placeOf(longest.session))} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => opening.openRow(longest)} /> : null}
+        {longest && !place ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : front.placeOf(longest.session))} · ${nameOf(longest)}` : nameOf(longest)} sinceMs={longestSinceMs === Number.MAX_SAFE_INTEGER ? null : longestSinceMs} more={waiting.length - 1} nowMs={nowMs} onPress={() => opening.openRow(longest)} /> : null}
         <span className="flex-1" />
         <SizeOffer terminal={inSight && (plain || !middle.isInTalk) ? workDesk.terminal(inSight) : front.isLarge && !webTab && front.tabs.shown ? projectDesk.terminal(front.tabs.shown) : null} />
         {front.isLarge ? <IconButton label={t('start.shrink')} title={t('start.shrink')} size="md" data-testid="work-terminal-shrink" onClick={() => opening.startNew()}><Minimize2 size={ICON_SIZE.md} aria-hidden /></IconButton> : null}
