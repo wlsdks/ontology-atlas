@@ -1,5 +1,5 @@
 ---
-title: "Preparing a worktree saved an agent about 9 s"
+title: Installing packages before a coding agent starts saved it about 9 s in one trial
 doc_type: experiment
 status: historical
 area: product
@@ -44,49 +44,52 @@ links:
   - docs/specs/2026-12-27-settings-that-follow-the-person.md
 ---
 
-# Preparing a worktree saved an agent about 9 s
+# Installing packages before a coding agent starts saved it about 9 s in one trial
 
-## Question
+## In short
 
-Does running a person's set-up commands before an agent starts in a new
-worktree save time, or a question to the person? Here it saved about 9 s and
-no question. The agent in the unprepared worktree installed the packages by
-itself, and its first passing check was reported at 47.6 s instead of 38.5 s.
+A new worktree, a second folder for the same repository, starts without its packages. We wanted to know whether it
+saves time, or a question to the person, when the app runs a person's set-up commands there before a coding agent
+starts. In one pair of sessions it saved about 9 s and no question. The agent in the bare worktree installed the
+packages by itself. The result of its checks came back at 47.6 s, and that of the other agent at 38.5 s.
 
-## Why it mattered
+We had asked for 60 s or a question saved, so we did not build the commands. The test was weak: with one small task
+and a fast install, that gain was out of reach.
 
-The settings plan of 2026-12-27 proposed keeping set-up commands for each
-project and running them before Claude Code starts. That costs a security
-review and several new states on screen.
+## Why we asked
 
-The pass mark was set before the run. The prepared worktree had to reach its
-first passing check at least 60 s sooner, or the other session had to stop and
-ask.
+Our desktop app starts coding agents in new worktrees. A plan for its settings proposed that a person could keep
+set-up commands for each project, which the app would run before Claude Code starts. That would have cost a security
+review and several new states on the screen.
 
-## Method
+We had counted the need the same day. Of 182 earlier worktrees, almost all of this repository, 124 had needed an
+install, a link or a copy.
 
-Two new worktrees of this repository were made at one commit. In one,
-`pnpm install --frozen-lockfile` ran beforehand; the other got nothing. One
-`claude -p` session started in each at the same moment, with the same prompt,
-auto permission mode and no MCP servers.
+## How we tested
 
-The task was one small change to a function that reads an address parameter,
-with new test cases. The prompt asked that the test file and `pnpm typecheck`
-pass, and did not mention installing.
+We made two new worktrees of this repository at one commit. In one of them, `pnpm install --frozen-lockfile` ran
+beforehand. The other got nothing. Then one `claude -p` session started in each at the same moment, with the same
+prompt, in auto permission mode and without MCP servers.
 
-A script stamped every output line with the seconds since the start. Both
-sessions ran their tests and type check inside one command, so a stamp exists
-only for the end of that command. The test runner also prints its start, to the
-second, and its duration. From those we estimated when the tests passed.
+The task was a small change to a function that reads a parameter of an address, with new test cases. The prompt asked
+that the test file and `pnpm typecheck` pass. It did not mention installing.
 
-**Environment.** One Apple M5 Pro computer, as in the frontmatter.
-Claude Code 2.1.358, 16,834 tracked files, one run per arm.
-Machine load, other sessions and the effort setting were not recorded; the
-hardware was read after the run.
+We had set the mark before the run. The prepared session had to reach its first passing check at least 60 s sooner, or
+the other one had to stop and ask.
 
-## Results
+A script stamped every line of output with the seconds since the start. Both sessions ran their tests and the type
+check in one command, so we have a stamp only for the end of that command. From the start and the duration that the
+test runner prints, we estimated when the tests had passed.
 
-| Measure | Prepared | Unprepared | Difference |
+**Environment.** Claude Code 2.1.358 with `claude-opus-5-6`, on a Mac with an Apple M5 Pro (18 cores, 64 GB), macOS
+27.3, Node.js® 24.16.0 and pnpm 10.34.9. The repository held 16,834 files. We read the hardware after the run. The load
+of the machine, other sessions and the effort setting were not recorded.
+
+## What we found
+
+The mark was not met. The gain is far below 60 s on either measure, and nobody was asked anything:
+
+| Measure | Prepared | Bare | Difference |
 |---|---|---|---|
 | Session ready | 16.6 s | 16.6 s | 0 s |
 | Tests passed (estimate) | ~31 to 32 s | ~42 to 43 s | ~10 to 12 s |
@@ -95,61 +98,55 @@ hardware was read after the run.
 | Questions asked | 0 | 0 | 0 |
 | Cost at list price | $0.43 | $0.47 | $0.04 |
 
-**The pass mark was not met,** by either measure. Both sessions passed all 8
-tests and the type check.
+Both sessions passed all 8 tests and the type check.
 
-**Where the time went (likely).** The unprepared agent saw at 21.1 s that the
-packages were missing. It made its edit, looked up how this repository installs,
-and at 33.4 s sent one command holding the install, the tests and the type
-check. pnpm reported 4.9 s for the install. The other visible cost is one more
-model turn, about 3.5 s.
+### Where the seconds likely went
 
-**Preparing is not free.** The install beforehand took 3.2 s. If a person waits
-for it, the 9.1 s gain shrinks to about 6 s.
+In the bare worktree, the agent saw at 21.1 s that the packages were missing. It made its edit and looked up how this
+repository installs them. At 33.4 s it sent one command that held the install, the tests and the type check. The install
+took 4.9 s of that, as pnpm reported. The other cost we can see is one more reply of the model, about 3.5 s. That these
+two make up the difference is likely, not shown.
 
-**The time mark was out of reach here (shown).** The unprepared session had its
-checks after 47.6 s, so no preparation could have made them 60 s sooner. Only a
-question, or a much slower install, could have passed the test.
+Preparing takes time too. The install beforehand took 3.2 s. If a person has to wait for it, the gain of 9.1 s shrinks
+to about 6 s.
 
-**Why this fits the earlier count.** A count the same day found that 124 of 182
-earlier worktrees, almost all of this repository, needed an install, a link or
-a copy. That says how often set-up is needed; this trial says what it costs
-when an agent does it. Both can be true: the need is common, agents typed those
-commands themselves, and here one such step cost seconds.
+### A gain of 60 s was out of reach
+
+This is shown. The bare session had its checks after 47.6 s, so nothing could have brought them 60 s sooner. Only a
+question, or a much slower install, could have met the mark.
+
+The result also fits our count. The count says how often a worktree needs to be set up, and this test says what it
+costs when an agent does it. The need is common, the agents had typed those commands themselves, and here one such step
+cost seconds.
 
 ## What we changed
 
-The set-up commands are not built now. The decision holds while a new worktree
-installs in seconds. Time `pnpm install --frozen-lockfile` in a new worktree:
-if it nears a minute, or agents stop to ask for something missing, run this
-again.
+We do not build the set-up commands now. That holds while a new worktree installs in seconds. To check it, time
+`pnpm install --frozen-lockfile` in a new worktree. If it nears a minute, or if agents stop to ask for something that is
+missing, run this test again.
 
-## What it does not show
+## What this does not show
 
-- **One pair.** There is no range, so a gain of about 9 s may be partly chance.
-- **A warm package store and a very fast install.** A first download, a compiled
-  project or a slower computer could give another answer.
-- **Asking was hardly possible.** `claude -p` ran with its input closed, so a
-  session could only end with a question, never wait for an answer. Neither
-  did, and no permission was refused.
-- **Nothing private was needed.** A missing `.env` file, which an agent cannot
-  make, was not tested.
-- **This repository helps agents.** Its documents describe worktree set-up,
-  and the agent searched them.
-- **One small task,** on a computer also doing other work, with both sessions
-  sharing its processors.
+- This is one pair. There is no range, so a gain of about 9 s may be partly chance.
+- The packages were already in the store of the Mac, and the install was very fast. A first download, a project that
+  has to be compiled or a slower computer could give another answer.
+- Asking was hardly possible. `claude -p` ran with its input closed, so a session could end with a question but not wait
+  for an answer. Neither did, and no permission was refused.
+- The task needed nothing private. We did not test a missing `.env` file, which an agent cannot make.
+- This repository helps agents. Its documents describe how to set up a worktree, and the agent searched them.
+- It was one small task. The computer also did other work, and both sessions shared its processors.
 
 ## Sources
 
-- Raw logs of both sessions, the run script and its prompt: every time, cost,
-  version and test count in the table, and the 4.9 s install. Kept outside the
-  repository.
-- The lead's measurement before the run: the 3.2 s install, which is not in
+- The raw logs of both sessions, the script of the run and its prompt, which are not public: every time, cost, version
+  and number of tests in the table, and the install of 4.9 s.
+- A measurement by the main session, the agent that set up the test, before the run: the install of 3.2 s. It is not in
   those logs.
-- The settings plan of 2026-12-27: the pass mark and the 124 of 182 worktrees.
-- `pnpm experiments:env`, run after the trial: the hardware and `rustc`.
-- `git ls-tree` at the measured commit: the file count.
+- The plan for the settings of 2026-12-27: the mark and the 124 of 182 worktrees.
+- `pnpm experiments:env`, run after the test: the hardware. `git ls-tree` at the measured commit: the number of files.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT.
+Text CC BY 4.0; code MIT. Node.js® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

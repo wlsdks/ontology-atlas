@@ -1,5 +1,5 @@
 ---
-title: "The same change trial, a day later: the silent mistakes are gone, the size is not"
+title: After repairs, checks caught 2 mistakes they had missed, but small changes got no smaller
 doc_type: experiment
 status: historical
 area: product
@@ -51,86 +51,142 @@ environment:
   base_commit: "20e22cab84"
 ---
 
-# The same change trial, a day later: the silent mistakes are gone, the size is not
+# After repairs, checks caught 2 mistakes they had missed, but small changes got no smaller
 
-## Question
+## In short
 
-A day earlier Atlas's new structure caught more mistakes than the old one but made a small change larger
-([the first trial](2026-12-24-architecture-change-trial.md)). After the repairs it led to, does the same
-change cost less, and does anything still go wrong without a word?
+Our app should gain and lose many small features, so a small change has to be cheap and safe. A first trial had found
+the new structure of the app safer than the old one, but not cheaper. We repaired it and made the same changes again a
+day later. Two mistakes that had passed unseen are now refused. The size of a change did not fall: a new kind of
+error still takes edits in 9 files, against 8 before.
 
-## Why it mattered
+A harder case, a feature that works in the person's folder, showed a gap in the rules, which we closed. Each part had
+one author, and both features of this trial were built to be removed again.
 
-Atlas will gain and lose many small features. The rest of the plan rests on that being cheap and safe.
+## Why we asked
 
-## Method
+We expect to add and drop many small features in Ontology Atlas, our desktop app for mapping codebases. Its pages are
+written in TypeScript and ask a part in Rust for everything on the disk.
 
-An agent repeated the three changes of the first trial, their merge, growth and removal, in its own copy.
-It then built a harder case: a feature that finds second copies in a folder and removes one when pressed.
+In [the first trial](2026-12-24-architecture-change-trial.md), a new kind of error without a sentence for the person
+went through every check. So did an error code misspelt on the page. Repairs followed. The rest of our plan rests on
+small changes being cheap and safe, so we had to know what the repairs had done.
 
-What it found led to a repair. After it, the lead added one more feature by following the guide word for word:
-it reads the open folder, counts unticked boxes and shows one line on a screen. Then it was taken out again.
+## How we tested
 
-An **operation** is one typed question or change the page asks of Rust. A **listed feature** has one folder and
-one line in a list, and one more of each if it has Rust. "By hand" leaves generated files out.
+An agent repeated the three changes of the first trial in its own copy of the code. A page got a new question to
+ask of Rust, an answer got one more field, and a question got one more way to fail. The agent also repeated the merge,
+growth and removal parts of that trial. It counted what had to be written by hand, without generated files.
 
-## Results
+Then it built a harder case: a feature that finds second copies in a folder and removes one when the person presses a
+button.
 
-| | First trial | Now |
+Atlas has a fixed place for a small feature, which we call the frame. A **listed feature** has one folder and one line
+in a list, and one more of each if it has Rust code. After this trial had led to repairs of its own, the main session,
+which is the agent that hands out the work, added a feature to the frame by following our guide word for word. The
+feature reads the open folder, counts unticked boxes and shows one line on a screen. Then it was taken out again.
+
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, Node.js® 24.24.0, pnpm 10.34.9 and Rust
+1.100.1, from commit 20e22cab84. The agents ran on an Opus model whose version we did not note. Other work ran beside
+them, with 4 agent sessions and a load average of 5 at the start and 10 at most.
+
+## What we found
+
+### Two silent mistakes are refused, and the changes are no smaller
+
+We made both mistakes again, and both were refused. This is shown:
+
+| Mistake | First trial | Now |
 |---|---|---|
-| Add a read, by hand | 5 files, 81 lines | 5 files, 123 lines, of which a command wrote the start |
-| Shared files edited for it | 6 lines in 2 | 1 line in 1 |
-| Add a field | 3 files, 11 to 13 lines | 4 files, 14 added, 5 removed |
-| Add a failure | 8 files, 68 lines | 9 files, 74 added, 17 removed |
-| A failure without its sentence | passed unseen | refused, with code, language and file |
-| A failure code misspelt on the page | passed unseen | refused by the type check |
-| Merge two operations of two branches | 7 files in conflict, a tool settled none | 5 files, the tool settled all |
+| A new kind of error has no sentence for the person | passed unseen | refused, with the code, the language and the file |
+| An error code is misspelt on the page | passed unseen | refused by the type check |
+
+The same changes cost about what they had cost before or more. Only the shared files, which every feature has to edit,
+went down:
+
+| Change, by hand | First trial | Now |
+|---|---|---|
+| Add a question | 5 files, 81 lines | 5 files, 123 lines; a command wrote the start of them |
+| Shared files edited for it | 6 lines in 2 files | 1 line in 1 file |
+| Add a field | 3 files, 11 to 13 lines | 4 files, 14 lines added, 5 removed |
+| Add a kind of error | 8 files, 68 lines | 9 files, 74 lines added, 17 removed |
+
+The new kind of error costs the most, because its sentence is written in four languages.
+
+### Merging, removing and rebuilding
+
+| Task | First trial | Now |
+|---|---|---|
+| Merge two questions from two branches | 7 files in conflict, our tool settled none | 5 files, our tool settled all |
+| Take the background notices out | 18 files deleted, 19 edited | 30 files deleted, 2 lines edited |
 | Rebuild after an edit, median of 3 | 8.0 s | 9.7 s (8.8 to 13.5) |
-| The same with 120 more operations | 10.9 s | 10.8 s (9.4 to 11.2) |
-| Take the background notices out | 18 files deleted, 19 edited | 30 deleted, 2 lines edited |
+| The same with 120 more questions | 10.9 s | 10.8 s (9.4 to 11.2) |
 
-- **The size of a change did not fall.** Shown. A failure costs the most, for its sentence in four languages.
-- **Both silent mistakes are refused now.** Shown, by making each again.
-- **A rebuild does not grow with the number of operations,** as far as we can tell: the ranges overlap.
+The first two rows are not like for like. In the first trial, a helper that the merge tool calls was not installed.
+The notices had been built the old way then, and had been moved to the new way before we took them out again.
 
-**The harder case failed.** The rules let a listed feature name three things of the app, and the permission of
-the open folder was not one of them. A feature that asked was refused. One that read a path the page had sent,
-with no permission asked, passed every check. None that ships does so. This also fits what authors did: of 56
-feature commits after the frame was there, none used it. That it is the reason is likely, not shown.
+A plain rebuild took longer than in the first trial, and we have no explanation for it. As far as we can tell, the
+time does not grow with the number of questions, since the two ranges of today overlap.
 
-**After the repair,** the feature that reads the folder edited three shared files: one line in each list and
-three lines in the screen that draws it. The command that writes its start took 19 s, once. The checks refused it
-four times for nothing it did wrong: four sentences the app already had were asked for again in four languages, its
-words were asked for in a second list, double quotes round an import were not recognised, and a line that stood
-after the list of features broke a test. Taking it out was three deletions and two lines, and the type check then named the one screen left.
+### The harder case failed
+
+The rules let a listed feature name three things of the app. The permission for the folder that the person has opened
+was not one of them. This is what the agent met:
+
+| What the feature did | What the checks said | What they should have said |
+|---|---|---|
+| Asked for the permission, then read the folder | refused | passed |
+| Read a path that the page had sent, without asking | passed | refused |
+
+No feature that we ship does the second. We also looked at 56 feature commits made since the frame existed, and none
+had used it. That the missing permission is the reason is likely, but we did not show it.
+
+### After the repair, a feature could read the folder
+
+The feature that counts unticked boxes edited three shared files: one line in each of the two lists and three lines in
+the screen that draws it. The command that writes its start took 19 s, in one run.
+
+The checks refused it four times for nothing it had done wrong. Taking it out again was three deletions and two lines,
+and then the type check named the one screen that still drew it.
 
 ## What we changed
 
-- A listed feature may take the open folder, reads it by the names below it, and gets no path. One that
-  reaches a disk by itself is refused (`5beec7b9f4`, `1b491467d5`).
-- The four needless refusals are gone (`e7673f8006`), and the guide says where a feature's words live
-  (`63d012a1d6`).
-- A place for listed features on the screen Needs you was built and measured (21 files, 184 lines added) and
-  not kept: 2% of 600 feature commits touched that screen, and no listed feature asks for it.
+- A listed feature may now use the open folder. It reads the files by their names below the folder and never gets a
+  path, and one that reaches the disk by itself is refused (5beec7b9f4, 1b491467d5).
+- The four needless refusals are gone (e7673f8006), and the guide says where a feature keeps its words (63d012a1d6).
 
-This holds until the next ten features: if they still go round the frame, the frame is wrong.
+We also built a place for listed features on another screen, called Needs you, and did not keep it. It took 184 added
+lines in 21 files. Of 600 feature commits, 2% had touched that screen, and no listed feature asks for it.
 
-## What it does not show
+This holds until the next ten features. If they still go round the frame, the frame is wrong.
 
-- **One author a part,** who knew the first trial. The lead who made the repair also tried it.
-- **Nobody used the frame for real work yet.** Both features were made to be removed.
-- The removal of today is of a feature already moved to the new way; the first was built the old way.
-- Nothing was pressed in the running app; no Windows, no streams.
-- Scaffold, merge and removal times are single runs. The load came from other work on the same Mac.
+## What this does not show
+
+- Each part had one author who knew the first trial. The agent that made the repair also tried it out.
+- Nobody had used the frame for real work yet. Both features were made to be removed.
+- Nothing was pressed in the running app. We did not try Windows or answers that arrive in parts (streams).
+- The times for the start of a feature, the merge and the removal are single runs, on a Mac that did other work.
+
+## Details
+
+The four needless refusals:
+
+- Four sentences that the app already had were asked for again in four languages.
+- The feature's words were asked for in a second list.
+- Double quotes around an import were not recognised.
+- A line after the list of features broke a test.
 
 ## Sources
 
-- The trial's local archive: `engineering.md`, `times.tsv`, its scripts and logs, and the patch of each
-  trial feature.
+- The trial's own archive, which is not public: `engineering.md`, `times.tsv`, its scripts and logs, and the patch of
+  each trial feature.
 - The commits named above.
+- The [first trial](2026-12-24-architecture-change-trial.md): its figures, and the helper that was not installed.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT.
+Text CC BY 4.0; code MIT. Node.js® is a trademark of its respective owner.
 
 Follow-up (2027-01-01): the next 74 feature pull requests all went round the frame. [newer post](2027-01-01-adding-and-taking-out-real-features.md).
+
+Reworded (2027-01-02): the first version is in the repository's history.

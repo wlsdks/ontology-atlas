@@ -1,5 +1,5 @@
 ---
-title: Does Git's automatic maintenance lose commits when many worktrees write at once?
+title: Ten worktrees committing without pause damaged a Git 2.54.0 repository in 8 of 10 runs
 doc_type: experiment
 status: historical
 area: harness
@@ -47,38 +47,106 @@ links:
   - https://www.kernel.org/pub/software/scm/git/docs/RelNotes/2.56.0.adoc
 ---
 
-# Does Git's automatic maintenance lose commits when many worktrees write at once?
+# Ten worktrees committing without pause damaged a Git 2.54.0 repository in 8 of 10 runs
 
-## Question
+## In short
 
-Can Git® lose committed work when ten worktrees of one repository commit at the same time? In our scratch
-repository, with the Git 2.54.0 that macOS supplies and its default settings, yes: 8 of the lead's 10 runs
-ended with missing or invalid objects. With maintenance off, 0 of 3 did. The pace was far harsher than real
-work, and the cause is inferred, not proved.
+We let ten worktrees of one Git® repository commit at the same time, to see whether committed work can get lost. In
+our test repositories it could. With Git 2.54.0, which macOS supplies, and its default settings, 8 of 10 runs ended
+with missing or invalid objects. With automatic maintenance turned off, none of 3 runs did.
 
-## Why it mattered
+The scripts committed far faster than anyone works, and we inferred the cause without proving it. We changed nothing
+on this result alone. [A second trial the same day](2026-12-25-git-commits-at-a-working-pace.md) committed at a
+working pace and saw no damage.
 
-Atlas users run several agents at once, each in its own worktree. Worktrees share one object store. An agent,
-called the designer here, met the loss while studying how to read worktrees; the lead repeated it.
+## Why we asked
 
-## Method
+A worktree is a second folder for the same repository, and all worktrees share one store of objects. The users of
+Ontology Atlas, our desktop app, run several agents at once, each in a worktree of its own.
 
-Ten loops, one per worktree, each edit a file, add, commit and ask for status without pausing, and at times
-fetch, push or make a branch. Beside them, one clone pushes and two loops add and remove worktrees
-(`collide2.py`). In the lead's runs that made 38 to 78 commit attempts a second: attempts divided by the set
-run time.
+An agent met the loss while it was studying how Atlas should read many worktrees. The main session, which is the agent
+that hands out the work, then repeated it.
 
-Afterwards `git fsck --connectivity-only` looks for lost objects, twice in `out.txt` and once elsewhere. A run
-is **damaged** when it reports a missing or invalid object.
+## How we tested
 
-The lead's arms took turns in a fixed order, each run in a new repository.
+Ten scripts, one for each worktree, edited a file, added it, committed it and asked for the status without a pause. At
+times they fetched, pushed or made a branch. Beside them, one clone pushed, and two more scripts added and removed
+worktrees. In the runs of the main session, this made 38 to 78 attempts to commit a second. That is the number of
+attempts divided by the run time we had set.
 
-Environment: 2026-12-25, one Mac shared with other work. The designer's load was 10 to 45 (`note.md`); the
-lead's was not kept. Hardware and system versions were read afterwards.
+Afterwards `git fsck --connectivity-only` looked for lost objects. We call a run **damaged** when it reported a
+missing or invalid object.
 
-## Results
+We compared the default with settings that turn automatic maintenance off or change how it works, and with a newer
+version of Git. The setups took turns in a fixed order, and each run had a new repository.
 
-**The lead's runs.** "Packs" is the number of pack files left, a sign that a repack ran.
+**Environment.** Git 2.54.0 and 2.98.0 on a Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, on
+2026-12-25, shared with other work. The hardware and the system version were read afterwards. In the first agent's
+runs the load was 10 to 45. For those of the main session it was not kept.
+
+## What we found
+
+Damage appeared only with Git 2.54.0 and its default settings. The last column counts the pack files left at the end.
+A pack is a sign that maintenance had gathered objects into a larger file, which is called a repack:
+
+| Git | Setting | Runs damaged | Packs left |
+|---|---|---|---|
+| 2.54.0 | default | 8 of 10 | 2 to 26, not recorded in three runs |
+| 2.54.0 | `maintenance.auto=false` | 0 of 3 | not recorded |
+| 2.54.0 | `maintenance.strategy=gc` | 0 of 3 | 0 |
+| 2.54.0 | geometric repacking off | 0 of 3 | 0 |
+| 2.54.0 | `maintenance.autoDetach=false` | 0 of 3 | 2 to 3 |
+| 2.98.0 | default | 0 of 4 | 0 |
+| 2.98.0 | made to pack | 0 of 3 | 3 to 5 |
+
+In 7 of the 8 damaged runs, Git could no longer walk the history of at least one worktree, and of up to four.
+
+The agent that first met the loss had runs of its own, which are not in the table. By default 6 of 9 were damaged.
+With `maintenance.auto=false` none of 8 was, and with the `gc` strategy none of 3. At a calm pace with default
+settings, none of 3 was damaged either.
+
+### The clean runs do not all mean the same
+
+With the `gc` strategy, or with geometric repacking off, no pack was made. No repack took place, so nothing was lost.
+This does not show that `gc` is safe while it runs.
+
+With `autoDetach=false`, maintenance did run, but not in the background. Packs were made, and nothing was lost.
+
+Git 2.98.0 made no pack by default, so those four runs prove little. When we made it pack, it lost nothing in three
+runs. In one of them 7 of 550 commits failed, and we did not look at why.
+
+### The cause is likely, not shown
+
+We read the release notes of Git, not its source code. Those for 2.54.0 make geometric repacking the default. Those
+for 2.55.0 say that maintenance had gone to the background without using the lock file that keeps two from running at
+once, and that this is corrected. Those for 2.56.0 say that the threshold for geometric repacking was raised, because
+it repacked too eagerly while others were writing.
+
+So two repacks may have run at once. It fits that the loss ended with `autoDetach=false`. But we never caught two
+repacks overlapping.
+
+## What we changed
+
+Nothing at the time. Whether Atlas should set any of this for agents was left as a separate decision. The
+[second trial](2026-12-25-git-commits-at-a-working-pace.md) was made for it, and after that we built nothing.
+
+## What this does not show
+
+- Ordinary work may not be at risk, since nobody commits at this pace. Our real repository was whole when we checked
+  it with `git fsck`.
+- Pace may not be all that matters. The calm script also used six worktrees and not ten.
+- The rates are not firm. Each setup has three or four runs, and the default has ten.
+- The two versions were not a fair match. The newer one made 3 to 5 packs, and the older one 2 to 26 by default.
+- Background work may not have ended before we checked. The details are below.
+- We do not know how much was lost. The logs count lines of `git fsck` output, not commits.
+- This was one Mac.
+
+The result holds for Git 2.54.0. To check it again, run the loops with the defaults of your version, confirm that packs
+were made, and run `git fsck`. No damage in ten such runs would mean that it no longer holds.
+
+## Details
+
+The runs of the main session, one row for each batch:
 
 | Git | Setting | Seconds | Damaged | Packs | Log |
 |---|---|---|---|---|---|
@@ -87,60 +155,33 @@ lead's was not kept. Hardware and system versions were read afterwards.
 | 2.54.0 | default | 12 | 3 of 4 | 25, 9, 23, 18 | `versions.txt` |
 | 2.54.0 | `maintenance.auto=false` | 14 | 0 of 3 | not recorded | `out.txt` |
 | 2.54.0 | `maintenance.strategy=gc` | 12 | 0 of 3 | 0, 0, 0 | `tasks.txt` |
-| 2.54.0 | geometric repack off | 12 | 0 of 3 | 0, 0, 0 | `tasks.txt` |
+| 2.54.0 | geometric repacking off | 12 | 0 of 3 | 0, 0, 0 | `tasks.txt` |
 | 2.54.0 | `maintenance.autoDetach=false` | 12 | 0 of 3 | 2, 2, 3 | `tasks.txt` |
 | 2.98.0 | default | 12 | 0 of 4 | 0, 0, 0, 0 | `versions.txt` |
 | 2.98.0 | made to pack | 10 | 0 of 3 | 3, 5, 3 | `new-packing.txt` |
 
-In 7 of the 8 damaged runs, Git could no longer walk the history of at least one worktree, and of up to four.
-
-**The designer's runs**, not added to ours: 6 of 9 damaged by default, 0 of 8 with
-`maintenance.auto=false`, 0 of 3 with the `gc` strategy, and 0 of 3 by default at a calm pace (`note.md`).
-
-**What the clean runs mean.**
-
-- With `gc`, or with geometric repack off, no pack was made. No repack happened, so nothing was lost. This
-  does not show that `gc` is safe while it runs.
-- With `autoDetach=false`, maintenance ran, but not in the background. Packs were made and nothing was lost.
-- Git 2.98.0 made no pack by default, so those four runs prove little. Made to pack, it lost nothing in three
-  runs. In one of them 7 of 550 commits failed; why was not looked at.
-
-**Cause: likely, not shown.** We read Git's published release notes, not its source. Those for 2.54.0 make
-geometric repacking the default. Those for 2.55.0 say that maintenance going to the background had not used
-the lock file that keeps two from running at once, and that this is corrected. Those for 2.56.0 say that the
-threshold for geometric repacking was raised, because it repacked too eagerly during concurrent writes. That
-`autoDetach=false` ended the loss fits this. We did not catch two repacks overlapping.
-
-## What we changed
-
-Nothing yet; whether Atlas should set any of this for agents is a separate decision.
-
-## What it does not show
-
-- **Risk in ordinary work.** Nobody commits at this pace. The real repository was whole when checked with
-  `git fsck` (`note.md`).
-- **That pace alone matters.** The calm script also used six worktrees, not ten.
-- **Firm rates.** Each arm has three or four runs, ten for the default.
-- **A fair match of versions.** The newer Git made 3 to 5 packs, the older 2 to 26 by default.
-- **That the background work had ended.** `tasks.py` and `versions.py` waited for the lock file, then 4
-  seconds, yet the notes say this version did not hold that lock in the background. In `out.txt` the wait for
-  quiet reached its 25 second limit in all six runs, for a reason not looked at; there two checks agreed.
-- **How much was lost.** The logs count lines of `git fsck` output, not commits.
-- **Other systems.** One Mac.
-
-The result holds for Git 2.54.0. To recheck, run the loops with your version's defaults, confirm that packs were
-made, then run `git fsck`: no damage in ten such runs would mean it no longer holds.
+Before the check, `tasks.py` and `versions.py` waited for the lock file of the maintenance and then 4 seconds. But the
+release notes say that this version did not hold that lock in the background. In `out.txt`, the script waited for the
+repository to be quiet and reached its limit of 25 seconds in all six runs. We did not look at why. Those six runs were
+checked twice, and the two checks agreed.
 
 ## Sources
 
-- `out.txt`, `tasks.txt`, `versions.txt`, `new-packing.txt`: the lead's runs, made by `proof.py`, `tasks.py`,
-  `versions.py` and `new.py`.
-- `collide2.py`, `collide_env.py`, `calm.py`: the loops.
-- `note.md`: the designer's counts, the load and the check of the real repository.
-- Git's release notes for 2.54.0, 2.55.0 and 2.56.0, in `links`.
+None of the files is public.
 
-Written with AI agents; edited by the maintainer.
+- `out.txt`, `tasks.txt`, `versions.txt` and `new-packing.txt`: the runs of the main session, made by `proof.py`,
+  `tasks.py`, `versions.py` and `new.py`.
+- `collide2.py`, `collide_env.py` and `calm.py`: the scripts that commit.
+- `note.md`: the counts of the agent that first met the loss, its load, and the check of our real repository.
+- The release notes of Git for 2.54.0, 2.55.0 and 2.56.0, in this post's `links`.
+- The [second trial](2026-12-25-git-commits-at-a-working-pace.md): its result and what followed.
+
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
 
 Git® is a trademark of its respective owner.
+
+Follow-up (2027-01-02): at a working pace a second trial saw no damage, and nothing was built. [newer post](2026-12-25-git-commits-at-a-working-pace.md).
+
+Reworded (2027-01-02): the first version is in the repository's history.

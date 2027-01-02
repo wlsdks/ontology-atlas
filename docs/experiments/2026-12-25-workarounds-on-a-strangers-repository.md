@@ -1,5 +1,5 @@
 ---
-title: 36 of 41 workarounds sat on the wrong concept
+title: Our app put 36 of 41 workarounds in a public repository on the wrong part of its map
 doc_type: experiment
 status: historical
 area: product
@@ -43,38 +43,48 @@ links:
   - docs/experiments/2026-12-24-marking-concepts-on-a-strangers-repository.md
 ---
 
-# 36 of 41 workarounds sat on the wrong concept
+# Our app put 36 of 41 workarounds in a public repository on the wrong part of its map
 
-## Question
+## In short
 
-Workarounds counts code that puts a problem off instead of fixing its cause, and shows each line on the
-concept it belongs to. Does it pick the right concept in a repository that is not ours? It did not: 36 of 41
-lines stood on an unrelated concept. After a change to the rule the same judge found none misplaced, but
-only 5 of the 23 lines still counted stand on a concept. The other 18 are shown as off the map.
+Our app counts workarounds, which are pieces of code that put a problem off instead of fixing its cause, and shows
+each line on the part of the map it belongs to. We wanted to know whether it picks the right part in a repository that
+is not ours. It did not: 36 of 41 lines stood on an unrelated one. We changed the rule, and the same judge then found
+none misplaced.
 
-## Why it mattered
+That does not mean that the lines now stand where they belong. Only 5 of the 23 lines still counted are on a part of
+the map, and the other 18 are shown as off it. One AI model wrote the repair and judged the lines.
 
-The screen offers to send an agent to fix a concept's workarounds. A wrong place sends it to the wrong
-code. The rule had been written around our own folder layout.
+## Why we asked
 
-## Method
+Ontology Atlas is our desktop app. It draws a codebase as a map of concepts, each a note about one thing the code
+does. On its screen for workarounds, a person can send an agent to fix those of one concept. If the lines stand on the
+wrong concept, the agent goes to the wrong code.
 
-1. **Input.** usememos/memos (MIT) with its web code as of 2026-12-24, and a map of 75 concepts that an agent
-   had built from the July code.
-2. **Before.** The lead, a model, opened the folder in the app, listed all 41 lines with the app's own counter
-   and compared each file with its concept.
-3. **Same lines, both rules.** A small program ran both rules over those 41 lines and over our own
-   repository.
-4. **After.** The lead opened the same folder in an app built with the change.
+The rule that places the lines had been written around the folders of our own repository.
 
-Each step ran once. The baseline is our earlier rule on the same machine, code and map.
+## How we tested
 
-Environment: 2026-12-25, 01:07 to 01:37 KST. The lead ran in Claude Code 2.1.357. Hardware and tool versions
-were read later that day; `none` means not recorded or unused.
+The input was usememos/memos, an open-source repository under the MIT licence, with its web code as of 2026-12-24. An
+agent had built a map of it with 75 concepts from the code of July.
 
-## Results
+An AI model, working as our main session, opened the folder in the app. It listed all 41 lines with the app's own
+counter and compared each file with its concept. We then changed the rule. A small program ran the old and the new
+rule over the same 41 lines and over our own repository. Last, the same model opened the folder in an app built with
+the change.
 
-| Place | Old rule, 41 lines | New rule, same 41 | App after, 23 lines |
+Each step ran once. We compared only with our own earlier rule, on the same machine, code and map.
+
+**Environment.** 2026-12-25, 01:07 to 01:37 KST, on a Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1. The
+model was `claude-opus-5-6` in Claude Code 2.1.357. The hardware and the tool versions were read later that day, and
+the load was not recorded.
+
+## What we found
+
+The old rule put 28 of the 41 lines on a single concept. The new rule takes every wrong line off and puts none of them
+on a better concept:
+
+| Place on the map | Old rule, 41 lines | New rule, the same 41 | In the app afterwards, 23 lines |
 |---|---|---|---|
 | Browse memos on a map | 28 | 0 | 0 |
 | Style tags | 6 | 0 | 0 |
@@ -82,65 +92,71 @@ were read later that day; `none` means not recorded or unused.
 | Filter memos | 2 | 0 | 0 |
 | Off the map | 0 | 36 | 18 |
 
-The judge called the 28, 6 and 2 wrong and the 5 right.
+The judge called the 28, the 6 and the 2 wrong, and the 5 right. So the screen names fewer wrong concepts, and it does
+not name more right ones.
 
-**Why 28 on one concept (shown).** Seven capabilities share one element, the web client, whose file lies
-straight in the source root. The old rule let that file claim everything below the root, and the first
-capability by name took it. One file in `lib` and one in `hooks` claimed their neighbours the
-same way: the 6 and the 2.
+In our own repository both rules gave the same answer, 118 lines in 47 places. Our own code had not shown the
+fault.
 
-**Generated files (shown).** 18 of the 41 lines, all among the 28, turned lint rules off at the top of
-generated protobuf files.
+### Why 28 lines stood on one concept
 
-**What the new rule did.** It took 36 lines off concepts and put none on a better one. The screen names
-fewer wrong concepts, not more right ones.
+This cause is shown. Seven concepts share one part, the web client, whose file lies directly in the root of the source
+folder. The old rule let that file claim everything below the root, and the concept whose name came first took it all.
+One file in `lib` and one in `hooks` claimed their neighbours in the same way, which gave the 6 and the 2.
 
-**On our own repository** both rules gave the same answer: 118 lines in 47 places.
+Of the 28 lines, 18 should not have been counted at all. They turned lint rules off at the top of protobuf files that
+a program had generated. The changed app no longer counts generated files, which is why 23 lines remain of the 41.
 
-**Two calls are open to argument**, found while writing. The figures stay as judged.
-
-- `useMapMemos.ts` loads the memos for a map screen. The judge counted it as wrong under "Browse memos on a
-  map", and the new rule puts it off the map. If it belongs to that concept, 35 were wrong before and the new
-  rule loses a right line.
-- `useAudioRecorder.ts` stands on "Compose in the editor". The map also has "Record a voice note", which
-  names that file at the place it had in July. It has moved since, so the rule cannot match it.
+One of the 36 is open to argument, and so is one file among the 5. Both are under "Details", and the figures stay as they
+were judged.
 
 ## What we changed
 
-Pull request #5171, commit `c09db4e2f5`:
+Pull request #5171, commit c09db4e2f5, changed the rule. Tests hold each point:
 
-- A file straight in a source root, or in a folder that only sorts files by kind, speaks for itself alone.
-- The concept that names a file wins, then the one whose folder holds it most closely.
-- An element that several capabilities share keeps its own files.
+- A file that lies directly in a source root, or in a folder that only sorts files by kind, speaks for itself alone.
+- The concept that names a file wins. After it comes the one whose folder holds the file most closely.
+- A part that several concepts share keeps its own files.
 - Generated files are not counted.
 
-Tests hold each of these.
+## What this does not show
 
-## What it does not show
+- We do not know what a person would say. One model wrote the repair and judged the lines, and it knew which rule had
+  given each answer.
+- This is one repository with one map, and its faults shaped the new rule.
+- Nobody checked the 18 lines off the map against all 75 concepts. Some of them may belong to one.
+- The map was five months behind the code. The file that "Browse memos on a map" names is gone.
+- We judged only the places. Whether the counted lines are workarounds is open, and the counter does not read the
+  project's Go code.
 
-- **What a person would say.** One model wrote the fix and judged the lines, knowing which rule
-  had given each answer.
-- **Other repositories.** This is one repository with one map, and its faults shaped the new rule.
-- **Whether the 18 lines off the map should be there.** Nobody checked each against all 75 concepts.
-- **An up-to-date map.** The map was five months behind the code, and the file that "Browse memos on a
-  map" names is gone.
-- **Whether the counted lines are workarounds.** Only their places were judged. The
-  counter does not read the project's Go code.
+The result holds while the rule works from file paths. A stronger test would use another repository with a current map.
+Someone who knows the code would name the concept of each line, or none, before seeing the app's answer.
 
-The result holds while the rule works from file paths. A stronger test: on another repository with
-a current map, someone who knows the code names each line's concept, or none, before seeing the app's answer.
+## Details
+
+We found two judgments that are open to argument while we wrote this post:
+
+- `useMapMemos.ts` loads the memos for a screen with a map. The judge called its place under "Browse memos on a map"
+  wrong, and the new rule puts it off the map. If it does belong there, 35 lines were wrong before, and the new rule
+  loses a right one.
+- `useAudioRecorder.ts` stands on "Compose in the editor". The map also has "Record a voice note", which names that
+  file at the place it had in July. The file has moved since, so the rule cannot match it.
 
 ## Sources
 
-- `memos-lived.txt`: the 41 lines and the 18 generated files.
-- `r-memos-old.txt`, `r-memos-new.txt`: the first two columns. `r-self-old.txt`, `r-self-new.txt`: our own
-  repository.
-- `own-memos-old.tsv`: the seven capabilities that share the client file.
-- Screenshots `m1` and `b1-weeds`: the app before (41; 28, 6, 5, 2) and after (23; 18 off the map).
-- `findings.md`, commit `c09db4e2f5` and pull request #5171: 36 of 41. The lead's transcript: 0 after, times,
-  model and effort.
-- The map's files and the trial repository's code: the 75 concepts and the two open calls.
+The files and screenshots are not public.
 
-Written with AI agents; edited by the maintainer.
+- `memos-lived.txt`: the 41 lines and the 18 generated files.
+- `r-memos-old.txt` and `r-memos-new.txt`: the first two columns. `r-self-old.txt` and `r-self-new.txt`: our own
+  repository.
+- `own-memos-old.tsv`: the seven concepts that share the client file.
+- Screenshots `m1` and `b1-weeds`: the app before (41 lines; 28, 6, 5 and 2) and after (23 lines, 18 off the map).
+- `findings.md`, commit c09db4e2f5 and pull request #5171: 36 of 41. The transcript of the main session: 0 after the
+  change, the times, the model and its effort.
+- The files of the map and the code of the repository: the 75 concepts and the two open judgments.
+
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
