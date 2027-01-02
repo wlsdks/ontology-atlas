@@ -345,6 +345,8 @@ on the right, under
   [Agent changes](./git.md#agent-changes) for what this task's agent changed in this task's folder, and says how many of the
   other changed files stay. Afterwards the same place says what was undone, with **Bring back**, which stays as long as it can
   be brought back, over the undo of what is left. Without a kept change, and while the agent works, there is no such row.
+  A file that another agent or task left with the same text is not undone, and a line there says so, with that agent and
+  its request.
   Order holds while the agent writes and starts from the largest when the task is
   chosen again. The list's finished rows and the title bar use the same answer.
   Atlas asks when something happened, at most every 5 seconds while files change.
