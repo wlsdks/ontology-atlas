@@ -33,7 +33,7 @@
     "heading": "{count, plural, =0 {確認するファイルはもうありません} other {確認してから元に戻すファイル#件}}",
     "thenLegend": "− この変更の前の内容、+ この変更の後の内容",
     "thenNoFile": "この変更でファイルがなくなりました。",
-    "thenLine": "変更後の行:",
+    "thenLine": "変更後の行：",
     "cannotGoBack": "Atlasでは元に戻せないファイル{count}件",
     "earlierChange": "同じファイルの以前の変更です。",
     "afterTheLater": "後の変更を先に戻すと、これも戻せます。",
