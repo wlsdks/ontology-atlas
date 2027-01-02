@@ -86,9 +86,14 @@ mod tests {
         assert_eq!(refused, Err(EndedSessionFailure::AccountGone));
 
         fs::write(home.join(".claude.json"), "{}").unwrap();
-        let Ok(OpensOn::HomeOfASession(its)) = account_it_ran_with(&ended, worktree) else {
-            panic!("it goes on");
-        };
-        assert_eq!(Path::new(&its.folder), home);
+        let goes_on = account_it_ran_with(&ended, worktree);
+        if cfg!(target_os = "macos") {
+            let Ok(OpensOn::HomeOfASession(its)) = goes_on else {
+                panic!("it goes on");
+            };
+            assert_eq!(Path::new(&its.folder), home);
+        } else {
+            assert!(goes_on.is_err(), "only macOS reads what it ran with");
+        }
     }
 }
