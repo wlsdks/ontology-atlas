@@ -17,10 +17,10 @@ use crate::what_came::{HowItEnded, Settled, Since, StillRuns, WhyStopped};
 const REPORT: &str = "All links work.\n\n**Did:**\n- Fixed `src/login.ts`\n\n**Decided:**\n- None\n\n\
 **Left out:**\n- The old page\n\n**Not checked:**\n- Safari";
 
-struct Nobody;
+pub(super) struct Nobody;
 
 impl Talks for Nobody {
-    fn opened(&self, _: Uuid, _: &str, _: &Path) {}
+    fn opened(&self, _: Uuid, _: &str, _: &str, _: &Path) {}
 
     fn hear(&self, _: Uuid, _: &str, _: Vec<Heard>, _: Instant) -> Option<Instant> {
         None
@@ -35,7 +35,7 @@ impl Talks for Nobody {
 pub(super) fn agent_of(desk: &Desk, task: Uuid) -> OfTask {
     OfTask::new(
         task,
-        PathBuf::from("/task"),
+        ("claude", PathBuf::from("/task")),
         Arc::new(Nobody),
         None,
         Arc::downgrade(&desk.work.held),
@@ -82,7 +82,7 @@ const FAILED: Ended = Ended::Failed {
     by: FailedBy::RateLimit,
 };
 
-fn goes_on_as(at: u64, conversation: Uuid) -> Heard {
+pub(super) fn goes_on_as(at: u64, conversation: Uuid) -> Heard {
     let name = SessionName::read(&conversation.to_string()).unwrap();
     let session = Some(KeptSession { name, file: None });
     heard(at, Said::GoesOnAs { session })
@@ -558,7 +558,7 @@ fn the_checks_atlas_saw_stand_beside_the_end_also_after_a_restart_and_a_later_tu
     let hears = |desk: &Desk, id, said| {
         let agent = OfTask::new(
             id,
-            PathBuf::from("/task"),
+            ("claude", PathBuf::from("/task")),
             Arc::new(Nobody),
             Some(Arc::new(AllAreTests)),
             Arc::downgrade(&desk.work.held),
@@ -610,7 +610,7 @@ fn the_checks_of_a_turn_that_ended_with_atlas_are_kept_as_parts() {
     let task = begun(&desk);
     let agent = OfTask::new(
         task.id,
-        PathBuf::from("/task"),
+        ("claude", PathBuf::from("/task")),
         Arc::new(Nobody),
         Some(Arc::new(AllAreTests)),
         Arc::downgrade(&desk.work.held),
@@ -638,7 +638,7 @@ fn a_task_with_turns_that_an_older_build_heard_says_that_it_saw_parts() {
     assert_eq!(only_end(&desk).checks, None);
     let agent = OfTask::new(
         task.id,
-        PathBuf::from("/task"),
+        ("claude", PathBuf::from("/task")),
         Arc::new(Nobody),
         Some(Arc::new(AllAreTests)),
         Arc::downgrade(&desk.work.held),

@@ -19,16 +19,16 @@ use std::path::Path;
 use std::time::Duration;
 
 use agent_talk::program::{
-    AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HoldsBy,
-    HookLine, HookWay, InputLine, IsJudged, LastModel, ModelName, Named, OnAccount, OwnCommand,
-    Record, Report, RuledCall, RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram,
-    Tells, TextOfWord, ToHandOver, ToolCall, ToolGiven, Word,
+    AgentProgram, Answering, AsksWho, BegunIn, Called, Decision, DrawnRow, FollowsRecord, Handed,
+    HoldsBy, HookLine, HookWay, InputLine, IsJudged, LastModel, ModelName, Named, OnAccount,
+    OwnCommand, Record, Report, RuledCall, RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid,
+    TalkProgram, Tells, TextOfWord, ToHandOver, ToolCall, ToolGiven, Word,
 };
 use agent_talk::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value, json};
 
 use crate::shell_word::ShellWord;
-use crate::{ModeNews, OpensIn, Program, RunningTurn};
+use crate::{Mark, ModeNews, OpensIn, Program, RunningTurn};
 
 pub use tool_words::TOOLS_OF_THE_HAND;
 
@@ -48,6 +48,8 @@ const ITS_OWN_PROMPT: &str = "<task-notification>";
 pub(crate) const PROGRAM: Program = Program {
     id: "claude-acp",
     name: "Claude",
+    tool: "claudeCode",
+    mark: Mark::ItsMakers,
     provider: "Anthropic",
     command: COMMAND,
     sign_in_command: None,
@@ -57,6 +59,8 @@ pub(crate) const PROGRAM: Program = Program {
     opens_in: OpensIn::LastSeen,
     mode_news: ModeNews::BeforeTheAnswer,
     running_turn: RunningTurn::AsksFromNowOn,
+    task_picks_account: true,
+    asks_to_trust_hooks: false,
 };
 
 /// Claude Code as the person has it in their terminal, as of 2.1.358.
@@ -101,6 +105,14 @@ impl TalkProgram for ClaudeCode {
 
     fn goes_on(&self, session: &str) -> String {
         format!(" --resume {session}")
+    }
+
+    fn names_its_conversations(&self) -> bool {
+        false
+    }
+
+    fn draws_a_status_line(&self) -> bool {
+        true
     }
 
     fn takes_model(&self, model: &ModelName) -> String {
@@ -193,6 +205,14 @@ impl TalkProgram for ClaudeCode {
 
     fn folder_of_records<'a>(&self, file: &'a Path, session: &SessionName) -> Option<&'a Path> {
         record::folder_of_records(file, session)
+    }
+
+    fn keeps_by_day_in(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn begun_in(&self, _: &[u8]) -> Option<BegunIn> {
+        None
     }
 
     fn began(&self, beginning: &[u8], session: &SessionName) -> Option<(String, SaidAt)> {

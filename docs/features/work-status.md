@@ -11,7 +11,7 @@ routes: [/work-status]
 **Work** answers, for one Git repository in the installed app: which agent
 needs me, what is each one doing and in which files, what keeps this computer
 busy, and what is not merged yet. It is also where a person
-hands a task to Claude Code.
+hands a task to Claude Code or to Codex.
 
 It has been Work since 2026-12-25 on a codebase folder's rail (`g w`), and was
 Monitor, Running, Agents and Workshop before; the route and the code keep the
@@ -37,10 +37,15 @@ on the right, under
   already: who does it, on which branch, and at which place of the map. What was written stays on leaving Work, on
   opening a task and on coming back. **New task** at the head of the list, `⌘N` and **+** lead back to the sentence.
 - **Who does it.** Claude Code on one of its accounts, each with how much of the five hours and the week is used where
-  Atlas knows it, or **Terminal only**. The account picked is for this task alone; without a pick the one new tasks of
+  Atlas knows it, another agent the person has in their terminal, which today is Codex, or **Terminal only**. The account picked is for this task alone; without a pick the one new tasks of
   the project open on is taken, and Atlas never changes it by itself. Where that one left the list the choice says
-  **Choose account**, and Start waits until one is picked. Codex starts in the terminal, not as a task. Where
-  Claude Code is not installed the choice says **Install an agent** and leads to Agents.
+  **Choose account**, and Start waits until one is picked. Where neither agent
+  is installed the choice says **Install an agent** and leads to Agents; where one alone is, it stands chosen.
+- **A task of Codex.** It opens the Codex the person installed, under their own sign-in and settings, and the next new
+  task stands on it too. Atlas offers it no account, model or saved rules. An agent that was picked and is not found stays picked, and the note says so: the words never go to another provider by themselves. Only where nobody picked yet and Claude Code is missing does a Codex that is here stand in. Continue is refused while a Codex that Atlas did not open runs in the task's folder, since Codex keeps no list of the conversations it has open. The first time, Codex asks in its terminal
+  whether to trust Atlas's hooks; the choice says so before the press. Until they are trusted Atlas learns neither its
+  questions nor its end, and the terminal says so. Its name stands in words with a plain mark. Atlas never reads its
+  sign-in, and passes nothing that skips a question or its sandbox.
 - **Recent work.** Under the box stands what was worked on in the project, the newest first and a task that changed nothing last. **To continue** lists tasks at
   rest whose commits the base branch lacks, tickets closed with points nobody settled, and worktrees whose branch has commits it lacks;
   **Finished** lists tasks the base branch has, and tickets it took in the last three days. Each work stands once: a task for

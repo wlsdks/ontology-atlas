@@ -72,3 +72,22 @@ with a question, and the owner hears of it before slice 4 is drawn.
 
 - 2027-01-02: first written. The plan told to the owner was wrong about models: they were
   left out whole, though a start without it had already failed once.
+- 2027-01-02, slice 2, trust: in Codex's source (`rust-v0.180.0`, read and not run) the trust of a folder is asked
+  once for the repository a worktree belongs to (`config/src/loader/mod.rs`, `git-utils/src/trust.rs`), and the
+  trust of hooks goes by the event, its place and the command, not by the folder. So a new task should ask nothing
+  again. Only the owner's own Codex can prove it.
+- 2027-01-02, slice 2, a limit: Codex tells the name of its conversation through its hooks alone. Where the person
+  lets it run without trusting them, or starts it through a script of their own, which is handed none, Atlas never learns the name, and Continue begins a new conversation in the same
+  folder. Slice 4 says so on the page before the press.
+- 2027-01-02, slice 2, models: where the person's settings name a model their account lacks, a task begins with
+  another one their Codex offers, as a chat does. Asking takes up to eight seconds, and End works meanwhile.
+- 2027-01-02, slice 3, the limit of slice 2 is gone for most: where no hook told the name, Atlas finds the
+  conversation in Codex's own files, by the task's folder and start, as the person continues the task or opens
+  it. Orca finds its sessions that way too. A new conversation begins only where Codex kept none, or keeps them
+  in a folder the person moved with `CODEX_HOME`. What stays unknown without hooks is what happens while it
+  runs: its questions, its end and its tests.
+- 2027-01-02, slice 4: the page asks each agent's own record (`AGENT_PROGRAMS`) what it may offer: an account of
+  its own, a question about hooks, a mark. The owner let the choice go to `main` with the terms unread, under the
+  conditions in `docs/research/2027-01-02-may-atlas-open-the-persons-codex.md`. Codex keeps one plain mark all over
+  Work; the one of its maker that older screens draw is left for the owner. README says that tasks go to Claude Code alone and changes with the
+  release that carries this.

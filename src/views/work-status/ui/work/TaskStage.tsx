@@ -13,7 +13,9 @@ import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 import { isOpen, stageTerminalOf } from '../../model/work/task-terminals';
 import { isLeftOut, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { wordsOfEnded } from '../../model/talk/talk-place';
-import { agentTerminalOf, hasEnded, pageAsks, runsAgent, StateGlyph, TaskAnswer, useTaskAnswer } from '@/widgets/work-monitor';
+import { programStartedBy, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
+import { agentOf } from '@/shared/lib/started-work/task-agents';
+import { agentTerminalOf, hasEnded, pageAsks, runsAgent, StateGlyph, TaskAnswer, useTaskAnswer, useTaskAgentName } from '@/widgets/work-monitor';
 import { AgentsLink } from './AgentsLink';
 import { RestingRow } from './RestingRow';
 import { RestingStage } from './RestingStage';
@@ -91,7 +93,7 @@ export const holdsTerminal = (task: StartedTask): boolean => task.phase.is === '
 export function TaskStage({ name, task, plain, idPrefix, ...rest }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
   const ofRules = useTranslations('ruleVersions');
-  const wordsOf = useRefusalWords();
+  const wordsOf = useRefusalWords(task.program);
   const { desk, state, onLeave } = rest;
   const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
   const ended = plain && task.terminals.some(({ id, isRunning }) => id === plain.id && !isRunning) ? plain.id : null;
@@ -123,15 +125,16 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const ofAccount = useTranslations('workStatus.taskAccount');
   const ofTalk = useTranslations('workStatus.conversation');
   const ofChat = useTranslations('agentTalk');
-  const tool = useTranslations('workStatus.tool');
-  const wordsOf = useRefusalWords();
+  const program = useTaskAgentName()(task.program);
+  const facts = agentOf(task.program);
+  const wordsOf = useRefusalWords(task.program);
   const placeWords = usePlaceWords();
   const accountWords = useAccountWords();
   const agent = agentTerminalOf(task);
   const lost = hasEnded(task) || isFolderAway(task) ? lostPlaceOf(task) : null;
   const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
   const account = hasEnded(task) && !lost && !isElsewhere ? accountWords(task) : null;
-  const isSaid = refusal !== null && ((lost !== null && isAboutPlace(refusal)) || (account !== null && (refusal.is === 'account' || account.door === null)) || (refusal.is === 'rules' && task.rules?.refused != null));
+  const isSaid = refusal !== null && ((lost !== null && isAboutPlace(refusal)) || (account !== null && (refusal.is === 'account' || account.door === null)) || (refusal.is === 'rules' && task.rules?.refused != null) || (refusal.is === 'runsElsewhere' && isElsewhere));
   const refused = refusal === null || isSaid ? null : wordsOf(refusal);
   const mayHaveTalk = agent === null && task.phase.is === 'ready' && lost === null && !isElsewhere && !task.holdsMessage && task.fromEarlierRun !== 'noAgentOpened';
   const earlier = useEarlierTalk(mayHaveTalk ? task.id : null);
@@ -189,7 +192,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const copyInBox = inBox.length > 0 ? <CopyWords text={[...(isWordsLeft ? [task.unsent!] : []), ...inBox.map(({ text }) => text)].join('\n\n')} /> : null;
   // The message is forgotten only once its conversation began, but a new run of Atlas never had it.
   const hasBegun = hasAnswered || task.fromEarlierRun === null;
-  const endedWords = isElsewhere ? t('runsElsewhere') : task.holdsMessage ? t('agentEndedUnsent') : isWordsLeft ? t('agentEndedUnseen') : isUntold && !isBoxDrawn ? t('agentEndedUntold') : agent?.isRunning ? t(hasBegun ? 'agentEnded' : 'agentEndedUnknown') : t('ended');
+  const endedWords = isElsewhere ? t('runsElsewhere', { program }) : task.holdsMessage ? t('agentEndedUnsent', { program }) : isWordsLeft ? t('agentEndedUnseen', { program }) : isUntold && !isBoxDrawn ? t('agentEndedUntold', { program }) : agent?.isRunning ? t(hasBegun ? 'agentEnded' : 'agentEndedUnknown', { program }) : t('ended');
 
   const place = lost && placeWords(task, lost);
   const placeAction = !place ? null : place.next === 'copy' ? <CopyWords text={place.lines[0]!.text} word={t('copyCommand')} />
@@ -202,14 +205,14 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const lookThere = <LookInTerminal onPress={() => agentTalk.choose('terminal')} />;
   const { resumes } = agentTalk;
   const rests: TaskRests | null = resumes && !ended ? {
-    says: resumes.isSlow ? ofChat('talk.away.unheard', { program: tool('claudeCode') }) : t('agentOpens'),
+    says: resumes.isSlow ? ofChat('talk.away.unheard', { program }) : t('agentOpens', { program }),
     word: t('continue'),
     more: resumes.isSlow ? lookThere : undefined,
     mark: <StateGlyph glyph={resumes.isSlow ? 'waits' : 'works'} />,
     isStarting: true,
     onStart,
   } : !ended || copy || place || isElsewhere || !(task.canContinue || isStarting) ? null : {
-    says: refused ?? account?.text ?? unusableRules ?? (isStarting ? t('agentOpens') : resumes ? endedWords : t('rests')),
+    says: refused ?? account?.text ?? unusableRules ?? (isStarting ? t('agentOpens', { program }) : resumes ? endedWords : t('rests')),
     word: account?.door ? ofAccount('tryAgain') : needsTheFoldersRules ? ofRules('onFolder') : rulesRefused ? ofRules('tryAgain') : t('continue'),
     more: account?.door ? <AgentsLink door={account.door} /> : rulesRefused && !needsTheFoldersRules ? onFoldersRules : resumes ? lookThere : undefined,
     isStarting,
@@ -230,7 +233,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
           {leftBefore}
           {earlier.is === 'reads' ? <div data-testid="work-earlier-reads" aria-busy className="flex-1" /> : (
             <SilentSuspense>
-              <Conversation is="earlier" of={earlier.of} folder={task.folder} talk={earlier.talk} name={`${name}, ${tool('claudeCode')}`} rests={rests} nowMs={nowMs}>
+              <Conversation is="earlier" program={programStartedBy(task.program)} of={earlier.of} folder={task.folder} talk={earlier.talk} name={`${name}, ${program}`} rests={rests} nowMs={nowMs}>
                 <RestingRow text={refused ?? account?.text ?? unusableRules ?? (isWordsLeft ? endedWords : t('rests'))} lines={words}>{goesOn}</RestingRow>
               </Conversation>
             </SilentSuspense>
@@ -245,7 +248,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
         {leftBefore}
         {refused && place ? <StageStrip testId="work-refused" text={refused} /> : null}
         <RestingStage
-          text={place?.text ?? refused ?? account?.text ?? unusableRules ?? (isElsewhere || task.fromEarlierRun === null ? (task.holdsMessage && !isElsewhere ? ofAccount('notStarted') : endedWords) : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : earlier.is === 'wordless' ? 'restingWordless' : 'resting'))}
+          text={place?.text ?? refused ?? account?.text ?? unusableRules ?? (isElsewhere || task.fromEarlierRun === null ? (task.holdsMessage && !isElsewhere ? ofAccount('notStarted') : endedWords) : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : earlier.is === 'wordless' ? 'restingWordless' : 'resting', { program }))}
           about={[...(place?.lines ?? words ?? []), ...inBox]}
           what={place ? undefined : [...(task.title && task.title !== name ? [{ text: task.title }] : []), { label: t('folder'), text: task.folder }, { label: t('branch'), text: task.branch }]}
         >
@@ -259,21 +262,21 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   /** Its conversation stands there, and the box under it says how to go on. */
   const isRestSaid = rests !== null && agentTalk.offer === 'both' && agentTalk.place === 'talk';
   // Beside another Claude Code terminal of the task each says which it is.
-  const number = task.terminals.filter(({ kind }) => kind === 'claude').length > 1 ? desk.numberOf(agent.id) : 1;
+  const number = task.terminals.filter(({ kind }) => kind === 'agent').length > 1 ? desk.numberOf(agent.id) : 1;
   return (
     <>
       {task.conversationNotFound && !hasAnswered && !ended ? <StageStrip testId="work-not-found" text={t(isWordsLeft ? 'notFoundUnsent' : 'notFound')} lines={words} action={copy} /> : null}
       {leftBefore}
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
-      {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust && agentTalk.offer !== 'both' ? <StageStrip testId="work-trust" text={agentTalk.offer === 'first' ? ofTalk('first') : t('trust')} /> : null}
+      {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust && agentTalk.offer !== 'both' ? <StageStrip testId="work-trust" text={facts?.asksToTrustHooks ? ofTalk('firstHooks', { program }) : agentTalk.offer === 'first' ? ofTalk('first') : t('trust')} /> : null}
       {agentTalk.offer === 'off' ? <HooksOffStrip task={task} /> : null}
-      <AgentTerminal task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} isAskedInTerminal={isAskedInTerminal} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} record={record} rests={rests} beginning={isAnswered || ended ? null : <BeginningTask task={task} says={t('agentOpens')} />} nowMs={nowMs} />
-      {agentTalk.place === 'terminal' && !ended ? <SignInStrip key={agent.id} account={task.account} terminal={agent.id} talk={agentTalk.talk} onFocusTerminal={() => desk.terminal(agent.id).focus()} /> : null}
+      <AgentTerminal program={programStartedBy(task.program)} task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${program}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} isAskedInTerminal={isAskedInTerminal} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} record={record} rests={rests} beginning={isAnswered || ended ? null : <BeginningTask task={task} says={t('agentOpens', { program })} />} nowMs={nowMs} />
+      {facts?.taskPicksAccount && agentTalk.place === 'terminal' && !ended ? <SignInStrip key={agent.id} account={task.account} terminal={agent.id} talk={agentTalk.talk} onFocusTerminal={() => desk.terminal(agent.id).focus()} /> : null}
       {agentTalk.place === 'terminal' ? <PassedStrip talk={agentTalk.talk} hasEnded={ended} onOpenTask={onOpenTask} /> : null}
       {isRestSaid ? null : refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
-      {place ? <StageStrip testId="work-place" text={place.text} lines={[...place.lines, ...inBox]} action={copyInBox === null ? placeAction : <span className="flex flex-none gap-2">{copyInBox}{placeAction}</span>} /> : isRestSaid ? null : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : unusableRules ? <StageStrip testId="work-rules-refused" text={unusableRules} lines={words} action={<>{copy}{tryRules}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={<span className="flex flex-none gap-2">{again(t('again'))}<AgentsLink door="setUp" /></span>} /> : ended ? (
+      {place ? <StageStrip testId="work-place" text={place.text} lines={[...place.lines, ...inBox]} action={copyInBox === null ? placeAction : <span className="flex flex-none gap-2">{copyInBox}{placeAction}</span>} /> : isRestSaid ? null : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : unusableRules ? <StageStrip testId="work-rules-refused" text={unusableRules} lines={words} action={<>{copy}{tryRules}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent', { program })} action={<span className="flex flex-none gap-2">{again(t('again'))}<AgentsLink door="setUp" /></span>} /> : ended ? (
         <StageStrip testId="work-agent-ended" text={endedWords} lines={[...(words ?? []), ...inBox]} action={<>{copyInBox ?? copy}{again(t('continue'))}</>} />
       ) : null}
       {agentTalk.place === 'terminal' ? <NextStepFoot /> : null}
@@ -311,6 +314,7 @@ function OwnTerminal({ task, name, refused, desk, onLeave, file }: Pick<TaskStag
 }
 
 interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsReadAtMs' | 'onLeave' | 'file' | 'filePath' | 'focusFile' | 'agentTalk' | 'record' | 'isAskedInTerminal' | 'nowMs'> {
+  program: TalkProgramId;
   task: string;
   folder: string;
   id: string;
@@ -323,7 +327,7 @@ interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsRe
 }
 
 /** The agent's terminal, and over it its conversation, or over its top what the agent asks or the changed file that is open. */
-function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, record, isAskedInTerminal, rests, beginning, nowMs }: AgentTerminalProps) {
+function AgentTerminal({ program, task, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, record, isAskedInTerminal, rests, beginning, nowMs }: AgentTerminalProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   /** Of the card over it: how far the terminal moves down for it, and where the card ends. */
   const [{ shift, end }, setCover] = useState({ shift: 0, end: 0 });
@@ -381,7 +385,7 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
           <SilentSuspense>
             {/* A file or a subagent's record over it takes it off the screen too. */}
             <WordsOnShow value={record === null}>
-              <Conversation is="task" of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} saidIn={agentTalk.resumes?.saidIn} isAskedInTerminal={isAskedInTerminal} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} rests={rests} nowMs={nowMs} />
+              <Conversation is="task" program={program} of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} saidIn={agentTalk.resumes?.saidIn} isAskedInTerminal={isAskedInTerminal} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} rests={rests} nowMs={nowMs} />
             </WordsOnShow>
           </SilentSuspense>
         </>
