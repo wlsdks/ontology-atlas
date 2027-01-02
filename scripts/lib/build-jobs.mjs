@@ -5,8 +5,9 @@
  * make does (its "jobserver"). Each build also has one job of its own, so none ever waits for another
  * to end, and all together start hardly more than one build alone would.
  *
- * A build that is killed keeps the tokens it held. So the pool is made anew by a step that finds no
- * other at work, and after a step that was stopped.
+ * A build that is killed takes the tokens it held with it. So the pool is made anew by a step that finds no
+ * other at work or finds what a killed one left, and after a step that was stopped. With an empty pool, or
+ * none, a build goes on with its own job or with `CARGO_BUILD_JOBS`, and never waits.
  */
 import { spawnSync } from 'node:child_process';
 import { closeSync, constants, openSync, renameSync, rmSync, statSync, writeSync } from 'node:fs';
@@ -32,11 +33,11 @@ function makePool(directory, jobs) {
 }
 
 /**
- * Joins the pool of `directory`, or makes it where `isFirst` or where there is none. `env` tells cargo of
+ * Joins the pool of `directory`, or makes it where `isNew` or where there is none. `env` tells cargo of
  * it, and is empty where no pipe can be made: cargo then counts its jobs by itself.
  */
-export function joinPool({ directory, jobs, isFirst }) {
-  let pool = !isFirst && isPipe(pipeOf(directory)) ? open(pipeOf(directory)) : makePool(directory, jobs);
+export function joinPool({ directory, jobs, isNew }) {
+  let pool = !isNew && isPipe(pipeOf(directory)) ? open(pipeOf(directory)) : makePool(directory, jobs);
   const leave = () => {
     if (pool !== null) closeSync(pool);
     pool = null;

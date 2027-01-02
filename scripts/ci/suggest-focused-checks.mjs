@@ -10,7 +10,7 @@ import {
   createLook, createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
 import { lanesOf } from '../lib/ci/check-lanes.mjs';
-import { batchSteps, isGeneratorStep, orderSteps, takesHeavySlot } from '../lib/ci/check-steps.mjs';
+import { batchSteps, isGeneratorStep, orderSteps, takesHeavySlot, usesManyCores } from '../lib/ci/check-steps.mjs';
 import { knownAgainst } from '../lib/ci/known-against-base.mjs';
 import { narrowToLocalRun } from '../lib/ci/local-run.mjs';
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
@@ -482,7 +482,7 @@ function runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot = false 
 function runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fresh, env, say }) {
   if (entry.kind === 'single') {
     const [member] = entry.members;
-    const run = (command) => runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot: heavySlots && (takesHeavySlot(command) || member.tier === 3) });
+    const run = (command) => runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot: heavySlots && (takesHeavySlot(command) || usesManyCores(command) || member.tier === 3) });
     if (member.slow && store) return { report: null, ...runSlowStep(member, { root: cwd, env, store, fresh, run, say }) };
     for (const command of member.prepare ?? []) {
       const code = run(command);
@@ -497,7 +497,7 @@ function runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fresh, en
       ? [`--maxWorkers=${BATCH_WORKERS}`, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`]
       : [`--test-concurrency=${BATCH_WORKERS}`, '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${out}`];
     const command = [entry.prefix, ...entry.flags, ...extra, ...entry.files].join(' ');
-    const code = runCommandLine(command, { cwd, spawn, silentLimit });
+    const code = runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot: heavySlots });
     let text = null;
     try { text = readFileSync(out, 'utf8'); } catch { text = null; }
     const report = text === null ? null

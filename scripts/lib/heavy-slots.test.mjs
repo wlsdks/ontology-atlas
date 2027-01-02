@@ -28,10 +28,10 @@ const quiet = { write() {} };
 const leasing = (directory, extra = {}) => ({ PATH: process.env.PATH, HOME: process.env.HOME, ATLAS_HEAVY_SLOTS_DIR: directory, ...extra });
 
 describe('how many places', () => {
-  it('gives three places, and takes a positive override', () => {
-    assert.equal(slotCount({}), 3);
+  it('gives six places, and takes a positive override', () => {
+    assert.equal(slotCount({}), 6);
     assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: '5' }), 5);
-    for (const bad of ['0', '-2', 'many', '']) assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: bad }), 3);
+    for (const bad of ['0', '-2', 'many', '']) assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: bad }), 6);
   });
 });
 
@@ -240,15 +240,17 @@ describe('who goes next', needsLockf, () => {
     assert.equal((await alone).slot, 0);
   }));
 
-  it('tells the one who finds no other at work, for it to fill the pool of jobs', () => inScratch(async ({ take }) => {
+  it('asks for a new pool of jobs where no other is at work, or where one was killed', () => inScratch(async ({ directory, take }) => {
     const told = [];
-    const onTaken = ({ isFirst }) => told.push(isFirst);
-    const one = await take({ holder: holder('a'), onTaken });
-    const two = await take({ holder: holder('b'), onTaken });
-    one.release();
-    two.release();
-    await take({ holder: holder('c'), onTaken });
-    assert.deepEqual(told, [true, false, true]);
+    const onTaken = ({ needsNewPool }) => told.push(needsNewPool);
+    const takes = (name) => take({ holder: holder(name), onTaken });
+    const one = await takes('a');
+    const two = await takes('b');
+    writeFileSync(path.join(directory, 'slot-3.json'), JSON.stringify(holder('killed')));
+    const four = await takes('c');
+    await takes('d');
+    assert.deepEqual(told, [true, false, true, false]);
+    for (const lease of [one, two, four]) lease.release();
   }));
 });
 
@@ -375,7 +377,7 @@ describe('running a heavy command', () => {
 });
 
 describe('the checks runner', () => {
-  it('puts only slow steps in a slot, under their own name, and leaves the rest as written', async () => {
+  it('puts the steps that use many cores in a slot, under their own name, and leaves the rest as written', async () => {
     const { runFocusedChecks } = await import('../ci/suggest-focused-checks.mjs');
     const commands = ['pnpm lint', 'pnpm exec vitest run tests/contract/a.test.ts', 'pnpm build', 'cargo test -p vault-document', 'pnpm rust:test -p vault-index'];
     const run = (heavySlots) => {
@@ -388,7 +390,8 @@ describe('the checks runner', () => {
     };
     assert.deepEqual(run(false), commands);
     const leased = run(true);
-    assert.deepEqual(leased.slice(0, 2), commands.slice(0, 2));
+    assert.equal(leased[0], commands[0]);
+    assert.equal(leased[1], heavyCommandLine(commands[1]));
     assert.equal(leased[2], heavyCommandLine('pnpm build'));
     assert.equal(leased[3], heavyCommandLine('cargo test -p vault-document'));
     assert.match(leased[3], /'run' '--name' 'cargo test' '--' 'cargo test -p vault-document'$/);

@@ -10,7 +10,7 @@
  *
  * 1. **Every Rust build shares one pool of compile jobs** (`build-jobs.mjs`). So builds side by side start
  *    hardly more than one alone, and a small one does not wait for a large one to end.
- * 2. **Steps run beside each other while there is room.** At most three (`ATLAS_HEAVY_SLOTS`) are at work,
+ * 2. **Steps run beside each other while there is room.** At most six (`ATLAS_HEAVY_SLOTS`) are at work,
  *    and a further one starts once the computer, whoever uses it, has the cores and the memory for it. One
  *    step may always run. A step that measures time runs with no other.
  *
@@ -55,7 +55,9 @@ const STOPPED_FROM = 128;
  * them back before this does. Whole steps side by side did 8-14% more work a minute on an 18-core
  * Mac while each took 2-4 times as long (`docs/DEVELOPMENT-CHECKS.md`, "Heavy slots"): those were builds.
  */
-const DEFAULT_SLOTS = 3;
+const DEFAULT_SLOTS = 6;
+/** One step may start a third of what the computer can. */
+const PARTS = 3;
 export function slotCount(env = process.env) {
   const asked = Number.parseInt(env.ATLAS_HEAVY_SLOTS ?? '', 10);
   return Number.isInteger(asked) && asked > 0 ? asked : DEFAULT_SLOTS;
@@ -75,17 +77,17 @@ export function slotCount(env = process.env) {
  */
 export function shareOfMachine(env = process.env, cores = availableParallelism()) {
   if (env.CI) return {};
-  const share = Math.max(2, Math.floor(cores / Math.max(DEFAULT_SLOTS, slotCount(env))));
+  const share = Math.max(2, Math.floor(cores / Math.max(PARTS, env.ATLAS_HEAVY_SLOTS ? slotCount(env) : PARTS)));
   const shares = { CARGO_BUILD_JOBS: share, NEXTEST_TEST_THREADS: share * 2, RUST_TEST_THREADS: share, VITEST_MAX_WORKERS: share };
   return Object.fromEntries(Object.entries(shares).filter(([name]) => !env[name]).map(([name, count]) => [name, String(count)]));
 }
 
 /** The compile jobs all Rust builds share: what one step alone may start. */
-const buildJobs = (env) => Number(env.CARGO_BUILD_JOBS) || Math.max(2, Math.floor(availableParallelism() / DEFAULT_SLOTS));
+const buildJobs = (env) => Number(env.CARGO_BUILD_JOBS) || Math.max(2, Math.floor(availableParallelism() / PARTS));
 
 /** What the tests of a Rust step use, by the use of the whole computer, which is hardly less than its share of the compile jobs. */
 const RUST_TESTS_NEED = 5;
-const needsOf = (command) => (/\bcargo\b|\brust:test\b/.test(command) ? RUST_TESTS_NEED : Math.floor(availableParallelism() / DEFAULT_SLOTS));
+const needsOf = (command) => (/\bcargo\b|\brust:test\b/.test(command) ? RUST_TESTS_NEED : Math.floor(availableParallelism() / PARTS));
 
 /** A browser or timing step measures frames, so it keeps the priority of ordinary work. */
 export const measuresTime = (command) => /\bplaywright\b|\bperf\b/.test(command);
@@ -202,7 +204,8 @@ export async function acquireSlot({
   const places = Array.from({ length: count }, (_, at) => WHOLE_STEP_SLOT + 1 + at);
   const started = Date.now();
   const choose = async () => {
-    const others = listHolders({ directory }).filter(({ state }) => state === 'held').map(({ slot, holder: one }) => ({ slot, ...one }));
+    const rows = listHolders({ directory });
+    const others = rows.filter(({ state }) => state === 'held').map(({ slot, holder: one }) => ({ slot, ...one }));
     const besideOnes = others.filter(({ slot }) => slot !== WHOLE_STEP_SLOT);
     const wantsNobody = others.some((one) => one.alone || (one.slot === WHOLE_STEP_SLOT && measuresTime(one.command ?? '')));
     if (besideOnes.length >= count || (others.length > 0 && (alone || wantsNobody))) return null;
@@ -211,7 +214,10 @@ export async function acquireSlot({
       const lock = holdLock(lockFile(directory, slot), { wait: false });
       if (!await lock.ready) continue;
       writeHolder(directory, slot, { ...holder, alone, needs, startedAt: new Date().toISOString() });
-      onTaken({ isFirst: besideOnes.length === 0 });
+      // One that was killed took the jobs it had with it.
+      const killed = rows.filter((row) => row.state === 'stale' && row.slot !== WHOLE_STEP_SLOT);
+      for (const row of killed) if (row.slot !== slot) rmSync(holderFile(directory, row.slot), { force: true });
+      onTaken({ needsNewPool: besideOnes.length === 0 || killed.length > 0 });
       return { slot, lock };
     }
     return null;
@@ -361,7 +367,7 @@ export async function inHeavySlot({ name, env = process.env, cwd = process.cwd()
   let pool = null;
   const lease = await acquireSlot({
     directory, count, holder, waitMs: waitLimit(env), onWait, alone, needs, ...(room ? { room } : {}),
-    onTaken: ({ isFirst }) => { pool = joinPool({ directory, jobs: buildJobs(env), isFirst }); },
+    onTaken: ({ needsNewPool }) => { pool = joinPool({ directory, jobs: buildJobs(env), isNew: needsNewPool }); },
   });
   const waited = (lease.waitedMs / 1000).toFixed(1);
   if (lease.slot === null) {
