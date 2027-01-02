@@ -26,11 +26,17 @@ export function CpuCurve({ row: { of: { session }, check }, last, top, height, n
   const toMs = nowMs - readAtMs < LEFT_AFTER_MS && readAtMs > fromMs ? readAtMs : nowMs;
   const colour = sessionColour(session.hue);
   const lastMs = last === null ? null : ranMs(last);
+  const { stretches, gaps } = curvePaths(check.curve, { fromMs, toMs }, top);
   const at = lastMs === null || toMs - fromMs <= lastMs ? null : (100 * lastMs) / (toMs - fromMs);
   return (
     <div data-testid="check-curve" className={GROUND} style={{ height }}>
+      {gaps.map(({ from, to }) => (
+        <span key={from} data-testid="check-unread" className="@container absolute inset-y-0 bg-[color:var(--color-overlay-2)]" style={{ left: `${from}%`, width: `${to - from}%` }}>
+          <span className="absolute bottom-2 left-2.5 hidden whitespace-nowrap text-body leading-body text-[color:var(--color-text-tertiary)] @min-[120px]:block">{own('unread')}</span>
+        </span>
+      ))}
       <svg aria-hidden viewBox={`0 0 ${CURVE.width} ${CURVE.height}`} preserveAspectRatio="none" className="absolute inset-0 size-full">
-        {curvePaths(check.curve, { fromMs, toMs }, top).map(({ line, ground }) => (
+        {stretches.map(({ line, ground }) => (
           <g key={line.slice(0, line.indexOf('L'))}>
             <path d={ground} fill={colour} opacity={0.26} />
             <path d={line} fill="none" stroke={colour} strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
@@ -70,7 +76,8 @@ export function WaitHead({ scale, isCrowded }: { scale: Scale; isCrowded: boolea
 
 /** How long a check waits by now. */
 export function WaitBar({ check, scale, nowMs }: { check: Runs['check']; scale: Scale; nowMs: number }) {
-  const share = Math.min(100, (100 * minutesOf(nowMs - waitsFrom(check))) / scale.span);
+  // By whole minutes, as its figure: both step together, and nothing moves between.
+  const share = Math.min(100, (100 * Math.floor(minutesOf(nowMs - waitsFrom(check)))) / scale.span);
   return (
     <div aria-hidden data-testid="check-wait-bar" className={cn(GROUND, 'h-7')}>
       <div className="absolute inset-x-2 inset-y-0">

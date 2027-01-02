@@ -8,6 +8,8 @@ import { BOX_PADDING, STRIP } from '../../model/heights';
 export type Tone = 'sunk' | 'raised';
 
 const GROUND: Record<Tone, string> = { sunk: 'bg-(--frame-canvas)', raised: 'bg-(--computer-work)' };
+/** By itself, so that it can follow rows that glide. */
+const GROUND_UNDER: Record<Tone, string> = { sunk: 'before:bg-(--frame-canvas)', raised: 'before:bg-(--computer-work)' };
 /** Who takes the room a list has left: rows up to their most, then the strips, then the ground of the last box. */
 const FIRST = { rows: 10_000, strips: 100, foot: 1 };
 
@@ -17,7 +19,7 @@ export const QUIET = 'text-body leading-body text-[color:var(--color-text-tertia
 /** What names a box, on the ground over it and nearer to it than to the box before. Heads of columns stand in `children`, each in its area of `columns`. */
 export function Strip({ label, count, note, columns = 'computer-columns', children }: { label: string; count?: ReactNode; note?: ReactNode; columns?: 'computer-columns' | 'check-columns'; children?: ReactNode }) {
   return (
-    <div className="relative" style={{ flex: `${FIRST.strips} 0 ${STRIP.least}px`, maxHeight: STRIP.most }}>
+    <div data-glide-strip={label} className="relative" style={{ flex: `${FIRST.strips} 0 ${STRIP.least}px`, maxHeight: STRIP.most }}>
       {/* Over the heads, which span the strip: a note may hold a button. */}
       <div className="absolute bottom-1.25 left-1.5 z-1 flex h-5 items-center gap-1.75 whitespace-nowrap">
         <h2 className={LABEL}>{label}</h2>
@@ -50,8 +52,8 @@ interface BoxProps {
 export function Box({ tone, rows, heights, weight = 4, testId, label, children }: BoxProps) {
   return (
     <>
-      <ul aria-label={label} data-testid={testId} data-tone={tone}
-        className={cn('relative flex flex-col rounded-panel', GROUND[tone])}
+      <ul aria-label={label} data-testid={testId} data-tone={tone} data-glide-box={testId}
+        className={cn('relative flex flex-col before:absolute before:inset-0 before:rounded-panel', GROUND_UNDER[tone])}
         style={{ paddingBlock: BOX_PADDING, flex: `${rows * weight * FIRST.rows} 0 ${rows * heights.least + 2 * BOX_PADDING}px`, maxHeight: rows * heights.most + 2 * BOX_PADDING }}>
         {children}
       </ul>

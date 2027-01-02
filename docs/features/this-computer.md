@@ -162,8 +162,12 @@ a test, a type check, a lint or a build. Each session stands in one group:
 | **Unchanged since the check** | the last result still holds | the same, and what the session does |
 | **No check on record** | no check was seen, or not what came after it | what the session does |
 
-Over those that wait stands that they are not stuck. Where the check in front used no CPU for five minutes that
-line gives way to a warning. With one session alone its own earlier checks stand there instead of the groups.
+Over those that wait stands that they are not stuck, as long as the check in front was seen to use CPU in the
+last five minutes. Where it uses none just now the line says that, after five minutes without any it is a
+warning, and where nobody knows whose check is in front the page says so. When a check ends, its row keeps its
+place with its result until the next one is seen to run, at most ten seconds; then that one moves up into it.
+A part of the chart that nobody read is filled and named, and never drawn as a pause. Figures that could not
+be read anew stand still and dimmed, and only how old they are goes on. With one session alone its own earlier checks stand there instead of the groups.
 
 A press opens a session in the area: for a check that waits, whose checks ran and ended meanwhile; for one that
 runs, its command, start, waiting, memory and last time; for one that ended, its result and what came after.

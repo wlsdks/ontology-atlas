@@ -26,7 +26,7 @@ const INK: Record<NonNullable<FeedEvent['tone']>, string> = {
 /** Of a file's path, what never gives way: about its name. */
 const FILE_END = 24;
 
-function Detail({ text, face, after }: NonNullable<FeedEvent['detail']>) {
+function Detail({ text, face, after }: Omit<NonNullable<FeedEvent['detail']>, 'after'> & { after?: ReactNode }) {
   const code = 'font-terminal text-code leading-label';
   return (
     <span title={text} className="flex h-4.5 min-w-0 items-center gap-1.5 text-body leading-label text-[color:var(--color-text-tertiary)]">
@@ -47,9 +47,9 @@ function Row({ event, isLast }: { event: FeedEvent; isLast: boolean }) {
       <span className="absolute inset-y-0 left-23 right-0 flex flex-col pt-2 @min-[360px]/feed:left-28">
         <span className="flex h-5 min-w-0 items-center justify-between gap-3 text-body-lg leading-body-lg">
           <span className={cn('min-w-0 truncate', INK[tone])}>{title}</span>
-          {took === undefined ? null : <span className={cn('flex-none', QUIET)}>{took}</span>}
+          {took === undefined ? null : <span className={cn('flex-none', detail !== undefined && 'hidden @min-[360px]/feed:block', QUIET)}>{took}</span>}
         </span>
-        {detail === undefined ? null : <Detail {...detail} />}
+        {detail === undefined ? null : <Detail {...detail} after={took === undefined ? detail.after : <>{detail.after}<span className="@min-[360px]/feed:hidden">{took}</span></>} />}
       </span>
     </>
   );

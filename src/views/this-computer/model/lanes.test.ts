@@ -42,7 +42,7 @@ describe('a lane', () => {
     const held = step('pnpm test', 500, null);
     const known = { key: checkKeyOf(null, held), kind: 'test', words: 'pnpm test', startedAtMs: held.startedAtMs, cores: 1, memoryBytes: 1, idleFromMs: null, curve: [], processStartedAtMs: held.startedAtMs, waitedFromMs: NOW - 500 * S } as const;
     const blocksOf = (cameAtMs: number | null) => {
-      const record = new Map([[one.key, { running: [{ ...known, cameAtMs, isWaiting: cameAtMs === null }], ended: [], edits: new Map(), seenFromMs: 0, seenToMs: NOW }]]);
+      const record = new Map([[one.key, { running: [{ ...known, cameAtMs, isWaiting: cameAtMs === null }], ended: [], handingOver: null, edits: new Map(), seenFromMs: 0, seenToMs: NOW }]]);
       const steps = stepsOf([one], new Map([['0', { pid: one.agent.pid!, subagent: null, knownSinceMs: 0, steps: [held] }]]), record);
       return laneOf(one, steps, [], window).blocks.map(({ isWait, fromMs, toMs }) => [isWait, ago(fromMs), ago(toMs)]);
     };

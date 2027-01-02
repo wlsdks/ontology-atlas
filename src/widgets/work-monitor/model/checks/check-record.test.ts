@@ -4,7 +4,7 @@ import type { HeldHand } from '@/shared/lib/work-status/signals/step-trail';
 import type { CommandLoad, LoadRead, TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
 import { FIXTURE_NOW_MS as NOW, sessionOf } from '../monitor.fixture';
-import { checksAfter, NO_CHECKS, type CheckRecord } from './check-record';
+import { checksAfter, NO_CHECKS, withoutPrograms, type CheckRecord } from './check-record';
 import { commandsOfSteps } from './command-of-step';
 
 const MIN = 60_000;
@@ -51,6 +51,19 @@ describe('the checks of a session', () => {
     const running = read(waiting, 7, [step(0, null)], [command(0, 6, waits(0, 6))]);
     expect(of(running).running[0]).toMatchObject({ isWaiting: false, cores: 6, curve: [{ atMs: at(7), cores: 6 }] });
     expect(of(read(running, 10, [step(0, 9)], [])).ended).toMatchObject([{ outcome: 'passed', waitedMs: 6 * MIN, beganAtMs: at(6), endedAtMs: at(9) }]);
+  });
+
+  it('hand their turn over until the programs were read after their end', () => {
+    const running = read(NO_CHECKS, 7, [step(0, null)], [command(0, 6, waits(0, 6))]);
+    const over = read(running, 7, [step(0, 7.05)], [command(0, 6, waits(0, 6))]);
+    expect(of(over)).toMatchObject({ running: [], handingOver: { cameAtMs: at(6) } });
+    expect(of(read(over, 7, [step(0, 7.05)], [])).handingOver).not.toBeNull();
+    expect(of(read(over, 8, [step(0, 7.05)], [])).handingOver).toBeNull();
+  });
+
+  it('are said to wait by nobody once the programs are read no more', () => {
+    const waiting = read(NO_CHECKS, 5, [step(0, null)], [command(0, 0, waits(0))]);
+    expect(of(withoutPrograms(waiting)).running[0]).toMatchObject({ isWaiting: false, waitedFromMs: null, cores: null });
   });
 
   it('do not say how long they waited where nobody saw them run', () => {

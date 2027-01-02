@@ -7,7 +7,7 @@ import { Button } from '@/shared/ui';
 import { CloseButton } from '@/shared/ui/controls/close-button';
 import { checkKeyOf, gigabytes, SessionTile, type CheckRecord, type Monitor, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
 
-import { beganOf, isEnded, lastTimeOf, ranMs, waitsFrom, type CheckBoard, type Ended, type Runs } from '../../model/checks';
+import { beganOf, isEnded, isIdle, lastTimeOf, ranMs, waitsFrom, type CheckBoard, type Ended, type Runs } from '../../model/checks';
 import { clockMinute } from '../../model/clock';
 import { commitsOf } from '../../model/commits';
 import { deedsOf } from '../../model/session-feed';
@@ -82,16 +82,17 @@ interface CheckAreaProps {
 
 function Frame({ of: { session }, second, isDim, onClose, onOpen, children }: { of: SessionFacts; second: ReactNode; children: ReactNode } & Pick<CheckAreaProps, 'isDim' | 'onClose' | 'onOpen'>) {
   const own = useTranslations('thisComputer');
+  const dim = isDim ? 'opacity-(--opacity-stale)' : undefined;
   return (
     <>
-      <AreaHead sign={<SessionTile number={session.number} hue={session.hue} size={24} />} title={<span title={session.name}>{session.name}</span>} second={second}
+      <AreaHead sign={<span className={cn('flex', dim)}><SessionTile number={session.number} hue={session.hue} size={24} /></span>} title={<span title={session.name} className={dim}>{session.name}</span>} second={<span className={cn('block', dim)}>{second}</span>}
         actions={(
           <>
             {onClose ? <CloseButton label={own('glance.close')} data-testid="check-close" onClick={onClose} /> : null}
             <Button size="sm" variant="primary" data-testid="check-open-session" onClick={onOpen}>{own('openSession')}</Button>
           </>
         )} />
-      <div className={cn('flex min-h-0 flex-1 flex-col', isDim && 'opacity-(--opacity-stale)')}><AreaBody>{children}</AreaBody></div>
+      <div className={cn('flex min-h-0 flex-1 flex-col', dim)}><AreaBody>{children}</AreaBody></div>
     </>
   );
 }
@@ -117,7 +118,7 @@ function RunningArea({ row, monitor, checks, board, sessions, ...frame }: CheckA
   }
   const waitedMs = check.waitedFromMs === null ? 0 : beganOf(check) - check.waitedFromMs;
   return (
-    <Frame of={of} second={t('isRunning', { kind })} {...frame}>
+    <Frame of={of} second={isIdle(check, nowMs) ? <span className="text-[color:var(--color-status-warning)]">{t('idle', { age: since(check.idleFromMs!, nowMs) })}</span> : t('isRunning', { kind })} {...frame}>
       <Card label={t('thisCheck')} testId="check-facts">
         <FactList facts={[
           { name: t('command'), value: <Command words={check.words} /> },
@@ -174,5 +175,6 @@ function PlainArea({ of, monitor, checks, board: _board, sessions: _sessions, ..
 /** The check that is open, what it waited for and what its session did. */
 export function CheckArea({ row, ...props }: CheckAreaProps & { row: Runs | Ended | SessionFacts }) {
   if (!('check' in row)) return <PlainArea of={row} {...props} />;
-  return isEnded(row) ? <EndedArea row={row} {...props} /> : <RunningArea row={row} {...props} />;
+  const ended = isEnded(row) ? row : row.over;
+  return ended ? <EndedArea row={ended} {...props} /> : <RunningArea row={row as Runs} {...props} />;
 }

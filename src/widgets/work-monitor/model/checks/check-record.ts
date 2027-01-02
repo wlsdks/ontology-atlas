@@ -59,6 +59,8 @@ export interface SessionChecks {
   running: readonly RunningCheck[];
   /** The newest first. */
   ended: readonly EndedCheck[];
+  /** Its check that ended after the last reading of the programs: whose turn it is now is not read yet. */
+  handingOver: RunningCheck | null;
   /** The files changed since the last check began, by when each was last: by the agent's own tools, or as Git tells it of its worktree. */
   edits: ReadonlyMap<string, number>;
   /** Everything after this was seen. */
@@ -76,7 +78,7 @@ const MOST_POINTS = 240;
 /** Two points further apart than this have a time between them that nobody read. */
 export const LEFT_AFTER_MS = 60_000;
 /** Less reads as 0.0. */
-const USES_FROM = 0.05;
+export const USES_FROM = 0.05;
 /** A lock that is free is taken in a moment, which is no waiting. */
 const WAITS_AFTER_MS = 3_000;
 /** A program is there this long after its step began, or it never was. */
@@ -209,6 +211,8 @@ function afterReading(before: SessionChecks | undefined, steps: readonly Step[],
   const { running, ended: over } = checksNow(before?.running ?? [], steps.filter(({ step }) => step.tool === 'Bash'), sample, nowMs);
   const ended = withEnded(before?.ended ?? [], over);
   const newest = ended[0];
+  const left = before?.running.find(({ key, cameAtMs }) => cameAtMs !== null && over.some((check) => check.key === key)) ?? before?.handingOver ?? null;
+  const leftAtMs = ended.find(({ key }) => key === left?.key)?.endedAtMs;
   const edits = new Map(before?.edits);
   const note = (file: string, atMs: number) => edits.set(file, Math.max(edits.get(file) ?? 0, atMs));
   for (const [file, atMs] of editsOf(steps, worktree)) note(file, atMs);
@@ -216,6 +220,7 @@ function afterReading(before: SessionChecks | undefined, steps: readonly Step[],
   for (const { path, changedAt } of activity?.files ?? []) if (newest !== undefined && changedAt !== null && changedAt * 1000 > newest.endedAtMs) note(path, changedAt * 1000);
   return {
     running, ended,
+    handingOver: sample !== null && leftAtMs !== undefined && sample.atMs < leftAtMs ? left : null,
     edits: new Map([...edits].filter(([, atMs]) => newest === undefined || atMs >= newest.beganAtMs).sort((a, b) => b[1] - a[1]).slice(0, MOST_EDITS)),
     seenFromMs: before !== undefined && knownSinceMs <= before.seenToMs ? before.seenFromMs : knownSinceMs,
     seenToMs: nowMs,
@@ -249,3 +254,7 @@ export function checksAfter(before: CheckRecord, { sessions, hands, worktrees, a
   }
   return after;
 }
+
+/** The record without what only the programs tell, for when they are read no more: nobody is said to wait then. */
+export const withoutPrograms = (record: CheckRecord): CheckRecord =>
+  new Map([...record].map(([key, checks]) => [key, { ...checks, handingOver: null, running: checks.running.map((check) => ({ ...check, ...NOT_SEEN })) }]));

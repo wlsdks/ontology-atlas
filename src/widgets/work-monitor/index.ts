@@ -1,5 +1,5 @@
 export { canPutBack, fetchCleanupPlan, followCleanup, IDLE_CLEANUP, isCleanupBusy, putBackAsked, putBackCount, putBackRemoved, removedCount, removeShown, useCleanup, useCutOffRemoval, type CleanupState } from './model/cleanup-run';
-export { type CheckKind, checkKeyOf, type CheckOutcome, type CheckRecord, type CurvePoint, type EndedCheck, LEFT_AFTER_MS, NO_CHECKS, onlyWaits, outcomeOf, type RunningCheck, type SessionChecks } from './model/checks/check-record';
+export { type CheckKind, checkKeyOf, type CheckOutcome, type CheckRecord, type CurvePoint, type EndedCheck, LEFT_AFTER_MS, NO_CHECKS, onlyWaits, outcomeOf, type RunningCheck, type SessionChecks, USES_FROM } from './model/checks/check-record';
 export { useCheckRecord, useNotedChecks } from './model/checks/use-check-record';
 export { PLAIN_ADDRESS, searchWith } from './model/monitor-address';
 export { type AskAnswer, type Monitor, type MonitorActions, type MonitorAddress, type MonitorGo, type MonitorSession, type SessionHue } from './model/monitor-view';

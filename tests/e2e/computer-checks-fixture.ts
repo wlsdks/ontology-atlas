@@ -100,6 +100,8 @@ export interface ChecksOptions extends Pick<OpenOptions, "width" | "height" | "l
   /** How long before now the page was opened, in minutes. */
   openedAgo?: number;
   tab?: "checks" | "overview";
+  /** How far its looks of the past lie apart, in minutes. */
+  lookEvery?: number;
 }
 
 const LOOK_EVERY_MIN = 7;
@@ -113,7 +115,7 @@ const overOf = (session: number, checks: readonly SampleCheck[]): StepFixture[] 
   checks.filter(({ number, to }) => number === session && to !== null).toSorted((a, b) => a.to! - b.to!).slice(-5).toReversed().map(({ words, kind, from, to, tool }) => ({ tool, words: words.split(" "), kind, startedAgoS: from * 60, endedAgoS: to! * 60 }));
 
 /** Opens the page, lets it see the time pass, a look every few minutes and every reading of the last eight, and stops the clock at 14:32. */
-export async function openChecks(page: Page, { checks = BUSY, sessions = NAMES.map((_, index) => index + 1), quiet = QUIET, openedAgo = 50, tab = "checks", locale = "en", ...options }: ChecksOptions = {}) {
+export async function openChecks(page: Page, { checks = BUSY, sessions = NAMES.map((_, index) => index + 1), quiet = QUIET, openedAgo = 50, tab = "checks", locale = "en", lookEvery = LOOK_EVERY_MIN, ...options }: ChecksOptions = {}) {
   const world = { checks, sessions };
   const samples = sessions.map((number): SampleSession => ({ branch: `feat/session-${number}`, pid: pidOf(number), name: (locale === "ko" ? NAMES_KO : NAMES)[number - 1]!, steps: overOf(number, checks), background: backgroundOf(number, checks) }));
   const { rows, activity, sessions: listed } = monitorWorld(NOW_MS, samples);
@@ -134,7 +136,7 @@ export async function openChecks(page: Page, { checks = BUSY, sessions = NAMES.m
   await look(openedMs);
   await page.clock.pauseAt(openedMs);
   await page.clock.runFor(SAMPLE_MS + 1000);
-  for (let agoMin = openedAgo - LOOK_EVERY_MIN; agoMin > 8; agoMin -= LOOK_EVERY_MIN) {
+  for (let agoMin = openedAgo - lookEvery; agoMin > 8; agoMin -= lookEvery) {
     await look(at(agoMin));
     await page.clock.pauseAt(at(agoMin));
     await page.clock.runFor(SAMPLE_MS + 1000);
