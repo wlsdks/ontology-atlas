@@ -14,7 +14,7 @@ import { AskedThing, type RowGlyph, StateGlyph, useAgeWords, useTitleOf } from '
 import { Figures } from './Figures';
 import { RunningAge } from './StepRows';
 import { useShownCommand } from './use-shown-command';
-import { TALK_CARD_CLASS } from './talk-classes';
+import { TALK_CARD_CLASS, TERMINAL_CLASS } from './talk-classes';
 
 const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 /** How long a question that can be answered here may stand without its card. */
@@ -49,6 +49,15 @@ function AskedThere({ ask, open }: { ask: OpenAsk | null; open: ReactNode }) {
   );
 }
 
+/** What runs now, as the terminal would show it. */
+const RunningRow = ({ end, children }: { end: ReactNode; children: ReactNode }) => (
+  <div data-testid="talk-state-line" className="-mx-4 flex min-h-11 items-center gap-2.5 rounded-panel bg-[color:var(--terminal-ground)] px-4 text-body leading-body text-[color:var(--color-text-primary)]">
+    <StateGlyph glyph="works" />
+    <div className="flex min-w-0 flex-1 items-baseline gap-x-2">{children}</div>
+    {end ? <span className={cn('flex flex-none items-center gap-2 tabular-nums', TERTIARY)}>{end}</span> : null}
+  </div>
+);
+
 function useHelpWords(): (help: FailureHelp) => string {
   const t = useTranslations('workStatus.conversation');
   const chat = useTranslations('agentTalk');
@@ -67,14 +76,14 @@ function SeatLine({ seat, nowMs, open }: { seat: Exclude<Seat, null>; nowMs: num
     case 'step': {
       const { shown, whole } = shownOf(seat.about);
       return (
-        <StateLine glyph="works" end={seat.startedAtMs === null ? null : <RunningAge key={seat.startedAtMs} sinceMs={seat.startedAtMs} />}>
-          <span title={whole} data-testid="talk-running" className="min-w-0 truncate pl-1 font-terminal text-terminal leading-terminal [font-variant-ligatures:none]">{shown}</span>
+        <RunningRow end={seat.startedAtMs === null ? null : <RunningAge key={seat.startedAtMs} sinceMs={seat.startedAtMs} />}>
+          <span title={whole} data-testid="talk-running" className={cn(TERMINAL_CLASS, 'min-w-0 truncate text-[color:var(--terminal-foreground)]')}>{shown}</span>
           {seat.more > 0 ? <span className={cn('flex-none', TERTIARY)}>{t('andMore', { count: seat.more })}</span> : null}
-        </StateLine>
+        </RunningRow>
       );
     }
     case 'works':
-      return <StateLine glyph="works" hasButton={seat.silentSince !== null} end={seat.silentSince === null ? null : <><span data-testid="talk-silent">{t('silent', { time: clock(Date.parse(seat.silentSince)) })}</span>{open}</>}>{ofScreen('group.working')}</StateLine>;
+      return <RunningRow end={seat.silentSince === null ? null : <><span data-testid="talk-silent">{t('silent', { time: clock(Date.parse(seat.silentSince)) })}</span>{open}</>}>{ofScreen('group.working')}</RunningRow>;
     case 'answered':
       return (
         <StateLine glyph="done" end={seat.files > 0 ? <><span>{t('turnFiles', { count: seat.files })}</span>{seat.lines ? <Figures lines={seat.lines} /> : null}</> : null}>
@@ -110,14 +119,6 @@ function useSaid(seat: Seat, nowMs: number): string {
   }
 }
 
-/** What stands in the conversation already, so that no line says it again. */
-export interface ToldAbove {
-  /** The row its agent is at says that it works. */
-  work: boolean;
-  /** The answer has its end under it. */
-  answer: boolean;
-}
-
 function useSeat(talk: TalkView, nowMs: number): Seat {
   const [silentAtMs, setSilentAtMs] = useState(0);
   const silent = silentFrom(talk, TURN_SILENCE_LIMIT_MS);
@@ -131,18 +132,18 @@ const OpenTerminal = ({ onPress }: { onPress: () => void }) => {
 };
 
 /** What the agent does now, or came to, under the last words. Nothing stands here where nobody knows, and where those words say it. */
-export function TalkStands({ talk, nowMs, told, isMessageUnderWay = false, onOpenTerminal }: {
+export function TalkStands({ talk, nowMs, isAnswered, isMessageUnderWay = false, onOpenTerminal }: {
   talk: TalkView;
   nowMs: number;
-  told: ToldAbove;
+  /** The last answer has its end under it. */
+  isAnswered: boolean;
   /** One stands right below, and the end of the turn before would read as said of it. */
   isMessageUnderWay?: boolean;
   onOpenTerminal: () => void;
 }) {
   const seat = useSeat(talk, nowMs);
   if (seat === null || seat.is === 'asksThere') return null;
-  if (seat.is === 'answered' && (told.answer || isMessageUnderWay)) return null;
-  if (told.work && (seat.is === 'step' || (seat.is === 'works' && seat.silentSince === null))) return null;
+  if (seat.is === 'answered' && (isAnswered || isMessageUnderWay)) return null;
   return <div data-testid="talk-seat" data-is={seat.is} className="@container -mt-5"><SeatLine seat={seat} nowMs={nowMs} open={<OpenTerminal onPress={onOpenTerminal} />} /></div>;
 }
 

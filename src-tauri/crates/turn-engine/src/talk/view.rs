@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use agent_talk::report::WithReport;
 use agent_talk::{
     Brief, Ended, FirstQuestion, HelperAgent, ItemKey, Offer, Step, StepState, TurnUndo, Wanted,
     WhyHeldBack, WhyNotBegun, WhyNotEntered, WriteNote, Written,
@@ -168,6 +169,8 @@ pub enum LineBody {
         text: String,
         /// What a person is shown in its place, where it may hold a secret.
         shown: Option<String>,
+        /// The report it ends in, apart from its other words.
+        told: Option<WithReport>,
         heard: HowHeard,
     },
     Step {
@@ -531,12 +534,19 @@ impl TalkLine {
             LineBody::Person { text, added, .. } => {
                 text.len() + added.as_ref().map_or(0, String::len)
             }
-            LineBody::Words { text, shown, heard } => {
+            LineBody::Words {
+                text,
+                shown,
+                told,
+                heard,
+            } => {
                 let behind = match heard {
                     HowHeard::NotWhole { behind } => behind.iter().map(String::len).sum(),
                     HowHeard::Growing | HowHeard::Whole => 0,
                 };
-                text.len() + shown.as_ref().map_or(0, String::len) + behind
+                // A report is no longer than the words it is read from.
+                let told = told.as_ref().map_or(0, |_| text.len());
+                text.len() + shown.as_ref().map_or(0, String::len) + told + behind
             }
             LineBody::Step {
                 step,

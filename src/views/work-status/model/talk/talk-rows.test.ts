@@ -127,23 +127,23 @@ describe('a plan the person was asked about', () => {
 });
 
 describe('what may be a secret', () => {
-  const body: LineBody = { kind: 'words', text: 'TOKEN=abc123', shown: 'TOKEN=••••', heard: { kind: 'whole' } };
+  const body: LineBody = { kind: 'words', text: 'TOKEN=abc123', shown: 'TOKEN=••••', told: null, heard: { kind: 'whole' } };
 
   it('is told masked as text and heads no steps, with what was written beside it', () => {
-    expect(rowsOf(body)).toEqual([{ kind: 'words', id: 'l0', text: 'TOKEN=••••', original: 'TOKEN=abc123' }]);
+    expect(rowsOf(body)).toEqual([{ kind: 'words', id: 'l0', line: 'l0', text: 'TOKEN=••••', original: 'TOKEN=abc123' }]);
   });
 
   it('is told masked as the answer, with what another agent is given beside it', () => {
     const [group] = groupsOf([lineOf('w1', body, 'one')], [turnOf('one', { ended: { kind: 'whole' } })]);
-    expect(group!.rows).toEqual([{ kind: 'words', id: 'w1', text: 'TOKEN=••••', original: 'TOKEN=abc123' }]);
+    expect(group!.rows).toEqual([{ kind: 'words', id: 'w1', line: 'w1', text: 'TOKEN=••••', original: 'TOKEN=abc123' }]);
   });
 });
 
 describe('what was not heard', () => {
-  const cut = (behind: string[]): LineBody => ({ kind: 'words', text: 'Begins', shown: null, heard: { kind: 'not-whole', behind } });
+  const cut = (behind: string[]): LineBody => ({ kind: 'words', text: 'Begins', shown: null, told: null, heard: { kind: 'not-whole', behind } });
 
   it('is a gap where more was heard behind it', () => {
-    expect(rowsOf(cut(['and ends'])).map(({ kind }) => kind)).toEqual(['words', 'gap', 'steps']);
+    expect(rowsOf(cut(['and ends'])).map(({ kind }) => kind)).toEqual(['words', 'gap', 'words']);
   });
 
   it('is no gap while the turn may still say it, and one once the turn is over', () => {
@@ -151,6 +151,7 @@ describe('what was not heard', () => {
     const fold = createTalkGroups();
     expect(fold({ lines, turns: [turnOf('one')] })[0]!.rows.map(({ kind }) => kind)).toEqual(['steps']);
     expect(fold({ lines, turns: [turnOf('one', { ended: { kind: 'whole' }, endedAt: momentAt(5) })] })[0]!.rows.map(({ kind }) => kind)).toEqual(['words', 'gap']);
+    expect(fold({ lines, turns: [turnOf('one', { ended: { kind: 'whole' }, endedAt: momentAt(5) })] })[0]!.answer, 'what was heard of it is the answer').toBe('w');
   });
 });
 

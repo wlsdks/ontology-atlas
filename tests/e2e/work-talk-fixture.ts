@@ -18,7 +18,7 @@ export const step = (tool: string, does: Step["does"], about: string, patch: Par
   tool, isAtlas: false, does, files: does === "change" || does === "read" ? [about] : [], command: does === "run" ? about : null, description: null, changed: null, helper: null, isCut: false, ...patch,
 });
 export const stepBody = (of: Step, state: StepState, startedAt: string | null, endedAt: string | null, returned: "nothing" | "kept" = "nothing"): LineBody => ({ kind: "step", step: of, state, startedAt, endedAt, returned, heldBack: null, notes: [] });
-export const words = (text: string, shown: string | null = null): LineBody => ({ kind: "words", text, shown, heard: { kind: "whole" } });
+export const words = (text: string, shown: string | null = null): LineBody => ({ kind: "words", text, shown, told: null, heard: { kind: "whole" } });
 export const person = (text: string): LineBody => ({ kind: "person", text, added: null, written: "elsewhere" });
 export const turnOf = (id: string, startedAt: string, patch: Partial<TalkTurn> = {}): TalkTurn => ({ id, startedAt, askedAt: startedAt, endedAt: null, ended: null, files: 0, added: 0, removed: 0, uncounted: 0, undo: null, ...patch });
 
@@ -234,7 +234,7 @@ export async function openTalk(page: Page, { talk, width = 1512, height = 900, l
   const tasks = samples.map((each, index) => taskOf(nowMs, each, index === 1 ? patch : {}));
   const task = tasks[1]!;
   await openWorkStatus(page, world.rows, world.activity, { system: "macos", width, height, locale, sessions: world.sessions, tasks, asks, changes: changesOf(task.id, SHOP), files: SHOP_TEXTS, output: { [AGENT_TERMINAL]: askingScreen(false) }, talks: { [AGENT_TERMINAL]: talk }, talkBefore: before, talkSteps: STEP_DETAILS, ...more });
-  await workRows(page).filter({ hasText: SAID[locale].name }).getByRole("button").first().click();
+  await workRows(page).filter({ hasText: sample.name ?? SAID[locale].name }).getByRole("button").first().click();
   await page.getByTestId("work-agent").locator(".xterm-screen").waitFor({ state: "attached" });
   await expect.poll(async () => (await page.getByTestId("work-agent").boundingBox())?.y).toBeLessThan(110);
   if (talk.hears === "yes") await turnToTalk(page);
