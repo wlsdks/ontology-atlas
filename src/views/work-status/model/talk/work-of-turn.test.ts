@@ -57,6 +57,12 @@ it('knows an earlier run of the same command as a check, and says of it no more 
   expect([earlier('failed'), earlier('done')]).toEqual([check('failed', null, false), check('not-known', null, false)]);
 });
 
+it('knows a check again after Atlas was closed, where the file of the program tells only when it ended', () => {
+  const checks = seen([runOf('pnpm test cart', 60, { kind: 'passed', tests: 24 })]);
+  const readAgain = (state: StepState, at: number) => stopsOf([ran('pnpm test cart', state, at, at)], ENDED, { checks })[0];
+  expect([readAgain('done', 66), readAgain('failed', 66), readAgain('done', 40)]).toEqual([check('passed', 24, true), check('failed', null, false), check('not-known', null, false)]);
+});
+
 it('says the worst of a command that ran several checks', () => {
   const checks = seen([runOf('pnpm test && pnpm lint', 0, { kind: 'passed', tests: 24 }), runOf('pnpm test && pnpm lint', 0, { kind: 'failed', tests: null }, 'lint')]);
   expect(stopsOf([ran('pnpm test && pnpm lint')], ENDED, { checks })).toEqual([{ ...check('failed', null, true), kind: 'lint' }]);

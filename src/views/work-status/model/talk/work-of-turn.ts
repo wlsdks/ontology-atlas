@@ -22,10 +22,16 @@ const WORST_FIRST = ['failed', 'not-known', 'ran-none', 'passed'] as const;
 const onOneLine = (command: string): string => command.trim().split(/\s+/).join(' ');
 const msOf = (moment: string | null): number | null => (moment === null ? null : Date.parse(moment));
 
-function checkOf({ body: { step, state, startedAt } }: StepLine, checks: ChecksOfTask): Stop | null {
+/** A program writes the end of a command to its file a moment after Atlas heard of it. */
+const WRITTEN_WITHIN_MS = 2_000;
+
+function checkOf({ body: { step, state, startedAt, endedAt } }: StepLine, checks: ChecksOfTask): Stop | null {
   if (step.does !== 'run' || step.command === null) return null;
-  const began = msOf(startedAt);
-  const own = began === null ? [] : checks.runs.filter((run) => Date.parse(run.beganAt) === began);
+  const [began, ended] = [msOf(startedAt), msOf(endedAt)];
+  const command = step.isCut ? null : onOneLine(step.command);
+  // A conversation that is read again from the program's file tells only when a command ended.
+  const isReadAgain = (run: CheckRun) => run.command === command && ended !== null && Math.abs(Date.parse(run.endedAt) - ended) < WRITTEN_WITHIN_MS && !(state === 'failed' && run.outcome.kind === 'passed');
+  const own = checks.runs.filter((run) => Date.parse(run.beganAt) === began || (began === ended && isReadAgain(run)));
   const told = WORST_FIRST.flatMap((kind) => own.filter((run) => run.outcome.kind === kind))[0];
   if (told) {
     const { outcome } = told;
@@ -33,8 +39,7 @@ function checkOf({ body: { step, state, startedAt } }: StepLine, checks: ChecksO
     return { is: 'check', kind: told.kind, outcome: outcome.kind, tests: 'tests' in outcome ? outcome.tests : null, stillStands: outcome.kind === 'passed' ? own.every(isAs) : isAs(told) };
   }
   // Atlas keeps the newest run of each command: of one before it only the step itself tells how it ended.
-  const command = onOneLine(step.command);
-  const later = step.isCut ? undefined : checks.runs.find((run) => run.command === command);
+  const later = command === null ? undefined : checks.runs.find((run) => run.command === command);
   return later ? { is: 'check', kind: later.kind, outcome: state === 'failed' ? 'failed' : 'not-known', tests: null, stillStands: false } : null;
 }
 
