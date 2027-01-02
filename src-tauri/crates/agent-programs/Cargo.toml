@@ -40,7 +40,7 @@ turn-judge = { path = "../turn-judge" }
 wiki-pages = { path = "../wiki-pages" }
 
 [dev-dependencies]
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 # Reads back what Codex is handed, as its own reader would.
 toml = "1.2.3"
 

@@ -74,6 +74,7 @@ fn standing(folder: &Path) -> Vec<(String, u64, i64, i64)> {
 
 #[test]
 fn nothing_planted_to_do_harm_runs_hangs_or_is_changed() {
+    tempfile::allow_names_windows_cannot_have();
     let planted = hostile();
     let before = standing(&planted.top());
     let began = Instant::now();
