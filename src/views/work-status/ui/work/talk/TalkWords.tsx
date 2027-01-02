@@ -11,7 +11,6 @@ import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import { WordsOnShow } from '@/shared/ui/agent-dock/words-on-show';
-import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 
 import { createTalkGroups } from '../../../model/talk/talk-rows';
 import { FOCUS_CLASS } from '../work-classes';
@@ -26,13 +25,7 @@ import { TalkGroupRows } from './TalkGroupRows';
 import { standsInTheMiddle, type TalkOf } from './use-agent-talk';
 import { usePinnedWords } from './use-pinned-words';
 import { TaskFolder } from './use-shown-command';
-
-/** The pinned words and a space under them, in root letters. */
-const UNDER_PINNED = 2.75;
-
-/** By terminal, the last answer that was in front of the person. */
-const seenAnswers = new Map<string, string>();
-const answerOf = ({ stands, turns }: TalkView): string | null => (stands === 'answered' ? (turns.at(-1)?.id ?? null) : null);
+import { useStandAtRequest } from './use-stand-at-request';
 
 const isSomethingMissingAbove = ({ earlier, letGo, hasUnheardPast }: TalkView, isEarlierLost: boolean) => isEarlierLost || (earlier === 0 && (letGo > 0 || hasUnheardPast));
 
@@ -79,8 +72,11 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
   const markdown = useTalkMarkdown();
   const isOnShow = useContext(WordsOnShow) && isShown && !file;
   const [scrollerRef, contentRef, columnRef] = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
-  const { jumpVisible, follow, restore, stay, keepPlace } = useTranscriptFollow({ scrollerRef, contentRef, reducedMotion: usePrefersReducedMotion() });
+  const { jumpVisible, follow, restore, stay, standAt, keepPlace } = useTranscriptFollow({ scrollerRef, contentRef, reducedMotion: usePrefersReducedMotion() });
   const { look, pinned } = usePinnedWords(scrollerRef, columnRef, groups, (talk?.earlier ?? 0) > 0 || (talk?.letGo ?? 0) > 0 || talk?.hasUnheardPast === true);
+
+  const newest = groups.at(-1);
+  const { goTo, stand } = useStandAtRequest({ scrollerRef, columnRef, talk, newest, isShown, standAt });
 
   // Lines that come or go above the reader leave what is read where it is.
   const placeBefore = useRef<{ height: number; top: number; read: { group: HTMLElement; at: number } | null } | null>(null);
@@ -120,7 +116,7 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     if (!isHere || !isShown || opened.current) return;
     opened.current = true;
     restore();
-    const [scroller, column, now] = [scrollerRef.current, columnRef.current, store.read().talk];
+    const scroller = scrollerRef.current;
     // It stood in the middle already, and goes on from where it was read.
     if (isStandIn) {
       if (scroller && leftAt?.task === of.task && leftAt.fromEnd > 1) {
@@ -129,17 +125,10 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
       }
       return look();
     }
-    const answered = now && answerOf(now);
-    const last = column?.querySelectorAll<HTMLElement>('[data-testid=talk-words]');
-    const words = last?.[last.length - 1];
-    // An answer nobody has seen, taller than the view, is read from its first line.
-    if (scroller && words && answered && seenAnswers.get(of.terminal) !== answered && words.offsetHeight > scroller.clientHeight) {
-      stay();
-      scroller.scrollTop += words.getBoundingClientRect().top - scroller.getBoundingClientRect().top - UNDER_PINNED * rootFontPx();
-    }
+    stand();
     look();
     loadEarlier();
-  }, [isHere, isShown, isStandIn, restore, stay, look, loadEarlier, store, of, scrollerRef, columnRef]);
+  }, [isHere, isShown, isStandIn, restore, stay, stand, look, loadEarlier, of, scrollerRef]);
   useEffect(() => {
     if (goesOut) follow();
   }, [goesOut, follow]);
@@ -151,21 +140,10 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     if (before.talk && talk && before.isStandIn === isStandIn && hasSaidMore(before.talk, talk)) follow();
     heldBefore.current = { talk, isStandIn };
   }, [talk, isStandIn, follow]);
-  const answered = talk && answerOf(talk);
-  useEffect(() => {
-    if (isShown && answered) seenAnswers.set(of.terminal, answered);
-  }, [isShown, answered, of]);
 
-  const goTo = (id: string) => {
-    const [scroller, group] = [scrollerRef.current, columnRef.current?.querySelector<HTMLElement>(`[data-talk-group="${CSS.escape(id)}"]`)];
-    if (!scroller || !group) return;
-    stay();
-    scroller.scrollTop += group.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12;
-  };
   const queued = new Set(talk && isTurnOpen(talk) ? talk.lines.filter(({ turn, body }) => turn === null && body.kind === 'person').map(({ id }) => id) : []);
   const atWork = groups.findLast(({ isOpen }) => isOpen);
   const doing = talk ? doingOf(talk) : null;
-  const newest = groups.at(-1);
   const waitsSince = talk && doing === 'waits' ? (talk.asks[0]?.askedAt ?? null) : null;
   const { end, checks } = useContext(TaskInTalkContext);
   const lastReport = end?.came.told.kind === 'report' ? groups.findLast(({ rows }) => rows.some((row) => row.kind === 'words' && row.told !== undefined)) : undefined;
