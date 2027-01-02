@@ -907,6 +907,7 @@
       "newTerminal": "新しいターミナル",
       "swapSides": "左右を入れ替える",
       "swapRows": "上下を入れ替える",
+      "goOver": "もう一方へ移る",
       "onlyThis": "こちらだけを表示",
       "othersGoOn": "もう一方はリストで作業を続けます。",
       "left": "左に",

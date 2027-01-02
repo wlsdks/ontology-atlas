@@ -11,7 +11,7 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import type { PairForm } from '../panels/panels';
 import { FOCUS_CLASS } from '../work-classes';
-import { splitKeyWords } from './side-keys';
+import { crossKeyWords, splitKeyWords } from './side-keys';
 
 /** One that may stand at the right, or below. */
 export interface SplitChoice {
@@ -95,7 +95,7 @@ export function SplitMenu({ formOfTwo, areTwo, asks, tasks, terminals, onNew, on
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={word}
-        title={`${word} ${splitKeyWords()}${isBeside ? '' : `\n${t('whyOver')}`}`}
+        title={[`${word} ${splitKeyWords()}`, ...(areTwo ? [`${t('goOver')} ${crossKeyWords(formOfTwo)}`] : []), ...(isBeside ? [] : [t('whyOver')])].join('\n')}
         // A press by pointer leaves the typing where it is, in a terminal most of the time.
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => setOpen(!open)}

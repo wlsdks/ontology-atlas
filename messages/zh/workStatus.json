@@ -907,6 +907,7 @@
       "newTerminal": "新建终端",
       "swapSides": "交换左右",
       "swapRows": "交换上下",
+      "goOver": "转到另一侧",
       "onlyThis": "只显示这一侧",
       "othersGoOn": "另一侧会在列表中继续工作。",
       "left": "左侧",

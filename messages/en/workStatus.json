@@ -907,6 +907,7 @@
       "newTerminal": "New terminal",
       "swapSides": "Swap left and right",
       "swapRows": "Swap top and bottom",
+      "goOver": "Go to the other side",
       "onlyThis": "Show only this side",
       "othersGoOn": "The other one keeps working in the list.",
       "left": "Left",
