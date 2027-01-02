@@ -1,4 +1,4 @@
-import type { AnswerGiven, AskedQuestion, Brief, Does, LineBody, Step, StepState, TalkLine, TalkTurn, TalkView } from '@/shared/contract/task-asks';
+import type { AnswerGiven, AskedQuestion, Brief, Does, LineBody, Step, StepState, TalkLine, TalkTurn, TalkView, WithReport } from '@/shared/contract/task-asks';
 
 export type StepBody = Extract<LineBody, { kind: 'step' }>;
 export type StepLine = TalkLine & { body: StepBody };
@@ -28,9 +28,9 @@ export interface StepsOfKind {
 
 export type TalkRow =
   /** `added` is the request for a report that Atlas put behind the person's words. */
-  | { kind: 'person'; id: string; text: string; added: string | null }
-  /** `original` is what was written, where `text` stands masked. */
-  | { kind: 'words'; id: string; text: string; original?: string }
+  | { kind: 'person'; id: string; text: string; added: string | null; /** Said with a refusal. */ isReason?: boolean }
+  /** `line`: whose words they are, as a message not heard whole has several rows. `original` is what was written, where `text` stands masked. `told`: the report that `text` ends in, and its other words. */
+  | { kind: 'words'; id: string; line: string; text: string; original?: string; told?: WithReport }
   /** What was done after one sentence of the agent. */
   | StepsRow
   | { kind: 'picks'; id: string; picks: readonly { question: string; answer: string }[] }
@@ -39,7 +39,7 @@ export type TalkRow =
   /** `became` is `asked` where nobody can tell what was answered. */
   | { kind: 'plan'; id: string; became: 'planAllowed' | 'planKept' | 'asked'; about: string; plan: string; isBackInTerminal: boolean }
   /** `from` and `to` are the times it lies between, as far as they are known. */
-  | { kind: 'gap'; id: string; from: string | null; to: string | null };
+  | { kind: 'gap'; id: string; line: string; from: string | null; to: string | null };
 
 export interface StepsRow {
   kind: 'steps';
@@ -50,6 +50,8 @@ export interface StepsRow {
   kinds: readonly StepsOfKind[];
   /** Every step in the order they began, one that runs too. */
   steps: readonly StepLine[];
+  /** Those the person was asked about and let go. */
+  allowed: readonly string[];
 }
 
 /** What was said and done from one message to the agent to the next. */
@@ -58,7 +60,9 @@ export interface TalkGroup {
   /** The message it begins with, where that is here. */
   opening: string | null;
   rows: readonly TalkRow[];
-  /** The row of the answer its turn ended with; `null` while the turn runs, and where it ended without one. */
+  lines: readonly TalkLine[];
+  turn: TalkTurn | undefined;
+  /** The message its turn was answered with; `null` while the turn runs, and where it ended without one. */
   answer: string | null;
   /** When its turn was answered, and how long that took from the message on. */
   end: { at: string; tookMs: number | null } | null;
@@ -118,11 +122,8 @@ function rowOf(key: string, act: Act, own: readonly StepLine[], since: readonly 
   return { key, act, ...named(act, own), failed: failed.length, passedSince, lines: linesOf(act, own), steps: own };
 }
 
-/** What failed of all of it, and whether all of that went through later, which only a command can. */
-export const failuresOf = (kinds: readonly StepsOfKind[]): { failed: number; passedSince: boolean } => ({
-  failed: kinds.reduce((sum, kind) => sum + kind.failed, 0),
-  passedSince: kinds.some((kind) => kind.failed > 0) && kinds.every((kind) => kind.failed === 0 || kind.passedSince),
-});
+/** Whether all that failed of it went through later, which only a command can. */
+export const hasPassedSince = (kinds: readonly StepsOfKind[]): boolean => kinds.some((kind) => kind.failed > 0) && kinds.every((kind) => kind.failed === 0 || kind.passedSince);
 
 /** `since`: every step of the turn that came after these. */
 const kindsOf = (steps: readonly StepLine[], since: readonly StepLine[]): StepsOfKind[] =>
@@ -153,11 +154,13 @@ const aboutBrief = (asked: Brief): string =>
 
 const picksOf = (questions: readonly AskedQuestion[], picked: readonly (readonly string[])[]) => questions.map(({ text }, at) => ({ question: text, answer: picked[at]?.join(', ') ?? '' }));
 
-type AnswerBody = Extract<LineBody, { kind: 'answer' }>;
+export type AnswerBody = Extract<LineBody, { kind: 'answer' }>;
+
+export const isAllowed = ({ kind }: AnswerGiven): boolean => kind === 'allowed' || kind === 'allowed-as-offered';
 
 /** Of a plan answered in the terminal, the step it was asked for tells the answer: it goes through only with a yes. */
-function planBecame(answer: AnswerGiven, step: StepState | undefined): 'planAllowed' | 'planKept' | 'asked' {
-  if (answer.kind === 'allowed' || answer.kind === 'allowed-as-offered' || step === 'done') return 'planAllowed';
+export function planBecame(answer: AnswerGiven, step: StepState | undefined): 'planAllowed' | 'planKept' | 'asked' {
+  if (isAllowed(answer) || step === 'done') return 'planAllowed';
   return answer.kind === 'refused' || step === 'refused' ? 'planKept' : 'asked';
 }
 
@@ -167,7 +170,7 @@ const ownWords = ({ text, added }: Extract<LineBody, { kind: 'person' }>) => (ad
 /** What stays of a question that is over. An allowed one leaves its step alone. */
 function answerRows(id: string, { asked, answer, step }: AnswerBody, stateOf: ReadonlyMap<string, StepState>): TalkRow[] {
   const about = aboutBrief(asked);
-  const said = (reason: string): TalkRow[] => (reason.trim() === '' ? [] : [{ kind: 'person', id: `${id} reason`, text: reason, added: null }]);
+  const said = (reason: string): TalkRow[] => (reason.trim() === '' ? [] : [{ kind: 'person', id: `${id} reason`, text: reason, added: null, isReason: true }]);
   if (asked.kind === 'plan') {
     const became = planBecame(answer, step === null ? undefined : stateOf.get(step));
     const plan: TalkRow = { kind: 'plan', id, became, about, plan: asked.plan, isBackInTerminal: became === 'asked' && answer.kind === 'elsewhere' };
@@ -183,12 +186,12 @@ function answerRows(id: string, { asked, answer, step }: AnswerBody, stateOf: Re
 }
 
 /** A message with its missing parts. A part the turn may never have said is not told as missing. */
-function wordsRows(id: string, saidAt: string | null, { text, shown, heard }: Extract<LineBody, { kind: 'words' }>, turn: TalkTurn | undefined): TalkRow[] {
-  const said: TalkRow[] = text.trim() === '' ? [] : [shown === null ? { kind: 'words', id, text } : { kind: 'words', id, text: shown, original: text }];
+function wordsRows(id: string, saidAt: string | null, { text, shown, told, heard }: Extract<LineBody, { kind: 'words' }>, turn: TalkTurn | undefined): TalkRow[] {
+  const said: TalkRow[] = text.trim() === '' ? [] : [{ kind: 'words', id, line: id, text: shown ?? text, ...(shown === null ? {} : { original: text }), ...(told ? { told } : {}) }];
   if (heard.kind !== 'not-whole') return said;
-  const gap = (at: number): TalkRow => ({ kind: 'gap', id: `${id} gap ${at}`, from: null, to: saidAt });
+  const gap = (at: number): TalkRow => ({ kind: 'gap', id: `${id} gap ${at}`, line: id, from: null, to: saidAt });
   if (heard.behind.length === 0) return turn?.ended?.kind === 'whole' ? [...said, gap(0)] : said;
-  return [...said, ...heard.behind.flatMap((part, at): TalkRow[] => [gap(at), { kind: 'words', id: `${id} part ${at}`, text: part }])];
+  return [...said, ...heard.behind.flatMap((part, at): TalkRow[] => [gap(at), { kind: 'words', id: `${id} part ${at}`, line: id, text: part }])];
 }
 
 /** Whether the row of the answer says what became of the step it was asked for. */
@@ -217,14 +220,15 @@ function headed(rows: readonly TalkRow[], isOver: boolean): TalkRow[] {
       return;
     }
     // A head is pressed to open its steps, so what is masked stands as text, with the press that shows it.
-    const said = row.kind === 'words' && row.original === undefined && !(isOver && at === rows.length - 1) ? sentenceOf(row.text) : null;
-    made.push(said === null ? row : { kind: 'steps', id: row.id, said, kinds: [], steps: [] });
+    const said = row.kind === 'words' && row.original === undefined && row.told === undefined && row.id === row.line && !(isOver && at === rows.length - 1) ? sentenceOf(row.text) : null;
+    made.push(said === null ? row : { kind: 'steps', id: row.id, said, kinds: [], steps: [], allowed: [] });
   });
-  return made.map((row, at) => (row.kind === 'steps' && row.said !== null && row.steps.length === 0 && at < made.length - 1 ? { kind: 'words', id: row.id, text: row.said } : row));
+  return made.map((row, at) => (row.kind === 'steps' && row.said !== null && row.steps.length === 0 && at < made.length - 1 ? { kind: 'words', id: row.id, line: row.id, text: row.said } : row));
 }
 
 function rowsOf(lines: readonly TalkLine[], turn: TalkTurn | undefined): TalkRow[] {
   const told = new Set(lines.flatMap(({ body }) => (body.kind === 'answer' && body.step !== null && tellsOfStep(body) ? [body.step] : [])));
+  const allowed = new Set(lines.flatMap(({ body }) => (body.kind === 'answer' && body.asked.kind === 'leave' && body.step !== null && isAllowed(body.answer) ? [body.step] : [])));
   const stateOf = new Map(lines.flatMap(({ id, body }) => (body.kind === 'step' ? [[id, body.state] as const] : [])));
   const all = lines.filter((line): line is StepLine => line.body.kind === 'step');
   const rows: TalkRow[] = [];
@@ -232,7 +236,7 @@ function rowsOf(lines: readonly TalkLine[], turn: TalkTurn | undefined): TalkRow
   const close = () => {
     if (stretch && stretch.steps.length > 0) {
       const end = all.indexOf(stretch.steps.at(-1)!) + 1;
-      rows.push({ kind: 'steps', id: stretch.id, said: null, kinds: kindsOf(stretch.steps.filter((line) => !isRunning(line)), all.slice(end)), steps: stretch.steps });
+      rows.push({ kind: 'steps', id: stretch.id, said: null, kinds: kindsOf(stretch.steps.filter((line) => !isRunning(line)), all.slice(end)), steps: stretch.steps, allowed: stretch.steps.flatMap(({ id }) => (allowed.has(id) ? [id] : [])) });
     }
     stretch = null;
   };
@@ -249,7 +253,7 @@ function rowsOf(lines: readonly TalkLine[], turn: TalkTurn | undefined): TalkRow
       : body.kind === 'person' ? [{ kind: 'person', id, text: ownWords(body), added: body.added }]
       : body.kind === 'words' ? wordsRows(id, saidAt, body, turn)
       : body.kind === 'answer' ? answerRows(id, body, stateOf)
-      : [{ kind: 'gap', id, from: body.sinceAt, to: saidAt }];
+      : [{ kind: 'gap', id, line: id, from: body.sinceAt, to: saidAt }];
     if (own.length === 0) continue;
     close();
     rows.push(...own);
@@ -280,10 +284,10 @@ export function endOf(turn: TalkTurn | undefined): TalkGroup['end'] {
 
 interface HeldGroup { lines: readonly TalkLine[]; turn: TalkTurn | undefined; group: TalkGroup }
 const isSame = (held: HeldGroup, lines: readonly TalkLine[], turn: TalkTurn | undefined) =>
-  held.turn?.ended?.kind === turn?.ended?.kind && held.turn?.endedAt === turn?.endedAt && (held.turn === undefined) === (turn === undefined) && held.lines.length === lines.length && held.lines.every((line, at) => line === lines[at]);
+  held.turn?.ended?.kind === turn?.ended?.kind && held.turn?.endedAt === turn?.endedAt && held.turn?.askedAt === turn?.askedAt && held.turn?.startedAt === turn?.startedAt && (held.turn === undefined) === (turn === undefined) && held.lines.length === lines.length && held.lines.every((line, at) => line === lines[at]);
 
 const isSameSteps = (before: StepsRow, now: StepsRow) =>
-  before.said === now.said && before.kinds.every(({ passedSince }, at) => passedSince === now.kinds[at]?.passedSince) && before.steps.length === now.steps.length && before.steps.every(({ id, body }, at) => id === now.steps[at]!.id && body === now.steps[at]!.body);
+  before.said === now.said && before.allowed.length === now.allowed.length && before.kinds.every(({ passedSince }, at) => passedSince === now.kinds[at]?.passedSince) && before.steps.length === now.steps.length && before.steps.every(({ id, body }, at) => id === now.steps[at]!.id && body === now.steps[at]!.body);
 
 /** Rows whose steps did not change keep the object they were drawn from, so one more word draws one row. */
 function kept(before: readonly TalkRow[], now: TalkRow[]): TalkRow[] {
@@ -293,6 +297,9 @@ function kept(before: readonly TalkRow[], now: TalkRow[]): TalkRow[] {
     return same && row.kind === 'steps' && isSameSteps(same, row) ? same : row;
   });
 }
+
+/** A part nobody heard behind the last words is of them, and one that stands by itself is not. */
+const answerIn = (rows: readonly TalkRow[], line: string): string | null => (rows.some((row) => row.kind === 'words' && row.line === line) ? line : null);
 
 /** Folds a conversation again and again; a part in which nothing changed stays the same object. */
 export function createTalkGroups(): (talk: Pick<TalkView, 'lines' | 'turns'>) => readonly TalkGroup[] {
@@ -311,8 +318,8 @@ export function createTalkGroups(): (talk: Pick<TalkView, 'lines' | 'turns'>) =>
       }
       const rows = kept(before?.group.rows ?? [], rowsOf(part, turn));
       const last = rows.at(-1);
-      const answer = turn?.ended?.kind === 'whole' && last?.kind === 'words' ? last.id : null;
-      next.set(first.id, { lines: part, turn, group: { id: first.id, opening, rows, answer, end: answer === null ? null : endOf(turn), isOpen: turn !== undefined && turn.ended === null, isStopped: turn?.ended?.kind === 'stopped' } });
+      const answer = turn?.ended?.kind === 'whole' && last?.kind === 'words' || last?.kind === 'gap' ? answerIn(rows, last.line) : null;
+      next.set(first.id, { lines: part, turn, group: { id: first.id, opening, rows, lines: part, turn, answer, end: answer === null ? null : endOf(turn), isOpen: turn !== undefined && turn.ended === null, isStopped: turn?.ended?.kind === 'stopped' } });
     }
     held = next;
     return [...next.values()].map(({ group }) => group);

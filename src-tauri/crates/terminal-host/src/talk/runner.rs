@@ -14,8 +14,8 @@ use std::sync::Arc;
 
 use agent_talk::program::{Named, Report, ToolCall};
 use agent_talk::{
-    Does, Ended, Heard, ItemKey, LastWords, Part, RunsOn, Said, SaidAt, StepDetail, StepState,
-    WhyMissed, Written,
+    Does, EndTells, Ended, Heard, ItemKey, LastWords, Part, RunsOn, Said, SaidAt, StepDetail,
+    StepState, WhyMissed, Written,
 };
 
 use super::steps::OfRun;
@@ -68,6 +68,29 @@ struct OpenStep {
     given: u64,
 }
 
+/// One that is over, by the first that said so.
+struct EndedCall {
+    id: ItemKey,
+    how: HowItWent,
+}
+
+enum HowItWent {
+    Told,
+    /// The program's own file said it, which knows better than a hook.
+    ToldByItsFile,
+    /// The hook did not say it, and the file tells it of this turn later.
+    OpenIn(ItemKey),
+}
+
+impl HowItWent {
+    fn of(tells: EndTells, turn: &ItemKey) -> Self {
+        match tells {
+            EndTells::NotHowItWent => Self::OpenIn(turn.clone()),
+            _ => Self::Told,
+        }
+    }
+}
+
 /// One whose turn is over.
 struct LeftRunning {
     id: ItemKey,
@@ -100,7 +123,7 @@ pub(super) struct Runner {
     /// What the program itself said last of what it left running. A turn that fails says nothing of it.
     said_to_run_on: RunsOn,
     /// Calls that are over. The hook and the program's file both say it, and the later one may come after the turn.
-    ended: VecDeque<ItemKey>,
+    ended: VecDeque<EndedCall>,
     asks: Vec<OpenAsk>,
     /// Those that waited for us and are over, whose hooks wait still.
     withdrawn: Vec<ItemKey>,
@@ -158,7 +181,13 @@ impl Runner {
         });
         let all = turns.chain(queued).chain(steps).chain(asks);
         let ended = self.ended.iter();
-        let ended = ended.map(|id| size_of::<ItemKey>() + id.as_str().len());
+        let ended = ended.map(|call| {
+            let turn = match &call.how {
+                HowItWent::OpenIn(turn) => turn.as_str().len(),
+                HowItWent::Told | HowItWent::ToldByItsFile => 0,
+            };
+            size_of::<EndedCall>() + call.id.as_str().len() + turn
+        });
         all.chain(run_on).chain(ended).sum()
     }
 
@@ -319,13 +348,35 @@ impl Runner {
         }
         let open = self.steps.iter().find(|step| step.id == *id);
         let Some((tool, agent)) = open.map(|step| (step.tool.clone(), step.agent.clone())) else {
-            return;
+            return self.says_how_it_went(at, id, state, gave);
         };
         self.asks_answered_there(at, id, &tool, agent.as_deref(), state);
         if agent.is_none() {
             self.step_ended = self.step_ended.max(Some(at));
         }
         self.step_ends(at, id, state, gave);
+        if let Some(call) = self.ended.back_mut().filter(|call| call.id == *id) {
+            call.how = HowItWent::ToldByItsFile;
+        }
+    }
+
+    /// Its hook said before that it is over, and not how.
+    fn says_how_it_went(&mut self, at: SaidAt, id: &ItemKey, state: StepState, gave: StepDetail) {
+        let call = self.ended.iter_mut().rfind(|call| call.id == *id);
+        let Some(EndedCall { how, .. }) = call else {
+            return;
+        };
+        let HowItWent::OpenIn(turn) = std::mem::replace(how, HowItWent::ToldByItsFile) else {
+            return;
+        };
+        let end = Said::Step {
+            of: id.clone(),
+            turn,
+            what: None,
+            state,
+            detail: gave,
+        };
+        self.say(at, end);
     }
 
     fn step_over(&mut self, at: SaidAt, id: &ItemKey, state: StepState) {
@@ -347,7 +398,7 @@ impl Runner {
         state: StepState,
         detail: StepDetail,
     ) {
-        self.is_over(of.clone());
+        self.is_over(of.clone(), HowItWent::of(detail.end_tells, &turn));
         let end = Said::Step {
             of,
             turn,
@@ -358,17 +409,18 @@ impl Runner {
         self.say(at, end);
     }
 
-    fn is_over(&mut self, id: ItemKey) {
+    fn is_over(&mut self, id: ItemKey, how: HowItWent) {
         if self.ended.len() == MOST_STEPS {
             self.ended.pop_front();
         }
-        self.ended.push_back(id);
+        self.ended.push_back(EndedCall { id, how });
     }
 
     /// Whether the end of a call says nothing of what runs now: its turn is over, and so nothing was missed.
     fn ends_after_its_turn(&self, tool: &ToolCall, id: &ItemKey) -> bool {
         let is_left = self.run_on.iter().any(|left| left.id == *id);
-        tool.by.agent_id.is_none() && (is_left || (!self.last_is_open() && self.ended.contains(id)))
+        tool.by.agent_id.is_none()
+            && (is_left || (!self.last_is_open() && self.ended.iter().any(|call| call.id == *id)))
     }
 
     /// What goes on after its turn ends with the program.
@@ -674,6 +726,11 @@ impl Runner {
         let Some(turn) = turn else {
             return;
         };
+        let is_told =
+            |call: &EndedCall| call.id == id && matches!(call.how, HowItWent::ToldByItsFile);
+        if state != StepState::Runs && self.ended.iter().any(is_told) {
+            return;
+        }
         self.asks_answered_there(at, &id, &tool.tool, tool.by.agent_id.as_deref(), state);
         let by = helper(&tool.by);
         let what = self
@@ -701,7 +758,7 @@ impl Runner {
                 given: self.hashes.hash_one(&tool.input),
             });
         } else if tool.by.agent_id.is_none() {
-            self.is_over(id.clone());
+            self.is_over(id.clone(), HowItWent::of(detail.end_tells, &turn));
             self.step_ended = self.step_ended.max(Some(at));
         }
         let step = Said::Step {

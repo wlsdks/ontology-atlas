@@ -259,6 +259,23 @@ fn parts_stand_in_their_order_and_a_missing_one_is_shown_as_missing() {
 }
 
 #[test]
+fn a_failure_stands_whether_it_is_heard_before_or_after_the_word_that_it_is_done() {
+    for ends in [
+        [StepState::Done, StepState::Failed],
+        [StepState::Failed, StepState::Done],
+    ] {
+        let mut scene = scene();
+        scene.turn("t1");
+        let what = change("Bash", "a", None);
+        scene.hear(step("t1", "s1", Some(what), StepState::Runs));
+        for state in ends {
+            scene.hear(step("t1", "s1", None, state));
+        }
+        assert_eq!(scene.lines(), ["step: Bash Failed"]);
+    }
+}
+
+#[test]
 fn a_lost_end_never_reads_as_finished() {
     let mut scene = scene();
     scene.turn("t1");

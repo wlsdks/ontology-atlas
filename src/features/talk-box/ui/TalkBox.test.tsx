@@ -127,6 +127,15 @@ it('lets go of the refusal by an agent that ended once the box says so itself, a
   expect(screen.getByTestId('talk-box-notice')).toBeInTheDocument();
 });
 
+it('keeps what was written where the work cannot go on from here, with nothing to press', () => {
+  const box = show({ draft: 'And the tests' }, { stands: 'ended' }, false, { ...RESTS, word: null });
+  expect(screen.getByTestId('talk-box-rests')).toHaveTextContent(RESTS.says);
+  expect(screen.queryByTestId('work-continue') ?? screen.queryByTestId('talk-box-send')).toBeNull();
+  fireEvent.keyDown(text(), { key: 'Enter' });
+  expect(box.send).not.toHaveBeenCalled();
+  expect(text()).toHaveValue('And the tests');
+});
+
 it('names the agent that the words go to, in the box and where they did not arrive', () => {
   show({ draft: 'And the tests', notice: { is: 'refused', what: 'send', code: 'talk-send-agent-gone' } }, {}, false, null, 'codex');
   expect(screen.getByRole('textbox', { name: 'Message Codex' })).toBe(text());

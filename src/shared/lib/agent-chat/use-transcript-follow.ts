@@ -39,7 +39,7 @@ export function useTranscriptFollow({
   scrollerRef: RefObject<HTMLElement | null>;
   contentRef: RefObject<HTMLElement | null>;
   reducedMotion: boolean;
-}): { jumpVisible: boolean; follow: () => void; restore: () => void; stay: () => void; keepPlace: (changedPx: number) => void } {
+}): { jumpVisible: boolean; follow: () => void; restore: () => void; stay: () => void; standAt: (top: number) => void; keepPlace: (changedPx: number) => void } {
   const stateRef = useRef<FollowState>(FOLLOWING);
   const restoreRef = useRef(true);
   const reducedMotionRef = useRef(reducedMotion);
@@ -49,6 +49,7 @@ export function useTranscriptFollow({
   const [jumpVisible, setJumpVisible] = useState(false);
   const resumeRef = useRef<(() => void) | null>(null);
   const stayRef = useRef<(() => void) | null>(null);
+  const standAtRef = useRef<((top: number) => void) | null>(null);
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -249,6 +250,14 @@ export function useTranscriptFollow({
     scroller.addEventListener('touchend', onTouchEnd, { passive: true });
     scroller.addEventListener('touchcancel', onTouchEnd, { passive: true });
     stayRef.current = stopForIntent;
+    standAtRef.current = (top) => {
+      takeBackPlace();
+      halt();
+      scroller.scrollTop = top;
+      // Set and not derived from the move: one from the top, or down to near the end, would go on following.
+      stateRef.current = { following: false, lastTop: scroller.scrollTop };
+      syncJump(read());
+    };
     resumeRef.current = () => {
       const box = read();
       stateRef.current = resumeFollowing(stateRef.current, box);
@@ -273,6 +282,7 @@ export function useTranscriptFollow({
       scroller.removeEventListener('touchcancel', onTouchEnd);
       resumeRef.current = null;
       stayRef.current = null;
+      standAtRef.current = null;
     };
   }, [contentRef, scrollerRef]);
 
@@ -287,6 +297,10 @@ export function useTranscriptFollow({
   const stay = useCallback(() => {
     stayRef.current?.();
   }, []);
+  /** Takes the reader to `top`, where they stay while more comes below. */
+  const standAt = useCallback((top: number) => {
+    standAtRef.current?.(top);
+  }, []);
   /** Content above the reader changed height by `changedPx`; what they look at stays where it was. */
   const keepPlace = useCallback((changedPx: number) => {
     const scroller = scrollerRef.current;
@@ -294,5 +308,5 @@ export function useTranscriptFollow({
     scroller.scrollTop += changedPx;
     stateRef.current = afterWrite(stateRef.current, scroller.scrollTop);
   }, [scrollerRef]);
-  return { jumpVisible, follow, restore, stay, keepPlace };
+  return { jumpVisible, follow, restore, stay, standAt, keepPlace };
 }

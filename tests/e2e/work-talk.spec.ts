@@ -20,8 +20,8 @@ const talk = (page: Page) => page.getByTestId("work-talk");
 const scroller = (page: Page) => page.getByTestId("talk-scroller");
 const box = (page: Page) => page.getByTestId("talk-box-text");
 const seat = (page: Page) => page.getByTestId("talk-seat");
-/** What the agent is at, or did last. */
-const atWork = (page: Page) => page.getByTestId("talk-steps").last();
+/** The work of the newest turn in one line, and behind it each thing that was done. */
+const work = (page: Page) => page.getByTestId("talk-line").last();
 const foot = (page: Page) => page.getByTestId("talk-answer-foot").last();
 const terminal = (page: Page) => page.getByTestId("work-agent").locator("textarea.xterm-helper-textarea");
 const calls = async (page: Page, command: string) => (await bridgeCalls(page)).invoked.filter((each) => each.command === command).length;
@@ -29,12 +29,14 @@ const fromEnd = (page: Page) => scroller(page).evaluate((box) => Math.round(box.
 const stood = (page: Page) => page.waitForTimeout(600); // measurement window: a card takes no press before that time
 const line = (id: string, body: TalkLine["body"], turn = "two"): TalkLine => ({ id, turn, saidAt: new Date().toISOString(), body });
 
-test("shows what was said and done, opens a row to what the terminal showed, and folds the one that ends", async ({ page }) => {
+test("shows what was said and done, opens the work to what the terminal showed, and folds the row that ends", async ({ page }) => {
   const now = shopTalk("en");
   await openTalk(page, { talk: now });
   const tell = teller(page, now);
-  await expect(atWork(page).getByTestId("talk-step").last(), "what it is at stands open").toContainText(PICTURES);
-  await expect(seat(page), "and is said once").toHaveCount(0);
+  await expect(seat(page)).toContainText(PICTURES);
+  await expect(page.getByTestId("talk-steps"), "the way there stands behind its line").toHaveCount(0);
+  await work(page).click();
+  await expect(page.getByTestId("talk-words").last(), "the newest words stay under it").toHaveText(SAID.en.pictures);
   await expect(page.getByTestId("talk-person").last()).toHaveText(SAID.en.second);
   const row = page.getByTestId("talk-steps").filter({ hasText: "1 failed, then passed" });
   const head = row.getByRole("button").first();
@@ -52,13 +54,13 @@ test("shows what was said and done, opens a row to what the terminal showed, and
 
   const at = new Date().toISOString();
   await tell({ kind: "step-became", id: "live", state: "done", startedAt: at, endedAt: at, returned: "nothing" }, { kind: "added", before: null, line: line("w8", words("The pictures are new. I will look at them.")) });
-  await expect(atWork(page)).toContainText("The pictures are new.");
+  await expect(page.getByTestId("talk-words").last()).toHaveText("The pictures are new. I will look at them.");
   await expect(page.getByTestId("talk-steps").filter({ hasText: SAID.en.pictures }).getByRole("button").first(), "one that is over folds").toHaveAttribute("aria-expanded", "false");
   await expect(head, "one the person opened stays open").toHaveAttribute("aria-expanded", "true");
 });
 
 test("turns to the terminal and back by its key and its switch, sends nothing and moves nothing", async ({ page }) => {
-  await openTalk(page, { talk: shopTalk("en") });
+  await openTalk(page, { talk: shopTalk("en"), height: 600 });
   await expect(talk(page)).toBeVisible();
   await expect(box(page)).toBeFocused();
   const resizes = await calls(page, "terminal_resize");
@@ -89,7 +91,7 @@ test("turns to the terminal and back by its key and its switch, sends nothing an
 test("masks an answer again that was shown as it was written, once the terminal stood in its place", async ({ page }) => {
   const now = shopTalk("en");
   await openTalk(page, { talk: now });
-  await teller(page, now)({ kind: "added", before: null, line: line("w9", { kind: "words", text: "TOKEN=abc123", shown: "TOKEN=••••", heard: { kind: "whole" } }) });
+  await teller(page, now)({ kind: "added", before: null, line: line("w9", { kind: "words", text: "TOKEN=abc123", shown: "TOKEN=••••", told: null, heard: { kind: "whole" } }) });
   const answer = page.getByTestId("talk-words").last();
   await expect(answer).toContainText("TOKEN=••••");
   await answer.getByRole("button", { name: "Show original" }).click();
@@ -110,12 +112,12 @@ test("answers a question from the conversation, and the next one from the termin
   await askNow(page, ask);
   const card = talk(page).getByTestId("work-ask");
   await expect(card.getByTestId("work-ask-text")).toContainText(PICTURES);
-  await expect(atWork(page), "the row says that it waits").toContainText("Needs you");
+  await expect(work(page), "the line says that it waits").toContainText("Waiting for you");
   await stood(page);
   await card.getByTestId("work-ask-allow").click();
   await tell({ kind: "ask-over", id: ask.id }, { kind: "stands", stands: "works" });
   await expect(card).toHaveCount(0);
-  await expect(atWork(page)).toContainText(PICTURES);
+  await expect(seat(page)).toContainText(PICTURES);
   await expect(box(page), "the keyboard goes back to the box").toBeFocused();
 
   await page.keyboard.press(TURN_CONVERSATION);
@@ -134,7 +136,7 @@ test("follows new text at the end and leaves a reader above where they are", asy
   await openTalk(page, { talk: now });
   const tell = teller(page, now);
   await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
-  await tell({ kind: "added", before: null, line: line("w8", { kind: "words", text: "", shown: null, heard: { kind: "growing" } }) });
+  await tell({ kind: "added", before: null, line: line("w8", { kind: "words", text: "", shown: null, told: null, heard: { kind: "growing" } }) });
   for (let count = 0; count < 12; count += 1) await tell({ kind: "grew", id: "w8", text: `Line ${count + 1} of the answer.\n\n` });
   await expect(talk(page)).toContainText("Line 12 of the answer.");
   await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
@@ -163,7 +165,9 @@ test("loads earlier parts above without moving what is read, and says where ther
 });
 
 test("keeps the words of the turn in view on top, and a press goes to them", async ({ page }) => {
-  await openTalk(page, { talk: shopTalk("en"), width: 1040, height: 440 });
+  await openTalk(page, { talk: answeredTalk("en"), width: 1040, height: 440 });
+  await scroller(page).hover();
+  await page.mouse.wheel(0, 2_000);
   await expect(page.getByTestId("talk-pinned")).toHaveText(SAID.en.second);
   await page.getByTestId("talk-pinned").click();
   await expect(page.getByTestId("talk-pinned")).toHaveCount(0);
@@ -174,7 +178,7 @@ test("shows what happened while the person was on another screen", async ({ page
   const now = shopTalk("en");
   await openTalk(page, { talk: now, height: 420 });
   const tell = teller(page, now);
-  await expect(atWork(page)).toContainText(PICTURES);
+  await expect(seat(page)).toContainText(PICTURES);
   await page.getByTestId("app-nav-rail").getByRole("link", { name: "Wiki" }).click();
   await expect(talk(page)).toHaveCount(0);
   const end = answeredTalk("en");
@@ -189,8 +193,8 @@ test("shows what happened while the person was on another screen", async ({ page
   const answer = page.getByTestId("talk-words").last();
   const [box, view] = [(await answer.boundingBox())!, (await scroller(page).boundingBox())!];
   expect(box.height, "an answer longer than the view").toBeGreaterThan(view.height);
-  await expect.poll(async () => Math.round((await answer.boundingBox())!.y - view.y), { message: "is read from its first line, under the words it answers" }).toBe(44);
-  await expect(page.getByTestId("talk-pinned")).toHaveText(SAID.en.second);
+  await expect.poll(async () => Math.round((await page.getByTestId("talk-person").last().boundingBox())!.y - view.y), { message: "is read from what was asked" }).toBe(12);
+  await expect(page.getByTestId("talk-pinned")).toHaveCount(0);
 });
 
 test("leaves the terminal in front where no conversation is heard", async ({ page }) => {
@@ -216,7 +220,7 @@ test("keeps 36 letters' width for the middle at twice the text size", async ({ p
 
 test("brings a reader back to the end when the person writes again, and not for an earlier part", async ({ page }) => {
   const now = shopTalk("en");
-  await openTalk(page, { talk: now, height: 700 });
+  await openTalk(page, { talk: now, height: 560 });
   const tell = teller(page, now);
   await scroller(page).hover();
   await page.mouse.wheel(0, -400);
@@ -252,6 +256,8 @@ test("keeps a plan the person agreed to, to be read again", async ({ page }) => 
     { kind: "added", before: null, line: line("plan-step", stepBody(step("ExitPlanMode", "other", ""), "done", at, at)) },
     { kind: "added", before: null, line: line("plan-ask", { kind: "answer", step: "plan-step", helper: null, asked: { kind: "plan", plan: "# Move the rule\n\n1. Read `src/total.mjs`" }, answer: { kind: "allowed" } }) },
   );
+  await expect(work(page)).toHaveAccessibleName(/Plan allowed/);
+  await work(page).click();
   const plan = page.getByTestId("talk-plan");
   await expect(plan).toContainText("Go ahead");
   await expect(talk(page)).not.toContainText("ExitPlanMode");
@@ -292,13 +298,14 @@ test("tells one state in the open task's row and at the foot of its conversation
 });
 
 test("fades the words under the way back to the end, and shows code in the ink of the prose", async ({ page }) => {
-  await openTalk(page, { talk: shopTalk("en") });
+  await openTalk(page, { talk: shopTalk("en"), height: 600 });
   const mask = () => scroller(page).evaluate((box) => getComputedStyle(box).maskImage);
   expect(await mask()).toBe("none");
   await scroller(page).hover();
   await page.mouse.wheel(0, -500);
   await expect(page.getByTestId("talk-jump")).toBeVisible();
   expect(await mask()).toContain("linear-gradient");
+  await page.getByTestId("talk-line").first().click();
   const ink = (of: string) => talk(page).locator(of).first().evaluate((each) => getComputedStyle(each).color);
   expect(await ink("pre code")).toBe(await ink("[data-testid=talk-words] p"));
 });
