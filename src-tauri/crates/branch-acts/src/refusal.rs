@@ -145,6 +145,12 @@ pub(crate) enum BranchRefusal {
         /// `<remote>/<branch>`.
         on: String,
     },
+    /// Git first notes in `file` where the branch stands, and that stands for `branch`, which it would
+    /// write over.
+    NotedOver {
+        file: String,
+        branch: String,
+    },
     CommitGone {
         commit: String,
     },

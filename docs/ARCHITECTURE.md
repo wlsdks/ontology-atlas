@@ -241,7 +241,7 @@ Neural), interaction, UI state, routing and copy. The page reads no
 note: Rust holds the open folder (`open-folder`) and answers the screens'
 questions about it (`folder-answers`), each at the revision the page draws. A
 text that is in no file yet, such as a draft, goes to `read_note_texts`;
-`no-vault-parsing.contract.test.ts` refuses a second reader under `src/`. Every screen that
+`tests/contract/architecture/no-vault-parsing.contract.test.ts` refuses a second reader under `src/`. Every screen that
 searches the open folder by name (the `⌘K` palette's concept and project rows,
 a project page's palette, the map INDEX and realm ledger, the documents tree,
 and the near-title check before a create) asks Rust and draws only its answer,

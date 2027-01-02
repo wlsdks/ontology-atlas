@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { fieldClass } from '@/shared/ui/control-class';
 import { EXIT_TRANSITION, MOTION, useExitLockout } from "@/shared/motion";
@@ -175,7 +175,7 @@ export function DocsVaultUnifiedPalette({
   const tReach = useTranslations('searchWidgets.reach');
   const textSearch = useVaultTextSearch({ query: docQuery, enabled: searchesFileText });
   const { hits: textHits, status: indexStatus } = textSearch;
-  const { matches: documentMatches, searched, askAgain } = useDocumentRows({ query: docQuery, listed: docs, textHits, text: textSearch.text });
+  const { matches: documentMatches, isBehind, searched, askAgain } = useDocumentRows({ query: docQuery, listed: docs, textHits, text: textSearch.text });
 
   const bySlug = useMemo(() => {
     const m = new Map<string, VaultDoc>();
@@ -498,8 +498,11 @@ export function DocsVaultUnifiedPalette({
             ? waitNamed ? tReach('searching') : ''
             : t('noMatches');
 
+  /** Enter came before the rows of this query did. */
+  const isEntered = useRef(false);
   const handleQueryChange = (next: string) => {
     setQuery(next);
+    isEntered.current = false;
     setActiveIndex(0);
   };
 
@@ -522,6 +525,19 @@ export function DocsVaultUnifiedPalette({
     onClose();
   };
 
+  const runEntered = useEffectEvent(() => {
+    if (!isEntered.current) return;
+    isEntered.current = false;
+    const row = rows[activeIndex];
+    // One that only changes the query waits for a press of its own.
+    if (!row || row.opens !== undefined) return;
+    row.onRun();
+    onClose();
+  });
+  useEffect(() => {
+    if (!isBehind) runEntered();
+  }, [isBehind]);
+
   const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (isImeComposing(e)) return;
     if (e.key === 'ArrowDown') {
@@ -534,9 +550,10 @@ export function DocsVaultUnifiedPalette({
       setActiveIndex((i) => (i - 1 + rows.length) % rows.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();
+      // A row the person moved to is theirs; the first one would be that of an earlier query.
+      if (isBehind && activeIndex === 0) return void (isEntered.current = true);
       const row = rows[activeIndex];
-      if (!row) return;
-      runRow(row);
+      if (row) runRow(row);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       onClose();

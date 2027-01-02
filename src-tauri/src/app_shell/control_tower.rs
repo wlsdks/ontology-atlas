@@ -3,13 +3,14 @@
 
 mod long_waits;
 mod long_work;
+mod task_ends;
 mod waits_here;
 mod who_asks;
 
 use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use atlas_contract::Moment;
 use futures_util::StreamExt as _;
@@ -24,12 +25,16 @@ use tower_watch::{NotAsked, Standing, Surroundings, ToldHome, TowerWatch};
 use self::long_waits::LongWaits;
 pub(super) use self::long_work::Ended;
 use self::long_work::LongWork;
+use self::task_ends::{TaskEnd, TaskEnds};
 use self::waits_here::PageHears;
 pub(crate) use self::waits_here::WaitsHere;
 pub(super) use self::who_asks::Asking;
 use self::who_asks::WhoAsks;
-use super::asks_of_tasks::{AsksOfTasks, Request};
-use super::closed_window::{comes_out, leaves, tells_of_waits, tells_of_work_over};
+use super::asks_of_tasks::{AsksOfTasks, TasksNow};
+use super::closed_window::{
+    comes_out, leaves, notices_sound, tells_of_tasks_over, tells_of_waits, tells_of_work_over,
+};
+use super::notice_sound::NOTICE_SOUND;
 use super::tray::{self, Appearance, Notice};
 
 /// Has the item and its panel drawn anew.
@@ -151,8 +156,8 @@ impl Surroundings for Sources {
 enum News {
     /// The tower's answer, or what is to be drawn beside it.
     Drawn,
-    Asks(Vec<Request>),
-    NobodyAsksAnyMore,
+    Tasks(TasksNow),
+    NoTasksAnyMore,
     Over,
 }
 
@@ -185,6 +190,7 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
         let mut long_waits = LongWaits::default();
         let mut long_work = LongWork::default();
         let mut who_asks = WhoAsks::default();
+        let mut task_ends = TaskEnds::default();
         loop {
             let standing = standings.borrow_and_update().clone();
             // Counted whether or not one is wanted, so that a switch turned on tells nothing of old.
@@ -196,22 +202,12 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
                     }
                 }
             }
-            let mut ended = long_work.follow(&standing.answer, Instant::now());
-            if is_in_front(&app) {
-                ended.clear();
-            } else if let Some(after) = comes_out(&app).after_work() {
-                let longest = ended.iter().max_by_key(|one| one.took).cloned();
-                if let Some(longest) = longest.filter(|one| one.took >= after)
-                    && moru_told(&app, longest.clone()).await
-                {
-                    ended.retain(|one| *one != longest);
-                }
-            }
-            ended.retain(|one| tells_of_work_over(&app).is_some_and(|over| one.took >= over));
-            for one in &ended {
-                if let Some(notice) = tray::notice_of_end(&app, &standing, one) {
-                    send(&app, notice);
-                }
+            let now = Instant::now();
+            let mut over = long_work.follow(&standing.answer, now);
+            over.retain(|one| !is_in_any_of(&app, &standing, &one.agent, task_ends.terminals()));
+            let tasks = task_ends.settled(now);
+            if !is_in_front(&app) {
+                tells_of_ends(&app, &standing, &over, &tasks).await;
             }
             for terminal in app.state::<Answered>().held().drain(..) {
                 who_asks.was_answered(terminal, Instant::now());
@@ -239,12 +235,16 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
                 match select(select(standing, again), requests.next()).await {
                     Either::Left((Either::Left((Err(_), _)), _)) => News::Over,
                     Either::Left(_) => News::Drawn,
-                    Either::Right((Some(now), _)) => News::Asks(now),
-                    Either::Right((None, _)) => News::NobodyAsksAnyMore,
+                    Either::Right((Some(now), _)) => News::Tasks(now),
+                    Either::Right((None, _)) => News::NoTasksAnyMore,
                 }
             };
             let now = Instant::now();
-            let due = [long_waits.due_at(now), who_asks.due_at(now)];
+            let due = [
+                long_waits.due_at(now),
+                who_asks.due_at(now),
+                task_ends.due_at(),
+            ];
             let news = match due.into_iter().flatten().min() {
                 Some(due) => match timeout_at(due.into(), news).await {
                     Ok(news) => news,
@@ -254,9 +254,13 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
             };
             match news {
                 News::Drawn => {}
-                News::Asks(now) => who_asks.hears(now),
-                News::NobodyAsksAnyMore => {
+                News::Tasks(now) => {
+                    who_asks.hears(now.requests);
+                    task_ends.hears(now.agents, Instant::now());
+                }
+                News::NoTasksAnyMore => {
                     who_asks.hears(vec![]);
+                    task_ends.hears(vec![], Instant::now());
                     requests = stream::pending().boxed();
                 }
                 News::Over => return,
@@ -265,12 +269,79 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
     });
 }
 
+/// The sessions of the lists that run in this terminal.
+fn sessions_in<'a>(app: &AppHandle, standing: &'a Standing, terminal: &str) -> Vec<&'a str> {
+    let programs = (asks(app).programs_in)(app, terminal);
+    let rows = standing.answer.projects.iter().flat_map(|one| &one.rows);
+    let there = rows
+        .filter(|row| Standing::process_of(row).is_some_and(|process| programs.contains(&process)));
+    there.map(|row| row.agent.as_str()).collect()
+}
+
+/// Whether it is the session of an agent that tells of its ends itself.
+fn is_in_any_of<'a>(
+    app: &AppHandle,
+    standing: &Standing,
+    agent: &str,
+    mut terminals: impl Iterator<Item = &'a str>,
+) -> bool {
+    terminals.any(|terminal| sessions_in(app, standing, terminal).contains(&agent))
+}
+
+/// Work that is over, and the notice of it where one is wanted.
+struct Over {
+    /// Its session, where the lists name one.
+    agent: Option<String>,
+    took: Duration,
+    notice: Option<Notice>,
+}
+
+/// Moru comes out with the longest, where the person sees him, and the others get their notices.
+async fn tells_of_ends(app: &AppHandle, standing: &Standing, works: &[Ended], tasks: &[TaskEnd]) {
+    let (of_sessions, of_tasks) = (tells_of_work_over(app), tells_of_tasks_over(app));
+    let is_wanted = |from: Option<Duration>, took| from.is_some_and(|from| took >= from);
+    let works = works.iter().map(|one| Over {
+        agent: Some(one.agent.clone()),
+        took: one.took,
+        notice: is_wanted(of_sessions, one.took)
+            .then(|| tray::notice_of_end(app, standing, one))
+            .flatten(),
+    });
+    let tasks = tasks.iter().map(|one| {
+        let agents = sessions_in(app, standing, &one.terminal);
+        let task = is_wanted(of_tasks, one.took).then(|| (asks(app).task)(app, &one.task));
+        Over {
+            agent: <[&str; 1]>::try_from(agents)
+                .ok()
+                .map(|[agent]| agent.to_owned()),
+            took: one.took,
+            notice: task
+                .flatten()
+                .map(|task| tray::notice_of_task(app, &task, one.took)),
+        }
+    });
+    let mut over: Vec<Over> = works.chain(tasks).collect();
+    over.sort_by_key(|one| one.took);
+    if let Some(after) = comes_out(app).after_work()
+        && let Some(longest) = over.last()
+        && longest.took >= after
+        && let Some(agent) = longest.agent.clone()
+        && moru_told(app, agent, longest.took).await
+    {
+        over.pop();
+    }
+    let notices = over.into_iter().filter_map(|one| one.notice).collect();
+    for notice in tray::told_together(app, notices) {
+        send(app, notice);
+    }
+}
+
 /// Whether Moru came out with it, where the person sees him.
-async fn moru_told(app: &AppHandle, ended: Ended) -> bool {
+async fn moru_told(app: &AppHandle, agent: String, took: Duration) -> bool {
     let (tells, told) = oneshot::channel();
     let there = app.clone();
     let asked = app.run_on_main_thread(move || {
-        let _ = tells.send(tray::moru_tells(&there, &ended));
+        let _ = tells.send(tray::moru_tells(&there, &agent, took));
     });
     asked.is_ok() && told.await.unwrap_or(false)
 }
@@ -280,7 +351,10 @@ fn send(app: &AppHandle, notice: Notice) {
     let Some(plugin) = app.try_state::<Notification<Wry>>() else {
         return;
     };
-    let notice = plugin.builder().title(notice.title).body(notice.body);
+    let mut notice = plugin.builder().title(notice.title).body(notice.body);
+    if notices_sound(app) {
+        notice = notice.sound(NOTICE_SOUND);
+    }
     if let Err(error) = notice.show() {
         log::warn!("menu bar: a notice could not be given: {error}");
     }

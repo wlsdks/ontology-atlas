@@ -103,6 +103,8 @@ async function mapAtRest(page: Page, view: View): Promise<void> {
 
 /** A point on the canvas no concept or tile covers, nearest its middle. */
 async function bareGround(page: Page, view: View): Promise<{ x: number; y: number }> {
+  // A concept still on its way would stand under the press, and be dragged in place of the map.
+  if (view === "flat") await waitForMapStill(page);
   const point = await page.evaluate(
     ({ selector, hex }) => {
       const canvas = document.querySelector(selector)!;

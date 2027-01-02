@@ -522,7 +522,7 @@ computes the diff against it and stores nothing.
 
 Moving: 105 modules, 20,153 lines. Deleted as duplicates: 49 modules, 11,480 lines. Staying:
 1,147 modules, 121,840 lines; many hooks among them shrink when their work moves. Slice 0 commits
-the 154 paths as `src/shared/lib/open-vault/moved-modules.json`.
+the 154 paths as `tests/contract/architecture/moved-modules.json`.
 
 Each slice owns disjoint files, deletes its TypeScript copy and its tests in the same change, and
 passes `cargo test` on the macOS, Windows and Linux lanes. The order
@@ -620,8 +620,8 @@ of what remains is the three rounds of the 2026-12-17 revision.
    (`answer-format/tests/ko_collation_parity.rs`). Changing one byte of a `vault-document` source
    gives a new row producer name (`src-tauri/build.rs` test). `vault:validate` and the site's
    generator report the Rust validator's findings on this vault. No module under `src/` imports a
-   frontmatter parser (`src/shared/lib/open-vault/no-vault-parsing.contract.test.ts`), and
-   `src/shared/lib/open-vault/moved-modules.contract.test.ts` fails while any path in
+   frontmatter parser (`tests/contract/architecture/no-vault-parsing.contract.test.ts`), and
+   `tests/contract/architecture/moved-modules.contract.test.ts` fails while any path in
    `moved-modules.json` exists. In `scripts/perf/budgets.json` at 20,000: `loaded-first-open` from
    6 to 3 s, `app-webview-steady` from 520 to 380 MB, `app-main-steady` from 150 to 250 MB
    (the documents, graph and name index now live in the main process), and a new

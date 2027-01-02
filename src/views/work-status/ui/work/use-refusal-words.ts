@@ -120,6 +120,7 @@ export function useRefusalWords(): (why: Refusal) => string {
       case 'folderGone':
       case 'busy':
       case 'agentRuns':
+      case 'runsElsewhere':
       case 'unknown':
       case 'notItsCheckout':
       case 'terminalsRun':

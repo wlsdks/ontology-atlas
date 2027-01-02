@@ -23,6 +23,8 @@ export async function from<Taken>(opening: Promise<Page>, take: (page: Page) => 
 }
 
 export const TREE = '[data-cut="tree"]';
+/** Its rows ask the list around it how wide it is, and a part cut out leaves that list behind: with no answer a row draws its wide and its narrow words. */
+export const TREE_ASKS = "[data-lone] { container: list / inline-size }";
 /** Names the smallest part of the window that holds every branch of the tree. */
 export const markTree = (page: Page) => page.evaluate(() => {
   const rows = [...document.querySelectorAll('[data-testid="git-tree-row"]')];

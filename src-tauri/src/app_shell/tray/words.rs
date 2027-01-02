@@ -108,9 +108,14 @@ pub(super) enum Phrase<'a> {
     Open,
     Later,
     Close,
+    Finished,
     /// Of a session that worked for so long.
     FinishedAfter {
         minutes: u64,
+    },
+    /// In place of a notice for each of them.
+    ManyFinished {
+        count: usize,
     },
     /// Where a session of a project that is not open in the window can be answered.
     AnswerThere {
@@ -306,6 +311,7 @@ impl Phrase<'_> {
             Self::Open => same(["Open", "열어 보기", "開く", "打开"]),
             Self::Later => same(["Later", "나중에", "あとで", "稍后"]),
             Self::Close => same(["Close", "닫기", "閉じる", "关闭"]),
+            Self::Finished => same(["finished", "끝났어요", "終わりました", "已完成"]),
             Self::FinishedAfter { minutes } => {
                 let (hours, minutes) = (minutes / 60, minutes % 60);
                 match (hours, minutes) {
@@ -323,6 +329,12 @@ impl Phrase<'_> {
                     ],
                 }
             }
+            Self::ManyFinished { count } => [
+                format!("{count} agents finished"),
+                format!("에이전트 {count}개가 일을 끝냈어요"),
+                format!("{count}件のエージェントが終わりました"),
+                format!("{count} 个智能体已完成"),
+            ],
             Self::AnswerThere { count } => [
                 format!("Answer in {}", of(count, ITS_PLACE, THEIR_PLACES)),
                 "세션이 열린 터미널이나 앱에서 답해 주세요".into(),

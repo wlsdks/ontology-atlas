@@ -9,6 +9,7 @@ pub(crate) struct AttentionNotify;
 pub(crate) struct AttentionNotifyInput {
     title: Text<1024>,
     body: Text<1024>,
+    sounds: bool,
 }
 
 impl Operation for AttentionNotify {
@@ -29,6 +30,7 @@ impl Gives<AttentionNotify> for Needs {
         if title.is_empty() {
             return Err(AttentionFailure::Refused);
         }
-        self.0.notify(title, cleaned(input.body.as_str()))
+        self.0
+            .notify(title, cleaned(input.body.as_str()), input.sounds)
     }
 }

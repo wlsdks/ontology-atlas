@@ -72,6 +72,14 @@ impl Desk {
     }
 }
 
+/// The worktree it ran in, where that is on a branch.
+fn on_its_branch(found: Result<WhereItRan, Refusal>) -> Result<LinkedWorktree, Refusal> {
+    found.map(|place| match place {
+        WhereItRan::Worktree(worktree) => worktree,
+        other => panic!("it is on a branch: {other:?}"),
+    })
+}
+
 #[test]
 fn a_branch_that_is_there_gets_a_worktree_and_stays_as_it_was() {
     let desk = Desk::new();
@@ -313,12 +321,10 @@ fn an_ended_conversation_goes_on_in_its_own_worktree_and_again_after_a_restart()
     let began = format!("home/said/began-{conversation}");
     fs::write(desk.at(&began), "").unwrap();
 
-    let found = desk.work.worktree_of(&shop, &there).unwrap();
+    let found = on_its_branch(desk.work.where_it_ran(&shop, &there)).unwrap();
     assert_eq!((&found.repository, &found.top), (&shop, &there));
-    let Err(Refusal::BranchOpenHere { folder }) = desk.work.worktree_of(&shop, &shop) else {
-        panic!("no task works in the main checkout")
-    };
-    assert_eq!(folder, shop);
+    let own = desk.work.where_it_ran(&shop, &shop).unwrap();
+    assert_eq!(own, WhereItRan::OwnFolder(shop));
 
     let ask = |reference: &str| Ask {
         own: on(reference),
@@ -359,7 +365,7 @@ fn a_worktree_outside_what_was_opened_is_found_by_its_project_alone() {
     let (shop, there) = (desk.at("shop"), desk.at("beside"));
     let place = there.to_str().unwrap();
     git(&shop, &["worktree", "add", "-qb", "fix/login", place]);
-    let found = |asked: &Path, folder: &Path| desk.work.worktree_of(asked, folder);
+    let found = |asked: &Path, folder: &Path| on_its_branch(desk.work.where_it_ran(asked, folder));
     let below = there.join("deep");
     fs::create_dir(&below).unwrap();
     for folder in [&there, &below] {
@@ -399,8 +405,9 @@ fn a_worktree_opened_without_its_main_folder_takes_no_task_itself() {
         let folder = folder.to_str().unwrap();
         git(&shop, &["worktree", "add", "-qb", branch, folder]);
     }
-    let found = |folder: &Path| desk.work.worktree_of(&there, folder);
-    assert_eq!(found(&there), Err(Refusal::NotGranted));
+    let found = |folder: &Path| on_its_branch(desk.work.where_it_ran(&there, folder));
+    let own = desk.work.where_it_ran(&there, &there).unwrap();
+    assert_eq!(own, WhereItRan::OwnFolder(there.clone()));
     assert_eq!(found(&second).unwrap().repository, there);
     assert!(matches!(found(&shop), Err(Refusal::BranchOpenHere { .. })));
 }
@@ -428,4 +435,49 @@ fn a_start_without_the_right_to_change_the_repository_makes_nothing_of_it() {
     );
     let answer = desk.work.start_in_what_is_there(&ask);
     assert!(matches!(answer, StartAnswer::Started { .. }), "{answer:?}");
+}
+
+#[test]
+fn a_commit_made_before_the_switch_is_on_the_new_branch_and_a_taken_back_one_leaves_it_there() {
+    let desk = Desk::new();
+    let (shop, trees) = (desk.at("shop"), desk.at("elsewhere/loose"));
+    let tree = trees.to_str().unwrap();
+    git(&shop, &["worktree", "add", "-q", "--detach", tree]);
+    let Ok(WhereItRan::WithoutBranch(seen)) = desk.work.where_it_ran(&shop, &trees) else {
+        panic!("it is on no branch")
+    };
+    git(
+        &trees,
+        &["commit", "-q", "--allow-empty", "-m", "meanwhile"],
+    );
+    let commit = git(&trees, &["rev-parse", "HEAD"]);
+    let turns = Turns::of_the_app();
+    let turn = turns.wait([Claim::repository(&shop)]).unwrap();
+    let on_it = desk.work.puts_on_a_branch(&turn, &seen).unwrap();
+    let head = || git(&trees, &["rev-parse", "HEAD"]);
+    assert_eq!(head(), commit);
+    assert_eq!(git(&trees, &["status", "--porcelain"]), "");
+    desk.work.takes_off_the_branch(&turn, &seen, &on_it);
+    assert_eq!(head(), commit);
+    assert_eq!(git(&shop, &["rev-parse", &on_it.branch]), commit);
+}
+
+/// Git drops the newest line by itself, as of a commit that was amended and has become old.
+#[test]
+fn a_worktree_whose_newest_move_is_no_longer_logged_gets_its_branch_at_its_own_commit() {
+    let desk = Desk::new();
+    let (shop, trees) = (desk.at("shop"), desk.at("elsewhere/loose"));
+    let tree = trees.to_str().unwrap();
+    git(&shop, &["worktree", "add", "-q", "--detach", tree]);
+    git(&trees, &["commit", "-q", "--allow-empty", "-m", "mine"]);
+    let commit = git(&trees, &["rev-parse", "HEAD"]);
+    git(&trees, &["reflog", "delete", "HEAD@{0}"]);
+    let Ok(WhereItRan::WithoutBranch(seen)) = desk.work.where_it_ran(&shop, &trees) else {
+        panic!("it is on no branch")
+    };
+    let turns = Turns::of_the_app();
+    let turn = turns.wait([Claim::repository(&shop)]).unwrap();
+    let on_it = desk.work.puts_on_a_branch(&turn, &seen).unwrap();
+    assert_eq!(git(&trees, &["rev-parse", "HEAD"]), commit);
+    assert_eq!(git(&shop, &["rev-parse", &on_it.branch]), commit);
 }

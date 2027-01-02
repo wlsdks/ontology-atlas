@@ -36,6 +36,7 @@ routes: []
   - **Agents**: the chat's text size and the key that sends a message; Ask before every write, off by default;
     how an agent writes a wiki page and which model writes it; what new work starts on; doors to
     Coding tools, Models · API keys with the Keychain key count, and Atlas Hand where the build has it.
+    Below them, on a Mac: [keep the Mac awake while an agent works](../menu-bar.md), off at first.
   - **New task**, **Terminal** and **Notifications**: see below.
   - **Map**: its view (the View menu's own choice, Flat · Hex · Neural, the Hex relief row only while Hex is
     the view, and Replay how it was built, which closes the sheet and plays on Flat), then Canvas (drag
@@ -58,10 +59,10 @@ routes: []
     new, source, licences; then Troubleshooting (copy diagnostics, show log folder, frame meter On · Off).
 - **Notifications** ends with what reaches you while Atlas is in the background. Under **Finished** stands
   *Only work longer than* (any length; 1, 5, 15 or 30 minutes), gone while Finished is off. Waits and failures
-  are told of whatever their length. On a Mac its line says that a length adds Claude Code in terminals, or, while
+  are told of whatever their length. On a Mac its line says that tasks of Atlas are told of at any length and that a length adds Claude Code outside Atlas, or, while
   Session status is off in Privacy · data, that it cannot ([the notice](../menu-bar.md)). *Moru from the menu bar*, on a Mac alone, has
-  [Moru come out](../menu-bar.md#moru-on-the-screen) for the moments that are on. Atlas's notices carry no sound, and
-  quiet hours are left to the system.
+  [Moru come out](../menu-bar.md#moru-on-the-screen) for the moments that are on. *Sound*, off at first and gone while
+  banners are off, has every notice come with the system's own; quiet hours are left to the system.
 - **New task** holds what the new worktrees of one project start with, chosen at the top and at first the one
   open in Work: starting point (automatic), branch prefix (none) and worktree location (beside the
   repository). A dot in that choice marks a project that holds a kept value. Each value shows the branch or

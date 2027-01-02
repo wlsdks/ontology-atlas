@@ -226,35 +226,63 @@ impl Project {
 
     /// Whether a branch or a folder has this name, or one that Git or the disk takes for it.
     pub(crate) fn is_taken(&self, branch: &str, reserved: &Reserved) -> bool {
-        let folder = self.folder_of(branch);
-        let same_name = |other: &String| folded_name(other) == folded_name(branch);
-        self.branches.iter().any(|one| collide(one, branch))
-            || self.namesakes.iter().any(same_name)
-            || reserved.branches.iter().any(|one| collide(one, branch))
-            || self.is_folder_taken(&folder, reserved)
+        is_name_taken(&self.branches, &self.namesakes, reserved, branch)
+            || self.is_folder_taken(&self.folder_of(branch), reserved)
     }
 
     /// `name` behind `prefix`, or the first of `name-2`, `name-3` there that is free. Below another
     /// branch none is, so such a name loses its folders.
     pub(crate) fn free_name(&self, prefix: &str, name: &str, reserved: &Reserved) -> String {
-        let name = behind(prefix, name);
-        let whole = |number| format!("{prefix}{}", numbered(name, number));
-        let first = whole(1);
-        let mut branches = self.branches.iter().chain(&reserved.branches);
-        let is_below = branches.any(|one| holds(one, &first));
-        let mut number = 1;
-        loop {
-            let name = if is_below {
-                folder_name(&whole(number))
-            } else {
-                whole(number)
-            };
-            if !self.is_taken(&name, reserved) {
-                return name;
-            }
-            number += 1;
-        }
+        let branches = self.branches.iter().chain(&reserved.branches);
+        first_free(prefix, name, branches, |name| self.is_taken(name, reserved))
     }
+}
+
+/// Whether a branch has this name, or one that Git takes for it.
+fn is_name_taken(
+    branches: &[String],
+    namesakes: &[String],
+    reserved: &Reserved,
+    name: &str,
+) -> bool {
+    let same_name = |other: &String| folded_name(other) == folded_name(name);
+    let mut branches = branches.iter().chain(&reserved.branches);
+    branches.any(|one| collide(one, name)) || namesakes.iter().any(same_name)
+}
+
+fn first_free<'a>(
+    prefix: &str,
+    name: &str,
+    mut branches: impl Iterator<Item = &'a String>,
+    is_taken: impl Fn(&str) -> bool,
+) -> String {
+    let name = behind(prefix, name);
+    let whole = |number| format!("{prefix}{}", numbered(name, number));
+    let first = whole(1);
+    let is_below = branches.any(|one| holds(one, &first));
+    let names = (1..).map(|number| {
+        if is_below {
+            folder_name(&whole(number))
+        } else {
+            whole(number)
+        }
+    });
+    let mut free = names.filter(|name| !is_taken(name));
+    free.next().unwrap_or(first)
+}
+
+/// As [`Project::free_name`], of a branch for a folder that is there. `None` where Git does not tell the names.
+pub(crate) fn free_branch(
+    git: &Git,
+    prefix: &str,
+    name: &str,
+    reserved: &Reserved,
+) -> Option<String> {
+    let names = names(git)?;
+    let branches = names.branches.iter().chain(&reserved.branches);
+    Some(first_free(prefix, name, branches, |name| {
+        is_name_taken(&names.branches, &names.namesakes, reserved, name)
+    }))
 }
 
 /// Whether a disk that looks past letter case takes the two for one.

@@ -7,6 +7,7 @@ use atlas_contract::{Text, wire};
 use git_calls::repo::{checked_out_ref, find_repo_root_or_refusal, read_head, unfinished};
 use git_calls::runner::{file_names, filtered_files, replaces_a_filter};
 use git_calls::side_by_side::side_by_side;
+use git_calls::written_over::{NotedOver, noted_over};
 use git_review::arriving::{Arriving, changed_on_disk, in_place_of_committed, passed_over, staged};
 use granted_vault::AskedVault;
 use hardened_git::Filtered;
@@ -95,6 +96,14 @@ pub(crate) fn require_nothing_unfinished(top: &Path) -> Result<(), Halted> {
         return Err(BranchRefusal::Unfinished { operation }.into());
     }
     unless_empty(unmerged(top)?, |files| BranchRefusal::Unsettled { files })
+}
+
+/// Refuses where Git would write over another branch as it notes where this one stands.
+pub(crate) fn require_note_of_its_own(top: &Path) -> Result<(), Halted> {
+    match noted_over(top)? {
+        Some(NotedOver { file, branch }) => Err(BranchRefusal::NotedOver { file, branch }.into()),
+        None => Ok(()),
+    }
 }
 
 /// The files left in conflict. The index alone says so: `git diff` would look at every file on disk.

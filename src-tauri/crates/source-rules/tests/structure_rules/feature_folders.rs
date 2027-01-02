@@ -16,9 +16,10 @@ use crate::words;
 
 /// What a feature may name of the app and its crates, each with what it is for. What writes stays off
 /// it: a feature that keeps a change asks for it with an act.
-const MAY_USE: [(&str, &str); 6] = [
+const MAY_USE: [(&str, &str); 7] = [
     ("MAIN_WINDOW_LABEL", "to find the window"),
     ("act_door", "to list its operations"),
+    ("app_shell::notice_sound", "to have a notice heard"),
     ("atlas_contract", "to write an operation"),
     ("vault::AskedVault", "to take the folder the page names"),
     ("vault::VaultFiles", "to read it"),

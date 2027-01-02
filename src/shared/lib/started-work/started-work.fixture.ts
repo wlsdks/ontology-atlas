@@ -46,6 +46,7 @@ export const startedTask: StartedTask = {
   isKept: true,
   leftBefore: [],
   setUp: null,
+  cutOff: null,
   terminals: [{ id: 't1', kind: 'claude', isRunning: true, agent: { is: 'running' } }],
   otherConversation: null,
   isWithoutAgent: false,

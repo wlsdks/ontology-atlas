@@ -1,5 +1,5 @@
-//! What the agents of started tasks ask of the person, as the root lends it to the menu bar: who asks,
-//! what it says once the panel is open, and the way to answer.
+//! What the agents of started tasks do and ask of the person, as the root lends it to the menu bar: who
+//! asks, what it says once the panel is open, and the way to answer.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -26,6 +26,36 @@ pub(crate) struct Task {
     pub(crate) name: String,
     pub(crate) folder: PathBuf,
     pub(crate) repository: PathBuf,
+}
+
+/// How the agent of one terminal stands, of those that tell it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AgentNow {
+    /// The id of its task.
+    pub(crate) task: String,
+    pub(crate) terminal: String,
+    pub(crate) doing: TaskDoing,
+    /// When its last turn ended, where one did.
+    pub(crate) turn_ended_at: Option<Moment>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TaskDoing {
+    Works,
+    /// It waits for the person in the middle of its work.
+    Asks,
+    /// It came to rest by itself.
+    Finished,
+    /// It was stopped, it failed, it is gone, or nobody can tell.
+    Other,
+}
+
+/// What is known now of all agents of tasks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct TasksNow {
+    /// All that wait, the first asked first.
+    pub(crate) requests: Vec<Request>,
+    pub(crate) agents: Vec<AgentNow>,
 }
 
 /// Of one request, word for word. It has no `Debug`, so that none of it comes into a log.
@@ -60,8 +90,10 @@ pub(crate) type AnswersForThePerson =
     Box<dyn Fn(String, Answer) -> BoxFuture<'static, Became> + Send + Sync>;
 
 pub(crate) struct AsksOfTasks {
-    /// All that wait, the first asked first, each time one came or went.
-    pub(crate) follow: fn(&tauri::AppHandle) -> BoxStream<'static, Vec<Request>>,
+    /// Each time a request came or went, or an agent changed what it does.
+    pub(crate) follow: fn(&tauri::AppHandle) -> BoxStream<'static, TasksNow>,
+    /// `None` for a task that is on the list no more.
+    pub(crate) task: fn(&tauri::AppHandle, &str) -> Option<Task>,
     /// `None` for one that waits no more.
     pub(crate) words: fn(&tauri::AppHandle, &str) -> Option<Words>,
     /// The programs that run in a terminal now, by their numbers.

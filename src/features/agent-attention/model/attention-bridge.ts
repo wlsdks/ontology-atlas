@@ -2,6 +2,7 @@ import { call } from '@/shared/lib/atlas-client/call';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
 import type { Readiness } from '../contract';
+import { attention } from './attention-switches';
 
 /** Outside the app there is nobody to ask, and no notice to send. */
 export function attentionBridgeAvailable(): boolean {
@@ -19,7 +20,7 @@ export async function readAttentionReadiness(): Promise<AttentionReadiness> {
 
 /** Whether the system was handed the notification; whether it shows it is the system's choice. */
 export async function sendNotification(title: string, body: string): Promise<boolean> {
-  return attentionBridgeAvailable() && (await call('attention_notify', { title, body })).kind === 'ok';
+  return attentionBridgeAvailable() && (await call('attention_notify', { title, body, sounds: attention.sound.read() })).kind === 'ok';
 }
 
 /** A waiting agent asks until the person returns; the other moments ask once. */

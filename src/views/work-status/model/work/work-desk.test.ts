@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
-import type { StartedTask, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
+import type { StartedTask, StartedWorkLink, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 import type { AgentDoing } from '@/widgets/work-monitor';
 
 import { NEW_TASK } from './start-boxes';
@@ -219,6 +219,25 @@ describe('the desk', () => {
     list.mockResolvedValue({ is: 'done', value: [stopped] });
     await desk.continueTask(startedTask.id);
     expect(link.continueTask, 'it can be pressed again once the list was told').toHaveBeenCalledTimes(2);
+  });
+
+  it('goes on with one of several without the focus, and hands back why one did not', async () => {
+    const resting = { ...startedTask, terminals: [], canContinue: true, cutOff: 'atWork' as const };
+    const why = { is: 'tooManyTerminals' as const, most: 7 };
+    const continueTask = vi.fn<StartedWorkLink['continueTask']>(async () => ({ is: 'refused', why }));
+    const { desk, listed, opened } = deskOver([resting], { continueTask });
+    await desk.refresh();
+    desk.openTask(startedTask.id);
+    expect(await desk.continueAmongOthers(startedTask.id, 'go on')).toEqual({ is: 'refused', why });
+    expect(desk.read().refusal).toBeNull();
+    continueTask.mockImplementationOnce(async () => {
+      listed.tasks = [startedTask];
+      return { is: 'done', value: claude.id };
+    });
+    expect(await desk.continueAmongOthers(startedTask.id, 'go on')).toEqual({ is: 'done', value: claude.id });
+    expect(continueTask.mock.calls[1]!.slice(0, 2)).toEqual([startedTask.id, 'go on']);
+    expect(desk.read().continued.has(claude.id)).toBe(true);
+    expect(opened.get(claude.id)!.focus).not.toHaveBeenCalled();
   });
 
   it('asks once for a Continue pressed twice, so no refusal of the second press stays', async () => {

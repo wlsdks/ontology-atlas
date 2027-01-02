@@ -64,7 +64,7 @@ beforeEach(async () => {
 });
 afterEach(() => resetTauriApiMock(tauriApiMock));
 
-function renderPalette(initialQuery = '') {
+function renderPalette(initialQuery = '', onDocSelect: (slug: string) => void = () => {}) {
   return render(
     <DocsVaultUnifiedPalette
       onClose={() => {}}
@@ -74,7 +74,7 @@ function renderPalette(initialQuery = '') {
       pinnedSlugs={[]}
       commands={[]}
       tagCounts={[]}
-      onDocSelect={() => {}}
+      onDocSelect={onDocSelect}
       onTagSelect={() => {}}
       initialQuery={initialQuery}
     />,
@@ -115,6 +115,16 @@ describe('DocsVaultUnifiedPalette — combobox a11y', () => {
     renderPalette('zzz-definitely-no-match-query');
     const input = screen.getByRole('combobox');
     expect(input).not.toHaveAttribute('aria-activedescendant');
+  });
+
+  it('opens what was typed when Enter comes before its rows', async () => {
+    const opened = vi.fn();
+    renderPalette('', opened);
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'beta' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(opened).toHaveBeenCalled());
+    expect(opened.mock.calls.map(([slug]) => slug)).toEqual(['beta']);
   });
 
   // A polite live region announces the result count, which aria-activedescendant cannot convey.

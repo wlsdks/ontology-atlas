@@ -4,6 +4,7 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use atlas_contract::Moment;
 use control_tower::{
@@ -15,6 +16,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::Notice;
 use super::spelled_out::on_one_line;
 use super::words::{Language, Phrase};
+use crate::app_shell::asks_of_tasks::Task;
 use crate::app_shell::control_tower::{Asking, Ended};
 use crate::app_shell::this_mac::Listed;
 
@@ -447,6 +449,47 @@ pub(super) fn notice_of_end(
             |place| format!("{CLAUDE_CODE} · {place}"),
         ),
     })
+}
+
+/// The same of a task of Atlas, also of one that took no minute and of an agent no list names. It says the
+/// folders alone, since a task is named by what the person typed.
+pub(super) fn notice_of_task(task: &Task, took: Duration, language: Language) -> Notice {
+    let minutes = took.as_secs() / 60;
+    let what = if minutes == 0 {
+        Phrase::Finished
+    } else {
+        Phrase::FinishedAfter { minutes }
+    };
+    let name = |folder: &Path| {
+        let name = folder.file_name().unwrap_or(folder.as_os_str());
+        short(&name.to_string_lossy())
+    };
+    Notice {
+        title: language.row(&name(&task.repository), &what.say(language)),
+        body: name(&task.folder),
+    }
+}
+
+/// So many that one notice each would fill the screen, as where dozens were gone on with at once.
+const MANY: usize = 4;
+/// How many of them one notice names.
+const NAMED: usize = 3;
+
+/// The notices of work that ended in one look, or one that stands for all of them.
+pub(super) fn told_together(notices: Vec<Notice>, language: Language) -> Vec<Notice> {
+    let count = notices.len();
+    if count < MANY {
+        return notices;
+    }
+    let named: Vec<_> = notices
+        .into_iter()
+        .take(NAMED)
+        .map(|one| one.body)
+        .collect();
+    vec![Notice {
+        title: Phrase::ManyFinished { count }.say(language),
+        body: format!("{}…", named.join(", ")),
+    }]
 }
 
 /// `None` for a session of a lost list that did not wait: what it does now is not known, and the

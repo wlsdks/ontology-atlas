@@ -109,6 +109,11 @@
     box-shadow: 0 0 0 1px var(--card-edge), 0 30px 50px -14px #000;
   }
 
+  /* The ground of the question's own picture, which ends above the card's edge. */
+  [data-stop='waiting'] .card {
+    background: #3e3c3b;
+  }
+
   .card img {
     width: 100%;
     max-width: none;

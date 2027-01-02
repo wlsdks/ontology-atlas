@@ -527,3 +527,8 @@ box shows the sentence.
   clears one task's folder away and another brings it back, which ends "a folder removed on a press" among what Work never does.
   What is uncommitted is held in Git under a ref of Atlas's own. Not in this slice: clearing away by itself, a switch for it,
   "keep this one", opening the folder in an editor, and worktrees that belong to no task.
+- 2027-01-02: the owner means to move from another tool and listed what stands in the way. After a restart one press now goes
+  on with every task whose agent was open as Atlas closed; before, each was one press and one wait. Rust keeps on the
+  task's line that its agent is open, and tells work cut off from rest by whether the newest turn has an end. **Continue here** now
+  also takes a worktree on no branch, which gets one, and the project's own folder, which gets a terminal
+  and no task. Not in this slice: going on without a press, and Codex.

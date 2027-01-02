@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import surface from '../../../../docs/.generated/mcp-surface.json';
+import surface from '../../../docs/.generated/mcp-surface.json';
 
-const ROOT = path.resolve(__dirname, '../../../..');
+const ROOT = path.resolve(__dirname, '../../..');
 
 /** The feature inventory: `docs/FEATURES.md` and one file per surface under `docs/features/`. */
 const FEATURE_DOCS = [

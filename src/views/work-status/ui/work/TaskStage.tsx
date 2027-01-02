@@ -165,7 +165,8 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const mayAskTrust = !isAnswered && !wasTrusted && (task.fromEarlierRun !== 'agentOpened' || isUnheard);
   const again = (word: string) =>
     task.canContinue && !isElsewhere ? (
-      <Button size="xs" variant="primary" data-testid="work-continue" className="flex-none" onClick={() => void desk.continueTask(task.id)}>{word}</Button>
+      // Over the list one press goes on with this task and the others, which comes first.
+      <Button size="xs" variant={task.cutOff === null ? 'primary' : 'outline'} data-testid="work-continue" className="flex-none" onClick={() => void desk.continueTask(task.id)}>{word}</Button>
     ) : null;
   const tryAccount = account?.door ? <span className="flex flex-none gap-2">{again(ofAccount('tryAgain'))}<AgentsLink door={account.door} /></span> : null;
   const unusableRules = task.rules && rulesRefused && rulesWords(task.rules.version, rulesRefused);

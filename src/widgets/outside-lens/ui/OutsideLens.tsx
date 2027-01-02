@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { PartPlace } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useRelationWords, type RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import { LiveAnnouncer } from '@/shared/ui/status/live-announcer';
 import { MapListPanel } from '@/shared/ui/surfaces/map-list-panel';
@@ -44,7 +45,7 @@ export function OutsideLens({ stand: now, isStale, note, pointedKey, placeName, 
   const told = 'told' in stand ? stand.told : null;
   const names = useRelationWords(placeName, told);
   const panel = useRef<HTMLElement>(null);
-  useFocusOnOpen(panel, isForOneLine, stand.kind === 'lines');
+  useFocusOnOpen(panel, isForOneLine);
 
   const isFew = told?.standing.kind === 'few';
   const title = isFew ? t('relations.titleFew') : linesTitle;
@@ -96,20 +97,13 @@ function NoteText({ note }: { note: LensNote }) {
   }
 }
 
-/** The panel takes the focus as it opens; opened for one line, its row does, unless the person went elsewhere meanwhile. */
-function useFocusOnOpen(panel: { readonly current: HTMLElement | null }, isForOneLine: boolean, hasRows: boolean) {
-  /** Where the focus was as the lens opened; `null` once it was led. */
-  const before = useRef<{ element: Element | null } | null>(null);
-  const isDone = useRef(false);
-  useEffect(() => {
-    before.current ??= { element: document.activeElement };
-    if (isDone.current || (isForOneLine && !hasRows)) return;
-    isDone.current = true;
-    const { activeElement } = document;
-    if (isForOneLine && activeElement !== document.body && activeElement !== before.current.element) return;
-    const target = isForOneLine ? panel.current?.querySelector<HTMLElement>('[aria-pressed="true"]') : panel.current;
-    target?.focus({ preventScroll: true });
-  }, [panel, isForOneLine, hasRows]);
+/** The panel takes the focus as it opens; opened for one line, its row does once it is there, unless the person pressed something first. */
+function useFocusOnOpen(panel: RefObject<HTMLElement | null>, isForOneLine: boolean) {
+  const { focus } = useFocusIntent();
+  const lead = useEffectEvent(() => {
+    focus(isForOneLine ? () => panel.current?.querySelector<HTMLElement>('[data-relation][aria-pressed="true"]') : panel, { preventScroll: true });
+  });
+  useEffect(() => lead(), []);
 }
 
 /** What a voice is told: the answer as it comes, and then each line that is chosen. */

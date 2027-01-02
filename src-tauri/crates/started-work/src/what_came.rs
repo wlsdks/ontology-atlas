@@ -106,6 +106,10 @@ pub(crate) struct KeptTurn {
     /// None while it runs, and where nothing told.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     how: Option<KeptHow>,
+    /// The person went on with the task, let it be or ended it since Atlas cut this turn off, so no agent is
+    /// told to go on with it again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    is_settled: bool,
     #[serde(flatten)]
     later: Map<String, Value>,
 }
@@ -249,8 +253,18 @@ impl KeptTurn {
             began_at: at,
             ended_at: None,
             how: None,
+            is_settled: false,
             later: Map::new(),
         }
+    }
+
+    /// Whether the agent was at work in it as Atlas ended, and nobody went on with it since.
+    pub(crate) fn waits_to_go_on(&self) -> bool {
+        self.ended_at.is_none() && !self.is_settled
+    }
+
+    pub(crate) fn settle(&mut self, is_settled: bool) {
+        self.is_settled = is_settled;
     }
 
     pub(crate) fn ended(mut self, at: i64, came: Option<&KeptEnd>) -> Self {

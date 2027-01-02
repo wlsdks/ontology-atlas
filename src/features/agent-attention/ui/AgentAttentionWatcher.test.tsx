@@ -24,6 +24,18 @@ it('tells Rust of the length chosen for finished work, and of none while a notic
   }
 });
 
+it('tells Rust to say when a task ends at any length, and whether that sounds', () => {
+  const told = () => [forClosedWindow().tellsOfTaskEnds, forClosedWindow().noticesSound];
+  const { unmount } = render(<AgentAttentionWatcher runs={{} as never} />);
+  expect(told()).toEqual([true, false]);
+  act(() => attention.sound.write(true));
+  expect(told()).toEqual([true, true]);
+  act(() => attention.finished.write(false));
+  expect(told()).toEqual([false, true]);
+  unmount();
+  expect(told()).toEqual([false, false]);
+});
+
 it('has Moru come out for each moment that is wanted, whether or not a notice is, and for long work alone', () => {
   const comesOut = () => forClosedWindow().comesOut;
   const { unmount } = render(<AgentAttentionWatcher runs={{} as never} />);

@@ -20,6 +20,7 @@ use crate::merge_stop::words;
 use crate::repo::unfinished;
 use crate::runner::{GitRun, check_run, run_git_write};
 use git_calls::index_lock::IndexLock;
+use git_calls::written_over::refuse_noted_over;
 use git_review::discard::clear;
 use git_review::held_text::{Act, Left, Standing, Taking};
 use shown_changes::withheld::GuardedChange;
@@ -55,6 +56,8 @@ pub(in super::super) fn abort(
 ) -> Result<Aborted, String> {
     // Refuses a repository with a filter that Atlas does not start, before anything changes.
     check_run(repo_root, &ABORT)?;
+    // The abort notes where the branch stood, as a merge does.
+    refuse_noted_over(repo_root)?;
     let withheld = withheld(repo_root, &plan.kept)?;
     let committed = tree(repo_root, &stopped.head)?;
     let known = &stopped.index;

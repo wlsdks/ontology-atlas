@@ -194,8 +194,7 @@
     "context": {
       "ego": "This concept on the map"
     },
-    "broughtIn": "brought in by a merge",
-    "fetchWritesOver": "Nothing was fetched: it would write over your local branches here. If you mean to, fetch in a terminal."
+    "broughtIn": "brought in by a merge"
   },
   "monitorWorktrees": "{count, plural, one {# merged worktree left} other {# merged worktrees left}}. Clean up in Work",
   "tabs": {
@@ -801,6 +800,7 @@
     "notFetched": "Nothing changed. The text of {files} is not on this computer. Do this in a terminal, where Git can download it.",
     "branchGone": "The branch {branch} is no longer here.",
     "commitGone": "The commit {commit} is no longer here.",
+    "notedOver": "Nothing changed. Git first notes where this branch stands in {file}, and here that file points to the branch {branch}, which it would overwrite. Delete {file}, then try again.",
     "stashGone": "The stash {stash} is no longer here.",
     "noCommit": "Make the first commit first.",
     "nothingToStash": "There is nothing to stash.",

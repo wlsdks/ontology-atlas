@@ -23,6 +23,7 @@ export const feature: Feature<'agentAttention'> = {
       },
       { id: 'agentAttention.failed', labelKey: 'agentAttention.settings.failedLabel', keywordsKey: 'agentAttention.keywords.moments', onOff: attention.failed },
       { id: 'agentAttention.system', labelKey: 'agentAttention.settings.systemLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.systemNotification },
+      { id: 'agentAttention.sound', labelKey: 'agentAttention.settings.soundLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.sound, available: () => attention.systemNotification.read() },
       { id: 'agentAttention.moru', labelKey: 'agentAttention.settings.moruLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.moru },
       { id: 'agentAttention.moruNews', labelKey: 'agentAttention.settings.moruNewsLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.moruNews },
       { id: 'agentAttention.moruShows', labelKey: 'agentAttention.settings.moruShowsLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.moruShows },

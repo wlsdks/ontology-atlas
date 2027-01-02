@@ -33,7 +33,8 @@ const asEnded = (session: Monitor['sessions'][number], endedAtMs: number): ListR
 
 /**
  * The sessions of other apps that ended lately and can go on here: a person who ends one there finds it when they
- * come. The newest of a worktree, and none where a task or another agent is by now.
+ * come. The newest of a worktree, and none where a task or another agent is by now; of the project's own folder,
+ * where many work side by side, each.
  */
 function endedToGoOnWith({ sessions, worktrees, switches }: Pick<Monitor, 'sessions' | 'worktrees' | 'switches'>, listed: readonly ListRow[], hasTask: (worktree: string) => boolean): ListRow[] {
   const taken = new Set(listed.filter(({ agent, endedAtMs }) => !agent.isVisitor && endedAtMs === null).map(({ agent }) => agent.worktreeId));
@@ -42,8 +43,12 @@ function endedToGoOnWith({ sessions, worktrees, switches }: Pick<Monitor, 'sessi
   for (const session of sessions) {
     const { agent, endedAtMs } = session;
     const at = agent.worktreeId;
-    if (endedAtMs === null || at === null || taken.has(at) || hasTask(at) || agent.terminal === 'atlas' || goesOnHereOf(agent, worktrees, switches.list) === null) continue;
-    if ((newest.get(at)?.endedAtMs ?? -Infinity) < endedAtMs) newest.set(at, { ...asEnded(session, endedAtMs), endedAtMs });
+    const goesOn = goesOnHereOf(agent, worktrees, switches.list);
+    if (endedAtMs === null || at === null || hasTask(at) || agent.terminal === 'atlas' || goesOn === null) continue;
+    const isOneOfMany = goesOn.in === 'ownFolder';
+    if (!isOneOfMany && taken.has(at)) continue;
+    const place = isOneOfMany ? session.key : at;
+    if ((newest.get(place)?.endedAtMs ?? -Infinity) < endedAtMs) newest.set(place, { ...asEnded(session, endedAtMs), endedAtMs });
   }
   return [...newest.values()].filter(({ key }) => !shown.has(key));
 }

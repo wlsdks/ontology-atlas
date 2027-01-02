@@ -42,10 +42,25 @@ export function withoutRouteFocus<Search extends object>(search: Search): Search
   return rest as Search;
 }
 
-/** `pathname` is the screen on show: once the address names another, a write here would call that move back. */
+/** The address already names an entry that the screen on show does not stand for yet. */
+const isOnItsWay = ({ latestLocation, state: { resolvedLocation } }: AnyRouter) =>
+  resolvedLocation !== undefined && resolvedLocation.state.__TSR_key !== latestLocation.state.__TSR_key;
+
+/**
+ * `pathname` is the screen on show: once the address names another, a write here would call that move back.
+ * A second press of the same door has a marker of its own, which goes once the screen has read it: without
+ * it the press would say that nothing was open there.
+ */
 function clearRouteFocusQueryMarker(router: AnyRouter, pathname: string) {
   if (normalizeRouteSurfacePath(router.latestLocation.pathname) !== normalizeRouteSurfacePath(pathname)) return;
   if (router.latestLocation.search[ROUTE_FOCUS_QUERY_KEY] !== ROUTE_FOCUS_QUERY_VALUE) return;
+  if (isOnItsWay(router)) {
+    const stopWaiting = router.subscribe('onResolved', () => {
+      stopWaiting();
+      clearRouteFocusQueryMarker(router, pathname);
+    });
+    return;
+  }
   void router.navigate({
     to: './',
     params: (current) => current,

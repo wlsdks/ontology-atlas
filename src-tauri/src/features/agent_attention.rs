@@ -13,6 +13,7 @@ use tauri::{AppHandle, Manager, Runtime, UserAttentionType};
 use tauri_plugin_notification::Notification;
 
 use crate::MAIN_WINDOW_LABEL;
+use crate::app_shell::notice_sound::NOTICE_SOUND;
 
 mod notification_line;
 pub(super) mod operations;
@@ -24,7 +25,7 @@ pub(super) struct Needs(Arc<dyn PersonsScreen>);
 
 trait PersonsScreen: Send + Sync {
     fn can_notify(&self) -> bool;
-    fn notify(&self, title: String, body: String) -> Result<(), AttentionFailure>;
+    fn notify(&self, title: String, body: String, sounds: bool) -> Result<(), AttentionFailure>;
     fn ask_for_attention(&self, how: UserAttentionType) -> Result<(), AttentionFailure>;
     /// `None` when the window cannot say.
     fn is_window_focused(&self) -> Option<bool>;
@@ -67,11 +68,15 @@ impl<R: Runtime> PersonsScreen for AppHandle<R> {
         self.try_state::<Notification<R>>().is_some()
     }
 
-    fn notify(&self, title: String, body: String) -> Result<(), AttentionFailure> {
+    fn notify(&self, title: String, body: String, sounds: bool) -> Result<(), AttentionFailure> {
         let notification = self
             .try_state::<Notification<R>>()
             .ok_or_else(|| refused("no notification plugin"))?;
-        let shown = notification.builder().title(title).body(body).show();
+        let mut notice = notification.builder().title(title).body(body);
+        if sounds {
+            notice = notice.sound(NOTICE_SOUND);
+        }
+        let shown = notice.show();
         shown.map_err(refused)
     }
 

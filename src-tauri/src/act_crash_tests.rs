@@ -17,7 +17,7 @@ use tauri::test::MockRuntime;
 use tokio::runtime::{Builder, Runtime};
 
 use crate::compositions::agent_changes::operations::take_back_scene;
-use crate::compositions::ended_sessions::operations::go_on_scene;
+use crate::compositions::ended_sessions::operations::{go_on_scene, let_be_scene};
 use crate::compositions::new_tasks::operations::{
     delete_scene, keep_scene, save_scene, start_over_scene, use_scene,
 };
@@ -84,6 +84,7 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("build_output_clear", clearing_scene),
     #[cfg(target_os = "macos")]
     ("build_output_rule_set", rule_scene),
+    ("cut_off_tasks_let_be", let_be_scene),
     ("ended_session_go_on", go_on_scene),
     ("fix_worktree_delete", deletion_scene),
     ("git_account_choose", |door| {

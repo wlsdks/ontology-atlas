@@ -146,6 +146,10 @@ impl OfTask {
             Said::Person {
                 text: Some(text), ..
             } if !*is_elsewhere => self.asked(text),
+            // Atlas itself ends the agents as it ends. Their turns were cut off, and the next run says so.
+            Said::Gone if self.ends_with_atlas() => {
+                return self.keeps_checks(turn.as_ref(), checks);
+            }
             Said::Gone => self.rests(open(turn), &Rest::AgentLeft, at),
             _ => return,
         }
@@ -199,6 +203,11 @@ impl OfTask {
                 task.work = words;
             }
         });
+    }
+
+    fn ends_with_atlas(&self) -> bool {
+        let work = self.work.upgrade();
+        work.is_none_or(|work| work.held().is_over)
     }
 
     fn own_conversation(&self, session: Option<&KeptSession>) -> Option<Uuid> {

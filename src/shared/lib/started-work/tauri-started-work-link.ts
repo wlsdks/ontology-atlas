@@ -1,6 +1,7 @@
 import type { AskedMap } from '@/shared/contract/work-changes';
 import type { NoTerminalHere, OwnFolder, StartCommand } from '@/shared/contract/project-terminals';
 import type { NewTaskSetting, UsualRules } from '@/shared/contract/new-tasks';
+import '@/shared/contract/ended-sessions';
 import type { SettledAs } from '@/shared/contract/task-asks';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { call } from '@/shared/lib/atlas-client/call';
@@ -77,6 +78,9 @@ export const startedWorkEnds = () => call('task_ends', {});
 /** Settles the end the person saw, by its id; one that came since stays unread. The press answers once it is on the disk. */
 export const settleTaskEnd = (task: string, end: string, settled: SettledAs) =>
   offerAndPress('task_end_settle', { task, end, settled });
+
+/** Offers no more to go on with these tasks, which stay on the list. */
+export const letCutOffTasksBe = (tasks: readonly string[]) => offerAndPress('cut_off_tasks_let_be', { tasks: [...tasks] });
 
 /**
  * What each task on the list changed since its branch began, from commits and the disk together. `map` is the

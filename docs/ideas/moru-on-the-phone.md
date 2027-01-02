@@ -18,7 +18,8 @@ Someone who left the Mac while agents work, and comes back to find one that stop
 
 ## Problem
 
-An agent that waits loses the whole time away. To check first: Claude Code's own remote control from Claude's phone app. That is the thing to
+An agent that waits loses the whole time away. To check first: Claude Code's own remote control from Claude's phone app
+([what is known, and the trial that is left](../research/2027-01-02-talking-to-claude-code-in-atlas-from-a-phone.md)). That is the thing to
 beat. As far as we know it shows one agent's talk, not all that waits, nor the place in the product.
 
 ## Idea

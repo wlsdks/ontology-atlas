@@ -21,9 +21,12 @@ pub(crate) mod git_key_place;
 pub(crate) mod hand_control;
 #[cfg(target_os = "macos")]
 pub(crate) mod hand_guide;
+#[cfg(target_os = "macos")]
+pub(crate) mod keeps_awake;
 mod language;
 pub(crate) mod new_project_place;
 pub(crate) mod new_task_place;
+pub(crate) mod notice_sound;
 #[cfg(target_os = "macos")]
 pub(crate) mod occasions;
 #[cfg(target_os = "macos")]

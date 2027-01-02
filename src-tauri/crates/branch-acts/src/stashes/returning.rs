@@ -17,7 +17,8 @@ use crate::BranchActs;
 use crate::act_failure::BranchActFailure;
 use crate::git_answers::is_made;
 use crate::here::{
-    Here, require_fetched, require_nothing_unfinished, require_unfiltered, taken_by_a_stash,
+    Here, require_fetched, require_note_of_its_own, require_nothing_unfinished, require_unfiltered,
+    taken_by_a_stash,
 };
 use crate::operations::{StashReturn, StashReturnInput};
 use crate::refusal::{BranchRefusal, Halted, Seen, offered, seen, unless_empty};
@@ -76,6 +77,7 @@ impl OneStash {
 pub(super) fn can_return(top: PathBuf, stash: Stash) -> Result<Returnable, Halted> {
     let here = Here::read(&top)?;
     require_nothing_unfinished(&top)?;
+    require_note_of_its_own(&top)?;
     let head = here.head.as_deref().ok_or(BranchRefusal::NoCommit)?;
     let mut trees = vec!["HEAD", stash.hash.as_str(), stash.index.as_str()];
     trees.extend(stash.new.as_deref());
