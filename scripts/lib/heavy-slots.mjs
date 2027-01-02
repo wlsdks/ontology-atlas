@@ -6,15 +6,15 @@
  *   node scripts/lib/heavy-slots.mjs who            (`pnpm heavy:who`)
  *   node scripts/lib/heavy-slots.mjs share          prints `export NAME=value` lines of `shareOfMachine`
  *
- * Two rules, since a heavy step is rarely heavy to its end:
+ * Two rules:
  *
- * 1. **One Rust build at a time.** A step finds `cargo-turn/cargo` first on its PATH, which holds slot 0
- *    only while it compiles (`cargo-turn.mjs`).
- * 2. **Everything else while there is room.** At most three steps (`ATLAS_HEAVY_SLOTS`) are at work, and
- *    a further one starts once the computer, whoever uses it, has the cores and the memory for it. One
+ * 1. **Every Rust build shares one pool of compile jobs** (`build-jobs.mjs`). So builds side by side start
+ *    hardly more than one alone, and a small one does not wait for a large one to end.
+ * 2. **Steps run beside each other while there is room.** At most three (`ATLAS_HEAVY_SLOTS`) are at work,
+ *    and a further one starts once the computer, whoever uses it, has the cores and the memory for it. One
  *    step may always run. A step that measures time runs with no other.
  *
- * Who came first goes first, for both. Each place is a lock file taken through `lockf` (macOS and the
+ * Who came first goes first. Each place is a lock file taken through `lockf` (macOS and the
  * BSDs), held by a small process this run starts, so the operating system gives it back when the run
  * ends or dies. Beside each lock a holder file names the process, the worktree's folder name, the
  * command's name and the start time; no argument and no other path is written. `who` lists them, and
@@ -26,8 +26,7 @@
  *
  * `ATLAS_HEAVY_SLOTS_DIR` is the folder (default `/tmp/atlas-heavy-slots`, fixed so sessions with
  * different temporary folders meet), and `ATLAS_HEAVY_WAIT_SECONDS` how long a run waits before it runs
- * anyway (default two hours). A checkout from before 2027-01-02 holds slot 0 for a whole step; the two
- * keep out of each other's builds.
+ * anyway (default two hours). Slot 0 is what a checkout from before 2027-01-02 holds for a whole step.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -36,6 +35,7 @@ import { availableParallelism, constants, setPriority } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { joinPool } from './build-jobs.mjs';
 import { inLine, processAlive, roomWatch } from './heavy-queue.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
@@ -45,14 +45,14 @@ const WAIT_WORTH_SAYING_MS = 1000;
 const FOLDER_TELLS_MS = 60_000;
 const LOCKF_BUSY = 75;
 const HOLD = 'echo held; exec cat >/dev/null';
-/** Says to what a build starts that the turn is taken already. */
-export const IN_A_TURN = 'ATLAS_RUST_TURN_HELD';
-const BUILD_SLOT = 0;
-const CARGO_IN_TURN = path.join(path.dirname(SELF), 'cargo-turn');
+/** What a checkout from before 2027-01-02 holds for a whole step. */
+const WHOLE_STEP_SLOT = 0;
+/** Exit codes from here on tell of a signal. */
+const STOPPED_FROM = 128;
 
 /**
- * Heavy steps at work at once unless `ATLAS_HEAVY_SLOTS` says more; the room and the one Rust build
- * hold them back before this does. Whole steps side by side did 8-14% more work a minute on an 18-core
+ * Heavy steps at work at once unless `ATLAS_HEAVY_SLOTS` says more; the room holds
+ * them back before this does. Whole steps side by side did 8-14% more work a minute on an 18-core
  * Mac while each took 2-4 times as long (`docs/DEVELOPMENT-CHECKS.md`, "Heavy slots"): those were builds.
  */
 const DEFAULT_SLOTS = 3;
@@ -80,7 +80,10 @@ export function shareOfMachine(env = process.env, cores = availableParallelism()
   return Object.fromEntries(Object.entries(shares).filter(([name]) => !env[name]).map(([name, count]) => [name, String(count)]));
 }
 
-/** What the tests of a Rust step use, by the use of the whole computer; its build has a turn of its own. */
+/** The compile jobs all Rust builds share: what one step alone may start. */
+const buildJobs = (env) => Number(env.CARGO_BUILD_JOBS) || Math.max(2, Math.floor(availableParallelism() / DEFAULT_SLOTS));
+
+/** What the tests of a Rust step use, by the use of the whole computer, which is hardly less than its share of the compile jobs. */
 const RUST_TESTS_NEED = 5;
 const needsOf = (command) => (/\bcargo\b|\brust:test\b/.test(command) ? RUST_TESTS_NEED : Math.floor(availableParallelism() / DEFAULT_SLOTS));
 
@@ -186,48 +189,42 @@ const firstFree = (directory, choose) => ({
 });
 
 /**
- * Waits for one slot in the system itself from the first time it is asked, so that a checkout from
- * before the line, which waits there, is not let in before it again and again.
+ * Takes a place for one heavy step, in the order the steps came: at once when no other is at work, else
+ * when there is room. `alone` is a step that runs with no other. Choosing a place and writing who has it
+ * happen under one lock, and `onTaken` too, so the next in line never chooses without knowing of this
+ * step. Resolves `{ slot, waitedMs, release }`; `slot` is null when `waitMs` passed without one.
  */
-function waitsFor(directory, slot) {
-  let lock = null;
-  let isHeld = false;
-  return {
-    async attempt() {
-      if (!lock) {
-        lock = holdLock(lockFile(directory, slot), { wait: true });
-        lock.ready.then((held) => { isHeld = held; });
-      }
-      await new Promise((resolve) => { setTimeout(resolve, 20); });
-      return isHeld ? { slot, lock } : null;
-    },
-    giveUp: () => lock?.release(),
-  };
-}
-
-/**
- * Waits in `line` until `way` gives a slot, and holds it. Choosing a slot and writing who has it happen
- * under one lock, so the next in line never chooses without knowing of this step.
- */
-async function takeInLine({ directory, line, holder, waitMs, onWait, way }) {
+export async function acquireSlot({
+  directory = slotDirectory(), count = slotCount(), holder, waitMs = DEFAULT_WAIT_SECONDS * 1000,
+  onWait = () => {}, alone = false, needs = needsOf(''), room = roomWatch(), onTaken = () => {},
+} = {}) {
   mkdirSync(directory, { recursive: true });
+  const places = Array.from({ length: count }, (_, at) => WHOLE_STEP_SLOT + 1 + at);
   const started = Date.now();
+  const choose = async () => {
+    const others = listHolders({ directory }).filter(({ state }) => state === 'held').map(({ slot, holder: one }) => ({ slot, ...one }));
+    const besideOnes = others.filter(({ slot }) => slot !== WHOLE_STEP_SLOT);
+    const wantsNobody = others.some((one) => one.alone || (one.slot === WHOLE_STEP_SLOT && measuresTime(one.command ?? '')));
+    if (besideOnes.length >= count || (others.length > 0 && (alone || wantsNobody))) return null;
+    if (besideOnes.length > 0 && !room(needs, besideOnes.map((one) => ({ needs: one.needs ?? needs, startedAt: Date.parse(one.startedAt) })))) return null;
+    for (const slot of alone ? [WHOLE_STEP_SLOT] : places.filter((place) => besideOnes.every((one) => one.slot !== place))) {
+      const lock = holdLock(lockFile(directory, slot), { wait: false });
+      if (!await lock.ready) continue;
+      writeHolder(directory, slot, { ...holder, alone, needs, startedAt: new Date().toISOString() });
+      onTaken({ isFirst: besideOnes.length === 0 });
+      return { slot, lock };
+    }
+    return null;
+  };
   const taken = await inLine({
-    directory, line, waitMs,
+    directory, line: 'steps', waitMs,
     onWait: (wait) => onWait(listHolders({ directory }), wait),
     async attempt() {
-      const choosing = holdLock(path.join(directory, `line-${line}.lock`), { wait: false });
-      try {
-        const won = await choosing.ready ? await way.attempt() : null;
-        if (won) writeHolder(directory, won.slot, { ...holder, startedAt: new Date().toISOString() });
-        return won;
-      } finally { choosing.release(); }
+      const choosing = holdLock(path.join(directory, 'line-steps.lock'), { wait: false });
+      try { return await choosing.ready ? await choose() : null; } finally { choosing.release(); }
     },
   });
-  if (!taken) {
-    way.giveUp();
-    return nothing(Date.now() - started);
-  }
+  if (!taken) return { slot: null, waitedMs: Date.now() - started, release() {} };
   return {
     slot: taken.slot,
     waitedMs: Date.now() - started,
@@ -238,65 +235,19 @@ async function takeInLine({ directory, line, holder, waitMs, onWait, way }) {
   };
 }
 
-/** The one turn to compile Rust, which a checkout from before the places also takes for a whole step. */
-const takeBuildSlot = (options) => takeInLine({ ...options, line: 'build', way: waitsFor(options.directory, BUILD_SLOT) });
-
 /**
- * Takes a place for one heavy step, in the order the steps came: at once when no other is at work, else
- * when there is room. `alone` is a step that runs with no other, and with no Rust build. Resolves
- * `{ slot, waitedMs, release }`; `slot` is null when `waitMs` passed without one.
+ * Keeps another checkout out of a build folder that both were given (`CARGO_TARGET_DIR`): it would test
+ * the programs of this one. A folder of its own needs no lock.
  */
-export async function acquireSlot({
-  directory = slotDirectory(), count = slotCount(), holder, waitMs = DEFAULT_WAIT_SECONDS * 1000,
-  onWait = () => {}, alone = false, needs = needsOf(''), room = roomWatch(),
-} = {}) {
-  const places = Array.from({ length: count }, (_, at) => BUILD_SLOT + 1 + at);
-  const place = await takeInLine({
-    directory, line: 'steps', holder: { ...holder, alone, needs }, waitMs, onWait,
-    way: firstFree(directory, () => {
-      const atWork = new Map(listHolders({ directory })
-        .filter(({ slot, state }) => slot !== BUILD_SLOT && state === 'held').map((row) => [row.slot, row.holder ?? {}]));
-      const others = [...atWork.values()];
-      if (others.length >= count) return [];
-      if (others.length > 0 && (alone || others.some((one) => one.alone))) return [];
-      if (others.length > 0 && !room(needs, others.map((one) => ({ needs: one.needs ?? needs, startedAt: Date.parse(one.startedAt) })))) return [];
-      return places.filter((slot) => !atWork.has(slot));
-    }),
-  });
-  if (!alone || place.slot === null) return place;
-  const build = await takeBuildSlot({ directory, holder, waitMs: Math.max(0, waitMs - place.waitedMs), onWait });
-  return {
-    slot: place.slot,
-    waitedMs: place.waitedMs + build.waitedMs,
-    release() { build.release(); place.release(); },
-  };
-}
-
-/**
- * The turn to compile, for a cargo call of a heavy step, and before it the build folder `target`: two
- * checkouts that share one would test each other's programs. The folder stays until `release`, the turn
- * until `built`.
- */
-export async function compileTurn({ name, target, env = process.env, cwd = process.cwd(), out = process.stderr, lockf = hasLockf, folderTellsMs = FOLDER_TELLS_MS }) {
-  if (env.CI || !lockf()) return { built() {}, release() {} };
-  const directory = slotDirectory(env);
+async function holdSharedFolder({ env, directory, name, out }) {
+  if (!env.CARGO_TARGET_DIR) return () => {};
   mkdirSync(directory, { recursive: true });
-  const waitMs = waitLimit(env);
-  const started = Date.now();
-  const folder = target ? holdLock(path.join(directory, `folder-${createHash('sha256').update(target).digest('hex').slice(0, 16)}.lock`), { wait: Math.ceil(waitMs / 1000) }) : null;
-  const telling = setInterval(() => out.write(`[heavy-slots] ${name} waits for another checkout to leave ${path.basename(path.dirname(target))}/${path.basename(target)}.\n`), folderTellsMs);
-  await folder?.ready;
+  const target = path.resolve(env.CARGO_TARGET_DIR);
+  const lock = holdLock(path.join(directory, `folder-${createHash('sha256').update(target).digest('hex').slice(0, 16)}.lock`), { wait: Math.ceil(waitLimit(env) / 1000) });
+  const telling = setInterval(() => out.write(`[heavy-slots] ${name} waits for another checkout to leave ${path.basename(path.dirname(target))}/${path.basename(target)}.\n`), FOLDER_TELLS_MS);
+  await lock.ready;
   clearInterval(telling);
-  const turn = await takeBuildSlot({
-    directory, waitMs, holder: { pid: process.pid, worktree: worktreeName(cwd), command: name },
-    onWait: (rows, { before }) => {
-      const by = rows.find((row) => row.slot === BUILD_SLOT)?.holder;
-      out.write(`[heavy-slots] ${name} waits for its turn to compile${by ? ` (${by.command} in ${by.worktree} compiles)` : ''}${before > 0 ? `, ${before} before it` : ''}.\n`);
-    },
-  });
-  const waitedMs = Date.now() - started;
-  if (waitedMs >= WAIT_WORTH_SAYING_MS) out.write(`[heavy-slots] waited ${(waitedMs / 1000).toFixed(1)}s to compile.\n`);
-  return { built: () => turn.release(), release() { turn.release(); folder?.release(); } };
+  return lock.release;
 }
 
 function lockHeld(file) {
@@ -327,7 +278,7 @@ function since(startedAt, now) {
   return Number.isFinite(seconds) ? (seconds < 120 ? `${seconds}s` : `${Math.round(seconds / 60)} min`) : 'unknown';
 }
 
-const slotName = (slot) => (slot === BUILD_SLOT ? 'the Rust build' : `place ${slot}`);
+const slotName = (slot) => (slot === WHOLE_STEP_SLOT ? 'alone, or an older checkout' : `place ${slot}`);
 
 function describeHolder(row, now) {
   if (!row.holder) return `${slotName(row.slot)}: held (holder not written yet)`;
@@ -338,7 +289,7 @@ function describeHolder(row, now) {
 
 /** The lines `pnpm heavy:who` prints. */
 export function whoLines(rows, { count, directory, now = Date.now() }) {
-  const held = rows.filter((row) => row.state === 'held' && row.slot !== BUILD_SLOT).length;
+  const held = rows.filter((row) => row.state === 'held' && row.slot !== WHOLE_STEP_SLOT).length;
   const lines = [`[heavy-slots] ${held} of ${count} places taken (${directory}).`];
   for (const row of rows) if (row.state !== 'free') lines.push(`  ${describeHolder(row, now)}`);
   return lines;
@@ -406,20 +357,28 @@ export async function inHeavySlot({ name, env = process.env, cwd = process.cwd()
     const held = rows.filter((row) => row.state === 'held' && row.holder).map((row) => `${row.holder.command} in ${row.holder.worktree}`);
     out.write(`[heavy-slots] ${name} waits for room${held.length ? ` beside ${held.join('; ')}` : ''}${before > 0 ? `, ${before} before it` : ''}. \`pnpm heavy:who\` lists them.\n`);
   };
-  const lease = await acquireSlot({ directory, count, holder, waitMs: waitLimit(env), onWait, alone, needs, ...(room ? { room } : {}) });
+  const leaveFolder = await holdSharedFolder({ env, directory, name, out });
+  let pool = null;
+  const lease = await acquireSlot({
+    directory, count, holder, waitMs: waitLimit(env), onWait, alone, needs, ...(room ? { room } : {}),
+    onTaken: ({ isFirst }) => { pool = joinPool({ directory, jobs: buildJobs(env), isFirst }); },
+  });
   const waited = (lease.waitedMs / 1000).toFixed(1);
   if (lease.slot === null) {
     out.write(`[heavy-slots] waited ${waited}s without a place; running ${name} anyway.\n`);
   } else if (lease.waitedMs >= WAIT_WORTH_SAYING_MS) {
     out.write(`[heavy-slots] waited ${waited}s for a place; ${name} runs in place ${lease.slot} of ${count}.\n`);
   }
-  const release = () => lease.release();
+  const release = () => {
+    pool?.leave();
+    lease.release();
+    leaveFolder();
+  };
   process.on('exit', release);
   try {
-    return await run({
-      ...env, ...shareOfMachine(env), ATLAS_HEAVY_LOCK_HELD: '1',
-      PATH: [CARGO_IN_TURN, env.PATH].filter(Boolean).join(path.delimiter), ...(alone ? { [IN_A_TURN]: '1' } : {}),
-    });
+    const code = await run({ ...env, ...shareOfMachine(env), ...pool?.env, ATLAS_HEAVY_LOCK_HELD: '1' });
+    if (code > STOPPED_FROM) pool?.renew();
+    return code;
   } finally {
     process.off('exit', release);
     release();

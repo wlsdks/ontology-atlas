@@ -9,7 +9,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  acquireSlot, commandName, compileTurn, heavyCommandLine, holdLock, leasePlan, listHolders, measuresTime, runHeavy, shareOfMachine, slotCount,
+  acquireSlot, commandName, heavyCommandLine, holdLock, leasePlan, listHolders, measuresTime, runHeavy, shareOfMachine, slotCount,
   whoLines,
 } from './heavy-slots.mjs';
 import { roomWatch } from './heavy-queue.mjs';
@@ -150,7 +150,6 @@ describe('who goes next', needsLockf, () => {
     turn.then(() => { if (!waits) reject(new Error('it did not wait')); }, reject);
   });
   const waitsForAPlace = (take, options) => startsToWait((onWait) => take({ ...options, onWait }));
-  const waitsToCompile = (env, options = {}) => startsToWait((says) => compileTurn({ name: 'cargo test', env, out: { write: says }, ...options }));
 
   it('lets waiters in by when they came', () => inScratch(async ({ take }) => {
     const first = await take({ count: 1, holder: holder('build') });
@@ -215,40 +214,41 @@ describe('who goes next', needsLockf, () => {
     assert.equal((await turn).slot, 2);
   }));
 
-  it('runs a step that measures time with no other, and with no Rust build', () => inScratch(async ({ directory, take }) => {
+  it('runs a step that measures time with no other', () => inScratch(async ({ take }) => {
     const beside = await take({ holder: holder('a') });
     const { turn: perf } = await waitsForAPlace(take, { holder: holder('perf'), alone: true });
     beside.release();
     const alone = await perf;
     const { turn: next } = await waitsForAPlace(take, { holder: holder('b') });
-    const { turn: build } = await waitsToCompile(leasing(directory));
     alone.release();
-    await next;
-    (await build).release();
+    assert.equal((await next).slot, 1);
   }));
 
-  it('compiles one at a time, and gives the turn back before the tests run', () => inScratch(async ({ directory }) => {
-    const env = leasing(directory);
-    const one = await compileTurn({ name: 'cargo test', target: '/a/target', env, out: quiet });
-    const { turn: other } = await waitsToCompile(env, { target: '/b/target' });
-    one.built();
-    (await other).release();
-    const { turn: same } = await waitsToCompile(env, { target: '/a/target', folderTellsMs: 20 });
+  it('goes on beside the whole step of an older checkout, but not beside one that measures time', () => inScratch(async ({ directory, take }) => {
+    const older = holdLock(path.join(directory, 'slot-0.lock'), { wait: false });
+    await older.ready;
+    const says = (command) => writeFileSync(path.join(directory, 'slot-0.json'), JSON.stringify(holder(command)));
+    says('cargo test');
+    const beside = await take({ holder: holder('a') });
+    assert.equal(beside.slot, 1);
+    says('playwright');
+    const { turn } = await waitsForAPlace(take, { holder: holder('b') });
+    const { turn: alone } = await waitsForAPlace(take, { holder: holder('perf'), alone: true });
+    older.release();
+    (await turn).release();
+    beside.release();
+    assert.equal((await alone).slot, 0);
+  }));
+
+  it('tells the one who finds no other at work, for it to fill the pool of jobs', () => inScratch(async ({ take }) => {
+    const told = [];
+    const onTaken = ({ isFirst }) => told.push(isFirst);
+    const one = await take({ holder: holder('a'), onTaken });
+    const two = await take({ holder: holder('b'), onTaken });
     one.release();
-    (await same).release();
-  }));
-
-  it('leaves a checkout from before the places its whole step, and is not overtaken by the next one', () => inScratch(async ({ directory }) => {
-    const first = holdLock(path.join(directory, 'slot-0.lock'), { wait: false });
-    assert.equal(await first.ready, true);
-    const { turn: build } = await waitsToCompile(leasing(directory));
-    const old = holdLock(path.join(directory, 'slot-0.lock'), { wait: true });
-    await once(old.child, 'spawn');
-    first.release();
-    assert.equal(await Promise.race([build.then(() => 'the line'), old.ready.then(() => 'the old one')]), 'the line');
-    (await build).release();
-    assert.equal(await old.ready, true);
-    old.release();
+    two.release();
+    await take({ holder: holder('c'), onTaken });
+    assert.deepEqual(told, [true, false, true]);
   }));
 });
 

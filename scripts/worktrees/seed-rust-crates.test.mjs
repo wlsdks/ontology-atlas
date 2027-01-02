@@ -249,7 +249,7 @@ describe('the post-checkout hook', onMac, () => {
   const SOURCE = path.resolve(import.meta.dirname, '../..');
   /** The hook and what the script imports, committed in the fixture so a new worktree carries them. */
   const CARRIED = [
-    '.githooks/post-checkout', 'scripts/worktrees/seed-rust-crates.mjs', 'scripts/worktrees/build-folder.mjs', 'scripts/lib/heavy-slots.mjs', 'scripts/lib/heavy-queue.mjs',
+    '.githooks/post-checkout', 'scripts/worktrees/seed-rust-crates.mjs', 'scripts/worktrees/build-folder.mjs', 'scripts/lib/heavy-slots.mjs', 'scripts/lib/heavy-queue.mjs', 'scripts/lib/build-jobs.mjs',
     'scripts/landing/bundle-branches.mjs', 'scripts/packaging/rust-mcp-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs',
   ];
   function carryHook() {

@@ -1,3 +1,0 @@
-#!/bin/sh
-# First on the PATH of a heavy step: `cargo`, which compiles in its turn.
-exec node "$(dirname "$0")/../cargo-turn.mjs" "$@"
