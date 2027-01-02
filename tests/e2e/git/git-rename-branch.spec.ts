@@ -47,6 +47,7 @@ test("a branch is renamed from its row and back, twice, and the open page goes w
     await page.keyboard.press("Enter");
     await expect(question).toHaveCount(0);
     await expect(notice).toContainText("Renamed: feat/login → feat/sign-in");
+    await expect(page.locator("body"), "the window went, and the focus did not go with it").not.toBeFocused();
     await expect(sideRow(page, "branch:feat/sign-in"), `round ${round}`).toHaveAttribute("aria-current", "true");
     await expect(page.getByTestId("git-place-head")).toContainText("feat/sign-in");
     await expect(sideRow(page, "branch:feat/login")).toHaveCount(0);
@@ -83,6 +84,8 @@ test("the checked-out branch is renamed from the list under it, and one another 
   await page.getByTestId("git-branch-press").click({ button: "right" });
   await page.getByTestId("git-menu-rename").click();
   await expect(page.getByTestId("git-rename-branch").getByRole("heading")).toHaveText("Rename main");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("git-branch-press")).toBeFocused();
   expect(repository.pressed).toEqual([]);
 });
 

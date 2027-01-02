@@ -208,12 +208,16 @@ export function GitPage({ search }: { search: GitSearch }) {
     goTo(CHANGES);
     intent.focus(() => page.current?.querySelector<HTMLElement>('[data-side="changes"] [data-row-index]'));
   };
-  /** The press goes with its card, so the focus goes to the branch. */
-  const onRenameBack = (name: string) => {
-    void branchActs.renameBack().then(() => {
-      const row = `[data-side="${CSS.escape(`branch:${name}`)}"] [data-row-index]`;
-      intent.focus(() => (document.activeElement === document.body ? (page.current?.querySelector<HTMLElement>(row) ?? page.current?.querySelector<HTMLElement>('[data-testid="git-branch-press"]')) : null), { preventScroll: true });
-    });
+  /** What was pressed may have gone with its card, its window or its list; then the first of these that is there has the focus. */
+  const focusIfLost = (...targets: string[]) => {
+    const there = () => targets.map((target) => page.current?.querySelector<HTMLElement>(target)).find(Boolean);
+    intent.focus(() => (document.activeElement === document.body ? there() : null), { preventScroll: true });
+  };
+  const rowOf = (branch: string) => `[data-side="${CSS.escape(`branch:${branch}`)}"] [data-row-index]`;
+  const BRANCH_PRESS = '[data-testid="git-branch-press"]';
+  const onRenameClosed = () => {
+    setToRename(null);
+    if (toRename !== null) focusIfLost('[data-testid="git-renamed-notice"] h2', rowOf(toRename.branch), BRANCH_PRESS);
   };
   const onActedInDocuments = useCallback(() => {
     forget();
@@ -389,7 +393,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       {stage === "ready" && standingFound !== null ? <FoundAsideNotice notice={standingFound} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={branchActs.closeFound} /> : null}
       {stage === "ready" && branchActs.mergeNotice !== null ? <MergeNoticeCard notice={branchActs.mergeNotice} onClose={branchActs.closeMergeNotice} /> : null}
       {stage === "ready" && branchActs.branchesNotice !== null ? <BranchesNoticeCard notice={branchActs.branchesNotice} canComeBack={branchActs.deletedBranches.length} isBusy={branchActs.running === "restoreBranches"} onUndo={() => void branchActs.restoreBranches()} onClose={branchActs.closeBranchesNotice} /> : null}
-      {stage === "ready" && branchActs.renamed?.isBack === false ? <RenamedNoticeCard notice={branchActs.renamed} isBusy={branchActs.running === "rename"} onUndo={() => onRenameBack(branchActs.renamed!.from)} onClose={branchActs.closeRenamed} /> : null}
+      {stage === "ready" && branchActs.renamed?.isBack === false ? <RenamedNoticeCard notice={branchActs.renamed} isBusy={branchActs.running === "rename"} onUndo={() => void branchActs.renameBack().then(() => focusIfLost(rowOf(branchActs.renamed!.from), BRANCH_PRESS))} onClose={branchActs.closeRenamed} /> : null}
       <LiveAnnouncer message={branchActs.renamed?.isBack ? t("rename.undone", { to: branchActs.renamed.to }) : ""} />
       {bar && (!bar.presses || origin !== null) && remote.open ? (
         <ConnectRemote
@@ -610,7 +614,7 @@ export function GitPage({ search }: { search: GitSearch }) {
       ) : null}
       <MergeQuestion vaultPath={vaultPath ?? ""} asked={merge.asked} onMerge={() => void merge.go()} onStop={merge.stop} onCancel={merge.cancel} onAgain={merge.again} onSee={branchActs.see} />
       <DeleteBranchesQuestion asked={branchActs.toDelete} isBusy={running !== null || branchActs.running !== null} onDelete={(branches) => void branchActs.deleteBranches(branches)} onCancel={() => branchActs.askDelete(null)} />
-      <RenameBranchQuestion asked={toRename} names={branchNames} wait={renameWaits === null ? null : t(`act.waits.${renameWaits}`)} isBusy={branchActs.running === "rename"} onRename={branchActs.rename} onClose={() => setToRename(null)} />
+      <RenameBranchQuestion asked={toRename} names={branchNames} wait={renameWaits === null ? null : t(`act.waits.${renameWaits}`)} isBusy={branchActs.running === "rename"} onRename={branchActs.rename} onClose={onRenameClosed} />
       <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={() => {
         const isForNew = branchActs.asked?.goal.kind === "create";
         branchActs.cancel();

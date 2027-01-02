@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useState, type Ref } from "react";
+import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { useTranslations } from "use-intl";
 
 import { useCommitName } from "@/features/commit-author";
@@ -12,6 +12,7 @@ import type { BranchesPast } from "../lib/branches-by-need";
 import { placeId, type GitPlace } from "../lib/git-place";
 import { commitAlone, lookedAt } from "../lib/looked-at";
 import { holderOf } from "../lib/tree/checked-out";
+import { withoutLanded } from "../lib/tree/open-branches";
 import { useGithubAnswer } from "../model/github/use-github";
 import { useFork } from "../model/use-fork";
 import { useBranchInks } from "../model/tree/use-branch-inks";
@@ -109,6 +110,9 @@ export function Repository({ ref, vaultPath, place, refs, past, agents, document
   /** The checked-out commit: until the files are read, as the repository names it. */
   const headNow = shown === null ? refs?.head.hash : shown.head;
   const tree = useBranchTree(vaultPath, { refs, acts });
+  const { read: treeRead } = tree;
+  const landedAs = past?.landedAs;
+  const openTree = useMemo(() => (treeRead === null || landedAs === undefined ? treeRead : withoutLanded(treeRead, landedAs)), [treeRead, landedAs]);
   const isTreeSettled = tree.read !== null || tree.isRefused;
   const isTreeLate = useDelayedVisible(place.kind === "branch" && !isTreeSettled, TREE_WAITED_FOR_MS);
   const commits = looked?.kind !== "commits" ? null : place.kind === "branch" ? { ...looked, heldBy: holderOf(tree.read?.tree ?? null, place.name) } : looked;
@@ -201,7 +205,7 @@ export function Repository({ ref, vaultPath, place, refs, past, agents, document
       key={id}
       vaultPath={vaultPath}
       of={isHere ? { id: null, head: headNow } : { id, head: commits === null ? undefined : commits.start }}
-      tree={isHere ? tree : null}
+      tree={isHere ? { ...tree, read: openTree } : null}
       agents={agents}
       fork={fork}
       isBranch={isHere ? shown?.branch != null : place.kind !== "worktree" || commits?.branch != null}

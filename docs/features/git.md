@@ -318,7 +318,8 @@ less often.
      commits the head names the commit it landed with, and a press opens it. None of them is
      offered for deletion, since their own commits are in no other branch, nor for a merge,
      which would bring the same changes again. Git is asked for each newest commit once, after
-     the counts, and again once the default branch moved. A later commit on the branch, or a
+     the counts, and again once the default branch moved. History draws no line for them, as it
+     draws the open branches. A later commit on the branch, or a
      revert of its work in the default branch, puts it back under *Not merged yet*.
 
   An empty group is not drawn. The counts come after the names, in one read of Git for
