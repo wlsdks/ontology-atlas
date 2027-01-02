@@ -114,6 +114,14 @@ it('shows each tool call as it starts and as it ends', async () => {
   expect(result.current.toolActivity).toMatchObject({ id: 'c1', phase: 'complete' });
 });
 
+it('keeps why a turn ended early until the next one starts', async () => {
+  const { result } = await start();
+  act(() => turnArgs().onEvent({ seq: 1, kind: 'notice', code: 'no-tool-call', round: 1, cap: 10 }));
+  expect(result.current.endedBy).toBe('no-tool-call');
+  act(() => { void result.current.run('again'); });
+  expect(result.current.endedBy).toBeNull();
+});
+
 async function start() {
   const hook = renderHook(() => useLocalCompile(args));
   act(() => { void hook.result.current.run('refresh wiki/records.md'); });
