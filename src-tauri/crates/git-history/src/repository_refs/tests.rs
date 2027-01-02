@@ -776,6 +776,31 @@ fn a_squashed_branch_names_the_commit_it_landed_as_and_open_work_names_none() {
 }
 
 #[test]
+fn work_that_a_revert_took_out_again_has_not_landed() {
+    let planted = Planted::new("refs-landed-reverted");
+    planted.git(&["config", "user.name", "Atlas test"]);
+    planted.git(&["config", "user.email", "test@example.com"]);
+    write(&planted, "note.md", "one\n");
+    commit(&planted, "first");
+    planted.git(&["switch", "-q", "-c", "work"]);
+    write(&planted, "a.md", "work\n");
+    commit(&planted, "a");
+    write(&planted, "note.md", "two\n");
+    let tip = commit(&planted, "b");
+    planted.git(&["switch", "-q", "main"]);
+    write(&planted, "other.md", "meanwhile\n");
+    commit(&planted, "meanwhile");
+    planted.git(&["merge", "-q", "--squash", "work"]);
+    let landing = commit(&planted, "work (#1)");
+    let told = |folder: &Path| landed(folder, &[&tip])["landed"]["tips"][0]["landedAs"].clone();
+    assert_eq!(told(&planted.work), json!(landing));
+    planted.git(&["revert", "--no-edit", &landing]);
+    assert_eq!(told(&planted.work), Value::Null);
+    planted.git(&["revert", "--no-edit", "HEAD"]);
+    assert_ne!(told(&planted.work), Value::Null);
+}
+
+#[test]
 fn without_a_default_branch_or_a_repository_nothing_landed() {
     let planted = Planted::new("refs-landed-none");
     commit(&planted, "first");

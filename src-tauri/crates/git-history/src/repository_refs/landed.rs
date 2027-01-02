@@ -1,5 +1,6 @@
 //! Which branches the default branch has as other commits, as a squash or a rebase on a server leaves them.
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use atlas_contract::{Budget, wire};
@@ -51,7 +52,10 @@ pub(crate) fn landed_tips<'a>(
     let looking = Budget::of(limit.min(budget.left().unwrap_or_default()));
     let landed = |tip: &str| {
         let landed_as = match work_in_base(&repo_root, &common, base, tip, None, &looking) {
-            Ok(InMain::AsOtherCommits(of_main)) => Some(of_main.commit),
+            Ok(InMain::AsOtherCommits(of_main)) => {
+                let is_gone = is_taken_back(&git, base, tip, &of_main.commit)?;
+                (!is_gone).then_some(of_main.commit)
+            }
             Ok(InMain::NotSeen | InMain::NothingOfItsOwn) => None,
             Ok(InMain::Merged(_) | InMain::NotKnown) | Err(_) => return None,
         };
@@ -63,4 +67,34 @@ pub(crate) fn landed_tips<'a>(
         tips: tips.collect(),
         base: base.to_string(),
     }))
+}
+
+/// Whether the default branch has every file of the work again as it was before `landing`, or as it was
+/// where the two parted: a revert, after which the work is not in it. `None` where Git does not say.
+fn is_taken_back(git: &Asked<'_>, base: &str, tip: &str, landing: &str) -> Option<bool> {
+    let changed = |range: &str| {
+        let args = [
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--no-ext-diff",
+            range,
+            "--",
+        ];
+        let names = git.answer(&args, None).ok()??;
+        let names = names.split_terminator('\0').map(str::to_string);
+        Some(names.collect::<HashSet<String>>())
+    };
+    let own = changed(&format!("{base}...{tip}"))?;
+    let since_they_parted = changed(&format!("{tip}...{base}"))?;
+    // The first commit of a history has none before it.
+    let since_it_landed = changed(&format!("{landing}^..{base}"));
+    let is_as_before = |name: &String| {
+        let was_before = since_it_landed
+            .as_ref()
+            .is_some_and(|it| !it.contains(name));
+        was_before || !since_they_parted.contains(name)
+    };
+    Some(own.iter().all(is_as_before))
 }
