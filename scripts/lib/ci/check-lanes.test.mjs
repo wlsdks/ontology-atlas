@@ -9,7 +9,7 @@ import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { lanesOf, runLanes } from './check-lanes.mjs';
+import { lanesOf, runLanes, signalOnce } from './check-lanes.mjs';
 
 const row = (command, more = {}) => ({ command, ...more });
 
@@ -64,6 +64,20 @@ describe('runLanes', () => {
     const ran = runLanes(1, { write() {}, start: () => one });
     await ends(one, null);
     assert.equal(await ran, 1);
+  });
+});
+
+describe('the signal that ends lanes', () => {
+  it('goes once to a lane that still runs, and never to one that ended', () => {
+    const slow = { pid: 11, exitCode: null, signalCode: null };
+    const lanes = [slow, { pid: 12, exitCode: 0, signalCode: null }, { pid: 13, exitCode: null, signalCode: 'SIGTERM' }];
+    const sent = [];
+    const end = signalOnce(lanes, (to, signal) => sent.push([to, signal]));
+    end('SIGTERM');
+    lanes.push({ pid: 14, exitCode: null, signalCode: null });
+    end('SIGTERM');
+    end('SIGINT');
+    assert.deepEqual(sent, [[-11, 'SIGTERM'], [-14, 'SIGTERM'], [-11, 'SIGINT'], [-14, 'SIGINT']]);
   });
 });
 

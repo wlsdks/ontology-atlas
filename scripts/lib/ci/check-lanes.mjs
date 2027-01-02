@@ -58,12 +58,25 @@ export async function runLanes(count, { write, start }) {
   return ends.find(({ code }) => code !== 0)?.code ?? 0;
 }
 
+/** Sends a signal to each lane that still runs, with what it runs, and the same signal never twice. */
+export function signalOnce(lanes, kill = process.kill) {
+  const told = new Set();
+  return (signal) => {
+    for (const { pid, exitCode, signalCode } of lanes) {
+      // The number of a lane that ended may belong to a stranger by now.
+      if (exitCode !== null || signalCode !== null || told.has(`${pid} ${signal}`)) continue;
+      told.add(`${pid} ${signal}`);
+      try { kill(-pid, signal); } catch { /* it just ended */ }
+    }
+  };
+}
+
 /**
  * Ends every lane, with what it runs, when this process is told to stop or when the run that started it is
  * gone: that run waits without hearing a signal, so it dies and cannot pass one on.
  */
 function endWithTheRun(lanes) {
-  const end = (signal) => { for (const { pid } of lanes) try { process.kill(-pid, signal); } catch { /* it ended */ } };
+  const end = signalOnce(lanes);
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => end(signal));
   const run = process.ppid;
   setInterval(() => { if (process.ppid !== run) end('SIGTERM'); }, 500).unref();

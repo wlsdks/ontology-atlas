@@ -87,7 +87,7 @@ const buildJobs = (env) => Number(env.CARGO_BUILD_JOBS) || Math.max(2, Math.floo
 
 /** What the tests of a Rust step use, by the use of the whole computer, which is hardly less than its share of the compile jobs. */
 const RUST_TESTS_NEED = 5;
-const isRust = (command) => /\bcargo\b|\brust:/.test(command);
+const isRust = (command) => /\bcargo\b|\brust:|\bmcp:build|build-mcp-binary/.test(command);
 const needsOf = (command) => (isRust(command) ? RUST_TESTS_NEED : Math.floor(availableParallelism() / PARTS));
 
 /** A browser or timing step measures frames, so it keeps the priority of ordinary work. */
