@@ -107,7 +107,7 @@ impl Reads {
         reasons.truncate(REASONS);
         let oldest = reasons.last().map(|one| one.commit.clone());
         let moves = oldest.map_or(MovesOf::AllHistory, MovesOf::CommitsAfter);
-        let Some(told) = self.told_at_parts(asked, map, concepts, &reasons, moves)? else {
+        let Some(at_parts) = self.told_at_parts(asked, map, concepts, &reasons, moves)? else {
             return Ok(WikiRecentOutput::MapMoved);
         };
         let folders = match map {
@@ -119,7 +119,7 @@ impl Reads {
             Moment::parse(committed_at).map(|at| day_of(at, minutes_east))
         };
         Ok(WikiRecentOutput::Read {
-            recent: once_for_each_part(told, day_at),
+            recent: once_for_each_part(at_parts.told, day_at),
             folders,
             is_cut: !asked.at.cut().is_empty(),
         })

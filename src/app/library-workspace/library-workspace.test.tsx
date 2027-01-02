@@ -3,7 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../messages/en.json';
-import type { RecentChange, WikiChange, WikiFindOutput, WikiPartOutput, WikiRecentOutput } from '@/shared/contract/wiki';
+import type { RecentChange, WikiChange, WikiFindInput, WikiFindOutput, WikiPartOutput, WikiRecentOutput } from '@/shared/contract/wiki';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { librarySearch } from '@/shared/lib/navigation/screen-searches';
 import { writeLibraryIndexSegment } from '@/shared/lib/preferences/library-preferences';
@@ -33,8 +33,9 @@ const PART: WikiPartOutput = {
   reasons: [change('a', 'Count the till')], repairs: [change('b', 'Take a coin')], rest: [change('c', 'Tidy', { lead: '', paragraphs: [] })], restCount: 1, isCut: false,
 };
 
-function git(recent: () => WikiRecentOutput, part: () => WikiPartOutput = () => PART) {
-  const wiki_find = (): WikiFindOutput => ({ kind: 'read', found: [recentOf('src/door', change('e', 'Oil the hinge'))] });
+const HINGE = recentOf('src/door', change('e', 'Oil the hinge'));
+type Find = (input: WikiFindInput) => WikiFindOutput | Promise<WikiFindOutput>;
+function git(recent: () => WikiRecentOutput, part: () => WikiPartOutput = () => PART, wiki_find: Find = () => ({ kind: 'read', found: [HINGE], mayMissMoved: false })) {
   invoke.now = invokeOf({ wiki_recent: () => recent(), wiki_part: () => part(), wiki_find });
 }
 const TWO: WikiRecentOutput = { kind: 'read', recent: [recentOf('src/pay', change('a', 'Count the till')), recentOf('src/door', change('d', 'Hang a door'))], folders: FOLDERS, isCut: false };
@@ -106,6 +107,59 @@ describe('the Wiki that work writes', () => {
     const row = await screen.findByTestId('wiki-found-row');
     expect(row.textContent).toContain('Oil the hinge');
     expect(row.getAttribute('href')).toContain(hash('e'));
+  });
+
+  it('puts no late answer of the words before into the list of the words typed since', async () => {
+    const answers = new Map<string, (found: RecentChange[]) => void>();
+    git(() => TWO, undefined, ({ words, movedFiles }) => new Promise((resolve) => {
+      answers.set(`${words} ${movedFiles}`, (found) => resolve({ kind: 'read', found, mayMissMoved: movedFiles === 'as-known' }));
+    }));
+    await show();
+    await screen.findByTestId('wiki-recent');
+    const type = async (words: string) => {
+      fireEvent.change(screen.getByTestId('wiki-find'), { target: { value: words } });
+      await waitFor(() => expect(answers.has(`${words} as-known`)).toBe(true));
+    };
+    const answer = async (asked: string, found: RecentChange[]) => {
+      await waitFor(() => expect(answers.has(asked)).toBe(true));
+      await act(async () => answers.get(asked)!(found));
+    };
+    const titles = () => screen.queryAllByTestId('wiki-found-row').map((row) => row.textContent);
+    const ofCoins = [expect.stringContaining('Take a coin')];
+    await type('oil');
+    await type('hinge');
+    await answer('hinge as-known', [HINGE]);
+    await type('coin');
+    expect(titles()).toEqual([]);
+    await answer('coin as-known', [recentOf('src/pay', change('b', 'Take a coin'))]);
+    expect(titles()).toEqual(ofCoins);
+    await answer('oil as-known', [HINGE]);
+    expect(titles()).toEqual(ofCoins);
+    await answer('hinge all', [HINGE]);
+    expect(titles()).toEqual(ofCoins);
+    expect(screen.getByTestId('wiki-found').textContent).toBe('Looking through the commits');
+  });
+
+  it.each([{ atOnce: [HINGE] }, { atOnce: [] }])('shows $atOnce.length reasons at once, adds those of moved files at the end, and says until then that it still looks', async ({ atOnce }) => {
+    let tellAll = (_: WikiFindOutput) => {};
+    const asked: string[] = [];
+    git(() => TWO, undefined, ({ movedFiles }) => {
+      asked.push(movedFiles);
+      return movedFiles === 'all' ? new Promise<WikiFindOutput>((resolve) => (tellAll = resolve)) : { kind: 'read', found: atOnce, mayMissMoved: true };
+    });
+    await show();
+    await screen.findByTestId('wiki-recent');
+    fireEvent.change(screen.getByTestId('wiki-find'), { target: { value: 'hinge' } });
+    const titles = () => screen.queryAllByTestId('wiki-found-row').map((row) => row.textContent);
+    await waitFor(() => expect(asked).toEqual(['as-known', 'all']));
+    await waitFor(() => expect(titles()).toHaveLength(atOnce.length));
+    expect(screen.getByTestId('wiki-found').textContent).toBe('Looking through the commits');
+    const moved = recentOf('src/pay', change('f', 'Count the hinges'));
+    await act(async () => tellAll({ kind: 'read', found: [...atOnce, moved], mayMissMoved: false }));
+    expect(titles().at(-1)).toContain('Count the hinges');
+    expect(titles()).toHaveLength(atOnce.length + 1);
+    expect(screen.queryByTestId('wiki-finding-more')).toBeNull();
+    expect(screen.getByTestId('wiki-found').textContent).toBe(`${atOnce.length + 1} found`);
   });
 
   it('opens a change that no reason names before the others like it, and brings it to where it is seen', async () => {

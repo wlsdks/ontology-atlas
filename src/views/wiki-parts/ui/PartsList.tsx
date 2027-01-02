@@ -41,6 +41,8 @@ interface PartsListProps {
 const NONE_TURNED: ReadonlyMap<string, boolean> = new Map();
 
 /** The parts of the code as folders that fold, with what changed last above them, and the written pages and sources below. */
+const FOUND_NOTE = 'px-2.5 pb-1 pt-2 text-body leading-body text-[color:var(--color-text-tertiary)]';
+
 export function PartsList({ parts, documents, root, map, opened, onOpenChange }: PartsListProps) {
   const t = useTranslations('wikiParts.list');
   // By the open folder, which is known before its code is.
@@ -59,9 +61,8 @@ export function PartsList({ parts, documents, root, map, opened, onOpenChange }:
   }, [root, opened, tree, holders, turned, setTurned]);
   const found = useMemo(() => findInWiki(query, { parts: [...parts], ...documents }), [query, parts, documents]);
   const concepts = useMemo(() => parts.flatMap(({ key, place }) => (place.kind === 'concept' ? [key] : [])), [parts]);
-  const { value: reasons, hasFailed } = useFoundReasons(root, map, concepts, query);
+  const { reasons, isLooking } = useFoundReasons(root, map, concepts, query);
   const foundCount = found ? found.parts.length + (reasons?.length ?? 0) + found.pages.length + found.sources.length : 0;
-  const isLooking = reasons === undefined && !hasFailed;
   const names = useMemo(() => new Map(parts.map(({ key, name }) => [key, name])), [parts]);
   const isFinding = found !== null;
   const scroller = useRef<HTMLDivElement>(null);
@@ -106,11 +107,12 @@ export function PartsList({ parts, documents, root, map, opened, onOpenChange }:
       <div ref={scroller} data-testid="wiki-rows" style={scrollEdgeMask(edges)} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pl-2">
         {found ? (
           <>
-            <p role="status" data-testid="wiki-found" className={foundCount === 0 || reasons === undefined ? 'px-2.5 pb-1 pt-2 text-body leading-body text-[color:var(--color-text-tertiary)]' : 'sr-only'}>
+            <p role="status" data-testid="wiki-found" className={foundCount === 0 || reasons === undefined ? FOUND_NOTE : 'sr-only'}>
               {isLooking ? t('finding') : reasons === undefined ? t('findFailed') : t('found', { count: foundCount })}
             </p>
             <FoundRows name={t('parts')} rows={found.parts.map(({ key, name, groupName }) => ({ key, name, detail: groupName, search: { part: key } }))} />
             <FoundRows name={t('reasons')} rows={(reasons ?? []).map(({ part, change }) => ({ key: change.commit, name: change.title, detail: names.get(keyOfPlace(part)) ?? keyOfPlace(part), search: { part: keyOfPlace(part), change: change.commit }, onOpen: () => onOpenChange(keyOfPlace(part), change.commit) }))} />
+            {isLooking && reasons !== undefined && foundCount > 0 ? <p aria-hidden data-testid="wiki-finding-more" className={FOUND_NOTE}>{t('finding')}</p> : null}
             <FoundRows name={t('pages')} rows={found.pages.map(({ slug, title }) => ({ key: slug, name: title, detail: '', search: { tab: 'wiki', page: slug } }))} />
             <FoundRows name={t('sources')} rows={found.sources.map(({ path, name }) => ({ key: path, name, detail: '', search: { tab: 'sources', source: path } }))} />
           </>

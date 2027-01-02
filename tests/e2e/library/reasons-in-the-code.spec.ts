@@ -36,7 +36,7 @@ async function openWiki(page: Page, width = 1440, isAnswered?: Promise<void>) {
       return { kind: "read", recent, folders: [], isCut: false };
     },
     wiki_part: () => ({ kind: "read", lines: 940, filesUnread: 0, reasons: REASONS, repairs: REPAIRS, rest: REST, restCount: REST.length, isCut: false }),
-    wiki_find: ({ words }) => ({ kind: "read", found: words === "coupon" ? [{ part, change: REPAIRS[0]! }] : [] }),
+    wiki_find: ({ words }) => ({ kind: "read", found: words === "coupon" ? [{ part, change: REPAIRS[0]! }] : [], mayMissMoved: false }),
   });
   await openMapOnApp(page, "/en/topology/?guides=off");
   await page.getByTestId("app-nav-rail-item-library").click();

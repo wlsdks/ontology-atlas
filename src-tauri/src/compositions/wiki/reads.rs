@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
 use atlas_contract::{Budget, Late};
@@ -30,7 +30,7 @@ const LONGEST_LOOK_FOR_MOVES: Duration = Duration::from_secs(5);
 pub(crate) struct Reads {
     pub(super) needs: Arc<Needs>,
     kept: Arc<Mutex<Kept>>,
-    /// Is held while the history is read, so that a second search waits for it and reads none.
+    /// Is held while the history is read, so that it is read once.
     moves: Arc<Mutex<Option<KeptMoves>>>,
 }
 
@@ -39,8 +39,32 @@ pub(crate) struct Reads {
 pub(super) enum MovesOf {
     /// Read once and carried on from commit to commit.
     AllHistory,
+    /// What was read of it so far, which makes nobody wait.
+    HistoryAsRead,
     /// A few, read each time.
     CommitsAfter(CommitId),
+}
+
+/// The moves that are known, and whether they are all that were asked for.
+pub(super) struct KnownMoves {
+    pub(super) moves: Arc<Moves>,
+    pub(super) are_all: bool,
+}
+
+impl KnownMoves {
+    pub(super) fn all(moves: Arc<Moves>) -> Self {
+        Self {
+            moves,
+            are_all: true,
+        }
+    }
+
+    fn none() -> Self {
+        Self {
+            moves: Arc::default(),
+            are_all: false,
+        }
+    }
 }
 
 /// What the whole history of a repository moved, up to one commit.
@@ -79,6 +103,13 @@ pub(super) struct Held {
     top: PathBuf,
     commit: CommitId,
     cut: HashSet<CommitId>,
+}
+
+impl Held {
+    /// The same repository with as much of its history, at this commit or another.
+    fn continues_as(&self, later: &Self) -> bool {
+        self.top == later.top && self.cut == later.cut
+    }
 }
 
 /// The repository a call is about, as it stood when the call came.
@@ -185,11 +216,29 @@ impl Reads {
     }
 
     /// None where Git cannot tell them in time: what it is asked for then stands at the files it can find.
-    pub(super) fn moves(&self, asked: &Asked, of: MovesOf) -> Arc<Moves> {
+    pub(super) fn moves(&self, asked: &Asked, of: MovesOf) -> KnownMoves {
         let until = Some(Instant::now() + LONGEST_LOOK_FOR_MOVES);
         ending_by(until, || match of {
-            MovesOf::AllHistory => self.all_moves(asked),
-            MovesOf::CommitsAfter(older) => told_moves(Moves::between(&asked.at, Some(&older))),
+            MovesOf::HistoryAsRead => self.moves_read_so_far(asked),
+            MovesOf::AllHistory => KnownMoves::all(self.all_moves(asked)),
+            MovesOf::CommitsAfter(older) => {
+                KnownMoves::all(told_moves(Moves::between(&asked.at, Some(&older))))
+            }
+        })
+    }
+
+    /// Those up to an earlier commit serve too: what they leave out is found once all are read.
+    fn moves_read_so_far(&self, asked: &Asked) -> KnownMoves {
+        let held = asked.held();
+        let kept = match self.moves.try_lock() {
+            Ok(kept) => kept,
+            Err(TryLockError::Poisoned(kept)) => kept.into_inner(),
+            Err(TryLockError::WouldBlock) => return KnownMoves::none(),
+        };
+        let of_this = kept.as_ref().filter(|one| one.held.continues_as(&held));
+        of_this.map_or_else(KnownMoves::none, |one| KnownMoves {
+            moves: Arc::clone(&one.moves),
+            are_all: one.held == held,
         })
     }
 
@@ -197,7 +246,7 @@ impl Reads {
         let held = asked.held();
         let mut kept = self.moves.lock().unwrap_or_else(PoisonError::into_inner);
         let before = kept.take();
-        let before = before.filter(|one| one.held.top == held.top && one.held.cut == held.cut);
+        let before = before.filter(|one| one.held.continues_as(&held));
         let moves = match before {
             Some(before) if before.held == held => before.moves,
             // Of a branch that was left or written anew some stay that this one never had, which do no harm.

@@ -32,6 +32,11 @@ export type Count = number;
  */
 export type Moment = string;
 
+/**
+ * How a file that moved is looked for. The first look at the moves of a whole history takes seconds.
+ */
+export type MovedFiles = "as-known" | "all";
+
 export type PartNamed = { "kind": "concept", slug: string, map: AskedMap, } | { "kind": "folder", path: string, };
 
 export type RecentChange = { part: WikiPlace, change: WikiChange, };
@@ -75,9 +80,13 @@ map?: AskedMap | null,
 /**
  * The concepts that are parts, by their slugs.
  */
-concepts: Array<string>, words: string, };
+concepts: Array<string>, words: string, movedFiles: MovedFiles, };
 
-export type WikiFindOutput = { "kind": "read", found: Array<RecentChange>, } | { "kind": "map-moved" } | { "kind": "unread", why: WikiUnread, };
+export type WikiFindOutput = { "kind": "read", found: Array<RecentChange>,
+/**
+ * Not all files that moved are known yet: with `MovedFiles::All` there may be more.
+ */
+mayMissMoved: boolean, } | { "kind": "map-moved" } | { "kind": "unread", why: WikiUnread, };
 
 export type WikiPartInput = {
 /**

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use hardened_git::{CommitId, GitReadError, RepoPath};
 use standing_reasons::{FilesNow, RecentReason, folder_of, left_of};
 
-use super::reads::{Asked, MovesOf, Reads};
+use super::reads::{Asked, KnownMoves, MovesOf, Reads};
 use super::row::{RecentChange, WikiChange, WikiPlace};
 use crate::compositions::work_changes::operations::AskedMap;
 
@@ -22,6 +22,13 @@ pub(super) struct Told {
     pub(super) change: RecentChange,
     /// No file it stands in has the name that the commit knew.
     pub(super) is_by_moves_alone: bool,
+}
+
+/// The reasons that still stand.
+pub(super) struct ToldAtParts {
+    pub(super) told: Vec<Told>,
+    /// A file that a commit names is gone, and not all that moved is known.
+    pub(super) may_miss_moved: bool,
 }
 
 impl Told {
@@ -43,9 +50,15 @@ impl Reads {
         concepts: &[String],
         said: &[RecentReason],
         moves: MovesOf,
-    ) -> Result<Option<Vec<Told>>, GitReadError> {
+    ) -> Result<Option<ToldAtParts>, GitReadError> {
         let now = FilesNow::of(&asked.at)?;
-        let reasons = &self.by_the_names_of_today(asked, said, &now, moves);
+        let known = if said.iter().any(|one| one.misses_a_file(&now)) {
+            self.moves(asked, moves)
+        } else {
+            KnownMoves::all(Arc::default())
+        };
+        let names_of_today = |one: RecentReason| one.by_the_names_of(&now, &known.moves);
+        let reasons = &said.iter().cloned().map(names_of_today).collect::<Vec<_>>();
         let parts = match map {
             Some(map) => match self.concepts_of(asked, map, concepts, reasons) {
                 Some(parts) => parts,
@@ -79,25 +92,10 @@ impl Reads {
         let mut told: Vec<Told> = told.collect();
         told.sort_by_key(|one| (one.reason, Reverse(one.lines())));
         told.dedup_by_key(|one| one.reason);
-        Ok(Some(told))
-    }
-
-    fn by_the_names_of_today(
-        &self,
-        asked: &Asked,
-        reasons: &[RecentReason],
-        now: &FilesNow,
-        moves: MovesOf,
-    ) -> Vec<RecentReason> {
-        let moves = if reasons.iter().any(|one| one.misses_a_file(now)) {
-            self.moves(asked, moves)
-        } else {
-            Arc::default()
-        };
-        let reasons = reasons.iter().cloned();
-        reasons
-            .map(|one| one.by_the_names_of(now, &moves))
-            .collect()
+        Ok(Some(ToldAtParts {
+            told,
+            may_miss_moved: !known.are_all,
+        }))
     }
 
     /// `None` when the map is not held as the page knows it.

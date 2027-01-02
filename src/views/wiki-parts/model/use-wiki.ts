@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
-import type { AskedMap, RecentChange, WikiPartOutput, WikiPlace, WikiRecentOutput } from '@/shared/contract/wiki';
+import type { AskedMap, MovedFiles, RecentChange, WikiPartOutput, WikiPlace, WikiRecentOutput } from '@/shared/contract/wiki';
 import { call } from '@/shared/lib/atlas-client/call';
 import type { LiveFact } from '@/shared/lib/live-fact/live-facts';
 import { useLiveFact } from '@/shared/lib/live-fact/use-live-fact';
 import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 import { keyOfPlace } from './parts';
 
@@ -58,20 +59,42 @@ export function useWikiPart(repositoryPath: string, map: AskedMap | null, place:
 
 /** The person has stopped typing. */
 const TYPED_MS = 250;
-const NOTHING: LiveFact<readonly RecentChange[]> = { value: [], isOld: false, hasFailed: false };
+const NOTHING: FoundReasons = { reasons: [], isLooking: false };
 
-/** Every reason with `query` in it that still stands, from the whole history; no `value` while it is looked for. */
-export function useFoundReasons(repositoryPath: string | null, map: AskedMap | null, concepts: readonly string[], query: string): Pick<LiveFact<readonly RecentChange[]>, 'value' | 'hasFailed'> {
+/** `reasons` are `undefined` while nothing is known of them, and while `isLooking` there may be more. */
+export interface FoundReasons {
+  reasons: readonly RecentChange[] | undefined;
+  isLooking: boolean;
+}
+
+/**
+ * Every reason with `query` in it that still stands, from the whole history. Those of files that moved may come later,
+ * at the end.
+ */
+export function useFoundReasons(repositoryPath: string | null, map: AskedMap | null, concepts: readonly string[], query: string): FoundReasons {
   const typed = query.trim();
   const words = useDebounced(typed, TYPED_MS);
   const isAsked = repositoryPath !== null && words !== '';
-  const answer = useLiveFact<readonly RecentChange[]>(isAsked ? { name: JSON.stringify(['wiki find', words]), repository: repositoryPath, everyMs: FOUND_EVERY_MS } : null, async () => {
-    const reply = await call('wiki_find', { repositoryPath: repositoryPath!, map, concepts, words });
-    if (reply.kind === 'failed') throw new Error(reply.failure.code);
-    const told = settled(reply.value);
-    if (told.kind === 'unread') throw new Error(told.why);
-    return told.found;
+  const name = JSON.stringify([repositoryPath, words]);
+  const latestName = useLatestRef(name);
+  const [soFar, setSoFar] = useState<{ name: string; found: readonly RecentChange[] } | null>(null);
+  const { value, hasFailed } = useLiveFact<readonly RecentChange[]>(isAsked ? { name: JSON.stringify(['wiki find', words]), repository: repositoryPath, everyMs: FOUND_EVERY_MS } : null, async () => {
+    const find = async (movedFiles: MovedFiles) => {
+      const reply = await call('wiki_find', { repositoryPath: repositoryPath!, map, concepts, words, movedFiles });
+      if (reply.kind === 'failed') throw new Error(reply.failure.code);
+      const told = settled(reply.value);
+      if (told.kind === 'unread') throw new Error(told.why);
+      return told;
+    };
+    const atOnce = await find('as-known');
+    if (!atOnce.mayMissMoved) return atOnce.found;
+    if (latestName.current === name) setSoFar({ name, found: atOnce.found });
+    return (await find('all')).found;
   });
   if (typed === '' || repositoryPath === null) return NOTHING;
-  return typed === words ? answer : { value: undefined, hasFailed: false };
+  if (typed !== words) return { reasons: undefined, isLooking: true };
+  const shownSoFar = soFar?.name === name ? soFar.found : undefined;
+  // Nothing at first and a failure after it is no answer that there is nothing.
+  const reasons = value ?? (hasFailed && shownSoFar?.length === 0 ? undefined : shownSoFar);
+  return { reasons, isLooking: value === undefined && !hasFailed };
 }
