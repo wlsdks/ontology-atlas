@@ -61,6 +61,15 @@ describe('the checks of a session', () => {
     expect(of(read(over, 9, [step(0, 7), step(8, 8.5, { words: 'pnpm lint', kind: 'lint' })], [])).handingOver).toBeNull();
   });
 
+  it('end with their process, and how is told once the step says it', () => {
+    const running = read(NO_CHECKS, 7, [step(0, null)], [command(0, 6, waits(0, 6))]);
+    const gone = read(running, 8, [step(0, null)], []);
+    expect(of(gone)).toMatchObject({ running: [], ended: [{ outcome: 'ended', endedAtMs: at(8) }], handingOver: { cores: 6 } });
+    const still = read(gone, 8.1, [step(0, null)], []);
+    expect(of(still)).toMatchObject({ running: [], ended: [{ outcome: 'ended' }] });
+    expect(of(read(still, 8.2, [step(0, 7.9, { failed: true })], [])).ended).toMatchObject([{ outcome: 'failed', waitedMs: 6 * MIN, endedAtMs: at(7.9) }]);
+  });
+
   it('are said to wait by nobody once the programs are read no more', () => {
     const waiting = read(NO_CHECKS, 5, [step(0, null)], [command(0, 0, waits(0))]);
     expect(of(withoutPrograms(waiting)).running[0]).toMatchObject({ isWaiting: false, waitedFromMs: null, cores: null });
