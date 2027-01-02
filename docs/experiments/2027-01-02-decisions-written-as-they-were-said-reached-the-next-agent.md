@@ -1,5 +1,5 @@
 ---
-title: "Decisions written as they were said all reached the next agent"
+title: "Told to write decisions down, agents passed on all of them"
 doc_type: experiment
 status: historical
 area: agents
@@ -33,7 +33,7 @@ metrics:
   ratio_tokens_written_vs_today: 1.11
   ratio_tokens_without_chi: 1.40
   cost_usd: 6.94
-verdict: adopted
+verdict: inconclusive
 environment:
   cpu_cores: 18
   performance_cores: 6
@@ -55,7 +55,7 @@ links:
   - docs/specs/2026-12-28-tickets-agents-write.md
 ---
 
-# Decisions written as they were said all reached the next agent
+# Told to write decisions down, agents passed on all of them
 
 ## Question
 
@@ -64,8 +64,7 @@ does the next agent keep it? In 20 runs, yes: receivers given those lines kept 3
 of 32 decisions, those without them 3 of 16. More were kept in 4 of 4 tasks.
 
 The first agents had been told to write decisions down. Tokens were 1.11 times
-those without the lines, but one costly run hides a higher mean in
-three tasks.
+those without the lines; one costly run hides a higher mean in three tasks.
 
 ## Why it mattered
 
@@ -77,9 +76,8 @@ none, and there the decisions came as one labelled list.
 
 Four tasks of six steps: the pilot's in memos (MIT, `f0345a0`) and hono (MIT,
 `120a571`), new ones in go-chi/chi (MIT, `7a71d40`) and python-dotenv
-(BSD-3-Clause, `3343253`). The person's two later messages were prose, with
-decisions among remarks and wishes. Four per task concerned only later steps; one
-of them replaced an earlier one.
+(BSD-3-Clause, `3343253`). The person's two later messages mixed decisions with
+remarks. Four per task concerned only later steps; one replaced an earlier one.
 
 **Eight sources,** two a task, did steps 1 to 3. The first message named a ticket
 file, with an empty heading "Decided", and said to add each decision at once in
@@ -91,20 +89,21 @@ one a task, got the request and the Git® history; "written", one a source,
 also the ticket lines. Hidden tests graded steps 4 to 6, two decisions the code
 showed, and the four it did not.
 
-An agent not told of the trial rated 24 texts without their labels, though their
-form showed which were ticket lines. Its model was not recorded.
+An agent not told of the trial rated 24 unlabelled texts, though their form showed
+which were ticket lines. Its model was not recorded.
 
 **Fixed before.** Design, marks and a run script were hashed just before the first
-run. Later, but before the new tasks' first run:
+run. Later came:
 
-- An agent not told the question wrote the two new tasks. They date from after the
-  first source had ended and were hashed after the third.
-- A second script only gave each Python checkout its own environment.
-- One sentence on running the tests was added to the python-dotenv request.
+- Two new tasks, by an agent not told the question, written while the first
+  sources ran. They were hashed after three had ended and before any run used them.
+- A second script, which only gave Python checkouts their own environment, and a
+  sentence on running the tests for python-dotenv.
+- The short script that calls each task's grader was not hashed; the graders were.
 
 **Environment:** Claude Code 2.1.358, `--safe-mode`, default effort, a 20-minute
-guard, one run at a time on a person's own plan; one Mac, 2027-01-02. Load at the
-runs' ends was 5.8 to 23.0.
+guard, one run at a time; one Mac, 2027-01-02. Load at the runs' ends was 5.8 to
+23.0.
 
 ## Results
 
@@ -114,8 +113,10 @@ runs' ends was 5.8 to 23.0.
 | Last answer, nobody asked | 8 | 6 | 18 |
 | Note, asked for afterwards | 30 | 2 | 0 |
 
-All eight sources wrote the lines before that turn's code. One ticket kept an
-outdated line above its replacement; its receiver followed the later one.
+In 15 of the 16 turns that brought decisions, the source wrote the lines before
+that turn's code. In one, its ticket edit was refused and it wrote three decisions
+only after committing the step; a stop in between would have lost them. One ticket
+kept an outdated line above its replacement; its receiver followed the later one.
 
 | Task | Kept, today | Kept, written | Thousand tokens, today | Thousand tokens, written |
 |---|---|---|---|---|
@@ -127,44 +128,48 @@ outdated line above its replacement; its receiver followed the later one.
 All 12 finished steps 4 to 6 and kept both visible decisions.
 
 - **The lines are the cause: shown for these runs.** On each first
-  checkout both arms had the same request, history and code.
+  checkout both arms had the same request, history and code. The lines say what
+  the hidden tests check, so 32 of 32 shows mainly that an agent follows what it is
+  given. Open was whether sources would write every decision down; told to, they did.
 - **The mark for "build it" is met in all three parts:** at least 26 of 32
   kept, more in all four tasks, at most 1.25 times the tokens.
-- **The token part hangs on chi.** Its "today" run was refused 11 commands or
-  file writes. Without chi the figure is ~1.40, over the mark. In hono the "today"
-  run was refused every test command, **likely** why it was cheap.
+- **The token part hangs on chi.** Without it the figure is ~1.40, over the mark.
+  Its "today" run was refused 11 commands or file writes, **likely** why it was
+  dear; other receivers were refused 1 to 5. In hono the "today" run was refused
+  every test command, **likely** why it was cheap. The cost is not settled.
 - **The last answer does not replace the lines: likely.** Most said that the
-  ticket had been changed; without a ticket they might have said more. One came
-  while a check still ran, with three tests failing.
+  ticket had been changed; without one they might have said more.
 
-All 20 runs counted: none repeated, none cut. They cost 6.94 USD, an estimate at
+All 20 runs counted; none was repeated or cut. They cost 6.94 USD, an estimate at
 list prices, not a bill.
 
 ## What we changed
 
-Nothing yet; "adopted" means the mark was met. The proposal: an Atlas ticket
-takes a decision as it is said, not only when the work closes.
+Nothing yet. The mark was met, but the verdict is "inconclusive": nothing is built,
+and whether agents do this untold is open. The proposal: an Atlas ticket takes a
+decision as it is said, not only when the work closes.
 
 ## What it does not show
 
-- **That agents do it unasked.** A sentence at the start told them to, and the
-  file stands in for Atlas's ticket tool. That a tool's description alone is
-  enough has not been shown.
+- **That agents do it unasked.** A sentence told them to, and the file stands in
+  for Atlas's ticket tool, whose description alone may not be enough.
+- **A sudden stop.** Each ticket was taken after a finished turn.
 - **Long or vague talk.** Each decision was said plainly, in three turns.
 - **Other settings.** One model, one tool, small library tasks.
-- **The cost.** "Today" had one run a task, on the same checkouts as the first
-  "written" ones. What writing the lines cost the sources was not measured.
-- **Independence.** The same lead made the design and two tasks. The 32 are 16
-  decisions, each said to two sources.
+- **The baseline.** "Today" had one run a task. Its history came from sources that
+  also had a ticket; without one they might have put more into their commits. What
+  writing the lines cost them was not measured.
+- **Independence.** The same lead made the design, and the decisions and hidden
+  tests of two tasks. The 32 are 16 decisions, each said to two sources.
 
 This holds while tickets take decisions only at their close. To recheck, tell an
-agent a decision for a later step and read its ticket before it stops.
+agent a decision for a later step and read its ticket.
 
 ## Sources
 
-Design and hashes, prompts, hidden tests, ratings with their key, and each run's
-events, figures, ticket and answers. A script recomputed the figures; the hidden
-tests were not rerun. None is in the repository.
+Design and hashes, prompts, hidden tests, ratings, and each run's events, figures
+and texts; none is in the repository. A script recomputed the figures; the hidden
+tests were not rerun.
 
 Written with AI agents; edited by the maintainer.
 

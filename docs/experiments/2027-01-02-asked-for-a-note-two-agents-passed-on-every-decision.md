@@ -92,8 +92,8 @@ already showed, and four said only in talk. Beforehand, a right solution scored
 was allowed.
 
 **Environment:** Claude Code 2.1.358, `--safe-mode`, default effort, a 20-minute
-guard; a person's own plan, at most ten runs; one Mac, 2027-01-02. The two tasks
-ran side by side; load was not sampled.
+guard; at most ten runs; one Mac, 2027-01-02. The two tasks ran side by side; load
+was not sampled.
 
 ## Results
 
