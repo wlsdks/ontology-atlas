@@ -10,6 +10,7 @@ use super::{
 };
 use crate::answers::{InTheAccount, LostLine, OtherConversation, Place, Refusal};
 use crate::branch_name::{MOST_KEPT, in_one_line, short_line};
+use crate::checks_seen::KeptChecks;
 use crate::kept_lines::{KeptLine, KeptLines, Saved, WithoutALine};
 use crate::place::{Glance, Look};
 use crate::terminals;
@@ -412,7 +413,7 @@ impl Task {
     /// Whoever took the line off wants none of its words kept, so they are let go here as well.
     fn line_is_gone(&mut self) {
         (self.is_kept, self.was_taken_off) = (false, true);
-        (self.last_turn, self.came) = (None, None);
+        (self.last_turn, self.came, self.checks) = (None, None, None);
     }
 
     fn turns(&self) -> u64 {
@@ -427,6 +428,9 @@ impl Task {
         let own = self.came.take().map(AsKept::Known);
         let came = AsKept::newer(own, standing.what_came).and_then(AsKept::known);
         self.came = came.map(KeptEnd::short);
+        let own = self.checks.take().map(AsKept::Known);
+        let checks = AsKept::newer(own, standing.checks_seen).and_then(AsKept::known);
+        self.checks = checks.map(KeptChecks::short);
     }
 
     /// The work of a line, stopped.
@@ -436,11 +440,17 @@ impl Task {
         let last_turn = line.last_turn.and_then(AsKept::known);
         let came = line.what_came.and_then(AsKept::known).map(KeptEnd::short);
         let last_turn = last_turn.map(KeptTurn::heard_no_more);
+        let checks = line.checks_seen.and_then(AsKept::known);
+        let mut checks = checks.map(KeptChecks::short);
         let is_cut_off = |turn: &&KeptTurn| turn.ended_at.is_none();
         let cut_off = last_turn.as_ref().filter(is_cut_off);
         let is_at_work = cut_off.is_some_and(KeptTurn::waits_to_go_on);
         let its_agent = ItsAgent::of_an_earlier_run(line.agent_open, is_at_work);
         let cut_off = cut_off.map(|turn| KeptEnd::not_heard(session, turn));
+        // What the agent did until Atlas was closed was not written down.
+        if let Some(checks) = checks.as_mut().filter(|_| cut_off.is_some()) {
+            checks.has_a_gap();
+        }
         let came = match (came, cut_off) {
             (Some(came), Some(cut_off)) => Some(came.followed_by(cut_off)),
             (came, cut_off) => came.or(cut_off),
@@ -472,6 +482,7 @@ impl Task {
             },
             last_turn,
             came,
+            checks,
             branch: line.branch,
             folder: line.worktree,
             account_is_there: line.account.is_none(),
@@ -532,6 +543,7 @@ impl Task {
         line.made_branch = self.has_made_branch;
         line.last_turn = self.last_turn.clone().map(AsKept::Known);
         line.what_came = self.came.clone().map(AsKept::Known);
+        line.checks_seen = self.checks.clone().map(AsKept::Known);
         line.tidied.clone_from(&self.tidied);
         line.let_go.clone_from(&self.let_go);
         line

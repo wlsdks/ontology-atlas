@@ -266,7 +266,7 @@ impl Runner {
                 id,
                 state,
                 returned,
-            } => self.call_over(at, &ItemKey::new(id), state, returned),
+            } => self.call_over(at, &ItemKey::new(id), state, gave(returned)),
             Report::TurnOver { turn, how } => self.turn_over(at, turn.as_ref(), how),
             Report::Interrupted => self.interrupt(at, self.run.program.leaves_commands_at_a_stop()),
             Report::Ends => self.gone(at),
@@ -311,11 +311,11 @@ impl Runner {
         }
     }
 
-    fn call_over(&mut self, at: SaidAt, id: &ItemKey, state: StepState, returned: Option<String>) {
+    fn call_over(&mut self, at: SaidAt, id: &ItemKey, state: StepState, gave: StepDetail) {
         if let Some(place) = self.run_on.iter().position(|left| left.id == *id) {
             let left = self.run_on.remove(place);
             let state = state.after_a_stop(left.is_stopped);
-            return self.say_the_end(at, left.id, left.turn, state, returned);
+            return self.say_the_end(at, left.id, left.turn, state, gave);
         }
         let open = self.steps.iter().find(|step| step.id == *id);
         let Some((tool, agent)) = open.map(|step| (step.tool.clone(), step.agent.clone())) else {
@@ -325,17 +325,17 @@ impl Runner {
         if agent.is_none() {
             self.step_ended = self.step_ended.max(Some(at));
         }
-        self.step_ends(at, id, state, returned);
+        self.step_ends(at, id, state, gave);
     }
 
     fn step_over(&mut self, at: SaidAt, id: &ItemKey, state: StepState) {
-        self.step_ends(at, id, state, None);
+        self.step_ends(at, id, state, StepDetail::default());
     }
 
-    fn step_ends(&mut self, at: SaidAt, id: &ItemKey, state: StepState, returned: Option<String>) {
+    fn step_ends(&mut self, at: SaidAt, id: &ItemKey, state: StepState, gave: StepDetail) {
         if let Some(place) = self.steps.iter().position(|step| step.id == *id) {
             let OpenStep { id: of, turn, .. } = self.steps.remove(place);
-            self.say_the_end(at, of, turn, state, returned);
+            self.say_the_end(at, of, turn, state, gave);
         }
     }
 
@@ -345,12 +345,8 @@ impl Runner {
         of: ItemKey,
         turn: ItemKey,
         state: StepState,
-        returned: Option<String>,
+        detail: StepDetail,
     ) {
-        let detail = StepDetail {
-            given: None,
-            returned,
-        };
         self.is_over(of.clone());
         let end = Said::Step {
             of,
@@ -378,7 +374,13 @@ impl Runner {
     /// What goes on after its turn ends with the program.
     fn end_of_those_left(&mut self, at: SaidAt) {
         for left in std::mem::take(&mut self.run_on) {
-            self.say_the_end(at, left.id, left.turn, StepState::Stopped, None);
+            self.say_the_end(
+                at,
+                left.id,
+                left.turn,
+                StepState::Stopped,
+                StepDetail::default(),
+            );
         }
     }
 
@@ -648,7 +650,11 @@ impl Runner {
     fn tool(&mut self, at: SaidAt, tool: ToolCall, state: StepState) {
         let id = ItemKey::new(tool.id.clone());
         if state != StepState::Runs && self.ends_after_its_turn(&tool, &id) {
-            return self.call_over(at, &id, state, tool.returned);
+            let gave = StepDetail {
+                end_tells: tool.end_tells,
+                ..gave(tool.returned)
+            };
+            return self.call_over(at, &id, state, gave);
         }
         let open = self.steps.iter().find(|step| step.id == id);
         let began_in = open.map(|step| step.turn.clone());
@@ -677,6 +683,9 @@ impl Runner {
         let detail = StepDetail {
             given: given.map(Arc::new),
             returned: tool.returned,
+            end_tells: tool.end_tells,
+            made_its_files: tool.made_its_files,
+            folder: tool.folder,
         };
         self.steps.retain(|step| step.id != id);
         if state == StepState::Runs {
@@ -811,6 +820,13 @@ impl Runner {
             let turn = self.begin(began, None);
             self.take_queued(&turn, |_| true);
         }
+    }
+}
+
+fn gave(returned: Option<String>) -> StepDetail {
+    StepDetail {
+        returned,
+        ..StepDetail::default()
     }
 }
 

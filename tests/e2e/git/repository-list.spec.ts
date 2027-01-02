@@ -316,6 +316,30 @@ test("while the history is scrolled, the day or the merge of the first row in vi
   await expect.poll(async () => (await page.locator("[data-row-index]:focus").boundingBox())!.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
 });
 
+test("an opened commit says under which email it was made, and a long one leaves the date and the hash in the heading", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  const past = commits(3).map((each) => ({ ...each, author: "Jinan" }));
+  const emails = ["mina@work.example", "jinan@home.example", "123456789+somebody-with-a-very-long-account-name-of-many-parts@users.noreply.a-hub-of-many-repositories.example"];
+  const opened = past.map((each, at) => commitLike(each.hash, { ...each, authorEmail: emails[at]!, coAuthors: at === 2 ? ["Somebody Else With A Long Name"] : [] }));
+  await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: past, opened });
+  const facts = page.getByTestId("git-commit-facts");
+  const email = facts.locator("[data-author-email]");
+  for (const [at, words] of emails.entries()) {
+    await page.getByTestId("git-commit-row").nth(at).locator("[data-row-index]").click();
+    await expect(email).toHaveText(words);
+    await expect(email).toBeVisible();
+    await expect(facts.locator("time")).toBeInViewport({ ratio: 1 });
+    await expect(facts.getByRole("button")).toBeInViewport({ ratio: 1 });
+    const { room, ends, isCut } = await facts.evaluate((list) => ({
+      room: list.getBoundingClientRect().right,
+      ends: Math.max(...[...list.querySelectorAll("li, time, button")].map((part) => part.getBoundingClientRect().right)),
+      isCut: ((each) => each.scrollWidth > each.clientWidth)(list.querySelector("[data-author-email]")!),
+    }));
+    expect(ends).toBeLessThanOrEqual(room);
+    expect(isCut, words).toBe(at === 2);
+  }
+});
+
 test("Back returns through the commits a person opened, and then to where they came from", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 900 });
   await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: commits(120) });

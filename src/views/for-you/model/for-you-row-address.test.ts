@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { textOfAddress } from '@/shared/lib/navigation/app-address';
 
-import { cutOffAddress, forYouRowAddress } from './for-you-row-address';
+import { cutOffAddress, cutOffWhere, forYouRowAddress } from './for-you-row-address';
 
 describe('forYouRowAddress', () => {
   it('opens Unknowns on the question itself, and Unknowns alone when the line is not known', () => {
@@ -31,6 +31,11 @@ describe('forYouRowAddress', () => {
       cutOffAddress({ kind: 'cutOff', cutOff: { id: 'l', n: 1, act, atMs: 0, on: null, isOfANewerAtlas: false, inOpenFolder, inCodeFolder: !inOpenFolder } } as unknown as Parameters<typeof cutOffAddress>[0]);
     expect(textOfAddress(cutOff(true)!)).toBe('/git/');
     expect(cutOff(false)).toBeNull();
+  });
+
+  it('tells a cut-off change of the list of Git accounts in its own words, since it was made in no repository', () => {
+    const cutOff = { id: 'l', n: 1, act: 'git_account_save', atMs: 0, on: 'Work', isOfANewerAtlas: false, inOpenFolder: null, inCodeFolder: null } as unknown as Parameters<typeof cutOffWhere>[0];
+    expect(cutOffWhere(cutOff)).toEqual({ screen: null, place: 'here' });
   });
 
   it("opens GitHub's place in Git from a cut-off switch for asking GitHub", () => {

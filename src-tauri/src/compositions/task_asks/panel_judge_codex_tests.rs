@@ -5,8 +5,8 @@
 use std::fs;
 
 use agent_programs::CallsOfCodex;
-use agent_talk::RunsOn;
 use agent_talk::program::{By, ToolCall};
+use agent_talk::{EndTells, RunsOn};
 use serde_json::{Value, json};
 use terminal_host::CallEnd;
 
@@ -182,6 +182,8 @@ impl Turn {
             tool: "apply_patch".to_owned(),
             input: input.as_object().unwrap().clone(),
             returned: None,
+            end_tells: EndTells::HowItWent,
+            made_its_files: false,
             wrote: None,
             mode: None,
             folder: None,

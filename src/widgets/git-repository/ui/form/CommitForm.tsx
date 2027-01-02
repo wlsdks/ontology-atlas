@@ -35,6 +35,8 @@ export interface CommitFormProps {
   canPush: boolean;
   skipsPushHook: boolean;
   name: CommitName;
+  /** The account chosen here is not the one the next commit carries: said in place of the name. */
+  mismatch: ReactNode;
   titleRef: RefObject<HTMLInputElement | null>;
   /** What the last commit came to, where it was made. */
   made: ReactNode;
@@ -47,7 +49,7 @@ export interface CommitFormProps {
 
 /** Where the next commit is written, and what the press came to, right under it. */
 export function CommitForm({
-  isOverLines, next, isWaiting, onChange, branch, isDetached, ticked, stalePaths, canPush, skipsPushHook, name, titleRef, made, onCommit, onStop, onReadAgain, onChooseFiles,
+  isOverLines, next, isWaiting, onChange, branch, isDetached, ticked, stalePaths, canPush, skipsPushHook, name, mismatch, titleRef, made, onCommit, onStop, onReadAgain, onChooseFiles,
 }: CommitFormProps) {
   const t = useTranslations("atlasGit");
   const isRow = usePageFolds() && isOverLines;
@@ -101,7 +103,7 @@ export function CommitForm({
   const refusal = said && isRefusal(said) ? <CommitRefused said={said} branch={branch} readAgain={saysChanged ? again : null} /> : null;
   const hasRefusal = refusal !== null && !(said?.kind === "answered" && said.answer.state === "branchMoved" && branch === null);
   const areFieldsOpen = name.isMissing || name.isChanging;
-  const saysName = (name.identity?.draw || name.said?.kind === "set") && !areFieldsOpen && !isDetached && ticked > 0;
+  const saysName = mismatch === null && (name.identity?.draw || name.said?.kind === "set") && !areFieldsOpen && !isDetached && ticked > 0;
   const saysSkip = next.pushesToo && canPush && skipsPushHook && !isDetached && ticked > 0;
   /** Under what the last press came to: what the next one waits for. */
   const line = isDetached && !hasRefusal ? (
@@ -230,6 +232,7 @@ export function CommitForm({
       </div>
       <div role="status">{showsMade ? <div className={under}>{made}</div> : null}</div>
       {line ? <div className={under}>{line}</div> : null}
+      {mismatch ? <div className={under}>{mismatch}</div> : null}
       {about && !isRow ? <div className={under}>{about}</div> : null}
       <div className={cn(isRow && !name.isMissing && "hidden")}>
       <RowDisclosure open={areFieldsOpen} id={nameId} className={under}>

@@ -13,6 +13,7 @@
 //! deadline and process group.
 
 mod argv;
+mod checkout_folders;
 mod commit_message;
 mod config_overrides;
 mod direct_read;
@@ -50,6 +51,7 @@ mod working_tree;
 mod worktree_listing;
 
 pub use argv::{as_own_run, as_persons_merge, starts_hooks, subcommand_of, with_diff_family_guard};
+pub use checkout_folders::CheckoutFolders;
 pub use commit_message::MessageBody;
 /// The pre-reads with a limit a test can lower; only a test build has them.
 #[cfg(feature = "test-hooks")]
@@ -57,7 +59,7 @@ pub use config_overrides::{
     discover_config_overrides_with_limit, read_nested_repositories_with_limit,
 };
 pub use config_overrides::{
-    merge_starts_named_signer, own_commit_goes_unsigned, repository_network_program,
+    merge_starts_named_signer, own_commit_goes_unsigned, repository_network_programs,
     setting_changed_on_the_way,
 };
 pub use environment::{environment_with_search_path, git_env};
@@ -66,7 +68,7 @@ pub use head_moves::{HeadMove, head_moves};
 pub use history_state::HistoryState;
 pub use kept_index::KeptIndexes;
 pub use last_moment::{ending_by, last_moment};
-pub use named_programs::only_answers_yes;
+pub use named_programs::{InsideRepository, NetworkProgram, NetworkPrograms, only_answers_yes};
 pub use persons_worktree::{PersonsWorktree, add_persons_worktree};
 pub use purpose::{MayChange, Permit, Purpose};
 pub use renames::Renames;

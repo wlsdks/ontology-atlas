@@ -36,10 +36,9 @@ shown-changes = { path = "../shown-changes" }
 vault-document = { path = "../vault-document" }
 # The commands stand beside what they call.
 tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
-dunce = "1.0"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
-uuid = { version = "1", features = ["v4"] }
+uuid = { version = "1", features = ["serde", "v4"] }
 test-folder = { path = "../test-folder", optional = true }
 test-git-settings = { path = "../test-git-settings", optional = true }
 
@@ -52,10 +51,10 @@ objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSFileManager"] }
 
 [dev-dependencies]
-serde_json = "1.0.157"
 tauri = { version = "2.13.1", default-features = false, features = ["test"] }
 git-history = { path = "../git-history" }
 project-source = { path = "../project-source" }
+serde_json = "1.0.157"
 tempfile = "3"
 test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }

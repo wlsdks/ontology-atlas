@@ -4,7 +4,7 @@ import type { TaskEnd } from '@/shared/contract/task-asks';
 
 import { createTaskEnds } from './task-ends';
 
-const endOf = (id: string, settled: TaskEnd['came']['settled'] = 'not'): TaskEnd => ({ task: 'task', report: 'yes', came: { id, at: '2026-12-26T10:00:00.000Z', how: { kind: 'at-rest', stillRuns: 'nothing' }, told: { kind: 'nothing' }, settled, since: 'nothing', lastEnded: null } });
+const endOf = (id: string, settled: TaskEnd['came']['settled'] = 'not'): TaskEnd => ({ task: 'task', report: 'yes', checks: null, came: { id, at: '2026-12-26T10:00:00.000Z', how: { kind: 'at-rest', stillRuns: 'nothing' }, told: { kind: 'nothing' }, settled, since: 'nothing', lastEnded: null } });
 const answer = (...ends: TaskEnd[]) => ({ kind: 'ok' as const, value: { ends } });
 const settledOf = (ends: ReturnType<typeof createTaskEnds>) => ends.read().get('task')!.came.settled;
 

@@ -215,13 +215,13 @@ test("a search keeps the plain list, and clearing it brings the tree back", asyn
   await expect(list(page)).toBeVisible();
 });
 
-test("an older day stands once over its commits on each line, and a branch of another day says its own date", async ({ page }) => {
+test("a day stands over its commits, today again on the line under older ones, and a branch of another day says its own date", async ({ page }) => {
   const on = (n: number, day: string) => treeCommit(n, { isoTime: `${day}T03:00:00.000Z` });
   // A day of another year says its year too.
   await page.clock.setFixedTime("2026-10-12T12:00:00Z");
   await open(page, () => treeWith({ ...TREE, trunk: [main(1), main(2)], places: [[{ kind: "mine", hash: hashAt(12) }, [twigAt("feat/old", 100)]]], commits: [on(10, "2026-10-12"), on(11, "2026-10-09"), on(12, "2026-10-07"), on(100, "2026-10-01"), on(main(1), "2026-10-12"), on(main(2), "2026-10-11")] }));
-  await expect(list(page).getByTestId("git-day")).toHaveText(["October 9", "October 7", "Yesterday"]);
-  await expect(list(page).getByTestId("git-tree-today"), "today has no line of its own").toHaveText("Today");
+  await expect(list(page).getByTestId("git-day")).toHaveText(["October 9", "October 7", "Today", "Yesterday"]);
+  await expect(list(page).getByTestId("git-tree-today"), "the first line says today in its heading").toHaveText("Today");
   const time = (n: number) => rowOf(page, n).getByTestId("git-row-time");
   await expect(time(12)).toHaveText(/^\d\d:\d\d$/);
   await expect(time(100)).toHaveText("10/1");

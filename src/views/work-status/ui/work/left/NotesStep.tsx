@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { StateGlyph, useAnswerGuard } from '@/widgets/work-monitor';
 
-import { FadingScroller } from '../FadingScroller';
+import { FadingScroller } from '@/shared/ui/layout/fading-scroller';
 import { useTroubleWords } from './send-to-agent';
 import { BESIDE, Card, Row, WIDE } from './StepFrames';
 import type { NotesSend } from './use-notes-send';

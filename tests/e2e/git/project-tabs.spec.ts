@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { holdDesktopReads, NATIVE_LATENCY_MS, releaseDesktopReads, seedKnownDesktopFolders, storefrontFiles } from "../desktop-rail-arrival-harness";
+import { chooseDesktopFolder, holdDesktopReads, NATIVE_LATENCY_MS, releaseDesktopReads, seedKnownDesktopFolders, storefrontFiles } from "../desktop-rail-arrival-harness";
 import { goToPlace, installGitBridge } from "./git-bridge";
 
 /**
@@ -17,11 +17,11 @@ const tab = (page: Page, folder: string) => page.locator(`[data-testid="project-
 const names = (page: Page) => tabs(page).evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")));
 const openName = async (page: Page) => page.locator('[data-testid="project-tab"][aria-selected="true"]:not([aria-busy])').getAttribute("aria-label");
 
-/** Opens Git on the first of `folders`, which Atlas opened last; the others are known, and so are `gone`, which are not on the disk. */
-async function openGitOn(page: Page, folders: readonly string[], { withTabs = [], gone = [], latency }: { withTabs?: readonly string[]; gone?: readonly string[]; latency?: number } = {}): Promise<void> {
+/** Opens Git on the first of `folders`, which Atlas opened last; the others are known, and so are `gone`, which are not on the disk; `unknown` are there, and Atlas never met them. */
+async function openGitOn(page: Page, folders: readonly string[], { withTabs = [], gone = [], unknown = [], latency }: { withTabs?: readonly string[]; gone?: readonly string[]; unknown?: readonly string[]; latency?: number } = {}): Promise<void> {
   await installGitBridge(page, { fetchedMinutesAgo: 12 }, {
     replaceFixture: true,
-    folders: Object.fromEntries(folders.map((folder) => [folder, storefrontFiles()])),
+    folders: Object.fromEntries([...folders, ...unknown].map((folder) => [folder, storefrontFiles()])),
     latency,
   });
   await seedKnownDesktopFolders(page, [...folders, ...gone].map((path, hoursAgo) => ({ path, hoursAgo })));
@@ -198,6 +198,19 @@ test("the row stands still while a folder opens, and each project opens on the p
   await tab(page, GAME).click();
   await arrivedIn(page, "game");
   await expect(page).toHaveURL(/tab=history/);
+});
+
+test("with no other project known, one press asks for the folder", async ({ page }) => {
+  await openGitOn(page, [SHOP], { unknown: [GAME] });
+  await arrivedIn(page, "shop");
+  await chooseDesktopFolder(page, null, GAME);
+  const add = page.getByTestId("project-tab-add");
+  await add.click();
+  await expect(page.getByTestId("project-tab-add-menu")).toHaveCount(0);
+  await expect(add, "a cancelled panel changes nothing").toHaveText("Add project");
+  await add.click();
+  await arrivedIn(page, "game");
+  expect(await names(page)).toEqual(["shop", "game"]);
 });
 
 test("another press while a folder opens wins", async ({ page }) => {

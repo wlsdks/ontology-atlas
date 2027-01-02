@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useFormatter, useTranslations } from "use-intl";
 
 import type { CommitName } from "@/features/commit-author";
+import { useAccountMismatch } from "@/features/git-accounts";
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { cn } from "@/shared/lib/cn";
 import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
@@ -37,11 +38,13 @@ import { usePastCommits } from "../model/use-past-commits";
 import type { RepositoryChanges } from "../model/use-repository-changes";
 import { FileList } from "./files/FileList";
 import { FilesHeading } from "./files/FilesHeading";
-import { HeadLine, useIsSideFolded } from "./HeadLine";
+import { HeadLine } from "./HeadLine";
+import { useIsSideFolded } from "./PlacesOver";
 import { ListNotice } from "./files/ListNotice";
 import type { ListHandle } from "./files/use-file-rows";
 import { NO_WORDS, useRowWords } from "./files/use-row-words";
 import { HELD_LINE, HeldFiles } from "./held/HeldFiles";
+import { AccountMismatchLine } from "./form/AccountMismatchLine";
 import { CommitForm } from "./form/CommitForm";
 import { CommitMade } from "./form/CommitMade";
 import { CommitRefused, isRefusal } from "./form/CommitRefused";
@@ -110,6 +113,8 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   const isCommitWaiting = useTurnWait(vaultPath)?.waiting.includes("commit") ?? false;
   const isRemoteAhead = useIsRemoteAhead(vaultPath, status);
   const { ticks, said, run } = next;
+  const mismatch = useAccountMismatch(vaultPath, shown?.head, () => void readAgain());
+  const mismatchLine = mismatch === null ? null : <AccountMismatchLine mismatch={mismatch} identity={name.identity} />;
   /** Read inside a press: a row keeps one callback for its life. */
   const now = useRef(rows);
   useEffect(() => {
@@ -348,6 +353,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
     stopped,
     shown,
     name,
+    mismatch: mismatchLine,
     next,
     placeRef,
     isActing: discards.isActing,
@@ -438,7 +444,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
           (discards.isAsking || conflicts.isAsking) && STEPS_BACK,
         )}
       >
-        <HeadLine kind="changes" name={t("side.changes")} className={cn(LIST_END, away)} />
+        <HeadLine kind="changes" className={away} />
         {operation !== null ? (
           <div ref={placeRef} className={cn("shrink-0 pt-3.5", LIST_END, !list.isShown && "@max-fold/page:px-[calc(var(--git-edge)-var(--area-gap))] @max-fold/page:pb-3")}>
             {merge.place}
@@ -464,6 +470,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
               canPush={canPush}
               skipsPushHook={shown.hooks.prePush}
               name={name}
+              mismatch={mismatchLine}
               titleRef={titleRef}
               made={madeWords}
               onCommit={onCommit}

@@ -2,9 +2,10 @@ import type { TaskEnd } from '@/shared/contract/task-asks';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
+import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { hasEnded, type RowGlyph, runsElsewhere, waitsForPerson } from '@/widgets/work-monitor';
 import type { ListRow } from '@/widgets/work-monitor';
-import { isCalm, rowCameOf, type RowCame } from './came/what-came';
+import { isCalm, rowCameOf, withChecks, type RowCame } from './came/what-came';
 import type { TaskSpell } from './TaskState';
 import { isFolderAway, isTidiedAway, lostPlaceOf } from './use-place-words';
 
@@ -72,11 +73,11 @@ export function saysLeft(task: StartedTask, { came, glyph, stands, isReopened }:
 }
 
 /** What came of the task, as far as its row tells it: only while its agent rests, asks nothing, and nothing is wrong with its folder. */
-export function cameInRow(task: StartedTask, end: TaskEnd | undefined, { session, spell, stands, waits, isStopping }: { session: ListRow | null; spell: Pick<TaskSpell, 'doing' | 'isReopened'>; stands: RowStanding | null; waits: boolean; isStopping: boolean }): RowCame | null {
+export function cameInRow(task: StartedTask, end: TaskEnd | undefined, { session, spell, stands, waits, isStopping }: { session: ListRow | null; spell: Pick<TaskSpell, 'doing' | 'isReopened'>; stands: RowStanding | null; waits: boolean; isStopping: boolean }, changes: TaskChangesRead | null = null): RowCame | null {
   if (!end || waits || isStopping || task.phase.is !== 'ready' || lostPlaceOf(task) !== null) return null;
   const glyph = glyphOf(task, session, spell, stands);
   if (glyph === null || glyph === 'works' || glyph === 'silent') return null;
   const came = rowCameOf(end, hasEnded(task));
   // Opened again and given nothing to do: what the person has read of it is told no more.
-  return came?.isUnread === false && spell.isReopened ? null : came;
+  return spell.isReopened && came?.isUnread !== true ? null : withChecks(came, end, changes);
 }

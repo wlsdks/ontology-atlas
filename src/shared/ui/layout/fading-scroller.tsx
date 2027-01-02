@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
-import { FOCUS_CLASS } from './work-classes';
+const FOCUS = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 
 /** What does not fit scrolls, and fades out below as long as more of it stands there. */
 export function FadingScroller({ testId, label, className, children }: { testId?: string; /** Its name once it takes the keyboard. */ label?: string; className: string; children: ReactNode }) {
@@ -27,7 +27,7 @@ export function FadingScroller({ testId, label, className, children }: { testId?
     };
   }, []);
   return (
-    <div ref={box} data-testid={testId} role={canScroll && label ? 'region' : undefined} aria-label={canScroll ? label : undefined} tabIndex={canScroll ? 0 : undefined} className={cn('min-h-0 overflow-y-auto overscroll-contain', hasMoreBelow && '[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]', FOCUS_CLASS)}>
+    <div ref={box} data-testid={testId} role={canScroll && label ? 'region' : undefined} aria-label={canScroll ? label : undefined} tabIndex={canScroll ? 0 : undefined} className={cn('min-h-0 overflow-y-auto overscroll-contain', hasMoreBelow && '[mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]', FOCUS)}>
       <div ref={content} className={className}>{children}</div>
     </div>
   );

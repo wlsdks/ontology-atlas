@@ -81,14 +81,35 @@ it("stands the name of a line directly over its own newest commit, under the bra
   expect(items.map(({ kind, height }) => `${kind} ${height}`)).toEqual(["row 56", "row 56", "section 28", "row 28", "row 28"]);
 });
 
-it("names an older day over its first commit on each line, and lets a branch of another day say its date", () => {
-  const on = (n: number, day: number) => treeCommit(n, { isoTime: new Date(Date.UTC(2026, 11, day, 9)).toISOString() });
-  const tree = treeWith({ mine: [10, 11], meets: 2, trunk: [1, 2], commits: [on(10, 20), on(11, 19), on(1, 20), on(2, 18), on(20, 11)], places: [[{ kind: "trunk", hash: hashAt(2) }, [twigAt("a", 20)]]] });
+const on = (n: number, day: number) => treeCommit(n, { isoTime: new Date(Date.UTC(2026, 11, day, 9)).toISOString() });
+/** `on 19 11 20!` reads: the name of the 19th, commit 11, and commit 20 with its own date. */
+const daysSaid = (tree: ReturnType<typeof treeWith>) => {
   const { items, rows } = treeItems(treeSections(readOf(tree), CLOSED), TODAY);
-  const said = items.map((item) => {
-    if (item.kind === "day") return `on ${new Date(item.isoTime!).getUTCDate()}`;
-    const row = item.kind === "row" ? rows[item.index]! : null;
-    return row && row.kind !== "more" ? `${Number(row.commit.hash)}${item.kind === "row" && item.isOffDay ? "!" : ""}` : item.kind;
-  });
-  expect(said.join(" ")).toBe("section 10 on 19 11 gap section 1 20! on 18 2");
+  return items
+    .map((item) => {
+      if (item.kind === "day") return `on ${new Date(item.isoTime!).getUTCDate()}`;
+      const row = item.kind === "row" ? rows[item.index]! : null;
+      return row && row.kind !== "more" ? `${Number(row.commit.hash)}${item.kind === "row" && item.isOffDay ? "!" : ""}` : item.kind;
+    })
+    .join(" ");
+};
+
+it("names an older day over its first commit on each line, and lets a branch of another day say its date", () => {
+  const tree = treeWith({ mine: [10, 11], meets: 2, trunk: [1, 2], commits: [on(10, 20), on(11, 19), on(1, 20), on(2, 18), on(20, 11)], places: [[{ kind: "trunk", hash: hashAt(2) }, [twigAt("a", 20)]]] });
+  expect(daysSaid(tree)).toBe("section 10 on 19 11 gap section on 20 1 20! on 18 2");
+});
+
+it("names the same day again under a branch that showed a date of its own", () => {
+  const tree = treeWith({ checkedOut: "main", trunk: [1, 2], commits: [on(1, 20), on(2, 20), on(20, 11)], places: [[{ kind: "trunk", hash: hashAt(2) }, [twigAt("a", 20)]]] });
+  expect(daysSaid(tree)).toBe("section 1 20! on 20 2");
+});
+
+it("lets the heading that says today speak for the commits under it, whatever date a branch over it showed", () => {
+  const tree = treeWith({ checkedOut: "main", trunk: [1, 2], commits: [on(1, 20), on(2, 20), on(20, 11)], places: [[{ kind: "trunk", hash: hashAt(1) }, [twigAt("a", 20)]]] });
+  expect(daysSaid(tree)).toBe("20! section 1 2");
+});
+
+it("gives a commit newer than the day over it its date, which ends no day", () => {
+  const tree = treeWith({ checkedOut: "main", trunk: [1, 2, 3], commits: [on(1, 18), on(2, 19), on(3, 18)] });
+  expect(daysSaid(tree)).toBe("section on 18 1 2! 3");
 });

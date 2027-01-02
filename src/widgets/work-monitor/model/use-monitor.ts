@@ -217,7 +217,9 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     () => new Set(worktrees.filter(isHeld).map(worktree => worktree.id)),
     [worktrees],
   );
-  const activity = useWorktreeActivity(readsChanges ? readyRoot : null, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, pulse.worktrees);
+  const awaited = useRef(new Set<string>());
+  const activity = useWorktreeActivity(readsChanges ? readyRoot : null, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, pulse.worktrees, awaited);
+  const readNext = useCallback((worktreeId: string) => void awaited.current.add(worktreeId), []);
   const trail = useStepTrail(readyRoot, steps && list);
 
   const chatWaitMap = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
@@ -311,6 +313,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     selected: sessions.find(session => session.key === address.session) ?? null,
     worktrees,
     activity,
+    readNext,
     pulse: pulseRecord,
     load,
     trail,

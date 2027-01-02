@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-steps,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-auto-pull,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,standing-reasons,started-work,stopped-merge,task-changes,ticket-ties,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-steps,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-accounts,git-auto-pull,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,standing-reasons,started-work,stopped-merge,task-changes,ticket-ties,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -313,7 +313,24 @@ its landing 1a; until a command stands, nothing here runs:
 | Gate | the spec's criteria 1 to 6 |
 | Record | `208cc002`; the name and email: `8b5cfddc`; branches and stashes: `7e2f7689`; deleting merged ones: `db037c97`; merge: `d8a4b162` |
 
-Signing in with a chosen key, or a Git command not named here, needs a record.
+A Git command not named here needs a record.
+
+## Git: the account a repository works under
+
+Built (`docs/specs/2026-12-22-a-git-account-per-project.md`, first slice):
+
+| | |
+|---|---|
+| Read | of a chosen key's file whether it is there, its mode and owner; of Git's settings `user.*`, `core.sshCommand`, `credential.*.username`, `url.*.insteadOf`, `url.*.pushInsteadOf` and `origin`'s addresses; whether `GIT_SSH_COMMAND` or `GIT_SSH` is set |
+| Run | a Fetch, Pull or Push with the repository's `core.sshCommand`, only as `ssh -i '<path>' -o IdentityFile=none -o IdentitiesOnly=yes -o ControlPath=none`, only as the one program it names, and only while `<app data>/git-accepted-keys.json` holds that exact value for it; a submodule's own likewise, by its Git folder; only for a checkout that the repository itself keeps. A key file that is missing or open to other users starts nothing |
+| When | one press each: choose, its way back, *Use this key*; the system's own window for a key's place |
+| Write | the repository's own config, a plain file inside its common Git folder, whole or not at all: `user.name`, `user.email`, `core.sshCommand`, `credential.https://<host>.username`, `remote.origin.url` |
+| Keep | `<app data>/git-accounts.json`: label, name, email (typed, or a repository's own that a choice replaces), a key's path or a user name and host, and per repository the chosen account with the address `origin` had, four digits of a hash of the sign-in it left and the user name it wrote; `<app data>/git-accepted-keys.json`: the accepted line per repository. What a choice replaced in memory, until Atlas closes |
+| Never | a key's content, public or private; `~/.ssh` written or listed; a password or token read, kept or logged; an address that holds or may hold a sign-in, changed or kept; the person's own Git settings; a repository changed by editing or removing an account; what the page says of an acceptance |
+| Gate | `src-tauri/crates/git-accounts/src/tests/`, `git-calls/src/{accepted_keys,key_command}.rs` |
+| Record | `6127df66` |
+
+Making a key, a `known_hosts` line or a question to a host needs a record.
 
 ## Git: `main` moved with nobody there
 

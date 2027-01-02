@@ -97,6 +97,8 @@ export interface Monitor {
   selected: MonitorSession | null;
   worktrees: readonly WorktreeRow[];
   activity: ReadonlyMap<string, WorktreeActivity>;
+  /** Has one worktree read at the next look, ahead of the others: a person waits for it. */
+  readNext: (worktreeId: string) => void;
   pulse: Readonly<Record<string, WorktreePulse>> | null;
   load: WorktreeLoadState;
   trail: StepTrailState;

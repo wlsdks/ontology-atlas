@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { readActivityStamps, readWorktreeActivity, type WorktreeActivity, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { PARTIAL_AGAIN_MS, createJudge, type Judge } from '@/shared/lib/work-status/late-read';
@@ -114,6 +114,8 @@ export function useWorktreeActivity(
   running: ReadonlySet<string>,
   /** What the watcher tells of each worktree; one it does not name is not watched. */
   pulses: ReadonlyMap<string, Pick<WorktreePulse, 'watchedSinceMs' | 'lastChangeAtMs'>> = NO_PULSES,
+  /** Worktrees a person waits for: each is read once at the next look, past the minute's reads, and taken out. */
+  awaited: RefObject<Set<string>> = NONE_AWAITED,
 ): ReadonlyMap<string, WorktreeActivity> {
   const [state, setState] = useState<Held>({ root: null, activity: EMPTY, stamps: null });
   const wanted = useRef({ keys, running, baseBranch, pulses });
@@ -171,8 +173,9 @@ export function useWorktreeActivity(
             const now = trust.weigh(candidate, { stamp: stamps?.[candidate], watchedSinceMs, lastChangeAtMs: pulse?.lastChangeAtMs ?? null }, nowMs);
             return readDue(visit, now, dueEveryMs, nowMs);
           };
-          const key = nextToRead(order, visits, readsAtMs, dueOf, nowMs);
+          const key = order.find(id => awaited.current.has(id)) ?? nextToRead(order, visits, readsAtMs, dueOf, nowMs);
           if (key === undefined) return;
+          awaited.current.delete(key);
           didRead = true;
           visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, again: 'onBeat' });
           readsAtMs = [...readsOfLastMinute(readsAtMs, nowMs), nowMs];
@@ -218,11 +221,12 @@ export function useWorktreeActivity(
       timer?.();
       document.removeEventListener('visibilitychange', schedule);
     };
-  }, [root]);
+  }, [root, awaited]);
 
   const shown = useMemo(() => withoutOldCounts(state.activity, state.stamps), [state.activity, state.stamps]);
   return state.root === root ? shown : EMPTY;
 }
 
 const EMPTY: ReadonlyMap<string, WorktreeActivity> = new Map();
+const NONE_AWAITED: RefObject<Set<string>> = { current: new Set() };
 const NO_PULSES: ReadonlyMap<string, WorktreePulse> = new Map();

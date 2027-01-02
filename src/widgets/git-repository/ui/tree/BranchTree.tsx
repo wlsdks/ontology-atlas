@@ -2,7 +2,6 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type CS
 import { useTranslations } from "use-intl";
 
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
-import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 
@@ -14,7 +13,7 @@ import { branchInks, isLive, liveBranches, type LaneInk } from "../../lib/tree/i
 import { branchSpans } from "../../lib/tree/grounds";
 import { newestInTree } from "../../lib/tree/checked-out";
 import { inkOf, laneCount, laneFacts, LANE_STEP, livePlaceOf, livePlaceOfLine, markOf, treeStrokes, type LivePlace } from "../../lib/tree/lanes";
-import { NAME_HEIGHT, treeItems, treeSections, type LineState, type TreeRead, type TreeRow, type TreeSection } from "../../lib/tree/rows";
+import { beginsToday, NAME_HEIGHT, treeItems, treeSections, type LineState, type TreeRead, type TreeRow, type TreeSection } from "../../lib/tree/rows";
 import { branchTrees, closeLine, readOlderCommits, readOnLine, showWhole } from "../../model/tree/branch-tree";
 import { sideMoving } from "../../model/tree/side-moving";
 import { useMergedCommits } from "../../model/use-merged-commits";
@@ -33,7 +32,6 @@ const ROWS_AHEAD = 40;
 const STANDS_OVER = { ceiling: NAME_HEIGHT };
 const HASH_LETTERS = 7;
 
-const isToday = (isoTime: string): boolean => calendarDaysBetween(Date.parse(isoTime), Date.now()) === 0;
 const hashOf = (row: TreeRow | undefined): string | null => (row === undefined || row.kind === "more" || row.kind === "live" ? null : row.commit.hash);
 
 function agentAt(agents: ReadonlyMap<string, AgentState>, names: readonly (string | null | undefined)[], place: LivePlace | null, movingBeside: ReadonlySet<string>): AgentPlace | null {
@@ -233,11 +231,6 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
     // Its name stands again over older commits, where nobody works.
     const agent = isHere && firstRow === 0 && !section.isFurther ? agentAt(agents, [trunk?.name], livePlaceOfLine("trunk", trunk?.name, facts), movingBeside) : null;
     return { name, ink: isOneLine ? "mine" : "trunk", agent, beside: isOneLine && !section.isFurther ? t("current") : null };
-  };
-  /** Over the checked-out branch's commits, where the first is of today: no line names that day. */
-  const beginsToday = (section: TreeSection): boolean => {
-    const newest = section.rows.find((row) => row.kind === "commit");
-    return !section.isFurther && (section.of === "mine" || (section.of === "trunk" && facts.isTrunkMine)) && newest?.kind === "commit" && isToday(newest.commit.isoTime);
   };
   /** What the first line in view is of; nothing where it is the list's first row, which says so itself. */
   const headingInView = (): HeadingWords | null => {

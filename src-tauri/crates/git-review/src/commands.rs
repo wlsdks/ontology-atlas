@@ -7,7 +7,6 @@
 pub use super::discard::*;
 pub use super::document::*;
 pub use super::held_text::*;
-pub use super::identity::*;
 pub use super::remote::*;
 pub use super::repository_changes::*;
 pub use super::repository_commit::*;
