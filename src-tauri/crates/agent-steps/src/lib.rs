@@ -16,6 +16,7 @@ mod desk;
 mod files;
 mod git;
 mod homes;
+mod last_writer;
 mod looks;
 mod merge;
 mod same_text;
@@ -27,6 +28,7 @@ mod waits;
 
 pub use desk::{AnswerKey, CallWrites, Parted, Settings, StepDesk, WatchedTalk};
 pub use files::{FileKind, MOST_OF_A_FILE};
+pub use last_writer::WriterMark;
 pub use same_text::Writers;
 pub use step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What, WholeCopies};
 pub use step_log::{KEEP_FOR_DAYS, Limits, MOST_KEPT};

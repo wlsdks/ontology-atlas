@@ -25,6 +25,7 @@
   "recentForget": "목록에서 제거",
   "recentForgetArmed": "한 번 더 누르면 에이전트 되돌리기 기록, 지난 대화 목록, 보내지 않은 말과 함께 제거",
   "recentForgetMapsStay": "{names} 지도는 목록에 남지만, 코드 폴더를 다시 고르거나 Atlas를 다시 켤 때까지 에이전트와 새 대화를 시작할 수 없어요. 다시 켠 뒤에는 코드 폴더를 다시 골라야 코드를 읽어요.",
+  "recentForgetMapsPause": "{names} 지도는 목록에 남고 코드도 계속 읽을 수 있지만, 코드 폴더를 다시 고르거나 Atlas를 다시 켤 때까지 에이전트와 대화할 수 없어요.",
   "recentForgetStopsWork": "에이전트가 이 폴더로 일하는 중이에요. 빼면 그 일도 멈춰요.",
   "recentForgetCodeToo": "Atlas를 다시 켜면 {names} 코드를 읽지 못해요. 목록의 다른 지도는 이 코드를 쓰지 않아요.",
   "recentForgetChecking": "함께 사라지는 것을 확인하는 중…",

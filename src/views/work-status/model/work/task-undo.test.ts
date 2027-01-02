@@ -15,7 +15,7 @@ it('counts the files of this task alone that are kept and still stand', () => {
     requestOf('spent', { files: [fileOf('d.ts', { isTakenBack: true })] }),
     requestOf('other', { task: 'task-2', folder: '/work/shop-fix', files: [fileOf('e.ts')] }),
   ]);
-  expect(undoOf(task, changes)).toEqual({ requests: ['second', 'first'], files: ['a.ts', 'b.ts'], alsoWritten: [], undone: null });
+  expect(undoOf(task, changes)).toEqual({ requests: ['second', 'first'], files: ['a.ts', 'b.ts'], alsoWritten: [], unsure: [], undone: null });
 });
 
 it('takes what was asked before a restart for this task, and not what an earlier task left in a folder of that name', () => {
@@ -48,4 +48,14 @@ it('names once what another task left the same text in, unless a later change of
     requestOf('other', { task: 'task-2', folder: '/work/shop-fix', notToldApart: also('c.ts') }),
   ]);
   expect(undoOf(task, changes)).toMatchObject({ files: ['b.ts'], alsoWritten: [{ path: 'a.ts', by: ['other'] }] });
+});
+
+it('names once what the person may have written, unless a later change of it can be undone', () => {
+  const unsure = (...paths: string[]) => ({ ...NONE_LEFT_OUT, unsure: paths });
+  const changes = changesOf([
+    requestOf('second', { files: [fileOf('b.ts')], notToldApart: unsure('a.ts') }),
+    requestOf('first', { files: [], notToldApart: unsure('a.ts', 'b.ts') }),
+    requestOf('other', { task: 'task-2', folder: '/work/shop-fix', notToldApart: unsure('c.ts') }),
+  ]);
+  expect(undoOf(task, changes)).toMatchObject({ files: ['b.ts'], unsure: ['a.ts'] });
 });

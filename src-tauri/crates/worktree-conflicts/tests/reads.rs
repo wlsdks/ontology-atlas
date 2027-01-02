@@ -983,6 +983,8 @@ fn a_worktree_folder_of_another_repository_is_not_read() {
 
 #[test]
 fn objects_the_repository_borrows_from_another_are_found() {
+    #[cfg(not(windows))]
+    tempfile::allow_names_windows_cannot_have();
     let mut repository = repository();
     rewrites(&repository, "a", 5);
     rewrites(&repository, "b", 5);

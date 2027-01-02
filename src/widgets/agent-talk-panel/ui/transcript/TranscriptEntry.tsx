@@ -402,6 +402,10 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('notice.turnFailedBeforeAnswer')
               : event.text === 'turn-without-model'
                 ? t('notice.turnWithoutModel')
+              : event.text === 'turn-folder-left'
+                ? t('notice.turnFolderLeft')
+              : event.text === 'turn-folder-left-before-answer'
+                ? t('notice.turnFolderLeftBeforeAnswer')
               : event.text === 'turn-cut-off'
                 ? t('notice.turnCutOff')
               : event.text === 'talk-not-kept'

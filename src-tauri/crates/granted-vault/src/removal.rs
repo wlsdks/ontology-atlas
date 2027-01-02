@@ -10,7 +10,7 @@ use folder_answers::picked_folder::MAP_PLACES;
 use folder_projects::Chosen;
 
 use super::grants::removal::{NotRecorded, Recorded, Repositories, recorded};
-use super::grants::{ListedBy, ListedFolder, MapCode, TakenOff, is_vault_granted, place_of};
+use super::grants::{ListedBy, ListedFolder, MapCode, TakenOff, Took, is_vault_granted, place_of};
 use super::opened_project::is_code_itself;
 use super::scope::may_look_at;
 
@@ -20,6 +20,9 @@ use super::scope::may_look_at;
 pub(crate) struct Taken {
     /// The rows that stay and whose map can no longer read its code, each as it was asked.
     maps: Vec<String>,
+    /// The rows that stay and whose chats end, though a launch lets Atlas read the code of their map: it
+    /// lies in the app's own folder, in a folder taken off.
+    paused_maps: Vec<String>,
     /// The code folders Atlas can no longer read after a restart.
     code_folders: Vec<String>,
     /// Whether a map that stays, whose connections cannot be read now, may lose code that lay in a
@@ -210,15 +213,14 @@ impl Folders {
     }
 
     /// Takes `row` off beside the rows that stay, as `chosen_projects::forget` does: with a picked
-    /// folder goes what was chosen in it. Answers what left and what stays.
-    fn take(
-        &self,
-        row: &str,
-        staying: &[&String],
-        grants: &mut Grants,
-    ) -> (Vec<ListedFolder>, Vec<ListedFolder>) {
+    /// folder goes what was chosen in it. Answers what left, what stays and what it took.
+    fn take(&self, row: &str, staying: &[&String], grants: &mut Grants) -> Left {
         let Some(place) = self.rows.get(row).map(|folder| folder.place.clone()) else {
-            return (Vec::new(), Vec::new());
+            return Left {
+                removed: Vec::new(),
+                staying: Vec::new(),
+                recorded_before: grants.recorded.clone(),
+            };
         };
         let removed_row = self.row(row, Some(grants.choices.as_deref().unwrap_or_default()));
         let this = (grants.choices.as_mut())
@@ -238,12 +240,23 @@ impl Folders {
         stays.extend(self.chosen(others.iter().flat_map(|one| one.projects.clone())));
         let mut removed = self.chosen(this.iter().flat_map(places_of));
         removed.extend(removed_row);
-        grants.recorded = grants.recorded.after(&TakenOff {
+        let after = grants.recorded.after(&TakenOff {
             removed: &removed,
             staying: &stays,
         });
-        (removed, stays)
+        Left {
+            removed,
+            staying: stays,
+            recorded_before: std::mem::replace(&mut grants.recorded, after),
+        }
     }
+}
+
+/// What one row takes with it.
+struct Left {
+    removed: Vec<ListedFolder>,
+    staying: Vec<ListedFolder>,
+    recorded_before: Recorded,
 }
 
 /// Everywhere Atlas may keep something of the projects of a choice.
@@ -283,7 +296,7 @@ pub(super) fn tell(
     let asked = listed.iter().chain(removals.iter().copied().flatten());
     let folders = Folders::read(asked, choices.as_deref().unwrap_or_default(), budget)?;
     let before = Grants { recorded, choices };
-    let mut repositories = Repositories::default();
+    let mut repositories = Repositories::known();
     let mut told = Vec::with_capacity(removals.len());
     for removal in removals {
         budget.left()?;
@@ -291,12 +304,17 @@ pub(super) fn tell(
         // from the row before it.
         let mut after = before.clone();
         let mut staying: Vec<&String> = listed.iter().collect();
-        let (mut removed, mut stays) = (Vec::new(), Vec::new());
+        let (mut removed, mut stays, mut took) = (Vec::new(), Vec::new(), Vec::new());
         for row in *removal {
             staying.retain(|left| *left != row);
-            let (left, beside) = folders.take(row, &staying, &mut after);
-            removed.extend(left);
-            stays = beside;
+            let left = folders.take(row, &staying, &mut after);
+            let off = TakenOff {
+                removed: &left.removed,
+                staying: &left.staying,
+            };
+            took.push(Took::of(&left.recorded_before, &off, &mut repositories));
+            removed.extend(left.removed);
+            stays = left.staying;
         }
         let off = TakenOff {
             removed: &removed,
@@ -309,12 +327,17 @@ pub(super) fn tell(
         let (losing, others): (Vec<_>, Vec<_>) =
             staying.partition(|(_, folder)| folder.code.likely().iter().any(|code| is_lost(code)));
         let maps = losing.into_iter().map(|(row, _)| row.clone()).collect();
+        let paused_maps = (others.iter())
+            .filter(|(_, folder)| took.iter().any(|took| took.code_of(folder)))
+            .map(|(row, _)| (*row).clone())
+            .collect();
         let unchecked = others
             .iter()
             .any(|(_, folder)| matches!(folder.code, MapCode::Unknown { .. }))
-            && (before.recorded)
+            && ((before.recorded)
                 .around_removed(&after.recorded, &off)
-                .any(&mut is_lost);
+                .any(&mut is_lost)
+                || (removed.iter()).any(|gone| took.iter().any(|took| took.code(&gone.place))));
         let mut code_folders: Vec<String> = (before.recorded)
             .code_let_go(&after.recorded, &off)
             .filter(|code| is_lost(code))
@@ -324,6 +347,7 @@ pub(super) fn tell(
         code_folders.dedup();
         told.push(Taken {
             maps,
+            paused_maps,
             code_folders,
             unchecked,
         });

@@ -39,7 +39,7 @@ uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 masked-words = { path = "../masked-words", features = ["test-hooks"] }
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 test-git-settings = { path = "../test-git-settings" }
 
 [lints]

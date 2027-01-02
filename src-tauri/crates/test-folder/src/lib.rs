@@ -19,6 +19,9 @@ use tokio as _;
 #[cfg(all(windows, feature = "one-build"))]
 use windows_sys as _;
 
+#[cfg(not(windows))]
+pub use tempfile::allow_names_windows_cannot_have;
+
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};

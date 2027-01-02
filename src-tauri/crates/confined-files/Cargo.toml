@@ -64,7 +64,7 @@ test-hooks = []
 confined-files = { path = ".", features = ["test-hooks"] }
 proptest = "1"
 insta = { version = "1", features = ["json"] }
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 
 [target.'cfg(unix)'.dev-dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }

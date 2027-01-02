@@ -44,7 +44,7 @@ atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
 ts-rs = "12.0.1"
 # Plants a full disk, a flush that fails and a lock that cannot be had.
 confined-files = { path = "../confined-files", features = ["test-hooks"] }
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 # A runtime for the tests to run a fetch on; the one `actor-kit` already brings.
 tokio = { version = "1.53.3", features = ["rt-multi-thread", "time"] }
 

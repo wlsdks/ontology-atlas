@@ -665,6 +665,7 @@ fn a_document_that_cannot_be_read_stops_the_restore() {
 #[cfg(unix)]
 #[test]
 fn restoring_a_document_named_like_a_pattern_leaves_other_documents_alone() {
+    tempfile::allow_names_windows_cannot_have();
     let dir_temp = tempfile::tempdir().expect("a temporary folder");
     let dir = dir_temp.path().join("atlas-restore-name");
     fs::create_dir_all(dir.join("docs/sub")).unwrap();

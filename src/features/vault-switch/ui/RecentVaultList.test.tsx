@@ -29,7 +29,7 @@ function record(name: string, extra: Partial<LocalFsHandleRecord> = {}): LocalFs
   };
 }
 
-const takesNothing = async (removals: readonly unknown[]) => ({ removals: removals.map(() => ({ maps: [] as string[], codeFolders: [] as string[], unchecked: false })), unlisted: 0, undoLeft: false });
+const takesNothing = async (removals: readonly unknown[]) => ({ removals: removals.map(() => ({ maps: [] as string[], pausedMaps: [] as string[], codeFolders: [] as string[], unchecked: false })), unlisted: 0, undoLeft: false });
 /** The dialog offers a removal once it has said what goes with it. */
 const offered = () => waitFor(() => expect(screen.getAllByTestId('recent-vault-forget').at(-1)).toBeEnabled());
 
@@ -339,9 +339,9 @@ describe('RecentVaultList gathers missing folders at the end', () => {
     expect(screen.getByTestId('recent-vault-forget-missing')).toBeDisabled();
     expect(tellRemovals.mock.calls[0]?.[0].map((records) => records.length)).toEqual([1, 1, 1, 3]);
 
-    const nothing = { maps: [], codeFolders: [], unchecked: false };
+    const nothing = { maps: [], pausedMaps: [], codeFolders: [], unchecked: false };
     await act(async () => answer({
-      removals: [{ maps: ['/work/shop/docs/ontology'], codeFolders: [], unchecked: false }, nothing, nothing, { maps: ['/work/shop/docs/ontology'], codeFolders: ['/work/code'], unchecked: false }],
+      removals: [{ maps: ['/work/shop/docs/ontology'], pausedMaps: [] as string[], codeFolders: [], unchecked: false }, nothing, nothing, { maps: ['/work/shop/docs/ontology'], pausedMaps: [] as string[], codeFolders: ['/work/code'], unchecked: false }],
       unlisted: 0, undoLeft: false,
     }));
     const rows = within(review).getAllByTestId('recent-vault-row');

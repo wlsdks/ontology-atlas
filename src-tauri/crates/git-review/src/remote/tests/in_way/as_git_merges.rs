@@ -411,6 +411,7 @@ fn an_old_git_tells_a_forward_and_no_merge_with_a_rename_or_an_option() {
 #[test]
 fn an_ignored_file_that_is_what_the_merge_writes_stops_nothing() {
     use std::os::unix::fs::symlink;
+    tempfile::allow_names_windows_cannot_have();
     let same = [
         "line\nbreak",
         "메모.md",

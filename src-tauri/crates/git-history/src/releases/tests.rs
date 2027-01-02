@@ -248,6 +248,8 @@ fn reads_commit_types_the_way_the_digest_does() {
 
 #[test]
 fn tag_names_never_reach_git_and_reads_change_nothing() {
+    #[cfg(not(windows))]
+    tempfile::allow_names_windows_cannot_have();
     let f = Fixture::new();
     let root = f.commit("feat: first");
     let second = f.commit("fix: second");

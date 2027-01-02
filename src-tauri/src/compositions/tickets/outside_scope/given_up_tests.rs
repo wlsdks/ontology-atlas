@@ -225,6 +225,7 @@ fn a_former_cite_of_the_whole_repository_holds_all_of_it() {
 #[cfg(not(windows))]
 #[test]
 fn a_note_whose_name_git_puts_in_quotes_is_read_too() {
+    tempfile::allow_names_windows_cannot_have();
     let shop = Shop::with_background();
     let pays = "capabilities/pay \"now\"";
     maps(&shop, &[(pays, "path: src/pay")]);

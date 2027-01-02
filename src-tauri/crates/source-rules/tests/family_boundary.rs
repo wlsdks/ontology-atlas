@@ -425,6 +425,42 @@ fn shipped_test_hooks(metadata: &Value) -> Vec<String> {
 }
 
 /// The hooks of `terminal-host`, for one, open a terminal as an account a caller makes up.
+/// The crates whose tests take the plain `tempfile`, which looks through no folder as it goes. On
+/// Windows there is nothing to look for.
+fn take_the_plain_tempfile_for_tests(packages: &[Value]) -> Vec<&str> {
+    let plain = |package: &&Value| {
+        let mut taken = package["dependencies"].as_array().into_iter().flatten();
+        taken.any(|taken| {
+            taken["name"] == "tempfile"
+                && taken["kind"].as_str() == Some("dev")
+                && taken["target"].as_str() != Some("cfg(windows)")
+        })
+    };
+    let names = packages.iter().filter(plain);
+    names
+        .filter_map(|package| package["name"].as_str())
+        .collect()
+}
+
+#[test]
+fn tests_take_their_folders_from_the_crate_that_looks_through_them() {
+    let planted = [
+        package("plain", &[("tempfile", Some("dev"))]),
+        package("shipped", &[("tempfile", None)]),
+        package("looked-through", &[("test-tempfile", Some("dev"))]),
+    ];
+    assert_eq!(take_the_plain_tempfile_for_tests(&planted), ["plain"]);
+
+    let metadata = workspace_metadata();
+    let packages = metadata["packages"].as_array().expect("packages");
+    assert_eq!(
+        take_the_plain_tempfile_for_tests(packages),
+        [""; 0],
+        "write `tempfile = {{ package = \"test-tempfile\", path = \"../test-tempfile\" }}` under \
+         [dev-dependencies]: it fails a test that leaves a file name Windows cannot have"
+    );
+}
+
 #[test]
 fn no_crate_ships_with_another_crate_s_test_hooks() {
     let metadata = workspace_metadata();
