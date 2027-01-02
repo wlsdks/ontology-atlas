@@ -318,6 +318,8 @@ fn a_file_of_nine_megabytes_can_be_settled() {
 /// Names that Git prints otherwise unless it is asked for them whole.
 #[test]
 fn a_name_in_hangul_and_one_that_looks_like_an_option_are_settled() {
+    #[cfg(not(windows))]
+    test_folder::allow_names_windows_cannot_have();
     let sides = Sides {
         before: &[
             ("지도.txt", COMMON),

@@ -25,7 +25,7 @@ export function ResultPane({ ref, subagents, isAtWork, left, came, task, mergedI
       {isAtWork ? subagents : null}
       {left}
       {came}
-      <ChangedFiles {...files} isUndone={!isAtWork && undo.back !== null} undo={isAtWork ? null : <UndoRow undo={undo} hasFiles={listed.length > 0} />} />
+      <ChangedFiles {...files} isUndone={!isAtWork && undo.back !== null} undo={isAtWork ? null : <UndoRow undo={undo} listed={listed} />} />
       <TakeBackQuestion takeBack={undo.takeBack} requests={undo.requests} ofTask={{ folder: task.folder, saysOfOthers }} />
       {isAtWork ? null : subagents}
     </aside>

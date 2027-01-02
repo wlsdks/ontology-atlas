@@ -510,6 +510,7 @@ fn unavailable_import_scan_does_not_capture_or_publish_sensitive_authored_paths(
 }
 #[test]
 fn source_witnesses_refuse_ambiguous_paths_unsupported_types_and_binary_bytes() {
+    tempfile::allow_names_windows_cannot_have();
     let f = Fixture::new();
     let paths = [
         "src/a#note.ts",

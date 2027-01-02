@@ -1,16 +1,16 @@
 //! Taking folders off the app's list, in the two records of what the person granted. A grant taken here
 //! lasts until Atlas quits.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
 use ::confined_files::{StoredError, StoredRecord};
 
-use super::left_the_list::RemovalId;
-use super::narrowing::{Narrowing, TakenOff, covers, newer_list_may_grant};
+use super::left_the_list::{Listed, RemovalId, Took};
+use super::narrowing::{ListedBy, ListedFolder, Narrowing, TakenOff, covers, newer_list_may_grant};
 use super::record::{change_record, read_record};
-use super::{Registry, log_not_saved, repo_root_of, with_registry, within};
+use super::{Registry, comparable, log_not_saved, repo_root_of, with_registry, within};
 
 /// What a removal changed in both records.
 #[derive(Debug, Default)]
@@ -212,9 +212,16 @@ fn holds_a_removed(roots: &HashSet<PathBuf>, off: &TakenOff) -> bool {
 /// changed on the disk: `folder-list-newer` when a newer Atlas wrote the record and it may hold one of
 /// them, else `folder-list-not-saved`.
 pub(crate) fn forget(off: &TakenOff) -> Result<Forgotten, String> {
+    // Finding a repository runs git, so it comes before the registry lock. What left is noted under the
+    // same lock as it leaves: until then a chat in it goes on.
+    let mut repositories = Repositories::known();
+    let recorded = with_registry(|registry| registry.recorded_by_this_build());
+    Took::of(&recorded, off, &mut repositories);
     with_registry(|registry| {
+        let recorded = registry.recorded_by_this_build();
         let mut forgotten = registry.forget(off)?;
-        forgotten.removal = Some(registry.note_removal(off));
+        let took = Took::of(&recorded, off, &mut repositories);
+        forgotten.removal = Some(registry.note_removal(took, off.staying));
         Ok(forgotten)
     })
     .map_err(refusal)
@@ -267,12 +274,8 @@ pub(crate) enum NotRecorded {
     Unreadable(io::Error),
 }
 
-/// Both records as they stand now, with what waits for the next save.
-pub(crate) fn recorded() -> Result<Recorded, NotRecorded> {
-    with_registry(|registry| {
-        if !registry.is_read {
-            return Err(NotRecorded::Starting);
-        }
+impl Registry {
+    fn read_recorded(&self) -> Result<Recorded, NotRecorded> {
         let read = |store: &Option<PathBuf>, unrecorded: &HashSet<PathBuf>| {
             let mut roots = unrecorded.clone();
             if let Some(store) = store {
@@ -284,18 +287,37 @@ pub(crate) fn recorded() -> Result<Recorded, NotRecorded> {
             }
             Ok(roots)
         };
-        let vaults = read(&registry.store, &registry.unrecorded_vaults)?;
-        let (sources, is_code_newer) =
-            match read(&registry.source_store, &registry.unrecorded_sources) {
-                Err(NotRecorded::Newer) => (registry.unrecorded_sources.clone(), true),
-                told => (told?, false),
-            };
+        let vaults = read(&self.store, &self.unrecorded_vaults)?;
+        let (sources, is_code_newer) = match read(&self.source_store, &self.unrecorded_sources) {
+            Err(NotRecorded::Newer) => (self.unrecorded_sources.clone(), true),
+            told => (told?, false),
+        };
         Ok(Recorded {
             vaults,
             sources,
-            container: registry.container.clone(),
+            container: self.container.clone(),
             is_code_newer,
         })
+    }
+
+    /// Of a list that this build cannot read nothing is granted, but what waits beside it.
+    fn recorded_by_this_build(&self) -> Recorded {
+        self.read_recorded().unwrap_or_else(|_| Recorded {
+            vaults: self.unrecorded_vaults.clone(),
+            sources: self.unrecorded_sources.clone(),
+            container: self.container.clone(),
+            is_code_newer: true,
+        })
+    }
+}
+
+/// Both records as they stand now, with what waits for the next save.
+pub(crate) fn recorded() -> Result<Recorded, NotRecorded> {
+    with_registry(|registry| {
+        if !registry.is_read {
+            return Err(NotRecorded::Starting);
+        }
+        registry.read_recorded()
     })
 }
 
@@ -347,8 +369,30 @@ impl Recorded {
             || paths(&self.vaults).any(|vault| {
                 repositories
                     .around(vault)
-                    .is_some_and(|repository| ::confined_files::is_within(repository, code))
+                    .is_some_and(|repository| ::confined_files::is_within(&repository, code))
             })
+    }
+
+    /// What these records list beside `folders`. Every launch grants the app's own folder, so of what
+    /// lies in it only the rows are listed.
+    pub(super) fn listed<'a>(
+        &self,
+        folders: impl IntoIterator<Item = &'a ListedFolder>,
+        repositories: &mut Repositories,
+    ) -> Listed {
+        let stands_by_itself = |folder: &&ListedFolder| match folder.by {
+            ListedBy::Row => covers(self.container.as_deref(), &folder.place),
+            ListedBy::Choice => true,
+            ListedBy::RowOfChoices => false,
+        };
+        let named = folders.into_iter().filter(stands_by_itself);
+        let named = named.map(|folder| comparable(&folder.place).to_path_buf());
+        let around = paths(&self.vaults).filter_map(|vault| repositories.around(vault));
+        let around: Vec<PathBuf> = around.collect();
+        Listed {
+            vaults: self.vaults.iter().cloned().chain(named).collect(),
+            code: self.sources.iter().cloned().chain(around).collect(),
+        }
     }
 
     /// How many folders these records hold; `None` when a newer Atlas wrote one of them.
@@ -359,13 +403,32 @@ impl Recorded {
 
 /// The repository around each vault asked about, found once.
 #[derive(Default)]
-pub(crate) struct Repositories(std::collections::HashMap<PathBuf, Option<PathBuf>>);
+pub(crate) struct Repositories {
+    found: HashMap<PathBuf, Option<PathBuf>>,
+    /// As each vault was granted; the disk may have changed since.
+    at_its_grant: HashMap<PathBuf, PathBuf>,
+}
 
 impl Repositories {
-    fn around(&mut self, vault: &Path) -> Option<&Path> {
-        self.0
-            .entry(vault.to_path_buf())
-            .or_insert_with(|| repo_root_of(vault))
-            .as_deref()
+    /// One that a grant of this run found, and that is still there, needs no search.
+    pub(crate) fn known() -> Self {
+        Self {
+            found: HashMap::new(),
+            at_its_grant: with_registry(|registry| registry.repositories.clone()),
+        }
+    }
+
+    fn around(&mut self, vault: &Path) -> Option<PathBuf> {
+        let search = || {
+            let nearest = (vault.ancestors()).find(|folder| folder.join(".git").exists())?;
+            let known = self.at_its_grant.get(vault);
+            if let Some(known) = known.filter(|known| *known == nearest) {
+                return Some(known.clone());
+            }
+            repo_root_of(vault).map(|around| comparable(&around).to_path_buf())
+        };
+        (self.found.entry(vault.to_path_buf()))
+            .or_insert_with(search)
+            .clone()
     }
 }

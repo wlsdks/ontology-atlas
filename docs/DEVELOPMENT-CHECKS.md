@@ -177,6 +177,8 @@ pass leaves three gaps:
   checkout shows only on Windows, so the two commonest causes now fail here
   first: `src-tauri/clippy.toml` refuses `std::fs::canonicalize`, and
   `.gitattributes` pins every text file to LF.
+  A file name Windows cannot have fails its test on every other system:
+  `src-tauri/crates/test-tempfile` looks through each temporary folder as it goes.
 - **The computer's state.** Other worktrees, a person's Git configuration and
   `HOME` exist here, not on a runner, and change while parallel sessions run.
   A test reads none of them; it makes what it needs in a temporary folder.

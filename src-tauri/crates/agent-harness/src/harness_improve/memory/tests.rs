@@ -991,6 +991,7 @@ fn fixture() -> Fixture {
 
 #[test]
 fn instruction_bytes_read_from_disk_match_the_shared_fixture() {
+    test_folder::allow_names_windows_cannot_have();
     for (number, case) in fixture().cases.into_iter().enumerate() {
         let root = scratch(&format!("instructions-{number}"));
         for (path, text) in &case.files {
