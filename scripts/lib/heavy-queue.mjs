@@ -1,0 +1,98 @@
+/**
+ * The line before a heavy place: who came first goes first. `lockf` lets any of its waiters in, and a
+ * step was seen overtaken by one that came minutes later.
+ *
+ * A waiter writes one file, named by when it came, and only the first whose process lives may try.
+ */
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpus } from 'node:os';
+import path from 'node:path';
+
+const LOOKS_AGAIN_MS = 250;
+const TELLS_AGAIN_MS = 60_000;
+const ANNOUNCE_AFTER_MS = 200;
+/** What a step uses beside its Rust build, which has a turn of its own: 0.5 to 3.3 cores were measured. */
+const USUAL_CORES = 2;
+/** So long a step that started is counted by what is usual, until the computer shows what it uses. */
+const SETTLES_MS = 4000;
+const LOOKS_OVER_MS = 500;
+const MEMORY_LEFT_PERCENT = 25;
+
+let tickets = 0;
+
+export function processAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+function joinLine(directory, line) {
+  const folder = path.join(directory, `line-${line}`);
+  mkdirSync(folder, { recursive: true });
+  tickets += 1;
+  const name = `${String(Date.now()).padStart(15, '0')}-${process.pid}-${String(tickets).padStart(6, '0')}`;
+  writeFileSync(path.join(folder, name), '');
+  const before = () => readdirSync(folder).sort().filter((other) => {
+    if (other >= name) return false;
+    if (processAlive(Number(other.split('-')[1]))) return true;
+    rmSync(path.join(folder, other), { force: true });
+    return false;
+  }).length;
+  return { before, leave: () => rmSync(path.join(folder, name), { force: true }) };
+}
+
+/** Awaits what `attempt` gives once this process is first in `line`; null after `waitMs`. */
+export async function inLine({ directory, line, attempt, waitMs, onWait = () => {} }) {
+  const place = joinLine(directory, line);
+  process.on('exit', place.leave);
+  const started = Date.now();
+  let tellAt = started + ANNOUNCE_AFTER_MS;
+  try {
+    for (;;) {
+      const before = place.before();
+      const taken = before === 0 ? await attempt() : null;
+      if (taken) return taken;
+      const now = Date.now();
+      if (now - started >= waitMs) return null;
+      if (now >= tellAt) {
+        onWait({ before, waitedMs: now - started });
+        tellAt = now + TELLS_AGAIN_MS;
+      }
+      await new Promise((resolve) => { setTimeout(resolve, LOOKS_AGAIN_MS); });
+    }
+  } finally {
+    process.off('exit', place.leave);
+    place.leave();
+  }
+}
+
+const ticks = () => cpus().reduce((sum, { times }) => {
+  const used = times.user + times.nice + times.sys + times.irq;
+  return { used: sum.used + used, all: sum.all + used + times.idle };
+}, { used: 0, all: 0 });
+
+function memoryLeftPercent() {
+  if (process.platform !== 'darwin') return 100;
+  const level = Number.parseInt(spawnSync('/usr/sbin/sysctl', ['-n', 'kern.memorystatus_level'], { encoding: 'utf8' }).stdout, 10);
+  return Number.isInteger(level) ? level : 100;
+}
+
+/**
+ * Whether the computer, whoever uses it, has room for one step beside those that started at `starts`,
+ * and keeps a third of itself free. It looks at the time since it last answered, so it is asked again.
+ */
+export function roomWatch({ cores = cpus().length, read = ticks, memory = memoryLeftPercent, now = Date.now } = {}) {
+  let last = { ...read(), at: now() };
+  return (starts) => {
+    const seen = { ...read(), at: now() };
+    if (seen.at - last.at < LOOKS_OVER_MS) return false;
+    const busy = (cores * (seen.used - last.used)) / Math.max(1, seen.all - last.all);
+    last = seen;
+    const notShownYet = starts.filter((start) => seen.at - start < SETTLES_MS).length;
+    return busy + USUAL_CORES * (notShownYet + 1) <= (cores * 2) / 3 && memory() >= MEMORY_LEFT_PERCENT;
+  };
+}

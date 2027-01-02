@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { watch } from 'node:fs/promises';
 import { getPriority, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,9 +8,10 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  acquireSlot, commandName, heavyCommandLine, leasePlan, listHolders, measuresTime, runHeavy, shareOfMachine, slotCount,
+  acquireSlot, commandName, compileTurn, heavyCommandLine, holdLock, leasePlan, listHolders, measuresTime, runHeavy, shareOfMachine, slotCount,
   whoLines,
 } from './heavy-slots.mjs';
+import { roomWatch } from './heavy-queue.mjs';
 
 const SELF = fileURLToPath(new URL('./heavy-slots.mjs', import.meta.url));
 const noLockf = spawnSync('sh', ['-c', 'command -v lockf'], { stdio: 'ignore' }).status !== 0;
@@ -25,19 +26,19 @@ const quiet = { write() {} };
 // Leasing env: no CI and no held marker, whatever the machine running the tests sets.
 const leasing = (directory, extra = {}) => ({ PATH: process.env.PATH, HOME: process.env.HOME, ATLAS_HEAVY_SLOTS_DIR: directory, ...extra });
 
-describe('how many slots', () => {
-  it('gives one slot per eight cores, at least one, and takes a positive override', () => {
-    assert.equal(slotCount({}), 1);
+describe('how many places', () => {
+  it('gives three places, and takes a positive override', () => {
+    assert.equal(slotCount({}), 3);
     assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: '5' }), 5);
-    for (const bad of ['0', '-2', 'many', '']) assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: bad }), 1);
+    for (const bad of ['0', '-2', 'many', '']) assert.equal(slotCount({ ATLAS_HEAVY_SLOTS: bad }), 3);
   });
 });
 
 describe('what one step may start at once', () => {
-  it('gives every runner a third of the cores, less beside more than one other, and nextest twice that, keeps a number the caller set, and leaves CI alone', () => {
+  it('gives every runner a third of the cores, less where more than three places are asked for, and nextest twice that, keeps a number the caller set, and leaves CI alone', () => {
     assert.deepEqual(shareOfMachine({}, 18), { CARGO_BUILD_JOBS: '6', NEXTEST_TEST_THREADS: '12', RUST_TEST_THREADS: '6', VITEST_MAX_WORKERS: '6' });
-    for (const slots of ['1', '2']) assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: slots }, 18).CARGO_BUILD_JOBS, '6', 'a slot alone is given no more');
-    assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '3' }, 18).CARGO_BUILD_JOBS, '4');
+    for (const slots of ['1', '3']) assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: slots }, 18).CARGO_BUILD_JOBS, '6', 'a place alone is given no more');
+    assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '4' }, 18).CARGO_BUILD_JOBS, '4');
     assert.equal(shareOfMachine({ ATLAS_HEAVY_SLOTS: '40' }, 18).CARGO_BUILD_JOBS, '2');
     assert.equal(shareOfMachine({ CARGO_BUILD_JOBS: '4' }, 18).CARGO_BUILD_JOBS, undefined);
     assert.deepEqual(shareOfMachine({ CI: 'true' }, 18), {});
@@ -103,7 +104,7 @@ async function inScratch(body) {
   const directory = scratch();
   const leases = [];
   const take = async (options) => {
-    const lease = await acquireSlot({ directory, ...options });
+    const lease = await acquireSlot({ directory, room: () => true, ...options });
     leases.push(lease);
     return lease;
   };
@@ -119,15 +120,15 @@ describe('taking slots', needsLockf, () => {
   it('takes free slots in order, then waits for the first one released and says who held them', () => inScratch(async ({ directory, take }) => {
     const first = await take({ count: 2, holder: holder('build') });
     const second = await take({ count: 2, holder: holder('playwright') });
-    assert.deepEqual([first.slot, second.slot], [0, 1]);
+    assert.deepEqual([first.slot, second.slot], [1, 2]);
     assert.ok(first.waitedMs < 1000);
     let seen = null;
     const third = take({ count: 2, holder: holder('cargo test'), onWait: (rows) => { seen = rows; } });
     setTimeout(() => second.release(), 600);
     const taken = await third;
-    assert.equal(taken.slot, 1);
+    assert.equal(taken.slot, 2);
     assert.ok(taken.waitedMs >= 550, `waited ${taken.waitedMs} ms`);
-    assert.deepEqual(seen.map((row) => [row.slot, row.state, row.holder.command]), [[0, 'held', 'build'], [1, 'held', 'playwright']]);
+    assert.deepEqual(seen.map((row) => [row.slot, row.state, row.holder.command]), [[1, 'held', 'build'], [2, 'held', 'playwright']]);
     first.release();
     taken.release();
     assert.deepEqual(readdirSync(directory).filter((name) => name.endsWith('.json')), []);
@@ -140,17 +141,102 @@ describe('taking slots', needsLockf, () => {
   }));
 });
 
+describe('who goes next', needsLockf, () => {
+  const soon = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+  it('lets waiters in by when they came', () => inScratch(async ({ take }) => {
+    const first = await take({ count: 1, holder: holder('build') });
+    const order = [];
+    const waiting = [];
+    for (const name of ['a', 'b', 'c']) {
+      waiting.push(take({ count: 1, holder: holder(name) }).then((lease) => { order.push(name); lease.release(); }));
+      await soon(20);
+    }
+    first.release();
+    await Promise.all(waiting);
+    assert.deepEqual(order, ['a', 'b', 'c']);
+  }));
+
+  it('is not held up by a waiter that died', () => inScratch(async ({ directory, take }) => {
+    mkdirSync(path.join(directory, 'line-steps'), { recursive: true });
+    const gone = spawnSync('true').pid;
+    writeFileSync(path.join(directory, 'line-steps', `000000000000001-${gone}-000001`), '');
+    assert.equal((await take({ count: 1, holder: holder('a'), waitMs: 2000 })).slot, 1);
+  }));
+
+  it('starts a second step only once there is room, and the first always', () => inScratch(async ({ take }) => {
+    let room = false;
+    assert.equal((await take({ holder: holder('a'), room: () => room })).slot, 1);
+    assert.equal((await take({ holder: holder('b'), room: () => room, waitMs: 300 })).slot, null);
+    room = true;
+    assert.equal((await take({ holder: holder('b'), room: () => room })).slot, 2);
+  }));
+
+  it('runs a step that measures time with no other, and with no Rust build', () => inScratch(async ({ directory, take }) => {
+    const env = leasing(directory);
+    const beside = await take({ holder: holder('a') });
+    assert.equal((await take({ holder: holder('perf'), alone: true, waitMs: 300 })).slot, null);
+    beside.release();
+    const alone = await take({ holder: holder('perf'), alone: true });
+    assert.equal((await take({ holder: holder('b'), waitMs: 300 })).slot, null);
+    const build = compileTurn({ name: 'cargo test', env, out: quiet });
+    assert.equal(await Promise.race([build.then(() => 'compiles'), soon(600).then(() => 'waits')]), 'waits');
+    alone.release();
+    (await build).release();
+  }));
+
+  it('compiles one at a time, and gives the turn back before the tests run', () => inScratch(async ({ directory }) => {
+    const env = leasing(directory);
+    const one = await compileTurn({ name: 'cargo test', target: '/a/target', env, out: quiet });
+    const other = compileTurn({ name: 'cargo test', target: '/b/target', env, out: quiet });
+    assert.equal(await Promise.race([other.then(() => 'compiles'), soon(600).then(() => 'waits')]), 'waits');
+    one.built();
+    (await other).release();
+    const same = compileTurn({ name: 'cargo test', target: '/a/target', env, out: quiet });
+    assert.equal(await Promise.race([same.then(() => 'compiles'), soon(600).then(() => 'waits')]), 'waits', 'the programs of /a/target are still under test');
+    one.release();
+    (await same).release();
+  }));
+
+  it('leaves a checkout from before the places its whole step', () => inScratch(async ({ directory }) => {
+    const old = holdLock(path.join(directory, 'slot-0.lock'), { wait: false });
+    assert.equal(await old.ready, true);
+    const build = compileTurn({ name: 'cargo test', env: leasing(directory), out: quiet });
+    assert.equal(await Promise.race([build.then(() => 'compiles'), soon(600).then(() => 'waits')]), 'waits');
+    old.release();
+    (await build).release();
+  }));
+});
+
+describe('room for one more', () => {
+  /** A computer of 18 cores where each look is a second after the last. */
+  const watch = (busy, memory = 80) => {
+    let at = 0;
+    return roomWatch({ cores: 18, memory: () => memory, now: () => at * 1000, read: () => { at += 1; return { used: busy * at, all: 18 * at }; } });
+  };
+  const LONG_AGO = -60_000;
+  it('keeps a third of the computer free, and a quarter of its memory', () => {
+    for (const [busy, memory, expected] of [[2, 80, true], [10, 80, true], [11, 80, false], [2, 10, false]]) {
+      assert.equal(watch(busy, memory)([LONG_AGO]), expected, `${busy} cores busy, ${memory}% of the memory left`);
+    }
+  });
+  it('counts a step that just started by what is usual, until the computer shows it', () => {
+    assert.equal(watch(9)([LONG_AGO, LONG_AGO]), true);
+    assert.equal(watch(9)([LONG_AGO, 1900]), false);
+  });
+});
+
 describe('listing holders', needsLockf, () => {
   it('lists a live holder as held and one whose process is gone as stale', () => inScratch(async ({ directory, take }) => {
     const live = await take({ count: 1, holder: holder('test:contracts') });
     const gone = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' });
-    writeFileSync(path.join(directory, 'slot-1.json'), JSON.stringify({ pid: Number(gone.stdout), worktree: 'old', command: 'build', startedAt: new Date().toISOString() }));
+    writeFileSync(path.join(directory, 'slot-2.json'), JSON.stringify({ pid: Number(gone.stdout), worktree: 'old', command: 'build', startedAt: new Date().toISOString() }));
     const rows = listHolders({ directory });
-    assert.deepEqual(rows.map((row) => [row.slot, row.state, row.holder?.worktree]), [[0, 'held', 'wt'], [1, 'stale', 'old']]);
+    assert.deepEqual(rows.map((row) => [row.slot, row.state, row.holder?.worktree]), [[1, 'held', 'wt'], [2, 'stale', 'old']]);
     const lines = whoLines(rows, { count: 1, directory });
-    assert.match(lines[0], /1 of 1 heavy slots held/);
-    assert.match(lines[1], /slot 0: held by test:contracts in wt \(pid \d+, \d+s\)/);
-    assert.match(lines[2], /slot 1: stale by build in old .*process gone/);
+    assert.match(lines[0], /1 of 1 places taken/);
+    assert.match(lines[1], /place 1: held by test:contracts in wt \(pid \d+, \d+s\)/);
+    assert.match(lines[2], /place 2: stale by build in old .*process gone/);
     live.release();
     assert.deepEqual(listHolders({ directory }).map((row) => row.state), ['free', 'stale']);
   }));
@@ -189,29 +275,27 @@ describe('running a heavy command', () => {
     }
   });
 
-  it('with N slots, the N+1st of N+1 runs started together waits and says for how long', needsLockf, async () => {
+  it('with one place, the second of two runs started together waits and says for how long', needsLockf, async () => {
     const directory = scratch();
-    const slots = 2;
-    // The holders keep their slots until a run says it waits, then for the second a wait worth saying takes.
+    // The holder keeps its place until the other run says it waits, then for the second a wait worth saying takes.
     const go = path.join(directory, 'go');
     const hold = `until [ -e '${go}' ]; do sleep 0.1; done; sleep 1`;
     try {
-      const runs = Array.from({ length: slots + 1 }, () => new Promise((resolve) => {
+      const results = await Promise.all([1, 2].map(() => new Promise((resolve) => {
         const child = spawn(process.execPath, [SELF, 'run', '--name', 'probe', '--', hold], {
-          env: leasing(directory, { ATLAS_HEAVY_SLOTS: String(slots) }), stdio: ['ignore', 'pipe', 'inherit'],
+          env: leasing(directory, { ATLAS_HEAVY_SLOTS: '1' }), stdio: ['ignore', 'pipe', 'inherit'],
         });
         let text = '';
         child.stdout.on('data', (chunk) => {
           text += chunk;
-          if (text.includes('waits for one')) writeFileSync(go, '');
+          if (text.includes('waits for room')) writeFileSync(go, '');
         });
         child.on('exit', (code) => resolve({ code, text }));
-      }));
-      const results = await Promise.all(runs);
-      assert.deepEqual(results.map((result) => result.code), Array(slots + 1).fill(0));
-      const waited = results.filter((result) => /waited \d+\.\ds for a heavy slot; probe runs in slot \d of 2/.test(result.text));
+      })));
+      assert.deepEqual(results.map((result) => result.code), [0, 0]);
+      const waited = results.filter((result) => /waited \d+\.\ds for a place; probe runs in place 1 of 1/.test(result.text));
       assert.equal(waited.length, 1, results.map((result) => result.text).join('\n---\n'));
-      assert.match(waited[0].text, /all 2 heavy slots are taken.*; probe waits for one/);
+      assert.match(waited[0].text, /probe waits for room beside probe in /);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -241,8 +325,8 @@ describe('running a heavy command', () => {
     await take({ count: 2, holder: holder('playwright') });
     let text = '';
     const out = { write(line) { text += line; build.release(); } };
-    assert.equal(await runHeavy({ command: 'true', name: 'probe', env: leasing(directory, { ATLAS_HEAVY_SLOTS: '2' }), out }), 0);
-    assert.match(text, /all 2 heavy slots are taken \(build in wt; playwright in wt\); probe waits for one/);
+    assert.equal(await runHeavy({ command: 'true', name: 'probe', env: leasing(directory, { ATLAS_HEAVY_SLOTS: '2' }), out, room: () => true }), 0);
+    assert.match(text, /probe waits for room beside build in wt; playwright in wt\./);
   }));
 });
 

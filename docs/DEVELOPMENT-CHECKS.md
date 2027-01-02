@@ -99,32 +99,46 @@ at run time from parts no source names, and a crate that compiles only beside
 the others of the whole workspace. Every pull request and release runs whole, so
 such a pass costs a local surprise; when one happens, correct the key.
 
-**Heavy slots.** A real `--run` puts each slow step (Playwright, cargo, the
-builds, `desktop:check`) in one of this computer's heavy
-slots, and so do `pnpm rust:test` by itself and the MCP program build after a
-pull or before a push (`scripts/lib/heavy-slots.mjs`). Give any other heavy
-command its turn with `node scripts/lib/heavy-slots.mjs run -- '<command>'`: a
-bare `cargo test` or `cargo clippy` is counted by nobody, and three sessions
-that type it start three builds with a process per core each. A slot is a lock file in
-`/tmp/atlas-heavy-slots/` taken through `lockf` when the step starts; the
-operating system gives it back when the step ends or dies, so no slot is
-assigned ahead. When every slot is taken the step waits, and its output says
-for whom, then how many seconds it waited. A step inside a slot runs with
+**Heavy slots.** A real `--run` gives each slow step (Playwright, cargo, the
+builds, `desktop:check`) a place on this computer's processor, and so do
+`pnpm rust:test` by itself and the MCP program build after a pull or before a
+push (`scripts/lib/heavy-slots.mjs`). Give any other heavy command its place
+with `node scripts/lib/heavy-slots.mjs run -- '<command>'`: a bare `cargo test`
+or `cargo clippy` is counted by nobody, and three sessions that type it start
+three builds with a process per core each. Four rules decide who runs:
+
+1. **One Rust build at a time.** A step finds a `cargo` of ours first on its
+   PATH (`scripts/lib/cargo-turn.mjs`). It asks cargo for the build alone
+   (`--no-run`) in the one turn to compile, gives the turn back, and then runs
+   the tests. `clippy`, `build` and whatever it does not know keep the turn to
+   their end.
+2. **Other work while there is room.** The first step always starts. At most
+   three are at work (`ATLAS_HEAVY_SLOTS`), and a further one starts once the
+   computer, whoever uses it, keeps a third of its cores and a quarter of its
+   memory free with it.
+3. **Who came first goes first**, for a place and for the turn to compile.
+4. **A step that measures time runs alone**: Playwright and `*.perf.*`, with no
+   other step and no Rust build.
+
+Two checkouts that share one build folder do not test in it at once, since one
+would test the programs of the other. A test that starts cargo itself gets
+cargo as it is: waiting for a turn would fail it for being slow.
+
+Each place and the turn is a lock file in `/tmp/atlas-heavy-slots/` taken
+through `lockf`; the operating system gives it back when the step ends or dies.
+A step that waits says for whom and how many are before it, every minute, and
+then how many seconds it waited. A step at work runs with
 `ATLAS_HEAVY_LOCK_HELD=1`, so a heavy job it starts runs at once instead of
 waiting for its own parent; under `CI`, or without `lockf`, nothing waits.
-`pnpm heavy:who` lists the holders. There is one slot (`ATLAS_HEAVY_SLOTS`
-overrides it; `ATLAS_HEAVY_WAIT_SECONDS`, default
-7200, bounds a wait, after which the step runs anyway). Measured 2026-12-12
-on an 18-core Mac shared with other sessions (load 13-60): the contract suite
-run k at once took, per run, 9.6/17.1/31.8/33.0 s and, run twice per run,
-14.7/25.8/38.1/56.3 s for k = 1/2/3/4. Two at once did 8-14% more work per
-minute than one after another; three and four did no more, and every run took
-2-4 times as long. Two were the default until 2026-12-26, when the person at
-the computer kept hearing its fans; set 2 where nobody sits at it.
+`pnpm heavy:who` lists the holders. `ATLAS_HEAVY_WAIT_SECONDS`, default 7200,
+bounds a wait, after which the step runs anyway. A checkout from before
+2027-01-02 takes the turn to compile for its whole step; the two keep out of
+each other's builds. What was measured is in
+[`docs/improvements/checks/only-the-build-takes-a-turn.md`](improvements/checks/only-the-build-takes-a-turn.md).
 
 A step also gets a share of the cores, so that it leaves the
 rest to the person instead of starting a process per core: a third of the cores,
-and less beside more than one other slot (6 on an 18-core Mac), as `CARGO_BUILD_JOBS`,
+and less where more than three places are set (6 on an 18-core Mac), as `CARGO_BUILD_JOBS`,
 `RUST_TEST_THREADS` and `VITEST_MAX_WORKERS`, and twice that as `NEXTEST_TEST_THREADS`,
 whose tests mostly wait for a process they started; Vitest
 reads it everywhere, and the pre-push lanes get it too. The cap lowers the peak, not the work: Vitest at 6 workers
@@ -142,7 +156,7 @@ kept three days under the temporary folder (`scripts/lib/ci/step-output.mjs`).
 **Silent steps.** A real `--run` ends a step that prints nothing for five
 minutes, with every process it started, counts it as failed and lists it with
 its silence (`scripts/lib/ci/watched-step.mjs`). A shipped-profile release
-build may be silent for fifteen. Waiting for a heavy slot is not silence, and
+build may be silent for fifteen. Waiting for a place or to compile is not silence, and
 neither is the time a Mac sleeps. Steps are not watched on Windows.
 
 **Programs left behind.** A step that passed fails when a program of its process
@@ -689,7 +703,7 @@ What each contributor command answers, sorted by command.
 | `pnpm harness:improve-fixture -- --out=<empty folder>` | Writes the largest session-folder shape Harness Improve was measured against (274 session files, 2.9 GB, one of 603 MB) as a stand-in Claude Code config home, every text digits only; `--files`, `--total-bytes` and `--largest-bytes` scale it down; the shape the first check's memory, CPU and background-class figures are taken over ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 3) |
 | `pnpm harness:seed-ledger -- --repo=<repository>` | Seeds `tests/fixtures/harness-improve-ledger/four-weeks.json` into the app data folder's Harness Improve store for that repository, every `atMs` and `*AtMs` moved by whole days so its latest moment falls within the last day; refuses to overwrite an existing history without `--replace`; for recording the verdict moment in the installed app ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 1) |
 | `pnpm harness:tokens -- --since=<date>` | Where Claude Code tokens went per agent type, from local transcripts, and which runs broke the compaction window or turn caps ([budget](engineering/agent-effort.md#token-budget)); what a builder costs on each model and how often the lead wrote to it after the brief; agent-teams teammates count as `teammate:<type>` under their lead's session, not as leads. `-- --by-pr --merged=<day or day..day>` (UTC; default yesterday) reports each landed pull request instead (train heads excluded): the session that created it, else landed it, else pushed its head branch, and lists the rest as unattributed; lead tokens (split by PR creation-time windows when one session made several, marked `~`), agent and teammate tokens, agents used, formation, lead SendMessages and those matching `/review\|finding\|blocker\|fix/i`, reviewer verdicts, rounds and sends back to the implementer, each heuristic named in the output. It calls `gh pr list`; `--prs=<file.json>` reads a saved list, and `--json` prints the whole report |
-| `pnpm heavy:who` | Who holds this computer's heavy slots now: per slot, the command's name, the worktree's folder name, the process and how long; a holder whose process is gone or whose lock is free is listed as stale (see "Heavy slots" under Default gate) |
+| `pnpm heavy:who` | Who has a place on this computer's processor and who compiles Rust now: for each, the command's name, the worktree's folder name, the process and how long; a holder whose process is gone or whose lock is free is listed as stale (see "Heavy slots" under Default gate) |
 | `pnpm improvements:index` | Prints one line for each file of `docs/improvements/` |
 | `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head, and a fifth slice unless `--over="<why>"` says why it cannot land apart), stop on a conflict with its files listed, run the light `pnpm checks:changed -- --run --slice --keep-going` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
 | `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure with the command that reruns it (a failed generator, build or type check ends the run), push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
