@@ -918,10 +918,10 @@ fn the_mode_and_the_model_are_those_that_were_named_last() {
 fn a_turn_of_before_goes_on_under_its_own_key_and_nothing_is_called_missing() {
     let mut scene = Scene::new();
     let turn = ItemKey::new("of before");
-    scene.runner.goes_on_in(TurnUnderWay {
+    scene.runner.goes_on_from(HeardBefore::Works(TurnUnderWay {
         turn: turn.clone(),
         began: at(1),
-    });
+    }));
     let works = Said::Works { turn: turn.clone() };
     let now = scene.now;
     scene.talk.hear(

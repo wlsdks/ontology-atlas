@@ -159,10 +159,8 @@ impl HookDesk {
             offers: of.offers,
         };
         let mut runner = Runner::new(run, of.first_message, SaidAt::from(SystemTime::now()));
-        if let Some(under_way) = of.under_way {
-            runner.goes_on_in(under_way);
-        }
-        to_do.opened.push(Listening {
+        runner.goes_on_from(of.before);
+        let listening = Listening {
             program: of.program,
             listener,
             folder: folder.to_path_buf(),
@@ -179,7 +177,9 @@ impl HookDesk {
             calls,
             record: None,
             faults: 0,
-        });
+        };
+        listening.tell_how_it_stands();
+        to_do.opened.push(listening);
         drop(to_do);
         self.shared.wake();
         Ok(hook_door)

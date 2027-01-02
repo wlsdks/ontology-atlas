@@ -18,4 +18,4 @@ pub use earlier::{EarlierTalk, FileState};
 pub(crate) use hook::Reporter;
 #[cfg(unix)]
 pub(crate) use hook_relay::NOT_HEARD;
-pub use runner::TurnUnderWay;
+pub use runner::{HeardBefore, TurnUnderWay};

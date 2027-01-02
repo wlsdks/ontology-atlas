@@ -25,7 +25,7 @@ use crate::hand_over::{HandedOver, LeftToNext};
 use crate::judging::JudgesCalls;
 use crate::opening::{HearsTalk, Tell};
 use crate::pseudo_terminal::AtlasSide;
-use crate::talk::{OfWhat, TurnUnderWay};
+use crate::talk::{HeardBefore, OfWhat};
 use crate::{Agent, OtherRules, Size};
 
 /// A thread that reads its terminal is done with a turn in far less.
@@ -62,7 +62,7 @@ pub struct Resumes {
     /// Is held until the agent left, as [`OtherRules::laid`](crate::OtherRules).
     pub laid: Option<Arc<dyn Send + Sync>>,
     /// As whoever listens was told of it.
-    pub under_way: Option<TurnUnderWay>,
+    pub before: HeardBefore,
 }
 
 /// A terminal that went on without Atlas.
@@ -330,11 +330,11 @@ impl Terminals {
             judge,
             tell,
             laid,
-            under_way,
+            before: heard_before,
         } = resumes.unwrap_or_default();
         let hear = talk.zip(program).map(|(talk, program)| {
             let of = OfWhat {
-                under_way,
+                before: heard_before,
                 ..OfWhat::of_a_task(program, &found.id, &note.folder, None, judge)
             };
             |folder: &Path| {

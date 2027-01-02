@@ -84,6 +84,6 @@ pub use talk::{EarlierTalk, FileState};
 pub use terminals::{AgentInTerminal, StartsOnHold, Terminals};
 #[cfg(unix)]
 pub use {
-    held_terminals::Span, talk::TurnUnderWay, terminals::CameBack, terminals::Resumes,
-    terminals::TookBack,
+    held_terminals::Span, talk::HeardBefore, talk::TurnUnderWay, terminals::CameBack,
+    terminals::Resumes, terminals::TookBack,
 };

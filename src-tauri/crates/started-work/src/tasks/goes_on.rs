@@ -14,7 +14,7 @@ use confined_files::epoch_milliseconds;
 use rule_versions::hold_again;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use terminal_host::{CameBack, Resumes, Span, TookBack};
+use terminal_host::{CameBack, HeardBefore, Resumes, Span, TookBack};
 use uuid::Uuid;
 
 use super::cut_off::ItsAgent;
@@ -316,6 +316,12 @@ impl StartedWork {
             of.hears_since(agent.talks_in, turn.cloned().zip(last_turn), unheard);
         }
         let Until { said, under_way } = until;
+        let was_heard = agent.talks_in != AgentTalksIn::NotHeard || last_said_at.is_some();
+        let before = match under_way {
+            Some(turn) => HeardBefore::Works(turn),
+            None if was_heard => HeardBefore::Rests,
+            None => HeardBefore::Nothing,
+        };
         let account = account.map(|account| account.id);
         let laid = has_rules.then(|| hold_again(&folder)).flatten();
         let resumes = Resumes {
@@ -324,7 +330,7 @@ impl StartedWork {
             judge: self.judge_of(id, &folder),
             tell: (agent.is_on_the_account).then(|| self.tells_usage(account, agent.opened_at)),
             laid: laid.map(|laid| Arc::new(laid) as _),
-            under_way,
+            before,
         };
         Some((resumes, last_said_at))
     }

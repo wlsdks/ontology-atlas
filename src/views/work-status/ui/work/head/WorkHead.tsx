@@ -93,7 +93,7 @@ export function WorkHead({ monitor, state, root, projects, open: { place, openTa
         {hasPage ? (
           <WhileClosedTab
             isOpen={place === 'while-closed'}
-            onPress={() => go.openTab(place === 'while-closed' ? 'sessions' : 'while-closed')}
+            onPress={() => go.openTab('while-closed')}
             onClose={() => {
               if (place === 'while-closed') go.openTab('sessions');
               putWhileClosedAway();

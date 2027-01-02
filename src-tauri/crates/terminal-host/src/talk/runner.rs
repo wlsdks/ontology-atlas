@@ -41,6 +41,15 @@ pub struct TurnUnderWay {
     pub began: SaidAt,
 }
 
+/// What an earlier Atlas heard of the agent, or its own file says.
+#[derive(Default)]
+pub enum HeardBefore {
+    #[default]
+    Nothing,
+    Rests,
+    Works(TurnUnderWay),
+}
+
 struct OwnTurn {
     key: ItemKey,
     began: SaidAt,
@@ -142,16 +151,21 @@ impl Runner {
         }
     }
 
-    /// What comes next of the conversation is of this turn, which whoever listens knows already.
-    pub(super) fn goes_on_in(&mut self, TurnUnderWay { turn, began }: TurnUnderWay) {
-        self.turns.push_back(OwnTurn {
-            key: turn,
-            began,
-            last_at: began,
-            unheard: None,
-            named: None,
-            over: None,
-        });
+    /// What comes next of the conversation is of the turn in it, which whoever listens knows already.
+    pub(super) fn goes_on_from(&mut self, before: HeardBefore) {
+        match before {
+            HeardBefore::Nothing => return,
+            HeardBefore::Rests => {}
+            HeardBefore::Works(TurnUnderWay { turn, began }) => self.turns.push_back(OwnTurn {
+                key: turn,
+                began,
+                last_at: began,
+                unheard: None,
+                named: None,
+                over: None,
+            }),
+        }
+        self.stand();
     }
 
     /// What it holds for as long as the run goes on, beside what it was told a moment ago.

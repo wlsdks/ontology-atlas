@@ -208,6 +208,14 @@ fn a_turn_that_ends_while_atlas_is_closed_is_an_end_of_the_same_task() {
         format!("rests {turn}"),
     ];
     assert_eq!(told, expected, "whoever shows the talk is told all of it");
+    let message = OwnMessage::new(Uuid::new_v4(), "Go on.").unwrap();
+    let sent = desk.work.send(&after[0].terminals[0].id, &message);
+    // The stand-in draws no input line.
+    assert_eq!(
+        sent.err(),
+        Some(NotTyped::LineNotFound),
+        "it was heard before"
+    );
 }
 
 #[test]

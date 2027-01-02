@@ -23,10 +23,8 @@ function standsOf(standing: AgentStanding | undefined, isAsked: boolean): GoingO
     case 'asks-elsewhere':
       return 'waits';
     case 'works':
-    case 'answered':
       return 'works';
     case undefined:
-    case 'unknown':
       return 'runs';
     default:
       return standing?.hears === 'not-yet' ? 'runs' : 'rests';

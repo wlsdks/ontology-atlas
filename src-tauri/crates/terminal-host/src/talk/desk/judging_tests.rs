@@ -288,7 +288,7 @@ impl Scene {
             limit_of_talk,
             called_with: None,
             judge: Some(Arc::new(judge)),
-            under_way: None,
+            before: crate::talk::HeardBefore::Nothing,
         };
         let one = Arc::new(One(Arc::clone(&talk)));
         let door = Some(
