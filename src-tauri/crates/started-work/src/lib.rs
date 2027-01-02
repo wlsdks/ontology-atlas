@@ -48,12 +48,13 @@ pub use report::{AgentTold, Named, Report, ReportLine, Section, Whole};
 pub use tasks::{
     Ask, BranchToStartFrom, CheckedAccount, ChosenPlace, ChosenRules, ChosenStart, CutOffTask,
     EarlierConversation, EndedTask, FolderClaimed, FolderRules, ForThisTask, KeptBranch,
-    KeptFolder, KeptPlace, KeptStart, LinkedWorktree, NewTaskChoices, NewTaskSetting, NotSettled,
-    Opens, OwnStatusLine, OwnTerminal, PlaceStands, ProjectFolder, RulesListUnread, RulesNotKept,
-    RunningThere, SavedRules, SavedRulesVersion, SettingChange, SettingName, SettingNotKept,
-    SettingUndo, Settings, SettingsFile, Standing, StartedWork, Talks, TaskBranch, TaskEnd,
-    TaskFolder, TaskFolders, TaskWorktree, TerminalPlace, TicketAsked, UsualRules, WatchesCalls,
-    WhereItRan, WhyRulesNotRead, WorkToWriteDown, WorktreeWithoutBranch, WritesTickets, signed_in,
+    KeptFolder, KeptPlace, KeptStart, LinkedWorktree, NamesModels, NewTaskChoices, NewTaskSetting,
+    NotSettled, Opens, OwnStatusLine, OwnTerminal, PlaceStands, ProjectFolder, RulesListUnread,
+    RulesNotKept, RunningThere, SavedRules, SavedRulesVersion, SettingChange, SettingName,
+    SettingNotKept, SettingUndo, Settings, SettingsFile, Standing, StartedWork, Talks, TaskBranch,
+    TaskEnd, TaskFolder, TaskFolders, TaskWorktree, TerminalPlace, TicketAsked, UsualRules,
+    WatchesCalls, WhereItRan, WhyRulesNotRead, WorkToWriteDown, WorktreeWithoutBranch,
+    WritesTickets, signed_in,
 };
 pub use terminal_host::{
     Arrived, EnteredBy, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,

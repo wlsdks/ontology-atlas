@@ -21,3 +21,33 @@ fn each_start_hears_of_the_account_that_is_signed_in_by_then() {
         assert_eq!(offered.models[0].id, model);
     }
 }
+
+#[test]
+fn a_task_begins_with_another_model_only_where_codex_names_one_the_account_lacks() {
+    let offers = |named: Option<&str>| {
+        let named = named.map_or_else(|| "null".into(), |one| format!("{one:?}"));
+        let said: [String; 3] = [
+            r#"{"id":2,"result":{"data":[{"model":"small","isDefault":true},{"model":"large"}]}}"#
+                .into(),
+            format!(r#"{{"id":3,"result":{{"config":{{"model":{named}}}}}}}"#),
+            r#"{"id":4,"result":{"account":{"type":"chatgpt"}}}"#.into(),
+        ];
+        let mut answers = Answers::default();
+        for line in said {
+            answers.take(format!("{line}\n").as_bytes());
+        }
+        let offered = answers.offered();
+        ModelsOfTasks(move |_: &Path| offered.clone())
+    };
+    let folder = Path::new("/task");
+    let begun = |named| {
+        let model = offers(named).in_place_of_theirs(&Codex, folder);
+        model.map(|one| one.as_str().to_owned())
+    };
+    assert_eq!(begun(Some("gone")).as_deref(), Some("small"));
+    assert_eq!(begun(Some("large")), None);
+    assert_eq!(begun(None), None);
+    let asked = offers(Some("gone"));
+    let of_another = asked.in_place_of_theirs(&agent_programs::ClaudeCode, folder);
+    assert_eq!(of_another, None);
+}

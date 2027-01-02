@@ -13,6 +13,8 @@ pub mod claude_calls;
 pub mod claude_run;
 mod codex;
 pub mod command_changes;
+#[cfg(any(test, feature = "test-hooks"))]
+mod made_up;
 mod on_a_line;
 pub mod plan_use;
 mod shell_commands;
@@ -25,6 +27,8 @@ pub use codex::{
     ASKED_BY as CODEX_ASKED_BY, CallsOfCodex, Codex, address_may_be_seen, command_may_be_seen,
     offered as codex_models, plan_use as codex_plan_use,
 };
+#[cfg(any(test, feature = "test-hooks"))]
+pub use made_up::MadeUp;
 pub use tool::Tool;
 
 /// An agent program Atlas knows.
@@ -35,6 +39,9 @@ pub struct Program {
     pub id: &'static str,
     /// As a person knows it.
     pub name: &'static str,
+    /// As the contract of Work status names it.
+    pub tool: &'static str,
+    pub mark: Mark,
     /// Who runs the model behind it, and so receives what it reads.
     pub provider: &'static str,
     /// What starts it in a terminal.
@@ -52,6 +59,18 @@ pub struct Program {
     pub opens_in: OpensIn,
     pub mode_news: ModeNews,
     pub running_turn: RunningTurn,
+    /// Whether one task can be opened on an account, a model and rules other than its usual ones.
+    pub task_picks_account: bool,
+    /// Whether a person is asked to trust the hooks by which it tells Atlas anything.
+    pub asks_to_trust_hooks: bool,
+}
+
+/// What stands beside its name on the Work screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mark {
+    ItsMakers,
+    /// One that is nobody's, where its maker lets others write the name alone.
+    Plain,
 }
 
 /// The mode Atlas sets as a conversation opens.

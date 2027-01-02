@@ -223,7 +223,10 @@ impl StartedWork {
             return Ok(RunsWith::default());
         }
         let model = own.model.clone();
-        let versions = self.held.rules.get().filter(|_| IS_SUPPORTED_HERE);
+        // A program that cannot be kept from its folder's own rules reads those.
+        let can_take_others = self.settings.of(own).leaves_out_since().is_some();
+        let versions = self.held.rules.get();
+        let versions = versions.filter(|_| IS_SUPPORTED_HERE && can_take_others);
         let version = match (own.rules, &model, versions) {
             (Some(ChosenRules::Version { number }), ..) => Some(VersionNumber::new(number)),
             (Some(ChosenRules::Folder {}), ..) | (None, None, _) | (None, _, None) => None,

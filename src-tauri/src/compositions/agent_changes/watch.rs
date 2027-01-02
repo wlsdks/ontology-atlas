@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use agent_programs::Tool;
 use agent_steps::{CallWrites, StepDesk, WatchedTalk};
 use agent_talk::program::ToolCall;
 use agent_talk::{RunsOn, TurnLimit, WhyNoUndo};
@@ -17,7 +18,7 @@ use terminal_host::{
 use turn_judge::CallDoes;
 use uuid::Uuid;
 
-use crate::{CallsOfClaudeCode, CallsOfCodex, FilesOfACall, ReadsCalls, TextOf};
+use crate::{FilesOfACall, ReadsCalls, TextOf};
 
 pub(super) struct WatchesTasks {
     desk: Arc<StepDesk>,
@@ -38,11 +39,7 @@ impl WatchesCalls for WatchesTasks {
             task,
             agent: agent.to_owned(),
             folder: folder.to_path_buf(),
-            calls: if agent == "codex" {
-                &CallsOfCodex
-            } else {
-                &CallsOfClaudeCode
-            },
+            calls: Tool::called(agent).map(Tool::calls),
         })
     }
 }
@@ -52,19 +49,21 @@ struct OfAgent {
     task: Uuid,
     agent: String,
     folder: PathBuf,
-    calls: &'static dyn ReadsCalls,
+    /// `None` for an agent whose calls nothing here can read.
+    calls: Option<&'static dyn ReadsCalls>,
 }
 
 impl OfAgent {
     fn may_write(&self, call: &CallToJudge<'_>) -> MayWrite {
-        match self.calls.does(call.tool, call.input, call.mode) {
+        let Some(calls) = self.calls else {
+            return MayWrite::WhatNobodyTells;
+        };
+        match calls.does(call.tool, call.input, call.mode) {
             CallDoes::Reads | CallDoes::WritesItsPlan => return MayWrite::Nothing,
             CallDoes::Writes => {}
             CallDoes::Runs | CallDoes::NotKnown => return MayWrite::WhatACommandChanges,
         }
-        let files = self
-            .calls
-            .files(call.tool, call.input, &|_| TextOf::NotKnown);
+        let files = calls.files(call.tool, call.input, &|_| TextOf::NotKnown);
         let FilesOfACall::These(files) = files else {
             return MayWrite::WhatNobodyTells;
         };

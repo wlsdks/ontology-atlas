@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import type { SavedRules } from '@/shared/contract/new-tasks';
 import { useLocalVaultState } from '@/entities/vault-session';
@@ -8,6 +8,8 @@ import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
 import { tellProjectOnWork, useToldChoices } from '@/shared/lib/started-work/new-task-choices';
 import { useSavedRules } from '@/shared/lib/started-work/saved-rules';
 import type { PlannedStart, StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { type AgentCommand, agentOf, isNobodyPicked, USUAL_AGENT } from '@/shared/lib/started-work/task-agents';
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
@@ -15,6 +17,7 @@ import type { BranchChoice } from '../../../model/work/branch-choices';
 import { startPressOf, type StartPress } from '../../../model/work/start-press';
 import type { TaskProject, TaskProjects } from '../../../model/work/task-projects';
 import { useBranchChoices, type BranchesThere } from '../../../model/work/use-branch-choices';
+import { isInTheTerminal, useAgentRuntimes } from '../use-agent-runtimes';
 import { useStartAccounts, type StartAccounts } from './use-start-accounts';
 import { boxOf, meantFor, type Refusal, type StartBox } from '../../../model/work/start-boxes';
 import type { DeskState, WorkDesk } from '../../../model/work/work-desk';
@@ -22,6 +25,7 @@ import type { DeskState, WorkDesk } from '../../../model/work/work-desk';
 /** A pause in typing this long asks what a start would do. */
 const PAUSE_MS = 250;
 const NO_TASKS: readonly StartedTask[] = [];
+const NO_AGENTS: readonly AgentCommand[] = [];
 
 export interface WorktreeFormParts {
   /** `NEW_TASK`, or the failed task it makes again. */
@@ -71,7 +75,9 @@ export interface WorktreeForm {
   didNotStart: boolean;
   isNameAtFault: boolean;
   hasNoCommit: boolean;
-  /** Claude Code is not on this computer, and what the press starts would need it. */
+  /** The agents beside Claude Code that the terminal finds, in the order they are shown. */
+  otherAgents: readonly AgentCommand[];
+  /** The chosen agent is not on this computer, and what the press starts would need it. */
   lacksAgent: boolean;
   startAccounts: StartAccounts;
   /** The account it would open on is not on the list, and Rust refuses such a start. */
@@ -87,6 +93,11 @@ export interface WorktreeForm {
   /** Asks anew what a start would do here, after something was done to the folder. */
   askAgain: () => void;
   chooseProject: (path: string) => void;
+}
+
+function useOtherAgents(): readonly AgentCommand[] {
+  const runtimes = useAgentRuntimes();
+  return useMemo(() => (runtimes === null ? NO_AGENTS : AGENT_PROGRAMS.flatMap(({ id, command }) => (command !== USUAL_AGENT.command && runtimes.some((one) => one.id === id && isInTheTerminal(one)) ? [command] : []))), [runtimes]);
 }
 
 /** The window's one box as the desk keeps it, with what a start of it would do. */
@@ -108,7 +119,7 @@ export function useWorktreeForm({ boxKey, task, repository, repositoryName, proj
   useEffect(() => {
     if (place !== null && cannot === undefined && name !== '') tellProjectOnWork({ path: place, name, openFolder });
   }, [place, name, openFolder, cannot]);
-  const { goesOnWith, opensTerminalOnly, text, branch, startsFrom, account } = box;
+  const { goesOnWith, opensTerminalOnly, text, branch, startsFrom, account, agent } = box;
   const find = (reference: string | null) => branches.choices?.find((choice) => choice.reference === reference) ?? null;
   const chosen = goesOnWith === null ? null : find(goesOnWith);
 
@@ -122,17 +133,18 @@ export function useWorktreeForm({ boxKey, task, repository, repositoryName, proj
   }, [isGone, namesake?.reference, desk, boxKey]);
   const savedRules = useSavedRules(readable, box.refusal);
   const picked = box.rules?.kind === 'version' ? box.rules.number : null;
-  const isPicked = box.model !== null || box.rules !== null;
+  const picksAccount = agentOf(agent)?.taskPicksAccount === true;
+  const isPicked = picksAccount && (box.model !== null || box.rules !== null);
   // A start would go on with a model or a version that the window no longer offers.
   const hasNone = savedRules?.versions.length === 0;
-  const cannotOffer = !isMaking && (hasNone ? isPicked : !!savedRules && picked !== null && savedRules.versions.every(({ number }) => number !== picked));
+  const cannotOffer = !isMaking && picksAccount && (hasNone ? isPicked : !!savedRules && picked !== null && savedRules.versions.every(({ number }) => number !== picked));
   useEffect(() => {
     if (cannotOffer) desk.editBox(boxKey, hasNone ? { model: null, rules: null } : { rules: null });
   }, [cannotOffer, hasNone, desk, boxKey]);
   const asksReport = reportPreference.use();
   // Settings opens over this form: what is kept there changes what a start makes of the same words.
   const keptForIt = useToldChoices(readable);
-  const asked = useDebounced(JSON.stringify([text, branch, startsFrom, goesOnWith, opensTerminalOnly, account, box.place, readable, asksReport, keptForIt]), PAUSE_MS);
+  const asked = useDebounced(JSON.stringify([text, branch, startsFrom, goesOnWith, opensTerminalOnly, agent, account, box.place, readable, asksReport, keptForIt]), PAUSE_MS);
   useEffect(() => {
     if (readable !== null && !isMaking) void desk.previewBox(boxKey, readable);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a pause in typing asks, not the start that empties the box
@@ -152,7 +164,13 @@ export function useWorktreeForm({ boxKey, task, repository, repositoryName, proj
   const startAccounts = useStartAccounts(place);
   const { accounts, opensOn } = startAccounts;
   const lacksAgent = !opensTerminalOnly && !leadsThere && would?.agentMissing === true;
-  const lacksAccount = !opensTerminalOnly && !leadsThere && !lacksAgent && accounts.length > 0 && accounts.every(({ id }) => id !== (account ?? opensOn));
+  const otherAgents = useOtherAgents();
+  // Nobody who has one agent alone is asked to pick it. A picked one is never changed: its words would go to another provider.
+  const standsIn = !isMaking && task === undefined && lacksAgent && agent === USUAL_AGENT.command && isNobodyPicked() ? (otherAgents[0] ?? null) : null;
+  useEffect(() => {
+    if (standsIn !== null) desk.editBox(boxKey, { agent: standsIn, preview: null });
+  }, [standsIn, desk, boxKey]);
+  const lacksAccount = picksAccount && !opensTerminalOnly && !leadsThere && !lacksAgent && accounts.length > 0 && accounts.every(({ id }) => id !== (account ?? opensOn));
   const isWordless = text.trim() === '' && !opensTerminalOnly;
   // An agent without a sentence, on a branch nobody named, has nothing to begin with.
   const hasNothingToStart = isWordless && press.does === 'create' && goesOnWith === null && branch === null;
@@ -175,6 +193,7 @@ export function useWorktreeForm({ boxKey, task, repository, repositoryName, proj
     didNotStart: refusal !== null && box.refusal !== null,
     isNameAtFault: goesOnWith === null && (refusal?.is === 'nameTaken' || refusal?.is === 'nameInvalid'),
     hasNoCommit: refusal?.is === 'noCommit',
+    otherAgents,
     lacksAgent,
     startAccounts,
     lacksAccount,

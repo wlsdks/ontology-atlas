@@ -63,8 +63,8 @@ fn each_agent_of_a_task_has_a_conversation_of_its_own() {
     let desk = Desk::asking(&[]);
     let task = Uuid::parse_str(TASK).unwrap();
     let talks = &desk.reads.talks;
-    talks.opened(task, "first", Path::new("/task"));
-    talks.opened(task, "second", Path::new("/task"));
+    talks.opened(task, "first", "claude", Path::new("/task"));
+    talks.opened(task, "second", "claude", Path::new("/task"));
     says(&desk, "first", 0);
     says(&desk, "second", 1);
     let first = open(&desk, "first").unwrap();
@@ -89,7 +89,9 @@ fn each_agent_of_a_task_has_a_conversation_of_its_own() {
 fn a_page_that_comes_late_has_the_newest_lines_and_asks_for_those_before() {
     let desk = Desk::asking(&[]);
     let task = Uuid::parse_str(TASK).unwrap();
-    desk.reads.talks.opened(task, "one", Path::new("/task"));
+    desk.reads
+        .talks
+        .opened(task, "one", "claude", Path::new("/task"));
     (0..350).for_each(|number| says(&desk, "one", number));
     let present = told(&open(&desk, "one").unwrap());
     let shown = &present["body"]["talk"];
@@ -126,7 +128,9 @@ fn says_part(desk: &Desk, line: &str, number: u32, place: PartPlace, text: &str)
 fn a_secret_in_an_answer_is_masked_as_it_is_shown() {
     let desk = Desk::asking(&[]);
     let task = Uuid::parse_str(TASK).unwrap();
-    desk.reads.talks.opened(task, "one", Path::new("/task"));
+    desk.reads
+        .talks
+        .opened(task, "one", "claude", Path::new("/task"));
     let open = || open(&desk, "one").unwrap();
     let words = || told(&open())["body"]["talk"]["lines"][0]["body"]["shown"].clone();
     let page = open();
@@ -165,7 +169,9 @@ fn a_secret_in_an_answer_is_masked_as_it_is_shown() {
 fn a_secret_in_an_earlier_answer_is_masked_as_it_is_shown() {
     let desk = Desk::asking(&[]);
     let task = Uuid::parse_str(TASK).unwrap();
-    desk.reads.talks.opened(task, "one", Path::new("/task"));
+    desk.reads
+        .talks
+        .opened(task, "one", "claude", Path::new("/task"));
     says_part(&desk, "answer", 0, PartPlace::Last, "TOKEN=abc123");
     (1..250).for_each(|number| says(&desk, "one", number));
     let before = json!({ "of": asked("one"), "line": "50" });

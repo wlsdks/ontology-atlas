@@ -5,10 +5,10 @@ import { useTranslations } from 'use-intl';
 import type { OpenTerminal } from '@/features/terminal';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { cn } from '@/shared/lib/cn';
+import { WorkAgentMark } from '@/widgets/work-monitor';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { Startable } from '../../../model/work/started-programs';
-import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { FOCUS_CLASS } from '../work-classes';
 import type { StartableAgent, Startables } from './use-startables';
 
@@ -46,7 +46,7 @@ export function StartLines({ terminal, startables, onStart }: { terminal: OpenTe
         {agents.length > 0 ? (
           <ul aria-label={t('tabs.agents')} className="mb-5">
             {agents.map((agent) => (
-              <Line key={agent.line} icon={<AgentMark tool={agent.agent!} size="control" />} name={agent.name} isAgent onPress={() => onStart(agent)}><AgentFact agent={agent} /></Line>
+              <Line key={agent.line} icon={<WorkAgentMark tool={agent.agent!} size="control" />} name={agent.name} isAgent onPress={() => onStart(agent)}><AgentFact agent={agent} /></Line>
             ))}
           </ul>
         ) : null}

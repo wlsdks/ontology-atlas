@@ -139,4 +139,29 @@ test.describe("A new task", () => {
     await expect(page.getByTestId("new-worktree-note")).toBeVisible();
     expect(await row.boundingBox()).toEqual(before);
   });
+
+  test("gives a task to Codex, which the list and the open task then name without its maker's mark", async ({ page }) => {
+    const nowMs = Date.now();
+    const world = monitorWorld(nowMs, [works!]);
+    const onCodex = taskOf(nowMs, works!, { program: "codex" });
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", width: 1040, height: 720, sessions: [], tasks: [onCodex], refs: REFS, hasCodex: true });
+    const row = page.getByTestId("work-row").first();
+    await expect(row).toBeVisible();
+    await row.click();
+    await expect(page.getByTestId("work-row-agent")).toHaveText("Codex");
+    await expect(page.locator('img[src*="codex"], [style*="codex"]')).toHaveCount(0);
+    await openWindow(page);
+    await page.keyboard.type("Fix the coupon");
+    const choice = page.getByTestId("new-worktree-agent");
+    await choice.click();
+    await expect(page.getByTestId("new-worktree-hooks-note")).toBeVisible();
+    await page.getByTestId("new-worktree-other-agent").click();
+    await expect(choice).toHaveText("Codex");
+    await expect(page.getByTestId("work-box-text"), "the keys go on after the choice").toBeFocused();
+    await choice.click();
+    const options = page.getByTestId("new-worktree-agent-options");
+    await waitForBoxStill(options);
+    const box = (await options.boundingBox())!;
+    expect(box.y + box.height, "the choices end inside the screen").toBeLessThanOrEqual(720);
+  });
 });

@@ -67,7 +67,7 @@ pub use homes::{
     keeps_conversation,
 };
 use machine_facts::AgentTool;
-pub use of_one::{EndedSession, NotEnded, ended_session, runs_now};
+pub use of_one::{EndedSession, NotEnded, ended_session, runs_now, stands_in_now};
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionKey, SessionState};
 use session_facts::SessionFacts;

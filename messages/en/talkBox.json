@@ -1,5 +1,5 @@
 {
-  "label": "Message Claude Code",
+  "label": "Message {program}",
   "goOn": "Write what to do next",
   "answerFirst": "You can send once the question above is answered",
   "hint": "Enter to send · ⇧Enter for a new line",
