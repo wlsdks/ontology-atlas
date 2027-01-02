@@ -18,6 +18,7 @@ const SHEET: UnitSheet = {
     id: `d${d}`,
     departments: range(4).map((p) => ({ id: `d${d}p${p}`, span: 1, teams: range(5).map((t) => ({ id: `d${d}p${p}t${t}`, depth: 0 })) })),
   })),
+  loose: [],
   packings: [4, 8].map((columns) => ({
     columns,
     divisionLines: range(8).map(() => [{ departments: 4, lines: 6 }]),
@@ -81,6 +82,15 @@ describe('the sheet of a large organization', () => {
         });
       }
     }
+  });
+
+  it('stands units that are part of none yet under the divisions, which keep their places', () => {
+    const frame = { width: 1660, height: 1400 };
+    const withNew = { ...SHEET, loose: range(10).map((at) => `new${at}`) };
+    const [before, after] = [SHEET, withNew].map((sheet) => placeSheet(sheet, fitSheet(sheet, NAMES, frame, 1)!));
+    expect(after.units.get('new0')!.y).toBeGreaterThan(Math.max(...[...after.units.values()].filter((unit) => !unit.slug.startsWith('new')).map((unit) => unit.y)));
+    expect(after.units.get('new9')!.y).toBeLessThan(after.height);
+    expect([...before.units.values()].every((unit) => after.units.get(unit.slug)!.column === unit.column)).toBe(true);
   });
 
   it('walks a column by the arrows and lands on the nearest line of the next one', () => {

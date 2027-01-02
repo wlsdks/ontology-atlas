@@ -682,6 +682,8 @@ export interface OrganizationUnitSheet {
   above: string[];
   divisions: { id: string; departments: { id: string | null; span: number; teams: { id: string; depth: number }[] }[] }[];
   /** One for each number of columns the sheet may have. */
+  /** Units that are part of none and hold none. */
+  loose: string[];
   packings: { columns: number; divisionLines: { departments: number; lines: number }[][]; rows: number[][][] }[];
 }
 

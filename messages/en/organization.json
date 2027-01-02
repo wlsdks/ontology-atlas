@@ -753,7 +753,8 @@
       "placeLabel": "What to look at on the map",
       "sheetLabel": "{title}, all units",
       "unitDiffers": "accounts differ",
-      "unitLate": "has a late promise"
+      "unitLate": "has a late promise",
+      "loose": "Not placed yet"
     },
     "caption": {
       "count": "{type} {count}",

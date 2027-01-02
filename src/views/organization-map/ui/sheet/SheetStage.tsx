@@ -168,7 +168,7 @@ export function SheetStage({ sheet, documents, links, read, light, card: askedCa
             picking={picking}
             slide={slide}
             label={t('map.sheet.sheetLabel', { title: documents.get(sheet.above[0] ?? '')?.title ?? t('types.unit') })}
-            words={{ differs: t('map.sheet.unitDiffers'), pastDue: t('map.sheet.unitLate') }}
+            words={{ differs: t('map.sheet.unitDiffers'), pastDue: t('map.sheet.unitLate'), loose: t('map.sheet.loose') }}
             onPress={onPress}
             onWalk={(to) => setWalked({ under: shownLight, to })}
             controlsRef={sheetControls}

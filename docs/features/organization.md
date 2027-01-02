@@ -387,7 +387,9 @@ which every unit has its line, with the lists beside the sheet while the units
 keep 1000 px, without them in a narrower window (`model/sheet/sheet-size.ts`). A
 name longer than 16 letters' width may be cut and then shows whole on hover;
 where not even the least size fits, the sheet scrolls. The top unit's name
-stands over the sheet.
+stands over the sheet. A unit that is part of none yet, such as one just
+added, stands in a row of its own at the foot, Not placed yet, and moves no other
+unit; once it is part of one it stands there.
 
 At rest nothing is joined. A unit carries `≠` where the accounts of something it
 holds differ and a solid diamond where a promise of its seats is past due; a unit

@@ -753,7 +753,8 @@
       "placeLabel": "地図で見ること",
       "sheetLabel": "{title}の組織図",
       "unitDiffers": "答えが食い違っています",
-      "unitLate": "期限を過ぎた約束があります"
+      "unitLate": "期限を過ぎた約束があります",
+      "loose": "まだ所属のない部署"
     },
     "caption": {
       "count": "{type} {count}",

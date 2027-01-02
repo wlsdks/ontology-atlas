@@ -44,6 +44,9 @@ export interface SheetPlaces {
   height: number;
 }
 
+/** The block of the units that are part of none yet, which is no unit itself. */
+export const LOOSE = '';
+
 /** A row of few columns may widen them this much to reach the sheet's right edge. */
 const WIDEN_AT_MOST = 1.5;
 
@@ -104,6 +107,17 @@ export function placeSheet(sheet: UnitSheet, fitted: FittedSheet): SheetPlaces {
     rows.push({ top, height, lanes: Array.from({ length: columns + 1 }, (_, lane) => left + lane * columnStep - gutter / 2) });
     top += height + step.gapDown;
   });
+  if (sheet.loose.length > 0) {
+    const columnStep = leastWidth + gutter;
+    const height = titlePx + Math.ceil(sheet.loose.length / packing.columns) * linePx + step.foot;
+    divisions.push({ slug: LOOSE, left: left - step.pad, top, width: areaWidth, height, column: 0, columns: packing.columns });
+    sheet.loose.forEach((slug, at) => {
+      const column = at % packing.columns;
+      units.set(slug, { slug, kind: 'team', x: left + column * columnStep, y: top + titlePx + linePx * (Math.floor(at / packing.columns) + 0.5), width: leastWidth, depth: 0, row: rows.length, column, division: LOOSE });
+    });
+    rows.push({ top, height, lanes: Array.from({ length: packing.columns + 1 }, (_, lane) => left + lane * columnStep - gutter / 2) });
+    top += height + step.gapDown;
+  }
   return { units, divisions, rows, columns: packing.columns, columnStep: leastWidth + gutter, height: top - step.gapDown + step.margin };
 }
 

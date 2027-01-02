@@ -7,7 +7,7 @@ import type { OrganizationMapDocument } from '../../model/organization-map-input
 import { nextUnit, type SheetMove } from '../../model/sheet/sheet-keys';
 import type { SheetInk, SheetLight, SheetMark, UnitSigns } from '../../model/sheet/sheet-light';
 import { roundedPath, sheetLine } from '../../model/sheet/sheet-lines';
-import type { PlacedDivision, PlacedUnit, SheetPlaces } from '../../model/sheet/sheet-places';
+import { LOOSE, type PlacedDivision, type PlacedUnit, type SheetPlaces } from '../../model/sheet/sheet-places';
 import { signGap, signSize, signWidth, type FittedSheet, type SheetNames, type SheetStepKey } from '../../model/sheet/sheet-size';
 import type { SheetSlide } from '../../model/sheet/sheet-slide';
 import { DiffersMark } from '../DiffersMark';
@@ -92,7 +92,7 @@ export function OrganizationSheet({
   picking: SheetPicking | null;
   slide: SheetSlide | null;
   label: string;
-  words: { differs: string; pastDue: string };
+  words: { differs: string; pastDue: string; loose: string };
   /** `null`: the empty ground. */
   onPress: (slug: string | null, via?: 'keyboard') => void;
   /** The arrows took the focus to a unit, which what stands beside a narrow sheet may cover. */
@@ -220,6 +220,16 @@ export function OrganizationSheet({
               className="absolute bg-[color:var(--frame-canvas)] transition-[clip-path] duration-[var(--motion-settle)] ease-[var(--motion-ease)] motion-reduce:transition-none"
               style={{ left: division.left, top: division.top, width: division.width, height: division.height, clipPath: shownGround(division) }}
             />
+          ))}
+          {places.divisions.filter((division) => division.slug === LOOSE).map((division) => (
+            <p
+              key={division.slug}
+              data-testid="organization-sheet-loose"
+              className={cn(TITLE_TEXT[step.key], 'absolute flex items-center whitespace-nowrap font-[var(--font-weight-strong)] text-[color:var(--color-text-tertiary)]')}
+              style={{ left: division.left + step.pad + step.nameInset + columnsOn(LOOSE) * places.columnStep, top: division.top + 1, height: titlePx }}
+            >
+              {words.loose}
+            </p>
           ))}
           {[...places.units.values()].map((unit) => {
             const sign = signs.get(unit.slug);

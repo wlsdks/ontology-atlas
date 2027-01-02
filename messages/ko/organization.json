@@ -753,7 +753,8 @@
       "placeLabel": "지도에서 볼 것",
       "sheetLabel": "{title} 조직도",
       "unitDiffers": "답이 어긋남",
-      "unitLate": "기한 지난 약속 있음"
+      "unitLate": "기한 지난 약속 있음",
+      "loose": "아직 소속이 없는 곳"
     },
     "caption": {
       "count": "{type} {count}",

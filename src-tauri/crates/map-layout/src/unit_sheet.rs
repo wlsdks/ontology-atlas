@@ -80,6 +80,8 @@ pub struct UnitSheet {
     /// The units over every division, the top one first.
     pub above: Vec<String>,
     pub divisions: Vec<SheetDivision>,
+    /// The units that are part of none and hold none: not placed in the organization yet.
+    pub loose: Vec<String>,
     pub packings: Vec<SheetPacking>,
 }
 
@@ -449,7 +451,8 @@ fn packing(divisions: &[SheetDivision], columns: usize) -> Option<SheetPacking> 
 }
 
 /// `units` as one sheet, in their own order among units alike in size; `None` without a unit.
-/// Where one unit stands over all the others its parts are the divisions.
+/// Where one unit stands over all the others its parts are the divisions. A unit that is part of none
+/// yet changes none of them: alone it is `loose`, and over a few others it is a division of its own.
 pub fn lay_out_sheet(units: &[SheetUnit]) -> Option<UnitSheet> {
     let mut seen = HashSet::new();
     let units: Vec<SheetUnit> = units
@@ -458,7 +461,23 @@ pub fn lay_out_sheet(units: &[SheetUnit]) -> Option<UnitSheet> {
         .cloned()
         .collect();
     let tree = tree(&units);
-    let mut heads = tree.tops.clone();
+    let (mut heads, mut loose): (Vec<usize>, Vec<usize>) = tree
+        .tops
+        .iter()
+        .partition(|&&top| !tree.children[top].is_empty());
+    if heads.is_empty() {
+        std::mem::swap(&mut heads, &mut loose);
+    }
+    let mut beside = Vec::new();
+    if heads.len() > 1
+        && let Some(most) = heads
+            .iter()
+            .position(|&head| teams_under(head, &units, &tree).len() * 2 > units.len())
+    {
+        let main = heads.swap_remove(most);
+        beside = std::mem::replace(&mut heads, vec![main]);
+        beside.sort_unstable();
+    }
     let mut above = Vec::new();
     while let [only] = heads[..] {
         let under = &tree.children[only];
@@ -468,6 +487,7 @@ pub fn lay_out_sheet(units: &[SheetUnit]) -> Option<UnitSheet> {
         above.push(units[only].id.clone());
         heads.clone_from(under);
     }
+    heads.extend(beside);
     if heads.is_empty() {
         return None;
     }
@@ -488,6 +508,7 @@ pub fn lay_out_sheet(units: &[SheetUnit]) -> Option<UnitSheet> {
     Some(UnitSheet {
         above,
         divisions,
+        loose: loose.into_iter().map(|at| units[at].id.clone()).collect(),
         packings,
     })
 }
@@ -519,7 +540,12 @@ mod tests {
     }
 
     fn ids(sheet: &UnitSheet) -> Vec<&str> {
-        let mut ids: Vec<&str> = sheet.above.iter().map(String::as_str).collect();
+        let mut ids: Vec<&str> = sheet
+            .above
+            .iter()
+            .chain(&sheet.loose)
+            .map(String::as_str)
+            .collect();
         for division in &sheet.divisions {
             ids.push(&division.id);
             for department in &division.departments {
@@ -594,6 +620,26 @@ mod tests {
         let sheet = lay_out_sheet(&units).unwrap();
         assert_eq!(ids(&sheet), ["a", "b", "c", "lost", "self"]);
         assert_every_packing_holds_each_division_once(&sheet);
+    }
+
+    #[test]
+    fn a_unit_that_is_part_of_none_yet_moves_no_other() {
+        let company = company(&[&[2, 3], &[1, 4], &[2]]);
+        let before = lay_out_sheet(&company).unwrap();
+        let mut units = company;
+        units.push(unit("new", ""));
+        let after = lay_out_sheet(&units).unwrap();
+        assert_eq!(after.loose, ["new"]);
+        assert_eq!(after.above, before.above);
+        assert_eq!(after.divisions, before.divisions);
+        assert_eq!(after.packings, before.packings);
+
+        units.push(unit("new team", "new"));
+        let held = lay_out_sheet(&units).unwrap();
+        assert_eq!(held.above, before.above);
+        assert_eq!(held.divisions[..3], before.divisions);
+        assert_eq!(held.divisions[3].id, "new");
+        assert_every_packing_holds_each_division_once(&held);
     }
 
     #[test]

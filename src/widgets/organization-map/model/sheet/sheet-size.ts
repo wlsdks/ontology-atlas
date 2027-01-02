@@ -101,6 +101,10 @@ export function rowHeight(row: SheetPacking['rows'][number], divisionLines: read
   return Math.max(...row.map((stack) => stackHeight(stack.map((at) => divisionLines[at]), step, linePx, titlePx)));
 }
 
+/** How tall the row of units that are part of none yet is, with the gap over it. */
+const looseHeight = (sheet: UnitSheet, columns: number, step: SheetStep, linePx: number, titlePx: number) =>
+  sheet.loose.length === 0 ? 0 : step.gapDown + titlePx + Math.ceil(sheet.loose.length / columns) * linePx + step.foot;
+
 /** The narrowest column in which all names but the longest in a hundred stand whole, their signs after them. */
 function leastColumn(sheet: UnitSheet, names: SheetNames, step: SheetStep): number {
   const widths: number[] = [];
@@ -112,6 +116,7 @@ function leastColumn(sheet: UnitSheet, names: SheetNames, step: SheetStep): numb
       for (const team of department.teams) add(team.id, 'team');
     }
   }
+  for (const slug of sheet.loose) add(slug, 'team');
   widths.sort((a, b) => a - b);
   const longest = widths[Math.floor(NAMES_THAT_FIT * (widths.length - 1))] ?? 0;
   return Math.min(longest, step.nameSize * LETTERS_AT_MOST);
@@ -130,7 +135,7 @@ function packed(sheet: UnitSheet, packing: SheetPacking, step: SheetStep, height
   const shapes = packing.divisionLines.map((lines, at) => divisionShape(sheet.divisions[at], lines));
   const lines = shapes.map((shape) => shape.lines);
   const tall = (linePx: number, titlePx: number) =>
-    packing.rows.reduce((sum, row) => sum + rowHeight(row, lines, step, linePx, titlePx), 0) + step.gapDown * (packing.rows.length - 1);
+    packing.rows.reduce((sum, row) => sum + rowHeight(row, lines, step, linePx, titlePx), 0) + step.gapDown * (packing.rows.length - 1) + looseHeight(sheet, packing.columns, step, linePx, titlePx);
   let linePx = step.pitch[1];
   while (linePx > step.pitch[0] && tall(linePx, step.title) > height) linePx -= 1;
   let titlePx = step.title;

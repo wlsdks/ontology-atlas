@@ -33,9 +33,11 @@ export interface SheetPacking {
 }
 
 export interface UnitSheet {
-  /** The units over every division, the top one first. */
+  /** The units over the divisions, the top one first. */
   above: readonly string[];
   divisions: readonly SheetDivision[];
+  /** Units that are part of none and hold none: they stand in a row of their own under the divisions. */
+  loose: readonly string[];
   packings: readonly SheetPacking[];
 }
 

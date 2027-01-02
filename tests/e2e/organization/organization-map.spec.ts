@@ -496,9 +496,10 @@ test.describe("a large organization", () => {
   const range = (count: number) => Array.from({ length: count }, (_, at) => at);
   const DIVISIONS = ["Sales", "Claims", "Product", "Systems", "Risk", "Service", "Finance", "People"];
   const unitSlug = (...at: number[]) => `organization/units/u-${at.join("-")}`;
-  /** 201 units: eight divisions of four departments of five teams under one company, as the crate would pack them. */
+  /** 202 units: eight divisions of four departments of five teams under one company, and one placed nowhere yet, as the crate would pack them. */
   const sheet = {
     above: ["organization/units/company"],
+    loose: ["organization/units/new"],
     divisions: DIVISIONS.map((_, d) => ({
       id: unitSlug(d),
       departments: range(4).map((p) => ({ id: unitSlug(d, p), span: 1, teams: range(5).map((each) => ({ id: unitSlug(d, p, each), depth: 0 })) })),
@@ -523,6 +524,7 @@ test.describe("a large organization", () => {
         ...range(5).map((each) => node(unitSlug(d, p, each), `${name} Team ${p + 1}${each + 1}`, unitSlug(d, p))),
       ]),
     ]),
+    node("organization/units/new", "New venture", null),
     held("organization/roles/first", "First head", "role", unitSlug(0, 1, 2)),
     held("organization/roles/second", "Second head", "role", unitSlug(6, 2, 3)),
     held("organization/decisions/limit", "Discount limit", "decision", unitSlug(0, 1, 2)),
@@ -547,7 +549,7 @@ test.describe("a large organization", () => {
       await stubOrganizationBridge(page, overview, { mapGraph: { nodes, links: [link("organization/roles/first"), link("organization/roles/second")], sheet } });
       await mountDesktopVault(page);
       await page.goto("/en/organization-map/");
-      await expect(page.locator("[data-unit]")).toHaveCount(201);
+      await expect(page.locator("[data-unit]")).toHaveCount(202);
       const covered = () => page.evaluate(() => {
         const names = [...document.querySelectorAll("[data-testid=organization-sheet-name]")].map((name) => {
           const text = document.createRange();
@@ -581,7 +583,7 @@ test.describe("a large organization", () => {
       await page.reload();
       await expect(page.getByTestId("organization-map-list")).toBeVisible();
       await page.getByTestId("organization-map-at-once").click();
-      await expect(page.locator("[data-unit]")).toHaveCount(201);
+      await expect(page.locator("[data-unit]")).toHaveCount(202);
     });
   }
 });

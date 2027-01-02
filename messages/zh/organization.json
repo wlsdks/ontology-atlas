@@ -753,7 +753,8 @@
       "placeLabel": "地图上要看的内容",
       "sheetLabel": "{title} 组织图",
       "unitDiffers": "答案不一致",
-      "unitLate": "有逾期的承诺"
+      "unitLate": "有逾期的承诺",
+      "loose": "尚未归属的单位"
     },
     "caption": {
       "count": "{type} {count}",
