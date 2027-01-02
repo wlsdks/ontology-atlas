@@ -18,8 +18,8 @@ you record what was measured and what followed.
 - **An experiment post** for each measured test of a name, agent, formation,
   gate, harness or product change: `docs/experiments/YYYY-MM-DD-<slug>.md`,
   started with `pnpm doc:new -- --type=experiment --area=<area> --slug=<slug>`.
-  Read `docs/experiments/README.md` first and fill its template: the title, the
-  four lines of "In short", the sections, the frontmatter schema, the word
+  Read `docs/experiments/README.md` first and fill its template: the title,
+  "In short", the sections, the frontmatter schema, the word
   limit, and its rule on citing pull requests and decision UUIDs instead of
   paths. Work in its order, and write "In short" and the title last. Reuse existing metric names
   (`pnpm experiments:list` prints them) before coining one.

@@ -16,8 +16,8 @@ whether it was right.
 - One experiment post per measured test of a name, agent, formation, gate,
   harness or product change: `docs/experiments/YYYY-MM-DD-<slug>.md`, from
   `pnpm doc:new -- --type=experiment --area=<area> --slug=<slug>`. Read
-  `docs/experiments/README.md` first and fill its template: title, the four
-  lines of "In short", sections, frontmatter metrics, word limit, citations.
+  `docs/experiments/README.md` first and fill its template: title,
+  "In short", sections, frontmatter metrics, word limit, citations.
   Write "In short" and the title last. Reuse metric names `pnpm experiments:list` prints.
 - When the lead says a feat pull request needs one, a change record with
   `pnpm record:new -- --kind=change` (`docs/records/README.md`).

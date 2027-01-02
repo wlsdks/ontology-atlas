@@ -153,7 +153,7 @@ if (postProblems.length > 0) {
 [decisions]   1. a changed result: a new post that cites this one, and one line below this one:
 [decisions]      Follow-up (YYYY-MM-DD): <why> [newer post](YYYY-MM-DD-slug.md)
 [decisions]   2. better words: same frontmatter but the title, no new number, and below the text:
-[decisions]      Reworded (YYYY-MM-DD): the first version is in the Git history.
+[decisions]      Reworded (YYYY-MM-DD): the first version is in the repository's history.
 [decisions]   3. a wrong statement: also Correction (YYYY-MM-DD): <what it said, what is true, the source>`);
   process.exit(1);
 }

@@ -73,8 +73,10 @@ const REWORDED = /^Reworded \(\d{4}-\d{2}-\d{2}\): ./;
 const CORRECTION = /^Correction \(\d{4}-\d{2}-\d{2}\): ./;
 const NUMBER = /\d+(?:[.,:]\d+)*/g;
 const REWORDABLE_KEYS = new Set(['title']);
+/** Names of a change or a licence, which measure nothing: `#4700`, a commit hash, `CC BY 4.0`. */
+const REFERENCE = /#\d+\b|\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b|\bCC BY \d\.\d\b/g;
 
-const numbersIn = (text) => new Set((text.match(NUMBER) ?? []).map((number) => number.replace(/,(?=\d{3}(?!\d))/g, '')));
+const numbersIn = (text) => new Set((text.replace(REFERENCE, ' ').match(NUMBER) ?? []).map((number) => number.replace(/,(?=\d{3}(?!\d))/g, '')));
 const linesOf = (text) => text.split('\n').map((line) => line.trim());
 
 /**
@@ -197,7 +199,7 @@ export const POST_SECTIONS = Object.freeze([
   'In short', 'Why we asked', 'How we tested', 'What we found', 'What we changed', 'What this does not show', 'Details', 'Sources',
 ]);
 const OPTIONAL_SECTIONS = new Set(['Details']);
-export const SUMMARY_LABELS = Object.freeze(['We asked', 'We found', 'So', 'How far to trust it']);
+const SUMMARY_WORDS = Object.freeze({ least: 35, most: 120 });
 const MOST_TITLE_LETTERS = 90;
 const FOOTER = 'Written by AI agents from the sources above.';
 
@@ -211,9 +213,10 @@ export function postShapeProblems(title, body) {
   const sections = lines.filter((line) => line.startsWith('## ')).map((line) => line.slice(3));
   const wanted = POST_SECTIONS.filter((section) => !OPTIONAL_SECTIONS.has(section) || sections.includes(section));
   if (!isDeepStrictEqual(sections, wanted)) problems.push(`its sections are "${sections.join('", "')}"; the template has "${wanted.join('", "')}"`);
-  const summary = lines.slice(lines.indexOf('## In short') + 1, lines.indexOf('## Why we asked'));
-  const labels = summary.map((line) => /^- \*\*(.+?):\*\* \S/.exec(line)?.[1]).filter(Boolean);
-  if (!isDeepStrictEqual(labels, [...SUMMARY_LABELS])) problems.push(`"In short" has to hold four lines, in this order: ${SUMMARY_LABELS.map((label) => `"- **${label}:** ..."`).join(', ')}`);
+  const summary = lines.slice(lines.indexOf('## In short') + 1, lines.indexOf('## Why we asked')).filter((line) => line !== '');
+  if (summary.some((line) => /^(?:[-*|>#]|\d+\.) ?/.test(line))) problems.push('"In short" has to be sentences, without a list, table or heading');
+  const summaryWords = summary.join(' ').split(/\s+/).filter(Boolean).length;
+  if (summaryWords < SUMMARY_WORDS.least || summaryWords > SUMMARY_WORDS.most) problems.push(`"In short" has ${summaryWords} words; it takes ${SUMMARY_WORDS.least} to ${SUMMARY_WORDS.most}`);
   if (!lines.includes(FOOTER)) problems.push(`it lacks the closing line "${FOOTER}"`);
   return problems;
 }

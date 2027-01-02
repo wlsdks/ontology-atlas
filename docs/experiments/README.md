@@ -22,12 +22,12 @@ pull requests and script output of the work, and names each source.
 What a post measured is permanent: a committed post is never deleted or
 renamed, and its frontmatter stays but for the title. A result that changes is
 a new post that cites the old one. Three edits are allowed, each with a dated
-line of its own at the end of the post:
+line of its own after the footer, in this order:
 
 | Edit | Line | Rule |
 |---|---|---|
 | A later post says more | `Follow-up (YYYY-MM-DD): <what changed> [newer post](YYYY-MM-DD-slug.md).` | The rest stays as it is |
-| Better words | `Reworded (YYYY-MM-DD): the first version is in the Git history.` | No number that the committed post did not have; no limit, lost arm or failed run left out |
+| Better words | `Reworded (YYYY-MM-DD): the first version is in the repository's history.` | No number that the committed post did not have; no limit, lost arm or failed run left out |
 | A wrong statement | `Correction (YYYY-MM-DD): <what it said, what is true, where that stands>`, beside a `Reworded` line | The text is put right too; only this line may bring a new number |
 
 `pnpm decisions:check` enforces the mechanical part against the branch base (CI
@@ -38,8 +38,8 @@ Decisions, change facts and releases stay in `docs/records/`; a post links them.
 
 Name a post `YYYY-MM-DD-<slug>.md`; `pnpm doc:new -- --type=experiment
 --area=<area> --slug=<slug>` writes one from `docs/.templates/experiment.md`.
-`pnpm docs:meta` checks the title, the sections, their order, the four lines
-of "In short" and the closing line.
+`pnpm docs:meta` checks the title, the sections and their order, the length of
+"In short" and the closing line.
 
 **The reader** is a developer who has never seen this repository. They read the
 title and "In short" and decide whether to go on.
@@ -52,21 +52,24 @@ internal name, or more than the runs showed.
 
 | Section | What it holds |
 |---|---|
-| **In short** | Four lines: **We asked**, **We found** (the answer, its size with a unit, how many runs), **So** (what we do now, or that nothing changed), **How far to trust it** (the limit that weighs most). At most two sentences a line |
-| **Why we asked** | The situation that needed the answer, as one concrete case |
-| **How we tested** | Who ran what on which input, how many times, against what; what was fixed beforehand. The machine, tools and models in one **Environment** paragraph, from the post's `environment` |
-| **What we found** | The result that answers the question first, then the rest. One table or list for each comparison, a sentence above it that says what to see in it. Each cause is **shown** (the data separates it from others), **likely** (it fits, others are not excluded) or **unknown** |
+| **In short** | One paragraph, or two, of 35 to 120 words, without a list: what we wanted to know, what we found (its size with a unit, how many runs), what we do now, and last the limit that weighs most. A gap in the data that touches the title belongs here. Write it fresh for each post |
+| **Why we asked** | The situation that needed the answer, as one concrete case, with only what was known before the run |
+| **How we tested** | Who ran what on which input, how many times, against what; what was fixed beforehand. The machine, tools and models in one **Environment** paragraph, from the post's `environment`; what was not recorded, say so |
+| **What we found** | The result that answers the question first, held against the mark set beforehand, then the rest. One case shown in full: the input, what came out, what should have. One table or list for each comparison, a sentence above it that says what to see in it. Each cause is **shown** (the data separates it from others), **likely** (it fits, others are not excluded) or **unknown** |
 | **What we changed** | The pull request, rule or decision that followed, or "Nothing" |
-| **What this does not show** | The limits, the strongest first: few runs, one machine, estimates, the maker as the judge |
-| **Details** | Optional: full tables, every arm and run, the order of events. Text a reader can skip and still be right |
-| **Sources** | The logs, pull requests, specs, decisions or script output behind the numbers, and which of them are not public |
+| **What this does not show** | The limits, the strongest first: few runs, one machine, estimates, the maker as the judge. Plain sentences; a list only where there are more than four |
+| **Details** | Optional: full tables, every variant and run, notes on the method, what was not tried. Text a reader can skip and still be right |
+| **Sources** | The logs, pull requests, specs, decisions or script output behind the numbers, and which of them are not public. People are named here alone, as authors of a paper |
 
-Explain a word of ours where it first stands ("arm: one of the ways compared"),
-or use the plain one. One idea a sentence, one point a paragraph.
+Explain a word of ours where it first stands, or use the plain one. One idea a
+sentence, one point a paragraph. All posts use the same words: **main session**
+(the agent that talks with the person and hands out work), **helper agent**,
+**coding agent**, **planted bug** (one put in on purpose), **reply** (one answer
+of a model, with its tool calls). Names of `metrics` stay as they are.
 
 Every number comes from a named source. A rounded or estimated figure says so
 (`~` or "about"); none is invented. Keep a post under 900 words without tables
-and "Details".
+and "Details"; a post with two findings may take 1,200.
 
 Cite a pull request, a decision UUID or a commit rather than a repository path
 in backticks or a link, since `pnpm docs:move` leaves posts alone. Another post
@@ -117,7 +120,9 @@ Posts may be published as an engineering blog. The `tech-writer` agent's
 Say who wrote a post as it was. The closing line, "Written by AI agents from the
 sources above.", stands in each; when a person wrote or edited one, a second
 sentence says what they did. Never write that somebody edited, reviewed or
-approved a post unless a record shows it.
+approved a post unless a record shows it. A line that says who did not review a
+post stays. Until 2027-01-02 most posts closed with "edited by the maintainer",
+which the writer's brief dictated and no record shows; the rewording took it out.
 
 Tools and models we used may be named as plain identification ("ran with X
 1.2"). Each owner sets its own spelling, symbol and notice, so follow the row:

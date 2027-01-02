@@ -17,10 +17,8 @@ links: []
 
 ## In short
 
-- **We asked:** the question, as a stranger would ask it.
-- **We found:** the answer with its size, its unit and how often it ran.
-- **So:** what we do now, or that nothing changed.
-- **How far to trust it:** the limit that weighs most.
+What we wanted to know and what we found, with its size, its unit and how often
+it ran. What we do now. Last, the limit that weighs most.
 
 ## Why we asked
 

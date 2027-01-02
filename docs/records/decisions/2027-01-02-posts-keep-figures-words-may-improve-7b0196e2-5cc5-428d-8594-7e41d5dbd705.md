@@ -14,7 +14,7 @@ only an appended `Follow-up` line. Its purpose stands: data accumulates and no r
 Its text may be reworded under a dated `Reworded` line, without a number the committed post did not
 have; a wrong statement is put right under a dated `Correction` line that names its source.
 `decisions:check` enforces both. Every post follows one template (title that says what was found, "In
-short" with four lines, fixed sections), which `docs:meta` checks. The closing line says who wrote it.
+short", fixed sections), which `docs:meta` checks. The closing line says who wrote it.
 **Dissent**: a frozen text cannot be made to look better after the fact; a reworded one can lose a
 limit while every number stays, and no script sees that. So the first version stays in Git, the line
 says so, and a reader who did not write the rewording compares it with the first.
