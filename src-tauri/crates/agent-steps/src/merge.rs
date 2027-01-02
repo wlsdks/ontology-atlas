@@ -41,10 +41,7 @@ pub(crate) fn merged(
     if ![now, base, other].into_iter().all(is_text) {
         return Ok(Merged::NoText);
     }
-    fs::create_dir_all(beside)?;
-    let folder = tempfile::Builder::new()
-        .prefix("merge-")
-        .tempdir_in(beside)?;
+    let folder = private_folder(beside)?;
     for (name, bytes) in [("now", now), ("base", base), ("other", other)] {
         fs::write(folder.path().join(name), bytes)?;
     }
@@ -59,6 +56,12 @@ pub(crate) fn merged(
         Some(1..=MOST_CONFLICTS) => Ok(Merged::Conflicts),
         _ => Err(io::Error::other("git did not merge the three texts")),
     }
+}
+
+/// Gone with what is in it once it is dropped, or with [`sweep`] where the process was killed.
+pub(crate) fn private_folder(beside: &Path) -> io::Result<tempfile::TempDir> {
+    fs::create_dir_all(beside)?;
+    tempfile::Builder::new().prefix("merge-").tempdir_in(beside)
 }
 
 /// Removes the texts that a killed process left in `beside`.

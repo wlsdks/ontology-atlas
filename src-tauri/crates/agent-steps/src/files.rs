@@ -138,6 +138,12 @@ pub(crate) fn device_of(path: &Path) -> Option<u64> {
     device
 }
 
+/// A file itself, and no link to one.
+#[cfg(target_os = "macos")]
+pub(crate) fn is_plain(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|facts| facts.is_file())
+}
+
 pub(crate) fn is_there(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }

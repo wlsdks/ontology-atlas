@@ -10,6 +10,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use crate::files::device_of;
+use crate::merge::private_folder;
 
 /// Long enough for what macOS 27 writes, which is 11 bytes.
 const LONGEST: usize = 64;
@@ -27,8 +28,7 @@ impl WriterMark {
     #[must_use]
     pub fn on(file: &Path) -> Self {
         use rustix::io::Errno;
-        let is_plain = std::fs::symlink_metadata(file).is_ok_and(|facts| facts.is_file());
-        if !is_plain {
+        if !crate::files::is_plain(file) {
             return Self::NotTold;
         }
         let mut mark = [0_u8; LONGEST];
@@ -62,15 +62,16 @@ pub(crate) struct LastWriters {
 }
 
 impl LastWriters {
-    /// `own` is Atlas's own folder.
+    /// Atlas writes one file below `beside`, to see its own mark.
     pub(crate) fn is_another(
         &self,
-        own: &Path,
+        beside: &Path,
         mark_on: fn(&Path) -> WriterMark,
         file: &Path,
     ) -> bool {
         if self.ours.get().is_none()
-            && let Ok(written) = tempfile::NamedTempFile::new_in(own)
+            && let Ok(folder) = private_folder(beside)
+            && let Ok(written) = tempfile::NamedTempFile::new_in(folder.path())
         {
             let _ = self.ours.set(Ours::on(written.path(), mark_on));
         }
