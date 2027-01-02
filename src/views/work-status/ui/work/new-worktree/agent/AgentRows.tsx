@@ -14,7 +14,7 @@ import { AgentsLink } from '../../AgentsLink';
 import type { StartAccount } from '../use-start-accounts';
 
 export const TERMINAL = 'terminal';
-const rowOf = (isChosen: boolean) => menuRow('app', { className: cn('min-h-10 hover:bg-[color:var(--color-overlay-2)]', isChosen && 'bg-[color:var(--color-overlay-3)] hover:bg-[color:var(--color-overlay-3)]') });
+const rowOf = (isChosen: boolean) => menuRow('app', { className: cn('min-h-10 in-data-tight:min-h-9 hover:bg-[color:var(--color-overlay-2)]', isChosen && 'bg-[color:var(--color-overlay-3)] hover:bg-[color:var(--color-overlay-3)]') });
 const ROW = rowOf(false);
 /** No account has such an id. */
 export const idOfAgent = (agent: TaskAgent) => `agent:${agent}`;
@@ -53,6 +53,9 @@ export function AgentRows({ accounts, accountName, agents, chosen, onChoose, onP
   const find = useRef<HTMLButtonElement>(null);
   const rows = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    rows.current?.querySelector('[aria-checked=true]')?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
+  useEffect(() => {
     const control = startsAt === 'find' ? find.current : startsAt === 'chosen' ? rows.current?.querySelector<HTMLElement>('[aria-checked=true]') : null;
     control?.focus({ preventScroll: true });
   }, [startsAt]);
@@ -69,12 +72,13 @@ export function AgentRows({ accounts, accountName, agents, chosen, onChoose, onP
   const mark = (id: string) => (id === chosen ? <Check size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-primary)]!" /> : <span aria-hidden className="size-3.5 flex-none" />);
   const other = ({ agent }: AgentHere) => {
     const id = idOfAgent(agent);
+    const hasNote = agentOf(agent)?.asksToTrustHooks === true;
     return (
-      <button key={id} type="button" data-testid="new-worktree-other-agent" data-agent={agent} {...radio(id)} className={rowOf(id === chosen)}>
+      <button key={id} type="button" data-testid="new-worktree-other-agent" data-agent={agent} {...radio(id)} className={cn(rowOf(id === chosen), hasNote && 'min-h-13 in-data-tight:min-h-12')}>
         <TaskAgentMark program={agent} size="control" />
         <span className="grid min-w-0 flex-1">
           <span className="truncate">{nameOfAgent(agent)}</span>
-          {agentOf(agent)?.asksToTrustHooks ? <span data-testid="new-worktree-hooks-note" className={menuRowNote('app')}>{t('start.hooksFirst')}</span> : null}
+          {hasNote ? <span data-testid="new-worktree-hooks-note" className={menuRowNote('app')}>{t('start.hooksFirst')}</span> : null}
         </span>
         {mark(id)}
       </button>

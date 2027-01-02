@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -6,6 +6,7 @@ import { CLAUDE_MODELS } from '@/features/agent-talk';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import { agentOf, nextAgentPreference, type TaskAgent, taskAgentOf, USUAL_AGENT } from '@/shared/lib/started-work/task-agents';
+import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { useGrowingBox } from '@/shared/lib/render-timing/use-growing-box';
 import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -22,6 +23,8 @@ import type { AgentInstalls } from './use-agent-install';
 import { useListedAgents } from './use-listed-agents';
 
 const WIDTH = 420;
+/** With less left of the window the rows stand closer, so the last choice is seen without a scroll. */
+const ROOMY_HEIGHT = 480;
 /** Claude Code where no list of accounts is known: Atlas then names none. */
 const ANY: StartAccount = { id: 'any', name: null, canOpen: true, limits: [] };
 
@@ -136,7 +139,7 @@ function Choices({ form, installs, isOverTerminal, accounts, accountName, opens,
   const body = () => {
     if (view.is === 'list') {
       return (
-        <>
+        <Scroller maxHeight={maxHeight}>
           <AgentRows
             accounts={accounts}
             accountName={accountName}
@@ -149,7 +152,7 @@ function Choices({ form, installs, isOverTerminal, accounts, accountName, opens,
             startsAt={view.at}
           />
           {rules ? <ModelAndRules form={form} saved={rules} /> : null}
-        </>
+        </Scroller>
       );
     }
     if (view.is === 'find') return <FindAgent missing={missing} listed={listed ?? []} typed={typed} onType={setTyped} onBack={toList} onOpen={(agent) => setView({ is: 'about', agent })} maxHeight={maxHeight} />;
@@ -173,4 +176,11 @@ function Choices({ form, installs, isOverTerminal, accounts, accountName, opens,
       <div ref={changing}>{body()}</div>
     </div>
   );
+}
+
+/** All of it inside the window, with a fade where more of it is hidden. */
+function Scroller({ maxHeight, children }: { maxHeight: number; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const edges = useScrollEdges(box);
+  return <div ref={box} data-tight={maxHeight < ROOMY_HEIGHT || undefined} className="atlas-scroll-quiet -m-1 overflow-y-auto overscroll-contain p-1" style={{ maxHeight, ...scrollEdgeMask(edges) }}>{children}</div>;
 }

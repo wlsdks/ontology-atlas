@@ -60,6 +60,17 @@ test.describe("A task for another agent", () => {
     await expect(page.getByTestId("work-trust")).toContainText("starts on what you wrote");
   });
 
+  test("ends the choices inside a small window, however many agents are here", async ({ page }) => {
+    await open(page, { agentsHere: ["copilot", "opencode", "antigravity"], hasCodex: true }, { width: 1040, height: 720 });
+    await pickAgent(page);
+    const options = page.getByTestId("new-worktree-agent-options");
+    await waitForBoxStill(options);
+    const box = (await options.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(720);
+    await page.getByTestId("new-worktree-terminal-only").click();
+    await expect(agent(page), "the last one is reached").toContainText("Terminal only");
+  });
+
   test("asks for the next words where it was opened again without any", async ({ page }) => {
     await open(page, { task: (now) => ({ otherAgent: { id: "copilot", name: "GitHub Copilot", tellsByItself: true, opened: { at: now, hasWords: false } } }) });
     await expect(page.getByTestId("work-trust")).toHaveText("Write what to do next in the terminal.");
