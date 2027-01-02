@@ -25,9 +25,14 @@
   },
   "closingLabel": "关闭窗口时",
   "closingCaption": "留在菜单栏时，没有窗口也会告诉你有什么在等你。",
+  "closingCaptionOnWindows": "留在时钟旁时，没有窗口也会告诉你有什么在等你。",
   "closingKeywords": "关闭 窗口 退出 菜单栏 后台　close window quit menu bar",
   "closing": {
     "stay": "留在菜单栏",
+    "quit": "退出 Atlas"
+  },
+  "closingOnWindows": {
+    "stay": "留在时钟旁",
     "quit": "退出 Atlas"
   },
   "opensWithMacLabel": "登录 Mac 时打开",

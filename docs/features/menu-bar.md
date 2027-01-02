@@ -307,6 +307,22 @@ Atlas opens in the menu bar with no window, so a session that waits shows before
 - **What runs.** The icon, its panel, the notice of a long wait and the schedules of the folder that was open
   last, as with the window closed. One that came due while the Mac was off runs a few minutes after the login.
 
+## On Windows: Moru beside the clock
+
+Windows has no menu bar, so Moru himself is the icon beside the clock, with a mark for a task that waits, failed
+or is done. Windows may fold a new icon away under the arrow there.
+
+- **He comes out.** Once a task started in Atlas has waited 30 seconds while Atlas is not in front, failed, or ended
+  long work, he climbs out over the taskbar with a card that names the task and what it is about. **Open**, or a
+  press on him, opens the task in Work; **Later** sends him off. He takes neither the keyboard nor the front, and does
+  not come over an app in full screen. **Settings › Notifications › Moru from the taskbar** turns him off.
+- **A click on the icon** opens a small panel: the tasks that wait, work and rest, **Open Atlas** and **Quit**. A right
+  click has the last two alone.
+- **Closing the window** leaves Atlas running beside the clock, with its terminals, chats and schedules; a notice says
+  so the first time. The icon, or starting Atlas again, brings the window back. **Settings › General › When you close
+  the window** has it quit instead. Where the icon could not be made, closing quits Atlas, so that nobody is left
+  without a way back.
+
 ## Not yet
 
 - A wait's time here and its age on Needs you can differ: that page counts from when it first saw it.
@@ -319,5 +335,9 @@ Atlas opens in the menu bar with no window, so a session that waits shows before
 - Where the screen leaves the panel little height, the head of a tall card, with its task and folder, may be scrolled
   out of sight as Allow once is pressed.
 - Codex's figures stand here and not on Agents, whose row says only whether it is signed in.
-- Windows and Linux have no such item, and closing the window quits Atlas there. Quitting has no third answer
-  there.
+- On Windows the icon tells of tasks started in Atlas alone: no session started elsewhere, nothing this computer
+  spends, no plan, and no Allow or Deny, which the task's own page has. It does not open at login.
+- On Windows he and the icon were not yet seen on a real taskbar: the rules are tested, the pages were looked at in
+  a browser, and the Windows code is only compiled and linted.
+- Linux has no such item, and closing the window quits Atlas there. Quitting has no third answer on Windows and
+  Linux.

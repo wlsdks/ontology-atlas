@@ -25,9 +25,14 @@
   },
   "closingLabel": "When you close the window",
   "closingCaption": "In the menu bar, Atlas still shows what needs you.",
+  "closingCaptionOnWindows": "Beside the clock, Atlas still shows what needs you.",
   "closingKeywords": "close, window, quit, menu bar, background",
   "closing": {
     "stay": "Stay in the menu bar",
+    "quit": "Quit Atlas"
+  },
+  "closingOnWindows": {
+    "stay": "Stay beside the clock",
     "quit": "Quit Atlas"
   },
   "opensWithMacLabel": "Open when you log in",

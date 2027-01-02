@@ -82,6 +82,14 @@ describe('AttentionSettings', () => {
     expect(await within(row('agentAttention.finishedAfter')).findByText('Work that ends sooner ends without a notice.')).toBeInTheDocument();
   });
 
+  it('has Moru over the taskbar on Windows, without the news and the shows that the menu bar alone has', async () => {
+    desktop({ platform: 'windows', notifications: 'available' });
+    renderSettings();
+    expect(await screen.findByText('Moru from the taskbar')).toBeInTheDocument();
+    expect(screen.queryByTestId('app-settings-agentAttention.moruNews')).toBeNull();
+    expect(screen.queryByTestId('app-settings-agentAttention.moruShows')).toBeNull();
+  });
+
   it('says when this copy of Atlas cannot send system notifications, and names the taskbar on Windows', async () => {
     desktop({ platform: 'windows', notifications: 'unavailable' });
     renderSettings();

@@ -1,4 +1,4 @@
-import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
+import { hasMenuBar } from '@/shared/lib/desktop-shell/stays-after-closing';
 import type { Feature } from '@/shared/lib/features/feature';
 
 import { keepsAwake } from './model/keeps-awake';
@@ -17,7 +17,7 @@ export const feature: Feature<'staysAwake'> = {
         keywordsKey: 'staysAwake.keywords',
         onOff: keepsAwake,
         // Only a Mac has the menu bar item that knows which agents work.
-        available: staysAfterClosing,
+        available: hasMenuBar,
       },
     ],
   },

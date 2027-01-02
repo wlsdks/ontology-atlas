@@ -5,7 +5,7 @@ import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import type { CodexLimit, CodexUse } from '@/shared/contract/codex-plan';
 import { detectAgentRuntimes } from '@/shared/lib/agent-chat/agent-runtimes';
 import { call } from '@/shared/lib/atlas-client/call';
-import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
+import { hasMenuBar } from '@/shared/lib/desktop-shell/stays-after-closing';
 import { planUsePreference } from '@/shared/lib/preferences/plan-use-preference';
 
 import { isOldReading } from './time-passed';
@@ -46,7 +46,7 @@ function figuresOf({ limits, readAt }: CodexUse, nowMs: number): ShownCodexUse {
  * once a minute at most. Null where Codex is not here, or the person switched the reading off.
  */
 export function useCodexUse(isLookedAt: boolean, nowMs: number): ShownCodexUse | null {
-  const isOn = planUsePreference.use() && staysAfterClosing();
+  const isOn = planUsePreference.use() && hasMenuBar();
   const [isHere, setIsHere] = useState(false);
   const [told, setTold] = useState<CodexUse | null>(null);
   const [hasAnswered, setHasAnswered] = useState(false);

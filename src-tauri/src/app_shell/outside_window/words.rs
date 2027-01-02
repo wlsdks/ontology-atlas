@@ -144,6 +144,9 @@ pub(in crate::app_shell) enum Phrase<'a> {
     SpokenQuiet,
     /// Under the item, the first time the window closes.
     Stays,
+    /// In a notice of Windows, the first time the window closes.
+    #[cfg(windows)]
+    StaysByTheClock,
     /// Under the item, as Atlas has itself opened at login by the first work of an agent.
     OpensWithMac,
     /// Under the item, as the person has Atlas end once no agent works.
@@ -414,6 +417,13 @@ impl Phrase<'_> {
                 "창을 닫아도 Atlas는 여기 남아, 답을 기다리는 세션이 있으면 알려 줘요. 끝내려면 나침반을 누르고 종료를 누르세요. 설정 › 일반에서 바꿀 수 있어요.",
                 "ウィンドウを閉じてもAtlasはここに残り、確認待ちをお知らせします。終了するには、コンパスをクリックして「終了」を押してください。設定 › 一般で変更できます。",
                 "关闭窗口后，Atlas 会留在这里，并在有会话等你决定时告诉你。要退出，请点按指南针，再按“退出”；也可以在 设置 › 通用 中更改。",
+            ]),
+            #[cfg(windows)]
+            Self::StaysByTheClock => same([
+                "Atlas is still running, and shows when a task needs you. Moru is beside the clock, maybe under the arrow: click him to open or quit Atlas. Settings › General changes this.",
+                "Atlas는 계속 켜져 있고, 답을 기다리는 작업이 있으면 알려 줘요. 시계 옆 모루를 누르면 열거나 종료할 수 있어요. 안 보이면 화살표를 눌러 보세요. 설정 › 일반에서 바꿀 수 있어요.",
+                "Atlasは動き続け、確認待ちの作業をお知らせします。時計の横のモルをクリックすると、開いたり終了したりできます。見当たらなければ矢印を押してください。設定 › 一般で変更できます。",
+                "Atlas 仍在运行，有任务等你决定时会告诉你。点按时钟旁的 Moru 可以打开或退出；看不到时请点按箭头。也可以在 设置 › 通用 中更改。",
             ]),
             Self::OpensWithMac => same([
                 "Atlas now opens here when you log in to this Mac, with no window, so you see when an agent needs you. Turn it off in Settings › General.",

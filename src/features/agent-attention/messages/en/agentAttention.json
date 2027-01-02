@@ -61,6 +61,8 @@
     "soundCaption": "The system's own sound comes with each banner.",
     "moruLabel": "Moru from the menu bar",
     "moruCaption": "Tells of waits, failures and long work done. Not over a full-screen app.",
+    "moruOnWindowsLabel": "Moru from the taskbar",
+    "moruOnWindowsCaption": "Tells of waits, failures and long work done in tasks started in Atlas. Not over a full-screen app.",
     "moruNewsLabel": "Moru brings other news",
     "moruNewsCaption": "Such as a full disk, a merge conflict or a finished schedule.",
     "moruShowsLabel": "Moru's shows",

@@ -124,12 +124,14 @@ use app_shell::open_file_limit::raise_open_file_limit;
 use app_shell::title_bar::place_main_window_buttons;
 #[cfg(target_os = "macos")]
 use app_shell::tray::{ActsAlone, install_native_tray};
+#[cfg(any(target_os = "macos", windows))]
+use app_shell::webview_verify::stays_out_of_sight;
 use app_shell::webview_verify::{
     WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage,
     map_entry_diagnostic, write_verify_line,
 };
 #[cfg(target_os = "macos")]
-use app_shell::webview_verify::{make_no_window, starts_without_a_window, stays_out_of_sight};
+use app_shell::webview_verify::{make_no_window, starts_without_a_window};
 #[cfg(target_os = "macos")]
 use app_shell::window::disable_webview_frame_rate_cap;
 use app_shell::window::{
@@ -424,7 +426,7 @@ fn window_is_in_front(app: &tauri::AppHandle) -> bool {
     window.is_some_and(|it| it.is_focused().unwrap_or(false))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn named_task(
     work: &started_work::StartedWork,
     id: &str,
@@ -439,7 +441,7 @@ fn named_task(
 }
 
 /// `None` for one that tells nothing of itself.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn agent_now(
     agent: &compositions::task_asks::operations::AgentStanding,
 ) -> Option<app_shell::asks_of_tasks::AgentNow> {
@@ -450,9 +452,9 @@ fn agent_now(
         TalkStanding::Works => TaskDoing::Works,
         TalkStanding::Asks | TalkStanding::AsksElsewhere => TaskDoing::Asks,
         TalkStanding::Answered => TaskDoing::Finished,
+        TalkStanding::Failed => TaskDoing::Failed,
         TalkStanding::NoTurn
         | TalkStanding::Stopped
-        | TalkStanding::Failed
         | TalkStanding::Unknown
         | TalkStanding::Ended => TaskDoing::Other,
     };
@@ -464,10 +466,38 @@ fn agent_now(
     })
 }
 
+/// What the agents of started tasks do and ask, each time it changes.
+#[cfg(any(target_os = "macos", windows))]
+fn follow_tasks(
+    app: &tauri::AppHandle,
+) -> futures_util::stream::BoxStream<'static, app_shell::asks_of_tasks::TasksNow> {
+    use app_shell::asks_of_tasks::{Request, TasksNow};
+
+    let work = app.state::<started_work::StartedWork>().inner().clone();
+    let asks = talks_of(app).talks.follow_asks();
+    let told = futures_util::stream::unfold((asks, work), |(mut asks, work)| async move {
+        let now = asks.next().await?;
+        let request = |ask: &compositions::task_asks::operations::TaskAsk| {
+            Some(Request {
+                id: ask.id.as_str().to_owned(),
+                terminal: ask.terminal.0.clone(),
+                asked_at: ask.asked_at,
+                task: Arc::new(named_task(&work, &ask.task.0)?),
+            })
+        };
+        let now = TasksNow {
+            requests: now.asks.iter().filter_map(request).collect(),
+            agents: now.standings.iter().filter_map(agent_now).collect(),
+        };
+        Some((now, (asks, work)))
+    });
+    Box::pin(told)
+}
+
 /// What the agents of started tasks ask, as the menu bar takes it, and the panel's own way to answer.
 #[cfg(target_os = "macos")]
 fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTasks {
-    use app_shell::asks_of_tasks::{Answer, AsksOfTasks, Became, Request, TasksNow, Words};
+    use app_shell::asks_of_tasks::{Answer, AsksOfTasks, Became, Words};
     use atlas_contract::Operation;
     use compositions::task_asks::from_menu_bar::answers_alone;
     use compositions::task_asks::operations::TaskAskAnswer;
@@ -480,27 +510,7 @@ fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTask
         |acts| answers_alone(acts, &talks_of(app)),
     ));
     AsksOfTasks {
-        follow: |app| {
-            let work = app.state::<started_work::StartedWork>().inner().clone();
-            let asks = talks_of(app).talks.follow_asks();
-            let told = futures_util::stream::unfold((asks, work), |(mut asks, work)| async move {
-                let now = asks.next().await?;
-                let request = |ask: &compositions::task_asks::operations::TaskAsk| {
-                    Some(Request {
-                        id: ask.id.as_str().to_owned(),
-                        terminal: ask.terminal.0.clone(),
-                        asked_at: ask.asked_at,
-                        task: Arc::new(named_task(&work, &ask.task.0)?),
-                    })
-                };
-                let now = TasksNow {
-                    requests: now.asks.iter().filter_map(request).collect(),
-                    agents: now.standings.iter().filter_map(agent_now).collect(),
-                };
-                Some((now, (asks, work)))
-            });
-            Box::pin(told)
-        },
+        follow: follow_tasks,
         task: |app, id| named_task(&app.state::<started_work::StartedWork>(), id),
         words: |app, ask| {
             talks_of(app).talks.waiting(ask, |_, ask| Words {
@@ -1282,6 +1292,7 @@ pub fn run() {
                 // The plugin restores after `setup`, so the fit would check the default and let the
                 // restored geometry land unchecked; the restore is done explicitly below.
                 .skip_initial_state(MAIN_WINDOW_LABEL)
+                .with_filter(|label| label == MAIN_WINDOW_LABEL)
                 .build(),
         );
     }
@@ -1382,7 +1393,10 @@ pub fn run() {
         .manage(workarounds::fix_check::FixVerdicts::default())
         // A reload never runs the stage's cleanup, so arming would outlive the drop area.
         .on_page_load(|webview, payload| {
-            if payload.event() == tauri::webview::PageLoadEvent::Started {
+            // Moru and his panel over the taskbar of Windows are pages too, which hold nothing of this.
+            if webview.label() == MAIN_WINDOW_LABEL
+                && payload.event() == tauri::webview::PageLoadEvent::Started
+            {
                 library::dropped::disarm_source_drop();
                 webview
                     .state::<app_shell::quit::QuitQuestion>()
@@ -1421,6 +1435,8 @@ pub fn run() {
                     let _ = app.handle().hide();
                 }
             }
+            #[cfg(windows)]
+            app_shell::closed_window::remembers(app.handle());
             if let Ok(cache) = app.path().app_cache_dir() {
                 app.manage(PageIndexes::inside(&cache));
             }
@@ -1513,6 +1529,18 @@ pub fn run() {
                 app.set_activation_policy(tauri::ActivationPolicy::Regular);
                 install_native_tray(app)?;
                 app.manage(opens_hand_talk(app.handle()));
+            }
+            #[cfg(windows)]
+            if !stays_out_of_sight() {
+                let stands = app_shell::taskbar::drawn::watch_from_now_on(
+                    app.handle(),
+                    follow_tasks,
+                    |app, id| named_task(&app.state::<started_work::StartedWork>(), id),
+                );
+                match stands {
+                    Ok(()) => app_shell::closed_window::has_a_way_back(app.handle()),
+                    Err(error) => log::error!("taskbar: no icon stands there: {error}"),
+                }
             }
             features::load(app.handle());
             #[cfg(target_os = "macos")]
@@ -2173,12 +2201,18 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             app_handle
                 .state::<transports::page::PageStreams>()
                 .forget_page(&label);
+            if label != MAIN_WINDOW_LABEL {
+                return;
+            }
             end_unseen_runs(app_handle);
-            if app_shell::closed_window::stays(app_handle) && label == MAIN_WINDOW_LABEL {
+            if app_shell::closed_window::stays(app_handle) {
                 app_handle
                     .state::<app_shell::quit::QuitQuestion>()
                     .forget_page();
                 app_shell::closed_window::page_went(app_handle);
+            } else if app_handle.webview_windows().keys().any(|one| *one != label) {
+                // Moru or his panel over the taskbar would keep Atlas running with no window.
+                app_handle.exit(0);
             }
         }
         RunEvent::WindowEvent {

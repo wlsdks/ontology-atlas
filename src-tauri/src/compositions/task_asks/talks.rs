@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 use act_door::Follower;
 use act_door::{Attached, Record, StreamOwner};
 use agent_talk::{Answers, Can, Heard, ItemKey, TurnLimit, Wanted};
@@ -157,7 +157,7 @@ impl HeldTalks {
     }
 
     /// The same for a reader in this process.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pub(crate) fn follow_asks(&self) -> Follower<TaskAsks> {
         self.asks.follow()
     }

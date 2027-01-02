@@ -61,6 +61,8 @@
     "soundCaption": "バナーが出るときに、システムの通知音が鳴ります。",
     "moruLabel": "メニューバーから出てくるモル",
     "moruCaption": "待ち、失敗、長い作業の完了を知らせます。フルスクリーンでは出てきません。",
+    "moruOnWindowsLabel": "タスクバーから出てくるモル",
+    "moruOnWindowsCaption": "Atlasで始めた作業の待ち、失敗、長い作業の完了を知らせます。フルスクリーンでは出てきません。",
     "moruNewsLabel": "モルが伝えるほかの知らせ",
     "moruNewsCaption": "ディスク不足、マージの競合、自動化の完了なども伝えます。",
     "moruShowsLabel": "モルのショー",

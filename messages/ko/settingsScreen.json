@@ -25,9 +25,14 @@
   },
   "closingLabel": "창을 닫을 때",
   "closingCaption": "메뉴 막대에 남으면 창이 없어도 답할 것을 알려 줘요.",
+  "closingCaptionOnWindows": "시계 옆에 남으면 창이 없어도 답할 것을 알려 줘요.",
   "closingKeywords": "닫기, 창, 종료, 메뉴 막대, 백그라운드",
   "closing": {
     "stay": "메뉴 막대에 남기",
+    "quit": "Atlas 종료"
+  },
+  "closingOnWindows": {
+    "stay": "시계 옆에 남기",
     "quit": "Atlas 종료"
   },
   "opensWithMacLabel": "Mac에 로그인할 때 열기",

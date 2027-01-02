@@ -25,9 +25,14 @@
   },
   "closingLabel": "ウィンドウを閉じたとき",
   "closingCaption": "メニューバーに残ると、ウィンドウがなくても確認待ちをお知らせします。",
+  "closingCaptionOnWindows": "時計の横に残ると、ウィンドウがなくても確認待ちをお知らせします。",
   "closingKeywords": "閉じる ウィンドウ 終了 メニューバー バックグラウンド　close window quit menu bar",
   "closing": {
     "stay": "メニューバーに残る",
+    "quit": "Atlasを終了"
+  },
+  "closingOnWindows": {
+    "stay": "時計の横に残る",
     "quit": "Atlasを終了"
   },
   "opensWithMacLabel": "Macにログインしたとき開く",

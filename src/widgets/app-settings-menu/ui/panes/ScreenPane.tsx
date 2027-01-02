@@ -1,7 +1,7 @@
 import { useTranslations } from 'use-intl';
 import { LocaleSwitch } from '@/features/locale-switch';
 import { isDesktopShell } from '@/shared/lib/desktop-shell/desktop-shell';
-import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
+import { hasMenuBar, hasTaskbar, staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
 import { CLOSING_CHOICES, closingPreference, type ClosingChoice } from '@/shared/lib/preferences/closing-preference';
 import { LAUNCH_FOLDER_CHOICES, launchFolderPreference, type LaunchFolderChoice } from '@/shared/lib/preferences/launch-folder-preference';
 import { useAudiencePlain } from '@/shared/lib/preferences/audience-preference';
@@ -116,7 +116,7 @@ export function ScreenPane({
               settingId="closing"
               testId="app-settings-closing"
               label={t('closingLabel')}
-              caption={t('closingCaption')}
+              caption={t(hasTaskbar() ? 'closingCaptionOnWindows' : 'closingCaption')}
               control={
                 <SegmentedControl
                   ariaLabel={t('closingLabel')}
@@ -125,15 +125,15 @@ export function ScreenPane({
                   onChange={(value) => closingPreference.write(value as ClosingChoice)}
                   options={CLOSING_CHOICES.map((choice) => ({
                     value: choice,
-                    label: t(`closing.${choice}`),
+                    label: t(hasTaskbar() ? `closingOnWindows.${choice}` : `closing.${choice}`),
                     testId: `app-settings-closing-${choice}`,
                   }))}
                 />
               }
             />
           ) : null}
-          {staysAfterClosing() ? <OpensWithMacRow /> : null}
-          {staysAfterClosing() ? <PlanUseRow /> : null}
+          {hasMenuBar() ? <OpensWithMacRow /> : null}
+          {hasMenuBar() ? <PlanUseRow /> : null}
         </SettingsGroup>
       ) : null}
       <MoruSettings />

@@ -46,13 +46,6 @@ pub(crate) enum TaskDoing {
     Asks,
     /// It came to rest by itself.
     Finished,
-    #[cfg_attr(
-        all(target_os = "macos", not(test)),
-        expect(
-            dead_code,
-            reason = "`lib.rs` tells it once the taskbar is started there"
-        )
-    )]
     Failed,
     /// It was stopped, it is gone, or nobody can tell.
     Other,

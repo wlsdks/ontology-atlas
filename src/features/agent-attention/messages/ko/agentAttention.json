@@ -61,6 +61,8 @@
     "soundCaption": "배너가 뜰 때 시스템 알림음이 나요.",
     "moruLabel": "메뉴 막대에서 나오는 모루",
     "moruCaption": "기다림, 실패, 긴 작업의 끝을 알려 줘요. 전체 화면에서는 나오지 않아요.",
+    "moruOnWindowsLabel": "작업 표시줄에서 나오는 모루",
+    "moruOnWindowsCaption": "Atlas에서 시작한 작업의 기다림, 실패, 긴 작업의 끝을 알려 줘요. 전체 화면에서는 나오지 않아요.",
     "moruNewsLabel": "모루가 전하는 다른 소식",
     "moruNewsCaption": "디스크 부족, merge 충돌, 자동화 완료 같은 소식도 전해요.",
     "moruShowsLabel": "모루 공연",

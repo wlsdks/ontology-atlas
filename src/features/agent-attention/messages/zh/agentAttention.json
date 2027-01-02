@@ -61,6 +61,8 @@
     "soundCaption": "横幅出现时播放系统提示音。",
     "moruLabel": "从菜单栏出来的 Moru",
     "moruCaption": "告诉你等待、失败和长时间工作的完成。全屏时不会出现。",
+    "moruOnWindowsLabel": "从任务栏出来的 Moru",
+    "moruOnWindowsCaption": "告诉你在 Atlas 中开始的任务何时等待、失败，以及长时间工作何时完成。全屏时不会出现。",
     "moruNewsLabel": "Moru 带来的其他消息",
     "moruNewsCaption": "例如磁盘不足、合并冲突或自动化完成。",
     "moruShowsLabel": "Moru 的演出",

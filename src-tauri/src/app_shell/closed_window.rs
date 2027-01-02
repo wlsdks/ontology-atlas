@@ -3,7 +3,8 @@
 //! longer does. Asking for the window makes a new one, at the same place. The clock of the schedules is
 //! in the page, so the page leaves the time of the next one behind and is made anew for it, unseen.
 //!
-//! Only on a Mac: elsewhere Atlas has no menu bar item to come back from, so closing the window ends it.
+//! On a Mac and on Windows, there once its icon stands beside the clock. Where nothing offers a way back to
+//! the window, closing it ends Atlas.
 
 use std::num::NonZeroU32;
 use std::path::PathBuf;
@@ -22,7 +23,8 @@ use last_said::{ComesOut, LastSaid};
 mod last_said;
 use crate::MAIN_WINDOW_LABEL;
 
-/// The page asks the same (`src/shared/lib/desktop-shell/stays-after-closing.ts`).
+/// Windows gets its way back as the icon comes to stand there. The page asks the same
+/// (`src/shared/lib/desktop-shell/stays-after-closing.ts`).
 const STAYS: bool = cfg!(target_os = "macos");
 
 /// A hidden page that has nothing left to lose stays this long, since one turn's end is often the next
@@ -48,7 +50,7 @@ const LONGEST_SLEEP: Duration = Duration::from_mins(5);
 const LOGIN_SETTLES: Duration = Duration::from_mins(1);
 
 /// The file whose presence says that the person was told that Atlas stays.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 const TOLD: &str = "stays-after-closing-told";
 
 /// What the page says for the time in which nobody looks.
@@ -136,9 +138,12 @@ enum Page {
     Gone(u64),
 }
 
+#[expect(clippy::struct_excessive_bools, reason = "each is a fact of its own")]
 #[derive(Debug, Default)]
 struct Standing {
     page: Page,
+    /// The icon that opens the window again stands beside the clock of Windows.
+    has_icon: bool,
     closings: u64,
     said: Said,
     /// The time of the next schedule as a page last knew it.
@@ -169,7 +174,7 @@ struct Left {
 }
 
 impl Standing {
-    #[cfg(any(target_os = "macos", test))]
+    #[cfg(any(target_os = "macos", windows, test))]
     fn remember(&mut self, last: LastSaid) {
         self.said.ends_with_window = last.ends_with_window;
         self.said.tells_of_waits = last.tells_of_waits;
@@ -193,7 +198,7 @@ impl Standing {
     /// Whether Atlas goes on without its window. A person who has it end with the window has not seen one
     /// yet after a start at login, so what ran unseen there ends nothing.
     const fn stays(&self) -> bool {
-        STAYS
+        (STAYS || self.has_icon)
             && (self.is_unopened
                 || self.leaves.is_some()
                 || self.is_wanted
@@ -317,6 +322,7 @@ pub(crate) struct ClosedWindow<R: Runtime = tauri::Wry> {
     standing: Mutex<Standing>,
     /// Held while what was said is written, so that the last word is the one that stays.
     keeping: Mutex<()>,
+    makes_one: Mutex<()>,
     has_folder: HasFolder<R>,
 }
 
@@ -325,6 +331,7 @@ impl<R: Runtime> ClosedWindow<R> {
         Self {
             standing: Mutex::default(),
             keeping: Mutex::default(),
+            makes_one: Mutex::default(),
             has_folder,
         }
     }
@@ -339,8 +346,14 @@ pub(crate) fn stays<R: Runtime>(app: &AppHandle<R>) -> bool {
     app.state::<ClosedWindow<R>>().standing().stays()
 }
 
+/// From now on the person can open the window again without starting Atlas anew.
+#[cfg(windows)]
+pub(crate) fn has_a_way_back(app: &AppHandle) {
+    app.state::<ClosedWindow>().standing().has_icon = true;
+}
+
 /// Before any page of this run speaks, what the last one of an earlier run said stands.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) fn remembers(app: &AppHandle) {
     if is_checked_run() {
         return;
@@ -463,7 +476,7 @@ pub(crate) fn told_by_page(app: &AppHandle) -> ToldByPage {
 
 /// Whether the file `told` is not in this folder yet. It says so once: of a folder that takes no file it says
 /// no, so that nobody is told at every closing.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 pub(super) fn is_first_time(app_data: &std::path::Path, told: &str) -> bool {
     let told = app_data.join(told);
     let file = std::fs::OpenOptions::new()
@@ -490,7 +503,25 @@ fn tells_what_stays(app: &AppHandle, kept: Kept) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// By a notice, the first time: the icon may be among those that Windows folds away.
+#[cfg(windows)]
+fn tells_what_stays(app: &AppHandle, _: Kept) {
+    use super::outside_window::words::Phrase;
+    use tauri_plugin_notification::Notification;
+
+    let app_data = app.path().app_data_dir().ok();
+    if app_data.is_some_and(|app_data| is_first_time(&app_data, TOLD))
+        && let Some(notices) = app.try_state::<Notification<tauri::Wry>>()
+    {
+        let says = Phrase::StaysByTheClock.say(language(app).unwrap_or(Language::English));
+        let notice = notices.builder().title("Ontology Atlas").body(says);
+        if let Err(error) = notice.show() {
+            log::warn!("closed window: it was not said that Atlas stays: {error}");
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn tells_what_stays(_: &AppHandle, _: Kept) {}
 
 /// The person closed the window. `true` when it must not go, as its page still has something to do.
@@ -700,8 +731,27 @@ fn opens_once_gone(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(HAS_GONE).await;
         let main = app.clone();
-        let _ = app.run_on_main_thread(move || show_main_window(&main));
+        makes_windows(&app, move || show_main_window(&main));
     });
+}
+
+/// Where a window may be made: on a Mac on the main thread alone, on Windows anywhere else, since WebView2
+/// answers to the main thread, which would wait for it, and there one at a time: of two presses at once the
+/// second finds the window of the first.
+pub(super) fn makes_windows(app: &AppHandle, makes: impl FnOnce() + Send + 'static) {
+    if cfg!(windows) {
+        let main = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let closed = main.state::<ClosedWindow>();
+            let _alone = closed
+                .makes_one
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            makes();
+        });
+    } else {
+        let _ = app.run_on_main_thread(makes);
+    }
 }
 
 fn wake_at(app: &AppHandle, number: u64, at: SystemTime) {
@@ -714,7 +764,7 @@ fn wake_at(app: &AppHandle, number: u64, at: SystemTime) {
             }
         }
         let main = app.clone();
-        let _ = app.run_on_main_thread(move || opens_unseen(&main, number));
+        makes_windows(&app, move || opens_unseen(&main, number));
     });
 }
 
@@ -920,6 +970,16 @@ mod tests {
             assert_eq!(at, Some(time_of(wakes)), "{next}");
             assert_eq!(standing.last_said().next_at, Some(next));
         }
+    }
+
+    #[test]
+    fn closing_keeps_atlas_only_where_something_offers_a_way_back() {
+        let mut standing = Standing::default();
+        assert_eq!(standing.stays(), STAYS);
+        standing.has_icon = true;
+        assert!(standing.stays());
+        standing.said.ends_with_window = true;
+        assert!(!standing.stays(), "the person chose that it ends");
     }
 
     #[test]

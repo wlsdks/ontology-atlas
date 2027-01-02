@@ -125,6 +125,9 @@ export function AttentionSettings() {
       {platform === 'macos' ? (
         <OnOffSettingsRow settingId="agentAttention.moru" label={tAttention('moruLabel')} caption={tAttention('moruCaption')} onOff={attention.moru} />
       ) : null}
+      {platform === 'windows' ? (
+        <OnOffSettingsRow settingId="agentAttention.moru" label={tAttention('moruOnWindowsLabel')} caption={tAttention('moruOnWindowsCaption')} onOff={attention.moru} />
+      ) : null}
       {platform === 'macos' && moru ? (
         <>
           <OnOffSettingsRow settingId="agentAttention.moruNews" label={tAttention('moruNewsLabel')} caption={tAttention('moruNewsCaption')} onOff={attention.moruNews} />

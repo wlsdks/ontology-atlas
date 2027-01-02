@@ -57,10 +57,6 @@ enum Heard {
 }
 
 /// Once, as the app starts.
-#[expect(
-    dead_code,
-    reason = "`lib.rs` starts it once the work that changes that file is in `main`"
-)]
 pub(crate) fn watch_from_now_on(
     app: &AppHandle,
     follow: fn(&AppHandle) -> BoxStream<'static, TasksNow>,

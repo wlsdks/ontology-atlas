@@ -1,4 +1,5 @@
 import type { Feature } from '@/shared/lib/features/feature';
+import { hasMenuBar, hasTaskbar, staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
 import { definedSettingPreference } from '@/shared/lib/settings/setting-preference';
 
 import { attention, finishedAfter } from './model/attention-switches';
@@ -24,9 +25,15 @@ export const feature: Feature<'agentAttention'> = {
       { id: 'agentAttention.failed', labelKey: 'agentAttention.settings.failedLabel', keywordsKey: 'agentAttention.keywords.moments', onOff: attention.failed },
       { id: 'agentAttention.system', labelKey: 'agentAttention.settings.systemLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.systemNotification },
       { id: 'agentAttention.sound', labelKey: 'agentAttention.settings.soundLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.sound, available: () => attention.systemNotification.read() },
-      { id: 'agentAttention.moru', labelKey: 'agentAttention.settings.moruLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.moru },
-      { id: 'agentAttention.moruNews', labelKey: 'agentAttention.settings.moruNewsLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.moruNews },
-      { id: 'agentAttention.moruShows', labelKey: 'agentAttention.settings.moruShowsLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.moruShows },
+      {
+        id: 'agentAttention.moru',
+        labelKey: hasTaskbar() ? 'agentAttention.settings.moruOnWindowsLabel' : 'agentAttention.settings.moruLabel',
+        keywordsKey: 'agentAttention.keywords.delivery',
+        onOff: attention.moru,
+        available: staysAfterClosing,
+      },
+      { id: 'agentAttention.moruNews', labelKey: 'agentAttention.settings.moruNewsLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.moruNews, available: hasMenuBar },
+      { id: 'agentAttention.moruShows', labelKey: 'agentAttention.settings.moruShowsLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.moruShows, available: hasMenuBar },
       { id: 'agentAttention.dock', labelKey: 'agentAttention.settings.dockSearchLabel', keywordsKey: 'agentAttention.keywords.delivery', onOff: attention.dock },
       { id: 'agentAttention.test', labelKey: 'agentAttention.settings.testLabel', keywordsKey: 'agentAttention.keywords.test' },
     ],

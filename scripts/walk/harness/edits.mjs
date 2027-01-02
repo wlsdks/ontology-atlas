@@ -136,6 +136,8 @@ export const HARNESS_EDITS = [
     "    if let Err(error) = notice.show() {\n",
     "    if let Err(error) = Ok::<_, &str>(drop(notice)) {\n",
   ),
+  // Of Windows, where nobody walks yet.
+  edit("src-tauri/src/app_shell/closed_window.rs", "        if let Err(error) = notice.show() {\n", "        if let Err(error) = Ok::<_, &str>(drop(notice)) {\n"),
   edit(
     "src-tauri/src/app_shell/tray.rs",
     "    let stands = if is_first {\n",

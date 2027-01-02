@@ -1,5 +1,5 @@
 import { moruRestMovesPreference } from '@/features/moru';
-import { staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
+import { hasMenuBar, hasTaskbar, staysAfterClosing } from '@/shared/lib/desktop-shell/stays-after-closing';
 import { closingPreference } from '@/shared/lib/preferences/closing-preference';
 import { launchFolderPreference } from '@/shared/lib/preferences/launch-folder-preference';
 import {
@@ -72,8 +72,11 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
         labelKey: 'settingsScreen.closingLabel',
         keywordsKey: 'settingsScreen.closingKeywords',
         preference: definedSettingPreference(closingPreference),
-        valueName: choiceName('settingsScreen.closing'),
-      } satisfies SettingsCatalogEntry, {
+        valueName: choiceName(hasTaskbar() ? 'settingsScreen.closingOnWindows' : 'settingsScreen.closing'),
+      } satisfies SettingsCatalogEntry]
+    : []),
+  ...(hasMenuBar()
+    ? [{
         // No default to differ from: Atlas turns it on by itself once, and macOS keeps it.
         id: 'opens-with-mac',
         section: 'screen',

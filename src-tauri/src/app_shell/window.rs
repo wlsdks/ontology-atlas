@@ -260,6 +260,17 @@ fn sanitize_window_geometry(
 }
 
 pub(crate) fn show_main_window(app: &AppHandle) {
+    // A window that is made in an event handler, as of the icon's menu, never comes on Windows.
+    #[cfg(windows)]
+    if app.get_webview_window(MAIN_WINDOW_LABEL).is_none() {
+        let main = app.clone();
+        super::closed_window::makes_windows(app, move || brings_main_window_forward(&main));
+        return;
+    }
+    brings_main_window_forward(app);
+}
+
+fn brings_main_window_forward(app: &AppHandle) {
     if stays_out_of_sight() {
         if super::closed_window::brings_back(app) {
             crate::prepare_main_window(app);
