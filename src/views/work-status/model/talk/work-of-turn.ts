@@ -1,12 +1,17 @@
 import type { CheckRun, Does, StepState, TalkLine } from '@/shared/contract/task-asks';
 
 import type { Asked, Stop, WorkDone, WorkMatter, WorkStep } from './line-of-work';
-import { fileName, isAllowed, planBecame, type AnswerBody, type StepLine, type TalkGroup } from './talk-rows';
+import { isAllowed, planBecame, type AnswerBody, type StepLine, type TalkGroup } from './talk-rows';
 
 /** The checks Atlas saw the agent run, and how each kind stands for the files as they are now. */
 export interface ChecksOfTask {
   runs: readonly CheckRun[];
   rows: readonly { stands: string; run: CheckRun }[];
+}
+
+/** What was done in a turn, and by step what it came to where that could have gone another way. */
+export interface TurnWork extends WorkDone {
+  stops: ReadonlyMap<string, Stop>;
 }
 
 const DOES: Record<Does, WorkStep['does']> = { read: 'look', search: 'look', change: 'edit', run: 'run', agent: 'use', other: 'use' };
@@ -53,12 +58,12 @@ function beginningOf({ turn, lines }: Pick<TalkGroup, 'turn' | 'lines'>, started
 }
 
 /** What was done in a turn as its line of work draws it. `waitsSince`: when the question that is open was asked. */
-export function workOfTurn({ lines, turn, isOpen }: Pick<TalkGroup, 'lines' | 'turn' | 'isOpen'>, { checks, isNewest, waitsSince }: { checks: ChecksOfTask | null; isNewest: boolean; waitsSince: string | null }): WorkDone {
+export function workOfTurn({ lines, turn, isOpen }: Pick<TalkGroup, 'lines' | 'turn' | 'isOpen'>, { checks, isNewest, waitsSince }: { checks: ChecksOfTask | null; isNewest: boolean; waitsSince: string | null }): TurnWork {
   // A running step shows in its own row; once its turn is over nobody heard it end.
   const done = lines.filter(isStep).filter(({ body }) => !isOpen || body.state !== 'runs');
   const own = done.filter(({ body }) => body.step.helper === null);
-  // The step that started a helper stands for what it did, unless that step is not here.
-  const steps = own.length > 0 ? own : done;
+  // The step that started a helper stands for what it did, unless that step is not here. The files it changed are the turn's.
+  const steps = own.length > 0 ? done.filter(({ body: { step, state } }) => step.helper === null || (step.does === 'change' && state === 'done')) : done;
   const stateOf = new Map(steps.map(({ id, body }) => [id, body.state]));
   const answers = lines.filter(isAnswer).filter(({ body }) => body.helper === null);
   const answerTo = new Map(answers.flatMap((line) => (line.body.step !== null && stateOf.has(line.body.step) ? [[line.body.step, line] as const] : [])));
@@ -67,20 +72,20 @@ export function workOfTurn({ lines, turn, isOpen }: Pick<TalkGroup, 'lines' | 't
 
   const stopOf = (line: StepLine, isAnswered: boolean): Stop | null => {
     const { step, state } = line.body;
-    if (state === 'refused') return isAnswered ? null : { is: 'refused', what: matterOf(step.does) };
-    return (checks && checkOf(line, checks)) ?? (state === 'failed' ? { is: 'failed', what: matterOf(step.does) } : null);
+    if (state === 'refused') return isAnswered ? null : { is: 'refused', what: matterOf(step.does), about: null };
+    return (checks && checkOf(line, checks)) ?? (state === 'failed' ? { is: 'failed', what: matterOf(step.does), about: step.does === 'run' ? step.command : null } : null);
   };
-  const drawn: WorkStep[] = lines.flatMap((line): WorkStep[] => {
+  const drawn = lines.flatMap((line): (WorkStep & { id: string })[] => {
     if (isStep(line) && stateOf.has(line.id)) {
       const { step, startedAt, endedAt } = line.body;
       const answer = answerTo.get(line.id);
       const at = seconds(startedAt);
       const to = seconds(endedAt ?? (answer && line.body.state === 'refused' ? answer.saidAt ?? startedAt : null));
-      return [{ at, to: at !== null && to !== null ? Math.max(at, to) : to, does: DOES[step.does], files: step.files.map(fileName), asked: answer ? askedOf(answer.body, stateOf) : null, stop: stopOf(line, answer !== undefined) }];
+      return [{ id: line.id, at, to: at !== null && to !== null ? Math.max(at, to) : to, does: DOES[step.does], files: step.files, asked: answer ? askedOf(answer.body, stateOf) : null, stop: stopOf(line, answer !== undefined) }];
     }
     if (isAnswer(line) && line.body.helper === null && (line.body.step === null || !lines.some(({ id }) => id === line.body.step))) {
       const at = seconds(line.saidAt);
-      return [{ at, to: at, does: 'use', files: [], asked: askedOf(line.body, stateOf), stop: null }];
+      return [{ id: line.id, at, to: at, does: 'use', files: [], asked: askedOf(line.body, stateOf), stop: null }];
     }
     return [];
   });
@@ -89,5 +94,5 @@ export function workOfTurn({ lines, turn, isOpen }: Pick<TalkGroup, 'lines' | 't
   const settled = drawn.map((step, place) => (step.stop?.is === 'check' && step.stop.outcome === 'failed' && step.stop.stillStands && !(isNewest && place === lastStop) ? { ...step, stop: { ...step.stop, stillStands: false } } : step));
   const waits = isOpen && waitsSince !== null ? (seconds(waitsSince) ?? 0) : null;
   const took = Math.max(0, ...settled.map(({ to }) => to ?? 0), isOpen ? 0 : (seconds(turn?.endedAt ?? null) ?? 0));
-  return { steps: settled, took, waits };
+  return { steps: settled, took, waits, stops: new Map(settled.flatMap(({ id, stop }) => (stop ? [[id, stop] as const] : []))) };
 }

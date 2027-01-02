@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import type { FailedBy, KeptDetail, LineBody, TalkView } from '@/shared/contract/task-asks';
+import type { CheckRun, FailedBy, KeptDetail, LineBody, TalkView } from '@/shared/contract/task-asks';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../../messages/en.json';
@@ -167,9 +167,25 @@ it('leaves the step into the folder of the task out of a line, and nothing out o
   expect((await screen.findByTestId('talk-given')).textContent).toBe(command);
 });
 
-it('says that a command that failed passed since', () => {
+const runOfTest = (began: number, outcome: CheckRun['outcome']): CheckRun => ({ kind: 'test', command: 'pnpm test', outcome, editsFirst: false, beganAt: momentAt(began), endedAt: momentAt(began + 5) });
+
+it('says in each row what happened in it: where a check failed that it failed, and where it passed that it passed', () => {
+  const run = runOfTest(20, { kind: 'passed', tests: 24 });
+  const checks = { runs: [run], rows: [{ stands: 'passed', run }] };
+  render(<Page><Turn checks={checks} group={groupOf([saidOf('I will test it.'), ran('pnpm test', 'failed', 1, 9), saidOf('I mended it.'), ran('pnpm test', 'done', 20, 25), saidOf('Done.')], WHOLE)} /></Page>);
+  openLine();
+  const rows = screen.getAllByTestId('talk-steps');
+  const signs = rows.map((row) => [...row.querySelectorAll<SVGElement>('[data-sign]')].map(({ dataset }) => [dataset.sign, dataset.holds ?? null]));
+  expect(rows.map(({ textContent }) => textContent)).toEqual(['I will test it.Tests failed', 'I mended it.24 tests passed']);
+  expect(signs).toEqual([[['failed', null]], [['passed', 'true']]]);
+});
+
+it('says that a failure was mended only in the row where the same command went through', () => {
   show(ran('pnpm test', 'failed'), ran('pnpm test'));
   expect(screen.getByTestId('talk-steps').textContent).toContain('1 failed, then passed');
+  cleanup();
+  show(ran('pnpm test', 'failed'), saidOf('Once more.'), ran('pnpm test'), saidOf('Done.'));
+  expect(screen.getAllByTestId('talk-steps')[0]!.textContent).toMatch(/failed$/);
 });
 
 const ended = (by: FailedBy) => talkOf({ stands: 'failed', turns: [turnOf('one', { endedAt: momentAt(5), ended: { kind: 'failed', by } })] });
@@ -298,9 +314,10 @@ it('has no line where nothing was done, and reads out all of a longer one with t
     return screen.queryByTestId('talk-line');
   };
   expect(at(askedOf('Why?'))).toBeNull();
-  const line = at(...['b.ts', 'c.ts'].map((file, index) => did({ does: 'change', files: [file] }, 'done', index, index + 1)), readOf('a.ts'), ran('ls', 'done', 7, 8), ran('pnpm build', 'failed', 9, 40))!;
+  const line = at(...['src/b.ts', 'src/c.ts'].map((file, index) => did({ does: 'change', files: [file] }, 'done', index, index + 1)), readOf('a.ts'), ran('pnpm build --filter web --mode production', 'failed', 9, 40), ran('pnpm lint', 'failed', 41, 50))!;
   expect(line).toHaveAttribute('data-form', 'line');
-  expect(line).toHaveAccessibleName('What it did: Changed 2 files, Read a.ts, Ran 1 command, Command failed, took 1 min');
+  expect(line).toHaveAccessibleName('What it did: Changed 2 files, pnpm build --filter web… failed, pnpm lint failed, took 1 min');
+  expect(screen.getByTestId('talk-answer-foot'), 'its foot does not say it again').not.toHaveTextContent('took');
 });
 
 it('draws the report under the answer, what may be left to do first, and gives the whole text to copy', async () => {
@@ -313,6 +330,14 @@ it('draws the report under the answer, what may be left to do first, and gives t
   expect(screen.getAllByTestId('talk-left-open-section').map(({ textContent }) => textContent)).toEqual(['Not checkednot said', 'DecidedThe newest coupon wins']);
   await act(async () => { fireEvent.click(screen.getByTestId('talk-answer-copy')); });
   expect(copied).toEqual([whole]);
+});
+
+it('has no row for what the agent did not say it decided, and a list only where a section has several', () => {
+  const report = reportOf({ did: told('x'), leftOut: told('The mail'), notChecked: told('Safari', 'A phone'), decided: notSaid });
+  render(<Page><Turn group={groupOf([{ kind: 'words', text: 'Done.', shown: null, told: { others: 'Done.', report }, heard: { kind: 'whole' } }], WHOLE)} /></Page>);
+  const sections = screen.getAllByTestId('talk-left-open-section');
+  expect(sections.map(({ dataset }) => dataset.section)).toEqual(['notChecked', 'leftOut']);
+  expect(sections.map((section) => section.querySelector('ul')!.classList.contains('list-disc'))).toEqual([true, false]);
 });
 
 it('sets the first sentence of an answer apart, and no sentence of a turn that goes on or was stopped', () => {

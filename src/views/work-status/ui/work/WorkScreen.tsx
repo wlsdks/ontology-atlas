@@ -25,7 +25,7 @@ import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { boardAgentOf, hasWorktree } from './board/board-agent';
 import { BoardStage } from './board/BoardStage';
 import { useRowWords } from './came/use-came-words';
-import { headOf, isCalm } from './came/what-came';
+import { headOf, isCalm, withoutReport } from './came/what-came';
 import { checksBeside, rowChecksOf } from './came/checks-seen';
 import { SeenChecksCard } from './came/SeenChecksCard';
 import { ReadInTalk } from './came/ReadInTalk';
@@ -150,8 +150,11 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const standings = useRowStandings({ monitor, state, rows: work.rows, standings: agentStandings, spellOf, changesOf, open: { task: task?.id ?? null, says: middle.heardStanding } });
   const { standsOf, cameOf } = standings;
   const cameHere = row && cameOf(row);
-  const unreadWords = useRowWords(cameHere?.isUnread && !isCalm(cameHere.says) ? cameHere.says : null, nowMs);
   const taskInTalk = useTaskInTalk();
+  // The conversation says it where it was said, and the panel and its head only where no conversation stands.
+  const isSaidInTalk = task !== null && taskInTalk === task.id;
+  const unread = cameHere?.isUnread && !isCalm(cameHere.says) ? cameHere.says : null;
+  const unreadWords = useRowWords(isSaidInTalk ? withoutReport(unread) : unread, nowMs);
   useHeardBeginnings(middle.heardHere);
   usePlaceKey(middle);
   const openFile = useOpenFile({ task, agent, desk: workDesk, enterAtMs: state.enterAtMs[agentId ?? ''], list: changes, paths, panelRef: resultRef, nameRef: nameButton, isInTalk });
@@ -184,8 +187,6 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const agentStands = agentStandings[agentId ?? '']?.stands;
   const endToSay = hasCame && !isMeanwhile ? end : null;
   const sayingOfEnd = { isBack, isWorking: agentStands === 'works', nowMs, files: { listed: paths, openPath: file.openPath, press: file.press }, titleOf };
-  // The conversation says it where it was said, and the panel only where no conversation stands.
-  const isSaidInTalk = task !== null && taskInTalk === task.id;
   const readInTalk = isSaidInTalk && endToSay ? <ReadInTalk key={endToSay.came.id} isInSight={endToSay.came.settled === 'not' && file.openPath === null} onRead={() => void standings.settle(endToSay.task, endToSay.came.id, 'read')} /> : null;
   const came = endToSay && !isSaidInTalk ? <WhatCameBlock end={endToSay} {...sayingOfEnd} onSettle={(id, as) => void standings.settle(endToSay.task, id, as)} /> : null;
   const checksSeen = end?.checks ?? null;

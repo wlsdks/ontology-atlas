@@ -7,7 +7,8 @@ export type WorkMatter = 'command' | 'change' | 'tool' | 'plan';
 export type Stop =
   /** `stillStands`: nothing changed since, so the outcome holds for the files as they are. */
   | { is: 'check'; kind: CheckKind; outcome: 'passed' | 'failed' | 'ran-none' | 'not-known'; tests: number | null; stillStands: boolean }
-  | { is: 'failed' | 'refused'; what: WorkMatter };
+  /** `about`: the command that failed, as far as it is known. */
+  | { is: 'failed' | 'refused'; what: WorkMatter; about: string | null };
 
 /** `there`: it was asked in the terminal. `unknown`: nobody can tell what was answered. */
 export interface Asked {
@@ -21,19 +22,20 @@ export interface WorkStep {
   at: number | null;
   to: number | null;
   does: 'look' | 'edit' | 'run' | 'use';
+  /** With their folders, as two of them may have one name. */
   files: readonly string[];
   asked: Asked | null;
   stop: Stop | null;
 }
 
-/** What is said of the work in words, in the order it was done. */
+/** What is said of the work in words, in the order it was done. What changed is said once, with every file of the turn. */
 export type WorkPart =
   | { is: 'looks' | 'edits' | 'runs' | 'uses'; files: readonly string[]; count: number; at: number }
   | { is: 'stop'; stop: Stop; at: number }
   | { is: 'asked'; asked: Asked; at: number }
   | { is: 'waits'; at: number };
 
-export type Mark = { left: number; width: number } & ({ is: 'look' | 'run' | 'edit' | 'asked' } | { is: 'stop'; stop: Stop });
+export type Mark = { left: number; width: number } & ({ is: 'edit' | 'asked' } | { is: 'stop'; stop: Stop });
 export interface Label {
   part: WorkPart;
   left: number;
@@ -44,8 +46,8 @@ export type LineOfWork =
   | { form: 'nothing' }
   /** `shown`: what fits in one line of all `parts`. */
   | { form: 'words'; parts: readonly WorkPart[]; shown: readonly WorkPart[] }
-  /** `waitsAt`: where the question that waits stands. */
-  | { form: 'line'; parts: readonly WorkPart[]; length: number; marks: readonly Mark[]; labels: readonly Label[]; waitsAt: number | null };
+  /** `endsAt`: how far its marks reach, behind which stands how long it took. `waitsAt`: where the question that waits stands. */
+  | { form: 'line'; parts: readonly WorkPart[]; length: number; endsAt: number; marks: readonly Mark[]; labels: readonly Label[]; waitsAt: number | null };
 
 export interface WorkDone {
   steps: readonly WorkStep[];
@@ -59,15 +61,18 @@ export interface WorkDone {
 export const WIDE = 636;
 /** Of a question no more than this is drawn: how long the person was away is not told. */
 const ASKED_SECONDS = 60;
-const FEWEST_STEPS = 4;
+/** With fewer stops and questions than this, words say it sooner. */
+const FEWEST_STOPS = 2;
+/** In less time than this they would stand on top of each other. */
 const SHORTEST_SECONDS = 30;
-/** With more steps than this, what was only looked at and plain commands leave. */
-const MOST_DRAWN_WHOLE = 40;
 export const LABEL_GAP = 12;
 /** The sign between two parts in words, with the space on either side. */
 const BETWEEN_WORDS = 23;
+/** Before how long the turn took. */
+export const TOOK_GAP = 12;
 const MARK_GAP = 2;
-const LEAST_WIDTH = { look: 4, run: 4, edit: 4, asked: 10, stop: 16 } as const;
+const EDIT_WIDTH = 4;
+const LEAST_WIDTH = { asked: 10, stop: 16 } as const;
 /** The ring of a question that waits, and the space before it. */
 const WAITS_WIDTH = 14;
 
@@ -79,43 +84,41 @@ function scaleFor(seconds: number, wide: number): number {
   }
 }
 
-const GROUP_OF = { look: 'looks', edit: 'edits', run: 'runs', use: 'uses' } as const;
+const isEdit = ({ does, asked, stop }: WorkStep): boolean => does === 'edit' && stop === null && asked?.answer !== 'denied';
+const filesOf = (steps: readonly WorkStep[]): string[] => [...new Set(steps.flatMap(({ files }) => files))];
 
-/** What was done between two stops is one part of each kind. */
+/** What could have gone another way and what changed. Only where there is neither, what was looked at and run. */
 function partsOf(steps: readonly WorkStep[], waits: number | null): WorkPart[] {
   const parts: WorkPart[] = [];
-  let groups: Partial<Record<WorkStep['does'], { place: number; steps: WorkStep[] }>> = {};
+  const edits = steps.filter(isEdit);
   for (const step of steps) {
     const at = step.at ?? 0;
     if (step.asked) parts.push({ is: 'asked', asked: step.asked, at });
+    if (step === edits[0]) parts.push({ is: 'edits', files: filesOf(edits), count: edits.length, at });
     if (step.stop) parts.push({ is: 'stop', stop: step.stop, at: step.asked ? (step.to ?? at) : at });
-    if (step.asked || step.stop) {
-      groups = {};
-      continue;
-    }
-    const group = (groups[step.does] ??= { place: parts.length, steps: [] });
-    group.steps.push(step);
-    const files = [...new Set(group.steps.flatMap((each) => each.files))];
-    parts[group.place] = { is: GROUP_OF[step.does], files, count: group.steps.length, at: group.steps[0]!.at ?? 0 };
   }
-  return waits === null ? parts : [...parts, { is: 'waits', at: waits }];
+  if (waits !== null) parts.push({ is: 'waits', at: waits });
+  if (parts.length > 0) return parts;
+  return ([['look', 'looks'], ['run', 'runs'], ['use', 'uses']] as const).flatMap(([does, is]) => {
+    const own = steps.filter((step) => step.does === does);
+    return own.length === 0 ? [] : [{ is, files: filesOf(own), count: own.length, at: own[0]!.at ?? 0 }];
+  });
 }
 
 const isFailure = (part: WorkPart): boolean => part.is === 'stop' && (part.stop.is !== 'check' || part.stop.outcome === 'failed');
 
 /** What matters most first: where there is no room for all, the end of it leaves. */
-function byWeight(parts: readonly WorkPart[], isWhole: boolean): WorkPart[] {
+function byWeight(parts: readonly WorkPart[]): WorkPart[] {
   const of = (...kinds: WorkPart['is'][]) => parts.filter(({ is }) => kinds.includes(is));
   const stops = of('stop').reverse();
-  const edits = parts.flatMap((part) => (part.is === 'edits' ? [part] : [])).sort((one, other) => other.count - one.count);
   return [
     ...of('waits'),
     ...stops.slice(0, 1),
+    ...of('edits'),
     ...stops.slice(1).filter(isFailure),
     ...of('asked').reverse(),
-    ...edits,
     ...stops.slice(1).filter((part) => !isFailure(part)),
-    ...(isWhole ? [...of('looks'), ...of('runs', 'uses')] : []),
+    ...of('looks', 'runs', 'uses'),
   ];
 }
 
@@ -149,56 +152,53 @@ function firmMarks(marks: readonly Mark[]): Mark[] {
   return firm;
 }
 
-/** Everything else gives way to those, and marks of one kind that touch become one. */
-function softMarks(marks: readonly Mark[], firm: readonly Mark[]): Mark[] {
-  const soft: Mark[] = [];
-  for (const mark of marks) {
-    let { width } = mark;
-    const near = firm.find((one) => mark.left < endOf(one) + MARK_GAP && mark.left + width + MARK_GAP > one.left);
-    if (near) {
-      width = near.left - MARK_GAP - mark.left;
-      if (width < MARK_GAP) continue;
-    }
-    const last = soft.at(-1);
-    const touches = last !== undefined && mark.left < endOf(last) + MARK_GAP && !firm.some(({ left }) => left > last.left && left < mark.left);
-    if (!touches) soft.push({ ...mark, width });
-    else if (last.is === mark.is) last.width = Math.max(last.width, mark.left + width - last.left);
-    else if (mark.is === 'edit') soft[soft.length - 1] = { ...mark, width };
+/** A change gives way to those and to the change before it. One that began before a stop may stand closer to the one before. */
+function editMarks(starts: readonly number[], firm: readonly Mark[], wide: number): Mark[] {
+  const edits: Mark[] = [];
+  const isFree = (left: number) => left >= 0 && [...firm, ...edits.slice(-1)].every((mark) => left >= endOf(mark) + MARK_GAP || left + EDIT_WIDTH + MARK_GAP <= mark.left);
+  for (const start of starts) {
+    const from = Math.min(start, wide - EDIT_WIDTH);
+    const over = firm.find((mark) => from <= mark.left && from + EDIT_WIDTH + MARK_GAP > mark.left);
+    const left = over ? over.left - MARK_GAP - EDIT_WIDTH : from;
+    if (isFree(left)) edits.push({ is: 'edit', left, width: EDIT_WIDTH });
   }
-  return soft;
+  return edits;
 }
 
-function marksOf(steps: readonly WorkStep[], x: (seconds: number) => number, wide: number, isWhole: boolean): Mark[] {
-  const placed = (mark: { is: 'look' | 'run' | 'edit' | 'asked' } | { is: 'stop'; stop: Stop }, from: number, to: number): Mark => {
+function marksOf(steps: readonly WorkStep[], x: (seconds: number) => number, wide: number): Mark[] {
+  const placed = (mark: { is: 'asked' } | { is: 'stop'; stop: Stop }, from: number, to: number): Mark => {
     const width = Math.min(wide, Math.max(to - from, LEAST_WIDTH[mark.is]));
     return { ...mark, width, left: Math.max(0, Math.min(from, wide - width)) };
   };
-  const [firm, soft]: [Mark[], Mark[]] = [[], []];
-  for (const { at, to, does, asked, stop } of steps) {
+  const firm: Mark[] = [];
+  const edits: number[] = [];
+  for (const step of steps) {
+    const { at, to, asked, stop } = step;
     const [from, until] = [x(at!), x(to!)];
     if (asked) firm.push(placed({ is: 'asked' }, from, until));
     // When it began behind the answer is not told, so only its end is drawn.
     if (stop) firm.push(placed({ is: 'stop', stop }, asked ? Math.max(from, until - LEAST_WIDTH.stop) : from, until));
-    if (asked || stop) continue;
-    if (does === 'edit') soft.push(placed({ is: 'edit' }, from, until));
-    else if (isWhole) soft.push(placed({ is: does === 'look' ? 'look' : 'run' }, from, until));
+    if (!asked && isEdit(step)) edits.push(from);
   }
   const kept = firmMarks(firm);
-  return [...softMarks(soft, kept), ...kept];
+  return [...editMarks(edits, kept, wide), ...kept];
 }
 
 /**
- * How the work of a turn is drawn in one line: as a line in time, as words where the time is not known or there is too
- * little of it, or not at all. `widthOf` is how wide the words of a part stand.
+ * How the work of a turn is drawn in one line: as a line in time where there are several stops and every time is
+ * known, else as words, or not at all. `widthOf` is how wide the words of a part stand, `tookWidth` those of how long
+ * the turn took, where that is told.
  */
-export function lineOfWork({ steps, took, waits }: WorkDone, { wide = WIDE, widthOf }: { wide?: number; widthOf: (part: WorkPart) => number }): LineOfWork {
+export function lineOfWork({ steps, took, waits }: WorkDone, { wide = WIDE, tookWidth = 0, widthOf }: { wide?: number; tookWidth?: number; widthOf: (part: WorkPart) => number }): LineOfWork {
   if (steps.length === 0 && waits === null) return { form: 'nothing' };
   const parts = partsOf(steps, waits);
+  const forTook = tookWidth === 0 ? 0 : tookWidth + TOOK_GAP;
   const isTimed = steps.every(({ at, to }) => at !== null && to !== null);
-  if (!isTimed || steps.length < FEWEST_STEPS || took < SHORTEST_SECONDS) {
-    let room = wide + BETWEEN_WORDS;
+  const stops = parts.filter(({ is }) => is === 'stop' || is === 'asked' || is === 'waits').length;
+  if (!isTimed || stops < FEWEST_STOPS || took < SHORTEST_SECONDS) {
+    let room = wide + BETWEEN_WORDS - forTook;
     const kept = new Set<WorkPart>();
-    for (const part of byWeight(parts, true)) {
+    for (const part of byWeight(parts)) {
       const width = widthOf(part) + BETWEEN_WORDS;
       // One that is wider than the whole line is cut in it.
       if (width > room && kept.size > 0) continue;
@@ -207,17 +207,18 @@ export function lineOfWork({ steps, took, waits }: WorkDone, { wide = WIDE, widt
     }
     return { form: 'words', parts, shown: parts.filter((part) => kept.has(part)) };
   }
-  const isWhole = steps.length <= MOST_DRAWN_WHOLE;
   const drawnTime = drawnTimeOf(steps);
   const end = Math.max(took, waits ?? 0);
-  const room = waits === null ? wide : wide - WAITS_WIDTH;
+  const room = wide - (waits === null ? forTook : WAITS_WIDTH);
   const scale = scaleFor(drawnTime(end), room);
   const x = (seconds: number) => drawnTime(seconds) * scale;
   const labels: Label[] = [];
-  for (const part of byWeight(parts, isWhole)) {
+  for (const part of byWeight(parts)) {
     const width = Math.min(widthOf(part), wide);
     const left = Math.max(0, Math.min(x(part.at), wide - width));
     if (labels.every((label) => left + width + LABEL_GAP <= label.left || endOf(label) + LABEL_GAP <= left)) labels.push({ part, left, width });
   }
-  return { form: 'line', parts, length: x(end), marks: marksOf(steps, x, room, isWhole), labels, waitsAt: waits === null ? null : x(waits) + MARK_GAP };
+  const marks = marksOf(steps, x, room);
+  const length = x(end);
+  return { form: 'line', parts, length, endsAt: Math.max(length, ...marks.map(endOf)), marks, labels, waitsAt: waits === null ? null : x(waits) + MARK_GAP };
 }

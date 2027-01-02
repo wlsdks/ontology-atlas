@@ -34,6 +34,8 @@ it('leaves a helper to the step that started it', () => {
   const ofHelper = did({ command: 'ls', helper: { id: 'h', name: null } });
   expect(workOf([did({ tool: 'Agent', does: 'agent' }), ofHelper, ofHelper]).steps.map(({ does }) => does)).toEqual(['use']);
   expect(workOf([ofHelper, ofHelper]).steps).toHaveLength(2);
+  const changes = did({ does: 'change', files: ['src/a.ts'], helper: { id: 'h', name: null } });
+  expect(workOf([did({ tool: 'Agent', does: 'agent' }), ofHelper, changes]).steps, 'but the files it changed are those of the turn').toMatchObject([{ does: 'use' }, { does: 'edit', files: ['src/a.ts'] }]);
 });
 
 it('knows a check by when it began, with its outcome and whether that still holds', () => {
@@ -41,6 +43,12 @@ it('knows a check by when it began, with its outcome and whether that still hold
   expect(stopsOf([ran('pnpm test cart')], ENDED, { checks: runs })).toEqual([check('passed', 24, true)]);
   expect(stopsOf([ran('pnpm test cart')], ENDED, { checks: seen([...runs.runs], () => 'outdated') })).toEqual([check('passed', 24, false)]);
   expect(stopsOf([ran('pnpm test cart')]), 'nobody saw the checks').toEqual([null]);
+});
+
+it('knows a check of a turn that still runs as soon as it is told', () => {
+  const checks = seen([runOf('pnpm test cart', 0, { kind: 'failed', tests: 1 })]);
+  const { stops } = workOf([ran('pnpm test cart', 'failed')], {}, { checks });
+  expect(stops.get('l0')).toEqual(check('failed', 1, true));
 });
 
 it('knows an earlier run of the same command as a check, and says of it no more than its step does', () => {
@@ -73,9 +81,9 @@ it.each<[AnswerGiven, StepState, string]>([
 
 it('keeps a question whose step nobody heard, and the failure of one that was allowed', () => {
   expect(workOf([changed('a.ts', 1, 1), answer({ kind: 'allowed' }, null)]).steps.map(({ asked }) => asked?.answer)).toEqual([undefined, 'allowed']);
-  expect(workOf([ran('rm -rf x', 'failed'), answer({ kind: 'allowed' }, 'l0')]).steps).toMatchObject([{ asked: { answer: 'allowed' }, stop: { is: 'failed', what: 'command' } }]);
+  expect(workOf([ran('rm -rf x', 'failed'), answer({ kind: 'allowed' }, 'l0')]).steps).toMatchObject([{ asked: { answer: 'allowed' }, stop: { is: 'failed', what: 'command', about: 'rm -rf x' } }]);
 });
 
 it('tells a step that was held back without a question from one that failed', () => {
-  expect(stopsOf([askedOf('Go'), did({ tool: 'Write', does: 'change', files: ['a.ts'] }, 'refused')])).toEqual([{ is: 'refused', what: 'change' }]);
+  expect(stopsOf([askedOf('Go'), did({ tool: 'Write', does: 'change', files: ['a.ts'] }, 'refused')])).toEqual([{ is: 'refused', what: 'change', about: null }]);
 });

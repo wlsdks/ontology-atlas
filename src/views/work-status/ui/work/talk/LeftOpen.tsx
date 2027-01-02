@@ -31,7 +31,7 @@ export function EndLines({ end, isNewest }: { end: TaskEnd; isNewest: boolean })
 function useSaid(report: Report) {
   const { files } = useContext(TaskInTalkContext);
   const piecesIn = (section: Section) => (section.kind === 'told' ? section.lines.map(({ text, names }) => piecesOf(text, names)) : []);
-  const sections = IN_ORDER.map((name) => ({ name, said: report[name].kind, lines: piecesIn(report[name]) })).filter(({ said }) => said !== 'said-none');
+  const sections = IN_ORDER.map((name) => ({ name, said: report[name].kind, lines: piecesIn(report[name]) })).filter(({ name, said }) => said !== 'said-none' && !(name === 'decided' && said === 'not-said'));
   const paths = sections.flatMap(({ lines }) => lines.flat()).flatMap((piece) => (piece.kind === 'file' ? [listedPathOf(piece.path, files.listed) ?? piece.path] : []));
   return { sections, files: { ...files, nameOf: shortNamesOf(paths) } };
 }
@@ -47,7 +47,7 @@ export function LeftOpen({ report, end, isNewest }: { report: Report; /** Of the
       {end ? <EndLines end={end} isNewest={isNewest} /> : report.whole === 'no' ? <p data-testid="talk-end-lines" className="text-body leading-body text-[color:var(--color-text-secondary)]">{t('line.cut')}</p> : null}
       {isNothingMissing ? <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('row.nothing-missing')}</p> : null}
       {sections.length === 0 ? null : (
-        <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2">
+        <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-3">
           {sections.map(({ name, said, lines }) => {
             const isQuiet = name === 'decided' || said === 'not-said';
             return (
@@ -55,7 +55,9 @@ export function LeftOpen({ report, end, isNewest }: { report: Report; /** Of the
                 <dt className={cn('text-body leading-body', isQuiet ? 'text-[color:var(--color-text-tertiary)]' : 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]')}>{t(`section.${name}`)}</dt>
                 {said === 'not-said' ? <dd className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('notSaid')}</dd> : (
                   <dd className={cn('text-body-lg leading-body-lg', name === 'decided' ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-primary)]')}>
-                    {lines.map((pieces, at) => <p key={at} dir="auto"><SaidText pieces={pieces} files={files} titleOf={titleOf} /></p>)}
+                    <ul className={cn('grid gap-1.5', lines.length > 1 && 'list-disc pl-4.5 marker:text-[color:var(--color-text-quaternary)]')}>
+                      {lines.map((pieces, at) => <li key={at} dir="auto" className={lines.length > 1 ? 'pl-0.5' : undefined}><SaidText pieces={pieces} files={files} titleOf={titleOf} /></li>)}
+                    </ul>
                   </dd>
                 )}
               </div>

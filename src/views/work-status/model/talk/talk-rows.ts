@@ -122,11 +122,8 @@ function rowOf(key: string, act: Act, own: readonly StepLine[], since: readonly 
   return { key, act, ...named(act, own), failed: failed.length, passedSince, lines: linesOf(act, own), steps: own };
 }
 
-/** What failed of all of it, and whether all of that went through later, which only a command can. */
-export const failuresOf = (kinds: readonly StepsOfKind[]): { failed: number; passedSince: boolean } => ({
-  failed: kinds.reduce((sum, kind) => sum + kind.failed, 0),
-  passedSince: kinds.some((kind) => kind.failed > 0) && kinds.every((kind) => kind.failed === 0 || kind.passedSince),
-});
+/** Whether all that failed of it went through later, which only a command can. */
+export const hasPassedSince = (kinds: readonly StepsOfKind[]): boolean => kinds.some((kind) => kind.failed > 0) && kinds.every((kind) => kind.failed === 0 || kind.passedSince);
 
 /** `since`: every step of the turn that came after these. */
 const kindsOf = (steps: readonly StepLine[], since: readonly StepLine[]): StepsOfKind[] =>

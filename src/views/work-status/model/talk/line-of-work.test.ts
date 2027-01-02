@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { LABEL_GAP, lineOfWork, WIDE, type Stop, type WorkPart, type WorkStep } from './line-of-work';
+import { LABEL_GAP, lineOfWork, TOOK_GAP, WIDE, type Stop, type WorkPart, type WorkStep } from './line-of-work';
 
 const step = (does: WorkStep['does'], at: number | null, to: number | null, patch: Partial<WorkStep> = {}): WorkStep => ({ does, at, to, files: [], asked: null, stop: null, ...patch });
 const look = (file: string, at: number, to: number) => step('look', at, to, { files: [file] });
@@ -28,6 +28,8 @@ const COUPON = [
   allowed(214, 266), tested(270, 305, check('passed', 24)),
 ];
 
+const ONE_STOP = COUPON.slice(0, 9);
+
 describe('the form', () => {
   it('is none where nothing was done and nothing is asked', () => {
     expect(draw([], 900)).toEqual({ form: 'nothing' });
@@ -36,41 +38,72 @@ describe('the form', () => {
 
   it.each<[string, readonly WorkStep[], number]>([
     ['the time of one step is not known', COUPON.with(3, step('look', 16, null)), 328],
-    ['there are three steps', COUPON.slice(0, 3), 328],
-    ['it took half a minute less a second', COUPON.slice(0, 4), 29],
+    ['there is one stop', ONE_STOP, 328],
+    ['nothing but reading was done, however much', Array.from({ length: 48 }, (_, at) => look(`${at}.ts`, at * 30, at * 30 + 2)), 1500],
+    ['it took half a minute less a second', [tested(1, 5, check('failed')), tested(8, 20, check('passed'))], 29],
   ])('is words where %s', (_, steps, took) => {
     expect(draw(steps, took).form).toBe('words');
   });
 
-  it('is a line from four steps and half a minute on', () => {
-    expect(draw(COUPON.slice(0, 4), 30).form).toBe('line');
+  it('is a line from two stops or questions on, the one that waits among them', () => {
+    expect([draw(COUPON, 328).form, draw(ONE_STOP, 170, 168).form, draw([allowed(1, 30, { stop: check('passed') })], 31).form]).toEqual(['line', 'line', 'line']);
   });
 });
 
 describe('in words', () => {
-  it('names every part in the order it was done', () => {
-    const line = draw(COUPON.slice(0, 9).map((each) => ({ ...each, at: null })), 328, null, 900);
-    expect(line.form === 'words' && line.shown.map(nameOf)).toEqual(['looks', 'edits', 'failed']);
+  const shownOf = (steps: readonly WorkStep[], options: { wide?: number; tookWidth?: number } = {}) => {
+    const line = lineOfWork({ steps, took: 20, waits: null }, { widthOf, ...options });
+    return line.form === 'words' ? line.shown.map(nameOf) : null;
+  };
+
+  it('tells what changed and what it came to, and what was read or run only where nothing else was done', () => {
+    expect(shownOf(ONE_STOP)).toEqual(['edits', 'failed']);
+    expect(shownOf([step('run', 1, 2), look('a.ts', 3, 4), step('run', 5, 6)])).toEqual(['looks', 'runs']);
   });
 
   it('leaves out what matters least where the line is too narrow, and never the last one', () => {
-    const shownAt = (wide: number) => {
-      const line = draw(COUPON.slice(0, 9).map((each) => ({ ...each, at: null })), 328, null, wide);
-      return line.form === 'words' ? line.shown.map(nameOf) : null;
-    };
-    expect([shownAt(151), shownAt(150), shownAt(40)]).toEqual([['edits', 'failed'], ['failed'], ['failed']]);
+    expect([shownOf(ONE_STOP, { wide: 151 }), shownOf(ONE_STOP, { wide: 150 }), shownOf(ONE_STOP, { wide: 40 })]).toEqual([['edits', 'failed'], ['failed'], ['failed']]);
+    expect(shownOf(ONE_STOP, { wide: 200, tookWidth: 40 }), 'how long it took has its room first').toEqual(['failed']);
+  });
+});
+
+describe('what changed', () => {
+  const editsOf = (steps: readonly WorkStep[]) => lineFor(steps, 328).parts.filter(({ is }) => is === 'edits');
+
+  it('is said once, at the first change, with the files of the whole turn', () => {
+    expect(editsOf(COUPON)).toEqual([{ is: 'edits', at: 41, count: 6, files: ['rules.ts', 'total.ts', 'CartPage.tsx', 'CouponField.tsx', 'total.test.ts'] }]);
+  });
+
+  it('counts a change that was allowed, and none that was denied or failed', () => {
+    const asked = (file: string, at: number, patch: Partial<WorkStep>) => step('edit', at, at + 20, { files: [file], ...patch });
+    expect(editsOf([
+      asked('a.ts', 1, { asked: { answer: 'allowed', what: 'change' } }),
+      asked('b.ts', 40, { asked: { answer: 'denied', what: 'change' } }),
+      asked('c.ts', 80, { stop: { is: 'failed', what: 'change', about: null } }),
+    ])).toMatchObject([{ files: ['a.ts'] }]);
   });
 });
 
 describe('the line', () => {
+  const TWO = [tested(1, 5, check('failed')), tested(20, 29, check('passed'))];
+
   it.each([[300, 600], [318, 636], [319, 478.5], [636, 636], [637, 477.75], [6480, 607.5]])('is as long as the largest step of its scale lets %i s be', (took, length) => {
-    expect(lineFor(COUPON.slice(0, 8), took).length).toBe(length);
+    expect(lineFor(TWO, took).length).toBe(length);
   });
 
-  it('says first what weighs most: the last check, the failures, the questions and the largest change', () => {
-    const { labels } = lineFor(COUPON, 328);
-    expect(labels.map(({ part }) => nameOf(part))).toEqual(['passed', 'failed', 'asked', 'edits']);
-    expect(labels.find(({ part }) => part.is === 'edits')!.part).toMatchObject({ count: 4, files: ['rules.ts', 'total.ts', 'CartPage.tsx', 'CouponField.tsx'] });
+  it('leaves room behind it for how long the turn took', () => {
+    const line = lineOfWork({ steps: TWO, took: 318, waits: null }, { widthOf, tookWidth: 70 });
+    expect(line.form === 'line' && [line.length, line.endsAt + TOOK_GAP + 70 <= WIDE]).toEqual([477, true]);
+  });
+
+  it('says first what weighs most: the last check, what changed, the failures and the questions', () => {
+    expect(lineFor(COUPON, 328).labels.map(({ part }) => nameOf(part))).toEqual(['passed', 'edits', 'failed', 'asked']);
+  });
+
+  it('draws every change alike and nothing that was only read or run', () => {
+    const { marks } = lineFor([...COUPON, step('run', 310, 320)], 328);
+    expect(marks.map(({ is }) => is)).toEqual([...Array(6).fill('edit'), 'stop', 'asked', 'stop']);
+    expect(new Set(marks.flatMap(({ is, width }) => (is === 'edit' ? [width] : [])))).toEqual(new Set([4]));
   });
 
   it('draws no more than a minute of a question, however long the person was away', () => {
@@ -88,20 +121,13 @@ describe('the line', () => {
   it('draws the end of a command that was allowed and failed behind its question', () => {
     const { marks, labels } = lineFor([...COUPON.slice(0, 8), allowed(214, 266, { stop: check('failed', 1) })], 300);
     expect(marks.slice(-2).map(({ is, left, width }) => [is, left, width])).toEqual([['asked', 428, 86], ['stop', 516, 16]]);
-    expect(labels.slice(0, 2).map(({ part }) => nameOf(part))).toEqual(['failed', 'asked']);
+    expect(labels.map(({ part }) => nameOf(part))).toEqual(['failed', 'edits', 'asked']);
   });
 
   it('ends at the question that waits, with room for its ring', () => {
     const { waitsAt, labels, length } = lineFor(COUPON.slice(0, 12), 210, 318);
     expect([length, waitsAt]).toEqual([477, 479]);
     expect(nameOf(labels[0]!.part)).toBe('waits');
-  });
-
-  it('draws only stops, questions and changes of more than forty steps', () => {
-    const many = Array.from({ length: 41 }, (_, at) => (at % 2 === 0 ? look('a.ts', at * 10, at * 10 + 2) : step('run', at * 10, at * 10 + 2)));
-    expect(lineFor(many.slice(0, 40), 420).marks.length).toBeGreaterThan(0);
-    const { marks, labels, parts } = lineFor([...many, edit('b.ts', 420, 424)], 430);
-    expect([marks.map(({ is }) => is), labels.length, parts.length]).toEqual([['edit'], 1, 3]);
   });
 });
 
@@ -121,7 +147,7 @@ function drawnByChance(rounds: number, each: (steps: WorkStep[], took: number, w
         : kind < 0.7 ? edit(`e${at % 13}.ts`, now, now + lasts)
         : kind < 0.8 ? tested(now, now + lasts, check(chance() < 0.5 ? 'failed' : 'passed'))
         : kind < 0.86 ? allowed(now, now + lasts * (chance() < 0.3 ? 900 : 1), kind < 0.83 ? {} : { stop: check('passed') })
-        : step('run', now, now + lasts, { stop: chance() < 0.1 ? { is: 'failed', what: 'command' } : null }),
+        : step('run', now, now + lasts, { stop: chance() < 0.1 ? { is: 'failed', what: 'command', about: 'ls' } : null }),
       );
       now = steps.at(-1)!.to! + chance() * 40 - (chance() < 0.1 ? lasts / 2 : 0);
     }

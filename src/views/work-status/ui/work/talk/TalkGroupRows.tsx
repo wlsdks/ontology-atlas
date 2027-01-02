@@ -9,7 +9,7 @@ import { cn } from '@/shared/lib/cn';
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 
-import type { TalkGroup, TalkRow } from '../../../model/talk/talk-rows';
+import { endOf, type TalkGroup, type TalkRow } from '../../../model/talk/talk-rows';
 import { partsOfTurn } from '../../../model/talk/turn-parts';
 import { workOfTurn, type ChecksOfTask } from '../../../model/talk/work-of-turn';
 import { AgentWords } from './AgentWords';
@@ -64,7 +64,7 @@ export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isNewest, 
           {row.told ? <LeftOpen report={row.told.report} end={null} isNewest={isNewest} /> : null}
         </OnTheWay>
       );
-      case 'steps': return <StepRow key={row.id} of={of} row={row} doing={row.id === last?.id ? doing : null} isLast={row.id === last?.id} onPress={onPress} />;
+      case 'steps': return <StepRow key={row.id} of={of} row={row} stops={work.stops} doing={row.id === last?.id ? doing : null} onPress={onPress} />;
       case 'picks': return <Picks key={row.id} picks={row.picks} />;
       case 'plan': return <PlanRecord key={row.id} became={row.became} about={row.about} plan={row.plan} isBackInTerminal={row.isBackInTerminal} onPress={onPress} />;
       case 'record': return <Record key={row.id} {...row} />;
@@ -82,7 +82,7 @@ export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isNewest, 
       )}
       {hasLine ? (
         <div className={requests.length > 0 ? 'mt-2' : undefined}>
-          <LineOfWork work={work} tookMs={group.end?.tookMs ?? null} listId={way.length > 0 ? listId : null} isOpen={isOpen} onPress={() => { onPress(); setIsOpen(!isOpen); }} />
+          <LineOfWork work={work} tookMs={endOf(group.turn)?.tookMs ?? null} listId={way.length > 0 ? listId : null} isOpen={isOpen} onPress={() => { onPress(); setIsOpen(!isOpen); }} />
           {/* What folds is cut at its edges, and an opened row reaches as far as the boxes. */}
           {way.length > 0 ? <div className="-mx-4"><Folded id={listId} isOpen={isOpen}><div data-testid="talk-way" className="px-4 pt-1">{way.map(rowOnTheWay)}</div></Folded></div> : null}
         </div>

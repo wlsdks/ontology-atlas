@@ -76,6 +76,9 @@ export type RowSays =
   | { is: 'failed' | 'left' | 'not-heard' }
   | { is: 'failed-at' | 'stopped-at' | 'finished-at'; atMs: number };
 
+/** Beside the report itself, only what it does not say. */
+export const withoutReport = (says: RowSays | null): RowSays | null => (says?.is === 'report' ? null : says?.is === 'checks' ? { ...says, report: null } : says);
+
 /** What the end says in the task's row. `says: null` leaves the second line to what the row knows by itself, `glyph: null` its shape. */
 export interface RowCame {
   isUnread: boolean;
