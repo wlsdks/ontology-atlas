@@ -6,6 +6,8 @@
 //! columns above it, a family of units in one row, the rows and loose groups placed one at a time
 //! by the length of their links.
 //!
+//! An organization too large for that stands on one sheet of columns (`unit_sheet`).
+//!
 //! The hex board (`hex`) is laid out from the graph itself (`concept_graph`), arithmetic from one
 //! end to the other: nothing in it settles or searches.
 //!
@@ -39,6 +41,7 @@ mod seeded;
 mod separate;
 mod stop;
 mod unit_layout;
+pub mod unit_sheet;
 pub mod wire;
 
 use std::collections::HashMap;

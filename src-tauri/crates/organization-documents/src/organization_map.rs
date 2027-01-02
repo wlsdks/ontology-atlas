@@ -6,6 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use map_layout::unit_sheet::UnitSheet;
 use map_layout::{
     Point, TitleSide, TitleSize, UnitLayout, UnitLayoutDocument, UnitLayoutInput, UnitLayoutLink,
     UnitPlace, layout_by_unit,
@@ -14,6 +15,7 @@ use name_match::{NameQuery, NodeNames};
 use serde::{Deserialize, Serialize};
 
 use crate::organization_graph::{HOME_RELATIONS, OrganizationGraph, OrganizationLink};
+use crate::organization_sheet::{NamedUnit, sheet_of};
 use crate::shape::{DocumentType, PART_OF};
 
 /// The most rows Find lists.
@@ -169,6 +171,8 @@ pub struct OrganizationMap {
     documents: Vec<MapDocument>,
     links: Vec<OrganizationLink>,
     extent: MapExtent,
+    /// The units as one sheet where the whole map could not name them all; otherwise none.
+    sheet: Option<UnitSheet>,
 }
 
 fn title_width(title: &str, size_px: f64, cap_px: f64) -> f64 {
@@ -443,6 +447,7 @@ pub fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<Organiza
             .collect(),
     };
     let layout = finite(layout_by_unit(&input))?;
+    let sheet = sheet_for(&graph, &parent, &input, &layout);
     let at: HashMap<&str, (Point, TitleSide, Option<&str>)> = layout
         .documents
         .iter()
@@ -488,7 +493,52 @@ pub fn place(graph: OrganizationGraph, held: &[HeldPosition]) -> Result<Organiza
             max_y: layout.extent.max_y,
         },
         links: graph.links,
+        sheet,
     })
+}
+
+/// The folder's sheet, judged on the layout with nothing held: what a person drags never changes
+/// which map the folder has.
+fn sheet_for(
+    graph: &OrganizationGraph,
+    parent: &HashMap<&str, &str>,
+    input: &UnitLayoutInput,
+    layout: &UnitLayout,
+) -> Option<UnitSheet> {
+    let unheld = (!input.held.is_empty()).then(|| {
+        layout_by_unit(&UnitLayoutInput {
+            held: HashMap::new(),
+            ..input.clone()
+        })
+    });
+    let layout = unheld.as_ref().unwrap_or(layout);
+    let at: HashMap<&str, Point> = layout
+        .documents
+        .iter()
+        .map(|placed| (placed.id.as_str(), placed.at))
+        .collect();
+    let units: Vec<NamedUnit> = graph
+        .nodes
+        .iter()
+        .zip(&input.documents)
+        .filter(|(node, _)| node.kind == DocumentType::Unit)
+        .filter_map(|(node, document)| {
+            let at = at.get(node.slug.as_str())?;
+            Some(NamedUnit {
+                slug: &node.slug,
+                parent: parent.get(node.slug.as_str()).copied(),
+                x: at.x,
+                top: at.y + document.mark,
+                name_width_px: title_width(&node.title, LABEL_PX, TITLE_WIDTH_CAP_PX),
+            })
+        })
+        .collect();
+    let extent = layout.extent;
+    sheet_of(
+        &units,
+        extent.max_x - extent.min_x,
+        extent.max_y - extent.min_y,
+    )
 }
 
 /// A document Find may list: the map holds the documents, so Find reads no file.

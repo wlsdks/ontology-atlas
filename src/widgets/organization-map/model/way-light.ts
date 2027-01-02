@@ -8,6 +8,8 @@ export interface MapWayHop {
   to: string;
   says: string;
   forward: boolean;
+  /** Its standing accounts do not agree. */
+  differs: boolean;
 }
 
 /**

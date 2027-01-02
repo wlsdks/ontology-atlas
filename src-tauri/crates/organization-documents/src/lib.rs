@@ -21,6 +21,7 @@ mod organization_document;
 mod organization_graph;
 pub mod organization_map;
 pub mod organization_report;
+mod organization_sheet;
 mod overview;
 mod place_of_jobs;
 mod process_flow;
@@ -128,6 +129,9 @@ pub use today::{
     QUESTIONS_SHOWN, SeatCount, ToAsk, TodayPromise, TodayQuestion, WaitingDraft,
     organization_today,
 };
-pub use ways::{NoWay, UnknownEnd, WAY_HOPS_MAX, WAYS_MAX, Way, WayHop, Ways, ways_between};
+pub use ways::{
+    NoWay, UnknownEnd, WAY_HOPS_MAX, WAYS_MAX, Way, WayHop, Ways, ways_apart_from_chart,
+    ways_between,
+};
 pub use work_bands::{BandJob, HeldDocument, WorkBand};
 pub use write_judgement::{CurrentFile, WriteJudgement, judge_write};

@@ -10,7 +10,9 @@
 use organization_documents::organization_map::{
     FindCandidate, FoundDocument, HeldPosition, OrganizationMap, find_documents, place,
 };
-use organization_documents::{Ways, organization_graph, read_folder, ways_between};
+use organization_documents::{
+    Ways, organization_graph, read_folder, ways_apart_from_chart, ways_between,
+};
 
 use super::{day_of, open};
 use crate::open_vault::{Pool, run_on};
@@ -42,23 +44,26 @@ pub async fn organization_map(
 
 /// Every shortest way between the documents `from` and `to` of the granted folder at `root_path` on
 /// `today` (`docs/specs/2026-12-05-organization-map-questions.md`, "The way"). An end that is not a
-/// document of the folder is refused with its slug.
+/// document of the folder is refused with its slug. `apart_from_chart`: a way that does not run along
+/// the organization chart comes first, as the sheet of a large organization asks.
 #[tauri::command]
 pub async fn organization_map_ways(
     root_path: String,
     today: String,
     from: String,
     to: String,
+    apart_from_chart: bool,
 ) -> Result<Ways, String> {
     let today = day_of(&today)?;
     let vault = open(&root_path)?;
     run_on(Pool::Read, move || {
-        Ok(ways_between(
-            &organization_graph(&read_folder(&vault), &today),
-            &from,
-            &to,
-        )
-        .map_err(|unknown| coded(WAY_UNKNOWN_END, unknown.0)))
+        let graph = organization_graph(&read_folder(&vault), &today);
+        let ways = if apart_from_chart {
+            ways_apart_from_chart(&graph, &from, &to)
+        } else {
+            ways_between(&graph, &from, &to)
+        };
+        Ok(ways.map_err(|unknown| coded(WAY_UNKNOWN_END, unknown.0)))
     })
     .await?
 }

@@ -155,7 +155,7 @@ type MapNodeJson = {
 };
 type MapLinkJson = { from: string; says: string; to: string; bases: string[]; differs: boolean };
 type MapExtentJson = { minX: number; minY: number; maxX: number; maxY: number };
-export type OrganizationMapGraphJson = { nodes: MapNodeJson[]; links: MapLinkJson[]; extent?: MapExtentJson };
+export type OrganizationMapGraphJson = { nodes: MapNodeJson[]; links: MapLinkJson[]; extent?: MapExtentJson; sheet?: unknown };
 
 type ChartRef = { slug: string; title: string };
 type ChartHoldingJson = { slug: string; title: string; short: string; type: string; hold: string; differs: boolean; others: ChartRef[]; paperOnly: ChartRef[] };
@@ -331,7 +331,7 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
           const y = kept?.y ?? node.y ?? Math.sin(angle) * ring / Math.PI;
           return { ...node, x, y, degree: node.degree ?? degree.get(node.slug) ?? 0, titleSide: node.titleSide ?? "right" };
         });
-        return later({ documents, links: structuredClone(graph.links), extent: graph.extent ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 } });
+        return later({ documents, links: structuredClone(graph.links), extent: graph.extent ?? { minX: 0, minY: 0, maxX: 0, maxY: 0 }, sheet: graph.sheet ?? null });
       }
       if (command === "organization_map_find") {
         // The name matcher's ladder as far as Latin titles reach it: the whole title, a prefix, a part.
@@ -349,7 +349,8 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       if (command === "organization_map_ways") {
         // Every shortest way over the graph's links, undirected, at most six hops and eight ways,
         // the weakest basis best first, then slug order; parallel links are one hop on the stronger.
-        const { from, to } = args as Record<string, string>;
+        // `apartFromChart` leaves out the links between units while another way is short enough.
+        const { from, to, apartFromChart } = args as { from: string; to: string; apartFromChart?: boolean };
         const graph = state.mapGraph;
         const known = new Set(graph.nodes.map((node) => node.slug));
         for (const end of [from, to]) if (!known.has(end)) return refuse(`organization-way-unknown-end: ${end}`);
@@ -357,27 +358,34 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         const RANK: Record<string, number> = { seen: 0, written: 1, said: 2 };
         const rankOf = (link: MapLinkJson) => Math.min(3, ...link.bases.map((basis) => RANK[basis] ?? 3));
         const pairKey = (a: string, b: string) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
-        const best = new Map<string, MapLinkJson>();
-        for (const link of graph.links) {
-          const key = pairKey(link.from, link.to);
-          const held = best.get(key);
-          if (!held || rankOf(link) < rankOf(held)) best.set(key, link);
-        }
-        const next = new Map<string, string[]>();
-        for (const link of best.values()) {
-          next.set(link.from, [...(next.get(link.from) ?? []), link.to]);
-          next.set(link.to, [...(next.get(link.to) ?? []), link.from]);
-        }
-        for (const list of next.values()) list.sort();
-        const distance = (start: string) => {
-          const hops = new Map([[start, 0]]);
-          const queue = [start];
-          while (queue.length) {
-            const at = queue.shift()!;
-            for (const neighbour of next.get(at) ?? []) if (!hops.has(neighbour)) { hops.set(neighbour, hops.get(at)! + 1); queue.push(neighbour); }
+        const kindOf = new Map(graph.nodes.map((node) => [node.slug, node.type]));
+        const isOfChart = (link: MapLinkJson) => kindOf.get(link.from) === "unit" && kindOf.get(link.to) === "unit";
+        const reachOver = (links: MapLinkJson[]) => {
+          const best = new Map<string, MapLinkJson>();
+          for (const link of links) {
+            const key = pairKey(link.from, link.to);
+            const held = best.get(key);
+            if (!held || rankOf(link) < rankOf(held)) best.set(key, link);
           }
-          return hops;
+          const next = new Map<string, string[]>();
+          for (const link of best.values()) {
+            next.set(link.from, [...(next.get(link.from) ?? []), link.to]);
+            next.set(link.to, [...(next.get(link.to) ?? []), link.from]);
+          }
+          for (const list of next.values()) list.sort();
+          const distance = (start: string) => {
+            const hops = new Map([[start, 0]]);
+            const queue = [start];
+            while (queue.length) {
+              const at = queue.shift()!;
+              for (const neighbour of next.get(at) ?? []) if (!hops.has(neighbour)) { hops.set(neighbour, hops.get(at)! + 1); queue.push(neighbour); }
+            }
+            return hops;
+          };
+          return { best, next, distance };
         };
+        const apart = apartFromChart ? reachOver(graph.links.filter((link) => !isOfChart(link))) : null;
+        const { best, next, distance } = apart && (apart.distance(from).get(to) ?? 7) <= 6 ? apart : reachOver(graph.links);
         const ahead = distance(from);
         const behind = distance(to);
         const length = ahead.get(to);

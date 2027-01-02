@@ -1,11 +1,14 @@
 import { notFound } from '@tanstack/react-router';
 import { PanelLeftOpen, PenLine, Plus } from 'lucide-react';
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope, type FileLook } from '@/entities/vault-session';
 import { useActiveTurn } from '@/features/work-run';
+import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { useIsLaidOutFreely, writeIsLaidOutFreely } from '@/shared/lib/preferences/organization-map-layout-preference';
+import { CHROME_GROUP_ON_BAR, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { holderUnread, unreadFiles } from '@/shared/lib/organization/unread-files';
@@ -34,6 +37,7 @@ import { AddNodePopover } from './AddNodePopover';
 import { DocumentPanel } from './DocumentPanel';
 import { MapFind } from './MapFind';
 import { WayCard } from './WayCard';
+import { SheetView, type PanelInPlace } from './sheet/SheetView';
 import { RelationDialog, type RelationSubmission } from './RelationDialog';
 import { MapZoomControls } from './MapZoomControls';
 import { useMapRoom } from '../model/use-map-room';
@@ -131,6 +135,8 @@ export function OrganizationMapPage() {
   }, [rootPath]);
   const relationWords = t.raw('relations') as RelationWords;
   const relationLabel = useCallback((says: string) => labelOfRelation(says, relationWords), [relationWords]);
+  /** The same relation read from its other end. */
+  const arrivingLabel = useCallback((says: string) => (t.has(`map.sheet.incoming.${says}`) ? t(`map.sheet.incoming.${says}`) : relationLabel(says)), [relationLabel, t]);
   const typeLabel = useCallback((type: OrganizationMapDocumentType) => t(`types.${type}`), [t]);
   const mapDocuments = useMemo(() => new Map((documents ?? []).map((document) => [document.slug, document])), [documents]);
   // A document that a re-read removed or renamed is not chosen.
@@ -146,6 +152,12 @@ export function OrganizationMapPage() {
     () => (selectedSlug && read.value ? connectionsOf(selectedSlug, read.value.map.links, mapDocuments) : []),
     [mapDocuments, read.value, selectedSlug],
   );
+  const isLaidOutFreely = useIsLaidOutFreely(rootPath);
+  const unitSheet = read.value?.map.sheet ?? null;
+  /** The large organization's one sheet stands instead of the free map. */
+  const shownSheet = state === 'ready' && !isLaidOutFreely ? unitSheet : null;
+  const [areListsOpened, setAreListsOpened] = useState(false);
+  const [markedInFind, setMarkedInFind] = useState<string | null>(null);
   const controls = useRef<OrganizationMapControls | null>(null);
   const intent = useFocusIntent();
   const [mapLit, setMapLit] = useState(false);
@@ -247,7 +259,7 @@ export function OrganizationMapPage() {
   const wayFailed = useCallback(() => {
     toast.show(t('map.way.failed'), 'error');
   }, [t, toast]);
-  const way = useMapWay(rootPath, wayFailed);
+  const way = useMapWay(rootPath, shownSheet !== null, wayFailed);
   const findRef = useRef<HTMLInputElement | null>(null);
   const wayPickingDocument = way.pickingFrom ? mapDocuments.get(way.pickingFrom) ?? null : null;
   const mapPicking = useMemo<MapPicking | null>(
@@ -337,7 +349,7 @@ export function OrganizationMapPage() {
       disabled: !findOpen,
       onFire: () => {
         if (window.document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
-        if (!listShown) return openFind();
+        if (!listShown && !shownSheet) return openFind();
         // A query left from before is selected, so the first key typed replaces it.
         findRef.current?.focus({ preventScroll: true });
         findRef.current?.select();
@@ -395,27 +407,18 @@ export function OrganizationMapPage() {
     select(slug, 'keyboard');
   };
 
+  // Heard wherever the focus is, as it is on the page's heading after a return.
+  useScreenEscape(picking !== null || way.pickingFrom !== null || shownDocument !== null || Boolean(wayAnswer), () => {
+    if (picking || way.pickingFrom) {
+      leavePicking();
+      way.leavePicking();
+    } else if (shownDocument !== null) closePanel();
+    else endWay();
+  });
+
   // Another folder's address answers as an unknown one does; thrown after every hook has run.
   if (mode === 'local' && vault.status === 'loaded' && !organizationFolder) throw notFound();
 
-  const letGoOnEscape = (event: KeyboardEvent) => {
-    // The description's field let its own edit go with this press.
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (picking || way.pickingFrom) {
-      event.stopPropagation();
-      leavePicking();
-      way.leavePicking();
-      return;
-    }
-    if (shownDocument !== null) {
-      event.stopPropagation();
-      closePanel();
-      return;
-    }
-    if (!wayAnswer) return;
-    event.stopPropagation();
-    endWay();
-  };
   const basisWord = (basis: Basis) => t(basis);
   const addButton = (testId: string) => (
     <Button
@@ -437,6 +440,71 @@ export function OrganizationMapPage() {
   const unreadProblems = state === 'ready' && read.value && unreadFiles(read.value.problems).length > 0 ? read.value.problems : null;
   const undoHere = lastHandWrite && selectedSlug && lastHandWrite.touched.has(selectedSlug) ? lastHandWrite.receipt : null;
 
+  const find = (
+    <MapFind
+      documents={documents ?? []}
+      documentOf={documentOf}
+      typeLabel={typeLabel}
+      picking={wayPickingDocument ? { title: wayPickingDocument.title, purpose: 'way' } : pickingDocument ? { title: pickingDocument.title, purpose: 'relation' } : null}
+      onChoose={chooseFound}
+      onEscape={() => controls.current?.focusDocument(null)}
+      onMark={setMarkedInFind}
+      inputRef={findRef}
+    />
+  );
+  const panelOf = (place?: PanelInPlace) => (shownDocument ? (
+    <DocumentPanel
+      key={shownDocument.slug}
+      mapDocument={shownDocument}
+      document={panel.shown?.detail ?? null}
+      connections={place?.connections ?? connections}
+      place={place}
+      holderUnread={unreadHolders.has(shownDocument.slug)}
+      relationLabel={relationLabel}
+      arrivingLabel={place ? arrivingLabel : undefined}
+      panelRef={panelRef}
+      takeFocus={focusPanelOf === shownDocument.slug}
+      onSelect={walkTo}
+      onClose={closePanel}
+      onDrawRelation={canChange ? () => (picking ? leavePicking() : drawFrom(shownDocument.slug)) : undefined}
+      drawing={picking === shownDocument.slug}
+      onFindWay={canChange ? () => (way.pickingFrom ? way.leavePicking() : startWayPicking(shownDocument.slug)) : undefined}
+      findingWay={way.pickingFrom === shownDocument.slug}
+      onDescribe={canWrite ? (text, shown) => describe(shownDocument.slug, shownDocument.title, text, shown) : undefined}
+      isGone={panelIsGone}
+      onHoldsWords={setHoldsInPlace}
+      writeBlocked={turnRunning ? t('turnRunning') : null}
+      removal={canChange ? { namedBy, look: () => lookAt(shownDocument.slug), onRemove: (seen) => removeDocument(shownDocument, seen) } : undefined}
+      ruling={canChange ? { detailOf: (slug) => read.value?.details.get(slug) ?? null, ask: askRuleOut, onRuleOut: ruleOut } : undefined}
+      handUndo={undoHere ? () => void undoHandWrite(undoHere) : null}
+    />
+  ) : null);
+  /* The stage's notes, one under another; the fitted map keeps clear of them, and the sheet stands under them. The line that asks which document stands in their place, and they keep their room, so the map holds still under the hand. */
+  const notes = (removed || unreadProblems) && !(wayCard && !shownSheet) && state !== 'loading' ? (
+    <div
+      ref={setNotesElement}
+      data-testid="organization-map-notes"
+      className={shownSheet ? 'flex flex-none flex-wrap items-start gap-1.5 px-3 pt-3' : `pointer-events-none absolute top-4 z-10 flex flex-col items-start gap-1.5 ${pickLine ? 'invisible' : ''}`}
+      style={shownSheet ? undefined : { left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX, right: rightCover + EDGE_INSET_PX }}
+    >
+      {/* A removed document has no panel to offer its Undo, so the stage does. */}
+      {removed ? (
+        <LastHandWriteLine
+          label={t('map.hand.handLine')}
+          what={t('map.hand.remove.done', { title: removed.title })}
+          undoLabel={t('undo')}
+          closeLabel={t('close')}
+          onUndo={() => void undoHandWrite(removed)}
+          onLetGo={letGoOfLast}
+          className={`py-1 pr-1 ${NOTE_CARD}`}
+        />
+      ) : null}
+      {unreadProblems ? (
+        <UnreadFilesNote problems={unreadProblems} className={`max-w-[26rem] py-2 pr-3 ${NOTE_CARD}`} />
+      ) : null}
+    </div>
+  ) : null;
+
   return (
     <main
       ref={mainRef}
@@ -444,12 +512,47 @@ export function OrganizationMapPage() {
       tabIndex={-1}
       data-testid="organization-map-page"
       data-organization-map-state={state}
-      onKeyDown={letGoOnEscape}
       className="on-map-ground flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]"
     >
-      <PageHeaderBar title={tRail('map')} actions={state === 'ready' ? addButton('organization-map-add') : null} />
-      <div ref={stageRef} data-testid="organization-map-stage" className="relative flex min-h-0 flex-1 overflow-hidden">
-      {state === 'ready' && read.value && documents ? (
+      <PageHeaderBar
+        title={tRail('map')}
+        tabs={shownSheet ? <div className="w-70 max-w-full">{find}</div> : undefined}
+        actions={state === 'ready' ? (
+          <>
+            {unitSheet && rootPath ? <LayoutSwitch isFree={isLaidOutFreely} onChoose={(isFree) => writeIsLaidOutFreely(rootPath, isFree)} /> : null}
+            {addButton('organization-map-add')}
+          </>
+        ) : null}
+      />
+      <div ref={stageRef} data-testid="organization-map-stage" className={`relative flex min-h-0 flex-1 overflow-hidden ${shownSheet ? 'flex-col' : ''}`}>
+      {notes}
+      {shownSheet && read.value ? (
+        <SheetView
+          sheet={shownSheet}
+          rootPath={rootPath}
+          documents={mapDocuments}
+          read={read.value}
+          connections={connections}
+          selected={shownDocument}
+          panel={panelOf}
+          mapPicking={mapPicking}
+          pick={pickLine}
+          onPick={pick}
+          ways={mapWays}
+          wayCard={wayCard}
+          relationLabel={relationLabel}
+          arrivingLabel={arrivingLabel}
+          basisWord={basisWord}
+          onSelect={select}
+          onEndWay={endWay}
+          wayHeadingRef={wayHeadingRef}
+          wayCardRef={setCardElement}
+          controlsRef={controls}
+          areListsOpened={areListsOpened}
+          onListsOpened={setAreListsOpened}
+          marked={markedInFind}
+        />
+      ) : state === 'ready' && read.value && documents ? (
         <>
           <OrganizationMap
             documents={documents}
@@ -476,17 +579,7 @@ export function OrganizationMapPage() {
           {listShown ? <MapListPanel
             documents={documents}
             onShowUnit={(slug) => controls.current?.showUnit(slug)}
-            find={(
-              <MapFind
-                documents={documents}
-                documentOf={documentOf}
-                typeLabel={typeLabel}
-                picking={wayPickingDocument ? { title: wayPickingDocument.title, purpose: 'way' } : pickingDocument ? { title: pickingDocument.title, purpose: 'relation' } : null}
-                onChoose={chooseFound}
-                onEscape={() => controls.current?.focusDocument(null)}
-                inputRef={findRef}
-              />
-            )}
+            find={find}
           /> : (
             <div className="absolute top-4 z-20 flex" style={{ left: LIST_PANEL_INSET_PX }}>
               <Tooltip content={t('map.stage.showList')} side="bottom">
@@ -541,31 +634,7 @@ export function OrganizationMapPage() {
           {/* The list opened again beside the panel takes the key's room. */}
           {tight && listShown ? null : <MapKey lit={mapLit} leftPx={listCover} rightPx={rightCover + ZOOM_COLUMN_PX} />}
           <MapZoomControls controls={controls} rightPx={rightCover + EDGE_INSET_PX} />
-          {shownDocument ? (
-            <DocumentPanel
-              key={shownDocument.slug}
-              mapDocument={shownDocument}
-              document={panel.shown?.detail ?? null}
-              connections={connections}
-              holderUnread={unreadHolders.has(shownDocument.slug)}
-              relationLabel={relationLabel}
-              panelRef={panelRef}
-              takeFocus={focusPanelOf === shownDocument.slug}
-              onSelect={walkTo}
-              onClose={closePanel}
-              onDrawRelation={canChange ? () => (picking ? leavePicking() : drawFrom(shownDocument.slug)) : undefined}
-              drawing={picking === shownDocument.slug}
-              onFindWay={canChange ? () => (way.pickingFrom ? way.leavePicking() : startWayPicking(shownDocument.slug)) : undefined}
-              findingWay={way.pickingFrom === shownDocument.slug}
-              onDescribe={canWrite ? (text, shown) => describe(shownDocument.slug, shownDocument.title, text, shown) : undefined}
-              isGone={panelIsGone}
-              onHoldsWords={setHoldsInPlace}
-              writeBlocked={turnRunning ? t('turnRunning') : null}
-              removal={canChange ? { namedBy, look: () => lookAt(shownDocument.slug), onRemove: (seen) => removeDocument(shownDocument, seen) } : undefined}
-              ruling={canChange ? { detailOf: (slug) => read.value?.details.get(slug) ?? null, ask: askRuleOut, onRuleOut: ruleOut } : undefined}
-              handUndo={undoHere ? () => void undoHandWrite(undoHere) : null}
-            />
-          ) : null}
+          {panelOf()}
         </>
       ) : state === 'loading' ? (
         <WaitStage mark="orbit" delayed title={t('map.loading')} data-testid="organization-map-loading" />
@@ -585,31 +654,6 @@ export function OrganizationMapPage() {
           <EmptyMapStage rootPath={rootPath} addButton={addButton('organization-map-empty-add')} />
         </div>
       )}
-      {/* The stage's notes, one under another; the fitted map keeps clear of them. The line that asks which document stands in their place, and they keep their room, so the map holds still under the hand. */}
-      {(removed || unreadProblems) && !wayCard && state !== 'loading' ? (
-        <div
-          ref={setNotesElement}
-          data-testid="organization-map-notes"
-          className={`pointer-events-none absolute top-4 z-10 flex flex-col items-start gap-1.5 ${pickLine ? 'invisible' : ''}`}
-          style={{ left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX, right: rightCover + EDGE_INSET_PX }}
-        >
-          {/* A removed document has no panel to offer its Undo, so the stage does. */}
-          {removed ? (
-            <LastHandWriteLine
-              label={t('map.hand.handLine')}
-              what={t('map.hand.remove.done', { title: removed.title })}
-              undoLabel={t('undo')}
-              closeLabel={t('close')}
-              onUndo={() => void undoHandWrite(removed)}
-              onLetGo={letGoOfLast}
-              className={`py-1 pr-1 ${NOTE_CARD}`}
-            />
-          ) : null}
-          {unreadProblems ? (
-            <UnreadFilesNote problems={unreadProblems} className={`max-w-[26rem] py-2 pr-3 ${NOTE_CARD}`} />
-          ) : null}
-        </div>
-      ) : null}
       {adding ? (
         <AddNodePopover
           at={adding.at}
@@ -637,6 +681,17 @@ export function OrganizationMapPage() {
         />
       ) : null}
     </main>
+  );
+}
+
+/** Every unit at once, or the map a person lays out; only a folder large enough for the sheet has the choice. */
+function LayoutSwitch({ isFree, onChoose }: { isFree: boolean; onChoose: (isFree: boolean) => void }) {
+  const t = useTranslations('organization');
+  return (
+    <ChromeGroup aria-label={t('map.sheet.layoutLabel')} className={CHROME_GROUP_ON_BAR}>
+      <ChromeSegment active={!isFree} aria-pressed={!isFree} onClick={() => onChoose(false)} data-testid="organization-map-at-once">{t('map.sheet.atOnce')}</ChromeSegment>
+      <ChromeSegment active={isFree} aria-pressed={isFree} onClick={() => onChoose(true)} data-testid="organization-map-freely">{t('map.sheet.freely')}</ChromeSegment>
+    </ChromeGroup>
   );
 }
 

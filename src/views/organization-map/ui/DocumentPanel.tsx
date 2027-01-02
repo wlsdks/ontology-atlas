@@ -1,5 +1,5 @@
 import { Route, Spline, Trash2 } from 'lucide-react';
-import { Fragment, useEffect, useId, useRef, useState, type Ref } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import type { FileLook } from '@/entities/vault-session';
@@ -16,7 +16,9 @@ import { BasisStrokeSample, DiffersMark, TypeGlyphSvg, type OrganizationMapDocum
 import type { AnswerRef } from '../model/use-hand-writes';
 import { isAsked, NotSoButton, NotSoQuestion, type NotSo } from './NotSoQuestion';
 import { RemoveConfirm } from './RemoveConfirm';
+import { PLACE_CARD, PLACE_CLOSE, PlaceBody } from './sheet/PlaceCard';
 import { DOCUMENT_PANEL_INSET_REM, DOCUMENT_PANEL_WIDTH_REM } from '../model/use-map-room';
+import { withoutOwnPlace } from '../model/sheet/sheet-eyebrow';
 import { claimIdsOf, documentPanelModel, readableQuote, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
 
 /** A row that selects the document at a line's other end; its inset sits in the margin, so its text lines up with the text around it. */
@@ -40,6 +42,7 @@ export function DocumentPanel({
   connections,
   holderUnread = false,
   relationLabel,
+  arrivingLabel = relationLabel,
   panelRef,
   takeFocus,
   onSelect,
@@ -55,6 +58,7 @@ export function DocumentPanel({
   removal,
   ruling,
   handUndo,
+  place = null,
 }: {
   mapDocument: OrganizationMapDocument;
   document: OverviewDocument | null;
@@ -62,6 +66,8 @@ export function DocumentPanel({
   /** The file of who holds it could not be read, so no holder in the table is not an answer. */
   holderUnread?: boolean;
   relationLabel: (says: string) => string;
+  /** A relation read from the end it arrives at. */
+  arrivingLabel?: (says: string) => string;
   panelRef?: Ref<HTMLElement>;
   /** Chosen by keyboard (the map's button list or a line in the panel): the title takes the focus, so Tab walks the panel next. */
   takeFocus: boolean;
@@ -99,6 +105,8 @@ export function DocumentPanel({
   };
   /** The last hand write of this session touched this document: its Undo. */
   handUndo?: (() => void) | null;
+  /** It stands in the sheet's place and fills it, instead of floating over the map. */
+  place?: { eyebrow: string; holdings: ReactNode } | null;
 }) {
   const t = useTranslations('organization');
   const format = useFormatter();
@@ -136,46 +144,53 @@ export function DocumentPanel({
   useEffect(() => {
     if (takeFocus) titleRef.current?.focus({ preventScroll: true });
   }, [takeFocus]);
-  const model = documentPanelModel(document, connections);
+  const model = documentPanelModel(place && document && mapDocument.type === 'unit' ? withoutOwnPlace(document) : document, connections);
   const basisWord = (basis: Basis) => (basis === 'written' ? t('map.onPaper') : t(basis));
   const summary = document ? ownSummary(document) : null;
   const inOrganization = { to: '/$locale/organization/', search: { view: 'list', document: mapDocument.slug } } as const;
+
+  const openInOrganization = (
+    <Link {...inOrganization} data-testid="organization-map-open-in-organization" className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}>
+      {t('map.openInOrganization')}
+    </Link>
+  );
+  const removeButton = removal ? (
+    <IconButton
+      ref={removeRef}
+      label={t('map.hand.remove.action')}
+      title={writeBlocked ?? t('map.hand.remove.action')}
+      size="sm"
+      hoverInk="strong"
+      hoverSurface="lift"
+      disabled={writeBlocked !== null || removing !== null}
+      onClick={() => setRemoving(removal.look())}
+      data-testid="organization-map-remove"
+    >
+      <Trash2 size={ICON_SIZE.sm} aria-hidden />
+    </IconButton>
+  ) : null;
 
   return (
     <aside
       ref={panelRef}
       data-testid="organization-map-panel"
       aria-label={mapDocument.title}
-      style={{ right: `${DOCUMENT_PANEL_INSET_REM}rem`, width: `min(${DOCUMENT_PANEL_WIDTH_REM}rem, calc(100% - ${2 * DOCUMENT_PANEL_INSET_REM}rem))` }}
-      className="absolute bottom-4 top-4 flex flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)]"
+      style={place ? undefined : { right: `${DOCUMENT_PANEL_INSET_REM}rem`, width: `min(${DOCUMENT_PANEL_WIDTH_REM}rem, calc(100% - ${2 * DOCUMENT_PANEL_INSET_REM}rem))` }}
+      className={place ? PLACE_CARD : 'absolute bottom-4 top-4 flex flex-col overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-dock-side)]'}
     >
       <header className="flex items-start gap-3 px-4 pb-2 pt-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className={cn('flex items-center gap-1.5', HEADING)}>
-            <TypeGlyphSvg type={mapDocument.type} size={12} />
-            {t(`types.${mapDocument.type}`)}
+          <span className={cn('flex items-center gap-1.5', place ? 'text-body leading-body text-[color:var(--color-text-tertiary)]' : HEADING)}>
+            {place && mapDocument.type === 'unit' ? null : <TypeGlyphSvg type={mapDocument.type} size={12} className="flex-none" />}
+            <span className="min-w-0 truncate">{place?.eyebrow ?? t(`types.${mapDocument.type}`)}</span>
           </span>
-          <h2 ref={titleRef} tabIndex={-1} data-testid="organization-map-panel-title" className="text-body-lg leading-body-lg outline-hidden font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
+          <h2 ref={titleRef} tabIndex={-1} data-testid="organization-map-panel-title" className={cn(place ? 'text-title leading-title' : 'text-body-lg leading-body-lg', 'outline-hidden font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]')}>
             {mapDocument.title}
           </h2>
         </div>
         <div className="flex flex-none items-center gap-1">
-          {removal ? (
-            <IconButton
-              ref={removeRef}
-              label={t('map.hand.remove.action')}
-              title={writeBlocked ?? t('map.hand.remove.action')}
-              size="sm"
-              hoverInk="strong"
-              hoverSurface="lift"
-              disabled={writeBlocked !== null || removing !== null}
-              onClick={() => setRemoving(removal.look())}
-              data-testid="organization-map-remove"
-            >
-              <Trash2 size={ICON_SIZE.sm} aria-hidden />
-            </IconButton>
-          ) : null}
-          <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-map-panel-close" />
+          {place ? null : removeButton}
+          <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-map-panel-close" className={place ? PLACE_CLOSE : undefined} />
         </div>
       </header>
       {removal && removing && !writeBlocked ? (
@@ -198,7 +213,7 @@ export function DocumentPanel({
           }}
         />
       ) : null}
-      <div className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4">
+      <PlaceBody hasFade={Boolean(place)} className="flex flex-col gap-5 px-4 pb-4">
         {onDescribe && document && !writeBlocked ? (
           <InlineEditable
             as="div"
@@ -221,12 +236,13 @@ export function DocumentPanel({
           </p>
         ) : null}
         {holderUnread ? <p data-testid="organization-map-holder-unread" className={HEADING}>{t('unread.holder')}</p> : null}
+        {place?.holdings}
         {model.rows.length > 0 || model.openQuestions > 0 ? (
           <div className="flex flex-col">
             {model.rows.length > 0 ? (
               <dl data-testid="organization-map-panel-table" className="flex flex-col gap-1">
                 {model.rows.map((row) => (
-                  <RelationRow key={row.says} slug={mapDocument.slug} title={mapDocument.title} notSo={notSo} row={row} label={relationLabel(row.says)} basisWord={basisWord} onSelect={onSelect} />
+                  <RelationRow key={row.says} slug={mapDocument.slug} title={mapDocument.title} notSo={notSo} row={row} isStacked={Boolean(place)} label={relationLabel(row.says)} basisWord={basisWord} onSelect={onSelect} />
                 ))}
               </dl>
             ) : null}
@@ -249,7 +265,8 @@ export function DocumentPanel({
                 <ArrivingRow
                   key={`${connection.link.from}-${connection.link.says}-${index}`}
                   connection={connection}
-                  relation={relationLabel(connection.link.says)}
+                  relation={arrivingLabel(connection.link.says)}
+                  isStacked={Boolean(place)}
                   // A run of one relation says its name on its first row only.
                   repeated={index > 0 && model.arriving[index - 1].link.says === connection.link.says}
                   onSelect={onSelect}
@@ -280,7 +297,8 @@ export function DocumentPanel({
             {model.moreSources > 0 ? <p className={HEADING}>{t('map.moreSources', { count: model.moreSources })}</p> : null}
           </section>
         ) : null}
-      </div>
+        {place ? <div>{openInOrganization}</div> : null}
+      </PlaceBody>
       <footer className="flex flex-col gap-2 border-t border-[color:var(--color-divider)] px-4 py-3">
         {handUndo ? (
           <p data-testid="organization-map-hand-line" className="flex flex-wrap items-center gap-x-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
@@ -322,9 +340,7 @@ export function DocumentPanel({
               </Button>
             ) : null}
           </div>
-          <Link {...inOrganization} data-testid="organization-map-open-in-organization" className={controlClass({ shape: 'link', size: 'md', tone: 'accent' })}>
-            {t('map.openInOrganization')}
-          </Link>
+          {place ? removeButton : openInOrganization}
         </div>
       </footer>
     </aside>
@@ -332,12 +348,13 @@ export function DocumentPanel({
 }
 
 /** A line arriving here: the relation, the document that says it, and its mark to say it is not so. */
-function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSelect, notSo, shown }: { connection: Connection; relation: string; repeated: boolean; onSelect: (slug: string) => void; notSo: NotSo | null; shown: readonly string[] | null }) {
+function ArrivingRow({ connection: { link, neighbour }, relation, isStacked, repeated, onSelect, notSo, shown }: { connection: Connection; relation: string; /** In a narrow place the relation stands over the name, which takes the width. */ isStacked: boolean; repeated: boolean; onSelect: (slug: string) => void; notSo: NotSo | null; shown: readonly string[] | null }) {
   const t = useTranslations('organization');
   const answer = { slug: link.from, says: link.says, answer: link.to };
   const askLabel = t('map.hand.notSo.label', { relation, answer: neighbour.title });
   return (
     <li>
+      {isStacked && !repeated ? <p aria-hidden className={cn('pt-1 text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>{relation}</p> : null}
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
@@ -348,10 +365,12 @@ function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSe
           aria-label={t('map.linkIn', { relation, title: neighbour.title })}
           onClick={() => onSelect(neighbour.slug)}
         >
-          <span aria-hidden={repeated || undefined} className={cn('w-28 flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
-            {repeated ? null : relation}
-          </span>
-          <Neighbour document={neighbour} />
+          {isStacked ? null : (
+            <span aria-hidden={repeated || undefined} className={cn('w-28 flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
+              {repeated ? null : relation}
+            </span>
+          )}
+          <Neighbour document={neighbour} isWhole={isStacked} />
           <BasisStrokeSample basis={link.bases[0] ?? 'seen'} />
         </button>
         {notSo && shown ? <NotSoButton notSo={notSo} answer={answer} shown={shown} label={askLabel} /> : null}
@@ -365,15 +384,16 @@ function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSe
  * One relation: its name in a fixed quiet column, under it whether the accounts differ and how many
  * earlier answers Organization keeps, and its standing answers beside it, one line each.
  */
-function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { slug: string; title: string; notSo: NotSo | null; row: PanelRow; label: string; basisWord: (basis: Basis) => string; onSelect: (slug: string) => void }) {
+function RelationRow({ slug, title, row, isStacked, label, basisWord, onSelect, notSo }: { slug: string; title: string; notSo: NotSo | null; row: PanelRow; isStacked: boolean; label: string; basisWord: (basis: Basis) => string; onSelect: (slug: string) => void }) {
   const t = useTranslations('organization');
   const earlier = row.ruledOut ? t('ruledOut', { date: row.ruledOut }) : row.earlier > 0 ? t('map.earlier', { count: row.earlier }) : null;
   const several = row.answers.length > 1;
+  const answerColumn = isStacked ? 'col-start-1' : 'col-start-2';
   const refs = row.answers.map((answer) => ({ slug, says: row.says, answer: answer.answer }));
   const askedAt = refs.findIndex((ref) => isAsked(notSo, ref));
   return (
-    <div data-testid="organization-map-panel-row" data-says={row.says} data-differs={row.differs || undefined} className="grid grid-cols-[7rem_minmax(0,1fr)] content-start gap-x-3">
-      <dt title={label} style={{ gridRow: `1 / span ${Math.max(1, row.answers.length + (askedAt < 0 ? 0 : 1))}` }} className="col-start-1 flex min-w-0 flex-col py-1.5">
+    <div data-testid="organization-map-panel-row" data-says={row.says} data-differs={row.differs || undefined} className={cn('grid content-start gap-x-3', isStacked ? 'grid-cols-1' : 'grid-cols-[7rem_minmax(0,1fr)]')}>
+      <dt title={label} style={isStacked ? undefined : { gridRow: `1 / span ${Math.max(1, row.answers.length + (askedAt < 0 ? 0 : 1))}` }} className={cn('col-start-1 flex min-w-0', isStacked ? 'flex-wrap items-baseline gap-x-2 pt-1' : 'flex-col py-1.5')}>
         <span className={cn('truncate text-label leading-label', row.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>{label}</span>
         {row.differs ? (
           <span className="flex items-center gap-1 text-caption leading-caption text-[color:var(--organization-map-differs)]">
@@ -384,13 +404,13 @@ function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { 
         {earlier && row.answers.length > 0 ? <span className="text-caption leading-caption text-[color:var(--color-text-tertiary)]">{earlier}</span> : null}
       </dt>
       {row.answers.length === 0 ? (
-        <dd className={cn('col-start-2', ANSWER_LINE, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{earlier}</dd>
+        <dd className={cn(answerColumn, ANSWER_LINE, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{earlier}</dd>
       ) : (
         row.answers.map((answer, index) => {
           const askLabel = t('map.hand.notSo.label', { relation: label, answer: answerWords(t, row.says, answer.text) });
           return (
           <Fragment key={`${answer.neighbour?.slug ?? answer.text}\u0000${index}`}>
-          <dd data-testid="organization-map-panel-answer" className={cn('col-start-2', ANSWER_LINE)}>
+          <dd data-testid="organization-map-panel-answer" className={cn(answerColumn, ANSWER_LINE)}>
             {answer.neighbour ? (
               <button
                 type="button"
@@ -401,7 +421,7 @@ function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { 
                 aria-label={t('map.linkOut', { relation: label, title: answer.neighbour.title })}
                 onClick={() => onSelect(answer.neighbour!.slug)}
               >
-                <Neighbour document={answer.neighbour} title={answer.text} />
+                <Neighbour document={answer.neighbour} title={answer.text} isWhole={isStacked} />
                 <BasisStrokeSample basis={answer.basis} />
               </button>
             ) : (
@@ -413,7 +433,7 @@ function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { 
             )}
             {notSo && answer.claimIds ? <NotSoButton notSo={notSo} answer={refs[index]} shown={answer.claimIds} label={askLabel} /> : null}
           </dd>
-          {notSo && index === askedAt ? <dd className="col-start-2 min-w-0"><NotSoQuestion notSo={notSo} answer={refs[index]} title={title} label={askLabel} /></dd> : null}
+          {notSo && index === askedAt ? <dd className={cn(answerColumn, 'min-w-0')}><NotSoQuestion notSo={notSo} answer={refs[index]} title={title} label={askLabel} /></dd> : null}
           </Fragment>
           );
         })
@@ -443,13 +463,13 @@ function AnswerText({ answer, says, oneLine }: { answer: PanelAnswer; says: stri
   );
 }
 
-/** The document at a line's other end: its type mark and title, cut to the line. */
-function Neighbour({ document, title }: { document: OrganizationMapDocument; title?: string }) {
+/** The document at a line's other end: its type mark and title, cut to the line, or to two where it `isWhole`. */
+function Neighbour({ document, title, isWhole }: { document: OrganizationMapDocument; title?: string; isWhole: boolean }) {
   const shown = title || document.title;
   return (
     <span className="flex min-w-0 flex-1 items-center gap-1.5">
       <TypeGlyphSvg type={document.type} size={12} className="flex-none text-[color:var(--color-text-tertiary)]" />
-      <span title={shown} className="min-w-0 truncate text-body leading-body">{shown}</span>
+      <span title={shown} className={cn('min-w-0 text-body leading-body', isWhole ? 'line-clamp-2 whitespace-normal text-left' : 'truncate')}>{shown}</span>
     </span>
   );
 }

@@ -323,3 +323,4 @@ from an agent.
   what the eye meets first. On the stubbed Korean commitment the panel went from 52 text
   lines to 27, and its sentence from five prints to one.
 - 2026-12-19: status set to historical. Built: /organization-map route and organization_map.rs; revised after the owner's look 2026-12-05.
+- 2027-01-02: a folder whose units the map could not name opens as one sheet of names (`docs/features/organization.md`, A large organization). At 200 made-up units the free map drew 122 pairs of names over each other at 1728 by 1085 and 374 at 1040 by 720; the sheet draws none at either.

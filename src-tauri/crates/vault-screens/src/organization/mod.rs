@@ -792,6 +792,7 @@ mod tests {
                     day(),
                     SLUG.into(),
                     SLUG.into(),
+                    false,
                 ))
                 .map(drop),
                 block_on(flow::organization_flow(root.clone(), day())).map(drop),
