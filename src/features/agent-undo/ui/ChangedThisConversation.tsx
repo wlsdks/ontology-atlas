@@ -9,7 +9,8 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { useConversationChanges } from '../model/use-conversation-changes';
 import { conceptsMade } from '../model/concepts-made';
-import { filesOfRequest, othersIn, splitRequests, standingFiles, type OthersChanges, type RequestFile } from '../model/request-files';
+import { eachInOnePlace, filesToCheck, type FileToCheck } from '../model/files-to-check';
+import { filesOfRequest, othersIn, splitRequests, standingFiles, undoableFiles, type OthersChanges, type RequestFile } from '../model/request-files';
 import { useRequestStart } from '../model/request-starts';
 import { CannotTellFiles } from './CannotTellFiles';
 
@@ -108,7 +109,8 @@ export function ChangedThisConversation({
   const refusedFiles = refused.flatMap((group) => group.files);
   // It takes none of the files to check, so beside them it says how many it does take.
   const leavesSome = cannotTell.some((file) => !file.undone);
-  const undoAll = standing.length === 0 && !unrecorded ? null : (
+  const undoable = undoableFiles(groups);
+  const undoAll = !unrecorded && (standing.length === 0 || (leavesSome && undoable === 0)) ? null : (
     <div className="flex justify-end">
       <button
         type="button"
@@ -117,10 +119,12 @@ export function ChangedThisConversation({
         onClick={() => void undo(null)}
         className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'tracking-label' })}
       >
-        {undoing === 'all' ? t('undoing') : leavesSome && !unrecorded ? t('undoCount', { count: standingFiles(groups) }) : t('undoAll')}
+        {undoing === 'all' ? t('undoing') : leavesSome && !unrecorded ? t('undoCount', { count: undoable }) : t('undoAll')}
       </button>
     </div>
   );
+  const { toCheck, isBelow } = eachInOnePlace(groups, filesToCheck(cannotTell));
+  const listedOf = (request: readonly UndoChangedGroup[]) => filesOfRequest(request).filter((file) => !isBelow(file));
   return (
     <section
       data-testid="agent-undo-changes"
@@ -130,9 +134,11 @@ export function ChangedThisConversation({
       <ChangedFiles
         latest={latest}
         isLatestKnown={start !== null}
-        earlier={earlier}
+        earlier={earlier.filter((request) => listedOf(request).length > 0)}
+        listedOf={listedOf}
         changedByOthers={changes?.changedByOthers ?? []}
-        cannotTell={cannotTell}
+        toCheck={toCheck}
+        leavesSome={leavesSome}
         blocked={blocked}
         undoing={undoing}
         onUndo={(ids) => void undo(ids)}
@@ -174,12 +180,15 @@ export function ChangedThisConversation({
   );
 }
 
-function ChangedFiles({ latest, isLatestKnown, earlier, changedByOthers, cannotTell, blocked, undoing, onUndo, onClose, notices, undoAll, offersUndoAll }: {
+function ChangedFiles({ latest, isLatestKnown, earlier, listedOf, changedByOthers, toCheck, leavesSome, blocked, undoing, onUndo, onClose, notices, undoAll, offersUndoAll }: {
   latest: readonly UndoChangedGroup[];
   isLatestKnown: boolean;
   earlier: readonly (readonly UndoChangedGroup[])[];
   changedByOthers: UndoConversationChanges['changedByOthers'];
-  cannotTell: UndoConversationChanges['cannotTell'];
+  /** The files of a request that stand in its own list. */
+  listedOf: (request: readonly UndoChangedGroup[]) => RequestFile[];
+  toCheck: readonly FileToCheck[];
+  leavesSome: boolean;
   blocked: boolean;
   undoing: string | null;
   onUndo: (groups: readonly string[]) => void;
@@ -193,9 +202,11 @@ function ChangedFiles({ latest, isLatestKnown, earlier, changedByOthers, cannotT
   const id = useId();
   const [showsFiles, setShowsFiles] = useState(false);
   const [showsEarlier, setShowsEarlier] = useState(false);
-  const files = filesOfRequest(latest);
-  const earlierCount = filesOfRequest(earlier.toReversed().flat()).length;
+  const files = listedOf(latest);
+  const earlierCount = listedOf(earlier.toReversed().flat()).length;
   const standing = files.filter((file) => !file.undone).length;
+  const undoable = undoableFiles(latest);
+  const heldBack = undoable > 0 ? null : (files.find((file) => file.heldBack)?.heldBack ?? null);
   // Some of its files are back and some are not, so no count of saved files is true.
   const isHalfUndone = latest.some((group) => !group.undone && group.undoUnfinished);
   const made = conceptsMade(latest);
@@ -218,7 +229,7 @@ function ChangedFiles({ latest, isLatestKnown, earlier, changedByOthers, cannotT
       <span className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] [word-break:keep-all]">{title}</span>
       {hasLatest && !isHalfUndone ? (
         <span data-testid="agent-undo-saved" className="shrink-0 text-label tracking-label text-[color:var(--color-text-tertiary)]">
-          {standing === 0 ? t(cannotTell.some((file) => !file.undone) ? 'undone' : 'allUndone') : t('savedInFolder', { count: standing })}
+          {standing === 0 ? t(leavesSome ? 'undone' : 'allUndone') : t('savedInFolder', { count: standing })}
         </span>
       ) : null}
     </>
@@ -246,11 +257,12 @@ function ChangedFiles({ latest, isLatestKnown, earlier, changedByOthers, cannotT
             <button
               type="button"
               data-testid="agent-undo-request-button"
-              disabled={blocked}
+              disabled={blocked || heldBack !== null}
+              title={heldBack ? t(HELD_BACK_WORDS[heldBack].button) : undefined}
               onClick={() => onUndo(latest.map((group) => group.id))}
               className={UNDO_CHIP}
             >
-              {undoing === latest[0]?.id ? t('undoing') : isHalfUndone ? t('finishUndo') : t('undoCount', { count: standing })}
+              {undoing === latest[0]?.id ? t('undoing') : heldBack ? t('undo') : isHalfUndone ? t('finishUndo') : t('undoCount', { count: undoable })}
             </button>
           ) : null}
           {onClose ? <CloseButton data-testid="agent-undo-fold" label={t('collapse')} onClick={onClose} /> : null}
@@ -283,6 +295,7 @@ function ChangedFiles({ latest, isLatestKnown, earlier, changedByOthers, cannotT
                     <EarlierRequest
                       key={request[0]!.id}
                       groups={request}
+                      listed={listedOf(request)}
                       others={othersIn(request, changedByOthers)}
                       blocked={blocked}
                       undoing={undoing === request[0]!.id}
@@ -295,7 +308,7 @@ function ChangedFiles({ latest, isLatestKnown, earlier, changedByOthers, cannotT
             ) : null}
           </div>
         ) : null}
-        <CannotTellFiles files={cannotTell} blocked={blocked} undoing={undoing} heldBackWords={(why) => t(HELD_BACK_WORDS[why].file)} onUndo={onUndo} />
+        <CannotTellFiles files={toCheck} blocked={blocked} undoing={undoing} heldBackWords={(why) => t(HELD_BACK_WORDS[why].file)} onUndo={onUndo} />
       </div>
     </>
   );
@@ -343,8 +356,9 @@ function OthersNote({ setApart, mayBeInside }: OthersChanges) {
   );
 }
 
-function EarlierRequest({ groups, others, blocked, undoing, onUndo }: {
+function EarlierRequest({ groups, listed, others, blocked, undoing, onUndo }: {
   groups: readonly UndoChangedGroup[];
+  listed: readonly RequestFile[];
   others: OthersChanges;
   blocked: boolean;
   undoing: boolean;
@@ -358,7 +372,7 @@ function EarlierRequest({ groups, others, blocked, undoing, onUndo }: {
   return (
     <li data-testid="agent-undo-group" data-undone={isUndone ? 'true' : 'false'} className="flex items-start justify-between gap-2">
       <div className="flex min-w-0 flex-col gap-1">
-        <FileList files={files} />
+        <FileList files={listed} />
         <OthersNote {...others} />
       </div>
       {isUndone ? (

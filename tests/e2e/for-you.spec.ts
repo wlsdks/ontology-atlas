@@ -12,6 +12,8 @@ import { openFolderFromFirstRun } from './open-folder';
 import { waitForAnimationsDone } from './settle';
 import { MAP_CHAT_DOOR } from './map-chat-door';
 import { AREA_GAP, AREA_INSET, SHEET_GAP } from './page-fit';
+import type { SampleSession } from './monitor-sessions-fixture';
+import { taskOf } from './work-screen-fixture';
 
 /**
  * For you behind the desktop bridge. The documents' rows are what Rust's `for_you_rows` answers
@@ -387,4 +389,24 @@ test.describe('every form, captured', () => {
       });
     }
   }
+});
+
+test("the name of a waiting task stands whole beside Japanese words, in the smallest window too", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  const name = 'DOCS-214 explain free shipping before the coupon';
+  const task = taskOf(NOW, { branch: 'feat/needs-input-layout', name, pid: 100 } as SampleSession, { folder: '/Users/probe/storefront/.claude/worktrees/main-4' });
+  await installHarnessRuntime(page);
+  await installScene(page, sceneOf('session', 'en'));
+  await page.addInitScript((started) => {
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, ...rest: unknown[]): Promise<unknown> } }).__TAURI_INTERNALS__;
+    const inner = internals.invoke.bind(internals);
+    internals.invoke = (command, ...rest) => (command === 'started_work_list' ? Promise.resolve({ is: 'done', value: [started] }) : inner(command, ...rest));
+  }, task);
+  await mountHarnessVault(page);
+  await page.goto('/ja/for-you/');
+  await page.locator(ROW('session')).first().click();
+  const shown = page.getByTestId('for-you-who').last().getByText(name);
+  await expect(shown).toBeVisible();
+  await expect(page.getByTestId('for-you-stop-clock').last()).toBeVisible();
+  expect(await shown.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });

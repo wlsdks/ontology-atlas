@@ -31,6 +31,12 @@
   "othersMayBeInside": "The agent worked on this for a while. If you saved one of these files in another editor meanwhile, Undo takes that back too.",
   "cannotTell": {
     "heading": "{count, plural, =0 {No files left to check} one {# file to check before undoing} other {# files to check before undoing}}",
+    "thenLegend": "− text before this change, + text after it",
+    "thenNoFile": "This change removed the file.",
+    "thenLine": "Line after it:",
+    "cannotGoBack": "{count, plural, one {# file Atlas cannot put back} other {# files Atlas cannot put back}}",
+    "earlierChange": "An earlier change of the same file.",
+    "afterTheLater": "It can go back once the later one has.",
     "why": {
       "sinceACommand": "Changed while a command ran, or after it: by the command, by you or by another program.",
       "overTheAgents": "The agent wrote these, and they were changed again after that: by a formatter, by you or by another program.",

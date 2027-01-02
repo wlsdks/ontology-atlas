@@ -10,7 +10,7 @@ import {
   VaultConflictError,
   type ReferrerRewriteReport,
 } from '@/entities/vault-session';
-import { moveEditorDraft, type VaultDoc } from '@/entities/docs-vault';
+import { moveEditorDraft, noteDocumentMove, type VaultDoc } from '@/entities/docs-vault';
 import {
   useOntologyInsight,
   useOpenVaultRevisionState,
@@ -216,6 +216,8 @@ export function useDocWriteActions({
         const report = await writeTouching([fromSlug, toSlug], () =>
           localVault.renameDoc(fromSlug, toSlug, { rewriteBacklinks: true, ...options }),
         );
+        const moved = manifest.docs.find((d) => d.slug === fromSlug);
+        if (moved) noteDocumentMove(draftScope, moved, toSlug);
         // Before the address moves: the document it opens reads its draft once.
         await moveEditorDraft(draftScope, fromSlug, toSlug, (text) =>
           editMovedText(text, fromSlug, toSlug, options.frontmatterUpdates),

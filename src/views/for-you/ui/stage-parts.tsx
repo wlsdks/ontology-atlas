@@ -100,14 +100,16 @@ export function StageCard({ head, ask, about, foot, children }: { head: ReactNod
   );
 }
 
-/** Who or what asks, and at the right how long it has waited. */
+/** Who or what asks, and how long it has waited: at the right, or on a line of its own where a task's name needs the width. */
 export function StageHead({ kind, name, detail, isAnswered, children }: { kind: ForYouRow['kind']; name: ReactNode; detail?: string; isAnswered?: boolean; children?: ReactNode }) {
   return (
-    <div data-testid="for-you-who" className={cn('flex h-5 min-w-0 items-center gap-2.5 text-body leading-body', SECONDARY)}>
-      <RowGlyph kind={kind} isAnswered={isAnswered} />
-      <span className={cn('truncate', detail ? 'flex-none' : 'min-w-0')}>{name}</span>
-      {detail ? <span title={detail} className={cn('min-w-0 truncate', TERTIARY)}>{detail}</span> : null}
-      {children ? <span className={cn('ml-auto flex items-center gap-4 pl-3 tabular-nums', detail ? 'flex-none' : 'min-w-0', TERTIARY)}>{children}</span> : null}
+    <div data-testid="for-you-who" className={cn('flex min-h-5 min-w-0 flex-wrap gap-y-1 text-body leading-body', SECONDARY)}>
+      <span className="flex min-w-0 flex-auto gap-2.5">
+        <span className="grid h-5 flex-none place-items-center"><RowGlyph kind={kind} isAnswered={isAnswered} /></span>
+        <span className={cn('truncate', detail ? 'flex-none' : 'min-w-0')}>{name}</span>
+        {detail ? <span className={cn('min-w-0 [overflow-wrap:anywhere]', TERTIARY)}>{detail}</span> : null}
+      </span>
+      {children ? <span className={cn('flex min-w-0 items-center gap-4 pl-6.5 tabular-nums', TERTIARY)}>{children}</span> : null}
     </div>
   );
 }

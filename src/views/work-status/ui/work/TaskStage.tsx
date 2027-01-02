@@ -369,8 +369,8 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
       {beginning && !isTalkShown ? <WhileBlank terminal={terminal}>{beginning}</WhileBlank> : null}
       {isTalkShown ? null : (
         <>
-          {/* The card takes the file's place until it is answered; a row of it stands above the file. */}
-          {answer.shows === 'card' ? null : <div className={cn('pointer-events-none absolute inset-x-0 bottom-0 z-1', answer.shows === null ? 'top-0' : 'top-9')}>{file?.(answer.shows === 'folded')}</div>}
+          {/* The card takes the file's place until it is answered; a row of it that waits stands above the file. */}
+          {answer.shows === 'card' ? null : <div className={cn('pointer-events-none absolute inset-x-0 bottom-0 z-1', answer.shows === null || answer.shows === 'said' ? 'top-0' : 'top-9')}>{file?.(answer.shows === 'folded')}</div>}
           <TaskAnswer view={answer} terminal={terminal} focusBelow={focusTerminal} titleRef={titleRef} onShift={onShift} isOverFile={file !== null} focusFile={focusFile} />
         </>
       )}

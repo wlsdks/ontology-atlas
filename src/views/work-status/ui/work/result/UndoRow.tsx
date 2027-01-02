@@ -13,10 +13,12 @@ import type { useTaskUndo } from './use-task-undo';
 
 const ROW_CLASS = 'flex min-h-8 w-full flex-none items-center gap-2 rounded-chip px-2.5 text-left text-body leading-body text-[color:var(--color-text-secondary)]';
 
-/** Under a task's changed files: the undo of what its agent changed, and once that is done the way back. */
-export function UndoRow({ undo: { takeBack, of, back }, hasFiles }: { undo: ReturnType<typeof useTaskUndo>; /** Something the task changed is listed over it. */ hasFiles: boolean }) {
+const SAYS_CLASS = 'pb-1.5 pl-[31px] pr-2.5 text-body leading-body break-keep wrap-anywhere';
+
+/** Under a task's changed files: the undo of what its agent changed, and once that is done the way back; and why it leaves a file alone. */
+export function UndoRow({ undo: { takeBack, requests, of, back }, hasFiles }: { undo: ReturnType<typeof useTaskUndo>; /** Something the task changed is listed over it. */ hasFiles: boolean }) {
   const t = useTranslations('workStatus.startWork.pane');
-  const words = useSaidBackWords();
+  const words = useSaidBackWords(requests);
   const button = useRef<HTMLButtonElement>(null);
   const { said } = takeBack;
   useEffect(() => {
@@ -28,7 +30,8 @@ export function UndoRow({ undo: { takeBack, of, back }, hasFiles }: { undo: Retu
   const isAnswered = back !== null || lines.length > 0;
   const isJustUndone = said !== null && !said.bringsBack && said.ids.length > 0;
   const offersUndo = !isJustUndone && files.length > 0 && hasFiles;
-  if (!isAnswered && !offersUndo) return null;
+  const stays = hasFiles && of ? words.alsoWritten(of.alsoWritten) : [];
+  if (!isAnswered && !offersUndo && stays.length === 0) return null;
   return (
     <div data-testid="work-undo" className="flex-none">
       {isAnswered ? (
@@ -38,7 +41,7 @@ export function UndoRow({ undo: { takeBack, of, back }, hasFiles }: { undo: Retu
           {back ? <Button ref={button} size="xs" variant="ghost" data-testid="work-bring-back" className={cn('-mr-1.5', FOCUS_CLASS)} onClick={() => takeBack.ask({ picked: back.ids, bringsBack: true, hasOwnFolder: false })}>{words.bringBack}</Button> : null}
         </div>
       ) : null}
-      {lines.length > 0 ? <div role="alert" data-testid="work-undo-says" className="pb-1.5 pl-[31px] pr-2.5 text-body leading-body break-keep text-[color:var(--color-text-secondary)] wrap-anywhere">{lines.map((line) => <p key={line}>{line}</p>)}</div> : null}
+      {lines.length > 0 ? <div role="alert" data-testid="work-undo-says" className={cn(SAYS_CLASS, 'text-[color:var(--color-text-secondary)]')}>{lines.map((line) => <p key={line}>{line}</p>)}</div> : null}
       {offersUndo ? (
         <button ref={back ? undefined : button} type="button" data-testid="work-undo-changes" onClick={() => takeBack.ask({ picked: of!.requests, bringsBack: false, hasOwnFolder: false })} className={cn(ROW_CLASS, 'transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
           <Undo2 size={13} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
@@ -46,6 +49,7 @@ export function UndoRow({ undo: { takeBack, of, back }, hasFiles }: { undo: Retu
           <span title={files.length === 1 ? plainFileName(files[0]!) : undefined} className="ml-auto min-w-0 truncate pl-2 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{files.length === 1 ? plainFileName(lastNameOf(files[0]!)) : t('undoFiles', { count: files.length })}</span>
         </button>
       ) : null}
+      {stays.length > 0 ? <div data-testid="work-undo-stays" className={cn(SAYS_CLASS, 'pt-1 pl-2.5 text-[color:var(--color-text-tertiary)]')}>{stays.map((line) => <p key={line}>{line}</p>)}</div> : null}
     </div>
   );
 }

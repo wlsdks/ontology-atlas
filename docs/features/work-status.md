@@ -257,7 +257,8 @@ on the right, under
   stands in the terminal and one answer counts; any key or click there takes it
   back, and half-written words stay to be copied. Buttons take no press in the
   first half second. `⌘;` goes to it from the terminal, `Esc` back; while nothing is asked the key opens what changed. Folded, or
-  over an open changed file, it is one line. What an agent beside the main
+  over an open changed file, it is one line. Once answered, what was given is said for two seconds, over the foot of a
+  file that stands open, whose text stays where it is. What an agent beside the main
   conversation asks is answered in the terminal alone.
 - **A conversation in Atlas's own chat** that waits is a row too. A press opens it
   in the middle with its whole command, **Allow once** and **Deny**.
@@ -345,6 +346,8 @@ on the right, under
   [Agent changes](./git.md#agent-changes) for what this task's agent changed in this task's folder, and says how many of the
   other changed files stay. Afterwards the same place says what was undone, with **Bring back**, which stays as long as it can
   be brought back, over the undo of what is left. Without a kept change, and while the agent works, there is no such row.
+  A file that another agent or task left with the same text is not undone, and a line there says so, with that agent and
+  its request.
   Order holds while the agent writes and starts from the largest when the task is
   chosen again. The list's finished rows and the title bar use the same answer.
   Atlas asks when something happened, at most every 5 seconds while files change.

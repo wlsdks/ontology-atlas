@@ -103,7 +103,11 @@ for (const { width, height } of WINDOWS) {
       await expect(page.getByTestId("work-ask-title")).toBeFocused();
       await stood(page);
       await page.getByTestId("work-ask-deny").click();
+      await expect(page.getByTestId("work-ask-said")).toBeVisible();
       await expect(file).toBeVisible();
+      expect(await file.boundingBox(), "with what was answered still said").toMatchObject({ y: stage.y });
+      await expect(page.getByTestId("work-ask-said")).toHaveCount(0);
+      expect(await file.boundingBox(), "once it is said no more").toMatchObject({ y: stage.y });
     });
   });
 }

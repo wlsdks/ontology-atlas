@@ -1,4 +1,4 @@
-import type { AgentChangesOutput, ChangedByRequest } from '@/shared/contract/agent-changes';
+import type { AgentChangesOutput, AlsoWritten, ChangedByRequest } from '@/shared/contract/agent-changes';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 export type WhoseChanges = Pick<StartedTask, 'id' | 'folder' | 'startedAt'>;
@@ -9,6 +9,8 @@ export interface TaskUndo {
   requests: string[];
   /** Each once, however many requests changed it. */
   files: string[];
+  /** Those no undo takes: another agent or task left the same text in them. */
+  alsoWritten: AlsoWritten[];
   /** The last undo that still stands. */
   undone: { id: string; files: number } | null;
 }
@@ -27,5 +29,7 @@ export function undoOf(task: WhoseChanges, { requests, takenBack }: AgentChanges
   const left = own.map(({ id, files }) => ({ id, paths: files.filter((file) => file.isKept && !file.isTakenBack).map(({ path }) => path) })).filter(({ paths }) => paths.length > 0);
   const ids = new Set(own.map(({ id }) => id));
   const last = takenBack.find((one) => !one.bringsBack && !one.isTakenBack && one.requests.length > 0 && one.requests.every((id) => ids.has(id)));
-  return { requests: left.map(({ id }) => id), files: [...new Set(left.flatMap(({ paths }) => paths))], undone: last ? { id: last.id, files: last.files.length } : null };
+  const files = [...new Set(left.flatMap(({ paths }) => paths))];
+  const alsoWritten = new Map(own.flatMap(({ notToldApart }) => notToldApart.alsoWritten).filter(({ path }) => !files.includes(path)).map((file) => [file.path, file]));
+  return { requests: left.map(({ id }) => id), files, alsoWritten: [...alsoWritten.values()], undone: last ? { id: last.id, files: last.files.length } : null };
 }

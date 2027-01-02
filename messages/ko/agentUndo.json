@@ -31,6 +31,12 @@
   "othersMayBeInside": "에이전트가 한동안 작업하며 바꾼 파일이에요. 그사이 다른 편집기에서 이 파일을 저장했다면 그 내용도 함께 되돌아가요.",
   "cannotTell": {
     "heading": "{count, plural, =0 {더 확인할 파일이 없어요} other {확인하고 되돌릴 파일 #개}}",
+    "thenLegend": "− 이 변경 전 내용, + 이 변경 뒤 내용",
+    "thenNoFile": "이 변경으로 파일이 없어졌어요.",
+    "thenLine": "변경 뒤 줄:",
+    "cannotGoBack": "Atlas가 되돌릴 수 없는 파일 {count}개",
+    "earlierChange": "같은 파일의 이전 변경이에요.",
+    "afterTheLater": "나중 변경을 먼저 되돌려야 되돌릴 수 있어요.",
     "why": {
       "sinceACommand": "명령이 도는 동안이나 그 뒤에 바뀌었어요. 명령이 바꿨을 수도, 직접 고쳤거나 다른 프로그램이 바꿨을 수도 있어요.",
       "overTheAgents": "에이전트가 쓴 뒤에 또 바뀌었어요. 정리 도구가 바꿨을 수도, 직접 고쳤거나 다른 프로그램이 바꿨을 수도 있어요.",

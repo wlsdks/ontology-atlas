@@ -2,7 +2,7 @@ import type { useTopologyPreferences } from "./use-topology-preferences";
 import type { useTopologyRouteControls } from "./route-state/use-topology-route-controls";
 
 import { useArrivingVaultIdentityScope, useDocumentDraftScope, useLocalVault, useSummaryFreshness, useVaultSessionIdentityScope } from "@/entities/vault-session";
-import { docsVaultAddress, type VaultDoc } from "@/entities/docs-vault";
+import { docsVaultAddress, documentNow, type VaultDoc } from "@/entities/docs-vault";
 import { resolveNodeDocument } from "@/entities/knowledge-graph";
 import { useNavigate } from "@tanstack/react-router";
 import { useProjects } from "@/features/project-data-source";
@@ -12,6 +12,7 @@ import { createKeeper, keepEqualSet } from "@/shared/lib/identity/keep-if-equal"
 import { useToast } from "@/shared/ui";
 import { useLocale, useTranslations } from "use-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { followRenamedPlaces } from "../lib/selection/follow-renamed-places";
 import { resolveDeeplinkMissDecision } from "../lib/selection/deeplink-miss-notice";
 import { resolveTopologySelectedOntologyNode } from "../lib/selection/resolve-topology-selected-node";
 import { deriveDustySlugs } from "../lib/map-canvas/topology-dusty";
@@ -147,9 +148,10 @@ export function useTopologyVaultReadModel({
     return true;
   }, [ontologyInsight, selectedSlug, setRouteState]);
   const navigate = useNavigate({ from: "/$locale" });
+  const draftScope = useDocumentDraftScope();
   const openDocument = useCallback((slug: string) => void navigate(docsVaultAddress({ slug })), [navigate]);
   const { keptNode, documentLost, documentGone, expectRemoval } = useSelectedDocumentLoss({
-    selectedSlug, found: foundOntologyNode, folder: vaultIdentity, draftScope: useDocumentDraftScope(), ready: deeplinkSourceReady && ontologyInsight !== null, documents,
+    selectedSlug, found: foundOntologyNode, folder: vaultIdentity, draftScope, ready: deeplinkSourceReady && ontologyInsight !== null, documents,
     openPage: fullDetailSlug, follow, openDocument, toast, t,
   });
   const selectedOntologyNode = keptNode ?? foundOntologyNode;
@@ -173,7 +175,23 @@ export function useTopologyVaultReadModel({
   // folder still being read is not yet the one a move on the map belongs to.
   const placeRoot = !vault.example && vault.shownHandle ? getTauriVaultRootPath(vault.shownHandle) ?? null : null;
   const resolvedSlugRef = useRef<string | null>(null);
+  const isSelectionFound = Boolean(selectedOntologyNode ?? selectedProject);
+  /** The address as it was left before a file it names was renamed elsewhere in the app. */
+  const renamedPlaces = useMemo(() => {
+    if (!deeplinkSourceReady || !ontologyInsight) return null;
+    const { nodes } = ontologyInsight;
+    const ids = nodes.map((node) => node.id);
+    return followRenamedPlaces({ selectedSlug, expandedParents, realmSlug, pathSourceSlug, pathTargetSlug }, (slug) => {
+      const now = documentNow(draftScope, slug);
+      if (now === null || (slug === selectedSlug && isSelectionFound) || resolveRealmNodeId(slug, ids) !== null) return null;
+      return nodes.find((node) => resolveNodeDocument(node).ownSlug === now)?.id ?? null;
+    });
+  }, [deeplinkSourceReady, draftScope, expandedParents, isSelectionFound, ontologyInsight, pathSourceSlug, pathTargetSlug, realmSlug, selectedSlug]);
   useEffect(() => {
+    if (renamedPlaces) setRouteState((current) => ({ ...current, ...renamedPlaces }), { replace: true });
+  }, [renamedPlaces, setRouteState]);
+  useEffect(() => {
+    if (renamedPlaces) return;
     if (selectedSlug !== null && leftForRenamedRef.current === selectedSlug) return;
     leftForRenamedRef.current = null;
     if (selectedSlug && (selectedOntologyNode || selectedProject)) resolvedSlugRef.current = selectedSlug;
@@ -220,6 +238,7 @@ export function useTopologyVaultReadModel({
     t,
     placeRoot,
     justMade?.id,
+    renamedPlaces,
   ]);
   /*
    * The rest of a restored place, checked once the whole folder is read: an expanded parent, a realm
@@ -227,7 +246,7 @@ export function useTopologyVaultReadModel({
    */
   const placeCheckedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!placeRoot || placeCheckedRef.current === placeRoot || !deeplinkSourceReady || vault.status !== "loaded" || !settledInsight) return;
+    if (renamedPlaces || !placeRoot || placeCheckedRef.current === placeRoot || !deeplinkSourceReady || vault.status !== "loaded" || !settledInsight) return;
     placeCheckedRef.current = placeRoot;
     const restored = restoredPlace(placeRoot);
     const nodes = settledInsight.nodes;
@@ -246,7 +265,7 @@ export function useTopologyVaultReadModel({
       ...(realmGone ? { realmSlug: null } : {}),
       ...(pathGone ? { pathSourceSlug: null, pathTargetSlug: null, analysisMode: "overview" as const } : {}),
     }), { replace: true });
-  }, [placeRoot, deeplinkSourceReady, vault.status, settledInsight, expandedParents, realmSlug, pathSourceSlug, pathTargetSlug, setRouteState]);
+  }, [renamedPlaces, placeRoot, deeplinkSourceReady, vault.status, settledInsight, expandedParents, realmSlug, pathSourceSlug, pathTargetSlug, setRouteState]);
   // Tauri vault path; `null` for a web handle, where the history tile degrades to the session
   // changeset.
   const gitVaultPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;

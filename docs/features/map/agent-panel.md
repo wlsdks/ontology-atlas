@@ -218,7 +218,11 @@ all that a command changed: with a sentence for each reason (a command ran, some
 wrote over the agent's text, a tool does not say what it writes, Atlas did not hear
 the whole turn), the newest first, and more than six behind a press. Each opens to
 its earlier text and its text now, with its own press under the two; where a text
-cannot be shown there is no press. **Put back all** says first that what the person
+cannot be shown there is no press. A file that changed more than once is one row that
+opens to each change, the newest first, and an older one goes back after the newer.
+Files that no press can put back stand under a heading of their own and are never
+counted as files to undo; **Undo N** leaves them out too. A file in both lists stands
+once: where a press puts it back, or else with what the agent wrote. **Put back all** says first that what the person
 wrote in them since goes too and how many files it removes, and a second press does
 it. An entry stands for its two texts: once the file or what Atlas knows of it is
 another, a press on the older entry gives nothing back, says so, and the list shows

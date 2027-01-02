@@ -116,3 +116,23 @@ test("after a delete, no warning appears and the address does not point at the d
   expect(page.url()).not.toContain("slug=capabilities%2Fcart");
   expect(nativeDialogs, "the delete opened a browser confirm dialog").toEqual([]);
 });
+
+test("the map left before a rename comes back with the same concept under its new name", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  const shop = "---\nkind: project\nslug: shop\ntitle: 가게\nuid: 33333333-3333-4333-8333-333333333333\n---\n\n가게.\n";
+  await installDesktopRailRuntime(page, { ...VAULT, "shop.md": shop }, undefined, { replaceFixture: true, writable: true });
+  await mountDesktopVault(page, "ko");
+  const addressed = (key: string) => new URL(page.url()).searchParams.get(key);
+
+  await page.goto("/ko/docs/?guides=off&slug=capabilities/cart&via=topology:capability:cart");
+  await page.getByTestId("docs-file-rename").click();
+  await page.getByTestId("docs-rename-input").fill("basket");
+  await page.getByTestId("docs-rename-confirm").click();
+  await expect(page.getByTestId("docs-rename-dialog")).toBeHidden({ timeout: 20_000 });
+  await expect.poll(() => addressed("slug")).toBe("capabilities/basket");
+
+  await page.getByTestId("map-documents-back").click();
+  await expect.poll(() => addressed("p")).toBe("capability:basket");
+  await expect(page.getByRole("heading", { name: "장바구니", level: 2 })).toBeVisible();
+  await expect(page.getByText(/찾을 수 없/)).toHaveCount(0);
+});

@@ -60,7 +60,11 @@ test('the box undoes this request but for an edited file, and closing it confirm
   await box.getByRole('button', { name: 'Collapse' }).click();
   await expect(page.getByTestId('agent-undo-saved-line')).toHaveText('3 files saved');
   await page.getByTestId('agent-undo-reopen').click();
-  await expect(box.getByTestId('agent-undo-request-button')).toHaveText('Undo 1');
+  // What stands is the edited file alone, which no press takes back: no number, and the reason.
+  const undo = box.getByTestId('agent-undo-request-button');
+  await expect(undo).toHaveText('Undo');
+  await expect(undo).toBeDisabled();
+  await expect(undo).toHaveAttribute('title', /\S/);
 });
 
 const LONG = Array.from({ length: 24 }, (_, index) => `Paragraph ${index + 1} of an answer that is long enough to scroll the conversation well past its rows.`).join('\n\n');

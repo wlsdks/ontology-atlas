@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { AgentChangesInput, AgentChangesTakeBackInput, TakenBackAtOnce } from '@/shared/contract/agent-changes';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
-import { changesOf, fileOf, linesOf, requestOf, SHOP } from '@/tests/helpers/agent-changes';
+import { changesOf, fileOf, linesOf, NONE_LEFT_OUT, requestOf, SHOP } from '@/tests/helpers/agent-changes';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../../messages/en.json';
@@ -115,4 +115,12 @@ it('says before an undo of merged work that the base branch keeps it', async () 
   await screen.findByTestId('work-undo-changes');
   await press('work-undo-changes');
   expect(await screen.findByTestId('git-take-back-question')).toHaveTextContent('Undoing here changes only this worktree, and main stays as it is.');
+});
+
+it('says why it offers no undo of a file that another task left the same text in', async () => {
+  const notToldApart = { ...NONE_LEFT_OUT, alsoWritten: [{ path: PRICE, by: ['other'] }] };
+  invoke.now = invokeOf({ agent_changes: () => changesOf([requestOf('first', { files: [], notToldApart }), requestOf('other', { task: 'task-2', folder: '/work/shop-fix' })]) });
+  render(pane());
+  expect(await screen.findByTestId('work-undo-stays')).toHaveTextContent(/^1 file stays, as Claude Code left the same text in it.*: src\/price\.ts\./);
+  expect(screen.queryByTestId('work-undo-changes')).toBeNull();
 });

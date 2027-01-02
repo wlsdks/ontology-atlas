@@ -7,7 +7,7 @@ import { Disclosure } from "@/shared/ui";
 
 import { useRequestFile } from "../../model/agents/use-request-file";
 import { ShownLines } from "./ShownLines";
-import { useAgentsWords } from "./use-agents-words";
+import { namesOf, useAgentsWords } from "./use-agents-words";
 
 /** So many files of a request stand open at once. */
 const OPEN_AT_ONCE = 3;
@@ -37,10 +37,7 @@ export function RequestFiles({ vaultPath, request, requests, heading, opensFiles
       </ul>
       {files.length > 0 ? <Note>{t("sharedFiles", { count: files.length, names: namesOf(files) })}</Note> : null}
       {unsure.length > 0 ? <Note>{t("unsureFiles", { count: unsure.length, names: namesOf(unsure) })}</Note> : null}
-      {requests.map((other) => {
-        const same = alsoWritten.filter(({ by }) => by[0] === other.id).map(({ path }) => path);
-        return same.length > 0 ? <Note key={other.id}>{t("alsoWrittenFiles", { count: same.length, names: namesOf(same), agent: words.agent(other.agent), when: words.askedAt(other) })}</Note> : null;
-      })}
+      {words.alsoWritten(alsoWritten).map((line) => <Note key={line}>{line}</Note>)}
       {wasThere.length > 0 ? <Note>{t("wasThere", { count: wasThere.length, names: namesOf(wasThere) })}</Note> : null}
       {notSeen > 0 ? <Note>{t("notSeen", { count: notSeen })}</Note> : null}
       {secretNames > 0 ? <Note>{t("secretFiles", { count: secretNames })}</Note> : null}
@@ -48,9 +45,6 @@ export function RequestFiles({ vaultPath, request, requests, heading, opensFiles
     </section>
   );
 }
-
-/** The first of them: the sentence has how many there are. */
-const namesOf = (paths: readonly string[]) => paths.slice(0, 3).join(", ");
 
 const Note = ({ children }: { children: string }) => <p className="pt-2 text-body text-pretty text-[color:var(--color-text-tertiary)]">{children}</p>;
 
