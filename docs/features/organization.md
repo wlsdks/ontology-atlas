@@ -383,9 +383,9 @@ the free map above. In made-up folders 57 units flipped or not by how dense they
 were, and 79, 117 and 200 always did.
 
 The screen takes the largest of four type sizes (14.5, 13, 11.5 and 11 px) in
-which every unit has its line, with the lists beside the sheet where names stay
-readable, without them in a narrower window (`model/sheet/sheet-size.ts`). A
-name longer than 14 letters' width may be cut and then shows whole on hover;
+which every unit has its line, with the lists beside the sheet while the units
+keep 1000 px, without them in a narrower window (`model/sheet/sheet-size.ts`). A
+name longer than 16 letters' width may be cut and then shows whole on hover;
 where not even the least size fits, the sheet scrolls. The top unit's name
 stands over the sheet.
 
@@ -408,6 +408,10 @@ stands beside it while the sheet slides by whole columns.
 
 Find stands in the title bar. Picking the other end of a way or a relation takes
 a unit; for a relation, a unit that holds several fitting documents asks which.
+Since the sheet already shows the chart, a way asks first for one that does not
+run from unit to unit along it (`apartFromChart`, `ways_apart_from_chart` in
+`ways.rs`); where there is none within six steps the answer says in one sentence
+which unit the two meet in, and no line is drawn.
 One tab stop holds the sheet: the arrows walk a column and go to the nearest line
 of the next, Home and End its ends. Escape lets go of the pick, then of what is
 pressed, then of the open row. All at once and Free layout, beside Add, choose

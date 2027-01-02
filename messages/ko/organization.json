@@ -743,7 +743,7 @@
       "unknownWork": "하는 일을 아직 모르는 곳",
       "unknownWorkHint": "지도에 흐리게 적힌 이름이에요.",
       "unknownWorkAsk": "많이 남은 자리부터 물어보세요.",
-      "onlyMeets": "하는 일이나 결정으로 이어진 길은 없어요. 조직도에서만 {unit} 안에 함께 있어요.",
+      "onlyMeets": "여섯 단계 안에는 일이나 결정으로 이어진 길이 없어요. 조직도에서만 {unit} 안에 함께 있어요.",
       "places": "{count}곳",
       "nothingWrong": "아직 어긋난 답이나 기한 지난 약속은 없어요",
       "showDescription": "설명 보기",

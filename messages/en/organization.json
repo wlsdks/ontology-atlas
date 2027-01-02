@@ -743,7 +743,7 @@
       "unknownWork": "Work not known yet",
       "unknownWorkHint": "Their names are dimmed on the map.",
       "unknownWorkAsk": "Start with the seat that covers the most.",
-      "onlyMeets": "No work or decision joins them. Only the organization chart does: both are in {unit}.",
+      "onlyMeets": "No work or decision joins them within six steps. They only meet in {unit} on the organization chart.",
       "places": "{count, plural, one {# unit} other {# units}}",
       "nothingWrong": "No differing answers or late promises yet",
       "showDescription": "Show description",
