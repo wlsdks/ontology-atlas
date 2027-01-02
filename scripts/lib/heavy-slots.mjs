@@ -35,7 +35,7 @@ import { availableParallelism, constants, setPriority } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { joinPool } from './build-jobs.mjs';
+import { freeJobs, joinPool } from './build-jobs.mjs';
 import { inLine, processAlive, roomWatch } from './heavy-queue.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
@@ -288,6 +288,11 @@ export function whoLines(rows, { count, directory, now = Date.now() }) {
   return lines;
 }
 
+/** None free and hardly a compiler at work tells of a pool that lost its jobs: builds go on, one crate at a time. */
+export const jobsLine = ({ free, of, compilers }) => `  ${free} of ${of} shared compile jobs free, ${compilers} ${compilers === 1 ? 'compiler' : 'compilers'} at work`;
+
+const compilersAtWork = () => spawnSync('pgrep', ['-x', 'rustc'], { encoding: 'utf8' }).stdout?.split('\n').filter(Boolean).length ?? 0;
+
 function waitLimit(env) {
   return (Number.parseInt(env.ATLAS_HEAVY_WAIT_SECONDS ?? '', 10) || DEFAULT_WAIT_SECONDS) * 1000;
 }
@@ -406,7 +411,12 @@ async function main(argv) {
   }
   if (verb === 'who') {
     const directory = slotDirectory();
-    for (const line of whoLines(listHolders({ directory }), { count: slotCount(), directory })) console.log(line);
+    const rows = listHolders({ directory });
+    for (const line of whoLines(rows, { count: slotCount(), directory })) console.log(line);
+    // A pool that no step holds open is empty, and the next step makes it anew.
+    const isPoolInUse = rows.some((row) => row.state === 'held' && row.slot !== WHOLE_STEP_SLOT);
+    const free = isPoolInUse ? freeJobs(directory) : null;
+    if (free !== null) console.log(jobsLine({ free, of: buildJobs(process.env) - 1, compilers: compilersAtWork() }));
     return 0;
   }
   const split = rest.indexOf('--');

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
-import { joinPool } from './build-jobs.mjs';
+import { freeJobs, joinPool } from './build-jobs.mjs';
 
 describe('the pool of compile jobs', { skip: process.platform === 'win32' && 'no named pipes' }, () => {
   const inScratch = (run) => () => {
@@ -54,6 +54,15 @@ describe('the pool of compile jobs', { skip: process.platform === 'win32' && 'no
     assert.equal(readdirSync(directory).length, 2);
     assert.equal(takesAll(first), 5);
     first.leave();
+  }));
+
+  it('tells how many jobs are free and takes none of them', inScratch((directory) => {
+    assert.equal(freeJobs(directory), null);
+    const step = joinPool({ directory, jobs: 6, isNew: true });
+    assert.deepEqual([freeJobs(directory), freeJobs(directory)], [5, 5]);
+    takesAll(step);
+    assert.equal(freeJobs(directory), 0);
+    step.leave();
   }));
 
   it('is made where there is none yet', inScratch((directory) => {

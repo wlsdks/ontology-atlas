@@ -283,6 +283,10 @@ describe('room for one more', () => {
 });
 
 describe('listing holders', needsLockf, () => {
+  it('says how many compile jobs are free beside the compilers at work', () => {
+    assert.match(jobsLine({ free: 0, of: 5, compilers: 1 }), /0 of 5 shared compile jobs free, 1 compiler at work/);
+  });
+
   it('lists a live holder as held and one whose process is gone as stale', () => inScratch(async ({ directory, take }) => {
     const live = await take({ count: 1, holder: holder('test:contracts') });
     const gone = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' });

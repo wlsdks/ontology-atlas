@@ -31,6 +31,23 @@ function newestPipe(directory) {
 /** Opened for both, so that the pipe keeps its tokens while this process lives and neither end waits. */
 const open = (file) => openSync(file, constants.O_RDWR);
 
+/** macOS and Linux number the question "how many bytes wait here" differently. */
+const COUNT_WAITING = `my $n = pack("i", 0); ioctl(STDIN, ${process.platform === 'darwin' ? '0x4004667f' : '0x541b'}, $n) or exit 1; print unpack("i", $n)`;
+
+/**
+ * How many further jobs the newest pool has free, or null where none can be counted. Asked of a pipe opened
+ * for reading alone: macOS answers 0 to one that is opened for both, however many wait.
+ */
+export function freeJobs(directory) {
+  const pipe = newestPipe(directory);
+  if (pipe === null) return null;
+  const waiting = openSync(pipe, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const { status, stdout } = spawnSync('perl', ['-e', COUNT_WAITING], { stdio: [waiting, 'pipe', 'ignore'], encoding: 'utf8' });
+    return status === 0 ? Number(stdout) : null;
+  } finally { closeSync(waiting); }
+}
+
 /** Makes a full pool the newest; what uses an older one goes on with that. */
 function makePool(directory, jobs) {
   const pipe = `${newestOf(directory)}-${randomUUID()}`;

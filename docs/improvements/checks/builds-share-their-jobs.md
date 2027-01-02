@@ -53,10 +53,14 @@ An agent's build in an older checkout knows no pool and may start six compilers 
 build that was killed took its tokens with it, so the next step makes a new pool, and until the builds
 with the old pipe end both count.
 
-Each pool has a name of its own. At first a new one took the old one's name, and a measurement showed what
-that does: a step with several builds held the old pipe, another step made the new one and left, and a pipe
-that nobody holds open loses its tokens. The long step's next build opened the name, found no token and
-compiled one crate at a time for minutes. Nothing was wrong in its result, so no check could fail.
+Each pool has a name of its own. At first a new one took the old one's name. A step with several builds then
+held the old pipe while another step made the new one and left, and a pipe that nobody holds open loses its
+tokens: the long step's next build found none and went on with one job. That only made builds slow. Every
+result stayed right, so no check could catch it, and two reviews did not. We looked because one of our builds
+compiled one crate at a time for three minutes; whether this fault was the cause there is not proved. A test
+now takes the tokens after such a change. `pnpm heavy:who` says how many jobs are free and how many compilers
+work: none free and hardly a compiler is the sign. To count them we first asked a pipe opened for reading and
+writing, and macOS answers 0 to that even when five wait. Ask one opened for reading alone.
 
 The worst case is counted in
 [Development checks](../../DEVELOPMENT-CHECKS.md).
