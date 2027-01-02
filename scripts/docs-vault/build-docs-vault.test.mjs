@@ -21,6 +21,7 @@ import {
   resolveWikilinkTargetSlug,
   scanVaultDir,
   usage,
+  writeWhole,
 } from './build-docs-vault.mjs';
 import { addFrontmatterRelationBacklinks, groupBacklinksBySource } from './generator/backlinks.mjs';
 import { jsonOutputIssue } from './generator/freshness-check.mjs';
@@ -29,6 +30,24 @@ import { buildLocaleOverlay, sampleOverlays } from './generator/locale-overlay.m
 import { ROOT } from './generator/output-paths.mjs';
 
 describe('build-docs-vault script helpers', () => {
+  it('never shows a reader half a file while it writes', async () => {
+    const folder = await mkdtemp(path.join(os.tmpdir(), 'docs-vault-write-'));
+    const file = path.join(folder, 'content.json');
+    const text = JSON.stringify('x'.repeat(4_000_000));
+    try {
+      await writeWhole(file, text);
+      const sizes = new Set();
+      let isWriting = true;
+      const writing = (async () => { for (let at = 0; at < 8; at += 1) await writeWhole(file, text); isWriting = false; })();
+      while (isWriting) sizes.add((await stat(file)).size);
+      await writing;
+      assert.deepEqual([...sizes], [text.length]);
+      assert.deepEqual(readdirSync(folder), ['content.json']);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+
   it('parses check/help flags and rejects accidental writes from unknown args', () => {
     assert.deepEqual(parseArgs([]), { check: false });
     assert.deepEqual(parseArgs(['--check']), { check: true });

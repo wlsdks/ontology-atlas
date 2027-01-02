@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { isCommentOnlyChange, supportsCommentOnlyCheck } from '../lib/ci/comment-only-change.mjs';
 import {
   createLook, createPassStore, generatedFingerprint, passStoreDirectory, stepInputs, stepKey,
 } from '../lib/ci/check-passes.mjs';
-import { batchSteps, isGeneratorStep, orderSteps, takesHeavySlot } from '../lib/ci/check-steps.mjs';
+import { lanesOf } from '../lib/ci/check-lanes.mjs';
+import { batchSteps, isGeneratorStep, orderSteps, takesHeavySlot, usesManyCores } from '../lib/ci/check-steps.mjs';
 import { knownAgainst } from '../lib/ci/known-against-base.mjs';
 import { narrowToLocalRun } from '../lib/ci/local-run.mjs';
 import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/slow-steps.mjs';
@@ -101,6 +103,44 @@ export function branchRangePathsFromGit({
     base: `${baseRef}...HEAD`,
     paths: existingPaths(all, { cwd, exists }),
     deletedPaths: all.filter((path) => !exists(resolve(cwd, path))),
+  };
+}
+
+/**
+ * What a slice is compared with: the integration branch it grew from, as far as it took it in, else
+ * `origin/main`. Another slice that came in with it had its checks as it joined, and all of them run
+ * once more on the joined tree (`integration:pr`), so here only the slice's own changes are asked about.
+ */
+export function sliceBaseFromGit({ cwd = process.cwd(), spawn = spawnSync } = {}) {
+  const read = (...args) => {
+    const result = spawn('git', args, { cwd, encoding: 'utf-8' });
+    return result.status === 0 && typeof result.stdout === 'string' ? result.stdout.trim() : '';
+  };
+  const main = read('merge-base', 'origin/main', 'HEAD');
+  const head = read('rev-parse', 'HEAD');
+  if (!main || read('branch', '--show-current').startsWith('integration/')) return 'origin/main';
+  const shared = uniqueLines(read('for-each-ref', '--format=%(refname)', 'refs/heads/integration', 'refs/remotes/origin/integration'))
+    .map((ref) => read('merge-base', ref, 'HEAD'))
+    .filter((commit) => commit && commit !== main && commit !== head)
+    .filter((commit) => read('merge-base', main, commit) === main)
+    .map((commit) => ({ commit, own: Number(read('rev-list', '--count', `${commit}..HEAD`)) }));
+  return shared.sort((a, b) => a.own - b.own)[0]?.commit ?? 'origin/main';
+}
+
+/**
+ * The changes a run asks about when no path is named: the uncommitted ones, or the branch's where there
+ * are none. The checks of a slice stand for its whole branch, so a slice takes both.
+ */
+export function changesToCheck({ cwd = process.cwd(), spawn = spawnSync, slice = false } = {}) {
+  const open = { paths: changedPathsFromGit({ cwd, spawn }), deletedPaths: deletedPathsFromGit({ cwd, spawn }), scope: 'the working tree' };
+  const isClean = open.paths.length + open.deletedPaths.length === 0;
+  if (!slice && !isClean) return open;
+  const branch = branchRangePathsFromGit({ cwd, spawn, ...(slice ? { baseRef: sliceBaseFromGit({ cwd, spawn }) } : {}) });
+  if (branch.paths.length + branch.deletedPaths.length === 0) return open;
+  return {
+    paths: [...new Set([...branch.paths, ...open.paths])],
+    deletedPaths: [...new Set([...branch.deletedPaths, ...open.deletedPaths])],
+    scope: isClean ? branch.base : `${branch.base} and the working tree`,
   };
 }
 
@@ -295,6 +335,26 @@ export function withoutQuarantinedChecks(commands, registry) {
   return { commands: out, held };
 }
 
+const CRATE_TESTS = /^(cargo test --manifest-path src-tauri\/Cargo\.toml -p [a-z0-9_-]+)((?: --test [a-z0-9_]+)+)$/;
+
+/** The rows a run starts, in order. Commands of one crate are joined first: a row's slow step is read from its command. */
+export const plannedSteps = (commands, { scripts = {}, recentFailures } = {}) =>
+  orderSteps(splitEachFile(splitSlowSteps(collapseCrateTests(commands), scripts)), { recentFailures });
+
+/** Named tests of one crate in one command, so they wait for one place and not for one each. */
+export function collapseCrateTests(commands) {
+  const rows = new Map();
+  for (const row of commands) {
+    const [, crate, tests] = CRATE_TESTS.exec(row.command) ?? [];
+    const first = crate && rows.get(crate);
+    if (!first) rows.set(crate ?? row, { ...row, tests });
+    else first.tests += tests;
+  }
+  return [...rows].map(([crate, { tests, ...row }]) => (tests
+    ? { ...row, command: `${crate} ${[...new Set(tests.trim().split(/ (?=--test )/))].join(' ')}` }
+    : row));
+}
+
 /** A row of many test files as one row per file, so each keeps and reuses its own pass. */
 export function splitEachFile(commands) {
   return commands.flatMap((row) => (row.eachFile
@@ -443,7 +503,7 @@ function runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot = false 
 function runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fresh, env, say }) {
   if (entry.kind === 'single') {
     const [member] = entry.members;
-    const run = (command) => runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot: heavySlots && (takesHeavySlot(command) || member.tier === 3) });
+    const run = (command) => runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot: heavySlots && (takesHeavySlot(command) || usesManyCores(command) || member.tier === 3) });
     if (member.slow && store) return { report: null, ...runSlowStep(member, { root: cwd, env, store, fresh, run, say }) };
     for (const command of member.prepare ?? []) {
       const code = run(command);
@@ -458,7 +518,7 @@ function runEntry(entry, { cwd, spawn, heavySlots, silentLimit, store, fresh, en
       ? [`--maxWorkers=${BATCH_WORKERS}`, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`]
       : [`--test-concurrency=${BATCH_WORKERS}`, '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=junit', `--test-reporter-destination=${out}`];
     const command = [entry.prefix, ...entry.flags, ...extra, ...entry.files].join(' ');
-    const code = runCommandLine(command, { cwd, spawn, silentLimit });
+    const code = runCommandLine(command, { cwd, spawn, silentLimit, inHeavySlot: heavySlots });
     let text = null;
     try { text = readFileSync(out, 'utf8'); } catch { text = null; }
     const report = text === null ? null
@@ -526,7 +586,7 @@ export function runFocusedChecks({
   // A pull request and a release prove the whole change, so CI neither reads nor writes a record.
   if (env.CI && env.CI !== 'false') store = null;
   const recentFailures = store ? store.recentFailures() : new Set();
-  commands = orderSteps(splitEachFile(splitSlowSteps(commands, scripts)), { recentFailures });
+  commands = plannedSteps(commands, { scripts, recentFailures });
   const failures = [];
   const silenceNote = (command, code) =>
     silentLimit && code === SILENT_EXIT ? `  # ended after ${describeSilence(silentLimit(command))} without output` : '';
@@ -696,6 +756,28 @@ function recordPassedRun({ baseRev, checked, cwd, spawn }) {
   }
 }
 
+const LANES = fileURLToPath(new URL('../lib/ci/check-lanes.mjs', import.meta.url));
+
+/** Runs the generators first, since every check may read what they write, and then the rest in lanes. */
+function runSideBySide(commands, { cwd, fresh }) {
+  const options = { fresh, keepGoing: true };
+  const generators = commands.filter((row) => isGeneratorStep(row.command));
+  const code = generators.length > 0 ? runFocusedChecks({ commands: generators, cwd, ...options }) : 0;
+  const lanes = lanesOf(commands.filter((row) => !isGeneratorStep(row.command)), packageScripts(cwd));
+  if (code !== 0 || lanes.length === 0) return code;
+  if (lanes.length === 1) return runFocusedChecks({ commands: lanes[0], cwd, ...options });
+  const started = Date.now();
+  const folder = mkdtempSync(join(tmpdir(), 'atlas-lanes-'));
+  let ran;
+  try {
+    const plan = join(folder, 'lanes.json');
+    writeFileSync(plan, JSON.stringify(lanes.map((lane) => ({ ...options, commands: lane }))));
+    ran = spawnSync(process.execPath, [LANES, plan], { cwd, stdio: 'inherit' });
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+  process.stdout.write(`[focused-checks] ${lanes.length} lanes side by side took ${formatDuration((Date.now() - started) / 1000)}${ran.status === 0 ? '; every check passed' : '; what failed is listed above'}\n`);
+  return ran.status ?? 1;
+}
+
 const RUN_OPTIONS = ['--run', '--slice', '--wide', '--fresh', '--keep-going'];
 const ALSO_FLAG = '--also=';
 const DELETED_FLAG = '--deleted=';
@@ -721,7 +803,8 @@ export function runSuggestFocusedChecks({
   const slice = args.includes('--slice');
   const wide = args.includes('--wide');
   const fresh = args.includes('--fresh');
-  const keepGoing = args.includes('--keep-going');
+  // A session that learns of one failure a run comes back to the queue for each of them.
+  const keepGoing = slice || args.includes('--keep-going');
   const also = args.filter((arg) => arg.startsWith(ALSO_FLAG)).map((arg) => arg.slice(ALSO_FLAG.length).trim());
   const deletedArgs = args.filter((arg) => arg.startsWith(DELETED_FLAG)).map((arg) => arg.slice(DELETED_FLAG.length)).filter(Boolean);
   const pathArgs = args.filter((arg) => !RUN_OPTIONS.includes(arg) && !arg.startsWith(ALSO_FLAG) && !arg.startsWith(DELETED_FLAG));
@@ -731,23 +814,15 @@ export function runSuggestFocusedChecks({
       throw new Error(`unsupported option ${JSON.stringify(unsupported)}; use --run, --slice, --wide, --keep-going, --fresh, --also=<command>, --deleted=<path> or --help, or prefix a path with ./`);
     }
     if (also.some((command) => command === '')) throw new Error('--also needs a command, such as --also="pnpm knip"');
-    if (!run && (fresh || keepGoing || also.length > 0)) throw new Error('--keep-going, --fresh and --also apply to --run');
+    if (!run && (fresh || args.includes('--keep-going') || also.length > 0)) throw new Error('--keep-going, --fresh and --also apply to --run');
     const explicit = pathArgs.length > 0 || deletedArgs.length > 0;
     // Asked what a plan would need, a path may name a file nobody wrote yet. To run the checks, a path
     // without a file is a deleted one out of a list of changes, and a linter or a test run fails on it.
     const gone = run ? pathArgs.filter((path) => !exists(resolve(cwd, path))) : [];
-    let paths = explicit ? pathArgs.filter((path) => !gone.includes(path)) : changedPathsFromGit({ cwd, spawn });
-    let deletedPaths = explicit ? [...deletedArgs, ...gone] : deletedPathsFromGit({ cwd, spawn });
+    const { paths, deletedPaths, scope } = explicit
+      ? { paths: pathArgs.filter((path) => !gone.includes(path)), deletedPaths: [...deletedArgs, ...gone], scope: '' }
+      : changesToCheck({ cwd, spawn, slice });
     if (gone.length > 0) stdout.write(`[focused-checks] no such file, so read as deleted: ${gone.join(', ')}\n`);
-    let scope = explicit ? '' : 'the working tree';
-    if (!explicit && paths.length === 0 && deletedPaths.length === 0) {
-      const branch = branchRangePathsFromGit({ cwd, spawn });
-      if (branch.paths.length > 0 || branch.deletedPaths.length > 0) {
-        paths = branch.paths;
-        deletedPaths = branch.deletedPaths;
-        scope = branch.base;
-      }
-    }
     if (!explicit) stdout.write(hooksPathWarning({ cwd, spawn }));
     if (!explicit && !process.env.CI) stdout.write(formatWorktreeOverlaps(worktreeOverlaps({ cwd, spawn })));
     if (scope) stdout.write(`[focused-checks] scope: ${scope}\n`);
@@ -782,7 +857,10 @@ export function runSuggestFocusedChecks({
     const checked = !explicit && baseRev ? tryContentTree({ cwd, spawn }) : null;
     const extra = also.filter((command) => !suggestions.commands.some((row) => row.command === command));
     const commands = [...suggestions.commands, ...extra.map((command) => ({ command, reason: 'asked for with --also' }))];
-    const code = runFocusedChecks({ commands, cwd, stdout, spawn, fresh, keepGoing, siteDataRefusal, testReach });
+    const inLanes = keepGoing && !process.env.CI && spawn === spawnSync && stdout === process.stdout;
+    const code = inLanes
+      ? runSideBySide(commands, { cwd, fresh })
+      : runFocusedChecks({ commands, cwd, stdout, spawn, fresh, keepGoing, siteDataRefusal, testReach });
     if (code === 0 && checked) recordPassedRun({ baseRev, checked, cwd, spawn });
     return code;
   } catch (error) {
@@ -809,7 +887,8 @@ export function suggestFocusedChecksUsage() {
   pnpm checks:changed
   pnpm checks:changed -- <path...>
   pnpm checks:changed -- --run          # run every recommendation, stopping at the first failure
-  pnpm checks:changed -- --run --slice  # a parallel slice: everything but the slow and repo-wide checks
+  pnpm checks:changed -- --run --slice  # a parallel slice: its own changes since the integration branch, every failure in one run,
+                                        # everything but the slow and repo-wide checks
   pnpm checks:changed -- --run --wide   # every unit test the imports reach, every crate
   pnpm checks:changed -- --run --keep-going  # list every failure at the end; only a failed build ends it
   pnpm checks:changed -- --run --fresh  # ignore the records of steps that already passed
@@ -856,5 +935,7 @@ focused checks leave a concrete uncovered risk.`;
 }
 
 if (import.meta.main) {
-  process.exitCode = runSuggestFocusedChecks();
+  process.exitCode = process.argv[2] === '--lane'
+    ? runFocusedChecks(JSON.parse(readFileSync(process.argv[3], 'utf8'))[Number(process.argv[4])])
+    : runSuggestFocusedChecks();
 }
