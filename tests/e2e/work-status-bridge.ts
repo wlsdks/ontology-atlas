@@ -870,7 +870,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         const open = tasks.flatMap(({ terminals }) => terminals).filter(({ isRunning }) => isRunning).length;
         if (mostTerminals !== null && open >= mostTerminals) return { is: "refused", why: { is: "tooManyTerminals", most: mostTerminals } };
         const terminal = `again-${String(task)}`;
-        change(String(task), { terminals: [{ id: terminal, kind: "claude", isRunning: true, agent: { is: "running" } }], canContinue: false, cutOff: null, fromEarlierRun: null });
+        change(String(task), { terminals: [{ id: terminal, kind: "agent", isRunning: true, agent: { is: "running" } }], canContinue: false, cutOff: null, fromEarlierRun: null });
         return { is: "done", value: terminal };
       },
       started_work_open_terminal: ({ task }) => {
