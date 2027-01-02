@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { watch } from 'node:fs/promises';
 import { getPriority, tmpdir } from 'node:os';
@@ -142,18 +143,25 @@ describe('taking slots', needsLockf, () => {
 });
 
 describe('who goes next', needsLockf, () => {
-  const soon = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+  /** Starts what should wait, and resolves once it says that it does, with the promise of its turn in `turn`. */
+  const startsToWait = (start) => new Promise((resolve, reject) => {
+    let waits = false;
+    const turn = start(() => { waits = true; resolve({ turn }); });
+    turn.then(() => { if (!waits) reject(new Error('it did not wait')); }, reject);
+  });
+  const waitsForAPlace = (take, options) => startsToWait((onWait) => take({ ...options, onWait }));
+  const waitsToCompile = (env, options = {}) => startsToWait((says) => compileTurn({ name: 'cargo test', env, out: { write: says }, ...options }));
 
   it('lets waiters in by when they came', () => inScratch(async ({ take }) => {
     const first = await take({ count: 1, holder: holder('build') });
     const order = [];
-    const waiting = [];
+    const turns = [];
     for (const name of ['a', 'b', 'c']) {
-      waiting.push(take({ count: 1, holder: holder(name) }).then((lease) => { order.push(name); lease.release(); }));
-      await soon(20);
+      const { turn } = await waitsForAPlace(take, { count: 1, holder: holder(name) });
+      turns.push(turn.then((lease) => { order.push(name); lease.release(); }));
     }
     first.release();
-    await Promise.all(waiting);
+    await Promise.all(turns);
     assert.deepEqual(order, ['a', 'b', 'c']);
   }));
 
@@ -167,44 +175,45 @@ describe('who goes next', needsLockf, () => {
   it('starts a second step only once there is room, and the first always', () => inScratch(async ({ take }) => {
     let room = false;
     assert.equal((await take({ holder: holder('a'), room: () => room })).slot, 1);
-    assert.equal((await take({ holder: holder('b'), room: () => room, waitMs: 300 })).slot, null);
+    const { turn } = await waitsForAPlace(take, { holder: holder('b'), room: () => room });
     room = true;
-    assert.equal((await take({ holder: holder('b'), room: () => room })).slot, 2);
+    assert.equal((await turn).slot, 2);
   }));
 
   it('runs a step that measures time with no other, and with no Rust build', () => inScratch(async ({ directory, take }) => {
-    const env = leasing(directory);
     const beside = await take({ holder: holder('a') });
-    assert.equal((await take({ holder: holder('perf'), alone: true, waitMs: 300 })).slot, null);
+    const { turn: perf } = await waitsForAPlace(take, { holder: holder('perf'), alone: true });
     beside.release();
-    const alone = await take({ holder: holder('perf'), alone: true });
-    assert.equal((await take({ holder: holder('b'), waitMs: 300 })).slot, null);
-    const build = compileTurn({ name: 'cargo test', env, out: quiet });
-    assert.equal(await Promise.race([build.then(() => 'compiles'), soon(600).then(() => 'waits')]), 'waits');
+    const alone = await perf;
+    const { turn: next } = await waitsForAPlace(take, { holder: holder('b') });
+    const { turn: build } = await waitsToCompile(leasing(directory));
     alone.release();
+    await next;
     (await build).release();
   }));
 
   it('compiles one at a time, and gives the turn back before the tests run', () => inScratch(async ({ directory }) => {
     const env = leasing(directory);
     const one = await compileTurn({ name: 'cargo test', target: '/a/target', env, out: quiet });
-    const other = compileTurn({ name: 'cargo test', target: '/b/target', env, out: quiet });
-    assert.equal(await Promise.race([other.then(() => 'compiles'), soon(600).then(() => 'waits')]), 'waits');
+    const { turn: other } = await waitsToCompile(env, { target: '/b/target' });
     one.built();
     (await other).release();
-    const same = compileTurn({ name: 'cargo test', target: '/a/target', env, out: quiet });
-    assert.equal(await Promise.race([same.then(() => 'compiles'), soon(600).then(() => 'waits')]), 'waits', 'the programs of /a/target are still under test');
+    const { turn: same } = await waitsToCompile(env, { target: '/a/target', folderTellsMs: 20 });
     one.release();
     (await same).release();
   }));
 
-  it('leaves a checkout from before the places its whole step', () => inScratch(async ({ directory }) => {
-    const old = holdLock(path.join(directory, 'slot-0.lock'), { wait: false });
-    assert.equal(await old.ready, true);
-    const build = compileTurn({ name: 'cargo test', env: leasing(directory), out: quiet });
-    assert.equal(await Promise.race([build.then(() => 'compiles'), soon(600).then(() => 'waits')]), 'waits');
-    old.release();
+  it('leaves a checkout from before the places its whole step, and is not overtaken by the next one', () => inScratch(async ({ directory }) => {
+    const first = holdLock(path.join(directory, 'slot-0.lock'), { wait: false });
+    assert.equal(await first.ready, true);
+    const { turn: build } = await waitsToCompile(leasing(directory));
+    const old = holdLock(path.join(directory, 'slot-0.lock'), { wait: true });
+    await once(old.child, 'spawn');
+    first.release();
+    assert.equal(await Promise.race([build.then(() => 'the line'), old.ready.then(() => 'the old one')]), 'the line');
     (await build).release();
+    assert.equal(await old.ready, true);
+    old.release();
   }));
 });
 

@@ -173,22 +173,51 @@ function readHolder(directory, slot) {
 
 const nothing = (waitedMs) => ({ slot: null, waitedMs, release() {} });
 
-/** Waits in `line` until `choose` names a slot whose lock is free, and holds it. */
-async function takeInLine({ directory, line, holder, waitMs, onWait, choose }) {
+/** Takes the first of the slots `choose` names whose lock is free, each time it is asked. */
+const firstFree = (directory, choose) => ({
+  async attempt() {
+    for (const slot of choose()) {
+      const lock = holdLock(lockFile(directory, slot), { wait: false });
+      if (await lock.ready) return { slot, lock };
+    }
+    return null;
+  },
+  giveUp() {},
+});
+
+/**
+ * Waits for one slot in the system itself from the first time it is asked, so that a checkout from
+ * before the line, which waits there, is not let in before it again and again.
+ */
+function waitsFor(directory, slot) {
+  let lock = null;
+  let isHeld = false;
+  return {
+    async attempt() {
+      if (!lock) {
+        lock = holdLock(lockFile(directory, slot), { wait: true });
+        lock.ready.then((held) => { isHeld = held; });
+      }
+      await new Promise((resolve) => { setTimeout(resolve, 20); });
+      return isHeld ? { slot, lock } : null;
+    },
+    giveUp: () => lock?.release(),
+  };
+}
+
+/** Waits in `line` until `way` gives a slot, and holds it. */
+async function takeInLine({ directory, line, holder, waitMs, onWait, way }) {
   mkdirSync(directory, { recursive: true });
   const started = Date.now();
   const taken = await inLine({
     directory, line, waitMs,
     onWait: (wait) => onWait(listHolders({ directory }), wait),
-    async attempt() {
-      for (const slot of choose()) {
-        const lock = holdLock(lockFile(directory, slot), { wait: false });
-        if (await lock.ready) return { slot, lock };
-      }
-      return null;
-    },
+    attempt: way.attempt,
   });
-  if (!taken) return nothing(Date.now() - started);
+  if (!taken) {
+    way.giveUp();
+    return nothing(Date.now() - started);
+  }
   const record = { ...holder, startedAt: new Date().toISOString() };
   writeHolder(directory, taken.slot, record);
   return {
@@ -202,7 +231,7 @@ async function takeInLine({ directory, line, holder, waitMs, onWait, choose }) {
 }
 
 /** The one turn to compile Rust, which a checkout from before the places also takes for a whole step. */
-const takeBuildSlot = (options) => takeInLine({ ...options, line: 'build', choose: () => [BUILD_SLOT] });
+const takeBuildSlot = (options) => takeInLine({ ...options, line: 'build', way: waitsFor(options.directory, BUILD_SLOT) });
 
 /**
  * Takes a place for one heavy step, in the order the steps came: at once when no other is at work, else
@@ -216,13 +245,13 @@ export async function acquireSlot({
   const places = Array.from({ length: count }, (_, at) => BUILD_SLOT + 1 + at);
   const place = await takeInLine({
     directory, line: 'steps', holder: { ...holder, alone }, waitMs, onWait,
-    choose() {
+    way: firstFree(directory, () => {
       const atWork = new Map(places.map((slot) => [slot, readHolder(directory, slot)]).filter(([, one]) => one && processAlive(one.pid)));
       const others = [...atWork.values()];
       if (others.length > 0 && (alone || others.some((one) => one.alone))) return [];
       if (others.length > 0 && !room(others.map((one) => Date.parse(one.startedAt)))) return [];
       return places.filter((slot) => !atWork.has(slot));
-    },
+    }),
   });
   if (!alone || place.slot === null) return place;
   const build = await takeBuildSlot({ directory, holder, waitMs: Math.max(0, waitMs - place.waitedMs), onWait });
@@ -238,14 +267,14 @@ export async function acquireSlot({
  * checkouts that share one would test each other's programs. The folder stays until `release`, the turn
  * until `built`.
  */
-export async function compileTurn({ name, target, env = process.env, cwd = process.cwd(), out = process.stderr, lockf = hasLockf }) {
+export async function compileTurn({ name, target, env = process.env, cwd = process.cwd(), out = process.stderr, lockf = hasLockf, folderTellsMs = FOLDER_TELLS_MS }) {
   if (env.CI || !lockf()) return { built() {}, release() {} };
   const directory = slotDirectory(env);
   mkdirSync(directory, { recursive: true });
   const waitMs = waitLimit(env);
   const started = Date.now();
   const folder = target ? holdLock(path.join(directory, `folder-${createHash('sha256').update(target).digest('hex').slice(0, 16)}.lock`), { wait: Math.ceil(waitMs / 1000) }) : null;
-  const telling = setInterval(() => out.write(`[heavy-slots] ${name} waits for another checkout to leave ${path.basename(path.dirname(target))}/${path.basename(target)}.\n`), FOLDER_TELLS_MS);
+  const telling = setInterval(() => out.write(`[heavy-slots] ${name} waits for another checkout to leave ${path.basename(path.dirname(target))}/${path.basename(target)}.\n`), folderTellsMs);
   await folder?.ready;
   clearInterval(telling);
   const turn = await takeBuildSlot({
