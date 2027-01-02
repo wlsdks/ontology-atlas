@@ -50,8 +50,8 @@ asked about the first. Mail programs put the inbox on top, so we tried the same 
 readers. It made no difference. With the new order, 6 of 6 readers in English and 6 of 6 in Korean still said that
 Agents holds the same thing, exactly as with the old order.
 
-We left the menu as it was, and gave the two pages links to each other on 20 December (#4818). The readers were a
-language model that read the menu as text. We have not asked developers.
+We left the menu as it was, and on 20 December linked the Agents page to Needs input (#4818), which already had a
+link back. The readers were a language model that read the menu as text. We have not asked developers.
 
 ## Why we asked
 
@@ -103,9 +103,9 @@ for changes that wait for approval.
 ## What we changed
 
 The order of the menu stayed. Since the place made no difference, we take the confusion to come from what the two
-names mean, and the next change therefore let the pages point at each other. On the Agents page, the number of
-waiting sessions read "Needs input N" and opened the other page. There, the state on each waiting card opened its
-session on the Agents page.
+names mean, and the next change therefore linked the pages (#4818). On the Agents page, the number of waiting
+sessions carried the words "needs input" and opened the other page, and so did the state on each waiting card. On
+the Needs input page, a waiting session already had a link back to Agents.
 
 ## What this does not show
 

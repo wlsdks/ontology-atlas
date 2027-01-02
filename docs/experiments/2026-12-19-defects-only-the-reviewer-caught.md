@@ -101,9 +101,9 @@ commit.
 With the fix (72a0001fd1), a hidden tab did not count as the one on screen any more. A test held this, and it failed
 when the fix was taken out.
 
-In CI, the plan then worked out the need for the helper program from what a check runs (ce49703f15). Since
-e3f07fc119, five days later, one job prepares the program for every run that has checks to do. We tried the new rule
-on 5 cases. The pattern that never finished was replaced by a test of each file name alone (425583536d).
+In CI, the plan then worked out the need for the helper program from what a check runs (ce49703f15). We tried the
+new rule on 5 cases. Since e3f07fc119, five days later, one job prepares the program for every run that has checks
+to do. The pattern that never finished was replaced by a test of each file name alone (425583536d).
 
 ## What this does not show
 

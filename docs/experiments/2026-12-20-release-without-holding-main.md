@@ -82,9 +82,9 @@ The maintainer wanted several small releases a day, and `main` never blocked.
 ## How we tested
 
 **The planned change.** A release may be built from any commit that `main` has had, if CI passed on it. Exactly that
-commit is built, and the block on merging is deleted. At a6f6c6c4ce, our merge command also repeats failed CI jobs
-of any kind. After the change it repeats only those that failed for a fault of the CI itself, such as a cancelled
-job or a missing machine, and never a failed test or lint.
+commit is built, and the block on merging is deleted. At a6f6c6c4ce, our merge command also repeats failed CI jobs,
+those with a failed test among them. After the change it repeats only those that failed for a fault of the CI
+itself, such as a cancelled job or a missing machine, and never a failed test or lint.
 
 **The comparison.** We take the first 3 days, in UTC, after the change lands, and compare them with the figures
 below, from before it.

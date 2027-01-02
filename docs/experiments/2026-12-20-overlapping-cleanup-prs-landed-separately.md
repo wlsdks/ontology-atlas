@@ -57,8 +57,8 @@ although every two of them shared 6 to 17 files. We wanted to know what that cos
 of the merge queue twice. It took five commits to resolve 14 conflicted files and two smaller clashes by hand, and
 CI had used 157.6 minutes of machine time before two of the three landed.
 
-A written rule already said to join such work on one branch first. We followed it again, and nothing enforced it.
-This was one incident, and what a joined branch would have saved is only an estimate.
+A written rule already said to join such work on one branch first. We set out to follow it again, and nothing
+enforced it. This was one incident, and what a joined branch would have saved is only an estimate.
 
 ## Why we asked
 

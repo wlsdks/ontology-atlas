@@ -143,10 +143,10 @@ In titles on GitHub, the English word in Korean letters is more common than the 
 
 On 2026-12-20 the setup became the first tab of Harness when a codebase is open, and every pointer to it said "Agent
 setup" (decision 31719ca2). The page of running agents was called Agents, and the page of decisions that wait for
-the person was called Needs input (decision 3c3c2560). The setup went back to Agents the next day, because a
-developer had looked for it there first (decision efb93f30). Needs input later became "Needs you" (decision
-6dbe4b61). In Korean, the app took over the developers' words for the kinds of things on the map and for Review
-(decision 420f0dea).
+the person was called Needs input (decision 3c3c2560). The setup went back to Agents the next day, because the
+maintainer, a developer too, had looked for it there first and ruled that it does not belong to Harness (decision
+efb93f30). Needs input later became "Needs you" (decision 6dbe4b61). In Korean, the app took over the developers'
+words for the kinds of things on the map and for Review (decision 420f0dea).
 
 ## What this does not show
 
@@ -166,9 +166,9 @@ The first menu test had the options A, B and the old menu, the second A1, A2 and
 A2 (101), and the menu with about 10 of 12 was B1. The menu tests added `--setting-sources ""` to the command, which
 keeps our settings out.
 
-The same test also tried names for the page that was then called Needs input. Every reader of those named Agents as
-holding the same thing, as a [later test](2026-12-20-needs-input-rail-order-check.md) says. Decision 3c3c2560 gives
-this as 18 of 18. The first version of this post did not hold that figure, and we have not traced it.
+The same test also tried names for the page that was named Needs input after it. Every reader of those named Agents
+as holding the same thing, as a [later test](2026-12-20-needs-input-rail-order-check.md) says. Decision 3c3c2560
+gives this as 18 of 18. The first version of this post did not hold that figure, and we have not traced it.
 
 For the Korean word for a capability, the Korean documentation of a large software maker uses the plain word for a
 feature. Three Korean sites and one search statistic gave us no counts.

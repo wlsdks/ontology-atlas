@@ -85,7 +85,7 @@ environment:
 
 Reviews kept finding the same kind of escape from a sandbox we had built for AI agents. We asked whether one guarded
 place for all risky file access works better than a guard for each escape, without more code or slower checks. By
-our rules, it does not. The code grew from 2,000 to 2,502 lines, and the next review found one more. The
+our rules, it does not. The code grew from 2,000 to 2,502 lines, and the next review found one more such escape. The
 limit on size was later judged poor, so the verdict rests on the escape.
 
 The new version did stop all 36 attacks that we planted, where the old one stopped 33, but they came from its own
