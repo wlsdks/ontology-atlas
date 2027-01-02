@@ -112,7 +112,6 @@ src/views/teach-ai/model/use-teach-folder.ts
 src/views/teach-ai/ui/teach-parts.tsx
 src/views/teach-ai/ui/use-run-failure.ts
 src/views/work-status/model/work/project-desk.ts
-src/views/work-status/model/work/work-desk.ts
 src/views/work-status/ui/work/TaskStage.tsx
 src/views/work-status/ui/work/WorkRowItem.tsx
 src/views/work-status/ui/work/board/BoardPanel.tsx
@@ -153,7 +152,6 @@ src/widgets/status-bar/ui/StatusBar.tsx
 src/widgets/status-bar/ui/UsagePanel.tsx
 src/widgets/vault-agent-panel/ui/AgentChooseConnection.tsx
 src/widgets/work-monitor/model/tasks/goes-on-here.ts
-src/widgets/work-monitor/model/tasks/task-terminals.ts
 src/widgets/work-monitor/model/tasks/work-rows.ts
 src/widgets/work-monitor/model/use-arriving-session.ts
 src/widgets/work-monitor/ui/WorkStatusReads.tsx
