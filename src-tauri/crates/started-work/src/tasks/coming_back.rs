@@ -542,7 +542,7 @@ impl Task {
         line.rules.clone_from(&self.runs_with.rules);
         if self.is_agent_opened {
             line.conversations = std::iter::once(self.session).chain(self.spare).collect();
-            line.named = self.named;
+            line.named.clone_from(&self.named);
         }
         line.started_at = self.started_at;
         line.has_begun = self.has_begun;

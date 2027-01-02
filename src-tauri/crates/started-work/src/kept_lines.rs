@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use agent_accounts::Account;
+use agent_talk::{KeptSession, SessionName};
 use confined_files::{
     ProbeFolder, StoredError, StoredRecord, prune_set_aside, read_stored, remove_copies_of,
     remove_left_temporaries, remove_stored, replace_stored,
@@ -36,6 +37,39 @@ pub(crate) enum WithoutALine {
 pub(crate) enum Saved {
     Written,
     NoLine,
+}
+
+/// A conversation as the agent that began it told of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct NamedByAgent {
+    pub(crate) id: Uuid,
+    /// Where the agent said that it keeps it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) file: Option<PathBuf>,
+}
+
+impl NamedByAgent {
+    pub(crate) fn of(session: &KeptSession) -> Option<Self> {
+        Some(Self {
+            id: session.name.as_str().parse().ok()?,
+            file: session.file.clone(),
+        })
+    }
+
+    /// A report may name a conversation without its file, which an earlier one told.
+    pub(crate) fn tells_more_than(&self, known: Option<&Self>) -> bool {
+        known.is_none_or(|known| {
+            known.id != self.id || (self.file.is_some() && known.file != self.file)
+        })
+    }
+
+    pub(crate) fn session(&self) -> Option<KeptSession> {
+        Some(KeptSession {
+            name: SessionName::read(&self.id.to_string())?,
+            file: self.file.clone(),
+        })
+    }
 }
 
 /// A build that means something else by a field writes a larger one than the last of these.
@@ -88,7 +122,7 @@ pub(crate) struct KeptLine {
     pub(crate) conversations: Vec<Uuid>,
     /// What its agent named its conversation, where it names them itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) named: Option<Uuid>,
+    pub(crate) named: Option<NamedByAgent>,
     pub(crate) started_at: i64,
     /// Claude Code's own file of a conversation was seen. Absent it is not known, as in a line of a build
     /// without this field: it does not say that none began, and nothing is refused for it.
@@ -180,7 +214,7 @@ impl KeptLine {
     pub(crate) fn over(mut self, standing: Self) -> Self {
         self.later = standing.later;
         self.has_begun |= standing.has_begun;
-        self.named = self.named.or(standing.named);
+        self.named = self.named.or_else(|| standing.named.clone());
         self.report_asked |= standing.report_asked;
         self.last_turn = AsKept::newer(self.last_turn, standing.last_turn);
         self.what_came = AsKept::newer(self.what_came, standing.what_came);

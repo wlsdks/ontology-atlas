@@ -22,6 +22,7 @@ use act_door::{
 };
 use agent_accounts::Accounts;
 use agent_programs::CLAUDE_WITH_A_LINE;
+use agent_programs::CODEX_WITH_HOOKS;
 use atlas_contract::{Act, Budget};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -214,6 +215,47 @@ impl Desk {
     /// Where Claude Code keeps the conversation of the task.
     pub(crate) fn kept_talk(&self) -> PathBuf {
         kept_talk(&self.root)
+    }
+
+    /// A task that Codex works on, whose stand-in the person trusts. It has each of `reports` told, where one that
+    /// `keeps` a line has Codex write that into its own file.
+    pub(super) fn on_codex(reports: &[Value]) -> (Self, Uuid) {
+        let desk = Self::resting(STAND_IN, &[]);
+        let home = desk.root.join("home");
+        let codex = home.join("bin/codex");
+        fs::write(&codex, CODEX_WITH_HOOKS).unwrap();
+        fs::set_permissions(&codex, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::write(home.join("answers"), "trust").unwrap();
+        desk.codex_tells(reports);
+        let ask = started_work::Ask {
+            id: Uuid::new_v4(),
+            repository: desk.root.join("shop"),
+            message: "one".into(),
+            branch: None,
+            own: started_work::ForThisTask {
+                program: Some(&agent_programs::Codex),
+                ..started_work::ForThisTask::default()
+            },
+            conversation: None,
+            report: started_work::ReportAsked::No,
+            ticket: None,
+            account: agent_accounts::AccountId::Terminal.into(),
+            size: Size { cols: 80, rows: 24 },
+        };
+        let turns = act_door::Turns::shared_with_nobody();
+        match desk.reads.work.start(&turns, &ask) {
+            started_work::StartAnswer::Started { task } => (desk, task.id),
+            other => unreachable!("{other:?}"),
+        }
+    }
+
+    pub(super) fn codex_tells(&self, reports: &[Value]) {
+        let lines: String = reports.iter().map(|one| format!("{one}\n")).collect();
+        fs::write(self.root.join("home/reports"), lines).unwrap();
+    }
+
+    pub(super) fn home(&self) -> PathBuf {
+        self.root.join("home")
     }
 
     /// A task of an earlier run of Atlas, whose agent would have each of `reports` told.

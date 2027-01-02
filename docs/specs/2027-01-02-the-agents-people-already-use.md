@@ -81,3 +81,8 @@ with a question, and the owner hears of it before slice 4 is drawn.
   folder. Slice 4 says so on the page before the press.
 - 2027-01-02, slice 2, models: where the person's settings name a model their account lacks, a task begins with
   another one their Codex offers, as a chat does. Asking takes up to eight seconds, and End works meanwhile.
+- 2027-01-02, slice 3, the limit of slice 2 is gone for most: where no hook told the name, Atlas finds the
+  conversation in Codex's own files, by the task's folder and start, as the person continues the task or opens
+  it. Orca finds its sessions that way too. A new conversation begins only where Codex kept none, or keeps them
+  in a folder the person moved with `CODEX_HOME`. What stays unknown without hooks is what happens while it
+  runs: its questions, its end and its tests.

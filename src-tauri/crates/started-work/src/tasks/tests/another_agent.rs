@@ -14,6 +14,8 @@ use crate::{LostLine, NamesModels, WhyLost};
 /// What the stand-in names its conversation.
 const NAMED: &str = "0199a2f3-0000-7000-8000-000000000001";
 
+const CODEXS_FILE: &str = "rollout-2026-12-27T10-00-00-0199a2f3-0000-7000-8000-000000000001.jsonl";
+
 /// Notes how it was called, and goes on until Enter.
 const NOTES_ITS_CALL: &str = r#"#!/bin/sh
 echo "$*" >> "$HOME/said/calls"
@@ -90,6 +92,27 @@ impl Desk {
         until(|| named() == NAMED, || format!("named {}", named()));
     }
 
+    /// The name of the file its agent keeps its conversation in.
+    #[track_caller]
+    fn file_it_named(&self, id: Uuid) -> String {
+        let named = self.work.conversation_it_named(id).unwrap();
+        assert_eq!(named.name.as_str(), NAMED);
+        let file = named.file.unwrap();
+        file.file_name().unwrap().to_str().unwrap().to_owned()
+    }
+
+    /// A task of an earlier run, whose agent ran without Atlas's hooks and so told nothing.
+    fn resting_untold(&mut self) -> Uuid {
+        fs::write(self.at("home/answers"), "no").unwrap();
+        let task = self.started_with(&Codex, "fix login");
+        self.wait_for_agent(task.id, Agent::Running);
+        until(|| self.at("home/ready").exists(), || "it runs".into());
+        assert_ne!(self.row(task.id).session.to_string(), NAMED);
+        self.restart();
+        fs::remove_file(self.at("home/seen")).unwrap();
+        self.work.list().unwrap().remove(0).id
+    }
+
     fn line_named_by(&self, first: Uuid) -> Value {
         let line = self.at(&format!("home/kept/{first}.json"));
         serde_json::from_slice(&fs::read(line).unwrap()).unwrap()
@@ -106,7 +129,7 @@ fn a_task_on_codex_goes_on_with_the_conversation_codex_named_also_after_a_restar
     let line = || desk.line_named_by(task.session);
     until(|| line()["lastTurn"].is_object(), || line().to_string());
     assert_eq!(
-        [&line()["tool"], &line()["format"], &line()["named"]],
+        [&line()["tool"], &line()["format"], &line()["named"]["id"]],
         [&json!("codex"), &json!(3), &json!(NAMED)]
     );
 
@@ -118,6 +141,7 @@ fn a_task_on_codex_goes_on_with_the_conversation_codex_named_also_after_a_restar
         ("codex", NAMED.into())
     );
     assert!(row.can_continue && !row.holds_message);
+    assert_eq!(desk.file_it_named(row.id), CODEXS_FILE);
     fs::remove_file(desk.at("home/seen")).unwrap();
     desk.work.continue_with(row.id, "and then?", SIZE).unwrap();
     until(|| !desk.args_of_codex().is_empty(), || "it goes on".into());
@@ -148,7 +172,7 @@ fn where_codex_does_not_find_the_conversation_the_next_one_is_the_tasks() {
     until(|| now() == another, now);
     // The row has it first, and the line right after.
     let line = || desk.line_named_by(task.session);
-    until(|| line()["named"] == another, || line().to_string());
+    until(|| line()["named"]["id"] == another, || line().to_string());
 }
 
 /// `/new` in the same terminal begins one that is not the task's, as with Claude Code.
@@ -165,20 +189,50 @@ fn a_second_conversation_in_the_same_terminal_is_not_the_tasks() {
     }
 }
 
+#[test]
+fn a_report_without_the_file_forgets_none_that_was_told() {
+    let mut desk = Desk::with_codex();
+    let task = desk.started_with(&Codex, "fix login");
+    desk.wait_for_name(task.id);
+    let line = || desk.line_named_by(task.session);
+    until(
+        || line()["named"]["file"].is_string(),
+        || line().to_string(),
+    );
+    let ear = agent_of(&desk, task.id);
+    let named = goes_on_as(1, NAMED.parse().unwrap());
+    ear.hear("t", vec![named], Instant::now());
+    assert_eq!(desk.file_it_named(task.id), CODEXS_FILE);
+    desk.restart();
+    desk.work.list().unwrap();
+    assert_eq!(desk.file_it_named(task.id), CODEXS_FILE);
+}
+
 /// None can be gone on with before it was named, and a made-up name would open nothing.
 #[test]
-fn a_conversation_that_was_never_named_is_begun_anew() {
+fn a_conversation_that_nobody_can_name_is_begun_anew() {
     let mut desk = Desk::with_codex();
-    fs::write(desk.at("home/answers"), "no").unwrap();
-    let task = desk.started_with(&Codex, "fix login");
-    desk.wait_for_agent(task.id, Agent::Running);
-    until(|| desk.at("home/ready").exists(), || "it runs".into());
-    desk.restart();
-    let row = desk.work.list().unwrap().remove(0);
-    fs::remove_file(desk.at("home/seen")).unwrap();
-    desk.work.continue_with(row.id, "", SIZE).unwrap();
+    let task = desk.resting_untold();
+    fs::remove_dir_all(desk.at("home/.codex/sessions")).unwrap();
+    assert_eq!(desk.work.conversation_it_named(task), None);
+    desk.work.continue_with(task, "", SIZE).unwrap();
     until(|| desk.at("home/seen").exists(), || "it begins".into());
     assert_eq!(desk.args_of_codex(), Vec::<String>::new());
+}
+
+#[test]
+fn a_conversation_that_codex_told_nothing_of_is_found_in_its_own_files() {
+    let mut desk = Desk::with_codex();
+    let task = desk.resting_untold();
+    desk.work.continue_with(task, "and then?", SIZE).unwrap();
+    until(|| !desk.args_of_codex().is_empty(), || "it goes on".into());
+    assert_eq!(desk.args_of_codex(), ["resume", NAMED, "--", "and then?"]);
+    assert_eq!(desk.file_it_named(task), CODEXS_FILE);
+
+    desk.restart();
+    fs::remove_dir_all(desk.at("home/.codex/sessions")).unwrap();
+    let row = desk.work.list().unwrap().remove(0);
+    assert_eq!(row.session.to_string(), NAMED, "it is not looked for again");
 }
 
 #[test]

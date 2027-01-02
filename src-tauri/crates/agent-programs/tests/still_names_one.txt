@@ -31,7 +31,6 @@ src-tauri/src/app_shell/hand_control/words.rs
 src-tauri/src/app_shell/plan_use/panel_reading.rs
 src-tauri/src/app_shell/terminal.rs
 src-tauri/src/app_shell/tray/rows.rs
-src-tauri/src/compositions/agent_changes/watch.rs
 src-tauri/src/compositions/plans_used.rs
 src-tauri/src/compositions/task_asks/codex_models.rs
 src-tauri/src/compositions/task_asks/found_again.rs
