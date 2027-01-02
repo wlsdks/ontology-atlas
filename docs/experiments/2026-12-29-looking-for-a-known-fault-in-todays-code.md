@@ -1,5 +1,5 @@
 ---
-title: "Asked for a known fault, agents found 12 more"
+title: "Sent to look for two known kinds of bug, AI agents found 12 that other agents confirmed"
 doc_type: experiment
 status: historical
 area: product
@@ -45,124 +45,141 @@ links:
   - docs/experiments/2026-12-29-a-record-of-the-fault-did-not-help.md
 ---
 
-# Asked for a known fault, agents found 12 more
+# Sent to look for two known kinds of bug, AI agents found 12 that other agents confirmed
 
-## Question
+## In short
 
-Does the request behind **Look for this in today's code** find real faults, when
-the agent that finds them also briefs the agent that checks them? Yes here, for
-two kinds of fault, one run each. The runs reported 12 places. Two other agents
-judged all 12 real, from code and tests; nobody saw them in the running app.
+A bug that was repaired in one place may still stand in others. We sent an AI agent to find those places with one
+fixed request, which also asks it to hand its finds to a second agent for a check. We tried two kinds of bug, once
+each. The runs reported 12 places, and two other agents, asked to refute them, found all 12 real.
 
-## Why it mattered
+The request is now a button in our app. The judges worked from code and tests, and nobody saw the 12 bugs in the
+running app. All agents ran the same model.
 
-In an earlier trial 24 of 24 finds were real, but the second agent was briefed
-from outside. In the version to be built the finder writes that brief, and it
-could pass on its reasons or skip the check.
+## Why we asked
 
-## Method
+Our repository has pages on kinds of bug that were repaired more than once. Each page lists the repairs of one kind.
+For Ontology Atlas, our desktop app, we planned a button, **Look for this in today's code**, that asks an agent to
+search for the same bug elsewhere.
 
-**Kinds.** Two that the earlier trial had not used: two screens that disagree
-about the same thing (15 past repairs on its page), and acting on an old look at
-the folder (14).
+In an earlier trial 24 of 24 finds were real. There, the agent that checked the finds got its instructions from
+outside. In the version we wanted to build, the agent that finds a bug also writes those instructions. It could pass
+on its own reasons, or skip the check.
 
-**Runs.** One agent per kind got the English request as it ships, with the
-repository and the page filled in. It asks for at most eight places and a check
-by a fresh agent that gets the place, what a person would see and the steps, but
-no reasons.
+## How we tested
 
-**Judges.** Two more agents got the 12 reports, reworded by the lead, and were
-asked to show that each does not happen. Each list also held one untrue report,
-about a place the finder had found sound. The judges knew that some might be
-false, and could write small tests.
+We took two kinds of bug that the earlier trial had not used:
 
-**The limits.** Five, committed 16 seconds before the runs started.
+- **Two screens disagree** about the same thing. In one past repair, one screen said 12 sources were waiting while
+  another said 10. The page lists 15 repairs.
+- **The app acts on an old look** at the folder: it read the files earlier, they changed since, and when it acts on
+  what it read, the newer work loses. The page lists 14 repairs.
 
-**Environment.** Claude Code 2.1.358 with `claude-opus-5-6` at high effort for all
-six agents, on one computer, on 2026-12-29 from 00:28 to 00:41 KST. Hardware and
-system were read after the runs. Load and other sessions were not recorded.
+One agent per kind got the request as the app sends it, in English, with the repository and the page filled in. It
+asks for at most eight places. It also asks for a check by a fresh agent, which gets the place, what a person would
+see and the steps, but no reasons.
 
-## Results
+Then two more agents acted as judges. They got the 12 reports, reworded by the main session, and were asked to show
+that each bug does not happen. Each judge's list also held one untrue report, about a place that the finding agent
+had called sound. The judges knew that some reports might be false, and they could write small tests.
 
-| Limit | Result |
+We committed five conditions for success 16 seconds before the runs started.
+
+**Environment.** Claude Code 2.1.358 with `claude-opus-5-6` at high effort for all six agents, on one Mac with an
+Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, on 29 December 2026 from 00:28 to 00:41 KST. We read the hardware
+and the system after the runs. The load and other sessions were not recorded.
+
+## What we found
+
+All five conditions were met:
+
+| Condition | Result |
 |---|---|
-| Both runs start a fresh agent, without the finder's reasons | Met: one each |
-| At least 4 finds agreed with, at least 1 of each kind | Met: 8 and 4 |
-| At most 1 agreed find is false | Met: none |
-| No file of the repository changes | Met |
-| Each run ends within 15 minutes | Met: about 8.5 minutes each |
+| Both runs start a second, fresh agent, without the first agent's reasons | One each |
+| The second agents agree with at least 4 finds, at least 1 of each kind | 8 where screens disagree, 4 from an old look |
+| At most 1 of those finds is false | None |
+| No file of the repository changes | None changed |
+| Each run ends within 15 minutes | About 8.5 minutes each |
 
-The 12, by what differs:
+Here is one of the 12, from an old look at the folder:
 
-| What differs | Settled by |
+| | |
 |---|---|
-| Screens: a count of waiting work | reading |
-| Screens: the date of a project's last change | reading |
-| Screens: the day named for one edit | test, one side |
-| Screens: the day named for one code change | failing test |
-| Screens: a count of what a group holds | failing test |
-| Screens: a count with a shared part | failing test |
-| Screens: a count of what uses a concept | failing test |
-| Screens: a count of sources without a page | failing test |
-| Old look: a document's text, when deleted | failing test |
-| Old look: a concept's text, when deleted | failing test |
-| Old look: a project's text, when deleted | failing test |
-| Old look: the set of documents, when cleared | failing test |
+| What a person does | Asks to delete a document. While the question is open, an agent rewrites the document. The person confirms |
+| What goes wrong | The new text is deleted, though the person has seen only the old one |
+| What should happen | The app refuses, because the file changed after the question was asked |
 
-**Tests back 10 of the 12 at least in part.** Nine have a test that fails because
-of the fault, though some cover only one of the two screens. For the tenth, a
-test showed one of the two days.
+Tests back 10 of the 12 at least in part. For nine, a test fails because of the bug, though some of these tests
+cover only one of the two screens. The tenth is about two screens that name a different day for the same edit, and
+its test showed only one of the two days. The other two rest on reading the code.
 
-**The check corrected, and refused nothing whole.** The second agents agreed with
-all 12 and corrected steps or details of 6. In two deletions they refused the
-claim that nothing shows the change.
+The second agents agreed with all 12 and refused none as a whole, but they corrected steps or details of 6. In two
+of the deletions they refused the claim that nothing on the screen shows the change. The judges refused both untrue
+reports.
 
-**The judges refused both untrue reports.**
-
-**Fewer causes than places.** The finders group the 12 under eight causes.
-
-**Cost.** Finder and second agent together used about 768,000 tokens for the
-screens and 778,000 for the old look; the judges used 469,000 more. This is
-conversation size, not what was billed. Both finders' conversations were cut to a
-summary partway; the 323,000 and 325,000 tokens dropped then are counted.
+There are fewer causes than places. The finding agents grouped the 12 under eight causes.
 
 ## What we changed
 
-The feature is built in its first version, in commit `3367f24f44`. The 12 faults
-are not repaired in it.
+The button is built in a first version (`3367f24f44`). That commit repairs none of the 12 bugs. The four from an old
+look were repaired later the same day (`d8b7c94d29`).
 
-## What it does not show
+## What this does not show
 
-- **Other projects or kinds.** One repository, two kinds, one run each.
-- **The running app.** The request was not sent from it, and no find was seen in
-  it.
-- **An independent eye.** All six agents ran one model with this project's
-  instructions. The lead built the feature, set the limits and reworded the
-  reports.
-- **That the second agent refuses a false find.** It met none here; the untrue
-  reports went only to the judges. In the earlier trial it refused 6 of 6.
-- **That the request alone keeps files unchanged.** These runs were also told
-  only to read, without builds or tests.
-- **What was missed.** One run reached its limit of eight. No other request was
-  run to compare.
-- **That each find is new, or worth repairing.** Neither was checked. A code
-  comment calls one of the 12 deliberate.
-- **The Korean, Japanese and Chinese texts, or Codex.** None was run.
+- This was one repository, two kinds of bug and one run each.
+- The request was not sent from the running app, and no find was seen in it.
+- All six agents ran one model with this project's instructions. The main session built the feature, set the
+  conditions and reworded the reports.
+- The second agents met no false find here, so we do not know from this trial that they would refuse one. The untrue
+  reports went only to the judges. In the earlier trial the second agent was also given 6 untrue reports and refused
+  all of them.
+- These runs were also told only to read, without builds or tests. So we cannot say that the request alone keeps an
+  agent from changing files.
+- One run reached its limit of eight, so there may be more. We ran no other request to compare.
+- We did not check whether each find is new or worth repairing. A comment in the code calls one of the 12
+  deliberate.
+- The Korean, Japanese and Chinese versions of the request were not run, and neither was Codex.
 
-The result holds for the request as worded in commit `3367f24f44`. Compare what
+The result holds for the request as worded in `3367f24f44`. Compare it with what
 `git grep "Look for one kind of problem everywhere"` prints today.
+
+## Details
+
+All 12 finds, and what the judgement rests on:
+
+| Kind | What was wrong | Settled by |
+|---|---|---|
+| Screens disagree | A count of waiting work | reading |
+| Screens disagree | The date of a project's last change | reading |
+| Screens disagree | The day named for one edit | a test of one side |
+| Screens disagree | The day named for one code change | a failing test |
+| Screens disagree | A count of what a group holds | a failing test |
+| Screens disagree | A count with a shared part | a failing test |
+| Screens disagree | A count of what uses a concept | a failing test |
+| Screens disagree | A count of sources without a page | a failing test |
+| Old look | A document's text, when deleted | a failing test |
+| Old look | A concept's text, when deleted | a failing test |
+| Old look | A project's text, when deleted | a failing test |
+| Old look | The set of documents, when cleared | a failing test |
+
+The finding agent and the second agent together used about 768,000 tokens for the screens and 778,000 for the old
+look. The judges used 469,000 more. This is the size of the conversations and not what was billed. Both finding
+agents' conversations were cut to a summary partway. The 323,000 and 325,000 tokens dropped then are counted.
 
 ## Sources
 
-- The spec "Fixed later" of 2026-12-19: the limits, in commit `bacc6e5f77`, and
-  the earlier trial.
-- The two pages on the kinds, at commit `d7b66dff6e`: the past repairs.
-- The logs of the six agents: all else, with briefs, verdicts and test output.
-- The request, which matches the English text in commit `3367f24f44`, and the
-  reports given to the judges.
+- The plan "Fixed later" of 19 December 2026: the conditions, in commit `bacc6e5f77`, and the earlier trial.
+- The two pages on the kinds of bug, at commit `d7b66dff6e`: the past repairs.
+- The logs of the six agents: everything else, with instructions, verdicts and test output.
+- The request, which matches the English text in `3367f24f44`, and the reports given to the judges.
+- The message of `d8b7c94d29`: the case shown in full and the repair of the four.
 
-The logs, reports and tests are not kept in the repository.
+The logs, reports and tests are not kept in the repository and are not public.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-29, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

@@ -1,5 +1,5 @@
 ---
-title: Readers chose Running over observation for live agents
+title: All 36 AI readers looked for live agents under "Running", yet it still overlaps Agents
 doc_type: experiment
 status: historical
 area: naming
@@ -53,44 +53,61 @@ environment:
   base_commit: "74710f301e34e76d98a27c6b9d58ba217922898f"
 ---
 
-## Question
+# All 36 AI readers looked for live agents under "Running", yet it still overlaps Agents
 
-Once agent setup has its own Agents tile, what should the tile for live agent
-sessions be called? **Running**: 36 of 36 English and Korean model readers opened
-it to see which sessions still work, against 1 of 12 for "observation", the
-owner's first word. It did not cure the overlap with Agents.
+## In short
 
-## Why it mattered
+Our app was to get a screen of its own for AI agents at work, and we had to name it. We asked 156 AI readers where
+in the menu they would look for agents that are still working. All 36 who had "Running" in an English or Korean menu
+chose it. The Korean word for "observation", the first idea, got 1 of 12.
 
-One tile, Agents, held the board of live sessions and the way to setup. The owner
-opened it to set up an agent and met the board. The split needed a second name.
+We called the screen Running. All 48 readers who saw that name, in four languages, also said that it sounds like the
+same place as "Agents", another item in the menu. The readers were runs of one language model, most labels had only
+6 readers a test, and the winner changed with the tasks we set.
 
-## Method
+## Why we asked
 
-Each reader was a fresh `claude -p --model sonnet --tools "" --setting-sources ""`
-from an empty folder. It read a nine-item text rail with one label changed in slot
-6, between Needs input and Review, and Agents in slot 9. It named the item to
-open first for each task and the items that sound like the same place. The
-product-planner agent wrote each rule before its round. Korean labels appear as
-English glosses.
+In our desktop app, one menu item, Agents, led both to the board of agents at work and to the screen that sets
+agents up. The maintainer opened it to set up an agent and met the board. So the two were to be split, and the board
+needed a name. The maintainer's first word for it was "observation".
 
-| Round | Readers | Labels | Rule |
+## How we tested
+
+Each reader was a fresh run of Claude Code in an empty folder, without tools or settings. It read the app's menu as
+a list of nine items. The label under test stood in the sixth place, between Needs input and Review. Agents, which
+would now mean setup only, stood in the ninth. For each task the reader named the item it would open first. It also
+said which items sound like the same place.
+
+The agent that plans our features wrote the rule of each test before that test ran:
+
+| Test | Readers | Labels | Rule |
 |---|---|---|---|
-| 1 | 60 | 5 English, 5 Korean, 6 readers each | At least 5 of 6 right on four tasks; at most 2 of 6 naming Agents as the same place |
-| 2 | 36 | Korean Running and "state of the work", 12 each; Japanese and Chinese Running, 6 each | Three-task total; a margin of 4 of 36 decides |
-| 3 | 60 | 4 English, 4 Korean, 1 Japanese, 1 Chinese, 6 each | Adds typing to a session; a challenger needs 3 of 24 more than the incumbent |
+| 1 | 60 | 5 English and 5 Korean, 6 readers each | At least 5 of 6 right on four tasks, and at most 2 of 6 who take Agents for the same place |
+| 2 | 36 | Korean "Running" and "state of the work", 12 each; Japanese and Chinese "Running", 6 each | The most right answers over three tasks, which is 36 for 12 readers; a lead of 4 decides |
+| 3 | 60 | 4 English, 4 Korean, 1 Japanese and 1 Chinese, 6 each | The same with typing to a session added, so four tasks and 24 answers for 6 readers; a challenger needs 3 more right answers than the current name |
 
-Round 3's rule, written after round 2's scores, answered an owner request made before
-round 2: judge the screen as a place to act on agents, not only watch them. There was
-no control, since the old label, Agents, is now the neighbour.
+Our record names four of the tasks: find the sessions that still work, find the agent that uses the CPU, type to a
+running session, and install an agent. It does not say which tasks the rule of each test scored, apart from typing.
+The third test asked two tasks more than the first and still scored four, so some answers were left out of its
+total.
 
-Environment: one Mac, Claude Code 2.1.353, under 5 minutes from first answer to last.
-Hardware and tool versions were read later that day. Load, open sessions, the exact
-Sonnet version and token cost were not recorded.
+We could not test the old label, Agents, for the board, because that word now names the setup screen.
 
-## Results
+Our documents are in English, so the Korean labels stand here by their meaning.
 
-Correct first clicks, all rounds pooled:
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 64 GB) and macOS 27.3. Other posts of these days name a Mac
+with less memory and an older macOS. This was probably a second one, but our records do not say so. The readers ran
+in Claude Code 2.1.353 with the model set to `sonnet`. Less than 5 minutes passed from the first answer to the last.
+The hardware and the tool versions were read later that day. The exact Sonnet version, the load, the open sessions
+and the token cost were not recorded.
+
+## What we found
+
+### Running won on the tasks
+
+With "Running" in the menu, every reader chose it to find the sessions that still work and to type to one. The
+Korean "observation" did well only for the question which agent uses the CPU. The table adds up all three tests.
+Each cell gives the readers who chose the label, of all who were asked:
 
 | Label | See which sessions still work | See which agent uses the CPU | Type to a running session |
 |---|---|---|---|
@@ -105,46 +122,76 @@ Correct first clicks, all rounds pooled:
 | Work, Tasks (English), work (Korean) | 0/18 | 0/18 | 0/18 |
 | Activity (English) | 0/6 | 1/6 | not asked |
 
-Japanese and Chinese Running got 12 of 12 on the first task and 3 of 12 on the CPU
-task. Their "work status" labels got 12 of 12, 2 of 12 and, for typing, 5 of 12.
+### The three tests did not agree
 
-- **Round 1: no label passed.** Every one missed the overlap line: 4 to 6 of 6
-  readers named Agents. English Running and Observe met all the other lines.
-- **Round 2: the Korean "state of the work" won**, 32 to 28 of 36, exactly the
-  margin that decides.
-- **Round 3 reversed it**: Korean Running 20, "state of the work" 11, observation 6,
-  work 1, of 24. English Running scored 12, Work status 7, Work and Tasks 0.
-- **Running overlaps Agents for 48 of 48 readers** in four languages.
-- **Installing Codex: 108 of 156 opened Harness first, 48 Agents.** For Running
-  alone, 29 and 19 of 48.
-- **Unexplained swing:** from round 1 to round 3, which only added two tasks, English
-  Running fell from 6 of 6 to 0 of 6 on both the CPU and the install task.
+In the first test no label met the rule. With every one, 4 to 6 of 6 readers took Agents for the same place. English
+"Running" and "Observe" met the rest of the rule.
+
+The second test went against the later winner. Korean "state of the work" beat Korean "Running" by 32 to 28 of 36,
+exactly the lead that decides.
+
+The third test turned that around. English "Running" got 6, 0, 6 and 0 right answers on the four tasks we named,
+which adds up to its 12 in the table:
+
+| Third test, right answers of 24 | Korean | English |
+|---|---|---|
+| Running | 20 | 12 |
+| State of the work, Work status | 11 | 7 |
+| Observation | 6 | not in this test |
+| Work | 1 | 0, and 0 for Tasks |
+
+One swing is unexplained. The readers of the third test got two tasks more than those of the first, typing among
+them, and the tasks were otherwise the same. Yet English "Running" fell from 6 of 6 to 0 of 6 on the CPU task and on
+the task to install an agent.
+
+### The overlap with Agents stayed
+
+All 48 readers who saw "Running" said that it overlaps with Agents. Asked where to install Codex, a coding agent,
+108 of the 156 readers first opened Harness, the menu item for what an agent reads and what it may do, and 48 opened
+Agents. Of the 48 who saw "Running", 29 chose Harness and 19 Agents.
 
 ## What we changed
 
-The board's tile and page became Running, and Agents became setup only (decision
-5b83163d, which overturns parts of 3c3c2560 and efb93f30).
+The board and its menu item became Running, and Agents came to mean agent setup only (decision 5b83163d, which
+overturns parts of 3c3c2560 and efb93f30).
 
-## What it does not show
+## What this does not show
 
-- The readers are one model, not people, on a text rail without icons or hints.
-- Cells are small, mostly 6 readers. Repeats of one prompt to one model are not
-  independent people: 36 of 36 is agreement, not a rate for users.
-- No label met round 1's overlap line in round 1; Running was chosen on the tasks.
-- The choice depends on the task set: Korean Running lost round 2 and won round 3.
-- The English typing task contains the word "running", which may have helped. The
-  Korean task uses another word and also got 6 of 6.
-- The tested rail said Agents. English and Chinese now say Agent setup, which no
-  reader saw, so the install figures do not describe those rails.
+- The readers were one model and not people, and they read a list of words without icons or hints.
+- Each label had mostly 6 readers a test. Repeats of one prompt to one model are not independent people, so 36 of 36
+  shows agreement and is no rate for users.
+- In the first test, no label met the limit on the overlap with Agents. We chose "Running" for the tasks.
+- The choice depends on the tasks: Korean "Running" lost the second test and won the third, whose rule was written
+  after the scores of the second were known.
+- The English task about typing contains the word "running", which may have helped. The Korean task uses another
+  word and also got 6 of 6.
+- The menu we tested said Agents. In English and Chinese the app then said Agent setup, which no reader saw, so the
+  figures about installing do not describe those menus.
+
+## Details
+
+Japanese and Chinese "Running" got 12 of 12 on the first task and 3 of 12 on the CPU. The labels for "work status"
+in these two languages got 12 of 12, 2 of 12 and, for typing, 5 of 12.
+
+The rule of the third test was written after the scores of the second were known. It answered a request that the
+maintainer had made before the second: to judge the screen as a place to act on agents as well as to watch them.
 
 ## Sources
 
-- Rules, prompts, 156 answers and scoring scripts, session working files,
-  2026-12-21. Every figure was recounted from the answers; none was dropped.
-- The product-planner's transcript: order of events, Claude Code version.
-- `pnpm experiments:env`: the environment.
-- Earlier round: [rail words and tree tests](2026-12-20-rail-words-round-2-and-tree-tests.md).
+- The rules, the prompts, the 156 answers and the scripts that scored them, from 21 December 2026. Every figure was
+  counted again from the answers, and no answer was dropped.
+- The transcript of the planning agent: the order of events and the version of Claude Code.
+- The output of `pnpm experiments:env`: the machine.
+- Decision 5b83163d: the names the app took.
+- An earlier test of the same menu:
+  [words for the menu and where people look](2026-12-20-rail-words-round-2-and-tree-tests.md).
 
-Written with AI agents.
+The answers, the scripts and the transcript are not public.
+
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-21, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

@@ -1,5 +1,5 @@
 ---
-title: On a stranger's code, file marks found 6 of 20
+title: On a public repository, flagging by cited file found 6 of 20 notes a model wanted checked
 doc_type: experiment
 status: historical
 area: product
@@ -45,95 +45,118 @@ links:
   - docs/experiments/2026-12-24-how-often-review-marks-the-right-concept.md
 ---
 
-# On a stranger's code, file marks found 6 of 20
+# On a public repository, flagging by cited file found 6 of 20 notes a model wanted checked
 
-## Question
+## In short
 
-Does marking a concept because a commit touched the exact file it cites work on a repository we did not
-write? No. Over 24 commits it found 6 of the 20 concepts a model judge wanted, and 11 of its 17 marks were
-wrong. A model reading each commit's message and file list found 17 of 20, with 21 picks.
+Our app keeps notes about a codebase, and it flags a note for a check when a commit touches the exact file that the
+note cites. In our own code this missed most of the right notes. We tried it on a public repository we did not write,
+and it missed most of them there too. Over 24 commits it found 6 of the 20 notes that an AI model wanted checked, and
+11 of its 17 flags were wrong.
 
-## Why it mattered
+Another model, which read only commit messages and file names, found 17 with 21 picks. Nothing has changed yet. The
+right answers come from one model, unchecked by a second.
 
-[On our own repository](2026-12-24-how-often-review-marks-the-right-concept.md) the rule missed most
-concepts. That map and code are ours, so the fault could have been ours alone.
+## Why we asked
 
-## Method
+[On our own repository](2026-12-24-how-often-review-marks-the-right-concept.md) this way of flagging, which we call
+the rule, missed most of the notes that needed a check. The app is Ontology Atlas, in which people and AI agents keep
+one map of a codebase. Both the map and the code there are ours, so the fault could have been ours alone.
 
-1. **Map.** In one run, an agent built a map of Documenso, a public repository, as it stood on 2026-07-12.
-   The map has 104 concepts: 1 project, 10 domains, 78 capabilities and 15 elements.
-2. **Rule.** A script applied the rule to the 123 later feature and fix commits that touch product code, up
-   to 2026-12-22. The map was never updated in between.
-3. **Judge.** A model read 24 of the 123, drawn with a fixed seed: the diff, then the likely concepts. For
-   each it named zero to four concepts whose described behaviour changed, and anything the map lacked. It
-   was told to open no other file beside its input, so it did not see the picks.
-4. **Reader.** Claude Sonnet got the commit message, up to 70 changed files and the concept list, but no diff. One
-   prompt, one run.
+## How we tested
 
-Environment: 2026-12-24, 10:46 to 11:02 KST. The map was built with Claude Code 2.1.357 on Claude Opus 5.6,
-effort not recorded; the judge was Opus 5.6 at effort high. The reader was called by the alias `sonnet`;
-its version and effort were not recorded. Nor were hardware, system, other tool versions or load, so those
-fields say `none`. The commit in the frontmatter is Documenso's.
+**The map.** In one run, an agent built a map of a public repository that is not ours, a web application, as it stood
+on 12 July 2026. It is named under "Sources". The agent wrote 104 notes: 1 for the project, 10 for its areas, 78 for
+things the code can do and 15 for shared parts of the code.
 
-## Results
+**The rule.** A script applied the rule to the 123 later commits, up to 22 December 2026, that added a feature or
+fixed a bug and touched product code. Nobody updated the map in between.
 
-**All 123 commits.** The rule marked nothing on 79 (64%): 68% of the earlier half and 59% of the later.
+**The right answers.** An AI model, the judge, read 24 of the 123 commits, drawn at random with a fixed seed. It read
+the code change first and then the notes that seemed likely. For each commit it named zero to four notes whose
+described behaviour had changed, and anything the map had no note for. It was told to open no file beside its input,
+so it did not see what the rule or the other model had picked.
 
-**The 24 judged commits**
+**A model in place of the rule.** Claude Sonnet got the commit message, up to 70 names of changed files and the list
+of notes, but not the code change. It had one prompt and ran once.
 
-| | Today's rule | Sonnet |
+**Environment.** 24 December 2026, 10:46 to 11:02 Korean time. The map was built with Claude Code 2.1.357 on Claude
+Opus 5.6, at an effort that was not recorded. The judge was Claude Opus 5.6 at high effort. The model that read only
+names and messages was called as `sonnet`, and its version and effort were not recorded. Neither were the machine, the
+system, the other tool versions or the load.
+
+## What we found
+
+On 79 of the 123 commits (64%) the rule flagged nothing. It was 68% in the earlier half and 59% in the later.
+
+On the 24 judged commits, the model that read the message and the file names found 17 of the wanted notes where the
+rule found 6, and it was silent a little less often when no check was needed. The first two rows count notes, the last
+two commits:
+
+| | The rule | Claude Sonnet |
 |---|---|---|
-| Concepts picked | 17 | 21 |
-| Picked and wanted | 6 | 17 |
-| Wanted concepts found, of 20 | 6 | 17 |
-| Commits needing a look, where it found at least one, of 16 | 6 | 16 |
-| Stayed quiet when no look was needed, of 8 | 7 | 6 |
+| Notes picked | 17 | 21 |
+| Picked and wanted, of 20 wanted | 6 | 17 |
+| Commits that needed a check, where it found at least one right note, of 16 | 6 | 16 |
+| Commits that needed no check, where it stayed silent, of 8 | 7 | 6 |
 
-The rule was quiet on 17 of the 24. Two commits made 11 of its 17 marks.
+The rule was silent on 17 of the 24 commits, and two commits made 11 of its 17 flags. Silence did not mean that
+nothing had happened. Behaviour had changed in 22 of the 24 commits, though the judge wanted a note checked on only 16
+of them.
 
-Behaviour had changed in 22 of the 24. The judge named something the map lacked on 4. Sonnet did on 5, and
-3 were the same commits.
+On 4 commits the judge named something the map had no note for. Claude Sonnet did so on 5, and 3 of them were the same
+commits.
 
-**Cost.** The 24 Sonnet answers cost $0.61, about $0.025 each. The map took 12.5 minutes, 91 turns and
-$7.32.
-
-**The map itself.** The judge also checked 10 capability documents drawn from the map against the code: 6
-right, 4 partly right, none wrong.
-
-**One difference we cannot explain.** With nearly the same prompt on our own repository, 20 to 22 of
-Sonnet's 45 picks were right; here 17 of 21 were. We believe smaller commits help, since some of our merges
-bundle hundreds of files, but we did not test it.
+One difference we cannot explain. With nearly the same prompt on our own repository, 20 to 22 of the 45 notes that
+Claude Sonnet picked were right, and here 17 of 21 were. We believe that smaller commits help, since some merges in
+our repository bundle hundreds of files, but we did not test it.
 
 ## What we changed
 
-Nothing in the product yet. Pull request #5051 lists the follow-up, all open: Review should name changes
-that are off the map, and the person's own agent could pick the concepts, as an opt-in that says what
-leaves the computer. That needs its own decision first. The verdict here is on the rule; the model reader is
-undecided.
+Nothing in the product yet. Pull request #5051 lists the follow-up, all of it open when this post was written. The app
+should name changes that the map does not cover. The person's own agent could pick the notes to check, if the person
+turns that on and the app says what leaves the computer. That needs a decision of its own first. This result is about
+the rule alone. Whether a model should replace it is undecided.
 
-## What it does not show
+## What this does not show
 
-- **What the project's own people would say.** Nobody from Documenso judged anything. The wanted answers
-  come from one model, and no second judge checked them.
-- **That the reader is right.** Judge and reader come from one model family and saw the same commit
-  messages and concept list. Part of their agreement may be shared habit.
-- **Precision of the figures.** 24 commits and 20 wanted concepts: one or two different judgements would
-  move every share.
-- **Variance.** One web application, one map, one judge and one reader run. Another map could cite other files, and the rule
-  depends wholly on which file each concept cites.
-- **A map kept up to date.** This one stood still for five months of commits.
-- **The app's own output.** A script repeated the rule; we did not compare it with the screen.
+- We do not know what the project's own people would say. The wanted notes come from one model, and no second judge
+  checked them.
+- Claude Sonnet may look better than it is. It comes from the same model family as the judge, and both saw the same
+  commit messages and the same list of notes, so part of their agreement may be shared habit.
+- The sample is small. With 24 commits and 20 wanted notes, one or two different judgements would move every share.
+- This is one web application, one map, one run of the judge and one of Claude Sonnet. Another map could cite other
+  files, and the rule depends wholly on which file each note cites.
+- The map stood still for five months of commits. A map that is kept up to date may fare differently.
+- A script repeated the rule. We did not compare its output with what the app shows.
 
-The result holds while marking needs an exact file match. Applying the changed rule to the same 123 commits
-would show whether it still does.
+The result holds as long as a flag needs an exact file match. To see whether it still does, apply the current rule to
+the same 123 commits.
+
+## Details
+
+The judge also checked 10 notes drawn from the map against the code. It found 6 right, 4 partly right and none wrong.
+
+The 24 answers of Claude Sonnet cost $0.61, about $0.025 each. Building the map took 12.5 minutes, 91 replies of the
+model and $7.32.
 
 ## Sources
 
-- `map-run.jsonl`: build cost, time, turns, model and version; the map's files, for the concept count.
-- `foreign.py`: the 123 commits and the halves. `f-sample.py` and `f24.json`: the draw.
-- `f-judge.json`, `f-proto.json` and `f-score.py`: the table, quiet commits and marks per commit.
-- The judge's transcript: its brief, model, effort and the ten document checks.
+- The repository is github.com/documenso/documenso, at commit 21cff7a727. Its `LICENSE` file at that commit names the
+  GNU Affero General Public License, and one folder has a commercial license of its own. This post copies none of its
+  code or text, and it does not judge its quality. Nobody from that project took part.
+- `map-run.jsonl`, for the cost, time, replies, model and version of the map's build, and the map's files, for the
+  number of notes.
+- `foreign.py` (the 123 commits and the two halves), `f-sample.py` and `f24.json` (the draw).
+- `f-judge.json`, `f-proto.json` and `f-score.py`, for the table, the silent commits and the flags of each commit.
+- The judge's transcript, for its instructions, model and effort and for the check of the ten notes.
 
-Written with AI agents; edited by the maintainer.
+The scripts, data and transcript are not public.
+
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-24, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

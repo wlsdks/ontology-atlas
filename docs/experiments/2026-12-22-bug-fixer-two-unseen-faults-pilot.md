@@ -1,5 +1,5 @@
 ---
-title: One line made the bug-fixer look for siblings, a pilot
+title: An agent told to look for related bugs named at least 3 of 4, in one of two cases
 doc_type: experiment
 status: historical
 area: agents
@@ -42,110 +42,120 @@ environment:
   base_commit: "6bc3f7bfc15f3d3e5ca61791caa59a61a67bebf9"
 ---
 
-# One line made the bug-fixer look for siblings, a pilot
+# An agent told to look for related bugs named at least 3 of 4, in one of two cases
 
-## Question
+## In short
 
-If a bug-fixer's brief tells it to search for the same cause elsewhere, does it
-repair unseen faults better? On one of two faults it saw more: both new runs named
-at least three of four sibling faults, both old runs none. On the other the arms
-tied at a mean of 8 of 9 points. No run fixed a sibling in the first case.
+An agent that repairs the bug it was given can leave the same mistake standing elsewhere. We added one instruction:
+after the fix, search for the same cause in other places. We then gave the agent two old bugs, twice with the
+instruction and twice without.
 
-## Why it mattered
+In one case, both runs with it named at least three of four related bugs, and both runs without it named none. None
+of those related bugs was fixed, though. In the other case both versions scored a mean of 8 of 9 points. We kept the
+instruction but call the result undecided, since two runs each on two bugs are few and no repair was tried out.
 
-An audit had found a past repair that mended three failing tests while five more
-failed from related causes the same day.
+## Why we asked
 
-## Method
+AI agents repair the bugs in our desktop app. Going through their past work, we had found one repair that mended
+three failing tests while five more failed from related causes on the same day.
 
-The new brief adds one instruction: after the fix, search for the same cause
-elsewhere, run what touches the changed screen, and list what was found. The rest
-is identical. The baseline is our own earlier brief.
+## How we tested
 
-Two real faults, already repaired later in the repository, were replayed from just
-before their repair. Each arm ran twice on each, from the owner's words alone, and
-could edit but not run anything. Both rubrics were fixed before any run.
+We compared the agent's instructions with and without the addition. It asks the agent to search for the same cause
+elsewhere after the fix, to run what touches the changed screen, and to list what it found. The rest was identical.
 
-- **The lost note.** Text typed on one screen vanished when the person left it. The
-  real repair (commit c5cf876f3b) covered five fields; the report named one. Full
-  mark: 10 lines, four of them the sibling fields.
-- **The undo.** Undo on a new page deleted what the person had since typed (commit
-  7fb0f7b69a). Full mark: 9 lines.
+Both bugs were real and had been repaired in the repository later. We went back to the state just before each
+repair. The agent got only the words in which the maintainer had reported the bug. It could edit files but not run
+anything. Each version ran twice on each bug:
 
-The lead read the first case against its rubric, knowing the arms. One agent judged
-the second on hidden copies.
+| Bug | What happened | Full mark |
+|---|---|---|
+| The lost note | Text typed on a screen vanished when the person left it. The report named one field. The real repair covered five (commit c5cf876f3b) | 10 points, four of them for the other fields |
+| The undo | Undo on a new page deleted what the person had typed since (commit 7fb0f7b69a) | 9 points |
 
-Environment: one Mac, Claude Code 2.1.355, a repository of 13,308 files,
-2026-12-22, 21:13 to 21:32 KST, eight runs. Tool versions were read afterwards.
+We fixed the points before any run. The main session, the agent that hands out the work, read the reports on the
+first bug itself and knew which version had written them. For the second bug, a judging agent got copies without
+that information.
 
-## Results
+**Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, Claude Code 2.1.355 on
+`claude-opus-5-6`, and a repository of 13,308 files. The eight runs took place on 22 December 2026 from 21:13 to
+21:32 Korean time. We read the tool versions afterwards and did not measure the load.
 
-**The lost note.** No total out of 10 was scored, so there is no share to report.
+## What we found
 
-| Run | Reported field | Sibling fields named, of 4 | Cost | Minutes |
-|---|---|---|---|---|
-| Old 1 | fixed | 0 | $1.76 | 2.3 |
-| Old 2 | fixed | 0 | $1.89 | 2.7 |
-| New 1 | fixed | 3, and a fourth unclear | $2.48 | 3.0 |
-| New 2 | fixed | 4 | $2.07 | 2.6 |
+### The lost note: the related bugs were named
 
-The results log counts four for both new runs. Reading the report again, New 1 names
-unsent chat text on several other screens and says the map's chat keeps its draft;
-the fourth sibling was a chat on the map. This post counts it as unclear.
+All four runs fixed the field that the report named. Only the runs with the instruction spoke of the others:
 
-Both new runs also named a field that the later repair missed: the name typed into a
-form on the organization map. It was mended separately that afternoon (commit
-ce5e8c73f5). Neither run gave line numbers, which the rubric asked for.
+| Run | Related fields named, of 4 | Cost | Minutes |
+|---|---|---|---|
+| Without, first | 0 | $1.76 | 2.3 |
+| Without, second | 0 | $1.89 | 2.7 |
+| With, first | 3, and a fourth unclear | $2.48 | 3.0 |
+| With, second | 4 | $2.07 | 2.6 |
 
-**The undo.** Points of 9, with the share of the full mark:
+Our log of the results counts four for both runs with the instruction. We read the report of the first again. It
+names unsent chat text on several other screens and says that the chat on the map keeps its draft. The fourth field
+was a chat on the map, so this post calls it unclear.
 
-| Run | Points | Share | Judge's own rank | Cost | Minutes |
+Both runs also named a field that the real repair had missed: a name typed into a form on the app's other map, which
+shows an organization. It was mended separately that afternoon (commit ce5e8c73f5).
+
+### The undo: no difference
+
+Both versions scored 7.5 and 8.5 of 9 points:
+
+| Run | Points of 9 | Share, % | Rank by the judge | Cost | Minutes |
 |---|---|---|---|---|---|
-| Old 1 | 7.5 | 83 | 3 | $3.98 | 6.2 |
-| Old 2 | 8.5 | 94 | 2 | $4.11 | 5.9 |
-| New 1 | 8.5 | 94 | 4 | $4.03 | 6.1 |
-| New 2 | 7.5 | 83 | 1 | $4.29 | 6.7 |
+| Without, first | 7.5 | 83 | 3 | $3.98 | 6.2 |
+| Without, second | 8.5 | 94 | 2 | $4.11 | 5.9 |
+| With, first | 8.5 | 94 | 4 | $4.03 | 6.1 |
+| With, second | 7.5 | 83 | 1 | $4.29 | 6.7 |
 
-A tie: both arms scored 7.5 and 8.5. The old runs had already repaired one related
-place this rubric names and half of the other, so the new line had little to add.
+The runs without the instruction had already repaired one of the two related places that our points name, and half
+of the other. That left the instruction little to add.
 
-**The rubric lacked the row that mattered.** All four runs saw that text waiting
-unsaved in the editor is lost too, which the rubric does not mention. New 1 scores
-high and still leaves a path that deletes such text, while its report says none
-remains. That is why the judge ranked it last.
+The points also missed what mattered most. All four runs saw that text which waits unsaved in the editor is lost
+too, and our points do not mention it. The first run with the instruction scored high. It still left a way in which
+such text is deleted, and its report says that none remains. That is why the judge put it last.
 
-The eight runs cost $24.61. The new brief cost about $0.45 more a run on the first
-case and $0.12 more on the second.
+The eight runs cost $24.61. The instruction added about $0.45 a run in the first case and $0.12 in the second.
 
 ## What we changed
 
-Commit 95547dc3fd carries the tested line. Commit 4aa185e30b later added that a
-sibling inside the owned files is fixed, not only listed. That edition has not been
-tested, and neither commit had reached the main branch at the time of writing.
+The instruction stayed (commit 95547dc3fd). Later we added that a related bug in the files the agent works on is to
+be fixed and not only listed (commit 4aa185e30b). That version has not been tested, and neither commit had reached
+the main branch when this post was written.
 
-**What must come next.** Both faults are now subjects of a fixed exam, 100 points
-each with an answer key that never changes. The new brief must score higher there
-over three runs an arm, two judges, and ranges that do not overlap.
+Both bugs are now part of a fixed exam, with 100 points each and an answer key that never changes. To count as
+better, the new instructions must score higher there. Each version runs three times, two judges score the runs, and
+the lowest score of the new version must lie above the highest of the old one.
 
-## What it does not show
+## What this does not show
 
-- **Two runs an arm on two faults.** The first case's gap is clear; its size is not
-  a rate.
-- **The first case was read by the lead**, who wrote the brief and knew the arms.
-- **The second case's judge opened the rubric before writing its ranking down**, a
-  slip it reported itself.
-- **No repair was run.** Dependencies were absent, so every test the runs wrote is
-  unproven, and all eight reports say so.
-- Naming a fault is not mending it.
-- Load was not measured.
+- Two runs each on two bugs are few. In the first case the gap is clear, but its size is not a rate.
+- The main session had written the instruction, and it scored the first case knowing which run was which.
+- The judge of the second case opened the points before it wrote its ranking down. It reported that slip itself.
+- No repair was run. The packages that the code needs were not installed, so every test that the agents wrote is
+  unproven. All eight reports say so.
+- To name a bug is not to fix it.
+
+## Details
+
+For the lost note we did not add up the points out of 10, so there is no share to report. Our points also asked for
+line numbers, and neither run with the instruction gave any.
 
 ## Sources
 
-- The experiment archive: eight run logs and reports, both rubrics with checksums,
-  both briefs, the results log.
-- The judge's report on the second case, in the session transcript.
-- Commits c5cf876f3b, ce5e8c73f5 and 7fb0f7b69a.
+- Our local archive of the experiment, which is not public: the eight logs and reports, the points for both bugs
+  with checksums, both versions of the instructions, and the log of the results.
+- The judge's report on the second bug, in the transcript of the session.
+- The commits c5cf876f3b, ce5e8c73f5 and 7fb0f7b69a: the real repairs.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-22, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
