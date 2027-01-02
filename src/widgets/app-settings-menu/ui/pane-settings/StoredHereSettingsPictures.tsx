@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { forgetPictures } from '@/shared/lib/agent-chat/chat-pictures';
+import { tellPicturesDeleted } from '@/shared/lib/agent-chat/pictures-deleted';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { call } from '@/shared/lib/atlas-client/call';
 import { ArmedChip } from '@/shared/ui/controls/armed-chip';
@@ -34,7 +34,7 @@ export function StoredHereSettingsPictures() {
   const remove = async () => {
     const pressed = await offerAndPress('talk_pictures_delete', {});
     const isDone = pressed.kind === 'ok' && pressed.value[0]?.kind === 'done';
-    if (isDone) forgetPictures();
+    if (isDone) tellPicturesDeleted();
     setOutcome(isDone ? 'deleted' : 'failed');
     setHeld(await readHeld());
   };

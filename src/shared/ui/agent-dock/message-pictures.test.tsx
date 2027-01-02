@@ -4,7 +4,8 @@ import { IntlProvider } from 'use-intl';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import type { TalkPictureOutput } from '@/shared/contract/sent-pictures';
-import { forgetPictures, pictureLines } from '@/shared/lib/agent-chat/chat-pictures';
+import { pictureLines } from '@/shared/lib/agent-chat/chat-pictures';
+import { tellPicturesDeleted } from '@/shared/lib/agent-chat/pictures-deleted';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../messages/en.json';
@@ -29,7 +30,7 @@ const draw = (...texts: string[]) =>
 const addresses = () => screen.queryAllByRole('img').map((picture) => picture.getAttribute('src'));
 
 beforeEach(() => {
-  act(forgetPictures);
+  act(tellPicturesDeleted);
   rust.asked = [];
   rust.answer = async () => shown;
   let made = 0;
@@ -63,7 +64,7 @@ it('shows nothing of what was deleted, also where the answer comes after', async
   rust.answer = () => new Promise((resolve) => (answer = resolve));
   draw(sent(2, 'picture-b'));
   await waitFor(() => expect(rust.asked).toHaveLength(2));
-  act(forgetPictures);
+  act(tellPicturesDeleted);
   await act(async () => answer(shown));
   expect(addresses()).toEqual([]);
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:1');

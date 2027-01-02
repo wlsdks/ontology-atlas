@@ -2,8 +2,12 @@ import { expect, it, vi } from 'vitest';
 
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
-import { backInBox, forgetPictures, keepPictures, withoutPictureLines, withoutPictures, withPictureLines } from './chat-pictures';
+import { backInBox, keepPictures, withoutPictureLines, withoutPictures, withPictureLines } from './chat-pictures';
+import { tellPicturesDeleted } from './pictures-deleted';
 
+vi.hoisted(() => {
+  globalThis.window = new EventTarget() as typeof window;
+});
 vi.mock('@tauri-apps/api/core', async (original) => ({
   ...await original<typeof import('@tauri-apps/api/core')>(),
   Channel: class {},
@@ -43,7 +47,7 @@ it('tells no agent of a deleted picture, and leaves its mark to no later one', a
   const items = [{ kind: 'file', type: 'image/png', getAsFile: () => file }];
   expect(await keepPictures({ items } as unknown as DataTransfer)).toBe('[Image 7]');
   expect(withPictureLines('Look [Image 7]')).toBe('Look [Image 7]\n\n[Image 7]: @"/data/picture-7.png"');
-  forgetPictures();
+  tellPicturesDeleted();
   expect(withPictureLines('Look [Image 7]')).toBe('Look [Image 7]');
   expect(withoutPictures('Look [Image 7]'), 'as an unsent message is kept for the next start').toBe('Look ');
 });
