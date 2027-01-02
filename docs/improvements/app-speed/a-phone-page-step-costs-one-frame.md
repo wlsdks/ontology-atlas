@@ -38,8 +38,8 @@ before, 2 and 1 after. Pieces of the page painted: 245 before, 63 after; 568 to 
 The same day the page grew from five steps to eight features more. One touch scroll through all of
 its 12,016 px, ten runs, about 664 frames each, while other work kept the processor busy: 0 to 2
 frames over 25 ms at the steps in every run, and none in four of them. Layout at the first step:
-17 to 24 ms before the last two changes, 1 ms after. Two runs of the ten had one or more late frames
-in the new part, at no fixed place.
+17 to 24 ms before the last two changes, 1 ms after. One run of the ten had two late frames in
+the new part; in other batches that day a run had up to seven there, at no fixed place.
 
 ## What we compared it with
 
