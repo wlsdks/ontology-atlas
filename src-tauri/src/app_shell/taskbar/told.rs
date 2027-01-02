@@ -250,7 +250,7 @@ mod tests {
         let shown = Tasks::default().shown(&tasks, |_| None, at(1));
         let (around, start) = (
             Surroundings {
-                is_atlas_in_front: false,
+                is_person_looking: false,
                 is_in_sight: true,
                 is_pointed_at: false,
             },

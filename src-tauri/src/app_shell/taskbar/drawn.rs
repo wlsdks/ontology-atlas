@@ -83,7 +83,7 @@ struct Taskbar {
     /// As the icon shows it now.
     drawn: Option<(Face, String, Language)>,
     moru: Option<MoruWindow>,
-    panel: Option<Page>,
+    panel: Option<PanelWindow>,
     panel_closed_at: Option<Instant>,
     is_pointed_at: bool,
 }
@@ -92,6 +92,11 @@ struct MoruWindow {
     page: Page,
     number: u64,
     has_card: bool,
+}
+
+struct PanelWindow {
+    page: Page,
+    high: f64,
 }
 
 /// A window with one of the pages. What it is told before it has loaded is told once it has.
@@ -229,7 +234,7 @@ impl Taskbar {
 
     fn shows(&mut self, outings: &mut Outings) {
         let around = Surroundings {
-            is_atlas_in_front: self.is_atlas_in_front(),
+            is_person_looking: self.is_atlas_in_front() || self.panel.is_some(),
             is_in_sight: is_screen_free(),
             is_pointed_at: self.is_pointed_at,
         };
@@ -238,8 +243,8 @@ impl Taskbar {
         if let Err(error) = self.draws_moru(outings, around.is_in_sight) {
             log::warn!("taskbar: Moru did not come out: {error}");
         }
-        if let Some(panel) = &self.panel {
-            panel.is_told(&OfPanel::of(outings.shown(), now(), self.language()));
+        if let Err(error) = self.draws_the_panel(outings) {
+            log::warn!("taskbar: the panel was not drawn: {error}");
         }
     }
 
@@ -300,6 +305,21 @@ impl Taskbar {
         Ok(())
     }
 
+    /// As high as its list, which grows and shrinks while it stands open.
+    fn draws_the_panel(&mut self, outings: &Outings) -> tauri::Result<()> {
+        let says = OfPanel::of(outings.shown(), now(), self.language());
+        let (high, screen) = (says.high(), self.screen());
+        let Some(panel) = &mut self.panel else {
+            return Ok(());
+        };
+        panel.page.is_told(&says);
+        if let Some(screen) = screen.filter(|_| panel.high.total_cmp(&high).is_ne()) {
+            panel.high = high;
+            panel.page.stands_at(screen.of_the_panel(high))?;
+        }
+        Ok(())
+    }
+
     /// The panel says all that he came for, so he goes as it opens.
     fn toggles_the_panel(&mut self, outings: &mut Outings) {
         let just_closed = self
@@ -315,10 +335,11 @@ impl Taskbar {
         let Some(screen) = self.screen() else {
             return;
         };
-        match self.page(PANEL_LABEL, "panel.html", screen.of_the_panel(says.high())) {
+        let high = says.high();
+        match self.page(PANEL_LABEL, "panel.html", screen.of_the_panel(high)) {
             Ok(page) => {
                 page.is_told(&says);
-                self.panel = Some(page);
+                self.panel = Some(PanelWindow { page, high });
             }
             Err(error) => log::warn!("taskbar: the panel did not open: {error}"),
         }
@@ -327,7 +348,7 @@ impl Taskbar {
     fn closes_the_panel(&mut self) {
         if let Some(panel) = self.panel.take() {
             self.panel_closed_at = Some(Instant::now());
-            let _ = panel.window.destroy();
+            let _ = panel.page.window.destroy();
         }
     }
 
@@ -414,7 +435,7 @@ impl Page {
         let Ok(now) = serde_json::to_string(now) else {
             return;
         };
-        let now = format!("takes({now})");
+        let now = format!("window.told={now};window.takes?.(window.told)");
         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
         if told.now == now {
             return;
@@ -437,7 +458,7 @@ impl Page {
             let _ = self.window.destroy();
             return;
         }
-        let _ = self.window.eval("leaves()");
+        let _ = self.window.eval("window.leaves?.()");
         tauri::async_runtime::spawn(async move {
             sleep(LEAVES).await;
             let _ = self.window.destroy();

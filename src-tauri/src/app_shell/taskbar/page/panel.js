@@ -44,3 +44,6 @@ by('opens').addEventListener('click', () => presses('atlas'));
 by('quits').addEventListener('click', () => presses('quit'));
 document.addEventListener('keydown', (event) => event.key === 'Escape' && presses('close'));
 document.addEventListener('contextmenu', (event) => event.preventDefault());
+
+/** Atlas may have told it before this script ran. */
+if (window.told) window.takes(window.told);

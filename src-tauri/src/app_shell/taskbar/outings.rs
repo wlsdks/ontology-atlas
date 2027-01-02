@@ -30,7 +30,8 @@ pub(super) struct Wants {
 /// The person and the screen now.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Surroundings {
-    pub(super) is_atlas_in_front: bool,
+    /// At Atlas, or at the panel.
+    pub(super) is_person_looking: bool,
     /// No app fills the screen, and it is not locked.
     pub(super) is_in_sight: bool,
     pub(super) is_pointed_at: bool,
@@ -110,12 +111,12 @@ impl Outings {
     /// Takes the moment: who ended, who waits long enough, and whether he has said what he came with.
     pub(super) fn goes_on(&mut self, now: Instant, around: Surroundings, wants: Wants) {
         self.takes_ends(now, wants);
-        if around.is_atlas_in_front {
+        if around.is_person_looking {
             self.is_seen();
             self.untold = None;
             self.out = None;
         }
-        let may_come = !around.is_atlas_in_front && around.is_in_sight;
+        let may_come = !around.is_person_looking && around.is_in_sight;
         if !may_come {
             // So that whoever comes back is not called at once.
             self.calls.call(&self.shown, now, true);
@@ -268,12 +269,12 @@ mod tests {
         after_work: Some(Duration::from_mins(15)),
     };
     const ELSEWHERE: Surroundings = Surroundings {
-        is_atlas_in_front: false,
+        is_person_looking: false,
         is_in_sight: true,
         is_pointed_at: false,
     };
     const IN_ATLAS: Surroundings = Surroundings {
-        is_atlas_in_front: true,
+        is_person_looking: true,
         ..ELSEWHERE
     };
     const IN_A_FILM: Surroundings = Surroundings {

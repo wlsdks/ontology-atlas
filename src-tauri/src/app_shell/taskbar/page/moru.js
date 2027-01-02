@@ -58,3 +58,6 @@ by('leaves').addEventListener('click', () => presses('leave'));
 document.documentElement.addEventListener('pointerenter', () => presses('over'));
 document.documentElement.addEventListener('pointerleave', () => presses('away'));
 document.addEventListener('contextmenu', (event) => event.preventDefault());
+
+/** Atlas may have told it before this script ran. */
+if (window.told) window.takes(window.told);
