@@ -372,6 +372,48 @@ again (the reason is not shown), and a re-read that fails keeps the last map
 on screen without saying so;
 a codebase folder moves to its own map.
 
+### A large organization: every unit at once
+
+A folder whose map could not name its units opens as one sheet instead. Rust
+decides (`organization_sheet.rs`): with the whole map in a 1280 by 832 window,
+more than one unit's name in ten would be covered. `organization_map` then
+answers `sheet`, the units as divisions, departments and teams and a packing of
+them for each number of columns (`unit_sheet.rs` in `map-layout`); `null` keeps
+the free map above. In made-up folders 57 units flipped or not by how dense they
+were, and 79, 117 and 200 always did.
+
+The screen takes the largest of four type sizes (14.5, 13, 11.5 and 11 px) in
+which every unit has its line, with the lists beside the sheet where names stay
+readable, without them in a narrower window (`model/sheet/sheet-size.ts`). A
+name longer than 14 letters' width may be cut and then shows whole on hover;
+where not even the least size fits, the sheet scrolls. The top unit's name
+stands over the sheet.
+
+At rest nothing is joined. A unit carries `≠` where the accounts of something it
+holds differ and a solid diamond where a promise of its seats is past due; a unit
+that holds nothing but seats is dimmed, since what it does is not known. A press
+lights the units it touches, each with the sign of the document that reaches it,
+and draws the lines down the gutters between columns and across the gaps between
+rows of divisions, where no name stands. Everything else recedes in its place.
+
+The place at the right (320 px) holds two lists: decisions with two answers, in
+the sheet's reading order, and promises past due, the latest first. A row opens
+in place to each account, its day, its basis and its words, and lights the units
+it names. What is pressed stands over the lists and takes the height it needs: a
+unit's summary, then what it holds, what differs first; a document's own panel; a
+way, one document a line. While nothing differs and nothing is late the place
+says instead which units' work is not known and which seat covers most of them. A
+window too narrow for the place shows two buttons over the sheet; what they open
+stands beside it while the sheet slides by whole columns.
+
+Find stands in the title bar. Picking the other end of a way or a relation takes
+a unit; for a relation, a unit that holds several fitting documents asks which.
+One tab stop holds the sheet: the arrows walk a column and go to the nearest line
+of the next, Home and End its ends. Escape lets go of the pick, then of what is
+pressed, then of the open row. All at once and Free layout, beside Add, choose
+between the sheet and the free map; the choice is kept for the folder on this
+computer (`ontology-atlas:organization-map-free:v1`).
+
 ### Find and the way
 
 The map answers two questions an engineer asks of an organization

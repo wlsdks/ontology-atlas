@@ -491,3 +491,97 @@ test("a description being written stays to be copied when its document leaves th
   await page.getByRole("button", { name: "Discard my text" }).click();
   await expect(panel).toHaveCount(0);
 });
+
+test.describe("a large organization", () => {
+  const range = (count: number) => Array.from({ length: count }, (_, at) => at);
+  const DIVISIONS = ["Sales", "Claims", "Product", "Systems", "Risk", "Service", "Finance", "People"];
+  const unitSlug = (...at: number[]) => `organization/units/u-${at.join("-")}`;
+  /** 201 units: eight divisions of four departments of five teams under one company, as the crate would pack them. */
+  const sheet = {
+    above: ["organization/units/company"],
+    divisions: DIVISIONS.map((_, d) => ({
+      id: unitSlug(d),
+      departments: range(4).map((p) => ({ id: unitSlug(d, p), span: 1, teams: range(5).map((each) => ({ id: unitSlug(d, p, each), depth: 0 })) })),
+    })),
+    packings: [4, 8].map((columns) => ({
+      columns,
+      divisionLines: range(8).map(() => [{ departments: 4, lines: 6 }]),
+      rows: range(32 / columns).map((row) => range(columns / 4).map((at) => [(row * columns) / 4 + at])),
+    })),
+  };
+  const node = (slug: string, title: string, parent: string | null) => ({
+    ...structuredClone(FIXTURE_MAP_GRAPH.nodes[0]), slug, title, type: "unit", home: slug, notKnown: [], pastDue: false,
+    unit: { parent, subtree: {}, differs: 0, notKnown: 0, pastDue: 0 },
+  });
+  const held = (slug: string, title: string, type: string, home: string) => ({ ...node(slug, title, null), type, home, unit: undefined });
+  const nodes = [
+    node("organization/units/company", "Northwind", null),
+    ...DIVISIONS.flatMap((name, d) => [
+      node(unitSlug(d), `${name} Division`, "organization/units/company"),
+      ...range(4).flatMap((p) => [
+        node(unitSlug(d, p), `${name} Dept ${p + 1}`, unitSlug(d)),
+        ...range(5).map((each) => node(unitSlug(d, p, each), `${name} Team ${p + 1}${each + 1}`, unitSlug(d, p))),
+      ]),
+    ]),
+    held("organization/roles/first", "First head", "role", unitSlug(0, 1, 2)),
+    held("organization/roles/second", "Second head", "role", unitSlug(6, 2, 3)),
+    held("organization/decisions/limit", "Discount limit", "decision", unitSlug(0, 1, 2)),
+  ];
+  const link = (to: string) => ({ from: "organization/decisions/limit", says: "decided_by", to, bases: ["said"], differs: true });
+  const answer = (title: string, to: string) => ({ answer: title, to, standing: true, retired: null, claims: [{ basis: "said", by: title, when: "2026-11-20", since: null, until: null, ruledOut: null, source: "sources/a.md", quote: `${title} decides.`, quoteChecked: true }], claimIds: [] });
+  const overview = {
+    ...FIXTURE_OVERVIEW,
+    documents: [{
+      slug: "organization/decisions/limit", type: "decision", title: "Discount limit", summary: "", openQuestions: [], hasReading: false,
+      relations: [{ says: "decided_by", one: true, answers: [answer("First head", "organization/roles/first"), answer("Second head", "organization/roles/second")] }],
+    }],
+    accountsDiffer: [{ slug: "organization/decisions/limit", says: "decided_by", between: ["said-said"] }],
+    pastDue: [],
+  };
+  const unit = (page: Page, slug: string) => page.locator(`[data-unit="${slug}"]`);
+
+  for (const size of [{ width: 1728, height: 1085 }, SMALLEST_WINDOW]) {
+    test(`names every unit with none over another and joins the two teams of a differing decision at ${size.width}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
+      await stubOrganizationBridge(page, overview, { mapGraph: { nodes, links: [link("organization/roles/first"), link("organization/roles/second")], sheet } });
+      await mountDesktopVault(page);
+      await page.goto("/en/organization-map/");
+      await expect(page.locator("[data-unit]")).toHaveCount(201);
+      const covered = () => page.evaluate(() => {
+        const names = [...document.querySelectorAll("[data-testid=organization-sheet-name]")].map((name) => {
+          const text = document.createRange();
+          text.selectNodeContents(name);
+          const [written, box] = [text.getBoundingClientRect(), name.getBoundingClientRect()];
+          return { name: name.textContent, left: box.left, right: Math.min(written.right, box.right), top: written.top, bottom: written.bottom };
+        });
+        return names.flatMap((a, at) => names.slice(at + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5).map((b) => `${a.name} over ${b.name}`));
+      });
+      expect(await covered()).toEqual([]);
+
+      if (size !== SMALLEST_WINDOW) await expect(page.getByTestId("organization-sheet-lists")).toBeVisible();
+      else await page.getByTestId("organization-sheet-open-differing").click();
+      await page.getByTestId("organization-sheet-row").getByRole("button", { name: /Discount limit/ }).click();
+      await expect(page.getByTestId("organization-sheet-line")).toHaveCount(1);
+      await expect(unit(page, unitSlug(0, 1, 2))).toHaveAttribute("data-state", "touched");
+      await expect(unit(page, unitSlug(6, 2, 3))).toHaveAttribute("data-state", "touched");
+
+      await unit(page, unitSlug(0, 1, 2)).click();
+      await expect(page.getByTestId("organization-sheet-holdings")).toContainText("First head ≠ Second head");
+      expect(await covered()).toEqual([]);
+      await page.keyboard.press("ArrowDown");
+      await expect(unit(page, unitSlug(0, 1, 3))).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Sales Team 24");
+      await page.keyboard.press("Escape");
+      await expect(unit(page, unitSlug(0, 1, 3))).toBeFocused();
+
+      await page.getByTestId("organization-map-freely").click();
+      await expect(page.getByTestId("organization-map-list")).toBeVisible();
+      await page.reload();
+      await expect(page.getByTestId("organization-map-list")).toBeVisible();
+      await page.getByTestId("organization-map-at-once").click();
+      await expect(page.locator("[data-unit]")).toHaveCount(201);
+    });
+  }
+});
