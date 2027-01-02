@@ -80,8 +80,12 @@ export function parseRustStep(command) {
   }
   const single = /^cargo test --manifest-path src-tauri\/Cargo\.toml -p ([a-z0-9_-]+)((?: --test [a-z0-9_]+)*)$/.exec(command);
   if (single) {
-    const partCommand = () => command;
-    return { kind: 'cargo-test', flags: single[2].trim(), selected: { names: [single[1]] }, partCommand, runCommand: partCommand };
+    return {
+      kind: 'cargo-test', flags: single[2].trim(), selected: { names: [single[1]] },
+      partCommand: () => command,
+      // One failing test file must not hide whether the next one passes.
+      runCommand: () => `${command} --no-fail-fast`,
+    };
   }
   if (command === 'pnpm rust:lint:windows') {
     const partCommand = (names) => `RUST_CRATES="${names.join(' ')}" ${command}`;

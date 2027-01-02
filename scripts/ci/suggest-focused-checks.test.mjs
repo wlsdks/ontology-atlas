@@ -16,6 +16,7 @@ import {
   changedPathsFromGit,
   collapsePlaywrightCommands,
   collapseCoveredNodeTests,
+  collapseCrateTests,
   runFocusedChecks,
   runSuggestFocusedChecks,
   stripLeadingSeparator,
@@ -416,6 +417,18 @@ describe('collapsePlaywrightCommands', () => {
 });
 });
 
+
+describe('collapseCrateTests', () => {
+  const tests = (crate, ...names) => ({ command: `cargo test --manifest-path src-tauri/Cargo.toml -p ${crate}${names.map((name) => ` --test ${name}`).join('')}` });
+
+  it('asks for the named tests of one crate in one command, and leaves every other command as it is', () => {
+    const others = [{ command: 'pnpm lint' }, tests('rules'), tests('other', 'a')];
+    assert.deepEqual(
+      collapseCrateTests([tests('rules', 'a'), ...others, tests('rules', 'b', 'a'), tests('rules', 'c')]),
+      [tests('rules', 'a', 'b', 'c'), ...others],
+    );
+  });
+});
 
 describe('where the merged e2e run renders', () => {
   const CASES = [

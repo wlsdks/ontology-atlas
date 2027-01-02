@@ -316,6 +316,22 @@ export function withoutQuarantinedChecks(commands, registry) {
   return { commands: out, held };
 }
 
+const CRATE_TESTS = /^(cargo test --manifest-path src-tauri\/Cargo\.toml -p [a-z0-9_-]+)((?: --test [a-z0-9_]+)+)$/;
+
+/** Named tests of one crate in one command, so they wait for one turn to compile and not for one each. */
+export function collapseCrateTests(commands) {
+  const rows = new Map();
+  for (const row of commands) {
+    const [, crate, tests] = CRATE_TESTS.exec(row.command) ?? [];
+    const first = crate && rows.get(crate);
+    if (!first) rows.set(crate ?? row, { ...row, tests });
+    else first.tests += tests;
+  }
+  return [...rows].map(([crate, { tests, ...row }]) => (tests
+    ? { ...row, command: `${crate} ${[...new Set(tests.trim().split(/ (?=--test )/))].join(' ')}` }
+    : row));
+}
+
 /** A row of many test files as one row per file, so each keeps and reuses its own pass. */
 export function splitEachFile(commands) {
   return commands.flatMap((row) => (row.eachFile
@@ -547,7 +563,7 @@ export function runFocusedChecks({
   // A pull request and a release prove the whole change, so CI neither reads nor writes a record.
   if (env.CI && env.CI !== 'false') store = null;
   const recentFailures = store ? store.recentFailures() : new Set();
-  commands = orderSteps(splitEachFile(splitSlowSteps(commands, scripts)), { recentFailures });
+  commands = orderSteps(collapseCrateTests(splitEachFile(splitSlowSteps(commands, scripts))), { recentFailures });
   const failures = [];
   const silenceNote = (command, code) =>
     silentLimit && code === SILENT_EXIT ? `  # ended after ${describeSilence(silentLimit(command))} without output` : '';
