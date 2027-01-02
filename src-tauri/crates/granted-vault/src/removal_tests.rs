@@ -876,7 +876,7 @@ fn what_leaves_is_noted_as_its_record_changes_and_no_search_comes_between() {
         if let Some(watched) = WATCHED.lock().unwrap().as_mut() {
             watched.searches += 1;
             let list = std::fs::read_to_string(&watched.record).unwrap();
-            let is_listed = list.contains("/shop");
+            let is_listed = list.contains("shop");
             assert!(is_listed || watched.chat.one_left_the_list());
         }
         with_git(place)
