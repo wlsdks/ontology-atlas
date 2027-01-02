@@ -80,13 +80,13 @@ const ROW_PRESS_CLASS = cn('pointer-events-auto h-6 rounded-chip px-2 text-label
 
 /** What the second line gives up to the presses that come over its end. */
 function roomOf(puts: number, offersGoOn: boolean): string | false {
-  if (puts === 0) return offersGoOn && 'group-focus-within/row:pr-14 group-hover/row:pr-14';
-  const isLong = puts > 1 || offersGoOn;
-  return isLong ? 'group-focus-within/row:pr-36 group-hover/row:pr-36' : 'group-focus-within/row:pr-22 group-hover/row:pr-22';
+  if (offersGoOn) return 'group-focus-within/row:pr-14 group-hover/row:pr-14';
+  if (puts === 0) return false;
+  return puts > 1 ? 'group-focus-within/row:pr-36 group-hover/row:pr-36' : 'group-focus-within/row:pr-22 group-hover/row:pr-22';
 }
 
 /** A task of the list, or an agent started elsewhere: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, project, agentName, isAgentNameSeen, isStopping, isRemoving, stayedListed, isNotDeleted, endedAtMs, spell, stands: heard, came, left: leftThere, changes, continuesThere, nowMs, sessionsReadAtMs, isBeside, puts, onChoose, onContinue, onCard }: WorkRowItemProps) {
+export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, project, agentName, isAgentNameSeen, isStopping, isRemoving, stayedListed, isNotDeleted, endedAtMs, spell, stands: heard, came, left: leftThere, changes, continuesThere, nowMs, sessionsReadAtMs, isBeside, puts: offered, onChoose, onContinue, onCard }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const ofAge = useTranslations('workStatus.age');
   const ageAt = useAgeAt();
@@ -98,6 +98,8 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   const stands = asksSinceDone(heard, isWaitListed, sessionsReadAtMs, nowMs) ? null : heard;
   const waits = stands ? stands.is === 'waits' : isWaitListed || ask !== null;
   const offersGoOn = task !== null && !waits && !continuesThere && canGoOn(task) && !runsElsewhere(task, session);
+  // One that stopped has nothing to look at beside another: a press goes on with it.
+  const puts = offersGoOn ? [] : offered;
   // That Atlas itself cut it off says more than that no end was heard.
   const isCutOffAtWork = task?.cutOff === 'atWork' && !waits && canGoOn(task) && !runsElsewhere(task, session);
   const wordsOfEnd = useRowWords(came?.says ?? null, nowMs);
