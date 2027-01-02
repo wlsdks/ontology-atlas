@@ -1,5 +1,5 @@
 ---
-title: "Landing 19 branches as one took 239 minutes: 11 to join, 91 to repair and test"
+title: "Landing 19 branches as one took 239 minutes: 11 to join most, 91 to repair and test"
 doc_type: experiment
 status: historical
 area: formation
@@ -56,14 +56,14 @@ links:
   - docs/engineering/verification-techniques.md
 ---
 
-# Landing 19 branches as one took 239 minutes: 11 to join, 91 to repair and test
+# Landing 19 branches as one took 239 minutes: 11 to join most, 91 to repair and test
 
 ## In short
 
 AI agents had finished a pile of branches for us. We wanted to know whether it is faster to join them all, check once
 and repair what turns red, than to land each one alone. One trial did not settle it. The 19 branches reached `main` in
-239 minutes. Joining them took 11 minutes, and repairs with their test runs took 91. The other 138 went into catching
-up with `main`, which kept moving, and into the queue for landing.
+239 minutes. Joining most of them took 11 minutes. Repairs and their test runs, during which the last branches were
+joined, took 91. The other 138 went into catching up with `main`, which kept moving, and into the queue for landing.
 
 Our limit of four branches in one pull request is unchanged, and the maintainer decides whether it stays. We never
 landed the same 19 one by one, so their time is unknown.
@@ -97,6 +97,8 @@ GitHub-hosted Linux, Windows and macOS machines. The load was not recorded.
 
 ### Catching up with `main` and the queue took 138 of the 239 minutes
 
+The whole trial, from the first merge to `main`:
+
 | From | Minutes | What happened |
 |---|---|---|
 | 11:01 | 11 | 16 merges |
@@ -106,20 +108,20 @@ GitHub-hosted Linux, Windows and macOS machines. The load was not recorded.
 | 12:42 | 61 | Four pushes that took in what others had landed; the last repair at 12:50 |
 | 13:43 | 77 | In the queue: 17 minutes in a batch that was given up, then 60 in the next |
 
-The minutes are rounded.
+The minutes are rounded. The title counts the first row as joining and the next three as repair.
 
-**Keeping up with `main` (shown).** Six pushes followed the first. Of the five after 12:36, four took in landings from
-another computer, and two did nothing else. Those merges had conflicts in 9 files. Our own 19 branches had conflicted
-with each other in 9 files too.
+Keeping up with `main` shows in the record of pushes. Six pushes followed the first. Of the five after 12:36, four
+took in landings from another computer, and two did nothing else. Those merges had conflicts in 9 files. Our own 19
+branches had conflicted with each other in 9 files too.
 
-**The 77 minutes in the queue (shown).** The first batch was closed because the one before it was red. A search pull
-request that was not ours had broken a rule there. The second batch was green by 14:26 except for one test on a Mac.
-That job lost its machine twice and ended at 15:00.
+The 77 minutes in the queue have a known cause too. The first batch was closed because the one before it was red. It
+held a pull request about search, not part of this trial, that had broken a rule. The second batch was green by 14:26
+except for one test on a Mac. That job lost its machine twice and ended at 15:00.
 
 ### What we had feared, and what came of it
 
-A red check did not hide its branch, for every cause was traced. Three of the six causes lay in one branch alone. None
-of those three branches had ever had a CI run:
+A red check did not hide its branch, for every cause was traced. Six things were red, each with its own cause. Three
+of these causes lay in one branch alone. None of those three branches had ever had a CI run:
 
 | What was red | Where it came from | Could we have seen it before joining? |
 |---|---|---|
@@ -130,14 +132,16 @@ of those three branches had ever had a CI run:
 | A test that replaces a shared module | A branch and a newer rule on `main` | Only with that `main` |
 | The program that agents connect to, over its limit of 20 MiB | A month of growth; `main` showed 20.0 | Partly |
 
-Everything did wait, but more for `main` and the queue than for a repair. Nine of our other pull requests closed
-together with this one.
+Everything did wait, but more for `main` and the queue than for a repair. Nine of our other pull requests closed at
+the moment when this one landed, because it held their branches.
 
 ### Against other landings
 
+The middle columns give medians, with the range in brackets where we have it:
+
 | | The trial | Three landed that morning | 15 earlier ones that joined over ten branches |
 |---|---|---|---|
-| Files, median | 1,460 | 12 | 341 |
+| Files | 1,460 | 12 | 341 |
 | Opened to `main`, minutes | 217 | 28 (7 to 34) | 58 (17 to 429) |
 | First commit to `main`, hours | 40.4 | 1.0 (0.7 to 3.5) | 6.9 |
 | CI machine hours | 10.7 | 2.4 in all | not counted |
@@ -151,9 +155,9 @@ about 12.9, which is an estimate. Before they were joined, the branches had alre
 
 ## What we changed
 
-Nothing in the rule, which is for the maintainer to decide. In favour of joining, conflicts between branches that
-nobody would have seen against `main` were settled in 11 minutes, and there was one list of failures. Against it,
-small finished work waited four hours, and a change of 1,460 files kept meeting what others landed.
+Nothing in the rule, which is for the maintainer to decide. In favour of joining, most conflicts between branches,
+which nobody would have seen against `main`, were settled in the first 11 minutes, and there was one list of failures.
+Against it, small finished work waited four hours, and a change of 1,460 files kept meeting what others landed.
 
 Three habits came out of the day, and nothing enforces them:
 
@@ -206,3 +210,7 @@ The maintainer did not review the first version before it was committed.
 Text CC BY 4.0; code MIT. Git® is a trademark of its respective owner.
 
 Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it said that joining the branches took 11 minutes. Those were the first 16 merges. The last
+branches were joined during the first CI run, whose minutes are counted with the repairs, as the commits of #5050
+show.

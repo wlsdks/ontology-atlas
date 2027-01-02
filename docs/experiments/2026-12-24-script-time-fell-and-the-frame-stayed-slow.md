@@ -83,7 +83,8 @@ Playwright without the option that draws with the graphics chip.
 
 ### The script shrank, and the frame stayed long
 
-At 300 projects, the later repairs cut the script again and hardly moved the frame:
+At 300 projects, the later repairs cut the script again and hardly moved the frame. "Before" is our feature branch
+without the repairs, and "final" is the branch with all of them:
 
 | Action | Version | Script a frame | Frame to frame |
 |---|---|---|---|
@@ -97,8 +98,8 @@ At 300 projects, the later repairs cut the script again and hardly moved the fra
 The script did not reach the goal of 4 ms either. Three runs after the last change to pointing gave 4.88 to 5.11 ms of
 script and 87.1 to 88.0 ms from frame to frame.
 
-Where the rest of the frame goes is unknown. A profile put nearly all of it outside our own functions, and it does not
-say whether that time is drawing or waiting.
+We do not know where the rest of the frame goes. A profile put nearly all of it outside our own functions, and it does
+not say whether that time is drawing or waiting.
 
 ### Once we measured nothing at all
 
@@ -122,8 +123,8 @@ We keep the repairs because they remove work that grew with the number of projec
 - We do not know how it feels in the app. The test browser may have drawn on the processor, and the graphics chip
   could make the rest of the frame much shorter.
 - At 300 projects we cannot claim a gain over `main`. "Before" is our own unfinished branch, which had made this slow.
-- At 100 projects there is no clear gain over `main` in the frame when pointing, and zooming was slower than on `main`
-  (see Details).
+- At 100 projects there is no clear gain over `main` in the frame when pointing, and zooming was slower: 48.4 ms from
+  frame to frame, against 40.8 ms on `main`.
 - The computer was busy with other builds, and the load differed between runs.
 - "Before" is one run, so we do not know its spread.
 

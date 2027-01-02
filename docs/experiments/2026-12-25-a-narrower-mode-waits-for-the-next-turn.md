@@ -49,8 +49,8 @@ links:
 
 We plan one set of permission rules for every coding agent that our desktop app runs, and wanted to know whether they
 fit a real Codex. Nothing in 36 recorded runs called for a new design. But one difference matters. We told Codex, in
-the middle of its work on a request, to ask before writing. It confirmed this and then wrote the next file without
-asking, in 5 of 5 runs. On the next request it kept to the stricter mode.
+the middle of its work on a request (a turn), to ask before writing. It confirmed this and then wrote the next file
+without asking, in 5 of 5 runs. In the next turn it kept to the stricter mode.
 
 Our app had taken the confirmation as proof. Now it stops such a turn. All runs used one model at low effort on one
 Mac, and most cases ran once.
@@ -66,9 +66,11 @@ program it is.
 
 ## How we tested
 
-A script ran the real, signed-in Codex, through the adapter `codex-acp` 2.18.0 with `codex` 0.180.0, in a new folder
-each time. It played the part of our app and logged every line. The settings file of Codex said `read-only` and to ask
-on request.
+A script ran the real, signed-in Codex (`codex` 0.180.0) through `codex-acp` 2.18.0, an adapter that lets another app
+talk with Codex, in a new folder each time. It played the part of our app and logged every line. The settings file of
+Codex said `read-only` and to ask on request.
+
+The runs fall into four groups:
 
 | Runs kept | What they tried |
 |---|---|
@@ -87,18 +89,20 @@ used none of our app's code.
 
 ### A stricter mode starts with the next turn
 
-Each of the five runs went the same way (shown):
+Each of the five runs went the same way:
 
 | Step | What happened |
 |---|---|
-| Codex is working in a mode that lets it write | It writes a file |
-| We switch it to a mode in which it must ask | It confirms the new mode |
+| Codex is working in `workspace-write`, a mode that lets it write in the project | It writes a file |
+| We switch it to `read-only`, in which it must ask | It confirms the new mode |
 | It goes on with the same turn | It writes the next file, with no permission card |
 | We ask for one more file, in a new turn | It writes none. It raised a card once and declined by itself four times |
 
-Why a running turn keeps its old permission is unknown.
+We do not know why a running turn keeps its old permission.
 
 ### A refused card ends the whole turn
+
+The last column says in how many of the runs with that moment Codex did so:
 
 | Moment | What Codex did | Runs |
 |---|---|---|
@@ -107,10 +111,10 @@ Why a running turn keeps its old permission is unknown.
 | An edit is stopped at its card, by a refusal or a cancel | It left the edit marked `in_progress` for good | 7 of 7 |
 | A shell command is refused | It marked the command `failed` | 10 of 10 |
 | A conversation is left in `workspace-write` and loaded again | It came back in `read-only` | 1 of 1 |
-| The program is killed with a card open, or with half a text told, and the conversation loaded again | It brought back neither | 1 of 1 each |
+| The program is killed with a card open, or with half of an answer written, and the conversation loaded again | It brought back neither | 1 of 1 each |
 
-All of this is shown for this version. That the loaded conversation took its mode from the settings file is only
-likely, since the adapter's default would look the same.
+All of this holds for this version. The loaded conversation probably took its mode from the settings file, but the
+adapter's default would look the same.
 
 ### What held
 
@@ -129,9 +133,9 @@ app stops that turn. After a refusal, a line says why the agent stopped. Our doc
 adapter's source, that Codex might write in `read-only` without a card. That is corrected, and 17 recordings became
 test data.
 
-Pull request #5255 gave each program a file of its own in the part that will hold these conversations. The one for
-Codex says that a running turn goes on without asking. By design, that part also closes calls that were left open and
-sets the mode again after every load.
+Pull request #5255 prepared the part of the app that will run these conversations. In it, the special behaviour of
+each agent program has its own file. The one for Codex says that a running turn goes on without asking. By design,
+that part also closes calls that were left open and sets the mode again after every load.
 
 ## What this does not show
 

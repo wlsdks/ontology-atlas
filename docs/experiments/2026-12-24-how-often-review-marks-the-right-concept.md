@@ -91,7 +91,8 @@ versions or the load.
 
 ### Two models that saw no code found more than the rule
 
-The rule is free, and by either judge's answers it finds the fewest of the notes that were wanted:
+The table covers all 32 merges. A pick is right when the judge in that column had named the same note for the same
+merge. The rule is free, and by either judge's answers it finds the fewest of the notes that were wanted:
 
 | What picked | Notes picked | Right, first judge (27 wanted) | Right, second judge (25 wanted) | Cost |
 |---|---|---|---|---|
@@ -108,7 +109,8 @@ The judges are two readers, and they differ. They share 20 notes, out of 27 and 
 
 ### Where the rule was silent, the map often had no note at all
 
-On nearly all of the 24 merges where the rule flagged nothing, behaviour had changed:
+The judges also looked at 24 merges on which the rule had flagged nothing. On nearly all of them the behaviour of the
+code had changed. Each row counts merges:
 
 | Of the 24 silent merges | First judge | Second judge |
 |---|---|---|
@@ -122,6 +124,8 @@ judges saw a missing note on 15. One of them alone saw it on 2 more, and the oth
 
 ### 14 of 20 flagged notes had something to fix
 
+One model checked 20 of the 76 notes that the wider test had flagged, claim by claim:
+
 | What the check found | Notes |
 |---|---|
 | A claim is false | 5 |
@@ -129,9 +133,11 @@ judges saw a missing note on 15. One of them alone saw it on 2 more, and the oth
 | Something is missing | 2 |
 | Still right | 6 |
 
-This does not make the flag a good signal, since it was up on 76 of 84 notes. By our count, a change in the cited
+This does not make the wider test a good signal, since it flagged 76 of 84 notes. By our count, a change in the cited
 files had caused the mistake in only 4 of the 14 notes. The others held older mistakes, or mistakes that came from
-other files. For 12 of the 20 notes, the change in the cited files was enough to reach the verdict.
+other files. A second count looks similar and means something else. On 12 of all 20 notes, those still right included,
+the change in the cited files was enough for the checking model to reach its result. That says what it had to read,
+and not what had caused a mistake.
 
 ## What we changed
 

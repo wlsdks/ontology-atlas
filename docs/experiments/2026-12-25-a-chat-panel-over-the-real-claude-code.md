@@ -47,12 +47,12 @@ links:
 
 We want to put a chat panel over Claude Code while it runs, unchanged, in its own terminal. The question was whether
 hooks, small commands that Claude Code calls when something happens, can carry the whole conversation. Of 370
-messages, answers and permission questions in our trial, 1 had to be answered in the terminal because no hook was told
-of it. But one kind of question breaks a promise of our plan. When a background agent asks for a permission, the
-terminal shows nothing while our hook waits for an answer.
+messages, answers and permission questions, 1 had to be answered in the terminal because no hook was told of it. But
+one kind of question breaks a promise of our plan, that the person can always answer in the terminal. When a
+background agent asks for a permission, the terminal shows nothing while our hook waits.
 
-The plan now names that exception. Nothing is built. Scripts did the typing on one Mac in one evening, so a person's
-working day is not measured.
+The plan now names that exception. Nothing is built. Scripts typed, on one Mac in one evening, so a person's working
+day is not measured.
 
 ## Why we asked
 
@@ -73,8 +73,8 @@ In the first part we went through single cases, such as a refusal or a picture f
 we counted messages, answers and permission questions, and noted how many needed the terminal because no hook had told
 of them.
 
-We fixed two conditions before the runs and never changed them. A hook may cost at most 5 ms for each line. And of at
-least 100 messages and answers, at most 1 in 20 may need the terminal.
+We fixed two conditions before the runs and never changed them. A hook may cost at most 5 ms for each line that it is
+called for. And of at least 100 messages and answers, at most 1 in 20 may need the terminal.
 
 No person typed. The trial made key events of the system and gave them to its own window, and the Korean input method
 of macOS turned them into letters.
@@ -87,9 +87,11 @@ ran on `claude-sonnet-5-6`, the waits and the typing on `claude-haiku-5-5`. Thei
 
 ### Both conditions were met
 
+The times are those of one hook for one line. The last row counts messages, answers and permission questions:
+
 | Condition | Measured | Met |
 |---|---|---|
-| A hook costs at most 5 ms | 3.3 ms, and 3.75 ms at the 95th percentile, with `/bin/sh` and its built-in commands | yes |
+| A hook costs at most 5 ms a line | 3.3 ms, and 3.75 ms at the 95th percentile, with `/bin/sh` and its built-in commands | yes |
 | The same, sent through a socket with `nc` | 4.1 ms, and 4.5 to 5.4 ms at the 95th percentile | yes, narrowly: the 95th percentile passed 5 ms once |
 | At most 1 in 20 needs the terminal | 1 of 370 | yes |
 
@@ -107,8 +109,8 @@ We let a background agent ask for a permission and looked at the terminal while 
 | The terminal 0.1 s after the hook had ended | The question appeared |
 | What the plan had promised | The person can answer in the terminal at any time |
 
-So the waiting hook holds the question back (shown). Why this differs from a question of the main conversation is
-unknown.
+The question came as soon as the hook had ended, so it is the waiting hook that holds it back. We do not know why this
+differs from a question of the main conversation.
 
 This case does not count against the 1 in 370, because a hook did tell of it. The count and the broken promise measure
 different things.
@@ -122,15 +124,16 @@ different things.
   the terminal all that time.
 - With hooks turned off, the terminal worked and we heard no events.
 
-Korean text needed a rule that Atlas already had (shown). In our terminal page, xterm.js used alone broke the text
-before it reached Claude Code. With that rule, the hook heard five sentences letter for letter. They were one message.
+Korean text needed a rule for typed text that Atlas already had. In our terminal page, the library xterm.js used alone
+broke the text before it reached Claude Code. With that rule, the hook heard five sentences letter for letter. They
+were one message.
 
 ## What we changed
 
 We built nothing. Pull request #5301, which also brought this post, put the figures into the research file of the plan
 and revised the plan. The promise about the terminal now names the background agent's question as its exception.
 
-Our verdict is "inconclusive". Both conditions were met, but one case contradicts the plan, and no person's working
+We call the result inconclusive. Both conditions were met, but one case contradicts the plan, and no person's working
 day was measured.
 
 ## What this does not show

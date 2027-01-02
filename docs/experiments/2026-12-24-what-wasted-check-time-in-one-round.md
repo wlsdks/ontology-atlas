@@ -75,9 +75,8 @@ The main session, the agent that hands out the work, wrote down each case when i
 figures again from the raw data, which is GitHub's for CI and the output of our own runs for the local checks. Where
 we could not, the text says "from the notes".
 
-A cause is shown, likely or unknown, as in [the post on why checks took so
-long](2026-12-24-why-checks-and-landings-took-so-long.md). A prevention is done, partly done (repaired or agreed, but
-nothing enforces it) or open.
+We name a cause without a qualifier where the record separates it from others. "Probably" means that others are not
+ruled out. A prevention is done, partly done (repaired or agreed, but nothing enforces it) or open.
 
 **Environment.** CI ran on GitHub-hosted Linux, Windows and macOS machines. The local checks ran on a Mac with an
 Apple M5 Pro (18 cores, 64 GB) and macOS 27.3. The load was not recorded.
@@ -86,18 +85,20 @@ Apple M5 Pro (18 cores, 64 GB) and macOS 27.3. The load was not recorded.
 
 ### Jobs held a machine in order to wait
 
-**The cause (shown).** The test jobs start beside the job that builds the program they need, and they wait for it
-inside a running machine. When the queue is full, the waiting jobs take the very places that the builder needs.
+The test jobs start beside the job that builds the program they need, and they wait for it inside a running machine.
+When the queue is full, the waiting jobs take the very places that the builder needs.
 
-**The size.** From 22 December 10:20 to 24 December 01:32 UTC, 192 runs held machines for 12.9 hours in this way. It
-is spread unevenly. In the median run it was 0.9% of the machine time, and at the 90th percentile 34.6%. The longest
-of 1,252 waits took 834 s, and none of those waits failed. We counted only the last attempt of each run.
+From 22 December 10:20 to 24 December 01:32 UTC, 192 runs held machines for 12.9 hours in this way. It is spread
+unevenly. In the median run it was 0.9% of the machine time, and at the 90th percentile 34.6%. The longest of 1,252
+waits took 834 s, and none of those waits failed. The failed wait on #5036 is not among them, because that pull
+request was opened after this period had ended. We counted only the last attempt of each run.
 
-**Why it was built so (shown).** The commit that introduced it, 48250def2b, names the gain: about 17 s on each run,
-and about 60 s when Rust code changes. It says nothing about a full queue.
+The commit that introduced this, 48250def2b, says why it was built so. It names the gain: about 17 s on each run, and
+about 60 s when Rust code changes. It says nothing about a full queue.
 
-**The prevention (open).** First look whether the program has already been built and stored. If so, no builder needs
-to start. If not, let GitHub hold the test jobs back until it is built, so that they take no machine.
+What would prevent it is not built yet. CI should first look whether the program has already been built and stored. If
+so, no builder needs to start. If not, let GitHub hold the test jobs back until it is built, so that they take no
+machine.
 
 ### The other eleven cases
 
@@ -105,24 +106,24 @@ Six of them concern CI and the way a change reaches `main`:
 
 | What happened | Why | Prevention |
 |---|---|---|
-| #5043, a pull request that joined waiting ones for one test run, was closed, and its runs stayed in the queue. From 21 to 23 December, 36 such runs used 7.5 machine hours | Shown: closing does not cancel runs | Open: the landing tool should cancel them |
-| A change is checked on its own and again in the joined run | Shown: a merge asks for both | Partly done: finished branches are joined first. Open: the full set of checks only once |
-| #5023 entered the queue for merging while its own checks were red | Shown: a script went on, whatever the wait had answered | Partly done: the script stops. Open: the landing tool had accepted it too |
-| The maintainer was told that CI had used 347 machine hours, and it was 202 | Shown: a rerun lists old jobs again, and jobs without a machine were counted | Done: the script counts each job once |
-| GitHub returned no run for the five days we tried between 5 and 18 December | Unknown | Partly done: we save the raw data at every stage |
-| 229 jobs for a Mac never got a machine in three days | Shown: capacity, by GitHub's own notice. Our own limit is ruled out | Partly done: Mac checks left pull requests (#4980) |
+| #5043, a pull request that joined waiting ones for one test run, was closed, and its runs stayed in the queue. From 21 to 23 December, 36 such runs used 7.5 machine hours | Closing does not cancel runs | Open: the landing tool should cancel them |
+| A change is checked on its own and again in the joined run | A merge asks for both | Partly done: finished branches are joined first. Open: the full set of checks only once |
+| #5023 entered the queue for merging while its own checks were red | A script went on, whatever the wait had answered | Partly done: the script stops. Open: the landing tool had accepted it too |
+| The maintainer was told that CI had used 347 machine hours, and it was 202 | A rerun lists old jobs again, and jobs without a machine were counted | Done: the script counts each job once |
+| GitHub returned no run for the five days we tried between 5 and 18 December | We do not know | Partly done: we save the raw data at every stage |
+| 229 jobs for a Mac never got a machine in three days | GitHub had no capacity, by its own notice. Our own limit is ruled out | Partly done: Mac checks left pull requests (#4980) |
 
 The other five happened on our own computer:
 
 | What happened | Why | Prevention |
 |---|---|---|
-| Local checks took 43.0 hours in four days, 25.1 of them in two kinds of test that CI repeats | Likely: the agent and the main session ran the same list. The logs do not say who ran it | Open: a smaller local list is being built |
-| A merge lost two new tests | Shown: a conflict was settled by taking one whole file | Partly done: the tests are back. Open: a check that names dropped lines |
-| A test failed because another working folder ran it at the same moment | Shown: both used one fixed name in the temporary folder | Partly done: repaired. Open: a check for fixed names |
-| An agent deleted the files of other agents | Shown: they shared a folder, and it was cleaned by a name pattern | Partly done: one folder for each agent, not enforced |
-| Build output filled 71 GB in one folder (from the notes) | Shown: every trial built its own copy | Open: one build folder for each agent, removed at the end |
+| Local checks took 43.0 hours in four days, 25.1 of them in two kinds of test that CI repeats | Probably the agent and the main session ran the same list. The logs do not say who ran it | Open: a smaller local list is being built |
+| A merge lost two new tests | A conflict was settled by taking one whole file | Partly done: the tests are back. Open: a check that names dropped lines |
+| A test failed because another working folder ran it at the same moment | Both used one fixed name in the temporary folder | Partly done: repaired. Open: a check for fixed names |
+| An agent deleted the files of other agents | They shared a folder, and it was cleaned by a name pattern | Partly done: one folder for each agent, not enforced |
+| Build output filled 71 GB in one folder (from the notes) | Every trial built its own copy | Open: one build folder for each agent, removed at the end |
 
-Several of them likely share a cause. Something that is right for one worker is wrong for many, such as a shared
+Several of them probably share a cause. Something that is right for one worker is wrong for many, such as a shared
 folder, a fixed name, or a speed-up that was judged on one run.
 
 ## What we changed

@@ -62,19 +62,19 @@ links:
 
 ## In short
 
-We changed our CI six times in one evening, so that checking one pull request would cost a few machine minutes without
-letting faults through. We cannot say yet whether it worked. Before, one version of a pull request took 71.1 machine
-minutes on average, over 27 versions. The first seven that no longer waited for Windows and macOS took 9.6 to 33.5.
-They are different work, though, and none of them was a small change under the final setup.
+We changed our CI six times in one evening, so that checking a pull request costs a few machine minutes and lets no
+faults through. Whether it worked is open. Before, each pushed version of a pull request took 71.1 machine minutes on
+average, over 27 versions. A machine minute is one job running for one minute. The first seven that no longer waited
+for Windows and macOS took 9.6 to 33.5. They are different work, and none was a small change under the final setup.
 
-All six changes are in use, and no full day has been measured yet. The price is known: a fault that only Windows or
+All six changes are in use, and no full day is measured yet. The price: a fault that only Windows or
 macOS shows is now found up to four hours after its merge.
 
 ## Why we asked
 
 In the 11.4 hours up to 08:10 UTC on 24 December, our checks used 159.2 hours of machines at GitHub. Many AI agents
 work at once on the repository of our desktop app, Ontology Atlas, and every change they make is checked there. The
-maintainer's target for such a day is 10.
+maintainer's target for such a day is 10 machine hours.
 
 ## How we tested
 
@@ -95,15 +95,16 @@ effort was not recorded. The local load was not recorded.
 
 ### What each change was expected to save, and what we measured
 
-Few of the estimates have a clean measurement beside them yet:
+Few of the estimates have a clean measurement beside them yet. The times in the first column say when each change was
+merged:
 
 | Change | Estimated | Measured |
 |---|---|---|
 | #5123, 20:22: no waiting line, each pull request lands on its own checks | 85 machine hours for such a day, not 159 | 12 pull requests opened and merged by 23:07, each in 9 to 78 min, median 17 |
-| #5134, 21:03: cheaper Rust tests | 3,110 to 3,200 s on Windows, from 3,479 | 3,206 s, but two runs of `main` took 3,574 and 3,062 |
-| #5143, 22:22: Windows, macOS and the app on Linux leave pull requests, for a whole run every four hours | 26.2 min a version, not 71.1 | one whole run took 69.5 min and was green |
-| #5147, 22:51: eight slow test files made cheaper | none | 188 to 83 s on GitHub, one run each |
-| #5145, 23:00: only as many machines as the work needs | a median of 17.3 min, not 26.1 | 27.6 min, for a change that planned nearly every test |
+| #5134, 21:03: cheaper Rust tests | 3,110 to 3,200 s for the tests on Windows, from 3,479 | 3,206 s, but two runs of `main` took 3,574 and 3,062 |
+| #5143, 22:22: Windows, macOS and the app on Linux leave pull requests, for a whole run every four hours | 26.2 machine minutes a version, not 71.1 | one whole run took 69.5 machine minutes and was green |
+| #5147, 22:51: eight slow test files made cheaper | none | the eight files together: from 188 to 83 s on GitHub, one run each |
+| #5145, 23:00: only as many machines as the work needs | a median of 17.3 machine minutes a version, not 26.1 | 27.6 machine minutes, for a change that ran nearly every test |
 | #5149, 23:07: the log of a landing names a test that failed once and then passed | none | none |
 
 The records of that day had shown where the minutes went. Before #5123, waiting pull requests were tested together in
@@ -111,6 +112,8 @@ groups, and groups that were then thrown away had used 56.6 of the 159 hours. Wi
 up 45 of the 71.1 minutes. And every machine spent 27 to 66 s on getting ready before it did any work.
 
 ### The seven versions after the change do not prove a saving
+
+The table counts every job of the last version of each pull request:
 
 | Last version of each pull request | Machine minutes |
 |---|---|
@@ -126,14 +129,20 @@ so #5147 and #5149 show no gain. Only #5145 ran with the new number of machines.
 
 ### With fewer machines, the wait was longer
 
-| Runs of nearly every test | Machine minutes | Wait, minutes |
+This table counts less than the one above: only the main group of checks, `Checks`, in runs of nearly every test. The
+wait is how long such a run took to finish:
+
+| Runs of nearly every test | Machine minutes of `Checks` | Wait, minutes |
 |---|---|---|
 | Before #5145, four runs | 27.6 to 30.9 | 7.4 to 10.3 |
 | With #5145, two runs | 25.4 and 22.0 | 11.7 and 12.5 |
 
-The cause is shown. Jobs that share a machine slow each other down. One third of the tests took 208 s alone, 311 s
-beside the checks of style and text, and 375 s beside the checks of the server that agents connect to. Our arithmetic
-had assumed little slowing.
+The run with 25.4 belongs to the last version of #5145, which comes to 27.6 above with its other checks. The 27.6 in
+this table is a different run, before the change. We did not note which run took 22.0.
+
+Jobs that share a machine slow each other down, and the times of the single jobs show it. One third of the tests took
+208 s alone, 311 s beside the checks of style and text, and 375 s beside the checks of the server that agents connect
+to. Our arithmetic had assumed little slowing.
 
 ### One idea missed too much
 
@@ -147,7 +156,7 @@ All six changes are in use. A red whole run stops no merge, but a release needs 
 ## What this does not show
 
 - No full day is measured. The main session, the agent that hands out the work, estimates about 25 machine hours for
-  one. That would still miss the target of 10.
+  one. That would still miss the target of 10 machine hours.
 - We cannot say that it is safe. One whole run of `main`, green, is too few.
 - The pull requests before and after are different work, and seven are not an average.
 - No small change had run under the final setup.
@@ -159,16 +168,16 @@ All six changes are in use. A red whole run stops no merge, but a release needs 
 
 ## Details
 
-What went wrong that evening:
+What went wrong that evening. The record shows each cause unless the row says "probably":
 
 | What | Cost | Cause |
 |---|---|---|
-| #5143 was red | about 13 min | Shown: a test needed `cargo`, which that machine lacked |
-| #5145 was red | about 9 min | Shown: one test wrote to `/dev/stdout`, which Linux refused there, and another passed its limit of 30 s beside other checks |
-| #5145 had three conflicts in 20 min | about 25 machine minutes | Shown: it changed 46 files, and there was no longer a waiting line to keep others out |
-| The forecast for #5134 was wrong | none | Shown: the runs of `main` alone differ by 512 s, and the sure gain is about 90 s |
-| `main` was red twice | three changes waited 12 to 24 min the first time | Shown: Windows dates a file slightly early, and one test made no allowance for it |
-| `main` was red at 23:12, in its first run with the new number of machines | open when this was written | Shown: a test read the real clock. Likely: the shared machine delayed it |
+| #5143 was red | about 13 min | A test needed `cargo`, which that machine lacked |
+| #5145 was red | about 9 min | One test wrote to `/dev/stdout`, which Linux refused there, and another passed its limit of 30 s beside other checks |
+| #5145 had three conflicts in 20 min | about 25 machine minutes | It changed 46 files, and there was no longer a waiting line to keep others out |
+| The forecast for #5134 was wrong | none | The runs of `main` alone differ by 512 s, and the sure gain is about 90 s |
+| `main` was red twice | three changes waited 12 to 24 min the first time | Windows dates a file slightly early, and one test made no allowance for it |
+| `main` was red at 23:12, in its first run with the new number of machines | open when this was written | A test read the real clock. Probably the shared machine delayed it |
 
 ## Sources
 

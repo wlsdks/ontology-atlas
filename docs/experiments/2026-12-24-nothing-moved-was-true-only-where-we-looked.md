@@ -48,13 +48,14 @@ links:
 
 ## In short
 
-We made two pieces of code faster and compared each with its old version. Both times we found no difference and wrote
-that the result was the same, and both times that was wrong. One had compared 59,842 places on a map, and
-none of them was in a folder that had just been opened. In another folder, looked at right after opening, 247 of 390
-items had moved. The other had compared 2,400 file names, and none was of the odd kind that the new code got wrong.
+We made two pieces of code faster and compared each with its old version. Both times we found no difference and said
+so, and both times that was wrong. Our app draws the contents of a folder as a map. One comparison covered 59,842
+places on such maps, none of them in a folder that had just been opened. In another folder, looked at right after
+opening, 247 of 390 items had moved. The other comparison covered 2,400 file names, none of the odd kind that the new
+code got wrong.
 
-Both faults were found before a release and are repaired. We looked at these two claims because they had failed, so we
-do not know how often such claims are wrong.
+Both faults were repaired before a release. We looked at these two because they had failed, so we do not know how
+often such claims are wrong.
 
 ## Why we asked
 
@@ -71,8 +72,7 @@ to the record of the working session and read three things: what each comparison
 and what the second comparison did differently.
 
 **Environment.** A Mac with an Apple M5 Pro (18 cores, 64 GB), macOS 27.3, shared with other work. We did not sample
-the load, since these comparisons count answers and not time. The base commit in this post's data is the old version
-of the map code.
+the load, since these comparisons count answers and not time. The old version of the map code is commit f3ddaa6636.
 
 ## What we found
 
@@ -88,8 +88,8 @@ About ten minutes later a test about names failed on a folder of 30 projects. We
 the new code and compared where its 390 items stood. All of them should have been where they were before, and 247 had
 moved.
 
-The cause was a tie (shown). When two places cost the same, the code takes the first, and the change had altered which
-one came first.
+The data shows the cause, which was a tie. When two places cost the same, the code takes the first, and the change had
+altered which one came first.
 
 ### The hidden text was compared without the odd names
 
@@ -103,6 +103,8 @@ says nothing, and the new code took that for "no secret". The agent that had wri
 histories at random, and 22 names came out that the old code hid and the new code showed.
 
 ### The second comparison of each
+
+The last column counts places that had moved, or names that the old code hid and the new code showed:
 
 | Comparison | What was compared | Worse than the old code |
 |---|---|---|

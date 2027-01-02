@@ -42,13 +42,14 @@ links:
 
 ## In short
 
-Our desktop app asks Git® what has changed in the folder of each AI agent. We wanted to know whether our own code
-should read that instead. For one folder without changes, a look takes 496 ms of CPU the way we ask today. Asking Git
-with better settings took 55 ms, and our own reader 48 ms.
+Our desktop app asks Git® what each AI agent changed in its folder. We wanted to know whether our own code should read
+that. For one folder without changes, a look takes 496 ms of CPU the way we ask today. Asking Git with better settings
+took 55 ms, and our own reader 48 ms.
 
-We dropped our reader and plan to ask Git better. It saved only 7 ms more, and it differed from Git in 6 of 17 named
-cases, after 980 random steps without one difference. The figures are medians of five rounds on one busy Mac, and we
-have not measured the saving inside the app.
+We dropped our reader and plan to ask Git better. For that folder it saved 7 ms more. It saved far more in two
+cases, but its answer differed from Git in 6 of 17 special cases, after 980 random steps had shown none. The
+times are medians of a few rounds on one busy Mac. We have not measured the saving in
+the app.
 
 ## Why we asked
 
@@ -65,11 +66,12 @@ An agent built a throwaway reader in Rust and compared four ways to get the same
 - Our reader, full: it looks at every file.
 - Our reader, named files: it looks only at the files that macOS had reported as changed.
 
-The four took turns, always in this order, for five rounds, and for three in the last two rows of the table under
-"Details". The caches were warm.
+The four took turns, always in this order, for five rounds, and for three when every file had a new date or 7,843
+files were rewritten. The caches were warm.
 
 To see whether our reader was right, we compared it with Git in two tests. One made random changes of 24 kinds in
-three small worktrees and compared after each step. The other went through the 17 named cases.
+three small worktrees and compared after each step. The other went through 17 special cases that we had listed by
+name, such as a folder replaced by a link.
 
 **Environment.** 25 December 2026, a Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, Rust 1.100.1 and Git
 2.54.0. The repository had 15,583 files in 1,876 folders. The load was between 10 and 45. The machine and the compiler
@@ -79,7 +81,7 @@ were read afterwards, and the model of the agent was not recorded.
 
 ### Most of the saving is in how we ask
 
-Median CPU time in ms for one look at all the worktrees in the row:
+Each figure is the median CPU time in ms for one look at all the worktrees of its row:
 
 | Changed files | Worktrees | Today | Asked well | Our reader, full | Our reader, named files |
 |---|---|---|---|---|---|
@@ -88,8 +90,8 @@ Median CPU time in ms for one look at all the worktrees in the row:
 | one in each worktree | 10 | 3,882 | 1,626 | 578 | 118 |
 | all, but only their dates | 1 | 5,439 | 1,821 | 56 | 55 |
 
-The row with one changed file in each worktree is too high. The file we had picked cost Git about 100 ms alone, and
-others cost 13. Why is unknown.
+The figures in the row with one changed file in each worktree are too high. The file we had picked cost Git about 100
+ms by itself, where other files cost 13 ms. We do not know why.
 
 Our full reader wins clearly in two cases: when every file gets a new date, and when one file changes in each of ten
 worktrees.
@@ -102,7 +104,7 @@ reported 6 of 30 changes and gave no sign of the rest.
 
 ### The random test missed the cases in which our reader was wrong
 
-After 980 random steps our reader had never differed from Git. In the named cases it then differed in these six:
+After 980 random steps our reader had never differed from Git. In the 17 special cases it then differed in these six:
 
 - a file name changed only between upper and lower case
 - a new file name with letters stored apart from their accents
@@ -121,7 +123,8 @@ We dropped the reader, and we plan to ask Git better.
 One more reason speaks against shipping a reader. The agent reports that it opened no source code of Git or of other
 copyleft projects, only public documentation. But a part that decodes numbers, which it had written from the model's
 memory, resembled what it recalled of the one in Git. It was replaced by one written from the description of the
-format. Nobody can show that a model's memory is clean.
+format. We cannot show where code that a model writes from memory comes from, and so cannot rule out that it repeats
+code under another licence.
 
 ## What this does not show
 
@@ -139,7 +142,7 @@ half of the CPU inside the app, or if changes of every file's date turn out to b
 
 ## Details
 
-Median wait / CPU time in ms:
+The full table. Each cell gives the median wait and, after the stroke, the median CPU time, both in ms:
 
 | Changed files | Worktrees | Today | Asked well | Our reader, full | Our reader, named files |
 |---|---|---|---|---|---|

@@ -59,9 +59,9 @@ right answers come from one model, unchecked by a second.
 
 ## Why we asked
 
-[On our own repository](2026-12-24-how-often-review-marks-the-right-concept.md) the rule missed most of the notes that
-needed a check. The app is Ontology Atlas, in which people and AI agents keep one map of a codebase. Both the map and
-the code there are ours, so the fault could have been ours alone.
+[On our own repository](2026-12-24-how-often-review-marks-the-right-concept.md) this way of flagging, which we call
+the rule, missed most of the notes that needed a check. The app is Ontology Atlas, in which people and AI agents keep
+one map of a codebase. Both the map and the code there are ours, so the fault could have been ours alone.
 
 ## How we tested
 
@@ -83,15 +83,15 @@ of notes, but not the code change. It had one prompt and ran once.
 **Environment.** 24 December 2026, 10:46 to 11:02 Korean time. The map was built with Claude Code 2.1.357 on Claude
 Opus 5.6, at an effort that was not recorded. The judge was Claude Opus 5.6 at high effort. The model that read only
 names and messages was called as `sonnet`, and its version and effort were not recorded. Neither were the machine, the
-system, the other tool versions or the load. The commit in this post's data belongs to that repository and is the
-state that the map describes.
+system, the other tool versions or the load.
 
 ## What we found
 
 On 79 of the 123 commits (64%) the rule flagged nothing. It was 68% in the earlier half and 59% in the later.
 
 On the 24 judged commits, the model that read the message and the file names found 17 of the wanted notes where the
-rule found 6, and it was silent a little less often when no check was needed:
+rule found 6, and it was silent a little less often when no check was needed. The first two rows count notes, the last
+two commits:
 
 | | The rule | Claude Sonnet |
 |---|---|---|
@@ -101,7 +101,8 @@ rule found 6, and it was silent a little less often when no check was needed:
 | Commits that needed no check, where it stayed silent, of 8 | 7 | 6 |
 
 The rule was silent on 17 of the 24 commits, and two commits made 11 of its 17 flags. Silence did not mean that
-nothing had happened, for behaviour had changed in 22 of the 24.
+nothing had happened. Behaviour had changed in 22 of the 24 commits, though the judge wanted a note checked on only 16
+of them.
 
 On 4 commits the judge named something the map had no note for. Claude Sonnet did so on 5, and 3 of them were the same
 commits.
@@ -114,8 +115,8 @@ our repository bundle hundreds of files, but we did not test it.
 
 Nothing in the product yet. Pull request #5051 lists the follow-up, all of it open when this post was written. The app
 should name changes that the map does not cover. The person's own agent could pick the notes to check, if the person
-turns that on and the app says what leaves the computer. That needs a decision of its own first. Our verdict is on the
-rule alone, and whether a model should replace it is undecided.
+turns that on and the app says what leaves the computer. That needs a decision of its own first. This result is about
+the rule alone. Whether a model should replace it is undecided.
 
 ## What this does not show
 
@@ -141,9 +142,9 @@ model and $7.32.
 
 ## Sources
 
-- The repository is github.com/documenso/documenso, at the commit in this post's data. Its license is the GNU Affero
-  General Public License, except for one folder under a commercial license. This post copies none of its code or text,
-  and it does not judge its quality. Nobody from that project took part.
+- The repository is github.com/documenso/documenso, at commit 21cff7a727. Its `LICENSE` file at that commit names the
+  GNU Affero General Public License, and one folder has a commercial license of its own. This post copies none of its
+  code or text, and it does not judge its quality. Nobody from that project took part.
 - `map-run.jsonl`, for the cost, time, replies, model and version of the map's build, and the map's files, for the
   number of notes.
 - `foreign.py` (the 123 commits and the two halves), `f-sample.py` and `f24.json` (the draw).
