@@ -323,8 +323,8 @@ pub fn read_text(folder: &CodeFolder, relative_path: &str) -> Result<HarnessSour
     })
 }
 
-/// Whether something stands at the path. `None` for a link there or on the way where none is followed, and for
-/// a file only in the cloud: what it leads to was not asked, and nothing says it is missing.
+/// Whether something stands at the path. `None` for a link there or on the way where none is followed, for a
+/// file only in the cloud and for one that moved meanwhile: nothing says it is missing.
 pub fn path_exists(folder: &CodeFolder, relative_path: &str) -> Result<Option<bool>, String> {
     match read_class(relative_path) {
         ReadClass::Invalid => return Err("harness-path-invalid".into()),
@@ -337,7 +337,7 @@ pub fn path_exists(folder: &CodeFolder, relative_path: &str) -> Result<Option<bo
         Ok(relative) => Some(
             relative_text(&relative).is_some_and(|target| read_class(&target) != ReadClass::Denied),
         ),
-        Err(NotThere::Link | NotThere::InTheCloud) => None,
+        Err(NotThere::Link | NotThere::InTheCloud | NotThere::Changed) => None,
         // A special file is there, and told as one that did not open.
         Err(NotThere::Failed(_)) if cfg!(windows) => None,
         Err(_) => Some(false),

@@ -416,7 +416,7 @@ pub fn read_project_source_bindings(
     for binding in &mut read.bindings {
         let folder = Path::new(&binding.root_path);
         binding.is_of_open_repository =
-            may_look_at(folder) && confined_files::is_one_repository(vault, folder);
+            may_look_at(folder) && confined_files::is_one_repository(vault, folder, &may_look_at);
     }
     read.gone = gone
         .into_iter()

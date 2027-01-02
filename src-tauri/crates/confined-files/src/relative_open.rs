@@ -12,7 +12,10 @@ use windows_sys::Wdk::Storage::FileSystem::{
     FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NTCREATEFILE_CREATE_DISPOSITION,
     NTCREATEFILE_CREATE_OPTIONS, NtCreateFile,
 };
-use windows_sys::Win32::Foundation::{OBJ_CASE_INSENSITIVE, RtlNtStatusToDosError, UNICODE_STRING};
+use windows_sys::Win32::Foundation::{
+    OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, OBJECT_ATTRIBUTE_FLAGS, RtlNtStatusToDosError,
+    UNICODE_STRING,
+};
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_MODE, SYNCHRONIZE,
 };
@@ -51,7 +54,27 @@ pub(crate) struct Relative {
 /// `NtCreateFile` of `name` relative to `folder`, synchronous, with a reparse point at the name
 /// opened as itself (`FILE_OPEN_REPARSE_POINT`).
 pub(crate) fn open_relative(folder: &File, name: &OsStr, how: Relative) -> io::Result<File> {
-    let units = name_units(name)?;
+    open_units(folder, &name_units(name)?, how, OBJ_CASE_INSENSITIVE)
+}
+
+/// The last of `names`, each in the folder before it and the first in `folder`, where the folders between
+/// may be passed through and not opened. Windows itself refuses a link among them or at the end, with
+/// `ERROR_REPARSE_POINT_ENCOUNTERED` (`OBJ_DONT_REPARSE`), and follows none.
+pub(crate) fn open_through(folder: &File, names: &[&OsStr], how: Relative) -> io::Result<File> {
+    let units: Vec<Vec<u16>> = names
+        .iter()
+        .map(|name| name_units(name))
+        .collect::<io::Result<_>>()?;
+    let path = units.join(&u16::from(b'\\'));
+    open_units(folder, &path, how, OBJ_CASE_INSENSITIVE | OBJ_DONT_REPARSE)
+}
+
+fn open_units(
+    folder: &File,
+    units: &[u16],
+    how: Relative,
+    flags: OBJECT_ATTRIBUTE_FLAGS,
+) -> io::Result<File> {
     let length = u16::try_from(units.len() * 2)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "the name is too long"))?;
     let object_name = UNICODE_STRING {
@@ -63,7 +86,7 @@ pub(crate) fn open_relative(folder: &File, name: &OsStr, how: Relative) -> io::R
         Length: u32::try_from(std::mem::size_of::<OBJECT_ATTRIBUTES>()).unwrap_or(u32::MAX),
         RootDirectory: folder.as_raw_handle(),
         ObjectName: &raw const object_name,
-        Attributes: OBJ_CASE_INSENSITIVE,
+        Attributes: flags,
         SecurityDescriptor: std::ptr::null(),
         SecurityQualityOfService: std::ptr::null(),
     };

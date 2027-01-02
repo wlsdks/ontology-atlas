@@ -5,7 +5,7 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTranslations } from 'use-intl';
 
-import { AGENT_TOOL_LABELS, leavesGuidesOut, type AgentTool, type HarnessReport } from '@/entities/agent-files';
+import { AGENT_TOOL_LABELS, type AgentTool, type HarnessReport } from '@/entities/agent-files';
 import { outsideHooks } from '@/entities/agent-scopes';
 import type { HarnessScopes, ScopeFile, ScopeHook, ScopeTool } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 import { cn } from '@/shared/lib/cn';
@@ -352,7 +352,7 @@ export function HarnessSectionView({
   const skipDetail = skipRow && scopes ? <SkipAskingDetail key={selectedKey} row={skipRow} scopes={scopes} headingId={DETAIL_TITLE_ID} t={t} /> : null;
 
   /* No agent file at all leads somewhere: an agent writes the first one, or, with none ready, setting one up. */
-  const emptyKeys = EMPTY_KEYS[tab === 'context' && leavesGuidesOut(report) ? 'leftOut' : tab];
+  const emptyKeys = EMPTY_KEYS[tab === 'context' && setup.leavesGuidesOut ? 'leftOut' : tab];
   const emptyAction = emptyKeys !== EMPTY_KEYS.context ? undefined : onAskAgent ? (
     <Button variant="primary" size="md" data-testid="harness-empty-ask" onClick={() => onAskAgent(t('emptyAskPrompt'))}>{t('emptyAsk')}</Button>
   ) : (

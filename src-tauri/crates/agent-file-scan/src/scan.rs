@@ -161,6 +161,8 @@ pub struct ScanProgress {
 /// Asks a source, keeping each path it refuses on its own and passing on a refusal of everything.
 struct Reader<'a, S> {
     source: &'a S,
+    /// The repository's own names that are links, each told once for all that would lie behind it.
+    linked: HashSet<String>,
     skipped: BTreeMap<String, SkipReason>,
 }
 
@@ -173,7 +175,9 @@ impl<S: AgentFileSource> Reader<'_, S> {
                 let Some(reason) = refusal.skip_reason() else {
                     return Err(refusal.at(path));
                 };
-                self.skipped.insert(path.to_string(), reason);
+                let top = path.split('/').next().unwrap_or(path);
+                let told = if self.linked.contains(top) { top } else { path };
+                self.skipped.insert(told.to_string(), reason);
                 Ok(None)
             }
         }
@@ -373,6 +377,11 @@ pub fn scan_agent_files<S: AgentFileSource>(
     })?;
     let mut reader = Reader {
         source,
+        linked: root
+            .iter()
+            .filter(|entry| entry.kind == EntryKind::LeftOut(SkipReason::Link))
+            .map(|entry| entry.name.clone())
+            .collect(),
         skipped: BTreeMap::new(),
     };
 

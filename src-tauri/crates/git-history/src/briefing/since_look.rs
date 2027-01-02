@@ -117,7 +117,7 @@ fn since(
         Fetched::from(last_fetch_of(&identity.root, branch))
     });
     Ok(MergedSinceLook {
-        is_of_open_repository: is_one_repository(vault, &identity.root),
+        is_of_open_repository: is_one_repository(vault, &identity.root, |_| true),
         source_root: as_recorded(&identity.root).to_string_lossy().into_owned(),
         branch,
         line,

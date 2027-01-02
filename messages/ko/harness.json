@@ -19,7 +19,7 @@
   },
   "retry": "다시 읽기",
   "noAnswer": "{path} 폴더가 20초째 답하지 않아요. 네트워크 드라이브나 클라우드 폴더라면 이렇게 멈출 수 있어요.",
-  "noAnswerYet": "디스크가 20초째 답하지 않아요. 네트워크 드라이브나 클라우드 폴더라면 이렇게 멈출 수 있어요.",
+  "noAnswerYet": "20초가 지났는데 아직 읽고 있어요. 네트워크 드라이브나 클라우드 폴더라면 이렇게 오래 걸릴 수 있어요.",
   "toolsSource": "출처",
   "toolsSourceFor": "출처: {tool} 문서 ({host})",
   "conditionCodingAgent": "코딩 에이전트에서만",
@@ -856,6 +856,7 @@
       "claude": "Claude Code는 세션마다 파일 {count}개를 읽고 시작해요",
       "codex": "Codex는 세션마다 AGENTS.md를 읽고 시작해요",
       "noneAtStart": "Claude Code와 Codex는 세션을 시작할 때 읽는 파일이 없어요",
+      "leftOut": "읽지 않은 에이전트 파일이 있어요",
       "nothing": "에이전트 파일이 없어요",
       "byPath": "규칙 {total}개 중 {count}개는 그 경로를 고칠 때만 읽어요"
     },

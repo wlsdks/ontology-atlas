@@ -189,13 +189,17 @@ Everything in C; changing what a hard link means; a build for Windows on Arm; si
 
 ## Revisions
 
-- 2027-01-02, slices 1 and 2 built together. What differs from the plan above:
+- 2027-01-02, slices 1 and 2 built together, each reviewed by an agent that did not write it and the mends once more. What differs from the plan above:
   - **Files of OneDrive are read where they lie on this disk**, and only one that is in the cloud alone is left out and named. The app reads its notes there the same way already, and a map kept in OneDrive would otherwise have lost Merged, which worked. The mark leads nowhere else, so the file is the one of its name. What Windows gives for such a file is still to be seen on a real PC.
   - **No gate between the slices.** Harness, the experiments and the settings read by the walk from the same change on, so nothing had to refuse by itself meanwhile. The gray-area check says at its start that it does not work on Windows.
   - **Whether something exists** has a third answer for a link and for a file in the cloud: not asked. Harness tells a hook's script behind one as not checked, neither as missing nor as there.
   - **Check 1 asks less of the grant and more of the path.** To compare the recorded folder with the grants before anything else made Windows say other things than macOS of a folder nobody granted. So `may_look_at` itself now asks each name on a drive's path as itself and refuses one that a link leads to another computer, for every caller and not the code folder alone; then the folder is walked. What is granted is asked after that, as on the other systems, and no answer before it tells more than the record does.
   - **Every file left out has a word:** a link at the top of the repository, a hook of the repository, a special file, and a count of the files in `docs/experiments` that are only in the cloud, since their names may not leave. A guide that was left out keeps the page from saying that there is none.
   - **A folder that is there and does not open** is told apart from one that is gone.
+  - **A folder that may be passed through and not opened** stands above many a folder on a company's share. The walk then asks Windows for the rest of the path at once with `OBJ_DONT_REPARSE`, which refuses a link anywhere on it and follows none.
+  - **The `.git` a folder holds** is followed by Atlas's own code only where the same question allows it, since whoever wrote the repository wrote that path. Git itself is under Risks.
+  - **A hook's path spelled as Windows spells one** (`C:`, `%NAME%`, a backslash) is told as not checked on every system.
+  - **A later read that hangs** leaves the last report standing without a word; Read files again starts anew.
   - **A folder that gives no answer** is named after 20 seconds; the older read goes on behind, as nothing ends an open that hangs.
   - **The bound of criterion 8** is a test on the Windows runner (`a_read_name_by_name_costs_no_multiple_of_a_read_by_the_whole_path`): at most four times an open by the whole path, over 300 files, since both are short and share the machine with other tests. The figures belong in the pull request.
   - **Harness is not in the installer's page list.** Its check knows a page that drew nothing, not one that says it could not read, and nobody could try the step before a release runs it. It stands on the list for the person with a PC.

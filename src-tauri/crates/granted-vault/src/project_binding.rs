@@ -202,15 +202,29 @@ mod tests {
             std::fs::create_dir_all(folder.join("code")).unwrap();
         }
         let code = desk.join("code");
-        let recorded = as_recorded(&code).to_string_lossy();
-        let id = source_digest(&[b"folder", recorded.as_bytes()]);
-        let record = json!({"contractVersion":1,"bindings":[{
-            "projectSlug": "project", "sourceId": id, "kind": "folder",
-            "rootPath": recorded, "boundAt": "2027-01-02T00:00:00.000Z",
-            "receipt": { "projectSlug": "project", "sourceId": id, "sourceKind": "folder" },
-        }]});
-        let bound = || binding_from_value(&record, "project").map(|bound| bound.path_text());
-        assert_eq!(bound().as_deref(), Ok(&*recorded));
+        let bound_at = |folder: &Path| {
+            let recorded = as_recorded(folder).to_string_lossy();
+            let id = source_digest(&[b"folder", recorded.as_bytes()]);
+            let record = json!({"contractVersion":1,"bindings":[{
+                "projectSlug": "project", "sourceId": id, "kind": "folder",
+                "rootPath": recorded, "boundAt": "2027-01-02T00:00:00.000Z",
+                "receipt": { "projectSlug": "project", "sourceId": id, "sourceKind": "folder" },
+            }]});
+            binding_from_value(&record, "project").map(|bound| bound.path_text())
+        };
+        let bound = || bound_at(&code);
+        assert_eq!(
+            bound().as_deref(),
+            Ok(&*as_recorded(&code).to_string_lossy())
+        );
+        // A grant around a link gives no leave to follow it to another computer.
+        std::os::windows::fs::symlink_dir(r"\\atlas.invalid\share", base.join("away")).unwrap();
+        {
+            let _scope = crate::EnforcedScope::granting(&[]);
+            crate::grant_source_root(&base);
+            let away = bound_at(&base.join("away/code".replace('/', r"\")));
+            assert_eq!(away, Err("binding_identity_changed".into()));
+        }
         crate::test_folder::swap_in_junction(&desk, &base.join("parked"), &outside);
         for granted in [&code, &outside] {
             let _scope = crate::EnforcedScope::granting(&[]);

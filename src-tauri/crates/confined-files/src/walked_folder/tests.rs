@@ -421,6 +421,47 @@ fn nothing_read_is_held() {
     std::fs::remove_dir_all(places.base.join("renamed")).unwrap();
 }
 
+/// As on a share whose upper folder only some may open. Windows itself then refuses the links between.
+#[test]
+fn a_folder_that_may_be_passed_and_not_opened_hides_no_link() {
+    const SYNCHRONIZE_DENIED: &str = "*S-1-1-0:(S)";
+    struct Opened(PathBuf);
+    impl Drop for Opened {
+        fn drop(&mut self) {
+            let everyone = ["/remove:d", "*S-1-1-0"];
+            let _ = Command::new("icacls").arg(&self.0).args(everyone).output();
+        }
+    }
+    let places = Places::new();
+    places.put("closed/team/a.ts", "own");
+    let closed = places.repo().join("closed");
+    junction(&closed.join("out"), &places.outside());
+    std::fs::create_dir(places.outside().join("team")).unwrap();
+    run(
+        "icacls",
+        &[
+            closed.as_os_str(),
+            OsStr::new("/deny"),
+            OsStr::new(SYNCHRONIZE_DENIED),
+        ],
+    );
+    let _opened = Opened(closed.clone());
+    let above = open_from_the_drive(&places.repo()).unwrap();
+    assert!(
+        matches!(
+            open_name(&above, OsStr::new("closed"), FILE_READ_ATTRIBUTES),
+            Err(WalkRefusal::Io(_))
+        ),
+        "the folder above is not closed"
+    );
+    let team = WalkedFolder::open(&closed.join("team")).unwrap();
+    assert_eq!(read(&team, "a.ts").unwrap(), "own");
+    for led_out in ["out", "out/team"] {
+        let refused = WalkedFolder::open(&closed.join(led_out.replace('/', "\\")));
+        assert!(matches!(refused, Err(WalkRefusal::Link)), "{led_out}");
+    }
+}
+
 /// Reached here through the loopback administrative share.
 #[test]
 fn a_folder_on_a_share_is_read_and_its_links_are_refused() {

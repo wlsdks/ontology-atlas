@@ -1,10 +1,12 @@
+use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
+use std::time::Instant;
 
-use agent_file_scan::{HookStatus, ScanStage, SkipReason};
+use agent_file_scan::{AgentFileSource, HookStatus, ScanProgress, ScanStage, SkipReason};
 use serde_json::json;
 
-use super::{scan_own_folder, scan_repository};
+use super::{Repository, TOLD_AGAIN_AFTER, scan_own_folder, scan_repository};
 use granted_vault::{EnforcedScope, grant_source_root};
 
 const SECRET: &str = "sk-test-SECRET";
@@ -276,4 +278,30 @@ fn a_crowded_experiments_folder_fails_nothing_else() {
     assert_eq!(answer.records.len(), 2_000);
     assert_eq!(answer.records[0].file, "2026-01-01-02099.md");
     assert_eq!(answer.records[1_999].file, "2026-01-01-00100.md");
+}
+
+#[test]
+fn a_long_step_is_told_again_while_the_disk_answers() {
+    let base = crate::test_folder::TestFolder::canonical("agent-files-told-again");
+    put(&base, "AGENTS.md", "# Guide\n");
+    let mut told = Vec::new();
+    {
+        let mut report = |step: ScanProgress| told.push(step.done);
+        let repository = Repository {
+            folder: connected_code::harness_source::CodeFolder::open(&base).unwrap(),
+            told: RefCell::new((None, Instant::now())),
+            report: RefCell::new(&mut report),
+        };
+        repository.tell(ScanProgress {
+            stage: ScanStage::Roots,
+            done: 1,
+            total: None,
+        });
+        repository.read("AGENTS.md").unwrap();
+        let long_ago = Instant::now().checked_sub(TOLD_AGAIN_AFTER * 2).unwrap();
+        repository.told.borrow_mut().1 = long_ago;
+        repository.list("").unwrap();
+        repository.exists("AGENTS.md");
+    }
+    assert_eq!(told, [1, 1]);
 }

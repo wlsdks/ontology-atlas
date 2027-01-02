@@ -84,7 +84,13 @@ pub fn hook_script_path(command: &str) -> Option<String> {
     let path = inside.strip_prefix("./").unwrap_or(inside);
     // A variable left in the path cannot be looked for on disk, and a path spelled as Windows spells one (a
     // drive, a backslash, `%VARIABLE%`) is no name below the repository.
-    let outside = path.contains(['$', '\\', '%', ':'])
+    let is_spelled_as_windows_does = path.contains('\\')
+        || path.split('%').count() > 2
+        || path
+            .strip_prefix(|drive: char| drive.is_ascii_alphabetic())
+            .is_some_and(|rest| rest.starts_with(':'));
+    let outside = path.contains('$')
+        || is_spelled_as_windows_does
         || path.starts_with(['/', '~'])
         || path.split('/').any(|part| part == "..");
     (!outside && !path.is_empty()).then(|| path.to_string())

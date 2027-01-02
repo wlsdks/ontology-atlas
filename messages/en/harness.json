@@ -19,7 +19,7 @@
   },
   "retry": "Read it again",
   "noAnswer": "{path} has given no answer for 20 seconds. A network drive or a cloud folder can hold a read like this.",
-  "noAnswerYet": "The disk has given no answer for 20 seconds. A network drive or a cloud folder can hold a read like this.",
+  "noAnswerYet": "Still reading after 20 seconds. A network drive or a cloud folder can hold a read like this.",
   "toolsSource": "Source",
   "toolsSourceFor": "Source: {tool} documentation ({host})",
   "conditionCodingAgent": "coding agent only",
@@ -856,6 +856,7 @@
       "claude": "Claude Code starts each session with {count, plural, one {# file} other {# files}}",
       "codex": "Codex starts each session with AGENTS.md",
       "noneAtStart": "Claude Code and Codex start each session with no file",
+      "leftOut": "Some agent files were not read",
       "nothing": "No agent files",
       "byPath": "{count} of {total, plural, one {# rule} other {# rules}} {count, plural, one {is} other {are}} read only when it edits their paths"
     },

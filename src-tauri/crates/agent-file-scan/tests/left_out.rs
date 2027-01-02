@@ -85,6 +85,18 @@ const SETTINGS: &str = r#"{"hooks":{"PreToolUse":[{"hooks":[
     {"command":"bash .claude/hooks/gone.sh"},
     {"command":"bash .claude\\hooks\\spelled.sh"}]}]}}"#;
 
+/// Every place a guide could have behind it would otherwise be told as a file, there or not.
+#[test]
+fn a_linked_folder_of_the_repository_is_named_once() {
+    let source = Partly::new(
+        &[("AGENTS.md", "# Guide")],
+        &[(".claude", SkipReason::Link)],
+    );
+    let scan = scan_agent_files(&source, None, |_| {}).unwrap();
+    let skipped: Vec<_> = scan.skipped.iter().map(|skip| &skip.path).collect();
+    assert_eq!(skipped, [".claude"]);
+}
+
 #[test]
 fn every_agent_file_left_out_is_named_and_no_other_file_is() {
     use SkipReason::{InTheCloud, Link};

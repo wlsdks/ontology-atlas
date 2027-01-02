@@ -57,6 +57,6 @@ export function hookScriptPath(command: string): string | null {
   const raw = script.replace(PROJECT_DIR_PREFIX, '').replace(/^\.\//, '');
   // An unexpanded variable cannot be tested against the filesystem, and a path spelled as Windows spells one
   // (a drive, a backslash, `%VARIABLE%`) is no name below the repository.
-  if (/[$\\%:]/.test(raw) || raw.length === 0) return null;
+  if (/[$\\]|%.*%|^[A-Za-z]:/.test(raw) || raw.length === 0) return null;
   return raw.startsWith('/') || raw.startsWith('~') || raw.split('/').includes('..') ? null : raw;
 }

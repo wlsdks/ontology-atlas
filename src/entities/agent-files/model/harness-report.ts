@@ -50,7 +50,7 @@ export interface HarnessReport {
 }
 
 /** A rule or a guide, by its place: a top-level link to a folder is not counted as one. */
-const GUIDE_PLACE = /^(?!\.git)(?:\.|.*\.md$)/;
+const GUIDE_PLACE = /^(?!\.githooks\/|\.github\/workflows\/)(?:\.|.*\.md$)/;
 
 /** Whether a file an agent may read as it starts was left out, so an empty reading says nothing of what it reads. O(skipped). */
 export function leavesGuidesOut({ skipped }: Pick<HarnessReport, 'skipped'>): boolean {

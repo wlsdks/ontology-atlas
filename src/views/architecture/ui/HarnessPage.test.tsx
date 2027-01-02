@@ -778,7 +778,7 @@ describe('honest degradation', () => {
   });
 
   it('says why a file was left out on Windows', async () => {
-    const skipped = [{ path: 'CLAUDE.md', reason: 'link' }, { path: '.claude/rules/a.md', reason: 'in-the-cloud' }];
+    const skipped: HarnessReport['skipped'] = [{ path: 'CLAUDE.md', reason: 'link' }, { path: '.claude/rules/a.md', reason: 'in-the-cloud' }];
     state.report = { status: 'ready', sourceRoot: '/repo', report: { ...fakeReport(), skipped } };
     await mount();
     const { link, inTheCloud } = koMessages.harness.skipped.reason;
@@ -1041,7 +1041,7 @@ describe('the Experiments tab', () => {
     await mount();
     expect(screen.getAllByTestId('harness-experiments-row')).toHaveLength(1);
 
-    state.experiments = { status: 'failed', reason: 'Permission denied (os error 13)', held: { list: earlier, readAtMs: READ_AT } };
+    state.experiments = { status: 'failed', code: null, reason: 'Permission denied (os error 13)', held: { list: earlier, readAtMs: READ_AT } };
     fireEvent.click(screen.getByTestId('harness-overview-retry'));
     expect(await screen.findByTestId('harness-experiments-error-kept')).toHaveTextContent('Permission denied (os error 13)');
     expect(screen.getAllByTestId('harness-experiments-row')).toHaveLength(1);
@@ -1054,7 +1054,7 @@ describe('the Experiments tab', () => {
 
   it('names a first read that failed and offers reading it again', async () => {
     connect();
-    state.experiments = { status: 'failed', reason: 'Permission denied (os error 13)', held: null };
+    state.experiments = { status: 'failed', code: null, reason: 'Permission denied (os error 13)', held: null };
     window.history.replaceState(null, '', '/ko/architecture/?view=experiments');
     await mount();
     const failed = screen.getByTestId('harness-experiments-failed');

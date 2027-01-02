@@ -71,6 +71,7 @@ describe('contextAnswer', () => {
 
   it('says there is nothing only where there is nothing', async () => {
     expect(contextAnswer(await setupOf({})).title).toEqual({ key: 'context.nothing' });
+    expect(contextAnswer({ ...(await setupOf({})), leavesGuidesOut: true }).title).toEqual({ key: 'context.leftOut' });
     expect(contextAnswer(await setupOf({ '.mcp.json': '{"mcpServers":{}}' })).title).toEqual({ key: 'context.noneAtStart' });
   });
 });

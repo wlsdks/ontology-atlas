@@ -25,7 +25,7 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use windows_sys::Wdk::Storage::FileSystem::{FILE_OPEN, FILE_OPEN_NO_RECALL};
 use windows_sys::Win32::Foundation::{
     ERROR_DIRECTORY, ERROR_FILE_NOT_FOUND, ERROR_INVALID_NAME, ERROR_NO_MORE_FILES,
-    ERROR_PATH_NOT_FOUND,
+    ERROR_PATH_NOT_FOUND, ERROR_REPARSE_POINT_ENCOUNTERED,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
@@ -42,7 +42,7 @@ use windows_sys::Win32::System::SystemServices::IO_REPARSE_TAG_MOUNT_POINT;
 use crate::cloud_only::says_only_in_the_cloud;
 use crate::literal_path::{plain_path, verbatim_path};
 use crate::plain_file::path_of;
-use crate::relative_open::{Relative, open_relative};
+use crate::relative_open::{Relative, open_relative, open_through};
 
 /// A tag with this bit names another file: a symbolic link, a junction, a link of WSL (Microsoft,
 /// "Reparse Point Tags", `IsReparseTagNameSurrogate`).
@@ -120,18 +120,7 @@ impl WalkedFolder {
     /// is refused, and so is a handle that leads to another path than the one named.
     pub fn open(folder: &Path) -> Result<Self, WalkRefusal> {
         let asked = plain_path(folder);
-        let handle = match open_from_the_drive(&asked) {
-            // On a share a person may enter a folder and not the one above it. Opened whole, its real path
-            // below tells whether a link led there.
-            Err(WalkRefusal::Io(error)) if error.kind() == io::ErrorKind::PermissionDenied => {
-                let whole = open_disk(&verbatim_path(&asked)).map_err(refused_by)?;
-                match refuse_special(kind_of(&whole)?)? {
-                    NameKind::Folder => whole,
-                    _ => return Err(WalkRefusal::NotAFolder),
-                }
-            }
-            opened => opened?,
-        };
+        let handle = open_from_the_drive(&asked)?;
         let real = plain_path(&path_of(&handle)?).into_owned();
         if real != asked {
             return Err(WalkRefusal::Moved);
@@ -265,18 +254,29 @@ fn open_from_the_drive(path: &Path) -> Result<File, WalkRefusal> {
     let mut at = PathBuf::from(prefix.as_os_str());
     at.push("\\");
     let mut folder = open_as_itself(&verbatim_path(&at)).map_err(refused_by)?;
-    let mut names = parts.peekable();
-    while let Some(part) = names.next() {
-        let Component::Normal(name) = part else {
-            return Err(WalkRefusal::Missing);
-        };
-        at.push(name);
-        let access = if names.peek().is_some() {
-            FILE_READ_ATTRIBUTES
-        } else {
+    let names = parts
+        .map(|part| match part {
+            Component::Normal(name) => Ok(name),
+            _ => Err(WalkRefusal::Missing),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut left = names.as_slice();
+    while let Some((name, after)) = left.split_first() {
+        let is_last = after.is_empty();
+        let access = if is_last {
             FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY
+        } else {
+            FILE_READ_ATTRIBUTES
         };
-        let next = open_name(&folder, name, access)?;
+        let next = match open_name(&folder, name, access) {
+            // A person may enter a folder and not open the one above it, as on a share of a company.
+            Err(WalkRefusal::Io(error))
+                if !is_last && error.kind() == io::ErrorKind::PermissionDenied =>
+            {
+                return open_past(&folder, left);
+            }
+            opened => opened?,
+        };
         folder = match refuse_special(kind_of(&next)?) {
             Ok(NameKind::Folder) => next,
             Ok(_) => return Err(WalkRefusal::NotAFolder),
@@ -286,8 +286,19 @@ fn open_from_the_drive(path: &Path) -> Result<File, WalkRefusal> {
             }
             Err(refusal) => return Err(refusal),
         };
+        left = after;
     }
     Ok(folder)
+}
+
+/// The folder at the end of `names`, where the first may be passed through and not opened.
+fn open_past(folder: &File, names: &[&OsStr]) -> Result<File, WalkRefusal> {
+    let how = reading(FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY);
+    let end = open_through(folder, names, how).map_err(refused_by)?;
+    match refuse_special(kind_of(&end)?)? {
+        NameKind::Folder => Ok(end),
+        _ => Err(WalkRefusal::NotAFolder),
+    }
 }
 
 /// The disk of this computer that the open junction shows, by its own name. A disk without a letter is
@@ -366,18 +377,18 @@ fn open_folder(folder: &File, name: &OsStr) -> Result<File, WalkRefusal> {
 }
 
 fn open_name(folder: &File, name: &OsStr, access: FILE_ACCESS_RIGHTS) -> Result<File, WalkRefusal> {
-    open_relative(
-        folder,
-        name,
-        Relative {
-            access,
-            share: FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            disposition: FILE_OPEN,
-            // Whoever keeps files elsewhere is not to fetch one because a reader looked.
-            options: FILE_OPEN_NO_RECALL,
-        },
-    )
-    .map_err(refused_by)
+    open_relative(folder, name, reading(access)).map_err(refused_by)
+}
+
+/// Opens what is there, holding nobody off it.
+fn reading(access: FILE_ACCESS_RIGHTS) -> Relative {
+    Relative {
+        access,
+        share: FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        disposition: FILE_OPEN,
+        // Whoever keeps files elsewhere is not to fetch one because a reader looked.
+        options: FILE_OPEN_NO_RECALL,
+    }
 }
 
 fn refused_by(error: io::Error) -> WalkRefusal {
@@ -393,6 +404,8 @@ fn refused_by(error: io::Error) -> WalkRefusal {
     let is_missing = code.is_some_and(|code| nothing_there.contains(&code));
     if is_missing || error.kind() == io::ErrorKind::InvalidInput {
         WalkRefusal::Missing
+    } else if code == Some(ERROR_REPARSE_POINT_ENCOUNTERED) {
+        WalkRefusal::Link
     } else {
         WalkRefusal::Io(error)
     }

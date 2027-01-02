@@ -84,72 +84,120 @@ impl FolderRefused {
 /// so a share waits until the person chose a folder on its host, and a device for a grant. So does a
 /// path that a link on it leads there. O(1), and on Windows O(its names), each asked as itself.
 pub fn may_look_at(path: &Path) -> bool {
-    may_look_past(path, LINKS_FOLLOWED_MAX)
+    way_to(path) == Way::Open
+}
+
+/// What stands between the disk and a path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Way {
+    /// The disk may be asked.
+    Open,
+    /// The path itself names no place, or one that waits for the person's choice.
+    Elsewhere,
+    /// A link on it leads to such a place.
+    LedAway,
+    /// The disk does not say what one of its names is, so that one may be such a link.
+    Untold,
 }
 
 /// As many as Linux follows before it takes them for a circle.
 const LINKS_FOLLOWED_MAX: u8 = 40;
 
-/// [`may_look_at`], with `left` links still to follow.
-fn may_look_past(path: &Path, left: u8) -> bool {
+pub(crate) fn way_to(path: &Path) -> Way {
+    way_past(path, LINKS_FOLLOWED_MAX)
+}
+
+/// [`way_to`], with `left` links still to follow.
+fn way_past(path: &Path, left: u8) -> Way {
     use std::path::Prefix;
+    let by_its_text = |may_be_asked| {
+        if may_be_asked {
+            Way::Open
+        } else {
+            Way::Elsewhere
+        }
+    };
     let Some(Component::Prefix(prefix)) = path.components().next() else {
-        return path.is_absolute();
+        return by_its_text(path.is_absolute());
     };
     match prefix.kind() {
-        Prefix::Disk(_) | Prefix::VerbatimDisk(_) => {
-            path.is_absolute() && links_stay_near(path, left)
+        Prefix::Disk(_) | Prefix::VerbatimDisk(_) if path.is_absolute() => {
+            way_past_links(&folded(path), left)
         }
+        Prefix::Disk(_) | Prefix::VerbatimDisk(_) => Way::Elsewhere,
         // By its host alone: the picker may spell a folder in other letters than the disk does.
-        Prefix::UNC(host, _) | Prefix::VerbatimUNC(host, _) => grants::holds_a_folder_on(host),
-        _ => grants::is_source_granted(path),
+        Prefix::UNC(host, _) | Prefix::VerbatimUNC(host, _) => {
+            by_its_text(grants::holds_a_folder_on(host))
+        }
+        _ => by_its_text(grants::is_source_granted(path)),
     }
 }
 
-/// Whether no link on `path` leads to a place that may not be looked at. Each name is asked as itself, so
-/// none is followed to find out.
-fn links_stay_near(path: &Path, left: u8) -> bool {
+/// `path` without `..`, as Windows takes a name and the `..` after it out before it asks the disk about
+/// either.
+fn folded(path: &Path) -> PathBuf {
+    let mut folded = PathBuf::new();
+    for part in path.components() {
+        if part == Component::ParentDir {
+            folded.pop();
+        } else {
+            folded.push(part);
+        }
+    }
+    folded
+}
+
+/// Follows the links on `path`, which holds no `..`, by their text: each name is asked as itself.
+fn way_past_links(path: &Path, left: u8) -> Way {
     let mut at = PathBuf::new();
     let mut parts = path.components();
     while let Some(part) = parts.next() {
-        if part == Component::ParentDir {
-            at.pop();
-            continue;
-        }
         at.push(part);
         if !matches!(part, Component::Normal(_)) {
             continue;
         }
-        // Nothing is there, or nobody tells: asking for the whole path gets no further.
-        let Ok(itself) = fs::symlink_metadata(&at) else {
-            return true;
+        let itself = match fs::symlink_metadata(&at) {
+            Ok(itself) => itself,
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+                return Way::Untold;
+            }
+            // Nothing is there, or the disk gives no answer: nothing below it does.
+            Err(_) => return Way::Open,
         };
         if !itself.is_symlink() {
             continue;
         }
         let Ok(target) = fs::read_link(&at) else {
-            return false;
+            return Way::Untold;
         };
         if is_a_disk_of_this_computer(&target) {
             continue;
         }
+        if left == 0 {
+            return Way::LedAway;
+        }
         at.pop();
-        return left > 0 && may_look_past(&at.join(target).join(parts.as_path()), left - 1);
+        let led_to = at.join(target).join(parts.as_path());
+        return match way_past(&led_to, left - 1) {
+            Way::Elsewhere => Way::LedAway,
+            way => way,
+        };
     }
-    true
+    Way::Open
 }
 
-/// A disk mounted in a folder, which the junction there names by its own name.
+/// A disk mounted in a folder, which the junction there names by its own name and nothing after it.
 fn is_a_disk_of_this_computer(target: &Path) -> bool {
     use std::path::Prefix;
-    let Some(Component::Prefix(prefix)) = target.components().next() else {
+    let mut parts = target.components();
+    let Some(Component::Prefix(prefix)) = parts.next() else {
         return false;
     };
     let Prefix::Verbatim(named) = prefix.kind() else {
         return false;
     };
     let named = named.to_string_lossy().to_ascii_lowercase();
-    named.starts_with("volume{")
+    named.starts_with("volume{") && parts.all(|part| part == Component::RootDir)
 }
 
 /// Like `canonical_root`, but also admits the repository a granted vault lives in, for
@@ -180,7 +228,13 @@ fn granted_folder(
             .components()
             .any(|part| matches!(part, Component::ParentDir))
         && (ungranted(named).is_none() || grants::is_recorded_missing(named));
-    if !spelled_inside_a_choice && !may_look_at(named) {
+    // A link inside a chosen folder may still lead to another computer.
+    let may_be_asked = match way_to(named) {
+        Way::Open => true,
+        Way::LedAway => false,
+        Way::Elsewhere | Way::Untold => spelled_inside_a_choice,
+    };
+    if !may_be_asked {
         return Err(ungranted(named).unwrap_or(FolderRefused::NotGranted));
     }
     let root = match confined_files::verbatim::canonicalize(named) {
@@ -677,13 +731,14 @@ mod tests {
         let base = crate::test_folder::TestFolder::canonical("led-away");
         let _scope = grants::EnforcedScope::granting(&[]);
         let share = r"\\atlas.invalid\share";
-        fs::create_dir(base.join("near")).unwrap();
+        fs::create_dir_all(base.join("near/deep")).unwrap();
         std::os::windows::fs::symlink_dir(share, base.join("away")).unwrap();
         for (link, target) in [
             ("to-near", "near"),
             ("to-away", "away"),
             ("round", "round"),
             ("to-nothing", "none"),
+            ("to-deep", r"near\deep"),
         ] {
             std::os::windows::fs::symlink_dir(target, base.join(link)).unwrap();
         }
@@ -693,6 +748,9 @@ mod tests {
             ("to-near/code", true),
             ("to-nothing/code", true),
             ("near/../away", false),
+            ("none/../away", false),
+            ("to-deep/../away", false),
+            ("to-deep/../near", true),
             ("away", false),
             ("away/code", false),
             ("to-away/code", false),
@@ -708,7 +766,19 @@ mod tests {
         assert!(is_a_disk_of_this_computer(Path::new(
             r"\\?\Volume{26a21bda-a627-11d7-9931-806e6f6e6963}\"
         )));
-        assert!(!is_a_disk_of_this_computer(Path::new(share)));
+        for not in [
+            share,
+            r"\\?\Volume{26a21bda-a627-11d7-9931-806e6f6e6963}\away",
+        ] {
+            assert!(!is_a_disk_of_this_computer(Path::new(not)), "{not}");
+        }
+        // What was chosen around the link does not let it lead away.
+        let _chosen = grants::EnforcedScope::granting(std::slice::from_ref(&*base));
+        assert!(canonical_source_root(&base.join("near").to_string_lossy()).is_ok());
+        assert_eq!(
+            canonical_source_root(&base.join("away/code").to_string_lossy()).unwrap_err(),
+            "source-root-not-granted"
+        );
     }
 
     /// Whether the disk was asked shows in a relative path to a granted folder: only the disk could

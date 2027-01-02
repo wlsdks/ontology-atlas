@@ -5,7 +5,7 @@
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use super::scope::may_look_at;
+use super::scope::{Way, way_to};
 
 /// Why a recorded folder was not seen where the record says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,10 +14,6 @@ pub(crate) enum NotSeen {
     NotAsked,
     Gone,
     /// The record holds the real path of a folder, so a link on it was put there since.
-    #[cfg_attr(
-        not(windows),
-        expect(dead_code, reason = "a link is followed there, as it always was")
-    )]
     BehindALink,
     /// The system gave no answer, or refused one.
     Unanswered,
@@ -26,10 +22,12 @@ pub(crate) enum NotSeen {
 /// The real path of the folder at `recorded`. Windows answers from a walk that follows no link; the other
 /// systems follow one, and the record's digest tells that it led elsewhere.
 pub(crate) fn recorded_folder(recorded: &Path) -> Result<PathBuf, NotSeen> {
-    if !may_look_at(recorded) {
-        return Err(NotSeen::NotAsked);
+    match way_to(recorded) {
+        Way::Elsewhere => Err(NotSeen::NotAsked),
+        Way::LedAway => Err(NotSeen::BehindALink),
+        // The walk follows no link, so it may find out what the name is.
+        Way::Open | Way::Untold => real_folder(recorded),
     }
-    real_folder(recorded)
 }
 
 #[cfg(windows)]

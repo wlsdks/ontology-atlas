@@ -105,19 +105,63 @@ fn every_worktree_of_a_repository_is_its_place() {
     assert!(!of.is_same(&Place::of_repository(&other)));
 
     for same in [&main, &linked, &main.join("src"), &main.join("empty")] {
-        assert!(is_one_repository(&main, same), "{}", same.display());
-        assert!(is_one_repository(same, &linked), "{}", same.display());
+        assert!(
+            is_one_repository(&main, same, |_| true),
+            "{}",
+            same.display()
+        );
+        assert!(
+            is_one_repository(same, &linked, |_| true),
+            "{}",
+            same.display()
+        );
     }
     let outside = folder.path().join("outside");
     fs::create_dir(&outside).unwrap();
     for not in [&other, &outside, &linked.join("gone")] {
-        assert!(!is_one_repository(&main, not), "{}", not.display());
-        assert!(!is_one_repository(not, &main), "{}", not.display());
+        assert!(
+            !is_one_repository(&main, not, |_| true),
+            "{}",
+            not.display()
+        );
+        assert!(
+            !is_one_repository(not, &main, |_| true),
+            "{}",
+            not.display()
+        );
     }
     assert!(
-        !is_one_repository(&outside, &outside),
+        !is_one_repository(&outside, &outside, |_| true),
         "no repository holds it"
     );
+}
+
+/// Whoever wrote the repository wrote these paths, and one may name another computer.
+#[test]
+fn a_path_a_repository_holds_is_looked_at_only_where_that_is_allowed() {
+    let folder = tempfile::tempdir().unwrap();
+    let base = crate::real_path(folder.path()).unwrap();
+    let [main, linked, away] = ["main", "linked", "away"].map(|name| base.join(name));
+    for made in ["objects", "refs"] {
+        fs::create_dir_all(away.join(made)).unwrap();
+    }
+    fs::write(away.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    for (top, holds) in [(&main, "gitdir: ../away\n"), (&linked, "gitdir: own\n")] {
+        fs::create_dir(top).unwrap();
+        fs::write(top.join(".git"), holds).unwrap();
+    }
+    fs::create_dir(linked.join("own")).unwrap();
+    fs::write(linked.join("own/commondir"), "../../away\n").unwrap();
+    assert!(is_one_repository(&main, &linked, |_| true));
+    let stays_near = |path: &Path| !path.components().any(|part| part.as_os_str() == "away");
+    for top in [&main, &linked] {
+        assert!(is_one_repository(top, top, |_| true));
+        assert!(
+            !is_one_repository(top, top, stays_near),
+            "{}",
+            top.display()
+        );
+    }
 }
 
 #[cfg(unix)]
@@ -131,11 +175,11 @@ fn a_folder_that_cannot_be_read_is_not_said_to_be_of_the_same_repository() {
         fs::create_dir_all(git.join(made)).unwrap();
     }
     fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
-    assert!(is_one_repository(&main, &main));
+    assert!(is_one_repository(&main, &main, |_| true));
     let allow = |mode| fs::set_permissions(&git, fs::Permissions::from_mode(mode)).unwrap();
     allow(0o000);
     let is_unreadable = fs::read_dir(&git).is_err();
-    let answer = is_one_repository(&main, &main);
+    let answer = is_one_repository(&main, &main, |_| true);
     allow(0o755);
     assert!(!is_unreadable || !answer);
 }
