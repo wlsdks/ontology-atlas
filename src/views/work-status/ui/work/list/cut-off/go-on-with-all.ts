@@ -2,14 +2,16 @@ import { letCutOffTasksBe } from '@/shared/lib/started-work/tauri-started-work-l
 
 import { createGoOnWithAll } from '../../../../model/work/cut-off/go-on-with-all';
 import { workDesk } from '../../desk';
+import { tellEach } from './tell-each';
 
-/** The press that goes on with every task Atlas cut off as it closed. */
+/** The press that opens every task Atlas cut off as it closed. `says`: what those at work are told later, each on its own press. */
 export const goOnWithAll = createGoOnWithAll({
   tasks() {
     const { tasks, takenOffAtMs } = workDesk.read();
     return (tasks ?? []).filter(({ id }) => takenOffAtMs[id] === undefined);
   },
   open: workDesk.continueAmongOthers,
+  onUntold: tellEach.wasOpened,
   async letBe(ids) {
     const pressed = await letCutOffTasksBe(ids);
     await workDesk.refresh();

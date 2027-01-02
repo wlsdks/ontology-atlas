@@ -3,6 +3,7 @@ import type { StartedTask, Told } from '@/shared/lib/started-work/started-work-l
 
 import type { Refusal } from '../start-boxes';
 import type { CutOffTasks, NotOpened, WhyNot } from './offer';
+import type { Untold } from './tell-each';
 
 export interface GoOnWithAllParts {
   /** The newest list, as each task's turn comes. */
@@ -11,6 +12,8 @@ export interface GoOnWithAllParts {
   open: (task: string, says: string) => Promise<Told<string> | null>;
   /** Resolves with the failure, and with `null` once none of them is offered any more. */
   letBe: (tasks: readonly string[]) => Promise<unknown>;
+  /** One that was at work is open again and was told nothing. */
+  onUntold: (task: string, says: string) => void;
 }
 
 export interface GoingOnWithAll {
@@ -34,7 +37,7 @@ const whyOf = (why: Refusal): WhyNot => {
 };
 
 /** Goes on with the tasks Atlas cut off, one after another. It lives beside the page, so leaving the screen stops nothing. */
-export function createGoOnWithAll({ tasks, open, letBe }: GoOnWithAllParts) {
+export function createGoOnWithAll({ tasks, open, letBe, onUntold }: GoOnWithAllParts) {
   let state = AT_REST;
   const listeners = new Set<() => void>();
   function set(next: Partial<GoingOnWithAll>) {
@@ -59,8 +62,8 @@ export function createGoOnWithAll({ tasks, open, letBe }: GoOnWithAllParts) {
     read: () => state,
     /** Whose conversation runs in another app by now. It would be open twice. */
     seesElsewhere: (tasks: ReadonlySet<string>) => void (elsewhere = tasks),
-    /** Those at work first, each with `says`. `isAll`: no other task stands cut off. */
-    async start({ atWork, atRest }: Pick<CutOffTasks, 'atWork' | 'atRest'>, says: string, isAll: boolean) {
+    /** Those at work first. `isAll`: no other task stands cut off. `tellsIt`: the press was for one alone, and showed that it is told `says`. */
+    async start({ atWork, atRest }: Pick<CutOffTasks, 'atWork' | 'atRest'>, says: string, { isAll, tellsIt }: { isAll: boolean; tellsIt: boolean }) {
       if (state.opens !== null) return;
       const queue = [...atWork, ...atRest];
       const failed = new Map(state.failed);
@@ -72,9 +75,11 @@ export function createGoOnWithAll({ tasks, open, letBe }: GoOnWithAllParts) {
         // Its own Continue, another app, or a press that took it off the list came first.
         if (!isStillCutOff(id)) continue;
         set({ opens: { now: id, done, total: queue.length } });
-        const told = await openOne(id, atWork.includes(id) ? says : '');
+        const wasAtWork = atWork.includes(id);
+        const told = await openOne(id, wasAtWork && tellsIt ? says : '');
         if (told?.is !== 'refused') {
           opened += 1;
+          if (told && wasAtWork && !tellsIt) onUntold(id, says);
           continue;
         }
         // The person ended it as it opened.
@@ -105,13 +110,16 @@ export function createGoOnWithAll({ tasks, open, letBe }: GoOnWithAllParts) {
 export type CutOffCard =
   | ({ is: 'offers' } & CutOffTasks)
   | { is: 'opens'; now: string; done: number; total: number; isStopping: boolean; left: readonly NotOpened[] }
+  /** Open again, and told nothing yet: each has a press of its own. */
+  | { is: 'tells'; untold: readonly Untold[]; left: readonly NotOpened[] }
   /** `isAll` is false where some stay, which `left` then names. */
   | { is: 'opened'; count: number; left: readonly NotOpened[] };
 
-export function cardOf(tasks: CutOffTasks, { opens, isStopping, ended }: Pick<GoingOnWithAll, 'opens' | 'isStopping' | 'ended'>): CutOffCard | null {
+export function cardOf(tasks: CutOffTasks, { opens, isStopping, ended }: Pick<GoingOnWithAll, 'opens' | 'isStopping' | 'ended'>, untold: readonly Untold[]): CutOffCard | null {
   const { atWork, atRest, left } = tasks;
   if (opens) return { is: 'opens', ...opens, isStopping, left };
   if (atWork.length + atRest.length > 0) return { is: 'offers', ...tasks };
+  if (untold.length > 0) return { is: 'tells', untold, left };
   if (ended === null) return null;
   if (left.length > 0) return { is: 'opened', count: ended.opened, left };
   // One alone shows that it opened by itself.

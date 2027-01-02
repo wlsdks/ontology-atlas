@@ -16,6 +16,7 @@ import { mayOpenAgain } from '../../../../model/work/cut-off/offer';
 import { useHandHold } from '../../use-hand-hold';
 import { FOCUS_CLASS, RAISED_CLASS } from '../../work-classes';
 import { CutOffReasons, type CutOffReasonsProps } from './CutOffReasons';
+import { TellEach } from './TellEach';
 
 /** How long a good end is told before the card leaves. */
 const TOLD_MS = 4000;
@@ -32,7 +33,7 @@ const Line = ({ icon, children }: { icon: ReactNode; children: ReactNode }) => <
 
 const Chevron = ({ isOpen }: { isOpen: boolean }) => <ChevronDown size={ICON_SIZE.md} aria-hidden className={cn(ICON_CLASS, 'transition-transform duration-[var(--motion-fast)] motion-reduce:transition-none', !isOpen && '-rotate-90')} />;
 
-/** That those at work are told to go on; opens in place to the very words, which go out in the person's name. */
+/** That the one at work is told to go on; opens in place to the very words, which go out in the person's name. */
 function ToldLine({ children }: { children: string }) {
   const says = useTranslations('workStatus.startWork.cutOff')('says');
   const [isOpen, setIsOpen] = useState(false);
@@ -68,14 +69,14 @@ function Fold({ left, ...parts }: Pick<CutOffReasonsProps, 'left'> & Parts) {
   );
 }
 
-/** What is asked: how many are told to go on, how many are only opened. */
+/** What is asked: how many were at work and how many at rest. All are only opened, but one alone at work is told to go on. */
 function Offer({ id, card: { atWork, atRest, left }, onGoOn, onLetBe }: { id: string; card: Extract<Card, { is: 'offers' }>; onGoOn: () => void; onLetBe: () => void }) {
   const t = useTranslations('workStatus.startWork.cutOff');
   const word = useTranslations('workStatus.startWork')('continue');
   const count = atWork.length + atRest.length;
   const all = count + left.length;
   const isOne = all === 1;
-  const told = atWork.length > 0 ? <ToldLine>{isOne ? t('oneAtWork') : t('atWork', { count: atWork.length })}</ToldLine> : null;
+  const told = atWork.length === 0 ? null : isOne ? <ToldLine>{t('oneAtWork')}</ToldLine> : <Line icon={<MessageSquare size={ICON_SIZE.md} aria-hidden className={ICON_CLASS} />}>{t('atWork', { count: atWork.length })}</Line>;
   const opened = atRest.length > 0 ? <Line icon={<SquareTerminal size={ICON_SIZE.md} aria-hidden className={ICON_CLASS} />}>{isOne ? t('oneAtRest') : t('atRest', { count: atRest.length })}</Line> : null;
   return (
     <>
@@ -141,11 +142,13 @@ export interface CutOffCardProps extends Parts {
   onAgain: (tasks: string[]) => void;
   onStop: () => void;
   onLetBe: () => void;
+  onTell: (task: string) => void;
+  onTellNone: () => void;
   onRead: () => void;
 }
 
-/** What Atlas cut off as it closed, over the list: one press goes on with all of it, and what did not open says why. */
-export function CutOffCard({ card, notLetBe, list, onGoOn, onAgain, onStop, onLetBe, onRead, taskOf, nameOf, onOpen }: CutOffCardProps) {
+/** What Atlas cut off as it closed, over the list: one press opens all of it, those at work are then told to go on one by one, and what did not open says why. */
+export function CutOffCard({ card, notLetBe, list, onGoOn, onAgain, onStop, onLetBe, onTell, onTellNone, onRead, taskOf, nameOf, onOpen }: CutOffCardProps) {
   const t = useTranslations('workStatus.startWork.cutOff');
   const other = useTranslations('workStatus.startWork')('fail.other');
   const sentenceOf = useFailureSentence();
@@ -163,15 +166,16 @@ export function CutOffCard({ card, notLetBe, list, onGoOn, onAgain, onStop, onLe
 
   const hasFocus = useRef(false);
   const stands = card === null ? null : isWhole ? 'whole' : card.is;
+  const untoldCount = card?.is === 'tells' ? card.untold.length : 0;
   useEffect(() => {
     if (!hasFocus.current) return;
     const next = box.current?.querySelector<HTMLElement>('[data-leads]') ?? list.current?.querySelector<HTMLElement>('[data-new-worktree]');
     next?.focus({ preventScroll: true });
     hasFocus.current = box.current?.contains(document.activeElement) ?? false;
-  }, [stands, list]);
+  }, [stands, untoldCount, list]);
 
   const parts = { taskOf, nameOf, onOpen };
-  const said = stands === 'opens' ? t('opens') : card?.is === 'opened' ? (isWhole ? t('all', { count: card.count }) : t('leftTitle', { count: card.left.length })) : '';
+  const said = stands === 'opens' ? t('opens') : card?.is === 'tells' ? t('untold', { count: card.untold.length }) : card?.is === 'opened' ? (isWhole ? t('all', { count: card.count }) : t('leftTitle', { count: card.left.length })) : '';
   const status = <p role="status" className="sr-only">{said}</p>;
   if (card === null) return status;
   const hasFold = card.is !== 'opened' && card.left.length > 0;
@@ -191,6 +195,7 @@ export function CutOffCard({ card, notLetBe, list, onGoOn, onAgain, onStop, onLe
         <div className={cn('grid gap-3 p-3', hasFold && 'pb-2')}>
           {card.is === 'offers' ? <Offer id={id} card={card} onGoOn={onGoOn} onLetBe={onLetBe} />
             : card.is === 'opens' ? <Opening id={id} card={card} nameOf={nameOf} onStop={onStop} />
+            : card.is === 'tells' ? <TellEach id={id} untold={card.untold} nameOf={nameOf} onOpen={onOpen} onTell={onTell} onTellNone={onTellNone} />
             : isWhole ? <p id={id} className={cn(LINE_CLASS, 'text-[color:var(--color-text-primary)]')}><StateGlyph glyph="done" />{t('all', { count: card.count })}</p>
             : <NotAllOpened id={id} card={card} onAgain={onAgain} onClose={onLetBe} {...parts} />}
           {notLetBe === null ? null : <p role="alert" data-testid="work-cut-off-failed" className="text-body leading-body text-[color:var(--color-text-primary)]">{sentenceOf(notLetBe, other).sentence}</p>}

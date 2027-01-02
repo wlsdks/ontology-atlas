@@ -388,10 +388,14 @@ on the right, under
 - **End, and quit.** The menu at the task's name holds its branch, Rename,
   End and [Delete task](#the-card-of-a-worktree). End stops the task's programs and asks while one runs, naming the agent, what runs in
   the task's terminals, or both; the folder and the branch stay. Quitting with terminals open asks first.
-- **Go on with all of them.** Where tasks had their agent open as Atlas closed, by a quit, an update or a crash, a card over
-  the list says how many stopped. One press opens them one after another: an agent cut off in the middle of its
-  work is told, in one fixed sentence that the card shows on a press, that Atlas closed and to look at what is done first; one at rest is only opened. The
-  card names the task that opens now, and **Stop opening** ends after that one. Nothing takes the place of what
+- **Open all of them, then tell each.** Where tasks had their agent open as Atlas closed, by a quit, an update or a crash, a card over
+  the list says how many stopped. One press opens them one after another and tells none of them anything. The
+  card names the task that opens now, and **Stop opening** ends after that one. Then it lists those cut off in the middle of their
+  work, over one fixed sentence: that Atlas closed, and to look at what is done first. **Send** at a task
+  sends it to that agent alone, waiting up to 20 seconds for one that is still starting; **Send nothing** puts the list away. Until
+  then the sentence stands in that task's own message box, where it can be changed, and is kept through a closed window and a quit like
+  any unsent message. A box the person had begun to write in keeps their words, and its row offers **Open** instead. Where only one task
+  stopped, the press that opens it also sends the sentence, which the card shows. Nothing takes the place of what
   is open beside the list. Those that cannot go on stand under their reason, each a press away: the folder is gone, the account's folder is gone, no conversation
   is found, or it runs in another app, which Atlas asks again as each one opens, on this press and on a task's own. So do those that did not open; once every terminal Atlas allows
   is open the rest are not tried, and the card says how many that is. **Leave them** puts the offer away for good; the tasks stay and go on one by one as below.

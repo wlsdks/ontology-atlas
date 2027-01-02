@@ -5,6 +5,7 @@ import type { StartedTask, Told } from '@/shared/lib/started-work/started-work-l
 
 import { cardOf, createGoOnWithAll } from './go-on-with-all';
 import { cutOffTasksOf, mayOpenAgain } from './offer';
+import type { Untold } from './tell-each';
 
 const cutOff = (id: string, patch: Partial<StartedTask> = {}): StartedTask => ({ ...startedTask, id, terminals: [], fromEarlierRun: 'agentOpened', canContinue: true, cutOff: 'atRest', ...patch });
 const account = { id: 'a', name: 'Work', folder: '/a', folderIsThere: true, conversation: 'there' as const, check: null };
@@ -26,10 +27,15 @@ function pressesOver(listed: StartedTask[], answers: Record<string, Told<string>
     ids.forEach(settle);
     return null;
   });
-  const all = createGoOnWithAll({ tasks: () => now.tasks, open, letBe });
+  const onUntold = vi.fn();
+  const all = createGoOnWithAll({ tasks: () => now.tasks, open, letBe, onUntold });
   const tasks = () => cutOffTasksOf(now.tasks, { runsElsewhere: ({ id }) => id === 'elsewhere', failed: all.read().failed });
-  const card = () => cardOf(tasks(), all.read());
-  return { all, open, letBe, now, settle, card, press: () => all.start(tasks(), SAYS, tasks().left.length === 0) };
+  const card = (untold: readonly Untold[] = []) => cardOf(tasks(), all.read(), untold);
+  const press = () => {
+    const { atWork, atRest, left } = tasks();
+    return all.start({ atWork, atRest }, SAYS, { isAll: left.length === 0, tellsIt: atWork.length + atRest.length + left.length === 1 });
+  };
+  return { all, open, letBe, onUntold, now, settle, card, press };
 }
 
 it('offers what Atlas cut off, apart from what cannot go on and why', () => {
@@ -56,16 +62,26 @@ it('says nothing where nothing was cut off, or none of it can go on', () => {
   expect(pressesOver([cutOff('elsewhere')]).card()).toBeNull();
 });
 
-it('opens one after another, those at work first and told to go on', async () => {
+it('opens one after another, those at work first, and tells none of them anything', async () => {
   const seen: unknown[] = [];
-  const { all, open, card, press } = pressesOver([cutOff('rest'), cutOff('work', { cutOff: 'atWork' })]);
+  const { all, open, onUntold, card, press } = pressesOver([cutOff('rest'), cutOff('work', { cutOff: 'atWork' })]);
   all.subscribe(() => seen.push(all.read().opens));
   await press();
-  expect(open.mock.calls).toEqual([['work', SAYS], ['rest', '']]);
+  expect(open.mock.calls).toEqual([['work', ''], ['rest', '']]);
+  expect(onUntold.mock.calls).toEqual([['work', SAYS]]);
+  const untold = [{ task: 'work', is: 'ready' as const, notice: null }];
+  expect(card(untold)).toEqual({ is: 'tells', untold, left: [] });
   expect(seen).toContainEqual({ now: 'rest', done: 1, total: 2 });
   expect(card()).toEqual({ is: 'opened', count: 2, left: [] });
   all.forgetEnd();
   expect(card()).toBeNull();
+});
+
+it('tells the one it was pressed for alone, which showed the words', async () => {
+  const { open, onUntold, press } = pressesOver([cutOff('work', { cutOff: 'atWork' })]);
+  await press();
+  expect(open.mock.calls).toEqual([['work', SAYS]]);
+  expect(onUntold).not.toHaveBeenCalled();
 });
 
 it('leaves without a word once the only one went on', async () => {
