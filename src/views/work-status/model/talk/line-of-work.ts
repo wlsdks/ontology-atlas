@@ -185,8 +185,8 @@ function marksOf(steps: readonly WorkStep[], x: (seconds: number) => number, wid
 }
 
 /**
- * How the work of a turn is drawn in one line: as a line in time where there are several stops and every time is
- * known, else as words, or not at all. `widthOf` is how wide the words of a part stand, `tookWidth` those of how long
+ * How the work of a turn is drawn in one line: as a line in time where there are several stops, every time is known
+ * and it can name as much as words would, else as words, or not at all. `widthOf` is how wide the words of a part stand, `tookWidth` those of how long
  * the turn took, where that is told.
  */
 export function lineOfWork({ steps, took, waits }: WorkDone, { wide = WIDE, tookWidth = 0, widthOf }: { wide?: number; tookWidth?: number; widthOf: (part: WorkPart) => number }): LineOfWork {
@@ -195,7 +195,7 @@ export function lineOfWork({ steps, took, waits }: WorkDone, { wide = WIDE, took
   const forTook = tookWidth === 0 ? 0 : tookWidth + TOOK_GAP;
   const isTimed = steps.every(({ at, to }) => at !== null && to !== null);
   const stops = parts.filter(({ is }) => is === 'stop' || is === 'asked' || is === 'waits').length;
-  if (!isTimed || stops < FEWEST_STOPS || took < SHORTEST_SECONDS) {
+  const inWords = (): LineOfWork & { form: 'words' } => {
     let room = wide + BETWEEN_WORDS - forTook;
     const kept = new Set<WorkPart>();
     for (const part of byWeight(parts)) {
@@ -206,7 +206,8 @@ export function lineOfWork({ steps, took, waits }: WorkDone, { wide = WIDE, took
       kept.add(part);
     }
     return { form: 'words', parts, shown: parts.filter((part) => kept.has(part)) };
-  }
+  };
+  if (!isTimed || stops < FEWEST_STOPS || took < SHORTEST_SECONDS) return inWords();
   const drawnTime = drawnTimeOf(steps);
   const end = Math.max(took, waits ?? 0);
   const room = wide - (waits === null ? forTook : WAITS_WIDTH);
@@ -217,6 +218,11 @@ export function lineOfWork({ steps, took, waits }: WorkDone, { wide = WIDE, took
     const width = Math.min(widthOf(part), wide);
     const left = Math.max(0, Math.min(x(part.at), wide - width));
     if (labels.every((label) => left + width + LABEL_GAP <= label.left || endOf(label) + LABEL_GAP <= left)) labels.push({ part, left, width });
+  }
+  // A mark without its name says little: where words have room for all of it and the line has not, words say it.
+  if (labels.length < parts.length) {
+    const words = inWords();
+    if (words.shown.length === parts.length) return words;
   }
   const marks = marksOf(steps, x, room);
   const length = x(end);

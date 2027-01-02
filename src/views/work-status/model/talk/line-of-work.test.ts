@@ -46,7 +46,7 @@ describe('the form', () => {
   });
 
   it('is a line from two stops or questions on, the one that waits among them', () => {
-    expect([draw(COUPON, 328).form, draw(ONE_STOP, 170, 168).form, draw([allowed(1, 30, { stop: check('passed') })], 31).form]).toEqual(['line', 'line', 'line']);
+    expect([draw(COUPON, 328).form, draw(ONE_STOP, 170, 168).form, draw([allowed(1, 60, { stop: check('passed') })], 61).form]).toEqual(['line', 'line', 'line']);
   });
 });
 
@@ -67,8 +67,19 @@ describe('in words', () => {
   });
 });
 
+it('says in words what a short line has no room to name, and keeps the line where words have none either', () => {
+  const coupon = [edit('a.ts', 5, 6), edit('b.ts', 8, 9), edit('c.ts', 11, 12), tested(13, 20, check('failed')), allowed(23, 36), tested(37, 43, check('passed', 24))];
+  const line = draw(coupon, 46);
+  expect(line.form === 'words' && line.shown.map(nameOf)).toEqual(['edits', 'failed', 'asked', 'passed']);
+  const nine = Array.from({ length: 9 }, (_, at) => tested(at * 5, at * 5 + 4, check('failed')));
+  expect(draw(nine, 46)).toMatchObject({ form: 'line', parts: { length: 9 } });
+});
+
 describe('what changed', () => {
-  const editsOf = (steps: readonly WorkStep[]) => lineFor(steps, 328).parts.filter(({ is }) => is === 'edits');
+  const editsOf = (steps: readonly WorkStep[]) => {
+    const line = draw(steps, 328);
+    return line.form === 'nothing' ? [] : line.parts.filter(({ is }) => is === 'edits');
+  };
 
   it('is said once, at the first change, with the files of the whole turn', () => {
     expect(editsOf(COUPON)).toEqual([{ is: 'edits', at: 41, count: 6, files: ['rules.ts', 'total.ts', 'CartPage.tsx', 'CouponField.tsx', 'total.test.ts'] }]);
@@ -85,14 +96,14 @@ describe('what changed', () => {
 });
 
 describe('the line', () => {
-  const TWO = [tested(1, 5, check('failed')), tested(20, 29, check('passed'))];
+  const twoIn = (took: number) => [tested(1, 5, check('failed')), tested(took / 2, took / 2 + 9, check('passed'))];
 
   it.each([[300, 600], [318, 636], [319, 478.5], [636, 636], [637, 477.75], [6480, 607.5]])('is as long as the largest step of its scale lets %i s be', (took, length) => {
-    expect(lineFor(TWO, took).length).toBe(length);
+    expect(lineFor(twoIn(took), took).length).toBe(length);
   });
 
   it('leaves room behind it for how long the turn took', () => {
-    const line = lineOfWork({ steps: TWO, took: 318, waits: null }, { widthOf, tookWidth: 70 });
+    const line = lineOfWork({ steps: twoIn(318), took: 318, waits: null }, { widthOf, tookWidth: 70 });
     expect(line.form === 'line' && [line.length, line.endsAt + TOOK_GAP + 70 <= WIDE]).toEqual([477, true]);
   });
 
@@ -113,7 +124,8 @@ describe('the line', () => {
 
   it('leaves the same absence out once where two questions stood side by side', () => {
     const both = [...COUPON.slice(0, 4), allowed(100, 1000), allowed(110, 1010), edit('a.ts', 1020, 1024)];
-    const { length, marks } = lineFor(both, 1030);
+    const line = lineOfWork({ steps: both, took: 1030, waits: null }, { widthOf: () => 1 });
+    const { length, marks } = line.form === 'line' ? line : { length: 0, marks: [] };
     expect(length).toBe((1030 - 850) * 2);
     expect(marks.every(({ left, width }) => left >= 0 && left + width <= length)).toBe(true);
   });
