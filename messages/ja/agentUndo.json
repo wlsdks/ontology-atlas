@@ -93,6 +93,8 @@
     "notGranted": "Atlasで開いたフォルダーではないため、元に戻すための控えがありません",
     "newerStore": "新しいAtlasがこのフォルダーの元に戻す保存先を書いたため、このAtlasはそのまま残しています",
     "fileNotWritten": "フォルダーのファイルを書き込めませんでした",
+    "namedNotWritten": "{path} に書き込めませんでした",
+    "namedKeptChanging": "コピー中に {path} が変わり続けました",
     "storeUnavailable": "アプリのデータフォルダーに元に戻す保存先を書き込めませんでした",
     "tooSlow": "ファイルのコピーに時間がかかりすぎました",
     "noCopy": "ファイルのコピーを作れませんでした",
