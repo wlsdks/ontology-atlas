@@ -1,10 +1,11 @@
 use std::cmp::Reverse;
+use std::collections::HashSet;
 use std::ffi::OsStr;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, OpenOptions};
 use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use confined_files::open_the_only_name;
 use uuid::Uuid;
@@ -16,6 +17,8 @@ pub const LARGEST_PICTURE: usize = 10 * 1024 * 1024;
 pub const MOST_DAYS: u32 = 30;
 pub const MOST_BYTES: u64 = 500 * 1024 * 1024;
 const DAY: Duration = Duration::from_hours(24);
+/// A picture of an unsent message stays at least as long, whatever the clock said and however many were pasted.
+const JUST_PASTED: Duration = Duration::from_hours(1);
 const NAME_BEGINS: &str = "picture-";
 
 #[derive(Debug, Clone, Copy)]
@@ -64,8 +67,15 @@ pub struct SentPictures(Arc<Shelf>);
 struct Shelf {
     folder: PathBuf,
     limits: Limits,
-    /// How many were kept since Atlas started; held while files come and go.
-    kept: Mutex<u32>,
+    /// Held while files come and go.
+    pasted: Mutex<Pasted>,
+}
+
+/// What was kept since Atlas started.
+#[derive(Debug, Default)]
+struct Pasted {
+    count: u32,
+    lately: Vec<(PathBuf, Instant)>,
 }
 
 struct Lying {
@@ -80,7 +90,7 @@ impl SentPictures {
         Self(Arc::new(Shelf {
             folder,
             limits,
-            kept: Mutex::default(),
+            pasted: Mutex::default(),
         }))
     }
 
@@ -94,25 +104,31 @@ impl SentPictures {
         if picture.len() > LARGEST_PICTURE {
             return Err(io::ErrorKind::FileTooLarge.into());
         }
-        let mut kept = self.turn();
+        let mut pasted = self.turn();
         make_own_folder(&self.0.folder)?;
         // One that was not written whole keeps its number.
-        *kept += 1;
+        pasted.count += 1;
         let name = format!(
             "{NAME_BEGINS}{}.{}",
             Uuid::new_v4().simple(),
             kind.ends_in()
         );
         let file = self.0.folder.join(name);
-        let written = new_file(&file).and_then(|mut open| open.write_all(picture));
+        let mut options = OpenOptions::new();
+        // For this account alone, from the moment it is there.
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let opened = options.write(true).create_new(true).open(&file);
+        let written = opened.and_then(|mut open| open.write_all(picture));
         if let Err(why) = written {
             let _ = fs::remove_file(&file);
             return Err(why);
         }
-        self.let_go_of_the_old(Some(&file));
+        pasted.lately.push((file.clone(), Instant::now()));
+        self.let_go_of_the_old(&mut pasted);
         Ok(KeptPicture {
             file,
-            number: *kept,
+            number: pasted.count,
         })
     }
 
@@ -136,8 +152,7 @@ impl SentPictures {
 
     /// Lets go of what is old or too much.
     pub fn tidy(&self) {
-        let _turn = self.turn();
-        self.let_go_of_the_old(None);
+        self.let_go_of_the_old(&mut self.turn());
     }
 
     pub fn held(&self) -> io::Result<Held> {
@@ -156,22 +171,25 @@ impl SentPictures {
         gone.fold(Ok(()), |all, one| all.and(one))
     }
 
-    fn turn(&self) -> MutexGuard<'_, u32> {
-        self.0.kept.lock().unwrap_or_else(PoisonError::into_inner)
+    fn turn(&self) -> MutexGuard<'_, Pasted> {
+        self.0.pasted.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// O(pictures · log pictures). `newest` stays whatever the clock said as the others were written.
-    fn let_go_of_the_old(&self, newest: Option<&Path>) {
+    /// O(pictures · log pictures).
+    fn let_go_of_the_old(&self, pasted: &mut Pasted) {
+        let lately = &mut pasted.lately;
+        lately.retain(|(_, since)| since.elapsed() < JUST_PASTED);
+        let just_pasted: HashSet<&Path> = lately.iter().map(|(file, _)| file.as_path()).collect();
         let Ok(mut lying) = self.lying() else {
             return;
         };
-        let is_newest = |one: &Lying| newest == Some(one.file.as_path());
-        lying.sort_by_key(|one| Reverse((is_newest(one), one.since)));
+        let is_just_pasted = |one: &Lying| just_pasted.contains(one.file.as_path());
+        lying.sort_by_key(|one| Reverse((is_just_pasted(one), one.since)));
         let mut bytes = 0;
         for one in &lying {
             bytes += one.bytes;
             let is_too_much = bytes > self.0.limits.bytes || self.is_old(one.since);
-            if is_too_much && !is_newest(one) {
+            if is_too_much && !is_just_pasted(one) {
                 let _ = remove(&one.file);
             }
         }
@@ -248,14 +266,6 @@ fn make_own_folder(folder: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// For this account alone, from the moment it is there.
-fn new_file(file: &Path) -> io::Result<File> {
-    let mut options = OpenOptions::new();
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    options.write(true).create_new(true).open(file)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,22 +314,27 @@ mod tests {
             bytes: 2 * PNG.len() as u64,
             ..Limits::default()
         };
-        let pictures = SentPictures::in_folder(home.path().join("sent-pictures"), limits);
-        let old = pictures.keep(PNG).unwrap().file;
+        let start = || SentPictures::in_folder(home.path().join("sent-pictures"), limits);
+        let before = start();
+        let [old, within, second, third] = [(); 4].map(|()| before.keep(PNG).unwrap().file);
+        assert!(old.exists(), "what was just pasted stays, past every limit");
         dated(&old, DAY * MOST_DAYS + Duration::from_mins(1));
-        assert_eq!(pictures.read(&old), None, "not even before it is let go");
-        pictures.tidy();
-        assert!(!old.exists());
-
-        let within = pictures.keep(PNG).unwrap().file;
         dated(&within, DAY * MOST_DAYS - Duration::from_mins(1));
-        let second = pictures.keep(PNG).unwrap().file;
-        assert!(within.exists() && second.exists());
-        // One written while the clock was ahead does not push out the one just pasted.
-        let ahead = OpenOptions::new().write(true).open(&second).unwrap();
+        dated(&second, DAY);
+
+        let next = start();
+        assert_eq!(next.read(&old), None, "not even before it is let go");
+        assert!(next.read(&within).is_some());
+        next.tidy();
+        assert!(!old.exists() && !within.exists());
+        assert!(second.exists() && third.exists());
+
+        // One written while the clock was ahead does not push out those just pasted.
+        let ahead = OpenOptions::new().write(true).open(&third).unwrap();
         ahead.set_modified(SystemTime::now() + DAY).unwrap();
-        let third = pictures.keep(PNG).unwrap().file;
-        assert!(!within.exists() && second.exists() && third.exists());
+        let just_pasted = [(); 2].map(|()| next.keep(PNG).unwrap().file);
+        assert!(just_pasted.iter().all(|file| file.exists()));
+        assert!(!second.exists() && !third.exists());
     }
 
     #[test]

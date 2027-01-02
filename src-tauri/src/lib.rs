@@ -344,7 +344,8 @@ fn sent_pictures_of<R: tauri::Runtime>(
     if let Some(pictures) = app.try_state::<compositions::sent_pictures::reads::Reads>() {
         return pictures.inner().clone();
     }
-    let app_data = app.path().app_data_dir().ok();
+    // A Windows account that roams takes the other folder to a server.
+    let app_data = app.path().app_local_data_dir().ok();
     let pictures = compositions::sent_pictures::reads::Reads::of(app_data.map(|store| {
         sent_pictures::SentPictures::in_folder(
             store.join("sent-pictures"),

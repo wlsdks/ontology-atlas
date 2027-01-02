@@ -71,3 +71,15 @@ it('names no picture of an earlier message to the agent', async () => {
   await waitFor(() => expect(addresses()).toHaveLength(1));
   expect(pictureLines('And [Image 1]?')).toBeNull();
 });
+
+it('lets a picture go with the last message that shows it, and shows it again later', async () => {
+  const first = draw(sent(1, 'picture-a'), sent(1, 'picture-a', 'Again'));
+  await waitFor(() => expect(addresses()).toEqual(['blob:1', 'blob:1']));
+  const second = draw(sent(1, 'picture-a'));
+  first.unmount();
+  expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+  second.unmount();
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:1');
+  draw(sent(1, 'picture-a'));
+  await waitFor(() => expect(addresses()).toEqual(['blob:2']));
+});

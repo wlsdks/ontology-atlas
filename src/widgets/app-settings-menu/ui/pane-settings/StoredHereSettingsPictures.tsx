@@ -34,8 +34,7 @@ export function StoredHereSettingsPictures() {
   const remove = async () => {
     const pressed = await offerAndPress('talk_pictures_delete', {});
     const isDone = pressed.kind === 'ok' && pressed.value[0]?.kind === 'done';
-    // One that stayed is shown again as its message is drawn anew.
-    forgetPictures();
+    if (isDone) forgetPictures();
     setOutcome(isDone ? 'deleted' : 'failed');
     setHeld(await readHeld());
   };

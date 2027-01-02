@@ -1,6 +1,10 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
-import { backInBox, withoutPictureLines } from './chat-pictures';
+import { backInBox, forgetPictures, keepPictures, withoutPictureLines, withoutPictures, withPictureLines } from './chat-pictures';
+
+vi.mock('@/shared/lib/atlas-client/act', () => ({
+  offerAndPress: async () => ({ kind: 'ok', value: [{ kind: 'done', did: { number: 7, file: '/data/picture-7.png' } }] }),
+}));
 
 const line = (number: number) => `[Image ${number}]: @"/var/T/atlas-pictures-x/picture-${number}.png"`;
 
@@ -14,4 +18,23 @@ it('gives back a pasted line with the words after it', () => {
   const pasted = `Before\n\n${line(1)}\n\nand after`;
   expect(backInBox(pasted)).toBe(pasted);
   expect(backInBox(`Before\n\n${line(1)}`)).toBe(`Before\n\n${line(1)}`);
+});
+
+it('tells no agent of a deleted picture, and leaves its mark to no later one', async () => {
+  vi.stubGlobal('FileReader', class {
+    result = 'data:image/png;base64,eA==';
+    onload = () => {};
+    readAsDataURL() {
+      queueMicrotask(() => this.onload());
+    }
+  });
+  URL.createObjectURL = () => 'blob:7';
+  URL.revokeObjectURL = () => {};
+  const file = new File(['x'], 'image.png', { type: 'image/png' });
+  const items = [{ kind: 'file', type: 'image/png', getAsFile: () => file }];
+  expect(await keepPictures({ items } as unknown as DataTransfer)).toBe('[Image 7]');
+  expect(withPictureLines('Look [Image 7]')).toBe('Look [Image 7]\n\n[Image 7]: @"/data/picture-7.png"');
+  forgetPictures();
+  expect(withPictureLines('Look [Image 7]')).toBe('Look [Image 7]');
+  expect(withoutPictures('Look [Image 7]'), 'as an unsent message is kept for the next start').toBe('Look ');
 });

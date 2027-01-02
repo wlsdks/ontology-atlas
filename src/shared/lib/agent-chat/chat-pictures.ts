@@ -7,7 +7,8 @@ import { call } from '@/shared/lib/atlas-client/call';
 export interface ChatPicture {
   number: number;
   file: string;
-  url: string;
+  /** `null` once the files were deleted: its mark is no word of the person's, and means no later picture. */
+  url: string | null;
 }
 
 /** Pasted since the page was loaded. */
@@ -77,16 +78,20 @@ const setShownAgain = (change: (shown: Map<string, string | null>) => void) => {
   shownAgain = next;
 };
 
+/** How many messages on the page show a file again. */
+const shownBy = new Map<string, number>();
 /** One after another, so that a long conversation does not ask for all of its pictures at once. */
 let asking: Promise<void> = Promise.resolve();
 
 function showAgain(file: string): void {
-  if (shownAgain.has(file) || kept.some((picture) => picture.file === file)) return;
+  shownBy.set(file, (shownBy.get(file) ?? 0) + 1);
+  if (shownAgain.has(file)) return;
   setShownAgain((shown) => shown.set(file, null));
   asking = asking.then(async () => {
+    const isWaitedFor = () => shownAgain.get(file) === null;
+    if (!isWaitedFor()) return;
     const reply = await call('talk_picture', { file });
-    // Every picture was deleted meanwhile.
-    if (!shownAgain.has(file)) return;
+    if (!isWaitedFor()) return;
     if (reply.kind !== 'ok') return setShownAgain((shown) => shown.delete(file));
     if (reply.value.kind === 'gone') return;
     const url = urlOf(reply.value.mediaType, reply.value.picture);
@@ -95,15 +100,35 @@ function showAgain(file: string): void {
   });
 }
 
-/** The pictures that `text` holds a mark of. One from before this start is read again from the file its line names. */
-export function usePicturesIn(text: string): ChatPicture[] {
-  const pasted = picturesIn(text, useSyncExternalStore(subscribe, readKept, readKept));
+/** A picture leaves memory with the last message that shows it. */
+function showNoMore(file: string): void {
+  const left = (shownBy.get(file) ?? 1) - 1;
+  if (left > 0) return void shownBy.set(file, left);
+  shownBy.delete(file);
+  const url = shownAgain.get(file);
+  setShownAgain((shown) => shown.delete(file));
+  if (url) URL.revokeObjectURL(url);
+}
+
+export type ShownPicture = ChatPicture & { url: string };
+const isShown = (picture: ChatPicture): picture is ShownPicture => picture.url !== null;
+
+/**
+ * The pictures that `text` holds a mark of. In a message that went out a line names the file of each, and one from
+ * before this start is read again from there; in one that is still written the mark alone stands for it.
+ */
+export function usePicturesIn(text: string, isWritten: boolean): ShownPicture[] {
+  const all = useSyncExternalStore(subscribe, readKept, readKept);
   const again = useSyncExternalStore(subscribe, readShownAgain, readShownAgain);
   useEffect(() => {
-    for (const file of filesIn(text).values()) showAgain(file);
+    const files = [...filesIn(text).values()].filter((file) => !kept.some((picture) => picture.file === file));
+    files.forEach(showAgain);
+    return () => files.forEach(showNoMore);
   }, [text]);
+  const files = filesIn(text);
+  const pasted = picturesIn(text, all).filter(isShown).filter(({ number }) => isWritten || files.has(number));
   const named = numbersIn(text);
-  const fromBefore = [...filesIn(text)].flatMap(([number, file]) => {
+  const fromBefore = [...files].flatMap(([number, file]) => {
     const url = again.get(file);
     return url && named.has(number) ? [{ number, file, url }] : [];
   });
@@ -113,7 +138,7 @@ export function usePicturesIn(text: string): ChatPicture[] {
 /** The files were deleted: nothing of them is shown or named to an agent any more. */
 export function forgetPictures(): void {
   const urls = [...kept.map(({ url }) => url), ...shownAgain.values()];
-  kept = [];
+  kept = kept.map((picture) => ({ ...picture, url: null }));
   shownAgain = new Map();
   tell();
   urls.forEach((url) => url && URL.revokeObjectURL(url));
@@ -132,16 +157,18 @@ export const withoutPicture = (text: string, number: number) => text.replaceAll(
 /** `text` without the marks of its pictures, which the next start does not know by number; a mark a person typed for no picture is a word of theirs. */
 export const withoutPictures = (text: string) => picturesIn(text, kept).reduce((words, { number }) => withoutPicture(words, number), text);
 
+const standingIn = (text: string) => picturesIn(text, kept).filter(({ url }) => url !== null);
+
 /** What an agent is told of the pictures in a message: the file each mark means. */
 export const pictureLines = (text: string): string | null =>
-  picturesIn(text, kept).map(({ number, file }) => `${markOf(number)}: @"${file}"`).join('\n') || null;
+  standingIn(text).map(({ number, file }) => `${markOf(number)}: @"${file}"`).join('\n') || null;
 
 /** `text` as it goes to the agent. */
 export const withPictureLines = (text: string) => [text, pictureLines(text)].filter(Boolean).join('\n\n');
 
 /** A command takes one line, so its pictures stand in it. */
 export const withPicturesInLine = (text: string) =>
-  picturesIn(text, kept).reduce((line, { number, file }) => line.replaceAll(markOf(number), `@"${file}"`), text);
+  standingIn(text).reduce((line, { number, file }) => line.replaceAll(markOf(number), `@"${file}"`), text);
 
 /** What `withPictureLines` made of a text, back in the box: only its own lines go, and no word a person wrote. */
 export function backInBox(text: string): string {
