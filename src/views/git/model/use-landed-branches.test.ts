@@ -13,11 +13,11 @@ const NONE = new Set<string>();
 
 it("asks once for each commit that the default branch lacks and no other folder has open", () => {
   expect(tipsToAsk(refs, past, {}, NONE)).toEqual(["a1", "b1"]);
-  expect(tipsToAsk(refs, past, {}, new Set(["a1"]))).toEqual(["b1"]);
+  expect(tipsToAsk(refs, past, {}, new Set(["a1 o1"]))).toEqual(["b1"]);
 });
 
-it("asks again of one that had not landed once the default branch moved, and never of one that had", () => {
-  const known = { a1: { landedAs: null, base: "o1" }, b1: { landedAs: "c", base: "o0" } };
+it("asks again of each once the default branch moved, as it may have landed or been taken back", () => {
+  const known = { a1: { landedAs: null, base: "o1" }, b1: { landedAs: "c", base: "o1" } };
   expect(tipsToAsk(refs, past, known, NONE)).toEqual([]);
-  expect(tipsToAsk(refs, past, { ...known, a1: { landedAs: null, base: "o0" } }, NONE)).toEqual(["a1"]);
+  expect(tipsToAsk(refs, past, { a1: { landedAs: null, base: "o0" }, b1: { landedAs: "c", base: "o0" } }, new Set(["a1 o0", "b1 o0"]))).toEqual(["a1", "b1"]);
 });

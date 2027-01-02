@@ -34,7 +34,7 @@ test("a branch is renamed from its row and back, twice, and the open page goes w
     await page.getByTestId("git-menu-rename").click();
     await expect(question.getByRole("heading")).toHaveText("Rename feat/login");
     await expect(field).toBeFocused();
-    await expect(question.getByTestId("git-rename-remote")).toHaveText("The remote branch stays. The next push goes up under the new name.");
+    await expect(question.getByTestId("git-rename-remote")).toHaveText("The next push makes a new remote branch. Open PRs stay on the old one.");
     await expect(question.getByTestId("git-rename-go"), "the same name is no new one").toBeDisabled();
     // Only what follows the last slash is marked.
     await page.keyboard.type("main");
@@ -53,9 +53,9 @@ test("a branch is renamed from its row and back, twice, and the open page goes w
     await page.getByTestId("app-nav-rail-item-map").click();
     await page.getByTestId("app-nav-rail-item-git").click();
     await notice.getByTestId("git-rename-undo").click();
-    await expect(notice).toContainText("Back to the old name: feat/login");
-    await expect(notice.getByTestId("git-rename-undo")).toHaveCount(0);
-    await expect(sideRow(page, "branch:feat/login")).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Back to the old name: feat/login" })).toHaveCount(1);
+    await expect(sideRow(page, "branch:feat/login"), "the press went with its card").toBeFocused();
   }
   const there = ["branch_rename", expect.objectContaining({ branch: "feat/login", name: "feat/sign-in", follow: null })];
   const back = ["branch_rename", expect.objectContaining({ branch: "feat/sign-in", name: "feat/login", follow: "origin" })];
@@ -86,14 +86,18 @@ test("the checked-out branch is renamed from the list under it, and one another 
   expect(repository.pressed).toEqual([]);
 });
 
-test("a branch whose changes main has as one commit stands merged, and only whole ones are offered to delete", async ({ page }) => {
+test("a branch whose changes main has as another commit stands merged, and only whole ones are offered to delete", async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 945 });
   await actingRepository(page, { refs: refs(), past: { ...past, commits: { ...past.commits, "feat/local": 0 } }, landed: { [at(2)]: at(1) } });
   await openGit(page);
   await expect(sideRow(page, "branches/merged")).toContainText("1");
-  await expect(sideRow(page, "branches/landed")).toContainText("Merged as one commit");
+  await expect(sideRow(page, "branches/landed")).toContainText("Merged as new commits");
   await sideRow(page, "branch:feat/login").click();
   await expect(page.getByTestId("git-side").locator('[data-side="branches/landed"] ~ [data-side="branch:feat/login"]')).toHaveCount(1);
+  await sideRow(page, "branch:feat/login").click({ button: "right" });
+  await expect(page.getByTestId("git-menu-rename")).toBeVisible();
+  await expect(page.getByTestId("git-menu-merge"), "a merge would bring the same changes again").toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.getByTestId("git-side-delete-merged").click();
   await expect(page.getByTestId("git-delete-branches").getByRole("checkbox")).toHaveCount(1);
   await expect(page.getByTestId("git-delete-branches")).not.toContainText("feat/login");

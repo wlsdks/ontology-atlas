@@ -566,8 +566,8 @@
     "elsewhere": "別のワークツリーで使用中",
     "merged": "マージ済み",
     "mergedHint": "コミットはすべて{branch}にあります。",
-    "landed": "1つのコミットでマージ済み",
-    "landedHint": "Squashでマージすると、{branch}には1つのコミットとして入ります。元のコミットは{branch}にないため、削除の対象には含めません。",
+    "landed": "新しいコミットとしてマージ済み",
+    "landedHint": "GitHubでSquashやRebaseを使ってマージすると、{branch}には新しいコミットができます。元のコミットは{branch}にないため、削除の候補には入れません。",
     "commits": "コミット{count, number}件"
   },
   "place": {
@@ -580,7 +580,7 @@
     "heldElsewhere": "ワークツリー{folder}で開いているため、切り替えられません",
     "inside": "コミットはすべて{branch}にあります",
     "landed": "{branch}にマージ済みです",
-    "landedAs": "<commit></commit>として{branch}にマージ済みです",
+    "landedAs": "<commit></commit>のコミットで{branch}にマージされました",
     "filesChange": "今そこでファイルが変わっています"
   },
   "act": {
@@ -796,6 +796,7 @@
     "clash": "何も変わっていません。スタッシュとこのブランチのコミットが次のファイルで食い違っています：{files}。スタッシュを作ったブランチに切り替えてから戻してください。",
     "nameTaken": "すでにあるブランチです：{branch}",
     "nameInWay": "ブランチ{branch}があるため使えない名前です。ブランチ名を別のブランチのフォルダにはできません。",
+    "folderInOtherLetters": "{branch}とはフォルダ名の大文字と小文字が違います。同じ表記で入力してください。",
     "nameNotAllowed": "Gitで使えない名前です：{name}",
     "nameHasSpace": "ブランチ名に空白は使えません",
     "unsettled": "何も変わっていません。先に次のファイルの競合を解決してください：{files}。",
@@ -846,7 +847,7 @@
     "find": "ブランチを検索",
     "elsewhere": "ほかのフォルダで使用中のブランチ",
     "new": "新しいブランチ…",
-    "rename": "{branch}の名前を変更…"
+    "rename": "現在のブランチの名前を変更…"
   },
   "tree": {
     "current": "現在のブランチ",
@@ -1364,7 +1365,7 @@
   "rename": {
     "title": "<branch></branch>の名前を変更",
     "name": "新しい名前",
-    "remoteStays": "リモートのブランチは残り、次のプッシュは新しい名前で送られます。",
+    "remoteStays": "次のプッシュで新しいリモートブランチができ、PRは元に残ります。",
     "go": "名前を変更",
     "done": "名前を変更しました：{from} → {to}",
     "undo": "元に戻す",

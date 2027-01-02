@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Check, Search } from "lucide-react";
+import { Check, Pencil, Plus, Search } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import type { ListedRefs, LocalBranch } from "@/shared/contract/git-history";
@@ -130,13 +130,14 @@ export function BranchFinder({ id, refs, inks, chosen, onPick, onNew, onRename, 
         {left > 0 ? <li role="presentation" className={cn("flex h-8 items-center pl-7.5 text-body", QUIET)}>{t("side.more", { count: left })}</li> : null}
         {options.length === 0 ? <li role="presentation" className={cn("flex h-8 items-center pl-7.5 text-body", QUIET)}>{t("side.noMatch")}</li> : null}
       </ul>
-      {onNew === undefined ? null : <button type="button" data-testid="git-finder-new" onClick={() => onNew(isNew ? typed.trim() : "")} className={cn(menuRow("app"), "mt-1.5 h-8 gap-1.5 px-1")}>
-        <span aria-hidden className={TICK_SEAT} />
+      {onNew === undefined ? null : <hr className="my-1.5 border-t border-[color:var(--color-border-soft)]" />}
+      {onNew === undefined ? null : <button type="button" data-testid="git-finder-new" onClick={() => onNew(isNew ? typed.trim() : "")} className={cn(menuRow("app"), "h-8 gap-1.5 px-1")}>
+        <span aria-hidden className={cn(TICK_SEAT, QUIET)}><Plus size={ICON_SIZE.md} /></span>
         {isNew ? <span className="flex min-w-0 gap-1.5">{t("act.newBranch")}<span className="min-w-0 truncate font-mono">{typed.trim()}</span></span> : t("finder.new")}
       </button>}
       {onRename === undefined || here === undefined ? null : <button type="button" data-testid="git-finder-rename" onClick={() => onRename(here.name)} className={cn(menuRow("app"), "h-8 gap-1.5 px-1")}>
-        <span aria-hidden className={TICK_SEAT} />
-        <span className="min-w-0 truncate" title={here.name}>{t("finder.rename", { branch: here.name })}</span>
+        <span aria-hidden className={cn(TICK_SEAT, QUIET)}><Pencil size={ICON_SIZE.md} /></span>
+        {t("finder.rename")}
       </button>}
     </div>
   );

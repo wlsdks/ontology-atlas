@@ -12,6 +12,7 @@ import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
 import { CHANGES, type GitPlace } from "../lib/git-place";
 import { folderNameOf } from "../lib/looked-at";
+import { isSameBranchName } from "../lib/named-branch";
 import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchesNotice, type BranchSaid, type DeleteAsked, type DroppedStash, type LeftCommit, type MergeNotice, type RenamedNotice, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
 import { asOwnAct } from "./own-acts";
 import { tellFilesMoved } from "./read-files";
@@ -156,7 +157,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     onBegin();
     if (wait !== null) return onRefused(t(`waits.${wait}`));
     wasPressed();
-    change({ running: kind, landing: null, ...(keepsQuestion ? {} : { asked: null }), ...closes });
+    change({ running: kind, landing: null, ...(kind === "rename" ? {} : { renamed: null }), ...(keepsQuestion ? {} : { asked: null }), ...closes });
     try {
       await asOwnAct(folder, work);
     } catch (error) {
@@ -241,7 +242,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
       change({ said: null, renamed: { id: (renamed?.id ?? 0) + 1, from: answer.before, to: answer.branch, unfollowed: answer.unfollowed, isBack } });
       if (isStanding.current && isOnScreen()) onRenamed(answer.before, answer.branch);
       await refresh();
-    }, { mustWait: branch === seen.branch });
+    }, { mustWait: seen.branch !== null && isSameBranchName(branch, seen.branch) });
     return taken;
   };
 

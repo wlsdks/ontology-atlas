@@ -30,7 +30,7 @@ A commit takes each file as it was shown or none: a file that changed since then
 - Merging a branch into the checked-out one after a look at what it brings, and taking that merge back while nothing came after it (`src/widgets/git-repository/model/use-merge.ts`).
 - Deleting the local branches whose every commit the default branch has, with a way to put them back (`src-tauri/crates/branch-acts/src/deleting.rs`).
 - Giving a local branch another name, with a way back; it stops following the remote's branch of its old name (`src-tauri/crates/branch-acts/src/renaming.rs`).
-- Telling a branch that the default branch has as another commit, as a squash leaves it, from one not merged yet (`src-tauri/crates/git-history/src/repository_refs/landed.rs`).
+- Telling a branch that the default branch has as commits of its own, as a squash or a rebase on a server leaves them, from one not merged yet (`src-tauri/crates/git-history/src/repository_refs/landed.rs`).
 - Finishing or aborting a merge that stopped on a conflict; it is not finished while a file still holds conflict marks (`src-tauri/crates/stopped-merge/src/merge_stop/finish.rs:L25-L34`).
 
 ## Taking back what agents changed

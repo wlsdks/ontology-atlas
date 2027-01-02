@@ -566,8 +566,8 @@
     "elsewhere": "In use in other worktrees",
     "merged": "Merged",
     "mergedHint": "{branch} has every commit of these.",
-    "landed": "Merged as one commit",
-    "landedHint": "A squash merge puts the work in {branch} as one commit. The original commits are not in {branch}, so these are not offered for deletion.",
+    "landed": "Merged as new commits",
+    "landedHint": "Squash or rebase merging on GitHub puts the changes in {branch} as new commits. The original ones are not in {branch}, so these branches are not offered for deletion.",
     "commits": "{count, plural, one {# commit} other {# commits}}"
   },
   "place": {
@@ -581,7 +581,7 @@
     "heldElsewhere": "Can't switch: open in the worktree {folder}",
     "inside": "All in {branch}",
     "landed": "Merged into {branch}",
-    "landedAs": "Merged into {branch} as <commit></commit>"
+    "landedAs": "Merged into {branch} at <commit></commit>"
   },
   "act": {
     "rowMenu": "What you can do with it",
@@ -796,6 +796,7 @@
     "clash": "Nothing changed. The stash and the commits here disagree on {files}. Switch to the branch the stash was made on, then pop it there.",
     "nameTaken": "This branch already exists: {branch}",
     "nameInWay": "The branch {branch} is in the way. One branch name can't be a folder of another.",
+    "folderInOtherLetters": "{branch} spells the folder in other letters. Use the same upper and lower case.",
     "nameNotAllowed": "Git does not allow the name {name}",
     "nameHasSpace": "A branch name can't contain spaces",
     "unsettled": "Nothing changed. Settle the conflicts in {files} first.",
@@ -846,7 +847,7 @@
     "find": "Find a branch",
     "elsewhere": "Branches used in other folders",
     "new": "New branch…",
-    "rename": "Rename {branch}…"
+    "rename": "Rename current branch…"
   },
   "tree": {
     "current": "Current branch",
@@ -1364,7 +1365,7 @@
   "rename": {
     "title": "Rename <branch></branch>",
     "name": "New name",
-    "remoteStays": "The remote branch stays. The next push goes up under the new name.",
+    "remoteStays": "The next push makes a new remote branch. Open PRs stay on the old one.",
     "go": "Rename",
     "done": "Renamed: {from} → {to}",
     "undo": "Undo",

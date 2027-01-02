@@ -313,12 +313,13 @@ less often.
   5. *Merged*: the default branch has every commit. Folded at first when there are more
      than five. Its press *Choose to delete…* is under
      [Branches and stashes](#branches-and-stashes);
-  6. *Merged as one commit*: the default branch has their changes as another commit, as
-     *Squash and merge* on GitHub leaves them. Over such a branch's commits the head names
-     that commit, and a press opens it. None of them is offered for deletion, since their own
-     commits are in no other branch. Git is asked for each newest commit once, after the
-     counts, and again once the default branch moved. A commit made on one later puts it back
-     under *Not merged yet*.
+  6. *Merged as new commits*: the default branch has their changes as commits of its own, as
+     *Squash and merge* and *Rebase and merge* on GitHub leave them. Over such a branch's
+     commits the head names the commit it landed with, and a press opens it. None of them is
+     offered for deletion, since their own commits are in no other branch, nor for a merge,
+     which would bring the same changes again. Git is asked for each newest commit once, after
+     the counts, and again once the default branch moved. A later commit on the branch, or a
+     revert of its work in the default branch, puts it back under *Not merged yet*.
 
   An empty group is not drawn. The counts come after the names, in one read of Git for
   the whole list: until then, and without a default branch, all stand in
@@ -437,7 +438,7 @@ to stand in the row.
   no file changes. A branch on the remote keeps its old name: this one stops following it, as
   Push sends only to a branch of the same name, and the next Push makes the new one there. A pull request
   opened from the old one does not get those commits. A card then gives both names, with
-  *Undo*, which also follows the remote's branch again. A branch that another worktree has
+  *Undo*, which also follows the remote's branch again; it goes with the next act. A branch that another worktree has
   open cannot be renamed here, nor one with a rebase under way; the menu or the window says so.
 - **Choose to delete…**, beside *Merged* in the sidebar, asks once: every merged branch
   is listed, and the press says how many go. All are ticked but those a person most likely

@@ -566,8 +566,8 @@
     "elsewhere": "正在其他工作树中使用",
     "merged": "已合并",
     "mergedHint": "这些分支的提交都在 {branch} 中。",
-    "landed": "已作为一个提交合并",
-    "landedHint": "通过 Squash 合并时，更改会作为一个提交进入 {branch}。原来的提交不在 {branch} 中，因此不列入可删除的分支。",
+    "landed": "以新提交合并的分支",
+    "landedHint": "在 GitHub 上用 Squash 或 Rebase 合并时，{branch} 中会出现新的提交。原来的提交不在 {branch} 中，因此不会列入可删除的分支。",
     "commits": "{count, number} 个提交"
   },
   "place": {
@@ -580,7 +580,7 @@
     "heldElsewhere": "已在工作树 {folder} 中打开，无法切换",
     "inside": "提交都在 {branch} 中",
     "landed": "已合并到 {branch}",
-    "landedAs": "已作为 <commit></commit> 合并到 {branch}",
+    "landedAs": "已在提交 <commit></commit> 合并到 {branch}",
     "filesChange": "那里的文件正在变化"
   },
   "act": {
@@ -796,6 +796,7 @@
     "clash": "没有任何更改。贮藏与此分支的提交在这些文件上不一致：{files}。请切换到创建该贮藏的分支，再恢复。",
     "nameTaken": "分支已存在：{branch}",
     "nameInWay": "分支 {branch} 占用了这个名称。一个分支名不能是另一个分支的文件夹。",
+    "folderInOtherLetters": "文件夹名的大小写与 {branch} 不同。请使用相同的大小写。",
     "nameNotAllowed": "Git 不允许使用这个名称：{name}",
     "nameHasSpace": "分支名称不能包含空格",
     "unsettled": "没有任何更改。请先解决这些文件的冲突：{files}。",
@@ -846,7 +847,7 @@
     "find": "查找分支",
     "elsewhere": "其他文件夹使用的分支",
     "new": "新建分支…",
-    "rename": "重命名 {branch}…"
+    "rename": "重命名当前分支…"
   },
   "tree": {
     "current": "当前分支",
@@ -1364,7 +1365,7 @@
   "rename": {
     "title": "重命名 <branch></branch>",
     "name": "新名称",
-    "remoteStays": "远程分支会保留，下次推送会使用新名称。",
+    "remoteStays": "下次推送会在远程创建新分支，已打开的 PR 留在原分支。",
     "go": "重命名",
     "done": "已重命名：{from} → {to}",
     "undo": "撤销",

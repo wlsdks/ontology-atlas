@@ -18,7 +18,7 @@ import { AnswerPress } from "./AnswerPress";
 import type { useMergeSaid } from "./merge/use-merge-said";
 import { useReturnedWords } from "./returned-words";
 
-const LANDED_COMMIT = controlClass({ shape: "link", size: "lg", tone: "strong", underline: "rest", className: "font-mono text-label" });
+const LANDED_COMMIT = controlClass({ shape: "link", size: "lg", tone: "strong", className: "font-mono text-label underline decoration-[color:var(--color-border-strong)] underline-offset-3" });
 
 /** The head over the commits of a branch, a tag or a worktree: what it is, and Switch or what stands against it. */
 export function CommitsHead({ place, looked, refs, fork, ink, agent, files, acts, merged, landedAs, onOpenCommit, onMerge, onNewBranch, onOpenWork }: {

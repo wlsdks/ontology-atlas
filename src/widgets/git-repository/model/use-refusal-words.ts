@@ -6,6 +6,7 @@ import type { NotForeseen } from "@/shared/contract/branch-acts";
 import type { BranchRefusal } from "@/shared/lib/git/repository/branch-acts";
 
 import { folderNameOf } from "../lib/looked-at";
+import { isSameBranchName } from "../lib/named-branch";
 
 /** A sentence names this many files and counts the rest. */
 const FILES_NAMED = 5;
@@ -68,7 +69,7 @@ export function useRefusalWords(): (why: SaidRefusal, asked?: string) => string 
         case "clash":
           return t("clash", { files: named(why.files) });
         case "name-taken":
-          return t(isFolderOf(asked, why.branch) || isFolderOf(why.branch, asked) ? "nameInWay" : "nameTaken", { branch: why.branch });
+          return t(isFolderOf(asked, why.branch) || isFolderOf(why.branch, asked) ? "nameInWay" : isSameBranchName(asked, why.branch) || asked === "" ? "nameTaken" : "folderInOtherLetters", { branch: why.branch });
         case "name-not-allowed":
           return /\s/.test(why.name) ? t("nameHasSpace") : t("nameNotAllowed", { name: why.name });
         case "unfinished":

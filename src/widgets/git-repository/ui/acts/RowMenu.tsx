@@ -15,6 +15,8 @@ export interface MenuOf {
   name: string;
   /** A branch that is not the checked-out one. */
   branch: MergeSource | null;
+  /** The default branch has its changes as another commit, so a merge would bring them twice. */
+  hasLanded: boolean;
   /** Where a new branch can start. */
   start: { name: string; commit: string } | null;
   /** The commit of the row, whole. */
@@ -125,7 +127,7 @@ export function RowMenu({ page, menuOf, canSwitch, onMerge, onSwitch, onNewBranc
   }, [isOpen, close]);
 
   if (asked === null) return null;
-  const { of: { name, branch, start, hash, rename }, x, y } = asked;
+  const { of: { name, branch, hasLanded, start, hash, rename }, x, y } = asked;
   const item = (label: string, note: string | null, testId: string, act: (() => void) | null) => (
     <button
       type="button"
@@ -158,7 +160,7 @@ export function RowMenu({ page, menuOf, canSwitch, onMerge, onSwitch, onNewBranc
       style={{ left: x, top: y }}
     >
       {branch === null ? null : canSwitch(branch) ? item(t("switch"), null, "git-menu-switch", () => onSwitch(branch)) : item(t("switch"), t("menuElsewhere"), "git-menu-switch", null)}
-      {branch === null ? null : item(t("mergeAsk.go"), t("merged.menuInto"), "git-menu-merge", () => onMerge(branch))}
+      {branch === null || hasLanded ? null : item(t("mergeAsk.go"), t("merged.menuInto"), "git-menu-merge", () => onMerge(branch))}
       {start === null ? null : item(t("newBranchAsks"), t("menuFrom"), "git-menu-new-branch", () => onNewBranch(start))}
       {rename === null ? null : item(t("menuRename"), rename.isOpenElsewhere ? t("menuElsewhere") : null, "git-menu-rename", rename.isOpenElsewhere ? null : () => onRename(rename.branch))}
       {hash === null ? null : item(t("menuCopyHash"), hash.slice(0, SHOWN), "git-menu-copy-hash", () => onCopyHash(hash))}
