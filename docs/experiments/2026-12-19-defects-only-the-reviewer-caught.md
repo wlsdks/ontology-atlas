@@ -1,5 +1,5 @@
 ---
-title: Two defects only the independent reviewer caught
+title: A reviewing agent found two faults after the writing agent's own tests had passed
 doc_type: experiment
 status: historical
 area: agents
@@ -23,81 +23,105 @@ links:
   - commit 64946f7057
 ---
 
-# Two defects only the independent reviewer caught
+# A reviewing agent found two faults after the writing agent's own tests had passed
 
-## Question
+## In short
 
-During the nav-names work (PR #4692), the implementer's own tests passed. What
-did an independent code-reviewer, starting from a clean context, find that
-the implementer did not?
+One AI agent wrote a change to our app, and its own tests passed. A second agent, which had none of the first one's
+context, then reviewed the change. It found two faults that the tests had not shown: the code had been committed to
+the wrong branch, and a request for permission stayed invisible in a hidden tab. It also found three smaller ones.
 
-## Why it mattered
+Both faults are fixed. Agents that write code now work in a folder of their own, and a reviewer is told the exact
+commit to review. This is one pull request, so it does not say how often such a review finds something.
 
-If a writer's green tests were enough, a separate reviewer would be wasted
-tokens. If they were not, the cheapest effective verifier needed a name and a
-standard set of inputs.
+## Why we asked
 
-## Method
+One AI agent had written the code of a pull request that renames and merges tabs of our app (#4692), and its tests
+passed. If such tests were enough, a second agent would only cost tokens. If they were not, we needed to know what a
+reviewer has to be given.
 
-This is an incident record, not a planned trial. The code-reviewer was given
-the branch to review and worked without the implementer's context. The
-defects below are the ones it found, followed by two CI incidents of the same
-day.
+## How we tested
 
-## Results
+We did not plan this as a trial. It is the record of one review. The reviewing agent was given the branch and worked
+without the context of the agent that had written it.
 
-**1. Wrong branch.** The implementer built in the shared checkout. At 18:35
-another session switched that checkout to `main`, so the feature commit
-(64946f7057) landed on local `main` while the spec and decision stayed on
-`feat/nav-names-ade`. The code-reviewer, told "review branch X", found that X
-held only the documents.
+On the same day two faults of our CI came up, and we record them here as well. No reviewer found those.
 
-**2. Hidden tab.** The Unverified tab stays mounted while hidden. The turn
-stage was computed as `useTurnStage(owner, agent.open)`, ignoring
-`frame.hidden`. A running check's permission request therefore never reached
-the notice seat, and finished turns were marked as seen. The writer's tests
-passed.
+**Environment.** The machine and the model versions were not recorded.
 
-The reviewer also found three smaller faults: keyboard focus was lost on a tab
-switch, an unknown count was shown as "· 0", and what the review called hidden reads.
+## What we found
 
-**CI planner gap.** A hand-kept list of the gates that need the site-data
-program missed `agents:check` after a change on 12-18. The gap sat latent on
-`main`, because full CI runs masked it; the first narrow plan (PR #4691)
-exposed it.
+### The code was on the wrong branch
 
-**Train timeout.** The nav pull request's merge train timed out in all three
-unit-test shards after `main` moved. At the time of writing this was still
-under investigation.
+Two agent sessions shared one working folder. At 18:35 Korean time, the other session switched that folder to
+`main`. The writing agent's commit (64946f7057) therefore landed on the local `main`, while the spec and the
+decision record were on the feature branch.
+
+The reviewer was told to review the feature branch. It found only documents there.
+
+### A hidden tab kept a request for permission to itself
+
+Our app, Ontology Atlas, holds a map of a codebase for people and AI agents. In a tab named Unverified, an agent can
+check the map's open questions against the code, and a running check goes on when the person moves to another tab.
+
+| Step | What happened |
+|---|---|
+| Before | A check is running, and the person has switched to another tab |
+| The agent asks for permission | No notice appeared, because the hidden tab still counted as the one on screen |
+| What should have happened | The app shows the request where the person is |
+
+In the same way, finished work was marked as seen although nobody had seen it. The cause is shown: the code asked
+whether the agent was open, and never whether the tab was hidden.
+
+### Three smaller faults
+
+The reviewer also found that switching tabs lost the keyboard focus, that an unknown count was shown as "· 0", and
+that a hidden tab kept reading the folder again.
+
+### Two faults in CI on the same day
+
+Our CI plans which checks a change needs. Some checks need a helper program to be built first, and a list kept by
+hand said which. After a change on 18 December, the check of our instructions for agents needed the program too, and
+nobody added it to the list. Full runs hid the gap. It came out with the first pull request that ran a narrow plan
+(#4691).
+
+The other fault held up the tab change itself. After `main` had moved, the run that should have merged it timed out
+in all three parts of the unit tests. A later commit on the same pull request names the cause: a search pattern in
+the CI planner never finished when one file name in its list was in quotes.
 
 ## What we changed
 
-- **Wrong branch.** The commit was merged into the feature branch, with no
-  history rewritten. Local `main` was reset with `--keep` after confirming it
-  held no uncommitted work. New rules: a writer works in its own worktree and
-  checks `git branch --show-current` before each commit, and a reviewer gets
-  the branch together with its head SHA.
-- **Hidden tab.** The stage is now `useTurnStage(owner, agent.open &&
-  !frame.hidden)`. A test proves it: the test fails when the fix is reverted.
-- **CI planner.** The need for the site-data program is now derived from
-  whether a gate runs the Node test runner or the vault validator, instead of
-  a hand-kept list. The fix was gate-probed 5 ways.
+The commit was merged into the feature branch, and no history was rewritten. We reset the local `main` after making
+sure that it held no uncommitted work. An agent that writes code now has its own working folder and looks up the
+current branch before each commit. A reviewer gets the branch and the hash of its last commit.
 
-## What it does not show
+A hidden tab no longer counts as the one on screen. A test holds this, and it fails when the fix is taken out.
 
-- Two defects in one pull request. This is an incident, not a rate: it does not
-  say how often a clean-context reviewer finds what a writer's tests miss.
-- It does not compare reviewers: no second reviewer, and no reviewer with the
-  implementer's context, looked at the same change.
-- The train timeout's cause was unknown when this was written; it is recorded
-  as an open incident, not a finding.
+In CI, the plan now works out the need for the helper program from what a check runs. We tried the new rule on 5
+cases. The pattern that never finished is replaced by a test of each file name alone (425583536d).
+
+## What this does not show
+
+These are two faults in one pull request. They are no rate: we cannot say how often a reviewer with a fresh context
+finds what the writer's tests miss.
+
+We also did not compare reviewers. Nobody else looked at the same change, and no reviewer with the writing agent's
+context did.
 
 ## Sources
 
-- The code-reviewer's report and the lead session's transcript of
-  2026-12-19, summarized in the lead's facts for this post.
-- Commit 64946f7057, the feature commit that landed on local `main`.
-- [PR #4692](https://github.com/wlsdks/ontology-atlas/pull/4692): the
-  nav-names change, the hidden-tab fix and its test.
-- [PR #4691](https://github.com/wlsdks/ontology-atlas/pull/4691): the first
-  narrow CI plan, which exposed the planner gap.
+- The reviewer's report and the record of the main session of 19 December 2026, as the main session summarized them
+  for this post. They are not public.
+- Commit 64946f7057: the change that landed on the local `main`.
+- [#4692](https://github.com/wlsdks/ontology-atlas/pull/4692): the change to the tabs, the fix of the hidden tab
+  (72a0001fd1) with its test, and the cause of the timeout (425583536d).
+- [#4691](https://github.com/wlsdks/ontology-atlas/pull/4691): the first narrow plan, and the fix of the list
+  (ce49703f15).
+
+Written by AI agents from the sources above.
+
+Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it said that the cause of the timeout in CI was still unknown. Commit 425583536d on #4692, made before that version was committed, names it and fixes it.

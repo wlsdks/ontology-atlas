@@ -1,5 +1,5 @@
 ---
-title: Windows path bugs came back 4 times; local checks hid them
+title: One kind of Windows path bug took at least 4 fixes in a month; our Mac checks hid it
 doc_type: experiment
 status: historical
 area: harness
@@ -48,98 +48,130 @@ environment:
   base_commit: "06010a369e2c4a7b825d2ed7577725fc0be5aa88"
 ---
 
-# Windows path bugs came back 4 times; local checks hid them
+# One kind of Windows path bug took at least 4 fixes in a month; our Mac checks hid it
 
-## Question
+## In short
 
-Why did Windows path and shallow-clone failures reach CI during the lens
-integration, and what keeps them coming back? Because every local check runs
-on macOS from a full clone, and nothing forbids the call that produces the
-bad paths: 63 production `canonicalize` calls skip the wrapper that strips
-Windows' verbatim prefix, and the same bug class was fixed 4 times in a
-month. The audit found 7 anti-patterns; most fixes are proposed, not made,
-so the verdict is inconclusive.
+We develop our app on a Mac, and it also runs on Windows. When three faults for other systems got past our local
+checks, we searched the code for habits that let them through. We found seven. The first concerns file paths: the
+same kind of bug had been fixed at least 4 times in a month, and 63 calls in the product's code could still cause
+it.
 
-## Why it mattered
+The three faults are fixed. For the seven habits we wrote proposals, and all but one were built later the same day.
+Nothing in this audit ran on Windows, so some of the effects are read from the code only.
 
-The lead missed three platform failures until CI or research showed them:
+## Why we asked
 
-- Windows verbatim paths (`\\?\C:\...`) handed to Git for a fix worktree
-  (fixed in 370d3f7a5e).
-- A test that needs a pinned commit, absent from CI's depth-1 checkout
-  (fixed by fetching that commit in CI, 7f16d6e517).
-- A fix-session setting, `failIfUnavailable`, that would have made every fix
-  refuse to start on Windows and on Linux without the sandbox helper. Only
-  the research caught it; fix commands were limited to macOS, the one
-  platform where a run proved them (7d9d62510a).
+While we joined several branches for a new feature of our desktop app, three faults got past the main session, the
+AI agent that leads the work:
 
-## Method
+- On Windows, the system can spell a path as `\\?\C:\...` in place of `C:\...`. Our code handed that spelling to
+  `git worktree add`, which cannot use it. The Windows tests in CI found this.
+- One test needs a certain old commit. It is there in a full copy of the repository. CI fetches only the newest
+  commit, so the test failed there.
+- An agent that repairs code was told not to start without its sandbox. The sandbox does not run on Windows, and on
+  Linux it needs a helper program. Repairs would have refused to start on Windows, and on Linux where that program
+  is missing. No test showed this, only reading about the sandbox did.
 
-A repo-inspector read the integration branch at 06010a369e and measured each
-pattern with `rg`, `git log` and the CI host's run and job records (the last
-200 runs per workflow). Production and test lines were split by a heuristic:
-files under `tests/` or named `*tests.rs`, or lines after a file's first
-`#[cfg(test)]`; counts are approximate. A web-researcher surveyed how public
-open-source developer-tool projects run cross-platform CI; nothing was run on
-Windows.
+All our local checks run on macOS and in a full copy of the repository. We wanted to know what else they hide.
 
-## Results
+## How we tested
 
-| # | Anti-pattern | Measured |
-|---|---|---|
-| 1 | Verbatim Windows paths, no single chokepoint or lint | 293 `canonicalize` calls (81 production), 63 production calls without the wrapper; same class fixed on 11-22, 11-24, 11-29 and 12-20 |
-| 2 | Landing reruns failed test jobs once | 13 reruns: 8 red again on the same job (about 33 job-minutes), 3 green (flaky tests hidden), 2 cancelled |
-| 3 | Tests reading the developer's real Git state | a pinned-commit test (CI now fetches the commit, duplicated in 2 workflow steps); a worktree-list test that races parallel sessions |
-| 4 | Line endings set per file | 28 `eol=lf` rules; 4 of 22 commits to that file were Windows line-ending fixes |
-| 5 | `HOME` read directly | 10 production reads; one runs unconditionally and errors where `HOME` is unset |
-| 6 | Local and CI differences undocumented | full clone versus depth 1, and macOS-only local tests, absent from the checks guide |
-| 7 | Copied CI setup | one install step copied 3 times; 17 Windows runs used 352 runner-minutes |
+One agent read the code at commit 06010a369e. It counted each habit with a text search, with the history in Git®,
+and with the CI's own records of the last 200 runs of each workflow. A second agent read how public open-source
+projects for developers test on several systems.
 
-The rerun rule contradicts the test runner's own CI setting, which says no
-retry so that a flaky test is seen. Who triggered each rerun was not
-identified.
+To tell the product's code from tests, we used a simple rule: a file under `tests/` or ending in `tests.rs` is a
+test, and so is all that follows the first `#[cfg(test)]` in a file. The counts are therefore approximate.
 
-The survey found two common practices: keep native Windows tests off the
-pull-request path and accept post-merge discovery, or run them on pull
-requests filtered by changed paths, as Atlas does. A common lint practice
-bans the standard canonicalize call in favour of a wrapper, and that ban
-fires on macOS.
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1, Rust 1.100.0. All agents ran on Opus.
+The load of the machine and the exact model version were not recorded.
+
+## What we found
+
+Seven habits let such faults through or hide them:
+
+| Habit | What we counted |
+|---|---|
+| Asking the system for a path and keeping its Windows spelling | 293 calls of `canonicalize`, 81 of them in the product. 63 of those do not use our function that removes the prefix |
+| Running a failed CI job again before a merge | 13 such reruns, and 8 failed again |
+| Tests that read the developer's own repository | One needs an old commit, which CI now fetches in 2 places. Another lists the working folders, and fails when a parallel session changes them |
+| Setting the line ending file by file | 28 rules. 4 of 22 commits to that file repaired line endings on Windows |
+| Reading the home folder straight from `HOME` | 10 places in the product. One always runs, and fails where `HOME` is not set |
+| Not writing down how CI differs from a Mac | Our guide to the checks did not mention the full copy or the tests that run on macOS only |
+| Copying steps in CI | One installation step stood there 3 times. 17 runs on Windows took 352 minutes of machine time |
+
+### The path bug that kept coming back
+
+Bugs from the `\\?\` spelling had been fixed on 22, 24 and 29 November and again on 20 December. The history holds at least one more such fix, which our count had missed (cf40833791). The bugs came back because every local check runs on a
+Mac and no rule forbade the call.
+
+There is a common practice against this, which our second agent found. A project forbids the system's own call and
+allows only its wrapper.
+
+### Running red jobs again
+
+Our merge command ran a failed test job once more. Of the 13 reruns we found, 8 failed again in the same job, which
+cost about 33 minutes of machine time. Another 3 passed, so a test that fails at random was hidden. 2 were
+cancelled.
+
+Our test runner is set to never repeat a test in CI, so that such tests are noticed. The merge command worked
+against that. We could not tell who or what had started each rerun.
 
 ## What we changed
 
-Fixed during the integration: the three failures above. Proposed, not yet
-made:
+The three faults are fixed. Git gets the plain spelling of the path (370d3f7a5e). CI fetches the commit that the
+test needs (7f16d6e517). The repairing agent is held to its sandbox only on macOS, the one system where a run had
+shown that the sandbox works (7d9d62510a). Elsewhere it starts without the sandbox and asks before each command.
 
-1. Ban `canonicalize` in the main crate's lint list in favour of the wrapper,
-   and normalize the path where every app Git command starts. The ban would
-   fail on the Mac before CI. Stored grants with verbatim paths need a
-   read-side normalization.
-2. Rerun only cancelled or infrastructure-failed jobs; report flaky tests
-   instead of rerunning them.
-3. Build pinned history in a temporary folder instead of reading this
-   repository's.
-4. One global `eol=lf` rule instead of 28.
-5. One home-folder helper.
-6. State the local and CI differences in the checks guide.
-7. One shared CI step for the install.
+For each of the seven habits we wrote a proposal; they stand under "Details". The first is to forbid `canonicalize`
+in the app's main package. A Mac can check such a rule, so the mistake would show before CI. None of them was built
+when the first version of this post was written. Later the same day #4813 built all but the second.
 
-## What it does not show
+## What this does not show
 
-- **Nothing ran on Windows.** The grant mismatch and the `HOME` failures are
-  inferred from code; the grant mismatch is unreachable while fix commands
-  are macOS-only.
-- **The split between production and test is a heuristic.**
-- **33 job-minutes is an estimate** from the red reruns' durations.
-- **Whether each `HOME` caller is reachable on Windows** was not checked.
+- Nothing ran on Windows. That saved permissions would no longer match, and that the code fails without `HOME`, we
+  concluded from reading.
+- We did not check whether each of the places that read `HOME` can be reached on Windows.
+- The split into product and tests is a simple rule and can be wrong for single files. Some counts may be too low:
+  #4813 later found more places that read `HOME`, and more copies of the installation step.
+- The 33 minutes are an estimate from the length of the reruns that failed.
+
+## Details
+
+The proposals, one for each habit in the order of the table:
+
+1. Forbid `canonicalize` in the app's main package, and clean the path in the one place where the app starts Git.
+   Permissions for folders that were saved with the old spelling must still be understood.
+2. Repeat only jobs that were cancelled or failed for a fault of the CI itself, and report tests that fail at
+   random.
+3. Let tests build the history they need in a temporary folder.
+4. Have one rule for line endings.
+5. Have one function for the home folder.
+6. Write down how CI differs from a Mac.
+7. Have one shared step for the installation.
+
+For tests on Windows, the projects we read about follow one of two common practices. Some run them only after a
+merge and accept that they learn of faults late. Others run them before a merge when certain files changed, and so
+do we.
 
 ## Sources
 
-- The anti-pattern audit and its raw data: `canonicalize` hits, rerun and
-  Windows job tables, workflow run records.
-- The cross-platform research notes.
-- Commits 370d3f7a5e, 7f16d6e517, 7d9d62510a and 1d78eff8c7; the lead's facts
-  on what was missed.
+- The notes of the audit with its raw lists: the calls, the reruns, the Windows jobs and the records of the CI. They
+  are not public.
+- The notes on how other projects test on several systems. They are not public either.
+- Commits 370d3f7a5e, 7f16d6e517, 7d9d62510a and 1d78eff8c7 (the commands of a repair on macOS only, taken out again
+  by afa089fa95), and the main session's list of what it had missed.
+- #4813: what was built afterwards.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
+Text CC BY 4.0; code MIT.
+
+Git® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.
+
+Correction (2027-01-02): it said that commit 7d9d62510a limited the commands of a repair to macOS, and that saved permissions could therefore not fail on Windows yet. That commit limits only the sandbox to macOS; elsewhere a repair starts without it and asks before each command. An earlier limit on the commands (1d78eff8c7) was already gone when the audit ran (afa089fa95).
+
+Correction (2027-01-02): its first title said that the bug came back 4 times, where its text counts 4 fixes, of 22, 24 and 29 November and 20 December. The history holds at least one more fix of the same kind, of 17 December (cf40833791).

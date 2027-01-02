@@ -124,7 +124,7 @@ Then we took away the tester's rule that every pass must cite evidence, to see w
 One point passed without evidence, and the scoring let it through, because 5 of 6 was enough.
 
 All of this took 10 test runs, which read about 26.5M tokens and wrote about 0.79M, at list price about $34.7. These
-sums are too high, because every session that went on is in them twice. By how much is not recorded.
+sums are too high, because the first part of every session that went on is in them twice. By how much is not recorded.
 
 ## What we changed
 

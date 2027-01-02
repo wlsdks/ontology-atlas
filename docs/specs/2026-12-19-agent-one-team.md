@@ -509,7 +509,7 @@ restored.
   the lead's head without an `ESCALATE`. The code-reviewer caught a fault a rebase brought in
   outside the branch's own files, after diffing the passed head against the new one, with no lead,
   and passed the fix the next round. Both Messages rules stay.
-- 2027-01-02: the token ratios above are too high. Until commit 2d51bc7c53 our script counted a
-  session that went on twice. Counted once, `team` comes to about 16.9×, not 18.8×; for
+- 2027-01-02: the token ratios above do not hold. Until commit 2d51bc7c53 our script counted
+  the first part of a session that went on twice. Counted once, `team` comes to about 16.9×, not 18.8×; for
   `team-unnamed` the 2.4× does not hold and the right ratio is not known. The formation stays
   rejected: it left no fewer planted faults on either fixture.

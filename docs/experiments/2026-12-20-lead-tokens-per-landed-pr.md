@@ -1,5 +1,5 @@
 ---
-title: Lead tokens and relays per landed pull request
+title: With a team, one change cost the main session 12.0M tokens; without, 7.6M and 8.5M each
 doc_type: experiment
 status: historical
 area: formation
@@ -37,109 +37,116 @@ links:
   - https://github.com/wlsdks/ontology-atlas/pull/4710
 ---
 
-# Lead tokens and relays per landed pull request
+# With a team, one change cost the main session 12.0M tokens; without, 7.6M and 8.5M each
 
-## Question
+## In short
 
-Does working as one agent team lower the lead's load? Measured as lead tokens
-and lead messages per landed pull request, on 2026-12-19 (UTC), for the
-[live agent-teams trial](2026-12-19-live-agent-teams-trial.md) against the
-day's usual flow.
+We had hoped that a team of AI agents would take work off the main session, the one that talks with the person and
+hands out tasks. On one day we compared the one change a team had made with 16 changes made in our usual way. With
+the team, the main session used 12.0M tokens for its change. In the two sessions that worked as usual, it was 7.6M
+and 8.5M for each.
 
-## Why it mattered
+With the team, the main session passed on no findings between agents, but it did not write less. So we no longer
+expect the team to save work there. This is one day and one tiny team task, whose fixed costs weigh heavily.
 
-The trial post set its "0 relays" against the
-[collaboration baseline](2026-12-19-role-agent-collaboration-baseline.md)'s
-"167 relays", which read as the team removing the lead's relay work. The two
-counts used different definitions, so the comparison needed redoing on one
-day with both definitions.
+## Why we asked
 
-## Method
+The post on a [trial](2026-12-19-live-agent-teams-trial.md) said that a team of AI agents had settled a change by
+writing to each other, and that the main session had passed on 0 findings. It set this against 167 messages in [8
+days of usual work](2026-12-19-role-agent-collaboration-baseline.md).
 
-A measuring script (`measure.py`) read the day's local session transcripts.
-Tokens are input, output, cache creation and cache reads, each response counted
-once. A pull request belongs to the session that created or landed it; train
-pull requests are excluded. Lead tokens are split per pull request by time
-windows between creation times, so per-PR figures are approximate; the
-per-session rows are the comparison.
+It read as if the team had taken a large load off the main session. But the two numbers count different things. The
+167 are all messages that main sessions sent to agents, and the 0 are only those that carry one agent's finding to
+another. We had to count both ways on the same day.
 
-Every lead SendMessage was hand-labelled: agent relay (carries one agent's
-finding to another), borderline, owner relay, tool relay, lead's own decision,
-or end (debrief, report, shutdown). Two counts follow:
+## How we tested
 
-- **Baseline way:** every SendMessage the lead sent. The baseline's 167 was
-  this count over 8 days; 96 of them matched a review/fix regex.
-- **Strict way:** only messages relaying another agent's finding. The trial's
-  0 was this count.
+A script read the records of all agent sessions of 19 December 2026 (UTC). It counted tokens that were read, written
+and kept in or taken from the cache. A change, here a merged pull request, belongs to the session that opened or
+merged it. When a main session worked on several changes, we split its tokens by the time at which each pull request
+was opened. The figures for a single change are therefore approximate. We compare whole sessions, which this split
+does not touch.
 
-## Results
+One reader then judged each of the 44 messages of the main sessions by hand: does it pass on an agent's finding, or
+something else?
 
-26 pull requests landed (10 trains excluded); 17 were attributed to three
-lead sessions, 9 to none. Two usual-flow leads ("A", 7 pull requests; "B",
-9) and the trial lead (1 pull request, #4710).
+**Environment.** One trial with a team and two main sessions that worked as usual, here called A and B. The machine
+and the model versions were not recorded.
 
-**Messages, baseline way:** the trial lead sent 13 for 1 pull request (9
-before its last landing, 4 after: a report and 3 shutdowns). The usual flow
-sent 35 for 16, 2.2 per pull request.
+## What we found
 
-**Messages, strict way:** the trial had 0 relays (+1 borderline, telling the
-implementer how the reviewer's escalation was settled). The usual flow had 13
-for 16, 0.8 per pull request.
+26 pull requests were merged that day. We could assign 17 of them: 1 to the trial, 7 to A and 9 to B. For the other
+9, no record names a session.
 
-The trial changed **what** the lead sent, verdicts, rules and debriefs instead
-of relays, not **how much** it sent.
+### The team did not lower the tokens of the main session
 
-**Lead tokens per landed pull request:** trial 12.0M (13.3M with the report
-and shutdowns); usual flow 7.6M (A) and 8.5M (B). Lead share of the pull
-request work: 42% in the trial, 20% and 29% in the usual flow. Lead turns: 95
-in the trial, about 38 and 39 per pull request in the usual flow.
+| For each merged change | Team trial | Usual, A | Usual, B |
+|---|---|---|---|
+| Tokens of the main session | 12.0M | 7.6M | 8.5M |
+| Share of all tokens for the changes | 42% | 20% | 29% |
+| Turns of the main session | 95 | about 38 | about 39 |
 
-The hypothesis that the team's gain is lower lead load is **not supported** on
-this day's data.
+With its final report and with closing the team, the main session of the trial came to 13.3M. We had expected the
+team to lower its load, and the data of this day do not support that.
 
-**Measurement defect:** `pnpm harness:tokens` labels every top-level
-transcript a lead, so it counts the three trial teammates as leads and
-overstates the lead share for agent teams.
+### It passed on no findings, and wrote about other things
 
-The trial post counts 6 lead messages; this script counts 9 before the last
-landing, 3 of them labelled end. This post does not resolve the difference.
+| Messages of the main session | Team trial, 1 change | Usual, 16 changes |
+|---|---|---|
+| All messages | 13 | 35, or 2.2 a change |
+| Messages that pass on a finding | 0 | 13, or 0.8 a change |
+
+Of the 13 messages in the trial, 9 came before the change was merged. The last 4 were a report and three that ended
+the agents. In place of findings, the main session sent decisions, rules and requests to look back on the work. One
+message was hard to judge. It told the writing agent how a question of the reviewer had been settled, and we did not
+count it as a finding.
+
+### A fault in our own counting
+
+Our command `pnpm harness:tokens` takes each session it finds at the top level for a main session. The three agents
+of the trial's team ran as such sessions. The command therefore shows too large a share for the main session when a
+team is at work.
 
 ## What we changed
 
-- The hypothesis is rejected for this day; the formation's status is
-  unchanged.
-- A fix so `pnpm harness:tokens` stops counting agent-teams teammates as the
-  lead is being made in a separate pull request.
-- Follow-up lines on both earlier posts point here.
+We gave up the idea that the team lowers the load of the main session, for this day's data. Nothing else changed
+about when we use a team. A repair of the command was being made in another pull request, and both earlier posts now
+link here.
 
-## What it does not show
+## What this does not show
 
-- **One day, one owner, one trial.** The trial was a one-line UI fix whose
-  fixed costs, a planted fault, a reproduction and debriefs, dominate its
-  lead figures; no variance.
-- **Mixed lead sessions.** Lead A also coordinated the trial, the baseline
-  audit and the experiment posts.
-- **Approximate per-PR splits.** Time windows give a long-running pull request
-  little lead time and its neighbour too much.
-- **Hand labels.** One reader judged all 44 lead messages; spawn prompts
-  quoting earlier agents were not counted.
-- **9 of 26 landed pull requests unattributed**; no transcript names their
-  branches or numbers, and they were not guessed. 5.0M and 127.0M agent tokens
-  of A's and B's work not on a landed pull request are excluded.
-- **Cache reads are 98.0–98.8% of lead tokens**, so totals track context
-  length more than new work. The baseline's 42.2% excluded output; output is
-  1–2% here, so the two compare to within about a point.
+- This is one day of one person's work, and one trial: a fix of one line. A planted bug, a reproduction of the real
+  one and a look back at the end are fixed costs, and they make up much of its figures. We cannot say how much these
+  would vary.
+- Session A also ran the trial, the count of the 8 days and the posts about them.
+- The split by time gives too little to a pull request that stays open long, and too much to its neighbour.
+- We do not know where the 9 pull requests without a session belong, and did not guess.
+- One reader judged the messages. Where a new agent was started with words from an earlier one, we did not count
+  that as passing on a finding.
+
+## Details
+
+Most of these tokens are context that is read again from the cache: 98.0–98.8% for the main sessions. The totals
+therefore show how long the context was, more than how much new work was done. The share of 42.2% in the count of
+the 8 days left out what the models wrote. Here that is 1–2%, so the two can be compared to within about a point.
+
+10 more pull requests only carried others into `main` and were left out. So were 5.0M tokens of agents in A's work
+and 127.0M in B's that belong to no merged pull request.
+
+The post on the trial counts 6 messages of the main session. Our script finds 9 before the merge, and 3 of these
+belong to the closing of the trial (looking back, reporting or ending an agent). We did not settle the difference.
 
 ## Sources
 
-- Output of the measuring script `measure.py` over 2026-12-19 (UTC)
-  transcripts, run 2026-12-20 with its per-day overrides and hand labels: the
-  per-session, per-PR and label tables and the headline.
-- The trial lead's transcript and its three teammates' transcripts, joined by
-  team name.
-- [PR #4710](https://github.com/wlsdks/ontology-atlas/pull/4710), the trial's
-  pull request.
-- [Live agent-teams trial](2026-12-19-live-agent-teams-trial.md) for the 0
-  relays and 6 lead messages.
-- [Collaboration baseline](2026-12-19-role-agent-collaboration-baseline.md)
-  for the 167 and 96.
+- The tables of our script (`measure.py`), run on 20 December 2026 over the records of the day before, with the
+  judgements made by hand. They are not public.
+- [#4710](https://github.com/wlsdks/ontology-atlas/pull/4710): the team's change.
+- The [trial](2026-12-19-live-agent-teams-trial.md), for the 0 findings and the 6 messages.
+- The [count of 8 days](2026-12-19-role-agent-collaboration-baseline.md), for the 167 messages, 96 of which were
+  about a review or a fix.
+
+Written by AI agents from the sources above.
+
+Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

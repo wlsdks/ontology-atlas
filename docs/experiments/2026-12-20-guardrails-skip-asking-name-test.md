@@ -1,5 +1,5 @@
 ---
-title: "Guardrails group name: 2 of 3 pass, none saw read-only"
+title: Two of three names for a settings list worked; no AI reader saw that it was read-only
 doc_type: experiment
 status: historical
 area: naming
@@ -23,100 +23,87 @@ links:
   - docs/records/changes/2026-12-20-harness-settings-that-skip-asking-1ed01c53-5c2b-496d-ac38-a745e0dd6c63.md
 ---
 
-# Guardrails group name: 2 of 3 pass, none saw read-only
+# Two of three names for a settings list worked; no AI reader saw that it was read-only
 
-## Question
+## In short
 
-What should the first group in the Harness Guardrails tab be called, so a
-reader with no context knows what it shows, when to open it and whether it can
-be changed there? Two of three names passed on what and when, in one run each;
-the drafted name failed on the count beside it. No reader, 0 of 3, could tell
-that the rows are read-only.
+Our app was to show which settings let an AI agent act without asking first. We tried three names for that list on
+AI agents that had never seen the app, one agent for each name. Two names told the reader what the list shows and
+when to open it. With the third, the reader misunderstood the number beside the name. None of the 3 readers could
+tell that the settings can only be read there, and not changed.
 
-## Why it mattered
+We shipped the name "Settings that skip asking" and a sentence that says the app changes nothing. We did not test
+whether that sentence helps, and each name was read only once.
 
-The group lists the Claude Code settings that let an agent act without asking
-first. Its moment is an agent that ran without asking, or a check of how far
-auto-execution reaches. A reader who thinks the rows are switches, or that the
-count is a filter, misreads what Atlas did with their files.
+## Why we asked
 
-## Method
+Suppose an AI agent has just run a command without asking, and the person wonders why. Some setting allowed it. Our
+desktop app, Ontology Atlas, was to list those settings of Claude Code.
 
-Each arm was one fresh general-purpose agent, given the labels only, with no
-files and no tools, and asked for three sentences: what the group shows, when
-one would open it, and whether the settings can be changed there. The prompt
-was in Korean; this post gives each Korean label by its English gloss.
+The app only reads these files. A person who takes the rows for switches, or the number beside the name for a
+filter, misunderstands what the app did with their files.
 
-The prompt showed the Guardrails tab, its title glossed as what blocks, asks or
-lets it skip asking before it runs, and three groups: the candidate name,
-"Permission rules" and "Blocking hooks". Beside the first group stood the count
-glossed "2 of 11". The three candidates:
+## How we tested
 
-- **Arm A**, the recommended name, glossed "Settings that skip asking".
-- **Arm B**, the runner-up, glossed "Settings that decide whether to ask".
-- **Arm C**, the drafted name, glossed "What runs without asking", kept as a
-  control.
+Each of three fresh agents, without files or tools, saw the names on that page as text, in Korean. This post gives
+them in English. The page had a title, which said that it shows what blocks an action, what asks first and what lets
+the agent skip asking. Below it stood three groups: the name we were testing, "Permission rules" and "Blocking
+hooks". Beside the first group stood "2 of 11", which meant that 2 of 11 such settings were on.
 
-Each verdict is the one the lead recorded for the reader's answer.
+We asked what the group shows, when one would open it, and whether the settings can be changed there. The answer was
+to have three sentences. The names were these:
 
-Environment: each reader ran on a Claude Sonnet model; the lead's record
-gives neither the model version nor any setting beyond the ones above. With
-no files or tools, we believe the machine and the commit do not affect the
-reading. Runs: one per arm, 3 in total, before PR #4759 landed on 2026-12-20.
+- "Settings that skip asking", which the agent that writes the app's texts recommended.
+- "Settings that decide whether to ask", its second choice.
+- "What runs without asking", the name in our draft. We kept it for comparison.
 
-## Results
+The main session judged each answer.
 
-| Arm | What it shows | The count | When to open | Editable there? | Verdict |
-|---|---|---|---|---|---|
-| A | Settings that make Claude Code or Codex skip confirmation (auto-approve, allow lists) | 2 of 11 candidates on | An agent ran without asking; checking auto-execution scope | Could not tell (low confidence) | Pass on what and when |
-| B | Settings deciding whether to ask | 2 differ from default, or are on | It asks too often, or runs without asking | Could not tell | Pass |
-| C | A list of already-allowed actions | 2 of 11 shown, a filter | Not recorded | Could not tell | Fail on the count |
+**Environment.** All readers ran on a Claude Sonnet model. The exact version and other settings were not recorded.
+We believe that the machine and the commit do not matter here, since the readers had no files.
 
-Arm B passed, but its reader also framed the group around an agent that asks
-too often, which is farther from the moment the group serves. Arm C's reader
-took the count as a filter on the list, not as how many settings are on.
+## What we found
 
-All three readers missed that the rows are read-only.
+The first two names passed, and the one from our draft failed because of the number:
+
+| Name | What the group shows | What "2 of 11" means | When to open it | Judged |
+|---|---|---|---|---|
+| "Settings that skip asking" | Settings that make Claude Code or Codex skip the confirmation | 2 of 11 are on | An agent ran something without asking, or one wants to know how far that goes | Pass |
+| "Settings that decide whether to ask" | Settings that decide whether the agent asks | 2 are on, or differ from the default | The agent asks too often, or runs without asking | Pass |
+| "What runs without asking" | A list of actions that are already allowed | 2 of 11 are shown, as by a filter | Not noted | Fail |
+
+The second name passed but led its reader a little away from the purpose. The reader also thought of an agent that
+asks too often, and the list is for one that did not ask.
+
+When we asked whether the settings can be changed there, all three readers said that they could not tell, the first
+of them with low confidence. The names say nothing about it.
 
 ## What we changed
 
-PR #4759 shipped arm A's name, in English "Settings that skip asking", with
-decision 4923bef1, a spec and a change record. The verdict is adopted.
+The list shipped as "Settings that skip asking" (#4759, with decision 4923bef1). Since no reader saw that it is
+read-only, a sentence at the top now says that the app reads these settings from the user's files and changes none
+of them.
 
-Because no reader saw the rows as read-only, the shipped lead sentence says
-Atlas reads these settings from the user's files and changes none of them.
+The first version shows 4 settings, and not the 11 of the test. In Korean the line therefore reads "2 of 4".
 
-The shipped slice reads 4 settings, not the 11 the prompt showed, so in the
-lead's record the Korean heading reads "2 of 4" (the English string is
-`{on} of {count} skip asking`).
+## What this does not show
 
-## What it does not show
-
-- **One run per arm.** Each name was read once by one reader; there is no
-  variance.
-- **One model.** Every reader was the same Sonnet model.
-- **Agents, not people.** The readers were language models, not the people
-  who use Atlas.
-- **Labels without the screen.** No reader saw the rendered rows, so the
-  read-only finding may differ once the rows and the new lead sentence are on
-  screen; that was not retested.
-- **The shipped count differs from the tested one.** Readers saw "2 of 11";
-  the product shows "2 of 4". How readers take the shipped count is not
-  measured.
-- **The author built what was measured.** The verdicts come from the lead,
-  whose team also built the group.
+- Each name was read once, by the same model. We cannot say how much the answers would vary.
+- The readers were language models, and the people who use the app may read the names differently.
+- Nobody saw the rows on a screen. There, with the new sentence, it may be plain that they cannot be changed. We did
+  not test that.
+- The readers saw "2 of 11", and the app shows "2 of 4". How people read the shipped number was not tested.
+- The main session judged the answers, and its own helpers had built the list.
 
 ## Sources
 
-- The lead session's name-test transcripts, summarized in the
-  lead's record of the runs for this post: every reading, count reading and
-  verdict.
-- [PR #4759](https://github.com/wlsdks/ontology-atlas/pull/4759): the group,
-  its lead sentence, the 4 settings, decision 4923bef1, the spec and the
-  change record.
-- [Experiments tab name: 2 of 3 labels read right](2026-12-20-harness-experiments-tab-name-test.md),
-  the same method on the same day.
+- The main session's notes on the 3 runs, with every answer and verdict. They are not public.
+- [#4759](https://github.com/wlsdks/ontology-atlas/pull/4759): the list, its first sentence, the 4 settings,
+  decision 4923bef1, the spec and the change record. It was merged on 20 December 2026, after the runs.
+- A [test of the same kind](2026-12-20-harness-experiments-tab-name-test.md) on the same day, for the name of a tab.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
