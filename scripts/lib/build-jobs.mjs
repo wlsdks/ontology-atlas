@@ -48,7 +48,7 @@ export function freeJobs(directory) {
   if (pipe === null) return null;
   const waiting = openSync(pipe, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
-    const { status, stdout } = spawnSync('perl', ['-e', COUNT_WAITING], { stdio: [waiting, 'pipe', 'ignore'], encoding: 'utf8' });
+    const { status, stdout } = spawnSync('/usr/bin/perl', ['-e', COUNT_WAITING], { stdio: [waiting, 'pipe', 'ignore'], encoding: 'utf8' });
     return status === 0 ? Number(stdout) : null;
   } finally { closeSync(waiting); }
 }
