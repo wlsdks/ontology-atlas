@@ -38,7 +38,6 @@ export interface SheetListsModel {
   /** Every differing place is a decision. */
   areAllDecisions: boolean;
   late: readonly LateRow[];
-  /** Only where nothing differs and nothing is late: the folder's first week. */
   unknown: { count: number; rows: readonly UnknownRow[] };
 }
 
@@ -86,12 +85,11 @@ export function sheetLists({ documents, details, accountsDiffer, pastDue, signs,
       };
     })
     .sort((a, b) => b.daysLate - a.daysLate || inReadingOrder(a, b));
-  const isCalm = differing.length === 0 && late.length === 0;
   return {
     differing,
     areAllDecisions: differing.every((row) => documents.get(row.slug)?.type === 'decision'),
     late,
-    unknown: isCalm ? unknownWork(documents, signs, orderOf) : { count: 0, rows: [] },
+    unknown: unknownWork(documents, signs, orderOf),
   };
 }
 

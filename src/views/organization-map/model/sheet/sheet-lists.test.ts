@@ -30,7 +30,7 @@ describe('the lists beside the sheet', () => {
     expect(differing.map((row) => row.slug)).toEqual(['rate', 'limit']);
     expect(differing[1].accounts.map((account) => [account.slug, account.claim?.when])).toEqual([['north', '2026-12-05'], ['south', '2026-12-05']]);
     expect(areAllDecisions).toBe(true);
-    expect(unknown.count).toBe(0);
+    expect(unknown.count).toBe(3);
   });
 
   it('lists the promise that is most days late first, with who promised whom', () => {
@@ -38,7 +38,7 @@ describe('the lists beside the sheet', () => {
     expect(late.map((row) => [row.slug, row.daysLate, row.from, row.to])).toEqual([['list', 30, null, null], ['file', 11, 'north', 'south']]);
   });
 
-  it('says whom to ask first while nothing differs and nothing is late', () => {
+  it('says whom to ask first about the units whose work is not known', () => {
     expect(lists([], []).unknown).toEqual({ count: 3, rows: [{ unit: 'sales', seat: 'sales-head', title: 'sales-head', count: 3 }] });
   });
 

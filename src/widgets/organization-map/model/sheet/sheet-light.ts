@@ -19,6 +19,8 @@ export interface SheetLight {
   units: ReadonlyMap<string, SheetMark | null>;
   /** The units the question is about: the division of each keeps its title in full ink. */
   ends: readonly string[];
+  /** The units under a pressed one, which are part of it: they keep their ink. */
+  under: ReadonlySet<string>;
   joins: readonly SheetJoin[];
 }
 
@@ -37,7 +39,24 @@ const isShownByPlace = (link: OrganizationMapLink) => link.says === 'part_of';
 /** A line that warns is drawn last, over the others. */
 const warnsLast = (joins: Iterable<SheetJoin>) => [...joins].sort((a, b) => Number(a.ink !== 'lit') - Number(b.ink !== 'lit'));
 
-/** What pressing a unit, or one document, reaches: the units its links end at. O(links). */
+const NONE: ReadonlySet<string> = new Set();
+
+/** O(units · depth). */
+function unitsUnder(unit: string, documents: Documents): ReadonlySet<string> {
+  const under = new Set<string>();
+  for (const document of documents.values()) {
+    const seen = new Set<string>();
+    for (let at = document.unit?.parent ?? null; at !== null && !seen.has(at); at = documents.get(at)?.unit?.parent ?? null) {
+      if (at === unit) under.add(document.slug);
+      seen.add(at);
+    }
+  }
+  return under;
+}
+
+const INK_RANK: Record<SheetInk, number> = { lit: 0, pastDue: 1, differs: 2 };
+
+/** What pressing a unit, or one document, reaches: the units its links end at. O(links + units · depth). */
 export function lightOfPress(slug: string, documents: Documents, links: readonly OrganizationMapLink[]): SheetLight {
   const pressed = documents.get(slug);
   const from = unitOf(slug, documents);
@@ -45,6 +64,7 @@ export function lightOfPress(slug: string, documents: Documents, links: readonly
   const isOwn = (other: string) => other === slug || (isPressed && unitOf(other, documents) === slug);
   const units = new Map<string, SheetMark | null>();
   const joins = new Map<string, SheetJoin>();
+  const reached = new Map<string, SheetInk>();
   if (from !== null) units.set(from, isPressed || !pressed ? null : pressed.type);
   for (const link of links) {
     const [leaves, arrives] = [isOwn(link.from), isOwn(link.to)];
@@ -52,10 +72,14 @@ export function lightOfPress(slug: string, documents: Documents, links: readonly
     const other = leaves ? link.to : link.from;
     const unit = unitOf(other, documents);
     if (unit === null || unit === from) continue;
-    if (link.differs || !units.has(unit)) units.set(unit, link.differs ? 'differs' : documents.get(other)!.type);
-    if (from !== null && (link.differs || !joins.has(unit))) joins.set(unit, { from, to: unit, ink: link.differs ? 'differs' : 'lit' });
+    const ink = link.differs ? 'differs' : documents.get(link.from)?.pastDue || documents.get(link.to)?.pastDue ? 'pastDue' : 'lit';
+    const held = reached.get(unit);
+    if (held !== undefined && INK_RANK[held] >= INK_RANK[ink]) continue;
+    reached.set(unit, ink);
+    units.set(unit, ink === 'lit' ? documents.get(other)!.type : ink);
+    if (from !== null) joins.set(unit, { from, to: unit, ink });
   }
-  return { from, isPressed, units, ends: from === null ? [] : [from], joins: warnsLast(joins.values()) };
+  return { from, isPressed, units, ends: from === null ? [] : [from], under: isPressed ? unitsUnder(slug, documents) : NONE, joins: warnsLast(joins.values()) };
 }
 
 /** What a line of the lists names: the units its answers stand at, joined to the document's own. */
@@ -64,7 +88,7 @@ export function lightOfListed(slug: string, sign: 'differs' | 'pastDue', answers
   const at = [...new Set(answers.map((answer) => unitOf(answer, documents)).filter((unit): unit is string => unit !== null))];
   const from = own ?? at[0] ?? null;
   const units = new Map<string, SheetMark | null>([...(from === null ? [] : [from]), ...at].map((unit) => [unit, sign]));
-  return { from, isPressed: false, units, ends: from === null ? [] : [from], joins: from === null ? [] : at.filter((unit) => unit !== from).map((to) => ({ from, to, ink: sign })) };
+  return { from, isPressed: false, units, ends: from === null ? [] : [from], under: NONE, joins: from === null ? [] : at.filter((unit) => unit !== from).map((to) => ({ from, to, ink: sign })) };
 }
 
 /** The unit both ends meet in, where their only way runs from unit to unit along the organization chart; otherwise `null`. */
@@ -77,7 +101,7 @@ export function meetingUnit(way: readonly { from: string; to: string; forward: b
 /** Two ends that meet only in a unit over both: the three units are lit, and nothing joins them. */
 export function lightOfMeeting(ends: readonly [string, string], meets: string, documents: Documents): SheetLight {
   const units = ends.flatMap((end) => unitOf(end, documents) ?? []);
-  return { from: units[0] ?? null, isPressed: false, units: new Map([...units, meets].map((unit) => [unit, null])), ends: units, joins: [] };
+  return { from: units[0] ?? null, isPressed: false, units: new Map([...units, meets].map((unit) => [unit, null])), ends: units, under: NONE, joins: [] };
 }
 
 /** The answered ways: a line between each two units that follow each other, a step whose accounts differ in its ink. A unit `above` the sheet has no line of its own, so the way runs on past it. O(hops). */
@@ -106,7 +130,7 @@ export function lightOfWays(ends: readonly [string, string], ways: readonly (rea
       differs = false;
     }
   }
-  return { from, isPressed: false, units, ends: ends.flatMap((end) => unitOf(end, documents) ?? []), joins: warnsLast(joins.values()) };
+  return { from, isPressed: false, units, ends: ends.flatMap((end) => unitOf(end, documents) ?? []), under: NONE, joins: warnsLast(joins.values()) };
 }
 
 /** Each unit's signs at rest, from the documents that stand at it. */

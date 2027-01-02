@@ -35,7 +35,7 @@ export interface SheetPick {
 const CHOICE = controlClass({ shape: 'row', size: 'sm', hoverInk: 'strong', hoverSurface: 'lift', className: '-mx-2 min-h-7 w-[calc(100%+1rem)] gap-2 px-2 text-left text-body leading-body text-[color:var(--color-text-primary)]' });
 
 /** The sheet with what the page knows of it: what is pressed, asked or answered becomes the light on it and the card at its right. */
-export function SheetView({ sheet, rootPath, documents, read, connections, selected, panel, mapPicking, pick, onPick, ways, wayCard, relationLabel, basisWord, onSelect, onEndWay, wayHeadingRef, wayCardRef, controlsRef, areListsOpened, onListsOpened, marked }: {
+export function SheetView({ sheet, rootPath, documents, read, connections, selected, panel, mapPicking, pick, onPick, ways, wayCard, relationLabel, arrivingLabel, basisWord, onSelect, onEndWay, wayHeadingRef, wayCardRef, controlsRef, areListsOpened, onListsOpened, marked }: {
   sheet: UnitSheet;
   rootPath: string | null;
   documents: ReadonlyMap<string, OrganizationMapDocument>;
@@ -50,6 +50,7 @@ export function SheetView({ sheet, rootPath, documents, read, connections, selec
   ways: MapWays | null;
   wayCard: ReturnType<typeof wayCardOf> | null;
   relationLabel: (says: string) => string;
+  arrivingLabel: (says: string) => string;
   basisWord: (basis: Basis) => string;
   onSelect: (slug: string | null, via?: 'keyboard') => void;
   onEndWay: () => void;
@@ -157,7 +158,7 @@ export function SheetView({ sheet, rootPath, documents, read, connections, selec
       const held = new Set(holdings.map((holding) => holding.document.slug));
       return panel({
         eyebrow: sheetEyebrow(selected, documents, t(`types.${selected.type}`)),
-        holdings: holdings.length > 0 ? <UnitHoldings holdings={holdings} late={lateWords} relationLabel={relationLabel} onSelect={(slug) => onSelect(slug, 'keyboard')} /> : null,
+        holdings: holdings.length > 0 ? <UnitHoldings holdings={holdings} late={lateWords} relationLabel={relationLabel} arrivingLabel={arrivingLabel} onSelect={(slug) => onSelect(slug, 'keyboard')} /> : null,
         // What the unit holds stands above, and the units over and under it on the sheet.
         connections: isUnit ? connections.filter(({ link, neighbour }) => link.differs || !(link.says === 'part_of' || (link.to === selected.slug && held.has(neighbour.slug)))) : connections,
       });

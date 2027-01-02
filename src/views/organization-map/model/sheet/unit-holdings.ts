@@ -8,7 +8,7 @@ export interface HoldingLine {
   says: string;
   /** The line leaves the held document; otherwise it arrives from another one. */
   isOutgoing: boolean;
-  documents: readonly OrganizationMapDocument[];
+  ends: readonly { document: OrganizationMapDocument; /** The answers of a line whose accounts differ. */ accounts: readonly Account[] | null }[];
 }
 
 export interface Holding {
@@ -25,21 +25,21 @@ const ORDER: readonly OrganizationMapDocumentType[] = ['decision', 'commitment',
  * of the unit is left out, since both are listed; one to another unit stays, since the sheet draws it. O(documents + links).
  */
 export function unitHoldings(unit: string, documents: ReadonlyMap<string, OrganizationMapDocument>, links: readonly OrganizationMapLink[], details: ReadonlyMap<string, OverviewDocument>): Holding[] {
-  const held = new Map([...documents.values()].filter((document) => document.type !== 'unit' && document.home === unit).map((document) => [document.slug, { document, differing: new Set<string>(), lines: new Map<string, { says: string; isOutgoing: boolean; documents: OrganizationMapDocument[] }>() }]));
-  const addLine = (slug: string, says: string, isOutgoing: boolean, other: string) => {
+  const held = new Map([...documents.values()].filter((document) => document.type !== 'unit' && document.home === unit).map((document) => [document.slug, { document, differing: new Set<string>(), lines: new Map<string, { says: string; isOutgoing: boolean; ends: { document: OrganizationMapDocument; accounts: readonly Account[] | null }[] }>() }]));
+  const addLine = (slug: string, says: string, isOutgoing: boolean, other: string, accounts: readonly Account[] | null) => {
     const document = documents.get(other);
     const holding = held.get(slug);
     if (!document || !holding) return;
     const key = `${says} ${isOutgoing}`;
     const line = holding.lines.get(key);
-    if (line) line.documents.push(document);
-    else holding.lines.set(key, { says, isOutgoing, documents: [document] });
+    if (line) line.ends.push({ document, accounts });
+    else holding.lines.set(key, { says, isOutgoing, ends: [{ document, accounts }] });
   };
   for (const link of links) {
     const isInside = unitOf(link.from, documents) === unit && unitOf(link.to, documents) === unit;
     if (link.differs) held.get(link.from)?.differing.add(link.says);
-    else if (!isInside) addLine(link.from, link.says, true, link.to);
-    if (!isInside) addLine(link.to, link.says, false, link.from);
+    else if (!isInside) addLine(link.from, link.says, true, link.to, null);
+    if (!isInside) addLine(link.to, link.says, false, link.from, link.differs ? standingAccounts(details.get(link.from), link.says) : null);
   }
   const rank = (holding: { document: OrganizationMapDocument; differing: ReadonlySet<string> }) =>
     (holding.differing.size > 0 ? 0 : holding.document.pastDue ? 1 : 2) * ORDER.length + ORDER.indexOf(holding.document.type);

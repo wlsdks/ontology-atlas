@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { Button, CloseButton } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
 import { DiffersMark, PastDueMark } from '@/widgets/organization-map';
 
@@ -37,6 +39,10 @@ export function SheetLists({ model, height, scale, isCollapsed, openKey, onOpen,
   onClose?: () => void;
 }) {
   const t = useTranslations('organization');
+  const isCalm = model.differing.length === 0 && model.late.length === 0;
+  /** Under lists that warn, what is not known yet is a heading until it is asked for. */
+  const [isUnknownAsked, setIsUnknownAsked] = useState(false);
+  const isUnknownShown = isCalm || isUnknownAsked;
   const sections: { key: string; sign: ReactNode; title: string; count: number; rows: ReactNode[] }[] = [];
   const row = (listed: ListedRow, aside: ReactNode, second: ReactNode, more: ReactNode) => (
     <ListRow
@@ -91,11 +97,11 @@ export function SheetLists({ model, height, scale, isCollapsed, openKey, onOpen,
       )),
     });
   }
-  const isCalm = model.differing.length === 0 && model.late.length === 0;
-  const hintPx = model.unknown.count > 0 ? 46 * scale : 0;
+  const isShown = (key: string) => key !== 'unknown' || isUnknownShown;
+  const hintPx = model.unknown.count > 0 && isUnknownShown ? 46 * scale : 0;
   const calmPx = isCalm ? 45 * scale : 0;
   const free = height - 2 - sections.length * HEADING_PX * scale - hintPx - calmPx;
-  const heights = listHeights(Math.max(0, free), sections.map((section) => section.rows.length), ROW_PX * scale, ROWS_END_PX * scale);
+  const heights = listHeights(Math.max(0, free), sections.filter((section) => isShown(section.key)).map((section) => section.rows.length), ROW_PX * scale, ROWS_END_PX * scale);
   return (
     <section
       aria-label={t('map.sheet.placeLabel')}
@@ -112,9 +118,10 @@ export function SheetLists({ model, height, scale, isCollapsed, openKey, onOpen,
           title={section.title}
           count={section.count}
           isFirst={at === 0}
-          rowsHeight={isCollapsed ? 0 : heights[at]}
-          hint={section.key === 'unknown' && !isCollapsed ? <p className="flex-none px-4 pb-1.5 pl-9.5 text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{t('map.sheet.unknownWorkHint')}<br />{t('map.sheet.unknownWorkAsk')}</p> : null}
-          onShow={isCollapsed ? onShow : undefined}
+          rowsHeight={isCollapsed || !isShown(section.key) ? 0 : heights[at]}
+          hint={section.key === 'unknown' && !isCollapsed && isUnknownShown ? <p className="flex-none px-4 pb-1.5 pl-9.5 text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{t('map.sheet.unknownWorkHint')}<br />{t('map.sheet.unknownWorkAsk')}</p> : null}
+          isAsked={section.key === 'unknown' && !isCalm && !isCollapsed ? isUnknownAsked : undefined}
+          onShow={isCollapsed ? onShow : section.key === 'unknown' && !isCalm ? () => setIsUnknownAsked(!isUnknownAsked) : undefined}
           close={at === 0 && onClose ? <CloseButton label={t('map.close')} onClick={onClose} data-testid="organization-sheet-lists-close" /> : null}
           openKey={openKey}
         >
@@ -126,7 +133,7 @@ export function SheetLists({ model, height, scale, isCollapsed, openKey, onOpen,
   );
 }
 
-function ListSection({ testId, sign, title, count, isFirst, rowsHeight, hint, onShow, close, openKey, children }: { testId: string; sign: ReactNode; title: string; count: number; isFirst: boolean; rowsHeight: number; hint: ReactNode; onShow?: () => void; close: ReactNode; openKey: string | null; children: ReactNode }) {
+function ListSection({ testId, sign, title, count, isFirst, rowsHeight, hint, isAsked, onShow, close, openKey, children }: { testId: string; sign: ReactNode; title: string; count: number; isFirst: boolean; rowsHeight: number; hint: ReactNode; /** Of a list that opens by its heading, whether it is open. */ isAsked?: boolean; onShow?: () => void; close: ReactNode; openKey: string | null; children: ReactNode }) {
   const headingId = useId();
   const listRef = useRef<HTMLUListElement | null>(null);
   const edges = useScrollEdges(listRef);
@@ -147,6 +154,7 @@ function ListSection({ testId, sign, title, count, isFirst, rowsHeight, hint, on
       <span className="flex w-3.5 flex-none justify-center">{sign}</span>
       <span className="min-w-0 flex-1 truncate text-left font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{title}</span>
       <span className="flex-none tabular-nums">{count}</span>
+      {isAsked === undefined ? null : <ChevronDown size={ICON_SIZE.sm} aria-hidden className={cn('flex-none text-[color:var(--color-text-tertiary)] transition-transform duration-[var(--motion-fast)] motion-reduce:transition-none', isAsked && 'rotate-180')} />}
     </>
   );
   return (
@@ -154,7 +162,7 @@ function ListSection({ testId, sign, title, count, isFirst, rowsHeight, hint, on
       <div className="flex h-10 flex-none items-center gap-2 pr-4">
         <h3 id={headingId} className="flex h-full min-w-0 flex-1">
           {onShow ? (
-            <button type="button" onClick={onShow} className="flex w-full items-center gap-2 pl-4 outline-hidden hover:bg-[color:var(--color-overlay-1)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--organization-map-focus-ring)]">{heading}</button>
+            <button type="button" aria-expanded={isAsked} onClick={onShow} className="flex w-full items-center gap-2 pl-4 outline-hidden hover:bg-[color:var(--color-overlay-1)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--organization-map-focus-ring)]">{heading}</button>
           ) : <span className="flex w-full items-center gap-2 pl-4">{heading}</span>}
         </h3>
         {close}

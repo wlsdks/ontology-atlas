@@ -29,6 +29,7 @@ const HEAD_TEXT: Record<SheetStepKey, string> = { ...TITLE_TEXT, close: 'text-ti
 const KEY_MOVE: Partial<Record<string, SheetMove>> = { ArrowDown: 'down', ArrowUp: 'up', ArrowRight: 'right', ArrowLeft: 'left', Home: 'first', End: 'last' };
 /** A glyph at a row's end keeps this far from the name, or it is left out. */
 const MARK_CLEAR = 4;
+const SAME_SPOT_PX = 4;
 const PRESSABLE = 'absolute flex items-center whitespace-nowrap text-left outline-hidden transition-[background-color,color] duration-[var(--motion-base)] ease-[var(--motion-ease)] hover:duration-[var(--motion-fast)] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-[color:var(--organization-map-focus-ring)]';
 
 const HEAD_STATE: Partial<Record<UnitState, string>> = {
@@ -116,7 +117,7 @@ export function OrganizationSheet({
     if (picking) return slug === picking.from ? 'start' : slug === picking.chosen ? 'touched' : picking.canPick(slug) ? 'rest' : 'receded';
     if (!light) return pointed.has(slug) ? 'pointed' : 'rest';
     if (slug === light.from && light.isPressed) return 'pressed';
-    return light.units.has(slug) ? 'touched' : 'receded';
+    return light.units.has(slug) ? 'touched' : light.under.has(slug) ? 'rest' : 'receded';
   };
   // Long names can make the sheet taller than its frame: what was chosen elsewhere comes into view.
   const startY = light?.from ? places.units.get(light.from)?.y : undefined;
@@ -144,8 +145,17 @@ export function OrganizationSheet({
     });
   }, [columnsOn, hovered, isNarrow, light, picking, places, step]);
 
+  const lastPress = useRef<{ x: number; y: number; columns: number } | null>(null);
   const press = (event: MouseEvent<HTMLElement>) => {
     const unit = (event.target as HTMLElement).closest<HTMLElement>('[data-unit]');
+    const columns = slide?.columns ?? 0;
+    const last = lastPress.current;
+    lastPress.current = null;
+    if (event.detail > 0 && !picking) {
+      // The sheet slid under a hand that held still: pressing again is about what it pressed.
+      if (light && last && last.columns !== columns && Math.hypot(event.clientX - last.x, event.clientY - last.y) <= SAME_SPOT_PX) return onPress(null);
+      lastPress.current = { x: event.clientX, y: event.clientY, columns };
+    }
     // A press by key has no click count.
     onPress(unit?.dataset.unit ?? null, event.detail === 0 ? 'keyboard' : undefined);
   };
@@ -245,8 +255,8 @@ export function OrganizationSheet({
                 state={unit.kind === 'division' && state === 'receded' && !picking && light?.ends.some((end) => places.units.get(end)?.division === unit.slug) ? 'rest' : state}
                 isDisabled={picking !== null && state === 'receded'}
                 isTabStop={unit.slug === tabStop}
-                differs={hasSigns && Boolean(sign?.differs)}
-                pastDue={hasSigns && Boolean(sign?.pastDue)}
+                differs={(hasSigns || state === 'pressed') && Boolean(sign?.differs)}
+                pastDue={(hasSigns || state === 'pressed') && Boolean(sign?.pastDue)}
                 isUnknown={unit.kind !== 'division' && Boolean(sign?.isUnknown)}
                 mark={state === 'touched' ? light?.units.get(unit.slug) ?? null : null}
                 nameWidth={names.widthOf(unit.slug, weight, unit.kind === 'division' ? step.titleSize : step.nameSize)}

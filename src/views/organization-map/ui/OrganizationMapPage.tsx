@@ -134,6 +134,8 @@ export function OrganizationMapPage() {
   }, [rootPath]);
   const relationWords = t.raw('relations') as RelationWords;
   const relationLabel = useCallback((says: string) => labelOfRelation(says, relationWords), [relationWords]);
+  /** The same relation read from its other end. */
+  const arrivingLabel = useCallback((says: string) => (t.has(`map.sheet.incoming.${says}`) ? t(`map.sheet.incoming.${says}`) : relationLabel(says)), [relationLabel, t]);
   const typeLabel = useCallback((type: OrganizationMapDocumentType) => t(`types.${type}`), [t]);
   const mapDocuments = useMemo(() => new Map((documents ?? []).map((document) => [document.slug, document])), [documents]);
   // A document that a re-read removed or renamed is not chosen.
@@ -473,6 +475,7 @@ export function OrganizationMapPage() {
       place={place}
       holderUnread={unreadHolders.has(shownDocument.slug)}
       relationLabel={relationLabel}
+      arrivingLabel={place ? arrivingLabel : undefined}
       panelRef={panelRef}
       takeFocus={focusPanelOf === shownDocument.slug}
       onSelect={walkTo}
@@ -553,6 +556,7 @@ export function OrganizationMapPage() {
           ways={mapWays}
           wayCard={wayCard}
           relationLabel={relationLabel}
+          arrivingLabel={arrivingLabel}
           basisWord={basisWord}
           onSelect={select}
           onEndWay={endWay}

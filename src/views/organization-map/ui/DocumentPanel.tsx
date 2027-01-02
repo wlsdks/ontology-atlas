@@ -42,6 +42,7 @@ export function DocumentPanel({
   connections,
   holderUnread = false,
   relationLabel,
+  arrivingLabel = relationLabel,
   panelRef,
   takeFocus,
   onSelect,
@@ -65,6 +66,8 @@ export function DocumentPanel({
   /** The file of who holds it could not be read, so no holder in the table is not an answer. */
   holderUnread?: boolean;
   relationLabel: (says: string) => string;
+  /** A relation read from the end it arrives at. */
+  arrivingLabel?: (says: string) => string;
   panelRef?: Ref<HTMLElement>;
   /** Chosen by keyboard (the map's button list or a line in the panel): the title takes the focus, so Tab walks the panel next. */
   takeFocus: boolean;
@@ -239,7 +242,7 @@ export function DocumentPanel({
             {model.rows.length > 0 ? (
               <dl data-testid="organization-map-panel-table" className="flex flex-col gap-1">
                 {model.rows.map((row) => (
-                  <RelationRow key={row.says} slug={mapDocument.slug} title={mapDocument.title} notSo={notSo} row={row} label={relationLabel(row.says)} basisWord={basisWord} onSelect={onSelect} />
+                  <RelationRow key={row.says} slug={mapDocument.slug} title={mapDocument.title} notSo={notSo} row={row} isStacked={Boolean(place)} label={relationLabel(row.says)} basisWord={basisWord} onSelect={onSelect} />
                 ))}
               </dl>
             ) : null}
@@ -262,7 +265,8 @@ export function DocumentPanel({
                 <ArrivingRow
                   key={`${connection.link.from}-${connection.link.says}-${index}`}
                   connection={connection}
-                  relation={relationLabel(connection.link.says)}
+                  relation={arrivingLabel(connection.link.says)}
+                  isStacked={Boolean(place)}
                   // A run of one relation says its name on its first row only.
                   repeated={index > 0 && model.arriving[index - 1].link.says === connection.link.says}
                   onSelect={onSelect}
@@ -344,12 +348,13 @@ export function DocumentPanel({
 }
 
 /** A line arriving here: the relation, the document that says it, and its mark to say it is not so. */
-function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSelect, notSo, shown }: { connection: Connection; relation: string; repeated: boolean; onSelect: (slug: string) => void; notSo: NotSo | null; shown: readonly string[] | null }) {
+function ArrivingRow({ connection: { link, neighbour }, relation, isStacked, repeated, onSelect, notSo, shown }: { connection: Connection; relation: string; /** In a narrow place the relation stands over the name, which takes the width. */ isStacked: boolean; repeated: boolean; onSelect: (slug: string) => void; notSo: NotSo | null; shown: readonly string[] | null }) {
   const t = useTranslations('organization');
   const answer = { slug: link.from, says: link.says, answer: link.to };
   const askLabel = t('map.hand.notSo.label', { relation, answer: neighbour.title });
   return (
     <li>
+      {isStacked && !repeated ? <p aria-hidden className={cn('pt-1 text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>{relation}</p> : null}
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
@@ -360,10 +365,12 @@ function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSe
           aria-label={t('map.linkIn', { relation, title: neighbour.title })}
           onClick={() => onSelect(neighbour.slug)}
         >
-          <span aria-hidden={repeated || undefined} className={cn('w-28 flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
-            {repeated ? null : relation}
-          </span>
-          <Neighbour document={neighbour} />
+          {isStacked ? null : (
+            <span aria-hidden={repeated || undefined} className={cn('w-28 flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
+              {repeated ? null : relation}
+            </span>
+          )}
+          <Neighbour document={neighbour} isWhole={isStacked} />
           <BasisStrokeSample basis={link.bases[0] ?? 'seen'} />
         </button>
         {notSo && shown ? <NotSoButton notSo={notSo} answer={answer} shown={shown} label={askLabel} /> : null}
@@ -377,15 +384,16 @@ function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSe
  * One relation: its name in a fixed quiet column, under it whether the accounts differ and how many
  * earlier answers Organization keeps, and its standing answers beside it, one line each.
  */
-function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { slug: string; title: string; notSo: NotSo | null; row: PanelRow; label: string; basisWord: (basis: Basis) => string; onSelect: (slug: string) => void }) {
+function RelationRow({ slug, title, row, isStacked, label, basisWord, onSelect, notSo }: { slug: string; title: string; notSo: NotSo | null; row: PanelRow; isStacked: boolean; label: string; basisWord: (basis: Basis) => string; onSelect: (slug: string) => void }) {
   const t = useTranslations('organization');
   const earlier = row.ruledOut ? t('ruledOut', { date: row.ruledOut }) : row.earlier > 0 ? t('map.earlier', { count: row.earlier }) : null;
   const several = row.answers.length > 1;
+  const answerColumn = isStacked ? 'col-start-1' : 'col-start-2';
   const refs = row.answers.map((answer) => ({ slug, says: row.says, answer: answer.answer }));
   const askedAt = refs.findIndex((ref) => isAsked(notSo, ref));
   return (
-    <div data-testid="organization-map-panel-row" data-says={row.says} data-differs={row.differs || undefined} className="grid grid-cols-[7rem_minmax(0,1fr)] content-start gap-x-3">
-      <dt title={label} style={{ gridRow: `1 / span ${Math.max(1, row.answers.length + (askedAt < 0 ? 0 : 1))}` }} className="col-start-1 flex min-w-0 flex-col py-1.5">
+    <div data-testid="organization-map-panel-row" data-says={row.says} data-differs={row.differs || undefined} className={cn('grid content-start gap-x-3', isStacked ? 'grid-cols-1' : 'grid-cols-[7rem_minmax(0,1fr)]')}>
+      <dt title={label} style={isStacked ? undefined : { gridRow: `1 / span ${Math.max(1, row.answers.length + (askedAt < 0 ? 0 : 1))}` }} className={cn('col-start-1 flex min-w-0', isStacked ? 'flex-wrap items-baseline gap-x-2 pt-1' : 'flex-col py-1.5')}>
         <span className={cn('truncate text-label leading-label', row.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>{label}</span>
         {row.differs ? (
           <span className="flex items-center gap-1 text-caption leading-caption text-[color:var(--organization-map-differs)]">
@@ -396,13 +404,13 @@ function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { 
         {earlier && row.answers.length > 0 ? <span className="text-caption leading-caption text-[color:var(--color-text-tertiary)]">{earlier}</span> : null}
       </dt>
       {row.answers.length === 0 ? (
-        <dd className={cn('col-start-2', ANSWER_LINE, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{earlier}</dd>
+        <dd className={cn(answerColumn, ANSWER_LINE, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{earlier}</dd>
       ) : (
         row.answers.map((answer, index) => {
           const askLabel = t('map.hand.notSo.label', { relation: label, answer: answerWords(t, row.says, answer.text) });
           return (
           <Fragment key={`${answer.neighbour?.slug ?? answer.text}\u0000${index}`}>
-          <dd data-testid="organization-map-panel-answer" className={cn('col-start-2', ANSWER_LINE)}>
+          <dd data-testid="organization-map-panel-answer" className={cn(answerColumn, ANSWER_LINE)}>
             {answer.neighbour ? (
               <button
                 type="button"
@@ -413,7 +421,7 @@ function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { 
                 aria-label={t('map.linkOut', { relation: label, title: answer.neighbour.title })}
                 onClick={() => onSelect(answer.neighbour!.slug)}
               >
-                <Neighbour document={answer.neighbour} title={answer.text} />
+                <Neighbour document={answer.neighbour} title={answer.text} isWhole={isStacked} />
                 <BasisStrokeSample basis={answer.basis} />
               </button>
             ) : (
@@ -425,7 +433,7 @@ function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { 
             )}
             {notSo && answer.claimIds ? <NotSoButton notSo={notSo} answer={refs[index]} shown={answer.claimIds} label={askLabel} /> : null}
           </dd>
-          {notSo && index === askedAt ? <dd className="col-start-2 min-w-0"><NotSoQuestion notSo={notSo} answer={refs[index]} title={title} label={askLabel} /></dd> : null}
+          {notSo && index === askedAt ? <dd className={cn(answerColumn, 'min-w-0')}><NotSoQuestion notSo={notSo} answer={refs[index]} title={title} label={askLabel} /></dd> : null}
           </Fragment>
           );
         })
@@ -455,13 +463,13 @@ function AnswerText({ answer, says, oneLine }: { answer: PanelAnswer; says: stri
   );
 }
 
-/** The document at a line's other end: its type mark and title, cut to the line. */
-function Neighbour({ document, title }: { document: OrganizationMapDocument; title?: string }) {
+/** The document at a line's other end: its type mark and title, cut to the line, or to two where it `isWhole`. */
+function Neighbour({ document, title, isWhole }: { document: OrganizationMapDocument; title?: string; isWhole: boolean }) {
   const shown = title || document.title;
   return (
     <span className="flex min-w-0 flex-1 items-center gap-1.5">
       <TypeGlyphSvg type={document.type} size={12} className="flex-none text-[color:var(--color-text-tertiary)]" />
-      <span title={shown} className="min-w-0 truncate text-body leading-body">{shown}</span>
+      <span title={shown} className={cn('min-w-0 text-body leading-body', isWhole ? 'line-clamp-2 whitespace-normal text-left' : 'truncate')}>{shown}</span>
     </span>
   );
 }

@@ -129,6 +129,13 @@ describe('what a press lights on the sheet', () => {
     expect(light.joins).toEqual([{ from: 'a', to: 'b', ink: 'lit' }, { from: 'a', to: 'c', ink: 'differs' }]);
   });
 
+  it('keeps a late promise red between its two units, and the units under a pressed one in their ink', () => {
+    const light = lightOfPress('b', DOCUMENTS, [...LINKS, link('promise', 'promised_to', 'c-lead')]);
+    expect(light.units.get('c')).toBe('pastDue');
+    expect(light.joins.at(-1)).toEqual({ from: 'b', to: 'c', ink: 'pastDue' });
+    expect([...lightOfPress('top', DOCUMENTS, LINKS).under]).toEqual(['a', 'b', 'c']);
+  });
+
   it('runs a way on past a unit over the sheet, which has no line of its own', () => {
     const hop = (from: string, to: string) => ({ from, to, differs: false });
     const light = lightOfWays(['a', 'b'], [[hop('a', 'top'), hop('top', 'b')]], DOCUMENTS, ['top']);

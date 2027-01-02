@@ -395,16 +395,19 @@ At rest nothing is joined. A unit carries `≠` where the accounts of something 
 holds differ and a solid diamond where a promise of its seats is past due; a unit
 that holds nothing but seats is dimmed, since what it does is not known. A press
 lights the units it touches, each with the sign of the document that reaches it,
-and draws the lines down the gutters between columns and across the gaps between
-rows of divisions, where no name stands. Everything else recedes in its place.
+(or the warning, where accounts differ or a promise is late), and draws the lines down the gutters between columns and across the gaps between
+rows of divisions, where no name stands. The units under a pressed one keep their ink; everything else recedes in its place.
 
 The place at the right (320 px) holds two lists: decisions with two answers, in
 the sheet's reading order, and promises past due, the latest first. A row opens
 in place to each account, its day, its basis and its words, and lights the units
 it names. What is pressed stands over the lists and takes the height it needs: a
 unit's summary, then what it holds, what differs first; a document's own panel; a
-way, one document a line. While nothing differs and nothing is late the place
-says instead which units' work is not known and which seat covers most of them. A
+way, one document a line. A relation that arrives is named from the unit's own
+side (a seat Decides, a system is Used by), and one whose accounts differ shows
+both answers there too. Under the two lists a heading counts the units whose work
+is not known and opens to whom to ask; while nothing differs and nothing is late
+it stands open. A
 window too narrow for the place shows two buttons over the sheet; what they open
 stands beside it while the sheet slides by whole columns.
 
