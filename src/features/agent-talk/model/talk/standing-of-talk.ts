@@ -1,6 +1,6 @@
 import type { FailedBy, FirstQuestion, TalkTurn, TalkView, WhyNotBegun } from '@/shared/contract/task-asks';
 
-import { AGENT_EXITED, NOT_BEGUN, OPEN_FAILED } from '../trouble/talk-trouble';
+import { AGENT_EXITED, FOLDER_LEFT, NOT_BEGUN, OPEN_FAILED } from '../trouble/talk-trouble';
 import { CANNOT_GO_ON } from './talk-contract';
 
 /** In words the panel's own reading of a trouble knows (`readTalkTrouble`), which also stand under Details. */
@@ -15,6 +15,7 @@ const WORDS_OF_FAILURE: Readonly<Record<FailedBy, string>> = {
   server: 'Claude Code reported an error of its server.',
   'too-long': 'Claude Code reported that the conversation is too long.',
   'cloud-sign-in': 'Claude Code reported that the sign-in of the cloud account it uses failed.',
+  'folder-left-the-list': FOLDER_LEFT,
   unknown: 'Claude Code reported an error and gave no reason.',
 };
 export const wordsOfFailure = (by: FailedBy): string => WORDS_OF_FAILURE[by];

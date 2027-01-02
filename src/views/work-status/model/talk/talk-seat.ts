@@ -28,6 +28,7 @@ const HELP_OF: Record<FailedBy, FailureHelp | null> = {
   request: null,
   'no-such-model': null,
   server: null,
+  'folder-left-the-list': null,
   unknown: null,
 };
 

@@ -38,7 +38,7 @@ use super::runner::{Reply, Runner, Stands, Waits};
 use super::steps::OfRun;
 use crate::opening::{Arrived, HearsTalk};
 use crate::own_folder::open_as_it_stands;
-use calls::Calls;
+use calls::{Calls, for_the_agent};
 use coming::{Come, Coming, HELD_FOR_ONE, Progress, Reading, Way, read_time};
 use faults::IsHeard;
 use following::Followed;
@@ -316,11 +316,9 @@ impl HookDoor {
 
     /// Waits up to [`TAKEN_BY`] for a hook that does not read, so no thread that draws may call it. The
     /// order is used up, and with it the right to answer and the proof that a leave was noted.
-    #[expect(
-        clippy::needless_pass_by_value,
-        reason = "an order is carried out once"
-    )]
     pub(crate) fn answer<Noted>(&self, order: Order<Noted>) -> Arrived {
+        let is_a_yes = matches!(order, Order::LetGo { .. });
+        let order = self.unless_all_is_refused(order);
         let (ask, reply) = match &order {
             Order::LetGo { right, .. } => (right.ask(), Reply::LetGo),
             Order::Refuse { right, .. } => (right.ask(), Reply::Refused),
@@ -360,7 +358,22 @@ impl HookDoor {
         }
         drop(door);
         self.shared.wake();
-        arrived
+        match reply {
+            Reply::Refused if is_a_yes => Arrived::NotTaken,
+            _ => arrived,
+        }
+    }
+
+    /// The question may have stood on the screen since before every call was refused.
+    fn unless_all_is_refused<Noted>(&self, order: Order<Noted>) -> Order<Noted> {
+        let judge = locked(&self.door).turns.judge();
+        match (order, judge.and_then(|judge| judge.refuses_all())) {
+            (Order::LetGo { right, .. }, Some(why)) => Order::Refuse {
+                right,
+                reason: for_the_agent(&why),
+            },
+            (order, _) => order,
+        }
     }
 
     fn take(&self, ask: &ItemKey) -> Option<Asking> {

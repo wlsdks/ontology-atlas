@@ -4,7 +4,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
 use act_door::{LineStands, Turn, Turns};
-use agent_accounts::{Account, AccountId, Accounts, Refusal as AccountRefusal};
+use agent_accounts::{Account, AccountId, Accounts, OpensOn, Refusal as AccountRefusal};
 use agent_talk::program::{AgentProgram, ModelName, TalkProgram};
 use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
@@ -159,7 +159,7 @@ pub struct Ask {
     /// `None` where the person wants none.
     pub ticket: Option<TicketAsked>,
     /// The account the box showed. The task keeps it for good.
-    pub account: AccountId,
+    pub account: OpensOn,
     pub size: Size,
 }
 
@@ -967,11 +967,11 @@ impl StartedWork {
         program: &dyn TalkProgram,
         ask: &Ask,
     ) -> Result<Option<Account>, Refusal> {
-        let account = if program.account_variable().is_none() && ask.account != AccountId::Terminal
-        {
+        let on_the_terminals = OpensOn::Listed(AccountId::Terminal);
+        let account = if program.account_variable().is_none() && ask.account != on_the_terminals {
             Err(AccountRefusal::NotListed)
         } else {
-            self.accounts.to_open(ask.account)
+            self.accounts.to_open(&ask.account)
         };
         account.map_err(|why| Refusal::Account { why })
     }

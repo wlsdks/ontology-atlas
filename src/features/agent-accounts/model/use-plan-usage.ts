@@ -16,6 +16,8 @@ export interface AccountUse {
   id: string;
   /** Null for the terminal's own account until the person names it. */
   name: string | null;
+  /** The one last accepted; null where none is known. */
+  address: string | null;
   opensNewTasks: boolean;
   usage: ShownUsage | { is: 'signedOut' | 'shellDecides' | 'folderGone' };
 }
@@ -67,7 +69,7 @@ export function usePlanUsage(isLookedAt = false): { accounts: PlanUsage[]; liste
   }, [nowMs, isLookedAt]);
   const listed = rows
     .toSorted((a, b) => Number(b.opensNewTasks) - Number(a.opensNewTasks))
-    .map((row): AccountUse => ({ id: row.id, name: row.name, opensNewTasks: row.opensNewTasks, usage: shownOf(row, nowMs) }));
+    .map((row): AccountUse => ({ id: row.id, name: row.name, address: row.address, opensNewTasks: row.opensNewTasks, usage: shownOf(row, nowMs) }));
   const accounts = listed.filter(hasFigures);
   return { accounts, listed, needs: accounts.length > 0 ? null : needsOf(rows), nowMs };
 }

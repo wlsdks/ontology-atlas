@@ -77,6 +77,18 @@ describe('a panel over Claude Code in a terminal', () => {
     expect(talk.did.opened, 'nothing goes out again unasked').toHaveLength(1);
   });
 
+  it('takes the words again at Send once what kept it from opening is gone', async () => {
+    const talk = await openTalkPanel();
+    talk.next.open = { kind: 'refused', why: 'talk-open-no-room' };
+    say('Tidy the notes.');
+    await screen.findByTestId('talk-error');
+    fireEvent.click(screen.getByTestId('talk-send'));
+    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+    await act(async () => talk.begin('Tidy the notes.'));
+    expect(screen.queryByTestId('talk-error')).toBeNull();
+    expect(box().value).toBe('');
+  });
+
   it('offers a new conversation where this one cannot go on, and begins none by itself', async () => {
     const talk = await working();
     await act(async () => talk.finish());

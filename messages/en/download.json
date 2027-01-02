@@ -9,7 +9,7 @@
   },
   "files": {
     "title": "Download Ontology Atlas",
-    "lead": "Atlas is a desktop app for handing work to AI agents, each task in a new worktree.\nWhat the agent says it left out or did not check comes first.",
+    "lead": "Atlas is a desktop app for handing work to AI agents, each task in a new worktree.\nThe agent's report starts with what it left out or did not check.",
     "release": "{tag}, {date}",
     "changesLink": "What changed",
     "mac": {
@@ -130,7 +130,7 @@
       "another": "Another scene",
       "shown": {
         "title": "Hand it over in one line. Check what was left out first.",
-        "lead": "The agent works in a new worktree, so the files in your folder stay as they are. When it finishes, the report it wrote comes first."
+        "lead": "The agent works in a new worktree, so the files in your folder stay as they are. When it finishes, you read the report it wrote."
       }
     }
   },
@@ -197,7 +197,7 @@
     "title": "Get a receipt for what\nyour AI agent did.",
     "what": "A desktop app for handing work to AI agents.",
     "left": {
-      "title": "What was left out\ncomes first.",
+      "title": "The report starts\nwith what was left out.",
       "text": "Tests can pass while work is still missing."
     },
     "computer": {

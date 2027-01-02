@@ -31,7 +31,7 @@
 1. **Install** the app from the [download page](https://ontologyatlas.com/en/download/). You need [Claude Code](https://code.claude.com/docs/en/overview), installed and signed in, and a Git repository.
 2. **Open your repository.** Press **Browse** and choose it. It needs no map: if Atlas offers to create an `atlas` folder, choose **Open … as it is**.
 3. **Open Work, type a task and press Start.** Atlas makes a branch and a folder beside your repository, and starts Claude Code there. The files you have open stay as they are.
-4. **Read what came of it.** What it left out comes first, then the changed files. A press on a file shows its changed lines.
+4. **Read what came of it.** The agent's report starts with what it left out. The changed files are below it. A press on a file shows its changed lines.
 
 Tasks and the chat run on macOS, Linux and Windows. On Windows neither has been tried with a real agent yet: automated tests have run them with a stand-in. See [what works where](#what-works-where).
 

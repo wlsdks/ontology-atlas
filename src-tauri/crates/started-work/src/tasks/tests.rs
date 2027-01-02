@@ -13,6 +13,7 @@ use std::process::Command;
 use std::thread;
 
 use act_door::Claim;
+use agent_accounts::AccountId;
 use agent_accounts::Refusal as AccountRefusal;
 #[cfg(target_os = "macos")]
 use confined_files::is_same_folder;
@@ -233,7 +234,7 @@ impl Desk {
             conversation: None,
             report: ReportAsked::No,
             ticket: None,
-            account: AccountId::Terminal,
+            account: AccountId::Terminal.into(),
             size: SIZE,
         }
     }

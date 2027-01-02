@@ -227,7 +227,7 @@ fn an_agent_without_accounts_starts_on_none_and_one_that_is_not_there_starts_not
             program: Some(&Codex),
             ..ForThisTask::default()
         },
-        account: AccountId::Own(desk.account("first")),
+        account: AccountId::Own(desk.account("first")).into(),
         ..desk.ask("fix login")
     };
     let refused = |why| StartAnswer::Refused {

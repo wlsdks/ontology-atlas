@@ -507,10 +507,14 @@ mod tests {
         let desk = opened(&folder);
         let [dev, shop] = ["dev", "dev/shop"].map(|name| said(&folder.join(name)));
         let kept = |_: &Path| -> io::Result<()> { panic!("deleted") };
+        let shop_folder = folder.join("dev/shop");
+        let in_shop = crate::FoldersInUse::since(crate::ListMoment::now(), &shop_folder, None);
         assert_eq!(
             forget(&desk, &shop, std::slice::from_ref(&dev), kept),
             Ok(())
         );
+        assert!(!in_shop.one_left_the_list(), "the choice still lists it");
+        assert!(in_shop.off_the_list().is_none());
         drop(scope);
         // Without the choices, nothing grants it any more.
         let scope = grants_of(&folder);
