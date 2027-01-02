@@ -38,6 +38,18 @@ async function triesAgain() {
 const dies = (claude: ClaudeInTalk) => inTalk(() => claude.dies());
 
 describe('an answer that failed', () => {
+  it('goes on at the next message after the folder left the list and was opened again', async () => {
+    const { claude } = await working('What is a refund?');
+    await inTalk(() => claude.finish({ kind: 'failed', by: 'folder-left-the-list' }));
+    await waitFor(() => expect(screen.getByTestId('talk-error')).toHaveAttribute('data-trouble', 'folderLeft'));
+    expect(screen.queryByTestId('talk-error-retry')).toBeNull();
+    write('And a chargeback?');
+    press();
+    await waitFor(() => expect(claude.asked).toHaveLength(2));
+    expect(claude.asked.at(-1)).toContain('And a chargeback?');
+    expect(screen.queryByTestId('talk-error')).toBeNull();
+  });
+
   it('leaves the question in the box and the thread on screen, through two failures and a retry each', async () => {
     const { claude } = await working('What is a refund?');
     await inTalk(() => { claude.talk.add('w', saidOf('Money returned to the buyer.')); claude.finish(); });

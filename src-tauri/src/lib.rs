@@ -1096,6 +1096,12 @@ fn operations_before<R: tauri::Runtime>(
     transports::page::handler(register_operations, command_list)
 }
 
+fn end_talks_off_the_list(app: &tauri::AppHandle) {
+    if let Some(talks) = app.try_state::<compositions::task_asks::reads::Reads>() {
+        talks.end_off_the_list();
+    }
+}
+
 fn end_unseen_runs(app: &tauri::AppHandle) {
     if let Some(talks) = app.try_state::<compositions::task_asks::reads::Reads>() {
         talks.page_is_gone();
@@ -1333,6 +1339,7 @@ pub fn run() {
             forget_agent_steps: app_shell::agent_steps_kept::forget,
             delete_search_index: vault_search::launch::delete_index,
             clear_kept_indexes,
+            end_talks: end_talks_off_the_list,
             chosen_projects,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
@@ -2393,7 +2400,7 @@ mod startup_tests {
              forget_ticket_ties,clear_ticket_ties,\
              forget_agent_steps:app_shell::agent_steps_kept::forget,\
              delete_search_index:vault_search::launch::delete_index,\
-             clear_kept_indexes,chosen_projects,})",
+             clear_kept_indexes,end_talks:end_talks_off_the_list,chosen_projects,})",
             "tickets.forget(std::iter::once(leaving.root).chain(left),leaving.staying);",
             "app.manage(tickets.clone());",
             "tickets.forget_all();",
