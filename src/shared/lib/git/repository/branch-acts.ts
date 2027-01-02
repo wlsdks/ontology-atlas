@@ -5,6 +5,7 @@ import type {
   BranchesRestored,
   BranchMerged,
   BranchRefusal,
+  BranchRenamed,
   BranchStart,
   BranchSwitched,
   BranchTip,
@@ -101,6 +102,9 @@ export const deleteBranches = (vaultPath: string, branches: BranchTip[]): Promis
 
 /** Undoes that, for each name no branch has now. */
 export const restoreBranches = (vaultPath: string, branches: BranchTip[]): Promise<BranchAnswer<BranchesRestored>> => act(vaultPath, () => offer("branches_restore", { vaultPath, branches }));
+
+/** Gives a local branch another name. A remote's branch of the old name stays and is let go of; `follow` names the remote it was on, to follow it again on the way back. */
+export const renameBranch = (vaultPath: string, branch: string, name: string, follow: string | null = null): Promise<BranchAnswer<BranchRenamed>> => act(vaultPath, () => offer("branch_rename", { vaultPath, branch, name, follow }));
 
 /** Looks at once, for a press that may be made before the answer is there. */
 function prepared<Name extends BranchAct>(vaultPath: string, look: () => Offered<Name>): Prepared<Answer<Name>> {

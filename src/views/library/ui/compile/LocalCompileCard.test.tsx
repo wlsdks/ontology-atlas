@@ -67,6 +67,15 @@ describe('local Compile that wrote nothing, on a Korean screen', () => {
     expect(row).not.toHaveTextContent('uncited-fact');
     expect(row).not.toHaveTextContent('Every bullet');
   });
+
+  const nothing = { writableCount: 0, refusedCount: 0, proposal: null, rows: [] };
+  it.each(['no-tool-call', 'round-cap', 'output-limit', null] as const)('says why no page came of a turn that ended by %s', (endedBy) => {
+    show({ status: 'waiting', allow: vi.fn(), dismiss: vi.fn(), endedBy, card: nothing });
+    const words = koMessages.library.localCompile;
+    expect(screen.getByTestId('library-local-compile-nothing')).toHaveTextContent(endedBy ? words.nothingBy[endedBy] : words.nothing);
+    expect(screen.getByRole('heading')).toHaveTextContent(words.nothingTitle);
+    expect(screen.getByTestId('library-local-compile-deny')).toHaveTextContent(words.close);
+  });
 });
 
 describe.each([['en', messages], ['ko', koMessages]] as const)('local Compile that stopped (%s)', (locale, words) => {

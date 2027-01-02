@@ -85,7 +85,11 @@ export function useMapFeatures({
     [chosenOf, memberSetName, memberSlugs, selectedSlug],
   );
   const offered = useMemo(
-    () => (chosen.documents.length === 0 ? [] : ON_THE_MAP.filter(({ map }) => map.action.offers(chosen, docs))),
+    () => (chosen.documents.length === 0 ? [] : ON_THE_MAP.flatMap((part) => {
+      const { action } = part.map;
+      const lacks = action.offers(chosen, docs) ? null : (action.lacks?.(chosen, docs) ?? null);
+      return lacks !== null || action.offers(chosen, docs) ? [{ ...part, lacks }] : [];
+    })),
     [chosen, docs],
   );
 
@@ -171,7 +175,7 @@ export function useMapFeatures({
   }, [idBySlug, setRouteState]);
 
   const actions = useMemo<readonly MapFeatureAction[]>(
-    () => offered.map(({ id, map: { action } }) => ({ id, testId: kebab(id), label: t(action.labelKey), icons: action.icons, onOpen: () => launch(id) })),
+    () => offered.map(({ id, lacks, map: { action } }) => ({ id, testId: kebab(id), label: t(action.labelKey), lacks: lacks && t(lacks), icons: action.icons, onOpen: () => { if (lacks === null) launch(id); } })),
     [launch, offered, t],
   );
 

@@ -84,6 +84,32 @@ fn what_people_write_can_still_be_read() {
 }
 
 #[test]
+fn a_pass_phrase_goes_whole_and_what_follows_it_stays() {
+    for (text, shown) in [
+        ("password: correct horse battery staple", "password: ••••"),
+        (
+            "password: correct horse battery staple, then restart it",
+            "password: ••••, then restart it",
+        ),
+        ("密码：hunter 修复登录", "密码：•••• 修复登录"),
+        (
+            "password: hunter2x and then restart it",
+            "password: •••• and then restart it",
+        ),
+        (
+            "password: correct horse battery staple\nThen restart it",
+            "password: ••••\nThen restart it",
+        ),
+        (
+            "비밀번호: hunter2x 로 바꿨어요",
+            "비밀번호: •••• 로 바꿨어요",
+        ),
+    ] {
+        assert_eq!(masked(text), shown);
+    }
+}
+
+#[test]
 fn what_names_no_secret_stays_beside_a_name() {
     for message in [
         "Fixed the token check in `src/auth/session.ts:12` at 3f2a91c",

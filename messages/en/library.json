@@ -838,6 +838,14 @@
     },
     "noSnapshot": "No commit is made automatically.",
     "nothing": "It finished without proposing a page.",
+    "nothingTitle": "No page was written",
+    "nothingBy": {
+      "no-tool-call": "The model answered without opening a file. Choose a model that can open files, then try again.",
+      "round-cap": "The model used all its steps without writing a page. Split the source or try another model.",
+      "output-limit": "The model's answer was too long and was cut. Split the source, then try again."
+    },
+    "cutShort": "The model used all its steps and stopped here. Below is what it wrote until then.",
+    "close": "Close",
     "partialWrites": "Confirmed saved files before the failure: {paths}."
   },
   "ask": {

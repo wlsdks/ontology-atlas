@@ -15,6 +15,9 @@ export function mergeSourceOf(refs: ListedRefs, name: string): { name: string; f
   return null;
 }
 
+/** On most disks of a Mac and Windows names that differ in case alone are one branch, which Git tells as it was typed. */
+export const isSameBranchName = (one: string, other: string): boolean => one.normalize("NFC").toLowerCase() === other.normalize("NFC").toLowerCase();
+
 /** Where Switch goes for such a branch: one of a remote that stands here at the same commit is that one; `null` where another worktree has it open. */
 export function switchToOf(refs: ListedRefs, { from }: { from: MergeFrom }): SwitchTo | null {
   if (from.kind === "local") return refs.branches.find((branch) => branch.name === from.branch)?.openIn ? null : from;

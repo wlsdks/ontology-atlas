@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { ListedRefs, PastDefault } from "@/shared/contract/git-history";
 import { commitsPastDefault, repositoryRefs } from "@/shared/lib/git/repository/refs";
@@ -7,6 +7,7 @@ import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
+import { pastUnderNewNames, tipsOf, type Tips } from "./renamed-past";
 
 export interface RepositoryState {
   status: GitStatusResult;
@@ -89,18 +90,21 @@ function useRefs(vaultPath: string | null) {
  * `undefined` until an answer is known, `null` without a default branch.
  */
 export function usePastDefault(vaultPath: string | null, freshRefs: ListedRefs | null): PastDefault | null | undefined {
-  const [past, remember] = useArrivalMemory<{ is: PastDefault | null } | null>(vaultPath && `${vaultPath}:git-past-default`, null);
+  const [past, remember] = useArrivalMemory<{ is: PastDefault | null; tips: Tips } | null>(vaultPath && `${vaultPath}:git-past-default`, null);
   useEffect(() => {
     if (!vaultPath || freshRefs === null) return undefined;
     let isOver = false;
     void unlessItFails(commitsPastDefault(vaultPath)).then((is) => {
-      if (!isOver && is !== undefined) remember({ is });
+      if (!isOver && is !== undefined) remember({ is, tips: tipsOf(freshRefs) });
     });
     return () => {
       isOver = true;
     };
   }, [vaultPath, freshRefs, remember]);
-  return past === null ? undefined : past.is;
+  return useMemo(() => {
+    if (past === null) return undefined;
+    return past.is === null || freshRefs === null ? past.is : pastUnderNewNames(past.is, past.tips, freshRefs);
+  }, [past, freshRefs]);
 }
 
 /**

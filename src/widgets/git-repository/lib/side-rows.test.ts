@@ -45,6 +45,13 @@ describe("sideRows", () => {
     expect(rows.flatMap((row) => (row.kind === "name" ? [row.standing] : []))).toEqual([undefined, "notMerged", "notMerged", "notMerged", "merged"]);
   });
 
+  it("lists what landed as one commit under the merged branches, in a group that is not theirs to delete", () => {
+    const past = { ...COUNTED, landedAs: { notes: at(40), "fix/map": at(41) } };
+    expect(branchesOf({ past })).toEqual(["  main", "[2]   feat/chat", "  feat/plan", "v branches/merged 1", "    fix/map", "v branches/landed 1", "    notes"]);
+    expect(branchesByNeed(REFS, past, NOBODY).merged.map(({ name }) => name)).toEqual(["fix/map"]);
+    expect(foldsOver(REFS, branchesByNeed(REFS, past, NOBODY), { kind: "branch", name: "notes" })).toEqual(["branches", "branches/landed"]);
+  });
+
   it("keeps a branch of another worktree, merged or not, in a group of its own that is folded at first", () => {
     const refs = refsWith({ ...REFS, branches: REFS.branches.map((branch) => (branch.name === "fix/map" || branch.name === "notes" ? { ...branch, openIn: "/work/chat", openInWorktreeId: "chat" } : branch)) });
     expect(branchesOf({ refs })).toEqual(["  main", "[2]   feat/chat", "  feat/plan", "> branches/elsewhere 2"]);

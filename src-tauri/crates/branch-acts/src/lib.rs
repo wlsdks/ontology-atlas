@@ -19,6 +19,7 @@ mod here;
 mod merging;
 mod operations;
 mod refusal;
+mod renaming;
 mod stashes;
 mod switching;
 #[cfg(test)]

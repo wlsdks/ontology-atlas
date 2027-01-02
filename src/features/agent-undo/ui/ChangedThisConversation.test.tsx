@@ -223,7 +223,7 @@ describe('Changed this conversation', () => {
       : Promise.reject('file-kept-changing: concepts/new-name.md'));
     await showEarlier();
     fireEvent.click(await screen.findByTestId('agent-undo-all'));
-    expect(await screen.findByRole('alert')).toHaveTextContent(en.agentUndo.reason.keptChanging);
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.agentUndo.reason.namedKeptChanging.replace('{path}', 'concepts/new-name.md'));
   });
 
   it('says an undo stopped partway and why, never that the files are as they were, and reads the list again', async () => {
@@ -236,7 +236,7 @@ describe('Changed this conversation', () => {
     await showEarlier();
     fireEvent.click(await screen.findByTestId('agent-undo-all'));
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(en.agentUndo.stoppedPartway.replace('{reason}', en.agentUndo.reason.fileNotWritten));
+    expect(alert).toHaveTextContent(en.agentUndo.stoppedPartway.replace('{reason}', en.agentUndo.reason.namedNotWritten.replace('{path}', 'concepts/old-name.md')));
     await waitFor(() => expect(screen.getAllByTestId('agent-undo-group')[0]).toHaveAttribute('data-undone', 'true'));
     expect(screen.getAllByTestId('agent-undo-group-button').at(-1)).toBeEnabled();
   });

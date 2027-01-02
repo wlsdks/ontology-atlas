@@ -4,7 +4,9 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::past_default::{Measured, commits_past_default, ref_fork};
-use crate::operations::{CodeFolderRefs, CommitsPastDefault, ForkOfRef, RepositoryRefs};
+use crate::operations::{
+    BranchesLanded, CodeFolderRefs, CommitsPastDefault, ForkOfRef, RepositoryRefs,
+};
 use crate::reads::Reads;
 use crate::repository_history::git_repository_history;
 use crate::repository_history::opened::git_repository_commit;
@@ -729,4 +731,84 @@ fn a_branch_open_in_other_letters_is_open_and_the_default_one_is_named_as_listed
         ]
     );
     assert_eq!(past_default(&planted.work)["past"]["defaultBranch"], "Main");
+}
+
+fn landed(folder: &Path, tips: &[&str]) -> Value {
+    let input = json!({ "vaultPath": folder, "tips": tips });
+    let input = serde_json::from_value(input).unwrap();
+    let budget = Budget::of(BranchesLanded::DEADLINE);
+    let answer = Fetches::<BranchesLanded>::fetch(&Reads::default(), input, &budget);
+    serde_json::to_value(answer.unwrap()).unwrap()
+}
+
+#[test]
+fn a_squashed_branch_names_the_commit_it_landed_as_and_open_work_names_none() {
+    let planted = Planted::new("refs-landed");
+    write(&planted, "note.md", "one\n");
+    commit(&planted, "first");
+    let on_branch = |name: &str, files: [&str; 2]| {
+        planted.git(&["switch", "-q", "-c", name, "main"]);
+        files.map(|file| {
+            write(&planted, file, "work\n");
+            commit(&planted, file)
+        })
+    };
+    let [_, squashed] = on_branch("squashed", ["a.md", "b.md"]);
+    let [_, open] = on_branch("open", ["c.md", "d.md"]);
+    planted.git(&["switch", "-q", "main"]);
+    planted.git(&["merge", "-q", "--squash", "squashed"]);
+    let landing = commit(&planted, "squashed (#1)");
+    write(&planted, "a.md", "edited since\n");
+    let base = commit(&planted, "later");
+    let status = planted.git(&["count-objects", "-v"]);
+    let answer = landed(
+        &planted.work,
+        &[&squashed, &open, "main", "-x", &"0".repeat(40)],
+    );
+    assert_eq!(
+        answer["landed"],
+        json!({ "base": base, "tips": [
+            { "tip": squashed, "landedAs": landing },
+            { "tip": open, "landedAs": null },
+        ] })
+    );
+    assert_eq!(planted.git(&["count-objects", "-v"]), status);
+}
+
+#[test]
+fn work_that_a_revert_took_out_again_has_not_landed() {
+    let planted = Planted::new("refs-landed-reverted");
+    planted.git(&["config", "user.name", "Atlas test"]);
+    planted.git(&["config", "user.email", "test@example.com"]);
+    write(&planted, "note.md", "one\n");
+    commit(&planted, "first");
+    planted.git(&["switch", "-q", "-c", "work"]);
+    write(&planted, "a.md", "work\n");
+    commit(&planted, "a");
+    write(&planted, "note.md", "two\n");
+    let tip = commit(&planted, "b");
+    planted.git(&["switch", "-q", "main"]);
+    write(&planted, "other.md", "meanwhile\n");
+    commit(&planted, "meanwhile");
+    planted.git(&["merge", "-q", "--squash", "work"]);
+    let landing = commit(&planted, "work (#1)");
+    let told = |folder: &Path| landed(folder, &[&tip])["landed"]["tips"][0]["landedAs"].clone();
+    assert_eq!(told(&planted.work), json!(landing));
+    planted.git(&["revert", "--no-edit", &landing]);
+    assert_eq!(told(&planted.work), Value::Null);
+    planted.git(&["revert", "--no-edit", "HEAD"]);
+    assert_ne!(told(&planted.work), Value::Null);
+}
+
+#[test]
+fn without_a_default_branch_or_a_repository_nothing_landed() {
+    let planted = Planted::new("refs-landed-none");
+    commit(&planted, "first");
+    planted.git(&["branch", "-m", "work"]);
+    let tip = planted.git(&["rev-parse", "HEAD"]);
+    let answer = landed(&planted.work, &[&tip]);
+    assert_eq!(answer, json!({ "kind": "read", "landed": null }));
+    let folder = tempfile::tempdir().unwrap();
+    let answer = landed(folder.path(), &[&tip]);
+    assert_eq!(answer["kind"], "unread", "{answer}");
 }

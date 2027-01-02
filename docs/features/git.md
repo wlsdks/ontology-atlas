@@ -307,13 +307,20 @@ less often.
   2. the default branch, the one `origin/HEAD` names, else `main` or `master`;
   3. *Not merged yet*, the newest commit first: ten, and the others folded. At its right
      end each says how many commits it has that the default branch lacks, and the hint of
-     the group names that branch, such as `origin/main`. A squashed merge leaves those
-     commits out of it, so such a branch stays here, and so does one whose commits Git
-     could not count;
+     the group names that branch, such as `origin/main`. One whose commits Git
+     could not count stays here;
   4. *In use in other worktrees*, merged or not, folded at first;
   5. *Merged*: the default branch has every commit. Folded at first when there are more
      than five. Its press *Choose to delete…* is under
-     [Branches and stashes](#branches-and-stashes).
+     [Branches and stashes](#branches-and-stashes);
+  6. *Merged as new commits*: the default branch has their changes as commits of its own, as
+     *Squash and merge* and *Rebase and merge* on GitHub leave them. Over such a branch's
+     commits the head names the commit it landed with, and a press opens it. None of them is
+     offered for deletion, since their own commits are in no other branch, nor for a merge,
+     which would bring the same changes again. Git is asked for each newest commit once, after
+     the counts, and again once the default branch moved. History draws no line for them, as it
+     draws the open branches. A later commit on the branch, or a
+     revert of its work in the default branch, puts it back under *Not merged yet*.
 
   An empty group is not drawn. The counts come after the names, in one read of Git for
   the whole list: until then, and without a default branch, all stand in
@@ -384,7 +391,7 @@ to stand in the row.
   files* and *Switch again*, which asks anew.
 - **The menu of a row.** `•••` stands on the row under the pointer, in the sidebar and in
   History; a right click and Shift+F10 open the same menu. For a branch it holds *Switch*,
-  *Merge* and *New branch…*, for a tag and a worktree *New branch…*, and for a commit
+  *Merge*, *New branch…* and *Rename…*, for a tag and a worktree *New branch…*, and for a commit
   *New branch…*, which starts there, and *Copy hash*.
 - **Merge** brings a branch, or a remote's, into the checked-out one and into no
   other. There are three ways to it, and each only asks: drag the branch's row, of the
@@ -425,6 +432,15 @@ to stand in the row.
   - Before the first commit there is nothing to start from: the press says to make it first.
   - *Create in a new worktree…* opens the window of a new worktree with the name and the
     start filled in. While an agent works in this folder it is the panel's own act.
+- **Rename**, in a branch's menu, in that of the checked-out branch's name over the
+  sidebar, and at the foot of the list under it, opens one small window with the name in a
+  field and the part after the last slash marked. A name that is taken or that Git does not
+  allow is said under the field. The branch keeps its commits, its log and its settings, and
+  no file changes. A branch on the remote keeps its old name: this one stops following it, as
+  Push sends only to a branch of the same name, and the next Push makes the new one there. A pull request
+  opened from the old one does not get those commits. A card then gives both names, with
+  *Undo*, which also follows the remote's branch again; it goes with the next act. A branch that another worktree has
+  open cannot be renamed here, nor one with a rebase under way; the menu or the window says so.
 - **Choose to delete…**, beside *Merged* in the sidebar, asks once: every merged branch
   is listed, and the press says how many go. All are ticked but those a person most likely
   keeps: a long-lived name such as `develop`, and a branch on the newest commit of the

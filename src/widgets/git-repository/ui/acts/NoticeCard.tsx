@@ -52,7 +52,7 @@ export function NoticeCard({
           <Icon size={ICON_SIZE.md} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 ref={heading} tabIndex={-1} className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] focus-visible:rounded-micro focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">{title}</h2>
+          <h2 ref={heading} tabIndex={-1} className="font-[var(--font-weight-emphasis)] wrap-anywhere text-[color:var(--color-text-primary)] focus-visible:rounded-micro focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]">{title}</h2>
           {children}
         </div>
         <span className="flex shrink-0 items-center gap-1">

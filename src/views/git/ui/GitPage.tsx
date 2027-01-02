@@ -17,12 +17,12 @@ import type { LocalBranch } from "@/shared/contract/git-history";
 import { newWorktreeWindow } from "@/shared/lib/work-status/new-worktree-window";
 import { isWorkStatusAvailable } from "@/shared/lib/work-status/tauri-work-status";
 import { useGitLook } from "@/shared/lib/open-vault/git-look";
-import { Button, PageHeaderBar, WaitStage } from "@/shared/ui";
+import { Button, LiveAnnouncer, PageHeaderBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
 import { openWorktreeInWork } from "@/shared/lib/navigation/session-arrival";
-import { agentsOnBranches, CHANGES, GitSidebar, GithubProvider, HereBand, HeadLine, SideFoldedOver, pushHeldBy, refreshChangedFileCount, Repository, useChangingWorktrees, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useBranchInks, useSideFold, placeId, SwitchQuestion, BranchesNoticeCard, DeleteBranchesQuestion, MergeDrag, MergeQuestion, mergeSourceOf, switchToOf, startOf, RowMenu, type MenuOf, MergeNoticeCard, placeOfId, useMerge, FoundAsideNotice, standingOfFound, useFoundAside, useGithub, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
+import { agentsOnBranches, CHANGES, GitSidebar, GithubProvider, HereBand, HeadLine, SideFoldedOver, pushHeldBy, refreshChangedFileCount, Repository, useChangingWorktrees, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useBranchInks, useSideFold, placeId, SwitchQuestion, BranchesNoticeCard, DeleteBranchesQuestion, RenameBranchQuestion, RenamedNoticeCard, type RenameAsked, MergeDrag, MergeQuestion, mergeSourceOf, isSameBranchName, type MergeSource, switchToOf, startOf, RowMenu, type MenuOf, MergeNoticeCard, placeOfId, useMerge, FoundAsideNotice, standingOfFound, useFoundAside, useGithub, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
 
 import { closePullNotice, pullNotices, standingOfPull } from "../model/pull-notice";
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
@@ -33,6 +33,7 @@ import { useGitInit } from "../model/use-git-init";
 import { useGitProbe } from "../model/use-git-probe";
 import { useGitPlace } from "../model/use-git-place";
 import { useOpenFolder } from "../model/use-open-folder";
+import { useLandedBranches } from "../model/use-landed-branches";
 import { usePastDefault, usePushSkipsHook, useRepositoryState } from "../model/use-repository-state";
 import { standingOf, useSyncActs } from "../model/use-sync-acts";
 import { BranchFinder } from "./bar/BranchFinder";
@@ -73,7 +74,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const { vaultPath, reading, documentNames, pickAnother } = useOpenFolder();
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
   const { state, refs, freshRefs, unreadable, readState, landed, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
-  const past = usePastDefault(vaultPath, freshRefs);
+  const past = useLandedBranches(vaultPath, freshRefs, usePastDefault(vaultPath, freshRefs));
   const { here, everywhere } = useAgentsHere(vaultPath);
   const changing = useChangingWorktrees(vaultPath ?? "");
   const agents = useMemo(() => agentsOnBranches(refs, everywhere, changing), [refs, everywhere, changing]);
@@ -81,7 +82,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const changedFiles = useKnownChangedFileCount(vaultPath);
   const [heldActs] = actsOf.use(vaultPath ?? "");
   const standsAnyway = (id: string) =>
-    heldActs.dropped.some(({ stash }) => id === placeId({ kind: "stash", hash: stash.hash })) || (heldActs.said !== null && id === placeId(placeOfSaid(heldActs.said))) || heldActs.left.some(({ hash }) => id === placeId({ kind: "left", hash }));
+    heldActs.dropped.some(({ stash }) => id === placeId({ kind: "stash", hash: stash.hash })) || (heldActs.said !== null && id === placeId(placeOfSaid(heldActs.said))) || heldActs.left.some(({ hash }) => id === placeId({ kind: "left", hash })) || (heldActs.renamed !== null && id === placeId({ kind: "branch", name: heldActs.renamed.to }));
   const { place, goTo, document: askedDocument, dropDocument, commit, nameCommit, openInHistory } = useGitPlace(search, vaultPath, { changedFiles, refs: freshRefs, hasOntology: reading !== null, standsAnyway });
 
   const github = useGithub(vaultPath, refs);
@@ -158,6 +159,9 @@ export function GitPage({ search }: { search: GitSearch }) {
     refresh: () => refreshAll(true),
     isOnScreen,
     onOpen: goTo,
+    onRenamed: (from, to) => {
+      if (place.kind === "branch" && place.name === from) goTo({ kind: "branch", name: to });
+    },
     onRefused: (text) => tell({ tone: "failed", place: "line", text }, landed.current),
     onBegin: forget,
     failureLookup,
@@ -167,18 +171,32 @@ export function GitPage({ search }: { search: GitSearch }) {
   const top = (status?.initialized ? status.repoRoot : null) ?? vaultPath ?? "";
   const mine = { name: (status?.detached ? status.headShortHash : status?.branch) ?? "", isCommit: status?.detached === true };
   const merge = useMerge({ vaultPath, mine: mine.name, uncommitted: changedFiles ?? 0, acts: branchActs, failureLookup });
+  const [toRename, setToRename] = useState<RenameAsked | null>(null);
+  const branchNames = useMemo(() => new Set(refs?.branches.map(({ name }) => name)), [refs]);
+  /** An agent works on under the name of the branch it is on. */
+  const renameWaits = toRename === null || (branchActs.waits !== "busy" && !isSameBranchName(toRename.branch, mine.name)) ? null : branchActs.running === null ? branchActs.waits : null;
   const branchOfRow = (row: HTMLElement) => {
     const { side: id, branch } = row.dataset;
     const at = id === undefined ? null : placeOfId(id);
     const name = branch ?? (at?.kind === "branch" || at?.kind === "remote" ? at.name : undefined);
     return refs === null || name === undefined ? null : mergeSourceOf(refs, name);
   };
+  const hasLanded = (source: MergeSource | null) => source?.from.kind === "local" && past?.landedAs?.[source.name] !== undefined;
+  const mergeableOfRow = (row: HTMLElement) => {
+    const source = branchOfRow(row);
+    return hasLanded(source) ? null : source;
+  };
   const menuOfRow = (row: HTMLElement): MenuOf | null => {
-    const { side: id, commit } = row.dataset;
+    const { side: id, commit, band } = row.dataset;
+    if (band !== undefined) {
+      const current = refs?.branches.find(({ isCurrent }) => isCurrent);
+      return current === undefined ? null : { name: current.name, branch: null, hasLanded: false, start: { name: current.name, commit: current.hash }, hash: null, rename: { branch: current.name, isOpenElsewhere: false } };
+    }
     const branch = branchOfRow(row);
     const at = id === undefined ? null : placeOfId(id);
     const start = refs === null ? null : at !== null ? startOf(refs, at) : commit === undefined ? null : { name: row.dataset.branch ?? commit.slice(0, 7), commit };
-    return start === null && branch === null ? null : { name: branch?.name ?? start?.name ?? "", branch, start, hash: commit ?? null };
+    const own = at?.kind === "branch" ? refs?.branches.find(({ name }) => name === at.name) : undefined;
+    return start === null && branch === null ? null : { name: branch?.name ?? start?.name ?? "", branch, hasLanded: hasLanded(branch), start, hash: commit ?? null, rename: own === undefined ? null : { branch: own.name, isOpenElsewhere: own.openIn !== null } };
   };
   const [pullNotice] = pullNotices.use(top);
   const standingPull = standingOfPull(pullNotice, refs);
@@ -189,6 +207,17 @@ export function GitPage({ search }: { search: GitSearch }) {
   const onSeeChanges = () => {
     goTo(CHANGES);
     intent.focus(() => page.current?.querySelector<HTMLElement>('[data-side="changes"] [data-row-index]'));
+  };
+  /** What was pressed may have gone with its card, its window or its list; then the first of these that is there has the focus. */
+  const focusIfLost = (...targets: string[]) => {
+    const there = () => targets.map((target) => page.current?.querySelector<HTMLElement>(target)).find(Boolean);
+    intent.focus(() => (document.activeElement === document.body ? there() : null), { preventScroll: true });
+  };
+  const rowOf = (branch: string) => `[data-side="${CSS.escape(`branch:${branch}`)}"] [data-row-index]`;
+  const BRANCH_PRESS = '[data-testid="git-branch-press"]';
+  const onRenameClosed = () => {
+    setToRename(null);
+    if (toRename !== null) focusIfLost('[data-testid="git-renamed-notice"] h2', rowOf(toRename.branch), BRANCH_PRESS);
   };
   const onActedInDocuments = useCallback(() => {
     forget();
@@ -337,10 +366,14 @@ export function GitPage({ search }: { search: GitSearch }) {
     onPick: ({ name, isCurrent, openIn }: LocalBranch) => (isCurrent || openIn !== null ? goTo({ kind: "branch", name }) : void branchActs.want({ kind: "switch", to: { kind: "local", branch: name } })),
     onNew: (name: string) => askNewBranch({ name, start: null }),
   };
+  const askRename = (branch: string) => {
+    const upstream = refs?.branches.find(({ name }) => name === branch)?.upstream;
+    setToRename({ branch, isOnRemote: upstream?.kind === "held" && refs?.remotes.some((remote) => `${remote.name}/${branch}` === upstream.name) === true });
+  };
   const unreadableStage = (reason: string | null, retry: () => void) => <Unreadable reason={reason} onRetry={retry} />;
 
   const picker: ComponentProps<typeof HereBand>["picker"] = ({ id, close }) =>
-    refs === null ? null : <BranchFinder id={id} refs={refs} inks={inks} onPick={closing(close, branchPresses.onPick)} onNew={closing(close, branchPresses.onNew)} />;
+    refs === null ? null : <BranchFinder id={id} refs={refs} inks={inks} onPick={closing(close, branchPresses.onPick)} onNew={closing(close, branchPresses.onNew)} onRename={closing(close, askRename)} />;
   const band = status && { status, refs, past, agents, said: bar && hasBandWords(bar) ? <BandWords reading={bar} /> : null };
   /** What an act or Git has to say, right under the bar. */
   const askDelete = (merged: readonly LocalBranch[]) => {
@@ -360,6 +393,8 @@ export function GitPage({ search }: { search: GitSearch }) {
       {stage === "ready" && standingFound !== null ? <FoundAsideNotice notice={standingFound} onOpenStash={(hash) => goTo({ kind: "stash", hash })} onClose={branchActs.closeFound} /> : null}
       {stage === "ready" && branchActs.mergeNotice !== null ? <MergeNoticeCard notice={branchActs.mergeNotice} onClose={branchActs.closeMergeNotice} /> : null}
       {stage === "ready" && branchActs.branchesNotice !== null ? <BranchesNoticeCard notice={branchActs.branchesNotice} canComeBack={branchActs.deletedBranches.length} isBusy={branchActs.running === "restoreBranches"} onUndo={() => void branchActs.restoreBranches()} onClose={branchActs.closeBranchesNotice} /> : null}
+      {stage === "ready" && branchActs.renamed?.isBack === false ? <RenamedNoticeCard notice={branchActs.renamed} isBusy={branchActs.running === "rename"} onUndo={() => void branchActs.renameBack().then(() => focusIfLost(rowOf(branchActs.renamed!.from), BRANCH_PRESS))} onClose={branchActs.closeRenamed} /> : null}
+      <LiveAnnouncer message={branchActs.renamed?.isBack ? t("rename.undone", { to: branchActs.renamed.to }) : ""} />
       {bar && (!bar.presses || origin !== null) && remote.open ? (
         <ConnectRemote
           url={remote.url}
@@ -502,6 +537,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                     vaultPath={vaultPath}
                     place={place}
                     refs={refs}
+                    past={past}
                     agents={agents}
                     documentNames={documentNames}
                     status={status}
@@ -560,7 +596,7 @@ export function GitPage({ search }: { search: GitSearch }) {
           )}
         </div>
       )}
-      {stage === "ready" && vaultPath ? <MergeDrag page={page} vaultPath={vaultPath} mine={mine} sourceOf={branchOfRow} waits={branchActs.waits} onDrop={merge.ask} /> : null}
+      {stage === "ready" && vaultPath ? <MergeDrag page={page} vaultPath={vaultPath} mine={mine} sourceOf={mergeableOfRow} waits={branchActs.waits} onDrop={merge.ask} /> : null}
       {stage === "ready" ? (
         <RowMenu
           page={page}
@@ -572,11 +608,13 @@ export function GitPage({ search }: { search: GitSearch }) {
             if (to) void branchActs.want({ kind: "switch", to });
           }}
           onNewBranch={(start) => askNewBranch({ name: "", start })}
+          onRename={askRename}
           onCopyHash={(hash) => void copyText(hash).then((isCopied) => tell({ tone: "said", place: "bar", text: t(isCopied ? "copied" : "copyFailed") }))}
         />
       ) : null}
       <MergeQuestion vaultPath={vaultPath ?? ""} asked={merge.asked} onMerge={() => void merge.go()} onStop={merge.stop} onCancel={merge.cancel} onAgain={merge.again} onSee={branchActs.see} />
       <DeleteBranchesQuestion asked={branchActs.toDelete} isBusy={running !== null || branchActs.running !== null} onDelete={(branches) => void branchActs.deleteBranches(branches)} onCancel={() => branchActs.askDelete(null)} />
+      <RenameBranchQuestion asked={toRename} names={branchNames} wait={renameWaits === null ? null : t(`act.waits.${renameWaits}`)} isBusy={branchActs.running === "rename"} onRename={branchActs.rename} onClose={onRenameClosed} />
       <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={() => {
         const isForNew = branchActs.asked?.goal.kind === "create";
         branchActs.cancel();

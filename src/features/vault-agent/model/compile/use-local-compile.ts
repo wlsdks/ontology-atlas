@@ -4,7 +4,7 @@ import { isListedWikiPage, type LibrarySourceRow } from "@/entities/docs-vault";
 import { useLocalVault, useVaultSessionIdentityScope, VaultConflictError } from "@/entities/vault-session";
 import { holdPage } from "@/shared/lib/desktop-shell/closed-window";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
-import type { TurnErrorCode } from "@/shared/lib/llm-connection/agent-turn-protocol";
+import type { NoticeCode, TurnErrorCode } from "@/shared/lib/llm-connection/agent-turn-protocol";
 
 import { buildCompileConsentCard, type CompileConsentCard } from "./compile-consent-card";
 import { COMPILE_SOURCES_PER_TURN, READABLE_SOURCE_FORMATS } from "./compile-turn-protocol";
@@ -32,6 +32,8 @@ export interface LocalCompileSession {
   originVaultScope: string | null;
   turn: { id: string } | null;
   card: CompileConsentCard | null;
+  /** Why the turn ended before the model said it was done. */
+  endedBy: NoticeCode | null;
   failure: LocalCompileFailure | null;
   /** Set when the folder could not be read again after the writing stopped. */
   refreshFailure: { thrown: unknown } | null;
@@ -88,6 +90,7 @@ export function useLocalCompile({
   const [originVaultScope, setOriginVaultScope] = useState<string | null>(null);
   const [turn, setTurn] = useState<LocalCompileSession["turn"]>(null);
   const [card, setCard] = useState<CompileConsentCard | null>(null);
+  const [endedBy, setEndedBy] = useState<NoticeCode | null>(null);
   const [failure, setFailure] = useState<LocalCompileFailure | null>(null);
   const [refreshFailure, setRefreshFailure] = useState<LocalCompileSession["refreshFailure"]>(null);
   const [writtenPaths, setWrittenPaths] = useState<string[]>([]);
@@ -139,6 +142,7 @@ export function useLocalCompile({
       setOriginVaultScope(vaultSessionScope);
       setStatus("running");
       setCard(null);
+      setEndedBy(null);
       setFailure(null);
       setRefreshFailure(null);
       setWrittenPaths([]);
@@ -166,6 +170,7 @@ export function useLocalCompile({
           },
           signal: controller.signal,
           onEvent(event) {
+            if (event.kind === "notice" && !controller.signal.aborted) setEndedBy(event.code);
             if (event.kind !== "toolCall" && event.kind !== "toolResult") return;
             setToolActivity({
               id: event.callId,
@@ -267,5 +272,5 @@ export function useLocalCompile({
     setStatus("idle");
   }, []);
 
-  return { status, originVaultScope, turn, card, failure, refreshFailure, writtenPaths, targets, toolActivity, run, allow, dismiss, stop };
+  return { status, originVaultScope, turn, card, endedBy, failure, refreshFailure, writtenPaths, targets, toolActivity, run, allow, dismiss, stop };
 }

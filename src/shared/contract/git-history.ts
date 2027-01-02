@@ -7,6 +7,8 @@ declare module '@/shared/lib/atlas-client/call' {
     branch_line: { kind: 'fetch'; input: BranchLineInput; output: BranchLineRead; code: never };
     /** The branches of the open folder's repository as twigs beside two lines, the default branch's and the checked-out one's, with the commits those show. */
     branch_tree: { kind: 'fetch'; input: BranchTreeInput; output: BranchTreeRead; code: never };
+    /** Which branches the default branch has as other commits, as a squash merge leaves them. */
+    branches_landed: { kind: 'fetch'; input: BranchesLandedInput; output: BranchesLandedRead; code: never };
     /** The branches a new worktree can start on, with what else the repository of a code folder names. */
     code_folder_refs: { kind: 'fetch'; input: CodeFolderRefsInput; output: RepositoryRefsRead; code: never };
     /** How many commits each local branch holds that the default branch does not. */
@@ -160,6 +162,18 @@ commits: Count | null,
  * brought nothing new has none, so this is no number of commits.
  */
 rows: Count, };
+
+export type BranchesLandedInput = { vaultPath: AskedVault,
+/**
+ * The newest commits of branches that `commits_past_default` counted as not merged.
+ */
+tips: Array<string>, };
+
+export type BranchesLandedRead = { "kind": "read",
+/**
+ * `null` in a repository without a default branch.
+ */
+landed: LandedTips | null, } | { "kind": "unread", why: UnreadWork, };
 
 export type BroughtBy = { hash: string, subject: string,
 /**
@@ -505,6 +519,22 @@ export type JobStep = {
  * Its place among the steps, from 1.
  */
 number: number, name: string, startedAt: Moment | null, };
+
+export type LandedTip = { tip: string,
+/**
+ * The commit of the default branch that had all its changes first; `null` where none of the newest has them.
+ */
+landedAs: string | null, };
+
+export type LandedTips = {
+/**
+ * The commit of the default branch they were looked for in: on another one, a tip that had not landed may have.
+ */
+base: string,
+/**
+ * In the order they were asked. One that Git could not tell, or had no time left for, is left out.
+ */
+tips: Array<LandedTip>, };
 
 export type LastWorkInput = { vaultPath: AskedVault, };
 

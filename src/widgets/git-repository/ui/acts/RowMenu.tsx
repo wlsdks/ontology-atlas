@@ -15,10 +15,14 @@ export interface MenuOf {
   name: string;
   /** A branch that is not the checked-out one. */
   branch: MergeSource | null;
+  /** The default branch has its changes as another commit, so a merge would bring them twice. */
+  hasLanded: boolean;
   /** Where a new branch can start. */
   start: { name: string; commit: string } | null;
   /** The commit of the row, whole. */
   hash: string | null;
+  /** A local branch, whose name can be changed here unless another worktree has it open. */
+  rename: { branch: string; isOpenElsewhere: boolean } | null;
 }
 
 /** As many of a hash's letters as the page of a commit shows. */
@@ -39,7 +43,7 @@ interface Asked {
 }
 
 /** What can be done with the branch, the tag or the commit of a row: by the press on it, a right click, Shift+F10 or the menu key. */
-export function RowMenu({ page, menuOf, canSwitch, onMerge, onSwitch, onNewBranch, onCopyHash }: {
+export function RowMenu({ page, menuOf, canSwitch, onMerge, onSwitch, onNewBranch, onRename, onCopyHash }: {
   page: RefObject<HTMLElement | null>;
   /** `null` leaves a row without a menu. */
   menuOf: (row: HTMLElement) => MenuOf | null;
@@ -48,6 +52,7 @@ export function RowMenu({ page, menuOf, canSwitch, onMerge, onSwitch, onNewBranc
   onMerge: (source: MergeSource) => void;
   onSwitch: (source: MergeSource) => void;
   onNewBranch: (start: { name: string; commit: string }) => void;
+  onRename: (branch: string) => void;
   onCopyHash: (hash: string) => void;
 }) {
   const t = useTranslations("atlasGit.act");
@@ -56,12 +61,12 @@ export function RowMenu({ page, menuOf, canSwitch, onMerge, onSwitch, onNewBranc
   const menu = useRef<HTMLElement | null>(null);
 
   const ask = useEffectEvent((event: Event, at: { x: number; y: number } | null) => {
-    const row = (event.target as Element).closest<HTMLElement>("[data-side], [data-commit]");
+    const row = (event.target as Element).closest<HTMLElement>("[data-side], [data-commit], [data-band]");
     const of = row && menuOf(row);
     if (!row || !of) return;
     event.preventDefault();
     const box = row.getBoundingClientRect();
-    setAsked({ of, ...(at ?? { x: box.left + EDGE * 4, y: box.bottom }), focus: row.querySelector<HTMLElement>("[data-row-index]"), row });
+    setAsked({ of, ...(at ?? { x: box.left + EDGE * 4, y: box.bottom }), focus: row.querySelector<HTMLElement>("[data-row-index], [aria-haspopup]"), row });
     setOpen(true);
   });
   useEffect(() => {
@@ -122,7 +127,7 @@ export function RowMenu({ page, menuOf, canSwitch, onMerge, onSwitch, onNewBranc
   }, [isOpen, close]);
 
   if (asked === null) return null;
-  const { of: { name, branch, start, hash }, x, y } = asked;
+  const { of: { name, branch, hasLanded, start, hash, rename }, x, y } = asked;
   const item = (label: string, note: string | null, testId: string, act: (() => void) | null) => (
     <button
       type="button"
@@ -155,8 +160,9 @@ export function RowMenu({ page, menuOf, canSwitch, onMerge, onSwitch, onNewBranc
       style={{ left: x, top: y }}
     >
       {branch === null ? null : canSwitch(branch) ? item(t("switch"), null, "git-menu-switch", () => onSwitch(branch)) : item(t("switch"), t("menuElsewhere"), "git-menu-switch", null)}
-      {branch === null ? null : item(t("mergeAsk.go"), t("merged.menuInto"), "git-menu-merge", () => onMerge(branch))}
+      {branch === null || hasLanded ? null : item(t("mergeAsk.go"), t("merged.menuInto"), "git-menu-merge", () => onMerge(branch))}
       {start === null ? null : item(t("newBranchAsks"), t("menuFrom"), "git-menu-new-branch", () => onNewBranch(start))}
+      {rename === null ? null : item(t("menuRename"), rename.isOpenElsewhere ? t("menuElsewhere") : null, "git-menu-rename", rename.isOpenElsewhere ? null : () => onRename(rename.branch))}
       {hash === null ? null : item(t("menuCopyHash"), hash.slice(0, SHOWN), "git-menu-copy-hash", () => onCopyHash(hash))}
     </Surface>
   );

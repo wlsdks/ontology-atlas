@@ -93,6 +93,8 @@
     "notGranted": "这不是你在 Atlas 中打开的文件夹，因此没有用来撤销的副本",
     "newerStore": "此文件夹的撤销存储由较新的 Atlas 写入，因此此 Atlas 保留原样",
     "fileNotWritten": "无法写入文件夹中的文件",
+    "namedNotWritten": "无法写入 {path}",
+    "namedKeptChanging": "复制时 {path} 一直在变化",
     "storeUnavailable": "无法写入应用数据文件夹中的撤销存储",
     "tooSlow": "复制文件花了太长时间",
     "noCopy": "未能创建文件副本",

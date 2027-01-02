@@ -335,14 +335,15 @@ export function TopologyCommandChrome({
                   openVaultAgent();
                 } : undefined}
               />
-              {routedConstellation ? featureActions?.map(({ id, testId, label, icons, onOpen }) => (
+              {routedConstellation ? featureActions?.map(({ id, testId, label, lacks, icons, onOpen }) => (
                 <ChromeSegment
                   key={id}
                   className="pointer-events-auto shrink-0 whitespace-nowrap group-data-[toolbar-folded~=set-check-word]/map-toolbar:[&>[data-chip-label]]:hidden"
                   onClick={onOpen}
                   icon={<icons.chip size={14}/>}
-                  aria-label={label}
-                  title={label}
+                  waiting={lacks !== null}
+                  aria-label={lacks === null ? label : `${label}. ${lacks}`}
+                  title={lacks ?? label}
                   data-testid={`${testId}-set-entry`}
                 >{label}</ChromeSegment>
               )) : null}

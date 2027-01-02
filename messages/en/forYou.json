@@ -141,6 +141,10 @@
         "title": "Atlas closed before it recorded whether your deleted branches were brought back",
         "look": "Look at Branches in Git. They come back all at once, so either every branch that could come back is there or none is. The default branch has every commit of those that are not."
       },
+      "branch_rename": {
+        "title": "Atlas closed before it noted whether the branch got its new name",
+        "look": "Look at the list of branches in Git. The branch is there under its old or its new name, and its commits are untouched."
+      },
       "main_forward": {
         "title": "Atlas closed before it recorded how bringing new commits into main ended",
         "look": "Look at main in Git. It is either where it was or at the newest commit of origin, and no commit is lost. If files changed there that you did not touch, they came from origin."

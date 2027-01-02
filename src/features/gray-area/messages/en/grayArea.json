@@ -1,5 +1,9 @@
 {
   "entry": "Find what the ontology misses",
+  "lacks": {
+    "uid": "It has no uid. Add one in its document.",
+    "oneProject": "Only concepts of one project can be checked."
+  },
   "close": "Close check",
   "failure": {
     "scopeTooLarge": "This choice is too large to check at once. Choose a smaller concept or set.",
