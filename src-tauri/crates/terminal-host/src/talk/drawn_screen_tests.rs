@@ -5,7 +5,7 @@ use std::thread;
 use proptest::prelude::*;
 
 use super::*;
-use crate::history::HELD;
+use held_terminals::history::HELD;
 
 const SIZE: Size = Size { cols: 80, rows: 24 };
 const LARGE: Size = Size {

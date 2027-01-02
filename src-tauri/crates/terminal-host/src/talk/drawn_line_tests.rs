@@ -9,8 +9,8 @@ use proptest::prelude::*;
 
 use super::*;
 use crate::Size;
-use crate::history::History;
 use crate::talk::drawn_screen::{Drawn, READ_WITHIN};
+use held_terminals::history::History;
 
 const SIZE: Size = Size { cols: 80, rows: 24 };
 /// Beside many other tests nothing may be left unread.

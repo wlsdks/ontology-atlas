@@ -33,6 +33,14 @@ impl AtlasSide {
         opened_for
     }
 
+    /// One that an Atlas before this opened.
+    pub(crate) fn of(file: File) -> io::Result<Self> {
+        let name = rustix::pty::ptsname(&file, Vec::new())?;
+        let program_side = Path::new(OsStr::from_bytes(name.as_bytes()));
+        let device = number(rustix::fs::stat(program_side)?.st_rdev)?;
+        Ok(Self { file, device })
+    }
+
     /// Whether the agent ended. The shell around it tells that here.
     #[expect(clippy::unused_self, reason = "Windows asks the program itself")]
     pub(crate) const fn has_left(&self) -> bool {
@@ -120,12 +128,18 @@ pub(crate) fn start(start: Start<'_>) -> io::Result<Started> {
 
 /// The terminal's number as the process list gives it.
 fn number_of(program_side: &File) -> io::Result<u32> {
-    let device = rustix::fs::fstat(program_side)?.st_rdev;
-    #[cfg(target_os = "macos")]
-    let number = Ok(device.cast_unsigned());
-    #[cfg(not(target_os = "macos"))]
-    let number = u32::try_from(device).map_err(io::Error::other);
-    number
+    number(rustix::fs::fstat(program_side)?.st_rdev)
+}
+
+#[cfg(target_os = "macos")]
+#[expect(clippy::unnecessary_wraps, reason = "on Linux it may be too large")]
+const fn number(device: rustix::fs::Dev) -> io::Result<u32> {
+    Ok(device.cast_unsigned())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn number(device: rustix::fs::Dev) -> io::Result<u32> {
+    u32::try_from(device).map_err(io::Error::other)
 }
 
 pub(crate) fn resize(atlas_side: &File, size: Size) -> io::Result<()> {

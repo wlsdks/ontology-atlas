@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::agent_marks::AgentMarks;
-use crate::history::History;
 use crate::{Agent, Page, Refusal, Size};
+use held_terminals::history::History;
 
 /// A page that has this much to draw is sent no more until it says what it drew.
 pub(crate) const MOST_UNCONFIRMED: usize = 256 * 1024;
@@ -51,6 +51,11 @@ pub(crate) enum Life {
     /// Its terminal is closed, and the program may still run.
     Closed,
     Ended,
+    /// Another program is to have the terminal, and nothing is read here any more.
+    #[cfg(unix)]
+    Leaving,
+    #[cfg(unix)]
+    Left,
 }
 
 struct Shown {
@@ -175,6 +180,38 @@ impl Flow {
         }
     }
 
+    /// `held` as another Atlas held it, and what the program drew since, `unread` by any.
+    #[cfg(unix)]
+    pub(crate) fn goes_on(marks: Option<AgentMarks>, held: History, unread: &[u8]) -> Self {
+        let mut flow = Self {
+            history: held,
+            marks,
+            ..Self::default()
+        };
+        flow.drew(unread);
+        flow
+    }
+
+    #[cfg(unix)]
+    pub(crate) const fn marks(&self) -> Option<&AgentMarks> {
+        self.marks.as_ref()
+    }
+
+    /// No for one that is closing or over.
+    #[cfg(unix)]
+    pub(crate) fn leaves(&mut self) -> bool {
+        let runs = self.program == Life::Running;
+        if runs {
+            self.program = Life::Leaving;
+        }
+        runs
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn has_left(&mut self) {
+        self.program = Life::Left;
+    }
+
     pub(crate) fn dismiss(&mut self) {
         self.is_dismissed = true;
     }
@@ -253,6 +290,10 @@ impl Flow {
             has_input: !self.input.is_empty(),
             next_look: None,
         };
+        #[cfg(unix)]
+        if self.program == Life::Leaving {
+            return turn;
+        }
         let Some(shown) = &mut self.shown else {
             return turn;
         };
@@ -346,7 +387,7 @@ impl Shown {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::history::HELD;
+    use held_terminals::history::HELD;
 
     fn page() -> Page {
         Arc::new(|_| true)

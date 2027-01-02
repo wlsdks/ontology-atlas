@@ -3229,6 +3229,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
+name = "held-terminals"
+version = "0.1.0"
+dependencies = [
+ "machine-calls",
+ "proptest",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7567,6 +7579,7 @@ dependencies = [
  "agent-programs",
  "agent-talk",
  "confined-files",
+ "held-terminals",
  "hook-relay",
  "libc",
  "machine-calls",

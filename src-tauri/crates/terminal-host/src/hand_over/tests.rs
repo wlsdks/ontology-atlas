@@ -7,8 +7,7 @@ use agent_programs::ClaudeCode;
 use tempfile::TempDir;
 
 use super::*;
-use crate::talk::{HookDesk, OfWhat, Offers, Reporter};
-use crate::work_folder::WorkFolder;
+use crate::talk::{HookDesk, OfWhat, Reporter};
 
 /// What Claude Code 2.1.358 handed its status line in a throwaway home, shortened.
 fn data(limits: &str, answered: bool, talk: &Path) -> String {
@@ -284,19 +283,7 @@ fn what_no_plan_can_say_is_not_told() {
 }
 
 fn of_a_terminal() -> OfWhat {
-    OfWhat {
-        program: &ClaudeCode,
-        terminal: "t".into(),
-        work: WorkFolder::of(Path::new("/work")),
-        atlas_server: None,
-        first_message: None,
-        first_written_by: None,
-        begins: None,
-        offers: Offers::AreLeftOut,
-        limit_of_talk: agent_talk::TurnLimit::Follows,
-        called_with: None,
-        judge: None,
-    }
+    OfWhat::of_a_task(&ClaudeCode, "t", Path::new("/work"), None, None)
 }
 
 #[test]

@@ -21,6 +21,8 @@ test-hooks = []
 [dependencies]
 # What a terminal asks of an agent program, and the words in which its conversation is told.
 agent-talk = { path = "../agent-talk" }
+# What a terminal drew, and the program that holds the terminals while Atlas is closed.
+held-terminals = { path = "../held-terminals" }
 # Which programs run in a terminal, and the only way to signal one.
 machine-calls = { path = "../machine-calls" }
 # One name for a folder that is spelled in two ways.
@@ -32,7 +34,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 # A session's id is one by its type, so no text reaches the shell's line with it; the app already
 # links this version.
-uuid = { version = "1", features = ["v4"] }
+uuid = { version = "1", features = ["serde", "v4"] }
 # What a program drew as a screen, to see whether a message stands in the input line. MIT; it
 # brings `vte`, `arrayvec` and `unicode-width` (MIT or Apache-2.0). Written here it would be a second
 # terminal: wide letters, scrolling and inserted lines all move what is looked for.

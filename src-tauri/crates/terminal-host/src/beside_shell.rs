@@ -19,7 +19,28 @@ pub(crate) struct BeforeTheFirstLine {
     beside: Vec<(u32, StartTime)>,
 }
 
+/// The same for the next Atlas: the shell's file, and the number and the start of each program.
+pub(crate) type KeptBefore = (Option<PathBuf>, Vec<(u32, u64)>);
+
 impl BeforeTheFirstLine {
+    pub(crate) fn kept(&self) -> KeptBefore {
+        let beside = self.beside.iter();
+        let beside = beside.map(|(pid, started)| (*pid, started.in_its_own_unit()));
+        (self.shell.clone(), beside.collect())
+    }
+
+    /// One that ended meanwhile has gone with its number.
+    pub(crate) fn of_an_earlier_atlas((shell, beside): KeptBefore) -> Self {
+        let still_run = beside.into_iter().filter_map(|kept| {
+            let found = ProcessKey::found_again(kept).ok()?;
+            Some((found.pid(), found.started()))
+        });
+        Self {
+            shell,
+            beside: still_run.collect(),
+        }
+    }
+
     pub(crate) fn now(computer: &impl Processes, side: &AtlasSide, root: ProcessKey) -> Self {
         let there = computer.on_terminal(terminal_of(side, root)).into_iter();
         Self {

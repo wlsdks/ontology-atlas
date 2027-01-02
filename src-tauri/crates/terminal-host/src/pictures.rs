@@ -40,6 +40,12 @@ impl Pictures {
         })
     }
 
+    /// An agent that goes on may read one yet. The next start of Atlas clears them, as nobody has the lock by then.
+    #[cfg(unix)]
+    pub(crate) fn stay(self) {
+        self.folder.stays();
+    }
+
     pub(crate) fn keep(&mut self, picture: &[u8]) -> io::Result<KeptPicture> {
         let ends_in = kind_of(picture).ok_or(io::ErrorKind::InvalidData)?;
         if picture.len() > LARGEST_PICTURE {

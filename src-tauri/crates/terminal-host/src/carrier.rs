@@ -9,6 +9,7 @@ use std::process::Child;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use machine_calls::process_key::ProcessKey;
 use machine_calls::signal::exit_uncollected;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
@@ -40,13 +41,17 @@ pub(crate) struct Listener(OwnedFd);
 impl Carried {
     /// `marks` are those of Atlas's line, for a shell that was given one.
     pub(crate) fn new(marks: Option<AgentMarks>) -> io::Result<(Self, Listener)> {
+        Self::with(Flow::with(marks))
+    }
+
+    pub(crate) fn with(flow: Flow) -> io::Result<(Self, Listener)> {
         let (heard, bell) = rustix::pipe::pipe()?;
         for end in [&heard, &bell] {
             rustix::io::fcntl_setfd(end, rustix::io::FdFlags::CLOEXEC)?;
             rustix::io::ioctl_fionbio(end, true)?;
         }
         let carried = Self {
-            flow: Mutex::new(Flow::with(marks)),
+            flow: Mutex::new(flow),
             closed: Condvar::new(),
             bell,
         };
@@ -71,6 +76,20 @@ impl Carried {
         drop(self.closed.wait_timeout_while(self.flow(), limit, is_open));
     }
 
+    /// The thread reads the terminal no more, and whoever has it open may hand it to another program. No where
+    /// that took longer than `limit`, or the program ended.
+    pub(crate) fn leaves(&self, limit: Duration) -> bool {
+        if !self.change(Flow::leaves) {
+            return false;
+        }
+        let is_leaving = |flow: &mut Flow| flow.life() == Life::Leaving;
+        let waited = self
+            .closed
+            .wait_timeout_while(self.flow(), limit, is_leaving);
+        let (flow, _) = waited.unwrap_or_else(PoisonError::into_inner);
+        flow.life() == Life::Left
+    }
+
     fn changed_life(&self, change: impl FnOnce(&mut Flow)) {
         change(&mut self.flow());
         self.closed.notify_all();
@@ -85,12 +104,34 @@ pub(crate) struct After<Agent, Program> {
     pub(crate) the_program: Program,
 }
 
-/// Carries a terminal's output, input and end until nobody will ask for it again.
+/// The first program of a terminal.
+pub(crate) enum Carries {
+    Started(Child),
+    /// An Atlas before this started it, and the system tells its end to another one.
+    Found(ProcessKey),
+}
+
+impl Carries {
+    fn has_exited(&self) -> bool {
+        match self {
+            Self::Started(program) => !matches!(exit_uncollected(program), Ok(None)),
+            Self::Found(program) => !program.is_running(),
+        }
+    }
+
+    fn collect(self) {
+        if let Self::Started(mut program) = self {
+            let _ = program.wait();
+        }
+    }
+}
+
+/// Carries a terminal's output, input and end until nobody will ask for it again, or another program has it.
 pub(crate) fn carry(
     carried: &Carried,
     listener: &Listener,
     atlas_side: Arc<AtlasSide>,
-    program: Child,
+    program: Carries,
     after: &After<impl Fn(), impl Fn()>,
 ) {
     let mut terminal = Some(atlas_side);
@@ -108,6 +149,10 @@ pub(crate) fn carry(
             }
             continue;
         }
+        if turn.life == Life::Leaving {
+            drop(terminal);
+            return carried.changed_life(Flow::has_left);
+        }
         if turn.life == Life::Closing {
             if let Some(terminal) = terminal.take() {
                 read_the_rest(&terminal.file, carried, &mut buffer, LAST_READ);
@@ -116,9 +161,9 @@ pub(crate) fn carry(
             continue;
         }
         if terminal.is_none()
-            && let Some(mut ended) = program.take_if(|program| has_exited(program))
+            && let Some(ended) = program.take_if(|program| program.has_exited())
         {
-            let _ = ended.wait();
+            ended.collect();
             buffer = Vec::new();
             (after.the_program)();
             carried.changed_life(Flow::has_ended);
@@ -170,18 +215,20 @@ pub(crate) fn carry(
 /// it for as long as anything has it open, so a server left behind would hold the ended shell's terminal;
 /// a kernel before 5.3 tells no exit this way, and there it does.
 #[cfg(target_os = "linux")]
-fn exit_of(program: &Child) -> Option<OwnedFd> {
-    let program = rustix::process::Pid::from_child(program);
-    rustix::process::pidfd_open(program, rustix::process::PidfdFlags::empty()).ok()
+fn exit_of(program: &Carries) -> Option<OwnedFd> {
+    let number = match program {
+        Carries::Started(program) => rustix::process::Pid::from_child(program),
+        Carries::Found(key) => rustix::process::Pid::from_raw(key.pid().cast_signed())?,
+    };
+    let exit = rustix::process::pidfd_open(number, rustix::process::PidfdFlags::empty()).ok()?;
+    // Opened before this look, so it is of the program itself and of no later one with its number.
+    let is_its_own = matches!(program, Carries::Started(_)) || !program.has_exited();
+    is_its_own.then_some(exit)
 }
 
 #[cfg(not(target_os = "linux"))]
-const fn exit_of(_program: &Child) -> Option<OwnedFd> {
+const fn exit_of(_program: &Carries) -> Option<OwnedFd> {
     None
-}
-
-fn has_exited(program: &Child) -> bool {
-    !matches!(exit_uncollected(program), Ok(None))
 }
 
 #[derive(Default)]
@@ -363,6 +410,7 @@ mod tests {
                     the_agent: nothing,
                     the_program: nothing,
                 };
+                let program = Carries::Started(program);
                 carry(carried, listener, Arc::new(side), program, &after);
             })
         };

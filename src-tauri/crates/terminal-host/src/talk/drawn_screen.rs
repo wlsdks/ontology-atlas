@@ -12,7 +12,7 @@ use vt100::Parser;
 
 use super::drawn_line::{first_question, input_line};
 use crate::Size;
-use crate::history::History;
+use held_terminals::history::History;
 
 /// To read all that is held, while nobody waits for a lock.
 pub(super) const READ_WITHIN: Duration = Duration::from_millis(100);

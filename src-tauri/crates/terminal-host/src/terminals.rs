@@ -3,6 +3,8 @@ mod begins_ruled;
 mod ends;
 #[cfg(windows)]
 mod ends_on_windows;
+#[cfg(unix)]
+mod goes_on;
 mod on_hold;
 
 use std::ffi::OsString;
@@ -26,23 +28,28 @@ use uuid::Uuid;
 use ends::Ends;
 #[cfg(windows)]
 use ends_on_windows::Ends;
+#[cfg(unix)]
+pub use goes_on::{CameBack, Resumes};
 pub use on_hold::{AgentInTerminal, StartsOnHold};
 
 use crate::account::Account;
 use crate::beside_shell::{
     BeforeTheFirstLine, awaits_a_line, files_in, programs_in, put_in_front, runs_beside_the_shell,
 };
-use crate::carrier::{After, Carried, carry};
+#[cfg(unix)]
+use crate::carrier::Carries;
+use crate::carrier::{After, Carried, Listener, carry};
 use crate::flow::Life;
 use crate::hand_over::{HandedOver, clear_left};
 use crate::launch::Launch;
 use crate::opening::MOST_WITH_UNTOUCHED;
 use crate::pictures::{KeptPicture, Pictures};
 use crate::pseudo_terminal::AtlasSide;
+#[cfg(windows)]
+use crate::pseudo_terminal::Carries;
 use crate::ruled_run::RuledRun;
 use crate::sending::{HeldFrom, NotTyped, OwnMessage, Sent};
-use crate::talk::{Hand, HookDesk, HookDoor, OfWhat, Offers, Reporter};
-use crate::work_folder::WorkFolder;
+use crate::talk::{Hand, HookDesk, HookDoor, OfWhat, Reporter};
 use crate::{
     Agent, Arrived, Kind, Listed, MOST_TERMINALS, Opening, OtherRules, Page, Program, Refusal,
     Size, State,
@@ -224,6 +231,29 @@ impl Terminal {
     }
 }
 
+/// Starts the terminal's own thread.
+fn carries(
+    terminal: &Arc<Terminal>,
+    listener: Listener,
+    side: Arc<AtlasSide>,
+    program: Carries,
+) -> io::Result<()> {
+    let carrying = Arc::clone(terminal);
+    let carries = move || {
+        let after = After {
+            #[cfg(windows)]
+            is_heard: || carrying.hooks().is_some_and(HookDoor::is_heard),
+            the_agent: || carrying.agent_left(),
+            the_program: || carrying.finish(),
+        };
+        carry(&carrying.carried, &listener, side, program, &after);
+    };
+    thread::Builder::new()
+        .name("terminal".into())
+        .spawn(carries)
+        .map(drop)
+}
+
 /// A variable of the environment by which the line finds what it is handed.
 pub(crate) type OfTheLine = (&'static str, OsString);
 
@@ -359,19 +389,11 @@ impl Terminals {
             handed_over,
             other_rules: Mutex::new(opening.other_rules),
         });
-        let carrying = Arc::clone(&terminal);
-        thread::Builder::new()
-            .name("terminal".into())
-            .spawn(move || {
-                let after = After {
-                    #[cfg(windows)]
-                    is_heard: || carrying.hooks().is_some_and(HookDoor::is_heard),
-                    the_agent: || carrying.agent_left(),
-                    the_program: || carrying.finish(),
-                };
-                carry(&carrying.carried, &listener, side, started.program, &after);
-            })
-            .map_err(Refusal::NotStarted)?;
+        #[cfg(unix)]
+        let program = Carries::Started(started.program);
+        #[cfg(windows)]
+        let program = started.program;
+        carries(&terminal, listener, side, program).map_err(Refusal::NotStarted)?;
         if let Some(first) = begins
             && let Err(error) = begins_ruled::watch(&terminal, first)
         {
@@ -403,19 +425,9 @@ impl Terminals {
                     other_rules,
                     line,
                     opening.talk.take().map(|talk| {
-                        let of = OfWhat {
-                            program,
-                            terminal: id.to_owned(),
-                            work: WorkFolder::of(&opening.folder),
-                            atlas_server: None,
-                            first_message: start.message().map(str::to_owned),
-                            first_written_by: None,
-                            begins: None,
-                            offers: Offers::AreLeftOut,
-                            limit_of_talk: TurnLimit::Follows,
-                            called_with: None,
-                            judge: opening.judge.take(),
-                        };
+                        let first = start.message().map(str::to_owned);
+                        let judge = opening.judge.take();
+                        let of = OfWhat::of_a_task(program, id, &opening.folder, first, judge);
                         |folder: &Path| self.hook_desk()?.open(folder, reporter()?, of, talk)
                     }),
                     of_the_list,
@@ -753,19 +765,21 @@ impl Terminals {
     /// Ends every terminal with the app, and lets none start after. Answers as
     /// [`Self::end`] does.
     pub fn end_all(&self) -> Option<usize> {
-        let terminals = {
-            let mut held = self.held();
-            held.is_over = true;
-            held.pictures = None;
-            self.may_start.notify_all();
-            std::mem::take(&mut held.terminals)
-        };
+        let (terminals, _) = self.is_over();
         let still_run = end_these(&terminals);
         for terminal in terminals {
             terminal.finish();
             terminal.carried.change(crate::flow::Flow::dismiss);
         }
         still_run
+    }
+
+    /// From here on nothing starts.
+    fn is_over(&self) -> (Vec<Arc<Terminal>>, Option<Pictures>) {
+        let mut held = self.held();
+        held.is_over = true;
+        self.may_start.notify_all();
+        (std::mem::take(&mut held.terminals), held.pictures.take())
     }
 }
 

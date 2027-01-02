@@ -1,0 +1,44 @@
+[package]
+name = "held-terminals"
+version = "0.1.0"
+description = "Keeps the terminals of the person's agents open while Atlas is closed, and gives them back to the next one"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "hosted-sessions"
+
+[lib]
+doctest = false
+
+[dependencies]
+# What is said of a terminal on its way to the holder and back; the app already links both.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+
+[target.'cfg(unix)'.dependencies]
+# Hands an open terminal to another program over a socket, and waits for many at once.
+rustix = { version = "1", default-features = false, features = ["std", "event", "fs", "net", "process"] }
+# The folder of the holder's socket, for this account alone.
+tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Whether the program that asks for the terminals is signed as this one is.
+machine-calls = { path = "../machine-calls" }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "goes_on_without_atlas"
+harness = false
+
+[dev-dependencies]
+# Random output that no cut may garble, as in the crate this came from; test only.
+proptest = "1"
+
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "pty"] }

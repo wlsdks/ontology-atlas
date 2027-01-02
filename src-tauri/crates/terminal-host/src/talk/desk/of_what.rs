@@ -31,6 +31,29 @@ pub(crate) struct OfWhat {
 }
 
 impl OfWhat {
+    /// A task's, whose words stand in the call alone.
+    pub(crate) fn of_a_task(
+        program: &'static dyn TalkProgram,
+        terminal: &str,
+        folder: &Path,
+        first_message: Option<String>,
+        judge: Option<Arc<dyn JudgesCalls>>,
+    ) -> Self {
+        Self {
+            program,
+            terminal: terminal.to_owned(),
+            work: WorkFolder::of(folder),
+            atlas_server: None,
+            first_message,
+            first_written_by: None,
+            begins: None,
+            offers: Offers::AreLeftOut,
+            limit_of_talk: TurnLimit::Follows,
+            called_with: None,
+            judge,
+        }
+    }
+
     pub(crate) fn ruled(terminal: &str, folder: &Path, run: &RuledRun) -> Self {
         Self {
             program: run.program,

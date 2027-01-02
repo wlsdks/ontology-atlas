@@ -14,8 +14,8 @@ use tempfile::TempDir;
 use super::ends::find_what_runs_in;
 use super::*;
 use crate::end_rule::Ending;
-use crate::history::HELD;
 use crate::{Agent, HearsTalk, StatusLine, TalkStart, Usage};
+use held_terminals::history::HELD;
 
 const PATIENCE: Duration = Duration::from_secs(20);
 
@@ -2080,6 +2080,7 @@ mod codex;
 mod codex_talk;
 mod codex_typing;
 mod ending;
+mod goes_on;
 mod other_rules;
 mod real_claude_code;
 mod ruled;

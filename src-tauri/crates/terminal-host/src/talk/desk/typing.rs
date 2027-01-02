@@ -17,13 +17,13 @@ use machine_calls::process_key::ProcessKey;
 
 use super::{Come, Door, HookDoor, Listening, Stands, Told, Way, locked};
 use crate::carrier::Carried;
-use crate::control_sequences::{is_a_move, is_of_the_person};
 use crate::flow::{Flow, Life};
 use crate::pseudo_terminal::AtlasSide;
 use crate::sending::{EnteredBy, Given, NotTyped, OwnMessage, Sent};
 use crate::talk::drawn_line::reads_as;
 use crate::talk::drawn_screen::{CAUGHT_UP_WITHIN, Clock, Drawn, READ_WITHIN, most_rows};
 use crate::{Agent, Size};
+use held_terminals::control_sequences::{is_a_move, is_of_the_person};
 
 /// A message that is not seen in the input line by then is not entered.
 const SEEN_WITHIN: Duration = Duration::from_secs(2);

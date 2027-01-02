@@ -2,7 +2,8 @@
 //! alone names nothing for long: the system hands it to the next process once this one is gone,
 //! so every act reads the start time again and refuses a number that now belongs to another.
 //!
-//! A key comes from a child this program started or from a listing, never from a bare number:
+//! A key comes from a child this program started, from a listing, or from a start that was written down and is
+//! compared once more ([`ProcessKey::found_again`]), never from a bare number:
 //!
 //! ```
 //! let started = machine_calls::process_key::StartTime::of(std::process::id());
@@ -26,6 +27,11 @@ use crate::signal::{self, Signal};
 pub struct StartTime(u64);
 
 impl StartTime {
+    #[cfg(unix)]
+    pub const fn in_its_own_unit(self) -> u64 {
+        self.0
+    }
+
     /// Whole seconds since the Unix epoch, to compare with a start a lock reason wrote down.
     pub fn unix_seconds(self) -> Option<i64> {
         kernel::unix_seconds(self.0)
@@ -164,6 +170,22 @@ impl ProcessKey {
 
     pub const fn started(self) -> StartTime {
         self.started
+    }
+
+    /// Its number and its start in the kernel's own unit, for the next run of Atlas on this start of the computer.
+    #[cfg(unix)]
+    pub const fn to_be_found_again(self) -> (u32, u64) {
+        (self.pid, self.started.0)
+    }
+
+    /// The process that [`Self::to_be_found_again`] named, where it still runs.
+    #[cfg(unix)]
+    pub fn found_again((pid, started): (u32, u64)) -> Result<Self, ActError> {
+        let key = Self {
+            pid,
+            started: StartTime(started),
+        };
+        key.verify().map(|()| key)
     }
 
     pub const fn pid(self) -> u32 {

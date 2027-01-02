@@ -6,6 +6,7 @@ use std::time::{Instant, SystemTime};
 
 use agent_talk::Heard;
 use agent_talk::program::{AgentProgram, ModelName, TalkProgram};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::judging::JudgesCalls;
@@ -130,7 +131,7 @@ pub struct Limit {
     pub resets_at: SystemTime,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Size {
     pub cols: u16,
     pub rows: u16,
@@ -216,7 +217,7 @@ pub enum State {
 /// shell. After [`State::Ended`] it keeps its last value. A hostile program in the terminal could
 /// forge it: it may change words, refuse a press or choose what the person's next Continue passes,
 /// and never start or end anything by itself.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Agent {
     /// The line has not begun: the person's startup files run, or they kept it from running for
     /// good. No agent was started and no message was passed.

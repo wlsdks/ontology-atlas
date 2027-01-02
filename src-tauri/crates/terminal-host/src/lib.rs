@@ -30,14 +30,12 @@ mod agent_marks;
 mod beside_shell;
 #[cfg(unix)]
 mod carrier;
-mod control_sequences;
 #[cfg(unix)]
 mod end_rule;
 #[cfg(unix)]
 mod environment;
 mod flow;
 mod hand_over;
-mod history;
 mod judging;
 #[cfg(unix)]
 mod launch;
@@ -84,3 +82,5 @@ pub use sending::{EnteredBy, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, Own
 pub use sign_in::{Answered, By, Question, SignIns};
 pub use talk::{EarlierTalk, FileState};
 pub use terminals::{AgentInTerminal, StartsOnHold, Terminals};
+#[cfg(unix)]
+pub use {held_terminals::Span, terminals::CameBack, terminals::Resumes};

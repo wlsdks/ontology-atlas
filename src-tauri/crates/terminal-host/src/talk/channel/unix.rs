@@ -67,7 +67,10 @@ pub(in crate::talk) fn listen_in(
     folder: &Path,
     _wake: Arc<dyn Fn() + Send + Sync>,
 ) -> io::Result<Listener> {
-    let listener = Listener::bind(folder.join(SOCKET))?;
+    let socket = folder.join(SOCKET);
+    // One that an Atlas before this left, which nobody hears any more.
+    let _ = std::fs::remove_file(&socket);
+    let listener = Listener::bind(socket)?;
     listener.set_nonblocking(true)?;
     Ok(listener)
 }

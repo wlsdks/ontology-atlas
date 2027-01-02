@@ -16,7 +16,7 @@ const END_OF_TEXT: &[u8] = b"\x1b\\";
 const CURSOR_MOVES: std::ops::RangeInclusive<u8> = 0x08..=0x0d;
 
 /// Empties the terminal and gives every setting its first value.
-pub(crate) const RESET: &[u8] = b"\x1bc";
+pub const RESET: &[u8] = b"\x1bc";
 
 /// Room for the 32 numbers xterm.js takes of a sequence; of a longer one the start and the last two
 /// bytes are kept.
@@ -254,7 +254,7 @@ impl Tokens {
 /// too: replies to what a program asked it, that it came to the front or left it, and where the mouse
 /// is. A click may choose an answer. An arrow, or a page up or down, moves and answers nothing, and so
 /// does a wheel.
-pub(crate) fn is_of_the_person(typed: &str) -> bool {
+pub fn is_of_the_person(typed: &str) -> bool {
     let mut tokens = Tokens::default();
     // An arrow may come as these two and a letter.
     let mut follows_ss3 = false;
@@ -284,7 +284,7 @@ pub(crate) fn is_of_the_person(typed: &str) -> bool {
 
 /// Whether `typed` is an arrow or a key that moves like one, which may bring earlier words back into an
 /// input line.
-pub(crate) fn is_a_move(typed: &str) -> bool {
+pub fn is_a_move(typed: &str) -> bool {
     let keys = ["\x1b[", "\x1bO"].into_iter();
     let mut rest = keys.filter_map(|start| typed.strip_prefix(start));
     rest.next().is_some_and(|rest| {
@@ -327,24 +327,24 @@ fn is_a_click(report: &[u8]) -> bool {
 /// The front of an output that is no longer held: whether the cut stands between two tokens, and
 /// what the programs had switched by then.
 #[derive(Debug, Default)]
-pub(crate) struct Gone {
+pub struct Gone {
     tokens: Tokens,
     settings: Settings,
 }
 
 impl Gone {
-    pub(crate) fn is_between_tokens(&self) -> bool {
+    pub fn is_between_tokens(&self) -> bool {
         self.tokens.is_between()
     }
 
-    pub(crate) fn pass(&mut self, byte: u8) {
+    pub fn pass(&mut self, byte: u8) {
         if let Read::Sequence(sequence) = self.tokens.read(byte) {
             self.settings.follow(sequence);
         }
     }
 
     /// What brings an emptied terminal to the settings that hold at the cut.
-    pub(crate) fn settings(&self) -> Vec<u8> {
+    pub fn settings(&self) -> Vec<u8> {
         self.settings.told()
     }
 }
@@ -413,7 +413,7 @@ fn number(digits: &[u8]) -> Option<u16> {
 /// `output` without the questions in it that a terminal answers as if they were typed: drawn a
 /// second time, each would type its answer into whatever runs by then. A sequence that a question broke
 /// off goes with it: left there, it could make a new question of what follows.
-pub(crate) fn without_questions(output: impl Iterator<Item = u8>) -> Vec<u8> {
+pub fn without_questions(output: impl Iterator<Item = u8>) -> Vec<u8> {
     let mut kept = Vec::with_capacity(output.size_hint().0);
     let mut tokens = Tokens::default();
     let mut token_start = 0;

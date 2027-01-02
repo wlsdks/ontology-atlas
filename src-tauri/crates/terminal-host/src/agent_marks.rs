@@ -6,6 +6,7 @@
 //! The name in them is new for each terminal, so no text that is only shown can draw one. A program
 //! that reads this shell's arguments could, so nothing starts, is sent or ends because of a mark.
 
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::opening::Agent;
@@ -34,6 +35,7 @@ pub(crate) const PAUSED: [u8; 2] = if cfg!(target_os = "macos") {
     [148, 147]
 };
 
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct AgentMarks {
     name: Uuid,
     /// What each mark begins with: an operating system command under a number no terminal acts on.

@@ -81,6 +81,7 @@ members = [
   "crates/turn-judge",
   "crates/hook-relay",
   "crates/terminal-host",
+  "crates/held-terminals",
   "crates/standing-reasons",
   "crates/rule-versions",
   "crates/started-work",

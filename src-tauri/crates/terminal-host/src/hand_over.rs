@@ -15,6 +15,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use agent_talk::program::{FilesOfRun, Handed, StatusLineOf, TalkProgram, ToHandOver};
 use confined_files::real_path;
+#[cfg(unix)]
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::opening::{Limit, OtherRules, StatusLine, Tell, Usage};
@@ -51,9 +53,19 @@ pub(crate) const SETTINGS: &str = "ATLAS_SETTINGS";
 struct Held {
     figures: PathBuf,
     /// [`IN_USE`].
-    _locked: File,
+    locked: File,
     /// Is removed as this is dropped.
-    _folder: OwnFolder,
+    folder: OwnFolder,
+}
+
+/// What a run was handed, for the next Atlas. The lock goes beside it.
+#[cfg(unix)]
+#[derive(Serialize, Deserialize)]
+pub(crate) struct LeftToNext {
+    pub(crate) folder: PathBuf,
+    /// Another Atlas may have its hooks say other things, and then it hears nothing of this run.
+    hooks: Option<Map<String, Value>>,
+    has_line: bool,
 }
 
 pub(crate) fn files_of(run: &RuledRun) -> FilesOfRun {
@@ -186,14 +198,65 @@ impl HandedOver {
             hooks,
             held: Mutex::new(Some(Held {
                 figures,
-                _locked: locked,
-                _folder: folder,
+                locked,
+                folder,
             })),
             tell: line.map(|line| line.tell.clone()),
             since: Instant::now(),
             has_told: AtomicBool::new(false),
         };
         Ok((handed_over, variable))
+    }
+
+    /// For the next Atlas, beside the lock.
+    #[cfg(unix)]
+    pub(crate) fn to_be_left(&self) -> Option<(LeftToNext, File)> {
+        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let held = held.as_ref()?;
+        let left = LeftToNext {
+            folder: held.folder.path().to_path_buf(),
+            hooks: self.hooks.as_ref().map(|door| door.hooks().clone()),
+            has_line: self.tell.is_some(),
+        };
+        Some((left, held.locked.try_clone().ok()?))
+    }
+
+    /// The folder stays as this is dropped.
+    #[cfg(unix)]
+    pub(crate) fn stays(&self) {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(held) = held.take() {
+            held.folder.stays();
+        }
+    }
+
+    /// The run goes on from `left`. None where its folder is not the one that `locked` lies in.
+    #[cfg(unix)]
+    pub(crate) fn goes_on(
+        left: LeftToNext,
+        locked: File,
+        hear: Option<impl FnOnce(&Path) -> io::Result<HookDoor>>,
+        tell: Option<Tell>,
+    ) -> Option<Self> {
+        if !is_of_a_run(&left.folder, &locked) {
+            return None;
+        }
+        let folder = OwnFolder::of_an_earlier_atlas(left.folder);
+        let hooks = hear
+            .zip(left.hooks)
+            .and_then(|(hear, hooks)| Some((hear(folder.path()).ok()?, hooks)))
+            .and_then(|(door, hooks)| (*door.hooks() == hooks).then_some(door));
+        Some(Self {
+            hooks,
+            held: Mutex::new(Some(Held {
+                figures: folder.path().join(FIGURES),
+                locked,
+                folder,
+            })),
+            tell: tell.filter(|_| left.has_line),
+            since: Instant::now(),
+            has_told: AtomicBool::new(false),
+        })
     }
 
     fn tell(&self, held: Option<&Held>) {
@@ -231,6 +294,25 @@ impl HandedOver {
         self.tell.is_none()
             || !self.has_told.load(Ordering::Relaxed) && self.since.elapsed() > DRAWN_BY
     }
+}
+
+/// The folder is removed in the end, so it must be one that Atlas made, and `locked` the file in it.
+#[cfg(unix)]
+fn is_of_a_run(folder: &Path, locked: &File) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    let is_named_so = folder.parent() == Some(std::env::temp_dir().as_path())
+        && folder.file_name().is_some_and(|name| {
+            name.as_encoded_bytes()
+                .starts_with(FOLDER_PREFIX.as_bytes())
+        });
+    let is_a_folder = || fs::symlink_metadata(folder).is_ok_and(|entry| entry.is_dir());
+    let in_it = || fs::symlink_metadata(folder.join(IN_USE)).ok();
+    let held = locked.metadata().ok();
+    is_named_so
+        && is_a_folder()
+        && in_it()
+            .zip(held)
+            .is_some_and(|(there, held)| (there.dev(), there.ino()) == (held.dev(), held.ino()))
 }
 
 /// Removes the folders in `temporary` that a crash of Atlas left. One whose file another Atlas holds locked

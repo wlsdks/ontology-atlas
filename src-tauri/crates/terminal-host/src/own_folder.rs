@@ -2,11 +2,10 @@
 
 use std::fs::{File, OpenOptions};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Is removed as it drops.
-#[cfg(unix)]
-pub(crate) struct OwnFolder(tempfile::TempDir);
+pub(crate) struct OwnFolder(PathBuf);
 
 #[cfg(unix)]
 impl OwnFolder {
@@ -17,16 +16,19 @@ impl OwnFolder {
             .prefix(prefix)
             .permissions(Permissions::from_mode(0o700))
             .tempdir()
-            .map(Self)
+            .map(|folder| Self(folder.keep()))
     }
 
-    pub(crate) fn path(&self) -> &Path {
-        self.0.path()
+    /// One that an Atlas before this left ([`Self::stays`]).
+    pub(crate) const fn of_an_earlier_atlas(folder: PathBuf) -> Self {
+        Self(folder)
+    }
+
+    /// Leaves it to the next Atlas.
+    pub(crate) fn stays(mut self) -> PathBuf {
+        std::mem::take(&mut self.0)
     }
 }
-
-#[cfg(windows)]
-pub(crate) struct OwnFolder(std::path::PathBuf);
 
 #[cfg(windows)]
 impl OwnFolder {
@@ -37,15 +39,19 @@ impl OwnFolder {
         hook_relay::windows::make_own_folder(&folder)?;
         Ok(Self(folder))
     }
+}
 
+impl OwnFolder {
     pub(crate) fn path(&self) -> &Path {
         &self.0
     }
 }
 
-#[cfg(windows)]
 impl Drop for OwnFolder {
     fn drop(&mut self) {
+        if self.0.as_os_str().is_empty() {
+            return;
+        }
         // What a program still has open stays, and is cleared at a later start.
         let _ = std::fs::remove_dir_all(&self.0);
     }
