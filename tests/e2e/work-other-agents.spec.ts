@@ -56,6 +56,12 @@ test.describe("A task for another agent", () => {
     await expect.poll(async () => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "started_work_start").map(({ args }) => args)).toEqual([expect.stringContaining('"otherAgent":"opencode"')]);
     await expect(page.getByTestId("work-row"), "it stands in the list beside the other").toHaveCount(2);
     await expect(page.getByTestId("work-row").filter({ hasText: "OpenCode" })).toContainText("Look at its terminal");
+    await expect(page.getByTestId("work-trust")).toContainText("starts on what you wrote");
+  });
+
+  test("asks for the next words where it was opened again without any", async ({ page }) => {
+    await open(page, { task: (now) => ({ otherAgent: { id: "copilot", name: "GitHub Copilot", tellsByItself: true, opened: { at: now, hasWords: false } } }) });
+    await expect(page.getByTestId("work-trust")).toHaveText("Write what to do next in the terminal.");
   });
 
   for (const size of [NARROW, { width: 1728, height: 1085 }]) {
