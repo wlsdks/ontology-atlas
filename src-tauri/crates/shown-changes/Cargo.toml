@@ -36,7 +36,7 @@ test-git-settings = { path = "../test-git-settings", optional = true }
 
 [dev-dependencies]
 serde_json = "1.0.157"
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 # The hooks every area crate asks for, so that their tests share one build of the crates below

@@ -1,7 +1,7 @@
-use agent_talk::program::AgentProgram;
+use agent_talk::program::{AgentProgram, TalkProgram};
 use serde::Deserialize;
 
-use crate::{ClaudeCode, Codex};
+use crate::{CallsOfClaudeCode, CallsOfCodex, ClaudeCode, Codex, ReadsCalls};
 
 /// The program the page asks about, by the name it has there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -12,7 +12,28 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub fn program(self) -> &'static dyn AgentProgram {
+    /// By the word that starts it in a terminal. `None` for one that Atlas cannot read.
+    pub fn called(command: &str) -> Option<Self> {
+        let all = [Self::Claude, Self::Codex];
+        all.into_iter()
+            .find(|one| one.program().command() == command)
+    }
+
+    pub const fn calls(self) -> &'static dyn ReadsCalls {
+        match self {
+            Self::Claude => &CallsOfClaudeCode,
+            Self::Codex => &CallsOfCodex,
+        }
+    }
+
+    pub const fn program(self) -> &'static dyn AgentProgram {
+        match self {
+            Self::Claude => &ClaudeCode,
+            Self::Codex => &Codex,
+        }
+    }
+
+    pub const fn talks(self) -> &'static dyn TalkProgram {
         match self {
             Self::Claude => &ClaudeCode,
             Self::Codex => &Codex,

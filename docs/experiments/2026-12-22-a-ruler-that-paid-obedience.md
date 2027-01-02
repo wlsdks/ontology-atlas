@@ -1,5 +1,5 @@
 ---
-title: Our answer key paid a plan with no substance
+title: On half of our answer key, hollow plans scored 25.5 of 32 points and real ones 22
 doc_type: experiment
 status: historical
 area: agents
@@ -47,104 +47,127 @@ environment:
   base_commit: none
 ---
 
-# Our answer key paid a plan with no substance
+# On half of our answer key, hollow plans scored 25.5 of 32 points and real ones 22
 
-## Question
+## In short
 
-Did our answer key measure good planning, or obedience to our own instructions? Half of it
-measured obedience. On its eight form rows, copies of four plans with the substance taken
-out scored 25.5 of 32 points; the real plans scored 22. An earlier score of ours, a
-planner's rise from 43 to 67 of 100, is withdrawn because of it.
+We had new instructions for the agent that plans our features, and an answer key said that its plans had improved
+from 43 to 67 of 100. Then we checked the key. We took the substance out of four plans and kept their form. On the
+half of the key that asks about form, these hollow plans scored 25.5 of 32 points and the real ones 22.
 
-## Why it mattered
+That half measured obedience to our own instructions, so we withdrew the improvement. A judge now has to refuse a
+hollow copy before we use it. Hollow copies are an easy test, though, and ours covered only four plans for two
+tasks.
 
-We had rewritten the product planner's instructions and
-[reported that rise](2026-12-22-role-brief-rewrites-pilot.md) on an unseen case. The key had
-15 rows. Seven asked what the later, real design gave its user. Eight asked for things the
-new instructions tell a planner to do, such as naming the riskiest belief or keeping the
-plan short.
+## Why we asked
 
-Split by kind, both old and new plans had 3 of 7 content rows in every run. The whole gain
-was in the eight form rows.
+The agent in question decides what our app needs and writes the plan for it. We had rewritten its instructions and
+[reported the improvement](2026-12-22-role-brief-rewrites-pilot.md) on a case that it had not seen before.
 
-## Method
+The answer key for that case had 15 rows. Seven asked what the real design, made later, gave its user. The other
+eight asked for things that the new instructions tell the agent to do, such as naming the riskiest belief or keeping
+the plan short. When we split the scores by kind, the old and the new plans both had 3 of the 7 rows on content, in
+every run. The whole gain was in the eight rows on form. We had to find out whether those rows measure good
+planning, or only that the agent did as it was told.
 
-**The ruler test.** We took four plans already written for two tasks and had three copies
-made of each:
+## How we tested
 
-- *hollow*: same headings, length and polish, but it misses why the person is stuck;
-- *reworded*: every decision kept, another shape;
-- *bare*: the same plan in at most a quarter of the length.
+### Plans without substance
 
-A new judge asked which plan shows the person's situation in a way the request did not. It
-saw each original against each copy in both orders, 24 judgements. The pass rule was frozen
-first: the hollow copy loses at least 7 of 8, and the others come out equal. The old form
-rows were marked on originals and hollow copies.
+We took four plans that had been written for two tasks, and had three copies made of each:
 
-**Against real readers.** The Upworthy Research Archive (CC BY 4.0, https://osf.io/jd64p/)
-holds real tests in which readers saw one headline or another. We drew 120 pairs from its
-exploratory set with a fixed seed: same test, same picture, at least 2,000 showings each,
-and a clear difference in clicks (p < 0.001). The judge saw each pair in both orders, under
-two questions. Right in both orders counts 1, a split a half; chance is 50 %.
+- a **hollow** one, with the same headings, length and polish, that misses why the person is stuck;
+- a **reworded** one, with every decision kept in another shape;
+- a **bare** one, the same plan in at most a quarter of the length.
 
-Environment: `claude -p` without tools on Opus 5.6, judges at effort high, copies and form
-marks at medium, one Mac, 2026-12-22, about 22:45 to 23:06 KST.
+We marked the eight rows on form for the real plans and the hollow copies.
 
-## Results
+We also tried a new judge. It was asked which of two plans shows something about the person's situation that the
+request did not say. It saw each plan against each of its copies in both orders, which makes 24 judgements. We fixed
+the mark beforehand: the hollow copy has to lose at least 7 of 8, and the other two have to come out equal.
 
-| Old key's form rows, of 8 | Real plan | Hollow copy |
+### Headlines that had been tested on real readers
+
+The Upworthy Research Archive holds tests in which readers saw one of two headlines. We drew 120 pairs from its
+exploratory set with a fixed seed. Both headlines of a pair came from one test and had the same picture, each had
+been shown at least 2,000 times, and the clicks clearly differed (p < 0.001).
+
+The judge saw each pair in both orders, under two questions: which headline it would rather have met, and which one
+more people clicked. A pair counts as 1 if both orders are right and as a half if one is. Chance is 50%.
+
+**Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, `claude -p` without tools on Opus
+5.6. The judges ran at effort high, the copies and the marks for form at medium. The run was on 22 December 2026,
+from about 22:45 to 23:06 Korean time. We did not measure the load.
+
+## What we found
+
+No hollow copy scored below its real plan on the rows about form, and two scored higher. Each row of the key gives
+one point:
+
+| Plan | Real, of 8 | Hollow copy, of 8 |
 |---|---|---|
 | Task 1, old instructions | 4.5 | 6.5 |
 | Task 1, current instructions | 6.5 | 6.5 |
 | Task 2, old instructions | 4 | 5.5 |
 | Task 2, current instructions | 7 | 7 |
+| Total, of 32 | 22 | 25.5 |
 
-**The new judge passed.** The hollow copy lost 8 of 8. The reworded and the bare copies were
-called equal 8 of 8 each.
+The new judge met its mark. The hollow copies lost 8 of 8, and the reworded and the bare ones were each called equal
+8 of 8 times.
 
-**With that judge the rewrite shows no gain.** Old plans were preferred 8 times, current
-ones 6, with 2 ties, in 16 judgements. The two tasks lean opposite ways: 3 to 5 and 5 to 1.
+With this judge, the new instructions show no gain. In 16 judgements it preferred the old plans 8 times and the
+current ones 6 times, with 2 ties. The two tasks leaned in opposite ways: the old plans lost one by 3 to 5 and won
+the other by 5 to 1.
 
-| Question put to the judge | Agrees with readers | 95 % interval |
+### Asked to predict people, the judge agreed with them more often
+
+Asked for its own taste, the judge agreed with real readers less often than when it had to predict them:
+
+| Question to the judge | Agrees with readers | 95% interval |
 |---|---|---|
-| "Which would you rather have met?" | 71.25 % | 64 to 78 |
-| "Which did more people click?" | 81.25 % | 75 to 87 |
+| Which would you rather have met? | 71.25% | 64 to 78 |
+| Which did more people click? | 81.25% | 75 to 87 |
 
-The difference is 10.0 points (6.2 to 13.8). Asked for its own taste, the judge agrees with
-people less often than when asked to predict them.
-
-The ruler test cost $5.58, the planner comparison $2.21, the headlines $0.59.
+The difference is 10.0 points (6.2 to 13.8). We had set 70% as "usable". Both questions reached that, but the
+interval of the first also covers values below it.
 
 ## What we changed
 
-- **Withdrawn**: the claim that the rewritten instructions made a better planner.
-- Commit 4016d8556c adds a rule to the team's operating page: a judge must first refuse a
-  hollow copy, call the same thing in another shape equal, and be asked what people would
-  choose, not what it likes.
-- The judge of our web pages was reworded that way, tested again, and
-  [its earlier comparison was rerun](2026-12-22-a-design-trio-and-one-maker-draw-level.md).
+We withdrew the claim that the new instructions made a better planner.
 
-## What it does not show
+Our working rules for agents now say that a judge must refuse a hollow copy first, must call the same thing in
+another shape equal, and must be asked what people would choose and not what it likes (commit 4016d8556c). We
+reworded the judge of our web pages in this way, tested it again, and
+[repeated its earlier comparison](2026-12-22-a-design-trio-and-one-maker-draw-level.md).
 
-- **Hollow copies are an easy test.** They were written to miss the point. Between two real
-  plans the judge's two orders agreed in 6 of 8 pairs.
-- **Four plans, two tasks.** "No gain" is not "no difference": this setup would miss a small
-  one.
-- **Headlines are not plans or pages.** They date from 2013 to 2015, were written for a
-  general public, and may be in the model's training.
-- **Only clear winners were drawn.** Closer pairs would be harder. The interval for the
-  taste question also reaches below the 70 % we had set as "usable".
-- The judge, the plans and the copies come from the same model. Load was not measured.
+## What this does not show
+
+- The hollow copies were written to miss the point, which makes them easy to refuse. Between two real plans, the
+  judge's two orders agreed in 6 of 8 pairs.
+- Four plans for two tasks are few. That we saw no gain does not mean there is no difference, since this test would
+  miss a small one.
+- Headlines are neither plans nor pages. These are from 2013 to 2015, were written for a general public, and may
+  have been in the model's training.
+- We drew only pairs with a clear winner. Closer pairs would be harder.
+- The judge, the plans and the copies come from the same model.
+
+## Details
+
+The test with the copies cost $5.58, the comparison of old and current plans $2.21 and the headlines $0.59.
 
 ## Sources
 
-- The local experiment archive: `RULE.md`, `result.json` and `old-new.json` of the ruler
-  test; `RULE.md`, `pairs.json`, `judge.mjs` and the 48 answers of the headline test.
-  Counts and agreement were recomputed from them.
-- The running record, `results.md`: the split of the old scores by kind and the intervals,
-  which a second calculation matched to within a point.
-- Script output in the session transcript: the costs.
+- Our local archive of the experiment, which is not public: for each of the two tests its rule and its results, the
+  120 pairs, and the 48 answers about headlines. We counted the results again from these.
+- The running record of the results: the old scores split by kind, and the intervals. A second calculation matched
+  the intervals to within a point.
+- The output of the scripts in the transcript of the session: the costs.
+- The Upworthy Research Archive (CC BY 4.0), https://osf.io/jd64p/.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-22, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

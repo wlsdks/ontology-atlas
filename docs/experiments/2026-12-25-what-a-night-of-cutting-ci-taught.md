@@ -1,5 +1,5 @@
 ---
-title: "Nine cuts to CI, no cheaper pull request yet"
+title: Seven changes removed needless CI work, but no pull request is measurably cheaper yet
 doc_type: experiment
 status: historical
 area: gate
@@ -74,107 +74,146 @@ links:
   - docs/experiments/2026-12-24-one-pull-request-for-a-few-machine-minutes.md
 ---
 
-# Nine cuts to CI, no cheaper pull request yet
+# Seven changes removed needless CI work, but no pull request is measurably cheaper yet
 
-## Question
+## In short
 
-Where do a pull request's machine minutes on GitHub go, and can we take away those that prove nothing?
-Seven of nine pull requests merged in one night removed such work; two repaired faults met on the way.
-**No saving of these nine can be shown yet.** One version of a pull request took 12.9 machine minutes in the
-afternoon and 12.9 while the last of the nine merged, nine versions each. Too few have run since. What we learned is
-where to look: most of what we removed was not slow work, but work nobody needed or that had piled up.
+We looked for where the machine time of a pull request goes on GitHub, to take away the part that proves nothing. In
+one night we merged nine changes: seven removed such work, and two repaired faults we met on the way. We cannot show a
+saving yet. One version of a pull request took 12.9 machine minutes on average some hours before the first of them
+merged, and 12.9 while the last one did, with nine versions measured each time.
 
-## Why it mattered
+Most of what we removed was not slow. Nobody needed it, or it had piled up. Too few pull requests have run since to
+judge the effect.
 
-The target is 4.6 machine minutes for each version, `main`'s own checks included: 80 % less than the 22.9
-we had worked out for one hour of 24 December.
+## Why we asked
 
-## Method
+Every pull request to this repository starts checks on rented machines. Our target is 4.6 machine minutes for each
+version of a pull request, the checks of `main` included. That is 80% less than the 22.9 that we had worked out for
+one hour of 24 December.
 
-One night, one repository, merges from 18:58 to 20:07 UTC on 24 December. A machine minute is one job
-running for one minute, from GitHub's records. **Measured** means seen on GitHub unless a Mac is named;
-**counted** means our rule or history was asked directly; **calculated** is arithmetic on past runs.
-Causes are **shown** or **likely**.
+## How we tested
 
-## Results
+We looked for work whose result nobody used, changed it, and compared. The changes merged from 18:58 to 20:07 UTC on
+24 December 2026.
 
-**What was not needed, or had piled up**
+A machine minute is one job that runs for one minute, taken from GitHub's records. A version is one pushed state of a
+pull request. The figures below are of three kinds. **Measured** means seen on GitHub, unless a Mac is named.
+**Counted** means that we asked our own rule or history directly. **Calculated** means arithmetic on past runs.
 
-| Found | Cause (shown) | Effect of the change |
+**Environment.** GitHub's hosted machines `ubuntu-latest`, `windows-2022` and `macos-15`. The times on a Mac come from
+one busy Apple M5 Pro (18 cores, 64 GB) with macOS 27.3, Rust 1.100.1, Node.js® 24.16.0 and pnpm 10.34.9. The agents
+ran on `claude-opus-5-6`. The load of the Mac was not recorded.
+
+## What we found
+
+### The mean has not moved
+
+The target of 4.6 is not met. The mean is still 12.9, and that leaves out the checks of `main`, which the target
+includes. The large fall came before this night:
+
+| Runs started (UTC) | Versions | Machine minutes a version, mean |
 |---|---|---|
-| A change to one Rust crate selected 22.8 of 52 on average | A comment naming a folder counted as a dependency, and what only tests need spread to everything above | Counted: 7.3. Calculated: 65 s of tests, not 129, per Rust merge (#5201) |
-| One cache entry grew from 1.47 to 3.64 GB in ten days; the store was over its 10 GB | Each new build setting left the old libraries inside | Two caches dropped. Calculated: about 8 machine minutes less over four runs (#5200) |
-| 38 of our crates compiled again, 99 and 131 s | The cache leaves our own crates out, and a checkout dates every file as new | On one Mac: 11 s, not 56 and 65; 55, not 78, for a crate most others use (#5199) |
-| 166 commits in 36 hours changed one generated list | Every improvement added a line | List removed; a command prints it (#5192) |
-| Tests far from a change ran each time | Many screens share one file | Calculated: 3,953 s of tests, not 5,419, over eight pull requests (#5188) |
-| Tests that only read our Rust sources compiled each time | They lived beside the code | On one Mac: 9 s of processor time, not 80 (#5193) |
-| Map tests asked 820 of 2,326 layout questions twice | No answer was kept | Measured on a Mac: 1,506 starts. Calculated: 36 of 1,605 s (#5187) |
+| 22 December to noon on 24 December | 81 | 78.2 |
+| 24 December, 14:19 to 15:21 | 9 | 12.9 |
+| 24 December, 17:00 to 19:28 | 41 | 12.8 |
+| 24 December, 19:28 to 20:15 | 9, four of them ours | 12.9 |
 
-**Two small faults made one large one.** Ignoring comments alone brings the 22.8 crates to 7.8, the
-test rule alone to 7.9. Together the faults closed a loop: a change to any of 28 crates selected at least
-39. But the pull request that led us there still selects 38, not 42, because 35 crates do use the one it
-changed. What it loses is the slowest tests, those of the map's layout.
+The separate security scan is left out of every row. The first row covers five windows, whose means lie between 69 and
+115. The pull requests differ in size, so the last three rows show neither a gain nor that there is none.
 
-**The large fall came before this night.** From 22 December to noon UTC on 24 December a version took 78.2
-machine minutes on average (81 versions in five windows, whose means lie between 69 and 115). Since that
-afternoon it takes 13. Most of it is the Windows and macOS Rust jobs, which left pull requests that day: an
-earlier count gave them 45 of 71 minutes a version. They run on `main` instead, so part of the work moved
-and did not end.
+Most of the large fall is the Rust jobs on Windows and macOS, which left pull requests that day. An earlier count gave
+them 45 of 71 minutes a version. They run on `main` instead, so part of that work moved and did not end.
 
-**Since then the mean has not moved.** Runs started from 14:19 to 15:21 UTC took 12.9 machine minutes a
-version (9 versions), from 17:00 to 19:28 12.8 (41), and from 19:28 to 20:15 12.9 (9, four of them ours).
-The separate security scan is left out of every one of these figures. Versions differ in size, so this shows neither a gain nor its absence.
-An earlier note set 22.9 against 12.9. That was wrong: the 22.9 also held `main`'s checks and the scan. The
-final versions of the nine cost 80.9 machine minutes themselves.
+The nine changes cost machine time themselves: 80.9 minutes for their final versions.
 
-**Withdrawn**
+### What nobody needed, or had piled up
 
-- The test rule saves 27 %, not the 56 % first noted. The first sum left out tests that show a changed text.
-- Imports of types alone do not start a third of the tests. Our reader had missed some data files; planned
-  and executed tests agree.
-- ARM machines are not a third faster. Three runs each gave 34 %, six gave 22 %. Likely: two
-  of the first three had a faster chip.
+Our data show the cause in each row. The last column says how we know the effect, in the three kinds named above:
 
-**Dropped after measuring**
+| What we found | Cause | Effect of the change |
+|---|---|---|
+| A change to one Rust package (a crate) selected 22.8 of 52 for testing, on average | A comment that named a folder counted as a dependency. What only tests need spread to everything above | Counted: 7.3. Calculated: 65 s of tests, not 129, for each merge with Rust (#5201) |
+| One cache entry grew from 1.47 to 3.64 GB in ten days, and the store that GitHub keeps for all our caches was over its 10 GB | Each new build setting left the old libraries inside | Two caches dropped. Calculated: about 8 machine minutes less over four runs (#5200) |
+| 38 of our crates compiled again, in 99 s for one pull request and 131 s for another | The cache leaves our own crates out, and a checkout dates every file as new | On one Mac, after a change to one crate: 11 s instead of 56, and for another crate 11 s instead of 65. For a crate that most others use: 55 s instead of 78 (#5199) |
+| 166 commits in 36 hours changed one generated list | Every improvement added a line to it | The list is gone, and a command prints it (#5192) |
+| Tests that reach the changed file only through several other files ran each time | Many screens share one file | Calculated: 3,953 s of tests, not 5,419, over eight pull requests (#5188) |
+| Tests that only read our Rust source files were compiled each time | They stood beside the code | On one Mac: 9 s of processor time, not 80 (#5193) |
+| The tests of the map asked 820 of 2,326 layout questions twice | No answer was kept | Measured on a Mac: 1,506 program starts instead of 2,326. Calculated: 36 of 1,605 s less (#5187) |
 
-- Keeping passed tests between versions: 21 of 275 minutes, because shared files change too often.
-- Keeping compiled crates for the Rust test job: it would still compile the crates it tests, about half.
-- Building helper programs on `main` after each merge: our two estimates of the gain disagree.
+### Two small faults had made one large one
 
-**Examined and kept.** One step runs each changed test three times. It took 57 machine minutes over 73
-runs. Our note said that in 8 runs nothing else failed, and counted 5 faults. The logs say 6 runs: in two,
-another machine was red as well. Of the 5, two were unsteady tests and one a steady fault. One was the
-step's own time limit, and one the ordinary tests had found too. It stays, on thinner evidence than we
-thought.
+The first row shows how such work comes about. When we only ignored comments, a change selected 7.8 crates on average
+instead of 22.8. When we repaired only the rule about tests, it selected 7.9. Together the two faults had closed a
+loop, and a change to any of 28 crates selected at least 39.
 
-**What went wrong.** `main` was red for 19 minutes on a test that fails by chance. The test was right: the
-button that replaces a text for good kept the focus meant for Cancel (#5195). And a script stood broken on
-`main`, because it names a module as text, which no import shows (#5191).
+The pull request that led us there gained less. It had selected 42 crates and still selects 38, because 35 crates do
+use the one it changed. What it no longer runs are the slowest tests, those of the map's layout.
 
 ## What we changed
 
-All nine are merged. The questions this night suggests for any check:
+All nine changes are merged. This night suggests three questions for any check:
 
 1. Which input made this run, and can that input change the result?
 2. What does this store keep that nothing uses?
 3. Is this figure compared with one that counts the same things?
 
-## What it does not show
+## What this does not show
 
-- **A saving on ordinary pull requests.** Neither #5199 nor #5201 has been seen on one. `main` saved the
-  first compiled crates, 76 MB, at 20:12 UTC; no pull request had used them.
-- **Safety.** The test rule missed none of 21 past faults, which still allows about one in seven.
-  `pnpm main:health` shows a red `main`; two such faults in 14 days are accepted, a third ends the rule.
-- **Steady figures.** Those from the Mac come from one busy machine; #5193 was run once.
-- **What the full store cost others.** Not known. `gh cache list` shows whether entries grow again.
-- **A neutral eye.** The agents that built this also measured it.
+- It shows no saving on ordinary pull requests. We have not seen #5199 or #5201 at work on one. `main` saved the first
+  compiled crates, 76 MB, at 20:12 UTC, and no pull request had used them yet.
+- The rule that leaves out those distant tests (#5188) may miss a fault. It missed none of 21 past ones, which still
+  allows about one in seven. `pnpm main:health` shows a red `main`. We accept two such faults in 14 days, and a third
+  ends the rule.
+- The times from the Mac come from one busy machine, and #5193 was run once.
+- We do not know what the full store had cost other runs. `gh cache list` shows whether the entries grow again.
+- The agents that built these changes also measured them.
+
+## Details
+
+**Figures we had to take back**
+
+- We had compared 22.9 with 12.9 machine minutes. That was wrong, because the 22.9 also held the checks of `main` and
+  the security scan.
+- The rule about distant tests saves 27%, not the 56% we first noted. The first sum had left out tests that show a
+  changed text.
+- We had noted that a third of the tests are started by imports of types alone. They are not. Our reader had missed
+  some data files, and the planned and the executed tests agree.
+- ARM machines are not a third faster. Three runs each gave 34%, and six gave 22%. Likely, two of the first three had
+  a faster chip.
+
+**Ideas dropped after measuring**
+
+- Keeping the results of passed tests between versions would save 21 of 275 minutes, because shared files change too
+  often.
+- Keeping compiled crates for the job that tests Rust would not spare it the crates it tests, about half of them.
+- Building helper programs on `main` after each merge: our two estimates of the gain disagree.
+
+**A step we kept.** One step runs each changed test three times. It took 57 machine minutes over 73 runs. Our note said
+that in 8 runs nothing else had failed, and it counted 5 faults. The logs say 6 runs, since in two of them another
+machine was red as well. Of the 5 faults, two were unsteady tests and one was a steady fault. One was the time limit
+of the step itself, and one had been found by the ordinary tests too. We keep the step, on thinner evidence than we
+had thought.
+
+**What went wrong that night.** `main` was red for 19 minutes on a test that fails by chance. The test was right: the
+button that replaces a text for good kept the focus that was meant for Cancel (#5195). And a script stood broken on
+`main`, because it names a module as text, which no import shows (#5191).
 
 ## Sources
 
-The nine pull requests; the lead agent's notes and scripts of the night; GitHub's job records, read again
-for this post at 20:20 UTC; the crate rule before and after #5201, run on the merged tree (its author
-counted 7.1 on the branch); logs of the eight red runs; `main`'s run 51658822371.
+- The nine pull requests: #5187, #5188, #5191, #5192, #5193, #5195, #5199, #5200 and #5201.
+- GitHub's job records, read again for the first version of this post at 20:20 UTC, the logs of the eight red runs,
+  and run 51658822371 of `main`.
+- The rule that selects crates, before and after #5201, run on the merged code. Its author had counted 7.1 on the
+  branch.
+- The notes and scripts of the agent that led the night. They are not public.
 
-Written with AI agents; not reviewed by the maintainer before it was committed.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT.
+This post describes our code and our ways of working as they were on 2026-12-25, except where it names a later day.
+
+The maintainer did not review the first version before it was committed.
+
+Text CC BY 4.0; code MIT. Node.js® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

@@ -746,6 +746,52 @@ mod tests {
     }
 
     #[test]
+    fn chats_end_with_the_projects_of_a_picked_folder_also_in_the_app_s_own() {
+        for (is_own, has_a_row) in [(false, false), (false, true), (true, false), (true, true)] {
+            let folder = TestFolder::plain("chosen-projects-chats");
+            let _scope = grants_of(&folder);
+            let [map, code, inside] =
+                ["map", "dev/shop/api", "dev/shop/atlas"].map(|name| folder.join(name));
+            for made in [&map.join(".ontology-atlas"), &code, &inside] {
+                std::fs::create_dir_all(made).unwrap();
+            }
+            let binding = serde_json::json!({ "contractVersion": 1, "bindings": [{
+                "projectSlug": "shop", "sourceId": "any", "rootPath": code, "kind": "folder",
+                "boundAt": "2026-12-24T00:00:00.000Z",
+            }] });
+            let kept = map.join(".ontology-atlas/project-sources.json");
+            std::fs::write(kept, binding.to_string()).unwrap();
+            picked_alone(&map);
+            if is_own {
+                crate::grants::grant_app_container(&folder.join("dev"));
+            }
+            let desk = opened(&folder);
+            let since = || {
+                crate::FoldersInUse::since(
+                    crate::ListMoment::now(),
+                    &map,
+                    crate::code_read_by(&map),
+                )
+            };
+            let (on_map, in_code) = (
+                since(),
+                crate::FoldersInUse::since(crate::ListMoment::now(), &code, None),
+            );
+            let rows: &[&str] = if has_a_row {
+                &["map", "dev", "dev/shop/atlas"]
+            } else {
+                &["map", "dev"]
+            };
+            let told = told_and_taken(&folder, &desk, rows, "dev");
+            let field = if is_own { "pausedMaps" } else { "maps" };
+            let named = told["removals"][0][field].as_array().unwrap();
+            assert!(named.contains(&serde_json::json!(map)), "{is_own} {told}");
+            assert!(on_map.one_left_the_list() && in_code.one_left_the_list());
+            assert!(since().off_the_list().is_some(), "{is_own} {has_a_row}");
+        }
+    }
+
+    #[test]
     fn a_project_that_its_folder_has_open_is_told_to_lose_nothing_with_its_own_row() {
         let folder = TestFolder::plain("chosen-projects-told-own");
         let scope = grants_of(&folder);
@@ -756,7 +802,7 @@ mod tests {
         let told = told_and_taken(&folder, &desk, &["dev", "dev/shop/atlas"], "dev/shop/atlas");
         assert_eq!(
             told["removals"][0],
-            serde_json::json!({ "maps": [], "codeFolders": [], "unchecked": false })
+            serde_json::json!({ "maps": [], "pausedMaps": [], "codeFolders": [], "unchecked": false })
         );
         drop(scope);
         let _next = launch(&folder);

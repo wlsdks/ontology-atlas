@@ -20,7 +20,7 @@ doctest = false
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 test-git-settings = { path = "../test-git-settings" }
 
 [lints]

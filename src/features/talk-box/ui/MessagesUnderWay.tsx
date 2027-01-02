@@ -60,14 +60,14 @@ function Words({ isOfWork, ...words }: { isOfWork: boolean; isTitle: boolean; cl
 }
 
 /** What was written here and not said back yet, at the end of the conversation. */
-export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE, program = 'claude-code', isOfWork = false }: {
+export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE, program, isOfWork = false }: {
   box: Pick<TalkBoxHandle, 'state' | 'openTerminal'>;
   view: Pick<TalkView, 'sending' | 'stands'>;
   /** The message whose row the conversation draws already; only what went wrong with it is said here. */
   rowOf?: string | null;
   /** What the agent has and takes up once its turn is over, first first, where the conversation has no row for it. */
   waiting?: readonly { id: string; text: string }[];
-  program?: TalkProgramId;
+  program: TalkProgramId;
   /** Drawn as the conversation of a task draws what the person said. */
   isOfWork?: boolean;
 }) {

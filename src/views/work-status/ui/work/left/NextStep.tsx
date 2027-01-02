@@ -48,7 +48,7 @@ export interface NextStepProps {
 /** What is left to do in the worktree of a task, and the press that has its agent do it. A merge changes what others work on, so it asks once more. */
 export function NextStep({ form = 'card', task, tree, base, isAtRest, isAsked, isElsewhere, onContinue, isNext, nowMs }: NextStepProps) {
   const t = useTranslations('workStatus.left');
-  const troubleWords = useTroubleWords();
+  const troubleWords = useTroubleWords(task.program);
   const asked = useSyncExternalStore(askedSteps.subscribe, askedSteps.read)[task.id];
   const [confirms, setConfirms] = useState<string | null>(null);
   const card = useRef<HTMLElement>(null);

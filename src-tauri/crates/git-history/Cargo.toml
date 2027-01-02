@@ -49,7 +49,7 @@ rustix = { version = "1", default-features = false, features = ["std", "fs", "pr
 [dev-dependencies]
 tauri = { version = "2.13.1", default-features = false, features = ["test"] }
 project-source = { path = "../project-source" }
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 ts-rs = "12.0.1"

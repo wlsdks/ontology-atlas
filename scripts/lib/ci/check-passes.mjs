@@ -79,6 +79,8 @@ const CHECKOUT_PATH = /\bprocess\.cwd\(\)(?:,\s*"([^"]+)")?/g;
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.mjs', '.js', '.cjs', '.jsx', '.json'];
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*|\bvi\.(?:mock|doMock|importActual|importMock)\(\s*|\bexport\s*\*\s*from\s*)(['"])([^'"\s]+)\1|^\s*import\s*(['"])([^'"\s]+)\3/gm;
+/** A file's text without the imports it holds inside a string, as a test that shows code to the page has. */
+const withoutQuotedCode = (source) => source.replace(/"(?:[^"\\\n]|\\.)*"/g, (text) => (/\b(?:from|import)\s*\(?\s*'/.test(text) ? '""' : text));
 /** Whole comment lines only: a comment that names an API keeps the closure unbounded, never the reverse. */
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*).*$/gm;
 
@@ -201,7 +203,7 @@ function escapesImports(from, source) {
 function readModule(root, from, aliases) {
   const source = readFileSync(join(root, from), 'utf8').replace(COMMENT_LINE, ' ');
   const targets = [];
-  for (const match of source.matchAll(SPECIFIER)) {
+  for (const match of withoutQuotedCode(source).matchAll(SPECIFIER)) {
     const { bare, target } = resolveSpecifier(root, from, match[2] ?? match[4], aliases);
     if (bare) continue;
     if (!target) return { escapes: escapesImports(from, source), targets: null };

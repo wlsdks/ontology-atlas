@@ -168,6 +168,13 @@ describe('stepKey', () => {
 });
 
 describe('boundedClosure', () => {
+  it('follows the imports of a file, not the ones in a string it holds', () => {
+    const files = { ...BASE, 'src/shows.ts': "const shown = \"import { gone } from './gone';\"; import \"./a\"; import { b } from './fs';\nshown;\n" };
+    fixture(files, (root) => {
+      assert.deepEqual(boundedClosure(['src/shows.ts'], { root, checkEscapes: false }), { bounded: true, files: ['src/a.ts', 'src/fs.ts', 'src/shows.ts'] });
+    });
+  });
+
   it('follows relative and aliased imports', () => fixture(BASE, (root) => {
     assert.deepEqual(boundedClosure(['src/a.test.ts'], { root }), { bounded: true, files: ['src/a.test.ts', 'src/a.ts'] });
   }));

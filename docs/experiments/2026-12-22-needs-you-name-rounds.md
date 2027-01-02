@@ -1,5 +1,5 @@
 ---
-title: The name that won 24 of 48 votes did not ship
+title: A label won 24 of 48 votes from AI readers, but our own word rules had already banned it
 doc_type: experiment
 status: historical
 area: naming
@@ -53,107 +53,128 @@ environment:
   base_commit: "36780881cfb614fd49532e4ba5bda5d9ad7cdb33"
 ---
 
-## Question
+# A label won 24 of 48 votes from AI readers, but our own word rules had already banned it
 
-What should the screen that gathers everything waiting for the person be
-called, in place of Needs input? In English, **Needs you**: 20 of 24 votes,
-against 1 for Needs input. In Korean, "needs checking" won 24 of 48 votes and
-still did not ship; the runner-up, "my turn" (13 of 48), did. All 470 readers
-were model runs, not people.
+## In short
 
-## Why it mattered
+We needed a new name for the screen of our app that gathers everything waiting for the person, called "Needs input"
+until then. We let AI readers choose, in four rounds of tests. English was clear: "Needs you" took 20 of 24 votes and
+the old name 1. In Korean, a label meaning "needs checking" won with 24 of 48 votes, and only afterwards did we notice
+that our own word rules forbid it. We shipped the runner-up, "my turn", which had 13.
 
-The owner read the tile's Korean label, a literal "input needed", in the
-installed app and asked what it was.
+Next time the candidates go through the word rules before any reader sees them. All 470 readers were runs of one
+model, so the votes do not say what people would choose.
 
-## Method
+## Why we asked
 
-Each reader was a fresh `claude -p --model sonnet --tools "" --setting-sources ""`
-from an empty folder. Korean labels appear here as English glosses.
+The maintainer read a Korean label in the side menu of our installed app, a literal "input needed", and asked what it
+was. It leads to the one screen that shows when an AI agent waits for an answer or proposes something. The app,
+Ontology Atlas, runs on the desktop and lets people and agents keep one map of a codebase.
+
+## How we tested
+
+Each reader was a new run of Claude Sonnet that knew nothing about the app: no tools, no settings, started in an empty
+folder. The Korean labels appear here as English translations. We tried 25 names in four rounds:
 
 | Round | Runs | Languages | What the readers did |
 |---|---|---|---|
-| 1 | 126 | Korean, English, Japanese, Chinese | Read a text rail; chose the label's meaning from four options and a first click for six tasks |
-| 2 | 168 | the same four | 120 chose a bare label's meaning; 48 voted for the most natural and the oddest name |
-| 3 | 68 | Korean | A person's card replaced the tool's own system prompt; 56 answered open questions, 12 voted |
-| 4 | 108 | Korean, English | Matching cards, new Korean candidates; 72 open answers, 36 votes |
+| 1 | 126 | Korean, English, Japanese, Chinese | Read the side menu as text, chose the label's meaning from four options, and said where they would click first for six tasks |
+| 2 | 168 | The same four | 120 chose the meaning of a label shown alone; 48 voted for the most natural and the oddest name |
+| 3 | 68 | Korean | Answered as a person we described: 56 to open questions, 12 with a vote |
+| 4 | 108 | Korean, English | The same, with new Korean candidates: 72 to open questions, 36 with a vote |
 
-The cards were a developer who has never used an AI agent and an office
-worker. Rounds 2 to 4, and their rules, were added after seeing earlier
-results, which gives a favourite more chances to win. Round 4's rule: a Korean
-challenger replaces "my turn" if its best-minus-worst score leads by 4 of 24.
+The persons were a developer who has never used an AI agent and an office worker. In rounds 3 and 4 that description
+replaced the system prompt that the command-line tool sends by itself.
 
-Environment: one Mac, versions read later that day; load, exact Sonnet version
-and cost not recorded.
+We added rounds 2 to 4, and their rules, after seeing earlier results, and that gives a favourite more chances to win.
+The rule for round 4 was that a new Korean candidate replaces "my turn" if its score, best votes minus worst votes,
+leads by 4 of 24.
 
-## Results
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.3, Claude Code (`claude -p --model sonnet`). The versions were
+read later that day. Other posts of the same day name an M5 Pro with an older macOS, and our record does not say
+whether that was a second computer. The load, the exact Sonnet version and the cost were not recorded.
 
-**Rounds 1 and 2 hit a ceiling.** In round 1 every label but the Korean
-"to-do" met the bars, "input needed" included. In round 2 all 120 bare-label
-readers chose "someone waits for me". Seven of those answers named an AI, an
-agent or Claude, which that prompt never mentioned: the tool's own system
-prompt, the likely source, had leaked the setting.
+## What we found
 
-**Labels separated only under a person's card, with open questions.** Both
-changed at once, so the runs cannot say which did it.
+### The Korean winner changed with the other names on the list
 
-| Korean label | Main misreading | Named Review as confusing |
+"Needs checking" led by 14 in the last round, well over the 4 that our rule asked for. In the two rounds before it,
+"my turn" had been ahead and then almost level. Each cell gives the votes for best name, then those for worst. Added
+up, "needs checking" has 24 of the 48 best votes and "my turn" 13:
+
+| Best votes / worst votes | Needs checking | My turn |
+|---|---|---|
+| Round 2: 12 votes, 8 names | 4 / 0 | 7 / 0 |
+| Round 3: 12 votes, 7 names | 6 / 0 | 6 / 1 |
+| Round 4: 24 votes, 6 names | 14 / 0 | 0 / 0, and 15 second places |
+
+Between rounds 3 and 4 only the candidates changed. Between rounds 2 and 3 the prompt changed as well.
+
+### What readers took the labels for
+
+All 8 readers of the old label, "input needed", thought of an empty field or of typing when they were asked openly,
+while the screen holds whatever waits for the person. The two new ones were misread too, and both were confused with
+Review, another page of the app. The figures count readers, of the 8 or 16 who were asked about a label:
+
+| Korean label | Most common misreading | Named Review as confusing |
 |---|---|---|
 | Input needed (old) | An empty field or typing, 8 of 8 | 6 of 8 |
 | Needs checking | Perhaps an error or a notice, 7 of 16 | 16 of 16 |
 | My turn | A queue ticket or a game, 11 of 16 | 15 of 16 |
 
-**The Korean winner flipped with the candidate set.** Best / worst votes:
+Rounds 1 and 2 had shown almost none of this. In round 1 every label except a Korean "to-do" passed the marks we had
+set, "input needed" among them. In round 2 all 120 readers of a label shown alone chose the meaning "someone waits for
+me". Seven of them named an AI, an agent or Claude, which our prompt never mentioned. The likely source is the tool's
+own system prompt.
 
-| Vote | Needs checking | My turn |
-|---|---|---|
-| Round 2, 12 votes, 8 names | 4 / 0 | 7 / 0 |
-| Round 3, 12 votes, 7 names | 6 / 0 | 6 / 1 |
-| Round 4, 24 votes, 6 names | 14 / 0 | 0 / 0 (15 second places) |
+The labels came apart only when the readers answered as a described person and in their own words. Both changes came
+in the same round, so we cannot say which of them did it.
 
-Between rounds 3 and 4 only the candidates changed; between 2 and 3 the prompt
-did too.
+### English was steadier
 
-**English was steadier.** Needs you took 12 of 12 best votes in round 2 and 8
-of 12 in round 4; Needs input took 0 and 1, and 9 of 24 worst votes. In round
-1, 0 of 6 readers opened Needs input to decide on a proposed memory note, and
-6 of 6 opened Needs you.
+"Needs you" took 12 of 12 best votes in round 2 and 8 of 12 in round 4. "Needs input" took 0 and 1, and 9 of 24 worst
+votes. The task in round 1 shows the difference: asked where they would decide on a note that an agent wants to
+remember, 0 of 6 readers opened "Needs input" and 6 of 6 opened "Needs you".
 
 ## What we changed
 
-- **English reads Needs you.** Japanese and Chinese read "waiting for a check"
-  and "waiting for you to decide" (decision 6dbe4b61).
-- **Korean reads "my turn", against round 4's own rule.** A vocabulary gate
-  from 2026-12-20 (pull request 4818) bans "needs checking" as a label because
-  it blurs with review. The rounds never checked their candidates against it,
-  though 16 of 16 open answers had raised the same confusion.
-- **The title bar keeps its sentence saying what waits**, since neither label
-  settled the doubt about Review.
+The English label is now "Needs you". The Japanese label now means "waiting for a check" and the Chinese one "waiting
+for you to decide" (decision 6dbe4b61).
 
-Next time, check candidates against the gate before any reader runs, and
-replace the tool's system prompt from round 1.
+The Korean label is "my turn", against the rule of round 4. An automated check of the app's words, in force since
+2026-12-20 (pull request 4818), bans "needs checking" as a label because it blurs with review. We had never held our
+candidates against it. The readers had warned us too: 16 of 16 open answers named the same confusion.
 
-## What it does not show
+The screen also keeps the sentence in its title bar that says what waits, since neither Korean label settled the doubt
+about Review. In the next test of names we will replace the tool's system prompt from the first round.
 
-- No person but the owner has read these names. Repeated runs of one model are
-  not independent people; the counts compare labels, not failure rates.
-- "My turn" is no clear winner: it lost the last vote and raised the Review
-  doubt almost as often.
-- The cards did not fully hide the setting. The developer's card itself says
-  "AI agent"; 50 of 104 Korean open answers named an AI or an agent, 47 of them
-  under that card.
-- Asking what was odd, with Review in the same menu, invites that complaint.
-- Japanese and Chinese had 12 votes each and no card; the Chinese lead was
-  7 to 5.
+## What this does not show
+
+- The votes do not show what people think. The maintainer is the only person who has read these names. Repeated runs
+  of one model are not independent people, so the counts compare labels and are no failure rates.
+- "My turn" is no clear winner. It lost the last vote and raised the doubt about Review almost as often as the winner
+  did.
+- The readers did not answer without a hint. The developer's description itself says "AI agent". Of 104 open answers
+  in Korean, 50 named an AI or an agent, and 47 of those came from readers with that description.
+- The confusion with Review may be weaker than it looks. We asked what was odd and showed Review in the same menu,
+  which invites that answer.
+- Which label is best in Japanese and Chinese stays open. Each language had only 12 votes and no described person, and
+  the lead in Chinese was 7 to 5.
 
 ## Sources
 
-- The 470 raw answers, run scripts and rule file, in the session's working
-  folder, not kept; counts were rechecked against them.
-- The content-designer's notes, same place. They split round 2 as 96 and 72;
-  the raw file holds 120 and 48, used here.
-- Decisions 6dbe4b61 and 3c3c2560; the gate's change, pull request 4818.
+- The 470 raw answers, the scripts and the file of rules. They lay in the session's working folder and were not kept.
+  Before that, we checked the counts against them.
+- The notes of the agent that chooses the app's words, from the same folder. They split round 2 into 96 and 72 runs.
+  The raw file holds 120 and 48, which we used here.
+- Decisions 6dbe4b61 and 3c3c2560, and pull request 4818 for the check of words.
+- Two earlier tests of these labels: [the order in the side menu](2026-12-20-needs-input-rail-order-check.md) and
+  [the name of the page with running agents](2026-12-21-running-tile-name-test.md).
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-22, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

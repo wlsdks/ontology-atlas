@@ -724,6 +724,8 @@ fn a_rename_the_disk_folds_does_not_make_copies_gone() {
 
 #[test]
 fn names_that_meet_at_one_copy_path_never_replace_each_other() {
+    #[cfg(not(windows))]
+    tempfile::allow_names_windows_cannot_have();
     let _turn = take_drop_turn();
     let (_temp, vault, root) = note_vault_fixture("note-vault-trimmed-names");
     let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);

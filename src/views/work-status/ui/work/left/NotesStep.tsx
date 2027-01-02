@@ -16,10 +16,10 @@ import type { NotesSend } from './use-notes-send';
 const FADES_IN = 'animate-[panelCrossfadeIn_var(--motion-fast)_var(--motion-ease)_both] motion-reduce:animate-none';
 
 /** The notes that wait for the press that sends them, in the place of the next step, and after it that they went. `null` where neither is so. */
-export function NotesStep({ form = 'card', notes: { notes, text, stands, send, copied: wasCopied, clear, isSending, sentCount, trouble }, isAtWork, isAsked }: { form?: 'card' | 'row'; notes: NotesSend; isAtWork: boolean; isAsked: boolean }) {
+export function NotesStep({ form = 'card', notes: { notes, text, stands, send, copied: wasCopied, clear, isSending, sentCount, trouble }, isAtWork, isAsked, program }: { form?: 'card' | 'row'; program: string; notes: NotesSend; isAtWork: boolean; isAsked: boolean }) {
   const t = useTranslations('workStatus.startWork.notes');
   const left = useTranslations('workStatus.left');
-  const troubleWords = useTroubleWords();
+  const troubleWords = useTroubleWords(program);
   const [isShown, setIsShown] = useState(false);
   const { state: copied, copy } = useCopyFeedback();
   const { ref: buttons, press } = useAnswerGuard(stands);

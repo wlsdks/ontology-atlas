@@ -57,7 +57,8 @@ and dropped for a reason worth knowing, has one living file in
 `docs/improvements/`. The same change adds or updates it, with real
 measurements (`docs/improvements/README.md`).
 
-Experiment posts in `docs/experiments/` are permanent the same way: never
-delete, rename or rewrite one; the only edit is an appended dated `Follow-up`
-line linking a newer post (`docs/experiments/README.md`). `pnpm decisions:check`
+What an experiment post in `docs/experiments/` measured is permanent: never
+delete or rename one or change a figure. An edit appends a dated `Follow-up`,
+or rewords the text under a dated `Reworded` or `Correction` line, by the
+template and table in `docs/experiments/README.md`. `pnpm decisions:check`
 enforces it against the branch base.

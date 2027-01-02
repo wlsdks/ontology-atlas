@@ -51,6 +51,7 @@ describe('a crate\'s key', () => {
     })) assert.deepEqual(changed(first, keysOf(root, options)), every, name);
     assert.deepEqual(changed(first, keysOf(root, { env: { USER_MODE: '1' } })), ['user'], 'a variable one crate reads');
     assert.deepEqual(changed(first, keysOf(root, { env: { CARGO_TARGET_DIR: '/elsewhere' } })), [], 'where the build lands');
+    assert.deepEqual(changed(first, keysOf(root, { env: { CARGO_MAKEFLAGS: '-j6 --jobserver-auth=fifo:/pool' } })), [], 'who it shares its jobs with');
   }));
 
   it('is narrow for a declared climb, and the whole tree again once the file climbs elsewhere', () => checkout(({ root, write, restore }) => {

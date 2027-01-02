@@ -271,6 +271,7 @@ fn a_summary_older_than_a_shallow_clone_is_named_as_not_told() {
 #[cfg(unix)]
 #[test]
 fn a_vault_git_cannot_name_is_not_checked_rather_than_judged_by_the_repository_top() {
+    test_folder::allow_names_windows_cannot_have();
     let slug = "domains/sample";
     let timeline: Vec<Value> = serde_json::from_str(
         r#"[

@@ -491,6 +491,7 @@ fn push_only_refuses_commands_from_repository_config_includes() {
 #[test]
 fn push_only_refuses_repository_remote_helper_path() {
     use std::os::unix::fs::PermissionsExt;
+    tempfile::allow_names_windows_cannot_have();
     let scratch = Scratch::new("push-local-remote-helper");
     scratch.add_origin();
     scratch.git(&["push", "-q", "-u", "origin", "main"]);

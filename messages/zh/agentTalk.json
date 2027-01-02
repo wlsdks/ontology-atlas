@@ -451,6 +451,8 @@
   "notice": {
     "turnFailed": "回答在完成前失败了。这里是收到的全部内容。",
     "turnFailedBeforeAnswer": "回答还没开始就失败了，没有收到任何内容。",
+    "turnFolderLeft": "此文件夹或其连接的代码文件夹已从列表中移除，因此 Atlas 在回答完成前结束了智能体。这里是收到的全部内容。",
+    "turnFolderLeftBeforeAnswer": "此文件夹或其连接的代码文件夹已从列表中移除，因此 Atlas 结束了智能体。回答还没开始，没有收到任何内容。",
     "turnWithoutModel": "此账号没有该模型，因此没有回答。",
     "turnCutOff": "回答在完成前中断了。这里是收到的全部内容。",
     "modeMoved": "智能体把此对话{known, select, yes {从“{from}”} other {}}切换到了“{mode}”，该模式会不经询问直接接受文件编辑。",

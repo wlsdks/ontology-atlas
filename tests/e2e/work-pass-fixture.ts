@@ -43,7 +43,7 @@ export async function openAnswer(page: Page, { locale = "en", width = 1440, heig
   const company: StartedTask["account"] = { id: "company", name: names.work, folder: "/Users/dana/.claude-company", folderIsThere: true, conversation: "there" } as StartedTask["account"];
   const patches: Partial<Record<Kind, Partial<StartedTask>>> = {
     works: { account: company },
-    ended: { terminals: [{ id: `terminal-${pidOf("ended")}`, kind: "claude", isRunning: false, agent: { is: "ended" } as never }], canContinue: true },
+    ended: { terminals: [{ id: `terminal-${pidOf("ended")}`, kind: "agent", isRunning: false, agent: { is: "ended" } as never }], canContinue: true },
     codex: { terminals: [{ id: `terminal-${pidOf("codex")}`, kind: "shell", isRunning: true, agent: null }], isWithoutAgent: true },
     other: { repository: `${REPO_ROOT}-other` },
   };

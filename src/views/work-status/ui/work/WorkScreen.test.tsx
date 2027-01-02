@@ -16,6 +16,7 @@ import type { WorktreeActivity, WorktreeRow } from '@/shared/lib/work-status/tau
 
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 
+import { withProgram } from '@/shared/lib/started-work/with-program.fixture';
 import en from '../../../../../messages/en.json';
 import type { Monitor } from '@/widgets/work-monitor';
 import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
@@ -59,7 +60,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (or
 // The map's places have their own tests.
 vi.mock('./start-place', () => ({ PlaceChoice: () => null, PlaceMeeting: () => null }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
-const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null as RowStanding | null, hears: 'unread' as Hearing }));
+const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null as RowStanding | null, hears: 'unread' as Hearing, whyNot: 'folderGone' as 'folderGone' | 'runsElsewhere' }));
 vi.mock('./use-task-ends', () => ({ useTaskEnds: () => ({ ends: heard.ends, settle: async () => true }) }));
 vi.mock('./talk/use-agent-talk', async (original) => {
   const { useAgentTalk, ...others } = await original<typeof import('./talk/use-agent-talk')>();
@@ -74,7 +75,7 @@ vi.mock('./desk', async () => {
     list: async () => ({ is: 'done', value: listed }),
     lost: async () => ({ is: 'done', value: unreadLines }),
     rename: async (_task: string, name: string) => (name.length > 80 ? { is: 'refused', why: { is: 'tooLong', most: 80, count: name.length } } : { is: 'done', value: null }),
-    continueTask: async () => ({ is: 'refused', why: { is: 'folderGone' } }),
+    continueTask: async () => ({ is: 'refused', why: { is: heard.whyNot } }),
     takeOff: async () => ({ is: 'refused', why: { is: 'lineStays', reason: 'read-only' } }),
   });
   return { ...quietProjectDesk(() => focusOf.get('project')?.()), workDesk: createWorkDesk({ folders: quietFolders, link, open: (id) => ({ library: { cols: 1, rows: 1 }, grid: () => null, onGrid: () => () => undefined, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true, writesTicket: () => true }) };
@@ -88,6 +89,7 @@ afterEach(() => {
   unreadLines = BESIDE;
   disk.read = null;
   saved.rules = undefined;
+  heard.whyNot = 'folderGone';
   Object.assign(open, { projects: null, isOverAll: false });
   Object.assign(heard, { ends: new Map(), stands: null, hears: 'unread' });
 });
@@ -406,7 +408,7 @@ const screenOf = (monitor: Monitor = monitorOf({}), unusable?: Parameters<typeof
     <WorkScreen isWhereArrived monitor={monitor} notice={null} onChooseFolder={vi.fn()} unusable={unusable} />
   </IntlProvider>
 );
-const words = en.workStatus.startWork;
+const words = withProgram(en.workStatus.startWork);
 
 it('keeps the tasks and the one in front beside a folder that cannot be used', async () => {
   const unusable = { says: 'plain is not a Git repository', withoutTasks: <p>whole stage</p>, unknown: null, isGranted: true, opensTerminal: false };
@@ -437,7 +439,7 @@ it('has the terminal its words point at under a project that is open beside othe
   expect(await screen.findByLabelText('terminal')).toHaveAttribute('data-name', expect.stringContaining('calm'));
 });
 
-const ended = { id: 't-ended', kind: 'claude', isRunning: true, agent: { is: 'ended', status: 0 } } as const;
+const ended = { id: 't-ended', kind: 'agent', isRunning: true, agent: { is: 'ended', status: 0 } } as const;
 
 it.each([
   ['was never sent', { holdsMessage: true, unsent: 'fix login' }, words.agentEndedUnsent],
@@ -783,6 +785,19 @@ it.each([{ where: 'its page', terminals: [] }, { where: 'the strip under its las
   expect(screen.getByTestId('work-refused')).toHaveTextContent(words.fail.lineStays);
 });
 
+it('says once that the agent runs elsewhere, also right after Continue was refused for it', async () => {
+  heard.whyNot = 'runsElsewhere';
+  listed = [{ ...kept, terminals: [{ ...startedTask.terminals[0]!, isRunning: false }] }];
+  await workDesk.refresh();
+  const at = (monitor: Monitor) => <IntlProvider locale="en" messages={en}><WorkScreen isWhereArrived monitor={monitor} notice={null} onChooseFolder={vi.fn()} /></IntlProvider>;
+  const { rerender } = render(at(monitorOf({})));
+  await act(() => workDesk.continueTask('first'));
+  expect(screen.getByTestId('work-refused')).toHaveTextContent(words.fail.runsElsewhere);
+  rerender(at(choosing(kept, { state: 'working' })));
+  expect(await screen.findByText(words.runsElsewhere)).toBeVisible();
+  expect(screen.queryByTestId('work-refused')).toBeNull();
+});
+
 it('puts Take off list forward only where the words tell to', async () => {
   const fillOf = () => screen.getByTestId('work-take-off-lost').className;
   await drawKept({ place: { is: 'gone', branchIsThere: true }, canContinue: false });
@@ -886,6 +901,19 @@ it('speaks of the trust question at a first start, and not to a task Claude Code
   expect(screen.getByTestId('work-trust'), 'it was closed at the question itself').toBeInTheDocument();
 });
 
+it('speaks of the agent a task was given, and of what that one asks first', async () => {
+  const ofCodex = withProgram(en.workStatus.startWork, 'Codex');
+  await drawKept({ id: 'codex-new', program: 'codex', fromEarlierRun: null, terminals: [{ ...live, id: 't-codex' }] });
+  expect(screen.getByTestId('work-trust')).toHaveTextContent(withProgram(en.workStatus.conversation.firstHooks, 'Codex'));
+  cleanup();
+  await drawKept({ id: 'codex-new', program: 'codex', fromEarlierRun: null, canContinue: true, terminals: [{ ...ended, id: 't-codex' }] });
+  expect(screen.getByTestId('work-agent-ended')).toHaveTextContent(/Codex/);
+  expect(within(screen.getAllByTestId('work-row')[0]!).getByTestId('work-row-agent')).toHaveTextContent('Codex');
+  cleanup();
+  await drawKept({ id: 'codex-gone', program: 'codex', terminals: [{ ...live, id: 't-gone', isRunning: false, agent: { is: 'notFound' } }] });
+  expect(screen.getByTestId('work-agent-missing')).toHaveTextContent(ofCodex.fail.agent);
+});
+
 it('opens after a restart the task last looked at, by the conversation Atlas keeps of it', async () => {
   localStorage.setItem('work-last-task', JSON.stringify('s-first'));
   listed = [{ ...first, id: 'a', session: 's-second', otherConversation: { session: 's-first', hasBegun: true } }, { ...second, id: 'b', session: 's-b' }];
@@ -902,7 +930,7 @@ it('says under a terminal that still runs that its folder is not in place, and o
   expect(screen.queryByTestId('work-take-off-lost')).toBeNull();
 });
 
-const told = en.workStatus.taskAccount;
+const told = withProgram(en.workStatus.taskAccount);
 // A task of its own each time: why an earlier test's press did nothing is still held of the others.
 let drawn = 0;
 const drawAnew = (task: Partial<StartedTask>) => drawKept({ ...task, id: `account-${(drawn += 1)}` });
