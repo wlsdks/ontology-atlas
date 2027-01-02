@@ -93,12 +93,12 @@ impl Shop {
     }
 
     fn find(&self, words: &str) -> Value {
-        self.find_by("all", words)
+        self.find_by("followed", words)
     }
 
-    /// As the page asks first, which waits for no look at the history.
+    /// As the page asks first.
     fn find_at_once(&self, words: &str) -> Value {
-        self.find_by("as-known", words)
+        self.find_by("left-out", words)
     }
 
     fn find_by(&self, moved_files: &str, words: &str) -> Value {
@@ -287,7 +287,6 @@ fn a_reason_is_found_at_the_part_its_file_was_moved_to() {
     let told = shop.find("guest");
     assert_eq!(stands_in(&told["found"]), [door, till]);
     assert_eq!(told["mayMissMoved"], json!(false));
-    assert_eq!(shop.find_at_once("guest"), told);
     let change = &told["found"][1]["change"];
     assert_eq!(change["lines"], json!(9));
     assert_eq!(change["files"][0]["path"], json!("src/pay/count.ts"));

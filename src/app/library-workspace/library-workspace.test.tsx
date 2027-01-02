@@ -112,13 +112,13 @@ describe('the Wiki that work writes', () => {
   it('puts no late answer of the words before into the list of the words typed since', async () => {
     const answers = new Map<string, (found: RecentChange[]) => void>();
     git(() => TWO, undefined, ({ words, movedFiles }) => new Promise((resolve) => {
-      answers.set(`${words} ${movedFiles}`, (found) => resolve({ kind: 'read', found, mayMissMoved: movedFiles === 'as-known' }));
+      answers.set(`${words} ${movedFiles}`, (found) => resolve({ kind: 'read', found, mayMissMoved: movedFiles === 'left-out' }));
     }));
     await show();
     await screen.findByTestId('wiki-recent');
     const type = async (words: string) => {
       fireEvent.change(screen.getByTestId('wiki-find'), { target: { value: words } });
-      await waitFor(() => expect(answers.has(`${words} as-known`)).toBe(true));
+      await waitFor(() => expect(answers.has(`${words} left-out`)).toBe(true));
     };
     const answer = async (asked: string, found: RecentChange[]) => {
       await waitFor(() => expect(answers.has(asked)).toBe(true));
@@ -128,14 +128,14 @@ describe('the Wiki that work writes', () => {
     const ofCoins = [expect.stringContaining('Take a coin')];
     await type('oil');
     await type('hinge');
-    await answer('hinge as-known', [HINGE]);
+    await answer('hinge left-out', [HINGE]);
     await type('coin');
     expect(titles()).toEqual([]);
-    await answer('coin as-known', [recentOf('src/pay', change('b', 'Take a coin'))]);
+    await answer('coin left-out', [recentOf('src/pay', change('b', 'Take a coin'))]);
     expect(titles()).toEqual(ofCoins);
-    await answer('oil as-known', [HINGE]);
+    await answer('oil left-out', [HINGE]);
     expect(titles()).toEqual(ofCoins);
-    await answer('hinge all', [HINGE]);
+    await answer('hinge followed', [HINGE]);
     expect(titles()).toEqual(ofCoins);
     expect(screen.getByTestId('wiki-found').textContent).toBe('Looking through the commits');
   });
@@ -145,13 +145,13 @@ describe('the Wiki that work writes', () => {
     const asked: string[] = [];
     git(() => TWO, undefined, ({ movedFiles }) => {
       asked.push(movedFiles);
-      return movedFiles === 'all' ? new Promise<WikiFindOutput>((resolve) => (tellAll = resolve)) : { kind: 'read', found: atOnce, mayMissMoved: true };
+      return movedFiles === 'followed' ? new Promise<WikiFindOutput>((resolve) => (tellAll = resolve)) : { kind: 'read', found: atOnce, mayMissMoved: true };
     });
     await show();
     await screen.findByTestId('wiki-recent');
     fireEvent.change(screen.getByTestId('wiki-find'), { target: { value: 'hinge' } });
     const titles = () => screen.queryAllByTestId('wiki-found-row').map((row) => row.textContent);
-    await waitFor(() => expect(asked).toEqual(['as-known', 'all']));
+    await waitFor(() => expect(asked).toEqual(['left-out', 'followed']));
     await waitFor(() => expect(titles()).toHaveLength(atOnce.length));
     expect(screen.getByTestId('wiki-found').textContent).toBe('Looking through the commits');
     const moved = recentOf('src/pay', change('f', 'Count the hinges'));

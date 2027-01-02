@@ -33,9 +33,9 @@ export type Count = number;
 export type Moment = string;
 
 /**
- * How a file that moved is looked for. The first look at the moves of a whole history takes seconds.
+ * Whether a file that moved is followed, which takes longer: the first look at a whole history takes seconds.
  */
-export type MovedFiles = "as-known" | "all";
+export type MovedFiles = "left-out" | "followed";
 
 export type PartNamed = { "kind": "concept", slug: string, map: AskedMap, } | { "kind": "folder", path: string, };
 
@@ -84,7 +84,7 @@ concepts: Array<string>, words: string, movedFiles: MovedFiles, };
 
 export type WikiFindOutput = { "kind": "read", found: Array<RecentChange>,
 /**
- * Not all files that moved are known yet: with `MovedFiles::All` there may be more.
+ * A file that a commit names is gone, so there may be more with `MovedFiles::Followed`.
  */
 mayMissMoved: boolean, } | { "kind": "map-moved" } | { "kind": "unread", why: WikiUnread, };
 

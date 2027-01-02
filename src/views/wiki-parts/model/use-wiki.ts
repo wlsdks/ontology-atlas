@@ -86,10 +86,12 @@ export function useFoundReasons(repositoryPath: string | null, map: AskedMap | n
       if (told.kind === 'unread') throw new Error(told.why);
       return told;
     };
-    const atOnce = await find('as-known');
+    const atOnce = await find('left-out');
     if (!atOnce.mayMissMoved) return atOnce.found;
-    if (latestName.current === name) setSoFar({ name, found: atOnce.found });
-    return (await find('all')).found;
+    // Other words were typed by now, and their answer is the one that is waited for.
+    if (latestName.current !== name) return atOnce.found;
+    setSoFar({ name, found: atOnce.found });
+    return (await find('followed')).found;
   });
   if (typed === '' || repositoryPath === null) return NOTHING;
   if (typed !== words) return { reasons: undefined, isLooking: true };

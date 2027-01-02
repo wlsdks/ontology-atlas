@@ -29,14 +29,14 @@ pub(crate) struct WikiFindInput {
     moved_files: MovedFiles,
 }
 
-/// How a file that moved is looked for. The first look at the moves of a whole history takes seconds.
+/// Whether a file that moved is followed, which takes longer: the first look at a whole history takes seconds.
 #[wire(input)]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MovedFiles {
-    /// By the moves that are known, so the answer comes at once and says whether there may be more.
-    AsKnown,
-    /// By all of them, which the answer waits for.
-    All,
+    /// The answer says whether there may be more.
+    LeftOut,
+    /// The same answer, and after it what only a moved file leads to.
+    Followed,
 }
 
 #[wire(output)]
@@ -45,7 +45,7 @@ pub(crate) enum WikiFindOutput {
     /// The newest first, and after them those that only a moved file leads to.
     Read {
         found: Vec<RecentChange>,
-        /// Not all files that moved are known yet: with `MovedFiles::All` there may be more.
+        /// A file that a commit names is gone, so there may be more with `MovedFiles::Followed`.
         may_miss_moved: bool,
     },
     /// The folder is held at another revision by now, so the page asks again.
@@ -88,8 +88,8 @@ impl Fetches<WikiFind> for Reads {
         let concepts: Vec<String> = concepts.map(|slug| slug.as_str().to_string()).collect();
         let map = input.map.as_ref().filter(|_| !concepts.is_empty());
         let moves = match input.moved_files {
-            MovedFiles::AsKnown => MovesOf::HistoryAsRead,
-            MovedFiles::All => MovesOf::AllHistory,
+            MovedFiles::LeftOut => None,
+            MovedFiles::Followed => Some(MovesOf::AllHistory),
         };
         let read = self.with_repository(input.repository_path.as_str(), budget, |asked| {
             let mut reasons = reasons_saying(&asked.at, words, COMMITS)?;

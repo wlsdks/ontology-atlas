@@ -107,7 +107,8 @@ impl Reads {
         reasons.truncate(REASONS);
         let oldest = reasons.last().map(|one| one.commit.clone());
         let moves = oldest.map_or(MovesOf::AllHistory, MovesOf::CommitsAfter);
-        let Some(at_parts) = self.told_at_parts(asked, map, concepts, &reasons, moves)? else {
+        let Some(at_parts) = self.told_at_parts(asked, map, concepts, &reasons, Some(moves))?
+        else {
             return Ok(WikiRecentOutput::MapMoved);
         };
         let folders = match map {
