@@ -396,8 +396,11 @@ impl Talk {
             }) => {
                 // A refusal can lose to the answer in the agent's own place.
                 let ran_after_all = *before == StepState::Refused && has_run(state);
-                let is_end_news =
-                    !begins && *before != state && (ran_after_all || !is_told(*before));
+                // Codex's hook says of every command that it is done. Its own file, often later, says which failed.
+                let failed_after_all = *before == StepState::Done && state == StepState::Failed;
+                let is_end_news = !begins
+                    && *before != state
+                    && (ran_after_all || failed_after_all || !is_told(*before));
                 let is_start_news = begins && started_at.is_none();
                 let (state, ended_at) = if is_end_news {
                     (state, ended_now)
