@@ -9,6 +9,7 @@ import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { FOLDED_AWAY, type FoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
+import { useRowGlide } from '@/shared/lib/list-rows/use-row-glide';
 import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Area } from '@/shared/ui/surfaces/area';
@@ -31,6 +32,7 @@ import { PressReceipts } from './PressReceipts';
 import { QuestionPane } from './QuestionPane';
 import { ReviewFoot } from './ReviewFoot';
 import { ReviewList } from './ReviewList';
+import { useNextQuestionFade } from './use-next-question-fade';
 
 /** Why no comparison was made, for the states that have a next step; `app-only` has no Git. */
 const UNMEASURED: Partial<Record<MapEvidenceAvailability, 'unmeasured' | 'unmeasuredNoGit'>> = { 'no-paths': 'unmeasured', unreadable: 'unmeasuredNoGit' };
@@ -64,6 +66,10 @@ export function RecheckSection({ reading, board, queue, agent, runner, addressed
   const folder = useVaultSessionIdentityScope();
   const listScroll = useKeptScroll(`${folder}:review-list`);
   const pane = useRef<HTMLDivElement>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  const arrangement = [...queue.heaps.map(({ name, questions }) => `${name}: ${questions.map(({ key }) => key).join(' ')}`), agent.confirmed.length > 0].join('\n');
+  useRowGlide(rows, arrangement, { fades: true });
+  useNextQuestionFade(pane, queue.question?.key ?? null, arrangement);
   const intent = useFocusIntent();
   const { recheck, availability, mapCheck, searched, unreached, untold } = reading;
   const { triage, settled } = board;
@@ -123,13 +129,15 @@ export function RecheckSection({ reading, board, queue, agent, runner, addressed
       <h2 id={headingId} className="sr-only">{t('title')}</h2>
       <div id={listId} onClickCapture={list.onClickCapture} className={cn('flex w-77 flex-none flex-col px-2 @max-fold/page:w-auto @max-fold/page:flex-1 @max-fold/page:px-7', !list.isShown && FOLDED_AWAY)}>
         <div ref={listScroll} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto pt-3">
-          {runner && board.canWrite ? <div className="px-1 pb-4 empty:hidden"><HandOverCard runner={runner} waiting={waitsForAgent(queue, board).length} hold={board.hold} cutShort={agent.cutShort} readSoFar={agent.readSoFar} /></div> : null}
+          {runner && board.canWrite ? <HandOverCard runner={runner} waiting={waitsForAgent(queue, board).length} hold={board.hold} cutShort={agent.cutShort} readSoFar={agent.readSoFar} /> : null}
           <div className="space-y-4 px-3 pb-4 empty:hidden">{notices}</div>
-          <ReviewList queue={drawn} heightsKey={`${folder}:review-list`} onEnter={enter} />
-          <ConfirmedList confirmed={confirmed} chosen={shown?.concept.slug ?? null} isOpen={isConfirmedOpen} onOpen={setConfirmedOpen} onChoose={(slug) => {
-            setSeen(slug);
-            list.showContent();
-          }} />
+          <div ref={rows} className="relative">
+            <ReviewList queue={drawn} heightsKey={`${folder}:review-list`} onEnter={enter} />
+            <ConfirmedList confirmed={confirmed} chosen={shown?.concept.slug ?? null} isOpen={isConfirmedOpen} onOpen={setConfirmedOpen} onChoose={(slug) => {
+              setSeen(slug);
+              list.showContent();
+            }} />
+          </div>
           {mapCheck?.found.state === 'ready' ? <div className="space-y-4 px-3 pt-6 pb-4">
             <div className="space-y-1 text-label text-[color:var(--color-text-tertiary)] empty:hidden"><LeftOut found={mapCheck.found} /></div>
             {groups}

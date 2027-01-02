@@ -12,6 +12,8 @@ import type { ReviewQueue } from '../../model/use-review-queue';
 import { checkedDay } from './recheck-copy';
 
 const ROW_ESTIMATE_PX = 36;
+/** What an agent has judged arrives in its heap; everything that waits for one only makes room. */
+const glideGroupOf = ({ name }: Heap) => (name === 'wrong' || name === 'unsure' ? name : 'waits');
 const optionId = (key: string) => listboxOptionId('review', key);
 
 /** Why a document waits that no heap's name says. */
@@ -71,7 +73,7 @@ export function ReviewList({ queue, heightsKey, onEnter }: {
     {rows.slice(range.start, range.end).map(({ question: each, heap, isFirst }, offset) => {
       const index = range.start + offset;
       return <div key={each.key} role="presentation" data-row-index={index} className="min-w-0 scroll-my-2 pb-0.5">
-        {isFirst ? <HeapTitle heap={heap} className={index > 0 ? 'mt-4' : undefined} /> : null}
+        {isFirst ? <HeapTitle key={heap.name} heap={heap} className={index > 0 ? 'mt-4' : undefined} /> : null}
         <Row question={each} heap={heap} place={index + 1} total={rows.length} isChosen={each.key === chosen} onChoose={() => choose(each.key)} />
       </div>;
     })}
@@ -82,7 +84,7 @@ export function ReviewList({ queue, heightsKey, onEnter }: {
 function HeapTitle({ heap: { name, questions }, className }: { heap: Heap; className?: string }) {
   const t = useTranslations('changeBriefing.review.heaps');
   const fresh = questions.filter(({ row }) => row.isNew).length;
-  return <p aria-hidden data-testid="review-heap" data-heap={name} className={cn('flex h-8 items-center gap-2 px-3 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', className)}>
+  return <p aria-hidden data-testid="review-heap" data-glide={`heap:${name}`} data-heap={name} className={cn('flex h-8 items-center gap-2 px-3 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', className)}>
     <span className="truncate">{t(name)}</span>
     <span className="font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{questions.length}</span>
     {fresh > 0 ? <span data-testid="review-heap-new" className="text-label font-normal text-[color:var(--color-indigo-text-soft)]">{t('new', { count: fresh })}</span> : null}
@@ -106,6 +108,8 @@ function Row({ question: { key, row }, heap, place, total, isChosen, onChoose }:
     aria-posinset={place}
     data-testid="review-row"
     data-review-row={key}
+    data-glide={key}
+    data-glide-group={glideGroupOf(heap)}
     onClick={onChoose}
     className={cn('flex cursor-default items-start gap-2.5 rounded-card px-3 transition-colors', isDecision ? 'py-2.5' : 'py-1.5',
       isChosen ? 'bg-[color:var(--color-raised)] group-focus-visible/list:ring-2 group-focus-visible/list:ring-inset group-focus-visible/list:ring-[color:var(--color-indigo-focus-ring)]' : 'hover:bg-[color:var(--color-overlay-2)]')}

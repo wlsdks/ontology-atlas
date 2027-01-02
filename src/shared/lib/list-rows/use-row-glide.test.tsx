@@ -20,9 +20,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function List({ rows }: { rows: Row[] }) {
+function List({ rows, fades }: { rows: Row[]; fades?: boolean }) {
   const list = useRef<HTMLUListElement>(null);
-  useRowGlide(list, rows.map(({ id, group }) => `${group}${id}`).join());
+  useRowGlide(list, rows.map(({ id, group }) => `${group}${id}`).join(), { fades });
   return <ul ref={list}>{rows.map(({ id, group }) => <li key={id} data-glide={id} data-glide-group={group} />)}</ul>;
 }
 
@@ -37,6 +37,14 @@ it('fades a row in where another group has it now, instead of drawing it across 
   const { rerender } = render(<List rows={[{ id: 'a', group: 'open' }, { id: 'b', group: 'open' }]} />);
   rerender(<List rows={[{ id: 'b', group: 'open' }, { id: 'a', group: 'merged' }]} />);
   expect(moved).toEqual([{ id: 'b', from: { translate: '0 30px' } }, { id: 'a', from: { opacity: 0 } }]);
+});
+
+it('fades what is new in and what left out where it stood, for a list that asks for it', () => {
+  const { rerender, container } = render(<List fades rows={[{ id: 'a' }, { id: 'b' }]} />);
+  rerender(<List fades rows={[{ id: 'b' }, { id: 'new' }]} />);
+  expect(moved).toEqual([{ id: 'b', from: { translate: '0 30px' } }, { id: 'new', from: { opacity: 0 } }, { id: undefined, from: { opacity: 1 } }]);
+  const gone = container.querySelector<HTMLElement>('li[aria-hidden]')!;
+  expect([gone.style.top, gone.inert]).toEqual(['0px', true]);
 });
 
 it('moves nothing for a person who asked for less motion', () => {

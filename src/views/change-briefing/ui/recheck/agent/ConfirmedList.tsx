@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { RecheckReadingOfAgent } from '@/features/library-rounds';
+import { RollingCount } from '@/features/work-run';
 import { cn } from '@/shared/lib/cn';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -23,10 +24,10 @@ export function ConfirmedList({ confirmed, chosen, isOpen, onOpen, onChoose }: {
   const nameOf = useConceptName();
   const id = useId();
   if (confirmed.length === 0) return null;
-  return <section data-testid="review-confirmed" className="mt-4 pb-4">
+  return <section data-testid="review-confirmed" data-glide="confirmed" className="mt-4 pb-4">
     <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => onOpen(!isOpen)} className={cn('flex h-9 w-full items-center gap-2 rounded-card px-3 text-left text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS)}>
       <span className="min-w-0 truncate">{t('title')}</span>
-      <span className="font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{confirmed.length}</span>
+      <span className="font-normal tabular-nums text-[color:var(--color-text-tertiary)]"><RollingCount value={confirmed.length} /></span>
       <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('ml-auto flex-none transition-transform', isOpen && 'rotate-90')} />
     </button>
     <RowDisclosure id={id} open={isOpen}>
