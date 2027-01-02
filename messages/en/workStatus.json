@@ -1403,7 +1403,25 @@
     },
     "files": "{count, plural, one {# file} other {# files}}",
     "before": "{count, plural, one {# earlier step} other {# earlier steps}}",
-    "outputGone": "What it gave back is not kept."
+    "outputGone": "What it gave back is not kept.",
+    "allowed": "Allowed",
+    "line": {
+      "label": "What it did",
+      "readOne": "Read {file}",
+      "changedOne": "Changed {file}",
+      "ran": "{check} ran",
+      "failed": "{what} failed",
+      "allowed": "{what} allowed",
+      "denied": "{what} denied",
+      "what": {
+        "command": "Command",
+        "change": "File change",
+        "tool": "Tool",
+        "plan": "Plan"
+      },
+      "answered": "Question answered",
+      "waits": "Waiting for you"
+    }
   },
   "pass": {
     "copy": "Copy",

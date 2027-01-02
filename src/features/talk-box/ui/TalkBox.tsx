@@ -45,8 +45,8 @@ export function useNoticeWords(program: TalkProgramId): (notice: BoxNotice) => s
 export interface BoxRests {
   /** That nothing runs, or why it could not go on. */
   says: string;
-  /** What the button says. */
-  word: string;
+  /** What the button says; `null` where the work cannot go on from here now, and what was written waits. */
+  word: string | null;
   isStarting: boolean;
   /** Before what it says. */
   mark?: ReactNode;
@@ -92,7 +92,7 @@ export function TalkBox({ box, program, view: { stands, stopping }, isAsked, inp
   const notice: BoxNotice | null = isEnterRefused ? ANSWER_FIRST : (isToldByRest ? null : ownNotice) ?? (stopping === 'not-told' ? { is: 'stop-not-told' } : null);
 
   const send = () => {
-    if (rests ? rests.isStarting : isEmpty) return;
+    if (rests ? rests.isStarting || rests.word === null : isEmpty) return;
     if (isHeld) return setIsEnterRefused(true);
     box.send();
     inputRef.current?.focus({ preventScroll: true });
@@ -118,7 +118,7 @@ export function TalkBox({ box, program, view: { stands, stopping }, isAsked, inp
   };
 
   return (
-    <div data-testid="talk-box" data-toast-wall="bottom" onMouseDown={focusMessageField} className={cn(CHAT_COMPOSER_CARD_CLASS, 'rounded-panel border-[color:var(--color-border-soft)] bg-[color:var(--color-frame)] py-2 pl-2.25 pr-2 focus-within:border-[color:var(--color-border-strong)]')}>
+    <div data-testid="talk-box" data-toast-wall="bottom" onMouseDown={focusMessageField} className={cn(CHAT_COMPOSER_CARD_CLASS, 'rounded-panel border-[color:var(--color-border-strong)] bg-[color:var(--color-raised)] py-2 pl-2.25 pr-2')}>
       {above ? <div className="-ml-2.25 -mr-2 -mt-2 mb-2 border-b border-[color:var(--color-border-soft)] py-2 pl-3.75 pr-2 empty:hidden">{above}</div> : null}
       <div role="status" className={cn('flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]', (notice ?? rests) && 'pb-1.5 pl-1.5 pt-0.5')}>
         {rests && !notice ? rests.mark : null}
@@ -144,7 +144,7 @@ export function TalkBox({ box, program, view: { stands, stopping }, isAsked, inp
         </div>
         <span className="flex flex-none items-center gap-1.5">
           {isWorking ? <ComposerStop label={t(isStopping ? 'stopping' : 'stop')} testId="talk-box-stop" isDisabled={isStopping || isHeld} onStop={stop} /> : null}
-          {rests ? <>{rests.more}<Button size="sm" variant={isEmpty ? 'fill' : 'primary'} data-testid="work-continue" disabled={rests.isStarting} onClick={({ detail }) => { if (detail <= 1) send(); }}>{rests.word}</Button></> : null}
+          {rests && rests.word !== null ? <>{rests.more}<Button size="sm" variant={isEmpty ? 'fill' : 'primary'} data-testid="work-continue" disabled={rests.isStarting} onClick={({ detail }) => { if (detail <= 1) send(); }}>{rests.word}</Button></> : null}
           {/* It stands also while there is nothing to send, so a second click after sending is never on Stop. */}
           {rests ? null : <ComposerSend isWord label={t('send')} hint={isHeld ? t('sendWhenAnswered') : sendKey === 'enter' ? t('hint') : t('hintCommand', { key: commandKey() })} testId="talk-box-send" isDisabled={isEmpty || isHeld} onSend={send} />}
         </span>

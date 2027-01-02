@@ -1,6 +1,6 @@
 //! Which checks the agents of a task ran, as Atlas heard them run, and not as an agent tells of them.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Component, Path, PathBuf};
 
 use agent_talk::{Does, EndTells, ItemKey, Said, StepDetail, StepState, Wanted};
@@ -299,7 +299,15 @@ impl KeptChecks {
 
 /// Of each command in each folder its newest run, the newest at the end.
 fn keep(runs: &mut Vec<KeptRun>, run: KeptRun) {
-    runs.retain(|one| (one.kind, one.same) != (run.kind, run.same));
+    let is_same = |one: &KeptRun| (one.kind, one.same) == (run.kind, run.same);
+    // How a run went may be told behind the next one.
+    if runs
+        .iter()
+        .any(|one| is_same(one) && one.began_at > run.began_at)
+    {
+        return;
+    }
+    runs.retain(|one| !is_same(one));
     let place = runs.partition_point(|one| one.began_at <= run.began_at);
     runs.insert(place, run);
     let too_many = runs.len().saturating_sub(MOST_RUNS);
@@ -368,7 +376,15 @@ impl Line {
 pub(crate) struct HearsChecks {
     open: HashMap<String, OpenStep>,
     made: HashSet<String>,
+    /// Checks that are over and of which nobody told yet how they went, the oldest first.
+    untold: VecDeque<Untold>,
     new: NewlyHeard,
+}
+
+struct Untold {
+    of: String,
+    command: OpenCommand,
+    ended_at: i64,
 }
 
 impl HearsChecks {
@@ -472,7 +488,7 @@ impl HearsChecks {
 
     fn ends(&mut self, of: &ItemKey, state: StepState, detail: &StepDetail, at: i64) -> bool {
         let Some(open) = self.open.remove(of.as_str()) else {
-            return false;
+            return self.went(of, state, detail);
         };
         let open = match open {
             OpenStep::Command(open) => open,
@@ -493,8 +509,46 @@ impl HearsChecks {
             }
             FilesAfter::PutBack => self.new.edited_at = self.new.edited_at.max(Some(at)),
         }
+        let has_failed = self.judges(&open, state, detail, at);
+        // A failure that it printed stands, whatever is told of its end later.
+        if open.line.is_some() && !has_failed && detail.end_tells == EndTells::NotHowItWent {
+            if self.untold.len() == MOST_OPEN {
+                self.untold.pop_front();
+            }
+            self.untold.push_back(Untold {
+                of: of.as_str().to_owned(),
+                command: open,
+                ended_at: at,
+            });
+        }
+        true
+    }
+
+    /// The program's own file tells how a command went that was over before.
+    fn went(&mut self, of: &ItemKey, state: StepState, detail: &StepDetail) -> bool {
+        let Some(place) = self.untold.iter().position(|one| one.of == of.as_str()) else {
+            return false;
+        };
+        let Some(Untold {
+            command, ended_at, ..
+        }) = self.untold.remove(place)
+        else {
+            return false;
+        };
+        self.judges(&command, state, detail, ended_at);
+        true
+    }
+
+    /// Whether one of its checks failed.
+    fn judges(
+        &mut self,
+        open: &OpenCommand,
+        state: StepState,
+        detail: &StepDetail,
+        ended_at: i64,
+    ) -> bool {
         let Some(line) = &open.line else {
-            return true;
+            return false;
         };
         let end = End {
             checks: &open.checks,
@@ -507,12 +561,14 @@ impl HearsChecks {
             },
             printed: detail.returned.as_deref().unwrap_or_default(),
         };
+        let mut has_failed = false;
         for (one, (outcome, tests)) in open.checks.kinds.iter().zip(end.outcomes()) {
+            has_failed |= outcome == KeptOutcome::Failed;
             let run = KeptRun {
                 kind: one.kind.into(),
                 command: line.shown.clone(),
                 began_at: open.began_at,
-                ended_at: at,
+                ended_at,
                 outcome,
                 tests,
                 edits_first: one.edits_first,
@@ -520,7 +576,7 @@ impl HearsChecks {
             };
             keep(&mut self.new.runs, run);
         }
-        true
+        has_failed
     }
 }
 

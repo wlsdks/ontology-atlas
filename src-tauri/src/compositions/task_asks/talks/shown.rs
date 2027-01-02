@@ -1,17 +1,18 @@
-//! What the agent said, as a person is shown it: with what may be a secret masked. Every letter stands beside it,
+//! What the agent said, as a person is shown it: its report apart, and with what may be a secret masked. Every letter stands beside it,
 //! since the page also reads an answer as data, such as the findings of a check.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use agent_talk::ItemKey;
 use masked_words::masked_markdown;
+use started_work::with_report;
 use turn_engine::{HowHeard, LineBody, TalkChange, TalkLine, TalkView};
 
 /// A word can be told as a secret by the one after it, so a line that grew is looked at whole.
 #[derive(Default)]
 pub(super) struct ShownWords {
-    /// The lines that were last told with a mask.
-    masked: BTreeSet<ItemKey>,
+    /// The lines that were last told with a mask or a report.
+    worked_on: BTreeSet<ItemKey>,
 }
 
 impl ShownWords {
@@ -50,9 +51,9 @@ impl ShownWords {
                 }
                 // One that is not there goes with one of the next changes.
                 let mut line = view.lines.iter().rfind(|line| line.id == id)?.clone();
-                let was_masked = self.masked.contains(&id);
+                let was_worked_on = self.worked_on.contains(&id);
                 self.line(&mut line);
-                let is_whole = was_masked || self.masked.contains(&id);
+                let is_whole = was_worked_on || self.worked_on.contains(&id);
                 grown.insert(id.clone(), is_whole);
                 Some(if is_whole {
                     TalkChange::Became { line }
@@ -63,16 +64,23 @@ impl ShownWords {
             other => Some(other),
         });
         let shown = shown.collect();
-        self.masked
+        self.worked_on
             .retain(|id| view.lines.iter().rev().any(|line| line.id == *id));
         shown
     }
 
     fn line(&mut self, line: &mut TalkLine) {
-        let LineBody::Words { text, shown, heard } = &mut line.body else {
+        let LineBody::Words {
+            text,
+            shown,
+            told,
+            heard,
+        } = &mut line.body
+        else {
             return;
         };
         *shown = masked_markdown(text);
+        *told = with_report(text);
         // Nothing reads what was heard behind a missing part but a person.
         if let HowHeard::NotWhole { behind } = heard {
             for part in behind {
@@ -81,10 +89,10 @@ impl ShownWords {
                 }
             }
         }
-        if shown.is_some() {
-            self.masked.insert(line.id.clone());
+        if shown.is_some() || told.is_some() {
+            self.worked_on.insert(line.id.clone());
         } else {
-            self.masked.remove(&line.id);
+            self.worked_on.remove(&line.id);
         }
     }
 }

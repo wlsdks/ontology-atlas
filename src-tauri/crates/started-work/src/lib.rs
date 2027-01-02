@@ -30,6 +30,7 @@ mod test_counts;
 mod tidied;
 mod what_came;
 
+pub use agent_talk::report::{Named, Report, ReportLine, Section, Whole};
 pub use answers::{
     AccountCheck, Agent, BaseGone, CutOff, EarlierRun, EndAnswer, FolderTidied, InTheAccount, Left,
     LeftOut, LostLine, OtherAgent, OtherAgentOpened, OtherConversation, Phase, PickedPlace, Place,
@@ -45,7 +46,7 @@ pub use checks_seen::{
 pub use destination::Makes;
 pub use git::{BaseLine, FindBase};
 pub use project_commands::ProjectCommand;
-pub use report::{AgentTold, Named, Report, ReportLine, Section, Whole};
+pub use report::{AgentTold, with_report};
 pub use tasks::{
     Ask, BranchToStartFrom, CheckedAccount, ChosenPlace, ChosenRules, ChosenStart, CutOffTask,
     EarlierConversation, EndedTask, FolderClaimed, FolderRules, ForThisTask, KeptBranch,

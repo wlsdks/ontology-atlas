@@ -54,10 +54,8 @@ function Trouble({ onOpenTerminal, className, children }: { onOpenTerminal: () =
 
 const NONE: readonly never[] = [];
 
-function Words({ isOfWork, ...words }: { isOfWork: boolean; isTitle: boolean; className: string; children: ReactNode }) {
-  const me = useTranslations('talkBox')('me');
-  return isOfWork ? <PersonWords me={me} {...words} /> : <ChatRequest {...words} />;
-}
+const Words = ({ isOfWork, isTitle, ...words }: { isOfWork: boolean; isTitle: boolean; className: string; children: ReactNode }) =>
+  isOfWork ? <PersonWords {...words} /> : <ChatRequest isTitle={isTitle} {...words} />;
 
 /** What was written here and not said back yet, at the end of the conversation. */
 export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE, program, isOfWork = false }: {
@@ -73,7 +71,7 @@ export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE, prog
 }) {
   const t = useTranslations('talkBox');
   const isQueued = isTurnOpen(view);
-  const edge = isOfWork ? 'pl-7' : 'px-3';
+  const edge = isOfWork ? '' : 'px-3';
   const going = underWayOf(box.state, view.sending).filter(({ id, is }) => id !== rowOf || is.kind !== 'going');
   const shown: UnderWay[] = [...waiting.filter(({ id }) => going.every((one) => one.id !== id)).map((one) => ({ ...one, is: { kind: 'going' as const } })), ...going];
   return shown.map(({ id, text, is }) => (

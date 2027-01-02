@@ -199,17 +199,29 @@ on the right, under
   but each says its new state at once.
 - **The conversation.** A task opens on its agent's terminal; the conversation, a press away,
   shows what was said to the agent and what it said, as Markdown. What looks like a password or a key in its answer is masked, as under
-  **Last request and answer**; the terminal, and what a step gave back, show it as it is. The person's words stand in a box with **You** at the left.
-  A sentence of the agent is a row, with what came of the steps after it at the right: the files and lines it changed, how many
-  commands it ran, and what was not usual, such as `1 failed`, or `1 failed, then passed` where the same command went through later.
-  A press opens the row in its place onto what the terminal showed: the commands and files in their order, files read one after another as one line, and the last paragraph the last command gave
+  **Last request and answer**; the terminal, and what a step gave back, show it as it is. A turn stands in this order: what the person said, in a box;
+  one line of what was done and how long it took; the newest words, whole; what they leave open; and when it finished.
+  Only what changed, the checks and failures, the questions and the wait are told in it. It is drawn in time where a turn of half a minute has two
+  or more of those beside its changes, and every step's time is known: a small bar for each change, a wide one with a tick or a cross for a check or a
+  failure, and a ring with dashes for a question, whose length is cut at a
+  minute since how long the person was away is not told. Under it stand the weightiest of its words that fit, such as `Tests failed` or
+  `Command allowed`; a screen reader hears all of them. Any other turn with steps has those words alone, such as `Changed 2 files › 24 tests passed`, and
+  one in which nothing else was done `Read 48 files`. What changed is said once, at the first change, with every file of the turn. A command that failed
+  and is no check Atlas knows is named, such as `pnpm build failed`. A tick is green only while
+  nothing changed since that check, and a cross red only while the last check of the newest turn still fails. A check whose
+  result Atlas did not see has an empty bar.
+  The line grows as a step ends. Where a question waits it ends in an amber ring.
+  A press opens it in its place to all that was said and done on the way: each sentence of the agent with what came of the steps after it at the right, the files and lines it changed, how many
+  commands it ran, and what a check or a failure in that row came to, such as `Tests failed` or `24 tests passed`, and each pick, plan, and allowed or refused request.
+  A row opens onto what the terminal showed: the commands and files in their order, files read one after another as one line, and the last paragraph the last command gave
   back. A press on a command goes on to its whole text and all of the output, one on a changed file to its change, as far as those are kept.
-  Where the agent said no sentence, the row says what it wrote the steps are for, or names the files or the command. Only the row the agent is at
-  stands open, with its age, and it folds when it ends. In a turn that is over, more than eight rows fold into one, but for the last five. A
-  line leaves out a `cd` into the task's own folder that a command begins with. Under the answer stands when it finished and how long
-  that took, and under the last words **Working** where no row says it, and since when nothing was heard after
+  Where the agent said no sentence, the row says what it wrote the steps are for, or names the files or the command. A
+  line leaves out a `cd` into the task's own folder that a command begins with. The first sentence of an answer is set larger where it is long enough to say what came of the work.
+  Where the answer ends in a report, it stands under it as what was not checked, left out and decided, and neither the panel at the right nor the bar over the page says it again. What was decided has no row where the agent said nothing of it; **Copy** gives the whole text.
+  While the agent works the command it runs stands under the last words with its age, or **Working**, and since when nothing was heard after
   90 seconds. How long it took counts from when the person sent the
-  message or the agent was started with it, and is left out where nobody knows. A question it asks has
+  message or the agent was started with it, and is left out where nobody knows and while the turn runs. Under an earlier answer its end and **Copy** show with the pointer or the keyboard.
+  An answer taller than the view is read from what was asked: so a task opens, and so the view stands as a turn ends, but not for a person who moved in the conversation or saw the words come. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
   silence. A dialog of Claude Code's own, such as an offer it makes once, is said there too, with the same button. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
   enters `/login` there, where the person chooses how to sign in, and **Manage accounts**. Every task's row says the same state as the foot of its conversation,
@@ -293,7 +305,7 @@ on the right, under
   Claude Code lets its subagents go on after it answered, and each end gives it a turn of its own: until the last of
   them rests the task's row works, and what the agent said meanwhile is not shown as what came of it. The steps come from the
   same hooks as the conversation, so without them the rows stand there and open nothing.
-- **What came of it.** Over the changed files stands how and when the agent last came to
+- **What came of it.** While the terminal is in front, or no conversation can be read, over the changed files stands how and when the agent last came to
   rest, and what it said then: what it left out, what it did not check, what it
   decided, and folded what it did. Said none and not said are different words, and a
   report too long to keep whole shows no count. Without a report its last words stand
