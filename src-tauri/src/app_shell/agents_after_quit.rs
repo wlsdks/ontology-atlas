@@ -110,7 +110,8 @@ fn leave(app: &AppHandle) {
 #[cfg(not(unix))]
 const fn leave(_: &AppHandle) {}
 
-/// Finds what the Atlas before this one left, before anybody asks for the tasks.
+/// Finds what the Atlas before this one left. Called once the tasks know where their lines are kept, and who hears
+/// and judges their agents is set.
 #[cfg(unix)]
 pub(crate) fn finds_what_went_on(app: &AppHandle) {
     let Ok(store) = app.path().app_data_dir() else {

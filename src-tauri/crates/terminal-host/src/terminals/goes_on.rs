@@ -83,7 +83,7 @@ pub struct CameBack {
 #[derive(Debug, Default)]
 pub struct TookBack {
     pub came_back: Vec<CameBack>,
-    /// So many that a holder gave could not be gone on with, and were closed.
+    /// So many that a holder gave are nobody's here or could not be gone on with, and were closed.
     pub lost: usize,
     /// Why some of them are still with their holder, whatever runs in them. Another try may get them.
     pub stays_held: Option<io::Error>,
@@ -287,6 +287,7 @@ impl Terminals {
                     continue;
                 };
                 if !is_known {
+                    all.lost += 1;
                     end_these(&[terminal]);
                     continue;
                 }

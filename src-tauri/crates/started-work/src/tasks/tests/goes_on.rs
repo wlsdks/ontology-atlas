@@ -290,6 +290,19 @@ fn one_that_nobody_takes_back_is_cut_off_as_ever() {
     assert_eq!(desk.running(), 0, "no agent runs that nobody can see");
 }
 
+#[test]
+fn none_ends_because_it_is_asked_for_before_the_tasks_are_known() {
+    let mut desk = Desk::with_agents_at_work();
+    desk.open("fix login");
+    desk.closes();
+    desk.work = desk.one_that_knows_no_folder();
+    desk.reads(Vec::new());
+    desk.work.takes_back_from(&desk.root);
+    assert_eq!(desk.work.take_back_what_was_left().came_back, 0);
+    desk.keeps(&desk.work);
+    assert_eq!(desk.work.take_back_what_was_left().came_back, 1);
+}
+
 /// Tests beside this one have holders too, and a folder says whose it is by a hash of this path.
 fn holder_of(root: &Path) -> rustix::process::Pid {
     let hash = root.as_os_str().as_encoded_bytes().iter();

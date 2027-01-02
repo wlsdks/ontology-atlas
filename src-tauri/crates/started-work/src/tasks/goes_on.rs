@@ -170,9 +170,13 @@ impl StartedWork {
         (self.taking_back.lock()).unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Nothing below it may ask for the tasks, which waits for it.
+    /// Nothing below it may ask for the tasks, which waits for it. What belongs to a task that is not listed yet
+    /// would end, so it waits for the lines.
     pub(super) fn take_back_once(&self) {
         let mut state = self.taking_back();
+        if !self.held().is_brought_back {
+            return;
+        }
         if let Some(of) = state.first.take() {
             let taken = self.take_back(&of);
             state.took(of, taken);

@@ -143,9 +143,7 @@ impl Desk {
             root,
             work: StartedWork::new(SETTINGS, host, accounts, sign_ins(&home)),
         };
-        desk.work.keep_in(&desk.at("home/kept"));
-        desk.work.keep_settings_in(&desk.at("home/settings"));
-        desk.work.keep_rules_in(&desk.at("home/settings"));
+        desk.keeps(&desk.work);
         fs::write(desk.at("home/bin/says-who"), SAYS_WHO).unwrap();
         desk.write_program("home/bin/claude", STAND_IN);
         desk.repository("shop");
@@ -164,15 +162,23 @@ impl Desk {
     }
 
     fn another_atlas(&self) -> StartedWork {
+        let work = self.one_that_knows_no_folder();
+        self.keeps(&work);
+        work
+    }
+
+    fn keeps(&self, work: &StartedWork) {
+        work.keep_in(&self.at("home/kept"));
+        work.keep_settings_in(&self.at("home/settings"));
+        work.keep_rules_in(&self.at("home/settings"));
+    }
+
+    fn one_that_knows_no_folder(&self) -> StartedWork {
         let home = self.at("home");
         let host = Terminals::for_account("tester", &home, Path::new("/bin/zsh"));
         let accounts = Accounts::default();
         accounts.keep_in(&self.at("home/accounts"));
-        let work = StartedWork::new(self.work.settings, host, accounts, sign_ins(&home));
-        work.keep_in(&self.at("home/kept"));
-        work.keep_settings_in(&self.at("home/settings"));
-        work.keep_rules_in(&self.at("home/settings"));
-        work
+        StartedWork::new(self.work.settings, host, accounts, sign_ins(&home))
     }
 
     fn kept(&self) -> Vec<PathBuf> {

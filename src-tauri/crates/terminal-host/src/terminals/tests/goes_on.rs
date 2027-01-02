@@ -37,7 +37,8 @@ impl Desk {
             lost,
             stays_held,
         } = self.terminals.take_back(self.folder.path(), program);
-        assert!(lost == 0 && stays_held.is_none(), "{lost} {stays_held:?}");
+        assert!(stays_held.is_none(), "{stays_held:?}");
+        assert_eq!(lost, usize::from(!knows));
         came_back
     }
 

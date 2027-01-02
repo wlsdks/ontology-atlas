@@ -1481,6 +1481,7 @@ pub fn run() {
                         &desk,
                     );
                 }
+                app_shell::agents_after_quit::finds_what_went_on(app.handle());
                 let launched = app_shell::webview_verify::launch_folders();
                 let app_data = store.clone();
                 let launching = app.handle().clone();
@@ -1937,7 +1938,6 @@ pub fn run() {
     app.manage(app_shell::act_door::of(app.handle()));
     app.manage(needs_of_running(app.handle()));
     talks_of(app.handle());
-    app_shell::agents_after_quit::finds_what_went_on(app.handle());
     app_shell::act_door::take_the_log(&app.state::<act_door::Door>());
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
     // app that is prohibited from activating gets neither the focus nor a Dock icon.
