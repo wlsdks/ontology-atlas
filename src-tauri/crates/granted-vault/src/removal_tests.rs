@@ -845,6 +845,74 @@ fn a_repository_that_left_keeps_no_chat_in_its_code() {
 }
 
 #[test]
+fn a_folder_that_its_record_lost_leaves_with_its_code_all_the_same() {
+    for list in [None, Some("{"), Some("[]")] {
+        let desk = Desk::new("record-lost");
+        let [map, shop, api] = ["map", "shop", "shop/api"].map(|name| desk.folder(name));
+        bind(&map, &api);
+        desk.granted(&[&map, &shop], &[]);
+        let _launch = desk.launch();
+        let record = desk.record("granted-vault-roots.json");
+        match list {
+            Some(text) => std::fs::write(record, text).unwrap(),
+            None => std::fs::remove_file(record).unwrap(),
+        }
+        let in_api = in_use(&api, None);
+        assert!(ends_as_told(&[&map, &shop], &[&shop], &map), "{list:?}");
+        assert!(in_api.one_left_the_list(), "{list:?}");
+    }
+}
+
+struct Watched {
+    chat: FoldersInUse,
+    record: PathBuf,
+    searches: usize,
+}
+
+#[test]
+fn what_leaves_is_noted_as_its_record_changes_and_no_search_comes_between() {
+    static WATCHED: std::sync::Mutex<Option<Watched>> = std::sync::Mutex::new(None);
+    find_repositories_with(|place| {
+        if let Some(watched) = WATCHED.lock().unwrap().as_mut() {
+            watched.searches += 1;
+            let list = std::fs::read_to_string(&watched.record).unwrap();
+            let is_listed = list.contains("/shop");
+            assert!(is_listed || watched.chat.one_left_the_list());
+        }
+        with_git(place)
+    });
+    let desk = Desk::new("noted-at-once");
+    let [shop, other, plain] = ["shop", "other", "plain"].map(|name| desk.folder(name));
+    desk.granted(&[&shop, &other, &plain], &[]);
+    let _launch = desk.launch();
+    // Made since the launch, so it has to be searched for.
+    std::fs::create_dir(other.join(".git")).unwrap();
+    *WATCHED.lock().unwrap() = Some(Watched {
+        chat: in_use(&shop, None),
+        record: desk.record("granted-vault-roots.json"),
+        searches: 0,
+    });
+    take_off(&shop, &[&other, &plain]);
+    let watched = WATCHED.lock().unwrap().take().unwrap();
+    assert!(watched.chat.one_left_the_list());
+    assert_eq!(watched.searches, 1, "once, and only where one may be");
+}
+
+#[test]
+fn a_repository_that_is_gone_since_the_launch_keeps_nothing() {
+    find_repositories_with(with_git);
+    let desk = Desk::new("repository-gone");
+    let [map, mono] = ["map", "mono"].map(|name| desk.folder(name));
+    let [one, two, code] = ["mono/one", "mono/two", "mono/one/api"].map(|name| desk.folder(name));
+    std::fs::create_dir(mono.join(".git")).unwrap();
+    bind(&map, &code);
+    desk.granted(&[&map, &one, &two], &[]);
+    let _launch = desk.launch();
+    std::fs::remove_dir(mono.join(".git")).unwrap();
+    assert!(ends_as_told(&[&map, &one, &two], &[&one], &map));
+}
+
+#[test]
 fn code_goes_on_where_another_map_of_its_repository_stays() {
     find_repositories_with(with_git);
     let desk = Desk::new("repository-stays");

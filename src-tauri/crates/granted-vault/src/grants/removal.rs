@@ -1,7 +1,7 @@
 //! Taking folders off the app's list, in the two records of what the person granted. A grant taken here
 //! lasts until Atlas quits.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -212,17 +212,19 @@ fn holds_a_removed(roots: &HashSet<PathBuf>, off: &TakenOff) -> bool {
 /// changed on the disk: `folder-list-newer` when a newer Atlas wrote the record and it may hold one of
 /// them, else `folder-list-not-saved`.
 pub(crate) fn forget(off: &TakenOff) -> Result<Forgotten, String> {
-    let (recorded, mut forgotten) = with_registry(|registry| {
+    // Finding a repository runs git, so it comes before the registry lock. What left is noted under the
+    // same lock as it leaves: until then a chat in it goes on.
+    let mut repositories = Repositories::known();
+    let recorded = with_registry(|registry| registry.recorded_by_this_build());
+    Took::of(&recorded, off, &mut repositories);
+    with_registry(|registry| {
         let recorded = registry.recorded_by_this_build();
-        registry.forget(off).map(|forgotten| (recorded, forgotten))
+        let mut forgotten = registry.forget(off)?;
+        let took = Took::of(&recorded, off, &mut repositories);
+        forgotten.removal = Some(registry.note_removal(took, off.staying));
+        Ok(forgotten)
     })
-    .map_err(refusal)?;
-    // Finding a repository runs git, so this stays off the registry lock.
-    let took = Took::of(&recorded, off, &mut Repositories::known());
-    forgotten.removal = Some(with_registry(|registry| {
-        registry.note_removal(took, off.staying)
-    }));
-    Ok(forgotten)
+    .map_err(refusal)
 }
 
 /// Every recorded grant leaves both records. Fails as [`forget`] does.
@@ -401,21 +403,32 @@ impl Recorded {
 
 /// The repository around each vault asked about, found once.
 #[derive(Default)]
-pub(crate) struct Repositories(std::collections::HashMap<PathBuf, Option<PathBuf>>);
+pub(crate) struct Repositories {
+    found: HashMap<PathBuf, Option<PathBuf>>,
+    /// As each vault was granted; the disk may have changed since.
+    at_its_grant: HashMap<PathBuf, PathBuf>,
+}
 
 impl Repositories {
-    /// Those a grant of this run found need no search.
+    /// One that a grant of this run found, and that is still there, needs no search.
     pub(crate) fn known() -> Self {
-        let known = with_registry(|registry| registry.repositories.clone());
-        let found = known
-            .into_iter()
-            .map(|(vault, around)| (vault, Some(around)));
-        Self(found.collect())
+        Self {
+            found: HashMap::new(),
+            at_its_grant: with_registry(|registry| registry.repositories.clone()),
+        }
     }
 
     fn around(&mut self, vault: &Path) -> Option<PathBuf> {
-        let around = (self.0.entry(vault.to_path_buf()))
-            .or_insert_with(|| repo_root_of(vault).map(|around| comparable(&around).to_path_buf()));
-        around.clone()
+        let search = || {
+            let nearest = (vault.ancestors()).find(|folder| folder.join(".git").exists())?;
+            let known = self.at_its_grant.get(vault);
+            if let Some(known) = known.filter(|known| *known == nearest) {
+                return Some(known.clone());
+            }
+            repo_root_of(vault).map(|around| comparable(&around).to_path_buf())
+        };
+        (self.found.entry(vault.to_path_buf()))
+            .or_insert_with(search)
+            .clone()
     }
 }

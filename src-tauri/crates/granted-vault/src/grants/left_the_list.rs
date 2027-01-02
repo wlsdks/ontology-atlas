@@ -98,10 +98,13 @@ impl Listed {
 impl Took {
     /// What taking `off` off the list that `recorded` holds takes.
     pub(crate) fn of(recorded: &Recorded, off: &TakenOff, repositories: &mut Repositories) -> Self {
-        let before = off.staying.iter().chain(off.removed);
+        let left: HashSet<PathBuf> = off.places_left().collect();
+        let mut before = recorded.listed(off.staying.iter().chain(off.removed), repositories);
+        // It had a row, whether or not the records still hold it.
+        before.vaults.extend(left.iter().cloned());
         Self::Folders(Box::new(TookFolders {
-            left: off.places_left().collect(),
-            before: recorded.listed(before, repositories),
+            left,
+            before,
             after: recorded.after(off).listed(off.staying, repositories),
         }))
     }
