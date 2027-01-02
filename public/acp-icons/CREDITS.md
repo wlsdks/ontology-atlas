@@ -60,6 +60,12 @@ use graphics published by the ACP Registry for client UIs but **do not include
 colors**. For the same reason, Buzz also does not bundle the OpenAI mark (`block/buzz`
 `desktop/public/harness-logos/CREDITS.md`).
 
+### Kiro and Poolside Have No Mark
+
+Their terms allow their marks only with permission, which Atlas does not have. Both
+stand in the list by name alone (`"icon": null` in `listed-agents.json`). Do not add
+their files again when the list is renewed from the registry.
+
 ## Why Disclose the Plate?
 
 This app uses a dark theme, but the marks placed here belong to vendors and are

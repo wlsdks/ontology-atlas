@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
-import { agentProductName } from './agent-product-name';
+import { agentProductMark, agentProductName } from './agent-product-name';
 
 describe('agentProductName', () => {
   it('prefers the label the agent reported', () => {
@@ -20,5 +22,15 @@ describe('agentProductName', () => {
     expect(agentProductName('my-review-bot')).toBeNull();
     expect(agentProductName('  ')).toBeNull();
     expect(agentProductName(null)).toBeNull();
+  });
+});
+
+describe('agentProductMark', () => {
+  it.each([['kiro', 'Kiro CLI'], ['poolside', 'Poolside']])('has none for %s, whose maker allows its mark only by permission', (id, name) => {
+    expect([agentProductName(id), agentProductMark(id), existsSync(`public/acp-icons/${id}.svg`)]).toEqual([name, null, false]);
+  });
+
+  it('has the file of every mark it names', () => {
+    expect(['claude-acp', 'gemini', 'cline'].map((id) => existsSync(`public${agentProductMark(id)}`))).toEqual([true, true, true]);
   });
 });
