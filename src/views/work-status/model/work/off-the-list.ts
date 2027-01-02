@@ -43,14 +43,16 @@ export interface OffListParts {
   taskOf: (id: string) => StartedTask | undefined;
   refresh: () => Promise<unknown>;
   endTask: (id: string) => Promise<void>;
-  /** What opens in the place of a task whose row goes. */
-  besideInList: (id: string) => string;
+  /** What stands in the middle once a task is opened. */
+  opens: (id: string) => Partial<OffListState>;
+  /** What stands in the middle once the row of a task goes. */
+  leaves: (id: string) => Partial<OffListState>;
   /** The task is off the list for good, and what else was kept for it can go. */
   onForgotten: (task: string) => void;
 }
 
 /** Taking a task off the list, deleting it with its folder, and the way back while there is one. */
-export function createOffTheList({ link, folders, now, read, set, taskOf, refresh, endTask, besideInList, onForgotten }: OffListParts) {
+export function createOffTheList({ link, folders, now, read, set, taskOf, refresh, endTask, opens, leaves, onForgotten }: OffListParts) {
   /** One press after another, so a task put back at once does not lose its line to the press before. */
   let moving: Promise<unknown> = Promise.resolve();
   async function move(id: string, ask: (task: string) => Promise<Told<null>>): Promise<Told<null>> {
@@ -77,7 +79,7 @@ export function createOffTheList({ link, folders, now, read, set, taskOf, refres
   /** Takes the row off for as long as the way back is open, whichever screen is shown by then. */
   async function takeRowOff(id: string, removed?: RemovedTask) {
     const atMs = now();
-    set({ takenOffAtMs: { ...read().takenOffAtMs, [id]: atMs }, ...(removed ? { removed: { ...read().removed, [id]: removed } } : null), ...(read().open === id ? { open: besideInList(id) } : null) });
+    set({ takenOffAtMs: { ...read().takenOffAtMs, [id]: atMs }, ...(removed ? { removed: { ...read().removed, [id]: removed } } : null), ...leaves(id) });
     await sleep(PUT_BACK_WITHIN_MS);
     if (read().takenOffAtMs[id] === atMs) await forget(id);
   }
@@ -106,7 +108,7 @@ export function createOffTheList({ link, folders, now, read, set, taskOf, refres
     // Too late: a press now would show the task as saved while it goes.
     if (read().going.has(id)) return;
     const wasRemoved = read().removed[id] !== undefined;
-    set({ ...stands(id), open: id });
+    set({ ...stands(id), ...opens(id) });
     await (wasRemoved ? folders.bringBack(id) : move(id, link.putBack));
   }
 

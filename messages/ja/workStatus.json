@@ -896,6 +896,25 @@
       "foldResult": "変更したファイルをたたむ",
       "openResult": "変更したファイルを開く"
     },
+    "sides": {
+      "besideEachOther": "並べて表示",
+      "overEachOther": "上下に表示",
+      "whyOver": "ウィンドウが狭いため上下に並びます。広げると左右に並びます。",
+      "asSecond": "隣に表示するターミナル",
+      "atTheRight": "右に表示するターミナル",
+      "below": "下に表示するターミナル",
+      "ofThisWork": "この作業",
+      "newTerminal": "新しいターミナル",
+      "swapSides": "左右を入れ替える",
+      "swapRows": "上下を入れ替える",
+      "goOver": "もう一方へ移る",
+      "onlyThis": "こちらだけを表示",
+      "othersGoOn": "もう一方はリストで作業を続けます。",
+      "left": "左に",
+      "right": "右に",
+      "top": "上に",
+      "bottom": "下に"
+    },
     "marks": {
       "overlap": "重なり{count}"
     },

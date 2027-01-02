@@ -876,6 +876,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       started_work_open_terminal: ({ task }) => {
         const id = `${String(task)}-${ownTerminals.length + 1}`;
         ownTerminals.push(id);
+        const listed = tasks.find((one) => one.id === task);
+        if (listed) change(String(task), { terminals: [...listed.terminals, { id, kind: "shell", isRunning: true, agent: null }] });
         return { is: "done", value: id };
       },
       started_work_changes: () => structuredClone(told.changes),

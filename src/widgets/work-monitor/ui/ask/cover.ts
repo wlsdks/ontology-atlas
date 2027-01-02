@@ -18,6 +18,12 @@ export interface CoverSizes {
   keep: number;
 }
 
+/** A terminal this low, as one of two that stand one over the other, has no room for the card and rows that say anything. */
+const LOW_ROWS = 20;
+
+/** Whether the card takes the whole place of a low terminal: with the rows that are kept elsewhere nothing of it could be answered. */
+export const takesWholePlace = ({ head, body, foot, rowHeight, rows, keep }: CoverSizes): boolean => rows < LOW_ROWS && head + body + foot > (rows - keep) * rowHeight;
+
 /** Whole rows of the terminal under the file, so none is cut in half. */
 export function coveredRows({ head, body, foot, rowHeight, rows, keep }: CoverSizes): number {
   return Math.max(LEAST_ROWS, Math.min(Math.ceil((head + body + foot) / rowHeight), rows - keep));

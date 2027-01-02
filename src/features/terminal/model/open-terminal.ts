@@ -117,8 +117,8 @@ export interface OpenTerminal {
 /** Linux has no Command key, and Control with a letter belongs to the program; with Shift beside it the program gets nothing. */
 const isForTheApp = (event: KeyboardEvent) => (isApplePlatform() ? event.metaKey : event.ctrlKey && event.shiftKey);
 
-/** The library sends Escape and a control character for these though Control and Shift are held. */
-const isLetterForTheApp = (event: KeyboardEvent) => !isApplePlatform() && isForTheApp(event) && event.altKey && event.code.startsWith('Key');
+/** Keys of the screen around the terminal that the library would send to the program as Escape and a character. */
+const isSentByTheLibrary = (event: KeyboardEvent) => isForTheApp(event) && event.altKey && (isApplePlatform() ? /Enter$/ : /^(Key|Arrow)|Enter$/).test(event.code);
 
 function newLibraryTerminal(look: TerminalLook): Terminal {
   const terminal = new Terminal({
@@ -159,7 +159,7 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
   let fontSize = look.fontSize;
   let isFinding = false;
   const terminal = newLibraryTerminal(look);
-  const shiftEnter = attachShiftEnter(terminal, isLetterForTheApp);
+  const shiftEnter = attachShiftEnter(terminal, isSentByTheLibrary);
   const fit = fitter(terminal);
   const holder = document.createElement('div');
   holder.className = 'size-full overflow-hidden';

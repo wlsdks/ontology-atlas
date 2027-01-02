@@ -23,6 +23,9 @@ export interface ListWidth {
   /** `width` as the hand would have it, held to what the window has room for. */
   held: (width: number) => number;
   keep: (width: number) => void;
+  /** Of the window and of the page beside the rail. */
+  windowWidth: number;
+  pageWidth: number;
 }
 
 /** How wide the person made the list. A narrower window shows less of it and forgets nothing. */
@@ -43,5 +46,5 @@ export function useListWidth(room: Room): ListWidth {
     setAsked(next);
     writeStoredJson(KEY, next);
   };
-  return { width: held(asked * rem), least, most, usual: LIST_REM * rem, held, keep };
+  return { width: held(asked * rem), least, most, usual: LIST_REM * rem, held, keep, windowWidth, pageWidth: windowWidth - rail };
 }

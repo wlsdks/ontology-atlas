@@ -169,6 +169,16 @@ on the right, under
   buttons in the title bar. In a window under 1316 px one of them stands at a
   time, and with large text neither stands by itself where it would leave the middle too narrow to read. Folded, the title bar still names who waits longest and what ended in a
   terminal. A panel never opens by itself.
+- **Two terminals.** **Side by side** on a row under the pointer, or the split button of the title bar (`⌘\`,
+  `Ctrl+Shift+\` elsewhere), puts a second terminal beside the open one: another task's, one more of this task, or a new
+  one. Where either would have under 80 columns they stand one over the other, and side by side again once there is room.
+  Each side has its own tabs and its own card to answer in. The keyboard goes only where the person sends it: by a press
+  in a side, or `⌥⌘←` and `⌥⌘→` (`⌥⌘↑` and `⌥⌘↓` when stacked; `Ctrl+Shift+Alt` elsewhere), which lead to a waiting
+  question first. What asks or changes on the other side moves nothing in this one. A press on a row opens it in the side
+  with the keyboard, and **Left** and **Right** on the row name the side. The split button also swaps the two. **Show only
+  this side** (`⌥⌘↩`) goes back to one, and the other agent works on in its row. The result folds as the two begin, and
+  comes back as it was after them. The same two stand again after another screen, and two tasks also after Atlas was
+  quit. A terminal of a project's own folder stands alone for now.
 - **Text size.** `⌘+` and `⌘−` (`Ctrl` on Linux) change the terminal that has the keyboard, and `⌘0` puts it back. The title
   bar then says the size and offers **Use in every terminal**. A press gives it to every open terminal and to those opened
   later, and the same place offers **Undo**: the others go back, and this terminal keeps the size made in it. The offer

@@ -16,18 +16,22 @@ import { ofProject, ofTask } from '../web-desk';
 export interface MiddleParts {
   monitor: Monitor;
   state: DeskState;
-  open: WhatIsOpen;
+  open: Pick<WhatIsOpen, 'row' | 'task' | 'isNothingChosen'>;
+  /** The chosen tab of the task, by task. */
+  shown: DeskState['shown'];
+  /** Whether the browser tabs of the task stand here. */
+  holdsWeb: boolean;
   front: ProjectInFront;
   /** The open task's agent; `null` where it was not read just now. */
   agent: RunningAgent | null;
 }
 
 /** Which of what the open task or project has stands in the middle: a browser tab, a plain terminal, the agent's terminal, its conversation, or the record of a subagent. */
-export function useMiddle({ monitor, state, open: { row, task, isNothingChosen }, front, agent }: MiddleParts) {
-  const web = useWebTabs(task ? ofTask(task.id) : isNothingChosen ? ofProject(front.project) : null);
+export function useMiddle({ monitor, state, open: { row, task, isNothingChosen }, shown, holdsWeb, front, agent }: MiddleParts) {
+  const web = useWebTabs(task ? (holdsWeb ? ofTask(task.id) : null) : isNothingChosen ? ofProject(front.project) : null);
   /** It stands over the terminals of the task, or of the project's folder once that fills the page. */
   const webTab = task || front.isLarge ? web.shown : null;
-  const plain = task && shownPlainOf(task, state.shown);
+  const plain = task && shownPlainOf(task, shown);
   const agentTerminal = task && agentTerminalOf(task);
   const agentId = agentTerminal?.id ?? null;
   const agentTalk = useAgentTalk({ task: task?.id ?? null, terminal: agentId, isRunning: agentTerminal?.isRunning === true, isListed: row?.session?.agent.isListed === true, isContinued: agentId !== null && state.continued.has(agentId) });

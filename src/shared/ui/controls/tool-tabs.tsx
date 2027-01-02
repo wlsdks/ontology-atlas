@@ -59,7 +59,7 @@ function useTabGlide(strip: RefObject<HTMLElement | null>, arrangement: string):
  * What stands open in the title bar, each tab a tool that can be closed: a terminal, an agent. For the views of a page: `TabBar`.
  * The caller renders the shown tab's panel as `${idPrefix}-tabpanel-${key}`, and what opens another one after the strip.
  */
-export function ToolTabs({ tabs, shown, onChoose, label, idPrefix, testId }: { tabs: readonly ToolTab[]; shown: string; onChoose: (key: string, by: ToolTabBy) => void; label: string; idPrefix: string; testId?: string }) {
+export function ToolTabs({ tabs, shown, onChoose, label, idPrefix, testId, isQuiet = false }: { tabs: readonly ToolTab[]; shown: string; onChoose: (key: string, by: ToolTabBy) => void; label: string; idPrefix: string; testId?: string; /** Another strip on the page has the keyboard: the shown tab stands a step back. */ isQuiet?: boolean }) {
   const strip = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const movesFocus = useRef(false);
@@ -121,7 +121,7 @@ export function ToolTabs({ tabs, shown, onChoose, label, idPrefix, testId }: { t
       {tabs.map(({ key, name, icon, ariaLabel, said, title, testId: tabTestId, buttonRef, close, menu }, at) => {
         const isShown = key === shown;
         return (
-          <div key={key} role="presentation" data-tool-tab={key} className={cn('group/tab relative flex h-(--control-h-md) max-w-65 flex-none rounded-card transition-colors', isShown ? 'bg-[color:var(--color-overlay-3)] shadow-[inset_0_1px_0_var(--color-overlay-2)]' : 'hover:bg-[color:var(--color-overlay-2)]')}>
+          <div key={key} role="presentation" data-tool-tab={key} className={cn('group/tab relative flex h-(--control-h-md) max-w-65 flex-none rounded-card transition-colors', isShown ? (isQuiet ? 'bg-[color:var(--color-overlay-2)]' : 'bg-[color:var(--color-overlay-3)] shadow-[inset_0_1px_0_var(--color-overlay-2)]') : 'hover:bg-[color:var(--color-overlay-2)]')}>
             <button
               ref={(element) => {
                 if (element) buttons.current.set(key, element);
@@ -153,7 +153,7 @@ export function ToolTabs({ tabs, shown, onChoose, label, idPrefix, testId }: { t
               onKeyDown={(event) => onKeyDown(event, at)}
               className={cn(
                 'flex min-w-0 items-center gap-2 rounded-[inherit] pl-3 text-body leading-body transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
-                isShown ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]',
+                isShown && !isQuiet ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]',
                 !close ? 'pr-3' : isShown ? 'pr-2' : 'pr-7.5',
               )}
             >

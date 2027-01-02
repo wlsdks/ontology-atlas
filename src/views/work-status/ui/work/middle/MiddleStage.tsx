@@ -29,7 +29,7 @@ export interface MiddleStageProps {
   /** The same with each agent of a task under the task's name. */
   renamed: Monitor;
   state: DeskState;
-  open: WhatIsOpen;
+  open: Pick<WhatIsOpen, 'elsewhere' | 'row' | 'isNothingChosen'>;
   front: ProjectInFront;
   opening: Opening;
   standings: RowStandings;

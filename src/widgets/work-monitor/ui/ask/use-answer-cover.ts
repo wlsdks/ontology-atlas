@@ -4,7 +4,7 @@ import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 import type { OpenTerminal } from '@/features/terminal';
 
 import { countBelow } from '../../model/ask/file-lines';
-import { coveredRows, rowsKept, textHeight } from './cover';
+import { coveredRows, rowsKept, takesWholePlace, textHeight } from './cover';
 
 /** In parts of the root's letters: `leading-terminal`, on which the asked text stands. */
 const CODE_LINE = 20 / 16;
@@ -22,6 +22,9 @@ export interface AnswerCover {
   /** How far the terminal moves down: the empty rows at its end make room for the ones the card covers. */
   shift: number;
 }
+
+/** The box of the terminal the card stands over. */
+const placeOf = (part: HTMLElement | null): HTMLElement | null => part?.closest('[data-work-ask]')?.parentElement ?? null;
 
 export interface AnswerParts {
   text: RefObject<HTMLElement | null>;
@@ -45,8 +48,10 @@ export function useAnswerCover(terminal: OpenTerminal | null, { text: textRef, h
     const grid = terminal.grid();
     if (!grid || !headRef.current || !bodyRef.current || !footRef.current) return;
     const sizes = { head: headRef.current.offsetHeight, body: bodyRef.current.offsetHeight, foot: footRef.current.offsetHeight };
-    const rows = coveredRows({ ...sizes, rowHeight: grid.rowHeight, rows: grid.rows, keep: rowsKept(false) });
-    const height = rows * grid.rowHeight + OVER_THE_ROW;
+    const over = { ...sizes, rowHeight: grid.rowHeight, rows: grid.rows, keep: rowsKept(false) };
+    const place = takesWholePlace(over) ? placeOf(headRef.current) : null;
+    const rows = place ? grid.rows : coveredRows(over);
+    const height = place ? place.clientHeight : rows * grid.rowHeight + OVER_THE_ROW;
     const room = height - sizes.head - sizes.foot;
     const isCut = sizes.body > room;
     const text = !isCut ? sizes.body : isCode ? textHeight(height, sizes.head + space * rootFontPx(), sizes.foot, rootFontPx() * CODE_LINE) + space * rootFontPx() : room;
@@ -59,9 +64,9 @@ export function useAnswerCover(terminal: OpenTerminal | null, { text: textRef, h
   // A plan can turn to its source by itself.
   useLayoutEffect(() => {
     const observer = new ResizeObserver(measure);
-    for (const part of [bodyRef.current, terminal ? null : textRef.current]) if (part) observer.observe(part);
+    for (const part of [bodyRef.current, terminal ? placeOf(headRef.current) : textRef.current]) if (part) observer.observe(part);
     return () => observer.disconnect();
-  }, [measure, bodyRef, textRef, terminal]);
+  }, [measure, bodyRef, headRef, textRef, terminal]);
   return cover;
 }
 

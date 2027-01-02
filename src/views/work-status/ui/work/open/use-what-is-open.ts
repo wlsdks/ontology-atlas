@@ -6,7 +6,7 @@ import { NEW_TASK } from '../../../model/work/start-boxes';
 import { useTaskAddress } from '../../../model/work/use-task-address';
 import type { DeskState } from '../../../model/work/work-desk';
 import { workDesk } from '../desk';
-import { lastTaskOf, readLastTask } from './last-task';
+import { lastTaskOf, lastTwoOf, readLastTask, readLastTwo } from './last-task';
 
 export type TaskRow = Extract<WorkRow, { kind: 'task' }>;
 
@@ -28,7 +28,11 @@ export function useWhatIsOpen({ monitor, state, work }: { monitor: Monitor; stat
   const isOpenable = (id: string) => id === NEW_TASK || work.rows.some((row) => row.kind === 'task' && row.key === id);
   // An entry that Back brought from another screen names its task.
   const named = !state.isPlaced && address.task !== null && isOpenable(address.task) ? address.task : null;
-  const opensFirst = selectedTask ?? named ?? longestWait ?? state.open ?? lastTaskOf(lastTask, state.tasks ?? [])?.id ?? newest;
+  const [lastTwo] = useState(readLastTwo);
+  const two = state.beside === null && state.open === null ? lastTwoOf(lastTwo, state.tasks ?? []) : null;
+  // Two that stood side by side stand so again, whoever waits: the list and the title bar tell of that one.
+  const ofTwo = two?.open ?? (state.beside ? state.open : null);
+  const opensFirst = selectedTask ?? named ?? ofTwo ?? longestWait ?? state.open ?? lastTaskOf(lastTask, state.tasks ?? [])?.id ?? newest;
   // A choice made on another screen is followed once: a session Monitor later finds in another folder moves no view.
   const followed = useRef<string | null>(null);
   const selectedKey = selected?.key ?? null;
@@ -38,8 +42,10 @@ export function useWhatIsOpen({ monitor, state, work }: { monitor: Monitor; stat
       followed.current = selectedKey;
       workDesk.openTask(selectedTask);
     }
-    if (!state.isPlaced && isKnown) workDesk.openTask(opensFirst);
-  }, [state.isPlaced, isKnown, selectedKey, selectedTask, opensFirst]);
+    if (state.isPlaced || !isKnown) return;
+    workDesk.openTask(opensFirst);
+    if (two && opensFirst === two.open) workDesk.putOn(two.side, { task: two.beside, tab: null });
+  }, [state.isPlaced, isKnown, selectedKey, selectedTask, opensFirst, two]);
 
   useTaskAddress({ address, open: state.isPlaced ? state.open : null, isListed: isOpenable, openTask: workDesk.openTask, nameTask: go.nameTask });
 
@@ -76,7 +82,7 @@ export function useWhatIsOpen({ monitor, state, work }: { monitor: Monitor; stat
 export type WhatIsOpen = ReturnType<typeof useWhatIsOpen>;
 
 /** What ended in the conversation the person is looking at is seen, in a task or in another terminal. Asked again on Monitor's clock, for the window that comes back to the front. */
-export function useSeenInView({ elsewhere, row }: WhatIsOpen, { nowMs, actions: { onSeen } }: Monitor) {
+export function useSeenInView({ elsewhere, row }: Pick<WhatIsOpen, 'elsewhere' | 'row'>, { nowMs, actions: { onSeen } }: Monitor) {
   const inView: ListRow | null = elsewhere ?? row?.session ?? null;
   const unseenKey = inView?.agent.state === 'finished' || inView?.agent.state === 'endedWithWork' ? inView.agent.seenKey : null;
   useEffect(() => {
