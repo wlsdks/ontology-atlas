@@ -56,9 +56,9 @@ narrower one the titles and the reasons take turns.
 The box looks through the names of parts, pages and sources, and through every
 commit's title and reason. A reason is found only while its code stands, also where
 its files have another name or folder by now. At most 20 of the newest are told,
-and after them those that only a moved file leads to. The first look at what moved
-takes seconds in a long history, so the others are shown at once and the list
-says that it still looks until those are added at its end.
+and after them those that only a moved file leads to. Looking for what moved takes
+longer, seconds the first time in a long history, so the others are shown at once
+and the list says that it still looks until those are added at its end.
 
 ## What it does not claim
 

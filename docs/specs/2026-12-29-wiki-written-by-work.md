@@ -108,9 +108,13 @@ Not in it: a model, a summary, a new file, a new tool for agents, text from pull
   commit, so a renamed file hid it.
   - Git is asked once which files the whole history moved, and after that only about newer commits. The blame
     of today's file decides as before whether a line of the reason stands, so a wrong pair of names adds nothing.
-  - What only a moved file leads to is told beside the 20, never in place of one.
-  - Measured in a debug build with 20 words, three rounds, by folder: in this repository (28,733 commits) 400
-    found became 430 and none was lost; the first search took 2.4 s in place of 0.8 s, and the later rounds
-    took 12.5 and 12.4 s in all against 12.8 and 12.8 s. In hono 160 became 165, none lost, no search slower.
+  - A search is two questions. The first is the one from before, so its rows, their order and its time stay. Where
+    a commit names a file that is gone, the page asks again, and adds what only a moved file leads to at the end.
+    One question for both took 2.4 s in place of 0.8 s the first time, and pushed 2 of 400 reasons past the 20th place.
+  - Measured in a debug build with 20 words, by folder, old and new in turns, six starts of three rounds each. In this
+    repository (28,871 commits) 400 found became 415 and in hono 220 became 226, none lost, and the first answer
+    was the old one for all 20 words in both. The first answer of a start took 1.02 to 1.16 s against 1.00 to 1.18 s
+    here, and later ones 0.93 s in the middle against 0.93 s. All was told after 3.8 to 4.1 s the first time
+    here and 2.0 s later; in hono after 0.22 and 0.13 s.
   - The first screen follows the moves since its oldest reason. Of its 41 rows here one names another reason, with
     1,104 lines in place of 36, and one part gave its row to another, where more of that change stands.
