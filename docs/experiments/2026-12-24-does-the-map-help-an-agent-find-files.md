@@ -1,5 +1,5 @@
 ---
-title: The map did not help an agent find files
+title: Our code map did not help an AI agent find files, and a task cost 1.54 times as much
 doc_type: experiment
 status: historical
 area: product
@@ -43,51 +43,95 @@ links:
   - docs/experiments/2026-12-24-marking-concepts-on-a-strangers-repository.md
 ---
 
-# The map did not help an agent find files
+# Our code map did not help an AI agent find files, and a task cost 1.54 times as much
 
-## Question
+## In short
 
-Does giving an agent our map help it find the files a task needs? No. Over 12 tasks it found 64% of the
-files with the map and 61% without, a difference this test cannot tell from chance. With the map it cost
-more on every task: $0.141 on average against $0.092, or 1.54 times.
+Our app keeps a map of a codebase, and we wanted to know whether an AI agent with that map is better at finding the files
+that a task needs. It was not. Over 12 tasks, with one run each, the agent found 64% of the right files with the map and
+61% without. This test cannot tell that difference from chance. The cost did differ: with the map every task cost more,
+$0.141 on average against $0.092.
 
-## Why it mattered
+So we do not claim in public that agents work better with the map. This was one map, one model and one repository, and we
+did not test other uses, such as seeing what a change affects.
 
-We wanted a measurement before claiming that agents work better with the map.
+## Why we asked
 
-## Method
+The app is Ontology Atlas, and people and AI agents keep the map in it together. The map says what the parts of the
+code do and how they depend on each other. We wanted a measurement before we claimed that an agent works better with
+such a map.
 
-The code was Documenso, a public repository, as it stood on 2026-07-12, with
-[a map built for it](2026-12-24-marking-concepts-on-a-strangers-repository.md). A seeded draw took 12 later
-feature and fix commits that edited 2 to 15 product files existing at that date.
+## How we tested
 
-The agent saw only the commit's title. It had to list, without editing, up to 10 existing files the change
-would need. The right answer was the files the real commit edited.
+We did not use our own code. We took Documenso, a public repository, as it stood on 2026-07-12, and
+[a map that an agent had built for it](2026-12-24-marking-concepts-on-a-strangers-repository.md). From the later commits
+that add a feature or fix a bug, a draw with a fixed seed took 12. Each had edited 2 to 15 product files that already
+existed on that date.
 
-- **Without the map:** file reading and search tools.
-- **With the map:** the same tools, plus the map's read-only tools and an instruction to use the map first.
+The agent saw only the title of the commit. It had to list up to 10 existing files that the change would need, and to edit
+nothing. The right answer was the files that the real commit had edited.
 
-Same model, settings, code version and prompt otherwise; six runs at a time, one run per task and arm.
+Each task ran once in each of two ways:
 
-**The mark was written before any run.** The map helps if mean recall (the share of right files found) rises
-by 0.10, or cost falls 20% with recall at most 0.03 lower. It harms if recall falls by 0.10, or cost rises
-20% without that gain in recall. Anything else shows no difference.
+- **Without the map:** the agent had tools to read and search files.
+- **With the map:** it had the same tools and also the map's tools for reading, and was told to use the map first.
 
-Environment: 2026-12-24; the results were saved at 11:00 KST. The model was Claude Sonnet, called by the alias `sonnet`;
-its version and effort were not recorded. Nor were hardware, system, tool versions or load, so those fields
-say `none`. The commit in the frontmatter is Documenso's.
+Everything else was the same: the model, the settings, the version of the code and the rest of the prompt.
 
-## Results
+We wrote down what would count before the first run. The map helps if the average share of right files rises by 0.10, or if
+the cost falls by 20% while that share drops by at most 0.03. It harms if the share falls by 0.10, or if the cost rises by
+20% without that gain. Anything else is no difference.
 
-| Mean of 12 tasks (range) | With the map | Without |
+**Environment.** The runs were on 2026-12-24, six at a time, and the results were saved at 11:00 KST. The model was Claude
+Sonnet, called by the name `sonnet`. We did not record its version, its effort setting, the hardware, the system, the
+versions of the tools or the load. The commit in this post's data is the one of Documenso.
+
+## What we found
+
+By our mark, the map did harm, and only through the cost. The share of right files rose by 0.028, far less than 0.10. The
+cost rose by 54%, far more than 20%.
+
+| Average of 12 tasks (range) | With the map | Without |
 |---|---|---|
-| Right files found | 0.641 (0.20 to 1.00) | 0.612 (0.30 to 1.00) |
-| Named files that were right | 0.540 (0.20 to 1.00) | 0.616 (0.25 to 1.00) |
+| Share of the right files that it found | 0.641 (0.20 to 1.00) | 0.612 (0.30 to 1.00) |
+| Share of the named files that were right | 0.540 (0.20 to 1.00) | 0.616 (0.25 to 1.00) |
 | Cost | $0.141 ($0.077 to $0.228) | $0.092 ($0.041 to $0.202) |
 | Time | 19.8 s (11.4 to 32.1) | 15.6 s (8.4 to 29.5) |
 
-Median recall was 0.71 with the map and 0.60 without. Summed over all tasks, the map arm named 47 of the 87
-right files and the other arm 46.
+Over all tasks together, the agent named 47 of the 87 right files with the map and 46 without. Building the map had cost
+another $7.32, which these figures leave out.
+
+The average hides large differences between the tasks. With the map the agent did better on 3 tasks, worse on 4 and the
+same on 5. These three show the range:
+
+| Commit | Right files | Share found with the map | Share found without | Cost with | Cost without |
+|---|---|---|---|---|---|
+| `73a8177a2` | 8 | 0.75 | 0.38 | $0.166 | $0.088 |
+| `3c51932f0` | 11 | 1.00 | 1.00 | $0.096 | $0.085 |
+| `5e8a43414` | 7 | 0.57 | 0.71 | $0.138 | $0.106 |
+
+Without its two largest gains, the map would be behind. We did not look into why those two tasks went so well.
+
+## What we changed
+
+Pull request #5051 records that no public sentence may claim that agents work better with the map until a test shows it. It
+also lists the open test: whether the map helps with questions about design and about what a change affects.
+
+## What this does not show
+
+- A small effect in either direction. There were twelve tasks with one run each, and the difference on a single task
+  ran from -0.14 to +0.38. A true change of several points would not show.
+- How the agent used the map. The saved results hold no tool calls. We cannot say how much it read the map, or whether the
+  instruction to start there caused the cost.
+- Other uses of the map. Finding files is what search already does well. We did not test understanding, impact or review.
+- Other maps, models or repositories. We had one of each.
+- That the right answer is complete. A commit is one way to make a change, and other files could be right too.
+
+If the map's tools for reading change, the same 12 tasks should be run again.
+
+## Details
+
+All 12 tasks. Where a commit has more than 10 right files, the share is of 10, because the agent could name no more.
 
 | Commit | Right files | Found with | Found without | Cost with | Cost without |
 |---|---|---|---|---|---|
@@ -104,37 +148,21 @@ right files and the other arm 46.
 | `0f29ba6bb` | 3 | 1.00 | 1.00 | $0.078 | $0.060 |
 | `bc83d7e41` | 4 | 0.75 | 0.75 | $0.077 | $0.052 |
 
-Above 10 right files, the share is of 10. The map did better on 3 tasks, worse on 4 and the same on 5. Without
-its two largest gains the map arm would be behind; we did not look into why.
-
-**Verdict by the mark: harm, through cost alone.** Recall rose 0.028, well under 0.10, and cost rose 54%,
-well over 20%. Building the map cost another $7.32, not counted above.
-
-## What we changed
-
-Pull request #5051 records that no public sentence may claim agents work better with the map until a test
-shows it. Whether the map helps with impact and design questions is listed there as a separate, open test.
-
-## What it does not show
-
-- **A small effect either way.** Twelve tasks, one run each. The per-task difference in recall ran from
-  -0.14 to +0.38, so a true change of several points would not show.
-- **How the map was used.** The saved results hold no tool calls, so we cannot say how much the map arm
-  read it, or whether the instruction to start there caused the cost.
-- **Other uses.** Finding files is what search already does well. Understanding, impact and review were not
-  tested.
-- **Other maps, models or repositories.** One of each.
-- **That the right answer is complete.** A commit is one way to make a change; other files could be valid.
-
-A change to the map's read tools is reason to run the same 12 tasks again.
+The median share of right files was 0.71 with the map and 0.60 without.
 
 ## Sources
 
-- `ab-bar.md`: the mark. `ab-prep.py` and `ab-tasks.json`: the draw and right files.
-- `ab.py` and `ab-results.json`: prompts, settings and every figure in the tables, recomputed from the 24
-  saved runs. `ab-check.py`: the cost ratio.
-- `map-run.jsonl`: the cost of building the map.
+These files are in our local archive, which is not public:
 
-Written with AI agents; edited by the maintainer.
+- `ab-bar.md`, for the mark that we set. `ab-prep.py` and `ab-tasks.json`, for the draw and the right files.
+- `ab.py` and `ab-results.json`, for the prompts, the settings and every figure in the tables. We computed them again from
+  the 24 saved runs. `ab-check.py`, for the ratio of the costs.
+- `map-run.jsonl`, for the cost of building the map.
+
+Pull request #5051 is public.
+
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

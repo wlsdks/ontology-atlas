@@ -1,5 +1,5 @@
 ---
-title: One led reviewer does not match three places
+title: One code reviewer, led through three viewpoints, scored 63.1 where a team scored 70.7
 doc_type: experiment
 status: historical
 area: formation
@@ -41,73 +41,102 @@ environment:
   base_commit: "0448f5a60891b3d98e40a25b3e3cdfbcd1d621b7"
 ---
 
-# One led reviewer does not match three places
+# One code reviewer, led through three viewpoints, scored 63.1 where a team scored 70.7
 
-## Question
+## In short
 
-Can one reviewer, sent three places to look from one message at a time, replace three reviewers and a
-finisher? No: it scored 63.1 of 100, the team 70.7. Our frozen rule still gave it every due review
-outside one-way changes. **We departed from that after seeing the marks**: those reviews now go to the
-team too. The rule had not weighed cost and time.
+When a change is hard to take back, three AI agents review it here, each from its own viewpoint, and a fourth joins
+their reports. We wanted to know whether one reviewer can replace them if it gets the viewpoints one message at a time.
+On one change, with three runs each, it could not: it scored 63.1 of 100 on average and the team 70.7.
 
-## Why it mattered
+By the rule we had fixed beforehand, the single reviewer still qualified for all our other required reviews. We departed
+from that after we had seen the scores. The team now does those too, for $2.47 more a review and about 8 minutes less.
+That step is a judgement and not a result.
 
-[A planner had gained](2026-12-22-one-question-per-message.md) only when each place came as its own
-message. In [the review exam](2026-12-22-review-by-places-exam.md) the lone reviewer had been told all
-three places in one.
+## Why we asked
 
-## Method
+AI agents write and review the code of our desktop app, Ontology Atlas. In [an earlier
+test](2026-12-22-review-by-places-exam.md), three reviewers and a fourth had scored higher than one reviewer who was
+told all three viewpoints in one message.
 
-Change, key (88 points), reviewer brief, effort and limit of 14 findings are that exam's. The led
-reviewer got four messages: the plain task, the person, time and machines, then whoever gains if the
-change fails.
+[Another test](2026-12-22-one-question-per-message.md) gave us a reason to try again. An agent that plans features had
+improved only when each viewpoint came as a message of its own. We did not know whether the same holds for a reviewer.
 
-Two new judges marked its three reports, hidden among the six older ones. The rule, frozen first:
+## How we tested
 
-- the older means must come out within 4 points of before, or nothing is read;
-- led replaces the team if it reaches 0.95 of the team's mean or their ranges overlap;
-- led takes every other due review if its lowest run beats the plain reviewer's highest, 48.9.
+We used the change, the list of its known faults, the instructions, the effort setting and the limit of 14 findings of the
+earlier test. The list is worth 88 points, and scores are shares of 100.
 
-Environment: one Mac, `claude -p` on Opus 5.6, reviewers and judges at effort xhigh, 2026-12-22 23:35 to
-2026-12-23 00:06 KST.
+The reviewer got four messages in one conversation. The first held the plain task. The next three each asked it to look
+again from one viewpoint:
 
-## Results
+- the person who uses the change;
+- time and machines, for example something started twice or stopped halfway;
+- whoever gains if the change fails, such as an attacker.
 
-| Arm | Three runs | Mean | Mean cost | Minutes |
+It ran three times. Two new judges, which are also AI agents, marked its three reports, which were hidden among the
+six older ones.
+
+We had fixed three rules before the runs:
+
+- The average scores of the older reports must come out within 4 points of the earlier test. Otherwise we read nothing
+  from the new scores.
+- The led reviewer replaces the team if it reaches 0.95 of the team's average, or if their ranges overlap.
+- It takes over the other required reviews if its lowest run beats 48.9, the highest run of a reviewer with the plain
+  task alone.
+
+**Environment.** One Mac with an Apple M5 Pro, `claude -p` on Claude Opus 5.6, reviewers and judges at effort `xhigh`,
+from 2026-12-22 23:35 to 2026-12-23 00:06 KST. We did not measure the load.
+
+## What we found
+
+The led reviewer did not reach the team. Its average is 0.89 of the team's, and its best run stays below the team's
+lowest:
+
+| Who reviewed | Three runs | Average | Average cost | Minutes |
 |---|---|---|---|---|
-| One reviewer, one message | 46.6, 62.5, 63.6 | 57.6 | $4.96 | 9 to 10 |
-| One reviewer, led | 61.4, 61.9, 65.9 | 63.1 | $10.03 | 22 to 23 |
-| Three places and a finisher | 69.6, 69.9, 72.7 | 70.7 | $12.50 | 14 to 15 |
+| One reviewer, all viewpoints in one message | 46.6, 62.5, 63.6 | 57.6 | $4.96 | 9 to 10 |
+| One reviewer, one message for each viewpoint | 61.4, 61.9, 65.9 | 63.1 | $10.03 | 22 to 23 |
+| Three reviewers and a fourth who joins their reports | 69.6, 69.9, 72.7 | 70.7 | $12.50 | 14 to 15 |
 
-- **The ruler held.** The older means were 57.0 and 70.9. The judges agreed in 448 of 459 cells.
-- **Led does not replace the team**: 63.1 is 0.89 of 70.7, and the ranges do not touch.
-- **Led passes the line for other reviews**: 61.4 against 48.9.
-- **Messages helped less than for a plan**: the led and one-message ranges overlap.
-- **Both judges, before opening the key, put all three led reports among the lower four of nine**, below
-  two of the one-message reports.
-- **In its favour**: outside the key the judges accepted 4 to 9 new faults in a led report and 4 to 6 in a
-  team's. These add no points. One judge alone found a false claim, in a led report.
+The scoring itself held. In the earlier test the two older ways had averaged 57.0 and 70.9, and the new judges came
+within the 4 points. They agreed in 448 of 459 marks.
+
+The led reviewer did meet the third rule, because its lowest run of 61.4 is above 48.9. Whether the separate messages
+helped is less clear. Its range overlaps with that of the reviewer who got everything in one message.
+
+Before the judges opened the list of known faults, each ranked the nine reports. Both placed all three led reports among
+the lower four, below two of the reports that came from one message.
+
+One count speaks for the led reviewer. Outside the list, the judges accepted 4 to 9 new faults in each of its reports
+and 4 to 6 in each of the team's. These add no points. One judge alone found a false claim, and it was in a led report.
 
 ## What we changed
 
-Commit aa0e4ebfc1 gives every due review to the team. It passes the same line, costs $2.47 more and
-takes about 8 minutes less.
+Every review that we require now goes to the team (commit aa0e4ebfc1). Before, the team took only changes that are hard
+to take back. The team passes the third rule as well, and our rules had left out cost and time.
 
-## What it does not show
+## What this does not show
 
-- **One change, three runs an arm.** The departure is a judgement, not a result.
-- **The key leans towards places**: it came partly from earlier reviews made that way.
-- **Effort.** Reviewers ran at xhigh; their brief now says high.
-- The plain reviewer was not marked again.
-- The judges are the reviewers' model; no person read the reports. Load was not measured.
+- Whether the order holds for another change. This was one change, with three runs for each way.
+- A neutral comparison. The list of known faults came partly from earlier reviews that had used these viewpoints, so it
+  leans towards them.
+- How it goes at the effort setting we use now. The reviewers ran at `xhigh`, and their instructions have since been
+  changed to `high`.
+- Fresh scores for the reviewer with the plain task. Its 48.9 comes from the earlier test and was not marked again.
+- An outside view. The judges are the same model as the reviewers, and no person read the reports.
 
 ## Sources
 
-- The local experiment archive: `exam-led.md` (frozen rule), `exam-led.mjs`, `led-score.mjs`, the letter
-  maps, marks and rankings. Scores were recomputed from the marks; minutes come from file times.
-- Script output in the session transcript: a run's cost is its last message's figure ($9.82, $10.53,
-  $9.73), because a resumed session reports a running total.
+- Our local archive of experiments, which is not public: `exam-led.md` with the rules, `exam-led.mjs`, `led-score.mjs`,
+  the lists that say whose report was whose, the marks and the rankings. We computed the scores again from the marks. The
+  minutes come from file times.
+- Script output in the transcript of the session, also not public. The led runs cost $9.82, $10.53 and $9.73.
+  Each is the figure of the last message, because a continued session reports a running total.
+- The guide for reviews as commit aa0e4ebfc1 left it, for what each viewpoint asks.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

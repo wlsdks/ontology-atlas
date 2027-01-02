@@ -1,5 +1,5 @@
 ---
-title: "Tests were green; the built app found nothing"
+title: Two features had passed their tests, and the built app still failed in 3 of 6 tries
 doc_type: experiment
 status: historical
 area: product
@@ -44,107 +44,118 @@ links:
   - docs/experiments/2026-12-24-four-fifths-of-the-time-was-waiting-for-a-press.md
 ---
 
-# Tests were green; the built app found nothing
+# Two features had passed their tests, and the built app still failed in 3 of 6 tries
 
-## Question
+## In short
 
-Two features had passing tests and a finished code review. Do they work in the
-built desktop app, with a real agent? At first, no. In 3 of 6 walks through
-the app, a fault stopped the main job. The worst one answered "nothing to look
-at" while changed code was there.
+Two features of our desktop app had passed their tests and a code review. We wanted to know whether they work in the built
+app, with a real AI agent. At first they did not: in 3 of 6 tries, a fault stopped the main job. The worst one answered
+that there was nothing to look at, although the code had changed.
 
-## Why it mattered
+The faults are repaired. The tests had missed that one because they left out the permissions that the built app needs.
+Now they include them. We tried two features in one folder, and the agent that tried them had also given the
+instructions for building them.
 
-The app keeps a map of a project as Markdown documents. One feature compares a
-document with the code that changed after it. The other lets an agent write
-wiki pages from source files. In both, a wrong "nothing here" is worse than an
-error: nobody looks again.
+## Why we asked
 
-## Method
+The app, Ontology Atlas, keeps a map of a codebase as Markdown documents, which people and AI agents write. One of the
+two features compares a document with the code that changed after it was written. The other lets an agent write wiki
+pages from source files.
 
-The lead, itself an AI agent, drove a built app without a window through a
-script that clicks, types and takes pictures. The app's chat ran
-`claude-opus-5-6`. The folder was a made-up online shop. Before the first walk
-we committed one code change that contradicts a document.
+In both, a wrong "nothing here" is worse than an error message, because nobody looks again. The first feature had
+passed 2,980 contract tests and 18 tests in a browser. A separate code review had listed 11 findings, and all were
+repaired. We wanted to see whether that was enough for the built app.
 
-We walked the check four times and the wiki twice, each time on a new build.
-Before walk 1 the check had passed 2,980 contract tests and 18 browser tests,
-and all 11 findings of a separate code review were fixed.
+## How we tested
 
-**Environment:** one 18-core Mac, shared with other builds. Load was not
-sampled for the walks; other commands read 1-minute loads between 31 and 78
-during walks 2 to 4. The base commit is that of walk 1.
+The main session, itself an AI agent, drove the built app without a window. A script clicked, typed and took pictures. The
+folder was a made-up online shop. Before the first try we changed its code so that it contradicted one of the documents.
+The right answer was therefore known: the comparison had to find that change.
 
-## Results
+We tried the comparison four times and the wiki twice, each time in a new version of the app.
 
-Times are KST on 2026-12-24.
+**Environment.** One Mac with an Apple M5 Pro (18 cores), macOS 27.3, shared with other builds. The agent in the app's chat
+ran on `claude-opus-5-6`. We did not measure the load for these tries. Other commands read loads between 31 and 78 over one
+minute during tries 2 to 4 of the comparison.
 
-| Walk | Build | What the app did |
+## What we found
+
+The first try of each feature failed, and so did the second try of the comparison. Times are KST on 2026-12-24:
+
+| Try | Version | What the app did |
 |---|---|---|
-| Check 1, 02:22 | `4ff96029f3` | Refused a small concept as "cannot be checked or too large" |
-| Check 2, 05:38 | `98801d6dda` | Said there was nothing to look at |
-| Check 3, 06:08 | `a78789f716` | Found the changed file; 11 smaller problems |
-| Check 4, 10:16 | `65ffe2242a` | Found it; 3 small problems |
-| Wiki 1, 06:19 | `d412d24a00` | Wrote the pages, refused to save a right report; 6 smaller problems |
-| Wiki 2, 10:28 | `860d02aca4` | Everything asked of it worked; 2 small problems |
+| Comparison 1, 02:22 | `4ff96029f3` | Failed: refused a small concept as "cannot be checked or too large" |
+| Comparison 2, 05:38 | `98801d6dda` | Failed: said that there was nothing to look at |
+| Comparison 3, 06:08 | `a78789f716` | Found the changed file. 11 smaller problems |
+| Comparison 4, 10:16 | `65ffe2242a` | Found it. 3 small problems |
+| Wiki 1, 06:19 | `d412d24a00` | Failed: wrote the pages, but refused to save a correct report. 6 smaller problems |
+| Wiki 2, 10:28 | `860d02aca4` | Did everything that was asked. 2 small problems |
 
-**Why walk 2 found nothing.** The app may read only folders the person has
-allowed. Each permission, called a grant, has a kind: one for the documents
-folder, another for a code folder. The check asked for the code's Git®
-history under the documents grant. The app refused, the code dropped the
-refusal, and the screen said "nothing". The tests held no grants, so they
-could not see it.
+### Why the app said that there was nothing
 
-The builder had also run the real command after walk 1 and reported that it
-found the file. That run did not have the app's grants either.
+| | Second try of the comparison |
+|---|---|
+| What was there | A code change that contradicts a document |
+| What the app said | There was nothing to look at |
+| What it should have said | The file that had changed |
 
-**Why the wiki refused a right report.** macOS tools often store a Korean or
-accented file name decomposed (called NFD): each letter apart. People and
-agents write it composed (NFC). Both look the same, but the bytes differ. The
-app composed one side of the comparison and not the other, so a source in the
-folder was "missing". The agent noticed, and asked to run its own small
-program to respell the names in its pages.
+The app may read only folders that the person has allowed. There is one kind of permission for the folder with the
+documents and another for a folder with code. The comparison asked for the Git® history of the code with the permission for
+the documents. The app refused. Our code dropped that refusal, and the screen said "nothing".
 
-**What it cost.** From report to fix commit, walk 2's fault took about 22
-minutes. The wait from starting a build to using it was 2 to 10 minutes.
+The tests had no permissions in them at all, so they could not see this. After the first try, the agent that wrote the
+feature had also run the real command, and reported that it found the file. That run had not used the app's permissions
+either.
+
+### Why the wiki refused a correct report
+
+On macOS, tools often store a Korean or an accented file name in pieces, with each letter apart (Unicode calls this form
+NFD). People and agents write it in one piece (NFC). The two look the same and consist of different bytes.
+
+The app turned one side of its comparison into the joined form and not the other. So a source that was in the folder
+counted as missing. The agent noticed, and asked to run a small program of its own to change the spelling in its pages.
+
+### What it took
+
+From the report to the commit with the repair, the fault of the second try took about 22 minutes. Each time, it took 2 to 10
+minutes from the start of a build until the app could be used.
 
 ## What we changed
 
-- `416991f56a`: a concept is checked through the parts it contains.
-- `a78789f716`: the code's history is read under the code folder's grant, and
-  dates that cannot be read are said with a reason. The tests now hold the
-  app's grants; with the old code put back, all 6 history tests fail.
-- `01d0da0ef5`: names are compared composed on both sides.
-- No rule changed in these commits. `AGENTS.md` already asked builders to use
-  what they built. It named neither the built app nor its permissions.
+- `416991f56a`: a concept is now compared through the parts that it contains.
+- `a78789f716`: the history of the code is read with the permission for the code folder. If dates cannot be read, the app
+  says so and why. The tests now hold the same permissions as the app. With the old code put back, all 6 tests of the
+  history fail.
+- `01d0da0ef5`: both sides of a comparison of names are now in the joined form.
 
-None of these commits had landed on `main` when this was written.
+No rule changed in these commits. Our instructions for agents already asked them to use what they built. They named
+neither the built app nor its permissions. None of the commits was on `main` when we wrote this.
 
-## What it does not show
+## What this does not show
 
-- **How often this happens.** Two features, one folder, one walk per build.
-  They were not picked at random.
-- **What a person would find.** An agent walked, and it had briefed the
-  builders, so it knew where to look.
-- **That walks beat other checks.** A test with the right grants also catches
-  walk 2's fault, and now does. We did not count what the tests caught first.
-- **Speed.** We took pictures after fixed waits. In walk 4 the result was there
-  after 4 seconds; in walk 2 the check still ran after 6. One look each.
-- **A falling count as progress.** 11 problems, then 3, came from different
-  builds and a shorter second walk.
+- How often this happens. We tried two features in one folder, once in each version, and did not pick them at random.
+- What a person would find. An agent did the trying. It had also given the coding agents their instructions, so it knew
+  where to look.
+- That trying the app beats other checks. A test with the right permissions also catches the fault of the second try, and
+  now does. We did not count what the tests had caught before.
+- Speed. We took pictures after fixed waits. In the fourth try of the comparison the result was there after 4 seconds. In
+  the second, it was still running after 6. That is one look each.
+- Progress by the count of small problems. It went from 11 to 3, but the versions differed and the later try was shorter.
 
-To see whether the tests still guard this, read the code's history under the
-documents grant again: the 6 history tests should fail.
+To see whether the tests still guard this, read the history of the code with the permission for the documents again. The 6
+tests of the history should fail.
 
 ## Sources
 
-- The working session's transcript: walk commands, times, and the messages
-  that listed the problems.
-- The builder's reports in that transcript: test counts, the 6 failing tests.
-- The app's pictures of each walk.
-- Bodies of the commits named above.
+- The transcript of the main session, for the commands, the times and the messages that listed the problems.
+- The reports of the coding agent in that transcript, for the number of tests and the 6 that fail.
+- The pictures of the app from each try.
+- The messages of the commits named above.
 
-Written with AI agents; edited by the maintainer.
+The transcript, the reports and the pictures are not public.
 
-Text CC BY 4.0; code MIT.
-Git® is a trademark of its owner.
+Written by AI agents from the sources above.
+
+Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

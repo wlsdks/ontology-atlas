@@ -1,5 +1,5 @@
 ---
-title: Green repairs still held 40 review findings
+title: Reviews of repairs that had passed every check listed 40 findings, 15 of them serious
 doc_type: experiment
 status: historical
 area: agents
@@ -51,123 +51,147 @@ links:
   - 51798a50-bc06-4a3b-88ad-0e2199e1649a
 ---
 
-# Green repairs still held 40 review findings
+# Reviews of repairs that had passed every check listed 40 findings, 15 of them serious
 
-## Question
+## In short
 
-When agents repair known defects and every check passes, what does a review still find, and what does a
-second one find in the repairs? In one night's work, 40 findings, 15 of them high. Of the 16 that came from
-reading a slice again, repairs had made at least 6.
+In one night of work, AI agents repaired known defects in our app. Each part of the work passed its checks before another
+agent reviewed it. We wanted to know what such a review still finds, and what a second one finds in the repairs that
+follow. The reviews listed 40 findings, 15 of them serious. Of the 40, 16 came from reviewing a part again, and the
+repairs themselves had made at least 6 of those.
 
-This is one piece of real work, not a trial: each review ran once, with nothing to compare it with.
+We went on until no serious finding was open. But nobody reviewed the last repairs, so we cannot say that nothing serious
+is left. This was real work and not a test: each review ran once, with nothing to compare it with.
 
-## Why it mattered
+## Why we asked
 
-[Our last post](2026-12-23-what-reviews-find-in-changes-that-shipped-a-defect.md) left live defects to
-repair. A repair is a change too, and we had not measured what repairs bring.
+[An earlier test](2026-12-23-what-reviews-find-in-changes-that-shipped-a-defect.md) had reviewed old changes to our
+app again and left us with real defects to repair. The app, Ontology Atlas, keeps a map of a codebase for people and
+AI agents, and agents also write and review its code. A repair is a change too, and it can bring a defect of its own.
+We had not measured what our repairs bring.
 
-## Method
+## How we tested
 
-**Work.** Seven slices; a slice is one branch with one builder agent. Four repaired 14 old defects, two
-repaired 13 more, and the seventh repaired what the first review found. Three names matter below:
+The work had seven parts, each done by one agent on a branch of its own. Four parts repaired 14 old defects and two
+repaired 13 more. The seventh repaired what the first review had found. Three of the parts come up below:
 
-- **Key agent:** an agent that runs on a person's own API key.
-- **Still true:** a button that certifies that a part of the map still fits the code.
-- **Requests:** work handed to an agent that is still starting is sent once, or the person is told it was
-  not. Two builders, one after the other.
+- **The own-key agent** is an agent in the app that runs on a person's own API key.
+- **The "Still true" button** lets a person confirm that a part of the map still fits the code.
+- **Waiting requests** are work handed to an agent that is still starting. A request has to be sent once, or the
+  person has to be told that it was not. Two agents worked on this, one after the other.
 
-**Reviews.** Before each, the slice passed its own checks and the lead agent read it. "High" loses or
-misstates a person's data, sends or exposes something without consent, or blocks them. The three places are
-separate reviewers for the person, for time and machines, and for whoever gains when it fails; a fourth
-checks and joins their reports. We stopped when no high finding was open.
+Before each review, the part passed its own checks, and the main session, which hands out the work, read it. Some
+reviews had one reviewer. Others had four: one looked from the side of the person, one at time and machines, one from
+the side of whoever gains when the change fails, and the fourth checked and joined their reports.
 
-**Environment.** One Apple M5 Pro Mac, macOS 27.2.1, Claude Code 2.1.355, 13,438 tracked files, 2026-12-23
-00:21 to 03:51 KST. Reviewers and five builders ran on Claude Opus 5.6, two builders on Claude Sonnet 5.6,
-all at effort `high`. Costs are transcripts at published API prices.
+A finding was serious ("high") if the fault loses or misstates a person's data, sends or exposes something without
+consent, or blocks the person. We stopped when no serious finding was open.
 
-## Results
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355, and 13,438 tracked files, on
+2026-12-23 from 00:21 to 03:51 KST. The reviewers and five of the coding agents ran on Claude Opus 5.6, two coding agents
+on Claude Sonnet 5.6, all at effort `high`. Costs are token counts from the transcripts at published API prices.
 
-**Every reading found something.**
+## What we found
 
-| Reading | Of | Findings | High | Medium | Low | Cost |
+Every review found something. The second review of the waiting requests listed 6 serious findings, as many as the
+first reviews of two other parts together:
+
+| Review | Of | Findings | Serious | Medium | Low | Cost |
 |---|---|---|---|---|---|---|
-| One reviewer | first four slices | 6 | 2 | 4 | 0 | $3.61 |
-| Three places and a fourth | key agent, Still true | 18 | 6 | 9 | 3 | $13.58 |
-| Second, by the fourth | Still true | 3 | 0 | 3 | 0 | $2.70 |
-| Second, by the fourth | key agent | 4 | 0 | 4 | 0 | $3.95 |
-| Second, fresh reviewer | requests | 8 | 6 | 2 | 0 | $2.99 |
-| Third, same reviewer | requests | 1 | 1 | 0 | 0 | $2.45 |
+| First, one reviewer | the first four parts | 6 | 2 | 4 | 0 | $3.61 |
+| First, four reviewers | own-key agent, "Still true" | 18 | 6 | 9 | 3 | $13.58 |
+| Second, by the fourth reviewer | "Still true" | 3 | 0 | 3 | 0 | $2.70 |
+| Second, by the fourth reviewer | own-key agent | 4 | 0 | 4 | 0 | $3.95 |
+| Second, by a new reviewer | waiting requests | 8 | 6 | 2 | 0 | $2.99 |
+| Third, by the same reviewer | waiting requests | 1 | 1 | 0 | 0 | $2.45 |
 | **All** | | **40** | **15** | **22** | **3** | **$29.28** |
 
-Neither builders nor lead refuted any. At least five are the part of an earlier finding that its repair left
-open.
+Neither the coding agents nor the main session refuted any finding. At least five of them are not new: they are the
+part of an earlier finding that its repair had left open.
 
-**Repairs made new faults.** They made 3 of the 4 second findings in key agent and 2 of the 3 in Still true;
-the other two were earlier findings still open in one case. Of the 8 in requests, repairs had made one, and
-in two more had put a false message on an old loss; five were already on `main`. Nobody compared the third
-reading's finding with `main`.
+The repairs brought faults of their own. In the second reviews, they had made 3 of the 4 findings in the own-key agent
+and 2 of the 3 in "Still true". The other two were earlier findings that were still open in one case. Of the 8 in the
+waiting requests, repairs had made one. In two more, a repair had put a false message on an older loss, and the other
+five were already on `main`. Nobody checked whether the finding of the third review was on `main` as well.
 
-**One request, three readings.** A waiting request lived in several places: the screen, the chosen tool's
-panel, and a copy in the panel of the tool chosen before.
+### One request that got lost again and again
 
-1. A person presses a button while the agent is busy, then picks another tool. `main` sent the request once.
-   After the first repairs it vanished without a word. The first review had read that code and not named it;
-   the second reading did.
-2. That was repaired. The third reading added a step: leave the screen, come back, then pick the other tool.
-   The request was lost again.
-3. The last repair moves the request to the tool the person picked.
+A request that waits for an agent was kept in several places: on the screen, in the panel of the chosen tool, and as a
+copy in the panel of the tool chosen before. A person presses a button while the agent is busy, and then picks another
+tool.
 
-**The fourth reviewer, once.** It joined 25 findings into 18 and, inside one, found a high fault that all
-three had missed and the repair had made: a project connected to one folder could be moved to another without
-asking. It also replaced five proposed fixes that would have left or made a fault. Its first reading cost
-$3.45.
+| Version | What happened to the request |
+|---|---|
+| `main`, before the repairs | It was sent once, as it should be |
+| After the first repairs | It vanished without a word. The first review had read this code and not named it. The second did |
+| After the next repair | It was lost if the person also left the screen and came back before picking the other tool. The third review found this |
+| After the last repair | It moves to the tool the person picked |
 
-**Repairs added turns, not dearer turns.**
+### One fault that only use showed
 
-| Builder | Cost before review | At the end | Per turn, before and after | Largest context, before and at the end |
-|---|---|---|---|---|
-| Key agent | $11.48 | $25.21 | $0.14, $0.15 | 365K, 365K |
-| Still true | $11.47 | $19.74 | $0.15, $0.14 | 364K, 367K |
-| Requests, second | $8.88 | $15.07 | $0.22, $0.13 | 354K, 361K |
+After the last review, the main session tried the feature in a browser test. It pressed the button, left the screen, let
+the agent fail and came back. A message had just said that nothing was sent. The screen still said that the agent was
+writing, and its button was off.
 
-Work after a review was $28.19 of the $73.26 spent on builders. Context was near its peak before any repair,
-and the first requests builder reached 365K without one, for $6.00.
+`main` did the same. Five ways into this state failed a new test, and no reviewer had named it. The reviews had read the
+code of the request, and not the other screen that was watching it.
 
-**Two Sonnet slices got no finding.** They cost $1.75 and $1.44. The same reviewer found nothing in the Rust
-slice either, built by Opus for $4.05.
+### What it cost
 
-**Three stalls, two builders.** A command's result never came back; the lead noticed after 1 h 47 min, 40 min
-and 6 min. The status still said running, but the transcript file had stopped changing. Stopping the builder
-and messaging it again resumed it with its context.
-
-**Using it found one more.** After the last reading the lead pressed the button in a browser test, left,
-let the agent fail and came back. The screen still said that the agent was writing, with the button off,
-though a message had just said that nothing was sent. `main` did it too. Five ways into it failed a new test;
-no reviewer had named it. The reviews had read the request, not the other screen that was watching it.
+All of this cost $102.54: $73.26 for the coding agents and $29.28 for the reviews. Of the $73.26, $28.19 was work done
+after a review.
 
 ## What we changed
 
-The repairs are on one integration branch (`bcedec8af7`), unmerged at the time of writing. Decision
-`51798a50` already said when a review is due; this post brings no new rule.
+The repairs are on one branch (`bcedec8af7`), which was not merged when we wrote this. The post brings no new rule.
+Decision `51798a50` already said when a review is required.
 
-## What it does not show
+## What this does not show
 
-- **What rereading is worth.** No arm went without it.
-- **That nothing serious is left.** No independent reviewer read the last repairs: of seven medium findings
-  in key agent and Still true, and of the last high one in requests.
-- **Why requests took three readings.** State in several places fits the example; we did not test it.
-- **That Sonnet builds as well as Opus.** The slices differed, one reviewer read them once, and in that
-  reading missed a high fault elsewhere.
-- **How the installed app behaves.** Nobody used it, or Windows.
-- **An independent view.** Builders and reviewers are one model family.
-- **The full cost.** The lead's own is not included.
+- What a second review is worth. No part of the work went without one for comparison.
+- That nothing serious is left. No independent reviewer read the last repairs, which answer seven medium findings in the
+  own-key agent and "Still true", and the last serious one in the waiting requests.
+- Why the waiting requests took three reviews. The state kept in several places fits the example, but we did not test it.
+- That Sonnet writes code as well as Opus. Two parts done by Sonnet got no finding, but the parts differed, and one
+  reviewer read them once. In that same review it missed a serious fault elsewhere.
+- How the installed app behaves. Nobody used it, and nobody tried Windows.
+- An independent view. All agents are from one model family.
+- The full cost, because the main session's own is not included.
+
+## Details
+
+**The fourth reviewer.** It did this job once, and joined 25 findings into 18. Inside one of them it found a serious
+fault that the other three had missed and that the repair had made: a project connected to one folder could be moved to
+another without asking. It also replaced five proposed fixes that would have left a fault or made one. Its first review
+cost $3.45.
+
+**Coding agents before and after the review.** Repairs made the work longer, and hardly changed the price of a turn in
+two of three cases. In the third, a turn became cheaper:
+
+| Work on | Cost before the review | At the end | Per turn, before and after | Largest context, before and at the end |
+|---|---|---|---|---|
+| Own-key agent | $11.48 | $25.21 | $0.14, $0.15 | 365K, 365K |
+| "Still true" | $11.47 | $19.74 | $0.15, $0.14 | 364K, 367K |
+| Waiting requests, second agent | $8.88 | $15.07 | $0.22, $0.13 | 354K, 361K |
+
+The context was near its peak before any repair. The first agent on the waiting requests reached 365K without one, for
+$6.00. The two parts done by Sonnet cost $1.75 and $1.44. The part in Rust, done by Opus for $4.05, got no finding from
+the same reviewer either.
+
+**Agents that stopped.** Three times, with two of the coding agents, the result of a command never came back. The main
+session noticed after 1 h 47 min, 40 min and 6 min. The status still said that the agent was running, but its transcript
+had stopped changing. Stopping the agent and sending it a message brought it back with its context.
 
 ## Sources
 
-Review reports, briefs and transcripts in the local run archive; commits `aeeb96b998` (first four slices),
-`ab0784da1f`, `e187b25142`, `8190c14c57` (requests) and `bcedec8af7` (the fault found by use). Turns, contexts and costs were recomputed with
-`pnpm harness:tokens` code; "before review" ends when the findings reached the builder.
+- The review reports, the instructions and the transcripts, in our local archive of runs, which is not public. We
+  computed turns, contexts and costs again with the code of `pnpm harness:tokens`. "Before the review" ends when the
+  findings reached the coding agent.
+- Commits `aeeb96b998` (the first four parts), `ab0784da1f`, `e187b25142`, `8190c14c57` (the waiting requests) and
+  `bcedec8af7` (the fault found by use).
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
