@@ -139,7 +139,7 @@ thousand (54%), and the 914 include the run that was cut off.
 
 We also looked at 46 decisions in 20 old tickets of our own, and asked how many could be learned before the ticket
 closed. Counting a partly learnable one as half, it was 23 with the Git history (50%) and 3.5 from the ticket alone
-(~8%). Our mark was 70%. "Details" says how we rated them.
+(~8%). Our mark was 70%, and neither met it. "Details" says how we rated them.
 
 All ten runs cost 2.87 USD. That is the tool's estimate at list prices, not a bill.
 
