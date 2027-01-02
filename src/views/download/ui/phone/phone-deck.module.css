@@ -44,6 +44,15 @@
     opacity: .45;
   }
 
+  /* Each part the scroll moves is a layer of its own, so a frame moves layers and paints no card or picture again. */
+  .glow,
+  .words,
+  .card,
+  .card::before,
+  .card::after {
+    will-change: transform, opacity;
+  }
+
   .stop {
     display: grid;
     grid-area: 1 / 1 / 3 / 2;
@@ -166,6 +175,14 @@
   .stop {
     display: block;
     grid-area: auto;
+  }
+
+  .glow,
+  .words,
+  .card,
+  .card::before,
+  .card::after {
+    will-change: auto;
   }
 
   .stop:not(:nth-child(2)) :is(.words, .card) {
