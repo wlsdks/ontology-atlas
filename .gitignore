@@ -121,6 +121,7 @@ perf.data*
 !public/gateway/*.webp
 !public/gateway/overview/*.webp
 !public/gateway/core/*.webp
+!public/gateway/phone/*.webp
 !public/gateway/core/mark-*.png
 !public/brand/*.png
 !public/brand/moru-figure/*.png

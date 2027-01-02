@@ -1,0 +1,243 @@
+/* Each feature by itself, on a phone's Overview. */
+
+.parts {
+  display: none;
+}
+
+@media (width < 48rem) {
+  .parts {
+    display: block;
+    padding-top: 72px;
+    color: #b9b7b0;
+    font-size: 16px;
+    line-height: 25px;
+    word-break: keep-all;
+  }
+
+  .parts:lang(ja) {
+    word-break: normal;
+    word-break: auto-phrase;
+    line-break: strict;
+  }
+
+  .index {
+    padding: 0 16px;
+  }
+
+  .index h2,
+  .parts h2 {
+    color: #f3f2ee;
+    font-size: 24px;
+    font-weight: 640;
+    line-height: 33px;
+    letter-spacing: -.025em;
+    text-wrap: pretty;
+  }
+
+  .index ul {
+    margin-top: 12px;
+  }
+
+  .index a {
+    display: grid;
+    grid-template-columns: 6.1rem minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+    padding: 11px 0;
+    border-top: 1px solid rgba(255, 255, 255, .1);
+    line-height: 23px;
+  }
+
+  .index a:active {
+    background: rgba(255, 255, 255, .06);
+  }
+
+  .index a:focus-visible {
+    border-radius: 6px;
+    outline: 2px solid #8fb0ea;
+    outline-offset: 2px;
+  }
+
+  .index b {
+    color: #f3f2ee;
+    font-weight: 600;
+  }
+
+  .parts section {
+    padding-top: 84px;
+  }
+
+  .parts section > :is(h2, h3, p) {
+    padding: 0 16px;
+  }
+
+  .parts section > p {
+    margin-top: 10px;
+    text-wrap: pretty;
+  }
+
+  .parts section > h2 b {
+    display: block;
+    font-weight: inherit;
+  }
+
+  .parts section > h2:has(small) b {
+    display: inline;
+  }
+
+  .parts section > h2 small {
+    margin-left: 8px;
+    color: #a3a199;
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  .parts section > h2 span {
+    display: block;
+    color: #a3a199;
+    font-weight: 560;
+  }
+
+  .parts section > h3 {
+    margin-top: 56px;
+    color: #f3f2ee;
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 28px;
+    letter-spacing: -.015em;
+  }
+
+  .parts section > img {
+    display: block;
+    width: calc(100% - 32px);
+    max-width: 430px;
+    height: auto;
+    margin: 18px auto 16px;
+    border-radius: 10px;
+  }
+
+  /* A reason is read like a page, so it lies on the page itself. */
+  .parts [data-part='wiki'] {
+    margin-top: 84px;
+    padding: 36px 0 32px;
+    background: #343230;
+    scroll-margin-top: 57px;
+  }
+
+  .parts [data-part='wiki'] > img {
+    width: 100%;
+    margin: 14px auto;
+    border-radius: 0;
+    clip-path: inset(0 round 14px);
+  }
+
+  .parts [data-part='map'] > img {
+    width: 100%;
+    max-width: none;
+    border-radius: 0;
+  }
+
+  /* As small as it hangs under the menu bar. */
+  .parts [data-part='menuBar'] > img {
+    width: min(80%, 320px);
+    margin-right: 16px;
+    border-radius: 12px;
+  }
+
+  .undo {
+    --u: calc(min(100vw - 12px, 430px) / 358);
+
+    width: calc(358 * var(--u));
+    margin: 18px auto 20px;
+  }
+
+  .screen {
+    position: relative;
+    height: calc(var(--height) * var(--u));
+    overflow: hidden;
+    border-radius: 12px;
+    contain: strict;
+  }
+
+  .layer,
+  .press {
+    position: absolute;
+    top: calc(var(--from-top) * var(--u));
+    left: calc(var(--from-left) * var(--u));
+    width: calc(var(--w) * var(--u));
+    height: calc(var(--h) * var(--u));
+  }
+
+  .layer,
+  .veil {
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+
+  .layer[data-shown] {
+    opacity: 1;
+  }
+
+  .veil {
+    position: absolute;
+    inset: 0;
+    background: #000;
+  }
+
+  .veil[data-shown] {
+    opacity: .5;
+  }
+
+  .sheet {
+    left: 6px;
+    width: calc(100% - 12px);
+    height: auto;
+    border-radius: 14px;
+    translate: 0 28px;
+    transition: opacity 160ms ease-out, translate 260ms cubic-bezier(.2, .8, .2, 1);
+  }
+
+  .sheet[data-shown] {
+    translate: none;
+  }
+
+  .press::before {
+    position: absolute;
+    inset: -8px -6px;
+    content: '';
+  }
+
+  .press:active {
+    border-radius: 6px;
+    background: rgba(0, 0, 0, .18);
+  }
+
+  .press:focus-visible {
+    border-radius: 6px;
+    outline: 2px solid #8fb0ea;
+    outline-offset: 2px;
+  }
+
+  .undo .hint {
+    min-height: 50px;
+    padding: 12px 10px 0;
+    color: #f3f2ee;
+    text-wrap: pretty;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer,
+  .veil,
+  .sheet {
+    transition: none;
+  }
+}
+
+/* Without the page's code nothing can be pressed. */
+@media (scripting: none) {
+  .undo .hint {
+    display: none;
+  }
+}

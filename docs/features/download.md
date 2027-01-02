@@ -203,11 +203,21 @@ left out, and leaves knowing what each part of Atlas does for that.*
   letters (`PhoneWindow.tsx`, words in `lib/phone/window-words.<ko|en>.json`), as a
   picture of a computer's window cannot be read there, and the page's end says so.
   What stands in the list at each step is `lib/phone/day.ts`. Then the real Work
-  screen, moved aside by the finger, the rest of the app by name, and the way to a
-  computer. *Send to computer* stays in the bar beside the menu (`ShareLink`): it
+  screen, moved aside by the finger, each feature by itself (below), the rest of the
+  app by name, and the way to a computer. *Send to computer* stays in the bar beside the menu (`ShareLink`): it
   opens the phone's own sheet, or copies the address. A computer whose window is
   as narrow gets its file at the end instead. An address of a chapter or a step
   opens the step that tells it. On its side a phone has the window beside the words.
+- **Each feature on a phone** (`PhoneParts.tsx`, order in
+  `lib/phone/part-names.ts`): a list says what each is for and leads there, and Back
+  returns to it. Tickets, Git, Wiki, Harness, the map, Review, This computer and the
+  menu bar each say what they are and, where there is one, the moment to turn to
+  them, beside a screen of the app. Nothing is folded away. Git has the most: in the
+  app's own *Agent changes* screen a finger undoes what an agent changed, sees first
+  which lines go and which file stays, and brings it back (`PhoneUndo.tsx`). The
+  screens are the running app laid out at a phone's width, from `pnpm gateway:capture --
+  --only=phone`, `--only=core` and `--only=site`. The wide page names the same features
+  in its closing list, and the systems a feature is limited to come from there.
 - **Pictures** come from `pnpm gateway:capture -- --only=site`: the running app
   with an example shop, in Korean and in English, which Japanese and Chinese
   visitors see too, as the page says. `lib/play/places.<ko|en>.json` holds where

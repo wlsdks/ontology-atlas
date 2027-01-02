@@ -273,6 +273,81 @@
       "alt": "The Work screen of Atlas: four tasks on the left, the Claude Code terminal in the middle, and on the right the report the agent wrote with the changed files.",
       "agents": "Claude Code is the one you hand tasks to in a sentence. You can chat with Codex, and run any other agent you have installed in a terminal."
     },
+    "parts": {
+      "title": "One feature at a time",
+      "others": "More",
+      "tickets": {
+        "gist": "What was planned, what changed",
+        "says": "What the agent planned, beside what really changed.",
+        "what": "A task you start in Atlas has a ticket from the beginning. The agent writes down when it counts as done and checks each point. What changed is read from Git, so a change outside the plan is marked as one.",
+        "when": "Left several tasks running? Start here when you come back. Each ticket says what is left and what nobody checked.",
+        "alt": "The ticket for the free shipping bug: 2 of 3 points are checked, and one file outside the plan changed."
+      },
+      "git": {
+        "name": "Git",
+        "gist": "Undo only what an agent changed",
+        "says": "Undo only what an agent changed.",
+        "what": "Lines that you or another agent wrote since then stay.",
+        "example": "Example of the Agent changes screen",
+        "hint": {
+          "changed": "Press Undo on the screen.",
+          "asked": "First it shows which lines change and which file stays.",
+          "back": "One file went back. Changed your mind? Bring it back.",
+          "again": "The undone lines come back, and you see them first here too."
+        },
+        "press": {
+          "back": "Undo",
+          "cancel": "Cancel",
+          "bring": "Bring back"
+        },
+        "by": "You can also undo a whole ticket, task or agent at once. It works after a merge too, and leaves the commit history alone. It runs where tasks do: on Mac and Linux.",
+        "listAlt": "The list of agent changes, grouped by tickets, tasks or agents, with requests to Claude Code and Codex under their tickets.",
+        "daily": "Your everyday Git work fits here too",
+        "dailyWhat": "Commit, branch, merge, stash, pull and push. Choose a Git account for each repository, and let main be pulled for you if you switch that on. Results of GitHub CI show here as well.",
+        "branchesAlt": "The Git screen: three branches that left main, each with its commits in a color of its own."
+      },
+      "wiki": {
+        "gist": "Why the code is the way it is",
+        "says": "Read why the code is the way it is.",
+        "what": "It gathers the reasons written in commits whose lines are still in the code. You don’t have to write anything up.",
+        "when": "Look here before you change code that someone else or an agent wrote. Problems that code once had are listed too. Where commits give no reason, you only see their titles.",
+        "alt": "The reason behind the shipping fee code: why free shipping is decided before the coupon, with 14 lines still in the code."
+      },
+      "harness": {
+        "gist": "Check the rules you gave agents",
+        "says": "Check that the rules you gave your agents work.",
+        "what": "See rule files, hooks and CI in one place, and what to fix first. This hook was meant to block publishing to npm. The file it calls is missing, so it blocks nothing.",
+        "when": "Open it when an agent does again what you told it not to. You can save your rules as versions and use a different one for each Claude model.",
+        "alt": "Details of a hook that should block publishing to npm. The script it calls is marked in yellow as missing."
+      },
+      "map": {
+        "name": "Map",
+        "gist": "How far a change reaches",
+        "says": "See how far a change reaches.",
+        "what": "Press Payments, and lines lead to the three parts that use it.",
+        "when": "An agent reads your code and draws the map. You can correct it yourself, and the next agent you hand a task to reads the same map.",
+        "alt": "The map of an online store’s code. Payments is chosen, and lines lead to the three places that use it."
+      },
+      "review": {
+        "gist": "Descriptions the code left behind",
+        "says": "Find descriptions the code has left behind.",
+        "what": "When the code behind a description changes, you see the changed lines and are asked if it is still right.",
+        "when": "If many have piled up, Claude Code reads them first and leaves you the wrong ones. You decide what is corrected.",
+        "alt": "Review asks if the description of free shipping is still right, over one changed line of code, with the buttons Still right and No longer right."
+      },
+      "computer": {
+        "gist": "CPU and memory of each task",
+        "says": "See which task slows your computer down.",
+        "what": "How much CPU and memory each task uses, and which one waits for you. Stop dev servers you forgot about here.",
+        "alt": "Use of CPU, GPU, memory and disk, and how much each of four tasks takes. One of them waits for an answer."
+      },
+      "menuBar": {
+        "gist": "Answer with the window closed",
+        "says": "Answer even with the window closed.",
+        "what": "When a task asks to run a command, allow or deny it from the menu bar. You also see how much of Claude and Codex you have used.",
+        "alt": "The panel under the menu bar: a command that sends a mail with the buttons Allow once and Deny, and below it plan usage and the state of the Mac."
+      }
+    },
     "accounts": {
       "name": "Claude accounts",
       "line": "Switch between your company and personal account without signing out."
@@ -280,7 +355,7 @@
     "end": {
       "title": "You install it on a computer.",
       "systems": "For Apple Silicon Mac, Windows (beta) and Linux. Free and open source.",
-      "note": "The app window above is redrawn for a phone and its content is an example. No agent runs on this page."
+      "note": "Every screen here is an example, and the app window at the top is redrawn for a phone. No agent runs on this page."
     }
   }
 }

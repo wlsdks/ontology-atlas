@@ -38,7 +38,7 @@ export function PhoneWindow({ moment, answer, onStart, onAnswer }: PhoneWindowPr
   const { part: window, isInView } = useInView();
 
   const pane = (of: DayMoment, children: ReactNode, look?: string) => (
-    <div data-pane={of} inert={of !== moment} className={cn(styles.pane, look, of === moment && styles.open)}>
+    <div data-pane={of} className={cn(styles.pane, look, of === moment && styles.open)}>
       {children}
     </div>
   );
@@ -54,7 +54,7 @@ export function PhoneWindow({ moment, answer, onStart, onAnswer }: PhoneWindowPr
         <b lang={lang}>{words.work}</b>
         <span>{t('example', { name: 'shop' })}</span>
         <span lang={lang} className={styles.counts}>
-          {waits > 0 ? <em>{`${words.waits} ${waits}`}</em> : null}
+          <em hidden={waits === 0}>{`${words.waits} ${waits}`}</em>
           <span>{`${words.works} ${countOf(rows, 'works')}`}</span>
         </span>
       </div>
@@ -148,20 +148,19 @@ function useWholeRows(moment: DayMoment) {
 /** As `.list` begins in `phone-window.module.css`. */
 const ROWS_BEGIN = 6;
 
+/** Every sign of a state is always there and the style shows one: a part that comes or goes has the whole page's style worked out again. */
 function Row({ task, row, index, isWhole, words }: { task: DayTask; row: DayRow | undefined; index: number; isWhole: boolean; words: WindowWords }) {
   const is = row?.is ?? 'works';
   return (
     <li data-is={is} className={cn(styles.row, row?.isLit && styles.lit, (!row || !isWhole) && styles.away)} style={{ '--index': index } as CSSProperties}>
       <span aria-hidden className={styles.mark}>
-        {is === 'asks' ? '?' : null}
-        {is === 'done' ? (
-          <svg width={9} height={9} viewBox="0 0 9 9" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M1.4 4.8 3.6 7 7.6 2.2" />
-          </svg>
-        ) : null}
+        <span>?</span>
+        <svg width={9} height={9} viewBox="0 0 9 9" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M1.4 4.8 3.6 7 7.6 2.2" />
+        </svg>
       </span>
       <b>{words.tasks[task]}</b>
-      {is === 'asks' ? <span className={styles.since}>{words.since}</span> : null}
+      <span className={styles.since}>{words.since}</span>
       <small className={is === 'works' ? styles.code : undefined}>{is === 'asks' ? words.command : is === 'done' ? (task === 'ship' ? words.reported : words.done) : DOES[task]}</small>
     </li>
   );

@@ -8,6 +8,9 @@ import { CARRIED, MOMENTS, type Places } from '@/views/download/lib/play/moments
 import type { Measured } from '@/views/download/lib/play/places';
 import type { Form, MeasuredScenes, PicturedId } from '@/views/download/lib/core/scenes';
 import { PANEL } from '@/views/download/lib/core/menu-bar';
+import { PARTS } from '@/views/download/lib/phone/part-names';
+import { pictureOfPart } from '@/views/download/lib/phone/part-pictures';
+import { PHONE_PICTURES, screenOf } from '@/views/download/lib/phone/screens';
 import { webpSize } from '../lib/webp-size';
 
 /**
@@ -22,7 +25,7 @@ const PLACES = join(process.cwd(), 'src', 'views', 'download', 'lib', 'play');
 
 describe('gateway screen captures: one per locale', () => {
   it('holds the Git screen in English and Korean, whole, and nothing no page or README reads', () => {
-    expect(readdirSync(DIR).sort()).toEqual(['core', 'git.en.webp', 'git.ko.webp', 'overview']);
+    expect(readdirSync(DIR).sort()).toEqual(['core', 'git.en.webp', 'git.ko.webp', 'overview', 'phone']);
     const [english, korean] = ['en', 'ko'].map((locale) => readFileSync(join(DIR, `git.${locale}.webp`)));
     // A whole app window, 1336x860 CSS pixels at scale 2.
     for (const picture of [english!, korean!]) expect(webpSize(picture)).toEqual({ width: 2672, height: 1720 });
@@ -86,5 +89,28 @@ describe('gateway screen captures: one per locale', () => {
       expect(Math.max(Math.abs(picture.width - width), Math.abs(picture.height - height)), `${file}: ${picture.width}x${picture.height}`).toBeLessThanOrEqual(2);
       if (file.endsWith('.ko.webp')) expect(readFileSync(join(CORE, file)).equals(readFileSync(join(CORE, file.replace('.ko.', '.en.')))), `${file} is the English picture`).toBe(false);
     }
+  });
+
+  it('holds the phone’s screens of the app at their measured size, and each part of its page has the size it says', () => {
+    const near = (file: string, [width, height]: readonly [number, number], scale: number) => {
+      const picture = webpSize(readFileSync(join(process.cwd(), 'public', file)));
+      expect(Math.max(Math.abs(picture.width - scale * width), Math.abs(picture.height - scale * height)), `${file}: ${picture.width}x${picture.height}`).toBeLessThanOrEqual(2);
+    };
+    const files: string[] = [];
+    for (const locale of ['en', 'ko']) {
+      for (const name of PHONE_PICTURES) {
+        const { file, size, presses } = screenOf(name, locale);
+        files.push(file.split('/').at(-1)!);
+        near(file, size, 3);
+        for (const [x, y, width, height] of Object.values(presses)) expect(x >= 0 && y >= 0 && x + width <= size[0] && y + height <= size[1], `${name} ${locale}`).toBe(true);
+      }
+      for (const part of PARTS) {
+        if (part === 'git') continue;
+        const { file, width, height } = pictureOfPart(part, locale);
+        near(file, [width, height], part === 'menuBar' ? 2 : 3);
+      }
+    }
+    expect(readdirSync(join(DIR, 'phone')).sort()).toEqual(files.sort());
+    for (const file of files.filter((each) => each.endsWith('.ko.webp'))) expect(readFileSync(join(DIR, 'phone', file)).equals(readFileSync(join(DIR, 'phone', file.replace('.ko.', '.en.')))), `${file} is the English picture`).toBe(false);
   });
 });

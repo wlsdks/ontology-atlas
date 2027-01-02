@@ -1,0 +1,106 @@
+{
+ "git-changed": {
+  "size": [
+   358,
+   397
+  ],
+  "ground": "rgb(41,40,39)",
+  "presses": {
+   "back": [
+    243,
+    14,
+    75,
+    32
+   ]
+  }
+ },
+ "git-asked": {
+  "size": [
+   358,
+   438
+  ],
+  "ground": "rgb(22,20,20)",
+  "presses": {
+   "go": [
+    255,
+    378,
+    75,
+    32
+   ],
+   "cancel": [
+    195,
+    378,
+    52,
+    32
+   ]
+  }
+ },
+ "git-back": {
+  "size": [
+   358,
+   397
+  ],
+  "ground": "rgb(41,40,39)",
+  "presses": {}
+ },
+ "git-said": {
+  "size": [
+   358,
+   110
+  ],
+  "ground": "rgb(41,40,39)",
+  "presses": {
+   "bring": [
+    214,
+    15,
+    97,
+    28
+   ]
+  }
+ },
+ "git-again": {
+  "size": [
+   358,
+   322
+  ],
+  "ground": "rgb(22,20,20)",
+  "presses": {
+   "go": [
+    229,
+    262,
+    101,
+    32
+   ],
+   "cancel": [
+    169,
+    262,
+    52,
+    32
+   ]
+  }
+ },
+ "git-list": {
+  "size": [
+   358,
+   272
+  ],
+  "ground": "rgb(41,40,39)",
+  "presses": {}
+ },
+ "wiki": {
+  "size": [
+   358,
+   359
+  ],
+  "ground": "rgb(41,40,39)",
+  "presses": {}
+ },
+ "review": {
+  "size": [
+   358,
+   678
+  ],
+  "ground": "rgb(51,50,48)",
+  "presses": {}
+ }
+}

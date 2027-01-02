@@ -62,13 +62,18 @@ async function openReview(page: Page, shot: ShopShot): Promise<void> {
   await page.getByTestId("review-place").locator('[data-side="added"]').first().waitFor();
 }
 
+/** Review in a window of `size`, on the same description. */
+export async function reviewPage(browser: Browser, { baseUrl, locale, scale, size }: { baseUrl: string; locale: CaptureLocale; scale: number; size: { width: number; height: number } }): Promise<Page> {
+  const page = await appPage(browser, { baseUrl, locale, scale, window: size });
+  await openReview(page, { locale, words: wordsOf(locale) });
+  return page;
+}
+
 /** The README's picture of Review: the whole window on a description whose code has changed, over the lines that changed. */
 export async function shootReviewWindow(browser: Browser, { baseUrl, locale }: { baseUrl: string; locale: CaptureLocale }): Promise<Buffer> {
-  const shot = { baseUrl, locale, words: wordsOf(locale) };
-  const page = await appPage(browser, { ...shot, scale: 2, window: WINDOW });
-  await openReview(page, shot);
+  const page = await reviewPage(browser, { baseUrl, locale, scale: 2, size: WINDOW });
   await settle(page);
-  const { says, title, subject } = shot.words.review;
+  const { says, title, subject } = wordsOf(locale).review;
   const picture = await shoot(page, `review.${locale}`, WHOLE, [says, title, subject, PRICES, "shop"]);
   await page.context().close();
   return picture;

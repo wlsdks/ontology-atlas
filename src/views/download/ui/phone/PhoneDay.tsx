@@ -85,7 +85,7 @@ export function PhoneDay() {
         <PhoneWindow moment={moment} answer={answer} onStart={() => goTo('handOff')} onAnswer={give} />
         <nav aria-label={t('jump')} className={styles.steps}>
           {DAY_STEPS.map((step) => (
-            <button key={step} type="button" aria-current={step === moment ? 'step' : undefined} onClick={() => goTo(step)}>
+            <button key={step} type="button" data-name={t(`steps.${step}.name`)} aria-current={step === moment ? 'step' : undefined} onClick={() => goTo(step)}>
               {t(`steps.${step}.name`)}
             </button>
           ))}

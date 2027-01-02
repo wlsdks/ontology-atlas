@@ -32,6 +32,9 @@
  * `core`, also only when named, makes the pictures of the five parts on the download page into
  * `public/gateway/core/`, each whole and without what comes in on the page, and
  * `src/views/download/lib/core/places.<locale>.json`, which says where each of those pieces stands.
+ *
+ * `phone`, also only when named, makes the screens the Overview explains the app with on a phone into
+ * `public/gateway/phone/`, and `src/views/download/lib/phone/screens.<locale>.json` with their sizes and presses.
  */
 import { once } from "node:events";
 import { existsSync, mkdirSync } from "node:fs";
@@ -43,7 +46,7 @@ import { FAKE_ORGANIZATION_ROOT, REPO } from "./gateway-capture/capture-context.
 import { GIT_STORE_DAY, GIT_STORE_LEFT_OUT, makeGitStore } from "./gateway-capture/git-store.mjs";
 import { makeBridge } from "./gateway-capture/native-bridge.mjs";
 import { ORGANIZATION_FIXTURE_DAY, organizationAnswers, organizationFolder } from "./gateway-capture/organization-folder.mjs";
-import { loadCore, loadReviewWindow, loadStory } from "./gateway-capture/work/load-capture-scenes.mjs";
+import { loadCore, loadPhone, loadReviewWindow, loadStory } from "./gateway-capture/work/load-capture-scenes.mjs";
 import { FDE_SCREENS, MAP_SCREEN } from "./map-screen.mjs";
 import { startStaticExportServer } from "../web/serve-built-folder.mjs";
 import { writeWebp } from "./webp.mjs";
@@ -214,6 +217,13 @@ async function shootCoreParts(browser) {
   for (const locale of LOCALES) await shootCore({ browser, baseUrl: BASE_URL, locale, folders });
 }
 
+/** Every screen the Overview shows a phone beside the pictures it shares (`phone/phone-screens.ts`). */
+async function shootPhoneScreens(browser) {
+  const { shootPhone } = await loadPhone();
+  const folders = { pictures: path.join(OUT_DIR, "phone"), places: args.out ? path.join(OUT_DIR, "phone") : path.join(REPO, "src/views/download/lib/phone") };
+  for (const locale of LOCALES) await shootPhone({ browser, baseUrl: BASE_URL, locale, folders });
+}
+
 /** Serves a built app folder on a free port, for this run alone. */
 async function serveApp(dir) {
   const root = path.resolve(REPO, dir);
@@ -239,6 +249,7 @@ async function main() {
   if (!ONLY || ONLY.has("review")) await Promise.all(LOCALES.map((locale) => shootReview(browser, locale)));
   if (ONLY?.has("site")) await shootSite(browser);
   if (ONLY?.has("core")) await shootCoreParts(browser);
+  if (ONLY?.has("phone")) await shootPhoneScreens(browser);
   for (const locale of LOCALES) {
     for (const folder of new Set(wanted.map((screen) => screen.folder ?? "code"))) {
       const shots = wanted.filter((screen) => (screen.folder ?? "code") === folder && (!screen.locales || screen.locales.includes(locale)));

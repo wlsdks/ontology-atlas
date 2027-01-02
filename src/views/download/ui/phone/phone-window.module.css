@@ -69,6 +69,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.row:not([data-is='asks']) :is(.since, .mark > span),
+.row:not([data-is='done']) .mark > svg {
+  display: none;
+}
+
 .counts em {
   color: var(--waits);
   font-style: normal;

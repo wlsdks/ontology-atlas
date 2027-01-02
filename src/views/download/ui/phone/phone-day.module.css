@@ -71,6 +71,16 @@
     white-space: nowrap;
   }
 
+  /* Keeps the width of the chosen name, and has its letters ready before the finger moves. */
+  .steps button::after {
+    display: block;
+    height: 0;
+    overflow: hidden;
+    font-weight: 600;
+    visibility: hidden;
+    content: attr(data-name) / '';
+  }
+
   .steps [aria-current] {
     color: #f3f2ee;
     font-weight: 600;

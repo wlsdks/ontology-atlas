@@ -4,6 +4,7 @@ import download from "../../../messages/en/download.json" with { type: "json" };
 import en from "../../../messages/en/overview.json" with { type: "json" };
 import ko from "../../../messages/ko/overview.json" with { type: "json" };
 import { DAY_STEPS } from "../../../src/views/download/lib/phone/day";
+import { addressOf, PARTS } from "../../../src/views/download/lib/phone/part-names";
 import words from "../../../src/views/download/lib/phone/window-words.ko.json" with { type: "json" };
 import measured from "../../../src/views/download/lib/play/places.en.json" with { type: "json" };
 import { CHAPTERS } from "../../../src/views/download/lib/play/chapters";
@@ -263,7 +264,48 @@ test.describe("on a phone", () => {
     page.on("request", (request) => { if (request.url().includes("/gateway/overview/")) pictures.push(new URL(request.url()).pathname); });
     await openPhone(page);
     await waitFrames(page, 30);
-    expect(pictures.filter((path) => !/\/(?:part-map|wide-report)\.en\.webp$/.test(path))).toEqual([]);
+    for (const picture of await page.locator("main img").filter({ visible: true }).all()) await picture.scrollIntoViewIfNeeded();
+    await expect.poll(() => [...new Set(pictures)].sort()).toEqual(["part-map", "phone-branches", "wide-report"].map((name) => `/gateway/overview/${name}.en.webp`));
+  });
+
+  test("the list of features leads to each, with its screen, and back to the list", async ({ page }) => {
+    await openPhone(page);
+    const list = page.getByRole("navigation", { name: en.phone.parts.title });
+    await expect(list.getByRole("link")).toHaveCount(PARTS.length + 1);
+    for (const part of PARTS) {
+      const link = list.locator(`a[href="#${addressOf(part)}"]`);
+      await link.tap();
+      const section = page.locator(`[data-part="${part}"]`);
+      await expect(section.getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 1 });
+      for (const picture of await section.locator("img").all()) {
+        await picture.scrollIntoViewIfNeeded();
+        await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth), part).toBeGreaterThan(0);
+      }
+      await page.goBack();
+      await expect(link).toBeInViewport();
+    }
+    await list.locator('a[href="#rest"]').tap();
+    await expect(page.getByTestId("overview-rest").getByRole("heading", { name: en.rest.moru.name })).toBeInViewport();
+    await expect(page.getByTestId("overview-rest").getByRole("heading", { name: en.rest.tickets.name })).toBeHidden();
+  });
+
+  test("what an agent changed goes back by hand and comes back, twice", async ({ page }) => {
+    await openPhone(page, "/ko/overview/#feature-git");
+    const screen = page.getByTestId("overview-phone-undo");
+    const tap = async (place: string, leads: string) => {
+      await screen.locator(`[data-press="${place}"]`).tap();
+      await expect(screen).toHaveAttribute("data-moment", leads);
+    };
+    for (const says of ["first", "again"]) {
+      await expect(screen, says).toHaveAttribute("data-moment", "changed");
+      await tap("back", "asked");
+      await tap("cancel", "changed");
+      await tap("back", "asked");
+      await tap("go", "back");
+      await expect(page.getByText(ko.phone.parts.git.hint.back)).toBeVisible();
+      await tap("bring", "again");
+      await tap("go", "changed");
+    }
   });
 
   for (const locale of ["en", "ko", "ja", "zh"]) {
@@ -278,6 +320,8 @@ test.describe("on a phone", () => {
           expect.soft(box.x + box.width, await part.innerText()).toBeLessThanOrEqual(width);
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        const beyond = await page.getByTestId("overview-phone-parts").evaluate((parts) => [...parts.querySelectorAll("h2, h3, p, a, a > *, img")].filter((each) => each.getBoundingClientRect().right > innerWidth + 0.5 || each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).display !== "inline").map((each) => each.textContent));
+        expect(beyond).toEqual([]);
       });
     }
   }
@@ -288,6 +332,7 @@ test.describe("on a phone", () => {
     test("every step's words can be read", async ({ page }) => {
       await page.goto("/en/overview/", { waitUntil: "load" });
       for (const step of DAY_STEPS) await expect(page.getByRole("heading", { name: en.phone.steps[step].says })).toBeVisible();
+      for (const part of PARTS) await expect(page.getByText(en.phone.parts[part].what)).toBeVisible();
     });
   });
 });

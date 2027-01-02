@@ -1,0 +1,20 @@
+{
+  "ticket": "Fix the free shipping bug",
+  "other": { "number": "T-32", "title": "Find orders by phone number" },
+  "wiki": {
+    "why": [
+      {
+        "title": "Decide free shipping before the coupon",
+        "paragraphs": ["Decided after the coupon, only the shoppers who used one paid for shipping.", "So what is in the cart is what has to pass $50."]
+      },
+      {
+        "title": "Work the shipping fee out again after a partial cancel",
+        "paragraphs": ["An order that fell below $50 still shipped for free."]
+      }
+    ],
+    "wrong": {
+      "title": "The remote area surcharge was added twice",
+      "paragraphs": ["Every change of the address added it once more."]
+    }
+  }
+}

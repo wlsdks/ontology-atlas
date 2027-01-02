@@ -7,3 +7,4 @@ export const loadReviewWindow = () => import("./review-window.ts");
 export const loadExampleOnly = () => import("./example-only.ts");
 export const loadStory = () => import("../story/shoot-story.ts");
 export const loadCore = () => import("../core/shoot-core.ts");
+export const loadPhone = () => import("../phone/shoot-phone.ts");

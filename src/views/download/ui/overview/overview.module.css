@@ -162,7 +162,8 @@
 }
 
 @media (width < 48rem) {
-  .wide {
+  .wide,
+  .notOnPhone {
     display: none;
   }
 
