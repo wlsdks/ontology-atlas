@@ -115,6 +115,18 @@ describe("computeFreeArea", () => {
     expect(sidePanelSide({ ...panel, x: 64 }, canvas, [talk, panel])).toBe("left");
   });
 
+  it("does not take what covers the whole map beside the talk for a panel, however narrow the window", () => {
+    // Measured at 1040×720 with the folder's talk open, under the cover that stands until the map has drawn.
+    const canvas: Rect = { x: 52, y: 44, width: 980, height: 636 };
+    const room: Rect = { x: 592, y: 44, width: 440, height: 636, cameraObstacle: "room" };
+    const cover: Rect = { x: 52, y: 44, width: 540, height: 628 };
+    const inspector: Rect = { x: 268, y: 60, width: 312, height: 600, cameraObstacle: "side-panel" };
+
+    expect(sidePanelSide(cover, canvas, [room, cover])).toBeNull();
+    expect(computeFreeArea(canvas, [room, cover])).toEqual({ ...canvas, width: 540 });
+    expect(sidePanelSide(inspector, canvas, [room, inspector])).toBe("right");
+  });
+
   it("does not subtract small islands (chips, tooltips)", () => {
     const chip: Rect = { x: 600, y: 400, width: 120, height: 40 };
     expect(computeFreeArea(CANVAS, [chip])).toEqual(CANVAS);

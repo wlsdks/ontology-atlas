@@ -23,6 +23,9 @@ export const SIDE_PANEL_HEIGHT_RATIO = 0.6;
 /** A rectangle at least this share of the canvas width is a top bar. */
 const TOP_BAR_WIDTH_RATIO = 0.6;
 
+/** The least width, px, that a side panel leaves of the map beside the talk. */
+const LEAST_ROOM_BESIDE_PANEL = 40;
+
 const right = (r: Rect) => r.x + r.width;
 const bottom = (r: Rect) => r.y + r.height;
 
@@ -40,6 +43,15 @@ function canvasBesideRooms(canvas: Rect, panels: readonly Rect[]): Rect {
     else left = Math.max(left, right(room));
   }
   return end > left ? { ...canvas, x: left, width: end - left } : canvas;
+}
+
+/**
+ * A panel stands on one side of the map; what covers all of it that the talk leaves, as the cover over
+ * a map still to be drawn does, is a sheet. Counted as a panel, it left the overview no width at all.
+ */
+function coversBesideRooms(panel: Rect, besideRooms: Rect): boolean {
+  if (panel.cameraObstacle === "room") return false;
+  return Math.max(panel.x - besideRooms.x, right(besideRooms) - right(panel)) < LEAST_ROOM_BESIDE_PANEL;
 }
 
 function sideOf(panel: Rect, canvas: Rect, besideRooms: Rect): "left" | "right" {
@@ -72,6 +84,7 @@ export function computeFreeArea(canvas: Rect, obstacles: readonly Rect[]): Rect 
       panel.height >= canvas.height * SIDE_PANEL_HEIGHT_RATIO;
 
     if (tallEnough && !wideEnough) {
+      if (coversBesideRooms(panel, besideRooms)) continue;
       if (sideOf(panel, canvas, besideRooms) === "right") {
         rightEdge = Math.min(rightEdge, panel.x);
       } else {
@@ -215,7 +228,8 @@ export function sidePanelSide(panel: Rect, canvasRect: Rect, panels: readonly Re
     explicitSidePanel || panel.height >= canvasRect.height * SIDE_PANEL_HEIGHT_RATIO;
   const wide = panel.width >= canvasRect.width * TOP_BAR_WIDTH_RATIO;
   if (!tall || wide) return null;
-  return sideOf(panel, canvasRect, canvasBesideRooms(canvasRect, panels));
+  const besideRooms = canvasBesideRooms(canvasRect, panels);
+  return coversBesideRooms(panel, besideRooms) ? null : sideOf(panel, canvasRect, besideRooms);
 }
 
 export function measureCanvasInsets(canvas: Element, canvasRect: Rect, panels: readonly Rect[] = collectCanvasObstacles(canvas, canvasRect)): CanvasInsets {
