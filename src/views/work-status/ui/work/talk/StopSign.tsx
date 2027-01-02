@@ -1,7 +1,7 @@
 import type { Stop } from '../../../model/talk/line-of-work';
 
-const PATH = { passed: 'm3 8.5 3.2 3.2L13 5', failed: 'm4 4 8 8M12 4l-8 8' } as const;
-const HOLDS_CLASS = { passed: 'text-[color:var(--color-status-success)]', failed: 'text-[color:var(--color-status-danger)]' } as const;
+const PATH = { passed: 'm3 8.5 3.2 3.2L13 5', failed: 'm4 4 8 8M12 4l-8 8', unknown: 'M4 8h8' } as const;
+const HOLDS_CLASS = { passed: 'text-[color:var(--color-status-success)]', failed: 'text-[color:var(--color-status-danger)]', unknown: 'text-[color:var(--color-text-secondary)]' } as const;
 
 export interface Sign {
   is: keyof typeof PATH;
@@ -9,10 +9,10 @@ export interface Sign {
   holds: boolean;
 }
 
-/** A passed check has a tick and what went wrong a cross; of one whose outcome nobody knows nothing is drawn. */
-export const signOf = (stop: Stop): Sign | null => {
+/** A passed check has a tick and what went wrong a cross; one whose outcome nobody knows the dash it has beside its name elsewhere. */
+export const signOf = (stop: Stop): Sign => {
   if (stop.is !== 'check') return { is: 'failed', holds: false };
-  return stop.outcome === 'passed' || stop.outcome === 'failed' ? { is: stop.outcome, holds: stop.stillStands } : null;
+  return stop.outcome === 'passed' || stop.outcome === 'failed' ? { is: stop.outcome, holds: stop.stillStands } : { is: 'unknown', holds: false };
 };
 
 export const StopSign = ({ sign: { is, holds } }: { sign: Sign }) => (

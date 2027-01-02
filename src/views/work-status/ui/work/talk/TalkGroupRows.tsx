@@ -73,8 +73,9 @@ export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isNewest, 
   };
   const gapsOf = (gaps: typeof gapsBefore) => gaps.map(({ id, from, to }) => <Gap key={id} from={from} to={to} />);
   const isAnswered = group.answer !== null;
+  // The foot of an older answer, which comes with the pointer, stands in the space between two turns.
   return (
-    <div data-talk-group={group.id} className="group/answer flex flex-col">
+    <div data-talk-group={group.id} className={cn('group/answer flex flex-col', !isNewest && 'has-[>[data-answer=""]:last-child]:-mb-8')}>
       {requests.length === 0 ? null : (
         <div className="flex flex-col gap-2">
           {requests.map((row) => <Fragment key={row.id}><PersonSaid text={row.text} added={row.added} />{isQueued && row.id === group.id ? <QueuedMark className="" /> : null}</Fragment>)}
