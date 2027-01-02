@@ -203,7 +203,7 @@ impl Added {
         if tail.is_empty() {
             return Some(head.strip_suffix(self.before).unwrap_or(head).to_string());
         }
-        let after = tail.strip_prefix("\r\n").or(tail.strip_prefix('\n'));
+        let after = tail.strip_prefix("\r\n").or_else(|| tail.strip_prefix('\n'));
         Some(format!("{head}{}", after.unwrap_or(tail)))
     }
 }
