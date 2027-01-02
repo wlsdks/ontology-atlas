@@ -158,7 +158,7 @@ it("names what cannot be told apart, with the limit that stays", async () => {
   expect(request.textContent).toContain("so it is not undone: notes.md");
   expect(request.textContent).toContain("It stays, and Atlas keeps no copy: out/plan.md");
   expect(request.textContent).toContain("for 2 commands");
-  expect(screen.getByTestId("git-agents-limits").textContent).toContain("while its command runs counts as its change");
+  expect(screen.getByTestId("git-agents-limits").textContent).toContain("while its command runs may count as its change");
 });
 
 it("names who else left the same text, and what the person can do", async () => {

@@ -46,7 +46,7 @@ function stopOf({ status, sessionId, events, error }: TalkSessionTold): MoruStop
   const how = howLastTurnEnded(sessionId, events);
   if (how === 'stopped' || how === 'refused') return how;
   if (error !== null) return TOLD_TROUBLE[readTalkTrouble(error).kind] ?? 'other';
-  return status === 'exited' ? 'exited' : how === 'failed' || how === 'no-model' || how === 'cut-off' || status === 'error' ? 'notWhole' : null;
+  return status === 'exited' ? 'exited' : how === 'failed' || how === 'no-model' || how === 'folder-left' || how === 'cut-off' || status === 'error' ? 'notWhole' : null;
 }
 
 function createMoruTold() {

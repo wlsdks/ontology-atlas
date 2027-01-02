@@ -260,6 +260,8 @@ fn the_history_state_moves_with_a_commit_and_stays_while_only_the_working_tree_c
 
 #[test]
 fn a_rename_is_two_rows_and_odd_names_are_read_whole() {
+    #[cfg(not(windows))]
+    tempfile::allow_names_windows_cannot_have();
     let base = TempDir::new("typed-odd");
     let repo = new_repository(&base, "repo");
     std::fs::write(repo.join("old name.md"), "body of the old file\n").expect("old");
