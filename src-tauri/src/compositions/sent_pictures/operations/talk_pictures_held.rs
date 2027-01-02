@@ -57,9 +57,10 @@ impl Fetches<TalkPicturesHeld> for Reads {
         _: TalkPicturesHeldInput,
         _: &Budget,
     ) -> Result<TalkPicturesHeldOutput, Halt<TalkPicturesHeldFailure>> {
-        let held = self.pictures.as_ref().map_or(Ok(Default::default()), |pictures| {
-            pictures.held()
-        });
+        let held = match &self.pictures {
+            Some(pictures) => pictures.held(),
+            None => Ok(sent_pictures::Held::default()),
+        };
         let held = held.map_err(|_| Halt::Refused(TalkPicturesHeldFailure::Unread))?;
         Ok(TalkPicturesHeldOutput {
             pictures: Count::of(held.pictures),

@@ -3,24 +3,27 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import type { TalkPictureOutput } from '@/shared/contract/sent-pictures';
 import { forgetPictures, pictureLines } from '@/shared/lib/agent-chat/chat-pictures';
+import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../messages/en.json';
 import { MessagePictures } from './message-pictures';
 
 const FOLDER = '/data/sent-pictures';
-const rust = vi.hoisted(() => ({ asked: [] as string[], answer: async (_file: string): Promise<unknown> => ({ kind: 'gone' }) }));
+const rust = vi.hoisted(() => ({ asked: [] as string[], answer: async (): Promise<TalkPictureOutput> => ({ kind: 'gone' }) }));
 vi.mock('@tauri-apps/api/core', async (original) => ({
   ...await original<typeof import('@tauri-apps/api/core')>(),
-  invoke: async (name: string, { file }: { file: string }) => {
-    if (name !== 'talk_picture') throw new Error(name);
-    rust.asked.push(file);
-    return rust.answer(file);
-  },
+  invoke: invokeOf({
+    talk_picture: ({ file }) => {
+      rust.asked.push(file);
+      return rust.answer();
+    },
+  }),
 }));
 
 const sent = (number: number, file: string, words = 'Look') => `${words} [Image ${number}]\n\n[Image ${number}]: @"${FOLDER}/${file}.png"`;
-const shown = { kind: 'shown', mediaType: 'image/png', picture: btoa('a picture') };
+const shown: TalkPictureOutput = { kind: 'shown', mediaType: 'image/png', picture: btoa('a picture') };
 const draw = (...texts: string[]) =>
   render(<IntlProvider locale="en" messages={en}>{texts.map((text, at) => <MessagePictures key={at} text={text} />)}</IntlProvider>);
 const addresses = () => screen.queryAllByRole('img').map((picture) => picture.getAttribute('src'));

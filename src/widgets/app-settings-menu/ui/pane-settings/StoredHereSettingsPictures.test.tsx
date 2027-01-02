@@ -2,12 +2,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { invokeOf, type ActFakes } from '@/tests/helpers/fake-operations';
+import { invokeOf, type ActFakes, type AnswerOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../messages/en.json';
 import { StoredHereSettingsPictures } from './StoredHereSettingsPictures';
 
-const rust = vi.hoisted(() => ({ held: { pictures: 3, sizeBytes: 2 * 1024 * 1024 } as unknown, acts: {} as ActFakes }));
+const rust = vi.hoisted(() => ({ held: { pictures: 3, sizeBytes: 2 * 1024 * 1024 } as AnswerOf<'talk_pictures_held'>, acts: {} as ActFakes }));
 vi.mock('@tauri-apps/api/core', async (original) => ({
   ...await original<typeof import('@tauri-apps/api/core')>(),
   Channel: class {
@@ -16,11 +16,7 @@ vi.mock('@tauri-apps/api/core', async (original) => ({
       this.onmessage = onmessage;
     }
   },
-  invoke: (name: string, input?: unknown) => invokeOf(rust.acts, async (other) => {
-    if (other !== 'talk_pictures_held') throw new Error(other);
-    if (rust.held === null) throw { code: 'talk-pictures-held-unread', class: 'changed', retry: { kind: 'never' } };
-    return rust.held;
-  })(name, input),
+  invoke: (name: string, input?: unknown) => invokeOf({ ...rust.acts, talk_pictures_held: () => rust.held })(name, input),
 }));
 
 const row = () => screen.getByTestId('app-settings-pictures');
@@ -64,7 +60,7 @@ it('says that one stayed, and keeps Delete', async () => {
 });
 
 it('takes an unread folder for no empty one', async () => {
-  rust.held = null;
+  rust.held = { refused: { code: 'talk-pictures-held-unread', class: 'changed', retry: { kind: 'never' } } };
   draw();
   await waitFor(() => expect(row()).toHaveTextContent('Could not read how many pictures are stored.'));
 });

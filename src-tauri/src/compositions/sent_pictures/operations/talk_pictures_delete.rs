@@ -84,7 +84,7 @@ impl Performs<TalkPicturesDelete> for Reads {
         _: Cleared<'_, (), TalkPicturesDeleteSeen>,
     ) -> Became<(), TalkPicturesDeleteFailure> {
         let pictures = self.pictures.as_ref();
-        match pictures.map_or(Ok(()), |pictures| pictures.delete_all()) {
+        match pictures.map_or(Ok(()), sent_pictures::SentPictures::delete_all) {
             Ok(()) => Became::Done(()),
             Err(why) => {
                 log::warn!("not every picture of a message was deleted: {}", why.kind());

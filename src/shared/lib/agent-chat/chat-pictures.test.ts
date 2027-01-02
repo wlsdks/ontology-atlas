@@ -1,9 +1,18 @@
 import { expect, it, vi } from 'vitest';
 
+import { invokeOf } from '@/tests/helpers/fake-operations';
+
 import { backInBox, forgetPictures, keepPictures, withoutPictureLines, withoutPictures, withPictureLines } from './chat-pictures';
 
-vi.mock('@/shared/lib/atlas-client/act', () => ({
-  offerAndPress: async () => ({ kind: 'ok', value: [{ kind: 'done', did: { number: 7, file: '/data/picture-7.png' } }] }),
+vi.mock('@tauri-apps/api/core', async (original) => ({
+  ...await original<typeof import('@tauri-apps/api/core')>(),
+  Channel: class {},
+  invoke: invokeOf({
+    talk_picture_keep: {
+      offer: () => ({ shown: null }),
+      press: () => [{ kind: 'done', did: { file: '/data/picture-7.png', number: 7 } }],
+    },
+  }),
 }));
 
 const line = (number: number) => `[Image ${number}]: @"/var/T/atlas-pictures-x/picture-${number}.png"`;

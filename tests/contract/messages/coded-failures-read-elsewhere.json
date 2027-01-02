@@ -539,6 +539,26 @@
     ],
     "why": "The folder of the pictures took no file: the line says the picture was not taken, and pasting again is all a person can do."
   },
+  "talk-pictures-held-unread": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/app-settings-menu/ui/pane-settings/StoredHereSettingsPictures.tsx",
+        "sentence": "settingsPrivacy.storedHere.picturesUnread"
+      }
+    ],
+    "why": "The row in Settings says that the folder could not be read, and shows no count."
+  },
+  "talk-pictures-delete-not-all": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/app-settings-menu/ui/pane-settings/StoredHereSettingsPictures.tsx",
+        "sentence": "settingsPrivacy.storedHere.picturesFailed"
+      }
+    ],
+    "why": "The same row says that not every picture went and keeps Delete, and pressing it again is all a person can do."
+  },
   "panel-talk-not-kept": {
     "reader": "background",
     "read": [

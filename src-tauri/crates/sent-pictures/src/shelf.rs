@@ -1,12 +1,19 @@
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the folder of the pictures is Atlas's own; each file is made under a new name and opened by its only one"
+)]
+
 use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs::{self, OpenOptions};
-use std::io::{self, Read as _, Write as _};
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
+use confined_files::fault_points::{Operation, perform, write_whole};
 use confined_files::open_the_only_name;
 use uuid::Uuid;
 
@@ -118,10 +125,11 @@ impl SentPictures {
         // For this account alone, from the moment it is there.
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let opened = options.write(true).create_new(true).open(&file);
-        let written = opened.and_then(|mut open| open.write_all(picture));
+        options.write(true).create_new(true);
+        let opened = perform(Operation::Create, &file, || options.open(&file));
+        let written = opened.and_then(|mut open| write_whole(&mut open, picture, &file));
         if let Err(why) = written {
-            let _ = fs::remove_file(&file);
+            let _ = remove(&file);
             return Err(why);
         }
         pasted.lately.push((file.clone(), Instant::now()));
@@ -166,9 +174,12 @@ impl SentPictures {
     /// Deletes every picture. An error where one stays.
     pub fn delete_all(&self) -> io::Result<()> {
         let _turn = self.turn();
-        let lying = self.lying()?;
-        let gone = lying.iter().map(|one| remove(&one.file));
-        gone.fold(Ok(()), |all, one| all.and(one))
+        let mut all = Ok(());
+        for one in self.lying()? {
+            let gone = remove(&one.file);
+            all = all.and(gone);
+        }
+        all
     }
 
     fn turn(&self) -> MutexGuard<'_, Pasted> {
@@ -245,7 +256,7 @@ fn kind_of_name(name: &OsStr) -> Option<PictureKind> {
 }
 
 fn remove(file: &Path) -> io::Result<()> {
-    match fs::remove_file(file) {
+    match perform(Operation::Remove, file, || fs::remove_file(file)) {
         Err(why) if why.kind() != io::ErrorKind::NotFound => Err(why),
         _ => Ok(()),
     }
@@ -257,7 +268,7 @@ fn make_own_folder(folder: &Path) -> io::Result<()> {
     builder.recursive(true);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(folder)?;
+    perform(Operation::MakeFolder, folder, || builder.create(folder))?;
     if !fs::symlink_metadata(folder)?.is_dir() {
         return Err(io::ErrorKind::NotADirectory.into());
     }
@@ -319,7 +330,7 @@ mod tests {
         let [old, within, second, third] = [(); 4].map(|()| before.keep(PNG).unwrap().file);
         assert!(old.exists(), "what was just pasted stays, past every limit");
         dated(&old, DAY * MOST_DAYS + Duration::from_mins(1));
-        dated(&within, DAY * MOST_DAYS - Duration::from_mins(1));
+        dated(&within, DAY * (MOST_DAYS - 1));
         dated(&second, DAY);
 
         let next = start();

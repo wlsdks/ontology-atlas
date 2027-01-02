@@ -10,6 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "foundation"
 domain = "hosted-sessions"
+stands_on = ["confined-files", "uuid"]
 
 [lib]
 doctest = false
