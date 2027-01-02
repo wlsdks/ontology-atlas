@@ -18,17 +18,20 @@ pub(crate) fn first_begun_in(
     folder: &Path,
     since: i64,
 ) -> Option<KeptSession> {
-    let kept = ProbeFolder::open(&home.join(program.keeps_by_day_in()?)).ok()?;
+    // By the name the program itself gives, also where that leads to another disk.
+    let days = home.join(program.keeps_by_day_in()?);
+    let kept = ProbeFolder::open(&days).ok()?;
     let is_later = |one: &String| {
         let facts = kept.facts(one).ok().flatten();
         facts.is_some_and(|facts| facts.modified_ms >= since)
     };
     let below = |one: &String| in_order(&kept, one);
-    let days = in_order(&kept, "").into_iter();
-    let days = days
+    let files = in_order(&kept, "")
+        .into_iter()
         .flat_map(|year| below(&year))
-        .flat_map(|month| below(&month));
-    let files = days.filter(is_later).flat_map(|day| below(&day));
+        .flat_map(|month| below(&month))
+        .filter(is_later)
+        .flat_map(|day| below(&day));
     let mut files = files.filter(is_later).take(LOOKED_AT_MOST);
     files.find_map(|file| {
         let beginning = kept.read_prefix(&file, FIRST_LINE_WITHIN).ok()?;
@@ -36,7 +39,7 @@ pub(crate) fn first_begun_in(
         let is_it = began_at(&begun)? >= since && is_same_folder(&begun.folder, folder);
         is_it.then(|| KeptSession {
             name: begun.session,
-            file: Some(kept.path().join(&file)),
+            file: Some(days.join(&file)),
         })
     })
 }

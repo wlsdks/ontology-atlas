@@ -68,6 +68,23 @@ fn it_is_the_first_that_a_person_began_in_the_folder_after_the_task() {
     assert_eq!(kept.first("nobody", TEN), None);
 }
 
+/// As it stands for a person who keeps their conversations on another disk.
+#[cfg(unix)]
+#[test]
+fn a_linked_folder_is_named_as_codex_names_it() {
+    let kept = Kept::new();
+    let id = kept.keeps(1, "10:00:01", "task", &json!({}));
+    let days = kept.0.path().join(".codex/sessions");
+    let elsewhere = kept.0.path().join("disk");
+    fs::rename(&days, &elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &days).unwrap();
+    let folder = kept.0.path().join("task");
+    fs::create_dir_all(&folder).unwrap();
+    let found = first_begun_in(&Codex, kept.0.path(), &folder, TEN).unwrap();
+    assert_eq!(found.name.as_str(), id);
+    assert!(found.file.unwrap().starts_with(&days));
+}
+
 #[test]
 fn nothing_is_looked_for_where_nothing_is_kept_or_atlas_named_it() {
     let kept = Kept::new();

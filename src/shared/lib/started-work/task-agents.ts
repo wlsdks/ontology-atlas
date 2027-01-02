@@ -1,4 +1,5 @@
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
+import { readStoredText } from '@/shared/lib/preferences/preference-storage/browser-storage';
 import { definePreference } from '@/shared/lib/preferences/preference-storage/define-preference';
 
 export type AgentFacts = (typeof AGENT_PROGRAMS)[number];
@@ -14,9 +15,14 @@ export const hasItsMark = (tool: string | null): boolean => AGENT_PROGRAMS.some(
 /** Who works on a task where nobody else was picked. */
 export const USUAL_AGENT = AGENT_PROGRAMS[0];
 
+const KEY = 'ontology-atlas:task-agent:v1';
+
+/** Nobody was picked yet, so another agent may stand in for a usual one that is not here. */
+export const isNobodyPicked = (): boolean => readStoredText(KEY) === null;
+
 /** Whom the next task goes to: the agent a person picked last. */
 export const nextAgentPreference = definePreference<AgentCommand>({
-  key: 'ontology-atlas:task-agent:v1',
+  key: KEY,
   values: AGENT_PROGRAMS.map(({ command }) => command),
   fallback: USUAL_AGENT.command,
 });

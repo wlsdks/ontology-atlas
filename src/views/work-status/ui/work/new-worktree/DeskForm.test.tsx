@@ -614,14 +614,27 @@ it('shows no choice of an agent that the terminal does not find', async () => {
   expect(screen.queryByTestId('new-worktree-other-agent')).toBeNull();
 });
 
-it('goes back to Claude Code where the agent picked last is gone', async () => {
+it('gives the words to nobody else where the agent that was picked is not found', async () => {
   act(() => workDesk.editBox(NEW_TASK, { agent: 'codex' }));
+  accounts.list = TWO_ACCOUNTS;
+  link.calls = { start, preview: vi.fn(async () => ({ ...plannedStart, agentMissing: true })) };
   const { field } = await draw();
   write(field, 'fix login');
-  await planned();
+  await waitFor(() => expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(withProgram(en.workStatus.startWork.agentMissing, 'Codex')));
+  openAgents();
+  expect(screen.getAllByTestId('new-worktree-account'), 'the others can be picked').toHaveLength(2);
   fireEvent.click(button());
   await waitFor(() => expect(start).toHaveBeenCalledOnce());
-  expect(requestOf().agent).toBeUndefined();
+  expect(requestOf().agent).toBe('codex');
+});
+
+it('stays on a Claude Code that was picked and is gone, beside a Codex that is here', async () => {
+  localStorage.setItem('ontology-atlas:task-agent:v1', 'claude');
+  found.agents = [CODEX];
+  link.calls = { start, preview: vi.fn(async () => ({ ...plannedStart, agentMissing: true })) };
+  const { field } = await draw();
+  write(field, 'fix login');
+  await waitFor(() => expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.agentMissing));
 });
 
 it('goes to Codex by itself where it is the one agent here', async () => {

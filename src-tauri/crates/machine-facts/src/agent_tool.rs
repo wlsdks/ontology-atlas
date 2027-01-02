@@ -9,6 +9,13 @@ pub enum AgentTool {
     Codex,
 }
 
+impl AgentTool {
+    /// The one that `command` starts in a terminal.
+    pub fn started_by(command: &str) -> Option<Self> {
+        tool_for_executable(Path::new(command))
+    }
+}
+
 /// The program file npm's `@anthropic-ai/claude-code` starts on every computer, macOS too.
 const CLAUDE_CODE_OF_NPM: &str = "claude.exe";
 

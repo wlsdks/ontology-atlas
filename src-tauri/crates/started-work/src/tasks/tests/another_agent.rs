@@ -221,6 +221,18 @@ fn a_conversation_that_nobody_can_name_is_begun_anew() {
 }
 
 #[test]
+fn only_an_agent_that_lists_nothing_is_looked_for_in_the_folder_of_its_task() {
+    let desk = Desk::with_codex();
+    let codex = desk.started_with(&Codex, "one");
+    assert_eq!(
+        desk.work.runs_unlisted_in(codex.id),
+        Some(("codex", codex.folder))
+    );
+    let claude = desk.started_with(&agent_programs::ClaudeCode, "two");
+    assert_eq!(desk.work.runs_unlisted_in(claude.id), None);
+}
+
+#[test]
 fn a_conversation_that_codex_told_nothing_of_is_found_in_its_own_files() {
     let mut desk = Desk::with_codex();
     let task = desk.resting_untold();

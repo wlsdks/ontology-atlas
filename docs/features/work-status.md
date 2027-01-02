@@ -42,7 +42,7 @@ on the right, under
   **Choose account**, and Start waits until one is picked. Where neither agent
   is installed the choice says **Install an agent** and leads to Agents; where one alone is, it stands chosen.
 - **A task of Codex.** It opens the Codex the person installed, under their own sign-in and settings, and the next new
-  task stands on it too. Atlas offers it no account, model or saved rules. The first time, Codex asks in its terminal
+  task stands on it too. Atlas offers it no account, model or saved rules. An agent that was picked and is not found stays picked, and the note says so: the words never go to another provider by themselves. Only where nobody picked yet and Claude Code is missing does a Codex that is here stand in. Continue is refused while a Codex that Atlas did not open runs in the task's folder, since Codex keeps no list of the conversations it has open. The first time, Codex asks in its terminal
   whether to trust Atlas's hooks; the choice says so before the press. Until they are trusted Atlas learns neither its
   questions nor its end, and the terminal says so. Its name stands in words with a plain mark. Atlas never reads its
   sign-in, and passes nothing that skips a question or its sandbox.

@@ -2,12 +2,15 @@
 //! says what is true now; an error is only the app itself failing.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use act_door::Turns;
 use agent_accounts::{AccountId, Accounts};
 use agent_programs::Tool;
 use agent_talk::program::ModelName;
-use atlas_contract::Text;
+use agents_at_work::agent_processes;
+use agents_at_work::running::Running;
+use atlas_contract::{Budget, Text};
 use serde::Serialize;
 use started_work::{
     Ask, ChosenPlace, ChosenRules, ChosenStart, EndAnswer, ForThisTask, LostLine, Opens, Preview,
@@ -17,6 +20,9 @@ use tauri::State;
 use uuid::Uuid;
 
 use command_pool::run_blocking;
+
+/// A look at the programs that run, before a person's press goes on.
+const LOOKS_FOR: Duration = Duration::from_secs(2);
 
 #[derive(Serialize)]
 #[serde(tag = "is", rename_all = "camelCase")]
@@ -186,6 +192,14 @@ pub(crate) async fn started_work_rename(
     run_blocking(move || Ok(work.rename(task, &name).into())).await
 }
 
+/// Whether an agent that Atlas did not open for the task has its folder, which may have its conversation open too.
+/// `false` also where nobody can tell.
+fn stands_in_now(running: &Running, command: &str, folder: &Path) -> bool {
+    let agents = running.agents_anew(&Budget::of(LOOKS_FOR));
+    let agents = agents.ok().and_then(agent_processes::of_now);
+    agents.is_some_and(|agents| agent_processes::stands_in(&agents, command, folder))
+}
+
 #[tauri::command]
 pub(crate) async fn started_work_continue(
     app: tauri::AppHandle,
@@ -201,8 +215,11 @@ pub(crate) async fn started_work_continue(
         // Asked as each one opens: of many tasks the last may open minutes after the press.
         let conversation = work.conversation_to_go_on_with(task);
         let runs_elsewhere = |session: Uuid| {
-            let running = crate::work_status::running::Running::of(&app);
-            crate::agent_sessions::runs_now(&running, &session.to_string())
+            let running = Running::of(&app);
+            match work.runs_unlisted_in(task) {
+                Some((command, folder)) => stands_in_now(&running, command, &folder),
+                None => crate::agent_sessions::runs_now(&running, &session.to_string()),
+            }
         };
         if conversation.is_some_and(runs_elsewhere) {
             let why = Refusal::RunsElsewhere;

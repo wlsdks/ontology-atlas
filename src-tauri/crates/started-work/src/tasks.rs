@@ -907,6 +907,15 @@ impl StartedWork {
         is_open_to_it.then(|| task.live_conversation(&terminals))
     }
 
+    /// The word that starts the agent of a task, and the task's folder, where that agent keeps no list of what
+    /// it has open: only that it runs there can be seen.
+    pub fn runs_unlisted_in(&self, id: Uuid) -> Option<(&'static str, PathBuf)> {
+        let mut held = self.held();
+        let task = held.find(id)?;
+        let names_them = task.program.names_its_conversations();
+        names_them.then(|| (task.program.command(), task.folder.clone()))
+    }
+
     /// The place of the task's one agent, for [`Self::open_agent`] to fill: a second press finds it taken.
     fn claim_agent(&self, id: Uuid) -> Result<(), Refusal> {
         let mut held = self.held();

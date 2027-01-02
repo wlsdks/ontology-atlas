@@ -8,7 +8,7 @@ import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
 import { tellProjectOnWork, useToldChoices } from '@/shared/lib/started-work/new-task-choices';
 import { useSavedRules } from '@/shared/lib/started-work/saved-rules';
 import type { PlannedStart, StartedTask } from '@/shared/lib/started-work/started-work-link';
-import { type AgentCommand, agentOf, USUAL_AGENT } from '@/shared/lib/started-work/task-agents';
+import { type AgentCommand, agentOf, isNobodyPicked, USUAL_AGENT } from '@/shared/lib/started-work/task-agents';
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
@@ -95,9 +95,9 @@ export interface WorktreeForm {
   chooseProject: (path: string) => void;
 }
 
-function useOtherAgents(): readonly AgentCommand[] | null {
+function useOtherAgents(): readonly AgentCommand[] {
   const runtimes = useAgentRuntimes();
-  return useMemo(() => runtimes && AGENT_PROGRAMS.flatMap(({ id, command }) => (command !== USUAL_AGENT.command && runtimes.some((one) => one.id === id && isInTheTerminal(one)) ? [command] : [])), [runtimes]);
+  return useMemo(() => (runtimes === null ? NO_AGENTS : AGENT_PROGRAMS.flatMap(({ id, command }) => (command !== USUAL_AGENT.command && runtimes.some((one) => one.id === id && isInTheTerminal(one)) ? [command] : []))), [runtimes]);
 }
 
 /** The window's one box as the desk keeps it, with what a start of it would do. */
@@ -165,8 +165,8 @@ export function useWorktreeForm({ boxKey, task, repository, repositoryName, proj
   const { accounts, opensOn } = startAccounts;
   const lacksAgent = !opensTerminalOnly && !leadsThere && would?.agentMissing === true;
   const otherAgents = useOtherAgents();
-  // Nobody who has one agent alone is asked to pick it.
-  const standsIn = isMaking || otherAgents === null ? null : agent === USUAL_AGENT.command ? (lacksAgent ? (otherAgents[0] ?? null) : null) : otherAgents.includes(agent) ? null : USUAL_AGENT.command;
+  // Nobody who has one agent alone is asked to pick it. A picked one is never changed: its words would go to another provider.
+  const standsIn = !isMaking && task === undefined && lacksAgent && agent === USUAL_AGENT.command && isNobodyPicked() ? (otherAgents[0] ?? null) : null;
   useEffect(() => {
     if (standsIn !== null) desk.editBox(boxKey, { agent: standsIn, preview: null });
   }, [standsIn, desk, boxKey]);
@@ -193,7 +193,7 @@ export function useWorktreeForm({ boxKey, task, repository, repositoryName, proj
     didNotStart: refusal !== null && box.refusal !== null,
     isNameAtFault: goesOnWith === null && (refusal?.is === 'nameTaken' || refusal?.is === 'nameInvalid'),
     hasNoCommit: refusal?.is === 'noCommit',
-    otherAgents: otherAgents ?? NO_AGENTS,
+    otherAgents,
     lacksAgent,
     startAccounts,
     lacksAccount,
