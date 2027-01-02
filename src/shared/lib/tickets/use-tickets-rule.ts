@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { TicketsRuleOutput } from '@/shared/contract/tickets';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { call } from '@/shared/lib/atlas-client/call';
+import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 
 export type RuleAdded = 'added' | 'file-changed' | 'failed';
 /** `changed`: what was added does not stand there as it was added, or a file changed at that moment. */
@@ -36,7 +37,7 @@ export function useTicketsRule(repositoryPath: string): { rule: TicketsRuleOutpu
   }, [read, repositoryPath]);
   const add = async (): Promise<RuleAdded> => {
     if (rule?.kind !== 'read') return 'failed';
-    const pressed = await offerAndPress('tickets_rule_add', { repositoryPath, seen: rule.seen });
+    const pressed = await withinAppWriteWindow(repositoryPath, () => offerAndPress('tickets_rule_add', { repositoryPath, seen: rule.seen }));
     const became = pressed.kind === 'ok' ? pressed.value[0] : null;
     const code = pressed.kind === 'failed' ? pressed.failure.code : became?.kind === 'not-done' ? became.failure.code : null;
     // Whatever became of it, the files tell what the page may show next.
@@ -45,7 +46,7 @@ export function useTicketsRule(repositoryPath: string): { rule: TicketsRuleOutpu
     return code === 'tickets-rule-file-changed' ? 'file-changed' : 'failed';
   };
   const takeBack = async (): Promise<RuleTakenBack> => {
-    const pressed = await offerAndPress('tickets_rule_take_back', { repositoryPath });
+    const pressed = await withinAppWriteWindow(repositoryPath, () => offerAndPress('tickets_rule_take_back', { repositoryPath }));
     const became = pressed.kind === 'ok' ? pressed.value[0] : null;
     const code = pressed.kind === 'failed' ? pressed.failure.code : became?.kind === 'not-done' ? became.failure.code : null;
     filesMoved(repositoryPath);

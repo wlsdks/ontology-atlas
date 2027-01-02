@@ -8,6 +8,7 @@ import ja from '../../../../messages/ja.json';
 import ko from '../../../../messages/ko.json';
 import zh from '../../../../messages/zh.json';
 import type { BranchWithoutTicket, LeftGroup, LeftInTicket, OpenedTicket, TicketRow, TicketsRuleOutput, TicketsUnread } from '@/shared/contract/tickets';
+import { wroteInApp } from '@/shared/lib/edit-provenance/app-write-windows';
 import { ticketToStart } from '@/shared/lib/started-work/ticket-to-start';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { ticketsSearch } from '@/shared/lib/navigation/screen-searches';
@@ -438,7 +439,8 @@ describe('the first screen', () => {
   it.each([['the button on the page', 'tickets-rule-take-back'], ['the notice', null]])('takes the added rule back by %s, and offers to add it again', async (_, button) => {
     shop([]);
     let isThere = false;
-    const sets = (to: boolean, did: unknown = null) => ({ offer: () => ({ shown: null }), press: () => { isThere = to; return [{ kind: 'done', did }]; } });
+    const isToldAsOwn: boolean[] = [];
+    const sets = (to: boolean, did: unknown = null) => ({ offer: () => ({ shown: null }), press: () => { isThere = to; isToldAsOwn.push(wroteInApp(repository.root, Date.now())); return [{ kind: 'done', did }]; } });
     const answers = invoke.now;
     const rules = invokeOf({
       tickets_rule: () => (isThere ? { ...RULE, files: [], havingIt: RULE.files, takesBackFrom: RULE.files, linesThere: RULE.text } : RULE),
@@ -456,6 +458,7 @@ describe('the first screen', () => {
       await waitFor(() => expect(screen.queryByText('AGENTS.md에 규칙을 더했어요'), 'the offer goes with the rule').toBeNull());
       expect(screen.queryByTestId('tickets-rule-take-back')).toBeNull();
     }
+    expect(isToldAsOwn, 'no notice says that somebody else changed the files').toEqual([true, true, true, true]);
   });
 
   it('shows what an Undo on the notice did also after the screen was left, and names the file it left', async () => {
