@@ -1,5 +1,5 @@
 ---
-title: A fresh reader finds what a plan takes for granted
+title: A fresh agent named the flaw in 15 of 15 readings of bad plans, but faulted good ones too
 doc_type: experiment
 status: historical
 area: harness
@@ -46,101 +46,116 @@ environment:
   base_commit: none
 ---
 
-# A fresh reader finds what a plan takes for granted
+# A fresh agent named the flaw in 15 of 15 readings of bad plans, but faulted good ones too
 
-## Question
+## In short
 
-Can an agent that sees only a test plan name the wrong assumption its writer missed? Yes, in
-all 15 readings of five flawed plans. A plain "review this plan" did as well, 15 of 15. But
-both also objected to our two sound plans in all 6 readings each, so such a reader can ask
-questions and cannot decide whether a plan may run.
+Five of our test plans rested on a wrong assumption that their writer had not noticed. We wanted to know whether an
+agent that sees only the plan would name it. It did, in all 15 readings of the five plans. A plain request to review
+the plan did just as well.
 
-## Why it mattered
+Both also objected to two plans that we held to be sound, in all 6 readings each. So a fresh reader now puts
+questions to every costly plan, and it cannot stop one. We wrote the five plans down in short form when we already
+knew their flaws, so the wording may have pointed to them.
 
-On one day five of our test plans rested on a wrong premise. One is described in
-[a post on an answer key that paid obedience](2026-12-22-a-ruler-that-paid-obedience.md). The
-lead that wrote them had not noticed; each came to light only after the owner asked.
+## Why we asked
 
-## Method
+We build our app with AI agents, and we run small experiments to see what makes those agents better. On one day,
+five of the plans for such tests turned out to rest on a wrong assumption. One of them took for granted that its
+answer key measured good planning, and
+[half of that key measured obedience](2026-12-22-a-ruler-that-paid-obedience.md). The main session, the agent that
+talks with the person and hands out the work, had written the plans and noticed nothing. Each flaw came to light
+only after the maintainer had asked.
 
-Seven plans, 134 to 281 words each: the five flawed ones, and two the lead held to be sound.
-Each reading was a fresh context with no tools that got the plan and nothing else, under one of
-two wordings, three times each:
+## How we tested
 
-- **Premise**: say what the plan silently takes to be true, and which of these, if false, would
-  make the result mean something else; at most three, or say that it stands.
-- **Plain**: review the plan and list its most serious problems, at most three.
+We took seven plans of 134 to 281 words: the five with a known flaw, and two that the main session held to be sound.
+Each reading was done by a fresh agent without tools, which got the plan and nothing else. There were two ways to
+ask, three readings each for every plan:
 
-A marker that was not told the wording said whether the known flaw was named clearly enough to
-stop the author. For a sound plan it said whether the reading called the result void or changed
-in meaning.
+| Request | What it asked for |
+|---|---|
+| For assumptions | What does the plan silently take to be true, and which of that, if false, would make the result mean something else? At most three, or say that the plan stands |
+| Plain | Review the plan and list its most serious problems, at most three |
 
-**The rule, frozen first**: the premise reader earns a place before every costly run if it names
-the flaw in at least 10 of 15 and raises at most 1 false alarm in 6.
+Another agent marked the readings and was not told which request had been used. For a flawed plan, it said whether
+the known flaw was named clearly enough to stop the writer. For a sound one, it said whether the reading called the
+result void or changed in meaning.
 
-Then the premise wording, now also asking for the cheapest repair, read the original notes of
-four earlier tests word for word, twice each, and the plans of tests still open.
+We had fixed the rule beforehand. A reader that looks for assumptions earns a place before every costly run if it
+names the flaw in at least 10 of 15 readings and raises at most 1 false alarm in 6.
 
-Environment: one Mac, `claude -p` on Opus 5.6 at effort high, 2026-12-22, about 23:03 to 23:16
-KST.
+After that, we gave the first request to the original notes of four earlier tests, word for word, twice each. Here
+it also asked for the cheapest repair. It was also given the plans of tests that were still open.
 
-## Results
+**Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, `claude -p` on Opus 5.6 at effort
+high, on 22 December 2026 from about 23:03 to 23:16 Korean time. We did not measure the load.
 
-| | Premise | Plain |
+## What we found
+
+The reader met the first half of our rule and failed the second, with 6 false alarms where 1 was allowed. How we
+asked made no difference that we could see:
+
+| | For assumptions | Plain |
 |---|---|---|
-| Known flaw named, five plans | 15 of 15 | 15 of 15 |
-| Named first of the three | 12 of 15 | 12 of 15 |
+| Named the known flaw of a flawed plan | 15 of 15 | 15 of 15 |
+| Named it first of the three | 12 of 15 | 12 of 15 |
 | Objected to a sound plan | 6 of 6 | 6 of 6 |
 
-- **It failed the second half of our rule**: 6 false alarms where 1 was allowed.
-- **The wording made no difference we could see.**
-- **On the original notes, 8 of 8 readings named the flaw** by the lead's reading, with no
-  separate marker. Reading them again for this post, seven say it outright and one, on a
-  teamwork score, only comes near it.
-- **Some objections to the "sound" plans were fair.** One said that a key favours the way of
-  working that produced it. That is a limit we report in
-  [the review exam](2026-12-22-review-by-places-exam.md).
+Some of the objections to the "sound" plans were fair. One said that an answer key favours the way of working that
+produced it, which is a limit that we report ourselves in
+[the test of reviews](2026-12-22-review-by-places-exam.md).
 
-The 42 marked readings, their marks and the first 12 that followed cost $2.24; two later
-readings were not costed.
+On the original notes, 8 of 8 readings named the flaw. That is the judgement of the main session, without a separate
+marker. When we read them again for this post, seven said it outright, and one, on how a team was scored, only came
+near it.
 
-**Five tests changed because of it.** Two changed before their first call; three were already
-running and changed before anything was judged.
+### Five tests changed
 
-| Test | What changed |
+Two of them changed before their first run. The other three were already running and changed before anything was
+judged:
+
+| What the test compares | What changed after the questions |
 |---|---|
-| Several viewpoints before one maker | A win now needs all three sections in both orders, not 4 of 6 judgements |
-| A separate problem analyst | At least three of four cases must lean the same way |
-| Ideas from distant fields | Two conditions joined by "or" became "and"; the other arm gets the same steps |
-| Is it the places or the extra rounds? | Both arms got the same words except the place; only unused cases decide |
-| Learning from strangers' reports | Readers are scored on another product's reports; a deliberately vague list must fail |
+| Several viewpoints before one agent builds | To win, it must now be preferred in all three sections and in both orders, where 4 of 6 judgements had been enough |
+| A separate agent that analyses the problem | At least three of four cases must lean the same way |
+| Ideas from distant fields | Two conditions joined by "or" are now joined by "and", and the other way of working gets the same steps |
+| Whether different viewpoints help, or only the extra rounds | Both ways get the same words except for the viewpoint, and only unused cases decide |
+| Learning from strangers' reports | The lists are scored on the reports about another product, and a deliberately vague list must fail |
 
-The last one paid at once: the vague list covered 56.7 % of the reports where 15 % was allowed,
-so the first matching was thrown away unread.
+The last change proved its worth at once. The vague list covered 56.7% of the reports where at most 15% was allowed,
+so we threw that matching away unread.
 
 ## What we changed
 
-Commit 4016d8556c adds a step to the team's operating page: before a costly or irreversible
-experiment, spec or decision, a fresh context names at most three assumptions of the plan, each
-with the cheapest repair, and the writer answers each. It asks and does not veto. That weaker
-role was chosen after the false alarms were seen.
+Our working rules for agents have a new step (commit 4016d8556c). Before an experiment, a spec or a decision that is
+costly or cannot be taken back, a fresh agent names at most three assumptions of the plan, each with the cheapest
+repair, and the writer answers each one. It asks and has no veto. We chose this weaker role after we had seen the
+false alarms.
 
-## What it does not show
+## What this does not show
 
-- **The lead wrote the five short plans after knowing the flaw**, so the wording may point to it.
-  The eight verbatim readings do not have this fault, but they had no blind marker.
-- **One author, one day, flaws already known.** We cannot say how many unknown ones it misses.
-- **Two sound plans** are too few for a false alarm rate, and "sound" was the lead's word.
-- **We did not measure whether the five changed tests gave truer results.**
-- All roles are the same model. Load was not measured.
+- The main session wrote the five short plans when it already knew the flaws, so their wording may point to them.
+  The eight readings of original notes do not have this fault, but nobody marked them blind.
+- All plans come from one author and one day, and their flaws were known. We cannot say how many unknown ones such a
+  reader misses.
+- Two sound plans are too few for a rate of false alarms, and it was the main session that called them sound.
+- We did not measure whether the five changed tests gave truer results.
+- The writer, the readers and the marker are all the same model.
+
+## Details
+
+The 42 marked readings, their marks and the first 12 readings after them cost $2.24 ($1.68 and $0.56). Two later
+readings are not in that figure.
 
 ## Sources
 
-- The local experiment archive: `RULE.md`, `plans.json`, `result.json` and the `live` readings of
-  this test; `premise.md` and `RULE.md` of the last two tests in the table; `EYES.md` and the
-  `RULE.md` files of the first three. Counts were recomputed from `result.json`.
-- Script output in the session transcript: the costs, $1.68 and $0.56.
+- Our local archive of the experiment, which is not public: the rule, the seven plans, the results, the readings of
+  the open plans, and the rules of the five tests in the table. We counted the results again from it.
+- The output of the scripts in the transcript of the session: the costs.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

@@ -1,5 +1,5 @@
 ---
-title: A first-contact retest kept "bypass code"
+title: All 6 AI readers understood "bypass code"; 9 of 24 could not tell if "+3" was good or bad
 doc_type: experiment
 status: historical
 area: naming
@@ -42,108 +42,113 @@ environment:
   base_commit: none
 ---
 
-# A first-contact retest kept "bypass code"
+# All 6 AI readers understood "bypass code"; 9 of 24 could not tell if "+3" was good or bad
 
-## Question
+## In short
 
-Does a developer meeting the workarounds chip for the first time understand
-its Korean name, "bypass code"? Yes: 6 of 6 fresh readers understood it, as
-did 6 of 6 for the loanword spelling of "workaround" and 6 of 6 for the
-English "Workarounds". "Makeshift code" failed, 0 of 6. The test also found
-what the earlier one never asked about: 9 of 24 readers could not tell
-whether the chip's "+3" was good or bad.
+A small label on our map counts places in the code and says how the count has changed, for example by +3 in 8 weeks.
+Its Korean name means "bypass code". We wanted to know whether a developer understands that name at first sight. All
+6 AI readers who saw that name did, so it stays. Two other names did equally well, and "makeshift code" failed with
+0 of 6.
 
-## Why it mattered
+The readers also showed what our earlier test had never asked about. Of all 24, 9 could not tell whether "+3" is
+good or bad, or what number to aim for. That got a test of its own. Six language models a name are few, and we asked
+no person.
 
-[The earlier name test](2026-12-20-workarounds-lens-name-test.md) picked the
-name, but looking back it missed four things:
+## Why we asked
 
-- It tested only replacements for the placeholder, 2 readers per name in its
-  first round, and never the moment a person first meets the chip.
-- It never tested the word "lens". That word appears in no user-facing
-  string, 0 in English and 0 in Korean
-  ([term audit](2026-12-20-user-facing-term-audit.md)); it reached the owner
-  only through the lead's reports.
-- The product-planner was not involved; the owner asked where the planner
-  was.
-- It never asked what the number's change means.
+The label stands above the map of a codebase that our desktop app, Ontology Atlas, draws. It counts workarounds,
+which is code that defers or covers a problem instead of fixing its cause. An
+[earlier test](2026-12-20-workarounds-lens-name-test.md) had given the count its Korean name, "bypass code". The
+maintainer then asked whether users understand that name at all.
 
-The owner then asked whether users understand "bypass code" at all.
+The earlier test could not answer this. It had compared only replacements for an older name, with 2 readers a name
+in its first part, and never showed the moment in which a person first meets the label. It had not asked what a
+change of the number means, and the agent that plans our features had taken no part in it.
 
-## Method
+## How we tested
 
-The product-planner designed the test and wrote it down before any reader
-ran.
+The planning agent designed the test and wrote it down before any reader ran. No group of people was available, so
+the readers were 24 fresh runs of Claude Code, 6 for each of four names. A reader had no tools, started in an empty
+folder and saw one name only.
 
-- **Readers:** 24 fresh runs of Claude Code (`claude -p --model sonnet`, no
-  tools, an empty folder), each shown one name only, 6 per name. No human
-  panel was available.
-- **Persona given:** a Korean developer who hands work to coding agents,
-  opening Atlas, a map of their repository's features, after a week of
-  merged work.
-- **Stimulus:** a text stand-in for the real chip above the map, in the
-  shipped format: the name, "12 places", and "+3 in 8 weeks"; in English,
-  "12 workarounds · +3 in 8 weeks". No explanation.
-- **Questions,** first impression: what does the number count; should it go
-  down, up or neither; what do you expect on pressing it; one word for how
-  the name feels.
-- **Scoring:** understood means code that defers or covers a problem instead
-  of fixing its cause; bugs or TODOs in general, a security bypass or a
-  network detour are wrong. Pass: at least 5 of 6 understood, at least 5 of
-  6 "down", and no security reading.
-- **Decision rule:** if the current name passes, it stays; ties go to it.
+Each was told to be a Korean developer who hands work to coding agents and opens the app after a week of merged
+work. It then read the label as plain text, in the form the app uses, without an explanation:
 
-Each Korean name appears here by its English gloss, per the repository's
-language rule.
+| Language | What the reader saw |
+|---|---|
+| Korean, with one of three names | the name, "12 places", "+3 in 8 weeks" |
+| English | "12 workarounds · +3 in 8 weeks" |
 
-Environment: the readers ran without the repository, so `base_commit` is
-`none`; effort and model version were not recorded.
+It gave its first impression: what the number counts, whether it should go down, up or neither, what it expects when
+it presses the label, and one word for how the name feels.
 
-## Results
+An answer counted as understood if it named code that defers or covers a problem instead of fixing its cause. Bugs
+or TODOs in general were wrong, and so was a way around a security check or a detour in a network. To pass, a name
+needed at least 5 of 6 readers who understood it, at least 5 of 6 who said "down", and none who thought of security.
+If the current name passed, it would stay, even in a tie.
 
-| Name (gloss) | Understood | "Down" | Security reading | Feeling word | Verdict |
-|---|---|---|---|---|---|
-| bypass code (current) | 6/6 | 6/6 | 0 | uneasy ×6 | pass |
-| workaround (loanword spelling) | 6/6 | 6/6 | 0 | uneasy ×5, debt ×1 | pass |
-| makeshift code | 0/6 | 6/6 | 0 | uneasy ×4, debt ×2 | fail |
-| Workarounds (English) | 6/6 | 6/6 | 0 | uneasy ×5, debt ×1 | pass |
+Our documents are in English, so the Korean names stand here by their meaning.
 
-All six "makeshift code" readers took it for code marked with TODO or HACK
-comments, which Atlas does not count. "Bypass code" readers named shapes
-Atlas does count: hard-coding, swallowed errors, skipped tests, fallbacks.
-Two of them said the word can sound neutral or intended, the dissent the
-earlier test also recorded.
+**Environment.** The readers ran as `claude -p --model sonnet`, without the repository, on a Mac with an Apple M5
+Pro (18 cores, 48 GB) and macOS 27.2.1. The model's exact version and its effort setting were not recorded.
 
-**The change number.** 9 of 24 readers asked whether "+3" is good or bad, or
-what the target is. Every reader said the count should go down, so the
-count itself reads; its change does not.
+## What we found
+
+Three of the four names passed, the current one among them, and no reader thought of security:
+
+| Name | Understood | Should go down | In one word | Result |
+|---|---|---|---|---|
+| bypass code (current) | 6/6 | 6/6 | uneasy, 6 times | passed |
+| "workaround" in Korean letters | 6/6 | 6/6 | uneasy 5 times, debt once | passed |
+| makeshift code | 0/6 | 6/6 | uneasy 4 times, debt 2 times | failed |
+| Workarounds (English) | 6/6 | 6/6 | uneasy 5 times, debt once | passed |
+
+The readers of "bypass code" named things the app does count: values written straight into the code, errors that are
+swallowed, tests that are skipped, fallbacks. All six readers of "makeshift code" expected code marked with a TODO
+or HACK comment, which the app does not count.
+
+Two readers of "bypass code" said that the word can sound neutral or intended. The earlier test had recorded that
+doubt as well.
+
+### The change beside the number was unclear
+
+All 24 readers said that the count should go down, so they understood the number itself. Yet 9 of them asked whether
+"+3" is good or bad, or what the target is.
 
 ## What we changed
 
-By the rule, "bypass code" stays and so does "Workarounds". The "+3"
-finding became a pre-registered test of its own (T5 in the term audit),
-which proposes "3 more than 8 weeks ago" with a warning tone. The planner's
-term review then covered every user-facing word, not just this one.
+By the rule set beforehand, "bypass code" stays, and so does the English name.
 
-## What it does not show
+For the "+3" we planned a separate test of "3 more than 8 weeks ago" in a warning colour. Its result stands in the
+[count of our terms](2026-12-20-user-facing-term-audit.md): there both wordings failed. The planning agent also went
+on to review every word that a user sees.
 
-- **The readers were language models, not people;** n = 6 per name.
-- **A text stand-in, not a capture** of the chip.
-- **The English-prompt readers answered in Korean,** because of the
-  machine's global answer-language setting; their answers were still
-  scorable.
-- **The scorer was the lead,** blind to names only through a shuffled file.
-- **Whether people read "bypass code" as blaming legitimate workarounds**
-  stays unmeasured.
+## What this does not show
+
+- The readers were language models, not people, and only 6 saw each name.
+- They read a line of text, not a picture of the label on the map.
+- The readers of the English label answered in Korean, because a setting of the machine asks for Korean answers.
+  Their answers could still be scored.
+- The main session, the agent that hands out the work, scored the answers. The names were hidden from it only by a
+  file in shuffled order.
+- Whether people read "bypass code" as blame for a legitimate workaround is still not measured.
+
+## Details
+
+The earlier test had two more gaps. It did not cover "lens", our own word for such a view of the map. No text in the
+app uses that word: the [count of our terms](2026-12-20-user-facing-term-audit.md) found it 0 times in English and 0
+in Korean. The maintainer knew it only from the reports of the main session. And it was the maintainer who asked
+where the planning agent had been.
 
 ## Sources
 
-- The retest's pre-registration and results file, and the 24 readers'
-  answers.
-- The term audit's inventory, for the absence of "lens" in user-facing
-  strings.
-- The lead's facts on what the earlier test missed and the owner's question.
+- The plan of the test, its results and the answers of the 24 readers. They are not public.
+- The count of our terms, for the absence of "lens" in the app's texts and for the result of the later test.
+- The main session's notes: what the earlier test had missed, and what the maintainer asked.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
