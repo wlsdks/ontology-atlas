@@ -1,4 +1,5 @@
 import type { StartedTask, TaskTerminal, ToldByAgent } from '@/shared/lib/started-work/started-work-link';
+import { agentOf } from '@/shared/lib/started-work/task-agents';
 
 import { goesOnHereOf } from './goes-on-here';
 import { agentTerminalOf, hasEnded, type AgentDoing, runsAgent } from './task-terminals';
@@ -62,8 +63,8 @@ export function sessionKeysOf({ task, session }: Extract<WorkRow, { kind: 'task'
 
 export const waitsForPerson = (session: ListRow | null): session is ListRow => session !== null && session.group === 'needsYou' && session.agent.ask !== null;
 
-/** Claude Code runs in the task's folder and Atlas did not open it: a second one there would meet it in one conversation. */
-export const runsElsewhere = (task: StartedTask, session: ListRow | null): boolean => session?.agent.tool === 'claudeCode' && session.endedAtMs === null && hasEnded(task);
+/** The task's agent runs in its folder and Atlas did not open it: a second one there would meet it in one conversation. */
+export const runsElsewhere = (task: StartedTask, session: ListRow | null): boolean => session !== null && session.agent.tool === agentOf(task.program)?.tool && session.endedAtMs === null && hasEnded(task);
 
 /** `unheard`: Claude Code had the time to load, and its own list names no session yet, so it asks something. */
 export type SeenDoing = AgentDoing | 'unheard';

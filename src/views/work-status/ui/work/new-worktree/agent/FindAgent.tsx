@@ -2,13 +2,13 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { ChevronLeft } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import type { AgentOfATask } from '@/shared/contract/new-tasks';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
-import { OtherAgentMark } from '@/shared/ui/marks/service-marks/other-agent-mark';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import type { TaskAgent } from '@/shared/lib/started-work/task-agents';
+import { TaskAgentMark, useTaskAgentName } from '@/widgets/work-monitor';
 import { controlClass } from '@/shared/ui/control-class';
 import type { ListedAgent } from './use-listed-agents';
 
@@ -31,7 +31,7 @@ const namedLike = (typed: string) => {
 
 export interface FindAgentProps {
   /** Those a task can be given to that are not on this computer. */
-  missing: readonly AgentOfATask[];
+  missing: readonly TaskAgent[];
   listed: readonly ListedAgent[];
   typed: string;
   onType: (typed: string) => void;
@@ -44,12 +44,13 @@ export interface FindAgentProps {
 /** All other agents, found by their names. */
 export function FindAgent({ missing, listed, typed, onType, onBack, onOpen, maxHeight }: FindAgentProps) {
   const t = useTranslations('workStatus.otherAgents');
+  const nameOfAgent = useTaskAgentName();
   const listId = useId();
   const box = useRef<HTMLUListElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [pointed, setPointed] = useState<number | null>(null);
   const rows = [
-    ...missing.map(({ id, name }): FoundAgent => ({ id, name, mark: <OtherAgentMark id={id} size="control" />, isStartable: true })),
+    ...missing.map((agent): FoundAgent => ({ id: agent, name: nameOfAgent(agent), mark: <TaskAgentMark program={agent} size="control" />, isStartable: true })),
     ...listed.map(({ id, name, icon }): FoundAgent => ({ id, name, mark: <MakerMark src={icon} size="control" />, isStartable: false })),
   ].filter(namedLike(typed));
   const resting = typed.trim() === '' ? -1 : 0;

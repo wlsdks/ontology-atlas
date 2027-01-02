@@ -21,7 +21,7 @@ import { wordsOf } from '../lib/research/research-file.mjs';
 /** A quotation of more words than this is someone's expression, not a label: paraphrase it. */
 export const QUOTE_MAX_WORDS = 6;
 /** The heading `docs/experiments/README.md` gives the limits section. */
-const LIMITS_HEADING = /^##\s+What it does not show\s*$/;
+const LIMITS_HEADING = /^##\s+What this does not show\s*$/;
 
 // Secret formats, by shape rather than issuer: key blocks, prefixed access tokens, signed web
 // tokens, bearer headers, credentials or signatures in a URL, and a long value assigned to a
@@ -125,7 +125,7 @@ export function publishFindings(text, { addedLines } = {}) {
   }
   if (!addedLines && !lines.some((line) => LIMITS_HEADING.test(line))) {
     const sources = lines.findIndex((line) => /^##\s+Sources\s*$/.test(line));
-    report(sources === -1 ? lines.length : sources + 1, 'limits', 'no "## What it does not show" section; every post names its limits');
+    report(sources === -1 ? lines.length : sources + 1, 'limits', 'no "## What this does not show" section; every post names its limits');
   }
   return findings.sort((a, b) => a.line - b.line);
 }

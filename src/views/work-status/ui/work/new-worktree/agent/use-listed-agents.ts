@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import { CLAUDE_RUNTIME, detectAgentRuntimes } from '@/shared/lib/agent-chat/agent-runtimes';
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
+import { detectAgentRuntimes } from '@/shared/lib/agent-chat/agent-runtimes';
 import { nameOrder } from '@/shared/lib/locale-text/text-order';
 
 /** What the list of all agents calls those a task can be given to. */
-const LISTED_TWICE: ReadonlySet<string> = new Set([CLAUDE_RUNTIME, 'github-copilot-cli', 'opencode', 'antigravity-acp']);
+const LISTED_TWICE: ReadonlySet<string> = new Set<string>([...AGENT_PROGRAMS.map(({ id }) => id), 'github-copilot-cli', 'opencode', 'antigravity-acp']);
 
 export interface ListedAgent {
   id: string;

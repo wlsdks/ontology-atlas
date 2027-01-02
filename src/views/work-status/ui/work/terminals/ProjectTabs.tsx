@@ -2,10 +2,10 @@ import { SquareTerminal } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { WorkAgentMark } from '@/widgets/work-monitor';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { ProjectTabs as Tabs } from '../../../model/work/project-desk';
-import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { projectDesk, startedPrograms, workDesk } from '../desk';
 import { ofProject, webTabs } from '../web-desk';
 import type { Startables } from './use-startables';
@@ -21,7 +21,7 @@ export function useTerminalTab(): (id: string, number: number) => Pick<WorkTab, 
     return {
       key: id,
       name: program?.name ?? (number === 1 ? t('terminal') : `${t('terminal')} ${number}`),
-      icon: program?.agent ? <AgentMark tool={program.agent} /> : <SquareTerminal size={ICON_SIZE.md} />,
+      icon: program?.agent ? <WorkAgentMark tool={program.agent} /> : <SquareTerminal size={ICON_SIZE.md} />,
     };
   };
 }

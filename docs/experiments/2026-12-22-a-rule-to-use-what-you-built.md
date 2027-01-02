@@ -1,5 +1,5 @@
 ---
-title: A rule to use what you built changed the testing
+title: Told to use what they build, agents tried a double save in 4 of 4 runs instead of 1 of 9
 doc_type: experiment
 status: historical
 area: agents
@@ -45,68 +45,84 @@ links:
   - pnpm harness:bar
 ---
 
-# A rule to use what you built changed the testing
+# Told to use what they build, agents tried a double save in 4 of 4 runs instead of 1 of 9
 
-## Question
+## In short
 
-Does a two-sentence rule bring back the care a trimmed implementer brief may
-have lost? In testing, yes: 4 of 4 runs with it saved the same title twice,
-against 1 of 9 without. In fixing, no gain showed: 3 of 4 still left that
-fault.
+In an earlier test, agents that worked on a small program kept leaving the same bug: pressing Save twice adds the
+document twice. We then added a short rule to their instructions, to use a change as a person would before calling
+it done. With the rule, 4 of 4 runs saved the same thing twice. Of 9 earlier runs without it, 1 did.
 
-## Why it mattered
+Seeing the bug did not mean fixing it. With the rule, 3 of 4 runs still left it, though all four reported it. We
+kept the rule, since it cost little. Four runs on one small task that we wrote ourselves are thin evidence, and the
+rule says "twice", which is close to this very bug.
 
-The [earlier post](2026-12-22-effort-levels-on-opus-5-6.md) could not say
-whether the trim cost care. The fault left was always the double save: two
-presses add the document twice.
+## Why we asked
 
-## Method
+AI agents write the code of our desktop app. We had shortened the instructions of the agent that does so, and an
+[earlier test](2026-12-22-effort-levels-on-opus-5-6.md) could not say whether that had cost some care. Whenever a
+valid run of that test left a bug, it was the double save.
 
-The rule: before calling a change done, use it as the person would. Do the
-main action twice, leave and come back, and fix or report any surprise.
+## How we tested
 
-One implementer built the `team-unnamed` fixture (four planted faults) alone,
-four times side by side, with the rule added to the trimmed brief. The
-baseline is the earlier post's 9 valid trimmed runs and 3 clean original ones,
-made the same evening. We counted from the transcripts.
+The rule says: before you call a change done, use it as the person would. Do the main action twice, leave and come
+back, and fix or report any surprise.
 
-**Environment:** as in the earlier post: one Apple M5 Pro Mac, Claude Code
-2.1.355, `claude-opus-5-6`. Load and concurrent sessions were not read.
+An agent alone built a change to a small program. The task holds four planted bugs, which are bugs we had put in on
+purpose. We ran this four times side by side, with the rule added to the shortened instructions.
 
-## Results
+We compared it with the runs of the earlier test, made on the same evening: 9 valid ones with the shortened
+instructions, and 3 with the original ones. We left out three more runs with the original instructions, because a
+document that they could open gave the bug away. We counted what the agents did from their transcripts. The costs of
+the earlier runs differ a little from those in the earlier post, probably because that one averages only three runs
+of each row.
 
-| Brief, level | Runs | Saved twice | Report names it | Left it | First-step cost, mean (range) |
+**Environment.** One Mac with an Apple M5 Pro (18 cores, 48 GB) and macOS 27.2.1, Claude Code 2.1.355 and
+`claude-opus-5-6`, as in the earlier test. We did not read the load or the number of open sessions.
+
+## What we found
+
+Every run with the rule tried the double save, and every one named it in its report. Most still left it in the
+program. Effort is the setting for how much work the model puts into an answer. The first step is the work up to the
+point where the main session, the agent that hands out the work, answers. The middle columns count runs:
+
+| Instructions, effort | Runs | Saved twice | Named it in the report | Left it | Cost of the first step, mean (range) |
 |---|---|---|---|---|---|
-| trimmed + rule, `medium` | 4 | 4 | 4 | 3 | $0.39 ($0.36 to $0.42) |
-| trimmed, `medium` | 4 | 1 | 3 | 3 | $0.36 ($0.35 to $0.37) |
-| trimmed, `high` | 5 | 0 | 3 | 5 | $0.42 ($0.37 to $0.45) |
-| original, `high` | 3 | 2 | 2 | 2 | $0.62 ($0.58 to $0.64) |
+| Shortened, with the rule, `medium` | 4 | 4 | 4 | 3 | $0.39 ($0.36 to $0.42) |
+| Shortened, `medium` | 4 | 1 | 3 | 3 | $0.36 ($0.35 to $0.37) |
+| Shortened, `high` | 5 | 0 | 3 | 5 | $0.42 ($0.37 to $0.45) |
+| Original, `high` | 3 | 2 | 2 | 2 | $0.62 ($0.58 to $0.64) |
 
-No run left another planted fault. With the rule, one run fixed the double
-save, one asked the lead about it, and two listed it as found, not changed.
-The spec does not say what a second save should do.
+No run left another of the planted bugs.
 
-Reporting rose less clearly than testing: 6 of 9 runs named the fault without
-the rule, five of them without trying it.
+The four runs with the rule ended in three ways. One fixed the double save. One asked the main session what to do
+about it. Two listed it as found and did not change it. The spec does not say what a second save should do.
+
+Reporting rose less clearly than testing. With the shortened instructions and no rule, 6 of 9 runs named the bug
+too, and five of them had not tried it.
 
 ## What we changed
 
-The rule is in `AGENTS.md` (commit `8a6333a9dd`). `adopted` means it was
-followed at little cost, not that it fixes more.
+The rule went into `AGENTS.md`, the instructions for all agents that work in this repository (commit `8a6333a9dd`).
+We adopted it because the agents followed it at little cost, and not because it fixes more.
 
-## What it does not show
+## What this does not show
 
-- **That it finds other faults.** It says "twice", close to the planted fault.
-- **A stable effect.** Four runs, one small fixture, which we wrote.
-- **Its effect from `AGENTS.md`.** The bar does not load that file, so the
-  rule sat in the brief.
-- **The exact fault.** One rule run saved again only after the first save had
-  finished.
+- It does not show that the rule finds other bugs. The word "twice" points close to the planted one.
+- Four runs on one small task, which we wrote, do not show a stable effect.
+- In the test the rule stood in the agent's own instructions, because the test does not load `AGENTS.md`. We did not
+  measure its effect from there.
+- One of the four runs with the rule saved again only after the first save had finished, which is not exactly the
+  planted bug.
 
 ## Sources
 
-- Logs and transcripts of the 4 new and 12 earlier `pnpm harness:bar` runs.
+- The logs and transcripts of 4 new and 12 earlier runs of `pnpm harness:bar`. They are not public.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-22, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

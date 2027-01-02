@@ -248,6 +248,8 @@ export interface OpenOptions {
   accounts?: AccountRow[];
   /** The agents other than Claude Code that are on this computer; none by default. */
   agentsHere?: string[];
+  /** Codex is on this computer too; Claude Code alone by default. */
+  hasCodex?: boolean;
   /** The page's locale; English by default. */
   locale?: "en" | "ko" | "ja" | "zh";
 }
@@ -256,6 +258,7 @@ interface InitArgs {
   otherAgents: ReturnType<typeof taskAgents>;
   listedAgents: typeof LISTED_RUNTIMES;
   accounts: AccountRow[];
+  hasCodex: boolean;
   readStatus: SnapshotStatus;
   initial: Row[];
   reads: Activity;
@@ -336,6 +339,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     earlierTalks: options.earlierTalks ?? {},
     talkSteps: options.talkSteps ?? {},
     refs: options.refs ?? refsWith(),
+    hasCodex: options.hasCodex ?? false,
     root: options.root ?? REPO_ROOT,
     pictures: options.pictures ?? {},
     commandLines: options.commandLines ?? {},
@@ -343,7 +347,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ otherAgents, listedAgents, accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, inOtherProject, goesOnAs, mostTerminals, goesOnInFolder, changes, ends, files, compared, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, pictures, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ otherAgents, listedAgents, accounts, hasCodex, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, inOtherProject, goesOnAs, mostTerminals, goesOnInFolder, changes, ends, files, compared, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, pictures, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -874,11 +878,11 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         return { is: "done", value: { is: "over", stillRun: 0 } };
       },
       // The first task again, as what was asked for; a page without one has nothing to make it of.
-      started_work_start: ({ task, branch, otherAgent }) => {
+      started_work_start: ({ task, branch, agent: codex, otherAgent }) => {
         const like = tasks[0]!;
         const agent = otherAgents.find(({ id }) => id === otherAgent);
         const name = String(branch ?? "feat/started");
-        const started = { ...structuredClone(like), id: String(task), name, branch: name, folder: `${like.folder}-started`, startedAt: Date.now(), otherAgent: agent ? { ...agent, opened: { at: Date.now(), hasWords: true } } : null, terminals: [{ id: `started-${String(task)}`, kind: "agent" as const, isRunning: true, agent: { is: "running" as const }, told: otherAgent ? { state: null, since: null, drewAt: null } : null }] };
+        const started = { ...structuredClone(like), id: String(task), name, branch: name, folder: `${like.folder}-started`, startedAt: Date.now(), program: String(otherAgent ?? codex ?? "claude"), otherAgent: agent ? { ...agent, opened: { at: Date.now(), hasWords: true } } : null, terminals: [{ id: `started-${String(task)}`, kind: "agent" as const, isRunning: true, agent: { is: "running" as const }, told: otherAgent ? { state: null, since: null, drewAt: null } : null }] };
         tasks.push(started);
         return { is: "started", task: started };
       },
@@ -1007,7 +1011,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           if (command === "plugin:event|unlisten") return answer(null);
           if (command === "take_install_link") return answer(null);
           // What Monitor asks when no session is on the page: this computer has Claude Code.
-          if (command === "acp_detect_runtimes") return answer(listedAgents);
+          if (command === "acp_detect_runtimes") return answer(listedAgents.map((agent) => (agent.id === "codex-acp" && hasCodex ? { ...agent, cliPath: "/usr/local/bin/codex" } : agent)));
           // This page draws no map; a layout is refused as outside the app, with the client's code.
           if (command === "open_vault_layout") return Promise.reject("no-runtime");
           return Promise.reject(new Error(`unstubbed native command: ${command}`));

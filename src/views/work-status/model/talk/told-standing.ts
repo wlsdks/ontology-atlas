@@ -12,9 +12,6 @@ const BEGINS_WITHIN_MS = 20_000;
 
 const WAITS: Partial<Record<NonNullable<ToldByAgent['state']>, WaitsFor>> = { waitsForLeave: 'leave', waitsForAnswer: 'answer', waitsForSignIn: 'signIn', waits: 'unsaid' };
 
-/** Whether its row tells of the agent it was given to, and not of a Claude Code that runs in its folder. */
-export const isOfOtherAgent = (task: StartedTask, runsElsewhere: boolean): boolean => task.otherAgent !== null && (!runsElsewhere || agentTerminalOf(task)?.told != null);
-
 /**
  * How an agent other than Claude Code stands, by what it told its terminal. Where it told nothing, or is known to
  * forget to tell of its end and went still, nobody can say. `null` of Claude Code, and where no agent was opened.

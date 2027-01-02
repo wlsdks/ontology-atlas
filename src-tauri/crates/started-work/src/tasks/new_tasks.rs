@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use agent_talk::program::{ModelName, PlainAgent};
+use agent_talk::program::{ModelName, PlainAgent, TalkProgram};
 use atlas_contract::{Text, wire};
 use confined_files::real_path;
 use uuid::Uuid;
@@ -54,6 +54,8 @@ pub struct ForThisTask {
     /// The full name of a branch that is there, here or of a remote, to go on with in place of a new one.
     pub goes_on_with: Option<Text<1024>>,
     pub opens: Opens,
+    /// `None` is the one Atlas opens by itself.
+    pub program: Option<&'static dyn TalkProgram>,
     /// `None` leaves it to the person's own settings.
     pub model: Option<ModelName>,
     /// `None` is the usual one of the model.

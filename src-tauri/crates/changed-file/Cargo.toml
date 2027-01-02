@@ -32,7 +32,7 @@ similar = { version = "2.7", default-features = false }
 
 [dev-dependencies]
 serde_json = "1.0.157"
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 test-git-settings = { path = "../test-git-settings" }
 
 [lints]

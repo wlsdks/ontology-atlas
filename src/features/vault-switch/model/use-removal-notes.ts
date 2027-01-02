@@ -23,9 +23,10 @@ export function useRemovalSentence(): (taken: Taken | 'untold') => string | null
     (taken) => {
       if (taken === 'untold') return t('recentForgetUnchecked');
       const names = (paths: readonly string[]) => format.list(paths.map(placeOf), { type: 'conjunction' });
-      const { maps, codeFolders, unchecked } = taken;
+      const { maps, pausedMaps, codeFolders, unchecked } = taken;
       const said = [
         maps.length > 0 ? t('recentForgetMapsStay', { count: maps.length, names: names(maps) }) : null,
+        pausedMaps.length > 0 ? t('recentForgetMapsPause', { count: pausedMaps.length, names: names(pausedMaps) }) : null,
         codeFolders.length > 0 ? t('recentForgetCodeToo', { names: names(codeFolders) }) : null,
         unchecked ? t('recentForgetUnchecked') : null,
       ].filter(Boolean);
@@ -44,7 +45,7 @@ export function useRemovalNote(tellRemovals: TellRemovals): (record: LocalFsHand
       const told = await tellRemovals([[record]]).catch(() => 'untold' as const);
       const taken = told === 'untold' ? told : (told.removals[0] ?? 'untold');
       const leaving = [record, ...(record.choice?.records ?? [])].map(({ desktopRootPath }) => desktopRootPath);
-      const losing = new Set([...leaving, ...(taken === 'untold' ? [] : taken.maps)]);
+      const losing = new Set([...leaving, ...(taken === 'untold' ? [] : [...taken.maps, ...taken.pausedMaps])]);
       const stopsWork = folderHolds.read().some(({ folder }) => losing.has(folder));
       return [stopsWork ? t('recentForgetStopsWork') : null, sentenceOf(taken)].filter(Boolean).join(' ') || null;
     },

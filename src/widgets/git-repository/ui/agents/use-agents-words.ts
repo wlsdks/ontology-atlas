@@ -3,6 +3,7 @@ import { useFormatter, useTranslations } from "use-intl";
 
 import type { AlsoWritten, ChangedByRequest, Shows } from "@/shared/contract/agent-changes";
 import { agentDisplayName } from "@/shared/lib/agent-activity/agent-display-name";
+import { plainFileName } from "@/shared/lib/code-line-pieces";
 
 import type { ChangeGroup, GroupedBy } from "../../lib/agents/groups";
 import { sharingAMinute } from "../../lib/agents/same-minute";
@@ -11,7 +12,7 @@ import { useDayWords } from "../history/use-day-words";
 const NONE: readonly ChangedByRequest[] = [];
 
 /** The first of them: the sentence has how many there are. */
-export const namesOf = (paths: readonly string[]) => paths.slice(0, 3).join(", ");
+export const namesOf = (paths: readonly string[]) => paths.slice(0, 3).map(plainFileName).join(", ");
 
 /** How the place words a request among `requests`, a group of them, and a file without lines. */
 export function useAgentsWords(requests = NONE) {

@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { useHasChanged } from '@/shared/motion/use-has-changed';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { agentOf, nextAgentPreference, taskAgentOf } from '@/shared/lib/started-work/task-agents';
 import { CloseButton } from '@/shared/ui/controls/close-button';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -58,9 +59,13 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
 
   const isOverTerminal = onClose === undefined;
   const obstacle = useObstacle(form, { task, isOverTerminal, onChooseFolder });
+  const known = agentOf(form.box.agent);
   const installs = useAgentInstalls(place, (agent) => {
     form.taskAgents.readAgain();
-    if (!isMaking) form.edit({ opensTerminalOnly: false, otherAgent: agent, preview: null });
+    const came = taskAgentOf(agent);
+    if (isMaking || came === null) return;
+    nextAgentPreference.write(came);
+    form.edit({ opensTerminalOnly: false, agent: came, preview: null });
   });
   const note = useStartNote(form, { isMaking: makingSinceMs !== null, isOverTerminal, installs, uncommittedOf });
   const noteWords = typeof note === 'string' ? note : '';
@@ -120,7 +125,7 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
         <div className={cn('flex items-center gap-2.5 break-keep px-1 text-body leading-body text-[color:var(--color-text-secondary)]', below ? 'min-h-7.5 pt-2.5' : 'pt-3')}>
           {/* An open choice lies over it, and would leave its first and last letters beside itself. */}
           <div key={noteWords} data-testid="new-worktree-note" className={cn('group-has-[[aria-haspopup=dialog][aria-expanded=true]]/box:invisible', hasNoteChanged && 'motion-swap-in')}>{note}</div>
-          {form.lacksAgent && form.otherAgent === null && !isMaking ? <AgentsLink door="setUp" /> : null}
+          {form.lacksAgent && known && !isMaking ? <AgentsLink door="setUp" runtime={known.id} /> : null}
         </div>
       )}
       {isUnplaced ? <PickProject projects={projects} onChoose={form.chooseProject} /> : below?.(form)}

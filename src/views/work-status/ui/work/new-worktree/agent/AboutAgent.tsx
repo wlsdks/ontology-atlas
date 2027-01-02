@@ -12,6 +12,7 @@ import { StateGlyph } from '@/widgets/work-monitor';
 
 import type { AgentInstall } from '../../../../model/work/agent-installs';
 import { whyNotStarted } from '../../../../model/work/agents-not-started';
+import { AgentsLink } from '../../AgentsLink';
 import { BackButton } from './FindAgent';
 
 /** One agent over what stands between it and a task. */
@@ -68,6 +69,19 @@ export function NotHereYet({ agent, mark, install, canInstall, onInstall, onBack
         ) : canInstall ? <Button size="sm" variant="primary" data-testid="new-worktree-install" onClick={onInstall}>{t(install === null ? 'install' : 'installAgain')}</Button> : null}
         {isRunning ? null : <OutsideLink href={agent.installPage}>{t('guide')}</OutsideLink>}
       </div>
+    </About>
+  );
+}
+
+/** One that can take a task, is not on this computer and is set up on Agents. */
+export function SetUpOnAgents({ name, runtime, mark, onBack }: { name: string; runtime: string; mark: ReactNode; onBack: () => void }) {
+  const t = useTranslations('workStatus.otherAgents');
+  const ofStart = useTranslations('workStatus.startWork');
+  return (
+    <About mark={mark} name={name} state={t('notHere')} onBack={onBack}>
+      <p className="text-[color:var(--color-text-primary)]">{t('tells')}</p>
+      <p>{ofStart('agentMissing', { program: name })}</p>
+      <div className="flex items-center pt-1"><AgentsLink door="setUp" runtime={runtime} /></div>
     </About>
   );
 }

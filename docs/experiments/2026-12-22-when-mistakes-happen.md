@@ -1,5 +1,5 @@
 ---
-title: Serious mistakes seldom show on the ordinary path
+title: Only 82 of 883 serious mistakes in our app showed every time on the ordinary path
 doc_type: experiment
 status: historical
 area: agents
@@ -53,59 +53,156 @@ links:
   - 026e6cbae1
 ---
 
-# Serious mistakes seldom show on the ordinary path
+# Only 82 of 883 serious mistakes in our app showed every time on the ordinary path
 
-## Question
+## In short
 
-What causes the mistakes in an app that AI agents mostly write, and at which
-moment does each show itself? A model filed 3,191 mistakes somebody had found.
-Of the 883 serious ones, 82 (9.3%) show every time, on the ordinary path; the
-rest were filed under a condition, such as rarer content or a save still
-running. No cause dominates: the commonest, a legal input nobody listed, is 415
-(13.0%).
+We looked for what causes the mistakes in an app that AI agents mostly write, and for when each one shows itself. A
+model sorted 3,191 mistakes that had been found, most of them repaired in the last 60 days. Of the 883 serious ones,
+82 (9.3%) show every time, on the ordinary path. The rest were filed under a condition, such as content the author had
+not tried or a save that was still running.
 
-## Why it mattered
+No single cause stands out. The commonest, a valid input that nobody had listed, accounts for 13.0%. The list holds
+only mistakes that somebody found, some in deliberate searches, and no person checked the sorting. Nothing has changed
+in our work yet.
 
-Questions asked before a change is handed back should come from our own
-history, not from a guess.
+## Why we asked
 
-## Method
+An AI agent that finishes a change can be asked a few questions before it hands the work back, such as what happens
+with an empty list, or who else can change the file in the meantime. We wanted to take these questions from our own
+history and not from a guess.
 
-**The app** is a desktop program in TypeScript and Rust. It draws a map from a
-folder of Markdown notes that people and AI agents both edit, reads the
-project's Git® history, and gives agents access through an MCP server.
+## How we tested
 
-**How much agents wrote.** Of 2,862 fix commits, 2,724 name Claude or Codex as
-co-author. That does not say who wrote which line. The count:
+Ontology Atlas is a desktop app in TypeScript and Rust. It draws a map from a folder of Markdown notes that people and
+AI agents both edit, reads the project's Git® history, and gives agents access to the map through a server of its own.
 
-```sh
-git log 58e0efa3ed --no-merges --since=2026-10-23T22:31:00+09:00 \
-  --format='%s%x01%(trailers:key=Co-Authored-By,valueonly,separator=;)' |
-  awk -F'\001' '/^fix(\(|:)/ {n++; if (tolower($2) ~ /claude|codex/) c++}
-    END {print c, n}'
-```
-
-**What was collected:**
+We collected three kinds of records:
 
 | Source | Records | What it is |
 |---|---|---|
-| Fix commits | 2,862 | Every non-merge commit on the main branch in the 60 days before the run whose subject starts with `fix:` or `fix(`. Dated 2026-10-23 to 2026-12-22. |
-| Real reviews | 234 | Numbered items in messages sent to a building agent in the last 14 days, kept when the start of the message mentions a verdict, a review or a fix round. A script split them, so an item is not always one clean finding. |
-| Blind reviews | 116 | Every finding (14 high, 48 medium, 54 low) from the reviews finished by then in a replay: four past tasks built again by several models. The reviewer, Claude Opus 5.6 at `high`, saw the task and the change, not which model wrote it. |
+| Repairs | 2,862 | Every commit of the last 60 days whose subject starts with `fix` |
+| Real reviews | 234 | What a reviewer had told an agent that was building something, over 14 days |
+| Blind reviews | 116 | What a reviewer found in four past repairs that several models built again |
 
-**Classes.** No person chose them. Opus at `high` read the first 520 characters
-of 380 evenly spaced records (260 fix commits, 60 of each review kind). It
-returned 16 moments and 18 causes, plus "other" and "no author mistake".
+Claude Opus 5.6 read a sample of 380 records and drew up the classes: 18 causes and 16 moments at which a mistake
+shows. Claude Sonnet 5.6 then gave each record one cause, one moment, one kind of harm and one area. It saw the text
+of the record and up to four file names, and not the code. It filed 21 records as no mistake of an author, which
+leaves 3,191.
 
-**Filing.** Claude Sonnet 5.6 at `medium` gave each record one cause, moment,
-harm and area, 50 at a time. It saw up to 800 characters (for a commit, its
-message) and up to four file names, not the diff. It filed 21 as no author
-mistake.
+A mistake counts as serious if it loses data or gets it wrong, exposes something or is unsafe, or blocks the person.
+As a check, Opus filed 180 of the records again. It gave the same cause for 82.2% of them and the same moment
+for 85.6%, and agreed on serious or not for 93.3%.
 
-**Serious** means lost or wrong data, exposed or unsafe (a secret, a
-permission, an unsafe write), or blocked (the person cannot do it).
+Of the 2,862 repairs, 2,724 name an AI agent as co-author. That does not say who wrote which line.
 
-**Second opinion.** Opus at `medium` refiled 180 evenly spaced records:
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355, on 2026-12-22 from about 22:31 to
+22:39 KST, without tools or project settings. We did not read the load.
+
+## What we found
+
+Serious mistakes hide from the first look more often than others do. The last column counts those that show every
+time, at the first use on the author's own machine:
+
+| Mistakes | Found | Of these, show every time |
+|---|---|---|
+| All | 3,191 | 654 (20.5%) |
+| Serious | 883 | 82 (9.3%) |
+| Serious, with lost or wrong data | 304 | 25 (8.2%) |
+
+For the 304 with lost or wrong data, four moments account for 215 (70.7%), and none of the four is the ordinary path.
+The table has the five commonest moments:
+
+| When lost or wrong data shows | Mistakes, of 304 | Share |
+|---|---|---|
+| Valid content that the author did not try: duplicates, odd names, empty lists | 85 | 28.0% |
+| An agent or another program changes the file while a person has it open | 46 | 15.1% |
+| A save, a read or an agent's turn is still running | 45 | 14.8% |
+| The person leaves the screen or folder, or comes back to it | 39 | 12.8% |
+| Every time, on the ordinary path | 25 | 8.2% |
+
+One repair shows the second row in full (`408a523b3a`). A person opens a note and starts typing. Meanwhile an agent
+adds a line to the same file. The person saves, and the app writes the typed text over the file, so the agent's line
+is gone without a word. It should have saved nothing over the new line until the person said so.
+
+### Causes
+
+The causes are spread widely. These five are the commonest, as shares of all 3,191 mistakes. All 18 stand under
+"Details", each with a question to ask or a check to run:
+
+| Cause | Mistakes | Share |
+|---|---|---|
+| The author wrote for the usual shape and did not list the other values that are allowed | 415 | 13.0% |
+| A change was made in one place and not in the others that needed it | 343 | 10.7% |
+| A screen was judged from one picture: one window, one text size, at rest | 302 | 9.5% |
+| Something easy to read, such as a time or a name, was taken for the fact in question | 259 | 8.1% |
+| Checks that cover the whole repository were not run | 221 | 6.9% |
+
+### Parts of the code
+
+How many of the repairs were serious differs widely between parts of the code. In the Rust code that reads Git and
+files, 69.9% of the repairs were for serious mistakes. In the code that draws the map it was 8.7%. A repair that
+touches two parts counts in both, so the columns add up to more than the 2,862 repairs and the 883 serious mistakes:
+
+| Part | Repairs | Serious | Share | Share without security repairs |
+|---|---|---|---|---|
+| Rust that reads Git, sources and confined files | 183 | 128 | 69.9% | 60.6% |
+| Server for agents (MCP) | 211 | 103 | 48.8% | 42.9% |
+| Rust, everything else | 576 | 271 | 47.0% | 38.5% |
+| Agent instructions and settings | 58 | 19 | 32.8% | 24.0% |
+| Screen state and logic | 860 | 279 | 32.4% | 28.8% |
+| Screens | 915 | 199 | 21.7% | 20.3% |
+| Scripts and CI | 401 | 53 | 13.2% | 10.4% |
+| Map drawing | 311 | 27 | 8.7% | 8.7% |
+
+Our security audits alone do not explain this. The last column leaves out the repairs whose mistake shows when
+somebody tests a protection, and there the gap between the first and the last row is still 51.9 points, against 61.2.
+That moment stands in for the audits and is no list of them.
+
+## What we changed
+
+Nothing yet, and we claim no effect. The data is meant for two things. One is to give an agent questions that fit the
+files it is about to change, which was being tried when we wrote this, in
+[a test that built four real repairs again](2026-12-22-replay-of-four-real-fixes.md). The other is to choose the model
+by the part of the code.
+
+## What this does not show
+
+- Mistakes that nobody found are missing.
+- The figures do not say what a person would meet. Several repairs came from deliberate searches, security audits
+  above all. That enlarges the class for tested protections and most of the serious shares by part.
+- A part's share does not say how risky the part is to change. We counted repairs, and neither lines nor changes.
+- Small differences should be ignored. The two models disagree on 32 of 180 causes and on 26 of 180 moments, so a few
+  percent between classes mean nothing. No person checked the filing.
+- The causes are second-hand. The model read what the author had written about the mistake, cut short when long, and
+  not the code.
+- A commit may hold several mistakes. Each message got one cause and one moment. A mistake that was found in a review
+  and repaired later can appear twice.
+- The shares of the blind reviews describe only four tasks, and one of these had been reviewed for only one model by
+  then.
+- We show no trend. The window opens late on 23 October, and we compare no months.
+- This is one repository, one machine and one run of the filing, and we wrote the app, the agents and the scripts.
+
+## Details
+
+### How the records were collected and filed
+
+- **Repairs.** Every non-merge commit on the main branch in the 60 days before the run whose subject starts with
+  `fix:` or `fix(`, dated 2026-10-23 to 2026-12-22.
+- **Real reviews.** Numbered items in messages that were sent to a building agent in the last 14 days. We kept them
+  when the start of the message mentions a verdict, a review or a request for repairs. A script split them, so an item
+  is not always one clean finding.
+- **Blind reviews.** Every finding (14 high, 48 medium, 54 low) from the reviews that were finished by then. The
+  reviewer, Claude Opus 5.6 at effort `high`, saw the task and the change, and not which model had written it.
+
+No person chose the classes. Opus at `high` read the first 520 characters of 380 evenly spaced records: 260 repairs
+and 60 of each kind of review. It returned 16 moments and 18 causes, plus "other" and "no author mistake". Sonnet at
+`medium` filed 50 records at a time and saw up to 800 characters of each. For a commit, that is its message.
+
+"Lost or wrong data", "exposed or unsafe" and "blocked" make a mistake serious. The second covers a secret, a
+permission or an unsafe write. Blocked means that the person cannot do what they came for.
+
+Opus at `medium` filed 180 evenly spaced records again:
 
 | Judgement | Same answer, of 180 | Share |
 |---|---|---|
@@ -115,19 +212,20 @@ permission, an unsafe write), or blocked (the person cannot do it).
 | Area | 177 | 98.3% |
 | Serious or not (Sonnet 48, Opus 50) | 168 | 93.3% |
 
-**Cost:** filing $7.55, second opinion $0.78, classes $0.70; the reviews are
-not included.
+Filing cost $7.55, the second opinion $0.78 and the classes $0.70. The reviews are not included.
 
-**Environment:** one Apple M5 Pro Mac, macOS 27.2.1, Claude Code 2.1.355,
-2026-12-22, about 22:31 to 22:39 KST; no tools, no project settings. Load was
-not read.
+This command counted the repairs that name Claude or Codex as co-author:
 
-## Results
+```sh
+git log 58e0efa3ed --no-merges --since=2026-10-23T22:31:00+09:00 \
+  --format='%s%x01%(trailers:key=Co-Authored-By,valueonly,separator=;)' |
+  awk -F'\001' '/^fix(\(|:)/ {n++; if (tolower($2) ~ /claude|codex/) c++}
+    END {print c, n}'
+```
 
-### The causes, and what to ask about each
+### The 18 causes, and what to ask about each
 
-Another team could reuse this table. The wording is the model's, shortened.
-"Other" holds the remaining 44.
+Another team could reuse this table. The wording is the model's, shortened. "Other" holds the remaining 44.
 
 | # | Cause | What the author did | Ask or run before handing back | Mistakes | Share |
 |---|---|---|---|---|---|
@@ -135,7 +233,7 @@ Another team could reuse this table. The wording is the model's, shortened.
 | 2 | sibling missed | Added or changed behaviour at the place in front of them and did not search for the other callers, doors, adapters, scripts, lists or strings that need the same change. | Run: search for every user of the thing changed and list each as done or not needed. | 343 | 10.7% |
 | 3 | one picture judged | Looked at one window, text size, zoom and resting picture and assumed the rest would hold. | Run: capture the smallest window, larger text, longest name and open panel, and sample the frames between start and end for overlap, cut-off and jumps. | 302 | 9.5% |
 | 4 | wrong yardstick | Used something easy to read (a time, a name, an order, a nearby date, a raw text match, a different unit) as if it were the fact in question. | Ask: what exactly does this value measure, and when can it differ from what I claim it means? | 259 | 8.1% |
-| 5 | repo gate skipped | Ran only the checks of their own slice and did not know or run the repository-wide rule that covers the change. | Run: the full contract, lint, vocabulary and registration set over the changed files before handing back. | 221 | 6.9% |
+| 5 | repo gate skipped | Ran only the checks of their own part and did not know or run the repository-wide rule that covers the change. | Run: the full contract, lint, vocabulary and registration set over the changed files before handing back. | 221 | 6.9% |
 | 6 | protection bypassed | Guarded the expected path and trusted a name, file, variable or permission that someone else can set, or gave more access than needed. | Ask: who can write each thing this check trusts, and which other route reaches the same action or secret? | 173 | 5.4% |
 | 7 | state outlives owner | Wrote how state begins but not what happens to it when its owner leaves, is replaced, pauses or comes back. | Ask: for each piece of state, what clears, saves or hands it over on leave, switch, block, cancel and return? | 170 | 5.3% |
 | 8 | platform assumed | Relied on behaviour of one operating system, file system, browser, runtime or system language. | Ask: what do Windows, Linux, macOS, Safari and another system language do with this call, and which run proves it? | 164 | 5.1% |
@@ -152,7 +250,9 @@ Another team could reuse this table. The wording is the model's, shortened.
 
 ### Causes by source and harm
 
-| # | Cause | All | Fixes | Real reviews | Blind reviews | Lost or wrong data | Exposed or unsafe | Blocked | Misled | Slowed | Looks or reads badly | Team only | Serious share |
+"Misled", "slowed", "looks or reads badly" and "team only" are the kinds of harm that do not count as serious.
+
+| # | Cause | All | Repairs | Real reviews | Blind reviews | Lost or wrong data | Exposed or unsafe | Blocked | Misled | Slowed | Looks or reads badly | Team only | Serious share |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | case not listed | 415 | 385 | 24 | 6 | 64 | 7 | 69 | 102 | 11 | 111 | 51 | 33.7% |
 | 2 | sibling missed | 343 | 312 | 23 | 8 | 23 | 22 | 41 | 72 | 15 | 76 | 94 | 25.1% |
@@ -174,11 +274,10 @@ Another team could reuse this table. The wording is the model's, shortened.
 |  | other | 44 | 24 | 20 | 0 | 0 | 0 | 0 | 0 | 5 | 15 | 24 | 0.0% |
 | 18 | half-done steps | 30 | 28 | 1 | 1 | 10 | 0 | 8 | 6 | 0 | 3 | 3 | 60.0% |
 
-**Blind reviews found other things than the history holds**, a guard without a
-failing test above all. Part of this is our doing: the reviewer was asked by
-name for rules without a failing test and for cases that lose data.
+The blind reviews found other things than the history holds, above all a guard without a failing test. Part of this is
+our doing, because we had asked the reviewer by name for rules without a failing test and for cases that lose data.
 
-### The moments
+### The 16 moments
 
 | Moment | When it shows | Mistakes | Share |
 |---|---|---|---|
@@ -201,7 +300,7 @@ name for rules without a failing test and for cases that lose data.
 
 ### Moments by source and harm
 
-| Moment | All | Fixes | Real reviews | Blind reviews | Lost or wrong data | Exposed or unsafe | Blocked | Misled | Slowed | Looks or reads badly | Team only | Serious share |
+| Moment | All | Repairs | Real reviews | Blind reviews | Lost or wrong data | Exposed or unsafe | Blocked | Misled | Slowed | Looks or reads badly | Team only | Serious share |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | every time | 654 | 584 | 69 | 1 | 25 | 11 | 46 | 171 | 47 | 278 | 76 | 12.5% |
 | unusual content | 423 | 395 | 28 | 0 | 85 | 14 | 58 | 178 | 7 | 65 | 16 | 37.1% |
@@ -220,9 +319,7 @@ name for rules without a failing test and for cases that lose data.
 | later run | 79 | 67 | 12 | 0 | 12 | 2 | 9 | 34 | 7 | 7 | 8 | 29.1% |
 | keyboard or reader | 60 | 56 | 2 | 2 | 0 | 0 | 22 | 6 | 18 | 14 | 0 | 36.7% |
 
-### Lost or wrong data
-
-The first four moments hold 215 of these 304 mistakes (70.7%).
+### Lost or wrong data, by moment and by cause
 
 | Moment | Mistakes, of 304 | Share |
 |---|---|---|
@@ -260,7 +357,7 @@ The first four moments hold 215 of these 304 mistakes (70.7%).
 
 ### Serious mistakes: moment against cause
 
-Column numbers are the cause numbers above; an empty cell is zero.
+The column numbers are the numbers of the causes above. An empty cell is zero.
 
 | Moment | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -283,14 +380,13 @@ Column numbers are the cause numbers above; an empty cell is zero.
 
 ### By part of the code
 
-Fix commits only, test files left out. The parts do not overlap, but a commit
-that touches two counts in both. "Protection left out" drops the fixes filed
-under the moment "protection tested".
+Only repairs are counted, and test files are left out. The parts do not overlap, but a commit that touches two of them
+counts in both. "Protection left out" drops the repairs filed under the moment "protection tested".
 
-| Part | Fixes | Serious | Share | Fixes, protection left out | Serious, protection left out | Share, protection left out | Commonest causes of the serious | Commonest moments of the serious |
+| Part | Repairs | Serious | Share | Repairs, protection left out | Serious, protection left out | Share, protection left out | Commonest causes of the serious | Commonest moments of the serious |
 |---|---|---|---|---|---|---|---|---|
 | Rust that reads Git, sources and confined files | 183 | 128 | 69.9% | 137 | 83 | 60.6% | protection bypassed 25%, platform assumed 16%, case not listed 15%, outside tool assumed 10%, sibling missed 8% | protection tested 35%, unusual content 32%, another setup 16%, after failure 6%, changed underneath 4% |
-| MCP server | 211 | 103 | 48.8% | 189 | 81 | 42.9% | case not listed 21%, protection bypassed 17%, sibling missed 12%, platform assumed 8%, outside tool assumed 7% | unusual content 30%, protection tested 21%, every time 15%, another setup 11%, large amount 9% |
+| Server for agents (MCP) | 211 | 103 | 48.8% | 189 | 81 | 42.9% | case not listed 21%, protection bypassed 17%, sibling missed 12%, platform assumed 8%, outside tool assumed 7% | unusual content 30%, protection tested 21%, every time 15%, another setup 11%, large amount 9% |
 | Rust, everything else | 576 | 271 | 47.0% | 496 | 191 | 38.5% | protection bypassed 27%, case not listed 20%, stale held value 9%, platform assumed 8%, sibling missed 7% | protection tested 30%, unusual content 23%, while running 11%, another setup 10%, after failure 7% |
 | Screen state and logic | 860 | 279 | 32.4% | 815 | 235 | 28.8% | case not listed 17%, state outlives owner 15%, protection bypassed 15%, sibling missed 10%, stale held value 8% | unusual content 18%, protection tested 16%, every time 15%, leave or return 11%, while running 10% |
 | Screens | 915 | 199 | 21.7% | 896 | 182 | 20.3% | state outlives owner 18%, case not listed 13%, sibling missed 13%, one picture judged 10%, protection bypassed 10% | every time 19%, leave or return 14%, unusual content 11%, tight room 10%, while running 9% |
@@ -298,63 +394,35 @@ under the moment "protection tested".
 | Scripts and CI | 401 | 53 | 13.2% | 385 | 40 | 10.4% | protection bypassed 30%, platform assumed 13%, case not listed 11%, sibling missed 11%, stale held value 8% | protection tested 25%, another setup 15%, unusual content 15%, every time 11%, landing or release 9% |
 | Agent instructions and settings | 58 | 19 | 32.8% | 50 | 12 | 24.0% | protection bypassed 37%, state outlives owner 21%, failure read as answer 16%, half-done steps 5%, platform assumed 5% | protection tested 37%, after failure 16%, every time 11%, leave or return 11%, changed underneath 5% |
 
-**The gap between parts is not from security sweeps alone.** Between the first
-row and the map drawing it is 61.2 points, and still 51.9 with protection fixes
-left out. That moment is a stand-in for the sweeps, not a list of them.
-
 ### Six cases
 
-Picked by us from 36 that a script took evenly from the commonest serious pairs.
+We picked these from 36 that a script had taken evenly from the commonest pairs of moment and cause among the serious
+mistakes.
 
-- **Unusual content, case not listed** (`366803cbf0`). A title such as
-  `Keep "all"` lost its last quote mark.
-- **Changed underneath, stale held value** (`408a523b3a`). Saving a
-  note silently replaced a line an agent had added while the person typed.
-- **While running, stale held value** (`deaa1add6a`). The app checked that a
-  file name was free, then wrote an empty file over one made in between.
-- **Leave or return, state outlives owner** (`0ba4e84f0e`). A run outlived a
-  switch of folder and wrote the old folder's schedules over the new one's.
-- **After failure, half-done steps** (`541e75e7af`). A commit that ran too long
-  was killed and left a lock file, so every later Git command failed.
-- **Protection tested, protection bypassed** (`026e6cbae1`). A permission row
-  cut the command short, so a push chained behind `git status` could be allowed
-  unseen.
-
-## What we changed
-
-Nothing yet. The data feeds two things, and we claim no effect: questions given
-to a building agent according to the files it changes, now being tested in a
-replay of real fixes, and the choice of model by part of the code.
-
-## What it does not show
-
-- **Mistakes nobody found.** Only found ones are here.
-- **What a person would meet.** Several fixes came from deliberate sweeps,
-  security audits above all, which enlarges "protection tested" and most
-  serious shares by part.
-- **A rate.** We counted fixes, not lines or changes, so a part's share is not
-  how risky it is to change.
-- **Small differences.** The two models disagree on 32 of 180 causes and 26 of
-  180 moments, so a few percent between classes means nothing. No person
-  checked the filing.
-- **The cause itself.** The model read the author's account, cut short when
-  long, not the code.
-- **Several faults in one commit.** Each message gets one cause and one moment.
-  A mistake found in review and fixed later can appear twice.
-- **Blind reviews in general.** Their shares describe four tasks, one of them
-  reviewed for only one model by then.
-- **A trend.** The window opens late on 23 October; we compare no months.
-- One repository, one machine, one filing run; we wrote the app, the agents and
-  the scripts.
+- Unusual content, case not listed (`366803cbf0`). A title such as `Keep "all"` lost its last quote mark.
+- Changed underneath, stale held value (`408a523b3a`). Saving a note silently replaced a line that an agent had added
+  while the person typed.
+- While running, stale held value (`deaa1add6a`). The app checked that a file name was free, and then wrote an empty
+  file over one made in between.
+- Leave or return, state outlives owner (`0ba4e84f0e`). A run outlived a switch of folder and wrote the old folder's
+  schedules over those of the new one.
+- After failure, half-done steps (`541e75e7af`). A commit that ran too long was killed and left a lock file, so every
+  later Git command failed.
+- Protection tested, protection bypassed (`026e6cbae1`). The row that asks for permission cut the command short, so a
+  push chained behind `git status` could be allowed unseen.
 
 ## Sources
 
 - The sheet of every figure, generated from the filed records, and sums of it.
 - The scripts that collected, reviewed, classified and counted.
-- Git history: fix commits, files, co-authors and the six cases.
-- File times of the outputs, for the run's time; the lead's account, for the
-  sweeps.
+- Git history: the repairs, their files and co-authors, and the six cases.
+- The times of the output files, for when the run took place, and the account of the main session, for the deliberate
+  searches. Apart from the Git history, the sources are not public.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-22, except where it names a later day.
 
 Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

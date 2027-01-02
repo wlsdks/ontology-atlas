@@ -23,7 +23,7 @@ rayon = "1"
 repository-survey = { path = "../repository-survey" }
 
 [dev-dependencies]
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 test-git-settings = { path = "../test-git-settings" }
 
 [lints]

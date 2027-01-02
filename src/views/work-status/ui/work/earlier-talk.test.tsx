@@ -9,6 +9,7 @@ import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
+import { withProgram } from '@/shared/lib/started-work/with-program.fixture';
 import en from '../../../../../messages/en.json';
 import { monitorOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { workDesk } from './desk';
@@ -33,7 +34,7 @@ vi.mock('./desk', async () => {
   return { ...quietProjectDesk(), workDesk: createWorkDesk({ folders: quietFolders, link, open: () => ({ library: { cols: 1, rows: 1 }, grid: () => null, onGrid: () => () => undefined, focus: vi.fn(), close: vi.fn(), onEnter: vi.fn(), onReport: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true, writesTicket: () => true }) };
 });
 
-const words = en.workStatus.startWork;
+const words = withProgram(en.workStatus.startWork);
 const resting: StartedTask = { ...startedTask, id: 'refunds', title: 'Round the refunds', branch: 'refund-notes', folder: '/sample/refund-notes', repository: '/sample/shop', fromEarlierRun: 'agentOpened', canContinue: true, terminals: [] };
 const other: StartedTask = { ...resting, id: 'mail', title: 'Mail the receipt', branch: 'mail', folder: '/sample/mail' };
 const said = talkOf({ stands: 'ended', turns: [turnOf('one')], lines: [lineOf('p', askedOf('Round the refunds down')), lineOf('w', saidOf('The refunds are rounded down.'))] });

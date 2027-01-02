@@ -31,7 +31,6 @@ src-tauri/src/app_shell/hand_control/words.rs
 src-tauri/src/app_shell/plan_use/panel_reading.rs
 src-tauri/src/app_shell/terminal.rs
 src-tauri/src/app_shell/tray/rows.rs
-src-tauri/src/compositions/agent_changes/watch.rs
 src-tauri/src/compositions/plans_used.rs
 src-tauri/src/compositions/task_asks/codex_models.rs
 src-tauri/src/compositions/task_asks/found_again.rs
@@ -69,8 +68,6 @@ src/features/agent-talk/model/trouble/use-unseen-failure.ts
 src/features/agent-talk/ui/AnswererChoice.tsx
 src/features/mac-hand/ui/MacHandAsk.tsx
 src/features/mcp-connectors/model/discovered-groups.ts
-src/features/talk-box/ui/MessagesUnderWay.tsx
-src/features/talk-box/ui/TalkBox.tsx
 src/shared/contract/agent-harness.ts
 src/shared/contract/task-asks.ts
 src/shared/contract/work-status.ts
@@ -113,18 +110,13 @@ src/views/teach-ai/ui/teach-parts.tsx
 src/views/teach-ai/ui/use-run-failure.ts
 src/views/work-status/model/work/project-desk.ts
 src/views/work-status/ui/work/TaskStage.tsx
+src/views/work-status/ui/work/WorkRowItem.tsx
 src/views/work-status/ui/work/board/BoardPanel.tsx
 src/views/work-status/ui/work/elsewhere/ElsewhereStage.tsx
 src/views/work-status/ui/work/list/use-agent-names.ts
-src/views/work-status/ui/work/new-worktree/SentenceBox.tsx
-src/views/work-status/ui/work/new-worktree/agent/AgentChoice.tsx
-src/views/work-status/ui/work/new-worktree/agent/AgentRows.tsx
 src/views/work-status/ui/work/open/use-opening.ts
-src/views/work-status/ui/work/other-agent/TaskAgentMark.tsx
 src/views/work-status/ui/work/pass/PassMenu.tsx
 src/views/work-status/ui/work/pass/use-passing.ts
-src/views/work-status/ui/work/terminals/TaskTabs.tsx
-src/views/work-status/ui/work/terminals/use-startables.ts
 src/widgets/agent-talk-panel/model/use-task-meaning-review.ts
 src/widgets/agent-talk-panel/ui/AgentTalkPanelBody.tsx
 src/widgets/agent-talk-panel/ui/chat-panel/composer/use-command-list.ts
@@ -152,6 +144,5 @@ src/widgets/status-bar/ui/StatusBar.tsx
 src/widgets/status-bar/ui/UsagePanel.tsx
 src/widgets/vault-agent-panel/ui/AgentChooseConnection.tsx
 src/widgets/work-monitor/model/tasks/goes-on-here.ts
-src/widgets/work-monitor/model/tasks/work-rows.ts
 src/widgets/work-monitor/model/use-arriving-session.ts
 src/widgets/work-monitor/ui/WorkStatusReads.tsx

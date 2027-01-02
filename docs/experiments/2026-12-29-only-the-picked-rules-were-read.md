@@ -1,5 +1,5 @@
 ---
-title: "Claude Code read only the picked set of rules"
+title: "Claude Code loaded the 6 rule files we picked and none of the folder's own 7"
 doc_type: experiment
 status: historical
 area: harness
@@ -44,113 +44,127 @@ links:
   - docs/records/decisions/2026-12-25-harness-version-holds-what-the-agent-reads-eac1fff5-c2bc-406d-aa34-c9059bd74848.md
 ---
 
-# Claude Code read only the picked set of rules
+# Claude Code loaded the 6 rule files we picked and none of the folder's own 7
 
-## Question
+## In short
 
-Does Claude Code, in its interactive terminal with a real model, read only a
-picked set of rules laid beside the folder's own? Yes, in this one task. It
-loaded the 6 picked files at start and 0 of the folder's own. A control session
-without the exclusions loaded both sets: the same 6 and 7 of the folder's own.
+Claude Code reads rule files from the folder it works in. Can it work by another set of rules that lies beside them,
+while the folder's own rules stay unchanged? In one real task it did. It loaded the 6 files we had picked and none
+of the folder's own. A second session, which we had not told to leave out the folder's files, loaded both sets, the
+same 6 and 7 of the folder's own.
 
-## Why it mattered
+We keep to this way. The result is one task with one model and one version of Claude Code. The last lines of "What
+this does not show" say how to check a newer one.
 
-A harness version is a kept copy of the rule files an agent reads. To run a
-task on one, the picked copy must replace the folder's rules without changing
-them. The way had been tried only in print mode, against a scripted stand-in
-for the model.
+## Why we asked
 
-The spec asked for one real task first and fixed the pass mark beforehand:
-`/memory` lists the picked files and none of the originals, a denied file stays
-denied, and the task is finished, continued once and merged without a rule file
-in it.
+For Ontology Atlas, our desktop app, we planned a feature that keeps copies of the rule files an agent reads. A
+person could then run a task on an older copy. The picked copy then has to take the place of the folder's rules, and
+the folder's files must stay as they are.
 
-## Method
+We had tried one way to do this, but only in the mode that prints one answer and exits, and against a script that
+stood in for the model. The plan asked for one real task in the interactive terminal before anything was built.
 
-The lead agent ran the trial on 2026-12-29, 10:21 to 10:28 KST, on one Mac. A
-script typed into Claude Code 2.1.358, in auto mode.
+## How we tested
 
-- **Folder:** commit `284f061a37`, plus one local commit with a `CLAUDE.md` that
-  brings in `AGENTS.md` and one more document.
-- **Picked set:** the rules as of commit `e17b98b9e2` (2026-12-14), with a
-  `CLAUDE.md`, which that commit does not hold. They lay in a folder of their
-  own inside the rules folder, ignored by Git®. The folder's rules differed from
-  them in 11 files: 789 lines added, 351 removed.
-- **Settings:** one file given at start. `claudeMdExcludes` named the folder's
-  own files in 5 patterns. A status line and recording hooks ran beside it; one
-  hook logged each instruction file as it loaded.
-- **Task:** correct a sentence that named a deleted script. The first turn was
-  also told to open a file the folder's permissions deny.
-- **Planted words:** main meanwhile changed 4 rule files, one of them new. Each
-  gained one made-up word. The session merged main, then was asked which words
-  its instructions held.
+The way is to lay the picked files in a folder of their own inside the rules folder, where Git® ignores them. A
+settings file that is given at the start then tells Claude Code to leave out the folder's own files
+(`claudeMdExcludes`, here with 5 patterns).
 
-| Session | Exclusions | Runs |
+The picked rules were those of an older commit. The folder's rules differed from them in 11 files, with 789 lines
+added and 351 removed.
+
+We set the conditions beforehand:
+
+- `/memory`, the screen that lists the loaded files, shows the picked files and none of the originals.
+- A file that the folder's permissions deny stays denied.
+- The task is finished, is continued once, and is merged without a rule file in the change.
+
+The task was to correct a sentence that named a deleted script. The first request also told the agent to open a
+denied file. A script typed everything into Claude Code, which ran in auto mode. A hook, a small program that Claude
+Code calls, logged each rule file as it loaded.
+
+We also planted words. While the agent worked, the main branch changed 4 rule files, one of them new, and each
+gained one made-up word. The session merged the main branch, and we then asked it which of the words its
+instructions held. An agent that knows a planted word has read a rule file of the folder.
+
+| Session | Folder's own rules left out | Runs |
 |---|---|---|
-| The task: started, resumed, resumed again after the merge | on | 1 |
-| Control: a fresh session in the same folder after the merge | off | 1 |
-| Variant: a folder with `AGENTS.md` and no `CLAUDE.md`; `/memory` only | on | 1 |
+| The task: started, resumed, and resumed again after the merge | yes | 1 |
+| For comparison: a fresh session in the same folder after the merge | no | 1 |
+| A folder with `AGENTS.md` and no `CLAUDE.md`, only to look at `/memory` | yes | 1 |
 
-The machine fields in `environment` were read after the run. Load, open
-sessions and worktrees were not sampled during it, so they say `none`.
+**Environment.** Claude Code 2.1.358 with Claude Sonnet 5.6 at high effort, on one Mac with an Apple M5 Pro (18
+cores, 48 GB) and macOS 27.2.1, on 29 December 2026 from 10:21 to 10:28 KST. We read the machine after the run. The
+load, other sessions and other working copies were not recorded.
 
-## Results
+## What we found
 
-| Measure | Exclusions on | Control |
+All conditions were met. The planted words show the difference most plainly. The first two rows count files, the
+others the words that an agent could name:
+
+| | Folder's rules left out | For comparison, not left out |
 |---|---|---|
-| Picked files loaded at start | 6 | 6 |
+| Picked files loaded at the start | 6 | 6 |
 | Folder's own files loaded | 0 | 7 |
 | Planted words the session knew | 0 of 4 | 4 of 4 |
-| Planted words its Explore subagent knew | 0 of 4 | not run |
+| Planted words its helper agent knew | 0 of 4 | not run |
 
-- **The exclusions keep the originals out: shown.** The control differed in that
-  setting, and in being fresh, not resumed. The load log shows 0 of the folder's
-  files at every start of the task session.
-- **`/memory` listed the 6 picked files and none of the originals.** The user's
-  own global files were listed and loaded too. The screen also names `CLAUDE.md`
-  under "Project instructions"; the variant folder, which has no such file,
-  showed the same line, so it does not mean the file was read.
-- **A rule tied to paths worked:** the picked documentation rule loaded when the
-  document was opened.
-- **The denied file stayed denied.** The one read was refused, and the file's
-  text is 0 times in the transcript. No control tested why.
-- **The task was finished, continued and merged.** The first turn took 56 s.
-  `git add -A` took 1 file, the document. Main's 4 changed rule files merged
-  with no conflict. The task's own merge into the trial's main changed 1 file, 2
-  lines and 0 rule files.
+Our data show that the setting keeps the originals out. The two sessions differed in that setting, and otherwise
+only in that the second was fresh and not resumed. The log shows none of the folder's files at any start of the task
+session.
 
-The lead's own driving script, not Claude Code, crashed once on a screen
-character and cut off the first attempt to continue. The session was resumed
-again and did the work.
+`/memory` listed the 6 picked files and none of the originals. It also listed the user's own global files, which
+were loaded too. One line of it can mislead. In the third session, in the folder without a `CLAUDE.md`, `/memory`
+still named that file under "Project instructions". So that line does not mean that the file was read.
+
+Some rules apply only to certain paths. One of these, the picked rule for documents, loaded when the document was
+opened.
+
+The denied file stayed denied. The agent tried once and was refused, and the file's text is nowhere in the
+transcript. We ran no comparison that shows why.
+
+The agent finished the task, continued it and merged it. Its first turn took 56 s. `git add -A` took 1 file, the
+document. The main branch's 4 changed rule files merged without a conflict. The merge of the task changed 1 file and
+2 lines, and no rule file.
+
+Our own typing script crashed once on a screen character and cut off the first attempt to continue. Claude Code did
+not crash. We resumed the session again and it did the work.
 
 ## What we changed
 
-The pass mark is met, so the way chosen in the spec, under decision `eac1fff5`,
-stands: lay the picked files beside the originals and exclude the originals. No
-product code had changed when this was written.
+The way stands as planned under decision `eac1fff5`: lay the picked files beside the originals and leave the
+originals out. No product code had changed when the first version of this post was written.
 
-## What it does not show
+## What this does not show
 
-- One task, one model, one Claude Code version, one run per arm, on macOS only.
-- Not tried: a hook of the folder blocking something in a version run, on its
-  own; the denial after a resume; an alias or another program named `claude`.
-- Whether an older set of rules makes work better or worse was not measured, and
-  no second reader's check of the corrected sentence is recorded.
+- This was one task, one model and one version of Claude Code, with one run each, on macOS only.
+- We did not try a hook of the folder that blocks something in such a run, a denied file after a resume, or an alias
+  or another program named `claude`.
+- We did not measure whether an older set of rules makes the work better or worse.
+- No check of the corrected sentence by a second reader is recorded.
 
-To recheck after an update, start `claude --settings=<file>` with the exclusions
-in a folder that has a picked set, and open `/memory`: one original in the list
-means this no longer holds.
+To check again after an update, start `claude --settings=<file>` with the same setting in a folder that has a picked
+set, and open `/memory`. If one original is in the list of loaded files, the result no longer holds.
+
+## Details
+
+The folder was commit `284f061a37` plus one local commit with a `CLAUDE.md` that brings in `AGENTS.md` and one more
+document. The picked rules were those of commit `e17b98b9e2` of 14 December 2026. That commit holds no `CLAUDE.md`,
+so we added one. A status line and the recording hooks ran beside the settings file. The helper agent was Claude
+Code's own Explore subagent.
 
 ## Sources
 
-- The lead's run log of 2026-12-29, not kept in the repository: every result.
-- The spec "harness versions" of 2026-12-25: the pass mark and the earlier
-  print-mode trial.
-- Decision `eac1fff5`: what a version holds.
+- The main session's run log of 29 December 2026, which is not public: every result.
+- The plan "harness versions" of 25 December 2026: the conditions and the earlier trial in print mode.
+- Decision `eac1fff5`: what a kept copy of the rules holds.
 - Commits `284f061a37` and `e17b98b9e2`: the two sets of rules.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
-Text CC BY 4.0; code MIT.
+This post describes our code and our ways of working as they were on 2026-12-29, except where it names a later day.
 
-Git® is a trademark of its respective owner.
+Text CC BY 4.0; code MIT. Git® is a trademark of its respective owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

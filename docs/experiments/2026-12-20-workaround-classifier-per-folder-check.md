@@ -1,5 +1,5 @@
 ---
-title: Aggregate accuracy passed; one folder counted 50, not 37
+title: Our classifier passed its accuracy test, yet counted 50 workarounds where we found 37
 doc_type: experiment
 status: historical
 area: product
@@ -50,109 +50,117 @@ environment:
   base_commit: "73cbd29c699bf2a7831f57ac5f81814ef0a8ee4a"
 ---
 
-# Aggregate accuracy passed; one folder counted 50, not 37
+# Our classifier passed its accuracy test, yet counted 50 workarounds where we found 37
 
-## Question
+## In short
 
-Is a workaround classifier that clears its precision and recall bars also
-right place by place? Not at first: it scored 0.954 precision and 0.924
-recall on hand-labelled timer calls, above the 0.90 and 0.80 bars, yet
-counted 50 workarounds in the change-briefing folder, where a hand audit
-found 37. A per-folder criterion caught the 13-line overcount; after the fix
-the folder matched the audit line for line.
+We built a program that finds workarounds in code and ranks places by how many they hold. We asked whether it is
+right in each place when it is accurate over all places together. At first it was not. Measured against timer calls
+that we had labelled by hand, it reached a precision of 0.954 and a recall of 0.924, both above our marks. In one
+folder it still counted 50 where our list had 37.
 
-## Why it mattered
+A second test, for that folder alone, caught the error. After a repair, the folder matched our list line for line.
+No other folder had such a list, so the same error elsewhere would pass both tests.
 
-The workarounds lens ranks places in the code by how many workarounds they
-hold, so a count that is right in total but wrong in one place ranks that
-place wrongly. The lens's spec set two separate criteria: aggregate precision
-and recall against an audit, and, at a pinned commit, the change-briefing
-folder ranking with exactly 37.
+## Why we asked
 
-## Method
+Ontology Atlas is a desktop app in which people and AI agents keep one map of a codebase. One of its views marked
+the places with the most workarounds. By a workaround we mean code that covers a problem instead of solving it, such
+as a timer that waits in the hope that something is ready by then.
 
-An earlier audit labelled the 349 raw timer calls in the app's non-test
-source at one commit, each as a patch of one of five classes, legitimate,
-or unsure. The classifier was scored against those labels; unsure calls and
-calls marked out of scope were left out. A later audit labelled 160 calls
-of shared timing helpers the same way. A third fixture holds every `.catch`
-handler, empty `catch` and lint-disable comment at that commit, with the
-shape the definition gives each.
+A view that ranks places needs the right count in each of them. A total can be right while one place has too many.
+So we had set two separate marks, one for the accuracy over all and one for the count in a single folder.
 
-Criteria, fixed in the build plan before the classifier was built:
+## How we tested
 
-1. Precision at least 0.90 and recall at least 0.80, every disagreement
-   printed.
-2. At the pinned commit, the change-briefing folder holds exactly the audit's
-   37 lines and the library folder's workarounds belong to its concept.
+We had labelled the code by hand at one commit. 349 timer calls outside the tests were each marked as one of five
+kinds of workaround, as legitimate, or as unsure. Later, 160 calls of our own helpers for timing were marked in the
+same way. We compared the program with these labels and left out the unsure calls and those marked as outside its
+task.
 
-Test files were excluded from counting by the lead's decision.
+A third list holds every handler of a failed promise, every empty `catch` and every comment that switches off a lint
+rule at that commit, each with the kind that our definition gives it.
 
-Environment (full map in the frontmatter): Apple M5 Pro, 18 cores, 48 GB,
-macOS 27.2.1, Rust 1.100.0, read on 2026-12-20; `base_commit` is the audit's
-pinned commit. Load, sessions and agent effort were not recorded.
+Two marks were fixed before the program was built:
 
-## Results
+1. Of what it calls a workaround, at least 0.90 must be one (precision). Of the labelled workarounds, it must find
+   at least 0.80 (recall).
+2. In the folder `change-briefing`, which held the app's screen of changes, it must count exactly the 37 lines of
+   our list, and the workarounds in the folder of the app's Library screen must go to the right place on the map.
 
-**Aggregate.** Both sets cleared the bars:
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 48 GB), macOS 27.2.1 and Rust 1.100.0, on 2026-12-20. The
+labels and the counts are for commit 73cbd29c69. The load was not recorded.
 
-| Set | Precision | Recall |
+## What we found
+
+### Over all timer calls, it passed
+
+Both sets of calls are above the marks. A share of 1 would be perfect:
+
+| Calls | Precision | Recall |
 |---|---|---|
-| Raw timer calls | 0.954 | 0.924 |
-| Raw and helper calls together | 0.919 | 0.902 |
-| Bar | 0.90 | 0.80 |
+| Timer calls | 0.954 | 0.924 |
+| Timer calls and helpers together | 0.919 | 0.902 |
+| Mark | 0.90 | 0.80 |
 
-Three of the five timer shapes were weak on recall: waiting for layout 0.43,
-waiting for a store 0.33, retrying over frames 0.
+Three of the five kinds of timer were found much less often than that. Recall was 0.43 for waiting until a layout is
+done and 0.33 for waiting on stored state. Of the retries from frame to frame, it found none.
 
-**Catches and lint-disables.** At the pinned commit the classifier counted
-124 swallowed rejections, 8 empty catches and 59 lint-disables, and agreed
-with the definition on every hit of the syntax fixture. Their precision as
-real patches was not measured.
+### In one folder, it counted 13 too many
 
-**Per folder.** The change-briefing folder counted 50 against the audit's 37,
-an overcount of 13 lines (about 35%). The cause: a handler that defers a
-focus was counted where it was written and again at each event-handler site
-that named it, as if each site were a helper call. After the fix, a handler
-counts once, where the deferral is written; the folder matched the audit line
-for line at 37, and the pinned-commit test passed.
+The program counted 50 in `change-briefing`, which is about 35% more than the 37 on our list. The cause was a
+function that moves the focus a moment later:
 
-Why the aggregate missed it, read in the committed audit test: precision and
-recall are scored only over lines the audit labelled. An extra count at an
-unlabelled line, such as a site that only names the handler, never enters
-either figure.
+| In the code | Counted at first | Should count |
+|---|---|---|
+| The function, where the delay is written | Yes | Yes |
+| Each `onClick={returnToChange}` that only names it | Yes, as if it were a delay of its own | No |
+
+After the repair, such a function counts once, where the delay is written. The folder then matched our 37 lines one
+by one, and the second test passed as a whole.
+
+The first test could not have seen this. It looks only at lines that we had labelled, and a line that merely names
+the function has no label. So the extra counts never entered either figure. We read this in the code of the test.
+
+### The other kinds match our definition
+
+In the same code the program counted 124 promises whose failure is thrown away, 8 empty `catch` blocks and 59
+comments that switch off a lint rule. It agreed with our definition each time. Whether each of them really is a
+workaround, we did not measure.
 
 ## What we changed
 
-The classifier counts a handler once. A crate test now pins the
-change-briefing folder to the audit's 37 lines, and the pinned-commit test
-holds the ranking. Both live on the lens's integration branch; neither had
-reached main when this was written.
+From then on, a function that defers work counted once. One new test held `change-briefing` to our 37 lines, and
+another held the ranking. Neither had reached `main` when this was first written; they came there with #4772.
 
-## What it does not show
+## What this does not show
 
-- **The aggregate figures' timing.** The lead's facts give 0.954/0.924 and
-  0.919/0.902 without saying whether they were read before or after the fix.
-- **Other folders.** Only one folder has a hand audit to match; an overcount
-  of the same kind elsewhere would pass both criteria.
-- **Precision of the catch and lint-disable shapes.** They match the
-  definition, which is not the same as being patches.
-- **The weak shapes.** Recall of 0.43, 0.33 and 0 stays as measured; no
-  change here addressed it.
-- **Test files,** left out by decision, not measured.
-- **One audit at one commit;** the same team labelled the data, built the
-  classifier and wrote the tests.
+- Only one folder had a list made by hand. If another is counted too high in the same way, both tests still pass.
+- We do not know whether the accuracy over all was read before or after the repair. Our notes do not say. The extra
+  counts in `change-briefing` did not enter it in either case, as told above.
+- The three weak kinds stayed weak. Nothing here improved them.
+- For failed promises, empty `catch` blocks and lint comments we know only that the program follows our definition.
+- Test files were left out of the count on purpose, and we measured nothing there.
+- All labels come from one commit. The same team made the labels, the program and the tests.
+
+## Details
+
+The test of the ranking changed later the same day. From then on it ran on a small repository that it made itself,
+because CI fetched only the newest commit and did not have the labelled one. The other test still held the 37 lines.
 
 ## Sources
 
-- The build plan for the lens: the criteria, the shapes and the excluded test
-  files.
-- The lens's spec, criteria 2 and 4 (on main).
-- The crate's audit test on the integration branch: fixture sizes, bars, the
-  scoring rule and the 37-line folder test with its 50-count note.
-- The lead's facts: precision and recall figures, per-shape recall, catch and
-  lint-disable counts, and the pinned-commit result.
+- The plan for building the program: the marks, the kinds and the decision to leave out test files. It is not
+  public.
+- The spec `2026-12-19-weeds-lens`, criteria 2 and 4, with its later changes.
+- The test `classify_audit.rs` of the crate (a Rust package) `workaround-count`: the lists, the marks, the scoring,
+  and the note on 50 and 37.
+- The main session's notes, for precision, recall and the other counts. They are not public.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-20, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

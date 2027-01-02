@@ -27,8 +27,8 @@ use ::git_review;
 use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_programs::{
-    CallsOfClaudeCode, CallsOfCodex, FilesOfACall, Over, ReadsCalls, TextOf, address_may_be_seen,
-    claude_calls, claude_run, command_changes, command_may_be_seen,
+    FilesOfACall, Over, ReadsCalls, TextOf, address_may_be_seen, claude_calls, claude_run,
+    command_changes, command_may_be_seen,
 };
 use atlas_contract::coded_error;
 use connected_code::{code_reader, harness_source::connected_code_folder};
@@ -2086,6 +2086,7 @@ fn withheld_for(name: PrivateName) -> Withheld {
 /// What a start of work asks the app.
 const STARTED_WORK: started_work::Settings = started_work::Settings {
     program: &agent_programs::ClaudeCode,
+    others: &[&agent_programs::Codex],
     other_agents: &agent_programs::PLAIN_AGENTS,
     is_granted: |folder| vault::GrantedSource::named(&folder.to_string_lossy()).is_ok(),
     environment: environment_before_hardening,

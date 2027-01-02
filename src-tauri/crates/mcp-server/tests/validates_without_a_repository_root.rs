@@ -121,6 +121,7 @@ fn a_root_that_exists_lists_a_gone_path_as_drift_and_says_nothing_of_the_root() 
 #[cfg(unix)]
 #[test]
 fn a_code_root_git_cannot_be_asked_about_dates_no_evidence_against_the_repository_top() {
+    tempfile::allow_names_windows_cannot_have();
     let (_scene, root) = vault_citing_three_paths();
     let code = root.join("code\nroot");
     for folder in [&root, &code] {

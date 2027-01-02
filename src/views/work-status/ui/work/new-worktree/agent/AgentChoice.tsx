@@ -4,17 +4,18 @@ import { useTranslations } from 'use-intl';
 
 import { CLAUDE_MODELS } from '@/features/agent-talk';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
+import { agentOf, nextAgentPreference, type TaskAgent, taskAgentOf, USUAL_AGENT } from '@/shared/lib/started-work/task-agents';
 import { useGrowingBox } from '@/shared/lib/render-timing/use-growing-box';
-import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
-import { OtherAgentMark } from '@/shared/ui/marks/service-marks/other-agent-mark';
 import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { TaskAgentMark, useTaskAgentName } from '@/widgets/work-monitor';
 
 import { ChoicePopover } from '../ChoicePopover';
 import type { StartAccount } from '../use-start-accounts';
 import type { WorktreeForm } from '../use-worktree-form';
-import { InTerminalAlone, NotHereYet } from './AboutAgent';
-import { AgentRows, TERMINAL } from './AgentRows';
+import { InTerminalAlone, NotHereYet, SetUpOnAgents } from './AboutAgent';
+import { type AgentHere, AgentRows, idOfAgent, TERMINAL } from './AgentRows';
 import { FindAgent } from './FindAgent';
 import { ModelAndRules, UNREAD_RULES } from './ModelAndRules';
 import type { AgentInstalls } from './use-agent-install';
@@ -36,8 +37,9 @@ export interface AgentChoiceProps {
 export function AgentChoice({ form, installs, isOverTerminal, onChosen }: AgentChoiceProps) {
   const t = useTranslations('workStatus.startWork');
   const ofRules = useTranslations('ruleVersions');
-  const tool = useTranslations('workStatus.tool');
-  const { box, isMaking, otherAgent } = form;
+  const nameOfAgent = useTaskAgentName();
+  const { box, isMaking } = form;
+  const isOnUsual = box.agent === USUAL_AGENT.command;
   const { accounts, opensOn } = form.startAccounts;
   const opens = accounts.length > 0 ? (accounts.find(({ id }) => id === (box.account ?? opensOn)) ?? null) : ANY;
   const accountName = ({ id, name }: StartAccount) => (id === ANY.id ? null : (name ?? (accounts.length > 1 ? t('start.terminalAccount') : null)));
@@ -46,11 +48,11 @@ export function AgentChoice({ form, installs, isOverTerminal, onChosen }: AgentC
     CLAUDE_MODELS.find(({ id }) => id === box.model)?.name ?? null,
     box.rules?.kind === 'version' ? ofRules('rules', { number: box.rules.number }) : null,
   ].filter((word) => word !== null);
-  const says = box.opensTerminalOnly ? [t('terminalOnly')] : otherAgent ? [otherAgent.name] : form.lacksAgent ? [t('start.setUp')] : [tool('claudeCode'), ...picked];
+  const says = box.opensTerminalOnly ? [t('terminalOnly')] : !isOnUsual ? [nameOfAgent(box.agent)] : form.lacksAgent ? [t('start.setUp')] : [nameOfAgent(box.agent), ...picked];
   return (
     <ChoicePopover
       label={t('agent')}
-      icon={<span key={says[0]} className="motion-swap-in flex flex-none">{box.opensTerminalOnly ? <SquareTerminal size={ICON_SIZE.lg} aria-hidden className="flex-none" /> : otherAgent ? <OtherAgentMark id={otherAgent.id} size="control" /> : <AgentMark tool="claudeCode" size="control" />}</span>}
+      icon={<span key={says[0]} className="motion-swap-in flex flex-none">{box.opensTerminalOnly ? <SquareTerminal size={ICON_SIZE.lg} aria-hidden className="flex-none" /> : <TaskAgentMark program={box.agent} size="control" />}</span>}
       says={<span key={says[0]} className="motion-swap-in flex min-w-0 items-center gap-1.5"><span className="flex-none">{says[0]}</span>{says.length > 1 ? <span className="truncate text-[color:var(--color-text-tertiary)]">{says.slice(1).join(' · ')}</span> : null}</span>}
       title={says.join(', ')}
       testId="new-worktree-agent"
@@ -62,7 +64,7 @@ export function AgentChoice({ form, installs, isOverTerminal, onChosen }: AgentC
           form={form}
           installs={installs}
           isOverTerminal={isOverTerminal}
-          accounts={form.lacksAgent && otherAgent === null ? [] : accounts.length > 0 ? accounts : [ANY]}
+          accounts={form.lacksAgent && isOnUsual ? [] : accounts.length > 0 ? accounts : [ANY]}
           accountName={accountName}
           opens={opens}
           maxHeight={maxHeight}
@@ -79,7 +81,9 @@ export function AgentChoice({ form, installs, isOverTerminal, onChosen }: AgentC
 type View = { is: 'list'; /** What the person is at next: the way they came back from, or the agent that is theirs now. */ at: 'find' | 'chosen' | null } | { is: 'find' } | { is: 'about'; agent: string };
 
 function Choices({ form, installs, isOverTerminal, accounts, accountName, opens, maxHeight, onChosen }: AgentChoiceProps & { accounts: readonly StartAccount[]; accountName: (account: StartAccount) => string | null; opens: StartAccount | null; maxHeight: number }) {
-  const { box, press, savedRules, lostRules, otherAgent, taskAgents: { agents, readAgain }, edit } = form;
+  const { box, press, savedRules, lostRules, otherAgents, taskAgents: { agents, readAgain }, edit } = form;
+  const isOnUsual = box.agent === USUAL_AGENT.command;
+  const nameOfAgent = useTaskAgentName();
   const words = useTranslations('workStatus.otherAgents');
   const listed = useListedAgents();
   // One that is being installed is what the person comes back for.
@@ -87,25 +91,41 @@ function Choices({ form, installs, isOverTerminal, accounts, accountName, opens,
     const installed = agents.find(({ id, isHere }) => !isHere && installs.of(id) !== null);
     return installed ? { is: 'about', agent: installed.id } : { is: 'list', at: null };
   });
-  const [wasFor, setWasFor] = useState(otherAgent?.id);
-  if (wasFor !== otherAgent?.id) {
-    setWasFor(otherAgent?.id);
+  const [wasFor, setWasFor] = useState(box.agent);
+  if (wasFor !== box.agent) {
+    setWasFor(box.agent);
     // An install that ended while they looked through the others chose its agent.
     if (opened.is !== 'list') setView({ is: 'list', at: 'chosen' });
   }
-  const isHereNow = opened.is === 'about' && agents.some(({ id, isHere }) => isHere && id === opened.agent);
+  const here: AgentHere[] = [
+    ...otherAgents.map((agent) => ({ agent, tellsByItself: true })),
+    ...agents.flatMap(({ id, isHere, tellsByItself }) => {
+      const agent = isHere ? taskAgentOf(id) : null;
+      return agent ? [{ agent, tellsByItself }] : [];
+    }),
+  ];
+  const isHereNow = opened.is === 'about' && here.some(({ agent }) => agent === opened.agent);
   const view: View = isHereNow ? { is: 'list', at: 'chosen' } : opened;
   const [typed, setTyped] = useState('');
   useEffect(readAgain, [readAgain]);
   const { box: growing, words: changing } = useGrowingBox(view.is === 'about' ? `about ${view.agent} ${installs.of(view.agent)?.is === 'cameToNothing' ? 'again' : ''}` : view.is);
-  const missing = agents.filter(({ isHere }) => !isHere);
+  const missing = [
+    ...AGENT_PROGRAMS.flatMap(({ command }) => (command === USUAL_AGENT.command || otherAgents.includes(command) ? [] : [command])),
+    ...agents.flatMap(({ id, isHere }) => (isHere ? [] : [taskAgentOf(id)])),
+  ].filter((agent): agent is TaskAgent => agent !== null);
   const offered = savedRules?.canBeUsedHere && savedRules.versions.length > 0 ? savedRules : lostRules ? UNREAD_RULES : null;
-  const rules = press.does === 'create' && !box.opensTerminalOnly && otherAgent === null ? offered : null;
+  const rules = press.does === 'create' && !box.opensTerminalOnly && isOnUsual ? offered : null;
   const choose = (id: string) => {
     if (id === TERMINAL) return edit({ opensTerminalOnly: true });
-    // What was told of one agent says nothing of the next.
-    if (agents.some((agent) => agent.id === id)) return edit({ opensTerminalOnly: false, otherAgent: id, preview: null });
-    edit({ opensTerminalOnly: false, otherAgent: null, account: id === ANY.id || id === form.startAccounts.opensOn ? null : id, ...(otherAgent ? { preview: null } : {}) });
+    const agent = here.find((one) => idOfAgent(one.agent) === id)?.agent ?? USUAL_AGENT.command;
+    nextAgentPreference.write(agent);
+    edit({
+      opensTerminalOnly: false,
+      agent,
+      ...(agent === USUAL_AGENT.command ? { account: id === ANY.id || id === form.startAccounts.opensOn ? null : id } : null),
+      // What was told of one agent says nothing of the next.
+      ...(agent === box.agent ? null : { preview: null }),
+    });
   };
   const openTerminalOnly = () => {
     choose(TERMINAL);
@@ -120,8 +140,8 @@ function Choices({ form, installs, isOverTerminal, accounts, accountName, opens,
           <AgentRows
             accounts={accounts}
             accountName={accountName}
-            agents={agents.filter(({ isHere }) => isHere)}
-            chosen={box.opensTerminalOnly ? TERMINAL : (otherAgent?.id ?? (accounts.length === 0 ? null : (opens?.id ?? null)))}
+            agents={here}
+            chosen={box.opensTerminalOnly ? TERMINAL : !isOnUsual ? idOfAgent(box.agent) : accounts.length === 0 ? null : (opens?.id ?? null)}
             onChoose={choose}
             onPress={onChosen}
             otherCount={listed && listed.length + missing.length}
@@ -134,7 +154,9 @@ function Choices({ form, installs, isOverTerminal, accounts, accountName, opens,
     }
     if (view.is === 'find') return <FindAgent missing={missing} listed={listed ?? []} typed={typed} onType={setTyped} onBack={toList} onOpen={(agent) => setView({ is: 'about', agent })} maxHeight={maxHeight} />;
     const startable = agents.find(({ id }) => id === view.agent);
-    if (startable) return <NotHereYet agent={startable} mark={<OtherAgentMark id={startable.id} size="control" />} install={installs.of(startable.id)} canInstall={isOverTerminal && form.place !== null} onInstall={() => installs.start(startable, words('installOf', { agent: startable.name }))} onBack={toFind} />;
+    if (startable) return <NotHereYet agent={startable} mark={<TaskAgentMark program={startable.id} size="control" />} install={installs.of(startable.id)} canInstall={isOverTerminal && form.place !== null} onInstall={() => installs.start(startable, words('installOf', { agent: startable.name }))} onBack={toFind} />;
+    const known = agentOf(view.agent);
+    if (known) return <SetUpOnAgents name={nameOfAgent(known.command)} runtime={known.id} mark={<TaskAgentMark program={known.command} size="control" />} onBack={toFind} />;
     const agent = listed?.find(({ id }) => id === view.agent);
     return agent ? <InTerminalAlone id={agent.id} name={agent.name} mark={<MakerMark src={agent.icon} size="control" />} onTerminal={openTerminalOnly} onBack={toFind} /> : null;
   };

@@ -1,6 +1,6 @@
 //! What a work keeps on the disk, and how it is found again after a restart.
 
-use agent_talk::program::ModelName;
+use agent_talk::program::{ModelName, PlainAgent, TalkProgram};
 
 use super::cut_off::ItsAgent;
 use super::rules::RunsWith;
@@ -53,10 +53,9 @@ impl StartedWork {
     /// Keeps the lines in `folder` from here on, and lists the works that are kept there. Without this
     /// call nothing is kept.
     pub fn keep_in(&self, folder: &Path) {
-        *self.lines() = Some(KeptLines::in_folder(
-            folder.to_path_buf(),
-            self.settings.other_agents,
-        ));
+        let others = self.settings.other_agents.iter().map(|agent| agent.id);
+        let tools = self.settings.commands().chain(others).collect();
+        *self.lines() = Some(KeptLines::in_folder(folder.to_path_buf(), tools));
     }
 
     /// Taken before [`Self::held`] wherever both are.
@@ -80,7 +79,13 @@ impl StartedWork {
             }
             let is_free = |id: &Uuid| here().all(|task| task.id != *id);
             let id = line.id.filter(is_free).unwrap_or(line.first);
-            kept.push(Task::brought_back(id, line));
+            // No other line is read.
+            let other = self.settings.other_agent(&line.tool);
+            let own = self.settings.called(&line.tool);
+            let Some(program) = own.or_else(|| other.map(|_| self.settings.program)) else {
+                continue;
+            };
+            kept.push(Task::brought_back(id, program, other, line));
         }
         for account in kept.iter().filter_map(|task| task.account.as_ref()) {
             self.accounts.is_of_a_task(&account.folder);
@@ -437,7 +442,12 @@ impl Task {
     }
 
     /// The work of a line, stopped.
-    fn brought_back(id: Uuid, line: KeptLine) -> Self {
+    fn brought_back(
+        id: Uuid,
+        program: &'static dyn TalkProgram,
+        other: Option<&'static PlainAgent>,
+        line: KeptLine,
+    ) -> Self {
         let session = line.first;
         let title = title_of(&line.work, &line.branch);
         let last_turn = line.last_turn.and_then(AsKept::known);
@@ -460,7 +470,9 @@ impl Task {
         };
         Self {
             id,
+            program,
             session,
+            named: line.named,
             goes_on_only: false,
             spare: line.conversations.get(1).copied(),
             begun: Vec::new(),
@@ -478,7 +490,7 @@ impl Task {
             } else {
                 ReportAsked::No
             },
-            opens: match line.other_agent {
+            opens: match other {
                 Some(agent) => Opens::Other(agent),
                 None if line.without_agent => Opens::Shell,
                 None => Opens::Agent,
@@ -524,12 +536,12 @@ impl Task {
     fn line(&self) -> KeptLine {
         let mut line = KeptLine::new(
             self.session,
+            self.names_its_agent(),
             self.repository.clone(),
             self.folder.clone(),
             self.branch.clone(),
         );
         line.id = Some(self.id);
-        line.other_agent = self.opens.other();
         line.work.clone_from(&self.work);
         line.name.clone_from(&self.name);
         line.account.clone_from(&self.account);
@@ -537,7 +549,8 @@ impl Task {
         line.model = model.map(|model| model.as_str().to_owned());
         line.rules.clone_from(&self.runs_with.rules);
         if self.is_agent_opened {
-            line.conversations = self.conversations().collect();
+            line.conversations = std::iter::once(self.session).chain(self.spare).collect();
+            line.named.clone_from(&self.named);
         }
         line.started_at = self.started_at;
         line.has_begun = self.has_begun;

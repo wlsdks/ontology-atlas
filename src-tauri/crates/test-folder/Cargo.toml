@@ -16,7 +16,7 @@ stands_on = [
   "dunce",
   "machine-calls",
   "rustix",
-  "tempfile",
+  "test-tempfile",
   "tokio",
   "vault-index",
   "windows-sys",
@@ -35,7 +35,7 @@ one-build = ["dep:rustix", "dep:tokio", "dep:windows-sys"]
 confined-files = { path = "../confined-files" }
 vault-index = { path = "../vault-index" }
 dunce = "1.0"
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 # A clock a test may stop, and the signals the agent programs are ended by.
 tokio = { version = "1.53.3", features = ["signal", "test-util"], optional = true }
 

@@ -13,7 +13,7 @@ const SCRIPT = fileURLToPath(new URL('./publish-check.mjs', import.meta.url));
 
 const post = (body, { limits = true } = {}) =>
   `---\ntitle: Probe\ndoc_type: experiment\nstatus: historical\n---\n\n# Probe\n\n## Question\n\n${body}\n\n`
-  + `${limits ? '## What it does not show\n\nOne run.\n\n' : ''}## Sources\n\n- PR #1\n`;
+  + `${limits ? '## What this does not show\n\nOne run.\n\n' : ''}## Sources\n\n- PR #1\n`;
 
 const kinds = (text) => publishFindings(text).map(({ kind }) => kind);
 

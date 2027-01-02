@@ -1,12 +1,13 @@
 import { keepUnsentWords, unsentWords } from '@/shared/lib/agent-chat/unsent-words';
 import { parseStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
+import { nextAgentPreference, taskAgentOf } from '@/shared/lib/started-work/task-agents';
 
 import type { StartBox } from './start-boxes';
 
 const PLACE = 'start-work';
 
 /** All that decides where the sentence goes stays with it: without one of them it would start somewhere the person did not choose. */
-export const KEPT_PARTS = ['text', 'takes', 'project', 'branch', 'startsFrom', 'goesOnWith', 'opensTerminalOnly', 'otherAgent', 'account', 'place', 'model', 'rules'] as const;
+export const KEPT_PARTS = ['text', 'takes', 'project', 'branch', 'startsFrom', 'goesOnWith', 'opensTerminalOnly', 'agent', 'account', 'place', 'model', 'rules'] as const;
 
 export type KeptStart = Pick<StartBox, (typeof KEPT_PARTS)[number]>;
 
@@ -50,7 +51,7 @@ export function readKeptStart(): KeptStart | null {
     startsFrom: startsFromOf(stored.startsFrom),
     goesOnWith: textOr(stored.goesOnWith),
     opensTerminalOnly: stored.opensTerminalOnly === true,
-    otherAgent: textOr(stored.otherAgent),
+    agent: taskAgentOf(stored.agent) ?? nextAgentPreference.read(),
     account: textOr(stored.account),
     place: placeOf(stored.place),
     model: textOr(stored.model),

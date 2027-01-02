@@ -4,7 +4,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use super::narrowing::{ListedBy, TakenOff, covers, place_of};
+use super::narrowing::{ListedFolder, TakenOff, covers, place_of};
+use super::removal::{Recorded, Repositories};
 use super::{Registry, comparable, is_source_granted, with_registry};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
@@ -41,13 +42,13 @@ impl Removals {
 
     fn keeps_vault_off(&self, vault: &Path) -> bool {
         let mut took = self.stand.iter().rev();
-        let last = took.find(|removal| removal.took_vault(vault));
+        let last = took.find(|removal| removal.took.vault(vault));
         last.is_some_and(|last| !self.documents.covers_since(last.id, vault))
     }
 
     fn keeps_code_off(&self, code: &Path) -> bool {
         let mut took = self.stand.iter().rev();
-        let last = took.find(|removal| removal.took_code(code));
+        let last = took.find(|removal| removal.took.code(code));
         last.is_some_and(|last| {
             let is_back = |before: &GrantedBefore| before.covers_since(last.id, code);
             !is_back(&self.documents) && !is_back(&self.code)
@@ -57,28 +58,77 @@ impl Removals {
 
 struct Removal {
     id: RemovalId,
-    left: HashSet<PathBuf>,
-    vaults_after: HashSet<PathBuf>,
-    code_after: HashSet<PathBuf>,
-    /// The app's own folder of vaults, which each launch grants.
-    own: Option<PathBuf>,
+    took: Took,
     /// The maps still listed that read code which left, by what they are connected to then.
     maps_without_code: HashSet<PathBuf>,
 }
 
-impl Removal {
-    fn took_vault(&self, place: &Path) -> bool {
-        self.left.contains(place)
-            || !(self.is_in_own(place) || covers(paths(&self.vaults_after), place))
+/// What a removal took off the list, which is less than what this run still grants.
+#[derive(Debug)]
+pub(crate) enum Took {
+    Everything,
+    Folders(Box<TookFolders>),
+}
+
+#[derive(Debug)]
+pub(crate) struct TookFolders {
+    left: HashSet<PathBuf>,
+    before: Listed,
+    after: Listed,
+}
+
+/// The roots that stand on the list.
+#[derive(Debug)]
+pub(crate) struct Listed {
+    pub(super) vaults: HashSet<PathBuf>,
+    /// Picked code folders, and the repositories of the recorded vaults.
+    pub(super) code: HashSet<PathBuf>,
+}
+
+impl Listed {
+    fn opens(&self, place: &Path) -> bool {
+        covers(paths(&self.vaults), place)
     }
 
-    fn took_code(&self, place: &Path) -> bool {
-        let after = paths(&self.vaults_after).chain(paths(&self.code_after));
-        !covers(after, place) && (self.left.contains(place) || !self.is_in_own(place))
+    fn reads(&self, place: &Path) -> bool {
+        self.opens(place) || covers(paths(&self.code), place)
+    }
+}
+
+impl Took {
+    /// What taking `off` off the list that `recorded` holds takes.
+    pub(crate) fn of(recorded: &Recorded, off: &TakenOff, repositories: &mut Repositories) -> Self {
+        let left: HashSet<PathBuf> = off.places_left().collect();
+        let mut before = recorded.listed(off.staying.iter().chain(off.removed), repositories);
+        // It had a row, whether or not the records still hold it.
+        before.vaults.extend(left.iter().cloned());
+        Self::Folders(Box::new(TookFolders {
+            left,
+            before,
+            after: recorded.after(off).listed(off.staying, repositories),
+        }))
     }
 
-    fn is_in_own(&self, place: &Path) -> bool {
-        covers(self.own.as_deref(), place)
+    fn vault(&self, place: &Path) -> bool {
+        match self {
+            Self::Everything => true,
+            Self::Folders(took) => {
+                took.left.contains(place) || took.before.opens(place) && !took.after.opens(place)
+            }
+        }
+    }
+
+    pub(crate) fn code(&self, place: &Path) -> bool {
+        match self {
+            Self::Everything => true,
+            Self::Folders(took) => took.before.reads(place) && !took.after.reads(place),
+        }
+    }
+
+    pub(crate) fn code_of(&self, map: &ListedFolder) -> bool {
+        let code = map.code.likely().iter();
+        code.map(|code| comparable(code))
+            .any(|code| self.code(code))
     }
 }
 
@@ -87,52 +137,19 @@ fn paths(roots: &HashSet<PathBuf>) -> impl Iterator<Item = &Path> {
 }
 
 impl Registry {
-    pub(super) fn note_removal(&mut self, off: &TakenOff) -> RemovalId {
-        let mut vaults_after = self.vaults.clone();
-        off.vaults(paths(&self.vaults)).apply(&mut vaults_after);
-        // What is still chosen in a picked folder stays.
-        let chosen = off
-            .staying
-            .iter()
-            .filter(|folder| folder.by == ListedBy::Choice);
-        let chosen = chosen.map(|folder| comparable(&folder.place));
-        vaults_after.extend(
-            chosen
-                .filter(|place| covers(paths(&self.vaults), place))
-                .map(Path::to_path_buf),
-        );
-        let mut code_after = self.sources.clone();
-        off.sources(paths(&self.sources)).apply(&mut code_after);
-        let mut removal = Removal {
+    pub(super) fn note_removal(&mut self, took: Took, staying: &[ListedFolder]) -> RemovalId {
+        let maps = staying.iter().filter(|map| took.code_of(map));
+        let maps_without_code = maps.map(|map| comparable(&map.place).to_path_buf());
+        let removal = Removal {
             id: self.removals.next,
-            left: off.places_left().collect(),
-            vaults_after,
-            code_after,
-            own: self.container.clone(),
-            maps_without_code: HashSet::new(),
+            maps_without_code: maps_without_code.collect(),
+            took,
         };
-        let before = || paths(&self.vaults).chain(paths(&self.sources));
-        let lost = |code: &PathBuf| covers(before(), code) && removal.took_code(code);
-        let maps = off
-            .staying
-            .iter()
-            .filter(|map| map.code.likely().iter().any(lost));
-        let maps = maps
-            .map(|map| comparable(&map.place).to_path_buf())
-            .collect();
-        removal.maps_without_code = maps;
         self.note(removal)
     }
 
     pub(super) fn note_removal_of_everything(&mut self) -> RemovalId {
-        self.note(Removal {
-            id: self.removals.next,
-            left: HashSet::new(),
-            vaults_after: HashSet::new(),
-            code_after: HashSet::new(),
-            own: None,
-            maps_without_code: HashSet::new(),
-        })
+        self.note_removal(Took::Everything, &[])
     }
 
     fn note(&mut self, removal: Removal) -> RemovalId {
@@ -203,9 +220,9 @@ impl FoldersInUse {
             let removals = registry.removals.stand.iter().rev();
             let mut since = removals.take_while(|removal| removal.id >= self.since.0);
             since.any(|removal| {
-                removal.took_vault(&self.vault)
+                removal.took.vault(&self.vault)
                     || removal.maps_without_code.contains(&self.vault)
-                    || self.code.iter().any(|code| removal.took_code(code))
+                    || self.code.iter().any(|code| removal.took.code(code))
             })
         })
     }

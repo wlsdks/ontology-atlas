@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::fmt::Write;
 use std::path::Path;
 
-use agent_programs::{ModeNews, OpensIn, PROGRAMS, Program, RunningTurn};
+use agent_programs::{Mark, ModeNews, OpensIn, PLAIN_AGENTS, PROGRAMS, Program, RunningTurn};
 use serde_json::{Value, json};
 
 const GENERATED: &str = "src/shared/contract/agent-programs.ts";
@@ -37,6 +37,7 @@ fn broken(program: &Program) -> Vec<&'static str> {
         ![
             program.id,
             program.name,
+            program.tool,
             program.provider,
             program.command,
             program.asking_mode,
@@ -75,6 +76,10 @@ fn row(program: &Program) -> Value {
         "askingMode": program.asking_mode,
         "opensInAskingMode": program.opens_in == OpensIn::AskingMode,
         "tellsModeChangesFirst": program.mode_news == ModeNews::BeforeTheAnswer,
+        "tool": program.tool,
+        "hasItsMark": program.mark == Mark::ItsMakers,
+        "taskPicksAccount": program.task_picks_account,
+        "asksToTrustHooks": program.asks_to_trust_hooks,
         "asksInARunningTurn": program.running_turn == RunningTurn::AsksFromNowOn,
     })
 }
@@ -87,6 +92,13 @@ fn page_table() -> String {
     );
     for program in &PROGRAMS {
         writeln!(table, "  {},", row(program)).expect("a String takes it");
+    }
+    table.push_str(
+        "] as const;\n\n/** The agents Atlas only starts in a terminal. */\nexport const PLAIN_AGENTS = [\n",
+    );
+    for agent in &PLAIN_AGENTS {
+        let named = json!({ "id": agent.id, "name": agent.name });
+        writeln!(table, "  {named},").expect("a String takes it");
     }
     table.push_str("] as const;\n");
     table

@@ -12,9 +12,9 @@ const MINUTE = 60_000;
 const [works] = FIVE.slice(0, 1).map(inAtlas);
 const NARROW = { width: 1040, height: 720 };
 
-interface World { agentsHere?: string[]; task?: (now: number) => Partial<StartedTask>; told?: (now: number) => Partial<ToldByAgent> }
+interface World { agentsHere?: string[]; hasCodex?: boolean; task?: (now: number) => Partial<StartedTask>; told?: (now: number) => Partial<ToldByAgent> }
 
-async function open(page: Page, { agentsHere, task, told }: World, size = { width: 1728, height: 1085 }) {
+async function open(page: Page, { agentsHere, hasCodex, task, told }: World, size = { width: 1728, height: 1085 }) {
   const now = Date.now();
   const world = monitorWorld(now, []);
   const given = taskOf(now, works!);
@@ -26,7 +26,8 @@ async function open(page: Page, { agentsHere, task, told }: World, size = { widt
     terminals: given.terminals.map((terminal) => ({ ...terminal, told: { state: null, since: null, drewAt: now - 3 * MINUTE, ...told?.(now) } })),
     ...task?.(now),
   };
-  await openWorkStatus(page, world.rows, world.activity, { system: "macos", ...size, sessions: world.sessions, tasks: [changed], agentsHere });
+  const tasks = [{ ...changed, program: changed.otherAgent!.id }];
+  await openWorkStatus(page, world.rows, world.activity, { system: "macos", ...size, sessions: world.sessions, tasks, agentsHere, hasCodex });
 }
 
 const agent = (page: Page) => page.getByTestId("new-worktree-agent");
@@ -41,12 +42,12 @@ test.describe("A task for another agent", () => {
   failOnConsoleNoise();
 
   test("tells those that tell from those to look at, and starts the one that was picked", async ({ page }) => {
-    await open(page, { agentsHere: ["copilot", "opencode"] });
+    await open(page, { agentsHere: ["copilot", "opencode"], hasCodex: true });
     await pickAgent(page);
     const group = page.getByRole("radiogroup", { name: "Agent" });
     const order = await group.innerText();
     const at = (words: string) => order.indexOf(words);
-    expect([at("Tell you when they end or ask"), at("GitHub Copilot"), at("You look whether they ended or ask"), at("OpenCode")].every((place, i, all) => place >= 0 && (i === 0 || place > all[i - 1]!)), order).toBe(true);
+    expect([at("Tell you when they end or ask"), at("Codex"), at("GitHub Copilot"), at("You look whether they ended or ask"), at("OpenCode")].every((place, i, all) => place >= 0 && (i === 0 || place > all[i - 1]!)), order).toBe(true);
     await expect(group.getByText("Antigravity"), "one that is not here is no choice").toHaveCount(0);
 
     await group.locator('[data-agent="opencode"]').click();

@@ -13,6 +13,7 @@ export const taskOf = (nowMs: number, sample: SampleSession, patch: Partial<Star
   const id = sample.branch.replaceAll("/", "-");
   return {
     id,
+    program: "claude",
     session: `session-of-${id}`,
     repository: REPO_ROOT,
     title: sample.name,

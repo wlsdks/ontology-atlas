@@ -29,7 +29,7 @@ session-signals = { path = "../session-signals" }
 tokio = { version = "1.53.3", features = ["rt", "sync", "time"] }
 
 [dev-dependencies]
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 tokio = { version = "1.53.3", features = ["test-util"] }
 
 [lints]

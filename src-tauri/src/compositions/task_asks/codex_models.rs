@@ -2,11 +2,14 @@
 
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 use std::time::Duration;
 
-use agent_programs::CODEX_ASKED_BY;
 use agent_programs::codex_models::{Answers, OfferedModels, questions};
+use agent_programs::{CODEX_ASKED_BY, Codex};
+use agent_talk::program::{AgentProgram as _, ModelName, TalkProgram};
 use machine_calls::command_output::run_asked;
+use started_work::{NamesModels, StartedWork};
 
 /// The person's startup files and one look at their account take a second or three. A conversation begins without
 /// the answer after this.
@@ -28,6 +31,30 @@ pub(crate) fn models_of(
         log::warn!("Codex did not say which models it has: {why:?}");
     }
     answers.offered()
+}
+
+/// The model a task begins with where the person's settings name one that their account lacks.
+pub(crate) struct ModelsOfTasks<F>(F);
+
+impl<F> ModelsOfTasks<F>
+where
+    F: Fn(&Path) -> Option<OfferedModels> + Send + Sync + 'static,
+{
+    /// `offered` asks the person's Codex in a folder.
+    pub(crate) fn stand_by(work: &StartedWork, offered: F) {
+        work.name_models_with(Arc::new(Self(offered)));
+    }
+}
+
+impl<F: Fn(&Path) -> Option<OfferedModels> + Send + Sync> NamesModels for ModelsOfTasks<F> {
+    fn in_place_of_theirs(&self, program: &dyn TalkProgram, folder: &Path) -> Option<ModelName> {
+        if program.command() != Codex.command() {
+            return None;
+        }
+        let offered = (self.0)(folder)?;
+        let named = offered.named.as_deref()?;
+        ModelName::read(&offered.in_place_of(named)?.id)
+    }
 }
 
 #[cfg(all(test, unix))]

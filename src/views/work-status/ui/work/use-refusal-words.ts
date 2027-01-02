@@ -2,9 +2,11 @@ import { useTranslations } from 'use-intl';
 
 import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import type { RulesUnusable, StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { USUAL_AGENT } from '@/shared/lib/started-work/task-agents';
 import { homeShort } from '@/shared/lib/work-status/home-short';
 
 import type { Refusal } from '../../model/work/start-boxes';
+import { useTaskAgentName } from '@/widgets/work-monitor';
 import { doorOf, type AgentsDoor } from './AgentsLink';
 
 const PLACE_KEY = { notGranted: 'notGranted', folderUnfinished: 'unfinished', folderUnknown: 'unknown', folderReplaced: 'replaced' } as const;
@@ -14,9 +16,10 @@ const SAID_OF_PLACE: ReadonlySet<Refusal['is']> = new Set(['notGranted', 'notIts
 export const isAboutPlace = ({ is }: Refusal): boolean => SAID_OF_PLACE.has(is);
 
 /** Why the account of Claude Code let nothing start. What it has no words for is a check that did not succeed. */
-function useAccountRefusalWords(): (why: AccountRefusal, isTextKept: boolean) => string {
+function useAccountRefusalWords(): (why: AccountRefusal, isTextKept: boolean, program: string) => string {
+  const nameOfAgent = useTaskAgentName();
   const t = useTranslations('workStatus.taskAccount');
-  const reasonOf = (why: AccountRefusal) => {
+  const reasonOf = (why: AccountRefusal, program: string) => {
     switch (why.is) {
       case 'otherAccount':
         return t('otherAccount', { listed: why.listed ?? 'none', now: why.now ?? 'none' });
@@ -27,7 +30,7 @@ function useAccountRefusalWords(): (why: AccountRefusal, isTextKept: boolean) =>
       case 'tooOld':
         return t('tooOld');
       case 'noProgram':
-        return t('noProgram');
+        return t('noProgram', { program: nameOfAgent(program) });
       case 'noConversation':
         return t('noConversation');
       case 'folderGone':
@@ -38,7 +41,7 @@ function useAccountRefusalWords(): (why: AccountRefusal, isTextKept: boolean) =>
         return t('notChecked');
     }
   };
-  return (why, isTextKept) => (isTextKept ? t('both', { first: reasonOf(why), then: t('textKept') }) : reasonOf(why));
+  return (why, isTextKept, program) => (isTextKept ? t('both', { first: reasonOf(why, program), then: t('textKept') }) : reasonOf(why, program));
 }
 
 export interface AccountWords {
@@ -51,14 +54,14 @@ export interface AccountWords {
 export function useAccountWords(): (task: StartedTask) => AccountWords | null {
   const t = useTranslations('workStatus.taskAccount');
   const wordsOf = useAccountRefusalWords();
-  return ({ account, holdsMessage }) => {
+  return ({ account, holdsMessage, program }) => {
     if (account === null) return null;
     const lacks = (first: string) => ({ text: t('both', { first, then: t('goneKept') }), door: 'accounts' as const });
     if (!account.folderIsThere) return lacks(t('gone', { whose: 'other', name: account.name }));
     if (account.conversation === 'otherFolder') return lacks(t('noConversation'));
     if (account.check === null) return null;
     if (account.check.is === 'running') return { text: t('checking'), door: null };
-    return { text: wordsOf(account.check.why, holdsMessage), door: doorOf(account.check.why) };
+    return { text: wordsOf(account.check.why, holdsMessage, program), door: doorOf(account.check.why) };
   };
 }
 
@@ -73,8 +76,9 @@ export function useRulesRefusalWords(): (version: number, why: RulesUnusable) =>
   return (version, why) => why === 'copyChanged' ? t(why) : version === 0 ? t(why in OF_THE_COPY ? OF_THE_COPY[why as keyof typeof OF_THE_COPY] : 'listUnread') : t('layFailed', { number: version, reason: t(`reason.${why}`) });
 }
 
-/** Why nothing was started or changed, and what the person can do about it. */
-export function useRefusalWords(): (why: Refusal) => string {
+/** Why nothing was started or changed, and what the person can do about it. `of` is the program of the task it is about. */
+export function useRefusalWords(of: string = USUAL_AGENT.command): (why: Refusal) => string {
+  const program = useTaskAgentName()(of);
   const kept = useTranslations('settingsGathered.newTask');
   const t = useTranslations('workStatus.startWork');
   const accountWordsOf = useAccountRefusalWords();
@@ -94,10 +98,10 @@ export function useRefusalWords(): (why: Refusal) => string {
       case 'noTerminal':
         return t('fail.shell');
       case 'unknownProgramFile':
-        return t('fail.programFile', { file: homeShort(why.file) });
+        return t('fail.programFile', { file: homeShort(why.file), program });
       case 'account':
         // Of a task its row says it; this is the box, which says of its text itself.
-        return accountWordsOf(why.why, false);
+        return accountWordsOf(why.why, false, of);
       case 'rules':
         return rulesWordsOf(why.version, why.why);
       case 'notSupportedHere':
@@ -128,7 +132,7 @@ export function useRefusalWords(): (why: Refusal) => string {
       case 'holdsFiles':
       case 'lineStays':
       case 'notSaved':
-        return t(`fail.${why.is}`);
+        return t(`fail.${why.is}`, { program });
       default:
         return t('fail.other');
     }

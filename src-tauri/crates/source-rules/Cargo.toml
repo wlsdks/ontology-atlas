@@ -32,7 +32,7 @@ quote = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 # The planted crates Clippy judges.
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 
 [lints]
 workspace = true

@@ -27,6 +27,7 @@ export const plannedStart: Extract<StartPreview, { is: 'would' }> = {
 
 export const startedTask: StartedTask = {
   id: '3f1c9d1e-0f55-4d3c-9a3b-0d6c5e0a7b11',
+  program: 'claude',
   session: '9a5b6c0e-4a0b-4f0e-8d53-2f6a1f0c7e42',
   repository: '/code/shop',
   title: 'fix login',

@@ -134,6 +134,30 @@ fn nothing_is_held_back_and_every_write_is_of_its_request() {
 }
 
 #[test]
+fn the_calls_of_codex_are_read_as_its_own_and_those_of_an_unknown_agent_as_nobodys() {
+    let (root, desk) = shop();
+    let shop = root.join("shop");
+    let watch = WatchesTasks { desk };
+    let may_write = |agent: &str, tool: &str, given: Value| {
+        let judge = watch.of_task(Uuid::new_v4(), agent, &shop);
+        let given = input(given);
+        let judged = judge.judge(&call("1", tool, &given), TurnLimit::Follows);
+        judged.may_write
+    };
+    let patch =
+        json!({ "command": "*** Begin Patch\n*** Update File: a.md\n@@\n-a\n+b\n*** End Patch" });
+    let write = json!({ "file_path": shop.join("a.md"), "content": "b\n" });
+    let of_codex = may_write("codex", "apply_patch", patch.clone());
+    assert!(
+        matches!(&of_codex, MayWrite::Files(files) if files.len() == 1),
+        "{of_codex:?}"
+    );
+    for (tool, input) in [("apply_patch", patch), ("Write", write)] {
+        assert_eq!(may_write("made-up", tool, input), MayWrite::WhatNobodyTells);
+    }
+}
+
+#[test]
 fn what_the_person_writes_while_they_are_asked_is_never_the_agents() {
     let (root, desk) = shop();
     let shop = root.join("shop");

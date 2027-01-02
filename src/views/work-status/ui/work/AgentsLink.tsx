@@ -11,9 +11,9 @@ import { Link } from '@/shared/ui/routing/link';
 export type AgentsDoor = 'accounts' | 'setUp';
 export const doorOf = (why: AccountRefusal): AgentsDoor => (why.is === 'noProgram' ? 'setUp' : 'accounts');
 
-export function AgentsLink({ door }: { door: AgentsDoor }) {
+export function AgentsLink({ door, runtime = CLAUDE_RUNTIME }: { door: AgentsDoor; /** The agent that is to be set up. */ runtime?: string }) {
   const t = useTranslations('workStatus');
   const className = buttonVariants({ size: 'xs', variant: 'outline', className: 'flex-none' });
   if (door === 'accounts') return <Link to="/$locale/agents/" data-testid="work-accounts" className={className}>{t('taskAccount.manage')}</Link>;
-  return <Link {...AGENTS_CHAT_ADDRESS} onClick={() => selectOnAgentsPage(CLAUDE_RUNTIME)} data-testid="work-set-up-agent" className={className}>{t('taskAccount.setUp')}</Link>;
+  return <Link {...AGENTS_CHAT_ADDRESS} onClick={() => selectOnAgentsPage(runtime)} data-testid="work-set-up-agent" className={className}>{t('taskAccount.setUp')}</Link>;
 }

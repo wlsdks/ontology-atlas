@@ -49,6 +49,7 @@ fn a_file_is_hashed_by_either_form_of_its_name() {
 #[cfg(unix)]
 #[test]
 fn a_backslash_in_a_name_is_a_letter_and_never_a_folder() {
+    tempfile::allow_names_windows_cannot_have();
     let folder = crate::test_folder::TestFolder::canonical("backslash-name");
     fs::create_dir_all(folder.join("sources/x")).unwrap();
     let vault = folder.join("");

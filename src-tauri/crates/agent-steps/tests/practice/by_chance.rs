@@ -12,9 +12,11 @@ use std::sync::mpsc::channel;
 use std::thread::{scope, sleep, spawn};
 use std::time::{Duration, Instant};
 
-use agent_steps::{AnswerKey, CallWrites, Parted, StepId, WatchedTalk};
+use agent_steps::{AnswerKey, CallWrites, Parted, StepId, WatchedTalk, WriterMark};
 
-use crate::stand_in::{Dice, Practice, beside_the_look, nothing_goes_on_beside, now, sh};
+use crate::stand_in::{
+    Dice, Practice, beside_the_look, is_marked, nothing_goes_on_beside, nothing_is_marked, now, sh,
+};
 
 /// Where the person writes: a file of the commit, one Git shows, ones it ignores by name and by folder, one
 /// of a repository inside, and one Git was told to look past.
@@ -40,9 +42,9 @@ const COMMANDS: [&str; 44] = [
     "cp F copy-N.txt",
     "cp F b.txt",
     "mv F moved-N.txt",
-    // A known gap: an ignored file that takes the place of another counts as what the agent wrote there, as old
+    // A known gap: a file that Git does not show and that takes the place of another counts as what the agent wrote there, as old
     // times do not tell it from `cp -p`. The spec of the undo names it as open.
-    "[ -e b.txt ] && git check-ignore -q F || mv F b.txt",
+    "[ -e b.txt ] && { git check-ignore -q F || [ -e \"$(dirname F)/.git\" -a $(dirname F) != . ]; } || mv F b.txt",
     "mv $(ls moved-*.txt | head -1) moved-N.txt",
     "mv $(ls moved-*.txt | head -1) F",
     "mv F F.moved; mv F.moved F",
@@ -435,6 +437,19 @@ impl Round {
                 if self.dice.below(2) == 0 {
                     self.person_writes_beside(&call);
                 }
+                return;
+            }
+            // The person saves in an editor while it runs, once it has written.
+            7 => {
+                self.does(name, script);
+                let place = *self.dice.one_of(self.places);
+                let (file, saves) = self.saves(place);
+                self.does("person, in an editor", &saves);
+                let mark = [WriterMark::Of(vec![2]), WriterMark::Nobodys];
+                let mark = self.dice.one_of(&mark).clone();
+                is_marked(&self.practice.shop().join(file), mark);
+                agent.ended(&call.id);
+                nothing_is_marked();
                 return;
             }
             _ => self.does(name, script),

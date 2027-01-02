@@ -11,7 +11,7 @@ routes: [/work-status]
 **Work** answers, for one Git repository in the installed app: which agent
 needs me, what is each one doing and in which files, what keeps this computer
 busy, and what is not merged yet. It is also where a person
-hands a task to Claude Code or to another agent.
+hands a task to Claude Code, to Codex or to another agent.
 
 It has been Work since 2026-12-25 on a codebase folder's rail (`g w`), and was
 Monitor, Running, Agents and Workshop before; the route and the code keep the
@@ -37,13 +37,18 @@ on the right, under
   already: who does it, on which branch, and at which place of the map. What was written stays on leaving Work, on
   opening a task and on coming back. **New task** at the head of the list, `⌘N` and **+** lead back to the sentence.
 - **Who does it.** Claude Code on one of its accounts, each with how much of the five hours and the week is used where
-  Atlas knows it, or **Terminal only**. The account picked is for this task alone; without a pick the one new tasks of
+  Atlas knows it, another agent the person has in their terminal, which today is Codex, or **Terminal only**. The account picked is for this task alone; without a pick the one new tasks of
   the project open on is taken, and Atlas never changes it by itself. Where that one left the list the choice says
-  **Choose account**, and Start waits until one is picked. Codex starts in the terminal, not as a task. Where
-  Claude Code is not installed the choice says **Install an agent** and leads to Agents.
-- **Another agent does it.** The same list holds GitHub Copilot, OpenCode (from version 2) and Antigravity where the usual folders of programs have them,
+  **Choose account**, and Start waits until one is picked. Where Claude Code is
+  not installed the choice says **Install an agent** and leads to Agents; where a Codex is here and nobody picked yet, Codex stands chosen.
+- **A task of Codex.** It opens the Codex the person installed, under their own sign-in and settings, and the next new
+  task stands on it too. Atlas offers it no account, model or saved rules. An agent that was picked and is not found stays picked, and the note says so: the words never go to another provider by themselves. Only where nobody picked yet and Claude Code is missing does a Codex that is here stand in. Continue is refused while a Codex that Atlas did not open runs in the task's folder, since Codex keeps no list of the conversations it has open. The first time, Codex asks in its terminal
+  whether to trust Atlas's hooks; the choice says so before the press. Until they are trusted Atlas learns neither its
+  questions nor its end, and the terminal says so. Its name stands in words with a plain mark. Atlas never reads its
+  sign-in, and passes nothing that skips a question or its sandbox.
+- **Another agent does it.** The same list holds Codex, GitHub Copilot, OpenCode (from version 2) and Antigravity where the usual folders of programs have them,
   in two groups: agents that tell when they end or ask, and agents a person has to look at. **Other agents** finds the rest
-  by name. One of the three that is not here shows its maker's install command; a press runs it in the project's terminal
+  by name. Codex that is not here leads to Agents; one of the other three shows its maker's install command; a press runs it in the project's terminal
   below, and once it is there the task is set to it. Every other one says why Atlas does not start it: its terms may forbid
   it, were not read, or nobody has built it yet; **Terminal only** is the way left. The agent is started as its maker ships it and stays the
   task's for good. Its terminal is the stage; Atlas reads only what the agent reports of itself there, so the row says at

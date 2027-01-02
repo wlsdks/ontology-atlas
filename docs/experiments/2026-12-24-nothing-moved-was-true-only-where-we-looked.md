@@ -1,5 +1,5 @@
 ---
-title: "Nothing moved, but only where we looked"
+title: Two comparisons of old and new code found no difference, and both times there was one
 doc_type: experiment
 status: historical
 area: gate
@@ -44,110 +44,122 @@ links:
   - docs/experiments/2026-12-22-asking-what-a-plan-takes-for-granted.md
 ---
 
-# Nothing moved, but only where we looked
+# Two comparisons of old and new code found no difference, and both times there was one
 
-## Question
+## In short
 
-We made two pieces of code faster and compared each with its old version. Both
-times we wrote "the same as before", and both times that was wrong. What did the comparisons
-leave out? One compared 59,842 places and none of them was in a folder that
-had just been opened. The other had none of the odd inputs where the two
-versions differ.
+We made two pieces of code faster and compared each with its old version. Both times we found no difference and said
+so, and both times that was wrong. Our app draws the contents of a folder as a map. One comparison covered 59,842
+places on such maps, none of them in a folder that had just been opened. In another folder, looked at right after
+opening, 247 of 390 items had moved. The other comparison covered 2,400 file names, none of the odd kind that the new
+code got wrong.
 
-## Why it mattered
+Both faults were repaired before a release. We looked at these two because they had failed, so we do not know how
+often such claims are wrong.
 
-"Same answers, only faster" is the claim that lets a change through with a
-light review. If it is false, a person sees a map that has moved, or text that
-should have stayed hidden.
+## Why we asked
 
-## Method
+"Same answers, only faster" is the sentence that gets a change through with a light review. If it is false, a person
+sees a map that has moved, or text that should have stayed hidden.
 
-Each comparison ran the old and the new code on made-up input and counted the
-answers that differed. We read back, in the working session's transcript, what
-each one covered, how the error came out and what the second comparison did.
+Ontology Atlas, a desktop app in which people and AI agents keep one map of a codebase, had one change of each kind.
+One made it faster to save a map. The other made it faster to decide which text must not be shown.
 
-**Environment:** one 18-core Mac, shared with other work. Load was not sampled
-for these comparisons; they count answers, not time. The base commit is the
-old version of the map code.
+## How we tested
 
-## Results
+Each comparison had run the old and the new code on made-up input and counted the answers that differed. We went back
+to the record of the working session and read three things: what each comparison had covered, how the error came out,
+and what the second comparison did differently.
 
-**Case 1: where things stand on a map.** A change made saving faster (100
-projects, each given a new domain: 623 to 90 ms). The comparison built 60
-made-up folders, opened each one and saved it three times. It wrote down
-places only after a save. All 59,842 were the same, and `4ef32cab65` said
-that every place was the one the old code found.
+**Environment.** A Mac with an Apple M5 Pro (18 cores, 64 GB), macOS 27.3, shared with other work. We did not sample
+the load, since these comparisons count answers and not time. The old version of the map code is commit f3ddaa6636.
 
-About ten minutes later a test about names failed on a folder of 30 projects.
-Comparing the opened folder before and after the change showed that 247 of its
-390 concepts had moved. The cause was a tie. When two places cost the same,
-the first one wins, and the change had altered which came first.
+## What we found
 
-**Case 2: which text must stay hidden.** The app does not show text that came
-from a secret file, also when it was moved to another file. A faster way to
-follow that in the Git® history gave the same answer as the old way for 2,400
-file names, from six made-up histories and four ranges of our own.
+### The map was compared after saving, never after opening
 
-A reviewer, only by reading, suspected a gap: a name that Git does not find
-again when it is handed back. The builder then generated histories at random.
+The app works out where each item stands on the map. The change made that faster when a map is saved. With 100
+projects that each got a new area, it went from 623 to 90 ms.
 
-| Comparison | Compared | Worse than the old code |
+The comparison built 60 made-up folders, opened each one and saved it three times. It noted the places only after a
+save. All 59,842 were the same, and the commit (4ef32cab65) said that every place was the one the old code found.
+
+About ten minutes later a test about names failed on a folder of 30 projects. We opened that folder with the old and
+the new code and compared where its 390 items stood. All of them should have been where they were before, and 247 had
+moved.
+
+The data shows the cause, which was a tie. When two places cost the same, the code takes the first, and the change had
+altered which one came first.
+
+### The hidden text was compared without the odd names
+
+The app does not show text that came from a secret file, even after someone moved that text to another file. To know
+where a text came from, it follows renames through the Git® history. A faster way of doing so gave the same answers as
+the old way for 2,400 file names, from six made-up histories and four stretches of our own.
+
+A reviewer suspected a gap just by reading the code. Git can report a file name and then not find it when the name is
+handed back. That happens, for example, where macOS joins a letter and its accent that the name keeps apart. Git then
+says nothing, and the new code took that for "no secret". The agent that had written the change then generated
+histories at random, and 22 names came out that the old code hid and the new code showed.
+
+### The second comparison of each
+
+The last column counts places that had moved, or names that the old code hid and the new code showed:
+
+| Comparison | What was compared | Worse than the old code |
 |---|---|---|
 | Map, first | 59,842 places, all after a save | 0 |
-| Map, the folder of 30 projects | 390 concepts, just opened | 247 moved |
-| Map, after the fix | 314,649 places, 113,284 of them just opened | 0 |
-| Guard, first | 2,400 names | 0 |
-| Guard, 400 random histories | 2,884 names | 22 shown that the old code hid |
-| Guard, after the fix, 4,000 new histories | 28,843 names | 0 |
+| Map, after the repair | 314,649 places, 113,284 of them just opened | 0 |
+| Hidden text, first | 2,400 names | 0 |
+| Hidden text, 400 random histories | 2,884 names | 22 |
+| Hidden text, after the repair, 4,000 new histories | 28,843 names | 0 |
 
-The last guard run hid 82 names more than the old code did. In the last map
-run the largest difference was about 0.00000000002 map units: rounding.
-
-The first map comparison also had at most 14 projects in a folder. The second
-had up to 41 in the random folders and 1,000 in the regular ones.
+After the repair, the new code for hidden text is stricter than the old in places: it hid 82 more names. On the map,
+the largest difference left was about 0.00000000002 map units, which is rounding.
 
 ## What we changed
 
-- `36521e3a0d` restores the order of equal places, with a test for the tie,
-  and says in its message that the earlier one was wrong.
-- `6c3812357a` sends the two odd cases through the old, slow way. A small
-  fixed set of histories now compares both ways in a test.
-- `e332308b35` corrects the note that claimed 2,400 equal answers.
+- 36521e3a0d brings back the old order of places that cost the same, and adds a test for the tie. Its message says
+  that the earlier one was wrong.
+- 6c3812357a sends two odd cases through the old, slow way: a name that Git does not find again, and a history of
+  which some text is missing from the computer. A small fixed set of histories now compares both ways in a test.
+- e332308b35 corrects the note that claimed 2,400 equal answers.
 
-We wrote no new general rule. From these two cases we believe that a proof of
-"nothing changed" should name:
+We made no general rule. From these two cases we believe that a claim of "nothing changed" should say:
 
-1. **Every way in.** Here: opening and saving.
-2. **The count for each way.** A line "opened: 0" would have shown the gap.
-3. **Ties.** Any "take the best" has them, and order decides.
-4. **Sizes on both sides of a limit,** not only small ones.
-5. **Ugly input:** odd names, missing data. Random input reached what six
-   made-up histories did not.
+1. Every way into the code. Here they were opening and saving.
+2. How many cases each way got. A line "opened: 0" would have shown the gap.
+3. What happens in a tie. Any code that takes the best of several has ties, and then order decides.
+4. Which sizes were tried, on both sides of a limit and not only small ones.
+5. Which ugly input was tried, such as odd names and missing data. Random input reached what six made-up histories did
+   not.
 
-## What it does not show
+## What this does not show
 
-- **That the new versions are right.** They match the old ones on this input.
-  An old mistake stays.
-- **That nothing else differs.** Random folders and histories follow our
-  generator, and the builder wrote it.
-- **Whether the first map comparison would have caught the fault** had it also
-  written down the opened folders. Its largest had 14 projects, not 30. Not tried.
-- **How often such claims are wrong.** We looked at two because they had
-  failed, not at all of them.
+- The new versions are not shown to be right. They match the old ones on this input, and an old mistake stays.
+- Other differences may remain. Random folders and histories hold only what our generator makes, and the agent that
+  wrote the change also wrote the generator.
+- We do not know how often such claims are wrong. We looked at two because they had failed.
+- We did not try whether the first map comparison would have caught the fault if it had also noted the opened folders.
+  Its largest folder had 14 projects, and the one that failed had 30.
 
-Both faults were found before the branches landed, so no released version had
-them.
+## Details
+
+The second map comparison also used larger folders, with up to 41 projects in the random ones and 1,000 in the regular
+ones.
 
 ## Sources
 
-- Bodies of `4ef32cab65`, `36521e3a0d`, `44c1253605`, `6c3812357a` and
-  `e332308b35`.
-- The working session's transcript: both comparison programs with their
-  output, the reviewer's report, the failing test and its time.
-- The saved outputs of the map comparisons, counted again by a script for the
-  opened and saved places.
+- The messages of commits 4ef32cab65, 36521e3a0d, 44c1253605, 6c3812357a and e332308b35.
+- The record of the working session: both comparison programs with their output, the reviewer's report, and the
+  failing test with its time. It is not public.
+- The saved output of the map comparisons. A script counted the opened and the saved places in it again.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
+
+This post describes our code and our ways of working as they were on 2026-12-24, except where it names a later day.
 
 Text CC BY 4.0; code MIT.
 Git® is a trademark of its owner.
+
+Reworded (2027-01-02): the first version is in the repository's history.

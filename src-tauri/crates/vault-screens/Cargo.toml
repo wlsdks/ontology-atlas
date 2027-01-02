@@ -65,7 +65,7 @@ answer-format = { path = "../answer-format" }
 project-source = { path = "../project-source" }
 # The headers of a planted answer; the copy `model-calls` sends with.
 reqwest = { version = "0.13.3", default-features = false }
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 shown-changes = { path = "../shown-changes", features = ["test-hooks"] }
 test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }

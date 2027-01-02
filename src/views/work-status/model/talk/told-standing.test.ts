@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, TaskTerminal, ToldByAgent } from '@/shared/lib/started-work/started-work-link';
 
-import { isOfOtherAgent, toldStanding } from './told-standing';
+import { toldStanding } from './told-standing';
 
 const NOW = 1_000_000_000;
 const MINUTE = 60_000;
@@ -47,9 +47,6 @@ it('tells a program that closed at once from one that closed without a word of i
   expect(toldStanding(given({ state: 'done', since: 5 }, { agent: LEFT }), NOW)).toEqual({ is: 'done', atMs: 5 });
 });
 
-it('says nothing of Claude Code, and leaves the row to it where the other agent is gone', () => {
+it('says nothing of an agent Atlas has a recording of', () => {
   expect(toldStanding(given({ state: 'done', since: 5 }, { otherAgent: null }), NOW)).toBeNull();
-  expect(isOfOtherAgent(given({}), true)).toBe(true);
-  expect(isOfOtherAgent(given({}, { terminals: [] }), true)).toBe(false);
-  expect(isOfOtherAgent(given({}, { terminals: [] }), false)).toBe(true);
 });

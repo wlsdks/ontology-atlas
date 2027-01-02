@@ -11,7 +11,7 @@ import { asksSinceDone, type RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import type { LeftInRow } from '../../model/work/left-to-do';
 import { canGoOn } from '../../model/work/task-terminals';
-import { isAnsweredUnseen, pageAsks, runsElsewhere, TurningGlyph, useAge, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
+import { isAnsweredUnseen, pageAsks, runsElsewhere, TaskAgentMark, TurningGlyph, useAge, waitsForPerson, type WorkRow, WorkAgentMark } from '@/widgets/work-monitor';
 import { useAskQuestion } from '../ask/ask-words';
 import type { ListRow } from '@/widgets/work-monitor';
 import { useRowWords } from './came/use-came-words';
@@ -22,9 +22,7 @@ import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
 import { Stem, type StemPlace } from './list/Stem';
 import { isUnseen as isUnseenEnd } from './list/rests/rest-of-row';
-import { isOfOtherAgent } from '../../model/talk/told-standing';
 import { askedCommandOf, glyphOf, isAtRest, saysLeft } from './row-line';
-import { TaskAgentMark } from './other-agent/TaskAgentMark';
 import { TaskState, type TaskSpell } from './TaskState';
 import { useAgeAt, useRoundAgeAt } from './use-age-at';
 import { useRename } from './use-rename';
@@ -158,7 +156,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
         <span className={cn('col-start-2 -col-end-1 min-w-0', offersGoOn && 'group-focus-within/row:pr-14 group-hover/row:pr-14')}>
           {rename.refused ? <span role="alert" className="block text-label leading-label text-[color:var(--color-text-primary)]">{rename.refused}</span> : isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-1.5">
-              {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <TaskAgentMark task={task && isOfOtherAgent(task, runsElsewhere(task, session)) ? task : null} seen={session?.agent.tool} />}
+              {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : task ? <TaskAgentMark program={task.program} /> : <WorkAgentMark tool={session?.agent.tool ?? 'claudeCode'} />}
               {agentName === null ? null : <span data-testid="work-row-agent" title={agentName} className={isAgentNameSeen ? 'max-w-20 flex-none truncate text-label leading-label text-[color:var(--color-text-secondary)]' : 'sr-only'}>{agentName}</span>}
               <span className="min-w-0 flex-1">{leftWords !== null && !isRemoving && !isNotDeleted && !stayedListed ? <CameState says={leftWords} isRed={false} isStrong={chosen || isUnread} isForYou={unsentNotes !== null} /> : cameWords !== null && !isRemoving && !isNotDeleted ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at' || isCheckFailed} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} isRemoving={isRemoving} stayedListed={stayedListed} isNotDeleted={isNotDeleted} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
               {leftWords === null && (glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}

@@ -10,6 +10,7 @@ import type { StartedTask, StartedWorkLink } from '@/shared/lib/started-work/sta
 import { invokeOf } from '@/tests/helpers/fake-operations';
 import { branchLike, refsWith } from '@/tests/helpers/repository-refs';
 
+import { withProgram } from '@/shared/lib/started-work/with-program.fixture';
 import en from '../../../../../../messages/en.json';
 import { boxOf, NEW_TASK } from '../../../model/work/start-boxes';
 import { workDesk } from '../desk';
@@ -30,6 +31,8 @@ vi.mock('@/shared/lib/git/repository/refs', () => ({
 vi.mock('@/entities/vault-session', async (original) => ({ ...(await original<object>()), useLocalVaultState: () => ({ handle: null }) }));
 const accounts = vi.hoisted(() => ({ list: null as unknown }));
 vi.mock('./use-start-accounts', () => ({ useStartAccounts: () => accounts.list ?? { accounts: [], opensOn: null } }));
+const found = vi.hoisted(() => ({ agents: [] as { id: string; cliPath: string | null; cliInApp: boolean }[] }));
+vi.mock('../use-agent-runtimes', async (original) => ({ ...(await original<object>()), useAgentRuntimes: () => found.agents }));
 // The map's places have their own tests.
 vi.mock('../start-place', () => ({ PlaceChoice: () => null, PlaceMeeting: () => null }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
@@ -43,7 +46,7 @@ vi.mock('../desk', async () => {
   return { workDesk: createWorkDesk({ folders: quietFolders, link: calls, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn(), onEnter: vi.fn(), onReport: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }) as never, end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => `box-${Math.random()}`, asksReport: () => true, writesTicket: () => true }) };
 });
 
-const words = en.workStatus.startWork;
+const words = withProgram(en.workStatus.startWork);
 const at = (n: number) => String(n).padStart(40, '0');
 const HELD = '/code/shop-worktrees/fix-login';
 
@@ -65,11 +68,12 @@ beforeEach(async () => {
     }),
   });
   await workDesk.refresh();
-  workDesk.editBox(NEW_TASK, { text: '', branch: null, goesOnWith: null, opensTerminalOnly: false, model: null, rules: null, preview: null, refusal: null });
+  workDesk.editBox(NEW_TASK, { text: '', branch: null, goesOnWith: null, opensTerminalOnly: false, agent: 'claude', account: null, model: null, rules: null, preview: null, refusal: null });
 });
 afterEach(() => {
   native.isApp = false;
   accounts.list = null;
+  found.agents = [];
   cleanup();
   localStorage.clear();
 });
@@ -575,4 +579,71 @@ it('says of a folder without Git that it has none, and not that a repository wen
   expect(await screen.findByText(en.workStatus.notRepository.replace('{folder}', 'notes'))).toBeVisible();
   expect(screen.queryByText(words.start.lead), 'no branch can be promised here').toBeNull();
   expect(screen.queryByText(en.workStatus.startWork.fail.noRepository)).toBeNull();
+});
+
+const CODEX = { id: 'codex-acp', cliPath: '/opt/homebrew/bin/codex', cliInApp: false };
+const TWO_ACCOUNTS = { accounts: [{ id: 'terminal', name: null, canOpen: true, limits: [] }, { id: 'work', name: 'Work', canOpen: true, limits: [] }], opensOn: 'terminal' };
+const openAgents = () => fireEvent.click(screen.getByTestId('new-worktree-agent'));
+const pickCodex = () => {
+  openAgents();
+  expect(screen.getByTestId('new-worktree-hooks-note'), 'before it is picked').toHaveTextContent(words.start.hooksFirst);
+  fireEvent.click(screen.getByTestId('new-worktree-other-agent'));
+};
+
+it('gives a task to Codex, with nothing of Claude Code beside it, and the next task too', async () => {
+  found.agents = [CODEX];
+  accounts.list = TWO_ACCOUNTS;
+  const { field, onClose } = await draw();
+  act(() => workDesk.editBox(NEW_TASK, { account: 'work', model: 'opus' }));
+  write(field, 'fix login');
+  pickCodex();
+  expect(screen.getByTestId('new-worktree-agent')).toHaveTextContent('Codex');
+  await planned();
+  fireEvent.click(button());
+  await waitFor(() => expect(start).toHaveBeenCalledOnce());
+  expect(requestOf().agent).toBe('codex');
+  expect([requestOf().account, requestOf().model, requestOf().rules]).toEqual([undefined, undefined, undefined]);
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(boxOf({}, NEW_TASK).agent, 'the next box').toBe('codex');
+});
+
+it('shows no choice of an agent that the terminal does not find', async () => {
+  found.agents = [{ ...CODEX, cliPath: null }, { ...CODEX, cliInApp: true }];
+  await draw();
+  openAgents();
+  expect(screen.queryByTestId('new-worktree-other-agent')).toBeNull();
+});
+
+it('gives the words to nobody else where the agent that was picked is not found', async () => {
+  act(() => workDesk.editBox(NEW_TASK, { agent: 'codex' }));
+  accounts.list = TWO_ACCOUNTS;
+  link.calls = { start, preview: vi.fn(async () => ({ ...plannedStart, agentMissing: true })) };
+  const { field } = await draw();
+  write(field, 'fix login');
+  await waitFor(() => expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(withProgram(en.workStatus.startWork.agentMissing, 'Codex')));
+  openAgents();
+  expect(screen.getAllByTestId('new-worktree-account'), 'the others can be picked').toHaveLength(2);
+  fireEvent.click(button());
+  await waitFor(() => expect(start).toHaveBeenCalledOnce());
+  expect(requestOf().agent).toBe('codex');
+});
+
+it('stays on a Claude Code that was picked and is gone, beside a Codex that is here', async () => {
+  localStorage.setItem('ontology-atlas:task-agent:v1', 'claude');
+  found.agents = [CODEX];
+  link.calls = { start, preview: vi.fn(async () => ({ ...plannedStart, agentMissing: true })) };
+  const { field } = await draw();
+  write(field, 'fix login');
+  await waitFor(() => expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.agentMissing));
+});
+
+it('goes to Codex by itself where it is the one agent here', async () => {
+  found.agents = [CODEX];
+  link.calls = { start, preview: vi.fn(async ({ agent }: { agent?: string }) => ({ ...plannedStart, agentMissing: agent !== 'codex' })) as never };
+  const { field } = await draw();
+  write(field, 'fix login');
+  await waitFor(() => expect(screen.getByTestId('new-worktree-agent')).toHaveTextContent('Codex'));
+  await waitFor(() => expect(screen.queryByTestId('new-worktree-note')?.textContent ?? '').not.toContain('not found'));
+  openAgents();
+  expect(screen.getByTestId('new-worktree-other-agent')).toHaveAttribute('aria-checked', 'true');
 });

@@ -3,13 +3,12 @@ import { Check, ChevronRight, Search, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { UsedLimit } from '@/features/agent-accounts';
-import type { AgentOfATask } from '@/shared/contract/new-tasks';
 import { cn } from '@/shared/lib/cn';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
-import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
-import { OtherAgentMark } from '@/shared/ui/marks/service-marks/other-agent-mark';
-import { menuRow, menuRule } from '@/shared/ui/surfaces/menu-surface';
+import { menuRow, menuRowNote, menuRule } from '@/shared/ui/surfaces/menu-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { agentOf, type TaskAgent, USUAL_AGENT } from '@/shared/lib/started-work/task-agents';
+import { TaskAgentMark, useTaskAgentName } from '@/widgets/work-monitor';
 
 import { AgentsLink } from '../../AgentsLink';
 import type { StartAccount } from '../use-start-accounts';
@@ -17,14 +16,21 @@ import type { StartAccount } from '../use-start-accounts';
 export const TERMINAL = 'terminal';
 const rowOf = (isChosen: boolean) => menuRow('app', { className: cn('min-h-10 hover:bg-[color:var(--color-overlay-2)]', isChosen && 'bg-[color:var(--color-overlay-3)] hover:bg-[color:var(--color-overlay-3)]') });
 const ROW = rowOf(false);
+/** No account has such an id. */
+export const idOfAgent = (agent: TaskAgent) => `agent:${agent}`;
+
+export interface AgentHere {
+  agent: TaskAgent;
+  tellsByItself: boolean;
+}
 
 export interface AgentRowsProps {
   /** Claude Code by account; empty where it is not on this computer. */
   accounts: readonly StartAccount[];
   accountName: (account: StartAccount) => string | null;
   /** The other ones on this computer. */
-  agents: readonly AgentOfATask[];
-  /** An account's or an agent's id, or `TERMINAL`. */
+  agents: readonly AgentHere[];
+  /** An account's id, `idOfAgent` of another agent, or `TERMINAL`. */
   chosen: string | null;
   onChoose: (id: string) => void;
   onPress: () => void;
@@ -39,10 +45,10 @@ export interface AgentRowsProps {
 export function AgentRows({ accounts, accountName, agents, chosen, onChoose, onPress, otherCount, onFind, startsAt }: AgentRowsProps) {
   const t = useTranslations('workStatus.startWork');
   const words = useTranslations('workStatus.otherAgents');
-  const tool = useTranslations('workStatus.tool');
+  const nameOfAgent = useTaskAgentName();
   const telling = agents.filter(({ tellsByItself }) => tellsByItself);
   const silent = agents.filter(({ tellsByItself }) => !tellsByItself);
-  const ids = [...accounts.filter(({ canOpen }) => canOpen), ...telling, ...silent].map(({ id }): string => id).concat(TERMINAL);
+  const ids = [...accounts.filter(({ canOpen }) => canOpen).map(({ id }) => id), ...[...telling, ...silent].map(({ agent }) => idOfAgent(agent)), TERMINAL];
   const group = useRovingRadioGroup<string | null>({ value: chosen, values: ids, onChange: (id) => id !== null && onChoose(id) });
   const find = useRef<HTMLButtonElement>(null);
   const rows = useRef<HTMLDivElement>(null);
@@ -61,26 +67,32 @@ export function AgentRows({ accounts, accountName, agents, chosen, onChoose, onP
     };
   };
   const mark = (id: string) => (id === chosen ? <Check size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-primary)]!" /> : <span aria-hidden className="size-3.5 flex-none" />);
-  const other = ({ id, name }: AgentOfATask) => (
-    <button key={id} type="button" data-testid="new-worktree-other-agent" data-agent={id} {...radio(id)} className={rowOf(id === chosen)}>
-      <OtherAgentMark id={id} size="control" />
-      <span className="min-w-0 flex-1 truncate">{name}</span>
-      {mark(id)}
-    </button>
-  );
+  const other = ({ agent }: AgentHere) => {
+    const id = idOfAgent(agent);
+    return (
+      <button key={id} type="button" data-testid="new-worktree-other-agent" data-agent={agent} {...radio(id)} className={rowOf(id === chosen)}>
+        <TaskAgentMark program={agent} size="control" />
+        <span className="grid min-w-0 flex-1">
+          <span className="truncate">{nameOfAgent(agent)}</span>
+          {agentOf(agent)?.asksToTrustHooks ? <span data-testid="new-worktree-hooks-note" className={menuRowNote('app')}>{t('start.hooksFirst')}</span> : null}
+        </span>
+        {mark(id)}
+      </button>
+    );
+  };
   return (
     <div ref={rows} {...group.groupProps} aria-label={t('agent')}>
       <GroupHeading>{words('tells')}</GroupHeading>
-      {accounts.length === 0 ? <div className="flex min-h-10 items-center justify-between gap-3 px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t('agentMissing')}<AgentsLink door="setUp" /></div> : null}
+      {accounts.length === 0 ? <div className="flex min-h-10 items-center justify-between gap-3 px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t('agentMissing', { program: nameOfAgent(USUAL_AGENT.command) })}<AgentsLink door="setUp" /></div> : null}
       {accounts.map((account) => {
         const name = accountName(account);
         return (
           <button key={account.id} type="button" data-testid="new-worktree-account" data-account={account.id} {...(account.canOpen ? radio(account.id) : { role: 'radio', 'aria-checked': false, disabled: true })} className={rowOf(account.id === chosen)}>
-            <AgentMark tool="claudeCode" size="control" />
+            <TaskAgentMark program={USUAL_AGENT.command} size="control" />
             {/* The name is what a person chooses by, so the usage goes under it before it is cut. */}
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
               <span title={name ?? undefined} className="mr-auto flex min-w-0 max-w-full items-baseline gap-1.5">
-                <span className="flex-none">{tool('claudeCode')}</span>
+                <span className="flex-none">{nameOfAgent(USUAL_AGENT.command)}</span>
                 {name === null ? null : <span className="truncate text-[color:var(--color-text-tertiary)]">{name}</span>}
               </span>
               <span className="flex flex-none items-center gap-3">{account.limits.map((limit) => <PlanBar key={limit.window} limit={limit} />)}</span>

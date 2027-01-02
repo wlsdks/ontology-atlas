@@ -23,6 +23,7 @@ use terminal_host::Question;
 use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 
+mod another_agent;
 mod coming_back;
 mod cut_off;
 mod ends;
@@ -92,6 +93,7 @@ fn base_line(read: &dyn Fn(&[&str]) -> Option<String>) -> Option<crate::git::Bas
 
 const SETTINGS: Settings = Settings {
     program: &agent_programs::ClaudeCode,
+    others: &[&agent_programs::Codex, &agent_programs::MadeUp],
     other_agents: &agent_programs::PLAIN_AGENTS,
     is_granted: |_| true,
     environment: || std::env::vars_os().collect(),

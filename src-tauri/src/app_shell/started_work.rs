@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use act_door::Turns;
 use agent_accounts::{AccountId, Accounts};
-use agent_programs::plain_agent;
+use agent_programs::{Tool, plain_agent};
 use agent_talk::program::ModelName;
 use atlas_contract::Text;
 use serde::Serialize;
@@ -48,6 +48,7 @@ pub(crate) async fn started_work_preview(
     place: Option<ChosenPlace>,
     goes_on_with: Option<Text<1024>>,
     opens_terminal_only: Option<bool>,
+    agent: Option<Tool>,
     other_agent: Option<Text<64>>,
 ) -> Result<Preview, String> {
     let opens = opens(opens_terminal_only, other_agent.as_ref())?;
@@ -60,6 +61,7 @@ pub(crate) async fn started_work_preview(
             place,
             goes_on_with,
             opens,
+            program: agent.map(Tool::talks),
             ..ForThisTask::default()
         };
         Ok(work.preview(repository, &message, branch.as_deref(), &own, report))
@@ -71,8 +73,8 @@ pub(crate) async fn started_work_preview(
 /// `started_work_list` holds a row for it. `task` is the id of the box it was typed in. Without an
 /// `account` the task opens on the project's. `asks_report` says that the box showed the preview's
 /// `reportRequest`. `ticket` is the one written or taken for the work; without it, none is.
-/// `goes_on_with` is a branch that is there, by its full name. With `other_agent`, an id of
-/// `new_task_agents`, the account, the model and the rules are nobody's.
+/// `goes_on_with` is a branch that is there, by its full name. Without an `agent` it is Atlas's own choice.
+/// With `other_agent`, an id of `new_task_agents`, the account, the model and the rules are nobody's.
 #[tauri::command]
 #[expect(clippy::too_many_arguments, reason = "each is one the page names")]
 pub(crate) async fn started_work_start(
@@ -88,6 +90,7 @@ pub(crate) async fn started_work_start(
     place: Option<ChosenPlace>,
     goes_on_with: Option<Text<1024>>,
     opens_terminal_only: Option<bool>,
+    agent: Option<Tool>,
     other_agent: Option<Text<64>>,
     model: Option<Text<200>>,
     rules: Option<ChosenRules>,
@@ -102,9 +105,11 @@ pub(crate) async fn started_work_start(
             None => None,
         };
         let repository = PathBuf::from(repository_path);
+        let program = agent.map(Tool::talks);
+        let has_accounts = program.is_none_or(|one| one.account_variable().is_some());
         let account = account.map_or_else(
             || {
-                if opens != Opens::Agent {
+                if !has_accounts || opens != Opens::Agent {
                     return Ok(AccountId::Terminal);
                 }
                 let own = Accounts::of_the_app().of_a_new_task(&repository)?;
@@ -129,6 +134,7 @@ pub(crate) async fn started_work_start(
                 place,
                 goes_on_with,
                 opens,
+                program,
                 model,
                 rules,
             },
@@ -204,7 +210,12 @@ pub(crate) async fn started_work_continue(
         let conversation = work.conversation_to_go_on_with(task);
         let runs_elsewhere = |session: Uuid| {
             let running = crate::work_status::running::Running::of(&app);
-            crate::agent_sessions::runs_now(&running, &session.to_string())
+            match work.runs_unlisted_in(task) {
+                Some((command, folder)) => {
+                    crate::agent_sessions::stands_in_now(&running, command, &folder)
+                }
+                None => crate::agent_sessions::runs_now(&running, &session.to_string()),
+            }
         };
         if conversation.is_some_and(runs_elsewhere) {
             let why = Refusal::RunsElsewhere;

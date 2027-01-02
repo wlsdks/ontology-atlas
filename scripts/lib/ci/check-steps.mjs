@@ -116,6 +116,9 @@ export function stepTier(command, { recentFailures = new Set() } = {}) {
 /** Whether a step waits for one of the computer's heavy slots, outside the watch that ends a silent step. */
 export const takesHeavySlot = (command) => stepTier(command) === 3 || RUST_TESTS.test(command);
 
+/** Steps with no compiler that still keep a third of the cores busy: three sessions' contract tests at once used all 18. */
+export const usesManyCores = (command) => /\bvitest\b|^pnpm test:contracts\b|\bnode --test\b/.test(command);
+
 /** Clippy and the tests of the crates a change touches: slow, yet the proof its author needs first. */
 const CRATE_PROOF = /\bcargo (?:clippy|test)\b|\bpnpm rust:test\b/;
 /** Below the slow tier, but a sweep of the whole tree or of the built MCP program. */
