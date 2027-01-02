@@ -273,7 +273,7 @@ localisation pass, as `pnpm messages:coverage` reports.
 | `rules.waitForNotice.body` | written on Keep | To wait for a build, a test run or CI, start one command in the background that ends when the work ends, and go on when its notice arrives. Do not sleep and check again across many turns: each turn re-reads the whole conversation. |
 | `rules.takeTurns.name` | written on Keep | Take turns on heavy commands |
 | `rules.takeTurns.description` | written on Keep | Do not start a whole-repository build or test while another session runs one |
-| `rules.takeTurns.body` | written on Keep | Before a build, a full test run or a type check of the whole repository, check whether this Mac is busy: if the 1-minute load from `uptime` is above the number of cores, run only the checks your change needs, or wait. When the repository's scripts take a shared lock, run heavy commands through it. |
+| `rules.takeTurns.body` | written on Keep | Before a build, a full test run or a type check of the whole repository, check whether this Mac is busy: if the 1-minute load from `uptime` is above the number of cores, run only the checks your change needs, or wait. When the repository's scripts take a shared lock, run heavy commands through it. Hold the lock only while the command builds, and give it back before the tests run, so that no other session waits for your tests. |
 
 No existing key changes.
 
@@ -408,3 +408,6 @@ first). No new read (reverse: Later 4 or 8 under a record).
   (`FIGURE_RULE`); one kept from an earlier rule is counted again at the next check, so a
   starting point is never set against weeks counted another way.
 - 2026-12-19: status set to historical. Slice 1 and Later 8 built 2026-12-12 with review fixes; the rest is named as Later.
+- 2027-01-02: `rules.takeTurns.body` says to hold the lock only while the command builds. Held to the
+  end of the tests, it made every other session of this repository wait
+  (`docs/improvements/checks/only-the-build-takes-a-turn.md`).
