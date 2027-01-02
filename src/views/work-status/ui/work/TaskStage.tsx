@@ -13,6 +13,7 @@ import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 import { isOpen, stageTerminalOf } from '../../model/work/task-terminals';
 import { isLeftOut, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { wordsOfEnded } from '../../model/talk/talk-place';
+import { programStartedBy, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import { agentOf } from '@/shared/lib/started-work/task-agents';
 import { agentTerminalOf, hasEnded, pageAsks, runsAgent, StateGlyph, TaskAnswer, useTaskAnswer, useTaskAgentName } from '@/widgets/work-monitor';
 import { AgentsLink } from './AgentsLink';
@@ -133,7 +134,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const lost = hasEnded(task) || isFolderAway(task) ? lostPlaceOf(task) : null;
   const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
   const account = hasEnded(task) && !lost && !isElsewhere ? accountWords(task) : null;
-  const isSaid = refusal !== null && ((lost !== null && isAboutPlace(refusal)) || (account !== null && (refusal.is === 'account' || account.door === null)) || (refusal.is === 'rules' && task.rules?.refused != null));
+  const isSaid = refusal !== null && ((lost !== null && isAboutPlace(refusal)) || (account !== null && (refusal.is === 'account' || account.door === null)) || (refusal.is === 'rules' && task.rules?.refused != null) || (refusal.is === 'runsElsewhere' && isElsewhere));
   const refused = refusal === null || isSaid ? null : wordsOf(refusal);
   const mayHaveTalk = agent === null && task.phase.is === 'ready' && lost === null && !isElsewhere && !task.holdsMessage && task.fromEarlierRun !== 'noAgentOpened';
   const earlier = useEarlierTalk(mayHaveTalk ? task.id : null);
@@ -232,7 +233,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
           {leftBefore}
           {earlier.is === 'reads' ? <div data-testid="work-earlier-reads" aria-busy className="flex-1" /> : (
             <SilentSuspense>
-              <Conversation is="earlier" of={earlier.of} folder={task.folder} talk={earlier.talk} name={`${name}, ${program}`} rests={rests} nowMs={nowMs}>
+              <Conversation is="earlier" program={programStartedBy(task.program)} of={earlier.of} folder={task.folder} talk={earlier.talk} name={`${name}, ${program}`} rests={rests} nowMs={nowMs}>
                 <RestingRow text={refused ?? account?.text ?? unusableRules ?? (isWordsLeft ? endedWords : t('rests'))} lines={words}>{goesOn}</RestingRow>
               </Conversation>
             </SilentSuspense>
@@ -269,7 +270,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
       {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust && agentTalk.offer !== 'both' ? <StageStrip testId="work-trust" text={facts?.asksToTrustHooks ? ofTalk('firstHooks', { program }) : agentTalk.offer === 'first' ? ofTalk('first') : t('trust')} /> : null}
       {agentTalk.offer === 'off' ? <HooksOffStrip task={task} /> : null}
-      <AgentTerminal task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${program}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} isAskedInTerminal={isAskedInTerminal} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} record={record} rests={rests} beginning={isAnswered || ended ? null : <BeginningTask task={task} says={t('agentOpens', { program })} />} nowMs={nowMs} />
+      <AgentTerminal program={programStartedBy(task.program)} task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${program}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} isAskedInTerminal={isAskedInTerminal} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} record={record} rests={rests} beginning={isAnswered || ended ? null : <BeginningTask task={task} says={t('agentOpens', { program })} />} nowMs={nowMs} />
       {facts?.taskPicksAccount && agentTalk.place === 'terminal' && !ended ? <SignInStrip key={agent.id} account={task.account} terminal={agent.id} talk={agentTalk.talk} onFocusTerminal={() => desk.terminal(agent.id).focus()} /> : null}
       {agentTalk.place === 'terminal' ? <PassedStrip talk={agentTalk.talk} hasEnded={ended} onOpenTask={onOpenTask} /> : null}
       {isRestSaid ? null : refused ? <StageStrip testId="work-refused" text={refused} /> : null}
@@ -313,6 +314,7 @@ function OwnTerminal({ task, name, refused, desk, onLeave, file }: Pick<TaskStag
 }
 
 interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsReadAtMs' | 'onLeave' | 'file' | 'filePath' | 'focusFile' | 'agentTalk' | 'record' | 'isAskedInTerminal' | 'nowMs'> {
+  program: TalkProgramId;
   task: string;
   folder: string;
   id: string;
@@ -325,7 +327,7 @@ interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsRe
 }
 
 /** The agent's terminal, and over it its conversation, or over its top what the agent asks or the changed file that is open. */
-function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, record, isAskedInTerminal, rests, beginning, nowMs }: AgentTerminalProps) {
+function AgentTerminal({ program, task, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, record, isAskedInTerminal, rests, beginning, nowMs }: AgentTerminalProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   /** Of the card over it: how far the terminal moves down for it, and where the card ends. */
   const [{ shift, end }, setCover] = useState({ shift: 0, end: 0 });
@@ -383,7 +385,7 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
           <SilentSuspense>
             {/* A file or a subagent's record over it takes it off the screen too. */}
             <WordsOnShow value={record === null}>
-              <Conversation is="task" of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} saidIn={agentTalk.resumes?.saidIn} isAskedInTerminal={isAskedInTerminal} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} rests={rests} nowMs={nowMs} />
+              <Conversation is="task" program={program} of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} saidIn={agentTalk.resumes?.saidIn} isAskedInTerminal={isAskedInTerminal} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} rests={rests} nowMs={nowMs} />
             </WordsOnShow>
           </SilentSuspense>
         </>

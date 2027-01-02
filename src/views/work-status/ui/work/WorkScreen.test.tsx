@@ -60,7 +60,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (or
 // The map's places have their own tests.
 vi.mock('./start-place', () => ({ PlaceChoice: () => null, PlaceMeeting: () => null }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
-const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null as RowStanding | null, hears: 'unread' as Hearing }));
+const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null as RowStanding | null, hears: 'unread' as Hearing, whyNot: 'folderGone' as 'folderGone' | 'runsElsewhere' }));
 vi.mock('./use-task-ends', () => ({ useTaskEnds: () => ({ ends: heard.ends, settle: async () => true }) }));
 vi.mock('./talk/use-agent-talk', async (original) => {
   const { useAgentTalk, ...others } = await original<typeof import('./talk/use-agent-talk')>();
@@ -75,7 +75,7 @@ vi.mock('./desk', async () => {
     list: async () => ({ is: 'done', value: listed }),
     lost: async () => ({ is: 'done', value: unreadLines }),
     rename: async (_task: string, name: string) => (name.length > 80 ? { is: 'refused', why: { is: 'tooLong', most: 80, count: name.length } } : { is: 'done', value: null }),
-    continueTask: async () => ({ is: 'refused', why: { is: 'folderGone' } }),
+    continueTask: async () => ({ is: 'refused', why: { is: heard.whyNot } }),
     takeOff: async () => ({ is: 'refused', why: { is: 'lineStays', reason: 'read-only' } }),
   });
   return { ...quietProjectDesk(() => focusOf.get('project')?.()), workDesk: createWorkDesk({ folders: quietFolders, link, open: (id) => ({ library: { cols: 1, rows: 1 }, grid: () => null, onGrid: () => () => undefined, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true, writesTicket: () => true }) };
@@ -89,6 +89,7 @@ afterEach(() => {
   unreadLines = BESIDE;
   disk.read = null;
   saved.rules = undefined;
+  heard.whyNot = 'folderGone';
   Object.assign(open, { projects: null, isOverAll: false });
   Object.assign(heard, { ends: new Map(), stands: null, hears: 'unread' });
 });
@@ -782,6 +783,19 @@ it.each([{ where: 'its page', terminals: [] }, { where: 'the strip under its las
   expect(screen.queryByTestId('work-refused')).toBeNull();
   await act(() => workDesk.forget('first'));
   expect(screen.getByTestId('work-refused')).toHaveTextContent(words.fail.lineStays);
+});
+
+it('says once that the agent runs elsewhere, also right after Continue was refused for it', async () => {
+  heard.whyNot = 'runsElsewhere';
+  listed = [{ ...kept, terminals: [{ ...startedTask.terminals[0]!, isRunning: false }] }];
+  await workDesk.refresh();
+  const at = (monitor: Monitor) => <IntlProvider locale="en" messages={en}><WorkScreen isWhereArrived monitor={monitor} notice={null} onChooseFolder={vi.fn()} /></IntlProvider>;
+  const { rerender } = render(at(monitorOf({})));
+  await act(() => workDesk.continueTask('first'));
+  expect(screen.getByTestId('work-refused')).toHaveTextContent(words.fail.runsElsewhere);
+  rerender(at(choosing(kept, { state: 'working' })));
+  expect(await screen.findByText(words.runsElsewhere)).toBeVisible();
+  expect(screen.queryByTestId('work-refused')).toBeNull();
 });
 
 it('puts Take off list forward only where the words tell to', async () => {
