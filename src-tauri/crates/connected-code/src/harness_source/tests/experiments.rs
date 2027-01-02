@@ -8,8 +8,8 @@ fn declared(date: &str, body: &str) -> String {
     format!("---\ntitle: T\ndoc_type: experiment\ndate: {date}\n---\n\n{body}\n")
 }
 
-fn root_of(f: &Fixture) -> PathBuf {
-    authorized_source_root(&f.vault_arg(), "project").unwrap()
+fn root_of(f: &Fixture) -> CodeFolder {
+    opened(&f.vault_arg(), "project").unwrap()
 }
 
 fn files(answer: &ExperimentRecords) -> Vec<&str> {
@@ -17,7 +17,6 @@ fn files(answer: &ExperimentRecords) -> Vec<&str> {
 }
 
 /// Criterion 2: the contract's fixture folder, read from disk.
-#[cfg(unix)]
 #[test]
 fn reads_the_contract_fixture_folder() {
     let f = Fixture::new();
@@ -76,7 +75,6 @@ fn reads_the_contract_fixture_folder() {
 
 /// Criterion 3: links out of the root, to a file Atlas does not read, a subfolder and a file too
 /// large to read. No planted text comes back, and the large one is named.
-#[cfg(unix)]
 #[test]
 fn no_link_subfolder_or_large_file_gives_its_text() {
     let f = Fixture::new();
@@ -141,7 +139,6 @@ fn no_link_subfolder_or_large_file_gives_its_text() {
 }
 
 /// Criterion 3: `docs/experiments`, or `docs`, as a link to a folder outside the repository.
-#[cfg(unix)]
 #[test]
 fn a_linked_folder_is_no_experiments_folder() {
     for linked in ["docs/experiments", "docs"] {
@@ -199,7 +196,6 @@ fn no_folder_is_an_empty_answer_and_an_unreadable_one_fails() {
 
 /// Criterion 5: this repository's own posts. The expected sets come from the files, so a new post
 /// does not break it; the floors stop an empty or wrong folder passing as empty equals empty.
-#[cfg(unix)]
 #[test]
 fn reads_this_repositorys_experiment_posts() {
     let root = confined_files::verbatim::canonicalize(
@@ -232,7 +228,7 @@ fn reads_this_repositorys_experiment_posts() {
     assert!(posts.len() >= 9, "{posts:?}");
     assert!(followed.len() >= 3, "{followed:?}");
 
-    let answer = read_experiment_records(&root).unwrap();
+    let answer = read_experiment_records(&CodeFolder::open(&root).unwrap()).unwrap();
     assert!(answer.not_read.is_empty(), "{:?}", answer.not_read);
     assert_eq!(answer.more_not_read, 0);
     let mut read: Vec<String> = answer.records.iter().map(|r| r.file.clone()).collect();

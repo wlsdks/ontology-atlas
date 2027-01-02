@@ -5,56 +5,83 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use agent_file_scan::experiments::{ExperimentRecords, ExperimentText};
 use agent_file_scan::{
-    AgentFileScan, AgentFileSource, EntryKind, FolderEntry, Refusal, ScanProgress, SourceText,
-    scan_agent_files as scan,
+    AgentFileScan, AgentFileSource, EntryKind, FolderEntry, Refusal, ScanProgress, SkipReason,
+    SourceText, scan_agent_files as scan,
 };
 use tauri::ipc::Channel;
 
 use connected_code::harness_source::{
-    authorized_source_root, list_directory, opened_source_root, own_folder_root, path_exists,
-    read_experiment_records, read_experiment_text, read_text,
+    CodeFolder, SourceEntryKind, authorized_source_root, list_directory, opened_source_root,
+    own_folder_root, path_exists, read_experiment_records, read_experiment_text, read_text,
 };
 
-// Windows refuses every harness read (`harness-unsupported-platform`), so the scan is tested on Unix.
 #[cfg(test)]
-#[cfg(unix)]
 mod tests;
 
-/// The repository a binding names, resolved once for the scan.
-struct Repository {
-    root: PathBuf,
+/// The repository a binding names, opened once for the scan.
+struct Repository<'a> {
+    folder: CodeFolder,
+    /// The step last told, and when: told again while a long one goes on, or the page would take a folder of
+    /// many files for one that gives no answer.
+    told: RefCell<(Option<ScanProgress>, Instant)>,
+    report: RefCell<&'a mut dyn FnMut(ScanProgress)>,
 }
 
-impl AgentFileSource for Repository {
+/// Well below the time after which the page says so (`HarnessNoAnswerYet.tsx`).
+const TOLD_AGAIN_AFTER: Duration = Duration::from_secs(2);
+
+impl Repository<'_> {
+    fn tell(&self, step: ScanProgress) {
+        *self.told.borrow_mut() = (Some(step), Instant::now());
+        (self.report.borrow_mut())(step);
+    }
+
+    /// The disk just answered.
+    fn heard(&self) {
+        let (step, at) = *self.told.borrow();
+        if let Some(step) = step.filter(|_| at.elapsed() > TOLD_AGAIN_AFTER) {
+            self.tell(step);
+        }
+    }
+}
+
+impl AgentFileSource for Repository<'_> {
     fn list(&self, path: &str) -> Result<Vec<FolderEntry>, Refusal> {
-        let entries = list_directory(&self.root, path).map_err(Refusal)?;
+        self.heard();
+        let entries = list_directory(&self.folder, path).map_err(Refusal)?;
         Ok(entries
             .into_iter()
             .map(|entry| FolderEntry {
                 name: entry.name,
-                kind: if entry.kind == "directory" {
-                    EntryKind::Directory
-                } else {
-                    EntryKind::File
+                kind: match entry.kind {
+                    SourceEntryKind::File => EntryKind::File,
+                    SourceEntryKind::Directory => EntryKind::Directory,
+                    SourceEntryKind::Link => EntryKind::LeftOut(SkipReason::Link),
+                    SourceEntryKind::InTheCloud => EntryKind::LeftOut(SkipReason::InTheCloud),
+                    SourceEntryKind::Unreadable => EntryKind::LeftOut(SkipReason::Unreadable),
                 },
             })
             .collect())
     }
 
     fn read(&self, path: &str) -> Result<SourceText, Refusal> {
-        let file = read_text(&self.root, path).map_err(Refusal)?;
+        self.heard();
+        let file = read_text(&self.folder, path).map_err(Refusal)?;
         Ok(SourceText {
             text: file.text,
             bytes: file.bytes,
         })
     }
 
-    fn exists(&self, path: &str) -> bool {
-        path_exists(&self.root, path).unwrap_or(false)
+    fn exists(&self, path: &str) -> Option<bool> {
+        self.heard();
+        path_exists(&self.folder, path).unwrap_or(Some(false))
     }
 }
 
@@ -92,11 +119,16 @@ fn scan_own_folder(
 fn scan_root(
     root: PathBuf,
     vault_path: &str,
-    report: impl FnMut(ScanProgress),
+    mut report: impl FnMut(ScanProgress),
 ) -> Result<AgentFileScan, String> {
     let excluded = folder_of_vault(&root, vault_path);
-    let repository = Repository { root };
-    scan(&repository, excluded.as_deref(), report).map_err(|refusal| refusal.0)
+    let repository = Repository {
+        folder: CodeFolder::open(&root)?,
+        told: RefCell::new((None, Instant::now())),
+        report: RefCell::new(&mut report),
+    };
+    let tell = |step| repository.tell(step);
+    scan(&repository, excluded.as_deref(), tell).map_err(|refusal| refusal.0)
 }
 
 /// [`scan_own_folder`] or [`scan_repository`], each step sent to `progress` as it finishes.
@@ -130,7 +162,7 @@ pub fn read_harness_experiments(
 ) -> Result<ExperimentRecords, String> {
     actor_kit::blocking::in_place(|| {
         let root = authorized_source_root(&vault_path, &project_slug)?;
-        read_experiment_records(&root)
+        read_experiment_records(&CodeFolder::open(&root)?)
     })
 }
 
@@ -144,6 +176,6 @@ pub fn read_harness_experiment_text(
 ) -> Result<ExperimentText, String> {
     actor_kit::blocking::in_place(|| {
         let root = authorized_source_root(&vault_path, &project_slug)?;
-        read_experiment_text(&root, &file)
+        read_experiment_text(&CodeFolder::open(&root)?, &file)
     })
 }

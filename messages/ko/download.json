@@ -69,7 +69,7 @@
       "rows": {
         "tasks": "Claude Code에게 일 맡기기, Claude Code·Codex와 대화",
         "screens": "{map}, {library}, {tickets}, {git}, MCP",
-        "code": "{changes}와 {map}에서 연결한 코드 폴더 읽기",
+        "code": "{architecture}, {changes}, {map}에서 연결한 코드 폴더 읽기",
         "accounts": "Claude 계정 여러 개, 구독 사용량",
         "browser": "{workStatus} › 브라우저 탭",
         "cleanup": "{workStatus} › 워크트리 정리",
@@ -84,6 +84,7 @@
         "signing": "서명"
       },
       "tasksWindows": "실제 에이전트로는 아직 시험 전",
+      "codeWindows": "실제 사용자 PC로는 아직 시험 전",
       "updatesMac": "앱이 알리고 설치",
       "updatesWindows": "알림 없음, 이 페이지에서 확인",
       "updatesLinux": "앱이 알림. AppImage는 스스로 교체, .deb와 .rpm은 명령 한 줄",

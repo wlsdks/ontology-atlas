@@ -312,7 +312,9 @@ pub fn inspect_project_source_continuity(
         }
         let head = run_source_git(&repo_root, &["rev-parse", "HEAD"])?;
         let revision = String::from_utf8_lossy(&head).trim().to_string();
-        let canonical = repo_root.to_string_lossy().to_string();
+        let canonical = confined_files::verbatim::as_recorded(&repo_root)
+            .to_string_lossy()
+            .into_owned();
         Ok(ProjectSourceContinuityInspection {
             source: ProjectSourceInspection {
                 root_path: canonical.clone(),

@@ -15,6 +15,12 @@ pub fn canonicalize(path: impl AsRef<Path>) -> io::Result<PathBuf> {
     std::fs::canonicalize(path)
 }
 
+/// `canonical` as [`crate::real_path`] spells the same place: what a connection records of a folder and
+/// takes its digest of, and what a person and another program are told.
+pub fn as_recorded(canonical: &Path) -> &Path {
+    dunce::simplified(canonical)
+}
+
 /// `path` as `canonicalize` spelled it while it was there: what Atlas keeps of a folder is named by
 /// that spelling, so a folder that is gone is still found by it.
 pub fn as_once_canonical(path: &Path) -> PathBuf {

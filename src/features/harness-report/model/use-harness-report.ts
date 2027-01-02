@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { harnessReportOf, type HarnessReport, type HarnessScanProgress } from '@/entities/agent-files';
+import { harnessReportOf, leavesGuidesOut, type HarnessReport, type HarnessScanProgress } from '@/entities/agent-files';
 import { codedFailure, failureCodeOf, failureDetailOf } from '@/shared/lib/failures/failure-code';
 import { useGitLook } from '@/shared/lib/open-vault/git-look';
 import type { ProjectSourceBindings } from '@/shared/lib/project-source/project-source-protocol';
@@ -29,10 +29,10 @@ export type HarnessReportState =
   | { status: 'failed'; sourceRoot: string; projectSlug: string; code: string | null; message: string };
 
 /**
- * The app's answers for a map with no connection that has no folder it may read: no project the
- * person opened, or a platform it reads none on. The way to connect a code folder stands there.
+ * The app's answer for a map with no connection that has no folder it may read, as no project was opened.
+ * The way to connect a code folder stands there.
  */
-const NOTHING_TO_READ: ReadonlySet<string> = new Set(['harness-no-opened-project', 'harness-unsupported-platform']);
+const NOTHING_TO_READ = 'harness-no-opened-project';
 
 interface HarnessReportSnapshot {
   handle: FileSystemDirectoryHandle;
@@ -105,11 +105,12 @@ export function useHarnessReport(
   /* The gate is computed in render and demotes the return value, avoiding a setState cascade. */
   const supported = !!handle && !!getTauriVaultRootPath(handle);
 
+  const rereadAfterLook = useRef<(() => void) | null>(null);
+  const seenLook = useRef(look);
+
   useEffect(() => {
     if (!supported || !handle) return;
     let cancelled = false;
-    /* Progress comes over its own channel, so its last message can land after the scan's answer. */
-    let answered = false;
     const commit = (state: HarnessReportState, scanned: string | null = null) => {
       if (cancelled) return;
       setSnapshot((held) => {
@@ -118,7 +119,9 @@ export function useHarnessReport(
         return { handle, slugKey, reloadNonce, state, scanned };
       });
     };
-    void (async () => {
+    const read = async () => {
+      /* Progress comes over its own channel, so its last message can land after the scan's answer. */
+      let answered = false;
       let sourceRoot = '';
       let projectSlug = '';
       try {
@@ -141,14 +144,14 @@ export function useHarnessReport(
         const scan = isOwnFolder ? await scanOwnAgentFiles(vaultRoot, onProgress) : await scanAgentFiles(vaultRoot, binding?.projectSlug ?? null, onProgress);
         answered = true;
         const report = harnessReportOf(scan);
-        if (isOwnFolder && report.analysis.records.length === 0) {
+        if (isOwnFolder && report.analysis.records.length === 0 && !leavesGuidesOut(report)) {
           commit({ status: 'no-source', goneProject: null });
           return;
         }
         commit({ status: 'ready', sourceRoot, projectSlug, isOwnFolder, report }, JSON.stringify([sourceRoot, projectSlug, scan]));
       } catch (error) {
         answered = true;
-        if (NOTHING_TO_READ.has(failureCodeOf(error) ?? '') && projectSlug === '') {
+        if (failureCodeOf(error) === NOTHING_TO_READ && projectSlug === '') {
           commit({ status: 'no-source', goneProject: null });
           return;
         }
@@ -160,11 +163,33 @@ export function useHarnessReport(
           message: failureDetailOf(error) ?? String(error),
         });
       }
-    })();
+    };
+    /* One scan at a time: on a slow disk every look would otherwise start another beside it. */
+    let isReading = false;
+    let isAskedAgain = false;
+    const reread = () => {
+      if (cancelled) return;
+      isAskedAgain = isReading;
+      if (isReading) return;
+      isReading = true;
+      void read().finally(() => {
+        isReading = false;
+        if (isAskedAgain) reread();
+      });
+    };
+    rereadAfterLook.current = reread;
+    reread();
     return () => {
       cancelled = true;
+      rereadAfterLook.current = null;
     };
-  }, [supported, handle, slugKey, reloadNonce, look]);
+  }, [supported, handle, slugKey, reloadNonce]);
+
+  useEffect(() => {
+    if (seenLook.current === look) return;
+    seenLook.current = look;
+    rereadAfterLook.current?.();
+  }, [look]);
 
   if (!supported || !handle) return { status: 'unsupported' };
   const matchesCurrentRequest =

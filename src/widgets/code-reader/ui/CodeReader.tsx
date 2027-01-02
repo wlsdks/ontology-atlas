@@ -183,7 +183,7 @@ export function CodeReader({
 
         <div className={`${refused ? "" : "flex-1 "}mx-[var(--map-panel-pad)] flex min-h-0 flex-col overflow-hidden rounded-chip border border-[color:var(--map-panel-divider)] bg-[color:var(--map-panel-recess-a35)]`}>
           {reader.status === "refused" && reader.refusal ? (
-            <Refusal state={reader.refusal} path={target.path} nextSteps={nextSteps} />
+            <Refusal state={reader.refusal} path={target.path} nextSteps={nextSteps} readAgain={reader.readAgain} />
           ) : reader.text ? (
             <CodeLines reader={reader} activeRange={activeRange} />
           ) : (
@@ -253,10 +253,15 @@ function TrustLine({
   );
 }
 
-function Refusal({ state, path, nextSteps }: { state: CodeReaderRefusalState; path: string; nextSteps: CodeReaderNextSteps }) {
+function Refusal({ state, path, nextSteps, readAgain }: {
+  state: CodeReaderRefusalState;
+  path: string;
+  nextSteps: CodeReaderNextSteps;
+  readAgain: () => void;
+}) {
   const t = useTranslations("codeReader");
   const sentence =
-    state === "otherSystem" ? t("state.otherSystem") : state === "tooLarge" ? t("state.tooLarge", { path, limit: LIMIT_LABEL }) : t(`state.${state}`, { path });
+    state === "tooLarge" ? t("state.tooLarge", { path, limit: LIMIT_LABEL }) : t(`state.${state}`, { path });
   const step =
     state === "gone" && nextSteps.askToFind
       ? { label: t("state.askToFind"), run: nextSteps.askToFind }
@@ -264,7 +269,9 @@ function Refusal({ state, path, nextSteps }: { state: CodeReaderRefusalState; pa
         ? { label: t("state.connect"), run: nextSteps.openCodeFolder }
         : state === "accessLost" && nextSteps.openCodeFolder
           ? { label: t("state.chooseAgain"), run: nextSteps.openCodeFolder }
-          : null;
+          : state === "inTheCloud" || state === "unreadable"
+            ? { label: t("state.readAgain"), run: readAgain }
+            : null;
   return (
     <div data-testid="code-reader-refusal" data-code-reader-refusal={state} className="m-auto flex max-w-[44ch] flex-col items-start gap-3 px-5 py-6">
       <p className="text-body text-[color:var(--map-panel-text-secondary)] [overflow-wrap:anywhere]">{sentence}</p>

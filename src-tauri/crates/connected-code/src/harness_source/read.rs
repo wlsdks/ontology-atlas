@@ -2,6 +2,8 @@ use std::fs;
 use std::io::Read;
 use std::path::Path;
 
+use super::Place;
+
 pub(super) const HARNESS_TEXT_MAX_BYTES: u64 = 4 * 1024 * 1024;
 
 pub(super) struct BoundedText {
@@ -16,7 +18,7 @@ fn io_failure(relative: &Path, error: &std::io::Error) -> String {
 // The file already passed the allowlist on its canonical path, so a link swapped in afterwards
 // fails here rather than being followed.
 #[cfg(unix)]
-pub(crate) fn open_no_follow(root: &Path, relative: &Path) -> Result<fs::File, String> {
+pub(super) fn open_no_follow(root: &Path, relative: &Path) -> Result<fs::File, String> {
     use confined_files::directory_handles::{Refusal, open_file_at};
 
     let changed = || "harness-path-changed".to_string();
@@ -36,12 +38,6 @@ pub(crate) fn open_no_follow(root: &Path, relative: &Path) -> Result<fs::File, S
     })
 }
 
-/// Without `openat` and `O_NOFOLLOW` a link swapped in after the check would be followed.
-#[cfg(not(unix))]
-pub(crate) fn open_no_follow(_root: &Path, _relative: &Path) -> Result<fs::File, String> {
-    Err("harness-unsupported-platform".into())
-}
-
 /// At most `max` bytes of a regular file, opened without following a link. A file over `max` gives
 /// back only its first `head_when_over` bytes and says so. The error never carries file content.
 pub(super) struct BoundedBytes {
@@ -52,12 +48,12 @@ pub(super) struct BoundedBytes {
 }
 
 pub(super) fn read_up_to(
-    root: &Path,
-    relative: &Path,
+    place: &Place,
     max: u64,
     head_when_over: u64,
 ) -> Result<BoundedBytes, String> {
-    let file = open_no_follow(root, relative)?;
+    let relative = place.relative();
+    let file = place.open()?;
     let metadata = file
         .metadata()
         .map_err(|error| io_failure(relative, &error))?;
@@ -107,8 +103,8 @@ pub(super) fn text_of(bytes: Vec<u8>) -> Result<String, String> {
 }
 
 /// The error never carries file content.
-pub(super) fn read_bounded_text(root: &Path, relative: &Path) -> Result<BoundedText, String> {
-    let read = read_up_to(root, relative, HARNESS_TEXT_MAX_BYTES, 0)?;
+pub(super) fn read_bounded_text(place: &Place) -> Result<BoundedText, String> {
+    let read = read_up_to(place, HARNESS_TEXT_MAX_BYTES, 0)?;
     if read.over {
         return Err("harness-file-too-large".into());
     }

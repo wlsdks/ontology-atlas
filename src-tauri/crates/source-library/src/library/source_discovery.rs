@@ -204,25 +204,29 @@ fn walk_roots(roots: &[DiscoveryRoot]) -> SourceDiscoveryReport {
 /// last segment, so an absolute path never reaches a screen.
 fn bound_roots(vault: &Path) -> Vec<DiscoveryRoot> {
     let mut seen = HashSet::new();
-    project_source::read_project_source_bindings(vault, crate::project_source::screen::is_gone)
-        .bindings
-        .into_iter()
-        .filter(|binding| seen.insert(binding.root_path.clone()))
-        .map(|binding| {
-            // `Path` splits on `\\` too, so a Windows path also yields only its last folder.
-            let folder = Path::new(&binding.root_path)
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned());
-            DiscoveryRoot {
-                label: folder
-                    .filter(|name| !name.is_empty())
-                    .unwrap_or(binding.project_slug),
-                root_path: binding.root_path,
-                skip_relative: Vec::new(),
-                open_folder: false,
-            }
-        })
-        .collect()
+    project_source::read_project_source_bindings(
+        vault,
+        granted_vault::may_look_at,
+        crate::project_source::screen::is_gone,
+    )
+    .bindings
+    .into_iter()
+    .filter(|binding| seen.insert(binding.root_path.clone()))
+    .map(|binding| {
+        // `Path` splits on `\\` too, so a Windows path also yields only its last folder.
+        let folder = Path::new(&binding.root_path)
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned());
+        DiscoveryRoot {
+            label: folder
+                .filter(|name| !name.is_empty())
+                .unwrap_or(binding.project_slug),
+            root_path: binding.root_path,
+            skip_relative: Vec::new(),
+            open_folder: false,
+        }
+    })
+    .collect()
 }
 
 /// Whether the vault already reads `relative` as a concept, an architecture profile or an agent's

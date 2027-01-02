@@ -636,6 +636,12 @@ describe('honest degradation', () => {
     expect(screen.getByTestId('harness-retry')).toBeInTheDocument();
   });
 
+  it('tells a folder that cannot be opened from one that is gone', async () => {
+    state.report = { status: 'failed', sourceRoot: 'Z:\\repo', projectSlug: 'shop', code: 'harness-source-unavailable', message: 'harness-source-unavailable' };
+    await mount();
+    expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent(koMessages.harness.failedUnavailable.replace('{path}', 'Z:\\repo'));
+  });
+
   it('names the opened folder where its own files could not be read', async () => {
     state.vaultPath = '/Users/probe/shop';
     state.report = { status: 'failed', sourceRoot: '', projectSlug: '', code: 'harness-read-failed', message: 'read' };
@@ -771,10 +777,42 @@ describe('honest degradation', () => {
     expect(screen.queryByTestId('harness-skipped')).toBeNull();
   });
 
-  it('names the platform when the app cannot read a connected folder on it', async () => {
-    state.report = { status: 'failed', sourceRoot: '/repo', code: 'harness-unsupported-platform', message: '.: harness-unsupported-platform' };
+  it('says why a file was left out on Windows', async () => {
+    const skipped: HarnessReport['skipped'] = [{ path: 'CLAUDE.md', reason: 'link' }, { path: '.claude/rules/a.md', reason: 'in-the-cloud' }];
+    state.report = { status: 'ready', sourceRoot: '/repo', report: { ...fakeReport(), skipped } };
     await mount();
-    expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent('macOS');
+    const { link, inTheCloud } = koMessages.harness.skipped.reason;
+    expect(screen.getByTestId('harness-skipped')).toHaveTextContent(`CLAUDE.md (${link}) · .claude/rules/a.md (${inTheCloud})`);
+  });
+
+  it('says the disk gives no answer where the folder is not known yet', async () => {
+    vi.useFakeTimers();
+    state.report = { status: 'loading', sourceRoot: '', projectSlug: '', progress: null };
+    await mount();
+    waitPastProgressThreshold();
+    act(() => {
+      vi.advanceTimersByTime(20_000);
+    });
+    expect(screen.getByTestId('harness-no-answer')).toHaveTextContent(koMessages.harness.noAnswerYet);
+  });
+
+  it('names a folder that gives no answer for twenty seconds and reads it again on a press', async () => {
+    vi.useFakeTimers();
+    state.report = { status: 'loading', sourceRoot: '/mnt/share/repo', projectSlug: 'shop', progress: null };
+    await mount();
+    waitPastProgressThreshold();
+    act(() => {
+      vi.advanceTimersByTime(19_900);
+    });
+    expect(screen.queryByTestId('harness-no-answer')).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(screen.getByTestId('harness-no-answer')).toHaveTextContent('/mnt/share/repo');
+    const before = state.reloadNonce;
+    fireEvent.click(screen.getByTestId('harness-no-answer-retry'));
+    expect(state.reloadNonce).toBe(before + 1);
+    expect(screen.queryByTestId('harness-no-answer')).toBeNull();
   });
 });
 
@@ -834,7 +872,7 @@ describe('the Experiments tab', () => {
   const list = (records: ExperimentRecord[], rest: Partial<ExperimentRecords> = {}): ExperimentRecords => ({
     records,
     notRead: [],
-    moreNotRead: 0,
+    moreNotRead: 0, inTheCloud: 0,
     ...rest,
   });
   const READ_AT = Date.UTC(2026, 11, 20, 9, 30);
@@ -878,6 +916,14 @@ describe('the Experiments tab', () => {
     expect(await screen.findByTestId('harness-experiments-skipped')).toHaveTextContent(
       `no-date.md (${koMessages.harnessExperiments.reason.noDate})`,
     );
+  });
+
+  it('says how many files there are only in the cloud, naming none', async () => {
+    connect();
+    window.history.replaceState(null, '', '/ko/architecture/?view=experiments');
+    state.experiments = { status: 'ready', list: list([], { inTheCloud: 2 }), readAtMs: READ_AT };
+    await mount();
+    expect(await screen.findByTestId('harness-experiments-skipped')).toHaveTextContent(koMessages.harnessExperiments.inTheCloud.replace('{count}', '2'));
   });
 
   it('lists newest first and keeps the Tested filter in the address', async () => {
@@ -995,7 +1041,7 @@ describe('the Experiments tab', () => {
     await mount();
     expect(screen.getAllByTestId('harness-experiments-row')).toHaveLength(1);
 
-    state.experiments = { status: 'failed', reason: 'Permission denied (os error 13)', held: { list: earlier, readAtMs: READ_AT } };
+    state.experiments = { status: 'failed', code: null, reason: 'Permission denied (os error 13)', held: { list: earlier, readAtMs: READ_AT } };
     fireEvent.click(screen.getByTestId('harness-overview-retry'));
     expect(await screen.findByTestId('harness-experiments-error-kept')).toHaveTextContent('Permission denied (os error 13)');
     expect(screen.getAllByTestId('harness-experiments-row')).toHaveLength(1);
@@ -1008,7 +1054,7 @@ describe('the Experiments tab', () => {
 
   it('names a first read that failed and offers reading it again', async () => {
     connect();
-    state.experiments = { status: 'failed', reason: 'Permission denied (os error 13)', held: null };
+    state.experiments = { status: 'failed', code: null, reason: 'Permission denied (os error 13)', held: null };
     window.history.replaceState(null, '', '/ko/architecture/?view=experiments');
     await mount();
     const failed = screen.getByTestId('harness-experiments-failed');

@@ -65,6 +65,17 @@ use std::time::Duration;
 use stop::GrayAreaStop as Stop;
 
 const MAX_FILES: usize = 2000;
+
+/// A check walks the code and hands what it read to the program in ways only Unix has. Asked first, so that
+/// nobody picks a folder or waits for a check that then cannot run.
+pub(crate) fn refuse_where_no_check_runs() -> Result<(), Stop> {
+    if cfg!(unix) {
+        Ok(())
+    } else {
+        Err(Stop::UnsupportedPlatform)
+    }
+}
+
 /// Whether the code folder is still what it was connected as, told apart from Git not answering.
 fn same_folder(binding: &BoundSource) -> Result<(), Stop> {
     verify_identity(binding).map_err(|code| {
@@ -506,6 +517,7 @@ fn still_stands(
     seen: &[SeenFile<'_>],
     budget: &Budget,
 ) -> Result<bool, Stop> {
+    refuse_where_no_check_runs()?;
     let binding = resolve_binding(vault, &basis.project_slug)?;
     if binding.source_id != basis.source_id.0
         || binding.binding_digest != basis.binding_digest
@@ -558,7 +570,7 @@ mod unsupported_platform_tests {
     use std::fs;
 
     #[test]
-    fn existing_folders_do_not_enable_the_unsupported_reader_or_change_files() {
+    fn a_connection_that_can_be_read_starts_no_check_and_changes_no_file() {
         let root_temp = tempfile::tempdir().expect("a temporary folder");
         let root = root_temp.path().join(format!(
             "atlas-gray-unsupported-{}-{}",
@@ -573,9 +585,9 @@ mod unsupported_platform_tests {
         fs::create_dir(root.join(".ontology-atlas")).unwrap();
         let source = b"export const untouched = true;\n";
         fs::write(root.join("source.ts"), source).unwrap();
-        let source_id =
-            project_source::source_digest(&[b"folder", root.to_string_lossy().as_bytes()]);
-        let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":root.to_string_lossy(),"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
+        let recorded = confined_files::verbatim::as_recorded(&root).to_string_lossy();
+        let source_id = project_source::source_digest(&[b"folder", recorded.as_bytes()]);
+        let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":recorded,"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
         let sidecar = json!({"contractVersion":1,"bindings":[binding]}).to_string();
         fs::write(root.join(".ontology-atlas/project-sources.json"), &sidecar).unwrap();
         let basis = EvidenceBasis {
@@ -595,10 +607,6 @@ mod unsupported_platform_tests {
             assert_eq!(stopped["why"], "unsupported-platform", "{stopped}");
         }
         assert_eq!(standing(&root, &basis, &[]), json!(false));
-        assert_eq!(
-            root.read_text(Path::new("source.ts")).err().as_deref(),
-            Some("unsupported_platform")
-        );
         assert_eq!(
             observe_scoped_source(&root, &[".".into()]).err(),
             Some(Stop::UnsupportedPlatform)

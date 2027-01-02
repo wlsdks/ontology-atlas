@@ -8,7 +8,7 @@ use granted_vault::{
 use crate::evidence::SourceId;
 use crate::reads::Reads;
 use crate::stop::GrayAreaStop as Stop;
-use crate::{MAX_FILES, same_folder};
+use crate::{MAX_FILES, refuse_where_no_check_runs, same_folder};
 
 /// Asked before the press that reads code, so the person sees which folder that would be.
 pub(crate) struct GrayAreaScope;
@@ -79,6 +79,7 @@ impl Fetches<GrayAreaScope> for Reads {
 }
 
 fn scope_of(vault: &GrantedVault, input: &GrayAreaScopeInput) -> Result<ScopeRead, Stop> {
+    refuse_where_no_check_runs()?;
     let binding = resolve_binding_metadata(vault, input.project_slug.as_str())?;
     if binding.rejection().is_some() {
         return Err(Stop::SourceRejected);

@@ -48,6 +48,7 @@
     "tooLarge": "256 KBより大きいファイルです。"
   },
   "capped": "ほかに{count}件のファイルを読んでいません。Atlasは新しい順に2,000件を読みます。",
+  "inTheCloud": "Markdownファイル{count}件はクラウドにしかないため、読んでいません。",
   "error": {
     "kept": "今回はdocs/experimentsを読めませんでした({reason})。下の一覧は{time}のものです。",
     "none": "docs/experimentsを読めませんでした({reason})。もう一度読むか、フォルダがまだあるか確認してください。"

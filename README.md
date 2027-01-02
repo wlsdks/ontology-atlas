@@ -71,7 +71,7 @@ Ask your agent to build the map once, and it writes one Markdown file for each p
 - **Map** — select a part to see what it depends on and what uses it. A line is a relationship somebody wrote down, not proof of what happens at run time. [Map](docs/features/map/README.md)
 - **The chat** beside the map runs the Claude Code or Codex on your computer, with your own settings and sign-in. What it changed in the folder is listed with Undo. [Chat](docs/features/map/agent-panel.md)
 - **Wiki** shows why each part of the code is as it is, from what the commits behind today's lines said; nobody writes it. It also turns documents you add into pages that cite them, line by line. [Wiki](docs/features/library/reasons-in-the-code.md)
-- **Harness** shows what an agent reads in your repository, what stops it before it acts, and what checks its work; on macOS and Linux also which branches will collide. [Harness](docs/features/harness.md)
+- **Harness** shows what an agent reads in your repository, what stops it before it acts, and what checks its work, and which branches will collide. [Harness](docs/features/harness.md)
 - **Automations** checks the map and the wiki on a schedule and says what it found. Open it in **Settings** › **Ontology folder** › **Automations**. [Automations](docs/features/automations.md)
 - **Agent setup** lists the coding agents on your computer, connects them over MCP, and shows how much of each Claude account's plan is used. [Agent setup](docs/features/agents.md)
 - **My constellation** shows the days you worked with agents over a year, and how far you got beyond your own first record. [My constellation](docs/features/my-constellation.md)
@@ -109,7 +109,7 @@ For a forward deployed engineer, or anyone placed in a customer's organization. 
 | Chat with your Claude Code or Codex | Yes | Yes | Yes, but not tried with the real ones yet |
 | Status in the menu bar, and waiting Claude Code sessions from outside Atlas | Yes | No | No |
 | Map, Wiki, Tickets, Git, and your agent over MCP | Yes | Yes | Yes |
-| Review and Map reading a connected code folder | Yes | Yes | No |
+| Harness, Review and Map reading a connected code folder | Yes, and Harness › Improve too | Yes | Yes, but not tried on a person's PC yet |
 | Several Claude accounts, plan use, and rule versions | Yes | Yes | No |
 | This computer, Atlas Hand | Yes | No | No |
 | Signed | Signed and notarized by Apple | Checksums and an update signature | Not yet: SmartScreen may warn you, and a work PC or Smart App Control may block it |

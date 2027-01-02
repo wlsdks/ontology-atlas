@@ -21,6 +21,15 @@ describe('hookScriptPath', () => {
   });
 
   it.each([
+    'bash C:/hooks/guard.sh',
+    String.raw`"C:\Users\me\guard.py"`,
+    String.raw`python .claude\hooks\guard.py`,
+    'node %USERPROFILE%/.claude/guard.js',
+  ])('reads no path below the repository in %s, as Windows spells it', (command) => {
+    expect(hookScriptPath(command)).toBeNull();
+  });
+
+  it.each([
     ['"$CLAUDE_PROJECT_DIR"/.claude/hooks/session-length.sh', '.claude/hooks/session-length.sh'],
     ['${CLAUDE_PROJECT_DIR}/.claude/hooks/x.sh', '.claude/hooks/x.sh'],
     ['node scripts/hooks/check.mjs --strict', 'scripts/hooks/check.mjs'],

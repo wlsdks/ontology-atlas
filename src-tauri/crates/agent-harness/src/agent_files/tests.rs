@@ -1,14 +1,14 @@
+use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
+use std::time::Instant;
 
-#[cfg(unix)]
-use agent_file_scan::{HookStatus, ScanStage, SkipReason};
+use agent_file_scan::{AgentFileSource, HookStatus, ScanProgress, ScanStage, SkipReason};
 use serde_json::json;
 
-use super::{scan_own_folder, scan_repository};
+use super::{Repository, TOLD_AGAIN_AFTER, scan_own_folder, scan_repository};
 use granted_vault::{EnforcedScope, grant_source_root};
 
-#[cfg(unix)]
 const SECRET: &str = "sk-test-SECRET";
 
 fn put(root: &Path, relative: &str, content: &str) {
@@ -22,7 +22,8 @@ fn repository(base: &Path) -> (std::path::PathBuf, std::path::PathBuf) {
     let repo = base.join("repo");
     let vault = repo.join("ontology");
     fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
-    let root = repo.to_string_lossy();
+    let root = confined_files::verbatim::as_recorded(&repo);
+    let root = root.to_string_lossy();
     let id = ::project_source::source_digest(&[b"folder", root.as_bytes()]);
     let row = json!({"projectSlug":"shop","sourceId":id,"rootPath":root,"kind":"folder","boundAt":"2026-12-17","receipt":{"projectSlug":"shop","sourceId":id,"sourceKind":"folder"}});
     let sidecar = json!({"contractVersion":1,"bindings":[row]});
@@ -34,7 +35,6 @@ fn repository(base: &Path) -> (std::path::PathBuf, std::path::PathBuf) {
     (repo, vault)
 }
 
-#[cfg(unix)]
 #[test]
 fn scans_the_bound_repository_and_keeps_secrets_on_the_disk() {
     let base = crate::test_folder::TestFolder::canonical("agent-files-scan");
@@ -175,7 +175,6 @@ fn a_code_folder_opened_as_it_is_reads_its_own_files() {
 }
 
 /// The agent files Atlas puts in a folder it makes, read with no code folder recorded.
-#[cfg(unix)]
 #[test]
 fn a_map_with_no_code_folder_reads_the_agent_files_of_its_own_folder_alone() {
     let base = crate::test_folder::TestFolder::canonical("agent-files-own");
@@ -196,8 +195,8 @@ fn a_map_with_no_code_folder_reads_the_agent_files_of_its_own_folder_alone() {
     let outside = base.join("elsewhere");
     put(&outside, "guide.md", SECRET);
     put(&outside, "rules/a.md", SECRET);
-    std::os::unix::fs::symlink(outside.join("guide.md"), map.join("CLAUDE.md")).unwrap();
-    std::os::unix::fs::symlink(outside.join("rules"), map.join(".claude/rules")).unwrap();
+    crate::test_folder::link(outside.join("guide.md"), &map.join("CLAUDE.md"));
+    crate::test_folder::link(outside.join("rules"), &map.join(".claude/rules"));
     let scan = || scan_own_folder(&map.to_string_lossy(), |_| {});
     let _whole = EnforcedScope::granting(std::slice::from_ref(&project));
 
@@ -221,7 +220,6 @@ fn a_map_with_no_code_folder_reads_the_agent_files_of_its_own_folder_alone() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn a_folder_with_no_agent_file_answers_with_none_and_one_not_opened_is_refused() {
     let base = crate::test_folder::TestFolder::canonical("agent-files-own-none");
@@ -240,6 +238,7 @@ fn a_folder_with_no_agent_file_answers_with_none_and_one_not_opened_is_refused()
 /// One entry more than the scan of the other tabs lists in a folder: Experiments keeps the 2,000
 /// greatest names and says how many more records there are, and that scan still reads, since the
 /// two passes list apart. Most entries are folders, which both passes count and none reads.
+// Twenty thousand new folders take a Windows machine minutes, and the limit is the same there.
 #[cfg(unix)]
 #[test]
 fn a_crowded_experiments_folder_fails_nothing_else() {
@@ -279,4 +278,30 @@ fn a_crowded_experiments_folder_fails_nothing_else() {
     assert_eq!(answer.records.len(), 2_000);
     assert_eq!(answer.records[0].file, "2026-01-01-02099.md");
     assert_eq!(answer.records[1_999].file, "2026-01-01-00100.md");
+}
+
+#[test]
+fn a_long_step_is_told_again_while_the_disk_answers() {
+    let base = crate::test_folder::TestFolder::canonical("agent-files-told-again");
+    put(&base, "AGENTS.md", "# Guide\n");
+    let mut told = Vec::new();
+    {
+        let mut report = |step: ScanProgress| told.push(step.done);
+        let repository = Repository {
+            folder: connected_code::harness_source::CodeFolder::open(&base).unwrap(),
+            told: RefCell::new((None, Instant::now())),
+            report: RefCell::new(&mut report),
+        };
+        repository.tell(ScanProgress {
+            stage: ScanStage::Roots,
+            done: 1,
+            total: None,
+        });
+        repository.read("AGENTS.md").unwrap();
+        let long_ago = Instant::now().checked_sub(TOLD_AGAIN_AFTER * 2).unwrap();
+        repository.told.borrow_mut().1 = long_ago;
+        repository.list("").unwrap();
+        repository.exists("AGENTS.md");
+    }
+    assert_eq!(told, [1, 1]);
 }

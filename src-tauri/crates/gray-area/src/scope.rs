@@ -54,7 +54,6 @@ fn head_commit(folder: &Path) -> Result<Option<Vec<u8>>, Stop> {
 pub(super) fn note_text(vault: &GrantedVault, path: &Path) -> Result<String, Stop> {
     vault.read_text(path).map_err(|code| match code.as_str() {
         "source_unavailable" => Stop::ChangedDuringRead,
-        "unsupported_platform" => Stop::UnsupportedPlatform,
         _ => Stop::VaultUnavailable,
     })
 }

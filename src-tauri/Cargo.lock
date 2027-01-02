@@ -1389,6 +1389,7 @@ dependencies = [
  "atlas-contract",
  "confined-files",
  "granted-vault",
+ "log",
  "machine-calls",
  "model-calls",
  "name-match",

@@ -61,22 +61,26 @@ export function citeTrust(input: {
 export type CodeReaderRefusalState =
   | "notConnected"
   | "accessLost"
-  | "otherSystem"
   | "gone"
   | "secret"
   | "outside"
   | "hidden"
+  | "link"
+  | "inTheCloud"
+  | "unreadable"
   | "tooLarge"
   | "notText";
 
 const REFUSAL_STATES: Record<CodeReaderRefusal, CodeReaderRefusalState> = {
   "code-reader-not-connected": "notConnected",
   "code-reader-access-lost": "accessLost",
-  "code-reader-other-system": "otherSystem",
   "code-reader-gone": "gone",
   "code-reader-secret": "secret",
   "code-reader-outside": "outside",
   "code-reader-hidden": "hidden",
+  "code-reader-link": "link",
+  "code-reader-in-the-cloud": "inTheCloud",
+  "code-reader-unreadable": "unreadable",
   "code-reader-too-large": "tooLarge",
   "code-reader-not-text": "notText",
 };
@@ -87,7 +91,7 @@ function isRefusal(code: string): code is CodeReaderRefusal {
 
 /** The state a failed read shows. A failure Rust did not name is reported as not read. */
 export function refusalState(code: string | null): CodeReaderRefusalState {
-  return code && isRefusal(code) ? REFUSAL_STATES[code] : "outside";
+  return code && isRefusal(code) ? REFUSAL_STATES[code] : "unreadable";
 }
 
 /** The map keeps this much width beside the reader. */

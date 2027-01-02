@@ -99,7 +99,7 @@ fn at_its_place(path: &Path) -> PathBuf {
 fn code_of(place: &Path) -> MapCode {
     // A folder that is not there has no connection file either.
     let read = (is_vault_granted(place) && place.is_dir())
-        .then(|| ::project_source::read_project_source_bindings(place, |_| false));
+        .then(|| ::project_source::read_project_source_bindings(place, |_| false, |_| false));
     let is_read = read.as_ref().is_some_and(|read| {
         matches!(
             read.status,

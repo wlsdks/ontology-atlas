@@ -42,7 +42,7 @@ const listOf = (...files: string[]): ExperimentRecords => ({
     citedBy: [],
   })),
   notRead: [],
-  moreNotRead: 0,
+  moreNotRead: 0, inTheCloud: 0,
 });
 
 beforeEach(() => {

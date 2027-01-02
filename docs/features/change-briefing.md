@@ -537,7 +537,7 @@ moved source access offers folder permission recovery and Projects; it never
 silently substitutes the vault repository or rebinds the project. Only a project
 that records no binding reads the granted work tree the folder lies in,
 and it writes no binding.
-Project-bound reads use the Unix confined metadata reader and remain unavailable on Windows.
+On Windows a project-bound read asks for the recorded folder only once it is granted, and a link made on the way to it since is told as a changed connection.
 Direct picker-granted source reading follows the separate standalone path below.
 
 Reads are bounded at 2,000 first-parent commits, 8 MiB history output and 20,000

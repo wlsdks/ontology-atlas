@@ -3,6 +3,7 @@ import {
   hookEventStep,
   refusesWithoutScript,
   isPairDrift,
+  leavesGuidesOut,
   type AgentTool,
   type HarnessReport,
   type HookConfigFacts,
@@ -136,6 +137,8 @@ export interface HarnessSetup {
   claudeSessionPaths: readonly string[];
   codexSession: CodexSessionSize | null;
   items: ReadonlyMap<string, SetupItem>;
+  /** A file an agent may read was left out, so what it reads is not known to be nothing. */
+  leavesGuidesOut: boolean;
 }
 
 export type ToolFilter = AgentTool | null;
@@ -522,6 +525,7 @@ export function buildHarnessSetup(
     claudeSessionBytes: claudeReads.length === 0 ? null : claudeReads.reduce((sum, record) => sum + record.bytes, 0),
     claudeSessionPaths: claudeReads.map((record) => record.path),
     codexSession: visibleTo({ tools: ['codex'] }, filter) ? codexSession(report) : null,
+    leavesGuidesOut: leavesGuidesOut(report),
     items,
   };
 }

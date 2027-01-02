@@ -226,8 +226,9 @@ fn a_round_reads_the_code_its_map_is_bound_to_wherever_it_stands() {
     let desk = PanelDesk::new();
     let vault = desk.vault();
     let code = vault.with_file_name("other");
-    let id = project_source::source_digest(&[b"folder", code.to_str().unwrap().as_bytes()]);
-    let bound = json!({ "projectSlug": "project", "sourceId": id, "rootPath": code, "kind": "folder",
+    let recorded = confined_files::verbatim::as_recorded(&code);
+    let id = project_source::source_digest(&[b"folder", recorded.to_str().unwrap().as_bytes()]);
+    let bound = json!({ "projectSlug": "project", "sourceId": id, "rootPath": recorded, "kind": "folder",
         "boundAt": "2026-12-26",
         "receipt": { "projectSlug": "project", "sourceId": id, "sourceKind": "folder" } });
     fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();

@@ -30,7 +30,7 @@ export interface ConflictsReader {
 }
 
 const isVisible = () => document.visibilityState === 'visible';
-const folderName = (path: string) => path.split('/').filter(Boolean).at(-1) ?? path;
+const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 
 /**
  * One repository's comparisons: one timer, one interval, and every answer older than the one shown

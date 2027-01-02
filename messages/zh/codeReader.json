@@ -58,7 +58,9 @@
     "notText": "{path} 不是文本，所以这里没有可读的内容。",
     "changed": "Atlas 读取之后这个文件发生了变化。",
     "readAgain": "重新读取",
-    "otherSystem": "Atlas 只在 macOS 和 Linux 上就地读取代码。请复制路径，自己打开文件。"
+    "link": "在 Windows 上，Atlas 不跟随链接。{path} 是链接或位于链接之后，所以没有读取。",
+    "inTheCloud": "{path} 只在云端，Atlas 不会自行下载文件。请先在这台电脑上打开一次，然后重新读取。",
+    "unreadable": "Atlas 无法打开 {path}。可能有其他程序正在占用它，或者你的账户没有读取权限。"
   },
   "copyPath": "复制路径",
   "copied": "已复制",

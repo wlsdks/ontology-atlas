@@ -2,25 +2,105 @@
 //! connection, of the code opened with it or of its own folder. The page names a vault and never a source path; a scan derives the root once and checks every request and its link target.
 
 mod experiments;
+#[cfg(not(windows))]
+mod folder;
+#[cfg(windows)]
+#[path = "folder_on_windows.rs"]
+mod folder;
 pub(crate) mod read;
 pub use agent_file_scan::read_scope as scope;
 #[cfg(test)]
 mod tests;
 
 pub use experiments::{read_experiment_records, read_experiment_text};
+pub use folder::CodeFolder;
+pub(crate) use folder::Place;
 
 use granted_vault::{normalize_relative_path, resolve_binding_metadata};
 use scope::{ReadClass, is_denied_name, list_class, read_class};
-use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 const LISTING_MAX_ENTRIES: usize = 20_000;
 const PROJECT_SLUG_MAX_BYTES: usize = 256;
 
+/// What a listed name of the code folder is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceEntryKind {
+    File,
+    Directory,
+    /// A link, which is not read on Windows. Elsewhere a listing leaves links out.
+    Link,
+    /// It is only in the cloud, so that reading it would download it. Only Windows tells it here.
+    InTheCloud,
+    /// A special file Windows keeps for another program. Elsewhere a listing leaves those out.
+    Unreadable,
+}
+
 #[derive(Debug)]
 pub struct HarnessSourceEntry {
     pub name: String,
-    pub kind: &'static str,
+    pub kind: SourceEntryKind,
+}
+
+/// Why a name of the code folder has no place in it.
+#[derive(Debug)]
+pub(crate) enum NotThere {
+    Missing,
+    /// A link leads out of the folder.
+    #[cfg_attr(windows, expect(dead_code, reason = "no link is followed there"))]
+    Outside,
+    /// A link stands on the way. Where it leads was not asked.
+    #[cfg_attr(not(windows), expect(dead_code, reason = "links are followed here"))]
+    Link,
+    #[cfg_attr(not(windows), expect(dead_code, reason = "only Windows marks them so"))]
+    InTheCloud,
+    /// It moved while it was opened.
+    #[cfg_attr(not(windows), expect(dead_code, reason = "the open after it tells"))]
+    Changed,
+    Failed(std::io::Error),
+}
+
+/// What a folder's listing says of one name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NameOf {
+    File,
+    Folder,
+    #[cfg_attr(
+        not(windows),
+        expect(dead_code, reason = "a listing here leaves links out")
+    )]
+    Link,
+    #[cfg_attr(not(windows), expect(dead_code, reason = "only Windows marks them so"))]
+    InTheCloud,
+    /// A special file, or an entry that did not open to tell what it is.
+    #[cfg_attr(
+        not(windows),
+        expect(dead_code, reason = "a listing here leaves those out")
+    )]
+    Unreadable,
+    /// A link, a pipe or another special file where a listing leaves them out.
+    #[cfg_attr(
+        windows,
+        expect(dead_code, reason = "a listing there tells every entry")
+    )]
+    Unlisted,
+}
+
+/// Why a listing ended early.
+#[derive(Debug)]
+pub(crate) enum NotListed {
+    Failed(std::io::Error),
+    /// Whoever takes the names wants no more of them, for this reason.
+    Refused(String),
+}
+
+impl NotListed {
+    fn code(self, path: &str) -> String {
+        match self {
+            Self::Failed(error) => format!("harness-read-failed: {path}: {error}"),
+            Self::Refused(code) => code,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -47,8 +127,8 @@ pub fn authorized_source_root(vault_path: &str, project_slug: &str) -> Result<Pa
             // names no single folder any more.
             "binding_missing" | "binding_ambiguous" => "harness-binding-ambiguous",
             "binding_identity_changed" => "harness-binding-changed",
-            "source_missing" | "source_unavailable" => "harness-source-missing",
-            "unsupported_platform" => "harness-unsupported-platform",
+            "source_missing" => "harness-source-missing",
+            "source_unavailable" => "harness-source-unavailable",
             _ => "harness-binding-unreadable",
         })?;
     if let Some(reason) = binding.rejection() {
@@ -64,13 +144,16 @@ pub fn authorized_source_root(vault_path: &str, project_slug: &str) -> Result<Pa
 
 /// The code folder of the vault's one project binding, after every check a Harness read relies
 /// on (`authorized_source_root`); none when it binds more than one. Before any binding (a first map
-/// is still being drawn) it is the granted project a `<project>/atlas` vault sits in.
+/// is still being drawn) it is the granted project a `<project>/atlas` vault sits in. Spelled as other
+/// programs take it.
 pub fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
     let vault = granted_vault::GrantedVault::named(&vault_root.to_string_lossy()).ok()?;
     let projects = bound_projects(&vault);
     match projects.as_slice() {
         [] => granted_vault::project_root(&vault),
-        [project] => authorized_source_root(&vault.to_string_lossy(), project).ok(),
+        [project] => authorized_source_root(&vault.to_string_lossy(), project)
+            .ok()
+            .map(|root| confined_files::verbatim::as_recorded(&root).to_path_buf()),
         _ => None,
     }
 }
@@ -115,24 +198,26 @@ fn unrecorded_root(
     root_of: impl FnOnce(&Path) -> Option<PathBuf>,
 ) -> Result<PathBuf, String> {
     let vault = granted_vault::GrantedVault::named(vault_path)?;
-    let is_unrecorded = fs::symlink_metadata(vault.join(CONNECTIONS_RECORD))
-        .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
-    let root = is_unrecorded
+    is_unrecorded(&vault)
         .then(|| root_of(&vault))
         .flatten()
-        .ok_or("harness-no-opened-project")?;
-    if cfg!(unix) {
-        Ok(root)
-    } else {
-        Err("harness-unsupported-platform".into())
-    }
+        .ok_or_else(|| "harness-no-opened-project".into())
 }
 
-/// `class` is the link target's class, not the request's.
-struct Resolved {
-    canonical: PathBuf,
-    relative: PathBuf,
-    class: ReadClass,
+#[cfg(not(windows))]
+fn is_unrecorded(vault: &Path) -> bool {
+    std::fs::symlink_metadata(vault.join(CONNECTIONS_RECORD))
+        .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+}
+
+/// Asked below the vault's own handle, so that a link in place of the record's folder is not followed to
+/// find out: it is there, and the record behind it is nobody's.
+#[cfg(windows)]
+fn is_unrecorded(vault: &Path) -> bool {
+    use confined_files::{WalkRefusal, WalkedFolder, WalkedFor};
+    WalkedFolder::open(vault)
+        .and_then(|folder| folder.at(Path::new(CONNECTIONS_RECORD), WalkedFor::Asking))
+        .is_err_and(|refusal| matches!(refusal, WalkRefusal::Missing))
 }
 
 enum Want {
@@ -165,97 +250,96 @@ pub(crate) fn is_missing(error: &std::io::Error) -> bool {
         || error.raw_os_error() == Some(if cfg!(windows) { 267 } else { 20 })
 }
 
-fn resolve_inside(root: &Path, relative_path: &str, want: &Want) -> Result<Resolved, String> {
+/// Where `relative_path` is in the folder, and the class of what it names there, which is not always the
+/// one of the name asked for.
+fn resolve_inside(
+    folder: &CodeFolder,
+    relative_path: &str,
+    want: &Want,
+) -> Result<(Place, ReadClass), String> {
     check_class(want, relative_path)?;
     let requested =
         normalize_relative_path(relative_path).map_err(|_| "harness-path-invalid".to_string())?;
-    let canonical =
-        confined_files::verbatim::canonicalize(root.join(&requested)).map_err(|error| {
-            if is_missing(&error) {
-                "harness-path-missing".to_string()
-            } else {
-                format!("harness-read-failed: {relative_path}: {error}")
-            }
+    let place = folder
+        .place(&requested)
+        .map_err(|not_there| match not_there {
+            NotThere::Missing | NotThere::Outside => "harness-path-missing".to_string(),
+            NotThere::Link => "harness-path-link".to_string(),
+            NotThere::InTheCloud => "harness-path-in-the-cloud".to_string(),
+            NotThere::Changed => "harness-path-changed".to_string(),
+            NotThere::Failed(error) => format!("harness-read-failed: {relative_path}: {error}"),
         })?;
-    let relative = canonical
-        .strip_prefix(root)
-        .map_err(|_| "harness-path-missing".to_string())?
-        .to_path_buf();
     // The canonical target also catches case folding that the request check cannot see.
-    let target = relative_text(&relative).ok_or("harness-path-invalid")?;
+    let target = relative_text(place.relative()).ok_or("harness-path-invalid")?;
     let class = check_class(want, &target)?;
-    Ok(Resolved {
-        canonical,
-        relative,
-        class,
-    })
+    Ok((place, class))
 }
 
-pub fn list_directory(root: &Path, relative_path: &str) -> Result<Vec<HarnessSourceEntry>, String> {
-    let target = resolve_inside(root, relative_path, &Want::List)?;
-    if !target.canonical.is_dir() {
+pub fn list_directory(
+    folder: &CodeFolder,
+    relative_path: &str,
+) -> Result<Vec<HarnessSourceEntry>, String> {
+    let (place, _) = resolve_inside(folder, relative_path, &Want::List)?;
+    if !place.is_folder() {
         return Err("harness-not-a-directory".into());
     }
     let mut entries = Vec::new();
-    let reader = fs::read_dir(&target.canonical)
-        .map_err(|error| format!("harness-read-failed: {relative_path}: {error}"))?;
-    for entry in reader {
-        let entry =
-            entry.map_err(|error| format!("harness-read-failed: {relative_path}: {error}"))?;
+    let listed = place.each_name(|name, what| {
         if entries.len() >= LISTING_MAX_ENTRIES {
             return Err("harness-listing-too-large".into());
         }
-        let Ok(file_type) = entry.file_type() else {
-            continue;
+        let kind = match what {
+            NameOf::File => SourceEntryKind::File,
+            NameOf::Folder => SourceEntryKind::Directory,
+            NameOf::Link => SourceEntryKind::Link,
+            NameOf::InTheCloud => SourceEntryKind::InTheCloud,
+            NameOf::Unreadable => SourceEntryKind::Unreadable,
+            NameOf::Unlisted => return Ok(()),
         };
-        let kind = if file_type.is_file() {
-            "file"
-        } else if file_type.is_dir() {
-            "directory"
-        } else {
-            continue;
-        };
-        let Some(name) = entry.file_name().to_str().map(str::to_string) else {
-            continue;
-        };
-        if is_denied_name(&name) {
-            continue;
+        if let Some(name) = name.filter(|name| !is_denied_name(name)) {
+            let name = name.to_string();
+            entries.push(HarnessSourceEntry { name, kind });
         }
-        entries.push(HarnessSourceEntry { name, kind });
-    }
+        Ok(())
+    });
+    listed.map_err(|ended| ended.code(relative_path))?;
     entries.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(entries)
 }
 
-pub fn read_text(root: &Path, relative_path: &str) -> Result<HarnessSourceText, String> {
-    let target = resolve_inside(root, relative_path, &Want::Read)?;
+pub fn read_text(folder: &CodeFolder, relative_path: &str) -> Result<HarnessSourceText, String> {
+    let (place, class) = resolve_inside(folder, relative_path, &Want::Read)?;
     // An experiment file's text leaves only through `read_experiment_text`, which first checks that
     // the file declares itself a record; this general read would send any `.md` there.
-    if target.class == ReadClass::ExperimentRecord
+    if class == ReadClass::ExperimentRecord
         || read_class(relative_path) == ReadClass::ExperimentRecord
     {
         return Err("harness-path-not-allowed".into());
     }
-    let file = read::read_bounded_text(root, &target.relative)?;
+    let file = read::read_bounded_text(&place)?;
     Ok(HarnessSourceText {
-        text: agent_file_scan::project(target.class, &file.text),
+        text: agent_file_scan::project(class, &file.text),
         bytes: file.bytes,
     })
 }
 
-pub fn path_exists(root: &Path, relative_path: &str) -> Result<bool, String> {
+/// Whether something stands at the path. `None` for a link there or on the way where none is followed, for a
+/// file only in the cloud and for one that moved meanwhile: nothing says it is missing.
+pub fn path_exists(folder: &CodeFolder, relative_path: &str) -> Result<Option<bool>, String> {
     match read_class(relative_path) {
         ReadClass::Invalid => return Err("harness-path-invalid".into()),
-        ReadClass::Denied => return Ok(false),
+        ReadClass::Denied => return Ok(Some(false)),
         _ => {}
     }
     let requested =
         normalize_relative_path(relative_path).map_err(|_| "harness-path-invalid".to_string())?;
-    let Ok(canonical) = confined_files::verbatim::canonicalize(root.join(requested)) else {
-        return Ok(false);
-    };
-    let Ok(relative) = canonical.strip_prefix(root) else {
-        return Ok(false);
-    };
-    Ok(relative_text(relative).is_some_and(|target| read_class(&target) != ReadClass::Denied))
+    Ok(match folder.asked(&requested) {
+        Ok(relative) => Some(
+            relative_text(&relative).is_some_and(|target| read_class(&target) != ReadClass::Denied),
+        ),
+        Err(NotThere::Link | NotThere::InTheCloud | NotThere::Changed) => None,
+        // A special file is there, and told as one that did not open.
+        Err(NotThere::Failed(_)) if cfg!(windows) => None,
+        Err(_) => Some(false),
+    })
 }

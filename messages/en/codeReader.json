@@ -58,7 +58,9 @@
     "notText": "{path} is not text, so there is nothing to read here.",
     "changed": "This file changed after Atlas read it.",
     "readAgain": "Read again",
-    "otherSystem": "Atlas reads code in place on macOS and Linux only. Copy the path to open the file yourself."
+    "link": "Atlas does not follow links on Windows, and {path} is a link or lies behind one, so it was not read.",
+    "inTheCloud": "{path} is only in the cloud, and Atlas does not download files by itself. Open it once on this computer, then read it again.",
+    "unreadable": "Atlas could not open {path}. Another program may hold it, or your account may not read it."
   },
   "copyPath": "Copy path",
   "copied": "Copied",

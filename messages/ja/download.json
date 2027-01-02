@@ -69,7 +69,7 @@
       "rows": {
         "tasks": "Claude Codeに仕事を任せる、Claude Code・Codexと会話",
         "screens": "{map}、{library}、{tickets}、{git}、MCP",
-        "code": "{changes}と{map}で、つないだコードフォルダーを読む",
+        "code": "{architecture}、{changes}、{map}で、つないだコードフォルダーを読む",
         "accounts": "複数のClaudeアカウント、プランの使用量",
         "browser": "{workStatus} › ブラウザータブ",
         "cleanup": "{workStatus} › ワークツリーを整理",
@@ -84,6 +84,7 @@
         "signing": "署名"
       },
       "tasksWindows": "実際のエージェントでは未確認",
+      "codeWindows": "実際の利用者のPCでは未確認",
       "updatesMac": "アプリが知らせてインストール",
       "updatesWindows": "知らせないので、このページで確認",
       "updatesLinux": "アプリが知らせます。AppImageは自分で置き換え、debとrpmはコマンド1行",

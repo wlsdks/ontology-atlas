@@ -177,17 +177,7 @@ pub(super) fn identity_until(
         local_git(&root, args, deadline, cancelled).ok()
     })
     .ok_or("unavailable")?;
-    let metadata = fs::metadata(&root).map_err(|_| "unavailable")?;
-    #[cfg(unix)]
-    let object = {
-        use std::os::unix::fs::MetadataExt;
-        (metadata.dev(), metadata.ino())
-    };
-    #[cfg(not(unix))]
-    let object = {
-        let _ = metadata;
-        (0, 0)
-    };
+    let object = confined_files::identity_at(&root).map_err(|_| "unavailable")?;
     Ok(Identity {
         scope: SourceScope::Picked,
         root,

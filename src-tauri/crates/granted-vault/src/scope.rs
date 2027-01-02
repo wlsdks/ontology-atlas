@@ -81,18 +81,166 @@ impl FolderRefused {
 
 /// Whether the disk may be asked about a path read from a file or named by the page. A relative one names no place, and
 /// asking about a share or a device makes the computer call another one, with the person's sign-in,
-/// so a share waits until the person chose a folder on its host, and a device for a grant.
+/// so a share waits until the person chose a folder on its host, and a device for a grant. So does a
+/// path that a link on it leads there. O(1), and on Windows O(its names), each asked as itself.
 pub fn may_look_at(path: &Path) -> bool {
+    way_to(path) == Way::Open
+}
+
+/// What stands between the disk and a path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Way {
+    /// The disk may be asked.
+    Open,
+    /// The path itself names no place, or one that waits for the person's choice.
+    Elsewhere,
+    /// A link on it leads to such a place.
+    LedAway,
+    /// The disk does not say what one of its names is, so that one may be such a link.
+    Untold,
+}
+
+/// As many as Linux follows before it takes them for a circle.
+const LINKS_FOLLOWED_MAX: u8 = 40;
+
+pub(crate) fn way_to(path: &Path) -> Way {
+    way_past(path, Followed::default())
+}
+
+/// The links followed so far on the way to a path.
+#[derive(Debug, Clone, Copy, Default)]
+struct Followed {
+    links: u8,
+    /// One of them named its target from a drive on. After a junction of that kind Windows takes the
+    /// `..` of a later link from the junction's own place, and after a symbolic link from its target.
+    from_a_drive: bool,
+}
+
+/// [`way_to`], after the links `followed`.
+fn way_past(path: &Path, followed: Followed) -> Way {
     use std::path::Prefix;
+    let by_its_text = |may_be_asked| {
+        if may_be_asked {
+            Way::Open
+        } else {
+            Way::Elsewhere
+        }
+    };
     let Some(Component::Prefix(prefix)) = path.components().next() else {
-        return path.is_absolute();
+        return by_its_text(path.is_absolute());
     };
     match prefix.kind() {
-        Prefix::Disk(_) | Prefix::VerbatimDisk(_) => path.is_absolute(),
+        // Windows takes a name and the `..` after it out of the one spelling and not of the other.
+        Prefix::VerbatimDisk(_) if path.components().any(|part| part == Component::ParentDir) => {
+            Way::Elsewhere
+        }
+        Prefix::Disk(_) | Prefix::VerbatimDisk(_) if path.is_absolute() => {
+            way_past_links(&confined_files::verbatim_path(path), followed)
+        }
+        Prefix::Disk(_) | Prefix::VerbatimDisk(_) => Way::Elsewhere,
         // By its host alone: the picker may spell a folder in other letters than the disk does.
-        Prefix::UNC(host, _) | Prefix::VerbatimUNC(host, _) => grants::holds_a_folder_on(host),
-        _ => grants::is_source_granted(path),
+        Prefix::UNC(host, _) | Prefix::VerbatimUNC(host, _) => {
+            by_its_text(grants::holds_a_folder_on(host))
+        }
+        _ => by_its_text(grants::is_source_granted(path)),
     }
+}
+
+/// What a name is, asked as itself.
+enum Named {
+    Missing,
+    There { is_a_link: bool },
+    Untold,
+}
+
+fn ask_by_name(at: &Path) -> Named {
+    match fs::symlink_metadata(at) {
+        Ok(itself) => Named::There {
+            is_a_link: itself.is_symlink(),
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => Named::Untold,
+        // The disk may also give no answer, and then it gives none for what is below.
+        Err(_) => Named::Missing,
+    }
+}
+
+/// Follows the links on `path`, a drive's path as the disk takes it, by their text.
+fn way_past_links(path: &Path, followed: Followed) -> Way {
+    let mut at = PathBuf::new();
+    let mut parts = path.components();
+    while let Some(part) = parts.next() {
+        let above = at.clone();
+        at.push(part);
+        let Component::Normal(name) = part else {
+            continue;
+        };
+        let mut named = ask_by_name(&at);
+        // Win32 cuts these off before it asks the disk, so either name may be the one that is opened.
+        let name = name.to_string_lossy();
+        let cut = name.trim_end_matches(['.', ' ']);
+        if cut.len() < name.len() && !cut.is_empty() {
+            let by_win32 = above.join(cut);
+            match (&named, ask_by_name(&by_win32)) {
+                (_, Named::Missing) => {}
+                (Named::Missing, other) => {
+                    named = other;
+                    at = by_win32;
+                }
+                _ => return Way::LedAway,
+            }
+        }
+        match named {
+            Named::Missing => return Way::Open,
+            Named::Untold => return Way::Untold,
+            Named::There { is_a_link: false } => continue,
+            Named::There { is_a_link: true } => {}
+        }
+        let Ok(target) = fs::read_link(&at) else {
+            return Way::Untold;
+        };
+        if is_a_disk_of_this_computer(&target) {
+            continue;
+        }
+        at.pop();
+        let is_plain = has_one_reading(&target, followed);
+        if followed.links == LINKS_FOLLOWED_MAX || !is_plain {
+            return Way::LedAway;
+        }
+        let followed = Followed {
+            links: followed.links + 1,
+            from_a_drive: followed.from_a_drive || target.is_absolute(),
+        };
+        return match way_past(&at.join(target).join(parts.as_path()), followed) {
+            Way::Elsewhere => Way::LedAway,
+            way => way,
+        };
+    }
+    Way::Open
+}
+
+/// Whether every Windows takes the `..` of a link's target the same way: only those it begins with, which
+/// climb from where the link stands, and none after a link that left its drive's path.
+fn has_one_reading(target: &Path, followed: Followed) -> bool {
+    let climbs = |part: &Component<'_>| matches!(part, Component::ParentDir | Component::CurDir);
+    let mut rest = target.components().skip_while(climbs);
+    let begins_with_one = target.components().next() == Some(Component::ParentDir);
+    let climbs_later = rest.any(|part| part == Component::ParentDir);
+    let climbs_after_a_drive = begins_with_one && followed.from_a_drive;
+    !climbs_later && !climbs_after_a_drive
+}
+
+/// A disk mounted in a folder, which the junction there names by its own name and nothing after it.
+fn is_a_disk_of_this_computer(target: &Path) -> bool {
+    use std::path::Prefix;
+    let mut parts = target.components();
+    let Some(Component::Prefix(prefix)) = parts.next() else {
+        return false;
+    };
+    let Prefix::Verbatim(named) = prefix.kind() else {
+        return false;
+    };
+    let named = named.to_string_lossy().to_ascii_lowercase();
+    named.starts_with("volume{") && parts.all(|part| part == Component::RootDir)
 }
 
 /// Like `canonical_root`, but also admits the repository a granted vault lives in, for
@@ -123,7 +271,13 @@ fn granted_folder(
             .components()
             .any(|part| matches!(part, Component::ParentDir))
         && (ungranted(named).is_none() || grants::is_recorded_missing(named));
-    if !spelled_inside_a_choice && !may_look_at(named) {
+    // A link inside a chosen folder may still lead to another computer.
+    let may_be_asked = match way_to(named) {
+        Way::Open => true,
+        Way::LedAway => false,
+        Way::Elsewhere | Way::Untold => spelled_inside_a_choice,
+    };
+    if !may_be_asked {
         return Err(ungranted(named).unwrap_or(FolderRefused::NotGranted));
     }
     let root = match confined_files::verbatim::canonicalize(named) {
@@ -611,6 +765,83 @@ mod tests {
                 "{named}"
             );
         }
+    }
+
+    /// The disk would follow the link to find out, and that calls the computer it leads to.
+    #[cfg(windows)]
+    #[test]
+    fn a_path_that_a_link_leads_to_another_computer_may_not_be_looked_at() {
+        let base = crate::test_folder::TestFolder::canonical("led-away");
+        // `\\?\` keeps a `..` as a name, and a path joined to it loses one before anybody sees it.
+        let plain = confined_files::verbatim::as_recorded(&base);
+        let spelled = |path: &str| PathBuf::from(format!(r"{}\{path}", plain.display()));
+        let _scope = grants::EnforcedScope::granting(&[]);
+        assert!(!may_look_at(&PathBuf::from(format!(
+            r"{}\near\..\near",
+            base.display()
+        ))));
+        let share = r"\\atlas.invalid\share";
+        // A name only `\\?\` reaches, as Git makes one.
+        std::os::windows::fs::symlink_dir(share, format!(r"{}\dotted.", base.display())).unwrap();
+        fs::create_dir_all(base.join("near/deep")).unwrap();
+        std::os::windows::fs::symlink_dir(share, base.join("away")).unwrap();
+        for (link, target) in [
+            ("to-near", "near"),
+            ("to-away", "away"),
+            ("round", "round"),
+            ("to-nothing", "none"),
+            ("to-deep", r"near\deep"),
+            (r"near\back", r"..\near"),
+            (r"near\back-away", r"..\away"),
+            ("two-readings", r"to-deep\..\near"),
+        ] {
+            std::os::windows::fs::symlink_dir(target, base.join(link)).unwrap();
+        }
+        for (path, is_asked) in [
+            ("near/code", true),
+            ("none/code", true),
+            ("to-near/code", true),
+            ("to-nothing/code", true),
+            ("near/../away", false),
+            ("none/../away", false),
+            ("to-deep/../away", false),
+            ("to-deep/../near", true),
+            ("away", false),
+            ("away/code", false),
+            ("to-away/code", false),
+            ("round/code", false),
+            ("near/back/code", true),
+            ("near/back-away/code", false),
+            ("two-readings", false),
+            ("dotted", true),
+            ("dotted./code", false),
+            ("near./code", true),
+        ] {
+            let path = spelled(path);
+            assert_eq!(may_look_at(&path), is_asked, "{}", path.display());
+            let path = path.to_string_lossy();
+            assert_eq!(
+                canonical_source_root(&path).unwrap_err(),
+                "source-root-not-granted",
+                "{path}"
+            );
+        }
+        assert!(is_a_disk_of_this_computer(Path::new(
+            r"\\?\Volume{26a21bda-a627-11d7-9931-806e6f6e6963}\"
+        )));
+        for not in [
+            share,
+            r"\\?\Volume{26a21bda-a627-11d7-9931-806e6f6e6963}\away",
+        ] {
+            assert!(!is_a_disk_of_this_computer(Path::new(not)), "{not}");
+        }
+        // What was chosen around the link does not let it lead away.
+        let _chosen = grants::EnforcedScope::granting(std::slice::from_ref(&*base));
+        assert!(canonical_source_root(&base.join("near").to_string_lossy()).is_ok());
+        assert_eq!(
+            canonical_source_root(&base.join("away/code").to_string_lossy()).unwrap_err(),
+            "source-root-not-granted"
+        );
     }
 
     /// Whether the disk was asked shows in a relative path to a granted folder: only the disk could

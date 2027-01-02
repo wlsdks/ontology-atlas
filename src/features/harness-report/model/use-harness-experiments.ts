@@ -22,11 +22,11 @@ export type HarnessExperimentsState =
   | { status: 'off' }
   | { status: 'reading'; held: HeldExperiments | null }
   | ({ status: 'ready' } & HeldExperiments)
-  | { status: 'failed'; reason: string; held: HeldExperiments | null };
+  | { status: 'failed'; code: string | null; reason: string; held: HeldExperiments | null };
 
 export interface HarnessExperiments {
   state: HarnessExperimentsState;
-  /** At least one record is declared, readable or not, in the list on screen: the tab is drawn. */
+  /** At least one record is declared, readable or not, or may be, in the list on screen: the tab is drawn. */
   drawn: boolean;
   /** The selected record's text; `null` while no repository is read. */
   readText: ((file: string) => Promise<ExperimentText>) | null;
@@ -38,9 +38,9 @@ interface Snapshot {
   target: { vaultRoot: string; projectSlug: string } | null;
 }
 
-/** Whether a list holds any declared record. */
+/** Whether a list holds any declared record, or a file that may be one and is only in the cloud. */
 export function declaresAny(list: ExperimentRecords): boolean {
-  return list.records.length > 0 || list.notRead.length > 0;
+  return list.records.length > 0 || list.notRead.length > 0 || list.inTheCloud > 0;
 }
 
 export function heldList(state: HarnessExperimentsState): HeldExperiments | null {
@@ -87,7 +87,7 @@ export function useHarnessExperiments(
         commit(() => ({ status: 'ready', list, readAtMs: Date.now() }), target);
       } catch (error) {
         const reason = failureDetailOf(error) ?? failureCodeOf(error) ?? String(error);
-        commit((held) => ({ status: 'failed', reason, held }), target);
+        commit((held) => ({ status: 'failed', code: failureCodeOf(error), reason, held }), target);
       }
     })();
     return () => {

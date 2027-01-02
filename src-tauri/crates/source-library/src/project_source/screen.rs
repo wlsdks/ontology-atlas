@@ -72,7 +72,7 @@ fn standing(folder: &Path) -> SourceFolderStanding {
 pub fn read_project_source_bindings(vault_path: String) -> ProjectSourceBindings {
     actor_kit::blocking::in_place(|| {
         open_vault(&vault_path).map_or_else(ProjectSourceBindings::unavailable, |vault| {
-            project_source::read_project_source_bindings(vault.path(), is_gone)
+            project_source::read_project_source_bindings(vault.path(), may_look_at, is_gone)
         })
     })
 }

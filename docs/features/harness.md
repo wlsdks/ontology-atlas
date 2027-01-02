@@ -119,7 +119,8 @@ several do, or none does, the stage asks whose code the folder is, with a button
 binding is written to `.ontology-atlas/project-sources.json` and the tabs fill in without leaving
 the page. A failed measurement or write says so on the stage and keeps both buttons. A connected
 folder that is not on the disk any more gets this stage too, its note naming the old path
-([the rule](map/node-datasheet.md)). A map that
+([the rule](map/node-datasheet.md)); one that is there and does not open
+(`harness-source-unavailable`) is said as that. A map that
 holds no project concept and no connection record, and stands in a project Atlas may read
 (`<project>/atlas`, where the person opened the project or it is the Git repository that holds the
 map) or is a code folder opened as it is, needs neither: the page reads that project's agent files and draws Context,
@@ -452,7 +453,7 @@ that project's one recorded code folder (the file scan, with no project named an
 record, the opened project around the map or the code folder opened as it is), and only when the app already holds its read grant (the
 repository containing the opened folder, or a folder picked in the app since it last opened). Inside it they return the
 allowlisted harness files' text, configuration reduced to names, hooks and scripts, and every
-other file's name only (`.claude/rules/surface-exceptions.md`). The binding they read is macOS-only today, so on Windows the reading fails and says so.
+other file's name only (`.claude/rules/surface-exceptions.md`). On Windows each name on the way is opened as itself, so a link and a file that is only in the cloud are named among the files not read. A folder that gives no answer for 20 seconds, such as one on a dead network drive, is named with **Read it again** (`HarnessNoAnswerYet.tsx`).
 
 **Improve checks Claude Code's memory and sessions on its own and proposes at most three changes**
 (2026-12-11, `docs/specs/2026-11-27-harness-self-improvement.md` slice 1, records `a5248290` and
@@ -529,8 +530,8 @@ lead to join and stays a run under its own short session id. It sends nothing, a
   it reads the Mac's load to stay out of the way.
 
 **Conflicts names the branches that will collide before either is merged**
-(2026-12-12, `docs/specs/2026-12-12-harness-conflicts.md` slice 1, record `ded93434`). App only,
-macOS and Linux: Windows cannot read the connected code folder it starts from. The app tries the merge of every two branches checked out in the repository's worktrees, and
+(2026-12-12, `docs/specs/2026-12-12-harness-conflicts.md` slice 1, record `ded93434`). App only.
+The app tries the merge of every two branches checked out in the repository's worktrees, and
 of each with the base branch, at most 200 in one read, and the tab lists only the pairs Git stops on.
 
 - **The tab.** Drawn only once the first answer says there are two or more worktrees, so the tab

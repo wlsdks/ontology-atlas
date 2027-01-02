@@ -904,6 +904,11 @@ impl ConfigFs for SystemConfigFs {
     }
 
     fn canonicalize(&self, path: &Path) -> Result<PathBuf, Reason> {
+        // A repository's own `.git` file may name a folder of another computer, itself or by a link, and
+        // asking Windows for its real path signs the person in there.
+        if cfg!(windows) && !granted_vault::may_look_at(path) {
+            return Err(Reason::Denied);
+        }
         confined_files::verbatim::canonicalize(path).map_err(|error| Reason::from_io(&error))
     }
 }

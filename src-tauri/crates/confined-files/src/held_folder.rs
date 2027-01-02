@@ -15,32 +15,28 @@
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, OpenOptions};
 use std::io;
-use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::OpenOptionsExt;
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 
-use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows_sys::Wdk::Storage::FileSystem::{
     FILE_CREATE, FILE_DIRECTORY_FILE, FILE_INFORMATION_CLASS, FILE_NON_DIRECTORY_FILE, FILE_OPEN,
-    FILE_OPEN_IF, FILE_OPEN_REPARSE_POINT, FILE_RENAME_INFORMATION, FILE_RENAME_POSIX_SEMANTICS,
-    FILE_RENAME_REPLACE_IF_EXISTS, FILE_SYNCHRONOUS_IO_NONALERT, FileRenameInformation,
-    FileRenameInformationEx, NTCREATEFILE_CREATE_DISPOSITION, NTCREATEFILE_CREATE_OPTIONS,
-    NtCreateFile, NtSetInformationFile,
+    FILE_OPEN_IF, FILE_RENAME_INFORMATION, FILE_RENAME_POSIX_SEMANTICS,
+    FILE_RENAME_REPLACE_IF_EXISTS, FileRenameInformation, FileRenameInformationEx,
+    NtSetInformationFile,
 };
-use windows_sys::Win32::Foundation::{
-    OBJ_CASE_INSENSITIVE, RtlNtStatusToDosError, STATUS_INVALID_PARAMETER, UNICODE_STRING,
-};
+use windows_sys::Win32::Foundation::STATUS_INVALID_PARAMETER;
 use windows_sys::Win32::Storage::FileSystem::{
-    DELETE, FILE_ACCESS_RIGHTS, FILE_ADD_FILE, FILE_ADD_SUBDIRECTORY, FILE_ATTRIBUTE_NORMAL,
-    FILE_ATTRIBUTE_REPARSE_POINT, FILE_DISPOSITION_INFO, FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_GENERIC_WRITE, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, FILE_TRAVERSE, FileDispositionInfo, SYNCHRONIZE, SetFileInformationByHandle,
+    DELETE, FILE_ACCESS_RIGHTS, FILE_ADD_FILE, FILE_ADD_SUBDIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+    FILE_DISPOSITION_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_GENERIC_WRITE, FILE_READ_ATTRIBUTES,
+    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_TRAVERSE, FileDispositionInfo,
+    SYNCHRONIZE, SetFileInformationByHandle,
 };
 use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
 
 use crate::fault_points::{Operation, flush, perform};
 use crate::literal_path::{literal_path, plain_path};
+use crate::relative_open::{Relative, name_units, open_relative, status_error};
 use crate::temporary_name::next_unguessable_temporary_name;
 
 /// What a held folder may do: look up, add a file or a folder, and read its own attributes.
@@ -222,29 +218,6 @@ impl HeldFolder {
     }
 }
 
-/// The error a failing `NTSTATUS` stands for.
-fn status_error(status: i32) -> io::Error {
-    // SAFETY: a pure translation of a status value.
-    let code = unsafe { RtlNtStatusToDosError(status) };
-    io::Error::from_raw_os_error(i32::try_from(code).unwrap_or(i32::MAX))
-}
-
-/// The UTF-16 units of `name`, which holds no separator: a name inside the folder, never a path.
-fn name_units(name: &OsStr) -> io::Result<Vec<u16>> {
-    let units: Vec<u16> = name.encode_wide().collect();
-    if units.is_empty()
-        || units
-            .iter()
-            .any(|&unit| unit == u16::from(b'\\') || unit == u16::from(b'/'))
-    {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "a held folder writes a name, not a path",
-        ));
-    }
-    Ok(units)
-}
-
 /// Creates `name` in `folder` for writing, refused when anything holds the name already, a link
 /// or a junction included, which is never followed. Nobody else may open it while it is written,
 /// and the handle may rename and delete it.
@@ -298,63 +271,6 @@ fn open_or_create_folder_in(folder: &File, name: &OsStr) -> io::Result<File> {
             options: FILE_DIRECTORY_FILE,
         },
     )
-}
-
-/// How [`open_relative`] opens a name.
-#[derive(Clone, Copy)]
-struct Relative {
-    access: FILE_ACCESS_RIGHTS,
-    share: FILE_SHARE_MODE,
-    disposition: NTCREATEFILE_CREATE_DISPOSITION,
-    options: NTCREATEFILE_CREATE_OPTIONS,
-}
-
-/// `NtCreateFile` of `name` relative to `folder`, synchronous, with a reparse point at the name
-/// opened as itself (`FILE_OPEN_REPARSE_POINT`).
-fn open_relative(folder: &File, name: &OsStr, how: Relative) -> io::Result<File> {
-    let units = name_units(name)?;
-    let length = u16::try_from(units.len() * 2)
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "the name is too long"))?;
-    let object_name = UNICODE_STRING {
-        Length: length,
-        MaximumLength: length,
-        Buffer: units.as_ptr().cast_mut(),
-    };
-    let attributes = OBJECT_ATTRIBUTES {
-        Length: u32::try_from(std::mem::size_of::<OBJECT_ATTRIBUTES>()).unwrap_or(u32::MAX),
-        RootDirectory: folder.as_raw_handle(),
-        ObjectName: &raw const object_name,
-        Attributes: OBJ_CASE_INSENSITIVE,
-        SecurityDescriptor: std::ptr::null(),
-        SecurityQualityOfService: std::ptr::null(),
-    };
-    let mut handle = std::ptr::null_mut();
-    let mut status_block = IO_STATUS_BLOCK::default();
-    // SAFETY: every pointer names a live value of the type the call reads or fills: the out
-    // handle, the attributes whose name points into `units` (alive for the call, `length` bytes
-    // long) and whose root is the open folder handle, and the status block. No allocation size
-    // and no extended attributes are passed.
-    let status = unsafe {
-        NtCreateFile(
-            &raw mut handle,
-            how.access | SYNCHRONIZE,
-            &raw const attributes,
-            &raw mut status_block,
-            std::ptr::null(),
-            FILE_ATTRIBUTE_NORMAL,
-            how.share,
-            how.disposition,
-            how.options | FILE_SYNCHRONOUS_IO_NONALERT | FILE_OPEN_REPARSE_POINT,
-            std::ptr::null(),
-            0,
-        )
-    };
-    if status < 0 {
-        return Err(status_error(status));
-    }
-    // SAFETY: `NtCreateFile` succeeded, so `handle` is an open, synchronous handle that nothing
-    // else owns.
-    Ok(File::from(unsafe { OwnedHandle::from_raw_handle(handle) }))
 }
 
 /// Whether a rename may replace what already holds the name.

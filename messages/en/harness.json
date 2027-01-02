@@ -18,6 +18,8 @@
     "versions": "Rule versions"
   },
   "retry": "Read it again",
+  "noAnswer": "{path} has given no answer for 20 seconds. A network drive or a cloud folder can hold a read like this.",
+  "noAnswerYet": "Still reading after 20 seconds. A network drive or a cloud folder can hold a read like this.",
   "toolsSource": "Source",
   "toolsSourceFor": "Source: {tool} documentation ({host})",
   "conditionCodingAgent": "coding agent only",
@@ -55,9 +57,9 @@
   "rebindBody": "Atlas could not confirm this ontology folder's connection to {name}, so none of its files were read. Check the code on the map to fill this in.",
   "connectionOnMap": "Check the connection on the map",
   "failedMissing": "{path} is not there any more, so none of its files were read and nothing is counted here.",
+  "failedUnavailable": "{path} could not be opened, so none of its files were read and nothing is counted here. Check that its drive is connected and that you may open it.",
   "failedRecord": "Atlas could not read this folder's connection record, so nothing was counted.",
   "failedRecordReason": "See why on the map",
-  "failedUnsupported": "This version of the app reads a connected code folder's harness files on macOS only, so none of {path}'s files were read and nothing is counted here.",
   "failedBody": "Part of {path} could not be read, so nothing is counted here until it can be.",
   "skipped": {
     "count": "{count, plural, one {# file not read} other {# files not read}}",
@@ -68,11 +70,15 @@
       "tooLarge": "too large",
       "notText": "not text",
       "changed": "changed while reading",
-      "unreadable": "could not be opened"
+      "unreadable": "could not be opened",
+      "link": "a link, which Atlas does not follow on Windows",
+      "inTheCloud": "only in the cloud"
     }
   },
   "empty": "No agent files",
   "emptyBody": "There is no AGENTS.md, CLAUDE.md or .claude/rules here, and no hook that runs when a session starts. An agent starts on this repository having read nothing about it.",
+  "emptyLeftOut": "No agent files were read",
+  "emptyLeftOutBody": "The files named above were not read, so what an agent reads here is not known.",
   "emptyAsk": "Ask an agent to write AGENTS.md",
   "emptyAskPrompt": "This repository has no agent instructions such as AGENTS.md. Read how it is built, tested and laid out, then draft a short AGENTS.md for its root: how to build, test and run it, and the rules a change must keep. Write only what you confirmed in the files. Show it to me before you save it.",
   "emptySetUp": "Set up an agent",
@@ -494,7 +500,7 @@
       "calledBy": "Called by",
       "file": "File it calls"
     },
-    "chainUnchecked": "Atlas can't check this one: it is a command, or a path outside this repository.",
+    "chainUnchecked": "Atlas can't check this one: it is a command, a path outside this repository, or a file it does not open.",
     "configHitMissing": "Line {line} calls a missing file",
     "configHitNamed": "Line {line} calls this script",
     "configReformatted": "Split from one line to be read",
@@ -850,6 +856,7 @@
       "claude": "Claude Code starts each session with {count, plural, one {# file} other {# files}}",
       "codex": "Codex starts each session with AGENTS.md",
       "noneAtStart": "Claude Code and Codex start each session with no file",
+      "leftOut": "Some agent files were not read",
       "nothing": "No agent files",
       "byPath": "{count} of {total, plural, one {# rule} other {# rules}} {count, plural, one {is} other {are}} read only when it edits their paths"
     },

@@ -79,10 +79,8 @@ mod tests {
         assert_eq!(path_in(&root, &root.join("src")), Err(NOT_A_FILE.into()));
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_link_is_judged_by_the_file_it_points_at() {
-        use std::os::unix::fs::symlink;
         let base = repository();
         let root = base.path().join("store");
         let outside = base.path().join("outside.ts");
@@ -97,7 +95,7 @@ mod tests {
                 Ok("src/stock.ts".to_string()),
             ),
         ] {
-            symlink(target, root.join(link)).expect("a link");
+            crate::test_folder::link(target, &root.join(link));
             assert_eq!(path_in(&root, &root.join(link)), answer, "{link}");
         }
     }

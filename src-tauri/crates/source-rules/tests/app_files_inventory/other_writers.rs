@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 91] = [
+pub const PASSES_ON: [&str; 94] = [
     "agent_undo::durable_write::create_empty",
     "agent_undo::durable_write::open_to_append",
     "agent_undo::durable_write::write_durably",
@@ -23,7 +23,6 @@ pub const PASSES_ON: [&str; 91] = [
     "confined_files::held_folder::HeldFolder::place_first_free",
     "confined_files::held_folder::HeldFolder::write_file_with",
     "confined_files::held_folder::create_new_in",
-    "confined_files::held_folder::open_relative",
     "confined_files::held_folder::rename_within",
     "confined_files::held_folder::set_rename",
     "confined_files::own_log::OwnLog::lock_and_open",
@@ -36,6 +35,10 @@ pub const PASSES_ON: [&str; 91] = [
     "confined_files::plain_file::platform::create_append",
     "confined_files::plain_file::platform::create_new",
     "confined_files::plain_file::platform::open_append",
+    "confined_files::relative_open::open_relative",
+    "confined_files::relative_open::open_through",
+    "confined_files::relative_open::open_through_share",
+    "confined_files::relative_open::open_units",
     "confined_files::set_aside::set_aside",
     "confined_files::stored_record::has_put_back",
     "confined_files::stored_record::replace_stored",
@@ -99,7 +102,7 @@ pub const PASSES_ON: [&str; 91] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 83] = [
+pub const NO_APP_FILE: [(&str, &str); 85] = [
     (
         "agent_steps::files::link",
         "a link in the person's worktree, as it stood before an agent changed it",
@@ -115,6 +118,14 @@ pub const NO_APP_FILE: [(&str, &str); 83] = [
     (
         "confined_files::laid_folder::write_new",
         "a rule file in the worktree of a task, taken away when its agent ends",
+    ),
+    (
+        "confined_files::walked_folder::open_from_the_drive",
+        "nothing: it opens what is there, to read it",
+    ),
+    (
+        "confined_files::walked_folder::open_name",
+        "nothing: it opens what is there, to read it",
     ),
     (
         "hook_relay::windows::connect",

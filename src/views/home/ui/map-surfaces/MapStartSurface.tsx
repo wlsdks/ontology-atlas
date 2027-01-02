@@ -14,7 +14,6 @@ import { selectOnAgentsPage } from "@/shared/lib/agent-chat/agents-page-selectio
 import { readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
 import type { OutlineFolder } from "@/shared/lib/open-vault/tree-facts-protocol";
 import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
-import { hostPlatformFrom } from "@/shared/lib/desktop-shell/host-platform";
 import { firstMapGoesBeside, firstMapSource, mapsCode, openedCodeOf, PROJECT_VAULT_DIR } from "@/shared/lib/vault-folder/project-vault-dir";
 import { useIsToBeSent } from "@/widgets/agent-talk-panel";
 import { MapStartScreen, type MapStartHolds, type MapStartStage } from "@/widgets/map-start";
@@ -23,11 +22,6 @@ const NO_FOLDERS: readonly OutlineFolder[] = [];
 /** The agent the start page offers to set up. */
 const CLAUDE = "claude-acp";
 const NONE_READ: ReadonlySet<string> = new Set();
-
-/** Harness refuses its reads on Windows, so the Map offers no way there. */
-function harnessReadsHere(): boolean {
-  return hostPlatformFrom(navigator.userAgent) !== "windows";
-}
 
 /**
  * The folders of `source`, once Rust has listed them. A project the person gave no access to has
@@ -122,7 +116,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
       onOpenDocuments={() => void navigate({ to: "/$locale/docs/" })}
       // An agent run in a terminal connects on the MCP screen.
       onOpenMcp={() => void navigate(DESTINATION_ADDRESS.mcp)}
-      onOpenHarness={isCode && placeRoot !== null && openedCodeOf(placeRoot) !== null && harnessReadsHere() ? () => void navigate(DESTINATION_ADDRESS.architecture) : null}
+      onOpenHarness={isCode && placeRoot !== null && openedCodeOf(placeRoot) !== null ? () => void navigate(DESTINATION_ADDRESS.architecture) : null}
       onUseAsOrganization={organizationOffer ? () => void organizationOffer.turnIntoOrganization() : null}
       organizationBusy={organizationOffer?.busy ?? false}
       isOrganizationChosen={organizationOffer?.isChosen ?? false}

@@ -118,6 +118,7 @@ function permissionsByTool(items: readonly SetupItem[]): [AgentTool, PermissionC
 
 const EMPTY_KEYS = {
   context: { title: 'empty', body: 'emptyBody' },
+  leftOut: { title: 'emptyLeftOut', body: 'emptyLeftOutBody' },
   guardrails: { title: 'guardrails.empty.title', body: 'guardrails.empty.body' },
   checks: { title: 'checks.empty.title', body: 'checks.empty.body' },
 } as const;
@@ -351,7 +352,8 @@ export function HarnessSectionView({
   const skipDetail = skipRow && scopes ? <SkipAskingDetail key={selectedKey} row={skipRow} scopes={scopes} headingId={DETAIL_TITLE_ID} t={t} /> : null;
 
   /* No agent file at all leads somewhere: an agent writes the first one, or, with none ready, setting one up. */
-  const emptyAction = tab !== 'context' ? undefined : onAskAgent ? (
+  const emptyKeys = EMPTY_KEYS[tab === 'context' && setup.leavesGuidesOut ? 'leftOut' : tab];
+  const emptyAction = emptyKeys !== EMPTY_KEYS.context ? undefined : onAskAgent ? (
     <Button variant="primary" size="md" data-testid="harness-empty-ask" onClick={() => onAskAgent(t('emptyAskPrompt'))}>{t('emptyAsk')}</Button>
   ) : (
     <Link {...AGENTS_CHAT_ADDRESS} data-testid="harness-empty-set-up" className={buttonVariants({ variant: 'primary', size: 'md' })}>{t('emptySetUp')}</Link>
@@ -368,7 +370,7 @@ export function HarnessSectionView({
             <div onKeyDown={(event) => moveInPane(event, setChosenItem)} className="contents">
               {skipBlock}
             </div>
-            <p className={LEAD}>{say(EMPTY_KEYS[tab].body)}</p>
+            <p className={LEAD}>{say(emptyKeys.body)}</p>
           </HarnessListPane>
           <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail @container/guide-detail">
             {skipDetail ?? <p className="px-6 py-4 text-label text-[color:var(--color-text-quaternary)]">{t('sectionNone')}</p>}
@@ -384,9 +386,9 @@ export function HarnessSectionView({
         <HarnessPanes columns="single">
           <HarnessListPane>
             {prelude}
-            <h2 id={titleId} className="sr-only">{say(EMPTY_KEYS[tab].title)}</h2>
+            <h2 id={titleId} className="sr-only">{say(emptyKeys.title)}</h2>
             {headAction ? <div className="grid justify-items-end">{headAction}</div> : null}
-            <EmptyState title={say(EMPTY_KEYS[tab].title)} description={say(EMPTY_KEYS[tab].body)} action={emptyAction} />
+            <EmptyState title={say(emptyKeys.title)} description={say(emptyKeys.body)} action={emptyAction} />
           </HarnessListPane>
         </HarnessPanes>
       </section>

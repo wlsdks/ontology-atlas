@@ -71,13 +71,10 @@ fn per_path_and_commit(asked: &Asked<'_>, read: impl Fn(String, String) -> Strin
     answers
 }
 
-/// A folder beside `source` that names it as a project's code; none where the app cannot read such
-/// a name without following a link.
+/// A folder beside `source` that names it as a project's code.
 fn bound_vault(source: &str) -> Option<String> {
-    if cfg!(not(unix)) {
-        return None;
-    }
     let source = confined_files::verbatim::canonicalize(source).unwrap();
+    let source = confined_files::verbatim::as_recorded(&source);
     let vault = source.parent()?.join("bound");
     let id = ::project_source::source_digest(&[b"git", source.to_string_lossy().as_bytes()]);
     let binding = json!({ "contractVersion": 1, "bindings": [{
@@ -520,9 +517,6 @@ fn an_ordinary_documents_text_is_found_by_the_sweep() {
         "git_discard_ask",
     ];
     sent.retain(|name| !without_text.contains(name) && !OF_A_STOP.contains(name));
-    // Its folder cannot be planted elsewhere, see `bound_vault`.
-    #[cfg(not(unix))]
-    sent.retain(|name| *name != "git_change_briefing_patch");
     assert_eq!(
         leaking(&asked(&scratch, &["a.md"], &[&first, &second])),
         sent

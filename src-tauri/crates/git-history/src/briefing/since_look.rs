@@ -12,6 +12,7 @@ use super::{Identity, READ_DEADLINE, exit_code_of_git, identity, picked_identity
 use crate::enclosing::{Enclosing, enclosing};
 use crate::incoming::{LastFetch, last_fetch_of};
 use crate::releases::is_shallow;
+use confined_files::verbatim::as_recorded;
 use confined_files::{hex_digest, is_one_repository};
 use granted_vault::{GrantedVault, Look, Looks, looks_at};
 
@@ -116,8 +117,8 @@ fn since(
         Fetched::from(last_fetch_of(&identity.root, branch))
     });
     Ok(MergedSinceLook {
-        is_of_open_repository: is_one_repository(vault, &identity.root),
-        source_root: identity.root.to_string_lossy().into_owned(),
+        is_of_open_repository: is_one_repository(vault, &identity.root, |_| true),
+        source_root: as_recorded(&identity.root).to_string_lossy().into_owned(),
         branch,
         line,
         tip: identity.head,

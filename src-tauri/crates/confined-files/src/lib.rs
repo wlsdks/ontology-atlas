@@ -63,6 +63,8 @@ mod private_names;
 mod probe_folder;
 mod raw_source_read;
 mod real_paths;
+#[cfg(windows)]
+mod relative_open;
 mod repository_file_read;
 mod resolved_places;
 mod scan_root;
@@ -81,6 +83,8 @@ mod vault_root;
 mod vault_sidecar;
 mod vault_walk;
 pub mod verbatim;
+#[cfg(windows)]
+mod walked_folder;
 mod write_plan;
 
 pub use absorbed_file::{
@@ -117,7 +121,9 @@ pub use own_log::{Durable, InTurn, OwnLog, OwnLogRefused, lock_in_turn};
 pub use place::{Place, is_one_repository, repository_folder};
 #[cfg(windows)]
 pub use plain_file::open_at_real_path;
-pub use plain_file::{FileIdentity, leads_to_file, open_the_only_name};
+pub use plain_file::{
+    FileIdentity, has_another_name, identity_at, leads_to_file, open_the_only_name,
+};
 pub use plain_parts::{PlainParts, PlainPartsRefusal};
 pub use private_names::{
     folded_name, is_credential_name, is_hidden_name, names_hidden_or_credential_file,
@@ -184,6 +190,8 @@ pub use vault_walk::{
     WalkedEntry, WalkedFile, WalkedKind, vault_walk_lists, vault_walk_skips_folder,
     vault_walk_skips_name, walk_vault, walk_vault_files, walked_kind,
 };
+#[cfg(windows)]
+pub use walked_folder::{NameKind, WalkRefusal, Walked, WalkedFolder, WalkedFor};
 pub use write_plan::{
     Applied, ApplyOptions, PlanEntry, PlannedChange, PlannedOperation, Reservations,
     ReservedForPerson, apply_all_or_nothing, may_be_written_in,

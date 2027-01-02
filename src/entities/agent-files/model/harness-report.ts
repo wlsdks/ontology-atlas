@@ -49,6 +49,14 @@ export interface HarnessReport {
   skipped: readonly SkippedPath[];
 }
 
+/** A rule or a guide, by its place: a top-level link to a folder is not counted as one. */
+const GUIDE_PLACE = /^(?!\.(?:githooks|github\/workflows)(?:\/|$))(?:\.|.*\.md$)/;
+
+/** Whether a file an agent may read as it starts was left out, so an empty reading says nothing of what it reads. O(skipped). */
+export function leavesGuidesOut({ skipped }: Pick<HarnessReport, 'skipped'>): boolean {
+  return skipped.some(({ path }) => GUIDE_PLACE.test(path));
+}
+
 /** O(the files the scan read). */
 export function harnessReportOf(scan: AgentFileScan): HarnessReport {
   const files = scan.files.map(({ path, text, bytes }) => ({ path, content: text, bytes }));

@@ -2,6 +2,7 @@ use super::open::OPENED;
 use super::parse::HookKind;
 use super::picked::{PickRefusal, PickedFile};
 use super::*;
+use crate::test_folder::link;
 use serde_json::{Value, json};
 use std::fs;
 
@@ -503,11 +504,8 @@ fn a_file_returns_at_most_the_hook_cap_and_counts_the_rest() {
     assert!(!leaks(&serialized), "{serialized}");
 }
 
-#[cfg(unix)]
 #[test]
 fn a_link_anywhere_below_a_base_is_refused() {
-    use std::os::unix::fs::symlink;
-
     let scratch = Scratch::new();
     let host = scratch.host();
     scratch.put(
@@ -515,14 +513,12 @@ fn a_link_anywhere_below_a_base_is_refused() {
         claude_settings_with_planted_values("user.sh"),
     );
     let repository = scratch.folder("code/repo");
-    symlink("../../home/.claude", repository.join(".claude")).unwrap();
+    link("../../home/.claude", &repository.join(".claude"));
     scratch.put("elsewhere/hooks.json", codex_hooks_with_planted_values("x"));
-    fs::create_dir_all(repository.join(".codex")).unwrap();
-    symlink(
+    link(
         scratch.base.join("elsewhere/hooks.json"),
-        repository.join(".codex/hooks.json"),
-    )
-    .unwrap();
+        &repository.join(".codex/hooks.json"),
+    );
 
     let scopes = read(&host, &repository, &[]);
     assert!(!leaks(&scopes.to_string()));
@@ -535,7 +531,7 @@ fn a_link_anywhere_below_a_base_is_refused() {
 
     let home = scratch.base.join("home");
     fs::rename(home.join(".claude"), scratch.base.join("real-claude")).unwrap();
-    symlink(scratch.base.join("real-claude"), home.join(".claude")).unwrap();
+    link(scratch.base.join("real-claude"), &home.join(".claude"));
     let scopes = read(&host, &repository, &[]);
     assert_eq!(file(&scopes, "claude-user")["failure"], "link");
 }
@@ -619,16 +615,12 @@ fn a_picked_file_is_held_only_by_its_name_outside_any_other_repository() {
     ));
     assert_eq!(held.len(), 2);
 
-    #[cfg(unix)]
-    {
-        let link = scratch.base.join("profiles/link/settings.json");
-        fs::create_dir_all(link.parent().unwrap()).unwrap();
-        std::os::unix::fs::symlink(&codex, &link).unwrap();
-        assert_eq!(
-            refusal(hold_picked(&mut held, &link, &[])),
-            Some(PickRefusal::Link)
-        );
-    }
+    let linked = scratch.base.join("profiles/link/settings.json");
+    link(&codex, &linked);
+    assert_eq!(
+        refusal(hold_picked(&mut held, &linked, &[])),
+        Some(PickRefusal::Link)
+    );
 }
 
 fn git_available() -> bool {

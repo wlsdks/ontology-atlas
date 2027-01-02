@@ -121,9 +121,11 @@ pub(super) fn answer_bindings(
     gone: &[String],
 ) -> Result<impl Serialize, String> {
     let laid = lay(files)?;
-    Ok(read_project_source_bindings(laid.root.path(), |folder| {
-        names(gone, folder)
-    }))
+    Ok(read_project_source_bindings(
+        laid.root.path(),
+        |_| true,
+        |folder| names(gone, folder),
+    ))
 }
 
 pub(super) fn answer_reading(mut asked: ProjectAsked) -> Result<impl Serialize, String> {

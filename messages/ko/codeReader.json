@@ -58,7 +58,9 @@
     "notText": "{path} 파일은 텍스트가 아니어서 여기서 읽을 것이 없어요.",
     "changed": "Atlas가 읽은 뒤에 이 파일이 바뀌었어요.",
     "readAgain": "다시 읽기",
-    "otherSystem": "Atlas는 macOS와 Linux에서만 코드를 이 자리에서 읽어요. 경로를 복사해서 파일을 직접 여세요."
+    "link": "Windows에서는 Atlas가 링크를 따라가지 않아요. {path} 경로에 링크가 있어서 읽지 않았어요.",
+    "inTheCloud": "{path} 파일은 클라우드에만 있고, Atlas는 파일을 스스로 내려받지 않아요. 이 컴퓨터에서 한 번 연 다음 다시 읽으세요.",
+    "unreadable": "Atlas가 {path} 파일을 열 수 없었어요. 다른 프로그램이 쓰고 있거나 이 계정에 읽기 권한이 없을 수 있어요."
   },
   "copyPath": "경로 복사",
   "copied": "복사했어요",

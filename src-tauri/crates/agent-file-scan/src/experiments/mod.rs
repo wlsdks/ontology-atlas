@@ -126,8 +126,9 @@ pub struct RecordNotRead {
 }
 
 /// The list Harness › Experiments draws: records newest first (date, then file name, both
-/// descending), the declared files not read, and how many candidates past the newest
-/// [`RECORDS_READ_MAX`] were not read at all.
+/// descending), the declared files not read, how many candidates past the newest
+/// [`RECORDS_READ_MAX`] were not read at all, and how many are only in the cloud. Those last two are
+/// counts alone: no text says that one of them is a record.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -135,6 +136,7 @@ pub struct ExperimentRecords {
     pub records: Vec<ExperimentRecord>,
     pub not_read: Vec<RecordNotRead>,
     pub more_not_read: usize,
+    pub in_the_cloud: usize,
 }
 
 /// One selected record's whole text, with its Follow-up lines read from it.
@@ -220,6 +222,7 @@ pub fn project_records(
         records,
         not_read,
         more_not_read,
+        in_the_cloud: 0,
     }
 }
 

@@ -40,6 +40,7 @@ export function contextAnswer(setup: HarnessSetup): SectionAnswer {
     if (fault) return faultTitle(fault);
     if (paths.length > 0) return { key: 'context.claude', values: { count: paths.length } };
     if (setup.codexSession) return { key: 'context.codex' };
+    if (setup.leavesGuidesOut) return { key: 'context.leftOut' };
     return setup.sections.find(({ id }) => id === 'context')?.total === 0 ? { key: 'context.nothing' } : { key: 'context.noneAtStart' };
   };
   return { title: title(), second, fault };

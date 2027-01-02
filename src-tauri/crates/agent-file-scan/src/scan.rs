@@ -161,6 +161,8 @@ pub struct ScanProgress {
 /// Asks a source, keeping each path it refuses on its own and passing on a refusal of everything.
 struct Reader<'a, S> {
     source: &'a S,
+    /// The repository's own names that are links, each told once for all that would lie behind it.
+    linked: HashSet<String>,
     skipped: BTreeMap<String, SkipReason>,
 }
 
@@ -173,7 +175,9 @@ impl<S: AgentFileSource> Reader<'_, S> {
                 let Some(reason) = refusal.skip_reason() else {
                     return Err(refusal.at(path));
                 };
-                self.skipped.insert(path.to_string(), reason);
+                let top = path.split('/').next().unwrap_or(path);
+                let told = if self.linked.contains(top) { top } else { path };
+                self.skipped.insert(told.to_string(), reason);
                 Ok(None)
             }
         }
@@ -221,6 +225,12 @@ impl<S: AgentFileSource> Reader<'_, S> {
                         self.read_into(path, files)?;
                     }
                 }
+                // A link may lead to a folder of agent files, whatever it is called.
+                EntryKind::LeftOut(reason) => {
+                    if reason == SkipReason::Link || is_readable(&path) {
+                        self.skipped.insert(path, reason);
+                    }
+                }
             }
         }
         Ok(())
@@ -229,10 +239,15 @@ impl<S: AgentFileSource> Reader<'_, S> {
     fn git_hooks(&mut self) -> Result<Vec<GitHook>, Refusal> {
         let mut hooks = Vec::new();
         for entry in self.list(GIT_HOOKS)? {
-            if entry.kind != EntryKind::File {
-                continue;
-            }
-            let read = self.read(&format!("{GIT_HOOKS}/{}", entry.name))?;
+            let path = format!("{GIT_HOOKS}/{}", entry.name);
+            let read = match entry.kind {
+                EntryKind::Directory => continue,
+                EntryKind::File => self.read(&path)?,
+                EntryKind::LeftOut(reason) => {
+                    self.skipped.insert(path, reason);
+                    None
+                }
+            };
             hooks.push(GitHook {
                 name: entry.name,
                 text: read.map_or_default(|file| file.text),
@@ -245,10 +260,14 @@ impl<S: AgentFileSource> Reader<'_, S> {
         let mut workflows = Vec::new();
         for entry in self.list(WORKFLOWS)? {
             let is_yaml = entry.name.ends_with(".yml") || entry.name.ends_with(".yaml");
-            if entry.kind != EntryKind::File || !is_yaml {
+            if entry.kind == EntryKind::Directory || !is_yaml {
                 continue;
             }
             let path = format!("{WORKFLOWS}/{}", entry.name);
+            if let EntryKind::LeftOut(reason) = entry.kind {
+                self.skipped.insert(path, reason);
+                continue;
+            }
             if let Some(file) = self.read(&path)? {
                 workflows.push(NamedText {
                     path,
@@ -358,6 +377,11 @@ pub fn scan_agent_files<S: AgentFileSource>(
     })?;
     let mut reader = Reader {
         source,
+        linked: root
+            .iter()
+            .filter(|entry| entry.kind == EntryKind::LeftOut(SkipReason::Link))
+            .map(|entry| entry.name.clone())
+            .collect(),
         skipped: BTreeMap::new(),
     };
 
@@ -367,12 +391,20 @@ pub fn scan_agent_files<S: AgentFileSource>(
         report(ScanStage::Roots, index + 1, Some(ROOT_FILES.len()));
     }
     report(ScanStage::Nested, 0, None);
-    let mut folders: Vec<String> = root
-        .into_iter()
-        .filter(|entry| entry.kind == EntryKind::Directory && !entry.name.starts_with('.'))
-        .map(|entry| entry.name)
-        .filter(|name| !SKIPPED_FOLDERS.contains(&name.as_str()))
-        .collect();
+    let mut folders: Vec<String> = Vec::new();
+    for FolderEntry { name, kind } in root {
+        if name.starts_with('.') || SKIPPED_FOLDERS.contains(&name.as_str()) {
+            continue;
+        }
+        match kind {
+            EntryKind::Directory => folders.push(name),
+            // It may lead to a folder with a guide of its own. What is known to be a file has none.
+            EntryKind::LeftOut(SkipReason::Link) => {
+                reader.skipped.insert(name, SkipReason::Link);
+            }
+            EntryKind::File | EntryKind::LeftOut(_) => {}
+        }
+    }
     for folder in &folders {
         // One level only: a deeper guide, such as a template's, is data the repository ships.
         let path = format!("{folder}/AGENTS.md");
@@ -388,7 +420,13 @@ pub fn scan_agent_files<S: AgentFileSource>(
 
     let read: HashSet<&str> = files.iter().map(|file| file.path.as_str()).collect();
     let stands = |path: &str| {
-        read.contains(path) || (read_class(path) != ReadClass::Invalid && source.exists(path))
+        if read.contains(path) {
+            Some(true)
+        } else if read_class(path) == ReadClass::Invalid {
+            Some(false)
+        } else {
+            source.exists(path)
+        }
     };
     let mut hook_groups = Vec::new();
     for (index, (config, approval_gate)) in HOOK_CONFIGS.into_iter().enumerate() {
