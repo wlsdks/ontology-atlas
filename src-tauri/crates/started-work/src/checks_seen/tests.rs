@@ -325,6 +325,42 @@ fn an_end_that_does_not_tell_how_it_went_is_no_proof() {
     assert!(agent.kept().told().runs.is_empty(), "nobody allowed it");
 }
 
+/// A hook may say only that a command is over, and the program's file a moment later how it went.
+#[test]
+fn how_a_check_went_may_be_told_behind_its_end() {
+    let went = |state, printed: Option<&str>| {
+        let mut said = step("call-0", state, None, printed);
+        if let Said::Step { what, .. } = &mut said {
+            *what = None;
+        }
+        said
+    };
+    for (state, expected) in [
+        (StepState::Done, passed(None)),
+        (StepState::Failed, failed(None)),
+    ] {
+        let mut agent = Agent::default();
+        agent.ends("types", "/shop", EndTells::NotHowItWent, StepState::Done);
+        assert_eq!(agent.kept().told().runs[0].outcome, CheckOutcome::NotKnown);
+        let over_at = agent.at;
+        assert!(agent.says(&went(state, None)));
+        assert!(!agent.says(&went(state, None)), "once");
+        let told = agent.hears.taken();
+        assert_eq!((told.commands, told.runs[0].ended_at), (0, over_at));
+        let mut kept = KeptChecks::new(false);
+        kept.take_in(told, 1);
+        assert_eq!(kept.told().runs[0].outcome, expected);
+    }
+
+    let mut agent = Agent::default();
+    agent.ends("types", "/shop", EndTells::NotHowItWent, StepState::Done);
+    agent.ends("types", "/shop", EndTells::HowItWent, StepState::Done);
+    agent.says(&went(StepState::Failed, None));
+    let told = agent.kept().told();
+    assert_eq!(told.runs.len(), 1);
+    assert_eq!(told.runs[0].outcome, passed(None), "the newer run stays");
+}
+
 #[test]
 fn a_pass_in_one_folder_does_not_undo_the_failure_in_another() {
     let mut agent = Agent::default();

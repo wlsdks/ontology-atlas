@@ -3,13 +3,14 @@
 //! out of order changes nothing that is known better.
 //!
 //! What a person or an agent wrote stands in these words, so no type that holds any can be printed: none
-//! is `Debug`, and a log cannot take one by accident.
+//! is `Debug`, and a log cannot take one by accident. Only a [`report::Report`] is, for the tests that compare it.
 
 #![forbid(unsafe_code)]
 
 mod judged;
 mod order;
 pub mod program;
+pub mod report;
 pub mod report_request;
 mod said;
 mod sending;

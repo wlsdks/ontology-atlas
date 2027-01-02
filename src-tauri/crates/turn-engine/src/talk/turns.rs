@@ -182,6 +182,7 @@ impl Talk {
                 LineBody::Words {
                     text,
                     shown: None,
+                    told: None,
                     heard,
                 },
             );
@@ -190,6 +191,7 @@ impl Talk {
             let body = LineBody::Words {
                 text: ending.reads.clone(),
                 shown: None,
+                told: None,
                 heard: HowHeard::Whole,
             };
             self.rows

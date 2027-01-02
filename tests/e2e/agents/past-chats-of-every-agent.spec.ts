@@ -6,7 +6,7 @@ import { openFolderFromFirstRun } from '../open-folder';
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
-const lines = (text: string) => [{ kind: 'person' as const, text, added: null, written: 'here' as const }, { kind: 'words' as const, text: `About: ${text}`, shown: null, heard: { kind: 'whole' as const } }];
+const lines = (text: string) => [{ kind: 'person' as const, text, added: null, written: 'here' as const }, { kind: 'words' as const, text: `About: ${text}`, shown: null, told: null, heard: { kind: 'whole' as const } }];
 
 test('the chats of every agent stand in one list, and each opens with its own agent', async ({ page }) => {
   await seedFirstRunSeen(page);

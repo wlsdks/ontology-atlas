@@ -1,6 +1,5 @@
 import { useId, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
@@ -13,7 +12,7 @@ const FOLDS_MS = 260;
 const LINE_CLASS = 'grid w-full grid-cols-[1.25rem_minmax(0,1fr)_fit-content(58%)] items-start gap-x-2 rounded-panel px-4 py-2.25 text-left text-body-lg leading-body-lg text-[color:var(--color-text-primary)]';
 
 /** Opens and closes in its height; what is closed is not drawn. */
-function Folded({ id, isOpen, children }: { id: string; isOpen: boolean; children: ReactNode }) {
+export function Folded({ id, isOpen, children }: { id: string; isOpen: boolean; children: ReactNode }) {
   const { mounted } = usePanelPresence(isOpen, FOLDS_MS);
   return (
     <div id={id} inert={!isOpen || undefined} className={cn('grid transition-[grid-template-rows,opacity] duration-[var(--motion-settle)] ease-[var(--motion-ease)] motion-reduce:transition-none', isOpen ? 'grid-rows-[1fr] opacity-100 starting:grid-rows-[0fr] starting:opacity-0' : 'grid-rows-[0fr] opacity-0')}>
@@ -74,12 +73,6 @@ export function RowFrame({ testId, title, end = null, label, hint, isOpen = fals
 }
 
 /** What the person decided, at the right of what they were asked. */
-export function Decided({ children }: { children: ReactNode }) {
-  const t = useTranslations('talkBox');
-  return (
-    <>
-      <span className="flex-none font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('me')}</span>
-      <span className="-my-0.75 min-w-0 break-keep rounded-card bg-[color:var(--color-overlay-3)] px-3.5 py-1 font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] wrap-anywhere">{children}</span>
-    </>
-  );
-}
+export const Decided = ({ children }: { children: ReactNode }) => (
+  <span className="min-w-0 break-keep font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] wrap-anywhere">{children}</span>
+);
