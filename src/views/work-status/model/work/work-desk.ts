@@ -5,6 +5,7 @@ import { createOffTheList, type OffListParts, type OffListState } from './off-th
 import { without } from './set-without';
 import type { KeptStart } from './kept-start';
 import { boxOf, createStartBoxes, emptyStartBox, NEW_TASK, type BoxesParts, type BoxesState } from './start-boxes';
+import { oneAtATime } from './one-at-a-time';
 import { plainTerminalsOf, shownPlainOf, SIZE_BEFORE_SHOWN, stageTerminalOf } from './task-terminals';
 
 /** What the desk needs of a terminal's page side; the widget's own is one. */
@@ -16,6 +17,8 @@ export interface DeskTerminal {
   onEnter(listener: () => void): unknown;
   readonly status: () => { readonly hasEnded: boolean };
   onStatus(listener: () => void): unknown;
+  /** Hears of each report a program gives of its own state. */
+  onReport(listener: () => void): unknown;
 }
 
 export interface DeskParts<Shown extends DeskTerminal> extends Pick<BoxesParts, 'newId' | 'asksReport' | 'writesTicket' | 'onAnswered'>, Pick<OffListParts, 'folders' | 'now'> {
@@ -120,6 +123,8 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
    * stands that long, and a second press on it would be refused for the agent the first one opened.
    */
   const continuing = new Map<string, number>();
+  // Monitor's clock alone would word a row seconds after its agent waits or ends.
+  const readForReports = oneAtATime(() => refresh());
 
   function set(next: Partial<DeskState>) {
     state = { ...state, ...next };
@@ -136,6 +141,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     opened.onStatus(() => {
       if (opened.status().hasEnded) void refresh();
     });
+    opened.onReport(readForReports);
     return opened;
   }
 

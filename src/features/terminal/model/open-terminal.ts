@@ -46,6 +46,9 @@ export interface TerminalGrid {
   readonly lastRow: number;
 }
 
+/** OSC 7501, the Program Status Protocol. What a report says is read in Rust. */
+const PROGRAM_STATUS = 7501;
+
 /** What goes to the program for Enter alone: with Shift or Option other letters go, and a paste is wrapped. */
 const isEnter = (typed: string) => typed.endsWith('\r') && !typed.startsWith('\x1b');
 
@@ -78,6 +81,8 @@ export interface OpenTerminal {
   onGrid(listener: () => void): () => void;
   /** Hears of each Enter in the same event that sends it to the program; the answer stops it. */
   onEnter(listener: () => void): () => void;
+  /** Hears of each report a program gives of its own state; the answer stops it. */
+  onReport(listener: () => void): () => void;
   /** Hears when the first `rows()` rows change though the person did nothing; the answer stops it. */
   onMovedAlone(rows: () => number, listener: () => void): () => void;
   /** Types `text` as a paste, after what is still being written. */
@@ -167,7 +172,11 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
   holder.addEventListener('keydown', (event) => {
     if (!isForTheApp(event)) event.stopPropagation();
   });
-  const [lookChange, textResize, keyTyped] = [listeners(), listeners(), listeners()];
+  const [lookChange, textResize, keyTyped, report] = [listeners(), listeners(), listeners(), listeners()];
+  terminal.parser.registerOscHandler(PROGRAM_STATUS, () => {
+    report.tell();
+    return true;
+  });
   // In the capture phase, before the rules that take a key for themselves.
   holder.addEventListener('keydown', (event) => {
     if (!isForTheApp(event) && !MODIFIERS.has(event.key)) keyTyped.tell();
@@ -424,6 +433,7 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
       enterListeners.add(listener);
       return () => void enterListeners.delete(listener);
     },
+    onReport: report.add,
     onMovedAlone: (rows, listener) => onMovedAlone(terminal, rows, listener),
     type(text) {
       typedText?.finish();

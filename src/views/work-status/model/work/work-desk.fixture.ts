@@ -14,12 +14,14 @@ export const endedClaude: TaskTerminal = { ...claude, agent: { is: 'ended', stat
 export function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}, written: ReturnType<typeof readKeptStart> = null) {
   const listed = { tasks };
   const link = scriptedStartedWork({ list: vi.fn(async () => ({ is: 'done' as const, value: listed.tasks })), ...calls });
-  const opened = new Map<string, { focus: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn>; library: { cols: number; rows: number }; enter: () => void; finish: () => void }>();
+  const opened = new Map<string, { focus: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn>; library: { cols: number; rows: number }; enter: () => void; report: () => void; finish: () => void }>();
   const open = vi.fn((id: string) => {
     const heard: (() => void)[] = [];
     const told: (() => void)[] = [];
+    const reported: (() => void)[] = [];
     let hasEnded = false;
     const terminal = { focus: vi.fn(), close: vi.fn(), library: { cols: 90, rows: 29 }, onEnter: (listener: () => void) => heard.push(listener), enter: () => heard.forEach((listener) => listener()),
+      onReport: (listener: () => void) => reported.push(listener), report: () => reported.forEach((listener) => listener()),
       status: () => ({ hasEnded }), onStatus: (listener: () => void) => told.push(listener), finish: () => { hasEnded = true; told.forEach((listener) => listener()); } };
     opened.set(id, terminal);
     return terminal;

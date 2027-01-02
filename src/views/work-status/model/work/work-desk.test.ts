@@ -19,6 +19,15 @@ describe('the desk', () => {
     await vi.waitFor(() => expect(endsWithAtlas(desk.read()).terminals).toBe(0));
   });
 
+  it('asks for the list as an agent reports how it stands, and not at the next look of the clock', async () => {
+    const told = (state: 'working' | 'waitsForLeave'): TaskTerminal => ({ ...claude, told: { state, since: null, drewAt: null } });
+    const { desk, opened, listed } = deskOver([{ ...startedTask, terminals: [told('working')] }]);
+    await desk.refresh();
+    listed.tasks = [{ ...startedTask, terminals: [told('waitsForLeave')] }];
+    opened.get(claude.id)!.report();
+    await vi.waitFor(() => expect(desk.read().tasks![0]!.terminals[0]!.told!.state).toBe('waitsForLeave'));
+  });
+
   it('opens every listed terminal once, shown or not, and closes one that is gone', async () => {
     const { desk, open, opened, listed } = deskOver([{ ...startedTask, terminals: [claude, shell] }]);
     await desk.refresh();

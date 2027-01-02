@@ -508,6 +508,16 @@ describe('typing', () => {
     expect(heard, 'in the event itself').toHaveBeenCalledOnce();
   });
 
+  it('tells of each report a program gives of its state, and draws none of it', async () => {
+    render(pane());
+    await field();
+    const heard = vi.fn();
+    terminal.onReport(heard);
+    await said('a\x1b]7501;state=working\x1b\\b\x1b]2;title\x07');
+    expect(heard).toHaveBeenCalledOnce();
+    expect(terminal.library.buffer.active.getLine(0)?.translateToString(true)).toBe('ab');
+  });
+
   it('types a line that waits for the shell before what the person typed meanwhile', async () => {
     render(pane());
     const target = await field();
