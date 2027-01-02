@@ -108,6 +108,7 @@ members = [
   "crates/work-screen",
   "crates/agents-at-work",
   "crates/session-reading",
+  "crates/sent-pictures",
   "crates/computer-load",
   "crates/worktree-files",
   "crates/worktree-cleanup",
@@ -361,6 +362,8 @@ rule-versions = { path = "crates/rule-versions" }
 started-work = { path = "crates/started-work" }
 # The conversations an earlier Atlas held through the adapter: `compositions/task_asks` lists them.
 session-reading = { path = "crates/session-reading" }
+# The pictures of messages (`src/compositions/sent_pictures`).
+sent-pictures = { path = "crates/sent-pictures" }
 task-changes = { path = "crates/task-changes" }
 ticket-ties = { path = "crates/ticket-ties" }
 # What the app asks a language model, the log of it and the keys: `lib.rs` lends the updater its GET.

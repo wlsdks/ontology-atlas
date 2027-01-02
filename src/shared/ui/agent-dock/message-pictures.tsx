@@ -11,7 +11,7 @@ import { ICON_SIZE } from '../tokens/icon-size';
 /** The pictures `text` holds a mark of, small. `onRemove` where it is still written. */
 export function MessagePictures({ text, onRemove, className }: { text: string; onRemove?: (number: number) => void; className?: string }) {
   const t = useTranslations('messagePictures');
-  const pictures = usePicturesIn(text);
+  const pictures = usePicturesIn(text, onRemove !== undefined);
   if (pictures.length === 0) return null;
   return (
     <ul data-testid="message-pictures" className={cn('flex flex-wrap gap-2', className)}>

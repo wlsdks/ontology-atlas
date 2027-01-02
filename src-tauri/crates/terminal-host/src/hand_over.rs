@@ -19,13 +19,14 @@ use serde_json::{Map, Value};
 
 use crate::opening::{Limit, OtherRules, StatusLine, Tell, Usage};
 use crate::own_folder::{OwnFolder, new_file, open_as_it_stands};
-use crate::pictures;
 use crate::ruled_run::RuledRun;
 use crate::talk::HookDoor;
 
 const FOLDER_PREFIX: &str = "atlas-run-";
 /// That of 2.17 and before, whose crash may have left one.
 const EARLIER_PREFIX: &str = "atlas-status-line-";
+/// That of the pictures of messages up to 2.25, which lay there while Atlas ran.
+const EARLIER_PICTURES: &str = "atlas-pictures-";
 /// Named so whatever the form is in which a program reads it, as [`clear_left`] goes by the name.
 pub(crate) const SETTINGS_FILE: &str = "settings.json";
 /// Is locked for as long as this Atlas runs, so [`clear_left`] knows the folder for one in use. What Windows
@@ -239,7 +240,7 @@ pub(crate) fn clear_left(temporary: &Path) {
     let entries = fs::read_dir(temporary).into_iter().flatten().flatten();
     let ours = entries.filter(|entry| {
         let name = entry.file_name();
-        let mut prefixes = [FOLDER_PREFIX, EARLIER_PREFIX, pictures::FOLDER_PREFIX].into_iter();
+        let mut prefixes = [FOLDER_PREFIX, EARLIER_PREFIX, EARLIER_PICTURES].into_iter();
         let is_named_so =
             prefixes.any(|prefix| name.as_encoded_bytes().starts_with(prefix.as_bytes()));
         // The entry itself, so no link is followed.

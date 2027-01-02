@@ -1,5 +1,5 @@
+use std::io;
 use std::path::PathBuf;
-use std::{env, io};
 
 use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{
@@ -7,9 +7,9 @@ use atlas_contract::{
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use terminal_host::LARGEST_PICTURE;
+use sent_pictures::LARGEST_PICTURE;
 
-use crate::compositions::task_asks::reads::Reads;
+use crate::compositions::sent_pictures::reads::Reads;
 
 /// Base64 writes three bytes as four letters.
 const LONGEST_PICTURE: usize = LARGEST_PICTURE.div_ceil(3) * 4;
@@ -28,8 +28,7 @@ pub(crate) struct TalkPictureKeepTarget {
 
 #[derive(PartialEq, Eq)]
 pub(crate) struct TalkPictureKeepSeen {
-    /// Where the folder of the pictures is made.
-    temporary: PathBuf,
+    folder: PathBuf,
 }
 
 #[wire(output)]
@@ -44,7 +43,7 @@ pub(crate) struct TalkPictureKept {
 pub(crate) enum TalkPictureKeepFailure {
     /// A PNG, a JPEG, a GIF and a WebP are.
     NoPicture,
-    /// The temporary folder took none.
+    /// The folder took none, or there is no place for one.
     NotKept,
 }
 
@@ -66,7 +65,7 @@ impl FailureCode for TalkPictureKeepFailure {
 
 impl Operation for TalkPictureKeep {
     const NAME: &'static str = "talk_picture_keep";
-    const SUMMARY: &'static str = "Keeps a pasted picture in a private temporary folder until Atlas ends, for an agent to read.";
+    const SUMMARY: &'static str = "Keeps a pasted picture in a private folder of the app, for an agent to read and the conversation to show again.";
 }
 
 impl Act for TalkPictureKeep {
@@ -100,8 +99,10 @@ impl Performs<TalkPictureKeep> for Reads {
         &self,
         _: &TalkPictureKeepTarget,
     ) -> Result<TalkPictureKeepSeen, TalkPictureKeepFailure> {
+        let pictures = self.pictures.as_ref();
+        let pictures = pictures.ok_or(TalkPictureKeepFailure::NotKept)?;
         Ok(TalkPictureKeepSeen {
-            temporary: env::temp_dir(),
+            folder: pictures.folder().to_path_buf(),
         })
     }
 
@@ -114,7 +115,10 @@ impl Performs<TalkPictureKeep> for Reads {
         &self,
         cleared: Cleared<'_, TalkPictureKeepTarget, TalkPictureKeepSeen>,
     ) -> Became<TalkPictureKept, TalkPictureKeepFailure> {
-        match self.work.keep_picture(&cleared.target().picture) {
+        let Some(pictures) = &self.pictures else {
+            return Became::NotDone(TalkPictureKeepFailure::NotKept);
+        };
+        match pictures.keep(&cleared.target().picture) {
             Ok(kept) => Became::Done(TalkPictureKept {
                 file: kept.file.to_string_lossy().into_owned(),
                 number: kept.number,

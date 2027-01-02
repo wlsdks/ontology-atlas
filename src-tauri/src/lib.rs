@@ -338,6 +338,24 @@ fn talks_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> compositions::task_
     talks
 }
 
+fn sent_pictures_of<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> compositions::sent_pictures::reads::Reads {
+    if let Some(pictures) = app.try_state::<compositions::sent_pictures::reads::Reads>() {
+        return pictures.inner().clone();
+    }
+    // A Windows account that roams takes the other folder to a server.
+    let app_data = app.path().app_local_data_dir().ok();
+    let pictures = compositions::sent_pictures::reads::Reads::of(app_data.map(|store| {
+        sent_pictures::SentPictures::in_folder(
+            store.join("sent-pictures"),
+            sent_pictures::Limits::default(),
+        )
+    }));
+    app.manage(pictures.clone());
+    pictures
+}
+
 /// What keeps `main` up to date where a person switched that on, one for the app.
 fn auto_pull_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_auto_pull::AutoPull {
     if let Some(pull) = app.try_state::<git_auto_pull::AutoPull>() {
@@ -575,6 +593,7 @@ fn register_operations<R: tauri::Runtime>(
         ),
     );
     compositions::task_asks::operations::register(catalogue, &talks_of(app));
+    compositions::sent_pictures::operations::register(catalogue, &sent_pictures_of(app));
     let desk = hand_desk(app);
     app.manage(compositions::hand_in_talks::hand_for(&desk, {
         let app = app.clone();
@@ -1486,6 +1505,7 @@ pub fn run() {
                 std::thread::spawn(move || {
                     sweep_kept_indexes(&launching);
                     app_shell::agent_steps_kept::tidy(&launching);
+                    sent_pictures_of(&launching).tidy();
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
                     isolation::end_copy_at_start(&app_data);
@@ -2419,6 +2439,7 @@ mod startup_tests {
             "letlaunched=app_shell::webview_verify::launch_folders();",
             "std::thread::spawn(move||{sweep_kept_indexes(&launching);\
              app_shell::agent_steps_kept::tidy(&launching);\
+             sent_pictures_of(&launching).tidy();\
              vault::launch::finish_removals(launched);",
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();

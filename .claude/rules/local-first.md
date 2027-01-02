@@ -10,17 +10,15 @@
    only the user's files hold it. Atlas keeps beside them only:
    - what it can rebuild or ask again: folder records, grants,
      preferences, index;
-   - where Auto-pull and CI upkeep are on;
-   - each folder's last place: map, screen, Merged;
-   - words not sent or saved;
+   - where Auto-pull and CI upkeep are on; each folder's last place: map, screen, Merged;
+   - words not sent or saved; sent pictures, 30 days;
    - agent chats or their lines, kept by Remove and Reconnect;
    - the agent undo store: a turn's files, task edits, never read
      as the ontology, pruned to last chats, gone with
-     an unlisted folder's state;
+     an unlisted folder;
    - a started work's worktree and branch, until removed, a
      fix's (`atlas/fix-*`) by Discard or Remove;
-   - work tickets in the repository's Git folder;
-   - saved rule versions, until deleted;
+   - work tickets in the repository's Git folder; rule versions, until deleted;
    - a line per work (repository, worktree, branch, gist, end,
      typed name, tool, account, model, rules, talks, start, checks, files held, agent open)
      until unlisted or gone from disk and Git;
