@@ -51,7 +51,7 @@ Our code reviews send three AI agents to look at a change, each from its own vie
 reports. Another test had suggested that two viewpoints are enough. On a change that it had not used, they were not: the
 suggested pair kept 50.1 of 100 points, and all three together had 73.6.
 
-So we keep three. The fourth agent is less clear. Its report scored lower than the three reports put together, 70.9,
+So we keep three. The fourth agent is less clear. Its report scored 70.9, less than the three reports put together,
 but named some faults that none of the three had. We keep it for changes that are hard to undo. We tried one change,
 with three reviews for each viewpoint.
 
@@ -62,7 +62,8 @@ uses it, time and machines (for example something started twice or stopped halfw
 fails, such as an attacker.
 
 A parallel session had reviewed four older changes at effort `high`. It looked as if one of the three viewpoints could
-go, because time and machines alone had found nothing that the others had not:
+go, because time and machines alone had found nothing that the others had not. The table counts the faults that
+another agent confirmed, 19 in all, and the cost for the four changes together:
 
 | Way | Real faults found, of 19 | Cost |
 |---|---|---|
@@ -90,15 +91,17 @@ agents, marked them without being told which was which.
 We did not run new reviews for the pairs. A pair got the better of its two marks for each fault, and all three
 viewpoints the best of their three.
 
-The rule was fixed beforehand. The pair replaces the three if it reaches 0.95 of their average, and if no other pair beats
-it by more than 3 points.
+The rule was fixed beforehand. The pair replaces the three if it reaches 0.95 of their average, and if no other pair
+beats it by more than 3 points. It also covered the fourth agent, by comparing totals. We did not record the exact
+wording of that part here.
 
 **Environment.** One Mac with an Apple M5 Pro, `claude -p` on Claude Opus 5.6 at effort `xhigh`. The judges worked on
 2026-12-23 from 01:00 to 01:06 KST. We did not record the load.
 
 ## What we found
 
-The suggested pair failed both parts of the rule. It reached 0.68 of the three, and another pair beat it by 13.9 points:
+The suggested pair failed both parts of the rule. It reached 0.68 of the three, and another pair beat it by 13.9
+points. Scores are out of 100. A row with more than one viewpoint puts together reports that were written apart:
 
 | Viewpoints | Average of 100 | Three runs |
 |---|---|---|
@@ -110,8 +113,8 @@ The suggested pair failed both parts of the rule. It reached 0.68 of the three, 
 | Person, and time and machines | 64.0 | 60.2, 60.2, 71.6 |
 | All three | 73.6 | 70.5, 70.5, 79.8 |
 
-Time and machines had found nothing of its own in the other test. Here it found the most of all. Which viewpoint pays
-shows only afterwards.
+Time and machines had found nothing of its own in the other test. Here it found the most of all. So we cannot tell
+beforehand which viewpoint will find the most in a change.
 
 The judges differed in 2 of 459 marks. One of them saw a false claim in a report on time and machines, which would make
 that average 47.7.

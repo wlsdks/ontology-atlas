@@ -55,10 +55,10 @@ links:
 
 ## In short
 
-We wanted to know whether a code review by an AI agent sees the defects that really reach our main branch, and what it is
-worth. We took ten old changes that had let 11 serious defects through, and Claude Opus 5.6 reviewed each one once. It
-named 2 of the 11, for $19.45. But another agent confirmed 25 serious defects in its reports. On eight ordinary changes,
-a true serious defect cost $2.38.
+We wanted to know whether a code review by an AI agent sees the defects that really reach our main branch, and what it
+is worth. We took ten old changes that had let 11 serious defects through, and Claude Opus 5.6 reviewed each one once.
+It named 2 of the 11, for $19.45. But another agent confirmed 25 serious defects in its reports. On eight ordinary
+changes, finding one real serious defect cost $2.38, checks included.
 
 We still do not review every change. A review is now also required when a change makes the app write, commit, delete or
 send something new. Each way of reviewing ran once per change, so small gaps between them may be noise.
@@ -72,10 +72,10 @@ count that, one has to know the defects beforehand. We knew some: those that had
 ## How we tested
 
 **The changes.** In 60 days we had repaired 751 serious mistakes, and 33 of them could be traced to one earlier commit
-by fixed rules (under "Details"). In eleven of the 33, that commit had only moved the fault. From the rest, in the
-order of a hash, we took changes until we had ten, with 11 defects. We left out four by hand, for reasons given under
-"Details". Six of the defects lost data or made it wrong, three blocked a person, and two exposed something. They had
-lived 5 to 29 days, about 17 in the median.
+by fixed rules (under "Details"). In eleven of the 33, that commit had only moved the fault. We put the rest in the
+order of a hash of each, so that the order was not our choice, and took changes until we had ten, with 11 defects. We
+left out four by hand, for reasons given under "Details". Six of the defects lost data or made it wrong, three blocked
+a person, and two exposed something. They had lived 5 to 29 days, about 17 in the median.
 
 **The reviewers.** Each got the code as it stood at that commit, without other history, and was not told that there was a
 defect. All had the same task and tools and ran at effort `high`. We compared these ways:
@@ -90,15 +90,18 @@ defect. All had the same task and tools and ran at effort `high`. We compared th
 defect. Then an Opus agent took all serious findings, without the names of their authors, joined the same ones, and
 checked each against the old change and against `main`.
 
-We wrote a rule for each comparison before we saw its score, but only the first was also fixed by a hash. That one
-said: if Opus names 3 or fewer of the 11, the scores of our earlier test are no evidence of quality.
+We wrote a rule for each comparison before we saw its score. Only for the first did we also store a hash of the text,
+so that a later change would show. That one said: if Opus names 3 or fewer of the 11, the scores of our earlier test
+are no evidence of quality.
 
 **Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355, from 2026-12-22 23:14 to 2026-12-23
 00:57 KST, with several reviews at once. `main` changed between the checks.
 
 ## What we found
 
-Opus named 2 of the 11, so our first rule spoke against our own earlier method. No way of reviewing named more than 3:
+Opus named 2 of the 11, so our first rule spoke against our own earlier method. No way of reviewing named more than 3.
+The table also counts the true serious findings. Those are the ones that the checking agent confirmed in the old
+change, 44 in all after the same ones were joined. The cost is for all ten changes:
 
 | Way, on ten changes | Known defects named, of 11 | True serious findings, of 44 | Cost | Cost of a true one |
 |---|---|---|---|---|
@@ -110,16 +113,16 @@ Opus named 2 of the 11, so our first rule spoke against our own earlier method. 
 | Opus and Sonnet together | 2 | 28 | $26.46 | $0.95 |
 
 The reviews did find real defects that we had not known. After joining, all ways together had reported 50 serious
-findings. Of these, 44 were true of the old change, 1 was false and 5 stayed undecided. When we checked, 23 of the 50 were
-still on `main`: 21 of the true ones and 2 of the undecided. The checking agent called 13 of the 23 rare.
+findings. Of these, 44 were true of the old change, 1 was false and 5 stayed undecided. When we checked, 23 of the 50
+were still on `main`: 21 of the true ones and 2 of the undecided. The checking agent called 13 of the 23 rare.
 
 Counting only the known defects would have made the two Opus reviewers look alike, with 2 each. They had 25 and 28 true
 findings, and shared only 18 of them.
 
 ### Three viewpoints on the four weightiest changes
 
-Here the reviewer that looked from the side of the person, and the one that looked for whoever gains, together had every
-true finding that all three had:
+Here the reviewer that looked from the side of the person, and the one that looked for whoever gains, together had
+every true finding that all three had. On these four changes there were 4 known defects and 19 true findings:
 
 | Way, on four changes | Known defects named, of 4 | True, of 19 | Undecided | Cost |
 |---|---|---|---|---|
@@ -164,10 +167,10 @@ came to 0.75 a change.
 - How much the results vary. Each way ran once per change.
 - All defects. We know only those that these reviews and we ourselves found.
 - A fair test of the two viewpoints, because we chose the pair after we had seen the result.
-- An independent verdict. Reviewers, judges and the checking agent are one model family. The main session, which ran the
-  test, read the code of the first ten live findings and agreed. Coding agents then wrote a failing test for each of
-  these and for the four from the ordinary changes. The one about Windows was not run on Windows. The 13 found last were
-  still being repaired.
+- An independent verdict. Reviewers, judges and the checking agent are one model family. The main session, which ran
+  the test, read the code of the first ten live findings and agreed. Coding agents then wrote a failing test for each
+  of these and for the four from the ordinary changes. The one about Windows was not run on Windows. The other 13 of
+  the 23 that were still on `main` were being repaired when we wrote this.
 - What a real defect costs, and so whether $2.38 is cheap.
 
 ## Details

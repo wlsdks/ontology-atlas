@@ -58,9 +58,9 @@ instructions for building them.
 
 ## Why we asked
 
-The app, Ontology Atlas, keeps a map of a codebase as Markdown documents, which people and AI agents write. One of the
-two features compares a document with the code that changed after it was written. The other lets an agent write wiki
-pages from source files.
+The app, Ontology Atlas, keeps a map of a codebase as Markdown documents, which people and AI agents write. Each
+document describes one concept, for example something that the code can do. One of the two features compares a
+document with the code that changed after it was written. The other lets an agent write wiki pages from source files.
 
 In both, a wrong "nothing here" is worse than an error message, because nobody looks again. The first feature had
 passed 2,980 contract tests and 18 tests in a browser. A separate code review had listed 11 findings, and all were

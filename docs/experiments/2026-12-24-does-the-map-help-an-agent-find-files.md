@@ -83,14 +83,14 @@ the cost falls by 20% while that share drops by at most 0.03. It harms if the sh
 20% without that gain. Anything else is no difference.
 
 **Environment.** The runs were on 2026-12-24, six at a time, and the results were saved at 11:00 KST. The model was
-Claude Sonnet, called by the name `sonnet`. We did not record its version, its effort setting, the hardware, the system,
-the versions of the tools or the load. The commit in this post's data belongs to that repository, which is named under
-"Sources".
+Claude Sonnet, called by the name `sonnet`. We did not record its version, its effort setting, the hardware, the
+system, the versions of the tools or the load. The repository is named under "Sources", with the commit that we used.
 
 ## What we found
 
-By our mark, the map did harm, and only through the cost. The share of right files rose by 0.028, far less than 0.10. The
-cost rose by 54%, far more than 20%.
+By our mark, the map did harm, and only through the cost. The share of right files rose by 0.028, far less than 0.10.
+The cost rose by 54%, to 1.54 times as much, far more than 20%. Both were worked out before the figures in the table
+were rounded. The table gives the average of the 12 tasks and, in brackets, the lowest and the highest:
 
 | Average of 12 tasks (range) | With the map | Without |
 |---|---|---|
@@ -102,8 +102,9 @@ cost rose by 54%, far more than 20%.
 Over all tasks together, the agent named 47 of the 87 right files with the map and 46 without. Building the map had cost
 another $7.32, which these figures leave out.
 
-The average hides large differences between the tasks. With the map the agent did better on 3 tasks, worse on 4 and the
-same on 5. These three show the range:
+The average hides large differences between the tasks. With the map the agent did better on 3 tasks, worse on 4 and
+the same on 5. These three show the range. Where a commit has more than 10 right files, the share is of 10, because
+the agent could name no more. The cost is for one run:
 
 | Commit | Right files | Share found with the map | Share found without | Cost with | Cost without |
 |---|---|---|---|---|---|
@@ -160,9 +161,9 @@ These files are in our local archive, which is not public:
   the 24 saved runs. `ab-check.py`, for the ratio of the costs.
 - `map-run.jsonl`, for the cost of building the map.
 
-The repository is github.com/documenso/documenso, at the commit in this post's data. Its license is the GNU Affero
-General Public License, except for one folder under a commercial license. This post copies none of its code or text, and
-it does not judge its quality.
+The repository is github.com/documenso/documenso, at commit `21cff7a727`. Its license is the GNU Affero General Public
+License, except for one folder under a commercial license. This post copies none of its code or text, and it does not
+judge its quality.
 
 Pull request #5051 is public.
 

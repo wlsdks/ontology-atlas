@@ -62,13 +62,13 @@ links:
 
 ## In short
 
-We let a team of AI agents build and review one real change to our app, to see what its reviews find outside a
-test. Three reviewers read the change, each from its own viewpoint, and a fourth checked their reports against the
-code. We did this twice. The first joined list had 5 serious faults, and one of them had been missed by all three
-and found by the fourth. The second list, for a larger version of the change, had 1.
+A team of AI agents built and reviewed one real change to our app. We wanted to see what its reviews find outside a
+test. Three reviewers read the change, each from its own viewpoint, and a fourth checked and joined their reports. We
+did this twice. The first list had 5 serious faults. All three reviewers had missed one of them, and the fourth had
+found it. The second list, for a larger version of the change, had 1.
 
-The change is merged, but nobody reviewed the last repairs. Whether a serious fault got through is still open, and we
-count on 2027-01-06. This is one run of one job, with no other team to compare.
+The change is merged, and nobody reviewed the last repairs. Whether a serious fault got through is open. We will
+count those found by 2027-01-06, 14 days after the merge. This is one run of one job, without a comparison.
 
 ## Why we asked
 
@@ -95,13 +95,14 @@ features, one that designs screens and one that writes the texts in the app.
 A fault was serious if it loses or misstates a person's data, reveals something without consent, or blocks the person.
 All counts come from the list that the fourth reviewer joined.
 
-**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, and 13,541 tracked files, on 2026-12-23 from 07:51 to 11:54
-KST. That is 243 minutes, with one interruption. Every agent in our cost table ran on Claude Opus 5.6. We did not record
-the load.
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, and 13,541 tracked files, on 2026-12-23 from 07:51 to
+11:54 KST. That is 243 minutes, with one interruption. Every agent in the cost table under "Details" ran on Claude
+Opus 5.6. We did not record the load.
 
 ## What we found
 
-The second list had fewer serious faults, but it is no before and after, because the second review read more code:
+The second list had fewer serious faults, but it is no before and after, because the second review read more code. The
+table counts the findings in the list that the fourth reviewer joined each time:
 
 | Joined list | Serious | Medium | Low | All |
 |---|---|---|---|---|
@@ -130,21 +131,22 @@ and 6 of 24.
 The main session, the agent that hands out the work, used the app itself, with real installs in empty home folders. It
 met six problems. Five of them went into the second list, and no reviewer had reported those.
 
-Only the agent that designs screens said that Remove deleted without asking. It later refused three of nine screens. The
-planning agent listed ten uncomfortable moments for a person and took back three of its own proposals. The agent that
-writes texts changed five, and one of those had been false.
+Only the agent that designs screens said that Remove deleted without asking. It later refused three of nine screens.
+The planning agent listed ten uncomfortable moments for a person and took back three of its own proposals. The agent
+that writes texts changed five of the app's texts, and one of those had said something false.
 
 ### Repairs that were wrong
 
-The fourth reviewer replaced or dropped eight of the repairs that the others proposed in the first review, and five in the
-second. It also found four decisions of the main session that would have made the screen untrue.
+The fourth reviewer replaced or dropped eight of the repairs that the others proposed in the first review, and five in
+the second. It also found four decisions of the main session that would have made the screen say something untrue.
 
 Three repairs that we had accepted still went wrong:
 
 - **Try again.** The repair made this button end a sign-in that was waiting. The designing agent objected that this cuts
   off a person who is just signing in. The button now rests in the meantime.
 - **Cancel.** It did nothing in the first moments.
-- **The Remove dialog.** It named the Node.js® runtime even when the person's own copy would stay.
+- **The Remove dialog.** It said that the Node.js® runtime would be deleted, even when that was the person's own copy,
+  which stays.
 
 ### What the reviews did not see
 
@@ -197,7 +199,8 @@ interruption.
 
 - The rules, the log, the review reports and the notes of the main session. They are not public.
 - Pull request #4961, merged as `995d7bf026`, and its check runs.
-- The versions that were reviewed, `808606d302` and then `adaf4e380f`, and the repair that was replaced, `6cf4080439`.
+- The versions that were reviewed, `808606d302` and then `adaf4e380f`, the repair that was replaced, `6cf4080439`, and
+  the one of the Remove dialog, `99c28da3fa`.
 
 Where the reports and the log differ, we follow the reports. The log counts six repairs replaced in the second review,
 and the report five.

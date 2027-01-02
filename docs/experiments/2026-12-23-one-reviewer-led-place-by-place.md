@@ -67,8 +67,8 @@ improved only when each viewpoint came as a message of its own. We did not know 
 We used the change, the list of its known faults, the instructions, the effort setting and the limit of 14 findings of the
 earlier test. The list is worth 88 points, and scores are shares of 100.
 
-The reviewer got four messages in one conversation. The first held the plain task. The next three each asked it to look
-again from one viewpoint:
+The reviewer, which we call the led reviewer, got four messages in one conversation. The first held the plain task.
+The next three each asked it to look again from one viewpoint:
 
 - the person who uses the change;
 - time and machines, for example something started twice or stopped halfway;
@@ -91,7 +91,7 @@ from 2026-12-22 23:35 to 2026-12-23 00:06 KST. We did not measure the load.
 ## What we found
 
 The led reviewer did not reach the team. Its average is 0.89 of the team's, and its best run stays below the team's
-lowest:
+lowest. Scores are out of 100, and cost and minutes are for one review:
 
 | Who reviewed | Three runs | Average | Average cost | Minutes |
 |---|---|---|---|---|
@@ -113,8 +113,9 @@ and 4 to 6 in each of the team's. These add no points. One judge alone found a f
 
 ## What we changed
 
-Every review that we require now goes to the team (commit aa0e4ebfc1). Before, the team took only changes that are hard
-to take back. The team passes the third rule as well, and our rules had left out cost and time.
+Every review that we require now goes to the team (commit aa0e4ebfc1). Before, the team took only changes that are
+hard to take back. The team passes the third rule as well, scored higher and finished sooner, but it costs more. Our
+rules had said nothing about cost or time, so we weighed these ourselves, after we had seen the scores.
 
 ## What this does not show
 

@@ -62,9 +62,9 @@ effort, which is too little to rank them.
 ## Why we asked
 
 AI agents write the code of our desktop app, Ontology Atlas, and they look code up all the time. In our [count of two
-weeks](2026-12-22-where-the-agents-cost-goes.md), the turns that read or search made up 42% of what the agents that
-write code had cost. We wanted to know which model should answer one question that comes up there: which files must
-change for this?
+weeks](2026-12-22-where-the-agents-cost-goes.md), the replies in which an agent read or searched made up 42% of what
+the agents that write code had cost (in a table under "Details" there). We wanted to know which model should answer
+one question that comes up there: which files must change for this?
 
 ## How we tested
 
@@ -75,17 +75,19 @@ likeliest first. The message never named a file that was part of the answer.
 
 The answer was the source files that the real fix had changed. Style sheets, manifests and documents were not counted.
 
-We tried `claude-haiku-5-5` at effort `medium` and `high`, and `claude-sonnet-5-6` and `claude-opus-5-6` at `medium`. Each
-answered every question once, in a new session without a person at the keyboard. That makes 48 runs, and none was
-dropped. The models could read and search files and do nothing else. This post records no mark that we had set
-beforehand.
+We tried `claude-haiku-5-5` at effort `medium` and `high`, and `claude-sonnet-5-6` and `claude-opus-5-6` at `medium`.
+Each answered every question once, in a new session without a person at the keyboard. That makes 48 runs, and none was
+dropped. The models could read and search files and do nothing else. We had set no mark that a model had to reach, or
+did not record one.
 
 **Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355, on 2026-12-22 from 21:55 to 22:01 KST.
 Five sessions ran at a time, beside other work, and we did not read the load. Costs are what Claude Code reported.
 
 ## What we found
 
-Haiku at `high` and Sonnet found the same number of files. They differ in how much else they named, and in cost:
+Haiku at `high` and Sonnet found the same number of files. They differ in how much else they named, and in cost. Each
+row adds up the 12 questions. A file counts as found when it belongs to the answer, and every other file that the
+model named is outside it. The time is for one question:
 
 | Model and effort | Files found, of 23 | Files named | Outside the answer | First file right, of 12 | Cost of all 12 | Mean time |
 |---|---|---|---|---|---|---|
@@ -95,13 +97,13 @@ Haiku at `high` and Sonnet found the same number of files. They differ in how mu
 | Opus `medium` | 22 | 26 | 4 | 12 | $3.043 | 12.5 s |
 
 A file outside the answer is not always a wrong one. Some were part of the real fix: 2 for Haiku `medium`, 3 for Haiku
-`high`, 3 for Sonnet and 1 for Opus. They are manifests, a lock file and a style sheet, which our answer leaves out
-and the models' copies did not hold.
+`high`, 3 for Sonnet and 1 for Opus. They are manifests, a lock file and a style sheet. Our answer leaves such files
+out. The models' copies did not hold them either, so the models named them without having seen them there.
 
 ### One question where Haiku found nothing
 
-Question 5 came from a fix to a small animated scene. Its message says that a bar ran through the letters of a line and
-now has to pass under them.
+Question 5 came from a fix to a small animated scene. Its message says that a bar ran through the letters of a line
+and now has to pass under them. The table counts the files that each named for it:
 
 | | Files named | Right |
 |---|---|---|

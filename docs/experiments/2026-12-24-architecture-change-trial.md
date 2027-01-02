@@ -100,15 +100,17 @@ what was written by hand. "Names" are those of this repository that the author h
 | Add a field | 3 files, 11 to 13 lines | 4 files, 10 lines |
 | Add a failure | 8 files, 68 lines | 7 files, 42 lines |
 
-These are added lines. Our plan had said to count added and removed lines without blank ones. Counted that way, the new
-structure needs more in every case: 89 lines against 76 for the read, 16 to 20 against 12 for the field, and 77 against 44
-for the failure. A program wrote about 43 more lines for the new read.
+These are added lines. Our plan had said to count added and removed lines without blank ones. Counted that way, the
+order for the read turns round, and the new structure needs more in every case: 89 lines against 76 for the read, 16
+to 20 against 12 for the field, and 77 against 44 for the failure. We did not record how many blank and how many
+removed lines make the difference. A program wrote about 43 more lines for the new read.
 
 ### What the checks noticed
 
 Each structure catches something that the other lets pass. Take a failure for which nobody wrote the sentence that a
 person should read. The old structure refused it after 0.8 s. The new one let it pass. With a type on the page that no
-longer fits the Rust code it was the other way round: the new one failed after 45 s, and the old one said nothing.
+longer fits the Rust code it was the other way round: the new one failed after 45 s, and the old one said nothing. The
+table says for each planted mistake whether a check of that structure noticed it:
 
 | Planted mistake | New | Old |
 |---|---|---|
@@ -118,15 +120,18 @@ longer fits the Rust code it was the other way round: the new one failed after 4
 | A second reader of a fact that belongs to another part | One of two forms caught | One of two forms caught |
 | A name is changed in Rust only | Caught for fields, missed for a failure code | Missed for fields, caught for a failure code |
 
-The report of the trial counts 4 caught in the new structure and 2 in the old. If a mistake counts as soon as any of its
-forms was caught, on both sides, the counts are 5 and 3.
+The report of the trial counts 4 mistakes caught in the new structure and 2 in the old, and these are the figures in
+our title. They cannot be read off the table, because most mistakes had several forms. We did not record here which
+rows the report counted, or how it counted a mistake that was caught in one form and missed in another. If a mistake
+counts as soon as any of its forms was caught, on both sides, the counts are 5 and 3. The 3 fits the table only if the
+mistake with the folder is left out, which nothing but the agent's own test caught.
 
 ### Merging, growing and removing
 
 Two requests that were added on two branches could not be merged without conflicts. In the new structure 7 files
-conflicted, in 10 places, and in the old 6. When the two belonged to different parts of the app, the new structure had no
-conflict, but that pair had no sentences for failures. Our command for such conflicts, `pnpm conflicts:resolve`, settled
-none, because the program it calls was not installed.
+conflicted, in 10 places. In the old one 6 files did. When the two belonged to different parts of the app, the new
+structure had no conflict, but that pair had no sentences for failures. Our command for such conflicts,
+`pnpm conflicts:resolve`, settled none, because the program it calls was not installed.
 
 With 120 more requests, a rebuild took longer in both:
 

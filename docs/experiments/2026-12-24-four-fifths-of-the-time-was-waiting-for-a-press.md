@@ -78,13 +78,15 @@ A fourth job, a report that answers a question, asked for no permission on eithe
 folder was a made-up online shop.
 
 The agent's own log has a time for every step. We counted as waiting the time from the moment the agent asked to run a
-command until its result came back. That includes the run of the command itself, which we did not time apart.
+command until its result came back. That includes the run of the command itself, which we did not time apart. The 4
+min 29 s and the 53 s above come from another clock, the app's own record, which runs from the press of the button to
+the end of the whole run. The times below come from the agent's log and are a little shorter.
 
-**Environment.** One Mac with an Apple M5 Pro (18 cores), macOS 27.3, shared with other builds. The agent in the app ran on
-`claude-opus-5-6`. Other commands read the load over one minute: 67 at the start, 31 to 76 during the early runs, and 71 to
-78 during the later run of the first two jobs. Nobody read it during the later run of the wiki job. The early wiki job ran
-on the base commit in this post's data, and the two other early jobs on `a78789f716`. The later versions were `65ffe2242a`
-and `860d02aca4`.
+**Environment.** One Mac with an Apple M5 Pro (18 cores), macOS 27.3, shared with other builds. The agent in the app
+ran on `claude-opus-5-6`. Other commands read the load over one minute: 67 at the start, 31 to 76 during the early
+runs, and 71 to 78 during the later run of the first two jobs. Nobody read it during the later run of the wiki job.
+The early wiki job ran on commit `d412d24a00`, and the two other early jobs on `a78789f716`. The later versions were
+`65ffe2242a` and `860d02aca4`.
 
 ## What we found
 
@@ -127,8 +129,9 @@ The two other jobs asked for one command each. Both commands only read: digests,
 
 No permission became wider, and a shell command still asks.
 
-We now believe that one should count how often an agent stops for a person before trying to make it faster, and send it
-what it would have run a command for. That is a belief and not a result of this test.
+We now believe that one should first count how often an agent stops for a person, and only then try to make it faster.
+Where it stops to run a command, one can send it beforehand what it wanted to learn from that command. That is a
+belief and not a result of this test.
 
 ## What this does not show
 

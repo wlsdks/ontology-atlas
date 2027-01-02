@@ -93,8 +93,9 @@ on Claude Sonnet 5.6, all at effort `high`. Costs are token counts from the tran
 
 ## What we found
 
-Every review found something. The second review of the waiting requests listed 6 serious findings, as many as the
-first reviews of two other parts together:
+Every kind of review found something, although three of the first four parts had no finding. The second review of the
+waiting requests listed 6 serious findings, as many as the first reviews of two other parts together. Each row counts
+the findings of one kind of review, and the cost is what those reviewers used:
 
 | Review | Of | Findings | Serious | Medium | Low | Cost |
 |---|---|---|---|---|---|---|
@@ -110,9 +111,10 @@ Neither the coding agents nor the main session refuted any finding. At least fiv
 part of an earlier finding that its repair had left open.
 
 The repairs brought faults of their own. In the second reviews, they had made 3 of the 4 findings in the own-key agent
-and 2 of the 3 in "Still true". The other two were earlier findings that were still open in one case. Of the 8 in the
-waiting requests, repairs had made one. In two more, a repair had put a false message on an older loss, and the other
-five were already on `main`. Nobody checked whether the finding of the third review was on `main` as well.
+and 2 of the 3 in "Still true". Each of the other two was an earlier finding whose repair had left one case open. Of
+the 8 in the waiting requests, repairs had made one. In two more, a repair had put a false message on an older loss,
+and the other five were already on `main`. Nobody checked whether the finding of the third review was on `main` as
+well.
 
 ### One request that got lost again and again
 
@@ -133,8 +135,9 @@ After the last review, the main session tried the feature in a browser test. It 
 the agent fail and came back. A message had just said that nothing was sent. The screen still said that the agent was
 writing, and its button was off.
 
-`main` did the same. Five ways into this state failed a new test, and no reviewer had named it. The reviews had read the
-code of the request, and not the other screen that was watching it.
+The code on `main` had the same fault. We wrote a test for it, which failed for five ways of getting into this state.
+No reviewer had named the fault. The reviews had read the code of the request, and not the other screen that was
+watching it.
 
 ### What it cost
 
@@ -153,7 +156,7 @@ Decision `51798a50` already said when a review is required.
   own-key agent and "Still true", and the last serious one in the waiting requests.
 - Why the waiting requests took three reviews. The state kept in several places fits the example, but we did not test it.
 - That Sonnet writes code as well as Opus. Two parts done by Sonnet got no finding, but the parts differed, and one
-  reviewer read them once. In that same review it missed a serious fault elsewhere.
+  reviewer read them once. That same review missed a serious fault in another part.
 - How the installed app behaves. Nobody used it, and nobody tried Windows.
 - An independent view. All agents are from one model family.
 - The full cost, because the main session's own is not included.

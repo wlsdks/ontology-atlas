@@ -133,8 +133,8 @@ the number of sessions was recorded.
 
 ### Macs were the machines that were missing
 
-A job for Linux or Windows rarely waited long. For a Mac, the slowest tenth of the jobs waited 11.4 minutes or more, and
-that counts only the jobs that got one:
+A job for Linux or Windows rarely waited long. For a Mac, the slowest tenth of the jobs waited 11.4 minutes or more,
+and that counts only the jobs that got one. Hours are added up over all jobs of the period:
 
 | System | Hours used | Hours waited by jobs that ran | Wait, 90th percentile |
 |---|---|---|---|
@@ -142,12 +142,13 @@ that counts only the jobs that got one:
 | Windows | 82.1 | 5.9 | 1.5 min |
 | macOS | 27.0 | 22.7 | 11.4 min |
 
-Another 229 Mac jobs never started. Of the 128 runs for pull requests that had Mac jobs, 73 lost at least one of them at
-least once.
+Another 229 Mac jobs never started. Together they waited 73.4 hours. Of the 128 runs for pull requests that had Mac
+jobs, 73 had at least one Mac job that never started.
 
 ### What a pull request waits for
 
-The Rust checks and the merge command have a long tail. Their slowest tenth took 57.7 and 58.0 minutes or more:
+The Rust checks and the merge command have a long tail. Their slowest tenth took 57.7 and 58.0 minutes or more.
+"Cases" counts runs in the first two rows, then commits, merges and pushes:
 
 | Measure | Cases | Median | 90th percentile |
 |---|---|---|---|
@@ -158,14 +159,16 @@ The Rust checks and the merge command have a long tail. Their slowest tenth took
 | Checks before a push | 105 | 7 s | 28 s |
 
 The third row looks better than the truth. Of 172 commits, 42 had a failed job (24%), and 56 more had a cancelled one.
-Of the 68 successful Rust runs, 32 needed a rerun.
+Of the rest, 33 are timed here. We did not record why the others are not. Of the 68 successful Rust runs, 32 needed a
+rerun.
 
-A merge took 0.5 to 257.6 minutes, and 32 more attempts ended without one. All merges together waited 30.2 hours for a
-shared test run, 7.9 hours for CI, and 7.0 hours for reruns.
+A merge took 0.5 to 257.6 minutes, and 32 more attempts ended without one. All uses of the merge command together
+waited 30.2 hours for a test run that carries several changes at once, 7.9 hours for CI, and 7.0 hours for reruns.
 
 ### Local checks
 
-Two kinds of steps made up more than half of the 43.0 hours on the Mac:
+Two kinds of steps made up more than half of the 43.0 hours on the Mac. "Times" counts how often a step ran in the 250
+runs:
 
 | Step | Times | Hours | Failed |
 |---|---|---|---|
@@ -173,14 +176,15 @@ Two kinds of steps made up more than half of the 43.0 hours on the Mac:
 | Tests of every Rust package | 117 | 11.3 | 11 |
 | All steps | 3,940 | 43.0 | 159 |
 
-An engineer who read the 22 failures of the unit tests found one that was clearly a defect of the change. We take this
-from the engineer's note. In at least four of the 22, every test had passed, and an error outside a test failed the
-step.
+Somebody in the role of an engineer read the 22 failures of the unit tests and found one that was clearly a defect of
+the change. We take this from a note, and did not record whether a person or an AI agent wrote it. In at least four of
+the 22, every test had passed, and an error outside a test failed the step.
 
 ## What we changed
 
 Among the first changes, the macOS checks left pull requests (#4980), a branch that joins several pieces of work may
-hold at most four (#4981), and CI keeps its helper programs (#5033).
+hold at most four (#4981), and CI keeps the helper programs that it builds, and builds one again only when something
+it is made from has changed (#5033).
 
 We saved the raw data, and save it again at every stage. On 24 December we asked GitHub for the runs of five days
 between 5 and 18 December, and it returned none. In January it may no longer have the ones used here.
@@ -205,7 +209,7 @@ between 5 and 18 December, and it returned none. In January it may no longer hav
   repository with the script that reads them. They are not public.
 - The job lists of the cancelled runs, which we asked GitHub for on the same day.
 - Pull requests #4980, #4981 and #5033.
-- The engineer's note on the 22 failures.
+- The note on the 22 failures.
 
 Written by AI agents from the sources above.
 
