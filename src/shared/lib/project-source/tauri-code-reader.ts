@@ -22,11 +22,13 @@ export interface CodeFileStamp {
 export const CODE_READER_REFUSALS = [
   'code-reader-not-connected',
   'code-reader-access-lost',
-  'code-reader-other-system',
   'code-reader-gone',
   'code-reader-secret',
   'code-reader-outside',
   'code-reader-hidden',
+  'code-reader-link',
+  'code-reader-in-the-cloud',
+  'code-reader-unreadable',
   'code-reader-too-large',
   'code-reader-not-text',
 ] as const;

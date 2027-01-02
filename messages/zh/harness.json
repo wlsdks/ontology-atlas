@@ -18,6 +18,7 @@
     "versions": "规则版本"
   },
   "retry": "重新读取",
+  "noAnswer": "{path} 已有 20 秒没有响应。网络驱动器或云端文件夹可能会这样停住。",
   "toolsSource": "来源",
   "toolsSourceFor": "来源：{tool} 文档（{host}）",
   "conditionCodingAgent": "仅编码智能体",
@@ -57,7 +58,6 @@
   "failedMissing": "{path} 已不在原处，其中的文件一个都没有读取，所以这里没有计数。",
   "failedRecord": "Atlas 无法读取这个文件夹的连接记录，所以没有计数。",
   "failedRecordReason": "在地图上查看原因",
-  "failedUnsupported": "此版本的应用只在 macOS 上读取已连接代码文件夹的 Harness 文件，所以 {path} 中的文件一个都没有读取，这里也没有计数。",
   "failedBody": "{path} 中有一部分无法读取，所以在能够读取之前，这里不计数。",
   "skipped": {
     "count": "{count} 个文件未读取",
@@ -68,7 +68,9 @@
       "tooLarge": "太大",
       "notText": "不是文本",
       "changed": "读取时已更改",
-      "unreadable": "无法打开"
+      "unreadable": "无法打开",
+      "link": "链接，Atlas 在 Windows 上不跟随",
+      "inTheCloud": "只在云端"
     }
   },
   "empty": "没有代理文件",

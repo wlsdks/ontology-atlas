@@ -45,9 +45,9 @@ On a network drive it can fail where the person may not look into a folder above
 **Listing.** `GetFileInformationByHandleEx` lists an open folder (S13), so no path is resolved a second time. Rust's own library removes folders that way (S9). It goes on from where the last listing of that handle stopped, so each listing starts with the class that begins anew.
 This structure documents no tag, so the few entries with the reparse mark are opened as themselves and asked. A newer one has the tag (S15); its page names no supported Windows for apps, so it is only worth a try if the questions cost time.
 
-**Cloud files are the open question.** A file opened as itself may give the cloud client's placeholder and not its text. Reviewers of another project warned of that and had such a file opened again without the flag, then compared both (S14); nobody there measured it.
+**Cloud files are the least known part.** A file opened as itself may give the cloud client's placeholder and not its text. Reviewers of another project warned of that and had such a file opened again without the flag, then compared both (S14); nobody there measured it.
 A second open by name would bring the race back, so it has to start from the first handle. Folders can carry the mark too. Windows may also hide the mark from a program it chose for compatibility (S16); then such a file looks like any other.
-Until a person with OneDrive has tried, every file and folder with the mark is left out and named, whether its text is on this disk or not. Marks that are neither a link's nor a cloud client's, as of a WSL pipe, are always left out.
+What was built: a file or folder with the mark is read where its text is on this disk, as Atlas already reads notes there, and left out and named where the file says that its text is not (`FILE_ATTRIBUTE_OFFLINE` and the two recall attributes). The open forbids a download as well. A person with OneDrive has still to try both. Marks that are neither a link's nor a cloud client's, as of a WSL pipe, are always left out.
 
 **What a hard link means.** The final path is the name the file was opened by (S17), so a second name elsewhere does not get a file refused. The walk cannot see that a file has a second name, and macOS and Linux do not ask either. Whoever can make one could as well copy the text in. It stays as it is, the same on all three.
 

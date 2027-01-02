@@ -21,7 +21,7 @@ const MAC_ONLY = { mac: true, windows: false, linux: false };
 /** Whether a part of the app works on a system, or the words that say how: first what decides whether to install it there. */
 const PARTS = [
   { part: 'tasks', on: { mac: true, windows: 'tasksWindows', linux: true } },
-  { part: 'code', on: NOT_WINDOWS },
+  { part: 'code', on: { mac: true, windows: 'codeWindows', linux: true } },
   { part: 'accounts', on: NOT_WINDOWS },
   { part: 'computer', on: MAC_ONLY },
   { part: 'updates', on: { mac: 'updatesMac', windows: 'updatesWindows', linux: 'updatesLinux' } },
@@ -32,7 +32,7 @@ const MORE_PARTS = [
   { part: 'screens', on: EVERYWHERE },
   { part: 'cleanup', on: NOT_WINDOWS },
   { part: 'versions', on: NOT_WINDOWS },
-  { part: 'conflicts', on: NOT_WINDOWS },
+  { part: 'conflicts', on: { mac: true, windows: 'codeWindows', linux: true } },
   { part: 'improve', on: MAC_ONLY },
   { part: 'browser', on: MAC_ONLY },
   { part: 'sessions', on: MAC_ONLY },
@@ -125,7 +125,7 @@ function PartsTable({ parts, testId }: { parts: readonly Part[]; testId: string 
               const answer = on[system];
               return (
                 <td key={system} role="cell" data-system={NAME[system]}>
-                  {answer === true || answer === 'tasksWindows' ? (
+                  {answer === true || answer === 'tasksWindows' || answer === 'codeWindows' ? (
                     <>
                       <Check size={ICON_SIZE.lg} aria-hidden className={styles.works} />
                       <span className="sr-only">{t('yes')} </span>

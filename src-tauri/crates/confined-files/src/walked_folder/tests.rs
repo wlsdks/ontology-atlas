@@ -505,3 +505,51 @@ fn a_tag_tells_a_link_from_a_file_of_a_cloud_client() {
         assert_eq!(kind_by(attributes, tag), kind, "{tag:x}");
     }
 }
+
+/// What the walk costs beside an open of the whole path, which trusts every folder on the way and asks only
+/// afterwards where the file is. The bound is loose, as other work on the machine counts in both.
+#[test]
+fn a_read_name_by_name_costs_no_multiple_of_a_read_by_the_whole_path() {
+    const ROUNDS: usize = 20;
+    let places = Places::new();
+    let files: Vec<String> = (0..300)
+        .map(|number| format!(".claude/skills/skill-{number:03}/SKILL.md"))
+        .collect();
+    for file in &files {
+        places.put(file, &"a line of a skill\n".repeat(100));
+    }
+    let folder = places.open();
+    let median_of = |read_all: &dyn Fn() -> usize| {
+        let mut times = Vec::new();
+        for _ in 0..ROUNDS {
+            let began = std::time::Instant::now();
+            assert_eq!(read_all(), files.len() * 1_800);
+            times.push(began.elapsed());
+        }
+        times.sort();
+        times[ROUNDS / 2]
+    };
+    let walked = median_of(&|| {
+        let texts = files.iter().map(|file| read(&folder, file).unwrap().len());
+        texts.sum()
+    });
+    let at_once = median_of(&|| {
+        let read = |file: &String| {
+            let path = verbatim_path(&places.repo().join(file)).into_owned();
+            let mut opened = std::fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+                .open(path)
+                .unwrap();
+            assert!(plain_path(&path_of(&opened).unwrap()).starts_with(places.repo()));
+            let mut text = String::new();
+            opened.read_to_string(&mut text).unwrap()
+        };
+        files.iter().map(read).sum()
+    });
+    eprintln!("300 files by the walk {walked:?}, by the whole path {at_once:?}");
+    assert!(
+        walked <= at_once * 4,
+        "by the walk {walked:?}, by the whole path {at_once:?}"
+    );
+}

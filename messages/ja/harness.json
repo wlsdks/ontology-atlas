@@ -18,6 +18,7 @@
     "versions": "ルールのバージョン"
   },
   "retry": "もう一度読み込む",
+  "noAnswer": "{path}が20秒間応答していません。ネットワークドライブやクラウドのフォルダでは、このように止まることがあります。",
   "toolsSource": "出典",
   "toolsSourceFor": "出典：{tool}の文書（{host}）",
   "conditionCodingAgent": "コーディングエージェントのみ",
@@ -57,7 +58,6 @@
   "failedMissing": "{path}がもうその場所にないため、ファイルを一つも読んでおらず、ここでは何も数えていません。",
   "failedRecord": "このフォルダの接続の記録を読めなかったため、何も数えていません。",
   "failedRecordReason": "マップで理由を見る",
-  "failedUnsupported": "このバージョンのアプリが接続されたコードフォルダーのハーネスファイルを読めるのはmacOSだけです。そのため{path}のファイルを一つも読んでおらず、ここでは何も数えていません。",
   "failedBody": "{path}の一部を読めなかったため、読めるようになるまでここでは何も数えません。",
   "skipped": {
     "count": "{count}件のファイルを読めませんでした",
@@ -68,7 +68,9 @@
       "tooLarge": "大きすぎます",
       "notText": "テキストではありません",
       "changed": "読み取り中に変更されました",
-      "unreadable": "開けませんでした"
+      "unreadable": "開けませんでした",
+      "link": "リンク（WindowsではAtlasはたどりません）",
+      "inTheCloud": "クラウドにしかありません"
     }
   },
   "empty": "エージェント用のファイルがありません",

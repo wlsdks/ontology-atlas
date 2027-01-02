@@ -1,7 +1,7 @@
 ---
 title: "Atlas reads the connected code on Windows too"
 doc_type: spec
-status: draft
+status: current
 area: architecture
 date: 2027-01-02
 decisions: []
@@ -10,10 +10,10 @@ decisions: []
 # Atlas reads the connected code on Windows too
 
 **In one minute.** On Windows, Harness, the code behind a concept and the history of a connected repository say that they do not work. They share one cause:
-nothing there opens a file of the code folder without being led out of it, so Atlas refuses. The safe open exists already and is used when Atlas *writes* notes on Windows.
+nothing there opened a file of the code folder without being led out of it, so Atlas refused. The safe open exists already and is used when Atlas *writes* notes on Windows.
 This plan uses the same way for reading, in four slices. The first two bring Harness and the code view; they belong in one bundle.
 
-**Evidence marks.** *read*: seen in the code of main `275f02d4`. *source*: [the research file](../research/2027-01-02-opening-a-file-safely-on-windows.md). *ours*: judgement. **Nothing was run on Windows.**
+**Evidence marks.** *read*: seen in the code of main `275f02d4`. *source*: [the research file](../research/2027-01-02-opening-a-file-safely-on-windows.md). *ours*: judgement. Written before the code; what the build changed stands under [Revisions](#revisions). **Nothing was run on a person's Windows PC.**
 
 ## Person and moment
 
@@ -188,5 +188,13 @@ Everything in C; changing what a hard link means; a build for Windows on Arm; si
 
 ## Revisions
 
+- 2027-01-02, slices 1 and 2 built together. What differs from the plan above:
+  - **Files of OneDrive are read where they lie on this disk**, and only one that is in the cloud alone is left out and named. The app reads its notes there the same way already, and a map kept in OneDrive would otherwise have lost Merged, which worked. The mark leads nowhere else, so the file is the one of its name. What Windows gives for such a file is still to be seen on a real PC.
+  - **No gate between the slices.** Harness, the experiments and the settings read by the walk from the same change on, so nothing had to refuse by itself meanwhile. The gray-area check says at its start that it does not work on Windows.
+  - **Whether something exists** answers yes for a link and for a file in the cloud, since nobody asked where it leads. A script behind a link is so not told as missing.
+  - **A folder that gives no answer** is named after 20 seconds; the older read goes on behind, as nothing ends an open that hangs.
+  - **The bound of criterion 8** is a test on the Windows runner (`a_read_name_by_name_costs_no_multiple_of_a_read_by_the_whole_path`): at most four times an open by the whole path, over 300 files, since both are short and share the machine with other tests. The figures belong in the pull request.
+  - **Harness is not in the installer's page list.** Its check knows a page that drew nothing, not one that says it could not read, and nobody could try the step before a release runs it. It stands on the list for the person with a PC.
+  - Found on the way and mended: the two weaker reads of a repository's `.git` file and of the record around it, a hard link in the place of the push times, `(0, 0)` as every folder's identity in Merged, a disk mounted in a folder told as a link, and a file that could not be opened told as one outside the folder.
 - 2027-01-02, after a review by an agent that had not seen the work (15 findings, all worked in): the grant is asked before the disk, the root is opened by the walk, slice 1 keeps Harness and the gray-area check shut, left-out files get a word of their own, the workflow reader's line ends, criteria that could pass without proving anything.
 - 2027-01-02: first version.

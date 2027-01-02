@@ -29,10 +29,10 @@ export type HarnessReportState =
   | { status: 'failed'; sourceRoot: string; projectSlug: string; code: string | null; message: string };
 
 /**
- * The app's answers for a map with no connection that has no folder it may read: no project the
- * person opened, or a platform it reads none on. The way to connect a code folder stands there.
+ * The app's answer for a map with no connection that has no folder it may read, as no project was opened.
+ * The way to connect a code folder stands there.
  */
-const NOTHING_TO_READ: ReadonlySet<string> = new Set(['harness-no-opened-project', 'harness-unsupported-platform']);
+const NOTHING_TO_READ = 'harness-no-opened-project';
 
 interface HarnessReportSnapshot {
   handle: FileSystemDirectoryHandle;
@@ -148,7 +148,7 @@ export function useHarnessReport(
         commit({ status: 'ready', sourceRoot, projectSlug, isOwnFolder, report }, JSON.stringify([sourceRoot, projectSlug, scan]));
       } catch (error) {
         answered = true;
-        if (NOTHING_TO_READ.has(failureCodeOf(error) ?? '') && projectSlug === '') {
+        if (failureCodeOf(error) === NOTHING_TO_READ && projectSlug === '') {
           commit({ status: 'no-source', goneProject: null });
           return;
         }

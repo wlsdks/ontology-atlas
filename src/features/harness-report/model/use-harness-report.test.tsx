@@ -243,7 +243,6 @@ describe('useHarnessReport request identity', () => {
     it.each([
       ['holds no file an agent reads', async () => EMPTY_SCAN],
       ['is one the app reads nothing in', () => Promise.reject(codedFailure('harness-no-opened-project'))],
-      ['is on a platform the app cannot read it on', () => Promise.reject(codedFailure('harness-unsupported-platform'))],
     ])('keeps the way to a code folder where the folder %s', async (_what, answer) => {
       mocks.scanOwn.mockImplementation(answer);
       const vault = handle('/shop/atlas');

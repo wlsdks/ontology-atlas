@@ -30,3 +30,4 @@ A file is read by its name alone against a fixed list: a denied name is refused 
 ## Uncertainty
 - Which guide files each agent tool loads follows that tool's version and is written by hand here; it was not checked against the tools for this node.
 - The conflict, experiment and workaround reads were not opened for this node.
+- On Windows a link and a file that is only in the cloud are named and not read. That was run in automated tests alone, never on a person's own PC.

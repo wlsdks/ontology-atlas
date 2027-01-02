@@ -69,7 +69,7 @@
       "rows": {
         "tasks": "把任务交给 Claude Code，与 Claude Code、Codex 对话",
         "screens": "{map}、{library}、{tickets}、{git}、MCP",
-        "code": "在“{changes}”和“{map}”中读取已连接的代码文件夹",
+        "code": "在“{architecture}”、“{changes}”和“{map}”中读取已连接的代码文件夹",
         "accounts": "多个 Claude 账户、套餐用量",
         "browser": "{workStatus} › 浏览器标签页",
         "cleanup": "{workStatus} › 清理工作树",
@@ -84,6 +84,7 @@
         "signing": "签名"
       },
       "tasksWindows": "还没用真实的智能体试过",
+      "codeWindows": "还没在真实用户的电脑上试过",
       "updatesMac": "应用提示并安装",
       "updatesWindows": "应用不提示，请到本页查看",
       "updatesLinux": "应用会提示。AppImage 自行替换，.deb 和 .rpm 需运行一条命令",

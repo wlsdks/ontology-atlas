@@ -38,9 +38,10 @@ describe("citeTrust", () => {
 describe("refusalState", () => {
   it("names each refusal and treats an unnamed failure as not read", () => {
     expect(refusalState("code-reader-gone")).toBe("gone");
-    expect(refusalState("code-reader-other-system")).toBe("otherSystem");
-    expect(refusalState("ipc-closed")).toBe("outside");
-    expect(refusalState(null)).toBe("outside");
+    expect(refusalState("code-reader-link")).toBe("link");
+    expect(refusalState("code-reader-in-the-cloud")).toBe("inTheCloud");
+    expect(refusalState("ipc-closed")).toBe("unreadable");
+    expect(refusalState(null)).toBe("unreadable");
   });
 });
 

@@ -14,6 +14,8 @@ const REASON_KEYS = {
   'not-text': 'notText',
   changed: 'changed',
   unreadable: 'unreadable',
+  link: 'link',
+  'in-the-cloud': 'inTheCloud',
 } as const satisfies Record<SkippedPath['reason'], string>;
 
 /** The files the scan read past, in one quiet line above the result they are missing from. */

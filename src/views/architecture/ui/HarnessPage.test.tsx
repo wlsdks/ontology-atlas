@@ -771,10 +771,23 @@ describe('honest degradation', () => {
     expect(screen.queryByTestId('harness-skipped')).toBeNull();
   });
 
-  it('names the platform when the app cannot read a connected folder on it', async () => {
-    state.report = { status: 'failed', sourceRoot: '/repo', code: 'harness-unsupported-platform', message: '.: harness-unsupported-platform' };
+  it('names a folder that gives no answer for twenty seconds and reads it again on a press', async () => {
+    vi.useFakeTimers();
+    state.report = { status: 'loading', sourceRoot: '/mnt/share/repo', projectSlug: 'shop', progress: null };
     await mount();
-    expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent('macOS');
+    waitPastProgressThreshold();
+    act(() => {
+      vi.advanceTimersByTime(19_900);
+    });
+    expect(screen.queryByTestId('harness-no-answer')).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(screen.getByTestId('harness-no-answer')).toHaveTextContent('/mnt/share/repo');
+    const before = state.reloadNonce;
+    fireEvent.click(screen.getByTestId('harness-no-answer-retry'));
+    expect(state.reloadNonce).toBe(before + 1);
+    expect(screen.queryByTestId('harness-no-answer')).toBeNull();
   });
 });
 

@@ -18,6 +18,7 @@
     "versions": "Rule versions"
   },
   "retry": "Read it again",
+  "noAnswer": "{path} has given no answer for 20 seconds. A network drive or a cloud folder can hold a read like this.",
   "toolsSource": "Source",
   "toolsSourceFor": "Source: {tool} documentation ({host})",
   "conditionCodingAgent": "coding agent only",
@@ -57,7 +58,6 @@
   "failedMissing": "{path} is not there any more, so none of its files were read and nothing is counted here.",
   "failedRecord": "Atlas could not read this folder's connection record, so nothing was counted.",
   "failedRecordReason": "See why on the map",
-  "failedUnsupported": "This version of the app reads a connected code folder's harness files on macOS only, so none of {path}'s files were read and nothing is counted here.",
   "failedBody": "Part of {path} could not be read, so nothing is counted here until it can be.",
   "skipped": {
     "count": "{count, plural, one {# file not read} other {# files not read}}",
@@ -68,7 +68,9 @@
       "tooLarge": "too large",
       "notText": "not text",
       "changed": "changed while reading",
-      "unreadable": "could not be opened"
+      "unreadable": "could not be opened",
+      "link": "a link, which Atlas does not follow on Windows",
+      "inTheCloud": "only in the cloud"
     }
   },
   "empty": "No agent files",

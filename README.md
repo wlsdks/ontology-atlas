@@ -109,7 +109,7 @@ For a forward deployed engineer, or anyone placed in a customer's organization. 
 | Chat with your Claude Code or Codex | Yes | Yes | Yes, but not tried with the real ones yet |
 | Status in the menu bar, and waiting Claude Code sessions from outside Atlas | Yes | No | No |
 | Map, Wiki, Tickets, Git, and your agent over MCP | Yes | Yes | Yes |
-| Review and Map reading a connected code folder | Yes | Yes | No |
+| Harness, Review and Map reading a connected code folder | Yes, and Harness › Improve too | Yes | Yes, but not tried on a person's PC yet |
 | Several Claude accounts, plan use, and rule versions | Yes | Yes | No |
 | This computer, Atlas Hand | Yes | No | No |
 | Signed | Signed and notarized by Apple | Checksums and an update signature | Not yet: SmartScreen may warn you, and a work PC or Smart App Control may block it |

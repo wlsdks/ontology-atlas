@@ -65,6 +65,7 @@ import { HarnessAnotherFolder, type HarnessConnection } from './HarnessAnotherFo
 import { AgentFileDocument } from './AgentFileDocument';
 import { HarnessConnectSource } from './HarnessConnectSource';
 import { HarnessGrantSource } from './HarnessGrantSource';
+import { HarnessNoAnswerYet } from './HarnessNoAnswerYet';
 import { HarnessRebindSource } from './HarnessRebindSource';
 import { HarnessSkippedLine } from './HarnessSkippedLine';
 import { ConflictsHeaderActions } from './conflicts/ConflictsHeaderActions';
@@ -109,7 +110,6 @@ function leavesNoReadableRoot(code: string | null) {
 function failedReasonKey(code: string | null) {
   if (code === 'harness-source-missing') return 'failedMissing';
   if (code === UNREAD_RECORD) return 'failedRecord';
-  if (code === 'harness-unsupported-platform') return 'failedUnsupported';
   return 'failedBody';
 }
 
@@ -274,11 +274,10 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
     };
   }, [loading]);
 
-  /* No source, an ungranted or refused one, or an unsupported platform: the door or stage fills the page with no tabs (decision 8e69bcb5). */
+  /* No source, or an ungranted or refused one: the door or stage fills the page with no tabs (decision 8e69bcb5). */
   const door =
     reportState.status === 'no-source' ||
-    (reportState.status === 'failed' &&
-      (leavesNoReadableRoot(reportState.code) || reportState.code === 'harness-unsupported-platform'));
+    (reportState.status === 'failed' && leavesNoReadableRoot(reportState.code));
   const views = HARNESS_VIEWS.filter((id) =>
     id === 'versions' ? holdsVersions : isOwnFolder || (wasOwnFolder && loading) ? holdsOwn(id) : id === 'improve' ? improveRoot !== null : id === 'conflicts' ? conflicts.drawn : id !== 'experiments' || experiments.drawn,
   );
@@ -401,6 +400,12 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       */
       <Surface open={waitedPastThreshold} motion="overlay" className="flex min-h-0 flex-1 flex-col justify-center">
         <HarnessScanProgressPanel progress={reportState.progress} />
+        <HarnessNoAnswerYet
+          key={reloadNonce}
+          progress={reportState.progress}
+          folder={reportState.sourceRoot || (vaultRoot ?? '')}
+          onRetry={() => setReloadNonce((n) => n + 1)}
+        />
       </Surface>
     ) : reportState.status === 'failed' ? (
       <FeatureStage
@@ -421,7 +426,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
               <Link {...topologyProjectNodeAddress(recordProject)} data-testid="harness-record-reason" className={CONNECT_STAGE_LINK_CLASS}>
                 {t('failedRecordReason')}
               </Link>
-            ) : reportState.code === 'harness-unsupported-platform' ? null : another}
+            ) : another}
           </div>
         }
       />

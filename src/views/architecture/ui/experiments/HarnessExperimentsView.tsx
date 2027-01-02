@@ -333,6 +333,10 @@ function textFailureReason(code: string, th: ReturnType<typeof useTranslations<'
       return th('skipped.reason.notText');
     case 'harness-path-changed':
       return th('skipped.reason.changed');
+    case 'harness-path-link':
+      return th('skipped.reason.link');
+    case 'harness-path-in-the-cloud':
+      return th('skipped.reason.inTheCloud');
     default:
       return th('skipped.reason.unreadable');
   }
