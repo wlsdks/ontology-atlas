@@ -5,7 +5,7 @@ use std::path::Path;
 
 use agent_steps::{CallWrites, FileCopy, FileKind, Limits, WriterMark};
 
-use crate::stand_in::{Practice, desk_with, is_marked, left, lines, over, sh};
+use crate::stand_in::{Practice, desk_with, is_marked, left, lines, over, runs, sh};
 
 fn editor() -> WriterMark {
     WriterMark::Of(vec![2])
@@ -58,9 +58,11 @@ fn a_file_that_an_editor_saved_after_the_command_wrote_it_stays_whole() {
     assert!(text.contains("PERSON") && text.contains("AGENT"));
 }
 
-/// The undo leaves the file, so what the command wrote over is in this copy alone.
-#[test]
-fn what_stood_before_is_kept_through_a_sweep_where_an_editor_wrote_last() {
+/// The undo leaves `file`, so what the command wrote over is in this copy alone.
+fn what_stood_before_outlives_a_sweep(
+    file: &str,
+    a_command_writes_over_it: impl FnOnce(&Practice),
+) {
     let small = Limits {
         days: 14,
         bytes: 400_000,
@@ -82,20 +84,17 @@ fn what_stood_before_is_kept_through_a_sweep_where_an_editor_wrote_last() {
                 .to_owned(),
         ),
     };
-    sh(&shop, &over("a.txt", 3, "NOT COMMITTED"));
+    sh(&shop, &over(file, 3, "NOT COMMITTED"));
     sh(&shop, "head -c 100000 /dev/urandom > of-no-step.bin");
-    let mine = practice.text("a.txt");
-    let (before, of_no_step) = (copy_of("a.txt"), copy_of("of-no-step.bin"));
-    a_command_runs_while(&practice, |shop| {
-        fs::write(shop.join("a.txt"), "SAVED BY THE EDITOR\n").unwrap();
-        is_marked(&shop.join("a.txt"), editor());
-    });
-    assert_eq!(unsure(&practice), ["a.txt"]);
+    let mine = practice.text(file);
+    let (before, of_no_step) = (copy_of(file), copy_of("of-no-step.bin"));
+    a_command_writes_over_it(&practice);
+    assert_eq!(unsure(&practice), [file]);
     let shared = shop.join(".git");
     assert!(practice.desk.copied(&shared, &of_no_step).is_some());
 
     let practice = opened(practice);
-    assert_eq!(unsure(&practice), ["a.txt"]);
+    assert_eq!(unsure(&practice), [file]);
     assert_eq!(
         practice.desk.copied(&shared, &of_no_step),
         None,
@@ -106,6 +105,26 @@ fn what_stood_before_is_kept_through_a_sweep_where_an_editor_wrote_last() {
         kept.as_deref() == Some(mine.as_bytes()),
         "the text before is kept"
     );
+}
+
+#[test]
+fn what_stood_before_is_kept_through_a_sweep_where_an_editor_wrote_last() {
+    what_stood_before_outlives_a_sweep("a.txt", |practice| {
+        a_command_runs_while(practice, |shop| {
+            fs::write(shop.join("a.txt"), "SAVED BY THE EDITOR\n").unwrap();
+            is_marked(&shop.join("a.txt"), editor());
+        });
+    });
+}
+
+#[test]
+fn what_stood_before_is_kept_through_a_sweep_where_the_agent_copied_a_persons_text_over_it() {
+    what_stood_before_outlives_a_sweep("b.txt", |practice| {
+        let shop = practice.shop();
+        sh(&shop, &over("a.txt", 5, "PERSON"));
+        let agent = practice.agent("claude", &shop);
+        runs(&agent, &shop, "cp a.txt b.txt");
+    });
 }
 
 #[test]

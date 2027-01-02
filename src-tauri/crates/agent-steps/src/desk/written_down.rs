@@ -38,6 +38,7 @@ pub(super) fn writes_down(
             let is_copied = || left_now.has_from_others(by.as_ref(), &file);
             if is_of_others(folder, &log, step.of(), &file, is_copied, &mut moved) {
                 step.untold.is_unsure_of(&file);
+                step.untold.keeps_what_stood_before(&file);
             } else {
                 step.files.push(file);
             }

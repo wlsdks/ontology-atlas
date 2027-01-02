@@ -97,7 +97,7 @@ folder, not remembered. The index is left alone, and a file whose staged text is
 
 ## What it cannot keep apart
 
-What a command has written by a program that Atlas did not start, as a container (`docker run -v`) or a helper that already ran, has the mark of that program on a Mac. It is named as not told apart and stays, and so does what the agent writes in that file afterwards: the mark does not tell a container from an editor. Where the command had written over what the person had not committed, that text has no way back on the screen: the undo leaves the file and names it. Its copy is kept with the step, for the same 14 days, so that a later version can offer it.
+What a command has written by a program that Atlas did not start, as a container (`docker run -v`) or a helper that already ran, has the mark of that program on a Mac. It is named as not told apart and stays, and so does what the agent writes in that file afterwards: the mark does not tell a container from an editor. Where the command had written over what the person had not committed, that text has no way back on the screen: the undo leaves the file and names it. Its copy is kept with the step, for 14 days within the same 1 GiB, so that a later version can offer it.
 
 What the person saves in the folder while a command of the agent runs counts as the agent's where no mark tells of another program (above), or where the command wrote, moved or touched that file once more after them, `chmod` too: a file on the disk does not say who wrote it, and a command says nothing of what
 it writes. A tool that names its files has no such gap but in those files. So an undo can take the person's lines out with the agent's. The page says so where the request is and
