@@ -24,7 +24,7 @@ export function PlanUsageLine({ plans: { accounts, needs, nowMs }, isOpen, onPre
   const t = useTranslations('statusBar');
   const tUsage = useTranslations('navRail.usage');
   const clock = useClockTime(nowMs);
-  const nameOf = ({ name }: PlanUsage) => name ?? t('terminalAccount');
+  const nameOf = ({ name, address }: PlanUsage) => name ?? address ?? t('terminalAccount');
   const hasRoomForTwo = !useViewportBelow(1280);
   const hasRoomForThree = !useViewportBelow(1600);
   const opens = { 'data-testid': 'status-bar-usage', 'data-place': 'usage', 'aria-expanded': isOpen, 'aria-haspopup': 'dialog', onClick: onPress } as const;

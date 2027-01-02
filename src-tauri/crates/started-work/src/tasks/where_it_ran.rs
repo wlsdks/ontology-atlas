@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use act_door::Turn;
-use agent_accounts::AccountId;
+use agent_accounts::OpensOn;
 use confined_files::{is_same_folder, real_path};
 use hardened_git::{GitOutput, branches_held};
 use terminal_host::Size;
@@ -210,7 +210,7 @@ impl StartedWork {
     pub fn goes_on_in_own_folder(
         &self,
         folder: &Path,
-        account: AccountId,
+        account: &OpensOn,
         session: Uuid,
         size: Size,
     ) -> Result<String, Refusal> {
