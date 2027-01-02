@@ -25,7 +25,7 @@ export const DECLARED_CLIMBS = {
   'src-tauri/crates/agent-programs/tests/no_name_outside.rs': {
     why: 'looks for the names of agent programs in the shipped source of every crate, of the app crate and of the page',
     climbs: ['let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")'],
-    reads: ['src', 'src-tauri/src', 'src-tauri/crates/*/src'],
+    reads: ['src', 'src-tauri/src', 'src-tauri/crates'],
     notRead: ['tests'],
   },
   [`${boundary}/src/absorbed_file.rs`]: {
