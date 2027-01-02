@@ -1,5 +1,5 @@
 ---
-title: One context a file found more, but did not win
+title: Given one test file each, agents kept 33 of the 46 files that a review had deleted
 doc_type: experiment
 status: historical
 area: agents
@@ -50,100 +50,111 @@ environment:
   base_commit: "9ad9a04d1015d885b0a56037f36f40499b7724f8"
 ---
 
-# One context a file found more, but did not win
+# Given one test file each, agents kept 33 of the 46 files that a review had deleted
 
-## Question
+## In short
 
-Does an audit of many files go better with one small, fresh agent context a file
-than with one agent reading everything? It found more: 11 of 46 files that a later
-review deleted, against 4 for the best single auditor. It was also less precise,
-79 % against 100 %, so it failed the rule fixed beforehand. A majority of
-three passes found no more than one pass.
+We wanted to know whether an audit goes better when each file gets its own AI agent. Of 93 test files, a review had
+deleted 46. In three passes, no small agent voted to delete 33 of these. Their majority matched 11 deletions, no more
+than one pass had, and 79 % of its marks were right. The best of four agents that read every file matched 4, at 100 %.
+So the small agents missed the precision we had required.
 
-## Why it mattered
+We adopted nothing. The scores of the agents that read every file were withdrawn the same day, because a past deletion
+does not prove that a test could go. The same doubt holds for the small agents.
 
-The repo-inspector, asked which rendered tests could be deleted, had named 2 to 4
-of 93 files where the real review deleted 46. Opening every file with fresh eyes is
-cheap for agents and dull for people.
+## Why we asked
 
-## Method
+The day before, we had thinned out the tests of our desktop app that draw a screen in a simulated browser. In two
+folders, that review deleted 46 of 93 files. Our auditing agent, asked afterwards which of the same 93 could go, named
+only 2 to 4.
 
-The input was 93 rendered unit test files in two folders, just before the change
-that thinned them. **The full mark, 46 files, was fixed by history**: pull request
-4831 had deleted them the day before.
+Opening every file with fresh eyes is dull for a person and cheap for an agent, so we gave each file an agent of its
+own.
 
-- **Single auditor**, four runs: the repo-inspector on Claude Opus 5.6, two on its
-  old brief and two on its new one, told to read the folders and list what to delete.
-- **One context a file**, three passes, 279 contexts: Sonnet, given one file, a
-  written deletion rule and read-only search. No context saw another's verdict.
+## How we tested
 
-The rule, fixed before the run: a win needs at least twice the best auditor's
-recall **and** precision no lower. The baseline is our own auditor.
+The input was the 93 test files as they stood just before the review. The right answer was fixed by history: the 46
+files that the review had deleted (pull request 4831).
 
-Environment: one Mac, Claude Code 2.1.355 for the auditors, 2026-12-22, 14 contexts
-at a time. The exact Sonnet version was not recorded; tool versions were read
+- **Single auditor.** Our auditing agent, on Claude Opus 5.6, was told to read the folders and list what to delete. It
+  ran four times, twice with its old instructions and twice with new ones.
+- **One agent per file.** Claude Sonnet got one file, a written rule for what may be deleted, and tools to read and
+  search only. No agent saw another's verdict. We made three passes over all files, 279 agents in total, and also
+  counted the majority of the three.
+
+Before the run we fixed what a win needs: at least twice as many of the 46 files as the best single auditor, and a
+share of right marks that is no lower. The single auditor is our own, so this compares two ways of ours.
+
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355 for the single auditors, 14 small
+agents at a time, on 2026-12-22. The exact Sonnet version and the load were not recorded. The tool versions were read
 afterwards.
 
-## Results
+## What we found
 
-| Arm | Marked for deletion | Right, points of 46 | Share of 100 | Precision | Cost |
+The small agents met the first half of the mark, with about 2.7 times the share of the best single auditor. They
+missed the second, at 79 % right marks against 100 %:
+
+| | Marked | Right, of 46 | Share of the 46 | Right marks | Cost |
 |---|---|---|---|---|---|
-| Single, old brief 1 | 4 | 4 | 9 | 100 % | $2.19 |
-| Single, old brief 2 | 4 | 3 | 7 | 75 % | $2.55 |
-| Single, new brief 1 | 2 | 2 | 4 | 100 % | $4.20 |
-| Single, new brief 2 | 2 | 2 | 4 | 100 % | $3.09 |
-| One a file, pass 1 | 15 | 10 | 22 | 67 % | $8.25 |
-| One a file, pass 2 | 14 | 11 | 24 | 79 % | $6.29 |
-| One a file, pass 3 | 12 | 10 | 22 | 83 % | $6.51 |
-| Majority of the three | 14 | 11 | 24 | 79 % | $21.04 |
+| Single auditor, old instructions, run 1 | 4 | 4 | 9 % | 100 % | $2.19 |
+| Single auditor, old instructions, run 2 | 4 | 3 | 7 % | 75 % | $2.55 |
+| Single auditor, new instructions, run 1 | 2 | 2 | 4 % | 100 % | $4.20 |
+| Single auditor, new instructions, run 2 | 2 | 2 | 4 % | 100 % | $3.09 |
+| One agent per file, pass 1 | 15 | 10 | 22 % | 67 % | $8.25 |
+| One agent per file, pass 2 | 14 | 11 | 24 % | 79 % | $6.29 |
+| One agent per file, pass 3 | 12 | 10 | 22 % | 83 % | $6.51 |
+| One agent per file, majority of three | 14 | 11 | 24 % | 79 % | $21.04 |
 
-- **Not a win.** The majority has about 2.7 times the best auditor's recall, but
-  lower precision.
-- **Repeating bought nothing.** The majority of three equals pass 2 alone.
-- **Disagreement did not mark the hard files.** Where the passes split, 6 of 9 files
-  had truly been deleted; where all three said delete, 7 of 9.
+Paying for three passes did not help. The majority has the same counts as the second pass alone. Nor did disagreement
+point to the hard files: where the passes split, the review had deleted 6 of 9 files, and where all three said delete,
+7 of 9.
 
-**What it turned up by accident.** Of the 46 deleted files, 33 got no vote to delete
-in any pass, and each vote named a promise. One example: when an agent dies
-mid-answer, the screen says so, so that a cut answer is not read as complete. Either
-the contexts were too timid, or the review had removed tests that guarded something.
+### The 33 files that nobody wanted to delete
 
-A second run gave each of the 33 files to a new context with the day's source, and
-asked whether a remaining test would fail if that promise broke. It read 7 as
-guarded and 26 as unguarded, none as retired, and gave 9 of the 26 the highest harm
-weight. **This is a reading, not a finding.** It is being tested now by breaking each
-promise in the code. Until then, whether the review dropped anything is open.
+Of the 46 deleted files, 33 got no vote for deletion in any pass. Each time, the agent named something the test
+protects. In one of them it was this: when an agent dies in the middle of its answer, the screen says so, and the
+person does not take a cut answer for a complete one. The review had deleted that test.
+
+Either the small agents were too timid, or the review had removed tests that guarded something. We asked again, for
+$3.81. For each of the 33 files, a new agent got that day's source and had to say whether a remaining test would fail
+if the promise broke. It read 7 promises as still guarded and 26 as unguarded, and none as one the app no longer
+makes. Nine of the 26 got the highest weight for harm.
+
+That is an agent's reading of the code and proves nothing yet. When we wrote this, a test was under way that breaks
+each promise in the code, and whether the review had dropped anything was open.
 
 ## What we changed
 
-Nothing was adopted from the first run: no per-file audit and no repeated passes.
-The 33 files became the list for the breaking test. The decision behind the review
-(e8d44581) names its own falsifier: a shipped regression that a deleted file
-asserted, within 30 days.
+Nothing in how we audit: no agent per file and no repeated passes. The 33 files became the list for the test that
+breaks each promise. The decision behind the review (e8d44581) already says what would prove it wrong: a fault that
+ships within 30 days and that a deleted file would have caught.
 
-**What must come next.** Audits are not yet a subject of the fixed exam (100 points a
-subject, an answer key that never changes). First the
-breaking test must settle this key. A comparison then needs three runs an arm, two
-judges, equal instructions, and ranges that do not overlap.
+A fair comparison has to wait for that test, because it settles the right answers. It then needs three runs of each
+way, two judges, equal instructions, and ranges that do not overlap. Audits are also not yet part of our fixed exam,
+in which every subject has 100 points and a list of answers that never changes.
 
-## What it does not show
+## What this does not show
 
-- **The full mark may itself be wrong.** If some of the 33 files should have stayed,
-  every recall figure here is too low, for both arms.
-- **The arms differ in more than size**: model, effort, tools, and a deletion rule
-  spelled out for the small contexts but only pointed to for the auditors. The gap
-  cannot be credited to splitting the work alone.
-- One set of files in one repository; the four single runs span two briefs.
-- The 33 follow-up contexts were told what the promise was, which invites agreement.
-- Load was not measured, although 14 contexts ran at once.
+- Whether the right answers are right. If some of the 33 files should have stayed, every share of the 46 in the table
+  is too low, for both ways. The scores of the single auditor were
+  [withdrawn the same day](2026-12-22-role-brief-rewrites-pilot.md), because that list takes past deletions for the
+  truth.
+- That splitting the work made the difference. The two ways also differ in model, effort and tools. The small agents
+  had the rule for deletion spelled out, and the single auditor was only pointed to it.
+- Anything beyond this set of files in one repository. The four single runs also mix two versions of the instructions.
+- That 26 promises are unguarded. The agents of the second run were told what the promise was, which invites them to
+  agree.
 
 ## Sources
 
-- The experiment archive: 279 verdicts, 33 follow-up verdicts, both scripts, the
-  frozen rule with its checksum, the four audit reports and the results log. Counts
-  and costs were recomputed from the verdicts.
+- The experiment archive, which is not public: 279 verdicts, the 33 verdicts of the second run, both scripts, the rule
+  with its checksum, the four audit reports and the log of results. Counts and costs were computed again from the
+  verdicts.
 - Pull request 4831 and decision e8d44581.
+- The test of the auditor's old and new instructions: [role brief rewrites](2026-12-22-role-brief-rewrites-pilot.md).
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

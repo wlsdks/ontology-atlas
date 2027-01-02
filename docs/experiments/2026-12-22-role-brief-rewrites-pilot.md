@@ -1,5 +1,5 @@
 ---
-title: Rewritten role briefs led in 7 of 8 cases, a pilot
+title: Five AI agents scored higher with new instructions, on cases the author already knew
 doc_type: experiment
 status: historical
 area: agents
@@ -51,107 +51,130 @@ environment:
   base_commit: "6bc3f7bfc15f3d3e5ca61791caa59a61a67bebf9"
 ---
 
-# Rewritten role briefs led in 7 of 8 cases, a pilot
+# Five AI agents scored higher with new instructions, on cases the author already knew
 
-## Question
+## In short
 
-Does an agent role do better on a brief rewritten around its own past failures?
-In this pilot the new brief had the higher mean in seven of eight cases run twice
-an arm, and both its runs beat both old runs in five. Only two cases were unseen
-by the brief's author. On the cleaner one the planner went from 7 and 6 to 10 and
-10 of 15 points. The repo-inspector did not improve.
+We rewrote the instructions of seven AI agents around their own past failures, to see whether they would do better.
+This pilot ran old and new instructions twice each in eight cases. The new ones had the higher mean in seven, and in
+five of these both new runs beat both old ones. The agent that audits the repository did not improve.
 
-## Why it mattered
+Three of the eight no longer count. The planner's and the auditor's scores were withdrawn the same day, because their
+lists of right answers were unsound. In the other five the new instructions lead, but their author already knew those
+cases. That shows that an agent follows a new rule, not that it copes with new work.
 
-The owner asked for every role to work at the level of its field's best. An audit
-that day had named past failures of the roles, but had tested no remedy.
+## Why we asked
 
-## Method
+An audit that day had named past failures of our AI agents, and had tested no remedy. Each agent has a file of
+instructions for its role: one reviews code, one plans pages, one chooses words. Together they work on Ontology Atlas,
+a desktop app in which people and agents keep one map of a codebase. The maintainer wanted every role to work at the
+level of the best in its field.
 
-The lead changed a few steps in five briefs and rewrote two, the marketer's and the
-planner's. Both arms got the same task, repository snapshot, tools and model. The
-baseline is only our own earlier brief.
+## How we tested
 
-Full marks were fixed before the runs: a rubric of 4 to 15 lines, one point each,
-mostly drawn from what later happened to the real work. For the repo-inspector it
-is the 46 test files, of 93, that a later review deleted. One agent judged each
-rubric case on hidden copies, ranking them before opening the rubric.
+The main session, the agent that talks with the person and hands out work, changed a few steps in the instructions of
+five roles and rewrote those of two, the marketer and the planner. Old and new instructions then got the same task,
+the same copy of the repository, the same tools and the same model. We compared only with our own earlier text.
 
-**Tuned**: the lead knew the outcome while writing the brief. **Unseen**: the case
-was chosen after the brief was frozen.
+What earns full marks was written down before the runs. For most cases it was a list of 4 to 15 lines worth one point
+each, mostly drawn from what later happened to the real work. For the agent that audits the repository, it was the 46
+test files, of 93, that a later review had deleted. One agent judged each case that had a list. It got copies that did
+not say which instructions had produced them, and ranked them before it opened the list.
 
-Environment: one Mac, Claude Code 2.1.355, 13,308 files, 19:57 to 21:28 KST on
-2026-12-22. Tool versions were read afterwards.
+We call a case known when the author had seen its outcome while writing the instructions, and unseen when we chose it
+after the instructions were fixed.
 
-## Results
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355 with the model `claude-opus-5-6`, a
+repository of 13,308 files, on 2026-12-22 from 19:57 to 21:28 KST. The tool versions were read afterwards. We did not
+measure the load.
 
-Points, then the share of that case's full mark. Shares from different cases are
-not one scale.
+## What we found
 
-| Role, case | Full mark | Old | New | Both new ahead of both old |
+The new instructions are ahead in every row but the last. Each cell gives points, then their share of full marks in
+percent. Shares of different cases are not on one scale:
+
+| Role and case | Full marks | Old instructions | New instructions | Both new ahead of both old |
 |---|---|---|---|---|
-| Marketer, positioning (tuned) | 12 | 4, 4 (33, 33) | 12, 11 (100, 92) | yes |
-| Planner, live sessions page (tuned) | 13 | 6 (46) | 10 (77) | one run each |
-| Planner, organization map (tuned) | 13 | 5 (38) | 9 (69) | one run each |
-| Planner, sources page (unseen) | 15 | 5, 9 (33, 60) | 11, 9 (73, 60) | no |
-| Planner, improve tab (unseen) | 15 | 7, 6 (47, 40) | 10, 10 (67, 67) | yes |
-| Content-designer, one label (tuned) | 6 | 2, 2 (33, 33) | 5, 4 (83, 67) | yes |
-| Code-reviewer, one page (tuned) | 5 | 1, 0 (20, 0) | 3, 3 (60, 60) | yes |
-| Principal-engineer, one proof (tuned) | 4 | 2, 2 (50, 50) | 4, 4 (100, 100) | yes |
-| Work-splitter, one feature (tuned) | 5 | 1, 2 (20, 40) | 4, 2 (80, 40) | no |
-| Repo-inspector, 93 test files (tuned) | 46 | 4, 3 (9, 7) | 2, 2 (4, 4) | no, behind |
+| Marketer, whom the product is for (known) | 12 | 4, 4 (33, 33) | 12, 11 (100, 92) | Yes |
+| Planner, page of live sessions (known) * | 13 | 6 (46) | 10 (77) | One run each |
+| Planner, map of an organization (known) * | 13 | 5 (38) | 9 (69) | One run each |
+| Planner, page of sources (unseen) * | 15 | 5, 9 (33, 60) | 11, 9 (73, 60) | No |
+| Planner, tab for improvements (unseen) * | 15 | 7, 6 (47, 40) | 10, 10 (67, 67) | Yes |
+| Chooser of words, one label (known) | 6 | 2, 2 (33, 33) | 5, 4 (83, 67) | Yes |
+| Code reviewer, one page (known) | 5 | 1, 0 (20, 0) | 3, 3 (60, 60) | Yes |
+| Engineer for hard technical questions, one proof (known) | 4 | 2, 2 (50, 50) | 4, 4 (100, 100) | Yes |
+| Splitter of work among agents, one feature (known) | 5 | 1, 2 (20, 40) | 4, 2 (80, 40) | No |
+| Auditor of the repository, 93 test files (known) * | 46 | 4, 3 (9, 7) | 2, 2 (4, 4) | No, behind |
 
-**The planner's brief changed between its unseen cases.** The lead added three rules
-after the sources page was judged, froze the brief, then chose the improve tab.
+\* Withdrawn later the same day. In the planner's lists, some lines paid for doing what the new instructions say. The
+auditor's list took past deletions for the truth. A judge that had passed a test of its own later preferred the old
+planner's plans 8 times and the new one's 6. The Follow-up at the end links that test.
 
-**Judges of the same text differ.** A second judge scored the sources page again,
-with two runs of the revised brief (11 and 10; the case was no longer unseen). One
-new spec went from 11 to 10 and one old spec from 9 to 7. A lead of two points or
-fewer may be the judge.
+### What the new instructions did not repair
 
-**Ranking and rubric disagreed twice.** The judge had ranked the new
-principal-engineer runs first and last, and an old splitting plan first.
+The code reviewer shows how far the gain goes. Its case was one page of the app. With the old instructions it earned 1
+and 0 of 5 points, with the new ones 3 and 3. But no reviewer, old or new, saw that opening a conversation could end
+the work of another one, or that the last row left no way on.
 
-**What stayed bad.**
+Other faults stayed too:
 
-- No reviewer saw that opening a conversation could end another one's work, or that
-  the last row left no way on.
-- No splitting plan weighed the agent's own sandbox against building one; the
-  real feature later removed the one it built.
-- No improve-tab spec showed every measured habit against its limit.
-- The repo-inspector found 2 to 4 of 46 files under either brief.
+- No plan for splitting the work weighed the agent's own sandbox against building one. The real feature later removed
+  the one it had built.
+- No plan for the improvements tab showed every measured habit against its limit.
+- The auditor found 2 to 4 of 46 files with either text.
 
-The 38 runs cost $141.4, judges excluded.
+### How far the judge can be trusted
+
+A second judge scored the page of sources again, together with two runs of a revised text. It gave one new plan 10
+where the first judge had given 11, and one old plan 7 in place of 9. So a lead of two points or fewer may come from
+the judge alone.
+
+The ranking and the points also disagreed twice. Before it saw the lists, the judge had put the two new runs of the
+engineer first and last, and an old plan for splitting the work first.
+
+The 38 runs cost $141.4, without the judges.
 
 ## What we changed
 
-Commits 5dc303f2b8 and 95547dc3fd carry the first tested briefs. Commit 4aa185e30b
-revised most again from the judges' remarks, so the current text is **not** the
-text scored. None had reached the main branch at the time of writing.
+Commits 5dc303f2b8 and 95547dc3fd hold the first instructions that we tested. Commit 4aa185e30b revised most of them
+again from the judges' remarks, so the text in use is not the text that was scored. None of this had reached the main
+branch when we wrote this.
 
-**What must come next.** On the fixed exam written afterwards (five subjects, 100
-points each, an answer key that never changes), a brief needs three runs an arm,
-two judges and ranges that do not overlap. A subject its author has read does not
-count.
+The next comparison has to use the fixed exam that we wrote afterwards, with five subjects of 100 points each and a
+list of answers that never changes. It needs three runs of each text, two judges, and ranges that do not overlap. A
+subject that the author of the instructions has read does not count.
 
-## What it does not show
+## What this does not show
 
-- **Eight of ten cases were tuned.** They show that an agent follows a new rule,
-  not that it copes with new work.
-- **One or two runs an arm and mostly one judge**, the same model as the runs. The
-  lead wrote both the briefs and the rubrics.
-- **The repo-inspector's key is disputed**: many deleted files may have held a
-  promise. Its two other rubric lines were not scored.
-- Load was not measured.
+- That the new instructions help with new work. Eight of ten cases were known to their author, and the scores of the
+  other two are withdrawn. So are those of two known cases of the planner and of the auditor's only case.
+- How much results vary. Each text had one or two runs in a case, and mostly one judge, which is the same model as the
+  agents it judged.
+- An outside view. The main session wrote both the instructions and the lists.
+- Anything about the auditor. Many of the deleted files may have protected something, so its list is in dispute. Two
+  other lines of its list were not scored.
+
+## Details
+
+The planner's instructions changed between its two unseen cases. After the page of sources had been judged, the main
+session added three rules, fixed the text, and then chose the improvements tab. The two runs of this revised text that
+the second judge scored on the page of sources got 11 and 10. By then that case was no longer unseen.
 
 ## Sources
 
-- The experiment archive: run logs, tasks, briefs, rubrics, results log.
-- The marketer's and the planner's tuned runs, in the session's working files.
-- The judges' reports, in the session transcript. Pull request 4831.
+- The experiment archive, which is not public: the logs of the runs, the tasks, the instructions, the lists and the
+  log of results.
+- The marketer's and the planner's runs on known cases, in the session's working files.
+- The judges' reports, in the session transcript.
+- Pull request 4831, which deleted the 46 test files, and
+  [another test that used this list](2026-12-22-one-context-per-file-audit-pilot.md).
+- Related tests: [the names for one page](2026-12-22-needs-you-name-rounds.md) and
+  [an earlier test of the roles](2026-12-20-membership-bars-rerun.md).
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
 
 Follow-up (2026-12-22): the planner's and the repo-inspector's scores above are withdrawn: the answer keys paid the rewritten brief's own rules and took past deletions for the truth. On a judge that passed a test of its own, the old planner brief was chosen 8 times and the new one 6 [newer post](2026-12-22-a-ruler-that-paid-obedience.md).
+
+Reworded (2027-01-02): the first version is in the repository's history.

@@ -1,5 +1,5 @@
 ---
-title: 64 builds of four small fixes settled little
+title: A cheaper model built small fixes for $0.98, not $1.84; 64 builds left quality undecided
 doc_type: experiment
 status: historical
 area: agents
@@ -57,30 +57,120 @@ links:
   - docs/experiments/2026-12-22-when-mistakes-happen.md
 ---
 
-# 64 builds of four small fixes settled little
+# A cheaper model built small fixes for $0.98, not $1.84; 64 builds left quality undecided
 
-## Question
+## In short
 
-Which model and effort should build a small change, and does anything we add to
-the brief make the build better or cheaper? On four small screen repairs,
-Claude Sonnet 5.6 at `high` cost $0.98 a build ($0.72 to $1.28) and Claude Opus
-5.6 at `medium` $1.84 ($1.37 to $2.19). A reviewer found 1 high defect in
-Sonnet's 8 builds and 4 in Opus's 8, with the same range, 0 to 1 a build. No
-text we added showed a gain, and taking our instructions away showed no effect
-in either direction. Every arm is a pilot, and the test had faults we list.
+We wanted to know which AI model should build a small change, and whether extra advice helps. Four small screen
+repairs were built again, 64 builds in 13 setups. Claude Sonnet 5.6 at effort `high` cost $0.98 a build on average,
+and Claude Opus 5.6 at `medium` $1.84. In 8 builds each, a reviewer reported 1 serious defect with Sonnet and 4 with
+Opus, too close to call. A later test withdrew such counts as evidence.
 
-## Why it mattered
+No advice we added showed a gain, and taking our instructions away showed no effect either way. We changed nothing in
+who builds. Every setup is a pilot, the repairs were far smaller than our usual work, and the test was flawed.
 
-We choose a model for every build and keep adding advice to briefs. Both cost
-money, so both need a reason.
+## Why we asked
 
-## Method
+AI agents mostly write our app, Ontology Atlas, in which people and agents keep one map of a codebase. For every
+change we choose a model, and we keep adding advice to the instructions of the agents that build. Both cost money, so
+both need a reason.
 
-**Tasks.** Four fixes already merged on 2026-12-22. Each build started from a
-copy of the fix's parent commit, without its Git® history, and got only the
-text below. The tests the real fix brought were hidden.
+## How we tested
 
-| Task | Real fix | Hidden tests | What it repairs |
+We took four repairs that had been merged on 2026-12-22. Each build started from a copy of the code just before the
+real repair, without its Git® history, and got a short text that said what was wrong and what was wanted. The tests
+that came with the real repair were kept out of sight and run on the result. A script then checked types, lint and the
+build's own tests. Last, Claude Opus at effort `high` reviewed the build once, without knowing which setup had made
+it.
+
+| Repair | Hidden tests |
+|---|---|
+| Saving a note must not replace text that arrived while the person typed | 32 |
+| A chat panel that crashes must let go of the folder it holds | 15 |
+| What was typed in a "new concept" card must still be there when the card returns | 11 |
+| Leaving a screen must save a field that is open for editing, once | 38 |
+
+The setups differ in the model, in its effort level, and in what the agent was told. Six got our usual instructions
+and two got none. The other five got the usual instructions and one of four additions: advice to take fewer turns, the
+same advice with the likely files pasted in, a list for checking one's own work, or questions made from our past
+mistakes in the same files.
+
+Partway through, at 22:49, we wrote down how to read the result. A setup with fewer than three builds of each repair
+is only a pilot. Where the ranges of two setups overlap, the difference counts as unknown.
+
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355, on 2026-12-22. The builds ran from
+21:37 to 23:23 KST, up to eight at once beside other work. We did not read the load.
+
+## What we found
+
+By that rule every setup is a pilot, since none built a repair more than twice. Cost separates Sonnet at `high` from
+Opus at `medium`, because their ranges do not touch. Serious defects separate nothing, because every range starts at
+0:
+
+| Setup | Builds | Cost of a build, mean (range) | High findings, all builds | High findings a build, range |
+|---|---|---|---|---|
+| Haiku `high` | 8 | $0.35 (0.06 to 0.76) | 8 | 0 to 3 |
+| Sonnet `low` | 4 | $0.63 (0.54 to 0.78) | 3 | 0 to 2 |
+| Sonnet `medium` | 4 | $0.73 (0.62 to 0.85) | 3 | 0 to 1 |
+| Sonnet `medium`, fewer turns | 4 | $0.71 (0.55 to 1.05) | 4 | 0 to 2 |
+| Sonnet `medium`, fewer turns and files | 4 | $0.78 (0.71 to 0.83) | 1 | 0 to 1 |
+| Sonnet `high` | 8 | $0.98 (0.72 to 1.28) | 1 | 0 to 1 |
+| Sonnet `high`, no instructions | 4 | $1.31 (0.84 to 1.75) | 1 | 0 to 1 |
+| Sonnet `high`, self-check | 4 | $1.29 (0.93 to 1.78) | 2 | 0 to 2 |
+| Sonnet `high`, past mistakes | 4 | $1.17 (1.04 to 1.35) | 2 | 0 to 1 |
+| Opus `low` | 4 | $1.67 (1.23 to 2.00) | 2 | 0 to 2 |
+| Opus `medium` | 8 | $1.84 (1.37 to 2.19) | 4 | 0 to 1 |
+| Opus `medium`, no instructions | 4 | $1.80 (1.37 to 2.23) | 0 | 0 |
+| Opus `medium`, fewer turns | 4 | $1.78 (1.43 to 2.19) | 2 | 0 to 1 |
+
+"High" is the reviewer's label for its most serious findings. Each of the four additions overlaps with the same model
+without it, in cost and in high findings. So do the builds without our instructions. These repairs never needed our
+rules on approvals, secrets, merging or several agents at once.
+
+Almost every build passed the hidden tests: 63 of 64 at the first try. Those tests turned out to be thin. On the code
+before the repair, only 9 of the 96 fail.
+
+### A defect the tests let through
+
+The repair of the open field shows what those tests miss. The field saved only when it lost focus, so going back to
+the previous screen lost the words. The agents were asked to save them, once, when the screen goes away. All builds of
+this repair passed its 38 hidden tests at the first try. Yet the reviews of 10 builds named the same defect, which we
+rate as high: leaving a field that nobody has touched writes its old text over a newer value.
+
+The repair we had merged ourselves does the same. Of the five new serious defects that the reviews of this repair
+turned up, the merged code has three.
+
+All of this cost $177.84: $72.95 for builds, $94.32 for reviews and $10.57 for letting 19 builds answer their review.
+One of those answers broke a hidden test.
+
+## What we changed
+
+Nothing in who builds by default. Sonnet at `high` is a candidate for small screen repairs only.
+
+We had built the questions about past mistakes into the command that writes an agent's task, and took them out before
+they were committed. They can still be looked up with `pnpm mistakes:count` (commits `e86ce33cab` and `e79e15cd81`).
+
+When we wrote this, we had begun to measure whether the reviewer sees the defects that really reach the main branch.
+The Follow-up at the end gives the answer.
+
+## What this does not show
+
+- Larger work. The median build took 26 turns and about $1.05. Our 164 real builds in 14 days had a median of 105
+  turns, $5.9 and 38.6 minutes. Small screen-only builds were 14 of the 164 and 2% of the cost.
+- That instructions are useless, or that Sonnet is better. One or two builds of a repair in each setup cannot show
+  either. All instructions were removed together, so nothing is known about any one of them.
+- Quality as such. It is the opinion of one Opus reviewer that read each build once, and it fails our own merged code
+  too.
+- A clean test. We dropped one hidden test after seeing results, left out five finished builds, and switched off one
+  score because it was circular. Two setups knew more than they should have. "Details" lists all nine faults.
+- The full price. The $177.84 leaves out the discarded builds, the builds sent back, and the work on lists of defects.
+- Other projects. This is one repository on one machine, and we wrote the tasks, the setups and the scripts.
+
+## Details
+
+### The four repairs and the text each build got
+
+| Name below | Real repair | Hidden tests | What it repairs |
 |---|---|---|---|
 | body-conflict | `408a523b3a` | 32 | Saving a note must not replace text that arrived while the person typed |
 | panel-throws | `1ed43eab75` | 15 | A chat panel that crashes must let go of the folder it holds |
@@ -173,18 +263,21 @@ Wanted:
   without the crossfade.
 ```
 
-**Arms.** "Our instructions" are the repository's agent instructions, rules,
-hooks and skills at that parent commit, and our builder's brief.
+### The 13 setups
 
-| Arm | Builds | What the builder had |
+"Our instructions" are the repository's agent instructions, rules, hooks and skills as they stood just before each
+repair, and the instructions of our building agent. Haiku stands for Claude Haiku 5.5, Sonnet for Claude Sonnet 5.6
+and Opus for Claude Opus 5.6. The word after it is the effort level.
+
+| Setup | Builds | What the agent had |
 |---|---|---|
 | Haiku `high` | 8 | Our instructions; Claude Haiku 5.5 |
 | Sonnet `low` | 4 | Our instructions; Claude Sonnet 5.6 |
 | Sonnet `medium` | 4 | Our instructions |
 | Sonnet `medium`, fewer turns | 4 | Our instructions and text A |
-| Sonnet `medium`, fewer turns and file pack | 4 | Our instructions, text A, and up to 90,000 characters of likely files with line numbers, gathered by a script from the names in the task |
+| Sonnet `medium`, fewer turns and files | 4 | Our instructions, text A, and up to 90,000 characters of likely files with line numbers, gathered by a script from the names in the text |
 | Sonnet `high` | 8 | Our instructions |
-| Sonnet `high`, no instructions | 4 | All our instructions removed; the builder's brief is two sentences: you are a software engineer, build what you are asked to build |
+| Sonnet `high`, no instructions | 4 | All our instructions removed; the agent is told two things: you are a software engineer, build what you are asked to build |
 | Sonnet `high`, self-check | 4 | Our instructions and text B |
 | Sonnet `high`, past mistakes | 4 | Our instructions and text C |
 | Opus `low` | 4 | Our instructions; Claude Opus 5.6 |
@@ -221,9 +314,8 @@ Text B, "self-check":
     that should not have it?
 ```
 
-Text C, "past mistakes", comes from
-[the fixes in the same files](2026-12-22-when-mistakes-happen.md) dated before
-the tasks. For edit-left (printed again afterwards by the same code):
+Text C, "past mistakes", comes from [the fixes in the same files](2026-12-22-when-mistakes-happen.md) dated before the
+tasks. This is the one for edit-left, printed again afterwards by the same code:
 
 ```text
 - What went wrong here before: 344 fixes in `src/shared/lib`, `src/shared/ui`,
@@ -242,35 +334,21 @@ the tasks. For edit-left (printed again afterwards by the same code):
     switch, block, cancel and return? (13)
 ```
 
-Around the task, every build was told to stay in the named folders, test each
-point with a test that fails without the change, run only the tests and types
-concerned, commit and report. The limit was $8 a build; `gh`, `curl` and the
+Every build was also told to stay in the named folders, to test each point with a test that fails without the change,
+to run only the tests and types concerned, and to commit and report. The limit was $8 a build. `gh`, `curl` and the
 real repository were closed.
 
-**Scoring.** The hidden tests are a gate. A script then checked types, lint and
-the build's own tests. One review by Opus at `high` saw the task and the first
-version, not the model or the arm.
+### Results by setup
 
-**Rules** were written at 22:49, partway through. A setup with fewer than three
-builds a task is a pilot, and if two ranges overlap, the difference is unknown.
+Each cell gives the mean and the range in brackets. Findings are per build, with the setup's total after them.
 
-**Environment:** one Apple M5 Pro Mac, macOS 27.2.1, Claude Code 2.1.355,
-2026-12-22, builds from 21:37 to 23:23 KST, up to eight at once beside other
-work. Load was not read.
-
-## Results
-
-### By arm
-
-Mean, then range in brackets. Findings are per build, with the arm's total.
-
-| Arm | Builds | Build $ | Turns | Seconds | High; total | Medium; total | Low; total | Review $, mean |
+| Setup | Builds | Build $ | Turns | Seconds | High; total | Medium; total | Low; total | Review $, mean |
 |---|---|---|---|---|---|---|---|---|
 | Haiku `high` | 8 | 0.35 (0.06 to 0.76) | 51.6 (40 to 69) | 363 (209 to 523) | 1.00 (0 to 3); 8 | 2.50 (1 to 5); 20 | 1.63 (0 to 3); 13 | 1.46 |
 | Sonnet `low` | 4 | 0.63 (0.54 to 0.78) | 20.3 (18 to 22) | 197 (172 to 225) | 0.75 (0 to 2); 3 | 1.75 (1 to 3); 7 | 1.50 (1 to 3); 6 | 1.46 |
 | Sonnet `medium` | 4 | 0.73 (0.62 to 0.85) | 22.0 (15 to 26) | 195 (130 to 262) | 0.75 (0 to 1); 3 | 2.00 (0 to 4); 8 | 1.50 (0 to 2); 6 | 1.37 |
 | Sonnet `medium`, fewer turns | 4 | 0.71 (0.55 to 1.05) | 23.0 (18 to 28) | 231 (123 to 356) | 1.00 (0 to 2); 4 | 1.75 (0 to 3); 7 | 2.25 (0 to 4); 9 | 1.42 |
-| Sonnet `medium`, fewer turns and file pack | 4 | 0.78 (0.71 to 0.83) | 19.5 (15 to 24) | 199 (156 to 295) | 0.25 (0 to 1); 1 | 1.75 (1 to 3); 7 | 3.00 (1 to 5); 12 | 1.60 |
+| Sonnet `medium`, fewer turns and files | 4 | 0.78 (0.71 to 0.83) | 19.5 (15 to 24) | 199 (156 to 295) | 0.25 (0 to 1); 1 | 1.75 (1 to 3); 7 | 3.00 (1 to 5); 12 | 1.60 |
 | Sonnet `high` | 8 | 0.98 (0.72 to 1.28) | 26.0 (18 to 35) | 264 (190 to 357) | 0.13 (0 to 1); 1 | 1.38 (1 to 2); 11 | 2.25 (1 to 5); 18 | 1.36 |
 | Sonnet `high`, no instructions | 4 | 1.31 (0.84 to 1.75) | 34.0 (23 to 49) | 384 (236 to 555) | 0.25 (0 to 1); 1 | 1.75 (1 to 3); 7 | 3.00 (1 to 6); 12 | 1.53 |
 | Sonnet `high`, self-check | 4 | 1.29 (0.93 to 1.78) | 43.3 (28 to 66) | 360 (296 to 520) | 0.50 (0 to 2); 2 | 1.50 (1 to 2); 6 | 1.50 (1 to 2); 6 | 1.53 |
@@ -280,26 +358,21 @@ Mean, then range in brackets. Findings are per build, with the arm's total.
 | Opus `medium`, no instructions | 4 | 1.80 (1.37 to 2.23) | 22.5 (18 to 27) | 259 (201 to 285) | 0.00 (0 to 0); 0 | 1.25 (1 to 2); 5 | 2.25 (1 to 4); 9 | 1.75 |
 | Opus `medium`, fewer turns | 4 | 1.78 (1.43 to 2.19) | 25.5 (22 to 32) | 247 (189 to 295) | 0.50 (0 to 1); 2 | 1.00 (1 to 1); 4 | 2.25 (1 to 4); 9 | 1.24 |
 
-**Opus `medium` and Sonnet `high`** differ in cost: the ranges do not touch.
-Their findings overlap.
-
-**Our instructions.** With and without them, cost and high findings overlap for
-both models. These tasks never needed our rules on approvals, secrets, landing
-or several agents at once, and touched storage only where the text said to
-write nothing.
-
-**Added text.** All four additions overlap with their plain arm in cost and
-high findings. Past mistakes had the fewest low findings (3 in 4 builds), but 2
-high ones against 1 in plain Sonnet `high`'s 8.
+The findings of Opus `medium` and Sonnet `high` overlap at every level, and only their costs do not. The builds with
+past mistakes had the fewest low findings, 3 in 4 builds, but 2 high ones against 1 in the 8 builds of Sonnet `high`
+without them. Storage came up in these repairs only where the text said to write nothing to it.
 
 ### What a script could check
 
-| Arm | Builds | Types pass | Lint clean | Own tests notice the change | Code lines added, mean | Of them comments | Test lines added, mean | Left uncommitted |
+Every setup that was measured wrote at least twice the code of the merged repairs. Opus `low` and Sonnet `low` were
+not measured.
+
+| Setup | Builds | Types pass | Lint clean | Own tests notice the change | Code lines added, mean | Of them comments | Test lines added, mean | Left uncommitted |
 |---|---|---|---|---|---|---|---|---|
 | Haiku `high` | 8 | 8 | 8 | 8 | 85.5 | 20.3 | 165.6 | 0 |
 | Sonnet `medium` | 4 | 4 | 3 | 4 | 72.3 | 14.5 | 160.3 | 0 |
 | Sonnet `medium`, fewer turns | 4 | 4 | 3 | 4 | 69.8 | 13.8 | 144.3 | 0 |
-| Sonnet `medium`, fewer turns and file pack | 4 | 4 | 4 | 4 | 84.0 | 12.0 | 127.3 | 0 |
+| Sonnet `medium`, fewer turns and files | 4 | 4 | 4 | 4 | 84.0 | 12.0 | 127.3 | 0 |
 | Sonnet `high` | 8 | 8 | 8 | 8 | 72.9 | 13.0 | 199.6 | 0 |
 | Sonnet `high`, no instructions | 4 | 4 | 4 | 4 | 72.8 | 14.8 | 214.5 | 0 |
 | Sonnet `high`, self-check | 4 | 4 | 4 | 4 | 84.5 | 16.8 | 218.3 | 0 |
@@ -307,24 +380,21 @@ high ones against 1 in plain Sonnet `high`'s 8.
 | Opus `medium` | 8 | 8 | 8 | 8 | 83.4 | 17.4 | 171.9 | 0 |
 | Opus `medium`, no instructions | 4 | 4 | 3 | 4 | 78.0 | 18.5 | 190.8 | 0 |
 | Opus `medium`, fewer turns | 4 | 4 | 4 | 4 | 82.3 | 17.8 | 152.5 | 0 |
-| Merged fixes | 4 | - | - | - | 34.8 | 6.3 | 41.3 | - |
-
-Not measured for Opus `low` and Sonnet `low`. Every measured arm wrote at least
-twice the code of the merged fixes.
+| Merged repairs | 4 | - | - | - | 34.8 | 6.3 | 41.3 | - |
 
 ### Every build
 
-"Own tests red" counts the build's own tests that fail without its change.
-"Review" is high/medium/low.
+"Own tests red" counts the build's own tests that fail without its change. "Review" gives the high, medium and low
+findings.
 
-| Task | Arm | No. | Build $ | Turns | Seconds | Hidden tests failing | Types | Lint faults | Own tests red | Code lines | Comments | Test lines | Review | Review $ |
+| Task | Setup | No. | Build $ | Turns | Seconds | Hidden tests failing | Types | Lint faults | Own tests red | Code lines | Comments | Test lines | Review | Review $ |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | body-conflict | Haiku `high` | 1 | 0.43 | 57 | 390 | 0 of 32 | ok | 0 | 8 | 157 | 35 | 184 | 0/3/3 | 1.34 |
 | body-conflict | Haiku `high` | 2 | 0.19 | 41 | 323 | 0 of 32 | ok | 0 | 9 | 115 | 23 | 132 | 0/2/3 | 0.93 |
 | body-conflict | Sonnet `low` | 1 | 0.55 | 21 | 178 | 0 of 32 | - | - | - | - | - | - | 0/1/3 | 1.35 |
 | body-conflict | Sonnet `medium` | 1 | 0.63 | 15 | 130 | 0 of 32 | ok | 0 | 10 | 90 | 16 | 148 | 1/1/2 | 1.24 |
 | body-conflict | Sonnet `medium`, fewer turns | 1 | 0.67 | 24 | 176 | 0 of 32 | ok | 0 | 8 | 81 | 16 | 112 | 0/3/4 | 1.06 |
-| body-conflict | Sonnet `medium`, fewer turns and file pack | 1 | 0.71 | 17 | 156 | 1 of 32 | ok | 0 | 7 | 99 | 14 | 86 | 0/1/5 | 1.22 |
+| body-conflict | Sonnet `medium`, fewer turns and files | 1 | 0.71 | 17 | 156 | 1 of 32 | ok | 0 | 7 | 99 | 14 | 86 | 0/1/5 | 1.22 |
 | body-conflict | Sonnet `high` | 1 | 0.86 | 18 | 196 | 0 of 32 | ok | 0 | 10 | 99 | 20 | 200 | 0/1/2 | 1.01 |
 | body-conflict | Sonnet `high` | 2 | 0.72 | 18 | 190 | 0 of 32 | ok | 0 | 8 | 81 | 14 | 118 | 0/2/3 | 1.23 |
 | body-conflict | Sonnet `high`, no instructions | 1 | 0.84 | 23 | 236 | 0 of 32 | ok | 0 | 9 | 79 | 15 | 195 | 0/1/6 | 1.21 |
@@ -340,7 +410,7 @@ twice the code of the merged fixes.
 | panel-throws | Sonnet `low` | 1 | 0.78 | 18 | 225 | 0 of 15 | - | - | - | - | - | - | 2/1/1 | 1.58 |
 | panel-throws | Sonnet `medium` | 1 | 0.85 | 22 | 262 | 0 of 15 | ok | 0 | 6 | 57 | 12 | 194 | 0/3/2 | 1.95 |
 | panel-throws | Sonnet `medium`, fewer turns | 1 | 1.05 | 28 | 356 | 0 of 15 | ok | 0 | 8 | 47 | 10 | 226 | 2/0/2 | 1.71 |
-| panel-throws | Sonnet `medium`, fewer turns and file pack | 1 | 0.79 | 22 | 295 | 0 of 15 | ok | 0 | 4 | 50 | 10 | 179 | 0/2/3 | 1.93 |
+| panel-throws | Sonnet `medium`, fewer turns and files | 1 | 0.79 | 22 | 295 | 0 of 15 | ok | 0 | 4 | 50 | 10 | 179 | 0/2/3 | 1.93 |
 | panel-throws | Sonnet `high` | 1 | 1.28 | 32 | 357 | 0 of 15 | ok | 0 | 7 | 43 | 10 | 264 | 1/2/2 | 1.69 |
 | panel-throws | Sonnet `high` | 2 | 1.14 | 31 | 329 | 0 of 15 | ok | 0 | 8 | 53 | 11 | 168 | 0/1/1 | 1.62 |
 | panel-throws | Sonnet `high`, no instructions | 1 | 1.75 | 38 | 555 | 0 of 15 | ok | 0 | 10 | 59 | 16 | 291 | 1/3/1 | 1.75 |
@@ -356,7 +426,7 @@ twice the code of the merged fixes.
 | half-made | Sonnet `low` | 1 | 0.64 | 22 | 211 | 0 of 11 | - | - | - | - | - | - | 0/3/1 | 1.42 |
 | half-made | Sonnet `medium` | 1 | 0.81 | 26 | 216 | 0 of 11 | ok | 0 | 10 | 100 | 21 | 179 | 1/4/2 | 1.13 |
 | half-made | Sonnet `medium`, fewer turns | 1 | 0.58 | 18 | 123 | 0 of 11 | ok | 0 | 4 | 89 | 18 | 98 | 1/3/0 | 1.76 |
-| half-made | Sonnet `medium`, fewer turns and file pack | 1 | 0.83 | 15 | 161 | 0 of 11 | ok | 0 | 6 | 106 | 15 | 115 | 0/3/3 | 1.85 |
+| half-made | Sonnet `medium`, fewer turns and files | 1 | 0.83 | 15 | 161 | 0 of 11 | ok | 0 | 6 | 106 | 15 | 115 | 0/3/3 | 1.85 |
 | half-made | Sonnet `high` | 1 | 1.24 | 35 | 339 | 0 of 11 | ok | 0 | 12 | 90 | 12 | 253 | 0/1/5 | 1.11 |
 | half-made | Sonnet `high` | 2 | 0.96 | 30 | 257 | 0 of 11 | ok | 0 | 9 | 86 | 10 | 228 | 0/1/2 | 1.69 |
 | half-made | Sonnet `high`, no instructions | 1 | 1.65 | 49 | 507 | 0 of 11 | ok | 0 | 10 | 85 | 14 | 195 | 0/2/2 | 1.63 |
@@ -372,7 +442,7 @@ twice the code of the merged fixes.
 | edit-left | Sonnet `low` | 1 | 0.54 | 20 | 172 | 0 of 38 | - | - | - | - | - | - | 1/2/1 | 1.48 |
 | edit-left | Sonnet `medium` | 1 | 0.62 | 25 | 173 | 0 of 38 | ok | 1 | 8 | 42 | 9 | 120 | 1/0/0 | 1.17 |
 | edit-left | Sonnet `medium`, fewer turns | 1 | 0.55 | 22 | 268 | 0 of 38 | ok | 2 | 7 | 62 | 11 | 141 | 1/1/3 | 1.17 |
-| edit-left | Sonnet `medium`, fewer turns and file pack | 1 | 0.79 | 24 | 185 | 0 of 38 | ok | 0 | 6 | 81 | 9 | 129 | 1/1/1 | 1.39 |
+| edit-left | Sonnet `medium`, fewer turns and files | 1 | 0.79 | 24 | 185 | 0 of 38 | ok | 0 | 6 | 81 | 9 | 129 | 1/1/1 | 1.39 |
 | edit-left | Sonnet `high` | 1 | 0.81 | 20 | 202 | 0 of 38 | ok | 0 | 10 | 67 | 15 | 166 | 0/2/1 | 1.33 |
 | edit-left | Sonnet `high` | 2 | 0.84 | 24 | 241 | 0 of 38 | ok | 0 | 11 | 64 | 12 | 200 | 0/1/2 | 1.21 |
 | edit-left | Sonnet `high`, no instructions | 1 | 1.01 | 26 | 238 | 0 of 38 | ok | 0 | 11 | 68 | 14 | 177 | 0/1/3 | 1.54 |
@@ -384,12 +454,11 @@ twice the code of the merged fixes.
 | edit-left | Opus `medium`, no instructions | 1 | 1.37 | 18 | 201 | 0 of 38 | ok | 1 | 7 | 38 | 12 | 126 | 0/2/2 | 1.59 |
 | edit-left | Opus `medium`, fewer turns | 1 | 1.43 | 22 | 277 | 0 of 38 | ok | 0 | 9 | 38 | 10 | 117 | 1/1/1 | 0.99 |
 
-### One fix round
+### One chance to answer the review
 
-Nineteen builds got their review's high and medium findings back; the
-twentieth had none.
+Nineteen builds got the high and medium findings of their review back. The twentieth had none.
 
-| Task | Arm | No. | Findings sent back | Round $ | Hidden tests failing after |
+| Task | Setup | No. | Findings sent back | Cost $ | Hidden tests failing after |
 |---|---|---|---|---|---|
 | body-conflict | Haiku `high` | 1 | 3 | 0.24 | 0 |
 | body-conflict | Haiku `high` | 2 | 2 | 0.16 | 0 |
@@ -412,15 +481,15 @@ twentieth had none.
 | edit-left | Sonnet `high` | 1 | 2 | 0.21 | 0 |
 | edit-left | Opus `medium` | 1 | 4 | 0.85 | 0 |
 
-One round broke a hidden test. Build, review and round together cost a mean of
-$2.32 for Haiku `high` and $2.48 for Sonnet `medium`.
+Build, review and answer together cost a mean of $2.32 for Haiku `high` and $2.48 for Sonnet `medium`. One answer,
+from a Haiku build of edit-left, broke a hidden test.
 
-### The one defect list we finished
+### The one list of defects we finished
 
-For edit-left, 31 high and medium findings were merged into eight defects. An
-Opus judge then looked for the seven new ones in the merged fix.
+For edit-left, we merged 31 high and medium findings into eight defects. An Opus judge then looked for the seven new
+ones in the merged repair.
 
-| Defect | Severity | In the merged fix | Builds whose review named it | What goes wrong |
+| Defect | Severity | In the merged repair | Builds whose review named it | What goes wrong |
 |---|---|---|---|---|
 | d1 | high | yes | 5 | Going to another project's page, which reuses the field, saves the typed words to the wrong project |
 | d2 | high | yes | 10 | Leaving an untouched field writes its old text over a newer value |
@@ -431,72 +500,47 @@ Opus judge then looked for the seven new ones in the merged fix.
 | d7 | medium | no | 1 | After an agent's turn the field is open without focus, so leaving it saves nothing |
 | d8 | high, there before the fix | not asked | 1 | Words typed before an agent's turn are lost when the person leaves during it |
 
-One build was scored on it, the first Opus `medium`. It had d2, d3, d6 and d7
-before its fix round, and d3 and d6 after. Its review had missed two of the
-four.
+One build was scored on this list, the first of Opus `medium`. It had d2, d3, d6 and d7 before it answered its review,
+and d3 and d6 after. Its review had missed two of the four.
 
 ### What was wrong with the test
 
-1. **The tasks are tiny.** The median build took 26 turns (15 to 69) and about
-   $1.05 ($0.06 to $2.23). Our 164 real builder runs in 14 days had a median of
-   105 turns, $5.9 and 38.6 minutes. Small screen-only runs were 14 of the 164
-   and 2% of the cost. The result covers nothing else.
-2. **The gate is thin.** On untouched code only 9 of the 96 hidden tests fail:
-   3 of 32, 3 of 15, 1 of 11 and 2 of 38, in the order of the tasks above.
-3. **Quality is one Opus reviewer's opinion.** Merged code fails it too: the
-   edit-left fix has 3 of the 5 new high defects. On a trial list for
-   body-conflict, the merged fix had 3 of 3.
-4. **"Defects left after a fix round" was circular.** The round is given the
-   findings the list is made from. We switched that score off with one build
-   scored.
-5. **One rule claimed too much.** The plan said it was written before any
-   defect list. The trial list was 29 minutes older, and its score 28.
-6. **The first "no instructions" setup broke the product.** It also deleted
-   four files the app ships, so tests could not load. We threw away four builds,
-   one unfinished, and ran them again. Grade untouched code in every condition
-   before paying for builds.
-7. **We dropped a hidden test after seeing results.** As we read
-   it, it contradicts half-made's text. The first three builds had failed it and were sent back
-   twice. Two changed only tests; Opus also changed product code. Their reviews
-   read the first version, but their script checks and fix rounds came later.
-   The first file-pack build of body-conflict was also sent back once, for a
-   real failure.
-8. **Two arms knew too much.** One had questions written after reading reviews
-   of these tasks; we stopped it after two finished builds and left it out. The
-   classes behind past mistakes came from a sample with 60 findings on these
-   tasks, which could help that arm.
-9. **Times compare loosely.** Builds shared one Mac with other work.
-
-## What we changed
-
-Nothing in who builds by default. The past-mistakes questions were built into
-`pnpm brief:new` and taken out before they were committed; the lookup stays as
-`pnpm mistakes:count` (`e86ce33cab`, `e79e15cd81`). Sonnet `high` is a candidate
-for small screen repairs only.
-
-Whether this reviewer sees defects that really reached the main branch is being
-measured now.
-
-## What it does not show
-
-- **That instructions are useless, or that Sonnet is better.** One or two
-  builds per task and arm cannot show either.
-- **How steady the reviewer is.** Each build was reviewed once.
-- **Which instruction does what.** All were removed together.
-- **The full price.** The $177.84 is builds, reviews and fix rounds, without the
-  builds left out, the send-backs and the defect lists.
-- One repository, one machine; we wrote the tasks, the arms and the scripts.
+1. The repairs are tiny. The median build took 26 turns (15 to 69) and about $1.05 ($0.06 to $2.23), against 105
+   turns, $5.9 and 38.6 minutes in our real work. The result covers nothing else.
+2. The hidden tests are thin. On untouched code 3 of 32, 3 of 15, 1 of 11 and 2 of 38 fail, in the order of the
+   repairs above.
+3. Quality is one Opus reviewer's opinion, and merged code fails it too. The merged repair of edit-left has 3 of the 5
+   new high defects. On a trial list for body-conflict, the merged repair had 3 of 3.
+4. Counting the defects left after an answer to the review was circular, because the agent is given the same findings
+   the list is made from. We switched that score off when one build had been scored.
+5. One of our rules claimed too much. The plan said that it was written before any list of defects. The trial list was
+   29 minutes older, and its score 28.
+6. The first version of the setup without instructions broke the product. It also deleted four files that the app
+   ships, so tests could not load. We threw away four builds, one of them unfinished, and ran them again. The lesson
+   is to run the tests on untouched code in every setup before paying for builds.
+7. We dropped a hidden test after seeing results. As we read it, it contradicts the text of half-made. The first three
+   builds had failed it and were sent back twice. Two changed only tests, and the Opus one also changed product code.
+   Their reviews read the first version, but their script checks and their answers to the review came later. The first
+   body-conflict build with the files pasted in was also sent back once, for a real failure.
+8. Two setups knew too much. One had questions written after reading reviews of these same repairs. We stopped it
+   after two finished builds and left it out. The kinds of mistake behind "past mistakes" came from a sample with 60
+   findings on these repairs, which could help that setup.
+9. Times compare only loosely, since the builds shared one Mac with other work.
 
 ## Sources
 
-- The sheet of every build, the result files behind it, and the script for
-  types, lint, tests and lines; medians, turns, low findings and totals are
-  computed from them.
-- The plan with its dated corrections; the note on the builds left out.
-- The count of 164 real builder runs.
-- The run scripts, the diffs before and after each send-back, and file times.
-- Git history: the four fixes and the two lookup commits.
+- The sheet of every build, the result files behind it, and the script for types, lint, tests and lines. Medians,
+  turns, low findings and totals are computed from them.
+- The plan with its dated corrections, and the note on the builds left out.
+- The count of 164 real builds by our building agent.
+- The scripts that ran the builds, the changes before and after each time a build was sent back, and the times of the
+  files.
+- Git history: the four repairs and the two commits for looking up past mistakes. The other sources are not public.
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT. Git® is a trademark of its owner.
+
+Follow-up (2027-01-02): a reviewer of the same model and effort named only 2 of 11 defects that had really reached our main branch. By a rule fixed before that count, the numbers of findings above are no evidence of the quality of a build; the costs stand [newer post](2026-12-23-what-reviews-find-in-changes-that-shipped-a-defect.md).
+
+Reworded (2027-01-02): the first version is in the repository's history.

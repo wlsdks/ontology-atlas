@@ -1,5 +1,5 @@
 ---
-title: Ideas from distant fields: none kept in a pilot
+title: In one pilot, four judges kept no app page built on an idea from a distant field
 doc_type: experiment
 status: historical
 area: formation
@@ -45,101 +45,119 @@ environment:
   base_commit: "9067278224aed78ce237bc2f1cd1ecb48e1916a5"
 ---
 
-# Ideas from distant fields: none kept in a pilot
+# In one pilot, four judges kept no app page built on an idea from a distant field
 
-## Question
+## In short
 
-Do ideas carried over from unrelated fields make better app pages than ideas from close to the
-problem? In this pilot, no: four judges who used ten working pages kept three each, 12 near and
-0 far. This is one practice case, and by our own rule it does not count as a result; it was there
-to try the tool. A second step, taking things away from each finished page, came out level, 10 to 10.
+Fields that have nothing to do with software, such as refereeing or theatre prompting, gave us no better ideas for an
+app page than looking close to the problem. AI agents built ten working pages for one case, five from each kind of
+idea, and four judges, also AI agents, each kept three. All 12 picks went to the nearby ideas. A second step, taking
+things away from the finished pages, came out level at 10 judgements to 10.
 
-## Why it mattered
+We adopted neither. This was one practice case to try the method, which by our own rule is no result, and finding the
+distant ideas had cost $5.76 against $15.57 for the nearby ones.
 
-An earlier try only told contexts to think strangely, and did not beat plain ideas. This one
-brought in real mechanisms and built what it found.
+## Why we asked
 
-## Method
+A person hands work to an AI agent and comes back later. They want to know what changed, which parts lean on each
+other and what needs them. The page of our app that they turned to was hard to read. The app is Ontology Atlas, a
+desktop program in which people and AI agents keep one map of a codebase.
 
-The case: a page of our app that its user found hard to read. They come back after handing work to
-an agent and want to know what changed, which parts lean on each other and what needs them.
+An earlier try at unusual ideas had only told agents to think strangely, and what they came up with did not beat plain
+ideas. This time the agents had to bring in a real mechanism from another field, and we built what they found.
 
-**Far.** Three contexts described the problem without a word of software. Eight fields were drawn
-by lot from a list we wrote: refereeing, chess and go notation, a sewing pattern workshop, surgical
-instrument counting, orchestral score layout, theatre prompting, a lost-property office and bird
-watching logbooks. One context a field looked up how it deals with such a problem and when that
-fails. Others carried the principle back to the case and combined pairs.
+## How we tested
 
-**Near.** Eight contexts gave the one idea they thought best, eight sharpened one each, and four
+Every step was done by an AI agent in a conversation of its own.
+
+**Distant ideas.** Three agents described the page's problem without a word of software. We drew eight fields by lot
+from a list we had written: refereeing, chess and go notation, a sewing pattern workshop, the counting of surgical
+instruments, the layout of orchestral scores, theatre prompting, a lost-property office and bird-watching logbooks.
+For each field, one agent looked up how people there deal with such a problem and when their way fails. Other agents
+carried the principle back to our page and combined pairs of ideas.
+
+**Nearby ideas.** Eight agents each gave the one idea they thought best. Eight more sharpened one each, and four
 combined pairs.
 
-In both arms a last context picked the five ideas that differed most, and all were built as pages
-whose main action works. A fresh context then took away from each page until the person's task
-would break.
+On both sides, a last agent picked the five ideas that differed most from each other. All ten became pages whose main
+action works. Then a fresh agent removed things from each page until the person's task would have broken with one
+more.
 
-Four judges took the person's place. They saw the ten pages after that removal under hidden letters,
-each in its own order, pressed things, and chose three to keep. Separately, each page was compared
-with itself before the removal, in both orders.
+The four judges took the person's place. Each saw the ten shortened pages in an order of its own, under letters that
+hid where the idea came from, pressed things, and chose three to keep. Separately, each page was compared with its own
+version from before the removal, in both orders.
 
-**The rule, frozen first**: over four practice cases, far wins only with more than 60 % of the kept
-places and the most chosen page far and new in at least two cases; under 40 % is a loss. The first
-case is a pilot that may change the tool and then does not count. It did change it: the removal step
-was added, and the win condition tightened, before any page was judged.
+We had fixed the rule for winning first. Over four cases, distant ideas would win only with more than 60 % of the
+picks, and only if the most chosen page was both distant and new in at least two cases. Under 40 % was a loss. Before
+those four came one pilot, which was allowed to change the method and would then not count. It did change it: before
+any page was judged, we added the removal and made the condition for winning stricter.
 
-Environment: one Mac, `claude -p` on Opus 5.6 at effort high, the repository as of 11 November
-2026, run on 2026-12-22, 22:48 to 23:45 KST.
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Opus 5.6 at effort high through `claude -p`, the
+repository as of 11 November 2026. The run took place on 2026-12-22 from 22:48 to 23:45 KST. We did not measure the
+load.
 
-## Results
+## What we found
 
-| | Near | Far |
+All four judges kept the same three pages, and all three came from nearby ideas:
+
+| | Nearby ideas | Distant ideas |
 |---|---|---|
-| Places kept, of 12 | 12 | 0 |
+| Picks, of 12 | 12 | 0 |
 | Pages kept by all four judges | 3 | 0 |
-| Named worst | 0 | 4, the same page |
-| Named a new way of seeing | 0 | 4, the same page |
+| Votes for worst page | 0 | 4, all for one page |
+| Votes for a new way of seeing the work | 0 | 4, all for one page |
 
-- **All four judges kept the same three near pages**, so this is closer to one opinion than to twelve.
-  If the arms were equal, one judge would keep three near pages 1 time in 12.
-- **All four named the same far page as the new way of seeing.** It points at two parts recorded as
-  separate that keep changing together, one of which the agent left behind. Nobody kept it: it shows
-  one pair at a time and says little about the work as a whole.
+No pick at all is far under the 40 % that our rule calls a loss, though a pilot could not decide that. Because the
+judges chose alike, the result is closer to one opinion than to twelve. If the two kinds were equally good, one judge
+would pick three nearby pages by chance 1 time in 12.
 
-**Taking away, each page against itself:**
+The page that all four called a new way of seeing was a distant one. It points at two parts that are recorded as
+separate but keep changing together, one of which the agent left behind. Nobody kept it. It shows one pair at a time
+and says little about the work as a whole.
 
-| | After | Before | Split |
+### Taking things away
+
+Removal came out level over all pages. The nearby pages were liked more after it and the distant pages less:
+
+| | Preferred after removal | Preferred before | Split |
 |---|---|---|---|
-| Judgements, all | 10 | 10 | |
-| Near pages | 7 | 3 | |
-| Far pages | 3 | 7 | |
-| Pages, both orders agreeing | 4 | 4 | 2 |
+| Judgements, all pages | 10 | 10 | |
+| Judgements, nearby pages | 7 | 3 | |
+| Judgements, distant pages | 3 | 7 | |
+| Pages where both orders agreed | 4 | 4 | 2 |
 
-Building cost $47.27, the removal $13.77, the judges $1.63 and the pairs $5.60: $68.27.
+The pilot cost $68.27: $47.27 to build the pages, $13.77 for the removal, $1.63 for the four judges and $5.60 for
+comparing each page with its earlier version.
 
 ## What we changed
 
-- **Neither was adopted**, as a step or as a role.
-- **The four counted cases were not run.** After 0 of 12 we saw little chance of passing 60 %, at an
-  estimated $250. That is a decision about money, not a finding.
+Nothing. Neither the distant fields nor the removal became a step in our work or a job for an agent.
 
-## What it does not show
+We also did not run the four cases that would have counted. After 0 of 12 we saw little chance of passing 60 %, and
+they would have cost an estimated $250. That was a decision about money, and it settles nothing about the idea.
 
-- **One case, five pages an arm.** It cannot say that distant fields are useless.
-- **The arms were not equal.** The rule promised the same money. Up to the choice of ideas near cost
-  $15.57 in 21 calls and far $5.76 in 24.
-- **The removal may have hurt far.** The judges saw the pages after it, and far pages were liked less
-  after it than before, 3 to 7. The untouched ten were never judged together.
-- **The judges are the same model as the makers** and may like the familiar. No person chose.
-- **Whether the ideas were new was not checked** on the pilot, though the rule asks for it.
-- Load was not measured.
+## What this does not show
+
+- That distant fields are useless. This is one case with five pages of each kind.
+- A fair race. The rule promised both sides the same money. Up to the choice of the five ideas, the nearby side spent
+  $15.57 in 21 calls and the distant side $5.76 in 24.
+- How the distant pages would have done untouched. The judges saw the pages after the removal, which may have hurt the
+  distant ones. The ten original pages were never judged together.
+- What a person would choose. The judges are the same model as the makers and may like what is familiar to it.
+- Whether the distant ideas were new. Our rule asks for that check, and we did not make it in the pilot.
 
 ## Sources
 
-- The local experiment archive: `RULE.md` with its amendments, `far.mjs`, `cut.mjs`, `judge.mjs`,
-  `cutpair.mjs`, `fields.json`, both idea files, the four letter maps and choices, `cutpair.json` and
-  `costs.jsonl`. Tallies and costs by step were recomputed from these.
-- The running record, `results.md`: the estimate of $250 and the reason for stopping. Script output in
-  the session transcript: the judging costs.
+- The local experiment archive, which is not public: the rule and its changes, the scripts for the distant ideas, the
+  removal, the judging and the comparison of pairs, the list of fields, both files of ideas, the judges' letters and
+  choices, and the costs. The counts and the costs by step were computed again from these.
+- The running notes of the experiment, for the estimate of $250 and the reason for stopping.
+- Script output in the session transcript, for the cost of the judging.
+- What a fresh reader made us change in the rule:
+  [asking what a plan takes for granted](2026-12-22-asking-what-a-plan-takes-for-granted.md).
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.

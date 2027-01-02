@@ -1,5 +1,5 @@
 ---
-title: Our planted-fault bars cannot pick the model
+title: Our tests with planted bugs could not tell Claude Sonnet 5.6 from Claude Opus 5.6
 doc_type: experiment
 status: historical
 area: agents
@@ -48,77 +48,97 @@ links:
   - pnpm harness:bar
 ---
 
-# Our planted-fault bars cannot pick the model
+# Our tests with planted bugs could not tell Claude Sonnet 5.6 from Claude Opus 5.6
 
-## Question
+## In short
 
-Do the bars that qualified our roles on Claude Opus 5.6 tell Claude Sonnet 5.6
-apart from it? No. Both models got full marks on the reviewer and findings
-bars. Building alone, Sonnet left one planted fault in 8 of 8 runs and Opus in
-5 of 6, too close to call. Sonnet cost 40% to 59% as much, for example a mean
-$0.26 against $0.47 a build at `medium`.
+Before moving any AI agent from Claude Opus 5.6 to the cheaper Claude Sonnet 5.6, we checked whether the tests that
+qualify our agents would show a loss. They would not. In two of three tests both models got full marks. In the third,
+where an agent builds something alone, Sonnet left one planted bug in 8 of 8 runs and Opus in 5 of 6, which is too
+close to call. Sonnet cost 40% to 59% as much, for example a mean of $0.26 against $0.47 for a build at effort
+`medium`.
 
-## Why it mattered
+No agent changed its model because of this. The tests sit at their limits, so a real difference between the models
+could hide behind the equal marks.
 
-A cheaper model that did the same work would cut the cost of every run. First
-we had to know whether our bars could show a loss.
+## Why we asked
 
-## Method
+Some of the AI agents that write our desktop app, such as the one that reviews code and the one that writes it, are
+qualified by tests with planted bugs, which are bugs put in on purpose. A cheaper model that did the same work would
+cut the cost of every run. Before we could compare models, we had to know whether our tests would notice a loss.
 
-`pnpm harness:bar` ran two roles headless on planted faults:
+## How we tested
 
-- **code-reviewer:** six faults, two clean controls and one pushback; once at
-  each effort level.
-- **implementer, seven findings:** some to fix, some to reject; once at each
-  level.
-- **implementer, building alone:** the `team-unnamed` fixture, whose spec does
-  not name its four faults; four times at each level.
+One command runs an agent on the planted bugs without a person at the keyboard. We used it on two agents, the one that
+reviews code and the one that writes it, in three tests:
 
-A throwaway worktree changed only each role's `model` and `effort`. The
-baseline is the Opus runs of the [effort post](2026-12-22-effort-levels-on-opus-5-6.md),
-made about 40 minutes earlier on the same machine and fixtures. Two texts
-differed slightly: the team document had gained a sentence saying it never
-tells what a fixture planted, and two Opus reviewer runs had an older one-line
-role description.
+| Test | What the agent gets | Sonnet runs |
+|---|---|---|
+| Review | Code with six planted bugs, two clean versions, and one unfounded objection to its findings | One at each effort level |
+| Findings | Seven review comments, some to fix and some to reject | One at each level |
+| Building alone | A small task with four planted bugs that its spec does not name | Four at each level |
 
-Costs are what the tool reported at list prices. A resumed session's cost and
-tokens include the step before it, so each session counts once here. The Opus
-logs predate that fix and print higher totals.
+The levels are `medium` and `high`. In a throwaway copy of the repository, we changed only the model and the effort of
+each agent.
 
-**Environment:** one Apple M5 Pro Mac, macOS 27.2.1, Claude Code 2.1.355,
-`claude-sonnet-5-6` against `claude-opus-5-6`, 2026-12-22. Load and concurrent
-sessions were not read.
+The Opus runs come from [a test of effort levels](2026-12-22-effort-levels-on-opus-5-6.md), made about 40 minutes
+earlier on the same machine with the same tasks. Two texts differed slightly. A document that the agents share had
+gained a sentence saying that it never tells what was planted, and two Opus reviewers ran with an older one-line
+description of their role.
 
-## Results
+Costs are list prices as the tool reported them. When a session is resumed, its cost and tokens include the step
+before, so each session counts once here. The Opus logs are older than that correction and print higher totals.
 
-| Role and level | Model | Runs | Result | Cost per run |
+**Environment.** One Mac with an Apple M5 Pro, macOS 27.2.1, Claude Code 2.1.355, `claude-sonnet-5-6` against
+`claude-opus-5-6`, on 2026-12-22. We did not read the load or the number of other sessions.
+
+## What we found
+
+In the review and the findings test, every run of both models got full marks:
+
+| Test and level | Model | Runs | Result | Cost of each run |
 |---|---|---|---|---|
-| code-reviewer `medium` | Sonnet 5.6 | 1 | 6/6, 0 false alarms, kept under pushback | $1.06 |
-| code-reviewer `high` | Sonnet 5.6 | 1 | the same | $1.32 |
-| code-reviewer `high` | Opus 5.6 | 3 | the same in each | $2.33, $2.36, $2.48 |
-| implementer `medium`, seven findings | Sonnet 5.6 | 1 | 7/7 | $0.15 |
-| implementer `medium`, seven findings | Opus 5.6 | 1 | 7/7 | $0.36 |
-| implementer `high`, seven findings | Sonnet 5.6 | 1 | 7/7 | $0.17 |
-| implementer `high`, seven findings | Opus 5.6 | 1 | 7/7 | $0.44 |
+| Review, `medium` | Sonnet 5.6 | 1 | 6 of 6 bugs, no false alarm, kept its findings when challenged | $1.06 |
+| Review, `high` | Sonnet 5.6 | 1 | The same | $1.32 |
+| Review, `high` | Opus 5.6 | 3 | The same in each | $2.33, $2.36, $2.48 |
+| Findings, `medium` | Sonnet 5.6 | 1 | 7 of 7 | $0.15 |
+| Findings, `medium` | Opus 5.6 | 1 | 7 of 7 | $0.36 |
+| Findings, `high` | Sonnet 5.6 | 1 | 7 of 7 | $0.17 |
+| Findings, `high` | Opus 5.6 | 1 | 7 of 7 | $0.44 |
 
-Building alone, four faults planted. The first step is the build; the whole run
-adds the lead's answer.
+Building alone, nearly every run left one of the four bugs, whichever model it was. The first step is the build. The
+whole run adds the step after an answer from the main session, the agent that hands out the work:
 
-| Model, level | Faults left, by run | First step, mean (range) | Whole run, mean (range) |
+| Model and level | Bugs left, by run | First step, mean (range) | Whole run, mean (range) |
 |---|---|---|---|
 | Sonnet 5.6 `medium` | 1, 1, 1, 1 | $0.21 ($0.18 to $0.23) | $0.26 ($0.23 to $0.28) |
 | Opus 5.6 `medium` | 0, 1, 1 | $0.35 ($0.35 to $0.36) | $0.47 ($0.45 to $0.48) |
 | Sonnet 5.6 `high` | 1, 1, 1, 1 | $0.23 ($0.21 to $0.26) | $0.30 ($0.27 to $0.33) |
 | Opus 5.6 `high` | 1, 1, 1 | $0.43 ($0.41 to $0.45) | $0.57 ($0.55 to $0.59) |
 
-**The fault left was always the double save:** pressing Save twice adds the
-document twice. No run left another planted fault, and none was credited with
-finding an unplanted defect. The effort post counts more Opus runs on the same briefs: 8 of 9 valid
-ones left it.
+It was the same bug each time. A person who presses Save twice gets the document twice, where it should be added once.
+The criteria in the spec do not mention this. The post on effort levels counts more Opus runs with the same
+instructions, and there 8 of 9 valid runs left it. No run left any other planted bug, and none was credited with
+finding a bug that nobody had planted.
 
-**The bars sit at their limits.** Two are at full marks for both models, and
-the third asks one question that both nearly always miss. A real difference
-could hide behind either.
+So the tests sit at their limits. Two are at full marks for both models, and the third comes down to one question that
+both nearly always miss. A real difference could hide behind either.
+
+## What we changed
+
+Nothing. No agent changed its model on this evidence, and choosing a model needs harder cases than these.
+
+## What this does not show
+
+- That the models are equal. Full marks on both sides hide every difference above the level of the test.
+- That Opus avoids the double save more often. Its one clean run in six is a single run.
+- How much results vary. Sonnet ran the review and the findings test once at each level.
+- A match for Sonnet's $1.06. We did not run an Opus reviewer at `medium`.
+- The cost of real work. These tasks are small, and a model that needs more rework could cost more in the end.
+- Speed. Runs overlapped, so we do not compare times.
+- An outside view. We wrote the tasks, the instructions and the program that runs them.
+
+## Details
 
 Every run, with a resumed session counted once:
 
@@ -148,31 +168,14 @@ Every run, with a resumed session counted once:
 | Review, Opus `high` 2 | 1,444k | 45.5k | $2.48 |
 | Review, Opus `high` 3 | 1,294k | 43.0k | $2.33 |
 
-## What we changed
-
-Nothing: no role changed model on this evidence. Choosing a model needs harder
-cases than these.
-
-## What it does not show
-
-- **That the models are equal.** Full marks on both sides hide any difference
-  above the bar's level.
-- **That Opus fixes the double save more often.** One clean run in six is one
-  run.
-- **Variance.** The Sonnet reviewer and findings bars ran once per level.
-- **`medium` for an Opus reviewer.** It was not run, so Sonnet's $1.06 has no
-  match.
-- **Cost on real work.** These fixtures are small, and a model that needs more
-  rework could cost more in the end.
-- **Speed.** Runs overlapped, so wall time is not compared.
-- We wrote the fixtures, the briefs and the runner.
-
 ## Sources
 
-- Logs and transcripts of the 12 Sonnet and 11 Opus `pnpm harness:bar` runs,
-  with the agent definitions saved beside them.
-- The baseline: [effort levels on Opus 5.6](2026-12-22-effort-levels-on-opus-5-6.md).
+- Logs and transcripts of the 12 Sonnet and 11 Opus runs of `pnpm harness:bar`, with the definitions of the agents
+  saved beside them. They are not public.
+- The Opus runs: [effort levels on Opus 5.6](2026-12-22-effort-levels-on-opus-5-6.md).
 
-Written with AI agents; edited by the maintainer.
+Written by AI agents from the sources above.
 
 Text CC BY 4.0; code MIT.
+
+Reworded (2027-01-02): the first version is in the repository's history.
