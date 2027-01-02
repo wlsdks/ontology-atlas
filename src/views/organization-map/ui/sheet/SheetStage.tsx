@@ -29,11 +29,11 @@ function useSize(): [Ref<HTMLDivElement>, { width: number; height: number } | nu
 
 /** The height the card in the box would take with nothing of it cut, or `null` without one. */
 function useCardNeeds(card: ReactNode): [Ref<HTMLDivElement>, number | null] {
-  const ref = useRef<HTMLDivElement | null>(null);
+  // A state, not a ref: on a return the card is there before the place that holds it.
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [needs, setNeeds] = useState<number | null>(null);
   const hasCard = Boolean(card);
   useLayoutEffect(() => {
-    const box = ref.current;
     if (!box || !hasCard) return undefined;
     const contentOf = (part: Element) => (part.matches('[data-place-body]') ? part.firstElementChild! : part) as HTMLElement;
     const measure = () => {
@@ -56,8 +56,8 @@ function useCardNeeds(card: ReactNode): [Ref<HTMLDivElement>, number | null] {
       resize.disconnect();
       parts.disconnect();
     };
-  }, [hasCard]);
-  return [ref, hasCard ? needs : null];
+  }, [box, hasCard]);
+  return [setBox, hasCard ? needs : null];
 }
 
 /**

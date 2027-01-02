@@ -578,6 +578,14 @@ test.describe("a large organization", () => {
       await page.keyboard.press("Escape");
       await expect(unit(page, unitSlug(0, 1, 3))).toBeFocused();
 
+      await page.keyboard.press("Enter");
+      await page.getByTestId("app-nav-rail-item-flow").click();
+      await expect(page.locator("[data-unit]")).toHaveCount(0);
+      await page.getByRole("link", { name: "Map", exact: true }).click();
+      await expect(page.getByTestId("organization-map-panel-title")).toHaveText("Sales Team 24");
+      await expect(page.getByTestId("organization-map-panel-title")).toBeInViewport({ ratio: 1 });
+      await unit(page, unitSlug(0, 1, 3)).click();
+
       await page.getByTestId("organization-map-freely").click();
       await expect(page.getByTestId("organization-map-list")).toBeVisible();
       await page.reload();
