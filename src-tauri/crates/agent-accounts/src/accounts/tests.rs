@@ -749,6 +749,11 @@ fn a_session_goes_on_in_its_own_home_whether_or_not_that_is_listed() {
     let account = desk.accounts.to_open(&on).unwrap().unwrap();
     assert_eq!(Path::new(&account.folder), home);
     assert_eq!(account.address.as_deref(), Some("kim@x"));
+    let own = AccountId::Own(account.id);
+    desk.accounts
+        .told_usage(own, AFTER, Some(figures(43.0, now())));
+    let kept = fs::read_to_string(desk.at("data/usage.json")).unwrap_or_default();
+    assert!(!kept.contains(&account.id.to_string()), "{kept}");
     let found = desk.accounts.found_one(&home).unwrap();
     assert_ne!(found.id, account.id, "listed later, it is another account");
     let accounts = desk.accounts.list(None).unwrap().accounts;

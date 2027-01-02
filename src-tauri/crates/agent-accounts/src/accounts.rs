@@ -456,6 +456,9 @@ impl Accounts {
 
     /// Its caller has the turn.
     fn write_figures(&self, told: &Told) {
+        if self.is_on_no_list(told.id) {
+            return;
+        }
         let file = self.0.usage_file.get();
         let is_of_before =
             file.is_some_and(|file| kept_usage::is_of_before(file, told.id, told.opened_at));
@@ -472,6 +475,15 @@ impl Accounts {
         if let (Some(file), Some(figures)) = (file, told.figures) {
             let _ = kept_usage::keep(file, told.id, figures);
         }
+    }
+
+    /// As a session's own home is: nobody could take its figures away. `false` where the list cannot be read.
+    fn is_on_no_list(&self, id: AccountId) -> bool {
+        let AccountId::Own(id) = id else {
+            return false;
+        };
+        let list = self.load();
+        list.is_ok_and(|list| list.accounts.iter().all(|account| account.id != id))
     }
 
     /// The figures were of another sign-in, or of an account that is gone. Until they could be removed they
