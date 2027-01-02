@@ -3,7 +3,7 @@ import { useSectionHeading } from '@/shared/lib/vault-document/use-section-headi
 import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
-import { isReadInWiki, showDocument } from '@/entities/docs-vault';
+import { isReadInWiki, noteDocumentMove, showDocument } from '@/entities/docs-vault';
 import { projectsOfManifest, useDocumentDraftScope, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentDetail } from '@/features/document-detail';
 import { recentVaultRowKey, useForgetFolders } from '@/features/vault-switch';
@@ -221,6 +221,7 @@ function DocsVaultContent({
     movedTo: vault.selectedMovedTo,
     isAppMoving: writes.isMoving,
     follow: (from, to) => {
+      if (selectedDoc?.slug === from) noteDocumentMove(draftScope, selectedDoc, to);
       src.replaceInLists(from, to);
       // A section named in the address would open the page to read, and the words are being written.
       address.writeAddress({ slug: to }, editing ? { hash: '' } : undefined);

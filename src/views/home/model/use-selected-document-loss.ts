@@ -2,7 +2,7 @@ import type { useTopologyPreferences } from "./use-topology-preferences";
 
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { resolveNodeDocument } from "@/entities/knowledge-graph";
-import { isEditorHolding, movedDocument, subscribeEditorHolds, type VaultDoc } from "@/entities/docs-vault";
+import { isEditorHolding, movedDocument, noteDocumentMove, subscribeEditorHolds, type VaultDoc } from "@/entities/docs-vault";
 import { hasUnsavedText, subscribeUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import type { useToast } from "@/shared/ui";
 import { documentNotice } from "@/shared/ui/toast/document-notice";
@@ -104,6 +104,7 @@ export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScop
     // The words being typed keep their panel; it follows once they are saved or let go of.
     if (at && typing) return;
     last.current = null;
+    if (at) noteDocumentMove(draftScope, before.doc!, at.slug);
     if (at && follow(at.slug)) return;
     const about = { offer: documentNotice(document) };
     const name = before.node.display ?? before.node.title;
@@ -116,7 +117,7 @@ export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScop
     }
     if (before.node.id === openPage && !typing) return;
     toast.show(t(typing ? "documentGoneWhileTyping" : "documentGone", { name }), "warning", undefined, about);
-  }, [found, selectedSlug, folder, ready, documents, docAt, openPage, follow, openDocument, typing, toast, t]);
+  }, [found, selectedSlug, folder, ready, documents, docAt, openPage, follow, openDocument, typing, toast, t, draftScope]);
 
   // The panel's words are saved into the file under its new name; the body editor's draft is kept by the old one.
   const typedInto = lost && typing && moved && !heldInEditor ? moved.slug : null;
