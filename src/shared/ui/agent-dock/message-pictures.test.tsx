@@ -46,7 +46,7 @@ it('shows each picture again by its file, though both messages call theirs the f
 });
 
 it('asks for one at a time, and for none that no line names', async () => {
-  let answer = (_: unknown) => {};
+  let answer = (_: TalkPictureOutput) => {};
   rust.answer = () => new Promise((resolve) => (answer = resolve));
   draw('I wrote [Image 1] myself', sent(1, 'picture-a'), sent(2, 'picture-b'));
   await waitFor(() => expect(rust.asked).toHaveLength(1));
@@ -57,7 +57,7 @@ it('asks for one at a time, and for none that no line names', async () => {
 });
 
 it('shows nothing of what was deleted, also where the answer comes after', async () => {
-  let answer = (_: unknown) => {};
+  let answer = (_: TalkPictureOutput) => {};
   draw(sent(1, 'picture-a'));
   await waitFor(() => expect(addresses()).toHaveLength(1));
   rust.answer = () => new Promise((resolve) => (answer = resolve));
