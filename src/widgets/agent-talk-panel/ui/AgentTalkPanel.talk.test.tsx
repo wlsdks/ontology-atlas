@@ -177,7 +177,7 @@ describe('a panel over Claude Code in a terminal', () => {
   it('masks an opened original again once the terminal stood in place of the conversation', async () => {
     const talk = await working();
     await act(async () => {
-      talk.add('w', { kind: 'words', text: 'Set TOKEN=abc123', shown: 'Set TOKEN=••••', heard: { kind: 'whole' } });
+      talk.add('w', { kind: 'words', text: 'Set TOKEN=abc123', shown: 'Set TOKEN=••••', told: null, heard: { kind: 'whole' } });
       talk.finish();
     });
     fireEvent.click(await screen.findByTestId('show-original'));

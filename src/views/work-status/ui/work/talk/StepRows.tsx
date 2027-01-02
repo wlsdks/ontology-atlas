@@ -86,16 +86,18 @@ function useUnsaid(): (steps: readonly StepLine[], kinds: readonly StepsOfKind[]
 }
 
 /** One sentence of the agent and what it did after it. It opens to the lines of the terminal. */
-export const StepRow = memo(function StepRow({ of, row: { said, kinds, steps }, doing, isLast, staysOpen = false, onPress }: { of: TalkOf; row: StepsRow; doing: Doing; /** Nothing was said or done after it. */ isLast: boolean; /** There is so little of the talk that folding it would leave an empty page. */ staysOpen?: boolean; onPress: () => void }) {
+export const StepRow = memo(function StepRow({ of, row: { said, kinds, steps, allowed }, doing, isLast, onPress }: { of: TalkOf; row: StepsRow; doing: Doing; /** Nothing was said or done after it. */ isLast: boolean; onPress: () => void }) {
   const ofScreen = useTranslations('workStatus.group');
+  const ofTalk = useTranslations('workStatus.conversation');
   // What a person opened or closed stays so. Else what the agent is at stands open, and folds once it is over.
   const [pressed, setPressed] = useState<boolean | null>(null);
   // One step without a sentence is the row itself: open, it would only say its name twice.
   const saysMore = said !== null || steps.length > 1 || steps[0]?.body.returned === 'kept';
-  const isOpen = steps.length > 0 && (pressed ?? (saysMore && (doing !== null || staysOpen)));
+  const isOpen = steps.length > 0 && (pressed ?? (saysMore && doing !== null));
   const came = useOutcome()(kinds, isLast);
-  // Beside a sentence, that one command ran and went through tells nothing.
-  const outcome = said !== null && steps.length === 1 && kinds[0]?.act === 'ran' && steps[0]!.body.state === 'done' ? { words: '', drawn: null } : came;
+  // Beside a sentence or that it was allowed, that one command ran and went through tells nothing.
+  const outcome = (said !== null || allowed.length > 0) && steps.length === 1 && kinds[0]?.act === 'ran' && steps[0]!.body.state === 'done' ? { words: '', drawn: null } : came;
+  const consent = allowed.length > 0 ? ofTalk('allowed') : null;
   const unsaid = useUnsaid()(steps, kinds);
   const running = steps.filter(({ body }) => body.state === 'runs');
   const since = running.reduce((least, line) => Math.min(least, startOf(line)), Infinity);
@@ -105,8 +107,8 @@ export const StepRow = memo(function StepRow({ of, row: { said, kinds, steps }, 
       testId="talk-steps"
       title={said === null ? <span className={unsaid.isProse ? undefined : `${TERMINAL_CLASS} block truncate`}>{unsaid.shown}</span> : <ChatMarkdown text={spelledOutInProse(said)} components={IN_ONE_LINE} />}
       hint={said === null && unsaid.whole !== unsaid.shown ? unsaid.whole : undefined}
-      label={[said === null ? unsaid.shown : spelledOut(said), now ?? outcome.words].filter(Boolean).join(', ')}
-      end={doing === null ? outcome.drawn : <>{doing === 'works' ? <StateGlyph glyph="works" /> : null}{doing === 'works' && Number.isFinite(since) ? <RunningAge key={since} sinceMs={since} /> : now}</>}
+      label={[said === null ? unsaid.shown : spelledOut(said), now ?? outcome.words, now === null ? consent : null].filter(Boolean).join(', ')}
+      end={doing === null ? <>{consent === null ? null : <span>{consent}</span>}{outcome.drawn}</> : <>{doing === 'works' ? <StateGlyph glyph="works" /> : null}{doing === 'works' && Number.isFinite(since) ? <RunningAge key={since} sinceMs={since} /> : now}</>}
       isOpen={isOpen}
       onPress={steps.length === 0 ? undefined : () => { onPress(); setPressed(!isOpen); }}
     >
@@ -117,6 +119,6 @@ export const StepRow = memo(function StepRow({ of, row: { said, kinds, steps }, 
 
 /** The steps of one kind as a row of their own, where the agent says no words between them. */
 export const KindRow = ({ of, kind, onPress }: { of: TalkOf; kind: StepsOfKind; onPress: () => void }) => (
-  <StepRow of={of} row={{ kind: 'steps', id: kind.key, said: null, kinds: [kind], steps: kind.steps }} doing={null} isLast={false} onPress={onPress} />
+  <StepRow of={of} row={{ kind: 'steps', id: kind.key, said: null, kinds: [kind], steps: kind.steps, allowed: [] }} doing={null} isLast={false} onPress={onPress} />
 );
 

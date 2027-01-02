@@ -8,7 +8,7 @@ import { ReadFirstStep } from './ReadFirstStep';
 
 const onSee = vi.fn();
 const draw = (checks: Parameters<typeof ReadFirstStep>[0]['checks']) =>
-  render(<IntlProvider locale="en" messages={en}><ReadFirstStep files={3} checks={checks} onSee={onSee} /></IntlProvider>);
+  render(<IntlProvider locale="en" messages={en}><ReadFirstStep files={3} checks={checks} isNext onSee={onSee} /></IntlProvider>);
 
 it('offers the changes first, and says what failed before how many files changed', () => {
   const { unmount } = draw(null);

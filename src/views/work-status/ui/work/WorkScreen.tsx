@@ -1,8 +1,9 @@
-import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useConceptTitles } from '@/entities/vault-session';
 import { standsIn } from '@/features/projects-folder';
+import { talkBoxes } from '@/features/talk-box';
 import { useSavedRules, versionToAskAbout } from '@/shared/lib/started-work/saved-rules';
 import { useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
@@ -25,8 +26,9 @@ import { boardAgentOf, hasWorktree } from './board/board-agent';
 import { BoardStage } from './board/BoardStage';
 import { useRowWords } from './came/use-came-words';
 import { headOf, isCalm } from './came/what-came';
-import { rowChecksOf } from './came/checks-seen';
+import { checksBeside, rowChecksOf } from './came/checks-seen';
 import { SeenChecksCard } from './came/SeenChecksCard';
+import { ReadInTalk } from './came/ReadInTalk';
 import { WhatCameBlock } from './came/WhatCameBlock';
 import { projectDesk, workDesk } from './desk';
 import { ElsewhereChanged } from './elsewhere/ElsewhereChanged';
@@ -61,6 +63,7 @@ import { TaskSubagents } from './result/TaskSubagents';
 import { usePanelOrder } from './result/use-panel-order';
 import { glyphOf, isAtRest } from './row-line';
 import { useNewTaskPage } from './start/use-new-task-page';
+import { TaskInTalkContext } from './talk/task-in-talk';
 import { useTaskInTalk } from './talk/use-agent-talk';
 import { useTerminalTab } from './terminals/ProjectTabs';
 import { useProjectInFront } from './terminals/use-project-in-front';
@@ -179,7 +182,17 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   const hasCame = end && !(isBack && end.came.told.kind === 'nothing' && headOf(end.came).is === 'left');
   const isMeanwhile = end !== null && end !== undefined && isSaidMeanwhile(Date.parse(end.came.at), agent?.allSubagents ?? []);
   const agentStands = agentStandings[agentId ?? '']?.stands;
-  const came = hasCame && !isMeanwhile ? <WhatCameBlock end={end} isBack={isBack} isSaidBeside={task !== null && taskInTalk === task.id} isWorking={agentStands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void standings.settle(end.task, id, as)} /> : null;
+  const endToSay = hasCame && !isMeanwhile ? end : null;
+  const sayingOfEnd = { isBack, isWorking: agentStands === 'works', nowMs, files: { listed: paths, openPath: file.openPath, press: file.press }, titleOf };
+  // The conversation says it where it was said, and the panel only where no conversation stands.
+  const isSaidInTalk = task !== null && taskInTalk === task.id;
+  const readInTalk = isSaidInTalk && endToSay ? <ReadInTalk key={endToSay.came.id} isInSight={endToSay.came.settled === 'not' && file.openPath === null} onRead={() => void standings.settle(endToSay.task, endToSay.came.id, 'read')} /> : null;
+  const came = endToSay && !isSaidInTalk ? <WhatCameBlock end={endToSay} {...sayingOfEnd} onSettle={(id, as) => void standings.settle(endToSay.task, id, as)} /> : null;
+  const checksSeen = end?.checks ?? null;
+  const checksInTalk = useMemo(() => {
+    const beside = checksBeside(checksSeen, changes);
+    return checksSeen && { runs: checksSeen.runs, rows: beside?.rows ?? [] };
+  }, [checksSeen, changes]);
 
   const isElsewhere = task !== null && runsElsewhere(task, row?.session ?? null);
   const canAsk = task !== null && !isAtWork && !isAsked && !isElsewhere && !task.holdsMessage && lost === null && (task.canContinue || (agentTerminalOf(task) !== null && !hasEnded(task)));
@@ -189,16 +202,18 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
   // With no changed file listed there is nothing to read first.
   const readingOfTask = arranged === null ? 'read' : readingOf({ isOpen: file.openPath !== null, openedAtMs: openFile.openedAtMs, turnEndedAtMs: turnEndedAt === null ? null : Date.parse(turnEndedAt) });
   const restsHere = (tree: LeftTree) => row !== null && isAtRest(row.session, { of: row.task, spell: spellOf(row), stands: standsHere }) && othersRestIn(tree, row.session?.key ?? null, row.task.id);
+  // Words in the box are what the person does next.
+  const hasDraft = useSyncExternalStore(talkBoxes.subscribe, () => task !== null && talkBoxes.read(task.id).draft.trim() !== '');
   const stepForm = stands.result ? 'card' : 'row';
   const isMerged = left?.trees[0]?.isMerged === true;
-  const nextOfTask = task && left && isMerged && stepForm === 'card' && isRemovable(task) && left.trees.every(restsHere) ? <MergedStep key={`merged-${task.id}`} task={task} base={left.base} /> : task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stepForm} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={isAsked} isElsewhere={runsElsewhere(task, row?.session ?? null)} onContinue={(words) => workDesk.continueTask(task.id, words)} isNext={readingOfTask === 'read'} nowMs={nowMs} /> : null;
+  const nextOfTask = task && left && isMerged && stepForm === 'card' && isRemovable(task) && left.trees.every(restsHere) ? <MergedStep key={`merged-${task.id}`} task={task} base={left.base} /> : task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stepForm} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={isAsked} isElsewhere={runsElsewhere(task, row?.session ?? null)} onContinue={(words) => workDesk.continueTask(task.id, words)} isNext={readingOfTask === 'read' && !(stepForm === 'row' && hasDraft)} nowMs={nowMs} /> : null;
   // What failed, or ran before the last edit, is settled before the work is committed.
   const areChecksNext = rowChecksOf(end?.checks ?? null, changes, true) !== null;
   // With the pane folded, the changes and what failed would otherwise be passed over for the commit.
   const filesInOrder = arranged?.parts.flatMap(({ files }) => files.map(({ path }) => path)) ?? [];
   const firstToRead = nextToRead(filesInOrder, file.lastPath);
   const mustRead = task !== null && !stands.result && readingOfTask === 'unread' && !isAtWork && !isAsked && changes?.kind === 'read' && changes.landed !== 'whole' && firstToRead !== null;
-  const readFirst = mustRead ? <ReadFirstStep key={`read-${task.id}`} files={changes.files.length} checks={rowChecksOf(end?.checks ?? null, changes, true)} onSee={() => file.press(firstToRead)} /> : null;
+  const readFirst = mustRead ? <ReadFirstStep key={`read-${task.id}`} files={changes.files.length} checks={rowChecksOf(end?.checks ?? null, changes, true)} isNext={!hasDraft} onSee={() => file.press(firstToRead)} /> : null;
   // Words that wait for a press come before what Git still needs.
   const leftOfTask = task && (notes.notes.length > 0 || notes.sentCount !== null) ? <NotesStep key={`notes-${task.id}`} program={task.program} form={stepForm} notes={notes} isAtWork={isAtWork} isAsked={isAsked} /> : (readFirst ?? nextOfTask);
   const isSaidBelow = readFirst !== null && leftOfTask === readFirst && cameHere?.says?.is === 'checks';
@@ -348,8 +363,9 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
           />
         ) : null}
         {board ?? <div className="flex min-w-0 flex-1">
+          {readInTalk}
           <Area left={stands.list ? 'pane' : 'sheet'} right={stands.result && hasResultBeside ? 'pane' : 'sheet'} className="flex-1">
-            <MiddleStage
+            <TaskInTalkContext value={{ checks: checksInTalk, end: endToSay, ...sayingOfEnd }}><MiddleStage
               monitor={monitor}
               renamed={renamed}
               state={state}
@@ -377,7 +393,7 @@ export default function WorkScreen({ monitor, home = null, notice, conflicts = 0
                 },
               }}
               onChooseFolder={onChooseFolder}
-            />
+            /></TaskInTalkContext>
           </Area>
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
           {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} notes={notes.notes} isSeeNext={readingOfTask === 'unread' && !isAtWork && notes.notes.length === 0} subagents={subagents} isAtWork={isAtWork || (agent?.allSubagents.length ?? 0) > 0} left={areChecksNext ? <>{checks}{leftOfTask}</> : leftOfTask} came={<>{areChecksNext ? null : checks}{came}{keepRules}</>} mergedInto={isMerged ? left.base : null} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}

@@ -8,7 +8,7 @@ import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { IconButton } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { StateGlyph, useAgeWords } from '@/widgets/work-monitor';
+import { useAgeWords } from '@/widgets/work-monitor';
 
 import type { TalkGroup } from '../../../model/talk/talk-rows';
 import { GapClock } from '../talk/gap-clock';
@@ -21,8 +21,8 @@ function Ended({ at, tookMs }: NonNullable<TalkGroup['end']>) {
   const ageWords = useAgeWords();
   return (
     <>
-      <span className="text-[color:var(--color-text-secondary)] group-data-quiet/foot:text-[color:var(--color-text-tertiary)]">{t('answered', { time: clock(Date.parse(at)) })}</span>
-      {tookMs === null || tookMs < 1000 ? null : <span className="text-[color:var(--color-text-tertiary)]">{t('took', { duration: ageWords(stepAgeOf(0, tookMs, 'active').text) })}</span>}
+      <span>{t('answered', { time: clock(Date.parse(at)) })}</span>
+      {tookMs === null || tookMs < 1000 ? null : <span>{t('took', { duration: ageWords(stepAgeOf(0, tookMs, 'active').text) })}</span>}
     </>
   );
 }
@@ -33,8 +33,7 @@ export function AnswerFoot({ text, masked, original = masked, end, isNewest }: {
   const passing = useContext(PassingContext);
   const { state, copy } = useCopyFeedback();
   return (
-    <div data-testid="talk-answer-foot" data-quiet={isNewest ? undefined : ''} className="group/foot mt-3 flex h-7 items-center gap-2 text-body leading-body tabular-nums">
-      <span className="flex w-5 flex-none"><StateGlyph glyph="done" isQuiet={!isNewest} /></span>
+    <div data-testid="talk-answer-foot" className="mt-3 flex h-7 items-center gap-2 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
       {end ? <Ended {...end} /> : null}
       <span className={cn('-mr-1.75 ml-auto flex items-center gap-1', !isNewest && 'opacity-0 transition-opacity focus-within:opacity-100 group-hover/answer:opacity-100 has-aria-expanded:opacity-100 motion-reduce:transition-none')}>
         {state === 'failed' ? <span role="status" className="text-[color:var(--color-text-secondary)]">{t('copyFailed')}</span> : null}

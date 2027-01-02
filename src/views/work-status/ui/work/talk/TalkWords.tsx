@@ -16,11 +16,13 @@ import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 import { createTalkGroups } from '../../../model/talk/talk-rows';
 import { FOCUS_CLASS } from '../work-classes';
 import { COLUMN_CLASS } from './talk-classes';
+import { EndLines } from './LeftOpen';
 import { GapClock } from './gap-clock';
 import { useMissingKeys } from './past-talk';
 import type { Doing } from './StepRows';
-import { TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
-import type { ToldAbove } from './TalkSeat';
+import { TaskInTalkContext } from './task-in-talk';
+import { useTalkMarkdown } from './AgentWords';
+import { TalkGroupRows } from './TalkGroupRows';
 import { standsInTheMiddle, type TalkOf } from './use-agent-talk';
 import { usePinnedWords } from './use-pinned-words';
 import { TaskFolder } from './use-shown-command';
@@ -58,8 +60,8 @@ export interface TalkWordsProps {
   nowMs: number;
   /** The message that goes out now: each new one takes the reader to the end. */
   goesOut?: string;
-  /** What stands under the last words, which say `told` already. */
-  children?: (told: ToldAbove) => ReactNode;
+  /** What stands under the last words. `isAnswered`: they are an answer with its end under it. */
+  children?: (isAnswered: boolean) => ReactNode;
 }
 
 /** How far above its end the conversation that left the middle last was read. */
@@ -164,6 +166,11 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
   const atWork = groups.findLast(({ isOpen }) => isOpen);
   const doing = talk ? doingOf(talk) : null;
   const newest = groups.at(-1);
+  const waitsSince = talk && doing === 'waits' ? (talk.asks[0]?.askedAt ?? null) : null;
+  const { end, checks } = useContext(TaskInTalkContext);
+  const lastReport = end?.came.told.kind === 'report' ? groups.findLast(({ rows }) => rows.some((row) => row.kind === 'words' && row.told !== undefined)) : undefined;
+  // What a report would have said is missing stands under the words that were said instead.
+  const endWithoutReport = end && lastReport === undefined && doing === null ? end : null;
   return (
     <div className="relative flex min-h-45 flex-[1_1_0px] flex-col">
       <ChatTranscriptPane
@@ -184,8 +191,9 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
       >
         <div ref={columnRef} className={cn(COLUMN_CLASS, 'flex flex-col gap-8 mt-auto pb-3 pt-6.5 [overflow-anchor:none]')}>
           {talk && isSomethingMissingAbove(talk, isEarlierLost) ? <p data-testid="talk-earlier" className="text-body leading-body text-[color:var(--color-text-secondary)]">{t(missing.earlier)}</p> : null}
-          <WordsOnShow value={isOnShow}><TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === newest} isAlone={groups.length === 1} doing={group === atWork ? doing : null} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder></WordsOnShow>
-          {children?.({ work: doing !== null && atWork?.rows.at(-1)?.kind === 'steps', answer: newest?.answer != null && newest.end !== null })}
+          <WordsOnShow value={isOnShow}><TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === newest} checks={checks} taskEnd={group === lastReport ? end : null} waitsSince={group === atWork ? waitsSince : null} doing={group === atWork ? doing : null} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder></WordsOnShow>
+          {endWithoutReport ? <EndLines end={endWithoutReport} isNewest /> : null}
+          {children?.(newest?.answer != null && newest.end !== null)}
         </div>
       </ChatTranscriptPane>
       {pinned ? (

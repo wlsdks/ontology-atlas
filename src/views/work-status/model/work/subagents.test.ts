@@ -78,7 +78,7 @@ describe('who works in a conversation', () => {
     const read = createHeardSubagents();
     const [turns, asks] = [[turn('now')], []];
     const first = read({ lines, turns, asks, stands: 'works' });
-    expect(read({ lines: [...lines, { id: 'w', turn: 'now', saidAt: null, body: { kind: 'words', text: 'Hm', shown: null, heard: { kind: 'growing' } } }], turns, asks, stands: 'works' })).toBe(first);
+    expect(read({ lines: [...lines, { id: 'w', turn: 'now', saidAt: null, body: { kind: 'words', text: 'Hm', shown: null, told: null, heard: { kind: 'growing' } } }], turns, asks, stands: 'works' })).toBe(first);
     expect(read({ lines: [...lines, line('d', by('one'), [8, null])], turns, asks, stands: 'works' })).not.toBe(first);
   });
 });

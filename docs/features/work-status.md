@@ -186,15 +186,23 @@ on the right, under
   but each says its new state at once.
 - **The conversation.** A task opens on its agent's terminal; the conversation, a press away,
   shows what was said to the agent and what it said, as Markdown. What looks like a password or a key in its answer is masked, as under
-  **Last request and answer**; the terminal, and what a step gave back, show it as it is. The person's words stand in a box with **You** at the left.
-  A sentence of the agent is a row, with what came of the steps after it at the right: the files and lines it changed, how many
-  commands it ran, and what was not usual, such as `1 failed`, or `1 failed, then passed` where the same command went through later.
-  A press opens the row in its place onto what the terminal showed: the commands and files in their order, files read one after another as one line, and the last paragraph the last command gave
+  **Last request and answer**; the terminal, and what a step gave back, show it as it is. A turn stands in this order: what the person said, in a box;
+  one line of what was done; the newest words, whole; what they leave open; and when it finished and how long that took.
+  The line is drawn in time once a turn has four steps and half a minute, and every step's time is known: a small bar for what was read, a taller one for
+  each change, a wide one with a tick or a cross for a check or a failure, and a ring with dashes for a question, whose length is cut at a
+  minute since how long the person was away is not told. Under it stand the weightiest of its words that fit, such as `Tests failed` or
+  `Command allowed`; a screen reader hears all of them. Else the line is those words alone. A tick is green only while
+  nothing changed since that check, and a cross red only while the last check of the newest turn still fails. A check whose
+  result Atlas did not see has an empty bar. Past forty steps only checks, failures, questions and changes are drawn.
+  The line grows as a step ends. Where a question waits it ends in an amber ring.
+  A press opens it in its place to all that was said and done on the way: each sentence of the agent with what came of the steps after it at the right, the files and lines it changed, how many
+  commands it ran, and what was not usual, such as `1 failed`, or `1 failed, then passed` where the same command went through later, and each pick, plan, and allowed or refused request.
+  A row opens onto what the terminal showed: the commands and files in their order, files read one after another as one line, and the last paragraph the last command gave
   back. A press on a command goes on to its whole text and all of the output, one on a changed file to its change, as far as those are kept.
-  Where the agent said no sentence, the row says what it wrote the steps are for, or names the files or the command. Only the row the agent is at
-  stands open, with its age, and it folds when it ends. In a turn that is over, more than eight rows fold into one, but for the last five. A
-  line leaves out a `cd` into the task's own folder that a command begins with. Under the answer stands when it finished and how long
-  that took, and under the last words **Working** where no row says it, and since when nothing was heard after
+  Where the agent said no sentence, the row says what it wrote the steps are for, or names the files or the command. A
+  line leaves out a `cd` into the task's own folder that a command begins with. The first sentence of an answer is set larger where it is long enough to say what came of the work.
+  Where the answer ends in a report, it stands under it as what was not checked, left out and decided, and the panel at the right does not say it again; **Copy** gives the whole text.
+  While the agent works the command it runs stands under the last words with its age, or **Working**, and since when nothing was heard after
   90 seconds. How long it took counts from when the person sent the
   message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
@@ -280,7 +288,7 @@ on the right, under
   Claude Code lets its subagents go on after it answered, and each end gives it a turn of its own: until the last of
   them rests the task's row works, and what the agent said meanwhile is not shown as what came of it. The steps come from the
   same hooks as the conversation, so without them the rows stand there and open nothing.
-- **What came of it.** Over the changed files stands how and when the agent last came to
+- **What came of it.** While the terminal is in front, or no conversation can be read, over the changed files stands how and when the agent last came to
   rest, and what it said then: what it left out, what it did not check, what it
   decided, and folded what it did. Said none and not said are different words, and a
   report too long to keep whole shows no count. Without a report its last words stand

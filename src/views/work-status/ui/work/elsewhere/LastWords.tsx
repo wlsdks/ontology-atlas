@@ -8,7 +8,7 @@ import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 
 import type { WordsOfSession } from '@/widgets/work-monitor';
-import { useTalkMarkdown } from '../talk/TalkGroupRows';
+import { useTalkMarkdown } from '../talk/AgentWords';
 import { closingOf } from './closing-of';
 import { useTerminalName } from './StateSentence';
 
